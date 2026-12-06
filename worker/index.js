@@ -100,6 +100,7 @@ import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as outreachMail from "./routes/outreach-mail.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
 import * as reviewReplies from "./routes/review-replies.js";
+import * as keywordTrends from "./routes/keyword-trends.js";
 import * as serpInsights from "./routes/serp-insights.js";
 import { apiRankDevices, reportRankDevices } from "./routes/rank-devices.js";
 import * as research from "./routes/research.js";
@@ -545,6 +546,7 @@ for (const path of [
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
   "/api/reports/:id/rank-devices",
+  "/api/reports/:id/keyword-trends",
   "/api/reports/:id/research",
   "/api/reports/:id/keyword-research",
   "/api/reports/:id/backlink-depth",
@@ -611,6 +613,7 @@ app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postRepo
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
 app.get("/api/reports/:id/rank-devices", route(reportRankDevices));
 app.put("/api/reports/:id/rank-devices", route(reportRankDevices));
+app.get("/api/reports/:id/keyword-trends", route(keywordTrends.getReportKeywordTrends));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
 app.get("/api/reports/:id/research", route(research.getResearchStatus));
 app.post("/api/reports/:id/keyword-research", route(research.postKeywordResearch));
@@ -735,6 +738,7 @@ app.post("/v1/audits/:id/post-stacks/:stack_id/index", route(apiPostStacks));
 app.get("/v1/audits/:id/serp-insights", route(serpInsights.apiGetSerpInsights));
 app.get("/v1/audits/:id/rank-devices", route(apiRankDevices));
 app.put("/v1/audits/:id/rank-devices", route(apiRankDevices));
+app.get("/v1/audits/:id/keyword-trends", route(keywordTrends.apiGetKeywordTrends));
 app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
 app.post("/v1/audits/:id/keyword-research", route(research.apiKeywordResearch));
 app.post("/v1/audits/:id/backlink-depth", route(research.apiBacklinkDepth));

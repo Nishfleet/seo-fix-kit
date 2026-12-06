@@ -1342,6 +1342,54 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/keyword-trends": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getKeywordTrends",
+        summary: "Get long-run keyword trends",
+        description:
+          "Month-by-month search demand for up to 5 tracked keywords from monthly volumes stored over time, with no new data calls: interest scaled 0-100 against the busiest month (Google Trends style), raw volume, the site's average position each month, year-over-year change and peak month. Without a paid plan this returns counts with teaser: true and upgrade_url.",
+        tags: ["Links"],
+        parameters: [
+          {
+            name: "keywords",
+            in: "query",
+            description: "Comma-separated keywords, up to 5. Defaults to the tracked keywords with the most history.",
+            schema: { type: "string" }
+          },
+          {
+            name: "years",
+            in: "query",
+            description: "Limit to the last 2 or 5 years. Defaults to all stored months.",
+            schema: { type: "integer", enum: [2, 5] }
+          }
+        ],
+        responses: {
+          200: {
+            description: "Keyword trends, or a teaser without a paid plan.",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/TeaserFields" },
+                    {
+                      type: "object",
+                      required: ["ok", "trends"],
+                      properties: {
+                        ok: { type: "boolean", const: true },
+                        trends: { type: "object", additionalProperties: true }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/outreach": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       put: {

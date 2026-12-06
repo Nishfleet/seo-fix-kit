@@ -103,7 +103,48 @@ export function CompetitorBenchmarkPanel({ benchmark }) {
   );
 }
 
-export function BacklinkAuditPanel({ audit }) {
+const importDay = (iso) =>
+  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+const names = (items, more) =>
+  items.length ? `${items.join(", ")}${more > items.length ? ` and ${more - items.length} more` : ""}` : "";
+
+function BacklinkImportChange({ history }) {
+  if (!history) return null;
+  return (
+    <div className="import-change" aria-label="Change since your last import">
+      <h3>Since your import on {importDay(history.previousImportedAt)}</h3>
+      <p>
+        {history.newCount || history.lostCount
+          ? `${history.newCount} new linking ${history.newCount === 1 ? "site" : "sites"}, ${history.lostCount} no longer in your export (${history.previousDomains} to ${history.domains} sites).`
+          : `The same ${history.domains} linking sites as last time.`}
+      </p>
+      {history.newCount > 0 && <p className="field-note">New: {names(history.newDomains, history.newCount)}.</p>}
+      {history.lostCount > 0 && <p className="field-note">Gone: {names(history.lostDomains, history.lostCount)}.</p>}
+    </div>
+  );
+}
+
+function KeywordImportChange({ history }) {
+  if (!history) return null;
+  const move = (row) => `${row.query} (${row.from} → ${row.to})`;
+  return (
+    <div className="import-change" aria-label="Change since your last import">
+      <h3>Since your import on {importDay(history.previousImportedAt)}</h3>
+      <p>
+        Clicks {formatCount(history.previousClicks)} → {formatCount(history.clicks)}. {history.newCount} new{" "}
+        {history.newCount === 1 ? "keyword" : "keywords"}, {history.lostCount} gone, {history.improved.length} up and{" "}
+        {history.declined.length} down 3 or more places.
+      </p>
+      {history.improved.length > 0 && <p className="field-note">Up: {history.improved.map(move).join(", ")}.</p>}
+      {history.declined.length > 0 && <p className="field-note">Down: {history.declined.map(move).join(", ")}.</p>}
+      {history.newCount > 0 && <p className="field-note">New: {names(history.newQueries, history.newCount)}.</p>}
+      {history.lostCount > 0 && <p className="field-note">Gone: {names(history.lostQueries, history.lostCount)}.</p>}
+    </div>
+  );
+}
+
+export function BacklinkAuditPanel({ audit, history = null }) {
   const summary = audit.summary || {};
   const rows = audit.rows || [];
   const repairs = audit.repairOpportunities || [];
@@ -128,6 +169,7 @@ export function BacklinkAuditPanel({ audit }) {
             : "We load each linking page you imported and check the link is still there. We don’t find new backlinks for you."}
         </p>
       </div>
+      <BacklinkImportChange history={history} />
 
       <div className="backlink-metrics" aria-label="Backlink audit summary">
         <Metric label={fromBing ? "From Bing" : "Imported"} value={summary.imported || rows.length} />
@@ -274,7 +316,7 @@ export function LocalSeoAuditPanel({ audit }) {
   );
 }
 
-export function KeywordRankAuditPanel({ audit }) {
+export function KeywordRankAuditPanel({ audit, history = null }) {
   const summary = audit.summary || {};
   const checks = audit.checks || {};
   const repairs = audit.repairOpportunities || [];
@@ -295,6 +337,7 @@ export function KeywordRankAuditPanel({ audit }) {
             : "Uses the Search Console or rank-tracker rows you pasted, checked against each landing page. This is not live search volume or ongoing rank tracking."}
         </p>
       </div>
+      <KeywordImportChange history={history} />
 
       <div className="keyword-rank-metrics" aria-label="Keyword audit summary">
         <Metric label="Rows" value={summary.imported || 0} />

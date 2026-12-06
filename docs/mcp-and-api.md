@@ -64,6 +64,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `list_post_stacks`, `create_post_stack`, `record_post`, `check_posts` | Per-keyword posts for your own channels, with live and Google tracking ([post-stack.md](post-stack.md)) |
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
 | `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |
+| `get_keyword_trends` | Month-by-month search interest (0-100), volume and your average position for up to 5 tracked keywords, with year-on-year change and busiest month, from stored monthly volumes |
 | `serp_settings` | Group a tracked keyword or set the rank drop alert threshold |
 | `set_rank_devices` | Track Google positions on desktop, mobile or both (half the keywords on each when both) |
 | `keyword_research` | Related keywords for a seed, or what any domain ranks for with the gap to yours (pay per call, cached) |
@@ -183,6 +184,9 @@ The MCP tools `list_sites`, `get_site_settings` and `update_site_settings` do th
 tools. See [serp-insights.md](serp-insights.md). `POST /v1/audits/{audit_id}/rank-history`
 (`{"csv":"…"}`) imports past positions from another rank tracker's export; see
 [rank-tracking.md](rank-tracking.md#bring-your-history).
+
+`GET /v1/audits/{audit_id}/keyword-trends?keywords=a,b&years=2` returns long-run keyword trends.
+See [keyword-volumes.md](keyword-volumes.md#long-run-trends).
 
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
 `status` is `complete`, or subscribe to the `audit.completed` webhook. Every endpoint is in the
