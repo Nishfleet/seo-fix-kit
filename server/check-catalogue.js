@@ -46,6 +46,7 @@ const FILE_AREAS = {
   "security-audit.js": "security",
   "js-secrets.js": "security",
   "consent-audit.js": "privacy",
+  "personal-data.js": "security",
   "speed-rules.js": "speed",
   "resource-waterfall.js": "speed",
   "sitemap-rules.js": "indexing",

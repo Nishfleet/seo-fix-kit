@@ -211,8 +211,8 @@ export function publicPlans(env = {}, { now = new Date(), products = {}, tiers =
     cadence: teaser ? "No card needed" : "Free during the beta",
     earlyBird: null,
     summary: teaser
-      ? "Check a page with no account, or audit up to 1,000 pages with one. See your score and how many problems we found, by severity and area."
-      : "Check a page with no account, or audit up to 1,000 pages with one. See every problem with its evidence and fix.",
+      ? "Check a page with no account, or audit up to 1,000 pages of a site you’ve verified. See your score and how many problems we found, by severity and area."
+      : "Check a page with no account, or audit up to 1,000 pages of a site you’ve verified. See every problem with its evidence and fix.",
     short: teaser
       ? "Your score and how many problems we found, by severity and area. Up to 1,000 pages."
       : "Every problem with its evidence and fix. Up to 1,000 pages per audit.",

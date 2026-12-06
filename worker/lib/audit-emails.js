@@ -9,7 +9,9 @@ import {
   emailList,
   emailSubheading
 } from "../../shared/email-layout.js";
+import { cleanTimeZone } from "../../shared/client-locale.js";
 import { teaserSummary } from "../../shared/report-teaser.js";
+import { workspaceSettings } from "./workspace-settings.js";
 import { hasFullReportAccess } from "./plan-access.js";
 import { issuePatternKey } from "../../shared/fix-patterns.js";
 import { escapeHtml } from "../../shared/html.js";
@@ -154,7 +156,33 @@ async function overdueFixCount(env, ownerEmail, host, now = new Date()) {
   }
 }
 
-function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked, overdueCount = 0 }) {
+function formatNextCheck(value, { locale = "", timeZone = "" } = {}) {
+  const zone = cleanTimeZone(timeZone);
+  const tag = /^en(-|$)/.test(locale) ? locale : "en-US";
+  const date = new Date(value);
+  if (!zone) {
+    return date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+  }
+  const day = date.toLocaleDateString(tag, { weekday: "long", month: "long", day: "numeric", timeZone: zone });
+  const time = new Intl.DateTimeFormat(tag, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: zone,
+    timeZoneName: "short"
+  }).format(date);
+  return `${day}, ${time}`;
+}
+
+function buildAuditEmail({
+  report,
+  job,
+  autoSchedule,
+  appOrigin,
+  unsubscribeUrl,
+  locked,
+  overdueCount = 0,
+  regional = {}
+}) {
   const host = reportHost(report, job);
   const scheduled = Boolean(job.schedule_id);
   const delta = report.reportDelta?.status === "ready" ? report.reportDelta : null;
@@ -260,14 +288,7 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
         .join("")
     : "";
 
-  const nextCheck = autoSchedule?.next_run_at
-    ? new Date(autoSchedule.next_run_at).toLocaleDateString("en-US", {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-        timeZone: "UTC"
-      })
-    : "";
+  const nextCheck = autoSchedule?.next_run_at ? formatNextCheck(autoSchedule.next_run_at, regional) : "";
   const autoNote = nextCheck
     ? `Weekly checks are now on. We’ll check ${host} again on ${nextCheck} and email you what you fixed and what’s new.`
     : "";
@@ -339,7 +360,17 @@ async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrig
     const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
     const locked = !(await hasFullReportAccess(env, { ownerEmail: preferences.ownerEmail }, report.id || ""));
     const overdueCount = job.schedule_id ? await overdueFixCount(env, job.owner_email, reportHost(report, job)) : 0;
-    const message = buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked, overdueCount });
+    const regional = await workspaceSettings(env, preferences.ownerEmail);
+    const message = buildAuditEmail({
+      report,
+      job,
+      autoSchedule,
+      appOrigin,
+      unsubscribeUrl,
+      locked,
+      overdueCount,
+      regional
+    });
     await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
     return { sent: true, tag: message.tag };
   } catch (error) {

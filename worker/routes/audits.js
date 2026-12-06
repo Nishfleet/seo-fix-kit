@@ -54,6 +54,7 @@ import { timedBrowser } from "../lib/spend-budget.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { deployAuditFinished } from "../lib/deploy-hooks.js";
 import { autoEnableWeeklyCheck, insertAuditSchedule } from "../lib/audit-schedules.js";
+import { nextScheduledRun } from "../lib/workspace-settings.js";
 import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-delivery.js";
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
 import { bingBacklinksForAudit, bingOrganicForAudit, submitFixedPagesToBing } from "../lib/bing-webmaster.js";
@@ -1243,7 +1244,9 @@ async function processAuditJob(env, jobId, context = {}) {
       )
         .bind(
           saved.id,
-          isoDaysFromDate(completedAt, Number(schedule?.interval_days || 7)),
+          schedule
+            ? await nextScheduledRun(env, schedule, isoDaysFromDate(completedAt, Number(schedule.interval_days || 7)))
+            : isoDaysFromDate(completedAt, 7),
           completedAt,
           row.schedule_id
         )

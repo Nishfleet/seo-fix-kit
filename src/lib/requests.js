@@ -134,6 +134,34 @@ export const loadReportCollaboration = async (reportId) =>
   });
 export const saveReportCollaboration = async (reportId, body) =>
   send("PATCH", `/api/reports/${enc(reportId)}/collaboration`, body, "Your changes didn’t save. Try again.");
+export const bulkUpdateIssues = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/bulk`, body, "Those changes didn’t save. Try again.");
+export const loadTrackers = async () => apiFetch("/api/trackers", { fallbackError: "Trackers didn’t load." });
+export const pushIssuesToTracker = async (reportId, provider, issueIds) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/tracker-push`,
+    { provider, issueIds },
+    "Those problems weren’t sent. Try again."
+  );
+export const generateAiFixDrafts = async (reportId, pageUrls) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/ai-fixes/generate`,
+    { pageUrls },
+    "The AI writer didn’t answer. Try again."
+  );
+export const loadComments = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/comments`, { fallbackError: "Comments didn’t load. Try again." });
+export const addComment = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/comments`, body, "Your comment wasn’t posted. Try again.");
+export const deleteComment = async (reportId, commentId) =>
+  send(
+    "DELETE",
+    `/api/reports/${enc(reportId)}/comments/${enc(commentId)}`,
+    undefined,
+    "The comment wasn’t deleted. Try again."
+  );
 export const fetchTours = async () => apiFetch("/api/tours", { fallbackError: "Tours didn’t load." });
 export const markTourSeen = async (tour, outcome) =>
   send("POST", `/api/tours/${enc(tour)}/seen`, { outcome }, "That didn’t save.");
@@ -403,6 +431,14 @@ export const patchAdminFixRequest = async (token, id, body) =>
 
 export const fetchEmailPreferences = async () =>
   apiFetch("/api/account/email-preferences", { fallbackError: "Your email settings didn’t load." });
+export const fetchPushSettings = async () =>
+  apiFetch("/api/push", { fallbackError: "Your push settings didn’t load. Try again." });
+export const savePushSubscription = async (subscription) =>
+  send("POST", "/api/push/subscriptions", subscription, "Push didn’t turn on. Try again.");
+export const deletePushSubscription = async (endpoint) =>
+  send("POST", "/api/push/subscriptions/delete", { endpoint }, "Push didn’t turn off. Try again.");
+export const sendTestPush = async (endpoint) =>
+  send("POST", "/api/push/test", { endpoint }, "The test didn’t send. Try again.");
 export const fetchSavedViews = async () =>
   apiFetch("/api/saved-views", { fallbackError: "Saved views didn’t load. Try again." });
 export const createSavedView = async (view) =>

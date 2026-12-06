@@ -80,7 +80,7 @@ const FEATURES = [
 const FAQ = [
   {
     q: "Do I need an account?",
-    a: "Not to check one page. To audit a whole site, sign in with your email and verify you own the site. Then you can audit up to 1,000 pages at a time, keep every report, and use the repair queue."
+    a: "Not to check one page. To audit a whole site, sign in with your email and verify you own the site. Then you can audit up to 1,000 pages at a time, keep every report and track your score. Unlock a report to see every fix and use the repair queue."
   },
   {
     q: "What does the Fix Pack include?",

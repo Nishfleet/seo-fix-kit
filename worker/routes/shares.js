@@ -27,6 +27,7 @@ import {
   workerAppHost
 } from "../lib/text.js";
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
+import { reportClientLocale } from "../lib/workspace-settings.js";
 import { reportIdFromSuffixPath } from "./reports.js";
 import { dnsRecordCheck } from "./access.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
@@ -246,7 +247,8 @@ async function getPrivateReportPdf(request, env) {
   const branding = await reportBrandingForOwner(env, access.ownerEmail);
   const share = {
     id: "",
-    clientName: cleanText(url.searchParams.get("clientName") || safeHostname(report.url || row.url || ""), 120)
+    clientName: cleanText(url.searchParams.get("clientName") || safeHostname(report.url || row.url || ""), 120),
+    locale: await reportClientLocale(env, access.ownerEmail, row.id || reportId)
   };
   await recordProductEvent(env, access.ownerEmail, "white_label_pdf");
   return renderWorkerWhiteLabelPdf(env, {
@@ -277,6 +279,7 @@ async function getClientReportPdf(request, env) {
   if (!domainCheck.ok) return json({ error: domainCheck.error }, 404);
   if (!share) return json({ error: LINK_GONE }, 404);
   const branding = await reportBrandingForOwner(env, share.owner_email);
+  const shareView = await localizedShare(env, share);
   const reportRow = await liveShareReportRow(env, share);
   if (!reportRow) {
     return json({ error: "This report no longer exists. Ask the sender for a new link." }, 404);
@@ -285,14 +288,14 @@ async function getClientReportPdf(request, env) {
     return json({ error: SHARE_PLAN_LAPSED }, 403);
   }
   if (share.password_hash && !(await clientReportUnlocked(request, env, share))) {
-    return clientReportLockedResponse(request, branding, shareToCamel(share), 401);
+    return clientReportLockedResponse(request, branding, shareView, 401);
   }
   const report = parseJson(await reportJsonForRow(env, reportRow), {});
   await recordProductEvent(env, share.owner_email, "white_label_pdf");
   return renderWorkerWhiteLabelPdf(env, {
     report,
     branding,
-    share: shareToCamel(share),
+    share: shareView,
     origin: url.origin,
     ...(await reportInsights(env, share.owner_email, report)),
     cacheKey: `report-pdfs/shares/${share.id}.pdf`,
@@ -310,23 +313,24 @@ async function getClientReport(request, env) {
   if (!domainCheck.ok) return linkGone(request, id, domainCheck.error);
   if (!share) return linkGone(request, id);
   const branding = await reportBrandingForOwner(env, share.owner_email);
+  const shareView = await localizedShare(env, share);
   const reportRow = await liveShareReportRow(env, share);
   if (!reportRow) {
     return clientReportLockedResponse(
       request,
       branding,
-      shareToCamel(share),
+      shareView,
       404,
       "This report no longer exists. Ask the sender for a new link."
     );
   }
   if (!(await hasFullReportAccess(env, { ownerEmail: share.owner_email }, share.report_id))) {
-    return clientReportLockedResponse(request, branding, shareToCamel(share), 403, SHARE_PLAN_LAPSED);
+    return clientReportLockedResponse(request, branding, shareView, 403, SHARE_PLAN_LAPSED);
   }
   const report = parseJson(await reportJsonForRow(env, reportRow), {});
 
   if (share.password_hash && !(await clientReportUnlocked(request, env, share))) {
-    return clientReportLockedResponse(request, branding, shareToCamel(share), 401);
+    return clientReportLockedResponse(request, branding, shareView, 401);
   }
 
   await env.WAITLIST_DB.prepare(
@@ -336,17 +340,17 @@ async function getClientReport(request, env) {
     .run();
 
   const summaryRow = await env.WAITLIST_DB.prepare(
-    `SELECT result_json FROM report_client_summaries WHERE report_id = ? AND status = 'ready' ORDER BY updated_at DESC
-      LIMIT 1`
+    `SELECT result_json FROM report_client_summaries WHERE report_id = ? AND status = 'ready'
+      ORDER BY language = ? DESC, updated_at DESC LIMIT 1`
   )
-    .bind(share.report_id)
+    .bind(share.report_id, shareView.locale.language)
     .first();
   const clientSummary = parseJson(summaryRow?.result_json, null);
   return new Response(
     buildWhiteLabelReportHtml({
       report,
       branding,
-      share: shareToCamel(share),
+      share: shareView,
       origin: url.origin,
       clientSummary,
       ...(await reportInsights(env, share.owner_email, report))
@@ -370,11 +374,12 @@ async function unlockClientReport(request, env) {
   if (!domainCheck.ok) return linkGone(request, id, domainCheck.error);
   if (!share) return linkGone(request, id);
   const branding = await reportBrandingForOwner(env, share.owner_email);
+  const shareView = await localizedShare(env, share);
   const parsed = await passwordFromRequest(request);
-  if (parsed.error) return clientReportLockedResponse(request, branding, shareToCamel(share), 400, parsed.error.error);
+  if (parsed.error) return clientReportLockedResponse(request, branding, shareView, 400, parsed.error.error);
   const { password } = parsed.data;
   const quota = await clientReportUnlockQuotaStatus(request, env, share);
-  if (!quota.ok) return clientReportLockedResponse(request, branding, shareToCamel(share), 429, quota.error);
+  if (!quota.ok) return clientReportLockedResponse(request, branding, shareView, 429, quota.error);
   if (!share.password_hash || (await verifyReportSharePassword(password, share.password_hash))) {
     return new Response("", {
       status: 303,
@@ -391,7 +396,7 @@ async function unlockClientReport(request, env) {
     .bind(share.report_id, share.owner_email)
     .first();
   const report = parseJson(reportRow ? await reportJsonForRow(env, reportRow) : "", {});
-  return clientReportLockedResponse(request, branding, shareToCamel(share), 401, "Password did not match.", report);
+  return clientReportLockedResponse(request, branding, shareView, 401, "Password did not match.", report);
 }
 
 async function reportBrandingForOwner(env, ownerEmail) {
@@ -705,6 +710,11 @@ const shareToCamel = (row = {}) => ({
   createdAt: row.created_at || "",
   updatedAt: row.updated_at || "",
   lastViewedAt: row.last_viewed_at || ""
+});
+
+const localizedShare = async (env, row) => ({
+  ...shareToCamel(row),
+  locale: await reportClientLocale(env, row.owner_email, row.report_id)
 });
 
 async function activeReportShare(env, id) {

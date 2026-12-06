@@ -2,6 +2,7 @@ import { isPrivateHostname, resolvesToPrivateAddress } from "../../shared/url-sa
 import { hmacSha256Hex } from "./security.js";
 import { cleanText, parseJson } from "./text.js";
 import { chatMessage, chatWebhookKind } from "./slack.js";
+import { deliverPushAlerts } from "./web-push.js";
 
 const WEBHOOK_DELIVERY_TIMEOUT_MS = 5000;
 const WEBHOOK_DELIVERY_MAX_ATTEMPTS = 2;
@@ -29,7 +30,8 @@ function cleanWebhookEvents(events) {
     "traffic.dropped",
     "site.expiring",
     "crawlers.silent",
-    "connection.broken"
+    "connection.broken",
+    "comment.mentioned"
   ]);
   const cleaned = (Array.isArray(events) ? events : []).filter((event) => allowed.has(String(event)));
   return cleaned.length ? [...new Set(cleaned)] : ["audit.completed", "audit.failed"];
@@ -61,6 +63,7 @@ async function apiWebhookSignature(env, webhookId, timestamp, body) {
 }
 
 async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options = {}) {
+  await deliverPushAlerts(env, ownerEmail, eventType, data);
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM api_webhooks WHERE owner_email = ? AND status = 'active' AND revoked_at IS NULL ORDER BY created_at
       ASC LIMIT 20`
@@ -70,7 +73,7 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
   const webhooks = rows.results.filter(
     (row) =>
       parseJson(row.events_json, []).includes(eventType) ||
-      (["traffic.dropped", "crawlers.silent", "connection.broken"].includes(eventType) &&
+      (["traffic.dropped", "crawlers.silent", "connection.broken", "comment.mentioned"].includes(eventType) &&
         Boolean(chatWebhookKind(row.url)))
   );
   for (const webhook of webhooks) {

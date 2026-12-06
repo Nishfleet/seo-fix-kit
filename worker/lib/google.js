@@ -834,7 +834,7 @@ export async function saveSiteLink(env, ownerEmail, link) {
     .run();
 }
 
-async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
+export async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
   const saved = await env.WAITLIST_DB.prepare(
     `SELECT * FROM google_site_links WHERE owner_email = ? AND target_host = ? LIMIT 1`
   )

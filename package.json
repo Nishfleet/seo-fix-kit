@@ -23,6 +23,7 @@
     "check": "npm test && npm run build && npm run test:budget",
     "cf:dry-run": "cf deploy --dry-run",
     "submit:indexnow": "node server/submit-index-now.js",
+    "push:keys": "node server/generate-vapid-keys.js",
     "sdk": "node server/generate-sdk.js && prettier --write integrations/sdk-js",
     "sitemap:refresh": "node --import ./test/cloudflare-workers-hooks.mjs server/refresh-sitemap-lastmods.js",
     "tour:capture": "node e2e/capture-tour.mjs",

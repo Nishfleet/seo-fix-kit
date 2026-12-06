@@ -1,3 +1,4 @@
+import { DashboardError, dashboardToken, wordpressDashboardData } from "../lib/wordpress-dashboard.js";
 import { buildSiteSchema, suggestRedirect } from "../../shared/fix-apply/site-tools.js";
 import {
   wordpressNotFound,
@@ -18,7 +19,18 @@ const RedirectBody = body({
     .max(200)
 });
 const SchemaBody = body({ connectionId: text(64), jsonLd: z.string().max(20000) });
-const SettingsBody = body({ connectionId: text(64), autoRedirects: z.boolean() });
+const DASHBOARD_ORIGIN = "https://seofixkit.com";
+
+const SettingsBody = body({
+  connectionId: text(64),
+  autoRedirects: z.boolean().optional(),
+  dashboard: z.boolean().optional(),
+  ga4Id: z
+    .string()
+    .max(20)
+    .regex(/^([Gg]-[A-Za-z0-9]{4,15})?$/, "A GA4 measurement ID looks like G-ABC123XYZ.")
+    .optional()
+});
 
 async function wordpressContext(request, env, params, connectionId) {
   const context = await unlockedReportContext(request, env, params.id);
@@ -60,7 +72,10 @@ export async function getWordPressSite(request, env, params) {
       redirects,
       siteSchema,
       siteSchemaDraft: buildSiteSchema(context.report),
-      autoRedirects: typeof settings?.autoRedirects === "boolean" ? settings.autoRedirects : null
+      autoRedirects: typeof settings?.autoRedirects === "boolean" ? settings.autoRedirects : null,
+      dashboard: typeof settings?.dashboard === "boolean" ? settings.dashboard : null,
+      ga4Id: typeof settings?.ga4Id === "string" ? settings.ga4Id : null,
+      ga4Elsewhere: Boolean(settings?.ga4Elsewhere)
     });
   } catch (error) {
     return pluginError(error);
@@ -104,12 +119,41 @@ export async function saveWordPressSettings(request, env, params) {
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const context = await wordpressContext(request, env, params, parsed.data.connectionId);
   if (context.response) return context.response;
+  const update = {};
+  if (parsed.data.autoRedirects !== undefined) update.autoRedirects = parsed.data.autoRedirects;
+  if (parsed.data.ga4Id !== undefined) update.ga4Id = parsed.data.ga4Id.toUpperCase();
+  if (parsed.data.dashboard !== undefined) {
+    const token = parsed.data.dashboard ? await dashboardToken(env, context.connection.id) : "";
+    update.dashboardUrl = token ? `${DASHBOARD_ORIGIN}/api/wordpress/dashboard` : "";
+    update.dashboardToken = token;
+    update.dashboardConnection = token ? context.connection.id : "";
+  }
   try {
-    const settings = await wordpressSiteSettings(customerSiteRequest, context.connection, {
-      autoRedirects: parsed.data.autoRedirects
+    const settings = await wordpressSiteSettings(customerSiteRequest, context.connection, update);
+    return jsonNoStore({
+      ok: true,
+      autoRedirects: settings?.autoRedirects !== false,
+      dashboard: Boolean(settings?.dashboard),
+      ga4Id: String(settings?.ga4Id || ""),
+      ga4Elsewhere: Boolean(settings?.ga4Elsewhere)
     });
-    return jsonNoStore({ ok: true, autoRedirects: settings?.autoRedirects !== false });
   } catch (error) {
     return pluginError(error);
+  }
+}
+
+export async function getWordPressDashboard(request, env) {
+  const url = new URL(request.url);
+  const auth = request.headers.get("authorization") || "";
+  try {
+    const data = await wordpressDashboardData(env, {
+      connectionId: url.searchParams.get("connection") || "",
+      token: auth.startsWith("Bearer ") ? auth.slice(7).trim() : "",
+      appOrigin: DASHBOARD_ORIGIN
+    });
+    return jsonNoStore(data);
+  } catch (error) {
+    if (error instanceof DashboardError) return jsonNoStore({ error: error.message }, error.status);
+    return jsonNoStore({ error: "Google Search Console didn't answer. Try again later." }, 502);
   }
 }

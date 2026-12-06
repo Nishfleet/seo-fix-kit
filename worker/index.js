@@ -25,6 +25,9 @@ import * as proof from "./routes/proof.js";
 import * as wordpressSite from "./routes/wordpress-site.js";
 import * as auditWidget from "./routes/audit-widget.js";
 import * as agency from "./routes/agency.js";
+import * as bulk from "./routes/bulk.js";
+import * as push from "./routes/push.js";
+import * as comments from "./routes/comments.js";
 import * as tours from "./routes/tours.js";
 import * as savedViews from "./routes/saved-views.js";
 import * as onboarding from "./routes/agency-onboarding.js";
@@ -440,6 +443,8 @@ app.get("/api/account/summary", route(account.getAccountSummary));
 app.post("/api/account/delete", route(account.deleteOwnAccount));
 app.get("/api/account/export", route(account.exportOwnAccount));
 app.get("/api/account/audit-log", route(account.getAuditLog));
+app.get("/api/account/regional", route(account.getRegionalSettings));
+app.post("/api/account/regional", route(account.saveRegionalSettings));
 app.get("/api/reports", route(account.listReports));
 app.get("/api/developer", route(developerApi.getDeveloperApiSummary));
 app.post("/api/developer/tokens", route(developerApi.createDeveloperApiToken));
@@ -461,6 +466,10 @@ app.post("/api/report-domains", route(shares.createReportDomain));
 app.post("/api/report-domains/:id/verify", route(shares.verifyReportDomain));
 app.delete("/api/report-domains/:id", route(shares.revokeReportDomain));
 
+app.get("/api/push", route(push.getPushSettings));
+app.post("/api/push/subscriptions", route(push.savePushSubscription));
+app.post("/api/push/subscriptions/delete", route(push.deletePushSubscription));
+app.post("/api/push/test", route(push.testPush));
 app.get("/api/saved-views", route(savedViews.listSavedViews));
 app.post("/api/saved-views", route(savedViews.createSavedView));
 app.delete("/api/saved-views/:id", route(savedViews.deleteSavedView));
@@ -505,6 +514,9 @@ for (const path of [
   "/api/reports/:id/share",
   "/api/reports/:id/client.pdf",
   "/api/reports/:id/collaboration",
+  "/api/reports/:id/bulk",
+  "/api/reports/:id/comments",
+  "/api/reports/:id/comments/:commentId",
   "/api/reports/:id/ignored-issues",
   "/api/reports/:id/content-policy",
   "/api/reports/:id/log-analysis",
@@ -551,8 +563,12 @@ app.delete("/api/report-shares/:id", route(shares.revokeReportShare));
 app.get("/api/reports/:id/shares", route(shares.listReportShares));
 app.post("/api/reports/:id/share", route(shares.createReportShare));
 app.get("/api/reports/:id/client.pdf", route(shares.getPrivateReportPdf));
+app.get("/api/reports/:id/comments", route(comments.listComments));
+app.post("/api/reports/:id/comments", route(comments.addComment));
+app.delete("/api/reports/:id/comments/:commentId", route(comments.deleteComment));
 app.get("/api/reports/:id/collaboration", route(reports.getReportCollaboration));
 app.patch("/api/reports/:id/collaboration", route(reports.saveReportCollaboration));
+app.post("/api/reports/:id/bulk", route(bulk.bulkUpdate));
 app.get("/api/tours", route(tours.listTours));
 app.post("/api/tours/:tour/seen", route(tours.markTourSeen));
 app.post("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
@@ -804,6 +820,7 @@ app.get("/api/reports/:id/wordpress-site", paramRoute(wordpressSite.getWordPress
 app.post("/api/reports/:id/wordpress-site/redirects", paramRoute(wordpressSite.saveWordPressRedirects));
 app.post("/api/reports/:id/wordpress-site/schema", paramRoute(wordpressSite.saveWordPressSiteSchema));
 app.post("/api/reports/:id/wordpress-site/settings", paramRoute(wordpressSite.saveWordPressSettings));
+app.get("/api/wordpress/dashboard", (c) => wordpressSite.getWordPressDashboard(c.req.raw, c.env));
 app.get("/api/reports/:id/ai-fixes", paramRoute(aiFixes.getAiFixes));
 app.post("/api/reports/:id/ai-fixes/generate", paramRoute(aiFixes.generateAiFixes));
 app.post("/api/reports/:id/ai-fixes/review", paramRoute(aiFixes.reviewAiFixes));
@@ -921,6 +938,15 @@ for (const keyPath of indexNowKeyFilePaths()) {
     textResponse(indexNowKeyFileBody(), "text/plain; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
   );
 }
+app.get("/indexnow/:file", (c) => {
+  const match = /^([A-Za-z0-9-]{8,128})\.txt$/.exec(c.req.param("file"));
+  if (!match)
+    return new Response("Not found", {
+      status: 404,
+      headers: secureHeaders({ "content-type": "text/plain; charset=utf-8" })
+    });
+  return textResponse(match[1], "text/plain; charset=utf-8", { "x-robots-tag": "noindex, nofollow" });
+});
 app.get("/sitemap.xml", async (c) => {
   const origin = originOf(c);
   const localized = await localizedSitemapEntries(c.env, origin);

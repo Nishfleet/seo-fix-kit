@@ -170,3 +170,45 @@ other types from `pageTypeOf`) for titles, meta descriptions and image alt text,
   the site at most once every 6.5 days, applies the template ops (up to 100) through the saved connection and records a
   normal undoable application. Pages that already carry the template's value are left alone. It stops when the Fix
   Pack or plan has ended or the connection is gone, and the panel shows the last run's result.
+
+## IndexNow for customer sites
+
+Each site gets its own IndexNow key (`indexNowKeyFor`: an HMAC of the site host with `INDEX_NOW_SITE_SECRET`, else
+`FIX_APPLY_ENCRYPTION_KEY`, so nothing is stored). The `indexNowKey` site op (on `<origin>/robots.txt`) puts the key
+file at `<origin>/<key>.txt`:
+
+| Target | How |
+| --- | --- |
+| WordPress | plugin 1.8.0 serves it from the `indexNowKey` site setting |
+| Edge worker | served from the worker's fix map |
+| Shopify | a URL redirect from `/<key>.txt` to `https://seofixkit.com/indexnow/<key>.txt`, which echoes the key (needs the `read_online_store_navigation` and `write_online_store_navigation` scopes, so stores reconnect once) |
+
+- The CMS panel checks the live key file each time it loads (`indexNowStatus`: live, missing or mismatch). A missing
+  or mismatched file adds the op as a fix (issue id `suggest-indexnow`), and verify fetches the file and compares it.
+- After every applied change (by hand or by the weekly template run), `pingIndexNow` re-checks the key file and, only if
+  it matches, posts the changed page addresses to `api.indexnow.org`, which shares them with Bing, Yandex, Seznam and
+  Naver. The result is kept on the application (`result.indexNow`). No Bing connection is needed.
+
+## Content signals and Markdown links
+
+- The `contentSignal` site op (on `<origin>/robots.txt`) holds the owner's Content Signals choice, such as
+  `search=yes, ai-input=yes, ai-train=no` (only `search`, `ai-input` and `ai-train`, each `yes` or `no`). The CMS panel
+  suggests that value, unticked, when the live robots.txt has no `Content-Signal` line.
+- WordPress plugin 1.9.0 stores it in site settings, sends it as a `Content-Signal` header on pages and Markdown
+  responses, and adds the line to the `User-agent: *` group of robots.txt. The edge worker does the same from its fix
+  map. Verify reads the line back from robots.txt.
+- Both the plugin and the edge worker now send `Link: <page>; rel="alternate"; type="text/markdown"` on HTML pages, so
+  agents can find the Markdown version they already serve for `Accept: text/markdown`.
+
+## WordPress dashboard widget and Google Analytics tag (plugin 1.10.0)
+
+- "Show Google search clicks, top searches and top pages on the WordPress dashboard" in the WordPress tools panel sends
+  the plugin a site key (an HMAC of the connection id) and `https://seofixkit.com/api/wordpress/dashboard`. The
+  plugin only accepts a seofixkit.com address. Its dashboard widget calls that route with the key at most every 6 hours
+  and shows 28-day clicks, impressions, click rate and position against the 28 days before, plus the top 5 searches
+  and pages.
+- `GET /api/wordpress/dashboard` (`worker/lib/wordpress-dashboard.js`) checks the key, that the connection still
+  exists, a paid plan, and the owner's Google connection and Search Console property for the site, then runs four
+  Search Analytics queries. Turning the widget off removes the key from the plugin.
+- An optional GA4 measurement ID (`G-…`) makes the plugin print Google's tag in `wp_head`. It stays off when Site Kit,
+  MonsterInsights or ExactMetrics is active, and the panel says so.
