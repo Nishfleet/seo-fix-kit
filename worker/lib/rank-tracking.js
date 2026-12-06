@@ -2,6 +2,7 @@ import { keywordHistories, previousPosition } from "../../shared/rank-history.js
 import { KEYWORD_MARKETS, marketFor, pickVolumeKeywords } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { devicePlan, mobileMarket } from "../../shared/rank-devices.js";
+import { addRankKeywords, savedRankKeywords, trackedKeywordOrder } from "./rank-keywords.js";
 import { ENGINE_LABELS, cleanEngines, engineMarket } from "../../shared/rank-engines.js";
 import { keywordDifficulty, languageCode, parseOrganic, positionOf, rankSummary } from "../../shared/rank-tracking.js";
 import {
@@ -217,8 +218,15 @@ export async function rankTrackingForAudit(
 ) {
   if (!rankTrackingOn(env)) return null;
   const domain = registrableDomain(job?.target_url);
+  if (!domain) return null;
+  const owner = String(job?.owner_email || "");
+  if ((keywordRows || []).length)
+    await addRankKeywords(env, owner, domain, keywordRows, "audit", now).catch((error) =>
+      console.error("Pasted keywords could not be saved", error)
+    );
+  const saved = (await savedRankKeywords(env, owner, domain)).map((row) => row.keyword);
   const rows = [...(keywordRows || []), ...(searchConsoleRows || [])];
-  if (!domain || !rows.length) return null;
+  if (!rows.length && !saved.length) return null;
   try {
     const ownerEmail = String(job.owner_email || "");
     const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""), jobScope(job));
@@ -226,7 +234,8 @@ export async function rankTrackingForAudit(
     const mobileReady = serpProvider(env) === "dataforseo";
     const limits = await rankPlanFor(env, ownerEmail, plan, now);
     const devices = devicePlan(chosenDevices, limits.live, mobileReady);
-    const tracked = pickVolumeKeywords(rows, Math.max(limits.keywords, devices.keywords));
+    const cap = Math.max(limits.keywords, devices.keywords);
+    const tracked = trackedKeywordOrder(saved, pickVolumeKeywords(rows, cap), cap);
     const keywords = tracked.slice(0, devices.keywords);
     if (!keywords.length) return null;
     const mobileKeywords = new Set(keywords.slice(0, devices.mobile));
@@ -433,6 +442,7 @@ export async function rankTrackingForAudit(
       })),
       devices: devices.devices,
       device: devices.primary,
+      savedKeywords: saved.length,
       keywords: ranked,
       summary: rankSummary(ranked),
       mobileSummary: mobileRows.length ? rankSummary(mobileRows) : null,

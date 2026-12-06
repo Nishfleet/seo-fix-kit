@@ -129,6 +129,7 @@ import * as keywordTrends from "./routes/keyword-trends.js";
 import * as serpInsights from "./routes/serp-insights.js";
 import * as rankDepth from "./routes/rank-depth.js";
 import { apiRankDevices, reportRankDevices } from "./routes/rank-devices.js";
+import { apiRankKeywords, reportRankKeywords } from "./routes/rank-keywords.js";
 import * as research from "./routes/research.js";
 import { apiRankImport, postReportRankImport } from "./routes/rank-import.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
@@ -612,6 +613,7 @@ for (const path of [
   "/api/reports/:id/serp-insights",
   "/api/reports/:id/rank-depth",
   "/api/reports/:id/rank-devices",
+  "/api/reports/:id/rank-keywords",
   "/api/reports/:id/keyword-trends",
   "/api/reports/:id/research",
   "/api/reports/:id/keyword-research",
@@ -753,6 +755,8 @@ app.delete("/api/reports/:id/gbp-posts/:postId", route(gbpPosts.cancelReportGbpP
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
 app.get("/api/reports/:id/rank-devices", route(reportRankDevices));
 app.put("/api/reports/:id/rank-devices", route(reportRankDevices));
+app.get("/api/reports/:id/rank-keywords", route(reportRankKeywords));
+app.put("/api/reports/:id/rank-keywords", route(reportRankKeywords));
 app.get("/api/reports/:id/keyword-trends", route(keywordTrends.getReportKeywordTrends));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
 app.get("/api/reports/:id/rank-depth", route(rankDepth.getReportRankDepth));
@@ -894,6 +898,8 @@ app.post("/v1/audits/:id/post-stacks/:stack_id/index", route(apiPostStacks));
 app.get("/v1/audits/:id/serp-insights", route(serpInsights.apiGetSerpInsights));
 app.get("/v1/audits/:id/rank-devices", route(apiRankDevices));
 app.put("/v1/audits/:id/rank-devices", route(apiRankDevices));
+app.get("/v1/audits/:id/rank-keywords", route(apiRankKeywords));
+app.put("/v1/audits/:id/rank-keywords", route(apiRankKeywords));
 app.get("/v1/audits/:id/keyword-trends", route(keywordTrends.apiGetKeywordTrends));
 app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
 app.get("/v1/audits/:id/rank-depth", route(rankDepth.apiGetRankDepth));
