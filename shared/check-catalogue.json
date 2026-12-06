@@ -3003,6 +3003,13 @@
     "issue": "product-markup"
   },
   {
+    "title": "Adult products aren't labelled in markup",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "structured-data"
+  },
+  {
     "title": "Ecommerce product pages are missing Product schema",
     "severity": "warning",
     "area": "stores",
