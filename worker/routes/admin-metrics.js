@@ -4,12 +4,13 @@ import { jsonNoStore } from "../lib/http.js";
 import {
   cohortTable,
   featureAdoption,
+  firstTouchChannels,
   lastMonths,
+  lifetimeRevenueByChannel,
   monthStartMs,
   mrrMovements,
   rate,
   saveOutcomes,
-  subscriptionRevenueMinor,
   weekStarts
 } from "../../shared/revenue-metrics.js";
 
@@ -112,44 +113,39 @@ async function cohortInputs(env, now) {
 }
 
 async function ltvByChannel(env, timeline, now) {
-  const [leads, fixPacks] = await Promise.all([
-    rows(env.WAITLIST_DB.prepare(`SELECT lower(email) AS owner, utm_source, referrer FROM waitlist_leads`)),
+  const [leads, fixPacks, payments] = await Promise.all([
+    rows(env.WAITLIST_DB.prepare(`SELECT lower(email) AS owner, utm_source, referrer, created_at FROM waitlist_leads`)),
     rows(
       env.WAITLIST_DB.prepare(
         `SELECT lower(owner_email) AS owner, SUM(payment_amount) AS minor FROM fix_requests
           WHERE is_test = 0 AND payment_amount > 0 AND refunded_at IS NULL AND upper(COALESCE(payment_currency, 'USD')) = 'USD'
           GROUP BY lower(owner_email)`
       )
+    ),
+    rows(
+      env.WAITLIST_DB.prepare(
+        `SELECT owner, SUM(minor) AS minor FROM (
+           SELECT lower(json_extract(payload_json, '$.data.customer.email')) AS owner,
+                  MAX(COALESCE(json_extract(payload_json, '$.data.total_amount'), 0) - COALESCE(json_extract(payload_json, '$.data.tax'), 0)) AS minor
+             FROM dodo_webhook_events
+            WHERE event_type = 'payment.succeeded' AND payment_id != '' AND json_valid(payload_json)
+              AND COALESCE(json_extract(payload_json, '$.data.subscription_id'), '') != ''
+              AND upper(COALESCE(json_extract(payload_json, '$.data.currency'), '')) = 'USD'
+              AND payment_id NOT IN (
+                SELECT payment_id FROM dodo_webhook_events WHERE event_type = 'refund.succeeded' AND payment_id != '')
+            GROUP BY payment_id)
+          WHERE owner IS NOT NULL AND owner != ''
+          GROUP BY owner`
+      )
     )
   ]);
-  const channelOf = new Map(leads.map((row) => [row.owner, channelFor(row)]));
-  const revenue = new Map(fixPacks.map((row) => [row.owner, { fixPack: Number(row.minor || 0), subscription: 0 }]));
-  for (const [owner, entry] of timeline) {
-    const value = revenue.get(owner) || { fixPack: 0, subscription: 0 };
-    value.subscription = subscriptionRevenueMinor(entry, now);
-    revenue.set(owner, value);
-  }
-  const table = new Map();
-  const bucket = (channel) => {
-    if (!table.has(channel))
-      table.set(channel, { channel, signIns: 0, payers: 0, fixPackMinor: 0, subscriptionMinor: 0 });
-    return table.get(channel);
-  };
-  for (const channel of channelOf.values()) bucket(channel).signIns += 1;
-  for (const [owner, value] of revenue) {
-    if (value.fixPack + value.subscription <= 0) continue;
-    const entry = bucket(channelOf.get(owner) || "unknown");
-    entry.payers += 1;
-    entry.fixPackMinor += value.fixPack;
-    entry.subscriptionMinor += value.subscription;
-  }
-  return [...table.values()]
-    .map((entry) => {
-      const revenueMinor = entry.fixPackMinor + entry.subscriptionMinor;
-      return { ...entry, revenueMinor, ltvMinor: entry.payers ? Math.round(revenueMinor / entry.payers) : 0 };
-    })
-    .sort((a, b) => b.revenueMinor - a.revenueMinor || b.signIns - a.signIns || a.channel.localeCompare(b.channel))
-    .slice(0, MAX_CHANNELS);
+  return lifetimeRevenueByChannel({
+    channels: firstTouchChannels(leads, channelFor),
+    fixPacks,
+    payments,
+    timeline,
+    now
+  }).slice(0, MAX_CHANNELS);
 }
 
 export async function revenueDigest(env, now = Date.now()) {
@@ -158,7 +154,8 @@ export async function revenueDigest(env, now = Date.now()) {
   return {
     month: movements.months[movements.months.length - 1],
     lastMonth: movements.months[0],
-    rates: await refundDisputeRates(env, now)
+    rates: await refundDisputeRates(env, now),
+    channels: (await ltvByChannel(env, timeline, now)).filter((row) => row.payers > 0).slice(0, 3)
   };
 }
 

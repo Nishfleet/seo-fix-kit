@@ -406,6 +406,13 @@
     "issue": ""
   },
   {
+    "title": "Focused control hidden behind a sticky bar (WCAG 2.4.11)",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Form field without a label (WCAG 1.3.1 and 4.1.2)",
     "severity": "warning",
     "area": "accessibility",
@@ -414,6 +421,13 @@
   },
   {
     "title": "Link with no text or label (WCAG 2.4.4)",
+    "severity": "warning",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Sign-in field that blocks paste (WCAG 3.3.8)",
     "severity": "warning",
     "area": "accessibility",
     "source": "site-audit-rules.js",
@@ -613,6 +627,13 @@
     "severity": "notice",
     "area": "accessibility",
     "source": "axe-core",
+    "issue": ""
+  },
+  {
+    "title": "Drag-only list with no buttons to move items (WCAG 2.5.7)",
+    "severity": "notice",
+    "area": "accessibility",
+    "source": "site-audit-rules.js",
     "issue": ""
   },
   {
@@ -917,6 +938,13 @@
     "issue": "ai-answer-readiness"
   },
   {
+    "title": "Your Web Bot Auth key directory can't be used to verify your bot",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-readiness.js",
+    "issue": ""
+  },
+  {
     "title": "Forms send data over plain HTTP",
     "severity": "critical",
     "area": "content",
@@ -980,6 +1008,27 @@
     "issue": ""
   },
   {
+    "title": "Ad pixels run on health treatment, condition or product pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": "tracking-tags"
+  },
+  {
+    "title": "Ads crowd the main content",
+    "severity": "warning",
+    "area": "content",
+    "source": "presence-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Age-gated pages show search engines only the gate",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Duplicate IDs break labels for assistive tech",
     "severity": "warning",
     "area": "content",
@@ -987,10 +1036,45 @@
     "issue": "accessibility"
   },
   {
+    "title": "Embedded YouTube video can’t play here",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
+    "title": "Embedded YouTube video is gone",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
+    "title": "Embedded YouTube video is private",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
     "title": "Embedded YouTube videos no longer play",
     "severity": "warning",
     "area": "content",
     "source": "media-app-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "GA4 misses search visits because its tag is missing on some pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "consent-gap.js",
+    "issue": ""
+  },
+  {
+    "title": "GA4 sees far fewer search visits than Google sends, most likely from refused consent",
+    "severity": "warning",
+    "area": "content",
+    "source": "consent-gap.js",
     "issue": ""
   },
   {
@@ -1064,6 +1148,20 @@
     "issue": ""
   },
   {
+    "title": "Prices may leave out mandatory fees",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Right-to-left pages don\\",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Several pages share the same H1",
     "severity": "warning",
     "area": "content",
@@ -1113,10 +1211,24 @@
     "issue": ""
   },
   {
+    "title": "Your CDN may be serving old copies of updated pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "cache-scroll-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Your store locator hides your stores from search engines",
     "severity": "warning",
     "area": "content",
     "source": "multi-location.js",
+    "issue": ""
+  },
+  {
+    "title": "Adult pages don't carry the adult rating tag",
+    "severity": "notice",
+    "area": "content",
+    "source": "compliance-rules.js",
     "issue": ""
   },
   {
@@ -1134,6 +1246,13 @@
     "issue": ""
   },
   {
+    "title": "Category pages aren't ready for Google's carousels in Europe",
+    "severity": "notice",
+    "area": "content",
+    "source": "carousel-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Character encoding missing",
     "severity": "notice",
     "area": "content",
@@ -1145,6 +1264,13 @@
     "severity": "notice",
     "area": "content",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "GA4 sees far fewer search visits than Google sends",
+    "severity": "notice",
+    "area": "content",
+    "source": "consent-gap.js",
     "issue": ""
   },
   {
@@ -1183,6 +1309,13 @@
     "issue": ""
   },
   {
+    "title": "Lawyer and adviser profiles don't mark up their credentials",
+    "severity": "notice",
+    "area": "content",
+    "source": "presence-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Meta keywords tag is still in use",
     "severity": "notice",
     "area": "content",
@@ -1190,10 +1323,24 @@
     "issue": "site-hygiene"
   },
   {
+    "title": "No … verification tag found",
+    "severity": "notice",
+    "area": "content",
+    "source": "presence-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Old docs versions compete with the latest",
     "severity": "notice",
     "area": "content",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Pages aren't ready for Pinterest Rich Pins",
+    "severity": "notice",
+    "area": "content",
+    "source": "presence-rules.js",
     "issue": ""
   },
   {
@@ -1239,6 +1386,13 @@
     "issue": "page-weight"
   },
   {
+    "title": "Some YouTube embeds couldn’t be checked",
+    "severity": "notice",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
     "title": "The AI chat widget may not say it's AI",
     "severity": "notice",
     "area": "content",
@@ -1246,10 +1400,10 @@
     "issue": ""
   },
   {
-    "title": "The cookie banner covers a large part of the screen",
+    "title": "The footer copyright year is out of date",
     "severity": "notice",
     "area": "content",
-    "source": "site-signal-rules.js",
+    "source": "region-rules.js",
     "issue": ""
   },
   {
@@ -1257,6 +1411,27 @@
     "severity": "notice",
     "area": "content",
     "source": "platform-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "The reviews shown look more positive than the overall rating",
+    "severity": "notice",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Too few daily users for GA4 to model visitors who refuse consent",
+    "severity": "notice",
+    "area": "content",
+    "source": "consent-gap.js",
+    "issue": ""
+  },
+  {
+    "title": "Website not claimed on Pinterest",
+    "severity": "notice",
+    "area": "content",
+    "source": "pinterest.js",
     "issue": ""
   },
   {
@@ -1299,6 +1474,13 @@
     "severity": "notice",
     "area": "images",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "An age gate redirects every page to one address",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "compliance-rules.js",
     "issue": ""
   },
   {
@@ -1463,6 +1645,13 @@
     "issue": ""
   },
   {
+    "title": "Links go to old pages that redirect to the homepage",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
     "title": "Long redirect chain before rendering",
     "severity": "warning",
     "area": "indexing",
@@ -1489,6 +1678,13 @@
     "area": "indexing",
     "source": "crawl-intelligence.js",
     "issue": "near-duplicate-content"
+  },
+  {
+    "title": "No accessibility statement",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "coverage-rules.js",
+    "issue": "accessibility"
   },
   {
     "title": "Organization sameAs entries are not full URLs",
@@ -1582,7 +1778,21 @@
     "issue": "robots-txt"
   },
   {
+    "title": "Shopify's auto-made tag and vendor pages are indexable",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "cache-scroll-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Sitemap hreflang annotations are incomplete",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "hreflang"
+  },
+  {
+    "title": "Sitemap hreflang disagrees with the page's hreflang tags",
     "severity": "warning",
     "area": "indexing",
     "source": "sitemap-rules.js",
@@ -1736,13 +1946,6 @@
     "issue": "internal-links"
   },
   {
-    "title": "No accessibility statement",
-    "severity": "notice",
-    "area": "indexing",
-    "source": "coverage-rules.js",
-    "issue": "accessibility"
-  },
-  {
     "title": "No analytics tag found",
     "severity": "notice",
     "area": "indexing",
@@ -1804,6 +2007,13 @@
     "area": "indexing",
     "source": "audit-engine.js",
     "issue": "robots-txt"
+  },
+  {
+    "title": "Signed AI agents visit your site",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": ""
   },
   {
     "title": "Sitemap inventory exceeds rendered proof depth",
@@ -1953,6 +2163,13 @@
     "issue": "structured-data"
   },
   {
+    "title": "Menu markup has no dishes or unnamed dishes",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
     "title": "Paywall has no paywall markup",
     "severity": "warning",
     "area": "industry",
@@ -1986,6 +2203,13 @@
     "area": "industry",
     "source": "vertical-rules.js",
     "issue": ""
+  },
+  {
+    "title": "Restaurant markup doesn't point to your menu",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
   },
   {
     "title": "Updated date changed but the content didn't",
@@ -2058,6 +2282,13 @@
     "issue": ""
   },
   {
+    "title": "Menu items have no prices",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
     "title": "No Google News sitemap",
     "severity": "notice",
     "area": "industry",
@@ -2100,6 +2331,13 @@
     "issue": "structured-data"
   },
   {
+    "title": "Restaurant markup is thin",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
     "title": "Several events share one page",
     "severity": "notice",
     "area": "industry",
@@ -2115,6 +2353,13 @@
   },
   {
     "title": "Video isn't the main content of the page",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Your menu is only a PDF",
     "severity": "notice",
     "area": "industry",
     "source": "vertical-rules.js",
@@ -2252,6 +2497,13 @@
     "area": "links",
     "source": "technical-rules.js",
     "issue": "broken-links"
+  },
+  {
+    "title": "Links still point to Google Podcasts, which shut down",
+    "severity": "notice",
+    "area": "links",
+    "source": "presence-rules.js",
+    "issue": ""
   },
   {
     "title": "Menu links to pages kept out of search",
@@ -2471,6 +2723,97 @@
     "issue": "structured-data"
   },
   {
+    "title": "Trackers still run after the visitor clicks Reject all",
+    "severity": "critical",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Ad trackers ignore Global Privacy Control",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Consent tool did not answer TCF requests",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Consent tool uses an outdated TCF version",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Cookie banner has no Reject all button on its first screen",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Publisher ads run without a certified consent tool",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Reject button is less prominent than Accept on the cookie banner",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Trackers load before the visitor answers the cookie banner",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Chat widget loads before the visitor answers the cookie banner",
+    "severity": "notice",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "No confirmation shown when Global Privacy Control is honored",
+    "severity": "notice",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "No Do Not Sell or Share link for US visitors",
+    "severity": "notice",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "The cookie banner covers a large part of the screen",
+    "severity": "notice",
+    "area": "privacy",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Trackers run and no cookie banner was shown",
+    "severity": "notice",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
     "title": "A section looks like third-party content hosted for your rankings",
     "severity": "critical",
     "area": "quality",
@@ -2514,6 +2857,13 @@
   },
   {
     "title": "Articles aren't ready for Google Discover",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Author profiles may not be real people",
     "severity": "notice",
     "area": "quality",
     "source": "quality-audit.js",
@@ -2681,11 +3031,25 @@
     "issue": ""
   },
   {
+    "title": "National ID or tax numbers are published on the site",
+    "severity": "critical",
+    "area": "security",
+    "source": "personal-data.js",
+    "issue": ""
+  },
+  {
     "title": "Private files are publicly downloadable",
     "severity": "critical",
     "area": "security",
     "source": "security-audit.js",
     "issue": "security-headers"
+  },
+  {
+    "title": "Secret keys are exposed in the site's public JavaScript",
+    "severity": "critical",
+    "area": "security",
+    "source": "js-secrets.js",
+    "issue": ""
   },
   {
     "title": "Different HTML for phones without a Vary: User-Agent header",
@@ -2700,6 +3064,13 @@
     "area": "security",
     "source": "security-audit.js",
     "issue": "security-headers"
+  },
+  {
+    "title": "JavaScript source maps are publicly downloadable",
+    "severity": "warning",
+    "area": "security",
+    "source": "js-secrets.js",
+    "issue": ""
   },
   {
     "title": "Non-HTTPS resources",
@@ -2720,6 +3091,13 @@
     "severity": "warning",
     "area": "security",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Public spreadsheets contain personal data",
+    "severity": "warning",
+    "area": "security",
+    "source": "personal-data.js",
     "issue": ""
   },
   {
@@ -2765,6 +3143,20 @@
     "issue": "security-headers"
   },
   {
+    "title": "Pages list many email addresses or phone numbers",
+    "severity": "notice",
+    "area": "security",
+    "source": "personal-data.js",
+    "issue": ""
+  },
+  {
+    "title": "Public PDFs list many email addresses or phone numbers",
+    "severity": "notice",
+    "area": "security",
+    "source": "personal-data.js",
+    "issue": ""
+  },
+  {
     "title": "security.txt has expired",
     "severity": "notice",
     "area": "security",
@@ -2800,6 +3192,13 @@
     "issue": "page-weight"
   },
   {
+    "title": "Infinite scroll or “load more” hides items from search",
+    "severity": "warning",
+    "area": "speed",
+    "source": "cache-scroll-rules.js",
+    "issue": ""
+  },
+  {
     "title": "JavaScript errors on page load",
     "severity": "warning",
     "area": "speed",
@@ -2811,6 +3210,13 @@
     "severity": "warning",
     "area": "speed",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Pages for China load Google services that are blocked there",
+    "severity": "warning",
+    "area": "speed",
+    "source": "region-rules.js",
     "issue": ""
   },
   {
@@ -2931,6 +3337,13 @@
     "area": "stores",
     "source": "store-markup.js",
     "issue": "product-markup"
+  },
+  {
+    "title": "Adult products aren't labelled in markup",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "structured-data"
   },
   {
     "title": "Ecommerce product pages are missing Product schema",
@@ -3078,6 +3491,13 @@
     "area": "stores",
     "source": "platform-seo-audit.js",
     "issue": "parameter-urls"
+  },
+  {
+    "title": "WordPress crawl waste: attachment pages, feeds or reply links",
+    "severity": "notice",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": ""
   },
   {
     "title": "WordPress SEO plugin configuration was not proven",

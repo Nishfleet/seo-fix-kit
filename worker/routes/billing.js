@@ -1,4 +1,14 @@
 import { checkoutDiscountCodes, referralCodeFor, referralsOn, REFERRAL_PERCENT } from "../lib/referrals.js";
+import {
+  addonPurchaseByPayment,
+  addonRestoreEvent,
+  addonRevokeEvent,
+  processAddonPayment,
+  restoreAddonPurchase,
+  revokeAddonPurchase
+} from "../lib/addons.js";
+import { nonprofitCheckoutCodes } from "../lib/discount-requests.js";
+import { addonForProductIds, discountCodesOn } from "../../shared/pricing-flags.js";
 import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
 import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
 import {
@@ -1088,7 +1098,7 @@ async function createDodoPlanCheckout(request, env, access, plan, interval = "mo
       product_cart: [{ product_id: product.productId, quantity: 1 }],
       return_url: returnUrl.toString(),
       adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
-      feature_flags: { allow_discount_code: false },
+      feature_flags: { allow_discount_code: discountCodesOn(env) },
       customer: { email: access.ownerEmail },
       metadata: { product_key: plan.productKey, offer_key: plan.offerKey, owner_email: access.ownerEmail }
     },
@@ -1145,8 +1155,10 @@ const SHOPIFY_PLANS = {
   [OFFER_KEYS.AGENCY_WORKSPACE]: SUBSCRIPTION_PLANS[AGENCY_OFFER.productKey]
 };
 
-const shopifyBilling = (chargeId) => ({
-  source: "shopify_billing",
+const SHOPIFY_TEST_PLAN_DAYS = 7;
+
+const shopifyBilling = (chargeId, test = false) => ({
+  source: test ? "shopify_billing_test" : "shopify_billing",
   provider: SHOPIFY_BILLING_PROVIDER,
   productId: chargeId
 });
@@ -1245,12 +1257,12 @@ async function finishShopifyCharge(request, env) {
     {
       subscriptionId: charge.id,
       currentPeriodStart: charge.currentPeriodStart,
-      currentPeriodEnd: charge.currentPeriodEnd
+      currentPeriodEnd: charge.test ? isoDaysFromNow(SHOPIFY_TEST_PLAN_DAYS) : charge.currentPeriodEnd
     },
     ownerEmail,
     now,
     plan,
-    shopifyBilling(charge.id)
+    shopifyBilling(charge.id, Boolean(charge.test))
   );
   await logOfferEntitlementEvent(env, {
     offerKey: plan.offerKey,
@@ -2348,7 +2360,7 @@ async function createDodoCheckout(
       product_cart: [{ product_id: productId, quantity: 1 }],
       return_url: returnUrl.toString(),
       adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
-      feature_flags: { allow_discount_code: false },
+      feature_flags: { allow_discount_code: discountCodesOn(env) },
       customer: { email },
       metadata
     },
@@ -2436,12 +2448,17 @@ function createDodoRepairSprintCheckout(request, env, reportRow, fixRequest, acc
   });
 }
 
+async function monitoringDiscountCodes(env, ownerEmail, productId) {
+  const nonprofit = await nonprofitCheckoutCodes(env, ownerEmail);
+  return nonprofit.length ? nonprofit : checkoutDiscountCodes(env, ownerEmail, productId);
+}
+
 async function createDodoMonitoringCheckout(request, env, access, context, interval = "month") {
   const { productId, tier } = planProductFor(request, env, MONITORING_PLAN, interval);
   return createDodoCheckout(request, env, {
     productId,
     tier,
-    discountCodes: await checkoutDiscountCodes(env, access.ownerEmail, productId),
+    discountCodes: await monitoringDiscountCodes(env, access.ownerEmail, productId),
     returnPath: "/beta/billing",
     returnParams: { checkout: "monitoring-return", host: context.targetHost || "" },
     email: access.ownerEmail,
@@ -2703,6 +2720,33 @@ async function reserveDodoWebhookEvent(env, { webhookId, eventType, payment, pay
   throw new Error("Webhook receipt could not be reserved.");
 }
 
+async function processAddonWebhook(env, eventType, payment, webhookId) {
+  if (isRefundOrDisputeEvent(eventType)) {
+    const purchase = await addonPurchaseByPayment(env, payment.paymentId);
+    if (!purchase) return null;
+    const revoked = addonRevokeEvent(eventType)
+      ? await revokeAddonPurchase(env, payment.paymentId, new Date(), eventType)
+      : false;
+    const restored = addonRestoreEvent(eventType) ? await restoreAddonPurchase(env, payment.paymentId) : false;
+    return {
+      ok: true,
+      status: "processed",
+      addonKey: purchase.addon_key,
+      reason: revoked ? "addon_revoked" : restored ? "addon_restored" : `addon_${eventType}`
+    };
+  }
+  const addon = addonForProductIds(env, payment.productIds);
+  if (!addon) return null;
+  return processAddonPayment(env, {
+    eventType,
+    payment,
+    addon,
+    webhookId,
+    successEvent: DODO_PAYMENT_SUCCESS_EVENTS.has(eventType),
+    paidStatus: !payment.status || PAID_STATUSES.has(payment.status)
+  });
+}
+
 async function processDodoPaymentWebhook(env, eventType, payment, webhookId = "") {
   const moneyBackEvent = isRefundOrDisputeEvent(eventType);
   if (!payment.paymentId && !payment.checkoutSessionId && !payment.metadataFixRequestId) {
@@ -2714,6 +2758,9 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
       errorText: moneyBackEvent ? "unmatched_refund_or_dispute: missing_payment_identity" : ""
     };
   }
+
+  const addonResult = await processAddonWebhook(env, eventType, payment, webhookId);
+  if (addonResult) return addonResult;
 
   const fixRequest = await findFixRequestForPayment(env, payment);
   if (!fixRequest?.id) {
@@ -2967,7 +3014,7 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
     )
       .bind(
         payment.refundId || "",
-        payment.amount || null,
+        refundedSoFar(fixRequest, payment) || null,
         payment.currency || "",
         payment.refundReason || "",
         now,
@@ -3085,14 +3132,22 @@ function expectedAmountIssue(fixRequest = {}, payment = {}) {
   return "";
 }
 
+function refundedSoFar(fixRequest = {}, payment = {}) {
+  const repeat = payment.refundId && fixRequest.refund_id === payment.refundId;
+  return (repeat ? 0 : Number(fixRequest.refund_amount || 0)) + Number(payment.amount || 0);
+}
+
 function isPartialRefund(fixRequest = {}, payment = {}) {
-  if (payment.isPartialRefund) return true;
   const paid = Number(fixRequest.payment_amount || 0);
-  const refunded = Number(payment.amount || 0);
-  if (!paid || !refunded || refunded >= paid) return false;
   const paidCurrency = normalizeCurrencyCode(fixRequest.payment_currency || "");
   const refundCurrency = normalizeCurrencyCode(payment.currency || "");
-  return !paidCurrency || !refundCurrency || paidCurrency === refundCurrency;
+  const sameCurrency = !paidCurrency || !refundCurrency || paidCurrency === refundCurrency;
+  const total = refundedSoFar(fixRequest, payment);
+  if (paid && sameCurrency && total >= paid) return false;
+  if (payment.isPartialRefund) return true;
+  const refunded = Number(payment.amount || 0);
+  if (!paid || !refunded || refunded >= paid) return false;
+  return sameCurrency;
 }
 
 async function recordFixRequestPayment(env, { fixRequestId, payment, role, webhookId, now }) {
@@ -4079,6 +4134,7 @@ function fixRequestNotificationRecipients(env, fixRequest) {
   const ownerEmail = normalizeEmail(fixRequest.owner_email);
   const recipients = [];
   if (ownerEmail && !isDeletedAccountEmail(ownerEmail)) recipients.push({ type: "owner", email: ownerEmail });
+  if (Number(fixRequest.is_test || 0) === 1) return recipients;
   recipients.push({ type: "admin", email: adminNotificationEmail(env) });
   return recipients;
 }
@@ -4215,6 +4271,7 @@ async function reportForNotification(env, reportId) {
 }
 
 export {
+  isPartialRefund,
   AGENCY_OFFER,
   openBillingPortal,
   CHECKOUT_URL_TTL_HOURS,
@@ -4226,6 +4283,8 @@ export {
   REBUY_BLOCKED_FIX_REQUEST_STATUSES,
   billingPaymentResponse,
   billingPricingState,
+  checkoutQuotaResponse,
+  createDodoCheckout,
   createDodoFixPackCheckout,
   createDodoMonitoringCheckout,
   dodoConfigMissing,

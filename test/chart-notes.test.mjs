@@ -364,7 +364,7 @@ test("the dashboard trend carries the notes inside its date range, without the a
   assert.ok(site.notes.every((entry) => (entry.end || entry.day) >= "2026-09-20" && entry.day <= "2026-10-20"));
 });
 
-test("the weekly refresh stores the dashboard feed once a week and keeps the old list when Google is unreachable", async () => {
+test("the daily refresh stores the dashboard feed once a day and keeps the old list when Google is unreachable", async () => {
   resetGoogleUpdatesCache();
   const store = new Map();
   const env = {
@@ -380,7 +380,7 @@ test("the weekly refresh stores the dashboard feed once a week and keeps the old
   };
   const now = Date.parse("2026-12-05T00:00:00Z");
   assert.deepEqual(await refreshGoogleUpdates(env, { fetcher, now }), { refreshed: true, updates: 2 });
-  assert.deepEqual(await refreshGoogleUpdates(env, { fetcher, now: now + 86_400_000 }), { refreshed: false });
+  assert.deepEqual(await refreshGoogleUpdates(env, { fetcher, now: now + 3_600_000 }), { refreshed: false });
   assert.equal(calls, 1);
   const failing = async () => {
     throw new Error("offline");

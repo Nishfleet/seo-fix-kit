@@ -3,7 +3,10 @@ import { useState } from "react";
 import { RANK_RANGES, positionChange, rangeComparison } from "../../../shared/rank-history.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import RankDevices from "./RankDevices.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 import RankImport from "./RankImport.jsx";
+import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 
 function RankSpark({ history, keyword }) {
   if (!history || history.length < 2) return null;
@@ -74,7 +77,10 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
   return (
     <section className="keyword-rank-panel" aria-labelledby="rank-tracking-title">
       <div className="section-heading">
-        <p className="beta-eyebrow">Google rankings · {tracking.market}</p>
+        <p className="beta-eyebrow">
+          Google rankings · {tracking.market}
+          {tracking.device === "mobile" ? " · mobile" : tracking.devices === "both" ? " · desktop and mobile" : ""}
+        </p>
         <h2 id="rank-tracking-title">
           Where {tracking.domain} ranks on Google <HelpLink article="rank-tracking" label="Rank tracking" />
         </h2>
@@ -82,8 +88,12 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
           Top 10 for {summary.top10} of {summary.tracked} keywords, top 3 for {summary.top3}.
           {summary.averageDifficulty !== null && ` Average difficulty ${summary.averageDifficulty}/100.`} Checked{" "}
           {new Date(tracking.checkedAt).toLocaleDateString()}; weekly with monitoring.
+          {tracking.mobileSummary &&
+            ` On mobile: top 10 for ${tracking.mobileSummary.top10} of ${tracking.mobileSummary.tracked}, top 3 for ${tracking.mobileSummary.top3}.`}
         </p>
       </div>
+      {reportId && <RankDevices current={tracking.devices} reportId={reportId} />}
+      <DataAllowanceMeter />
       {comparison?.current && (
         <div className="rank-period">
           <div className="severity-filter" role="group" aria-label="Ranking period">
@@ -114,6 +124,23 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
           )}
         </div>
       )}
+      <TableExport
+        filename={`${tracking.domain}-rankings`}
+        label="rankings"
+        rows={[
+          ["Keyword", "Position", "Previous position", "Difficulty", "Top result", "Competitors"],
+          ...rows.map((row) => [
+            row.keyword,
+            row.position,
+            row.previousPosition,
+            row.difficulty,
+            row.top?.[0]?.domain,
+            Object.entries(row.competitors || {})
+              .map(([domain, position]) => `${domain} ${position ? `#${position}` : "not in top 10"}`)
+              .join("; ")
+          ])
+        ]}
+      />
       <div className="keyword-rank-grid">
         {rows.slice(0, 20).map((row) => {
           const rivals = Object.entries(row.competitors || {})
@@ -124,7 +151,11 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
               <KeywordRankRow
                 label={row.difficulty === null ? "Difficulty unknown" : `Difficulty ${row.difficulty}/100`}
                 title={row.keyword}
-                detail={`You: ${row.position ? `#${row.position}` : "not in top 10"}`}
+                detail={`You: ${row.position ? `#${row.position}` : "not in top 10"}${
+                  row.mobile
+                    ? ` on desktop, ${row.mobile.position ? `#${row.mobile.position}` : "not in top 10"} on mobile`
+                    : ""
+                }`}
                 proof={
                   rivals.length ? `Ahead of you: ${rivals.join(", ")}.` : `Top result: ${row.top[0]?.domain || "none"}.`
                 }

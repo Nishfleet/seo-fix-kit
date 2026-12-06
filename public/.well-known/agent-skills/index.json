@@ -1,8 +1,36 @@
 {
   "skills": [
     {
+      "name": "seofixkit-keyword-gap",
+      "description": "Find the searches competitors win and you don't, and the money pages to build, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): a competitor's ranked keywords against yours, related keywords with volume, difficulty and CPC, comparison and question searches from your own Search Console. Use for keyword research, content gaps, competitor keywords or \"what should we write?\".",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-link-prospecting",
+      "description": "Find sites worth asking for a link and run the outreach, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): competitor link gap, sites ranking and cited by AI answers for your keywords, contacts and a tracked pipeline. Use for link building, backlink prospecting or digital PR lists.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
       "name": "seofixkit-search-console",
-      "description": "Query your own Google Search Console from your coding agent through SEO Fix Kit's hosted MCP: browser sign-in, no Google Cloud setup. Striking distance, CTR leaks, comparison and question searches, cannibalization, indexing and sitemaps, fixed in your codebase.",
+      "description": "Query your own Google Search Console from your coding agent through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): sign in once in the browser, no Google Cloud project or API key. Use for clicks, impressions, CTR, rankings, striking- distance pages, CTR leaks, comparison and question searches, cannibalization, indexing, canonicals and sitemaps, then fix them in the codebase.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-site-audit",
+      "description": "Audit a site or one page in a real browser with SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp) and fix every problem in the codebase: titles, meta, headings, canonicals, structured data, speed, accessibility, AI crawler access. Use when asked to audit, check or fix the SEO of a site or page.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-weekly-check",
+      "description": "A weekly \"what moved\" check-in for a site, run like an SEO manager would, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): Search Console clicks and queries this week vs last, rank drops and share of voice, new and fixed problems, and the three things to do next. Use for weekly SEO reports, status updates or \"what changed with our SEO?\".",
       "files": [
         "SKILL.md"
       ]

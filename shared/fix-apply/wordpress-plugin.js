@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.4.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.10.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -29,10 +29,20 @@ final class SEOFixKit_Connector {
 	const NOT_FOUND = 'seofixkit_404_log';
 	const REDIRECTS = 'seofixkit_redirects';
 	const SITE_SCHEMA = 'seofixkit_site_schema';
+	const ROBOTS_TXT = 'seofixkit_robots_txt';
+	const CRAWL_CLEANUP = 'seofixkit_crawl_cleanup';
+	const AUTO_REDIRECTS = 'seofixkit_auto_redirects';
+	const INDEXNOW_KEY = 'seofixkit_indexnow_key';
+	const CONTENT_SIGNAL = 'seofixkit_content_signal';
+	const DASHBOARD = 'seofixkit_dashboard';
+	const GA4_ID = 'seofixkit_ga4_id';
+	private static $old_links = array();
 
 	public static function boot() {
 		add_action('rest_api_init', array(__CLASS__, 'routes'));
 		add_action('admin_menu', array(__CLASS__, 'menu'));
+		add_action('wp_dashboard_setup', array(__CLASS__, 'dashboard_setup'));
+		add_action('wp_head', array(__CLASS__, 'ga4_tag'), 5);
 		add_action('admin_post_seofixkit_check', array(__CLASS__, 'run_check'));
 		add_filter('plugin_action_links_' . plugin_basename(__FILE__), array(__CLASS__, 'action_links'));
 		add_action('wp_head', array(__CLASS__, 'head'), 1);
@@ -40,6 +50,17 @@ final class SEOFixKit_Connector {
 		add_action('template_redirect', array(__CLASS__, 'markdown'), 0);
 		add_action('wp_head', array(__CLASS__, 'site_schema'), 2);
 		add_action('template_redirect', array(__CLASS__, 'redirects'), 1);
+		add_filter('wp_robots', array(__CLASS__, 'robots_directives'));
+		add_filter('robots_txt', array(__CLASS__, 'robots_txt'), 999, 2);
+		add_action('template_redirect', array(__CLASS__, 'crawl_cleanup'), 2);
+		add_action('init', array(__CLASS__, 'crawl_cleanup_head'));
+		add_action('parse_request', array(__CLASS__, 'indexnow_key_file'), 0);
+		add_action('pre_post_update', array(__CLASS__, 'remember_link'), 10, 1);
+		add_action('post_updated', array(__CLASS__, 'link_changed'), 10, 3);
+		add_action('wp_trash_post', array(__CLASS__, 'link_gone'), 10, 1);
+		add_action('untrashed_post', array(__CLASS__, 'link_back'), 10, 1);
+		add_action('wp_abilities_api_categories_init', array(__CLASS__, 'ability_category'));
+		add_action('wp_abilities_api_init', array(__CLASS__, 'abilities'));
 		add_filter('pre_get_document_title', array(__CLASS__, 'document_title'), 20);
 	}
 
@@ -149,6 +170,19 @@ final class SEOFixKit_Connector {
 				'args' => array('redirects' => array('required' => true, 'type' => 'array')),
 			),
 		));
+		register_rest_route(self::NS, '/site-settings', array(
+			array('methods' => 'GET', 'callback' => array(__CLASS__, 'site_settings_get'), 'permission_callback' => array(__CLASS__, 'can_manage')),
+			array(
+				'methods' => 'POST',
+				'callback' => array(__CLASS__, 'site_settings_save'),
+				'permission_callback' => array(__CLASS__, 'can_manage'),
+				'args' => array(
+					'robotsTxt' => array('type' => array('string', 'null')),
+					'crawlCleanup' => array('type' => array('array', 'null'), 'items' => array('type' => 'string')),
+					'autoRedirects' => array('type' => 'boolean'),
+				),
+			),
+		));
 		register_rest_route(self::NS, '/site-schema', array(
 			array('methods' => 'GET', 'callback' => array(__CLASS__, 'site_schema_get'), 'permission_callback' => array(__CLASS__, 'can_manage')),
 			array(
@@ -158,6 +192,297 @@ final class SEOFixKit_Connector {
 				'args' => array('jsonLd' => array('required' => true, 'type' => 'string')),
 			),
 		));
+	}
+
+	private static function cleanup_flags() {
+		$flags = get_option(self::CRAWL_CLEANUP, array());
+		return array_values(array_intersect(array('attachments', 'feeds', 'replytocom'), is_array($flags) ? $flags : array()));
+	}
+
+	public static function site_settings_get() {
+		return array(
+			'robotsTxt' => (string) get_option(self::ROBOTS_TXT, ''),
+			'crawlCleanup' => self::cleanup_flags(),
+			'autoRedirects' => 'off' !== get_option(self::AUTO_REDIRECTS, 'on'),
+			'indexNowKey' => (string) get_option(self::INDEXNOW_KEY, ''),
+			'contentSignal' => self::content_signal(),
+			'dashboard' => '' !== self::dashboard_setting('url'),
+			'ga4Id' => self::ga4_id(),
+			'ga4Elsewhere' => self::ga4_elsewhere(),
+			'physicalRobots' => file_exists(ABSPATH . 'robots.txt'),
+		);
+	}
+
+	public static function site_settings_save($request) {
+		$params = $request->get_json_params();
+		if (is_array($params) && array_key_exists('robotsTxt', $params)) {
+			$text = is_string($params['robotsTxt']) ? str_replace(array("\r\n", "\r"), "\n", $params['robotsTxt']) : '';
+			$text = substr(wp_strip_all_tags($text), 0, 32000);
+			if ('' === trim($text)) {
+				delete_option(self::ROBOTS_TXT);
+			} else {
+				update_option(self::ROBOTS_TXT, $text, false);
+			}
+		}
+		if (is_array($params) && array_key_exists('dashboardUrl', $params)) {
+			$url = is_string($params['dashboardUrl']) ? esc_url_raw($params['dashboardUrl']) : '';
+			$token = isset($params['dashboardToken']) && is_string($params['dashboardToken']) ? $params['dashboardToken'] : '';
+			$connection = isset($params['dashboardConnection']) && is_string($params['dashboardConnection']) ? $params['dashboardConnection'] : '';
+			if (0 === strpos($url, 'https://seofixkit.com/') && preg_match('/^[a-f0-9]{40,64}$/', $token) && preg_match('/^[A-Za-z0-9-]{8,64}$/', $connection)) {
+				update_option(self::DASHBOARD, array('url' => $url, 'token' => $token, 'connection' => $connection), false);
+			} else {
+				delete_option(self::DASHBOARD);
+			}
+			delete_transient('seofixkit_dashboard_data');
+		}
+		if (is_array($params) && array_key_exists('ga4Id', $params)) {
+			$id = is_string($params['ga4Id']) ? strtoupper(trim($params['ga4Id'])) : '';
+			if (preg_match('/^G-[A-Z0-9]{4,15}$/', $id)) {
+				update_option(self::GA4_ID, $id);
+			} else {
+				delete_option(self::GA4_ID);
+			}
+		}
+		if (is_array($params) && array_key_exists('contentSignal', $params)) {
+			$signal = self::clean_signal(is_string($params['contentSignal']) ? $params['contentSignal'] : '');
+			if ('' !== $signal) {
+				update_option(self::CONTENT_SIGNAL, $signal);
+			} else {
+				delete_option(self::CONTENT_SIGNAL);
+			}
+		}
+		if (is_array($params) && array_key_exists('indexNowKey', $params)) {
+			$key = is_string($params['indexNowKey']) ? $params['indexNowKey'] : '';
+			if (preg_match('/^[A-Za-z0-9-]{8,128}$/', $key)) {
+				update_option(self::INDEXNOW_KEY, $key);
+			} else {
+				delete_option(self::INDEXNOW_KEY);
+			}
+		}
+		if (is_array($params) && array_key_exists('autoRedirects', $params)) {
+			update_option(self::AUTO_REDIRECTS, $params['autoRedirects'] ? 'on' : 'off');
+		}
+		if (is_array($params) && array_key_exists('crawlCleanup', $params)) {
+			$flags = array_values(array_intersect(array('attachments', 'feeds', 'replytocom'), is_array($params['crawlCleanup']) ? array_map('strval', $params['crawlCleanup']) : array()));
+			if ($flags) {
+				update_option(self::CRAWL_CLEANUP, $flags);
+			} else {
+				delete_option(self::CRAWL_CLEANUP);
+			}
+		}
+		return self::site_settings_get();
+	}
+
+	// Serves the IndexNow key file at the site root, so Bing, Yandex, Seznam and Naver accept change notices for this site.
+	public static function indexnow_key_file() {
+		$key = (string) get_option(self::INDEXNOW_KEY, '');
+		if ('' === $key) {
+			return;
+		}
+		$path = (string) wp_parse_url(isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '', PHP_URL_PATH);
+		if ('/' . $key . '.txt' !== $path) {
+			return;
+		}
+		status_header(200);
+		header('Content-Type: text/plain; charset=utf-8');
+		header('X-Robots-Tag: noindex');
+		echo esc_html($key);
+		exit;
+	}
+
+	// Serves the approved robots.txt in place of the one WordPress or an SEO plugin builds.
+	public static function robots_txt($output, $public) {
+		$text = (string) get_option(self::ROBOTS_TXT, '');
+		$text = ('' !== trim($text) && $public) ? $text : $output;
+		return $public ? self::with_signal($text) : $text;
+	}
+
+	private static function dashboard_setting($key) {
+		$saved = get_option(self::DASHBOARD, array());
+		return is_array($saved) && isset($saved[$key]) ? (string) $saved[$key] : '';
+	}
+
+	private static function ga4_id() {
+		$id = (string) get_option(self::GA4_ID, '');
+		return preg_match('/^G-[A-Z0-9]{4,15}$/', $id) ? $id : '';
+	}
+
+	// Another plugin that already adds Google Analytics, so the tag is not added twice.
+	private static function ga4_elsewhere() {
+		return defined('GOOGLESITEKIT_VERSION') || defined('MONSTERINSIGHTS_VERSION') || defined('EXACTMETRICS_VERSION') || function_exists('ga_google_analytics_init');
+	}
+
+	// Adds the Google Analytics 4 tag the owner chose in SEO Fix Kit, unless another plugin already adds one.
+	public static function ga4_tag() {
+		$id = self::ga4_id();
+		if ('' === $id || is_admin() || self::ga4_elsewhere()) {
+			return;
+		}
+		$src = 'https://www.googletagmanager.com/gtag/js?id=' . rawurlencode($id);
+		$inline = "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config'," . wp_json_encode($id) . ");";
+		if (function_exists('wp_print_script_tag')) {
+			wp_print_script_tag(array('async' => true, 'src' => $src));
+			wp_print_inline_script_tag($inline);
+			return;
+		}
+		echo '<script async src="' . esc_url($src) . '"></script><script>' . $inline . '</script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript,WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress before 5.7; the ID is checked against G-[A-Z0-9] above.
+	}
+
+	public static function dashboard_setup() {
+		if ('' === self::dashboard_setting('url') || !current_user_can('edit_posts')) {
+			return;
+		}
+		wp_add_dashboard_widget('seofixkit_search', esc_html__('Google search, last 28 days (SEO Fix Kit)', 'seo-fix-kit-connector'), array(__CLASS__, 'dashboard_widget'));
+	}
+
+	private static function dashboard_data() {
+		$cached = get_transient('seofixkit_dashboard_data');
+		if (is_array($cached)) {
+			return $cached;
+		}
+		$response = wp_remote_get(add_query_arg('connection', rawurlencode(self::dashboard_setting('connection')), self::dashboard_setting('url')), array(
+			'timeout' => 8,
+			'headers' => array('Authorization' => 'Bearer ' . self::dashboard_setting('token'), 'Accept' => 'application/json'),
+		));
+		if (is_wp_error($response)) {
+			return array('error' => __('SEO Fix Kit did not answer. Try again later.', 'seo-fix-kit-connector'));
+		}
+		$data = json_decode((string) wp_remote_retrieve_body($response), true);
+		if (200 !== (int) wp_remote_retrieve_response_code($response) || !is_array($data)) {
+			$message = is_array($data) && isset($data['error']) ? (string) $data['error'] : __('Search data is not available right now.', 'seo-fix-kit-connector');
+			return array('error' => $message);
+		}
+		set_transient('seofixkit_dashboard_data', $data, 6 * HOUR_IN_SECONDS);
+		return $data;
+	}
+
+	private static function change_label($now, $before, $lower_is_better = false) {
+		if (!is_numeric($now) || !is_numeric($before) || 0.0 === (float) $before) {
+			return '';
+		}
+		$change = ((float) $now - (float) $before) / (float) $before * 100;
+		$good = $lower_is_better ? $change < 0 : $change > 0;
+		return sprintf('<span style="color:%s">%s%s%%</span>', $good ? '#1a7f37' : '#b32d2e', $change > 0 ? '+' : '', esc_html(number_format_i18n($change, 0)));
+	}
+
+	public static function dashboard_widget() {
+		$data = self::dashboard_data();
+		if (isset($data['error'])) {
+			echo '<p>' . esc_html($data['error']) . '</p>';
+			return;
+		}
+		$now = isset($data['current']) && is_array($data['current']) ? $data['current'] : array();
+		$before = isset($data['previous']) && is_array($data['previous']) ? $data['previous'] : array();
+		$cells = array(
+			array(__('Clicks', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['clicks'] ?? 0)), self::change_label($now['clicks'] ?? null, $before['clicks'] ?? null)),
+			array(__('Impressions', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['impressions'] ?? 0)), self::change_label($now['impressions'] ?? null, $before['impressions'] ?? null)),
+			array(__('Click rate', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['ctr'] ?? 0) * 100, 1) . '%', self::change_label($now['ctr'] ?? null, $before['ctr'] ?? null)),
+			array(__('Average position', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['position'] ?? 0), 1), self::change_label($now['position'] ?? null, $before['position'] ?? null, true)),
+		);
+		echo '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px">';
+		foreach ($cells as $cell) {
+			echo '<div><div style="color:#646970">' . esc_html($cell[0]) . '</div><div style="font-size:20px;font-weight:600">' . esc_html($cell[1]) . '</div><div>' . wp_kses($cell[2], array('span' => array('style' => array()))) . '</div></div>';
+		}
+		echo '</div>';
+		foreach (array('queries' => __('Top searches', 'seo-fix-kit-connector'), 'pages' => __('Top pages', 'seo-fix-kit-connector')) as $key => $label) {
+			$rows = isset($data[$key]) && is_array($data[$key]) ? array_slice($data[$key], 0, 5) : array();
+			if (!$rows) {
+				continue;
+			}
+			echo '<h3>' . esc_html($label) . '</h3><ol>';
+			foreach ($rows as $row) {
+				$name = isset($row['key']) ? (string) $row['key'] : '';
+				if ('pages' === $key) {
+					$name = (string) wp_parse_url($name, PHP_URL_PATH);
+				}
+				echo '<li>' . esc_html($name) . ' <span style="color:#646970">' . esc_html(sprintf(
+					/* translators: %s: number of clicks */
+					_n('%s click', '%s clicks', (int) ($row['clicks'] ?? 0), 'seo-fix-kit-connector'),
+					number_format_i18n((float) ($row['clicks'] ?? 0))
+				)) . '</span></li>';
+			}
+			echo '</ol>';
+		}
+		if (!empty($data['reportUrl'])) {
+			echo '<p><a href="' . esc_url($data['reportUrl']) . '" target="_blank" rel="noopener">' . esc_html__('Open in SEO Fix Kit', 'seo-fix-kit-connector') . '</a></p>';
+		}
+	}
+
+	// Keeps only search, ai-input and ai-train set to yes or no, in that order.
+	private static function clean_signal($value) {
+		$found = array();
+		foreach (preg_split('/[,;]+/', strtolower((string) $value)) as $part) {
+			if ('' === trim($part)) {
+				continue;
+			}
+			if (!preg_match('/^\s*(search|ai-input|ai-train)\s*=\s*(yes|no)\s*$/', $part, $m)) {
+				return '';
+			}
+			$found[$m[1]] = $m[2];
+		}
+		$out = array();
+		foreach (array('search', 'ai-input', 'ai-train') as $name) {
+			if (isset($found[$name])) {
+				$out[] = $name . '=' . $found[$name];
+			}
+		}
+		return implode(', ', $out);
+	}
+
+	private static function content_signal() {
+		return self::clean_signal(get_option(self::CONTENT_SIGNAL, ''));
+	}
+
+	// Adds the approved Content-Signal line to the User-agent: * group of robots.txt.
+	private static function with_signal($text) {
+		$signal = self::content_signal();
+		if ('' === $signal || preg_match('/^\s*content-signal\s*:/im', $text)) {
+			return $text;
+		}
+		$lines = explode("\n", (string) $text);
+		foreach ($lines as $i => $line) {
+			if (preg_match('/^\s*user-agent\s*:\s*\*\s*$/i', $line)) {
+				array_splice($lines, $i + 1, 0, 'Content-Signal: ' . $signal);
+				return implode("\n", $lines);
+			}
+		}
+		return "User-agent: *\nContent-Signal: " . $signal . "\nAllow: /\n\n" . $text;
+	}
+
+	// Approved crawl cleanup: attachment pages go to their parent, feeds are noindexed, reply links lose replytocom.
+	public static function crawl_cleanup() {
+		$flags = self::cleanup_flags();
+		if (!$flags || is_admin()) {
+			return;
+		}
+		if (in_array('replytocom', $flags, true) && isset($_GET['replytocom'])) {
+			wp_safe_redirect(remove_query_arg('replytocom'), 301, 'SEO Fix Kit');
+			exit;
+		}
+		if (in_array('attachments', $flags, true) && is_attachment()) {
+			$id = get_queried_object_id();
+			$parent = wp_get_post_parent_id($id);
+			$to = $parent ? get_permalink($parent) : wp_get_attachment_url($id);
+			if ($to) {
+				wp_safe_redirect($to, 301, 'SEO Fix Kit');
+				exit;
+			}
+		}
+		if (in_array('feeds', $flags, true) && is_feed() && !headers_sent()) {
+			header('X-Robots-Tag: noindex, follow', true);
+		}
+	}
+
+	public static function crawl_cleanup_head() {
+		$flags = self::cleanup_flags();
+		if (in_array('feeds', $flags, true)) {
+			remove_action('wp_head', 'feed_links_extra', 3);
+		}
+		if (in_array('replytocom', $flags, true)) {
+			add_filter('comment_reply_link', function ($link) {
+				return preg_replace('/\?replytocom=\d+#/', '#', $link);
+			});
+		}
 	}
 
 	private static function request_path() {
@@ -207,14 +532,97 @@ final class SEOFixKit_Connector {
 		update_option(self::NOT_FOUND, $log, false);
 	}
 
+	private static function live_link($post) {
+		$post = get_post($post);
+		if (!$post || 'publish' !== $post->post_status || !is_post_type_viewable($post->post_type)) {
+			return '';
+		}
+		return (string) get_permalink($post);
+	}
+
+	public static function remember_link($post_id) {
+		$link = self::live_link($post_id);
+		if ('' !== $link) {
+			self::$old_links[(int) $post_id] = $link;
+		}
+	}
+
+	// When a published address changes, the old one gets a 301 to the new one straight away; when a page goes offline, its address is queued with the 404s so it can be redirected.
+	public static function link_changed($post_id, $after, $before) {
+		$post_id = (int) $post_id;
+		if (!isset(self::$old_links[$post_id]) || wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
+			return;
+		}
+		$old = self::$old_links[$post_id];
+		unset(self::$old_links[$post_id]);
+		$from = self::clean_path($old);
+		if ('' === $from || '/' === $from) {
+			return;
+		}
+		$new = self::live_link($after);
+		if ('' === $new) {
+			self::queue_gone($from, 'unpublished');
+			return;
+		}
+		$to_path = self::clean_path($new);
+		if ($to_path === $from || 'off' === get_option(self::AUTO_REDIRECTS, 'on')) {
+			return;
+		}
+		$map = get_option(self::REDIRECTS, array());
+		$map = is_array($map) ? $map : array();
+		unset($map[$to_path]);
+		foreach ($map as $path => $rule) {
+			if (isset($rule['to']) && self::clean_path($rule['to']) === $from) {
+				$map[$path]['to'] = $new;
+			}
+		}
+		$map[$from] = array('to' => $new, 'code' => 301, 'source' => 'url-change', 'created' => gmdate('c'));
+		update_option(self::REDIRECTS, $map, true);
+	}
+
+	public static function link_gone($post_id) {
+		$link = self::live_link($post_id);
+		$path = '' === $link ? '' : self::clean_path($link);
+		if ('' !== $path && '/' !== $path) {
+			self::queue_gone($path, 'trashed');
+		}
+	}
+
+	public static function link_back($post_id) {
+		$post = get_post($post_id);
+		if (!$post) {
+			return;
+		}
+		$log = get_option(self::NOT_FOUND, array());
+		$path = self::clean_path((string) get_permalink($post));
+		if (is_array($log) && isset($log[$path]) && !empty($log[$path]['reason'])) {
+			unset($log[$path]);
+			update_option(self::NOT_FOUND, $log, false);
+		}
+	}
+
+	private static function queue_gone($path, $reason) {
+		$map = get_option(self::REDIRECTS, array());
+		if (is_array($map) && isset($map[$path])) {
+			return;
+		}
+		$log = get_option(self::NOT_FOUND, array());
+		$log = is_array($log) ? $log : array();
+		$entry = isset($log[$path]) && is_array($log[$path]) ? $log[$path] : array('hits' => 0, 'first' => gmdate('c'), 'referrer' => '');
+		$entry['last'] = gmdate('c');
+		$entry['reason'] = $reason;
+		$log[$path] = $entry;
+		update_option(self::NOT_FOUND, $log, false);
+	}
+
 	public static function not_found_list() {
 		$log = get_option(self::NOT_FOUND, array());
 		$out = array();
 		foreach (is_array($log) ? $log : array() as $path => $entry) {
-			$out[] = array('path' => (string) $path, 'hits' => (int) $entry['hits'], 'last' => (string) $entry['last'], 'referrer' => (string) $entry['referrer']);
+			$out[] = array('path' => (string) $path, 'hits' => (int) $entry['hits'], 'last' => (string) $entry['last'], 'referrer' => (string) $entry['referrer'], 'reason' => isset($entry['reason']) ? (string) $entry['reason'] : '');
 		}
 		usort($out, function ($a, $b) {
-			return $b['hits'] - $a['hits'];
+			return ('' !== $b['reason']) - ('' !== $a['reason']) ?: $b['hits'] - $a['hits'];
 		});
 		return array('items' => array_slice($out, 0, 200));
 	}
@@ -228,7 +636,7 @@ final class SEOFixKit_Connector {
 		$map = get_option(self::REDIRECTS, array());
 		$out = array();
 		foreach (is_array($map) ? $map : array() as $from => $rule) {
-			$out[] = array('from' => (string) $from, 'to' => (string) $rule['to'], 'code' => (int) $rule['code']);
+			$out[] = array('from' => (string) $from, 'to' => (string) $rule['to'], 'code' => (int) $rule['code'], 'source' => isset($rule['source']) ? (string) $rule['source'] : '', 'created' => isset($rule['created']) ? (string) $rule['created'] : '');
 		}
 		return array('redirects' => $out);
 	}
@@ -283,6 +691,120 @@ final class SEOFixKit_Connector {
 		if ('' !== $json && is_array(json_decode($json, true))) {
 			echo '<script type="application/ld+json">' . $json . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- stored with JSON_HEX_TAG, so it cannot close the script tag.
 		}
+	}
+
+	public static function ability_category() {
+		if (function_exists('wp_register_ability_category')) {
+			wp_register_ability_category('seofixkit', array(
+				'label' => 'SEO Fix Kit',
+				'description' => 'Read and change page SEO fields, 404s and redirects.',
+			));
+		}
+	}
+
+	private static function page_input() {
+		return array(
+			'type' => 'object',
+			'properties' => array('url' => array('type' => 'string', 'description' => 'The full address of a post or page on this site.')),
+			'required' => array('url'),
+		);
+	}
+
+	private static function ability_page($input) {
+		$found = self::resolve(array('url' => isset($input['url']) ? (string) $input['url'] : ''));
+		return is_wp_error($found) ? $found : (int) $found['id'];
+	}
+
+	public static function abilities() {
+		if (!function_exists('wp_register_ability')) {
+			return;
+		}
+		$read_meta = array('public' => true, 'annotations' => array('readonly' => true), 'mcp' => array('public' => true, 'type' => 'tool'));
+		$write_meta = array('public' => true, 'annotations' => array('readonly' => false, 'destructive' => false, 'idempotent' => true), 'mcp' => array('public' => true, 'type' => 'tool'));
+		wp_register_ability('seofixkit/get-seo-fields', array(
+			'label' => 'Get page SEO fields',
+			'description' => 'Returns the title, meta description, canonical URL, social share fields and structured data of a post or page, as your SEO plugin stores them.',
+			'category' => 'seofixkit',
+			'input_schema' => self::page_input(),
+			'execute_callback' => function ($input) {
+				$id = self::ability_page($input);
+				return is_wp_error($id) ? $id : array('id' => $id, 'seoPlugin' => self::seo_plugin(), 'fields' => self::get_fields($id));
+			},
+			'permission_callback' => function () {
+				return current_user_can('edit_posts');
+			},
+			'meta' => $read_meta,
+		));
+		wp_register_ability('seofixkit/set-seo-fields', array(
+			'label' => 'Set page SEO fields',
+			'description' => 'Sets the title, meta description or canonical URL of a post or page. Pass an empty string to clear a field. Ask the site owner before changing a live page.',
+			'category' => 'seofixkit',
+			'input_schema' => array(
+				'type' => 'object',
+				'properties' => array(
+					'url' => array('type' => 'string'),
+					'title' => array('type' => 'string', 'maxLength' => 300),
+					'description' => array('type' => 'string', 'maxLength' => 500),
+					'canonical' => array('type' => 'string', 'maxLength' => 2000),
+				),
+				'required' => array('url'),
+			),
+			'execute_callback' => function ($input) {
+				$id = self::ability_page($input);
+				if (is_wp_error($id)) {
+					return $id;
+				}
+				$fields = array();
+				foreach (array('title', 'description', 'canonical') as $field) {
+					if (isset($input[$field])) {
+						$fields[$field] = (string) $input[$field];
+					}
+				}
+				if (!$fields) {
+					return new WP_Error('seofixkit_nothing', 'Pass a title, description or canonical to set.', array('status' => 400));
+				}
+				return self::write(array('id' => $id, 'fields' => $fields));
+			},
+			'permission_callback' => function ($input) {
+				$id = self::ability_page(is_array($input) ? $input : array());
+				return !is_wp_error($id) && current_user_can('edit_post', $id);
+			},
+			'meta' => $write_meta,
+		));
+		wp_register_ability('seofixkit/list-404s', array(
+			'label' => 'List addresses that return 404',
+			'description' => 'Returns the most-hit addresses on this site that answered 404, with hit counts and the page that linked to them.',
+			'category' => 'seofixkit',
+			'input_schema' => array('type' => 'object', 'properties' => new stdClass()),
+			'execute_callback' => function () {
+				return self::not_found_list();
+			},
+			'permission_callback' => array(__CLASS__, 'can_manage'),
+			'meta' => $read_meta,
+		));
+		wp_register_ability('seofixkit/add-redirect', array(
+			'label' => 'Add a redirect',
+			'description' => 'Redirects a path on this site to another page on this site (301 by default). Ask the site owner first.',
+			'category' => 'seofixkit',
+			'input_schema' => array(
+				'type' => 'object',
+				'properties' => array(
+					'from' => array('type' => 'string', 'description' => 'Path to redirect, like /old-page'),
+					'to' => array('type' => 'string', 'description' => 'Full address of the page to send visitors to'),
+					'code' => array('type' => 'integer', 'enum' => array(301, 302)),
+				),
+				'required' => array('from', 'to'),
+			),
+			'execute_callback' => function ($input) {
+				return self::redirect_save(array('redirects' => array(array(
+					'from' => isset($input['from']) ? (string) $input['from'] : '',
+					'to' => isset($input['to']) ? (string) $input['to'] : '',
+					'code' => isset($input['code']) ? (int) $input['code'] : 301,
+				))));
+			},
+			'permission_callback' => array(__CLASS__, 'can_manage'),
+			'meta' => $write_meta,
+		));
 	}
 
 	public static function can_edit($request) {
@@ -345,7 +867,102 @@ final class SEOFixKit_Connector {
 			}
 		}
 		$out['jsonLd'] = (string) get_post_meta($id, '_seofixkit_json_ld', true);
+		$out['robots'] = self::get_robots($id, $plugin);
 		return $out;
+	}
+
+	private static function robots_text($noindex, $nofollow) {
+		if (null === $noindex && null === $nofollow) {
+			return '';
+		}
+		return ($noindex ? 'noindex' : 'index') . ', ' . ($nofollow ? 'nofollow' : 'follow');
+	}
+
+	public static function get_robots($id, $plugin) {
+		if ('yoast' === $plugin) {
+			$index = (string) get_post_meta($id, '_yoast_wpseo_meta-robots-noindex', true);
+			$follow = (string) get_post_meta($id, '_yoast_wpseo_meta-robots-nofollow', true);
+			return self::robots_text('' === $index ? null : '1' === $index, '' === $follow && '' === $index ? null : '1' === $follow);
+		}
+		if ('rankmath' === $plugin) {
+			$robots = (array) get_post_meta($id, 'rank_math_robots', true);
+			$robots = array_filter($robots);
+			return $robots ? self::robots_text(in_array('noindex', $robots, true), in_array('nofollow', $robots, true)) : '';
+		}
+		if ('seopress' === $plugin) {
+			$index = (string) get_post_meta($id, '_seopress_robots_index', true);
+			$follow = (string) get_post_meta($id, '_seopress_robots_follow', true);
+			return '' === $index && '' === $follow ? '' : self::robots_text('yes' === $index, 'yes' === $follow);
+		}
+		if ('aioseo' === $plugin) {
+			$post = \AIOSEO\Plugin\Common\Models\Post::getPost($id);
+			if (!$post->exists() || !empty($post->robots_default)) {
+				return '';
+			}
+			return self::robots_text(!empty($post->robots_noindex), !empty($post->robots_nofollow));
+		}
+		return (string) get_post_meta($id, '_seofixkit_robots', true);
+	}
+
+	private static function set_robots($id, $plugin, $value) {
+		$value = strtolower((string) $value);
+		$clear = '' === $value;
+		$noindex = false !== strpos($value, 'noindex');
+		$nofollow = false !== strpos($value, 'nofollow');
+		if ('yoast' === $plugin) {
+			if ($clear) {
+				delete_post_meta($id, '_yoast_wpseo_meta-robots-noindex');
+				delete_post_meta($id, '_yoast_wpseo_meta-robots-nofollow');
+			} else {
+				update_post_meta($id, '_yoast_wpseo_meta-robots-noindex', $noindex ? '1' : '2');
+				update_post_meta($id, '_yoast_wpseo_meta-robots-nofollow', $nofollow ? '1' : '0');
+			}
+		} elseif ('rankmath' === $plugin) {
+			if ($clear) {
+				delete_post_meta($id, 'rank_math_robots');
+			} else {
+				update_post_meta($id, 'rank_math_robots', array($noindex ? 'noindex' : 'index', $nofollow ? 'nofollow' : 'follow'));
+			}
+		} elseif ('seopress' === $plugin) {
+			if ($clear || !$noindex) {
+				delete_post_meta($id, '_seopress_robots_index');
+			} else {
+				update_post_meta($id, '_seopress_robots_index', 'yes');
+			}
+			if ($clear || !$nofollow) {
+				delete_post_meta($id, '_seopress_robots_follow');
+			} else {
+				update_post_meta($id, '_seopress_robots_follow', 'yes');
+			}
+		} elseif ('aioseo' === $plugin) {
+			$post = \AIOSEO\Plugin\Common\Models\Post::getPost($id);
+			if (!$post->exists()) {
+				$post->post_id = $id;
+			}
+			$post->robots_default = $clear;
+			$post->robots_noindex = !$clear && $noindex;
+			$post->robots_nofollow = !$clear && $nofollow;
+			$post->save();
+		} elseif ($clear) {
+			delete_post_meta($id, '_seofixkit_robots');
+		} else {
+			update_post_meta($id, '_seofixkit_robots', self::robots_text($noindex, $nofollow));
+		}
+	}
+
+	public static function robots_directives($robots) {
+		if ('' !== self::seo_plugin() || (!is_singular() && !is_front_page())) {
+			return $robots;
+		}
+		$id = get_queried_object_id();
+		$value = $id ? (string) get_post_meta($id, '_seofixkit_robots', true) : '';
+		if ('' === $value) {
+			return $robots;
+		}
+		unset($robots['index'], $robots['noindex'], $robots['follow'], $robots['nofollow']);
+		$robots[false !== strpos($value, 'noindex') ? 'noindex' : 'index'] = true;
+		$robots[false !== strpos($value, 'nofollow') ? 'nofollow' : 'follow'] = true;
+		return $robots;
 	}
 
 	public static function read($request) {
@@ -473,7 +1090,12 @@ final class SEOFixKit_Connector {
 		$plugin = self::seo_plugin();
 		$clean = array();
 		$alts = array();
+		$robots = null;
 		foreach ($fields as $field => $value) {
+			if ('robots' === $field) {
+				$robots = sanitize_text_field((string) $value);
+				continue;
+			}
 			if (0 === strpos((string) $field, 'alt:')) {
 				$alts[substr((string) $field, 4)] = sanitize_text_field((string) $value);
 				continue;
@@ -515,6 +1137,9 @@ final class SEOFixKit_Connector {
 			} else {
 				update_post_meta($id, $keys[$field], wp_slash($value));
 			}
+		}
+		if (null !== $robots) {
+			self::set_robots($id, $plugin, $robots);
 		}
 		clean_post_cache($id);
 		do_action('seofixkit_fields_updated', $id, $clean);
@@ -667,6 +1292,13 @@ final class SEOFixKit_Connector {
 			return;
 		}
 		header('Vary: Accept', false);
+		$signal = self::content_signal();
+		if ('' !== $signal) {
+			header('Content-Signal: ' . $signal);
+		}
+		if (is_singular() && 'publish' === get_post_status(get_queried_object_id())) {
+			header('Link: <' . esc_url_raw(get_permalink(get_queried_object_id())) . '>; rel="alternate"; type="text/markdown"', false);
+		}
 		$path = isset($_SERVER['REQUEST_URI']) ? (string) wp_parse_url(sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH) : '';
 		$home = (string) wp_parse_url(home_url('/'), PHP_URL_PATH);
 		$sitemap = self::sitemap_url();
@@ -702,6 +1334,9 @@ final class SEOFixKit_Connector {
 		header('Content-Type: text/markdown; charset=utf-8');
 		header('Vary: Accept', false);
 		header('X-Markdown-Tokens: ' . (int) ceil(strlen($markdown) / 4));
+		if ('' !== self::content_signal()) {
+			header('Content-Signal: ' . self::content_signal());
+		}
 		echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain Markdown body, tags stripped above.
 		exit;
 	}
@@ -773,6 +1408,7 @@ With this plugin you can:
 * Undo any applied fix.
 * See which addresses return 404 and redirect them to the right page.
 * Add site-wide Organization and WebSite structured data.
+* Let AI assistants that use the WordPress MCP Adapter read and fix page SEO, list 404s and add redirects (WordPress 6.9 and later).
 
 If Yoast SEO, Rank Math, SEOPress or All in One SEO is active, fixes are written into that plugin's own fields, so you keep editing them where you always have. Without one, this plugin prints the tags itself.
 
@@ -784,6 +1420,8 @@ This plugin connects to SEO Fix Kit (https://seofixkit.com), a site audit servic
 
 * Page check: only when an administrator presses "Check my home page" under Tools > SEO Fix Kit, the plugin sends your home page address to https://seofixkit.com/api/public-check. SEO Fix Kit loads that public page and returns a score and a list of problems. The result is stored in your WordPress options so you can see it later. No other data is sent, and nothing is sent before you press the button.
 * Applying fixes, redirects and site structured data: SEO Fix Kit calls this plugin's REST routes on your site, using a WordPress Application Password that you create and approve. You can revoke it at any time under Users > Profile > Application Passwords. The plugin itself makes no request for this.
+* Search Console widget: only after you switch it on in SEO Fix Kit, the plugin asks https://seofixkit.com/api/wordpress/dashboard for this site's Google search totals and top searches and pages (at most every 6 hours, when someone opens the WordPress dashboard). It sends a key that SEO Fix Kit gave this site and nothing else.
+* Google Analytics: only if you enter a measurement ID in SEO Fix Kit, the plugin adds Google's tag (https://www.googletagmanager.com/gtag/js) to your pages, which sends visit data to Google Analytics under Google's terms (https://marketingplatform.google.com/about/analytics/terms/us/) and privacy policy (https://policies.google.com/privacy). It is skipped when Site Kit, MonsterInsights or ExactMetrics is active.
 * 404 log: the plugin keeps the path, hit count and referring page of up to 500 addresses that returned 404, in your WordPress options. It stores no visitor IP address or identity. SEO Fix Kit reads the log only through the REST routes above.
 
 SEO Fix Kit terms: https://seofixkit.com/terms
@@ -810,6 +1448,29 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.10.0 =
+* New: an optional dashboard widget with your Google Search Console clicks, impressions, click rate, position and top searches and pages for the last 28 days.
+* New: optional Google Analytics 4 tag, added only when no other analytics plugin adds one.
+
+= 1.9.0 =
+* New: optional content signals (search, AI answers, AI training) approved in SEO Fix Kit are sent as a Content-Signal header and added to robots.txt.
+* New: posts and pages point agents at their Markdown version with a Link header.
+
+= 1.8.0 =
+* New: serves your site's IndexNow key file once you approve it in SEO Fix Kit, so the fixes you apply are announced to Bing, Yandex, Seznam and Naver straight away.
+
+= 1.7.0 =
+* New: when you change a published page's address (its slug or parent), the old address redirects to the new one straight away. Turn this off in SEO Fix Kit if you manage redirects elsewhere.
+* New: pages you trash or unpublish are listed with the broken addresses, so you can pick where to send their visitors before anyone hits a 404.
+
+= 1.6.0 =
+* New: a robots.txt you approve in SEO Fix Kit is served in place of the one WordPress or your SEO plugin builds. Changes that would block Google from the whole site are refused.
+* New: optional crawl cleanup. Attachment pages redirect to the post they belong to, feeds are marked noindex and lose their extra head links, and comment reply links drop ?replytocom.
+
+= 1.5.0 =
+* New: approved noindex and nofollow settings are written into Yoast SEO, Rank Math, SEOPress or All in One SEO, or printed by the plugin itself.
+* New: on WordPress 6.9 and later, AI assistants connected through the WordPress MCP Adapter can read and set page SEO fields, list 404s and add redirects, with the permissions of the signed-in user.
 
 = 1.4.0 =
 * New: a log of addresses that return 404, and redirects you approve in SEO Fix Kit (301 or 302).

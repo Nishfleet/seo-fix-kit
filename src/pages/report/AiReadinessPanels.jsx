@@ -1,6 +1,7 @@
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import { growthTypeLabel, geoCheckLabel } from "../../lib/labels.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 export function AiAnswerReadinessPanel({ audit }) {
   const summary = audit.summary || {};
@@ -139,6 +140,7 @@ export function AiAnswerReadinessPanel({ audit }) {
             }
           />
         ))}
+        {checks.agentReadiness?.nlweb?.checked && <NlwebRow nlweb={checks.agentReadiness.nlweb} />}
         {summary.llmsTxtStatus === "reachable" ? (
           <AiReadinessRow
             state="live"
@@ -158,6 +160,32 @@ export function AiAnswerReadinessPanel({ audit }) {
         )}
       </div>
     </section>
+  );
+}
+
+function NlwebRow({ nlweb }) {
+  if (nlweb.schemaOrg)
+    return (
+      <AiReadinessRow
+        state="live"
+        label="NLWeb"
+        title="NLWeb /ask answers with schema.org"
+        detail={`${nlweb.results} result${nlweb.results === 1 ? "" : "s"}: ${nlweb.types.join(", ")}`}
+        proof="Agents can ask your site questions in plain language and get structured answers."
+      />
+    );
+  return (
+    <AiReadinessRow
+      state="lost"
+      label="NLWeb"
+      title={nlweb.answers ? "NLWeb /ask answers without schema.org items" : "No NLWeb /ask endpoint"}
+      detail="Optional endpoint"
+      proof={
+        nlweb.answers
+          ? "Return each result as a schema.org object (schema_object) so agents can read it."
+          : "Optional. NLWeb lets agents ask your site questions; Cloudflare AutoRAG and the open-source NLWeb server can add it."
+      }
+    />
   );
 }
 
@@ -213,6 +241,21 @@ export function GrowthOpportunitiesPanel({ growth }) {
         </article>
       )}
 
+      <TableExport
+        filename="growth-opportunities"
+        label="growth opportunities"
+        rows={[
+          ["Type", "Opportunity", "Action", "Proof", "Effort", "Sections"],
+          ...opportunities.map((item) => [
+            growthTypeLabel(item.type),
+            item.title,
+            item.draftBrief?.summary || item.suggestedAction,
+            item.proof,
+            item.estimatedEffort,
+            (item.draftBrief?.sections || []).join(" | ")
+          ])
+        ]}
+      />
       <div className="growth-opportunities-grid">
         {opportunities.slice(0, 6).map((item) => (
           <article className="growth-opportunities-row is-live" key={item.id || item.title}>

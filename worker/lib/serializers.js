@@ -1,3 +1,4 @@
+import { keyPageWatchSummary } from "../../shared/key-page-watch.js";
 import { scheduleClientResponse } from "./client-reports.js";
 import { crawlDepthSummary } from "../../shared/crawl-depth.js";
 import { fixRequestStatusLabel, repairDeliveryReadiness } from "../../shared/fulfillment.js";
@@ -63,6 +64,7 @@ function auditScheduleResponse(row = {}) {
       downSince: row.uptime_down_since || "",
       lastError: row.uptime_status === "down" ? row.uptime_last_error || "" : ""
     },
+    keyPages: keyPageWatchSummary(row),
     expiry: {
       domainExpiresAt: row.domain_expires_at || "",
       certExpiresAt: row.cert_expires_at || "",
@@ -168,10 +170,12 @@ function apiReportResponse(report = {}, options = {}) {
     multi_location: report.multiLocation || null,
     search_performance: report.searchPerformance || null,
     bing_organic: report.bingOrganic || null,
+    consent_gap: report.consentGap || null,
     search_opportunities: report.searchOpportunities || null,
     platform_seo_audit: report.platformSeoAudit || null,
     store_markup: report.storeMarkup || null,
     vertical_audit: report.verticalAudit || null,
+    visual_search: report.visualSearch || null,
     search_forecast: report.searchForecast || null,
     ai_answer_readiness: report.aiAnswerReadiness || null,
     growth_opportunities: report.growthOpportunities || null,

@@ -20,6 +20,37 @@ const DELETABLE_FIX_REQUEST = `${UNPAID_FIX_REQUEST}
   AND COALESCE(checkout_session_id, '') = ''`;
 
 const REDACTED = "[deleted account]";
+
+const REPORT_CHILD_TABLES = [
+  "report_translations",
+  "report_client_summaries",
+  "issue_comments",
+  "ai_fix_drafts",
+  "gitlab_merge_requests",
+  "ads_changes",
+  "meta_template_sets"
+];
+
+const OWNER_TABLES = [
+  "agency_clients",
+  "agency_client_access",
+  "agency_work_log",
+  "agency_prospects",
+  "agency_proposals",
+  "agency_portals",
+  "agency_intake_submissions",
+  "agency_intake_links",
+  "agency_sender_settings",
+  "microsoft_ads_connections",
+  "vendor_connections",
+  "vendor_spend",
+  "oauth_codes",
+  "workspace_ip_allowlist",
+  "site_profiles",
+  "saved_views",
+  "local_snapshots",
+  "retention_actions"
+];
 const R2_DELETE_CHUNK = 1000;
 const LATE_WRITE_PASSES = 2;
 
@@ -131,6 +162,19 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`UPDATE repair_proposals SET approved_by_email = NULL WHERE approved_by_email = ?`, e),
     run(`UPDATE repair_proposal_events SET actor_email = NULL WHERE actor_email = ?`, e),
     run(`DELETE FROM team_members WHERE owner_email = ? OR member_email = ?`, e, e),
+    run(`DELETE FROM team_member_hosts WHERE owner_email = ? OR member_email = ?`, e, e),
+    run(`UPDATE content_policies SET updated_by_email = NULL WHERE updated_by_email = ?`, e),
+    run(`UPDATE ignored_issues SET created_by_email = NULL WHERE created_by_email = ?`, e),
+    run(`UPDATE issue_comments SET author_email = '${REDACTED}' WHERE author_email = ?`, e),
+    run(`DELETE FROM client_portal_tokens WHERE owner_email = ? OR email = ?`, e, e),
+    run(`DELETE FROM client_portal_users WHERE owner_email = ? OR email = ?`, e, e),
+    run(`DELETE FROM push_subscriptions WHERE user_email = ?`, e),
+    run(`DELETE FROM user_tours WHERE user_email = ?`, e),
+    run(`DELETE FROM support_messages WHERE owner_email = ? OR email = ?`, e, e),
+    run(`DELETE FROM referral_codes WHERE owner_email = ?`, e),
+    run(`DELETE FROM referral_discounts WHERE owner_email = ?`, e),
+    run(`UPDATE referral_discounts SET referrer_email = ? WHERE referrer_email = ?`, pseudonym, e),
+    run(`UPDATE referral_discounts SET referred_email = ? WHERE referred_email = ?`, pseudonym, e),
     run(`DELETE FROM widget_leads WHERE owner_email = ? OR email = ?`, e, e),
 
     run(
@@ -152,15 +196,22 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM repair_queue_items WHERE owner_email = ? OR report_id IN (${ownedReports})`, e, e),
     run(`DELETE FROM report_fan_outs WHERE owner_email = ? OR report_id IN (${ownedReports})`, e, e),
     run(`DELETE FROM issue_collaboration WHERE owner_email = ? OR report_id IN (${ownedReports})`, e, e),
+    ...REPORT_CHILD_TABLES.map((table) =>
+      run(`DELETE FROM ${table} WHERE owner_email = ? OR report_id IN (${ownedReports})`, e, e)
+    ),
+    ...OWNER_TABLES.map((table) => run(`DELETE FROM ${table} WHERE owner_email = ?`, e)),
     run(`DELETE FROM ignored_issues WHERE owner_email = ?`, e),
     run(`DELETE FROM content_policies WHERE owner_email = ?`, e),
     run(`DELETE FROM tracker_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM analytics_sources WHERE owner_email = ?`, e),
+    run(`DELETE FROM ghl_connections WHERE owner_email = ?`, e),
+    run(`DELETE FROM broken_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM tracker_pushes WHERE owner_email = ?`, e),
     run(`DELETE FROM report_feeds WHERE owner_email = ?`, e),
     run(`DELETE FROM callrail_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM callrail_daily_calls WHERE owner_email = ?`, e),
     run(`DELETE FROM bigquery_exports WHERE owner_email = ?`, e),
+    run(`DELETE FROM deploy_hooks WHERE owner_email = ?`, e),
     shareLinks,
     run(`DELETE FROM crawler_hits WHERE owner_email = ?`, e),
     run(`DELETE FROM crawler_beacons WHERE owner_email = ?`, e),
@@ -176,6 +227,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM site_notes WHERE owner_email = ?`, e),
     run(`DELETE FROM site_segments WHERE owner_email = ?`, e),
     run(`DELETE FROM product_events WHERE owner_email = ?`, e),
+    run(`DELETE FROM sso_domains WHERE owner_email = ?`, e),
     run(`DELETE FROM fix_applications WHERE owner_email = ?`, e),
     run(`DELETE FROM site_goals WHERE owner_email = ?`, e),
     run(`DELETE FROM split_tests WHERE owner_email = ?`, e),
@@ -196,10 +248,10 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     ),
     run(`DELETE FROM ai_visibility_runs WHERE owner_email = ?`, e),
     run(`DELETE FROM ai_visibility_sites WHERE owner_email = ?`, e),
+    run(`DELETE FROM ai_visibility_explores WHERE owner_email = ?`, e),
 
     run(`DELETE FROM large_crawl_url_proofs WHERE crawl_job_id IN (${ownedCrawls})`, e),
     run(`DELETE FROM large_crawl_dead_letters WHERE crawl_job_id IN (${ownedCrawls})`, e),
-    run(`DELETE FROM large_crawl_events WHERE crawl_job_id IN (${ownedCrawls})`, e),
     run(`DELETE FROM large_crawl_frontier WHERE crawl_job_id IN (${ownedCrawls})`, e),
     run(`DELETE FROM large_crawl_batches WHERE crawl_job_id IN (${ownedCrawls})`, e),
     run(`DELETE FROM large_crawl_worker_heartbeats WHERE crawl_job_id IN (${ownedCrawls})`, e),
@@ -207,9 +259,9 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM backlink_edges WHERE owner_email = ?`, e),
     run(`DELETE FROM backlink_import_batches WHERE owner_email = ?`, e),
     run(`DELETE FROM keyword_rank_observations WHERE owner_email = ?`, e),
-    run(`DELETE FROM keyword_volume_observations WHERE owner_email = ?`, e),
     run(`DELETE FROM keyword_import_batches WHERE owner_email = ?`, e),
     run(`DELETE FROM serp_snapshots WHERE owner_email = ?`, e),
+    run(`DELETE FROM rank_device_sites WHERE owner_email = ?`, e),
     run(`DELETE FROM serp_keyword_tags WHERE owner_email = ?`, e),
     run(`DELETE FROM rank_alert_rules WHERE owner_email = ?`, e),
     run(`DELETE FROM outreach_prospects WHERE owner_email = ?`, e),
@@ -275,12 +327,15 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`UPDATE offer_entitlements SET owner_email = ?, updated_at = ? WHERE owner_email = ?`, pseudonym, now, e),
     run(`DELETE FROM monitoring_checkout_sessions WHERE owner_email = ?`, e),
     run(`DELETE FROM plan_checkout_sessions WHERE owner_email = ?`, e),
+    run(`UPDATE addon_purchases SET owner_email = ? WHERE owner_email = ?`, pseudonym, e),
+    run(`DELETE FROM discount_requests WHERE owner_email = ?`, e),
 
     run(`DELETE FROM site_claims WHERE owner_email = ?`, e),
     run(`DELETE FROM google_site_links WHERE owner_email = ?`, e),
     run(`DELETE FROM google_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM bing_webmaster_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM email_preferences WHERE owner_email = ?`, e),
+    run(`DELETE FROM workspace_settings WHERE owner_email = ?`, e),
     run(`DELETE FROM lifecycle_emails WHERE owner_email = ?`, e),
     run(`DELETE FROM customer_feedback WHERE owner_email = ?`, e),
     run(`DELETE FROM roadmap_votes WHERE owner_email = ?`, e),

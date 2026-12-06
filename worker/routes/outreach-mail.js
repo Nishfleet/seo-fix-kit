@@ -22,13 +22,13 @@ import {
   saveTemplate,
   sendOutreach
 } from "../lib/outreach-mail.js";
-import { hasAnyPaidPlan } from "../lib/paid-features.js";
+import { hasSubscriptionPlan } from "../lib/paid-features.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { constantTimeEqual } from "../lib/security.js";
 import { parseJson } from "../lib/text.js";
 
 const STATE_TTL_SECONDS = 600;
-const LOCKED = "Sending outreach from your mailbox comes with the Fix Pack and the Pro and Agency Workspace plans.";
+const LOCKED = "Sending outreach from your mailbox comes with Pro and Agency Workspace.";
 
 const stateCookie = (request, value, maxAge) =>
   serializeCookie(MAIL_STATE_COOKIE, value, {
@@ -44,7 +44,7 @@ const redirectUri = (request) => `${new URL(request.url).origin}${MAIL_CALLBACK_
 async function paidAccess(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
-  if (!(await hasAnyPaidPlan(env, access.ownerEmail || "", access))) {
+  if (!(await hasSubscriptionPlan(env, access.ownerEmail || "", access))) {
     return { response: jsonNoStore({ error: LOCKED, code: "PAID_FEATURE_LOCKED" }, 402) };
   }
   return { access };
@@ -66,7 +66,7 @@ function mailboxView(connection) {
 export async function getMailbox(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  const eligible = await hasAnyPaidPlan(env, access.ownerEmail || "", access);
+  const eligible = await hasSubscriptionPlan(env, access.ownerEmail || "", access);
   return jsonNoStore({
     providers: mailProvidersOn(env),
     eligible,
@@ -141,7 +141,7 @@ export async function finishMailboxConnect(request, env, { fetcher } = {}) {
   if (params.get("error")) return backTo(request, pending.back, "denied");
   const code = params.get("code") || "";
   if (!code || !mailProvidersOn(env)[pending.provider]) return backTo(request, pending.back, "expired");
-  if (!(await hasAnyPaidPlan(env, pending.ownerEmail, { accessMode: pending.accessMode })))
+  if (!(await hasSubscriptionPlan(env, pending.ownerEmail, { accessMode: pending.accessMode })))
     return backTo(request, pending.back, "locked");
   try {
     const grant = await exchangeMailCode(

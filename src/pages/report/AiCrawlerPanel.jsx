@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { BotPurposeFunnel, SilentCrawlers } from "./BotPurposeFunnel.jsx";
 import { formatCount } from "../../lib/format.js";
@@ -20,6 +21,43 @@ async function readJson(path, init) {
   const { ok, payload } = await apiRequest(path, init);
   if (!ok || !payload.ok) throw new Error(apiErrorMessage(payload, "That didn’t work. Try again."));
   return payload;
+}
+
+function TopicPortfolio({ portfolio }) {
+  return (
+    <div className="ai-crawler-portfolio">
+      <h4>{`Bing AI queries where others are cited and you aren’t: ${formatCount(portfolio.queryCount)}`}</h4>
+      <TableExport
+        filename="bing-topic-gaps"
+        label="Bing topic gaps"
+        rows={[
+          ["Topic", "Query", "Cited instead"],
+          ...portfolio.gaps.map((row) => [row.topic, row.query, row.rivals.join(" ")])
+        ]}
+      />
+      <ul>
+        {portfolio.topics
+          .filter((topic) => topic.gapQueries > 0)
+          .slice(0, 8)
+          .map((topic) => (
+            <li key={topic.topic}>
+              <strong>{topic.topic}</strong>{" "}
+              <small>
+                {`${topic.gapQueries} missed · ${topic.citedQueries} cited${topic.rivals.length ? ` · cited instead: ${topic.rivals.join(", ")}` : ""}`}
+              </small>
+              <ul>
+                {portfolio.gaps
+                  .filter((row) => row.topic === topic.topic)
+                  .slice(0, 5)
+                  .map((row) => (
+                    <li key={row.query}>{row.query}</li>
+                  ))}
+              </ul>
+            </li>
+          ))}
+      </ul>
+    </div>
+  );
 }
 
 function BingAiUpload({ reportId }) {
@@ -49,8 +87,8 @@ function BingAiUpload({ reportId }) {
       <h3>Bing AI citations</h3>
       <p>
         Bing Webmaster Tools shows how often Copilot and Bing’s AI answers cite your pages, but has no API for it yet.
-        Open AI Performance there, export the grounding queries or pages as CSV, and drop the file here. It isn’t
-        stored.
+        Open AI Performance there, export the grounding queries, pages or Topics Portfolio as CSV, and drop the file
+        here. It isn’t stored.
       </p>
       <input
         accept=".csv,.tsv,.txt,text/csv"
@@ -66,6 +104,7 @@ function BingAiUpload({ reportId }) {
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {analysis && (
         <div aria-live="polite">
+          {analysis.portfolio?.queryCount > 0 && <TopicPortfolio portfolio={analysis.portfolio} />}
           <div className="performance-grid">
             <Metric label="AI citations" value={formatCount(analysis.totalCitations)} />
             {analysis.queryCount > 0 && <Metric label="Grounding queries" value={formatCount(analysis.queryCount)} />}
@@ -135,6 +174,20 @@ export default function AiCrawlerPanel({ reportId }) {
               value={formatCount(summary.aiErrors.reduce((s, e) => s + e.hits, 0))}
             />
           </div>
+          <TableExport
+            filename="ai-crawler-visits"
+            label="AI crawler visits"
+            rows={[
+              ["Crawler", "Purpose", "Visits", "Pages", "Last seen"],
+              ...summary.crawlers.map((crawler) => [
+                crawler.crawler,
+                crawler.answers ? "answers" : crawler.ai ? "training" : "search",
+                crawler.hits,
+                crawler.pages,
+                crawler.lastDay
+              ])
+            ]}
+          />
           <div className="search-performance-scroll">
             <table className="search-performance-table">
               <thead>
@@ -164,6 +217,14 @@ export default function AiCrawlerPanel({ reportId }) {
           {summary.aiErrors.length > 0 && (
             <details open>
               <summary>AI crawlers got errors on these pages</summary>
+              <TableExport
+                filename="ai-crawler-errors"
+                label="AI crawler errors"
+                rows={[
+                  ["Page", "Crawler", "HTTP status", "Visits"],
+                  ...summary.aiErrors.map((item) => [item.path, item.crawler, item.status, item.hits])
+                ]}
+              />
               <ul>
                 {summary.aiErrors.map((item) => (
                   <li key={`${item.crawler}-${item.status}-${item.path}`}>
@@ -173,9 +234,46 @@ export default function AiCrawlerPanel({ reportId }) {
               </ul>
             </details>
           )}
+          {summary.crawledNeverCited?.count > 0 && (
+            <details>
+              <summary>
+                {`Pages AI crawlers read but no AI answer cites (${formatCount(summary.crawledNeverCited.count)} of ${formatCount(summary.crawledNeverCited.readPages)})`}
+              </summary>
+              <p className="quiet-note">
+                Read by AI crawlers in the last {summary.windowDays} days and never cited in your tracked AI answers in
+                90 days. Answer-time fetches come first: those pages were read for a live question and still lost.
+              </p>
+              <TableExport
+                filename="pages-crawled-never-cited"
+                label="pages AI read but never cited"
+                rows={[
+                  ["Page", "AI visits", "Crawlers", "Read for a live answer"],
+                  ...summary.crawledNeverCited.pages.map((page) => [
+                    page.path,
+                    page.hits,
+                    page.crawlers.join(" "),
+                    page.answers ? "yes" : "no"
+                  ])
+                ]}
+              />
+              <ul>
+                {summary.crawledNeverCited.pages.map((page) => (
+                  <li key={page.path}>
+                    {page.path}{" "}
+                    <span className="quiet-note">{`${formatCount(page.hits)} visits · ${page.crawlers.join(", ")}`}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {summary.neverCrawledByAi.length > 0 && (
             <details>
               <summary>Audited pages no AI crawler fetched in {summary.windowDays} days</summary>
+              <TableExport
+                filename="pages-ai-never-fetched"
+                label="pages no AI crawler fetched"
+                rows={[["Page"], ...summary.neverCrawledByAi.map((path) => [path])]}
+              />
               <ul>
                 {summary.neverCrawledByAi.map((path) => (
                   <li key={path}>{path}</li>

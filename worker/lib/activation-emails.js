@@ -7,6 +7,7 @@ import {
   emailText
 } from "../../shared/email-layout.js";
 import { emailPreferencesFor } from "./audit-emails.js";
+import { teaserReportsOn } from "./plan-access.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 
 const NUDGE_KIND = "first-audit-nudge";
@@ -21,15 +22,21 @@ function isNudgeableEmail(value = "") {
   );
 }
 
-function buildFirstAuditNudge({ appOrigin = "https://seofixkit.com", unsubscribeUrl = "" } = {}) {
+function buildFirstAuditNudge({ appOrigin = "https://seofixkit.com", unsubscribeUrl = "", teaser = false } = {}) {
   const auditUrl = `${appOrigin}/beta#new-audit`;
   const subject = "Your first SEO check takes about a minute";
   const headline = "Paste your homepage and see your score.";
-  const gets = [
-    ["A score out of 100", "and every problem we found, with proof from your real page."],
-    ["The 3 fixes to do first", "each with code you can copy and paste."],
-    ["A weekly check", "that emails you what you fixed and what’s new."]
-  ];
+  const gets = teaser
+    ? [
+        ["A score out of 100", "from your real pages, rendered in a browser."],
+        ["How many problems we found", "by severity and area, so you know where you stand."],
+        ["Every fix, when you want it", "unlock the report to see each problem, its proof and the code to fix it."]
+      ]
+    : [
+        ["A score out of 100", "and every problem we found, with proof from your real page."],
+        ["The 3 fixes to do first", "each with code you can copy and paste."],
+        ["A weekly check", "that emails you what you fixed and what’s new."]
+      ];
   const why = "You get this once because you signed in to SEO Fix Kit but haven’t run an audit yet.";
 
   const html = [
@@ -96,7 +103,7 @@ async function sendFirstAuditNudges(env, { now = new Date(), appOrigin = "https:
         await sendWorkerEmail(env, {
           to: preferences.ownerEmail,
           unsubscribeUrl,
-          ...buildFirstAuditNudge({ appOrigin, unsubscribeUrl })
+          ...buildFirstAuditNudge({ appOrigin, unsubscribeUrl, teaser: teaserReportsOn(env) })
         });
         sent.push(preferences.ownerEmail);
       } catch (error) {

@@ -1,19 +1,25 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { checkoutReturnNotice } from "../../lib/labels.js";
+import StatusMessage from "../../StatusMessage.jsx";
 import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
 import { DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { languageDirection, translateReport } from "../../../shared/report-language.js";
+import { useUrlFilters } from "../../lib/use-url-filters.js";
+import { SavedViews } from "./SavedViews.jsx";
 import { distinctFixes, issuePatternKey } from "../../../shared/fix-patterns.js";
+import { ownerCanFix } from "../../../shared/platform-limits.js";
 import {
   ISSUE_CATEGORIES,
   ISSUE_SORTS,
   affectedUrls,
   issueCategory,
-  issuesCsv,
+  issueRows,
   visibleIssueList
 } from "../../../shared/issue-list.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { findingAnchor, formatCount } from "../../lib/format.js";
 import { summarizePages } from "../../lib/page-scoring.js";
@@ -37,13 +43,16 @@ import { FixRequestStatusPanel, RepairProposalPanel, FixQuotePanel } from "./Rep
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
 import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
 import { TeamRepairBoard } from "./TeamRepairBoard.jsx";
+import { DownloadLink } from "../../components/DownloadLink.jsx";
 
+const FirstReportTour = lazy(() => import("./FirstReportTour.jsx"));
 const LogAnalysisPanel = lazy(() =>
   import("./LogAnalysisPanel.jsx").then((module) => ({ default: module.LogAnalysisPanel }))
 );
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AgencyKitPanel = lazy(() => import("./AgencyKitPanel.jsx"));
+const ReportAssistant = lazy(() => import("./ReportAssistant.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
 const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
 const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
@@ -52,16 +61,22 @@ const CallRailProofPanel = lazy(() =>
   import("./CallRailPanel.jsx").then((module) => ({ default: module.CallRailProofPanel }))
 );
 const BigQueryPanel = lazy(() => import("./BigQueryPanel.jsx"));
+const ChannelsPanel = lazy(() => import("./ChannelsPanel.jsx"));
+const DeployHooksPanel = lazy(() => import("./DeployHooksPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
 const StoreMarkupPanel = lazy(() => import("./StoreMarkupPanel.jsx"));
 const VerticalPanel = lazy(() => import("./VerticalPanel.jsx"));
+const VisualSearchPanel = lazy(() => import("./VisualSearchPanel.jsx"));
 const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
+const ConsentGapPanel = lazy(() => import("./ConsentGapPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
+const ResearchPanel = lazy(() => import("./ResearchPanel.jsx"));
 const BingOrganicPanel = lazy(() => import("./BingOrganicPanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
+const KeywordTrendsPanel = lazy(() => import("./KeywordTrendsPanel.jsx"));
 const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx"));
 const ContentScorePanel = lazy(() => import("./ContentScorePanel.jsx"));
 const MigrationPanel = lazy(() => import("./MigrationPanel.jsx"));
@@ -112,16 +127,21 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   }, [report]);
   const guarded = useMemo(() => (report.findings || []).filter((finding) => finding.severity === "good"), [report]);
   const topFixes = report.repairPlan || [];
-  const [severityFilter, setSeverityFilter] = useState("all");
+  const [problemFilters, setProblemFilters] = useUrlFilters("problems");
+  const severityFilter = problemFilters.severity;
+  const setSeverityFilter = (severity) => setProblemFilters({ severity });
   const [briefError, setBriefError] = useState("");
   const severityFilters = SEVERITY_FILTERS.map((filter) => ({
     ...filter,
     count: filter.key === "all" ? issues.length : issues.filter((issue) => issue.severity === filter.key).length
   }));
   const showSeverityFilter = severityFilters.filter((filter) => filter.key !== "all" && filter.count).length > 1;
-  const [issueQuery, setIssueQuery] = useState("");
-  const [issueCategoryFilter, setIssueCategoryFilter] = useState("all");
-  const [issueSort, setIssueSort] = useState("priority");
+  const issueQuery = problemFilters.q;
+  const issueCategoryFilter = problemFilters.category;
+  const issueSort = problemFilters.sort;
+  const setIssueQuery = (q) => setProblemFilters({ q });
+  const setIssueCategoryFilter = (category) => setProblemFilters({ category });
+  const setIssueSort = (sort) => setProblemFilters({ sort });
   const issueCategories = useMemo(() => {
     const counts = new Map();
     for (const issue of issues) counts.set(issueCategory(issue), (counts.get(issueCategory(issue)) || 0) + 1);
@@ -142,14 +162,6 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     [issues, issueQuery, issueCategoryFilter, severityFilter, issueSort, report.repairPlan]
   );
   const issueFiltersOn = Boolean(issueQuery.trim()) || issueCategoryFilter !== "all" || severityFilter !== "all";
-  const downloadIssuesCsv = () => {
-    const blob = new Blob([issuesCsv(visibleIssues, report.repairPlan || [])], { type: "text/csv;charset=utf-8" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `${(report.domain || report.url || "report").replace(/^https?:\/\//, "").replace(/[^a-z0-9.-]+/gi, "-")}-problems.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  };
   const competitorBenchmark = report.competitorBenchmark || null;
   const crawlInventory = report.crawlInventory || report.crawl_inventory || null;
   const renderedCrawlScale = report.renderedCrawlScale || report.rendered_crawl_scale || null;
@@ -175,10 +187,12 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const bingOrganic =
     (report.bingOrganic || report.bing_organic)?.status === "ready" ? report.bingOrganic || report.bing_organic : null;
+  const consentGap = report.consentGap || report.consent_gap || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
   const storeMarkup = report.storeMarkup || report.store_markup || null;
   const verticalAudit = report.verticalAudit || report.vertical_audit || null;
+  const visualSearch = report.visualSearch || report.visual_search || null;
   const aiAnswerReadiness = report.aiAnswerReadiness || report.ai_answer_readiness || null;
   const growthOpportunities = report.growthOpportunities || report.growth_opportunities || null;
   const geoReadiness = report.geoReadiness || report.geo_readiness || null;
@@ -186,9 +200,10 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const pageSummaries = report.pageSummaries || summarizePages(report.pages || [], report.findings || [], report.url);
   const shareUrl = report.reportUrl || `${window.location.origin}${report.reportPath || window.location.pathname}`;
   const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
-  const topThree = topFixes.length
-    ? distinctFixes(topFixes, 3)
-    : [...issues]
+  const fixableTopFixes = topFixes.filter(ownerCanFix);
+  const topThree = fixableTopFixes.length
+    ? distinctFixes(fixableTopFixes, 3)
+    : [...issues.filter(ownerCanFix)]
         .sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3))
         .slice(0, 3)
         .map((finding) => ({ title: finding.title, workType: finding.severity, estimatedEffort: finding.pageLabel }));
@@ -210,6 +225,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     report.id && !report.teaser && (
       <Suspense key="callrail" fallback={null}>
         <CallRailProofPanel reportId={report.id} />
+      </Suspense>
+    ),
+    ["ready", "needs-google"].includes(consentGap?.status) && (
+      <Suspense key="consent-gap" fallback={null}>
+        <ConsentGapPanel gap={consentGap} />
       </Suspense>
     ),
     searchOpportunities?.status === "ready" && (
@@ -264,6 +284,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <RankTrackingPanel reportId={report.teaser ? "" : report.id} tracking={rankTracking} />
       </Suspense>
     ),
+    !report.teaser && report.id && rankTracking?.status === "ready" && (
+      <Suspense key="keyword-trends" fallback={null}>
+        <KeywordTrendsPanel reportId={report.id} />
+      </Suspense>
+    ),
     report.id && rankTracking?.status === "ready" && (
       <Suspense key="serp-insights" fallback={null}>
         <SerpInsightsPanel reportId={report.id} />
@@ -280,6 +305,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <LinkProfilePanel profile={linkProfile} />
       </Suspense>
     ),
+    report.id && !report.teaser && (
+      <Suspense key="research" fallback={null}>
+        <ResearchPanel reportId={report.id} />
+      </Suspense>
+    ),
     report.id && (linkProfile?.status === "ready" || rankTracking?.status === "ready") && (
       <Suspense key="link-engine" fallback={null}>
         <LinkOpportunitiesPanel reportId={report.id} />
@@ -290,7 +320,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <PostStackPanel reportId={report.id} />
       </Suspense>
     ),
-    backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
+    backlinkAudit?.status === "ready" && (
+      <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} history={report.importHistory?.backlinks} />
+    ),
     localSeoAudit?.status === "ready" && <LocalSeoAuditPanel key="local" audit={localSeoAudit} />,
     cruxHistory?.status === "ready" && (
       <Suspense key="crux-history" fallback={null}>
@@ -322,7 +354,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <LocationsPanel audit={multiLocation} />
       </Suspense>
     ),
-    keywordRankAudit?.status === "ready" && <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} />,
+    keywordRankAudit?.status === "ready" && (
+      <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} history={report.importHistory?.keywords} />
+    ),
     keywordVolumes?.status === "ready" && (
       <Suspense key="volumes" fallback={null}>
         <KeywordVolumePanel volumes={keywordVolumes} />
@@ -352,6 +386,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     verticalAudit?.status === "ready" && (
       <Suspense key="verticals" fallback={null}>
         <VerticalPanel audit={verticalAudit} reportId={report.id} />
+      </Suspense>
+    ),
+    visualSearch?.status === "ready" && (
+      <Suspense key="visual-search" fallback={null}>
+        <VisualSearchPanel audit={visualSearch} />
       </Suspense>
     )
   ].filter(Boolean);
@@ -400,9 +439,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               {rerunStatus === "loading" ? "Checking…" : "Check again"}
             </button>
             <CopyButton className="app-button-secondary" label="Copy link" value={shareUrl} />
-            <a className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
+            <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
               Download PDF
-            </a>
+            </DownloadLink>
             <a
               className="app-button-secondary"
               href={`/api/reports/${report.id}/brief.md`}
@@ -444,6 +483,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
           <span>/100</span>
         </div>
       </header>
+      {report.id && (
+        <Suspense fallback={null}>
+          <FirstReportTour />
+        </Suspense>
+      )}
 
       {reportDelta?.status === "ready" && (
         <ChangeSinceLastCheck
@@ -454,6 +498,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         />
       )}
 
+      {checkoutParam === "cancelled" && (
+        <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
+      )}
       {(checkoutReturned || report.fixRequest) && (
         <FixRequestStatusPanel fixRequest={report.fixRequest} checkoutReturned={checkoutReturned} />
       )}
@@ -470,6 +517,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             }}
             reportId={report.id}
           />
+        </Suspense>
+      )}
+      {report.fixRequest && (
+        <Suspense fallback={null}>
+          <ReportAssistant reportId={report.id} />
         </Suspense>
       )}
 
@@ -573,6 +625,8 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                     <label>
                       <span className="visually-hidden">Search problems</span>
                       <input
+                        aria-keyshortcuts="/"
+                        data-shortcut-search=""
                         onChange={(event) => setIssueQuery(event.target.value)}
                         placeholder="Search problems, pages or fixes"
                         type="search"
@@ -606,9 +660,15 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                       </select>
                     </label>
                     {!report.teaser && (
-                      <button className="app-button-secondary" onClick={downloadIssuesCsv} type="button">
-                        Download CSV{issueFiltersOn ? ` (${visibleIssues.length})` : ""}
-                      </button>
+                      <TableExport
+                        className="table-export-inline"
+                        filename={`${report.domain || report.url || "report"}-problems`}
+                        label="problems"
+                        rows={issueRows(visibleIssues, report.repairPlan || [])}
+                      />
+                    )}
+                    {!report.teaser && report.id && (
+                      <SavedViews filters={problemFilters} onApply={setProblemFilters} scope="problems" />
                     )}
                   </div>
                 )}
@@ -617,11 +677,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                     Showing {visibleIssues.length} of {issues.length}.{" "}
                     <button
                       className="text-button"
-                      onClick={() => {
-                        setIssueQuery("");
-                        setIssueCategoryFilter("all");
-                        setSeverityFilter("all");
-                      }}
+                      onClick={() => setProblemFilters({ q: "", category: "all", severity: "all" })}
                       type="button"
                     >
                       Clear filters
@@ -715,6 +771,8 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                   <IntegrationsPanel reportId={report.id} />
                   <CallRailPanel />
                   <BigQueryPanel host={new URL(report.url).hostname} />
+                  <ChannelsPanel reportId={report.id} />
+                  <DeployHooksPanel reportId={report.id} />
                 </Suspense>
               )}
               <section className="guard-section" aria-labelledby="guards-title">

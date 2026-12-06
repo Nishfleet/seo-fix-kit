@@ -357,7 +357,7 @@ function buildExpiryEmail({ kind, host, domain, expiresAt, days, appOrigin, unsu
     ? "Renew it with your domain registrar, or check that auto-renew is on and the card on file still works. If the domain lapses, the site goes offline and search rankings drop."
     : "Ask your host or whoever set up HTTPS to renew it. Visitors and search engines see a warning page once it expires.";
   const sitesUrl = `${appOrigin}/beta/sites`;
-  const why = "You get this because weekly checks are on for this site.";
+  const why = "You get this because scheduled checks are on for this site.";
   const label = domainKind ? "Domain expiring" : "Certificate expiring";
   const html = [
     `<p style="color:${WARN};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">${label}</p>`,

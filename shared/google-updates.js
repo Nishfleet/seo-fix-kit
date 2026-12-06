@@ -81,6 +81,20 @@ const KIND = {
   "product reviews": "reviews"
 };
 const STARTED = /\b(released|rolling out|began|started|is live)\b/i;
+const PLANNED = /\b(will|plans? to|planning to|soon|next week|in the coming|upcoming|expected to)\b/i;
+const isStart = (text) => STARTED.test(text) && !PLANNED.test(text);
+const DAY_MS = 86_400_000;
+const shiftDay = (day, days) => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+
+export function updateDuring(updates, fromDay, toDay, { afterDays = 7, openDays = 21 } = {}) {
+  if (!fromDay || !toDay) return null;
+  const hits = (Array.isArray(updates) ? updates : []).filter((entry) => {
+    if (!entry?.start || entry.start > toDay) return false;
+    const last = shiftDay(entry.end || shiftDay(entry.start, openDays), afterDays);
+    return last >= fromDay;
+  });
+  return hits.sort((a, b) => (a.start < b.start ? 1 : -1))[0] || null;
+}
 
 export function pacificDay(value) {
   const time = Date.parse(String(value || ""));
@@ -117,7 +131,7 @@ export function parseGoogleIncidents(incidents) {
     const named = incidentName(incident);
     if (!named) continue;
     const releases = (incident.updates || [])
-      .filter((entry) => STARTED.test(String(entry?.text || "")))
+      .filter((entry) => isStart(String(entry?.text || "")))
       .map((entry) => pacificDay(entry.when || entry.created))
       .filter(Boolean)
       .sort();

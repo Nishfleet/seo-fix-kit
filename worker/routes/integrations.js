@@ -1,3 +1,4 @@
+import { clearConnectionBroken } from "../lib/connection-alerts.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { issuePatternKey } from "../../shared/fix-patterns.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
@@ -12,6 +13,8 @@ import {
   trackerResult
 } from "../../shared/trackers.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { freshGitLabConfig, guardedGitLabFetcher } from "../lib/gitlab.js";
+import { vendorConfigured } from "../lib/vendor-oauth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { ignoreRulesFor } from "../lib/ignored-issues.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
@@ -40,6 +43,7 @@ export async function listTrackers(request, env) {
   return jsonNoStore({
     ok: true,
     available: secretBoxConfigured(env),
+    gitlabSignIn: vendorConfigured(env, "gitlab"),
     providers: Object.fromEntries(Object.entries(TRACKERS).map(([id, spec]) => [id, spec])),
     trackers: (rows.results || []).map((row) => ({
       provider: row.provider,
@@ -71,6 +75,7 @@ export async function saveTracker(request, env) {
       new Date().toISOString()
     )
     .run();
+  if (provider === "gitlab") await clearConnectionBroken(env, access.ownerEmail, "gitlab", "gitlab");
   return jsonNoStore({ ok: true, tracker: { provider, label } });
 }
 
@@ -146,7 +151,15 @@ export async function pushToTracker(request, env, params, options = {}) {
   const batch = items.slice(0, TRACKER_PUSH_LIMIT);
   const origin = env.SEOFIXKIT_APP_ORIGIN || new URL(request.url).origin;
   const reportUrl = `${origin}/beta/reports/${encodeURIComponent(params.id)}`;
-  const fetcher = options.fetcher || vendorFetch;
+  let fetcher = options.fetcher || vendorFetch;
+  if (provider === "gitlab") {
+    fetcher = guardedGitLabFetcher(config.site, options);
+    try {
+      config = await freshGitLabConfig(env, request, loaded.access.ownerEmail, config, options.fetcher);
+    } catch (error) {
+      return jsonNoStore({ error: String(error?.message || "Reconnect GitLab.") }, 400);
+    }
+  }
   const created = [];
   for (const item of batch) {
     const { url, init } = trackerRequest(provider, config, item, reportUrl);

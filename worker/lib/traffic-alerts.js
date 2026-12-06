@@ -15,7 +15,9 @@ import {
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { accessTokenFor, grantedScopes, googleConfigured, querySearchAnalytics } from "./google.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
+import { hasSubscriptionPlan } from "./paid-features.js";
+import { updateDuring } from "../../shared/google-updates.js";
+import { loadGoogleUpdates } from "./site-notes.js";
 import { hydrateReportRow } from "./report-data.js";
 import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { parseJson } from "./text.js";
@@ -165,6 +167,7 @@ function webhookPayload(alert, origin) {
       click_drop_percent: Math.round(alert.drop * 100),
       impression_drop_percent: Math.round(alert.impressionsDrop * 100),
       likely_causes: trafficAlertCauseLines(alert),
+      google_update: alert.googleUpdate || null,
       top_pages: (alert.topPages || []).map((row) => ({
         page: row.key,
         clicks_before: row.before,
@@ -276,11 +279,13 @@ async function checkSite(env, site, accessToken, now, appOrigin) {
     });
     return recovered ? "recovered" : next.status;
   }
-  const [pageChanges, downtime, lost] = await Promise.all([
+  const [pageChanges, downtime, lost, updates] = await Promise.all([
     recentPageChanges(env, site, addDays(metrics.startDay, -PAGE_CHANGE_LOOKBACK_DAYS)).catch(() => []),
     recentDowntime(env, site, addDays(metrics.startDay, -DOWNTIME_LOOKBACK_DAYS)).catch(() => ""),
-    losers(accessToken, site.gsc_site_url, metrics)
+    losers(accessToken, site.gsc_site_url, metrics),
+    loadGoogleUpdates(env).catch(() => [])
   ]);
+  const googleUpdate = updateDuring(updates, metrics.startDay, metrics.day);
   const alert = {
     site: hostKey(site.target_host),
     siteUrl: site.gsc_site_url,
@@ -294,6 +299,9 @@ async function checkSite(env, site, accessToken, now, appOrigin) {
     impressionsDrop: metrics.impressionsDrop,
     pageChanges,
     downtime,
+    googleUpdate: googleUpdate
+      ? { name: googleUpdate.name, start: googleUpdate.start, end: googleUpdate.end || "", url: googleUpdate.url }
+      : null,
     ...lost
   };
   const alertedAt = new Date(now).toISOString();
@@ -324,7 +332,7 @@ export async function runTrafficAlerts(env, now = Date.now()) {
       owners.set(
         site.owner_email,
         (async () => {
-          if (!(await hasAnyPaidPlan(env, site.owner_email).catch(() => false))) return null;
+          if (!(await hasSubscriptionPlan(env, site.owner_email).catch(() => false))) return null;
           const connection = await env.WAITLIST_DB.prepare(
             `SELECT * FROM google_connections WHERE owner_email = ? AND status = 'active' LIMIT 1`
           )

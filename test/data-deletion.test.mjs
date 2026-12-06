@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { deleteAccount } from "../worker/lib/account-deletion.js";
+import { deleteReportRowsWithBlobs } from "../worker/lib/report-data.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const OWNER = "leaving@example.com";
+const OTHER = "staying@example.com";
+const REPORT_ID = "report-leaving-1";
+
+const THIRD_PARTY_EMAIL_COLUMNS = new Set([
+  "admin_sessions.actor_email",
+  "bigquery_exports.client_email",
+  "google_connections.google_email",
+  "mail_connections.mail_email",
+  "microsoft_ads_connections.microsoft_email",
+  "outreach_messages.to_email",
+  "outreach_prospects.contact_email"
+]);
+
+function fakeR2() {
+  const deleted = [];
+  return {
+    deleted,
+    async head() {
+      return null;
+    },
+    async get() {
+      return null;
+    },
+    async put() {},
+    async delete(keys) {
+      deleted.push(...[keys].flat());
+    }
+  };
+}
+
+function tables(db) {
+  return db
+    .rows(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'`)
+    .map((row) => row.name);
+}
+
+const columnsOf = (db, table) => db.rows(`PRAGMA table_info(${table})`);
+
+function emailColumns(db) {
+  return tables(db).flatMap((table) =>
+    columnsOf(db, table)
+      .filter((column) => /(^|_)email$/.test(column.name) && !THIRD_PARTY_EMAIL_COLUMNS.has(`${table}.${column.name}`))
+      .map((column) => ({ table, column: column.name }))
+  );
+}
+
+function fillerValue(column, index) {
+  if (/(^|_)email$/.test(column.name)) return OWNER;
+  if (column.name === "report_id") return REPORT_ID;
+  if (/_at$|_until$/.test(column.name)) return "2000-01-01T00:00:00.000Z";
+  if (/INT|REAL|NUM/i.test(column.type)) return index + 1;
+  return `${column.name}-${index}`;
+}
+
+function seedEveryTable(db) {
+  db.sqlite.exec("PRAGMA foreign_keys = OFF");
+  db.sqlite.exec("PRAGMA ignore_check_constraints = ON");
+  const owned = new Set(emailColumns(db).map((entry) => entry.table));
+  for (const table of owned) {
+    const columns = columnsOf(db, table).filter(
+      (column) => /(^|_)email$/.test(column.name) || column.name === "report_id" || column.notnull || column.pk
+    );
+    const names = columns.map((column) => column.name);
+    const values = columns.map((column, index) => fillerValue(column, index));
+    db.sqlite
+      .prepare(`INSERT INTO ${table} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`)
+      .run(...values);
+  }
+  db.sqlite.exec("PRAGMA ignore_check_constraints = OFF");
+  return owned;
+}
+
+test("account deletion clears every migration table that holds the owner's email", async () => {
+  const db = createTestD1();
+  const owned = seedEveryTable(db);
+  assert.ok(owned.size > 100, `expected the schema to have many owner tables, found ${owned.size}`);
+  db.seed("audit_reports", { id: REPORT_ID, owner_email: OWNER, report_json: "{}" });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("{}", { status: 200 });
+  try {
+    const result = await deleteAccount({ WAITLIST_DB: db, REPORTS: fakeR2() }, OWNER);
+    assert.equal(result.ok, true, JSON.stringify(result));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const left = emailColumns(db)
+    .filter(({ table, column }) => db.rows(`SELECT 1 FROM ${table} WHERE ${column} = ? LIMIT 1`, OWNER).length)
+    .map(({ table, column }) => `${table}.${column}`);
+  assert.deepEqual(left, [], `account deletion left the owner's email in: ${left.join(", ")}`);
+  const reportRows = tables(db)
+    .filter((table) => columnsOf(db, table).some((column) => column.name === "report_id"))
+    .filter((table) => !["fix_requests", "audit_report_blob_deletion_failures"].includes(table))
+    .filter((table) => db.rows(`SELECT 1 FROM ${table} WHERE report_id = ? LIMIT 1`, REPORT_ID).length);
+  assert.deepEqual(reportRows, [], `account deletion left rows of the owner's report in: ${reportRows.join(", ")}`);
+});
+
+test("account deletion leaves other workspaces alone apart from the leaver's name", async () => {
+  const db = createTestD1();
+  db.seed("workspace_ip_allowlist", { owner_email: OTHER, cidrs_json: "[]", updated_at: "2026-01-01T00:00:00Z" });
+  db.seed("issue_comments", {
+    id: "c1",
+    owner_email: OTHER,
+    report_id: "r-other",
+    issue_id: "i1",
+    author_email: OWNER,
+    body: "Looks fixed"
+  });
+  db.seed("team_members", { id: "m1", owner_email: OTHER, member_email: OWNER, role: "editor" });
+  db.seed("site_claims", { id: "claim-1", owner_email: OWNER, host: "leaving.example" });
+  const result = await deleteAccount({ WAITLIST_DB: db, REPORTS: fakeR2() }, OWNER);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(db.rows(`SELECT 1 FROM workspace_ip_allowlist WHERE owner_email = ?`, OTHER).length, 1);
+  assert.deepEqual(db.rows(`SELECT author_email, body FROM issue_comments WHERE id = 'c1'`), [
+    { author_email: "[deleted account]", body: "Looks fixed" }
+  ]);
+});
+
+test("deleting a report removes its share links, translations, summaries, comments, fan-outs and files", async () => {
+  const db = createTestD1();
+  db.seed("audit_reports", { id: REPORT_ID, owner_email: OWNER, report_json: "r2:reports/report-leaving-1.json" });
+  db.seed("report_share_links", { id: "share-1", report_id: REPORT_ID, owner_email: OWNER });
+  db.seed("report_translations", { report_id: REPORT_ID, language: "de", owner_email: OWNER });
+  db.seed("report_client_summaries", { report_id: REPORT_ID, language: "en", owner_email: OWNER, status: "ready" });
+  db.seed("issue_comments", {
+    id: "c1",
+    owner_email: OWNER,
+    report_id: REPORT_ID,
+    issue_id: "i1",
+    author_email: OWNER
+  });
+  db.seed("report_fan_outs", { report_id: REPORT_ID, owner_email: OWNER });
+  db.seed("issue_collaboration", { id: "ic1", report_id: REPORT_ID, issue_id: "i1", owner_email: OWNER });
+  db.seed("ai_fix_drafts", { id: "d1", owner_email: OWNER, report_id: REPORT_ID, page_url: "/", kind: "title" });
+  const r2 = fakeR2();
+  const { deletedIds } = await deleteReportRowsWithBlobs({ WAITLIST_DB: db, REPORTS: r2 }, [
+    { id: REPORT_ID, report_json: "r2:reports/report-leaving-1.json" }
+  ]);
+  assert.deepEqual(deletedIds, [REPORT_ID]);
+  for (const table of [
+    "report_share_links",
+    "report_translations",
+    "report_client_summaries",
+    "issue_comments",
+    "report_fan_outs",
+    "issue_collaboration",
+    "ai_fix_drafts"
+  ])
+    assert.equal(db.rows(`SELECT 1 FROM ${table} WHERE report_id = ?`, REPORT_ID).length, 0, table);
+  for (const key of [
+    "reports/report-leaving-1.json",
+    "report-pdfs/owner/report-leaving-1.pdf",
+    "report-pdfs/shares/share-1.pdf",
+    "content-scores/report-leaving-1.json",
+    "competitor-playbooks/report-leaving-1.json"
+  ])
+    assert.ok(r2.deleted.includes(key), `${key} was not deleted`);
+});

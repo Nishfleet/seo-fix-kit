@@ -8,6 +8,7 @@
  *   url?: string,
  *   report_id?: string,
  *   drops?: Array<{ keyword: string, from: number, to: number }>,
+ *   google_update?: { name?: string, start?: string, end?: string, url?: string } | null,
  *   traffic_drop?: SlackTrafficDrop,
  *   site?: { url?: string, host?: string },
  *   kind?: string,
@@ -16,7 +17,9 @@
  *   days_left?: number,
  *   crawlers?: Array<{ crawler?: string, daily_before?: number, last_day?: string, snippet_still_sending?: boolean }>,
  *   lost?: { prompt?: string }[],
- *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string }
+ *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string },
+ *   comment?: { author?: string, mentioned?: string[], issue_title?: string, body?: string, url?: string },
+ *   deploy?: SlackDeploy
  * }} SlackEventData
  */
 
@@ -30,6 +33,13 @@
  */
 
 /** @typedef {{ site?: string, start_day?: string, day?: string, clicks?: number, baseline_clicks?: number, click_drop_percent?: number, likely_causes?: string[], top_pages?: { page?: string, clicks_before?: number, clicks_after?: number }[], top_queries?: { query?: string, clicks_before?: number, clicks_after?: number }[], dashboard_url?: string }} SlackTrafficDrop
+ */
+
+/** @typedef {{
+ *   label?: string,
+ *   url?: string,
+ *   delta?: { firstRun?: boolean, scoreBefore?: number | null, scoreNow?: number | null, scoreDelta?: number, newCritical?: string[], newCount?: number, fixed?: string[], fixedCount?: number }
+ * }} SlackDeploy
  */
 
 /** @typedef {{ page_url?: string, issue_title?: string, page_label?: string, report_path?: string, report_id?: string }} SlackRepairAction
@@ -105,7 +115,47 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
  * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
  */
+function deployAudited(data, origin) {
+  /** @type {SlackReport} */
+  const report = data.report || {};
+  const deploy = data.deploy || {};
+  const delta = deploy.delta || {};
+  const site = host(report.url || data.audit?.url);
+  const reportUrl = report.id ? `${origin}/beta/reports/${report.id}` : `${origin}/beta`;
+  const score = delta.scoreNow ?? report.score ?? "–";
+  const change =
+    !delta.firstRun && delta.scoreBefore !== null && delta.scoreBefore !== undefined
+      ? `*Score ${delta.scoreBefore} → ${score}* (${(delta.scoreDelta || 0) > 0 ? "+" : ""}${delta.scoreDelta || 0})`
+      : `*Score ${score}*`;
+  const lines = [change];
+  const critical = delta.newCritical || [];
+  if (critical.length)
+    lines.push(
+      `*${plural(critical.length, "new critical problem")}:*`,
+      ...critical.slice(0, 5).map((title) => `• ${esc(title)}`)
+    );
+  else if (!delta.firstRun) lines.push("No new critical problems.");
+  const fixed = delta.fixed || [];
+  if (fixed.length)
+    lines.push(
+      `*${plural(delta.fixedCount || fixed.length, "problem")} fixed:*`,
+      ...fixed.slice(0, 3).map((title) => `• ${esc(title)}`)
+    );
+  const label = deploy.label || "your";
+  return {
+    text: `After your ${label} deploy, ${site} scores ${score}${critical.length ? `, ${plural(critical.length, "new critical problem")}` : ""}`,
+    header: `${critical.length ? "New critical problems after" : "Checked after"} your ${label} deploy: ${site}`,
+    body: lines.join("\n"),
+    action: { url: reportUrl, label: "Open the report" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
 function auditCompleted(data, origin) {
+  if (data.deploy) return deployAudited(data, origin);
   /** @type {SlackReport} */
   const report = data.report || {};
   const audit = data.audit || {};
@@ -173,7 +223,9 @@ const REPAIR_HEADERS = {
   "repair_action.approved": "Fix approved",
   "repair_action.applied": "Fix applied, waiting for a rerun",
   "repair_action.fixed": "Fix confirmed by rerun",
-  "repair_action.regressed": "A fixed problem is back"
+  "repair_action.regressed": "A fixed problem is back",
+  "repair_action.client_approved": "Your client approved a fix",
+  "repair_action.client_rejected": "Your client rejected a fix"
 };
 
 /** @param {string} eventType
@@ -208,10 +260,19 @@ function rankDropped(data, origin) {
   return {
     text: header,
     header,
-    body: drops
-      .slice(0, 5)
-      .map((row) => `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : "out of the top 10"}`)
-      .join("\n"),
+    body: [
+      ...drops
+        .slice(0, 5)
+        .map((row) => `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : "out of the top 10"}`),
+      ...(data.google_update?.name
+        ? [
+            "",
+            data.google_update.end
+              ? `Google's ${esc(data.google_update.name)} ran ${esc(data.google_update.start)} to ${esc(data.google_update.end)}.`
+              : `Google's ${esc(data.google_update.name)} has been rolling out since ${esc(data.google_update.start)}.`
+          ]
+        : [])
+    ].join("\n"),
     action: {
       url: data.report_id ? `${origin}/beta/reports/${data.report_id}` : `${origin}/beta`,
       label: "Open the report"
@@ -228,8 +289,24 @@ function largeCrawl(eventType, data, origin) {
   const crawl = data.large_crawl || {};
   const site = host(crawl.url || crawl.target_url);
   const header =
-    eventType === "large_crawl.ready_to_merge" ? `Large crawl ready for ${site}` : `Large crawl started for ${site}`;
+    eventType === "large_crawl.ready_to_merge" ? `Large crawl finished for ${site}` : `Large crawl started for ${site}`;
   return { text: header, header, body: "", action: { url: `${origin}/beta`, label: "Open SEO Fix Kit" } };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ */
+function commentMentioned(data, origin) {
+  const comment = data.comment || {};
+  const who = (comment.mentioned || []).join(", ") || "a teammate";
+  const header = `${comment.author || "A teammate"} mentioned ${who}`;
+  const url = String(comment.url || "");
+  return {
+    text: `${header} on ${comment.issue_title || "a problem"}`,
+    header,
+    body: `*${esc(comment.issue_title || "A problem")}*\n${esc(comment.body || "")}`,
+    action: { url: url.startsWith(`${origin}/`) ? url : `${origin}/beta`, label: "Reply" }
+  };
 }
 
 /** @param {SlackEventData} data
@@ -365,7 +442,7 @@ function connectionBroken(data, origin) {
  * @param {SlackEventData} [data]
  * @param {string} [origin]
  */
-function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
+export function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   const base = String(origin).replace(/\/+$/, "");
   if (eventType === "lead.created") return leadCreated(data, base);
   if (eventType === "ai_visibility.citation_lost") return aiCitationLost(data, base);
@@ -373,6 +450,7 @@ function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   if (eventType === "traffic.dropped") return trafficDropped(data, base);
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);
+  if (eventType === "comment.mentioned") return commentMentioned(data, base);
   return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"

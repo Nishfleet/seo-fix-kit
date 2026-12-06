@@ -54,6 +54,26 @@ export class SeoFixKit {
     return parsed;
   }
 
+  listAiVisibilitySites() {
+    return this.request("GET", `/v1/ai-visibility/sites`);
+  }
+
+  getAiVisibilitySite(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}`);
+  }
+
+  getAiVisibilityTrend(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/trend`);
+  }
+
+  runAiVisibilityCheck(params = {}) {
+    return this.request("POST", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/run`);
+  }
+
+  exploreAiVisibility(body) {
+    return this.request("POST", `/v1/ai-visibility/explore`, { body });
+  }
+
   listLookerAuditRows(params = {}) {
     return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
   }
@@ -138,6 +158,16 @@ export class SeoFixKit {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/link-opportunities`);
   }
 
+  keywordResearch(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/keyword-research`, {
+      body
+    });
+  }
+
+  backlinkHistory(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/backlink-depth`, { body });
+  }
+
   listPostStacks(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/post-stacks`);
   }
@@ -177,12 +207,34 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-insights`, { body });
   }
 
+  getRankDevices(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-devices`);
+  }
+
+  setRankDevices(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-devices`, { body });
+  }
+
+  getKeywordTrends(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/keyword-trends`, {
+      query: pick(params, ["keywords", "years"])
+    });
+  }
+
   saveOutreach(params = {}, body) {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/outreach`, { body });
   }
 
   pageCheck(body) {
     return this.request("POST", `/v1/page-check`, { body });
+  }
+
+  askAudit(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/ask`, { body });
+  }
+
+  draftCheck(body) {
+    return this.request("POST", `/v1/draft-check`, { body });
   }
 
   listProjects() {
@@ -212,6 +264,22 @@ export class SeoFixKit {
       "DELETE",
       `/v1/sites/${encodeURIComponent(need(params, "host"))}/notes/${encodeURIComponent(need(params, "note_id"))}`
     );
+  }
+
+  getSiteSettings(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/settings`);
+  }
+
+  updateSiteSettings(params = {}, body) {
+    return this.request("PATCH", `/v1/sites/${encodeURIComponent(need(params, "host"))}/settings`, { body });
+  }
+
+  getSiteProfile(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/profile`);
+  }
+
+  updateSiteProfile(params = {}, body) {
+    return this.request("PUT", `/v1/sites/${encodeURIComponent(need(params, "host"))}/profile`, { body });
   }
 
   getSiteSegments(params = {}) {
@@ -250,12 +318,68 @@ export class SeoFixKit {
     return this.request("POST", `/v1/large-crawls/${encodeURIComponent(need(params, "large_crawl_id"))}/retry`);
   }
 
+  completeLargeCrawl(params = {}) {
+    return this.request("POST", `/v1/large-crawls/${encodeURIComponent(need(params, "large_crawl_id"))}/merge`);
+  }
+
+  getLargeCrawlIssueCsv(params = {}) {
+    return this.request(
+      "GET",
+      `/v1/large-crawls/${encodeURIComponent(need(params, "large_crawl_id"))}/issues/${encodeURIComponent(need(params, "issue_file"))}`,
+      { text: true }
+    );
+  }
+
   listSearchConsoleProperties() {
     return this.request("GET", `/v1/search-console/properties`);
   }
 
   listSearchConsoleSitemaps(params = {}) {
     return this.request("GET", `/v1/search-console/sitemaps`, { query: pick(params, ["site"]) });
+  }
+
+  submitSearchConsoleSitemap(body) {
+    return this.request("POST", `/v1/search-console/sitemaps`, { body });
+  }
+
+  listBingSites() {
+    return this.request("GET", `/v1/bing/sites`);
+  }
+
+  getBingQueries(params = {}) {
+    return this.request("GET", `/v1/bing/queries`, { query: pick(params, ["site", "period", "limit"]) });
+  }
+
+  getBingPages(params = {}) {
+    return this.request("GET", `/v1/bing/pages`, { query: pick(params, ["site", "period", "limit"]) });
+  }
+
+  getBingTraffic(params = {}) {
+    return this.request("GET", `/v1/bing/traffic`, { query: pick(params, ["site", "period"]) });
+  }
+
+  getBingCrawlIssues(params = {}) {
+    return this.request("GET", `/v1/bing/crawl-issues`, { query: pick(params, ["site", "limit"]) });
+  }
+
+  getBingUrlInfo(body) {
+    return this.request("POST", `/v1/bing/url-info`, { body });
+  }
+
+  submitBingUrls(body) {
+    return this.request("POST", `/v1/bing/submit-urls`, { body });
+  }
+
+  listBingSitemaps(params = {}) {
+    return this.request("GET", `/v1/bing/sitemaps`, { query: pick(params, ["site"]) });
+  }
+
+  submitBingSitemap(body) {
+    return this.request("POST", `/v1/bing/sitemaps`, { body });
+  }
+
+  analyzeBingAiCitations(body) {
+    return this.request("POST", `/v1/bing/ai-citations`, { body });
   }
 
   getSearchConsoleOpportunities(params = {}) {

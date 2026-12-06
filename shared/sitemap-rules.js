@@ -1,4 +1,5 @@
 import { comparableUrl, indexabilityOf, robotsAllows } from "./site-audit-rules.js";
+import { hreflangConflicts } from "./site-signal-rules.js";
 
 const LIST = 4;
 const KNOWN_ROBOTS_FIELDS = new Set([
@@ -109,6 +110,29 @@ export function sitemapFindings({
         if (broken.length >= 20) break;
       }
     }
+    const mismatched = html
+      .map((page) => {
+        const item = byUrl.get(key(page.finalUrl || page.url));
+        const tags = page.rendered?.hreflangs?.length ? page.rendered.hreflangs : page.static?.hreflangs || [];
+        return item?.alternates?.length && tags.length
+          ? { page, conflicts: hreflangConflicts(tags, item.alternates, { other: "the sitemap" }) }
+          : null;
+      })
+      .filter((row) => row?.conflicts.length);
+    if (mismatched.length)
+      findings.push(
+        finding(
+          "warning",
+          "Sitemap hreflang disagrees with the page's hreflang tags",
+          "Google combines hreflang from the page and the sitemap. When the two lists differ, it can drop the cluster or show the wrong language or country version in search.",
+          `${listed(mismatched.map(({ page, conflicts }) => `${label(page)}: ${conflicts.slice(0, 3).join(", ")}`))}.`,
+          "Generate the sitemap's <xhtml:link> entries and the page's hreflang tags from the same list, or declare hreflang in only one of the two places.",
+          {
+            source:
+              "https://developers.google.com/search/docs/specialty/international/localized-versions#all-method-guidelines"
+          }
+        )
+      );
     if (broken.length)
       findings.push(
         finding(

@@ -1,4 +1,5 @@
 import { emailLayout } from "../../shared/email-layout.js";
+import { languageDirection } from "../../shared/report-language.js";
 import { normalizeEmail } from "./text.js";
 
 const EMAIL_PROVIDER = "cloudflare_email";
@@ -51,10 +52,23 @@ function shouldSkipOwnedInternalEmail(env, { to, tag }) {
 
 async function sendWorkerEmail(
   env,
-  { to, subject, text, html, preheader = "", tag, unsubscribeUrl = "", replyTo: visitorReplyTo = "", brand = null }
+  {
+    to,
+    subject,
+    text,
+    html,
+    preheader = "",
+    tag,
+    unsubscribeUrl = "",
+    replyTo: visitorReplyTo = "",
+    brand = null,
+    sender = null,
+    language = "en"
+  }
 ) {
-  const from = emailSender(env);
-  const replyTo = normalizeEmail(visitorReplyTo || env.SEOFIXKIT_REPLY_TO || "");
+  const from = sender?.from || emailSender(env);
+  const layoutBrand = brand || (sender?.brandName ? { name: sender.brandName } : null);
+  const replyTo = normalizeEmail(sender?.replyTo || visitorReplyTo || env.SEOFIXKIT_REPLY_TO || "");
   const headers = {};
   if (tag) headers["X-SEOFIXKIT-Tag"] = tag;
   // upstream: RFC 8058 one-click unsubscribe; Gmail and Yahoo require it for bulk senders.
@@ -66,12 +80,48 @@ async function sendWorkerEmail(
     from,
     to,
     subject,
-    html: emailLayout({ preheader, body: html || "", brand }),
-    text: `${text || ""}${brand ? `\n\n--\n${brand.footer || brand.name}` : EMAIL_FOOTER_TEXT}`,
+    html: emailLayout({
+      preheader,
+      body: html || "",
+      brand: layoutBrand,
+      language,
+      dir: languageDirection(String(language || "en").split("-")[0])
+    }),
+    text: `${text || ""}${layoutBrand ? `\n\n--\n${layoutBrand.footer || layoutBrand.name}` : EMAIL_FOOTER_TEXT}`,
     ...(replyTo ? { replyTo } : {}),
     ...(Object.keys(headers).length ? { headers } : {})
   });
   return { messageId: result?.messageId || "" };
 }
 
-export { EMAIL_FOOTER_TEXT, EMAIL_PROVIDER, SUPPORT_EMAIL, emailSender, shouldSkipOwnedInternalEmail, sendWorkerEmail };
+const RETRY_DELAYS_MS = [400, 1600];
+
+async function sendWorkerEmailWithRetry(env, message, { delays = RETRY_DELAYS_MS, wait = defaultWait } = {}) {
+  let lastError;
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    if (attempt) await wait(delays[attempt - 1]);
+    try {
+      return await sendWorkerEmail(env, message);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  console.error(
+    "Email failed after retries",
+    message.tag || "",
+    lastError instanceof Error ? lastError.message : lastError
+  );
+  throw lastError;
+}
+
+const defaultWait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export {
+  EMAIL_FOOTER_TEXT,
+  EMAIL_PROVIDER,
+  SUPPORT_EMAIL,
+  emailSender,
+  shouldSkipOwnedInternalEmail,
+  sendWorkerEmail,
+  sendWorkerEmailWithRetry
+};

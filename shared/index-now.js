@@ -21,3 +21,28 @@ export function buildIndexNowPayload(urls) {
     urlList: [...urls]
   };
 }
+
+export const INDEX_NOW_SITE_ENDPOINT = "https://api.indexnow.org/indexnow";
+export const INDEX_NOW_MAX_URLS = 10_000;
+export const INDEX_NOW_KEY_ISSUE = "suggest-indexnow";
+
+export const siteIndexNowKeyUrl = (origin, key) => new URL(`/${key}.txt`, origin).href;
+
+export function siteIndexNowPayload(origin, key, urls = []) {
+  const host = new URL(origin).host;
+  const urlList = [...new Set(urls)]
+    .filter((url) => {
+      try {
+        const parsed = new URL(url);
+        return parsed.host === host && parsed.pathname !== "/robots.txt";
+      } catch {
+        return false;
+      }
+    })
+    .slice(0, INDEX_NOW_MAX_URLS);
+  return { host, key, keyLocation: siteIndexNowKeyUrl(origin, key), urlList };
+}
+
+export function indexNowKeyMatches(body, key) {
+  return String(body ?? "").trim() === key;
+}

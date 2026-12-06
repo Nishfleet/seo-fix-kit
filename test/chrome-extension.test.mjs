@@ -39,10 +39,10 @@ test("the extension reads a live page and lists what to fix, worst first", async
   }
 });
 
-test("the extension asks only for the active tab and links to a prefilled full audit", () => {
+test("the extension asks only for the active tab, sign-in and storage, and links to a prefilled full audit", () => {
   const manifest = JSON.parse(readFileSync(new URL("../extension/manifest.json", import.meta.url), "utf8"));
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ["activeTab", "scripting"]);
+  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "identity", "storage"]);
   assert.equal(manifest.host_permissions, undefined);
   assert.equal(
     fullAuditUrl("https://shop.example.com/a?b=1"),
