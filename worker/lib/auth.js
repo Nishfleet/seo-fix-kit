@@ -9,6 +9,7 @@ import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
 import { teamAccessDecision } from "../../shared/team-access.js";
 import { ipAccessStatus } from "./ip-allowlist.js";
 import { memberHostsFor, siteScopeBlock } from "./team-sites.js";
+import { workspaceSeats } from "./team-seats.js";
 
 const AdminSessionBody = body({ token: text(4096), email: optionalEmail() });
 
@@ -238,22 +239,31 @@ async function betaAccessStatus(request, env) {
 
 async function activeMembership(env, ownerEmail, memberEmail) {
   if (!ownerEmail || !memberEmail || ownerEmail === memberEmail) return null;
-  return env.WAITLIST_DB.prepare(
+  const row = await env.WAITLIST_DB.prepare(
     `SELECT id, role FROM team_members WHERE owner_email = ? AND member_email = ? AND status = 'active' AND
       (revoked_at IS NULL OR revoked_at = '') LIMIT 1`
   )
     .bind(ownerEmail, memberEmail)
     .first();
+  if (!row) return null;
+  return (await workspaceSeats(env, ownerEmail)).seated.has(String(row.id)) ? row : null;
 }
 
 async function workspacesFor(env, memberEmail) {
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, role, updated_at FROM team_members WHERE member_email = ? AND status = 'active' AND
+    `SELECT id, owner_email, role, updated_at FROM team_members WHERE member_email = ? AND status = 'active' AND
       (revoked_at IS NULL OR revoked_at = '') ORDER BY updated_at DESC LIMIT 20`
   )
     .bind(memberEmail)
     .all();
-  return (rows.results || []).map((item) => ({ owner: String(item.owner_email), role: String(item.role || "editor") }));
+  const seated = await Promise.all(
+    (rows.results || []).map(async (item) =>
+      (await workspaceSeats(env, String(item.owner_email))).seated.has(String(item.id))
+    )
+  );
+  return (rows.results || [])
+    .filter((_, index) => seated[index])
+    .map((item) => ({ owner: String(item.owner_email), role: String(item.role || "editor") }));
 }
 
 async function setSessionWorkspace(env, tokenHash, userEmail, workspaceOwner) {

@@ -58,6 +58,7 @@ async function fetchRepairBoard(reportId) {
   return {
     members: collaborationPayload.members || [],
     team: teamPayload.members || [],
+    seatLimit: typeof teamPayload.seatLimit === "number" ? teamPayload.seatLimit : null,
     sites: teamPayload.sites || [],
     viewerEmail: collaborationPayload.viewerEmail || "",
     today: collaborationPayload.today || "",
@@ -134,6 +135,8 @@ export function TeamRepairBoard({ report }) {
   const members = board.data?.members || NO_ITEMS;
   const team = board.data?.team || NO_ITEMS;
   const sites = board.data?.sites || NO_ITEMS;
+  const seatLimit = board.data?.seatLimit ?? null;
+  const overLimit = team.filter((member) => member.overLimit).length;
   const issues = board.data?.issues || NO_ITEMS;
   const today = board.data?.today || localDay();
   const [draftMember, setDraftMember] = useState(NEW_MEMBER);
@@ -469,6 +472,18 @@ export function TeamRepairBoard({ report }) {
           </form>
 
           <div className="team-member-list">
+            {overLimit > 0 && (
+              <p className="team-seat-notice" role="status">
+                <strong>
+                  {overLimit === 1 ? "1 teammate is" : `${overLimit} teammates are`} over your plan’s seat limit
+                </strong>
+                <span>
+                  {seatLimit
+                    ? `Your plan includes ${seatLimit === 1 ? "1 seat" : `${seatLimit} seats`}, so only the first ${seatLimit === 1 ? "teammate you added" : `${seatLimit} teammates you added`} can sign in. Remove someone to give their seat to another teammate, or upgrade for more seats.`
+                    : "Your plan doesn’t include teammates, so nobody can sign in to this workspace. Upgrade to bring them back."}
+                </span>
+              </p>
+            )}
             {team.map((member) =>
               editing?.id === member.id ? (
                 <form className="team-member-row team-member-edit" key={member.id} onSubmit={onMemberUpdate}>
@@ -503,9 +518,12 @@ export function TeamRepairBoard({ report }) {
                   </div>
                 </form>
               ) : (
-                <div className="team-member-row" key={member.id}>
+                <div className={member.overLimit ? "team-member-row is-over-limit" : "team-member-row"} key={member.id}>
                   <div>
-                    <strong>{member.name || member.email}</strong>
+                    <strong>
+                      {member.name || member.email}
+                      {member.overLimit && <em className="team-seat-tag">No seat</em>}
+                    </strong>
                     <span>
                       {member.email} · {teamRoleLabel(member.role)} · {sitesSummary(member.hosts)}
                     </span>

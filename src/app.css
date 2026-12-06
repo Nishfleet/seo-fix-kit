@@ -1014,6 +1014,37 @@
   overflow-wrap: anywhere;
 }
 
+.team-seat-notice {
+  background: rgba(255, 196, 92, 0.08);
+  border: 1px solid rgba(255, 196, 92, 0.28);
+  border-radius: 12px;
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+}
+
+.team-seat-notice span {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.team-member-row.is-over-limit strong {
+  color: var(--ink-muted);
+}
+
+.team-seat-tag {
+  border: 1px solid rgba(255, 196, 92, 0.4);
+  border-radius: 999px;
+  color: #ffc45c;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  margin-inline-start: 8px;
+  padding: 1px 8px;
+  vertical-align: 1px;
+}
+
 .team-member-form {
   display: grid;
   gap: 10px;
