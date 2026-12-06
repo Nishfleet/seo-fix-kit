@@ -89,6 +89,80 @@ function VoiceSection({ voice, compare }) {
   );
 }
 
+const PERFORMANCE_ROWS = [
+  ["views", "Profile views"],
+  ["calls", "Calls"],
+  ["websiteClicks", "Website clicks"],
+  ["directions", "Direction requests"],
+  ["messages", "Messages"],
+  ["bookings", "Bookings"]
+];
+
+function changeLabel(value) {
+  if (value === null || value === undefined) return "";
+  return value === 0 ? "no change" : `${value > 0 ? "+" : ""}${value}%`;
+}
+
+function PerformanceSection({ performance }) {
+  const rows = PERFORMANCE_ROWS.filter(([field]) => performance.current[field] || performance.previous[field]);
+  return (
+    <>
+      <h3>What your Google profile sent you</h3>
+      <p className="quiet-note">
+        The last {performance.days} days to {performance.through}, against the {performance.days} days before, from
+        Google Business Profile.
+      </p>
+      {rows.length > 0 && (
+        <div className="search-performance-scroll">
+          <table className="search-performance-table">
+            <thead>
+              <tr>
+                <th scope="col">Action</th>
+                <th scope="col">Last {performance.days} days</th>
+                <th scope="col">Before</th>
+                <th scope="col">Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([field, label]) => (
+                <tr key={field}>
+                  <th scope="row">{label}</th>
+                  <td>{performance.current[field]}</td>
+                  <td>{performance.previous[field]}</td>
+                  <td>{changeLabel(performance.change[field])}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {performance.searchTerms.length > 0 && (
+        <>
+          <h3>Searches that showed your profile</h3>
+          <div className="search-performance-scroll">
+            <table className="search-performance-table">
+              <thead>
+                <tr>
+                  <th scope="col">Search</th>
+                  <th scope="col">People, last 3 months</th>
+                </tr>
+              </thead>
+              <tbody>
+                {performance.searchTerms.map((row) => (
+                  <tr key={row.term}>
+                    <th scope="row">{row.term}</th>
+                    <td>{row.count ?? `Fewer than ${row.below}`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
 function AskMapsSection({ askMaps }) {
   return (
     <>
@@ -316,6 +390,9 @@ export default function LocalDepthPanel({ depth, reportId }) {
           {depth.reviewTrend?.yours?.perMonth !== null && depth.reviewTrend?.yours?.perMonth !== undefined && (
             <Metric label="New reviews a month" value={depth.reviewTrend.yours.perMonth} />
           )}
+          {depth.performance && !depth.performance.metricsMissing && (
+            <Metric label="Calls, clicks and directions" value={depth.performance.current.actions} />
+          )}
           <Metric label="Profile changes" value={depth.changes.length + depth.googleUpdated.length} />
         </div>
       }
@@ -328,6 +405,7 @@ export default function LocalDepthPanel({ depth, reportId }) {
           .
         </StatusMessage>
       )}
+      {depth.performance && <PerformanceSection performance={depth.performance} />}
       {depth.voice && <VoiceSection voice={depth.voice} compare={depth.compare} />}
       {depth.askMaps && <AskMapsSection askMaps={depth.askMaps} />}
       {depth.aiAnswers && (
