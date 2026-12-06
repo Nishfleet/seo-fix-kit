@@ -400,8 +400,8 @@ export function statusHtml(origin, status, history = null, upstream = []) {
     eyebrow: "Status",
     heading: status.ok ? "Service status: all systems working." : "Service status: some things aren’t working.",
     lead: status.ok
-      ? "Every part of SEO Fix Kit passed its check just now."
-      : "Parts marked below are not working right now. We’re on it.",
+      ? "SEO Fix Kit service status: every system passed its check just now."
+      : "SEO Fix Kit service status: the systems marked below are not working right now. We’re on it.",
     body: `
       <section class="status-board" aria-label="Service status">
         <div class="status-head ${status.ok ? "up" : "down"}">

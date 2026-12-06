@@ -39,6 +39,7 @@ import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { listedPlanPrice, loadPublicPlans } from "./lib/plan-pricing.js";
+import { ownRobotsTxt } from "../shared/ai-access-policy.js";
 import { OFFER_KEYS } from "../shared/offers.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
 import { LOCALES, LOCALIZED_PATHS, localizedPath } from "../shared/localized-pages.js";
@@ -86,6 +87,7 @@ import { agentDeskOwner, agentDeskPublic, apiGetAgentDesk, ownAgentDesk } from "
 import * as realVisitors from "./routes/real-visitors.js";
 import * as aiTrafficApi from "./routes/ai-traffic-api.js";
 import * as editorAiVisibility from "./routes/editor-ai-visibility.js";
+import * as aiSearchPerformance from "./routes/ai-search-performance.js";
 import * as siteNotes from "./routes/site-notes.js";
 import * as siteSegments from "./routes/site-segments.js";
 import * as siteProfile from "./routes/site-profile.js";
@@ -423,6 +425,8 @@ app.post("/api/sites/claim-bulk", route(access.createSiteClaimsBulk));
 app.post("/api/sites/verify", route(access.verifySiteClaim));
 app.delete("/api/sites/:host", route(access.removeSite));
 app.get("/api/sites/:host/notes", route(siteNotes.getSiteNotes));
+app.get("/api/sites/:host/ai-search-performance", route(aiSearchPerformance.getAiSearchPerformance));
+app.post("/api/sites/:host/ai-search-performance", route(aiSearchPerformance.postAiSearchPerformance));
 app.post("/api/sites/:host/notes", route(siteNotes.postSiteNote));
 app.delete("/api/sites/:host/notes/:id", route(siteNotes.removeSiteNote));
 app.get("/api/sites/:host/segments", route(siteSegments.getSiteSegments));
@@ -819,6 +823,8 @@ app.post("/v1/draft-check", route(apiDraftCheck));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.get("/v1/sites/:host/notes", route(siteNotes.apiGetSiteNotes));
+app.get("/v1/sites/:host/ai-search-performance", route(aiSearchPerformance.apiGetAiSearchPerformance));
+app.post("/v1/sites/:host/ai-search-performance", route(aiSearchPerformance.apiPostAiSearchPerformance));
 app.get("/v1/sites/:host/ai-crawlers", route(aiTrafficApi.apiGetAiCrawlers));
 app.get("/v1/sites/:host/agent-desk", route(apiGetAgentDesk));
 app.get("/v1/sites/:host/ai-referrals", route(aiTrafficApi.apiGetAiReferrals));
@@ -1077,9 +1083,7 @@ app.get("/fixture/sitemap.xml", (c) =>
   )
 );
 
-app.get("/robots.txt", (c) =>
-  textResponse(`User-agent: *\nAllow: /\n\nSitemap: ${originOf(c)}/sitemap.xml\n`, "text/plain; charset=utf-8")
-);
+app.get("/robots.txt", (c) => textResponse(ownRobotsTxt(originOf(c)), "text/plain; charset=utf-8"));
 // upstream: https://www.indexnow.org/documentation — the key file is served at the spec root and at the .well-known alias.
 for (const keyPath of indexNowKeyFilePaths()) {
   app.get(keyPath, () =>

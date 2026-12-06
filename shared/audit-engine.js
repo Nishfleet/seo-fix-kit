@@ -3604,6 +3604,11 @@ function buildFindings({
 
   const plainRequestsBlocked = pages.some((page) => page.rawUnavailable);
   const refusedByBotWall = (check) => plainRequestsBlocked && (!check.status || [401, 403].includes(check.status));
+  const externalChecks = pages.flatMap((page) => (page.linkChecks || []).filter((check) => check.kind === "external"));
+  const externalNoAnswer = externalChecks.filter((check) => !check.status).length;
+  const externalUnreachable =
+    externalNoAnswer >= EXTERNAL_UNREACHABLE_MIN &&
+    externalNoAnswer >= externalChecks.length * EXTERNAL_UNREACHABLE_SHARE;
   for (const page of pages) {
     activePage = page;
     const rendered = page.rendered;
@@ -3627,7 +3632,19 @@ function buildFindings({
     const brokenInternalLinks = linkChecks.filter(
       (check) => check.kind === "internal" && isBrokenResource(check) && !refusedByBotWall(check)
     );
-    const brokenExternalLinks = linkChecks.filter((check) => check.kind === "external" && isBrokenResource(check));
+    const brokenExternalLinks = linkChecks.filter(
+      (check) => check.kind === "external" && isBrokenResource(check) && !(externalUnreachable && !check.status)
+    );
+    if (externalUnreachable && page === pages[0])
+      add({
+        type: "guard",
+        severity: "good",
+        title: "False positive guarded: external links could not be reached from the audit's network",
+        why: "Nearly every link to another site failed before any answer came back, which points at the network the audit ran from rather than at the linked sites. Reporting them as broken would be a false alarm.",
+        evidence: `${externalNoAnswer} of ${externalChecks.length} external links returned no HTTP status at all.`,
+        fix: "Nothing to fix on the site. Rerun the audit to check external links again.",
+        source: DOCS.linkBestPractices
+      });
     const redirectedInternalLinks = linkChecks.filter(
       (check) =>
         check.kind === "internal" &&
@@ -5266,6 +5283,9 @@ export function redirectsToHomepage(from, to) {
   }
 }
 
+const EXTERNAL_UNREACHABLE_MIN = 5;
+const EXTERNAL_UNREACHABLE_SHARE = 0.8;
+
 function isBrokenResource(check) {
   if (isThrottledResource(check)) return false;
   if (isSameOriginInfraFailure(check)) return false;
@@ -5850,7 +5870,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/pricing": "2026-12-06T10:56:36Z",
   "/small-business-seo-audit": "2026-12-06T10:56:36Z",
   "/rendered-vs-static-seo-audit": "2026-12-06T10:56:36Z",
-  "/ai-answer-readiness": "2026-12-06T10:56:36Z",
+  "/ai-answer-readiness": "2026-12-06T12:55:02Z",
   "/shopify-seo-audit": "2026-12-06T10:56:36Z",
   "/wordpress-seo-audit": "2026-12-06T10:56:36Z",
   "/webflow-seo-audit": "2026-12-06T10:56:36Z",
@@ -5915,8 +5935,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-06T09:28:08Z",
   "/docs/mcp": "2026-12-06T09:28:08Z",
   "/changelog": "2026-12-06T09:28:08Z",
-  "/checks": "2026-12-06T09:28:08Z",
-  "/issues": "2026-12-06T09:28:08Z",
+  "/checks": "2026-12-06T12:55:02Z",
+  "/issues": "2026-12-06T12:55:02Z",
   "/issues/missing-title": "2026-12-06T11:08:52Z",
   "/issues/long-title": "2026-12-06T11:08:52Z",
   "/issues/duplicate-titles": "2026-12-06T09:28:08Z",

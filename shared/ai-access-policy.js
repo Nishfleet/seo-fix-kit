@@ -95,3 +95,17 @@ export function policyRobotsTxt(rows = []) {
   if (block.length) lines.push(...block.map((agent) => `User-agent: ${agent}`), "Disallow: /", "");
   return lines.join("\n").trim();
 }
+
+export function ownRobotsTxt(origin) {
+  const rows = AI_CRAWLERS.map((bot) => ({ agent: bot.agent, action: bot.purpose === "training" ? "block" : "allow" }));
+  return [
+    "User-agent: *",
+    "Content-Signal: search=yes, ai-input=yes, ai-train=no",
+    "Allow: /",
+    "",
+    policyRobotsTxt(rows),
+    "",
+    `Sitemap: ${origin}/sitemap.xml`,
+    ""
+  ].join("\n");
+}

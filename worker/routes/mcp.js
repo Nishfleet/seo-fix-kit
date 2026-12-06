@@ -37,6 +37,7 @@ import {
 import { apiGetCompetitorPlaybook, apiUploadCompetitorPlaybook } from "./competitor-playbook.js";
 import { apiRankImport } from "./rank-import.js";
 import { apiGetAiCrawlers, apiGetAiReferrals } from "./ai-traffic-api.js";
+import { apiGetAiSearchPerformance, apiPostAiSearchPerformance } from "./ai-search-performance.js";
 import { apiGetAgentDesk } from "./agent-desk.js";
 import { exploreAiVisibility, getAiVisibility, getAiVisibilitySite, getAiVisibilityTrend } from "./ai-visibility.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
@@ -970,6 +971,46 @@ const WRITE_WEB = { readOnlyHint: false, destructiveHint: false, idempotentHint:
 
 function registerAiTrafficTools(server, call) {
   const site = z.string().describe("The site's domain, like example.com");
+  const aiSearchPath = (host) => `/v1/sites/${encodeURIComponent(host)}/ai-search-performance`;
+  server.registerTool(
+    "gsc_ai_performance",
+    {
+      title: "Stored AI search impressions and citations",
+      annotations: { title: "Stored AI search impressions and citations", ...READ_ONLY },
+      description:
+        "The site's imported AI search history: Search Console's generative AI report (impressions in AI Overviews and AI Mode by day, plus top pages, countries and devices from the latest import) and Bing AI Performance (citations by day, top grounding queries and pages). Kept past Google's 16-month and Bing's own limits, with monthly totals. Use it when the user asks how often Google's or Bing's AI answers showed or cited the site, for example “how did AI Overview impressions change this year?”. Search Console's API has no AI data, so this only shows what was imported. Needs an API key and a paid plan.",
+      inputSchema: z.object({ site })
+    },
+    ({ site: host }) => call(aiSearchPath(host), apiGetAiSearchPerformance)
+  );
+  server.registerTool(
+    "import_ai_performance",
+    {
+      title: "Import an AI search report export",
+      annotations: {
+        title: "Import an AI search report export",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Save a Search Console generative AI report export (source google) or a Bing Webmaster Tools AI Performance export (source bing) into the site's AI search history. Pass CSV text as csv, or an Excel file or zip of CSVs as base64. Importing the same days again replaces them. Use it when the user hands you one of these exports, for example a Chart.csv from Search Console's Generative AI report. Returns what was read and how many days were saved. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        site,
+        source: z
+          .enum(["google", "bing"])
+          .describe("google for Search Console's generative AI report, bing for Bing AI Performance"),
+        csv: z.string().max(5_000_000).optional().describe("The export as CSV text"),
+        base64: z.string().max(7_000_000).optional().describe("An .xlsx or .zip export, base64-encoded")
+      })
+    },
+    ({ site: host, source, csv, base64 }) =>
+      call(`${aiSearchPath(host)}?source=${source}`, apiPostAiSearchPerformance, {
+        method: "POST",
+        body: base64 ? { base64 } : { csv: csv || "" }
+      })
+  );
   server.registerTool(
     "get_ai_crawlers",
     {

@@ -1,5 +1,7 @@
 import { analyzeBingAiPerformance, MAX_BING_EXPORT_BYTES } from "../../shared/bing-ai-performance.js";
 import { aiAccessPolicy } from "../../shared/ai-access-policy.js";
+import { siteKey } from "../../shared/chart-notes.js";
+import { saveAiSearchImport } from "./ai-search-performance.js";
 import { crawlToVisit } from "../../shared/crawl-referral.js";
 import { beaconSnippets, cleanBeaconHits, summarizeCrawlerHits } from "../../shared/crawler-beacon.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -202,6 +204,7 @@ async function analyzeBingAiExport(request, env) {
       },
       422
     );
+  await saveAiSearchImport(env, owned.ownerEmail, siteKey(owned.host), "bing", analysis).catch(() => null);
   return jsonNoStore({ ok: true, analysis });
 }
 

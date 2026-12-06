@@ -1,6 +1,6 @@
 export const MAX_BING_EXPORT_BYTES = 5_000_000;
 
-function parseCsv(text = "") {
+export function parseCsv(text = "") {
   const rows = [];
   let row = [];
   let cell = "";

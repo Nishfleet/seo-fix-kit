@@ -344,6 +344,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-referrals", body=None, query=_pick(params, ['period']))
 
+    def get_ai_search_performance(self, params=None):
+        """Stored AI search impressions and citations. GET /v1/sites/{host}/ai-search-performance"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-search-performance", body=None, query=None)
+
+    def import_ai_search_performance(self, params=None, body=None):
+        """Import an AI search report export. POST /v1/sites/{host}/ai-search-performance"""
+        params = params or {}
+        return self.request("POST", f"/v1/sites/{_need(params, 'host')}/ai-search-performance", body=body, query=_pick(params, ['source']))
+
     def list_site_notes(self, params=None):
         """List a site's chart notes. GET /v1/sites/{host}/notes"""
         params = params or {}
