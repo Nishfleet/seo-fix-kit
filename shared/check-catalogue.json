@@ -1001,6 +1001,27 @@
     "issue": "accessibility"
   },
   {
+    "title": "Embedded YouTube video can’t play here",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
+    "title": "Embedded YouTube video is gone",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
+    "title": "Embedded YouTube video is private",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
     "title": "Embedded YouTube videos no longer play",
     "severity": "warning",
     "area": "content",
@@ -1288,6 +1309,13 @@
     "issue": "page-weight"
   },
   {
+    "title": "Some YouTube embeds couldn’t be checked",
+    "severity": "notice",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
     "title": "The AI chat widget may not say it's AI",
     "severity": "notice",
     "area": "content",
@@ -1302,6 +1330,13 @@
     "issue": ""
   },
   {
+    "title": "The footer copyright year is out of date",
+    "severity": "notice",
+    "area": "content",
+    "source": "region-rules.js",
+    "issue": ""
+  },
+  {
     "title": "The newsletter archive lives on another domain",
     "severity": "notice",
     "area": "content",
@@ -1313,6 +1348,13 @@
     "severity": "notice",
     "area": "content",
     "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Website not claimed on Pinterest",
+    "severity": "notice",
+    "area": "content",
+    "source": "pinterest.js",
     "issue": ""
   },
   {
@@ -2891,6 +2933,13 @@
     "issue": ""
   },
   {
+    "title": "Pages for China load Google services that are blocked there",
+    "severity": "warning",
+    "area": "speed",
+    "source": "region-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Render-blocking resources",
     "severity": "warning",
     "area": "speed",
@@ -3008,6 +3057,13 @@
     "area": "stores",
     "source": "store-markup.js",
     "issue": "product-markup"
+  },
+  {
+    "title": "Adult products aren't labelled in markup",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "structured-data"
   },
   {
     "title": "Ecommerce product pages are missing Product schema",

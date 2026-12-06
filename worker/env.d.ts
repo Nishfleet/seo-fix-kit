@@ -17,6 +17,7 @@ interface EnvVars {
   SEOFIXKIT_LAUNCH_DATE?: string;
   SEOFIXKIT_LAUNCH_EMAIL?: string;
   SEOFIXKIT_REFERRALS?: string;
+  SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS?: string;
 }
 
 interface EnvSecrets {
@@ -55,6 +56,18 @@ interface EnvSecrets {
   GITHUB_APP_CLIENT_ID?: string;
   GITHUB_APP_CLIENT_SECRET?: string;
   GITHUB_APP_PRIVATE_KEY?: string;
+  // Channel connections (worker/lib/vendor-oauth.js). Each turns on when all its keys are set.
+  GITLAB_CLIENT_ID?: string;
+  GITLAB_CLIENT_SECRET?: string;
+  YOUTUBE_API_KEY?: string;
+  PINTEREST_APP_ID?: string;
+  PINTEREST_APP_SECRET?: string;
+  ETSY_KEYSTRING?: string;
+  ETSY_SHARED_SECRET?: string;
+  AMAZON_SPAPI_CLIENT_ID?: string;
+  AMAZON_SPAPI_CLIENT_SECRET?: string;
+  AMAZON_SPAPI_APP_ID?: string;
+  AMAZON_SPAPI_DRAFT?: string;
   // AI visibility tracker: each engine turns on when its key is set.
   AI_VISIBILITY_OPENAI_API_KEY?: string;
   AI_VISIBILITY_ANTHROPIC_API_KEY?: string;

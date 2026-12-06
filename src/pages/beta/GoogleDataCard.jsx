@@ -98,7 +98,8 @@ export function GoogleDataCard({ sites = [] }) {
                 connection.scopes.analytics && "GA4",
                 connection.scopes.business && "Business Profile",
                 connection.scopes.merchant && "Merchant Center",
-                connection.scopes.ads && "Google Ads"
+                connection.scopes.ads && "Google Ads",
+                connection.scopes.youtube && "YouTube"
               ].filter(Boolean)
             )}
           </p>
@@ -106,13 +107,15 @@ export function GoogleDataCard({ sites = [] }) {
           {connection.status === "active" &&
             (!connection.scopes.business ||
               !connection.scopes.merchant ||
+              !connection.scopes.youtube ||
               (data.adsReady && !connection.scopes.ads)) && (
               <div className="google-data-extras">
                 <p className="app-card-subtle">
                   Also check your Google Business Profile (hours, categories, the website it links to, and that your
                   name, address and phone match the site), Merchant Center (products Google Shopping rejected or limits)
-                  and Google Ads (wasted spend, Quality Score, budgets). Google only offers edit-level access for these,
-                  but SEO Fix Kit only reads them.
+                  Google Ads (wasted spend, Quality Score, budgets) and your YouTube channel (videos embedded nowhere,
+                  missing links back, YouTube search terms). Google only offers edit-level access for these, but SEO Fix
+                  Kit only reads them.
                 </p>
                 <div className="app-card-actions">
                   {!connection.scopes.business && (
@@ -133,6 +136,16 @@ export function GoogleDataCard({ sites = [] }) {
                       type="button"
                     >
                       Add Google Ads
+                    </button>
+                  )}
+                  {!connection.scopes.youtube && (
+                    <button
+                      className="app-button-secondary"
+                      disabled={connect.isPending}
+                      onClick={() => connect.mutate(["youtube", "youtubeAnalytics"])}
+                      type="button"
+                    >
+                      Add YouTube
                     </button>
                   )}
                   {!connection.scopes.merchant && (

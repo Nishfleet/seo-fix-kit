@@ -1,4 +1,5 @@
 import { carouselFacts, carouselFindings } from "./carousel-rules.js";
+import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
 import {
@@ -98,6 +99,8 @@ import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { cloakProbeTargets, cloakView, seoSpamFindings } from "./seo-spam-rules.js";
+import { pinterestClaimFindings, pinterestFacts } from "./pinterest.js";
+import { checkYouTubeVideos, youtubeEmbedSummary, youtubeEmbedsByVideo } from "./youtube-embeds.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
@@ -195,6 +198,7 @@ export function createAuditEngine({
   fetchImpl = globalThis.fetch,
   pagespeedApiKey = "",
   pagespeedDisabled = false,
+  youtubeApiKey = "",
   appOrigin = "",
   allowLocalAudits = false,
   privateAddressResolver = null,
@@ -223,6 +227,7 @@ export function createAuditEngine({
     fetchImpl,
     pagespeedApiKey,
     pagespeedDisabled,
+    youtubeApiKey,
     appOrigin,
     allowLocalAudits,
     privateAddressResolver,
@@ -437,7 +442,14 @@ export function createAuditEngine({
     const inventoryUrls = crawlInventory.urls || [];
     const sitemapUrls = inventoryUrls.map((item) => item.url);
     const siteProbesPending = skipSiteProbes
-      ? Promise.resolve({ sitemapProbes: [], hostVariants: [], aiReach: null, securityProbes: {}, emailDns: null })
+      ? Promise.resolve({
+          sitemapProbes: [],
+          hostVariants: [],
+          aiReach: null,
+          securityProbes: {},
+          emailDns: null,
+          youtubeEmbeds: null
+        })
       : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending);
     siteProbesPending.catch(() => {});
     const [performance, pagePerformance, declaredImages] = await Promise.all([
@@ -535,6 +547,7 @@ export function createAuditEngine({
       Object.assign(report.crawlerAccess, siteProbes.aiReach);
       delete report.crawlerAccess.aiHeads;
     }
+    if (siteProbes.youtubeEmbeds) report.youtubeEmbeds = siteProbes.youtubeEmbeds;
     const localSeoPack = buildLocalSeoPack({
       grid: options.localRankGrid,
       citations: options.localCitations,
@@ -579,6 +592,7 @@ export function createAuditEngine({
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
       ...carouselFindings({ pages }),
+      ...regionFindings({ pages, now: clock.now() }),
       ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
       ...scrollPaginationFindings({ pages }),
       ...shopifyThinPageFindings({ pages }),
@@ -588,6 +602,7 @@ export function createAuditEngine({
         emailDns: siteProbes.emailDns,
         now: clock.now()
       }),
+      ...pinterestClaimFindings({ home: pages[0], emailDns: siteProbes.emailDns }),
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
@@ -1169,6 +1184,7 @@ export function createAuditEngine({
       ? platformProbeTargets(JSON.stringify(home.static || {}).slice(0, 500_000), hostname)
       : [];
     const docsHosts = docsProbeHosts(pages);
+    const youtubeEmbedIds = youtubeEmbedsByVideo(pages);
     const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
     const appPaths = [
       appSignals.some((signal) => signal.android) ? "/.well-known/assetlinks.json" : "",
@@ -1197,7 +1213,8 @@ export function createAuditEngine({
       videoResults,
       appResults,
       feedResult,
-      cloakResults
+      cloakResults,
+      youtubeCheck
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1247,7 +1264,10 @@ export function createAuditEngine({
             })
           ])
         )
-      )
+      ),
+      youtubeEmbedIds.size && youtubeApiKey && !allowLocalAudits
+        ? checkYouTubeVideos(fetchImpl, [...youtubeEmbedIds.keys()], { apiKey: youtubeApiKey }).catch(() => null)
+        : null
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1420,6 +1440,7 @@ export function createAuditEngine({
       aiReach,
       securityProbes,
       emailDns,
+      youtubeEmbeds: youtubeCheck ? youtubeEmbedSummary(youtubeEmbedIds, youtubeCheck) : null,
       hasFavicon,
       wikidata,
       slashProbe,
@@ -2976,7 +2997,8 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
       .map((match) => absolute(attr(match[0], "src"), base.href))
       .filter(Boolean)
-      .slice(0, 20)
+      .slice(0, 20),
+    pinterest: pinterestFacts(html, head)
   };
 }
 
