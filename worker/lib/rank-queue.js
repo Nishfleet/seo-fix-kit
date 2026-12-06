@@ -9,6 +9,7 @@ import { dataForSeoOn, rankDevicesFor } from "./rank-tracking.js";
 import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { deliverApiWebhooks } from "./webhooks.js";
+import { sendRankDropEmail } from "./rank-drop-email.js";
 import { parseJson } from "./text.js";
 
 const API = "https://api.dataforseo.com/v3/serp/google/organic";
@@ -160,6 +161,13 @@ async function alertDailyDrops(env, group, fresh, now) {
     const seen = new Set(fresh.map((row) => `${row.keyword}\n${row.checkedAt}`));
     const older = history.filter((row) => !seen.has(`${row.keyword}\n${row.checkedAt}`));
     const drops = rankDrops(previousFor(older, fresh), fresh, threshold);
+    if (drops.length)
+      await sendRankDropEmail(env, group.ownerEmail, {
+        site: group.domain,
+        drops: drops.slice(0, 50),
+        threshold,
+        reportUrl: `${env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"}/beta`
+      });
     if (drops.length)
       await deliverApiWebhooks(env, group.ownerEmail, "rank.dropped", {
         url: `https://${group.domain}/`,

@@ -154,7 +154,15 @@ test("keywords outside the top 10 are checked to 100 in the queue, daily checks 
     created_at: "2026-12-01T00:00:00Z",
     updated_at: "2026-12-01T00:00:00Z"
   });
-  const env = { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p", REPORTS: memoryBucket(), WAITLIST_DB: db };
+  const emails = [];
+  const env = {
+    DATAFORSEO_LOGIN: "l",
+    DATAFORSEO_PASSWORD: "p",
+    REPORTS: memoryBucket(),
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "alerts@seofixkit.com",
+    EMAIL: { send: async (message) => (emails.push(message), { messageId: "m1" }) }
+  };
   const posted = [];
   const deepPosition = 37;
   let liveBest = 1;
@@ -223,6 +231,7 @@ test("keywords outside the top 10 are checked to 100 in the queue, daily checks 
   depth = await rankDepthFor(env, who, report, tomorrow + 180_000);
   const best = depth.rows.find((row) => row.keyword === "best crm");
   assert.deepEqual([best.position, best.change, best.daily, best.history.length], [9, -8, true, 2]);
+  assert.equal(emails.length, 1, "the daily drop emails the owner once");
 
   const spent = await db
     .prepare("SELECT SUM(usd) AS usd FROM vendor_spend WHERE owner_email = ?")
