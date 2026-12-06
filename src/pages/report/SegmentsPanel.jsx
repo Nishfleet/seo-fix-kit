@@ -4,6 +4,7 @@ import { useState } from "react";
 import { SEGMENT_LIMIT, autoSegments, summarizeSegments } from "../../../shared/page-segments.js";
 import { apiRequest } from "../../api.js";
 import { formatCount } from "../../lib/format.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const segmentsPath = (host) => `/api/sites/${encodeURIComponent(host)}/segments`;
 
@@ -174,6 +175,36 @@ export default function SegmentsPanel({ report, pages }) {
         />
       ) : (
         <>
+          <TableExport
+            filename="page-segments"
+            label="page segments"
+            rows={[
+              [
+                "Segment",
+                "Pattern",
+                "Pages",
+                "Score",
+                "Score change",
+                "Critical",
+                "Warnings",
+                "Notices",
+                "Issue change",
+                "Lowest-scoring pages"
+              ],
+              ...rows.map((row) => [
+                row.name,
+                row.pattern,
+                row.pages,
+                row.score,
+                row.change?.score,
+                row.critical,
+                row.warnings,
+                row.notices,
+                row.change?.issues,
+                row.worst.join(" ")
+              ])
+            ]}
+          />
           <div className="search-performance-scroll">
             <table className="search-performance-table">
               <caption className="visually-hidden">Score and issues by page segment</caption>

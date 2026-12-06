@@ -1,4 +1,5 @@
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const STATUS = {
   listed: (row) => (row.nap === "phone-differs" ? ["Listed, phone differs", "is-lost"] : ["Listed", "is-live"]),
@@ -31,6 +32,16 @@ export default function LocalSeoPackPanel({ pack }) {
         )}
       </div>
       {reviews?.leaders?.length > 0 && (
+        <TableExport
+          filename="map-pack-leaders"
+          label="map pack leaders"
+          rows={[
+            ["Business", "Top 3 at grid points", "Reviews", "Rating"],
+            ...reviews.leaders.map((leader) => [leader.name, leader.points, leader.ratingCount, leader.rating])
+          ]}
+        />
+      )}
+      {reviews?.leaders?.length > 0 && (
         <div className="keyword-rank-grid">
           {reviews.leaders.map((leader) => (
             <KeywordRankRow
@@ -44,6 +55,14 @@ export default function LocalSeoPackPanel({ pack }) {
           ))}
         </div>
       )}
+      <TableExport
+        filename="directory-listings"
+        label="directory listings"
+        rows={[
+          ["Directory", "Status", "Link"],
+          ...rows.map((row) => [row.name, STATUS[row.status](row)[0], row.url || row.submit])
+        ]}
+      />
       {rows.length > 0 && (
         <div className="search-performance-scroll">
           <table className="search-performance-table">

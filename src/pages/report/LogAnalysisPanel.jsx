@@ -4,6 +4,7 @@ import { BotPurposeFunnel } from "./BotPurposeFunnel.jsx";
 import { formatCount } from "../../lib/format.js";
 import { analyzeLogFile } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const dateOnly = (value) => (value ? value.slice(0, 10) : "unknown");
 
@@ -65,6 +66,14 @@ export function LogAnalysisPanel({ reportId }) {
             to {dateOnly(summary.to)}
             {summary.truncated ? ". Only the first 500,000 lines were read." : "."}
           </p>
+          <TableExport
+            filename="log-findings"
+            label="log findings"
+            rows={[
+              ["Problem", "Evidence", "Fix"],
+              ...analysis.findings.map((finding) => [finding.title, finding.evidence, finding.fix])
+            ]}
+          />
           {analysis.findings.length > 0 && (
             <ul className="log-findings">
               {analysis.findings.map((finding) => (
@@ -78,6 +87,23 @@ export function LogAnalysisPanel({ reportId }) {
           )}
           <BotPurposeFunnel purposes={analysis.purposes} />
           <div className="scroll-x">
+            <TableExport
+              filename="log-crawlers"
+              label="crawlers in this log"
+              rows={[
+                ["Crawler", "Requests", "URLs", "2xx", "3xx", "4xx", "5xx", "Fake"],
+                ...analysis.bots.map((bot) => [
+                  bot.name,
+                  bot.hits,
+                  bot.uniqueUrls,
+                  bot.statuses["2xx"],
+                  bot.statuses["3xx"],
+                  bot.statuses["4xx"],
+                  bot.statuses["5xx"],
+                  bot.spoofed
+                ])
+              ]}
+            />
             <table className="log-bots">
               <caption>Crawlers in this log</caption>
               <thead>

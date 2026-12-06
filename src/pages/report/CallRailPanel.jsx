@@ -3,6 +3,7 @@ import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 async function call(path, init) {
   const { ok, payload } = await apiRequest(path, init);
@@ -191,6 +192,14 @@ export function CallRailProofPanel({ reportId }) {
       {data.fixes.length > 0 && (
         <div>
           <h3>Organic calls before and after the fixes</h3>
+          <TableExport
+            filename="calls-before-after-fixes"
+            label="calls before and after fixes"
+            rows={[
+              ["Page", "Days compared", "Calls before", "Calls since"],
+              ...data.fixes.map((fix) => [fix.path, fix.days, fix.before, fix.after])
+            ]}
+          />
           <ul>
             {data.fixes.map((fix) => (
               <li key={fix.path}>
@@ -206,6 +215,14 @@ export function CallRailProofPanel({ reportId }) {
       {data.pages.length > 0 ? (
         <div>
           <h3>Organic calls per page</h3>
+          <TableExport
+            filename="organic-calls-by-page"
+            label="organic calls per page"
+            rows={[
+              ["Page", "Calls", "First-time callers", "Qualified"],
+              ...data.pages.map((page) => [page.path, page.calls, page.firstTime, page.qualified])
+            ]}
+          />
           <ul>
             {data.pages.map((page) => (
               <li key={page.path}>
