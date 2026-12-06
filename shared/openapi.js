@@ -1741,6 +1741,75 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/sites/{host}/profile": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getSiteProfile",
+        summary: "Get a site's business profile",
+        description:
+          "Returns the business size saved for the site. Audits use it to decide whether the European Accessibility Act's micro-enterprise exemption applies. Empty means not answered yet.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "The site's profile.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    ok: { type: "boolean" },
+                    site: { type: "string", example: "shop.example" },
+                    business_size: { type: "string", enum: ["", "micro", "larger", "no-eu"] },
+                    business_sizes: { type: "object", additionalProperties: { type: "string" } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      },
+      put: {
+        operationId: "updateSiteProfile",
+        summary: "Set a site's business size",
+        description:
+          "micro is fewer than 10 people and under €2 million a year, larger is anything bigger, and no-eu means the site doesn't sell to people in the EU. Send an empty string to clear it. The next audit uses it.",
+        tags: ["Sites"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: { business_size: { type: "string", enum: ["", "micro", "larger", "no-eu"] } }
+              },
+              example: { business_size: "micro" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The saved profile.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    ok: { type: "boolean" },
+                    site: { type: "string", example: "shop.example" },
+                    business_size: { type: "string", enum: ["", "micro", "larger", "no-eu"] },
+                    business_sizes: { type: "object", additionalProperties: { type: "string" } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/sites/{host}/segments": {
       parameters: [{ $ref: "#/components/parameters/Host" }],
       get: {

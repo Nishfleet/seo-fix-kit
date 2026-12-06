@@ -230,6 +230,14 @@ export class SeoFixKit {
     return this.request("PATCH", `/v1/sites/${encodeURIComponent(need(params, "host"))}/settings`, { body });
   }
 
+  getSiteProfile(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/profile`);
+  }
+
+  updateSiteProfile(params = {}, body) {
+    return this.request("PUT", `/v1/sites/${encodeURIComponent(need(params, "host"))}/profile`, { body });
+  }
+
   getSiteSegments(params = {}) {
     return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/segments`);
   }
