@@ -190,7 +190,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilityTrend",
         summary: "AI visibility trend",
         description:
-          "Mention rate, citation rate and share of voice for each full check (oldest first, with model changes), the last 7 daily top-question checks, and lost citations from the latest check. No engine calls.",
+          "Mention rate, citation rate and share of voice for each full check (oldest first, with model changes, per-engine mention and citation rates in byEngine, and each competitor's share in rivals), the last 7 daily top-question checks, and lost citations from the latest check. No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {

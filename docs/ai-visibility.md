@@ -54,6 +54,10 @@ Agents such as ChatGPT agent, Perplexity Comet and Claude for Chrome load pages 
 
 Plain Chrome visits count as people. For each agent the panel shows requests, product, cart and checkout requests, how many were refused (401, 403 or 429) and its top paths (`analysis.agentBrowsers`). A finding explains what to allow, and it is a warning when any request was refused. It reads the uploaded log only.
 
+## Over-time chart
+
+Each trend point (`trendPoint` in `worker/routes/ai-visibility.js`, the last 12 full checks) now also keeps `byEngine` (mention and citation rate per engine that answered) and `rivals` (each competitor's share of voice). The site card draws them as a line chart (`AiVisibilityTrendChart.jsx`, lazy loaded) with a toggle for Named, Cited and Share of voice. Named and Cited show one line per engine (up to 5). Share of voice shows the brand plus up to 4 competitors, in the order they were added. Hovering shows each value for that check. The site's chart notes (the same ones as the Search Console chart) appear as markers, and notes can be added and removed there. There's a table for screen readers and a CSV download. The same fields come back from `GET /v1/ai-visibility/sites/{id}/trend` and the MCP `get_ai_visibility_trend` tool. Checks finished before this change have no engine or competitor detail, so their points are gaps. No extra calls.
+
 ## Place in the source list
 
 Each answer stores where the site and each competitor first appear in its list of cited sites (`sourceRank`, 1 = first, with `sources` = how many distinct sites it cited; in `analysis_json`). Each check's summary adds `sourcePosition`: per site, how often it is the first source, how often it is in the top 3, and its average place when cited. The site card shows this as a table. No extra calls.
