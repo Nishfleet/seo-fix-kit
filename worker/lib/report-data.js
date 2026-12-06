@@ -377,7 +377,8 @@ const REPORT_SCOPED_TABLES = [
   "issue_comments",
   "issue_collaboration",
   "report_fan_outs",
-  "ai_fix_drafts"
+  "ai_fix_drafts",
+  "gitlab_merge_requests"
 ];
 
 async function deleteReportRowWithRepairCleanup(env, row, protectedStatusPlaceholders) {
