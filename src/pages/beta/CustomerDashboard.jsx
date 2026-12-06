@@ -890,6 +890,7 @@ function EmailUpdatesCard() {
   const pending = save.isPending ? save.variables || {} : {};
   const enabled = pending.auditEmails ?? Boolean(preferences.data?.auditEmails);
   const dueEnabled = pending.teamDueEmails ?? Boolean(preferences.data?.teamDueEmails);
+  const lostEnabled = pending.lostLinkEmails ?? Boolean(preferences.data?.lostLinkEmails);
   return (
     <section className="app-card email-updates" aria-labelledby="email-updates-title">
       <div className="app-card-head">
@@ -919,6 +920,27 @@ function EmailUpdatesCard() {
           </button>
         )}
       </div>
+      {preferences.isSuccess && preferences.data?.lostLinkEmails !== null && enabled && (
+        <div className="email-updates-row">
+          <div>
+            <h3 id="lost-links-title">Lost links</h3>
+            <p className="app-card-subtle">
+              When a scheduled audit finds strong links to your site removed or made nofollow. Up to 10 a week per site.
+            </p>
+          </div>
+          <button
+            aria-checked={lostEnabled}
+            aria-labelledby="lost-links-title"
+            className={`app-switch${lostEnabled ? " on" : ""}`}
+            disabled={save.isPending}
+            onClick={() => save.mutate({ lostLinkEmails: !lostEnabled })}
+            role="switch"
+            type="button"
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {preferences.data?.teammate && (
         <div className="email-updates-row">
           <div>

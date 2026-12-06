@@ -1,13 +1,23 @@
 import { escapeHtml } from "../../shared/html.js";
 import { betaAccessResponse, betaAccessStatus, workspacesFor } from "../lib/auth.js";
-import { emailPreferencesFor, preferencesForToken, setAuditEmails, setTeamDueEmails } from "../lib/audit-emails.js";
+import {
+  emailPreferencesFor,
+  preferencesForToken,
+  setAuditEmails,
+  setLostLinkEmails,
+  setTeamDueEmails
+} from "../lib/audit-emails.js";
 import { removeClientRecipient, scheduleForClientToken } from "../lib/client-reports.js";
 import { optOutReviewRequests, reviewRequestForToken } from "../lib/review-request-send.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { publicAssetHead, siteFooter, siteHeader } from "./pages.js";
 
-const EmailPreferencesBody = body({ auditEmails: z.boolean().optional(), teamDueEmails: z.boolean().optional() });
+const EmailPreferencesBody = body({
+  auditEmails: z.boolean().optional(),
+  teamDueEmails: z.boolean().optional(),
+  lostLinkEmails: z.boolean().optional()
+});
 
 async function preferencesView(env, access) {
   const userEmail = access.userEmail || access.ownerEmail;
@@ -20,6 +30,7 @@ async function preferencesView(env, access) {
     ok: true,
     auditEmails: access.memberEmail ? null : own ? own.auditEmails : false,
     teamDueEmails: mine ? mine.teamDueEmails : false,
+    lostLinkEmails: access.memberEmail ? null : own ? own.lostLinkEmails : false,
     teammate: workspaces.length > 0
   };
 }
@@ -35,16 +46,17 @@ async function saveEmailPreferences(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, EmailPreferencesBody);
   if (parsed.error) return json(parsed.error, 400);
-  const { auditEmails, teamDueEmails } = parsed.data;
-  if (auditEmails === undefined && teamDueEmails === undefined)
+  const { auditEmails, teamDueEmails, lostLinkEmails } = parsed.data;
+  if (auditEmails === undefined && teamDueEmails === undefined && lostLinkEmails === undefined)
     return json({ error: "Pick a setting to change." }, 400);
-  if (auditEmails !== undefined && access.memberEmail)
+  if ((auditEmails !== undefined || lostLinkEmails !== undefined) && access.memberEmail)
     return json({ error: "Only the workspace owner can change this workspace's audit emails." }, 403);
   const saved = [
     auditEmails === undefined ? true : await setAuditEmails(env, access.ownerEmail, auditEmails),
     teamDueEmails === undefined
       ? true
-      : await setTeamDueEmails(env, access.userEmail || access.ownerEmail, teamDueEmails)
+      : await setTeamDueEmails(env, access.userEmail || access.ownerEmail, teamDueEmails),
+    lostLinkEmails === undefined ? true : await setLostLinkEmails(env, access.ownerEmail, lostLinkEmails)
   ];
   if (saved.some((item) => !item)) return json({ error: "This account has no email address to send to." }, 400);
   return jsonNoStore(await preferencesView(env, access));

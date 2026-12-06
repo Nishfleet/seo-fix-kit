@@ -4959,6 +4959,7 @@
   "What's next",
   "What’s the main reason? (optional)",
   "When",
+  "When a scheduled audit finds strong links to your site removed or made nofollow. Up to 10 a week per site.",
   "When it runs out, those checks pause until the 1st of next month. Everything else keeps working.",
   "When Vercel or Netlify finishes a production deploy, we rerun this site’s audit and post what changed to your alert channels: the score change, new critical problems and what got fixed. At most once every 10 minutes.",
   "Where",

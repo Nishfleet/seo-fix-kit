@@ -27,15 +27,24 @@ export function lostWonLinks(before, after) {
     }));
 }
 
-export function buildLostLinkEmail(site, lost, { appOrigin, unsubscribeUrl }) {
-  const subject =
-    lost.length === 1 ? `A link you won on ${lost[0].domain} is gone` : `${lost.length} links you won are gone`;
+export function buildLostLinkEmail(site, lost, { appOrigin, unsubscribeUrl, profile = false }) {
+  const subject = profile
+    ? lost.length === 1
+      ? `${site} lost a link from ${lost[0].domain}`
+      : `${site} lost ${lost.length} strong links`
+    : lost.length === 1
+      ? `A link you won on ${lost[0].domain} is gone`
+      : `${lost.length} links you won are gone`;
   const lines = lost.map(
     (row) => `${row.domain}: ${row.label.toLowerCase()} on ${row.page}${row.contact ? `. Contact: ${row.contact}` : ""}`
   );
-  const intro = `We re-check the links you won for ${site} every week. These were live last time and aren't now. A short, friendly note to the contact usually gets them back.`;
+  const intro = profile
+    ? `Your latest audit of ${site} found these links gone or weakened. They're among the stronger links to your site. Ask the page owner to put the link back, or point a redirect at the page it linked to.`
+    : `We re-check the links you won for ${site} every week. These were live last time and aren't now. A short, friendly note to the contact usually gets them back.`;
   const link = `${appOrigin}/beta/sites`;
-  const why = "You get this because you track won links for this site.";
+  const why = profile
+    ? "You get this because lost link emails are on. Turn them off under Email updates."
+    : "You get this because you track won links for this site.";
   const html = [
     `<p style="color:${BAD};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">Links</p>`,
     `<p style="color:${INK};font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</p>`,
