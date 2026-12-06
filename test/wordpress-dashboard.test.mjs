@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WORDPRESS_PLUGIN_PHP } from "../shared/fix-apply/wordpress-plugin.js";
-import { dashboardRanges, dashboardToken, wordpressDashboardData } from "../worker/lib/wordpress-dashboard.js";
+import {
+  dashboardRanges,
+  dashboardToken,
+  setDashboardKey,
+  wordpressDashboardData
+} from "../worker/lib/wordpress-dashboard.js";
 import { app } from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -88,6 +93,15 @@ test("The WordPress dashboard widget gets this site's Search Console totals and 
     {}
   );
   assert.equal(refused.status, 401);
+
+  const fresh = await setDashboardKey(env(db), "conn-wp-1", true);
+  assert.notEqual(fresh, token);
+  const read = (key) =>
+    wordpressDashboardData(env(db), { connectionId: "conn-wp-1", token: key, appOrigin: "" }, { now: NOW, google });
+  assert.equal((await read(fresh)).current.clicks, 120);
+  await assert.rejects(read(token), (error) => error.status === 401, "turning it on again retires the old key");
+  await setDashboardKey(env(db), "conn-wp-1", false);
+  await assert.rejects(read(fresh), (error) => error.status === 401, "turning the widget off revokes its key");
 });
 
 test("The plugin only fetches the widget from SEO Fix Kit, caches it, and skips the GA4 tag when another plugin adds one", () => {

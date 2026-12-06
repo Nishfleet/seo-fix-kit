@@ -305,7 +305,7 @@ const UNINSTALL_NOTES = {
 
 async function appliedForConnection(env, ownerEmail, connectionId) {
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM fix_applications WHERE owner_email = ? AND connection_id = ? AND status IN ('applied', 'partially_rolled_back')
+    `SELECT * FROM fix_applications WHERE owner_email = ? AND connection_id = ? AND status IN ('applied', 'partially_applied', 'partially_rolled_back')
       ORDER BY created_at DESC LIMIT 200`
   )
     .bind(ownerEmail, connectionId)
@@ -913,7 +913,7 @@ export async function recordedApply(
     });
   } catch (error) {
     if (snapshotSaved)
-      await finishApplication(env, applicationId, "failed", { error: String(error?.message || error) });
+      await finishApplication(env, applicationId, "partially_applied", { error: String(error?.message || error) });
     if (signInRefused(error)) await cmsSignInBroken(env, ownerEmail, connection, adapter);
     throw error;
   }
@@ -922,7 +922,7 @@ export async function recordedApply(
   else if (result.ok) await clearConnectionBroken(env, ownerEmail, "cms", connection.id);
   if (!result.ok) {
     if (snapshotSaved) {
-      await finishApplication(env, applicationId, result.rolledBack ? "rolled_back" : "failed", {
+      await finishApplication(env, applicationId, result.rolledBack ? "rolled_back" : "partially_applied", {
         error: result.error,
         result: { restoreErrors: result.restoreErrors || [] },
         changes: result.changes || null
@@ -1062,7 +1062,7 @@ const INTERRUPTED_APPLY_MESSAGE =
 export async function sweepInterruptedFixApplications(env, { now = Date.now() } = {}) {
   const at = new Date(now).toISOString();
   const result = await env.WAITLIST_DB.prepare(
-    `UPDATE fix_applications SET status = 'failed', error = ?, updated_at = ?
+    `UPDATE fix_applications SET status = 'partially_applied', error = ?, updated_at = ?
       WHERE rowid IN (SELECT rowid FROM fix_applications WHERE status = 'applying' AND updated_at < ? LIMIT 200)`
   )
     .bind(INTERRUPTED_APPLY_MESSAGE, at, new Date(now - APPLYING_STALE_MINUTES * 60_000).toISOString())

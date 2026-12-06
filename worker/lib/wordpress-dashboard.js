@@ -13,10 +13,25 @@ const DAYS = 28;
 const LAG_DAYS = 2;
 const day = (offset, now) => new Date(now - offset * 86_400_000).toISOString().slice(0, 10);
 
-export async function dashboardToken(env, connectionId) {
+export async function dashboardToken(env, connectionId, key = "") {
   const secret = env.FIX_APPLY_ENCRYPTION_KEY;
   if (!secret || !connectionId) return "";
-  return hmacSha256Hex(secret, `wp-dashboard:${connectionId}`);
+  return hmacSha256Hex(secret, key ? `wp-dashboard:${connectionId}:${key}` : `wp-dashboard:${connectionId}`);
+}
+
+/** @param {Env} env
+ * @param {string} connectionId
+ * @param {boolean} on
+ */
+export async function setDashboardKey(env, connectionId, on) {
+  const key = on ? crypto.randomUUID() : "";
+  await env.WAITLIST_DB.prepare(
+    `UPDATE fix_connections SET meta_json = json_set(COALESCE(NULLIF(meta_json, ''), '{}'), '$.dashboardKey', ?),
+      updated_at = ? WHERE id = ?`
+  )
+    .bind(key, new Date().toISOString(), connectionId)
+    .run();
+  return key ? dashboardToken(env, connectionId, key) : "";
 }
 
 export function dashboardRanges(now = Date.now()) {
@@ -64,13 +79,17 @@ export async function wordpressDashboardData(
     }
   } = {}
 ) {
-  const expected = await dashboardToken(env, connectionId);
+  const row = connectionId
+    ? await env.WAITLIST_DB.prepare(
+        `SELECT id, owner_email, site_host, provider, json_extract(meta_json, '$.dashboardKey') AS dashboard_key
+          FROM fix_connections WHERE id = ? LIMIT 1`
+      )
+        .bind(connectionId)
+        .first()
+    : null;
+  const key = row?.dashboard_key;
+  const expected = key === "" ? "" : await dashboardToken(env, connectionId, key || "");
   if (!expected || !token || !timingSafeEqualText(expected, token)) throw new DashboardError("Unknown site key.", 401);
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, site_host, provider FROM fix_connections WHERE id = ? LIMIT 1`
-  )
-    .bind(connectionId)
-    .first();
   if (!row || row.provider !== "wordpress")
     throw new DashboardError("This site is no longer connected to SEO Fix Kit.", 404);
   if (!(await hasAnyPaidPlan(env, row.owner_email)))

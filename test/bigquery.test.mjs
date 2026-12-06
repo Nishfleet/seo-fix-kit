@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash, createPublicKey, generateKeyPairSync, randomBytes, verify } from "node:crypto";
 import test from "node:test";
+import fc from "fast-check";
 import {
   BIGQUERY_SCOPE,
   GOOGLE_TOKEN_URL,
+  REPORTS_PER_RUN,
   bigQueryClient,
+  collectRows,
   ensureSchema,
   nextBatch,
   parseServiceAccountKey,
@@ -214,11 +217,41 @@ test("connecting creates the dataset and four partitioned tables with fixed sche
   assert.equal(existing.calls.length, 5);
 });
 
-test("a batch never splits rows that share the last timestamp", () => {
-  const rows = [{ at: "1" }, { at: "2" }, { at: "3" }, { at: "3" }];
-  assert.deepEqual(nextBatch(rows, "at", 4), { rows: rows.slice(0, 2), cursor: "2", more: true });
-  assert.deepEqual(nextBatch(rows.slice(0, 3), "at", 4), { rows: rows.slice(0, 3), cursor: "3", more: false });
-  assert.equal(nextBatch([{ at: "1" }, { at: "1" }], "at", 2).rows.length, 2);
+test("paging the export never drops or repeats a row, however many share a timestamp", async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(fc.integer({ min: 0, max: 2 }), { minLength: 1, maxLength: 3 * REPORTS_PER_RUN }),
+      async (minutes) => {
+        const { db, env } = world();
+        minutes.forEach((minute, index) =>
+          db.insert("audit_reports", {
+            id: `r-${index}`,
+            url: "https://shop.example.com/",
+            origin: "https://shop.example.com",
+            score: 70,
+            summary_json: "{}",
+            report_json: "{}",
+            created_at: `2026-11-01T10:0${minute}:00.000Z`,
+            updated_at: "2026-11-01T10:00:00.000Z",
+            owner_email: OWNER,
+            owner_session_hash: "seeded",
+            target_host: "shop.example.com"
+          })
+        );
+        const seen = [];
+        let cursors = {};
+        for (let page = 0; page < 20; page += 1) {
+          const batch = await collectRows(env, { owner_email: OWNER, target_host: "shop.example.com" }, cursors);
+          seen.push(...batch.tables.audits.map((row) => row.report_id));
+          cursors = batch.cursors;
+          if (!batch.more) break;
+        }
+        assert.deepEqual(seen.slice().sort(), minutes.map((_, index) => `r-${index}`).sort());
+      }
+    ),
+    { numRuns: 40 }
+  );
+  assert.equal(nextBatch([], "at", 2).cursor, null);
 });
 
 test("connect stores a sealed key, exports new rows once, and never returns the key", async () => {
@@ -284,7 +317,7 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
   assert.equal(again.calls.filter((call) => call.url.endsWith("/insertAll")).length, 0);
   const [after] = db.rows("SELECT last_rows, last_error, cursors_json FROM bigquery_exports");
   assert.equal(after.last_rows, 0);
-  assert.equal(JSON.parse(after.cursors_json).audits, "2026-12-01T10:00:00.000Z");
+  assert.equal(JSON.parse(after.cursors_json).audits.split("#")[0], "2026-12-01T10:00:00.000Z");
 });
 
 test("a refused insert keeps the cursor, saves a readable error and retries later", async () => {
