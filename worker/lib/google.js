@@ -157,7 +157,7 @@ export async function openSecret(env, sealed, context) {
   }
 }
 
-const tokenContext = (ownerEmail) => `google-refresh-token:${ownerEmail.toLowerCase()}`;
+export const tokenContext = (ownerEmail) => `google-refresh-token:${ownerEmail.toLowerCase()}`;
 
 export function stateContext() {
   return "google-oauth-state";

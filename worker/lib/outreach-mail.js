@@ -65,7 +65,7 @@ export function mailProvidersOn(env) {
   };
 }
 
-const tokenContext = (ownerEmail) => `mail-refresh-token:${String(ownerEmail).toLowerCase()}`;
+export const tokenContext = (ownerEmail) => `mail-refresh-token:${String(ownerEmail).toLowerCase()}`;
 export const mailStateContext = () => "mail-oauth-state";
 
 export function mailAuthorizationUrl(env, provider, { redirectUri, state, challenge, loginHint = "" }) {

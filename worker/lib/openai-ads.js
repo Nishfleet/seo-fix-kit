@@ -27,7 +27,7 @@ export function openaiAdsConfigured(env) {
   return env?.OPENAI_ADS_ENABLED === "true" && sealingConfigured(env);
 }
 
-const keyContext = (ownerEmail) => `openai-ads-api-key:${String(ownerEmail).toLowerCase()}`;
+export const keyContext = (ownerEmail) => `openai-ads-api-key:${String(ownerEmail).toLowerCase()}`;
 
 export function normalizeOpenaiAdsKey(value) {
   const key = String(value || "").trim();

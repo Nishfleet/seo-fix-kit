@@ -227,6 +227,8 @@ export {
   getEmailPreferences,
   maskEmail,
   saveEmailPreferences,
+  htmlResponse,
   showClientUnsubscribe,
-  showUnsubscribe
+  showUnsubscribe,
+  unsubscribePageHtml
 };

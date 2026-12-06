@@ -7,6 +7,7 @@ import * as admin from "./routes/admin.js";
 import * as packaging from "./routes/packaging.js";
 import * as account from "./routes/account.js";
 import * as emailPreferences from "./routes/email-preferences.js";
+import * as emailChange from "./routes/email-change.js";
 import * as badges from "./routes/badges.js";
 import { downloadFixKit, getFixKit } from "./routes/fix-kit.js";
 import * as google from "./routes/google.js";
@@ -494,6 +495,9 @@ app.post("/api/webhooks/dodo", route(handleDodoWebhook));
 
 app.get("/api/account/summary", route(account.getAccountSummary));
 app.post("/api/account/delete", route(account.deleteOwnAccount));
+app.post("/api/account/email", route(emailChange.startEmailChange));
+app.get("/account/email-change", route(emailChange.showEmailChange));
+app.post("/account/email-change", route(emailChange.finishEmailChange));
 app.get("/api/account/export", route(account.exportOwnAccount));
 app.get("/api/account/audit-log", route(account.getAuditLog));
 app.get("/api/account/regional", route(account.getRegionalSettings));
