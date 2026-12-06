@@ -21,7 +21,7 @@ const PATH_LOOKUPS = [
   [/^\/api\/agency\/intake\/([^/]+)$/, `SELECT host FROM agency_intake_submissions WHERE id = ? LIMIT 1`]
 ];
 const PATH_HOSTS = [
-  /^\/api\/sites\/([^/]+)\//,
+  /^\/api\/sites\/([^/]+)(?:\/|$)/,
   /^\/api\/agency\/clients\/([^/]+)(?:\/|$)/,
   /^\/api\/analytics-sources\/([^/]+)$/
 ];

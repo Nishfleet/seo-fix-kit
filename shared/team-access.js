@@ -24,6 +24,7 @@ const ADMIN_WRITES = [
   /^\/api\/report-domains(\/|$)/,
   /^\/api\/(google|github|microsoft-ads|bing-webmaster|callrail|trackers|shopify|webhooks)(\/|$)/,
   /^\/api\/fix-connections(\/|$)/,
+  /^\/api\/sites\/(?!(?:claim|claim-bulk|verify)$)[^/]+$/,
   /^\/api\/agency\/(clients\/[^/]+\/)?portal-users(\/|$)/
 ];
 

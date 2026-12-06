@@ -1,3 +1,4 @@
+import { stoppedHosts } from "./site-lifecycle.js";
 import { aggregateCalls, callRailError, callsRequest, dayString, siteHost, syncWindow } from "../../shared/callrail.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
 import { openJson, secretBoxConfigured } from "./secret-box.js";
@@ -20,7 +21,12 @@ export async function monitoredHosts(env, ownerEmail) {
   )
     .bind(ownerEmail, ownerEmail)
     .all();
-  return [...new Set((rows.results || []).map((row) => siteHost(row.target_host)).filter(Boolean))];
+  const stopped = await stoppedHosts(env, ownerEmail);
+  return [
+    ...new Set(
+      (rows.results || []).map((row) => siteHost(row.target_host)).filter((host) => host && !stopped.has(host))
+    )
+  ];
 }
 
 export async function callRailRows(env, ownerEmail, host, sinceDay) {

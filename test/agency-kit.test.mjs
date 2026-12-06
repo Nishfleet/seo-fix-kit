@@ -196,6 +196,23 @@ test("agency clients: list, archive pauses schedules, restore resumes, work log 
     created_at: now(),
     updated_at: now()
   });
+  db.insert("ai_visibility_sites", {
+    id: "aiv-1",
+    owner_email: OWNER,
+    target_host: "client.example",
+    brand_json: "{}",
+    status: "active",
+    next_run_at: later(7),
+    created_at: now(),
+    updated_at: now()
+  });
+  db.insert("autopilot_sites", {
+    owner_email: OWNER,
+    site_host: "client.example",
+    enabled: 1,
+    created_at: now(),
+    updated_at: now()
+  });
   const listed = await (await call("GET", "/api/agency/clients")).json();
   assert.equal(listed.unlocked, true);
   assert.equal(listed.clients[0].host, "client.example");
@@ -204,10 +221,14 @@ test("agency clients: list, archive pauses schedules, restore resumes, work log 
   const archived = await call("PATCH", "/api/agency/clients/client.example", { archived: true, name: "Client Co" });
   assert.equal(archived.status, 200);
   assert.equal(db.rows(`SELECT status FROM audit_schedules WHERE id = 'sch-1'`)[0].status, "paused");
+  assert.equal(db.rows(`SELECT status FROM ai_visibility_sites`)[0].status, "paused");
+  assert.equal(db.rows(`SELECT enabled FROM autopilot_sites`)[0].enabled, 0);
   const restored = await (await call("PATCH", "/api/agency/clients/client.example", { archived: false })).json();
   assert.equal(restored.archived, false);
   assert.equal(restored.name, "Client Co");
   assert.equal(db.rows(`SELECT status FROM audit_schedules WHERE id = 'sch-1'`)[0].status, "active");
+  assert.equal(db.rows(`SELECT status FROM ai_visibility_sites`)[0].status, "active");
+  assert.equal(db.rows(`SELECT enabled FROM autopilot_sites`)[0].enabled, 1);
 
   await call("POST", "/api/agency/clients/client.example/log", { note: "Called the client" });
   const log = await (await call("GET", "/api/agency/clients/client.example/log")).json();

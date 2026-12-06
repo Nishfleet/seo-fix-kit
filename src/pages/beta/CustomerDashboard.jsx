@@ -508,6 +508,7 @@ export function SitesPage({
   onScheduleDelete,
   onSiteClaim,
   onSiteHostChange,
+  onSiteRemove,
   onSiteVerify,
   scheduleMessage,
   scheduleStatus,
@@ -689,6 +690,14 @@ export function SitesPage({
                       >
                         Verify
                       </button>
+                    )}
+                    {onSiteRemove && (
+                      <ConfirmButton
+                        confirmLabel={`Remove ${site.host} and stop its tracking`}
+                        disabled={siteStatus === "loading"}
+                        label="Remove"
+                        onConfirm={() => onSiteRemove(site.host)}
+                      />
                     )}
                   </div>
                   {!verified && (

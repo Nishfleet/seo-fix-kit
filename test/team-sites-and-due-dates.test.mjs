@@ -448,3 +448,51 @@ test("a member limited to one site only sees and changes that agency client", as
   const ownerProposals = await call(env, "/api/agency/proposals", { cookie: owner });
   assert.equal(ownerProposals.json.proposals.length, 2);
 });
+
+test("removing a site revokes it and stops its background work", async () => {
+  const { env, db, owner, mate } = await setup();
+  const now = new Date().toISOString();
+  db.insert("ai_visibility_sites", {
+    id: "aiv-bravo",
+    owner_email: OWNER,
+    target_host: "bravo.dev",
+    brand_json: "{}",
+    status: "active",
+    next_run_at: now,
+    created_at: now,
+    updated_at: now
+  });
+  db.insert("rank_daily_sites", { owner_email: OWNER, site_domain: "bravo.dev", market: "us", updated_at: now });
+  db.insert("autopilot_sites", {
+    owner_email: OWNER,
+    site_host: "bravo.dev",
+    enabled: 1,
+    created_at: now,
+    updated_at: now
+  });
+  db.insert("agent_desks", { target_host: "bravo.dev", owner_email: OWNER, created_at: now, updated_at: now });
+  db.insert("callrail_connections", { owner_email: OWNER, config_sealed: "x", created_at: now });
+
+  const editor = await call(env, "/api/sites/bravo.dev", { method: "DELETE", cookie: mate });
+  assert.equal(editor.status, 403);
+  const removed = await call(env, "/api/sites/www.bravo.dev", { method: "DELETE", cookie: owner });
+  assert.equal(removed.status, 200, removed.text);
+  assert.deepEqual(removed.json.stopped, { schedules: 1, aiVisibility: 1, rankSites: 1, autopilot: 1, agentDesks: 1 });
+  assert.equal(db.rows(`SELECT status FROM audit_schedules WHERE id = ?`, SCHEDULE_B)[0].status, "paused");
+  assert.equal(db.rows(`SELECT status FROM audit_schedules WHERE id = ?`, SCHEDULE_A)[0].status, "active");
+  assert.equal(db.rows(`SELECT status FROM ai_visibility_sites`)[0].status, "paused");
+  assert.equal(db.rows(`SELECT enabled FROM rank_daily_sites`)[0].enabled, 0);
+  assert.equal(db.rows(`SELECT enabled FROM autopilot_sites`)[0].enabled, 0);
+  assert.equal(db.rows(`SELECT enabled FROM agent_desks`)[0].enabled, 0);
+  const sites = await call(env, "/api/sites", { cookie: owner });
+  assert.deepEqual(
+    sites.json.sites.map((site) => site.host),
+    ["alpha.dev"]
+  );
+  const { monitoredHosts } = await import("../worker/lib/callrail.js");
+  assert.deepEqual(await monitoredHosts(env, OWNER), ["alpha.dev"]);
+  assert.equal((await call(env, "/api/sites/bravo.dev", { method: "DELETE", cookie: owner })).status, 404);
+  const again = await call(env, "/api/sites/claim", { method: "POST", cookie: owner, body: { host: "bravo.dev" } });
+  assert.ok([200, 201].includes(again.status), again.text);
+  assert.equal(again.json.site.status, "pending");
+});
