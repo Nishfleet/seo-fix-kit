@@ -519,6 +519,27 @@ export const HELP_ARTICLES = [
     related: ["repair-queue", "agency-white-label"]
   },
   {
+    slug: "install-app",
+    category: "connect",
+    title: "Install the app and get push alerts",
+    summary: "Add SEO Fix Kit to your phone or desktop and get an alert when something needs you.",
+    keywords: ["app", "install", "mobile", "iphone", "android", "push", "notifications", "pwa", "home screen"],
+    body: [
+      {
+        list: [
+          "**iPhone and iPad**: open seofixkit.com in Safari, tap **Share**, then **Add to Home Screen**. Open SEO Fix Kit from the Home Screen.",
+          "**Android**: open it in Chrome and tap **Install app** in the menu.",
+          "**Mac and Windows**: in Chrome or Edge, click the install icon in the address bar."
+        ]
+      },
+      { heading: "Push alerts" },
+      "Open **Alerts & API** and turn on **Push notifications** on each device you want alerts on. Pick what you hear about: a critical change on a page, a drop in search clicks or rankings, a fixed problem that comes back, a broken connection, crawlers that stop visiting, an expiring domain, a failed audit, or a problem assigned to you.",
+      "Each teammate turns push on for themselves. Workspace alerts go to everyone who opted in; assignments go only to the person assigned.",
+      "Use **Send a test** to check it works. To stop, turn the switch off or block notifications in your browser."
+    ],
+    related: ["monitoring-and-alerts", "teammates"]
+  },
+  {
     slug: "plans",
     category: "plans",
     title: "Plans and what they unlock",
