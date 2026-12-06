@@ -18,6 +18,10 @@ export async function fetchSession() {
     storageRemove(BETA_EMAIL_KEY);
     return null;
   }
+  if (response.status === 403 && payload?.code === "IP_BLOCKED") {
+    storageRemove(BETA_SESSION_KEY);
+    throw new ApiError(payload.error, { status: response.status, payload });
+  }
   if (!response.ok) {
     throw new ApiError("We couldn’t check your sign-in. Retrying…", { status: response.status, payload });
   }
@@ -306,6 +310,17 @@ export const fetchAuditLog = async (before = "") =>
 export const fetchAccountSecurity = async () =>
   apiFetch("/api/account/security", { fallbackError: "Your sign-in settings didn’t load. Try again." });
 
+export const fetchIpAllowlist = async () =>
+  apiFetch("/api/account/ip-allowlist", { fallbackError: "Your allowed networks didn’t load. Try again." });
+
+export const saveIpAllowlist = async (cidrs, confirmLockout = false) =>
+  send(
+    "PUT",
+    "/api/account/ip-allowlist",
+    { cidrs, confirmLockout },
+    "Your allowed networks weren’t saved. Try again."
+  );
+
 export const removePasskey = async (id) =>
   send("DELETE", `/api/passkeys/${encodeURIComponent(id)}`, undefined, "That passkey wasn’t removed. Try again.");
 
@@ -380,6 +395,12 @@ export const patchAdminFixRequest = async (token, id, body) =>
 
 export const fetchEmailPreferences = async () =>
   apiFetch("/api/account/email-preferences", { fallbackError: "Your email settings didn’t load." });
+export const fetchSavedViews = async () =>
+  apiFetch("/api/saved-views", { fallbackError: "Saved views didn’t load. Try again." });
+export const createSavedView = async (view) =>
+  send("POST", "/api/saved-views", view, "That view didn’t save. Try again.");
+export const deleteSavedView = async (id) =>
+  send("DELETE", `/api/saved-views/${enc(id)}`, undefined, "That view wasn’t deleted. Try again.");
 export const saveEmailPreferences = async (auditEmails) =>
   send("POST", "/api/account/email-preferences", { auditEmails }, "That setting didn’t save. Try again.");
 export const saveScheduleClients = async (scheduleId, clientEmails, clientName) =>

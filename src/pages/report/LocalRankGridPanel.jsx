@@ -1,4 +1,5 @@
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 function cellTone(rank) {
   if (rank === null) return "is-unknown";
@@ -54,6 +55,22 @@ export default function LocalRankGridPanel({ grid }) {
         </p>
       </div>
       <DataAllowanceMeter />
+      <TableExport
+        filename="maps-rank-grid"
+        label="Maps rank grid"
+        rows={[
+          ["Keyword", "Grid row", "Grid column", "Rank", "Top 3 here"],
+          ...grid.keywords.flatMap((row) =>
+            row.cells.map((cell) => [
+              row.keyword,
+              cell.row + 1,
+              cell.col + 1,
+              cell.rank === null ? "" : cell.rank > 0 ? cell.rank : "20+",
+              cell.top3.join("; ")
+            ])
+          )
+        ]}
+      />
       <div className="rank-grid-list">
         {grid.keywords.map((row) => (
           <article key={row.keyword} className="rank-grid-card">

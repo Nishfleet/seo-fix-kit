@@ -1,6 +1,7 @@
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatPercent, formatPosition } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 function safePath(url) {
   try {
@@ -8,6 +9,105 @@ function safePath(url) {
   } catch {
     return url;
   }
+}
+
+function opportunityRows(report, index) {
+  const row = (type, query, url, impressions, clicks, position, ctr, detail) => [
+    type,
+    query,
+    url,
+    impressions,
+    clicks,
+    position,
+    ctr,
+    detail
+  ];
+  return [
+    ["Type", "Search", "Page", "Impressions", "Clicks", "Position", "CTR", "Detail"],
+    ...index.notIndexed.map((entry) =>
+      row(
+        "Not indexed",
+        "",
+        entry.url,
+        "",
+        "",
+        "",
+        "",
+        [entry.coverageState || entry.verdict, ...entry.problems].join("; ")
+      )
+    ),
+    ...(report.vanishedPages || []).map((page) =>
+      row("Vanished", "", page.url, page.previousImpressions, "", "", "", "Impressions before, none now")
+    ),
+    ...(report.sitemaps || []).map((item) => row("Sitemap", "", item.path, "", "", "", "", item.problem)),
+    ...(report.ctrLeaks || []).map((leak) =>
+      row(
+        "CTR leak",
+        leak.query,
+        leak.url,
+        leak.impressions,
+        "",
+        leak.position,
+        leak.ctr,
+        `Expected CTR ${leak.expectedCtr}, about ${leak.missedClicks} clicks missed`
+      )
+    ),
+    ...(report.strikingDistance || []).map((page) =>
+      row(
+        "Striking distance",
+        page.queries.map((query) => `${query.query} (#${query.position})`).join("; "),
+        page.url,
+        page.impressions,
+        "",
+        "",
+        "",
+        ""
+      )
+    ),
+    ...(report.cannibalization || []).map((group) =>
+      row(
+        "Split search",
+        group.query,
+        group.pages.map((page) => `${page.url} (${page.share})`).join("; "),
+        "",
+        "",
+        group.position,
+        "",
+        ""
+      )
+    ),
+    ...(report.breakouts || []).map((item) =>
+      row(
+        item.kind === "new" ? "New search" : "Tripled",
+        item.query,
+        item.url,
+        item.impressions,
+        "",
+        "",
+        "",
+        `Was ${item.previousImpressions} impressions`
+      )
+    ),
+    ...(report.fanOut || []).map((item) =>
+      row("Long question", item.query, item.url, item.impressions, "", "", "", "")
+    ),
+    ...(report.comparisons || []).map((item) =>
+      row(
+        "Comparison",
+        item.query,
+        item.url,
+        item.impressions,
+        "",
+        item.position,
+        item.ctr,
+        item.action === "create" ? `Publish ${item.suggestedPath}` : "Improve page"
+      )
+    ),
+    ...(report.questions || []).map((item) =>
+      row("Unanswered question", item.heading, item.url, item.impressions, item.clicks, "", "", "")
+    ),
+    ...(report.unseenCrawledPages || []).map((url) => row("No impressions", "", url, 0, "", "", "", ""))
+  ];
 }
 
 export default function SearchOpportunitiesPanel({ opportunities: report }) {
@@ -39,6 +139,11 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
           />
         )}
       </div>
+      <TableExport
+        filename="search-console-opportunities"
+        label="search opportunities"
+        rows={opportunityRows(report, index)}
+      />
       <div className="keyword-rank-grid">
         {index.notIndexed.slice(0, 4).map((entry) => (
           <KeywordRankRow

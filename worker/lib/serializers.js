@@ -168,6 +168,7 @@ function apiReportResponse(report = {}, options = {}) {
     multi_location: report.multiLocation || null,
     search_performance: report.searchPerformance || null,
     bing_organic: report.bingOrganic || null,
+    consent_gap: report.consentGap || null,
     search_opportunities: report.searchOpportunities || null,
     platform_seo_audit: report.platformSeoAudit || null,
     store_markup: report.storeMarkup || null,

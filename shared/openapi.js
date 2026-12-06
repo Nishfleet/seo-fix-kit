@@ -19,7 +19,15 @@ export const OPENAPI = {
     { name: "Paid ads", description: "Paid ads checks, AI ad copy and changes to connected ad accounts." },
     { name: "Webhooks", description: "Get events posted to your own URL, Slack or another chat app." },
     { name: "Large crawls", description: "Rendered crawls of up to 50,000 pages, run in batches." },
-    { name: "Search Console", description: "Read data from your connected Google Search Console account." }
+    {
+      name: "Search Console",
+      description: "Read data from your connected Google Search Console account and submit sitemaps."
+    },
+    {
+      name: "Bing",
+      description:
+        "Read and act on your connected Bing Webmaster Tools: queries, pages, crawl problems, URL and sitemap submits."
+    }
   ],
   paths: {
     "/v1/looker/audits": {
@@ -2197,6 +2205,295 @@ export const OPENAPI = {
           502: { $ref: "#/components/responses/UpstreamError" },
           503: { $ref: "#/components/responses/Unavailable" }
         }
+      },
+      post: {
+        operationId: "submitSearchConsoleSitemap",
+        summary: "Submit a sitemap to Google",
+        description:
+          "Submits a sitemap URL of the property to Google Search Console. Needs the optional sitemap permission on the Google connection (code GOOGLE_SITEMAP_SCOPE with connect_url when it is missing).",
+        tags: ["Search Console"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["sitemap"],
+                properties: {
+                  site: { type: "string", maxLength: 300 },
+                  sitemap: { type: "string", format: "uri", maxLength: 2048 }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/SitemapSubmitted" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/GscSiteNotFound" },
+          409: { $ref: "#/components/responses/GoogleNotConnected" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/sites": {
+      get: {
+        operationId: "listBingSites",
+        summary: "List Bing Webmaster sites",
+        description: "Returns the verified sites in the connected Bing Webmaster Tools account.",
+        tags: ["Bing"],
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/queries": {
+      get: {
+        operationId: "getBingQueries",
+        summary: "Bing search queries",
+        description:
+          "Returns Bing search queries with clicks, impressions, click rate and average position for the period, best first.",
+        tags: ["Bing"],
+        parameters: [
+          { $ref: "#/components/parameters/BingSite" },
+          { $ref: "#/components/parameters/BingPeriod" },
+          { $ref: "#/components/parameters/BingLimit" }
+        ],
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/pages": {
+      get: {
+        operationId: "getBingPages",
+        summary: "Bing top pages",
+        description:
+          "Returns pages in Bing search with clicks, impressions, click rate and average position for the period, best first.",
+        tags: ["Bing"],
+        parameters: [
+          { $ref: "#/components/parameters/BingSite" },
+          { $ref: "#/components/parameters/BingPeriod" },
+          { $ref: "#/components/parameters/BingLimit" }
+        ],
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/traffic": {
+      get: {
+        operationId: "getBingTraffic",
+        summary: "Bing clicks and impressions by day",
+        description: "Returns daily Bing clicks and impressions with totals for the period.",
+        tags: ["Bing"],
+        parameters: [{ $ref: "#/components/parameters/BingSite" }, { $ref: "#/components/parameters/BingPeriod" }],
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/crawl-issues": {
+      get: {
+        operationId: "getBingCrawlIssues",
+        summary: "Bing crawl problems",
+        description:
+          "Returns pages Bing could not crawl or index, counted by type with the worst URLs first, plus pages in the index and last week's crawl numbers.",
+        tags: ["Bing"],
+        parameters: [{ $ref: "#/components/parameters/BingSite" }, { $ref: "#/components/parameters/BingLimit" }],
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/url-info": {
+      post: {
+        operationId: "getBingUrlInfo",
+        summary: "Inspect a URL in Bing",
+        description:
+          "Returns Bing's record of one URL: HTTP status, last crawl, discovery date, size, links and child URLs.",
+        tags: ["Bing"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["url"],
+                properties: {
+                  site: { type: "string", maxLength: 300 },
+                  url: { type: "string", format: "uri", maxLength: 2048 }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/submit-urls": {
+      post: {
+        operationId: "submitBingUrls",
+        summary: "Submit URLs to Bing",
+        description:
+          "Asks Bing to crawl up to 100 URLs of the site now. Checks the site's daily quota first and returns what is left.",
+        tags: ["Bing"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["urls"],
+                properties: {
+                  site: { type: "string", maxLength: 300 },
+                  urls: { type: "array", minItems: 1, maxItems: 100, items: { type: "string", format: "uri" } }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/sitemaps": {
+      get: {
+        operationId: "listBingSitemaps",
+        summary: "List Bing sitemaps",
+        description:
+          "Returns the sitemaps and feeds Bing knows for the site with status, URL count, submit and last crawl dates.",
+        tags: ["Bing"],
+        parameters: [{ $ref: "#/components/parameters/BingSite" }],
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      },
+      post: {
+        operationId: "submitBingSitemap",
+        summary: "Submit a sitemap to Bing",
+        description: "Submits a sitemap or feed URL of the site to Bing.",
+        tags: ["Bing"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["sitemap"],
+                properties: {
+                  site: { type: "string", maxLength: 300 },
+                  sitemap: { type: "string", format: "uri", maxLength: 2048 }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/ai-citations": {
+      post: {
+        operationId: "analyzeBingAiCitations",
+        summary: "Read a Bing AI Performance export",
+        description:
+          "Bing's API has no AI citations data: send the CSV exported from Bing Webmaster Tools, AI Performance. Returns how often Copilot and Bing AI cited the site, by query and page.",
+        tags: ["Bing"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["csv"],
+                properties: {
+                  site: { type: "string", maxLength: 300 },
+                  csv: { type: "string", maxLength: 5000000 }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
       }
     },
     "/v1/search-console/opportunities": {
@@ -2574,6 +2871,27 @@ export const OPENAPI = {
         description: "The site's domain, like example.com.",
         schema: { type: "string" }
       },
+      BingSite: {
+        name: "site",
+        in: "query",
+        required: false,
+        description: "Bing Webmaster site (https://example.com/) or a domain. Optional when the account has one site.",
+        schema: { type: "string", maxLength: 300 }
+      },
+      BingPeriod: {
+        name: "period",
+        in: "query",
+        required: false,
+        description: "Last 7d, 28d (default), 90d or 6m.",
+        schema: { type: "string", enum: ["7d", "28d", "90d", "6m"] }
+      },
+      BingLimit: {
+        name: "limit",
+        in: "query",
+        required: false,
+        description: "Rows, default 100, at most 1,000.",
+        schema: { type: "integer", minimum: 1, maximum: 1000 }
+      },
       GscSite: {
         name: "site",
         in: "query",
@@ -2760,6 +3078,44 @@ export const OPENAPI = {
             }
           }
         }
+      },
+      BingResult: {
+        description: "The Bing data or the result of the submit.",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["ok"],
+              properties: { ok: { type: "boolean", const: true }, siteUrl: { type: "string" } },
+              additionalProperties: true
+            }
+          }
+        }
+      },
+      SitemapSubmitted: {
+        description: "The sitemap was submitted.",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["ok", "siteUrl", "submitted"],
+              properties: {
+                ok: { type: "boolean", const: true },
+                siteUrl: { type: "string" },
+                submitted: { type: "string" }
+              }
+            }
+          }
+        }
+      },
+      BingNotConnected: {
+        description:
+          "Bing Webmaster Tools is not connected, or its key was rejected (code BING_NOT_CONNECTED or BING_RECONNECT, with connect_url).",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+      },
+      BingSiteNotFound: {
+        description: "No verified Bing site covers the site you passed (code SITE_NOT_FOUND, with the list of sites).",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
       },
       GscSiteNotFound: {
         description: "No connected Search Console property covers the site. properties lists the ones you have.",

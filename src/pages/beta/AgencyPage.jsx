@@ -5,6 +5,8 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
+import { prospectRows } from "../../../shared/agency-prospects.js";
 import { formatDate } from "../../lib/format.js";
 import { pollAuditJob } from "../../lib/requests.js";
 import { useNavigate } from "../../lib/router-hooks.js";
@@ -364,10 +366,8 @@ function ProspectsTab() {
             <span className="app-progress-label">
               {done} of {rows.length} checked
             </span>
-            <a className="app-button-secondary" download href="/api/agency/prospects.csv">
-              Download CSV
-            </a>
           </div>
+          <TableExport filename="prospects" label="prospects" rows={prospectRows(rows)} />
           <ol className="agency-list agency-prospects" aria-label="Prospects ranked by need">
             {rows.map((row) => (
               <li key={row.id}>

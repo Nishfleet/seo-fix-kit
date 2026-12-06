@@ -11,7 +11,9 @@ import {
   listSitemaps,
   loadGoogleConnection,
   querySearchAnalytics,
-  searchDataForAudit
+  searchDataForAudit,
+  sitemapScopeReady,
+  submitSitemap
 } from "../lib/google.js";
 import { jsonNoStore } from "../lib/http.js";
 import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
@@ -408,6 +410,42 @@ export async function apiGscSitemaps(request, env) {
         }))
       }))
     });
+  } catch (error) {
+    return googleFailure(error);
+  }
+}
+
+const SitemapSubmitBody = body({ site: z.string().max(300).optional(), sitemap: z.string().min(8).max(2048) });
+
+export async function apiGscSubmitSitemap(request, env) {
+  const parsed = await parseJsonBody(request, SitemapSubmitBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const gate = await searchConsoleAccess(request, env);
+  if (gate.response) return gate.response;
+  if (!grantedScopes(gate.connection.scopes).sitemaps) {
+    return jsonNoStore(
+      {
+        error: sitemapScopeReady(env)
+          ? `Submitting sitemaps needs one more Google permission: open ${gate.connectUrl} and choose Allow sitemap submits.`
+          : "Submitting sitemaps to Google isn't switched on yet. Submit it in Search Console, or use bing_submit_sitemap for Bing.",
+        code: "GOOGLE_SITEMAP_SCOPE",
+        connect_url: gate.connectUrl
+      },
+      409
+    );
+  }
+  const site = await withSite(request, env, gate, parsed.data.site || "");
+  if (site.response) return site.response;
+  const sitemap = parsed.data.sitemap.trim();
+  const host = site.siteUrl.startsWith("sc-domain:")
+    ? site.siteUrl.slice("sc-domain:".length)
+    : new URL(site.siteUrl).hostname.replace(/^www\./, "");
+  const sitemapHost = (URL.parse(sitemap)?.hostname || "").replace(/^www\./, "");
+  if (!/^https?:\/\//i.test(sitemap) || !(sitemapHost === host || sitemapHost.endsWith(`.${host}`)))
+    return jsonNoStore({ error: `The sitemap must be on ${site.siteUrl}.`, code: "BAD_REQUEST" }, 400);
+  try {
+    await submitSitemap(gate.accessToken, site.siteUrl, sitemap);
+    return jsonNoStore({ ok: true, siteUrl: site.siteUrl, submitted: sitemap });
   } catch (error) {
     return googleFailure(error);
   }

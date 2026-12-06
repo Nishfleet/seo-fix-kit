@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { BotPurposeFunnel, SilentCrawlers } from "./BotPurposeFunnel.jsx";
 import { formatCount } from "../../lib/format.js";
@@ -135,6 +136,20 @@ export default function AiCrawlerPanel({ reportId }) {
               value={formatCount(summary.aiErrors.reduce((s, e) => s + e.hits, 0))}
             />
           </div>
+          <TableExport
+            filename="ai-crawler-visits"
+            label="AI crawler visits"
+            rows={[
+              ["Crawler", "Purpose", "Visits", "Pages", "Last seen"],
+              ...summary.crawlers.map((crawler) => [
+                crawler.crawler,
+                crawler.answers ? "answers" : crawler.ai ? "training" : "search",
+                crawler.hits,
+                crawler.pages,
+                crawler.lastDay
+              ])
+            ]}
+          />
           <div className="search-performance-scroll">
             <table className="search-performance-table">
               <thead>
@@ -164,6 +179,14 @@ export default function AiCrawlerPanel({ reportId }) {
           {summary.aiErrors.length > 0 && (
             <details open>
               <summary>AI crawlers got errors on these pages</summary>
+              <TableExport
+                filename="ai-crawler-errors"
+                label="AI crawler errors"
+                rows={[
+                  ["Page", "Crawler", "HTTP status", "Visits"],
+                  ...summary.aiErrors.map((item) => [item.path, item.crawler, item.status, item.hits])
+                ]}
+              />
               <ul>
                 {summary.aiErrors.map((item) => (
                   <li key={`${item.crawler}-${item.status}-${item.path}`}>
@@ -176,6 +199,11 @@ export default function AiCrawlerPanel({ reportId }) {
           {summary.neverCrawledByAi.length > 0 && (
             <details>
               <summary>Audited pages no AI crawler fetched in {summary.windowDays} days</summary>
+              <TableExport
+                filename="pages-ai-never-fetched"
+                label="pages no AI crawler fetched"
+                rows={[["Page"], ...summary.neverCrawledByAi.map((path) => [path])]}
+              />
               <ul>
                 {summary.neverCrawledByAi.map((path) => (
                   <li key={path}>{path}</li>

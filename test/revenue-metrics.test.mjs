@@ -6,6 +6,8 @@ import {
   buildTimeline,
   cohortTable,
   featureAdoption,
+  firstTouchChannels,
+  lifetimeRevenueByChannel,
   monthlyMinor,
   mrrMovements,
   saveOutcomes
@@ -226,6 +228,29 @@ function seed(db) {
     created_at: iso(now - 45 * DAY),
     updated_at: iso(now - 45 * DAY)
   });
+  db.insert("waitlist_leads", {
+    email: "YEAR@acme.dev",
+    utm_source: "newsletter",
+    created_at: iso(now - 10 * DAY),
+    updated_at: iso(now - 10 * DAY)
+  });
+  const payment = (webhookId, eventType, paymentId, data, daysAgo) =>
+    db.insert("dodo_webhook_events", {
+      webhook_id: webhookId,
+      event_type: eventType,
+      payment_id: paymentId,
+      status: "processed",
+      payload_json: JSON.stringify({ type: eventType, data }),
+      first_received_at: iso(now - daysAgo * DAY),
+      last_received_at: iso(now - daysAgo * DAY),
+      created_at: iso(now - daysAgo * DAY),
+      updated_at: iso(now - daysAgo * DAY)
+    });
+  const paid = { customer: { email: "Year@acme.dev" }, subscription_id: "sub_1", currency: "USD" };
+  payment("wh-pay-1", "payment.succeeded", "pay_1", { ...paid, total_amount: 106000, tax: 7000 }, 40);
+  payment("wh-pay-1-again", "payment.succeeded", "pay_1", { ...paid, total_amount: 106000, tax: 7000 }, 40);
+  payment("wh-pay-2", "payment.succeeded", "pay_2", { ...paid, total_amount: 5000, tax: 0 }, 20);
+  payment("wh-refund-2", "refund.succeeded", "pay_2", { ...paid, total_amount: 5000 }, 19);
   db.insert("fix_requests", {
     id: "fr-1",
     report_id: "r-1",
@@ -265,7 +290,13 @@ test("the admin endpoint and the digest show real MRR, yearly at a twelfth, plus
   assert.equal(body.saveOutcomes.byReason[0].churned, 1);
   const launch = body.channels.find((row) => row.channel === "launch");
   assert.deepEqual([launch.signIns, launch.payers, launch.fixPackMinor], [1, 1, 0]);
-  assert.ok(launch.subscriptionMinor > 8250 && launch.ltvMinor === launch.revenueMinor);
+  assert.equal(launch.subscriptionMinor, 99000);
+  assert.equal(launch.estimatedPayers, 0);
+  assert.equal(launch.ltvMinor, launch.revenueMinor);
+  assert.equal(
+    body.channels.find((row) => row.channel === "newsletter"),
+    undefined
+  );
   assert.equal(body.channels.find((row) => row.channel === "unknown").payers, 1);
   assert.equal(body.cohorts.length, 12);
   assert.equal(body.adoption.features.length, 8);
@@ -312,4 +343,45 @@ test("API calls and MCP tool calls land in product_events as one counted row per
     { owner_email: "dev@acme.dev", event: "api_call", count: 2 },
     { owner_email: "dev@acme.dev", event: "mcp_call", count: 1 }
   ]);
+});
+
+test("lifetime revenue lands once, in full, on each buyer's first-touch channel", () => {
+  const owners = ["a", "b", "c", "d", "e"];
+  const leadArb = fc.record({
+    owner: fc.constantFrom(...owners),
+    channel: fc.constantFrom("launch", "x.com", "direct"),
+    created_at: fc.integer({ min: 0, max: 1000 }).map((n) => iso(NOW - n * DAY))
+  });
+  const moneyArb = fc.record({ owner: fc.constantFrom(...owners, "z"), minor: fc.integer({ min: 0, max: 50_000 }) });
+  fc.assert(
+    fc.property(
+      fc.array(leadArb, { maxLength: 20 }),
+      fc.array(moneyArb, { maxLength: 10 }),
+      fc.array(moneyArb, { maxLength: 10 }),
+      (leads, fixPacks, payments) => {
+        const channels = firstTouchChannels(leads);
+        for (const [owner, channel] of channels) {
+          const earliest = leads
+            .filter((lead) => lead.owner === owner)
+            .sort((x, y) => x.created_at.localeCompare(y.created_at))[0];
+          assert.equal(channel, earliest.channel);
+        }
+        const rows = lifetimeRevenueByChannel({ channels, fixPacks, payments, now: NOW });
+        const total = [...fixPacks, ...payments].reduce((sum, row) => sum + row.minor, 0);
+        assert.equal(
+          rows.reduce((sum, row) => sum + row.revenueMinor, 0),
+          total
+        );
+        const payers = new Set([...fixPacks, ...payments].filter((row) => row.minor > 0).map((row) => row.owner));
+        assert.equal(
+          rows.reduce((sum, row) => sum + row.payers, 0),
+          payers.size
+        );
+        assert.equal(
+          rows.reduce((sum, row) => sum + row.signIns, 0),
+          channels.size
+        );
+      }
+    )
+  );
 });

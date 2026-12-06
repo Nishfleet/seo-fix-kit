@@ -7,6 +7,7 @@ import { siteClaimInstructions, siteClaimResponse } from "./serializers.js";
 import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, safeHostname } from "./text.js";
 import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
 import { teamAccessDecision } from "../../shared/team-access.js";
+import { ipAccessStatus } from "./ip-allowlist.js";
 
 const AdminSessionBody = body({ token: text(4096), email: optionalEmail() });
 
@@ -186,7 +187,17 @@ async function betaAccessStatus(request, env) {
     return { ok: false, status: 401, error: "Your session expired. Sign in again to continue." };
   }
 
-  const member = row.workspace_owner ? await activeMembership(env, row.workspace_owner, row.owner_email) : null;
+  let member = row.workspace_owner ? await activeMembership(env, row.workspace_owner, row.owner_email) : null;
+
+  let blockedWorkspace = "";
+  if (member && !(await ipAccessStatus(request, env, row.workspace_owner)).ok) {
+    blockedWorkspace = String(row.workspace_owner);
+    member = null;
+  }
+  if (!member) {
+    const ip = await ipAccessStatus(request, env, row.owner_email);
+    if (!ip.ok) return ip;
+  }
   await env.WAITLIST_DB.prepare(`UPDATE beta_sessions SET last_seen_at = ?, workspace_owner = ? WHERE token_hash = ?`)
     .bind(now, member ? row.workspace_owner : null, tokenHash)
     .run();
@@ -198,7 +209,8 @@ async function betaAccessStatus(request, env) {
     inviteId: row.invite_id || null,
     accessMode: cleanAccessMode(row.access_mode || (row.invite_id ? "invite" : "founder-override")),
     sessionHash: row.token_hash,
-    expiresAt: row.expires_at
+    expiresAt: row.expires_at,
+    ...(blockedWorkspace ? { blockedWorkspace } : {})
   };
   if (!member) return own;
   const url = new URL(request.url);
@@ -246,7 +258,7 @@ async function setSessionWorkspace(env, tokenHash, userEmail, workspaceOwner) {
 }
 
 function betaAccessResponse(access) {
-  const response = jsonNoStore({ error: access.error }, access.status);
+  const response = jsonNoStore({ error: access.error, ...(access.code ? { code: access.code } : {}) }, access.status);
   if (access.status === 401) {
     for (const cookie of clearSessionCookies()) response.headers.append("set-cookie", cookie);
   }
@@ -282,6 +294,8 @@ async function apiAccessStatus(request, env) {
       status: 401,
       error: "API key is invalid or revoked. Create a new key in your SEO Fix Kit account."
     };
+  const ip = await ipAccessStatus(request, env, row.owner_email);
+  if (!ip.ok) return ip;
   const pathname = new URL(request.url).pathname;
   if (extensionOnlyKey(row.scopes_json) && !pathname.startsWith(EXTENSION_API_PREFIX))
     return {

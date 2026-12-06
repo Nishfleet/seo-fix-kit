@@ -24,6 +24,7 @@ import * as proof from "./routes/proof.js";
 import * as wordpressSite from "./routes/wordpress-site.js";
 import * as auditWidget from "./routes/audit-widget.js";
 import * as agency from "./routes/agency.js";
+import * as savedViews from "./routes/saved-views.js";
 import * as onboarding from "./routes/agency-onboarding.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
@@ -60,6 +61,7 @@ import * as mcpOAuth from "./routes/mcp-oauth.js";
 import * as extensionApi from "./routes/extension.js";
 import { grantReviewerAccess, revokeReviewerAccess } from "./routes/reviewer-access.js";
 import * as searchConsoleApi from "./routes/search-console-api.js";
+import * as bingApi from "./routes/bing-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import { runLiveTool } from "./routes/live-tools.js";
@@ -68,6 +70,7 @@ import { recordOpsReport } from "./lib/reliability.js";
 import { readUpstreamStatus } from "./lib/upstream-status.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as passkeys from "./routes/passkeys.js";
+import * as ipAllowlist from "./routes/ip-allowlist.js";
 import * as access from "./routes/access.js";
 import * as sso from "./routes/sso.js";
 import * as reports from "./routes/reports.js";
@@ -86,6 +89,7 @@ import * as integrations from "./routes/integrations.js";
 import * as analyticsSources from "./routes/analytics-sources.js";
 import * as bigquery from "./routes/bigquery.js";
 import * as deployHooks from "./routes/deploy-hooks.js";
+import * as highLevel from "./routes/gohighlevel.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as outreachMail from "./routes/outreach-mail.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
@@ -322,6 +326,7 @@ app.use("*", async (c, next) => {
     API_PREFIXES.some((prefix) => pathname.startsWith(prefix)) &&
     pathname !== "/api/webhooks/dodo" &&
     pathname !== "/api/webhooks/shopify" &&
+    pathname !== "/api/webhooks/gohighlevel" &&
     (c.req.header("content-type") || "").toLowerCase().includes("application/json")
   ) {
     const text = await c.req.raw.clone().text();
@@ -376,6 +381,8 @@ app.delete("/api/passkeys/:id", route(passkeys.deletePasskey));
 app.get("/api/account/security", route(passkeys.getAccountSecurity));
 app.post("/api/account/sessions/revoke", route(passkeys.revokeSession));
 app.post("/api/account/sessions/revoke-all", route(passkeys.revokeAllSessions));
+app.get("/api/account/ip-allowlist", route(ipAllowlist.getIpAllowlist));
+app.put("/api/account/ip-allowlist", route(ipAllowlist.saveIpAllowlist));
 app.get("/api/sites", route(access.listSiteClaims));
 app.post("/api/sites/claim", route(access.createSiteClaim));
 app.post("/api/sites/claim-bulk", route(access.createSiteClaimsBulk));
@@ -447,6 +454,9 @@ app.post("/api/report-domains", route(shares.createReportDomain));
 app.post("/api/report-domains/:id/verify", route(shares.verifyReportDomain));
 app.delete("/api/report-domains/:id", route(shares.revokeReportDomain));
 
+app.get("/api/saved-views", route(savedViews.listSavedViews));
+app.post("/api/saved-views", route(savedViews.createSavedView));
+app.delete("/api/saved-views/:id", route(savedViews.deleteSavedView));
 app.get("/api/account/email-preferences", route(emailPreferences.getEmailPreferences));
 app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
 app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
@@ -638,6 +648,17 @@ app.get("/v1/search-console/opportunities", route(searchConsoleApi.apiGscOpportu
 app.get("/v1/search-console/intent", route(searchConsoleApi.apiGscIntent));
 app.post("/v1/search-console/query", route(searchConsoleApi.apiGscQuery));
 app.post("/v1/search-console/inspect", route(searchConsoleApi.apiGscInspect));
+app.post("/v1/search-console/sitemaps", route(searchConsoleApi.apiGscSubmitSitemap));
+app.get("/v1/bing/sites", route(bingApi.apiBingSites));
+app.get("/v1/bing/queries", route(bingApi.apiBingQueries));
+app.get("/v1/bing/pages", route(bingApi.apiBingPages));
+app.get("/v1/bing/traffic", route(bingApi.apiBingTraffic));
+app.get("/v1/bing/crawl-issues", route(bingApi.apiBingCrawlIssues));
+app.post("/v1/bing/url-info", route(bingApi.apiBingUrlInfo));
+app.post("/v1/bing/submit-urls", route(bingApi.apiBingSubmitUrls));
+app.get("/v1/bing/sitemaps", route(bingApi.apiBingSitemaps));
+app.post("/v1/bing/sitemaps", route(bingApi.apiBingSubmitSitemap));
+app.post("/v1/bing/ai-citations", route(bingApi.apiBingAiCitations));
 app.post("/v1/page-check", route(developerApi.apiPageCheck));
 app.post("/v1/draft-check", route(apiDraftCheck));
 app.get("/v1/projects", route(developerApi.apiListProjects));
@@ -775,6 +796,7 @@ app.post("/api/reports/:id/wordpress-site/settings", paramRoute(wordpressSite.sa
 app.get("/api/reports/:id/ai-fixes", paramRoute(aiFixes.getAiFixes));
 app.post("/api/reports/:id/ai-fixes/generate", paramRoute(aiFixes.generateAiFixes));
 app.post("/api/reports/:id/ai-fixes/review", paramRoute(aiFixes.reviewAiFixes));
+app.post("/api/reports/:id/ai-fixes/schema-from-url", paramRoute(aiFixes.startSchemaFromUrl));
 app.get("/api/reports/:id/proof", paramRoute(proof.getProof));
 app.put("/api/reports/:id/goals", paramRoute(proof.saveGoal));
 app.post("/api/reports/:id/split-tests", paramRoute(proof.startSplitTest));
@@ -783,6 +805,14 @@ app.post("/api/reports/:id/assistant", paramRoute(aiFixes.askReportAssistant));
 app.get("/api/analytics-sources", route(analyticsSources.listSources));
 app.put("/api/analytics-sources", route(analyticsSources.saveSource));
 app.delete("/api/analytics-sources/:host", paramRoute(analyticsSources.deleteSource));
+app.get("/api/gohighlevel", route(highLevel.getHighLevel));
+app.post("/api/gohighlevel/connect", route(highLevel.startHighLevelConnect));
+app.get("/api/gohighlevel/callback", route(highLevel.finishHighLevelConnect));
+app.get("/api/gohighlevel/locations/:locationId/pipelines", paramRoute(highLevel.listHighLevelPipelines));
+app.put("/api/gohighlevel/locations/:locationId", paramRoute(highLevel.saveHighLevelLocation));
+app.post("/api/gohighlevel/locations/:locationId/summary", paramRoute(highLevel.pushHighLevelSummary));
+app.delete("/api/gohighlevel/locations/:locationId", paramRoute(highLevel.deleteHighLevelLocation));
+app.post("/api/webhooks/gohighlevel", route(highLevel.highLevelWebhook));
 app.get("/api/trackers", route(integrations.listTrackers));
 app.post("/api/trackers", route(integrations.saveTracker));
 app.delete("/api/trackers/:provider", paramRoute(integrations.deleteTracker));
