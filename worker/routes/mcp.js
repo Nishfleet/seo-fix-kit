@@ -93,7 +93,7 @@ Audits: page_check for one URL; start_audit then get_audit until complete, then 
 
 Sites: list_sites, get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
 AI answers: get_ai_visibility, get_ai_visibility_trend, ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
-Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook and backlink_history. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
+Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
 Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.`;
@@ -686,6 +686,30 @@ function createServer(request, env, ctx) {
       call(`/v1/audits/${encodeURIComponent(audit_id)}/backlink-depth`, apiBacklinkDepth, {
         method: "POST",
         body: { report, ...(target ? { target } : {}), ...(rivals?.length ? { rivals } : {}) }
+      })
+  );
+
+  server.registerTool(
+    "bulk_domains",
+    {
+      title: "Compare up to 200 domains at once",
+      annotations: { title: "Compare up to 200 domains at once", ...PAID_CALL },
+      description:
+        "For up to 200 domains in one go: domain rank (0 to 100), referring domains, referring main domains, estimated monthly organic traffic and the number of keywords each ranks for in the audited site's country. Three paid calls from the plan's monthly data allowance per new list (about $0.08 for 200 domains); cached 7 days. Returns one row per domain, plus missing when one of the three data sets didn't answer. Needs an API key and a paid plan. Use it when the user wants to sort a long list of prospects, competitors or link sources by strength. Example: targets ['rival.com', 'news.com'].",
+      inputSchema: z.object({
+        audit_id: auditId,
+        targets: z.array(z.string().max(200)).min(1).max(200).describe("Domains to compare, like rival.com; up to 200"),
+        country: z
+          .string()
+          .length(2)
+          .optional()
+          .describe("Two-letter country for traffic estimates, like GB; defaults to the audited site's country")
+      })
+    },
+    ({ audit_id, targets, country }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/backlink-depth`, apiBacklinkDepth, {
+        method: "POST",
+        body: { report: "bulk", targets, ...(country ? { country } : {}) }
       })
   );
 
