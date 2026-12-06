@@ -304,6 +304,7 @@ export async function draftOutreachEmail(
               prospect: opportunity.domain,
               reasons: opportunity.reasons || [],
               pitchUrl: opportunity.pitchUrl || "",
+              brokenLink: opportunity.brokenLink || null,
               contactName: cleanText(contactName, 60),
               siteSummary: cleanText(home.description || home.rendered?.description || home.title || "", 300)
             })

@@ -254,7 +254,12 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
         ))}
       </fieldset>
       {blanks.length > 0 && (
-        <p className="field-note">Fill in or remove {blanks.map((key) => `{${key}}`).join(", ")} before sending.</p>
+        <p className="field-note">
+          {opportunity.brokenLink && blanks.includes("my_page")
+            ? "Put the address of your page that replaces the dead link in place of {my_page}. "
+            : ""}
+          Fill in or remove {blanks.map((key) => `{${key}}`).join(", ")} before sending.
+        </p>
       )}
       {state.message && <StatusMessage tone={state.tone || undefined}>{state.message}</StatusMessage>}
       <div className="link-engine-actions">

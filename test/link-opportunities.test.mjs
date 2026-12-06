@@ -24,6 +24,7 @@ import {
   followUpSubject,
   mimeMessage,
   pitchVariables,
+  templateFor,
   replyFromThread,
   unfilledFields
 } from "../shared/outreach-mail.js";
@@ -937,4 +938,30 @@ test("profile lost-link alerts read as the site's lost links in chat and push", 
   assert.equal(chat.header, "site.com lost a strong link from news.net");
   assert.match(chat.body, /news\.net: link made nofollow/);
   assert.doesNotMatch(chat.header, /you won/);
+});
+
+test("a broken-link prospect gets a pitch that names its dead link", async () => {
+  const { outreachEmailPrompt } = await import("../shared/link-outreach.js");
+  const opportunity = {
+    domain: "news.net",
+    brokenLink: {
+      rival: "rival.com",
+      from: "https://news.net/tools",
+      deadUrl: "https://rival.com/crm-guide",
+      deadTitle: "CRM guide"
+    },
+    pitchUrl: "https://site.com/crm"
+  };
+  const template = templateFor(opportunity);
+  assert.equal(template.id, "broken-link");
+  const body = fillTemplate(template.body, pitchVariables(opportunity, { site: "site.com", myName: "Ann" }));
+  assert.match(body, /On https:\/\/news\.net\/tools you link to https:\/\/rival\.com\/crm-guide \(“CRM guide”\)/);
+  assert.match(body, /We have https:\/\/site\.com\/crm/);
+  assert.deepEqual(unfilledFields(body), []);
+  const noMatch = fillTemplate(template.body, pitchVariables({ ...opportunity, pitchUrl: "" }, { site: "site.com" }));
+  assert.ok(unfilledFields(noMatch).includes("my_page"), "no homepage fallback; the owner picks a page");
+  assert.match(
+    outreachEmailPrompt({ site: "site.com", prospect: "news.net", brokenLink: opportunity.brokenLink }),
+    /broken-link pitch: their page https:\/\/news\.net\/tools links to https:\/\/rival\.com\/crm-guide/
+  );
 });

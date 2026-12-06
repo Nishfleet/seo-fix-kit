@@ -26,6 +26,7 @@ the gap for the keywords and domains a customer actually asks about.
 | Backlinks report (`report`: backlinks, new_lost) | `backlinks/backlinks/live`, 100 rows, one per domain | $0.023 | 7 days per domain |
 | Referring domains / anchors | `backlinks/referring_domains/live`, `backlinks/anchors/live`, 100 rows | $0.023 | 7 days per domain |
 | Link intersect (`report: intersect`, up to 3 rivals) | `backlinks/domain_intersection/live`, excluding the audited site | $0.023 | 7 days per rival set |
+| Broken backlinks (`report: broken`, one rival) | `backlinks/backlinks/live` filtered to `is_broken`, one per linking domain; up to 25 dead pages re-checked and 10 Wayback titles (free) | $0.023 | 7 days per rival |
 | Compare up to 200 domains (`report: bulk`, `targets`) | `backlinks/bulk_ranks/live` + `backlinks/bulk_referring_domains/live` + `dataforseo_labs/google/bulk_traffic_estimation/live` | $0.02 + $0.00003 a domain (each links call), $0.01 + $0.0001 a domain (traffic); about $0.08 for 200 | 7 days per market and list; a call that fails is refunded and the list is fetched again next time |
 
 ## Keyword library (free)
