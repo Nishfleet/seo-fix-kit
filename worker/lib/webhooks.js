@@ -3,6 +3,7 @@ import { hmacSha256Hex } from "./security.js";
 import { cleanText, parseJson } from "./text.js";
 import { chatMessage, chatWebhookKind } from "./slack.js";
 import { deliverPushAlerts } from "./web-push.js";
+import { CHAT_ALWAYS_EVENTS, CHAT_DEFAULT_EVENTS, WEBHOOK_EVENTS } from "../../shared/webhook-events.js";
 
 const WEBHOOK_DELIVERY_TIMEOUT_MS = 5000;
 const WEBHOOK_DELIVERY_MAX_ATTEMPTS = 2;
@@ -11,44 +12,12 @@ const WEBHOOK_DELIVERY_RETRY_BASE_MS = 250;
 const WEBHOOK_EVENT_LOG_MAX_CHARS = 100_000;
 
 function cleanWebhookEvents(events) {
-  const allowed = new Set([
-    "ai_visibility.citation_lost",
-    "audit.completed",
-    "audit.failed",
-    "large_crawl.created",
-    "large_crawl.ready_to_merge",
-    "lead.created",
-    "page.critical_change",
-    "rank.dropped",
-    "repair_action.drafted",
-    "repair_action.approved",
-    "repair_action.applied",
-    "repair_action.fixed",
-    "repair_action.regressed",
-    "repair_action.client_approved",
-    "repair_action.client_rejected",
-    "traffic.dropped",
-    "site.expiring",
-    "crawlers.silent",
-    "connection.broken",
-    "comment.mentioned"
-  ]);
+  const allowed = new Set(WEBHOOK_EVENTS);
   const cleaned = (Array.isArray(events) ? events : []).filter((event) => allowed.has(String(event)));
   return cleaned.length ? [...new Set(cleaned)] : ["audit.completed", "audit.failed"];
 }
 
-const SLACK_ALERT_EVENTS = [
-  "audit.completed",
-  "audit.failed",
-  "rank.dropped",
-  "repair_action.fixed",
-  "repair_action.regressed",
-  "traffic.dropped",
-  "site.expiring",
-  "crawlers.silent",
-  "ai_visibility.citation_lost",
-  "connection.broken"
-];
+const SLACK_ALERT_EVENTS = [...CHAT_DEFAULT_EVENTS];
 
 async function apiWebhookSigningSecret(env, webhookId) {
   const seed = String(env.SEOFIXKIT_API_WEBHOOK_SECRET || "");
@@ -73,8 +42,7 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
   const webhooks = rows.results.filter(
     (row) =>
       parseJson(row.events_json, []).includes(eventType) ||
-      (["traffic.dropped", "crawlers.silent", "connection.broken", "comment.mentioned"].includes(eventType) &&
-        Boolean(chatWebhookKind(row.url)))
+      (CHAT_ALWAYS_EVENTS.includes(eventType) && Boolean(chatWebhookKind(row.url)))
   );
   for (const webhook of webhooks) {
     const now = new Date().toISOString();

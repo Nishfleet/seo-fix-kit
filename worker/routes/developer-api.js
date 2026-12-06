@@ -1,3 +1,4 @@
+import { WEBHOOK_EVENTS } from "../../shared/webhook-events.js";
 import { parseCrawlSettings } from "../../shared/crawl-settings.js";
 import { secretBoxConfigured } from "../lib/secret-box.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess } from "../lib/plan-access.js";
@@ -209,8 +210,7 @@ async function getDeveloperApiSummary(request, env) {
       getLargeCrawl: "GET /v1/large-crawls/{large_crawl_id}",
       projects: "GET /v1/projects",
       addProjects: "POST /v1/projects/bulk",
-      webhookEvents:
-        "audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, ai_visibility.citation_lost, crawlers.silent, connection.broken, comment.mentioned"
+      webhookEvents: WEBHOOK_EVENTS.join(", ")
     },
     issueFields: {
       repair_queue:
