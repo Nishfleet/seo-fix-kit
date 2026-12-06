@@ -25,6 +25,12 @@ export const AGENT_DISCOVERY_FILES = [
   },
   { key: "ucp", path: "/.well-known/ucp", label: "Universal Commerce Protocol profile", tier: "store" },
   {
+    key: "nlweb",
+    path: `/ask?query=${encodeURIComponent("What do you offer?")}&streaming=false`,
+    label: "NLWeb /ask endpoint",
+    tier: "any"
+  },
+  {
     key: "botSignatures",
     path: "/.well-known/http-message-signatures-directory",
     label: "Web Bot Auth key directory",
@@ -210,6 +216,32 @@ const looksLikeJson = (result) => {
   }
 };
 
+const schemaTypes = (value) => {
+  const items = Array.isArray(value) ? value : [value];
+  return items.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const type = item["@type"];
+    return (Array.isArray(type) ? type : [type]).filter((entry) => typeof entry === "string" && entry);
+  });
+};
+
+export function nlwebAnswer(result) {
+  if (!result) return { checked: false, answers: false, schemaOrg: false, results: 0, types: [] };
+  if (!looksLikeJson(result)) return { checked: true, answers: false, schemaOrg: false, results: 0, types: [] };
+  const parsed = JSON.parse(String(result.body).trim());
+  const list = [parsed.results, parsed.content, parsed.items].find(Array.isArray) || [];
+  const types = [...new Set(list.flatMap((item) => schemaTypes(item?.schema_object ?? item?.schemaObject ?? item)))];
+  return {
+    checked: true,
+    answers: list.length > 0 || Boolean(parsed._meta),
+    schemaOrg: types.length > 0,
+    results: list.length,
+    types: types.slice(0, 6),
+    version: typeof parsed._meta?.version === "string" ? parsed._meta.version.slice(0, 20) : ""
+  };
+}
+
+/** @param {{ homeUrl?: string, homeHeaders?: { vary?: string, link?: string }, markdown?: any, files?: Record<string, any> }} [input] */
 export function summariseAgentProbes({
   homeUrl = "",
   homeHeaders = { vary: "", link: "" },
@@ -224,7 +256,7 @@ export function summariseAgentProbes({
       tier: file.tier,
       url: result?.url || "",
       status: result?.status ?? null,
-      present: looksLikeJson(result)
+      present: file.key === "nlweb" ? nlwebAnswer(result).schemaOrg : looksLikeJson(result)
     };
   });
   const markdownType = String(markdown?.contentType || "").toLowerCase();
@@ -240,6 +272,7 @@ export function summariseAgentProbes({
     },
     linkHeader: agentLinkHeader(homeHeaders.link),
     files: found,
+    nlweb: nlwebAnswer(files.nlweb),
     botSignatures: botSignatureDirectory(Object.entries(files).find(([key]) => key === "botSignatures")?.[1]),
     paymentRequired: Object.values(files).some((result) => result?.status === 402)
   };
@@ -344,6 +377,7 @@ export function agentReadinessCheck(report = {}, checks = {}) {
     webmcp,
     callableForms: callable.slice(0, 10),
     botSignatures: probes.botSignatures || null,
+    nlweb: probes.nlweb || null,
     paymentRequired: Boolean(probes.paymentRequired)
   };
 }
