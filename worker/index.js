@@ -1132,6 +1132,8 @@ app.post("/v1/audits/:id/review-drafts", route(reviewReplies.draftReportReviewRe
 app.put("/v1/audits/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/v1/audits/:id/review-watch", route(reviewReplies.getReportReviewWatch));
 app.put("/v1/audits/:id/review-watch", route(reviewReplies.putReportReviewWatch));
+app.get("/v1/audits/:id/review-requests", route(reviewRequests.getReportReviewRequests));
+app.post("/v1/audits/:id/review-requests", route(reviewRequests.sendReportReviewRequests));
 app.delete("/v1/audits/:id/review-watch/replies/:reviewId", route(reviewReplies.undoReportAutoReply));
 app.get("/v1/audits/:id/gbp-posts", route(gbpPosts.getReportGbpPosts));
 app.post("/v1/audits/:id/gbp-posts", route(gbpPosts.createReportGbpPost));

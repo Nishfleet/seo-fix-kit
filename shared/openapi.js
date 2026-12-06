@@ -1507,6 +1507,47 @@ export const OPENAPI = {
         { required: ["mode"], properties: { mode: { type: "string", enum: ["off", "alerts", "auto_positive"] } } }
       )
     },
+    "/v1/audits/{audit_id}/review-requests": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getReviewRequests",
+        "Read review requests",
+        "The saved request wording, which senders are connected, and the site's recent requests and their counts. Pro and Agency Workspace."
+      ),
+      post: localOp(
+        "sendReviewRequests",
+        "Send review requests",
+        "Queues review request emails (from your connected Gmail or Outlook) or texts (through Twilio) with the business's Google review link, plus one reminder. Up to 500 customers per call, and at most 100 emails or 200 texts a day; anyone asked in the last 90 days or who opted out is skipped. Pro and Agency Workspace.",
+        {
+          required: ["customers"],
+          properties: {
+            customers: {
+              description: "One customer per line as name, email, phone, or a list of objects.",
+              oneOf: [
+                { type: "string" },
+                {
+                  type: "array",
+                  maxItems: 500,
+                  items: {
+                    type: "object",
+                    properties: { name: { type: "string" }, email: { type: "string" }, phone: { type: "string" } }
+                  }
+                }
+              ]
+            },
+            channel: { type: "string", enum: ["email", "sms"], default: "email" },
+            subject: { type: "string" },
+            body: { type: "string" },
+            sms: { type: "string" },
+            remindDays: {
+              type: "integer",
+              enum: [0, 3, 5, 7, 10],
+              description: "Days before the one reminder; 0 sends none."
+            }
+          }
+        }
+      )
+    },
     "/v1/audits/{audit_id}/review-watch/replies/{review_id}": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ReviewId" }],
       delete: localOp("undoAutoReply", "Undo an auto reply", "Deletes an auto reply from the review on Google.")
