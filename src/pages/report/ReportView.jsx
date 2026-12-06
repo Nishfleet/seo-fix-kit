@@ -56,12 +56,14 @@ const CallRailProofPanel = lazy(() =>
 );
 const BigQueryPanel = lazy(() => import("./BigQueryPanel.jsx"));
 const ChannelsPanel = lazy(() => import("./ChannelsPanel.jsx"));
+const DeployHooksPanel = lazy(() => import("./DeployHooksPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
 const StoreMarkupPanel = lazy(() => import("./StoreMarkupPanel.jsx"));
 const VerticalPanel = lazy(() => import("./VerticalPanel.jsx"));
 const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
+const ConsentGapPanel = lazy(() => import("./ConsentGapPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
 const BingOrganicPanel = lazy(() => import("./BingOrganicPanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
@@ -171,6 +173,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const bingOrganic =
     (report.bingOrganic || report.bing_organic)?.status === "ready" ? report.bingOrganic || report.bing_organic : null;
+  const consentGap = report.consentGap || report.consent_gap || null;
   const searchOpportunities = report.searchOpportunities || report.search_opportunities || null;
   const platformSeoAudit = report.platformSeoAudit || report.platform_seo_audit || null;
   const storeMarkup = report.storeMarkup || report.store_markup || null;
@@ -207,6 +210,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     report.id && !report.teaser && (
       <Suspense key="callrail" fallback={null}>
         <CallRailProofPanel reportId={report.id} />
+      </Suspense>
+    ),
+    ["ready", "needs-google"].includes(consentGap?.status) && (
+      <Suspense key="consent-gap" fallback={null}>
+        <ConsentGapPanel gap={consentGap} />
       </Suspense>
     ),
     searchOpportunities?.status === "ready" && (
@@ -723,6 +731,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                   <CallRailPanel />
                   <BigQueryPanel host={new URL(report.url).hostname} />
                   <ChannelsPanel reportId={report.id} />
+                  <DeployHooksPanel reportId={report.id} />
                 </Suspense>
               )}
               <section className="guard-section" aria-labelledby="guards-title">
