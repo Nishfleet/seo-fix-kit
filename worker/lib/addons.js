@@ -7,7 +7,7 @@ export async function dataCreditsUsd(env, ownerEmail, month) {
   try {
     const row = await env.WAITLIST_DB.prepare(
       `SELECT COALESCE(SUM(credit_usd), 0) AS usd FROM addon_purchases WHERE owner_email = ? AND month = ?
-        AND kind = 'data_credits' AND refunded_at IS NULL`
+        AND kind IN ('data_credits', 'rank_daily') AND refunded_at IS NULL`
     )
       .bind(ownerEmail, month)
       .first();
@@ -15,6 +15,24 @@ export async function dataCreditsUsd(env, ownerEmail, month) {
   } catch {
     return 0;
   }
+}
+
+export const RANK_ADDON_DAYS = 31;
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {number} [now]
+ */
+export async function rankDailyAddonActive(env, ownerEmail, now = Date.now()) {
+  if (!ownerEmail || !env?.WAITLIST_DB) return false;
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS active FROM addon_purchases WHERE owner_email = ? AND kind = 'rank_daily' AND refunded_at IS NULL
+      AND created_at >= ? LIMIT 1`
+  )
+    .bind(ownerEmail, new Date(now - RANK_ADDON_DAYS * 86_400_000).toISOString())
+    .first()
+    .catch(() => null);
+  return Boolean(row);
 }
 
 /** @param {Env} env
@@ -56,7 +74,7 @@ export async function grantAddonPurchase(env, { ownerEmail, addon, payment, webh
       addon.key,
       addon.productId,
       addon.kind,
-      addon.kind === "data_credits" ? Number(addon.usd || 0) : 0,
+      addon.kind === "data_credits" || addon.kind === "rank_daily" ? Number(addon.usd || 0) : 0,
       addon.kind === "agency_limit" ? String(addon.limit || "") : "",
       addon.kind === "agency_limit" ? Number(addon.amount || 0) : 0,
       now.toISOString().slice(0, 7),

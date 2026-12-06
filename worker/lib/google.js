@@ -1334,3 +1334,46 @@ export async function proofSearchData(env, ownerEmail, host, { pages = [], start
     history: history || []
   };
 }
+
+const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+export function searchConsoleMoves(recent, before, keywords, threshold) {
+  const position = (rows) =>
+    new Map(rows.map((row) => [String(row?.keys?.[0] || "").toLowerCase(), Number(row?.position) || 0]));
+  const now = position(recent);
+  const then = position(before);
+  return keywords
+    .map((keyword) => {
+      const key = String(keyword).toLowerCase();
+      const from = then.get(key) || 0;
+      const to = now.get(key) || 0;
+      return { keyword, from, to, move: from && to ? Math.abs(to - from) : 0 };
+    })
+    .filter((row) => row.move >= threshold)
+    .sort((a, b) => b.move - a.move);
+}
+
+export async function searchConsoleKeywordMoves(env, ownerEmail, host, keywords, { threshold, now = Date.now() }) {
+  if (!keywords.length || !googleConfigured(env) || !ownerEmail) return [];
+  const connection = await loadGoogleConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active") return [];
+  const scopes = grantedScopes(connection.scopes);
+  if (!scopes.searchConsole) return [];
+  const accessToken = await accessTokenFor(env, connection);
+  const link = await siteLinkFor(env, ownerEmail, host, accessToken, scopes);
+  if (!link.gscSiteUrl) return [];
+  const day = 86_400_000;
+  const ask = (startDate, endDate) =>
+    querySearchAnalytics(accessToken, link.gscSiteUrl, {
+      startDate,
+      endDate,
+      dimensions: ["query"],
+      type: "web",
+      rowLimit: 5000
+    });
+  const [recent, before] = await Promise.all([
+    ask(isoDay(now - 5 * day), isoDay(now - 3 * day)),
+    ask(isoDay(now - 12 * day), isoDay(now - 6 * day))
+  ]);
+  return searchConsoleMoves(recent, before, keywords, threshold);
+}

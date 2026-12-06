@@ -1,4 +1,4 @@
-/** @typedef {{ key: string, envName: string, kind: "data_credits" | "agency_limit", name: string, detail: string, usd?: number, limit?: "clientSites" | "teamSeats", amount?: number }} AddonDefinition */
+/** @typedef {{ key: string, envName: string, kind: "data_credits" | "agency_limit" | "rank_daily", name: string, detail: string, usd?: number, limit?: "clientSites" | "teamSeats", amount?: number }} AddonDefinition */
 
 /** @type {AddonDefinition[]} */
 export const ADDONS = [
@@ -17,6 +17,14 @@ export const ADDONS = [
     name: "$25 data top-up",
     detail: "Adds $25 to this month’s paid data.",
     usd: 25
+  },
+  {
+    key: "rank_daily_500",
+    envName: "DODO_SEOFIXKIT_PRODUCT_RANK_DAILY_500_ID",
+    kind: "rank_daily",
+    name: "500 daily keywords",
+    detail: "Checks up to 500 keywords in Google every day for 31 days, and adds $10 of paid data to cover them.",
+    usd: 10
   },
   {
     key: "agency_sites_5",

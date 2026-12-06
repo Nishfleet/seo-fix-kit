@@ -1,11 +1,12 @@
 import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
-import { DAILY_DEPTH, queuedCost, rankPlan } from "../../shared/rank-plan.js";
+import { DAILY_DEPTH, SEARCH_CONSOLE_CHECKS_PER_DAY, SEARCH_CONSOLE_MOVE, queuedCost } from "../../shared/rank-plan.js";
 import { languageCode, positionOf } from "../../shared/rank-tracking.js";
 import { rankDrops } from "../../shared/serp-insights.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
-import { dataForSeoOn, rankDevicesFor } from "./rank-tracking.js";
+import { dataForSeoOn, rankDevicesFor, rankPlanFor } from "./rank-tracking.js";
+import { searchConsoleKeywordMoves } from "./google.js";
 import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { deliverApiWebhooks } from "./webhooks.js";
@@ -217,7 +218,7 @@ export async function collectRankTasks(env, { fetcher = vendorFetch, now = Date.
       daily: false,
       snapshots: []
     };
-    group.daily ||= row.kind === "daily";
+    group.daily ||= row.kind === "daily" || row.kind === "search-console";
     group.snapshots.push(outcome.snapshot);
     groups.set(key, group);
   });
@@ -251,24 +252,39 @@ export async function queueDailyRankChecks(env, { fetcher = vendorFetch, now = D
       .run();
     if (Number(claimed?.meta?.changes || 0) !== 1) continue;
     const plan = await paidPlanKey(env, site.owner_email, String(site.access_mode || ""));
-    const limit = rankPlan(plan).daily;
+    const limit = (await rankPlanFor(env, site.owner_email, plan, now)).daily;
     if (!limit) continue;
     const allowance = await monthlyAllowance(env, site.owner_email, plan, now);
+    const all = parseJson(site.keywords_json, []);
+    const device = (await rankDevicesFor(env, site.owner_email, site.site_domain)) === "mobile" ? "mobile" : "desktop";
+    const base = { ownerEmail: site.owner_email, domain: site.site_domain, market: site.market, allowance, device };
     const result = await queueRankChecks(
       env,
-      {
-        ownerEmail: site.owner_email,
-        domain: site.site_domain,
-        market: site.market,
-        keywords: parseJson(site.keywords_json, []).slice(0, limit),
-        depth: DAILY_DEPTH,
-        kind: "daily",
-        allowance,
-        device: (await rankDevicesFor(env, site.owner_email, site.site_domain)) === "mobile" ? "mobile" : "desktop"
-      },
+      { ...base, keywords: all.slice(0, limit), depth: DAILY_DEPTH, kind: "daily" },
       { fetcher, now }
     );
     queued += result.queued;
+    const rest = all.slice(limit);
+    const moved =
+      rest.length && !result.budgetSpent
+        ? await searchConsoleKeywordMoves(env, site.owner_email, site.site_domain, rest, {
+            threshold: SEARCH_CONSOLE_MOVE,
+            now
+          }).catch(() => [])
+        : [];
+    if (moved.length) {
+      const extra = await queueRankChecks(
+        env,
+        {
+          ...base,
+          keywords: moved.slice(0, SEARCH_CONSOLE_CHECKS_PER_DAY).map((row) => row.keyword),
+          depth: DAILY_DEPTH,
+          kind: "search-console"
+        },
+        { fetcher, now }
+      );
+      queued += extra.queued;
+    }
     await recordSpend(env, site.owner_email, "dataforseo-rank-queue", allowance, now);
   }
   return { sites: sites.length, queued };

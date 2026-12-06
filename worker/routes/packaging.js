@@ -44,7 +44,11 @@ async function addonsForOwner(env, ownerEmail) {
     offerEntitlementsForOwner(env, ownerEmail)
   ]);
   const agency = entitlements.some((row) => row.offer_key === OFFER_KEYS.AGENCY_WORKSPACE && row.status === "active");
-  return addons.filter((addon) => (addon.kind === "data_credits" ? Boolean(plan) : agency));
+  return addons.filter((addon) => {
+    if (addon.kind === "data_credits") return Boolean(plan);
+    if (addon.kind === "rank_daily") return plan === "proof_monitoring" || plan === "agency_workspace";
+    return agency;
+  });
 }
 
 async function getBillingExtras(request, env) {

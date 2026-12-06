@@ -2,14 +2,7 @@ import { keywordHistories, previousPosition } from "../../shared/rank-history.js
 import { KEYWORD_MARKETS, marketFor, pickVolumeKeywords } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { devicePlan, mobileMarket } from "../../shared/rank-devices.js";
-import {
-  RANK_TRACKING_CAPS,
-  keywordDifficulty,
-  languageCode,
-  parseOrganic,
-  positionOf,
-  rankSummary
-} from "../../shared/rank-tracking.js";
+import { keywordDifficulty, languageCode, parseOrganic, positionOf, rankSummary } from "../../shared/rank-tracking.js";
 import {
   aiOverviewSummary,
   brandSiteCard,
@@ -27,8 +20,9 @@ import { lookupDomain } from "./link-graph.js";
 import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
-import { DEEP_DEPTH, rankPlan } from "../../shared/rank-plan.js";
-import { queueRankChecks, rankQueueOn, refreshDailyKeywords } from "./rank-queue.js";
+import { WEEKLY_DEPTH, rankPlan } from "../../shared/rank-plan.js";
+import { dailyRankSettings, queueRankChecks, rankQueueOn, refreshDailyKeywords } from "./rank-queue.js";
+import { rankDailyAddonActive } from "./addons.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
 const DATAFORSEO_URL = "https://api.dataforseo.com/v3/serp/google/organic/live/advanced";
@@ -54,6 +48,11 @@ export function dataForSeoOn(env) {
 export function serpProvider(env) {
   if (dataForSeoOn(env)) return "dataforseo";
   return String(env?.SERPER_API_KEY || "").trim() ? "serper" : "";
+}
+
+export async function rankPlanFor(env, ownerEmail, plan, now = Date.now()) {
+  const dailyAddon = plan ? await rankDailyAddonActive(env, ownerEmail, now) : false;
+  return rankPlan(plan, { provider: serpProvider(env), dailyAddon });
 }
 
 export function rankTrackingOn(env) {
@@ -224,8 +223,10 @@ export async function rankTrackingForAudit(
     const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""), jobScope(job));
     const chosenDevices = await rankDevicesFor(env, ownerEmail, domain);
     const mobileReady = serpProvider(env) === "dataforseo";
-    const devices = devicePlan(chosenDevices, plan ? RANK_TRACKING_CAPS[plan] : 0, mobileReady);
-    const keywords = pickVolumeKeywords(rows, devices.keywords);
+    const limits = await rankPlanFor(env, ownerEmail, plan, now);
+    const devices = devicePlan(chosenDevices, limits.live, mobileReady);
+    const tracked = pickVolumeKeywords(rows, Math.max(limits.keywords, devices.keywords));
+    const keywords = tracked.slice(0, devices.keywords);
     if (!keywords.length) return null;
     const mobileKeywords = new Set(keywords.slice(0, devices.mobile));
     const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
@@ -337,35 +338,36 @@ export async function rankTrackingForAudit(
             })
         : null;
     const drops = await rankDropsFor(env, ownerEmail, domain, market, snapshots, now);
-    const depthPlan = rankPlan(plan, { provider: serpProvider(env) });
-    const deep =
-      rankQueueOn(env) && depthPlan.deep && !budgetSpent
+    const daily = await dailyRankSettings(env, ownerEmail, domain);
+    const dailySet = new Set(
+      daily.enabled ? daily.keywords.slice(0, limits.daily).map((keyword) => String(keyword).toLowerCase()) : []
+    );
+    const weeklyKeywords = tracked.slice(keywords.length).filter((keyword) => !dailySet.has(keyword.toLowerCase()));
+    const weekly =
+      rankQueueOn(env) && weeklyKeywords.length && !budgetSpent
         ? await queueRankChecks(
             env,
             {
               ownerEmail,
               domain,
               market,
-              keywords: snapshots
-                .filter((row) => !(row.position > 0))
-                .map((row) => row.keyword)
-                .slice(0, depthPlan.deep),
-              depth: DEEP_DEPTH,
-              kind: "deep",
+              keywords: weeklyKeywords,
+              depth: WEEKLY_DEPTH,
+              kind: "weekly",
               allowance,
               device: devices.primary
             },
             { fetcher, now }
           ).catch((error) => {
-            console.error("Top-100 checks could not be queued", error);
+            console.error("Weekly rank checks could not be queued", error);
             return { queued: 0 };
           })
         : { queued: 0 };
-    if (deep.budgetSpent) budgetSpent = true;
+    if (weekly.budgetSpent) budgetSpent = true;
     await Promise.all([
       recordSpend(env, ownerEmail, serpProvider(env), allowance, now),
       recordSerpSnapshots(env, ownerEmail, domain, market, snapshots),
-      refreshDailyKeywords(env, ownerEmail, domain, keywords),
+      refreshDailyKeywords(env, ownerEmail, domain, tracked),
       recordSerpSnapshots(env, ownerEmail, domain, mobileMarket(market), mobileSnapshots)
     ]);
     if (budgetSpent) {
@@ -407,7 +409,11 @@ export async function rankTrackingForAudit(
       checkedAt: new Date(now).toISOString(),
       provider: serpProvider(env) === "dataforseo" ? "Google results via DataForSEO" : "Google results via serper.dev",
       cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) },
-      depth: { checked: 10, deepQueued: deep.queued, plan: depthPlan },
+      depth: { checked: 10, weeklyQueued: weekly.queued, plan: limits },
+      queuedKeywords: tracked.slice(keywords.length).map((keyword) => ({
+        keyword,
+        gsc: consolePositions.get(keyword) || null
+      })),
       devices: devices.devices,
       device: devices.primary,
       keywords: ranked,

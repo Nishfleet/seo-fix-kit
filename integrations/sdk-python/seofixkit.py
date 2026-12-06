@@ -172,7 +172,7 @@ class SeoFixKit:
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/link-opportunities", body=None, query=None)
 
     def get_rank_depth(self, params=None):
-        """Get rank positions to 100. GET /v1/audits/{audit_id}/rank-depth"""
+        """Get rank positions with daily history. GET /v1/audits/{audit_id}/rank-depth"""
         params = params or {}
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/rank-depth", body=None, query=None)
 

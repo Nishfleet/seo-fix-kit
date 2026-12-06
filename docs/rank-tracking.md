@@ -21,45 +21,45 @@ only, capped per plan. No subscription.
 
 ## Caps and cost
 
-Caps are not fixed numbers: `rankPlan` in `shared/rank-plan.js` derives them
-from the plan's monthly data allowance (`shared/spend-budget.js`), keeping
-70% of it for rank checks and leaving the rest for AI Mode, backlinks and
-briefs. That share is split 45% audit-time checks, 20% top-100 checks and 35%
-daily checks, renormalised over the kinds a plan has (a Fix Pack has no daily
-checks; serper.dev alone has only audit-time checks), and whatever a capped
-kind leaves over goes to the others. Raise an allowance and every cap grows
-with it. A property test prices each plan from the unit costs and checks it
-never passes that share, wastes less than one check's cost unless every kind
-is at its ceiling, and never tracks less with more budget.
+`rankPlan` in `shared/rank-plan.js` gives each plan fixed ceilings and fills
+them in order (live, then weekly, then daily) only as far as 70% of the plan's
+monthly data allowance (`shared/spend-budget.js`) pays for. A property test
+checks it never passes that share and never tracks less with more budget.
 
-With today's allowances and DataForSEO set:
+| Plan | Live per audit | Keywords tracked | Daily keywords | Monthly cost |
+| --- | --- | --- | --- | --- |
+| Fix Pack ($1) | 25 | 100 | none | about $0.12 per audit |
+| Pro ($5) | 25 | 300 | 100 | about $2.71 |
+| Agency Workspace ($40) | 50 | 1,000 | 250 | about $7.26 |
+| Pro or Agency with the add-on | same | at least 500 | 500 | add-on adds $10 |
 
-| Plan | Keywords per audit | Top-100 checks per audit | Daily keywords |
-| --- | --- | --- | --- |
-| Fix Pack ($1) | 100 | 50 | none |
-| Pro ($5) | 126 | 26 | 21 |
-| Agency Workspace ($40) | 969 | 214 | 175 |
+With only serper.dev, every tracked keyword is checked live at the audit and
+there are no queued or daily checks.
 
-With only serper.dev, all of the share goes to audit-time top-10 checks
-(Pro 804, Agency 2,000), with no top-100 or daily checks.
+## Live, weekly, daily and Search Console checks
 
-## Top 100 and daily checks
+Queued checks use DataForSEO's standard queue (`task_post`, then
+`task_get/advanced`) at $0.0006 per 10 results, a fifth of the live price.
+Every check reads the top 10 (`WEEKLY_DEPTH`, `DAILY_DEPTH`).
 
-Both use DataForSEO's standard queue (`task_post`, then `task_get/advanced`),
-about a fifth of the live price: $0.0006 per 10 results, so a top-100 check
-counts as $0.006 and a daily top-30 check as $0.0018 (`worker/lib/rank-queue.js`).
-
-- **Top 100**: after each audit, keywords not in the top 10 are posted at
-  depth 100, up to the plan's limit. The 15-minute cron collects them and
-  saves a snapshot with its depth (`serp_snapshots.depth`, migration 0144).
+- **Live**: the busiest keywords (`live`) are checked during the audit, with
+  top results, difficulty, competitors and AI Overviews.
+- **Weekly**: the other tracked keywords are posted to the queue after each
+  audit (`kind = 'weekly'`), skipping those on daily checks. The 15-minute
+  cron collects them into `serp_snapshots`.
 - **Daily**: the owner ticks "Check my busiest keywords every day" in the
-  report's "Google rankings to 100" panel (or `PUT /v1/audits/{id}/rank-depth`
+  report's "Google rankings" panel (or `PUT /v1/audits/{id}/rank-depth`
   `{"daily": true}`, MCP `set_daily_rank_checks`). Once a day the cron posts
-  the busiest tracked keywords at depth 30; each audit refreshes the list.
-  Drops past the site's alert threshold send `rank.dropped` (with
-  `source: "daily"`) to webhooks and Slack, Teams or Discord.
-- A miss means "not in the top N" for that check's depth, so a keyword at 37
-  that a later top-10 check misses is not reported as a drop.
+  the busiest tracked keywords; each audit refreshes the list. Drops past the
+  site's alert threshold send `rank.dropped` (with `source: "daily"`).
+- **Search Console moves**: on the same daily run, the site's other tracked
+  keywords are compared in Search Console (days 3-5 ago against days 6-12
+  ago, free). Up to 10 a day whose position moved by 3 or more get an extra
+  queued check (`kind = 'search-console'`), which can also raise drop alerts.
+- Past the top 10, the panel shows the Search Console position instead.
+- **Add-on**: `rank_daily_500` (`DODO_SEOFIXKIT_PRODUCT_RANK_DAILY_500_ID`)
+  raises daily keywords to 500 for 31 days from each payment and adds $10 to
+  that month's data allowance (`addon_purchases.kind = 'rank_daily'`).
 - Every posted task is paid from the monthly allowance up front and counted
   against the daily ceiling. Set `RANK_QUEUE=false` to stop queued checks.
 - Read the positions with `GET /v1/audits/{id}/rank-depth` or MCP

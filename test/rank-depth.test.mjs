@@ -3,13 +3,14 @@ import { test } from "node:test";
 import fc from "fast-check";
 import {
   DAILY_DEPTH,
-  DEEP_DEPTH,
-  LIVE_COST_USD,
-  QUEUED_DAILY_COST_USD,
-  QUEUED_DEEP_COST_USD,
+  RANK_ADDON_DAILY,
+  RANK_ADDON_USD,
   RANK_SHARE,
+  WEEKLY_DEPTH,
   queuedCost,
-  rankPlan
+  rankCost,
+  rankPlan,
+  unitCosts
 } from "../shared/rank-plan.js";
 import { rankDrops } from "../shared/serp-insights.js";
 import {
@@ -25,48 +26,35 @@ import { createTestD1 } from "./support/d1.mjs";
 
 const PLANS = ["fix_pack", "proof_monitoring", "agency_workspace"];
 
-const CEILING_PROBE = 1e6;
-
-function priced(plan, provider, counts) {
-  const weeks = plan === "fix_pack" ? 1 : 4.35;
-  const units = { keywords: LIVE_COST_USD[provider] * weeks };
-  if (provider === "dataforseo") {
-    units.deep = QUEUED_DEEP_COST_USD * weeks;
-    if (plan !== "fix_pack") units.daily = QUEUED_DAILY_COST_USD * 31;
-  }
-  const usd = Object.entries(units).reduce((sum, [field, unit]) => sum + counts[field] * unit, 0);
-  return { units, usd };
-}
-
-test("a rank plan stays inside its share, leaves less than one check unspent, and never tracks less with more budget", () => {
+test("a rank plan stays inside its share, never tracks less with more budget, and keeps Pro near $3 a month", () => {
   fc.assert(
     fc.property(
       fc.constantFrom(...PLANS),
       fc.double({ min: 0, max: 500, noNaN: true }),
       fc.double({ min: 0, max: 500, noNaN: true }),
       fc.constantFrom("dataforseo", "serper"),
-      (plan, a, b, provider) => {
+      fc.boolean(),
+      (plan, a, b, provider, dailyAddon) => {
         const [low, high] = a <= b ? [a, b] : [b, a];
-        const small = rankPlan(plan, { budgetUsd: low, provider });
-        const big = rankPlan(plan, { budgetUsd: high, provider });
-        const share = low * RANK_SHARE;
-        const { units, usd } = priced(plan, provider, small);
-        assert.ok(usd <= share + 1e-6, `${plan} ${provider} ${low}: ${usd} > ${share}`);
-        const ceilings = rankPlan(plan, { budgetUsd: CEILING_PROBE, provider });
-        for (const [field, unit] of Object.entries(units)) {
-          const room = field === "keywords" ? ceilings.keywords : Math.min(ceilings[field], small.keywords);
-          if (small[field] < room)
-            assert.ok(share - usd < unit + 1e-6, `${plan} ${provider} ${low} wastes on ${field}`);
-        }
-        assert.ok(small.deep <= small.keywords && small.daily <= small.keywords);
-        for (const field of ["keywords", "deep", "daily"]) assert.ok(big[field] >= small[field], field);
+        const small = rankPlan(plan, { budgetUsd: low, provider, dailyAddon });
+        const big = rankPlan(plan, { budgetUsd: high, provider, dailyAddon });
+        const extra = dailyAddon && plan !== "fix_pack" && provider === "dataforseo" ? RANK_ADDON_USD : 0;
+        const share = low > 0 ? low * RANK_SHARE + extra : 0;
+        assert.ok(rankCost(small, unitCosts(plan, provider)) <= share + 1e-6, `${plan} ${provider} ${low}`);
+        assert.ok(small.live <= small.keywords && small.daily <= small.keywords && small.deep <= small.keywords);
+        for (const field of ["live", "keywords", "daily"]) assert.ok(big[field] >= small[field], field);
         if (provider === "serper") assert.equal(small.deep + small.daily, 0);
         if (plan === "fix_pack") assert.equal(small.daily, 0);
       }
     )
   );
-  assert.deepEqual(rankPlan(""), { keywords: 0, deep: 0, daily: 0, depth: 10, monthlyUsd: 0 });
-  assert.ok(rankPlan("proof_monitoring").keywords > 50, "Pro tracks more than the old cap of 50");
+  assert.deepEqual(rankPlan(""), { live: 0, keywords: 0, deep: 0, daily: 0, depth: 10, monthlyUsd: 0 });
+  const pro = rankPlan("proof_monitoring");
+  assert.deepEqual([pro.live, pro.keywords, pro.daily, pro.deep], [25, 300, 100, 0]);
+  assert.ok(pro.monthlyUsd >= 2 && pro.monthlyUsd <= 3, `Pro costs ${pro.monthlyUsd} a month`);
+  const addon = rankPlan("proof_monitoring", { dailyAddon: true });
+  assert.equal(addon.daily, RANK_ADDON_DAILY);
+  assert.ok(addon.monthlyUsd <= RANK_ADDON_USD + 5 * RANK_SHARE, "the add-on pays for its own checks");
 });
 
 test("a keyword the provider refuses is never charged, and only queued checks reach the spend row", async () => {
@@ -143,7 +131,7 @@ function memoryBucket() {
 const organic = (urls) => urls.map((url, index) => ({ type: "organic", rank_group: index + 1, url }));
 const payload = (items, status = 20000) => ({ tasks: [{ status_code: status, result: [{ items }] }] });
 
-test("keywords outside the top 10 are checked to 100 in the queue, daily checks follow, and both stay in the allowance", async () => {
+test("keywords past the live set are checked weekly in the queue, daily checks follow, and both stay in the allowance", async () => {
   const db = createTestD1();
   const now = Date.parse("2026-12-05T10:00:00Z");
   db.insert("offer_entitlements", {
@@ -164,7 +152,7 @@ test("keywords outside the top 10 are checked to 100 in the queue, daily checks 
     EMAIL: { send: async (message) => (emails.push(message), { messageId: "m1" }) }
   };
   const posted = [];
-  const deepPosition = 37;
+  const weeklyPosition = 7;
   let liveBest = 1;
   const dailyPosition = 9;
   const fetcher = async (url, init) => {
@@ -186,7 +174,7 @@ test("keywords outside the top 10 are checked to 100 in the queue, daily checks 
     }
     const id = href.split("/").pop();
     const task = posted[Number(id.split("-")[1])];
-    const position = task.tag === "daily" ? dailyPosition : deepPosition;
+    const position = task.tag === "daily" ? dailyPosition : weeklyPosition;
     const urls = Array.from({ length: task.depth }, (_, i) =>
       i + 1 === position ? "https://site.com/landing" : `https://other${i}.com/`
     );
@@ -194,16 +182,21 @@ test("keywords outside the top 10 are checked to 100 in the queue, daily checks 
   };
   const job = { owner_email: "pro@x.co", target_url: "https://site.com/" };
   const result = await rankTrackingForAudit(env, job, {
-    keywordRows: [{ keyword: "best crm" }, { keyword: "crm pricing" }],
+    keywordRows: [
+      { keyword: "best crm" },
+      ...Array.from({ length: 24 }, (_, i) => ({ keyword: `best crm ${i}` })),
+      { keyword: "crm pricing" }
+    ],
     searchConsoleRows: [],
     competitorUrls: [],
     fetcher,
     now
   });
-  assert.equal(result.depth.deepQueued, 1);
+  assert.equal(result.keywords.length, 25, "the busiest 25 are checked live");
+  assert.equal(result.depth.weeklyQueued, 1);
   assert.deepEqual(
     posted.map((task) => [task.keyword, task.depth, task.tag]),
-    [["crm pricing", DEEP_DEPTH, "deep"]]
+    [["crm pricing", WEEKLY_DEPTH, "weekly"]]
   );
 
   assert.deepEqual(await collectRankTasks(env, { fetcher, now: now + 30_000 }), { collected: 0 }, "too soon");
@@ -212,7 +205,7 @@ test("keywords outside the top 10 are checked to 100 in the queue, daily checks 
   const who = { ownerEmail: "pro@x.co", accessMode: "" };
   let depth = await rankDepthFor(env, who, report, now + 180_000);
   const pricing = depth.rows.find((row) => row.keyword === "crm pricing");
-  assert.deepEqual([pricing.position, pricing.depth, pricing.url], [37, DEEP_DEPTH, "https://site.com/landing"]);
+  assert.deepEqual([pricing.position, pricing.depth, pricing.url], [7, WEEKLY_DEPTH, "https://site.com/landing"]);
   assert.ok(depth.plan.daily > 0);
 
   await saveDailyRankSettings(env, {

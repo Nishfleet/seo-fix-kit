@@ -1,12 +1,12 @@
 import { keywordHistories, positionChange, previousPosition } from "../../shared/rank-history.js";
-import { DAILY_DEPTH, DEEP_DEPTH, rankPlan } from "../../shared/rank-plan.js";
+import { DAILY_DEPTH, RANK_ADDON_DAILY, WEEKLY_DEPTH } from "../../shared/rank-plan.js";
 import { latestByKeyword } from "../../shared/serp-insights.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { dailyRankSettings, rankQueueOn, saveDailyRankSettings } from "../lib/rank-queue.js";
-import { serpProvider } from "../lib/rank-tracking.js";
+import { rankPlanFor } from "../lib/rank-tracking.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { readSerpSnapshots } from "../lib/serp-snapshots.js";
 import { paidPlanKey } from "../lib/spend-budget.js";
@@ -24,22 +24,29 @@ export async function rankDepthFor(env, { ownerEmail, accessMode }, report, now 
   const tracking = tracked(report);
   const domain = registrableDomain(report?.url || "");
   const plan = await paidPlanKey(env, ownerEmail, accessMode);
-  const limits = rankPlan(plan, { provider: serpProvider(env) });
+  const limits = await rankPlanFor(env, ownerEmail, plan, now);
   const daily = domain ? await dailyRankSettings(env, ownerEmail, domain) : { enabled: false, keywords: [] };
   const base = {
     available: rankQueueOn(env),
     plan: {
       keywords: limits.keywords,
-      deep: limits.deep,
+      live: limits.live,
       daily: limits.daily,
-      deepDepth: DEEP_DEPTH,
+      addonDaily: RANK_ADDON_DAILY,
+      weeklyDepth: WEEKLY_DEPTH,
       dailyDepth: DAILY_DEPTH
     },
     daily: { enabled: daily.enabled, keywords: daily.keywords.slice(0, limits.daily) },
     rows: []
   };
   if (!tracking || !domain) return base;
-  const keywords = tracking.keywords.map((row) => row.keyword);
+  const gsc = new Map(
+    [...tracking.keywords, ...(tracking.queuedKeywords || [])].map((row) => [
+      String(row.keyword).toLowerCase(),
+      Number(row.gsc?.position) > 0 ? Math.round(Number(row.gsc.position) * 10) / 10 : null
+    ])
+  );
+  const keywords = [...tracking.keywords, ...(tracking.queuedKeywords || [])].map((row) => row.keyword);
   const history = await readSerpSnapshots(env, ownerEmail, domain, {
     days: HISTORY_DAYS,
     now,
@@ -67,6 +74,7 @@ export async function rankDepthFor(env, { ownerEmail, accessMode }, report, now 
       checkedAt: row?.checkedAt || null,
       change: row ? positionChange(row.position, previous) : null,
       daily: dailySet.has(key),
+      searchConsole: gsc.get(key) ?? null,
       history: points.slice(-14)
     };
   });
@@ -94,7 +102,7 @@ async function writeDaily(request, env, who, report) {
   if (!tracking || !domain)
     return jsonNoStore({ error: "Run an audit with rank tracking first, then turn on daily checks." }, 409);
   const plan = await paidPlanKey(env, who.ownerEmail, who.accessMode);
-  const limits = rankPlan(plan, { provider: serpProvider(env) });
+  const limits = await rankPlanFor(env, who.ownerEmail, plan);
   if (input.daily && (!rankQueueOn(env) || !limits.daily))
     return jsonNoStore(
       {
@@ -110,7 +118,7 @@ async function writeDaily(request, env, who, report) {
     domain,
     market: tracking.market,
     enabled: input.daily,
-    keywords: tracking.keywords.map((row) => row.keyword)
+    keywords: [...tracking.keywords, ...(tracking.queuedKeywords || [])].map((row) => row.keyword)
   });
   return jsonNoStore({ ok: true, rankDepth: await rankDepthFor(env, who, report) });
 }
