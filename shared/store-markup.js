@@ -94,9 +94,15 @@ function offerOf(node) {
       2
     ).toUpperCase(),
     memberPrice: asList(offer?.priceSpecification).some((item) => present(item?.validForMemberTier)),
+    adultLabel: hasSexualContentLabel(offer?.hasAdultConsideration),
     url: firstUrl(offer?.url)
   };
 }
+
+const hasSexualContentLabel = (value) =>
+  asList(value).some((item) =>
+    /SexualContentConsideration/i.test(typeof item === "object" && item ? item["@id"] || item.name || "" : String(item))
+  );
 
 function productFacts(node, inGroup) {
   const offer = offerOf(node);
@@ -130,6 +136,13 @@ function productFacts(node, inGroup) {
     legacyEnergy: present(node.hasEnergyConsumptionDetails),
     certifications: certifications.length,
     badCertifications: certifications.filter((item) => !present(item.issuedBy) || !present(item.name)).length,
+    category: text(
+      asList(node.category)
+        .map((item) => (typeof item === "object" ? item?.name : item))
+        .join(" > "),
+      200
+    ),
+    adultLabel: offer.adultLabel || hasSexualContentLabel(node.hasAdultConsideration),
     inGroup
   };
 }
@@ -573,6 +586,7 @@ export function storeMarkupFindings({
       );
   }
   findings.push(
+    ...adultLabelFindings(products, googleListings),
     ...expiredItemFindings(products),
     ...saleClaimFindings(pages, priceHistory, now, label),
     ...reviewVerificationFindings(pages, label),
@@ -581,6 +595,51 @@ export function storeMarkupFindings({
     ...leftoverCodeFindings(pages, label)
   );
   return findings;
+}
+
+const ADULT_PRODUCT =
+  /\b(sex ?toys?|adult ?toys?|vibrators?|dildos?|butt ?plugs?|anal (beads|plugs?|toys?)|cock ?rings?|strap-?ons?|masturbat\w*|fleshlights?|bdsm|bondage|fetish|erotic\w*|sexual wellness|sexual pleasure|adult novelt\w*|adult (films?|dvds?|videos?|magazines?)|porn\w*|lingerie,? sexy|sexy lingerie|crotchless)\b/i;
+const ADULT_CATEGORY = /(^|>|\/)\s*(adult|mature|sex(ual)? (toys|wellness))\b/i;
+
+export function looksAdultProduct(product = {}) {
+  return ADULT_CATEGORY.test(product.category || "") || ADULT_PRODUCT.test(`${product.name} ${product.category}`);
+}
+
+function adultLabelFindings(products, googleListings) {
+  const adultInFeed = new Set(
+    (googleListings?.merchant?.checked ? googleListings.merchant.products || [] : [])
+      .filter((item) => item?.productAttributes?.adult === true)
+      .map((item) => urlKey(item.productAttributes.link || ""))
+      .filter(Boolean)
+  );
+  const missing = products.filter(
+    (product) =>
+      product.hasOffer &&
+      !product.adultLabel &&
+      (adultInFeed.has(urlKey(product.url || product.page)) ||
+        adultInFeed.has(urlKey(product.page)) ||
+        looksAdultProduct(product))
+  );
+  if (!missing.length) return [];
+  const fromFeed = missing.filter(
+    (product) => adultInFeed.has(urlKey(product.url || product.page)) || adultInFeed.has(urlKey(product.page))
+  ).length;
+  return [
+    finding(
+      "warning",
+      "Adult products aren't labelled in markup",
+      "Google asks stores to mark sexually suggestive or adult products with hasAdultConsideration in Product markup and the adult attribute in Merchant Center. Unlabelled adult products can be disapproved or shown to the wrong audience in Shopping results.",
+      `${listed([...new Set(missing.map((product) => product.label))])} ${missing.length === 1 ? "looks" : "look"} adult-only but ${missing.length === 1 ? "has" : "have"} no hasAdultConsideration${fromFeed ? ` (${fromFeed} marked adult in your Merchant Center feed)` : ""}.`,
+      "Add hasAdultConsideration with SexualContentConsideration to the Offer of each adult product, and set adult to yes in Merchant Center (or on the whole account if most of the store is adult). If a product isn't adult, ignore this.",
+      {
+        snippet:
+          '"offers": { "@type": "Offer", "hasAdultConsideration": "https://schema.org/SexualContentConsideration" }',
+        source: SOURCES.merchant,
+        effort: "15-30 min",
+        confidence: "likely"
+      }
+    )
+  ];
 }
 
 const NAME_WORD = /[\p{L}\p{N}]{4,}/gu;

@@ -49,6 +49,7 @@ import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.j
 import { buildLocalSeoPack } from "./local-seo-pack.js";
 import { cruxHistoryFindings } from "./crux-history.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
+import { labelPlatformLimits } from "./platform-limits.js";
 import { buildRenderedCrawlScalePlan, renderedCrawlScaleBriefLines } from "./rendered-crawl-scale.js";
 import {
   buildResourceWaterfall,
@@ -119,6 +120,7 @@ import {
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { complianceFindings } from "./compliance-rules.js";
 import { aiActFindings } from "./ai-act-rules.js";
 import {
   AGENT_DISCOVERY_FILES,
@@ -612,6 +614,7 @@ export function createAuditEngine({
       }),
       ...discoverNewsFindings(summarizeDiscoverNews(options.discoverNews, pages)),
       ...hygieneFindings({ pages }),
+      ...complianceFindings({ pages }),
       ...aiActFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
@@ -789,6 +792,8 @@ export function createAuditEngine({
       withScoreGains(report.repairPlan, findings, score),
       report.searchPerformance
     );
+    Object.assign(report, labelPlatformLimits(report));
+    findings = report.findings;
     report.projectedScore = projectedScore(report.repairPlan, findings, score);
 
     report.repairBrief = buildRepairBrief(report);
