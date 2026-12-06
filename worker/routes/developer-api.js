@@ -168,7 +168,8 @@ async function getDeveloperApiSummary(request, env) {
         "serp_insights",
         "serp_settings",
         "get_rank_positions",
-        "set_daily_rank_checks"
+        "set_daily_rank_checks",
+        "import_rank_history"
       ]
     },
     docs: {

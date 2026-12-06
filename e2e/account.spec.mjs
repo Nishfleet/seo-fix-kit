@@ -930,6 +930,17 @@ test("a report shows each keyword's ranking trend and compares periods", async (
   await expect(panel.getByText("▼ 7 vs previous")).toBeVisible();
   await panel.getByRole("button", { name: "90 days" }).click();
   await expect(panel.getByText("The comparison starts once there are checks from before this period.")).toBeVisible();
+  await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
+  await page.reload();
+  await page.getByRole("tab", { name: "Insights" }).click();
+  await panel.getByLabel("Upload a CSV export").setInputFiles({
+    name: "semrush-positions.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      `Keyword,acme-widgets.example_${day(60).replaceAll("-", "")},acme-widgets.example_${day(53).replaceAll("-", "")}\nwidget pricing,22,18\nbuy widgets,9,>100\n`
+    )
+  });
+  await expect(panel.getByText(/Imported 4 positions for 2 keywords/)).toBeVisible();
   await panel.screenshot({ path: testInfo.outputPath("rank-history.png") });
   if (isMobile) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);

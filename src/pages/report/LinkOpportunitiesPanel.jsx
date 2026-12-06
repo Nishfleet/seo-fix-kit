@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
-import { fetchLinkOpportunities, saveOutreach } from "../../lib/requests.js";
+import {
+  disconnectMailbox,
+  fetchLinkOpportunities,
+  fetchMailbox,
+  fetchOutreachMessages,
+  saveOutreach
+} from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import {
   CheckPromisedLinks,
@@ -10,6 +16,23 @@ import {
   PromisedLinkStatus,
   ProspectActions
 } from "./LinkOutreachTools.jsx";
+import { OutreachComposer } from "./OutreachComposer.jsx";
+
+const MAILBOX_OUTCOMES = {
+  connected: "Mailbox connected. Outreach now sends from it.",
+  denied: "The mailbox wasn’t connected because access was declined.",
+  scope: "Allow sending email on Google’s screen to send from Gmail.",
+  locked: "Sending outreach comes with a paid plan.",
+  expired: "That sign-in took too long. Try again.",
+  error: "The mailbox didn’t connect. Try again."
+};
+
+function nextFollowUp(messages, domain) {
+  const next = messages
+    .filter((row) => row.domain === domain && row.status === "scheduled")
+    .sort((a, b) => (a.sendAt < b.sendAt ? -1 : 1))[0];
+  return next ? `Follow-up ${next.step} goes ${next.sendAt.slice(0, 10)} unless they reply.` : "";
+}
 
 const STEPS = [
   ["contacted", "Contacted"],
@@ -47,6 +70,47 @@ function OutreachButtons({ domain, current = "", busy, onSave }) {
 
 export function LinkOpportunitiesPanel({ reportId }) {
   const [state, setState] = useState({ status: "loading", links: null, error: "", busy: "" });
+  const [mailbox, setMailbox] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [writing, setWriting] = useState("");
+  const [notice] = useState(() =>
+    typeof window === "undefined"
+      ? ""
+      : MAILBOX_OUTCOMES[new URLSearchParams(window.location.search).get("mailbox") || ""] || ""
+  );
+
+  useEffect(() => {
+    let live = true;
+    fetchMailbox().then(
+      (payload) => {
+        if (!live || !payload.eligible) return;
+        setMailbox(payload);
+        fetchOutreachMessages(reportId).then(
+          (sent) => live && setMessages(sent.messages || []),
+          () => null
+        );
+      },
+      () => null
+    );
+    return () => {
+      live = false;
+    };
+  }, [reportId]);
+
+  async function afterSend() {
+    setWriting("");
+    const [payload, sent] = await Promise.all([
+      fetchLinkOpportunities(reportId),
+      fetchOutreachMessages(reportId).catch(() => ({ messages }))
+    ]);
+    setState({ status: "ready", links: payload.links, error: "", busy: "" });
+    setMessages(sent.messages || []);
+  }
+
+  async function disconnect() {
+    await disconnectMailbox().catch(() => null);
+    setMailbox(await fetchMailbox().catch(() => null));
+  }
 
   useEffect(() => {
     let live = true;
@@ -94,6 +158,16 @@ export function LinkOpportunitiesPanel({ reportId }) {
         </p>
       </div>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {notice && <StatusMessage>{notice}</StatusMessage>}
+      {mailbox?.mailbox?.status === "active" && (
+        <p className="quiet-note">
+          Outreach sends from {mailbox.mailbox.email} ({mailbox.mailbox.providerName}), up to {mailbox.dailyCap} a day.
+          Replies are spotted automatically and stop the follow-ups.{" "}
+          <button className="text-button" onClick={disconnect} type="button">
+            Disconnect
+          </button>
+        </p>
+      )}
       {summary && (
         <div className="performance-grid">
           <Metric label="New opportunities" value={formatCount(summary.new)} />
@@ -126,8 +200,29 @@ export function LinkOpportunitiesPanel({ reportId }) {
                     ? `Pitch the page that answers "${row.prompts[0]}".`
                     : "Pitch the page of yours that covers the same topic."}
               </p>
-              <OutreachButtons domain={row.domain} busy={state.busy === row.domain} onSave={onSave} />
-              <ProspectActions reportId={reportId} domain={row.domain} />
+              <div className="link-engine-actions">
+                {mailbox && (
+                  <button
+                    className="app-button"
+                    onClick={() => setWriting(writing === row.domain ? "" : row.domain)}
+                    type="button"
+                  >
+                    Write email
+                  </button>
+                )}
+                <OutreachButtons domain={row.domain} busy={state.busy === row.domain} onSave={onSave} />
+              </div>
+              {!mailbox && <ProspectActions reportId={reportId} domain={row.domain} />}
+              {mailbox && writing === row.domain && (
+                <OutreachComposer
+                  mailbox={mailbox}
+                  onClose={() => setWriting("")}
+                  onSent={afterSend}
+                  opportunity={row}
+                  reportId={reportId}
+                  site={links.site}
+                />
+              )}
             </article>
           ))}
         </div>
@@ -145,6 +240,7 @@ export function LinkOpportunitiesPanel({ reportId }) {
                   <strong>{row.domain}</strong>
                   <small>{row.note || `${row.reasons.join(". ")}.`}</small>
                   <PromisedLinkStatus row={row} />
+                  {nextFollowUp(messages, row.domain) && <small>{nextFollowUp(messages, row.domain)}</small>}
                 </div>
                 {!row.linkUrl && <LinkUrlField domain={row.domain} busy={state.busy === row.domain} onSave={onSave} />}
                 <OutreachButtons

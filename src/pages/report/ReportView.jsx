@@ -65,6 +65,7 @@ const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
 const RankDepthPanel = lazy(() => import("./RankDepthPanel.jsx"));
 const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx"));
 const ContentScorePanel = lazy(() => import("./ContentScorePanel.jsx"));
+const MigrationPanel = lazy(() => import("./MigrationPanel.jsx"));
 const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
 const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
 const LocalDepthPanel = lazy(() => import("./LocalDepthPanel.jsx"));
@@ -246,6 +247,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <ContentScorePanel reportId={report.id} siteUrl={report.url} />
       </Suspense>
     ),
+    report.id && !report.teaser && (
+      <Suspense key="migration" fallback={null}>
+        <MigrationPanel reportId={report.id} siteUrl={report.url} />
+      </Suspense>
+    ),
     aiAnswerReadiness?.status === "ready" && <AiAnswerReadinessPanel key="ai" audit={aiAnswerReadiness} />,
     aiAnswerReadiness?.status === "ready" && report.id && (
       <Suspense key="fan-out" fallback={null}>
@@ -256,7 +262,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     geoReadiness?.status === "ready" && <GeoReadinessPanel key="geo" audit={geoReadiness} />,
     rankTracking?.status === "ready" && (
       <Suspense key="ranks" fallback={null}>
-        <RankTrackingPanel tracking={rankTracking} />
+        <RankTrackingPanel reportId={report.teaser ? "" : report.id} tracking={rankTracking} />
       </Suspense>
     ),
     report.id && rankTracking?.status === "ready" && !report.teaser && (

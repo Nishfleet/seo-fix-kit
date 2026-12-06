@@ -3,6 +3,7 @@ import { useState } from "react";
 import { RANK_RANGES, positionChange, rangeComparison } from "../../../shared/rank-history.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import RankImport from "./RankImport.jsx";
 
 export function RankSpark({ history, keyword }) {
   if (!history || history.length < 2) return null;
@@ -61,7 +62,7 @@ function PeriodStat({ label, now, before, betterWhen = "up" }) {
   );
 }
 
-export default function RankTrackingPanel({ tracking }) {
+export default function RankTrackingPanel({ tracking, reportId = "" }) {
   const { summary } = tracking;
   const [days, setDays] = useState(30);
   const rows = [...tracking.keywords].sort(
@@ -139,6 +140,7 @@ export default function RankTrackingPanel({ tracking }) {
           );
         })}
       </div>
+      {reportId && <RankImport reportId={reportId} />}
     </section>
   );
 }

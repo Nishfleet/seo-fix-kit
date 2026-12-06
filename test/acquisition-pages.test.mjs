@@ -207,6 +207,7 @@ test("every in-app help link opens a real help article", async () => {
   for (const file of files) {
     const source = await readFile(new URL(`../src/${file}`, import.meta.url), "utf8");
     for (const match of source.matchAll(/<HelpLink article="([^"]+)"/g)) used.push(`${file}: ${match[1]}`);
+    for (const match of source.matchAll(/href="\/docs\/([a-z0-9-]+)"/g)) used.push(`${file}: ${match[1]}`);
   }
   assert.ok(used.length >= 15, used.join("\n"));
   for (const entry of used) assert.ok(helpArticle(entry.split(": ")[1]), entry);
