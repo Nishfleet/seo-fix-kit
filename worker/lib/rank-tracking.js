@@ -22,7 +22,7 @@ import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
 import { lookupDomain } from "./link-graph.js";
 import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
@@ -193,7 +193,7 @@ export async function rankTrackingForAudit(
   if (!domain || !rows.length) return null;
   try {
     const ownerEmail = String(job.owner_email || "");
-    const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""));
+    const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""), jobScope(job));
     const keywords = pickVolumeKeywords(rows, plan ? RANK_TRACKING_CAPS[plan] : 0);
     if (!keywords.length) return null;
     const allowance = await monthlyAllowance(env, ownerEmail, plan, now);

@@ -1,7 +1,7 @@
 import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
+import { hasSubscriptionPlan } from "./paid-features.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 
 const PER_TICK = 25;
@@ -94,7 +94,7 @@ export async function runConnectionAlerts(env, now = Date.now()) {
       .all();
     for (const row of rows.results || []) {
       let outcome = "skipped";
-      if (await hasAnyPaidPlan(env, row.owner_email).catch(() => false)) {
+      if (await hasSubscriptionPlan(env, row.owner_email).catch(() => false)) {
         const reason = String(row.last_error || "");
         await sendBrokenEmail(env, row.owner_email, connection, reason, appOrigin).catch((error) =>
           console.error("Connection alert email failed", error)

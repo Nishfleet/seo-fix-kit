@@ -7,7 +7,16 @@ import {
   estimateMonthlyCost,
   normalizeHost
 } from "../../shared/ai-visibility.js";
-import { DEPTH_LIMITS, modelShifts, promptIdeas, repeatLimit, siteFacts } from "../../shared/ai-visibility-depth.js";
+import {
+  DEPTH_LIMITS,
+  dailyTopFor,
+  dailyTopLimit,
+  dailyView,
+  modelShifts,
+  promptIdeas,
+  repeatLimit,
+  siteFacts
+} from "../../shared/ai-visibility-depth.js";
 import { configuredEngines, engineStatus, judgeEngine } from "../lib/ai-answer-engines.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
@@ -22,6 +31,7 @@ import { filterVisible } from "../lib/team-sites.js";
 const PLAN_MESSAGE = "AI visibility tracking comes with the Pro and Agency Workspace plans.";
 const RUN_NOW_COOLDOWN_HOURS = 24;
 const TREND_RUNS = 12;
+const DAILY_DAYS = 7;
 const DAY_MS = 86_400_000;
 
 async function signedIn(request, env) {
@@ -59,12 +69,12 @@ async function latestReport(env, access, host) {
   return full ? { ...(parseJson(full.report_json, null) || {}), id: row.id } : null;
 }
 
-async function recentRuns(env, siteId, limit) {
+async function recentRuns(env, siteId, limit, kind = "full") {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, status, total, cursor, summary_json, started_at, finished_at FROM ai_visibility_runs WHERE site_id = ?
-      ORDER BY started_at DESC LIMIT ?`
+      AND kind = ? ORDER BY started_at DESC LIMIT ?`
   )
-    .bind(siteId, limit)
+    .bind(siteId, kind, limit)
     .all();
   return rows.results.map((row) => ({
     id: row.id,
@@ -94,12 +104,19 @@ function trendPoint(run) {
 async function siteView(env, row, { detail = false } = {}) {
   const site = siteFromRow(row);
   const runs = await recentRuns(env, site.id, TREND_RUNS);
+  const dailyRuns = await recentRuns(env, site.id, DAILY_DAYS + 1, "daily");
   const latest = runs.find((run) => run.status === "done") || null;
   const running = runs.find((run) => run.status === "running") || null;
+  const dailyRunning = dailyRuns.find((run) => run.status === "running") || null;
   const view = {
     ...site,
     running: running ? { startedAt: running.startedAt, progress: running.progress } : null,
-    canRunNow: !running && !recentlyStarted(runs[0]),
+    dailyRunning: Boolean(dailyRunning),
+    daily: dailyView(
+      dailyRuns.filter((run) => run.status === "done"),
+      DAILY_DAYS
+    ),
+    canRunNow: !running && !dailyRunning && !recentlyStarted(runs[0]),
     latest: latest ? { id: latest.id, finishedAt: latest.finishedAt, summary: latest.summary } : null,
     trend: modelShifts(
       runs
@@ -122,7 +139,11 @@ export async function getAiVisibility(request, env) {
   const tier = plan.included ? await paidPlanKey(env, access.ownerEmail, access.accessMode) : "";
   const base = {
     ok: true,
-    plan: { ...plan, repeatLimit: plan.included ? repeatLimit(tier) : 1 },
+    plan: {
+      ...plan,
+      repeatLimit: plan.included ? repeatLimit(tier) : 1,
+      dailyTopLimit: plan.included ? dailyTopLimit(tier) : 0
+    },
     engines,
     ready: on.length > 0,
     judge: Boolean(judgeEngine(env)),
@@ -251,15 +272,19 @@ export async function updateAiVisibilitySite(request, env) {
     personas: input.personas ?? current.personas,
     places: input.places ?? current.places,
     facts: input.facts ?? current.facts,
-    repeats: input.repeats ?? current.repeats
+    repeats: input.repeats ?? current.repeats,
+    dailyTop: input.dailyTop ?? current.dailyTop
   });
   if (!settings.prompts?.length) return json({ error: "Keep at least one question to track.", field: "prompts" }, 400);
   const status = input.status === "paused" || input.status === "active" ? input.status : current.status;
   const settingsChanged = ["brand", "facts", "prompts", "competitors"].some((key) => input[key] !== undefined);
   const report = settingsChanged ? await latestReport(env, access, current.host) : null;
+  const tier = await paidPlanKey(env, access.ownerEmail, access.accessMode);
+  const dailyTop = dailyTopFor(settings.dailyTop, tier, settings.prompts.length);
   await env.WAITLIST_DB.prepare(
     `UPDATE ai_visibility_sites SET brand_json = ?, competitors_json = ?, prompts_json = ?, personas_json = ?,
-      places_json = ?, facts = ?, auto_facts = ?, repeats = ?, status = ?, updated_at = ? WHERE id = ? AND owner_email = ?`
+      places_json = ?, facts = ?, auto_facts = ?, repeats = ?, daily_top = ?, status = ?, updated_at = ? WHERE id = ?
+      AND owner_email = ?`
   )
     .bind(
       JSON.stringify({ name: settings.brand.name, aliases: settings.brand.aliases }),
@@ -270,6 +295,7 @@ export async function updateAiVisibilitySite(request, env) {
       settings.facts,
       report ? siteFacts(report, settings.brand) || current.autoFacts : current.autoFacts,
       settings.repeats,
+      dailyTop,
       status,
       new Date().toISOString(),
       row.id,
@@ -295,7 +321,8 @@ export async function runAiVisibilitySiteNow(request, env) {
   const row = await ownedSite(env, access, siteIdFrom(request));
   if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const [last] = await recentRuns(env, row.id, 1);
-  if (last?.status === "running")
+  const [lastDaily] = await recentRuns(env, row.id, 1, "daily");
+  if (last?.status === "running" || lastDaily?.status === "running")
     return json({ error: "A check is already running for this site.", code: "RUNNING" }, 409);
   const now = new Date();
   if (recentlyStarted(last, now.getTime())) {

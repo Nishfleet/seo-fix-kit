@@ -14,7 +14,7 @@ import {
   updateAiVisibilitySite
 } from "../../lib/requests.js";
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
-import { DepthSections, ModelShifts, PromptIdeas } from "./AiVisibilityDepth.jsx";
+import { DailyTop, DepthSections, ModelShifts, PromptIdeas } from "./AiVisibilityDepth.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 
@@ -35,7 +35,7 @@ export function AiVisibilityPage() {
     <div className="app-page">
       <PageHeader
         title="AI visibility"
-        description="Which buyer questions AI answer engines answer with your brand, which with a competitor, what they get wrong and which sources they cite. Checked every week."
+        description="Which buyer questions AI answer engines answer with your brand, which with a competitor, what they get wrong and which sources they cite. Checked every week, with your top questions checked daily if you choose."
       />
       {query.isPending && <SkeletonRows rows={3} label="Loading AI visibility" />}
       {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}
@@ -55,7 +55,13 @@ export function AiVisibilityPage() {
           <AddSiteCard full={data.sites.length >= data.plan.siteLimit} limit={data.plan.siteLimit} />
           {data.sites.length ? (
             data.sites.map((site) => (
-              <SiteCard key={site.id} ready={data.ready} repeatLimit={data.plan.repeatLimit || 1} site={site} />
+              <SiteCard
+                dailyTopLimit={data.plan.dailyTopLimit || 0}
+                key={site.id}
+                ready={data.ready}
+                repeatLimit={data.plan.repeatLimit || 1}
+                site={site}
+              />
             ))
           ) : (
             <EmptyState icon="sparkle">No sites tracked yet. Add one above.</EmptyState>
@@ -140,7 +146,7 @@ function AddSiteCard({ full, limit }) {
   );
 }
 
-function SiteCard({ site, ready, repeatLimit }) {
+function SiteCard({ site, ready, repeatLimit, dailyTopLimit }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -164,11 +170,13 @@ function SiteCard({ site, ready, repeatLimit }) {
           <p className="app-card-subtle">
             {site.running
               ? `Checking now: ${site.running.progress.done} of ${site.running.progress.total} answers`
-              : site.latest
-                ? `Last checked ${formatDate(site.latest.finishedAt)}`
-                : ready
-                  ? "First check starts within 15 minutes."
-                  : "Waiting for checks to be switched on."}
+              : site.dailyRunning
+                ? "Checking your top questions now"
+                : site.latest
+                  ? `Last checked ${formatDate(site.latest.finishedAt)}`
+                  : ready
+                    ? "First check starts within 15 minutes."
+                    : "Waiting for checks to be switched on."}
             {site.status === "paused" && " · Paused"}
           </p>
         </div>
@@ -181,7 +189,7 @@ function SiteCard({ site, ready, repeatLimit }) {
               title={site.canRunNow ? undefined : "Checked in the last 24 hours"}
               type="button"
             >
-              {site.running ? "Checking…" : site.canRunNow ? "Check now" : "Checked today"}
+              {site.running || site.dailyRunning ? "Checking…" : site.canRunNow ? "Check now" : "Checked today"}
             </button>
           )}
           <button className="app-button-secondary" onClick={() => setEditing((value) => !value)} type="button">
@@ -201,7 +209,14 @@ function SiteCard({ site, ready, repeatLimit }) {
         </div>
       </div>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
-      {editing && <EditForm onSaved={() => setEditing(false)} repeatLimit={repeatLimit} site={site} />}
+      {editing && (
+        <EditForm
+          dailyTopLimit={dailyTopLimit}
+          onSaved={() => setEditing(false)}
+          repeatLimit={repeatLimit}
+          site={site}
+        />
+      )}
       {summary ? (
         <>
           <div className="aiv-metrics">
@@ -219,6 +234,7 @@ function SiteCard({ site, ready, repeatLimit }) {
             </p>
           )}
           <ModelShifts trend={site.trend} />
+          <DailyTop daily={site.daily} host={site.host} />
           <ShareOfVoice rows={summary.shareOfVoice} />
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />
@@ -412,7 +428,7 @@ function SiteDetail({ id }) {
   );
 }
 
-function EditForm({ site, onSaved, repeatLimit }) {
+function EditForm({ site, onSaved, repeatLimit, dailyTopLimit }) {
   const queryClient = useQueryClient();
   const [brand, setBrand] = useState(site.brand.name);
   const [aliases, setAliases] = useState(site.brand.aliases.join(", "));
@@ -424,6 +440,7 @@ function EditForm({ site, onSaved, repeatLimit }) {
   const [places, setPlaces] = useState((site.places || []).join("\n"));
   const [facts, setFacts] = useState(site.facts || "");
   const [repeats, setRepeats] = useState(Math.min(site.repeats || 1, repeatLimit));
+  const [dailyTop, setDailyTop] = useState(Math.min(site.dailyTop || 0, dailyTopLimit));
   const chosen = new Set(lines(prompts).map((line) => line.toLowerCase()));
   const save = useMutation({
     mutationFn: () =>
@@ -435,7 +452,8 @@ function EditForm({ site, onSaved, repeatLimit }) {
         personas: lines(personas),
         places: lines(places),
         facts,
-        repeats
+        repeats,
+        dailyTop
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
@@ -508,6 +526,23 @@ function EditForm({ site, onSaved, repeatLimit }) {
             {Array.from({ length: repeatLimit }, (_, index) => index + 1).map((count) => (
               <option key={count} value={count}>
                 {count === 1 ? "Once" : `${count} times, to measure how steady answers are`}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      {dailyTopLimit > 0 && (
+        <>
+          <label htmlFor={`aiv-daily-${site.id}`}>Check your top questions every day</label>
+          <select
+            id={`aiv-daily-${site.id}`}
+            onChange={(event) => setDailyTop(Number(event.target.value))}
+            value={dailyTop}
+          >
+            <option value={0}>Off, weekly checks only</option>
+            {Array.from({ length: dailyTopLimit }, (_, index) => index + 1).map((count) => (
+              <option key={count} value={count}>
+                {count === 1 ? "Your first question, daily" : `Your first ${count} questions, daily`}
               </option>
             ))}
           </select>

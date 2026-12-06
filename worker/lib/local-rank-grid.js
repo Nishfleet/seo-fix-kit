@@ -16,7 +16,7 @@ import { sameAddressBusinesses } from "../../shared/local-depth.js";
 import { languageCode } from "../../shared/rank-tracking.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
 
 const MAPS_URL = "https://google.serper.dev/maps";
@@ -80,7 +80,7 @@ export async function localRankGridForAudit(
   if (!localRankGridOn(env) || !localSeo?.enabled || !localSeo.businessName) return null;
   try {
     const ownerEmail = String(job?.owner_email || "");
-    const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""));
+    const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""), jobScope(job));
     const wanted = gridKeywords(localSeo, [...keywordRows, ...searchConsoleRows], plan ? GRID_KEYWORD_CAPS[plan] : 0);
     if (!wanted.length) return null;
     const { size, spacingKm } = gridSetting(localSeo.gridSize, localSeo.gridSpacingKm);
