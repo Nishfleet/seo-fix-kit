@@ -5886,7 +5886,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-06T09:28:08Z",
   "/ai-prompts": "2026-12-06T09:28:08Z",
   "/docs": "2026-12-06T09:28:08Z",
-  "/docs/api": "2026-12-06T09:28:08Z",
+  "/docs/api": "2026-12-06T13:10:27Z",
   "/docs/first-audit": "2026-12-06T09:28:08Z",
   "/docs/verify-site": "2026-12-06T09:28:08Z",
   "/docs/add-sites-in-bulk": "2026-12-06T09:28:08Z",
