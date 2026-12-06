@@ -6,7 +6,7 @@ const NOT_FOUND_TITLE =
 const EMPTY_LISTING =
   /\b(?:no (?:results|products|posts|items|jobs|listings) (?:were )?found|0 results|we couldn['’]t find (?:anything|any results)|this (?:product|item|page) is no longer available|sorry, (?:this|the) page)\b/i;
 const PRIVATE_PATH =
-  /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:cart|basket|bag|checkout|checkouts|my-account|account|login|log-in|signin|sign-in|register|wp-login\.php|order-received|order-confirmation|thank-you|thankyou|thanks)(?:\/|$|\.)/i;
+  /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:cart|basket|bag|checkout|checkouts|my-account|wp-login\.php|order-received|order-confirmation|thank-you|thankyou|thanks)(?:\/|$|\.)/i;
 
 const listed = (items) => {
   const unique = [...new Set(items)];
@@ -63,7 +63,9 @@ export function hashRoutesIn(anchors = [], base = "") {
 
 export const hasSpeculationRules = (html = "") =>
   /<script\b[^>]*type\s*=\s*["']?speculationrules/i.test(html) ||
-  /instant\.page|quicklink(?:\.umd)?(?:\.min)?\.js|data-instant-intensity|Speculation-Rules:/i.test(html);
+  /instant\.page|quicklink(?:\.umd)?(?:\.min)?\.js|data-instant-intensity|Speculation-Rules:|__NEXT_DATA__|\/_next\/static\/|__NUXT__|window\.__NUXT|___gatsby|data-sveltekit-preload|data-astro-prefetch/i.test(
+    html
+  );
 
 function crossHostTarget(pageUrl, target) {
   const pageHost = hostOf(pageUrl);
@@ -180,7 +182,8 @@ export function frameworkFindings({ pages = [] } = {}) {
     );
 
   const home = html.find((page) => pathOf(urlOf(page)) === "/") || html[0];
-  if (home && html.length >= 3 && facts(home).speculation === false)
+  const headerRules = Object.keys(home?.headers || {}).some((name) => name.toLowerCase() === "speculation-rules");
+  if (home && html.length >= 3 && facts(home).speculation === false && !headerRules)
     findings.push(
       finding(
         "notice",

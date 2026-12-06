@@ -3,9 +3,9 @@ const DAY = 86_400_000;
 const BEHIND_DAYS = 2;
 
 const LOAD_MORE_TEXT =
-  /<(?:button|a)\b[^>]*>\s*(?:<[^>]+>\s*)*(?:load|show|view|see) more(?: (?:products|posts|articles|results|items|stories))?\s*</i;
+  /<(?:button|a)\b[^>]*>\s*(?:<[^>]+>\s*)*(?:load more(?: (?:products|posts|articles|results|items|stories))?|(?:show|view|see) more (?:products|posts|articles|results|items|stories))\s*</i;
 const INFINITE_HINTS =
-  /\binfinite-?scroll(?:ing)?\b|\bdata-infinite\b|\bwaypoints?\.(?:min\.)?js\b|\bjscroll\b|\bajax-load-more\b|\balm-load-more\b|\bcollection-infinite\b|\bfacetwp-load-more\b|\bnext-page-observer\b/i;
+  /\binfinite-?scroll(?:ing)?\b|\bdata-infinite\b|\bjscroll\b|\bajax-load-more\b|\balm-load-more\b|\bcollection-infinite\b|\bfacetwp-load-more\b|\bnext-page-observer\b/i;
 const PAGE_LINK =
   /<a\b[^>]*href=["'][^"']*(?:[?&](?:page|p|pg|paged)=\d+|\/page\/\d+\/?)(?:["'&#])[^>]*>|<(?:a|link)\b(?=[^>]*rel=["']?next\b)[^>]*>/gi;
 const SHOPIFY = /cdn\.shopify\.com|\bShopify\.theme\b|\bshopify-section\b/i;

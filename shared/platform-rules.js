@@ -55,6 +55,21 @@ function finding(severity, title, why, evidence, fix, extra = {}) {
   return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
 }
 
+const titleParts = (title) =>
+  String(title || "")
+    .toLowerCase()
+    .split(/\s[|–—·:-]\s|\s*[|–—·]\s*/)
+    .map((part) => part.replace(/\s+/g, " ").trim())
+    .filter((part) => part.length >= 3);
+
+const sameSiteTitle = (probeTitle, homeTitle) => {
+  const own = new Set(titleParts(homeTitle));
+  if (!own.size) return true;
+  return titleParts(probeTitle).some((part) => own.has(part));
+};
+
+const ARCHIVE_PATH = /^\/(?:archive|subscribe|about|home|s\/[^/]+)?\/?$/i;
+
 const linksOf = (page) => [...(page.rendered?.links || []), ...(page.static?.links || [])];
 
 export function platformHostsIn(html = "", ownHost = "") {
@@ -101,6 +116,7 @@ export function platformFindings({ pages = [], probes = {} } = {}) {
     const landed = hostOf(probe.finalUrl).replace(/^www\./, "");
     if (landed === own) return false;
     if (probe.canonical && hostOf(probe.canonical).replace(/^www\./, "") === own) return false;
+    if (!sameSiteTitle(probe.title, home.rendered?.title || home.static?.title || "")) return false;
     return probe.robotsNoindex !== true;
   });
   if (duplicates.length) {
@@ -146,7 +162,13 @@ export function platformFindings({ pages = [], probes = {} } = {}) {
       if (!host) continue;
       if (DYNAMIC_LINK_HOSTS.test(host) && dynamic.length < 20) dynamic.push(`${pathOf(page.url)} → ${link.href}`);
       const newsletter = NEWSLETTER_HOSTS.find(([pattern]) => pattern.test(host));
-      if (newsletter && !newsletters.has(host))
+      let linkPath;
+      try {
+        linkPath = new URL(link.href).pathname;
+      } catch {
+        linkPath = "";
+      }
+      if (newsletter && ARCHIVE_PATH.test(linkPath) && !newsletters.has(host))
         newsletters.set(host, { service: newsletter[1], page: pathOf(page.url) });
     }
   if (dynamic.length)
