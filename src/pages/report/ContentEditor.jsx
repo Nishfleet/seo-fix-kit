@@ -4,6 +4,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { scoreDraft } from "../../../shared/content-score.js";
+import { INCLUSIVE_CATEGORIES } from "../../../shared/inclusive-language.js";
 
 const GRADE_LABELS = { strong: "On par or ahead", close: "Close", behind: "Behind" };
 const TERM_LABELS = { missing: "Missing", thin: "Thin", covered: "Covered" };
@@ -15,6 +16,54 @@ function readDraft(briefId) {
   } catch {
     return { title: "", body: "" };
   }
+}
+
+const factSource = (fact) =>
+  [fact.overview && "AI Overview", fact.competitors > 0 && `${fact.competitors} pages`].filter(Boolean).join(" · ");
+
+function FactCoverage({ coverage, overview }) {
+  const missing = coverage.facts.filter((fact) => !fact.covered);
+  return (
+    <>
+      <h4>Fact coverage</h4>
+      <p className="field-note">
+        {`${coverage.covered} of ${coverage.total} key facts ${
+          overview ? "from the AI Overview and the top pages" : "the top pages share"
+        }.`}
+      </p>
+      <progress aria-label="Fact coverage" max={100} value={coverage.score} />
+      {missing.length > 0 && (
+        <ul className="content-editor-facts">
+          {missing.slice(0, 8).map((fact) => (
+            <li key={fact.text}>
+              <span>{fact.text}</span>
+              <small>{factSource(fact)}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function InclusiveLanguage({ findings }) {
+  return (
+    <>
+      <h4>Inclusive language</h4>
+      {findings.length === 0 ? (
+        <p className="field-note">No wording to review.</p>
+      ) : (
+        <ul className="content-editor-facts content-editor-wording">
+          {findings.map((item) => (
+            <li data-level={item.level} key={item.phrase}>
+              <span>{`“${item.phrase}”${item.count > 1 ? ` ×${item.count}` : ""}: try ${item.instead}`}</span>
+              <small>{`${INCLUSIVE_CATEGORIES[item.category]} · ${item.level === "avoid" ? "Avoid" : "Consider"}`}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
 }
 
 function LiveScore({ score, benchmark }) {
@@ -50,6 +99,7 @@ function LiveScore({ score, benchmark }) {
           </li>
         ))}
       </ul>
+      {score.factCoverage && <FactCoverage coverage={score.factCoverage} overview={benchmark.overview} />}
       {score.actions.length > 0 && (
         <>
           <h4>Next</h4>
@@ -83,6 +133,7 @@ function LiveScore({ score, benchmark }) {
           </ul>
         </>
       )}
+      <InclusiveLanguage findings={score.inclusiveLanguage || []} />
     </aside>
   );
 }

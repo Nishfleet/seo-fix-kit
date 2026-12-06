@@ -121,7 +121,8 @@ function rivalPage(url) {
   const html = `<html><head><title>Kitchen widgets guide</title></head><body><main><h1>Kitchen widgets</h1>
     <h2>How to choose kitchen widgets?</h2><h2>Widget sizes for small kitchens</h2><h2>Warranty and care</h2>
     <p>Kitchen widgets come in many widget sizes. Check the warranty claims process and stainless steel finish.
-    ${url.includes("one") ? "Dishwasher safe parts." : "Dishwasher safe handles."} ${filler}</p></main></body></html>`;
+    ${url.includes("one") ? "Dishwasher safe parts." : "Dishwasher safe handles."} ${filler}</p>
+    <p>A kitchen widget warranty usually lasts 5 years from the date of purchase.</p></main></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html" } });
 }
 

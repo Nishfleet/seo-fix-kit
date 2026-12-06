@@ -1945,7 +1945,7 @@ export const OPENAPI = {
         operationId: "createContentBrief",
         summary: "Build a content brief",
         description:
-          "Reads the pages ranking in Google for a search term (or up to 5 URLs you pass) and returns the terms they share with typical counts, their sections and typical length. The same term, market and URLs within 7 days returns the saved brief at no cost; otherwise Google's top results use one paid call from your plan's monthly data allowance. Pass a draft as html (HTML or Markdown) with title to get its score in the same call.",
+          "Reads the pages ranking in Google for a search term (or up to 5 URLs you pass) and returns the terms they share with typical counts, their sections, typical length and the key facts that the AI Overview or at least two pages state. The same term, market and URLs within 7 days returns the saved brief at no cost; otherwise Google's top results use one paid call from your plan's monthly data allowance. Pass a draft as html (HTML or Markdown) with title to get its score in the same call.",
         tags: ["Content"],
         requestBody: {
           required: true,
@@ -2024,7 +2024,7 @@ export const OPENAPI = {
         operationId: "scoreContentDraft",
         summary: "Score a draft against a brief",
         description:
-          "Scores a draft out of 100 against a saved brief with no data calls: missing and thin terms, length, where the search term appears, sections and structured data to add, and next actions. Call it as often as you like while writing.",
+          "Scores a draft out of 100 against a saved brief with no data calls: missing and thin terms, length, where the search term appears, sections and structured data to add, fact coverage (factCoverage: key facts covered and missing), wording to review (inclusiveLanguage), and next actions. Call it as often as you like while writing.",
         tags: ["Content"],
         requestBody: {
           required: true,

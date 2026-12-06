@@ -170,6 +170,15 @@
           .map((t) => `<li class="${text(t.status)}">${text(t.term)} (${t.yours}/${t.typical})</li>`);
         $("result").innerHTML =
           `<div class="score">${score.score}</div><p>${score.page.wordCount} words, typical ${score.benchmark.wordCount}. ${score.missingCount} terms missing.</p>` +
+          (score.factCoverage
+            ? `<p>${score.factCoverage.covered} of ${score.factCoverage.total} key facts covered.</p>`
+            : "") +
+          (score.inclusiveLanguage?.length
+            ? `<p>Wording to review: ${score.inclusiveLanguage
+                .slice(0, 5)
+                .map((w) => `${text(w.phrase)} (try ${text(w.instead)})`)
+                .join(", ")}</p>`
+            : "") +
           (actions.length ? `<label>What to do next</label><ol>${actions.join("")}</ol>` : "") +
           (terms.length ? `<label>Terms the top results use</label><ul class="terms">${terms.join("")}</ul>` : "");
       };

@@ -187,6 +187,19 @@ export async function googleSerp(
   return { ...result, cached: false };
 }
 
+export async function storedOverviewText(env, keyword, market) {
+  const gl = market.toLowerCase();
+  const hl = languageCode(KEYWORD_MARKETS[market]?.language);
+  const spellings = [...new Set([keyword, keyword.toLowerCase()])];
+  for (const folder of ["serp-cache/dataforseo", "serp-cache"])
+    for (const spelling of spellings) {
+      const object = await env.REPORTS?.get(`${folder}/${gl}-${hl}/${await sha256(spelling)}.json`);
+      const overview = object ? (await object.json().catch(() => null))?.aiOverview : null;
+      if (overview?.shown) return String(overview.fullText || overview.text || "");
+    }
+  return "";
+}
+
 function authorityOf(env, domain, memo) {
   if (!memo.has(domain)) {
     memo.set(

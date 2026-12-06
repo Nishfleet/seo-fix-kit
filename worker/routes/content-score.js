@@ -14,7 +14,7 @@ import { fetchPublicUrl, publicUrlStatus, resolvesToPrivateAddress } from "../..
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess } from "../lib/plan-access.js";
 import { json, jsonNoStore } from "../lib/http.js";
-import { BudgetSpentError, googleSerp, serpProvider } from "../lib/rank-tracking.js";
+import { BudgetSpentError, googleSerp, serpProvider, storedOverviewText } from "../lib/rank-tracking.js";
 import { ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
 import { keywordMetrics, researchOn } from "../lib/paid-research.js";
 import { parseJson } from "../lib/text.js";
@@ -100,6 +100,7 @@ async function competitorsFromSerp(env, { ownerEmail, accessMode, keyword, marke
         .filter((row) => !ownDomain || row.domain !== ownDomain)
         .map((row) => row.url)
         .slice(0, CONTENT_SCORE_MAX_COMPETITORS),
+      overview: serp.aiOverview?.shown ? String(serp.aiOverview.fullText || serp.aiOverview.text || "") : "",
       questions: (serp.features?.questions || []).map((row) => row.q).filter(Boolean),
       note: serp.cached ? "serp-cached" : "serp"
     };
@@ -130,6 +131,8 @@ export async function scoreContent(request, env, options = {}) {
     return jsonNoStore({ error: `Enter a page on ${loaded.host}.` }, 400);
   let urls = cleanUrls(body?.competitorUrls, page.url);
   let source = "pasted";
+  const market = marketFor(loaded.host, env.KEYWORD_VOLUME_COUNTRY);
+  let overview = "";
   if (!urls.length) {
     const found = await competitorsFromSerp(
       env,
@@ -137,7 +140,7 @@ export async function scoreContent(request, env, options = {}) {
         ownerEmail: loaded.row.owner_email || loaded.access.ownerEmail,
         accessMode: loaded.access.accessMode,
         keyword,
-        market: marketFor(loaded.host, env.KEYWORD_VOLUME_COUNTRY),
+        market,
         ownDomain: registrableDomain(`https://${loaded.host}/`),
         scope: { reportId: loaded.row.id }
       },
@@ -145,8 +148,10 @@ export async function scoreContent(request, env, options = {}) {
     );
     if (!found.urls.length) return jsonNoStore({ error: competitorError(found.note) }, 422);
     urls = cleanUrls(found.urls, page.url);
+    overview = found.overview;
     source = "google-top-results";
   }
+  if (!overview) overview = await storedOverviewText(env, keyword, market).catch(() => "");
   const fetcher = options.fetcher;
   const [own, ...rivals] = await Promise.all(
     [page.url, ...urls].map((url) =>
@@ -157,7 +162,12 @@ export async function scoreContent(request, env, options = {}) {
     )
   );
   if (own.failed) return jsonNoStore({ error: `Couldn't read your page: ${own.failed}.` }, 422);
-  const result = buildContentScore({ keyword, page: own, competitors: rivals.filter((facts) => !facts.failed) });
+  const result = buildContentScore({
+    keyword,
+    page: own,
+    competitors: rivals.filter((facts) => !facts.failed),
+    overview
+  });
   if (result.status !== "ready")
     return jsonNoStore({ error: "None of the competing pages could be read. Try other URLs." }, 422);
   const score = {
@@ -246,6 +256,7 @@ export async function createContentBrief(
   const ownDomain = host ? registrableDomain(`https://${host}/`) : "";
   let urls = cleanUrls(input?.competitorUrls, "");
   const pasted = urls.length > 0;
+  let overview = "";
   const id = (await sha256Hex([ownerEmail.toLowerCase(), market, keyword.toLowerCase(), ...urls].join("\n"))).slice(
     0,
     20
@@ -265,9 +276,11 @@ export async function createContentBrief(
     );
     if (!found.urls.length) return { status: 422, error: competitorError(found.note) };
     urls = cleanUrls(found.urls, "");
+    overview = found.overview;
     questions = found.questions || [];
     source = "google-top-results";
   }
+  if (!overview) overview = await storedOverviewText(env, keyword, market).catch(() => "");
   const rivals = await Promise.all(
     urls.map((url) =>
       pageFacts(url, options.fetcher, options.privateAddressResolver).catch((error) => ({
@@ -276,7 +289,11 @@ export async function createContentBrief(
       }))
     )
   );
-  const benchmark = buildContentBenchmark({ keyword, competitors: rivals.filter((facts) => !facts.failed) });
+  const benchmark = buildContentBenchmark({
+    keyword,
+    competitors: rivals.filter((facts) => !facts.failed),
+    overview
+  });
   if (!benchmark) return { status: 422, error: "None of the competing pages could be read. Try other URLs." };
   const who = { ownerEmail, accessMode, scope };
   const candidates = [keyword, ...secondaryCandidates(benchmark, keyword)];
@@ -372,6 +389,8 @@ const briefSummary = (brief) => ({
   competitors: brief.benchmark.competitors,
   terms: brief.benchmark.terms.slice(0, 60).map(({ term, competitors, typical }) => ({ term, competitors, typical })),
   sections: brief.benchmark.sections.slice(0, 20),
+  overview: Boolean(brief.benchmark.overview),
+  facts: (brief.benchmark.facts || []).map(({ text, competitors, overview }) => ({ text, competitors, overview })),
   unreadable: brief.unreadable || []
 });
 

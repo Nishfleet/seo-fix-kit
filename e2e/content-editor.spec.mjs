@@ -23,16 +23,23 @@ test("an owner writes a draft and the content score rises as they type", async (
 
   const score = page.getByRole("complementary", { name: "Live content score" });
   await expect(score).toBeVisible();
-  const value = async () => Number((await score.locator("progress").getAttribute("value")) || 0);
+  const meter = (name) => async () =>
+    Number((await score.getByRole("progressbar", { name, exact: true }).getAttribute("value")) || 0);
+  const value = meter("Content score");
+  const facts = meter("Fact coverage");
   const empty = await value();
+  await expect(score.getByText("0 of 3 key facts the top pages share.")).toBeVisible();
   await editor.getByLabel("Title tag").fill("Kitchen widgets: sizes and warranty");
   await editor
     .getByLabel(/^Draft/)
     .fill(
       "# Kitchen widgets\n## Widget sizes for small kitchens\nKitchen widgets come in widget sizes for every kitchen. " +
-        "Check warranty claims and the stainless steel finish. Dishwasher safe."
+        "Check warranty claims and the stainless steel finish. Dishwasher safe. " +
+        "Our kitchen widget warranty lasts 5 years from purchase."
     );
   await expect.poll(value).toBeGreaterThan(empty + 20);
+  await expect.poll(facts).toBe(100);
+  await expect(score.getByText("No wording to review.")).toBeVisible();
   await expect(score.getByText("✓ H1")).toBeVisible();
   await editor.screenshot({ path: testInfo.outputPath("content-editor.png") });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

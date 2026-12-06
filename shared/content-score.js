@@ -1,20 +1,10 @@
+import { buildFactBenchmark, factSentences, scoreFacts } from "./fact-coverage.js";
 import { stripRawTextBlocks } from "./html.js";
+import { inclusiveLanguage } from "./inclusive-language.js";
+import { STOPWORDS } from "./stopwords.js";
 
 export const CONTENT_SCORE_MAX_COMPETITORS = 5;
 export const contentWords = (text) => words(text).filter((word) => !STOPWORDS.has(word));
-
-const STOPWORDS = new Set(
-  (
-    "a about above after again against all also am an and any are as at be because been before being below between both " +
-    "but by can could did do does doing down during each few for from further get got had has have having he her here " +
-    "hers him his how i if in into is it its itself just let like make many may me might more most much must my no " +
-    "nor not now of off on once one only or other our ours out over own per same she should so some such than that " +
-    "the their theirs them then there these they this those through to too two under until up upon us use used using " +
-    "very via was we well were what when where which while who whom why will with within without would yes yet you " +
-    "your yours new get also way ways need needs best top make makes made see read click learn home menu close skip " +
-    "content cookie cookies privacy policy terms login sign subscribe newsletter copyright reserved rights"
-  ).split(" ")
-);
 
 const decode = (text) =>
   text
@@ -55,6 +45,12 @@ function phrases(tokens) {
   return counts;
 }
 
+const blockTexts = (html) =>
+  html
+    .split(/<\/?(?:p|li|h[1-6]|td|th|br|div|section|blockquote|dd|dt|figcaption|summary)\b[^>]*>/i)
+    .map(textOf)
+    .filter(Boolean);
+
 export function extractContentFacts(html = "", url = "") {
   const raw = String(html || "");
   const main = mainHtml(raw);
@@ -81,7 +77,9 @@ export function extractContentFacts(html = "", url = "") {
     tables: (main.match(/<table\b/gi) || []).length,
     schemaTypes,
     intro: tokens.slice(0, 100).join(" "),
-    terms: phrases(tokens)
+    terms: phrases(tokens),
+    sentences: factSentences(blockTexts(main)),
+    inclusive: inclusiveLanguage(text)
   };
 }
 
@@ -107,8 +105,8 @@ export function keywordPlacement(facts, keyword) {
 
 const headingKey = (heading) => words(heading).filter((word) => !STOPWORDS.has(word) && word.length > 2);
 
-/** @param {{ keyword?: string, competitors?: any[] }} [input] */
-export function buildContentBenchmark({ keyword = "", competitors = [] } = {}) {
+/** @param {{ keyword?: string, competitors?: any[], overview?: string }} [input] */
+export function buildContentBenchmark({ keyword = "", competitors = [], overview = "" } = {}) {
   const rivals = competitors.filter((facts) => facts && facts.wordCount >= 50).slice(0, CONTENT_SCORE_MAX_COMPETITORS);
   if (!rivals.length) return null;
   const needed = Math.max(2, Math.ceil(rivals.length / 2));
@@ -158,7 +156,9 @@ export function buildContentBenchmark({ keyword = "", competitors = [] } = {}) {
       .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
       .slice(0, 60)
       .map(([heading, count]) => ({ heading, competitors: count })),
-    schema: [...rivalSchema.entries()].map(([type, count]) => ({ type, competitors: count }))
+    schema: [...rivalSchema.entries()].map(([type, count]) => ({ type, competitors: count })),
+    overview: Boolean(String(overview || "").trim()),
+    facts: buildFactBenchmark({ competitors: rivals, overview })
   };
 }
 
@@ -207,6 +207,12 @@ export function scoreAgainstBenchmark(benchmark, page) {
     );
   if (benchmark.questions >= 2 && page.questions < 2)
     actions.push("Answer the common questions in question-style headings, as the competing pages do.");
+  const factCoverage = scoreFacts(benchmark.facts || [], page.sentences || []);
+  const missingFacts = factCoverage ? factCoverage.facts.filter((fact) => !fact.covered) : [];
+  if (factCoverage && factCoverage.score < 60 && missingFacts.length)
+    actions.push(
+      `Cover the facts the ${benchmark.overview ? "AI Overview and " : ""}competing pages share, starting with: "${missingFacts[0].text}"`
+    );
   if (schemaGaps.length) actions.push(`Add ${schemaGaps.map((gap) => gap.type).join(", ")} structured data.`);
   return {
     status: "ready",
@@ -240,13 +246,15 @@ export function scoreAgainstBenchmark(benchmark, page) {
     missingCount: missing.length,
     headingGaps,
     schemaGaps,
+    factCoverage,
+    inclusiveLanguage: page.inclusive || [],
     actions
   };
 }
 
-/** @param {{ keyword?: string, page?: any, competitors?: any[] }} [input] */
-export function buildContentScore({ keyword = "", page, competitors = [] } = {}) {
-  const benchmark = buildContentBenchmark({ keyword, competitors });
+/** @param {{ keyword?: string, page?: any, competitors?: any[], overview?: string }} [input] */
+export function buildContentScore({ keyword = "", page, competitors = [], overview = "" } = {}) {
+  const benchmark = buildContentBenchmark({ keyword, competitors, overview });
   if (!page || !benchmark) return { status: "empty", keyword };
   return scoreAgainstBenchmark(benchmark, page);
 }
