@@ -15,7 +15,7 @@ import {
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { accessTokenFor, grantedScopes, googleConfigured, querySearchAnalytics } from "./google.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
+import { hasSubscriptionPlan } from "./paid-features.js";
 import { hydrateReportRow } from "./report-data.js";
 import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { parseJson } from "./text.js";
@@ -324,7 +324,7 @@ export async function runTrafficAlerts(env, now = Date.now()) {
       owners.set(
         site.owner_email,
         (async () => {
-          if (!(await hasAnyPaidPlan(env, site.owner_email).catch(() => false))) return null;
+          if (!(await hasSubscriptionPlan(env, site.owner_email).catch(() => false))) return null;
           const connection = await env.WAITLIST_DB.prepare(
             `SELECT * FROM google_connections WHERE owner_email = ? AND status = 'active' LIMIT 1`
           )
