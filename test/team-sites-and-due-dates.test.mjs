@@ -495,6 +495,7 @@ test("removing a site revokes it and stops its background work", async () => {
   const again = await call(env, "/api/sites/claim", { method: "POST", cookie: owner, body: { host: "bravo.dev" } });
   assert.ok([200, 201].includes(again.status), again.text);
   assert.equal(again.json.site.status, "pending");
+});
 
 test("only the workspace owner can approve an app sign-in", async () => {
   const { env, db, owner, mate } = await setup();
