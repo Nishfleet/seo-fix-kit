@@ -879,6 +879,68 @@ function EmailUpdatesCard() {
   );
 }
 
+const units = (value) => Number(value || 0).toLocaleString("en-US");
+
+function KeyCapCell({ busy, onSave, token }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const used = units(token.unitsThisMonth);
+  const capped = Number(token.monthlyLimit || 0) > 0;
+  const nearLimit = capped && token.unitsThisMonth >= token.monthlyLimit * 0.9;
+
+  if (editing) {
+    return (
+      <form
+        className="key-cap-form"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const limit = value.trim() === "" ? null : Math.max(0, Math.floor(Number(value)));
+          if (await onSave(token.id, limit)) setEditing(false);
+        }}
+      >
+        <label className="visually-hidden" htmlFor={`key-cap-${token.id}`}>
+          Monthly API units for {token.label || "this key"}
+        </label>
+        <input
+          id={`key-cap-${token.id}`}
+          inputMode="numeric"
+          min="0"
+          onChange={(event) => setValue(event.target.value)}
+          placeholder="No cap"
+          step="1"
+          type="number"
+          value={value}
+        />
+        <button className="app-button-secondary" disabled={busy} type="submit">
+          Save
+        </button>
+        <button className="key-cap-link" disabled={busy} onClick={() => setEditing(false)} type="button">
+          Cancel
+        </button>
+      </form>
+    );
+  }
+
+  return (
+    <span className="key-cap">
+      <span className={nearLimit ? "key-cap-usage is-near" : "key-cap-usage"}>
+        {capped ? `${used} of ${units(token.monthlyLimit)}` : `${used} units`}
+      </span>
+      <button
+        className="key-cap-link"
+        disabled={busy}
+        onClick={() => {
+          setValue(capped ? String(token.monthlyLimit) : "");
+          setEditing(true);
+        }}
+        type="button"
+      >
+        {capped ? "Change cap" : "Set cap"}
+      </button>
+    </span>
+  );
+}
+
 export function DeveloperApiPanel({
   apiTokenSecret,
   developerData,
@@ -886,6 +948,7 @@ export function DeveloperApiPanel({
   developerStatus,
   loadError,
   loading,
+  onApiTokenCapSave,
   onApiTokenCreate,
   onApiTokenRevoke,
   onRetry,
@@ -924,7 +987,10 @@ export function DeveloperApiPanel({
             <h2 id="api-keys-title">
               API keys <HelpLink article="api-keys" label="API keys" />
             </h2>
-            <p className="app-card-subtle">Run audits and read results from your own code.</p>
+            <p className="app-card-subtle">
+              Run audits and read results from your own code. Each API or MCP call uses one unit; cap a key to keep a
+              client or script within budget.
+            </p>
           </div>
           <div className="app-card-actions">
             {!loading && (
@@ -953,6 +1019,7 @@ export function DeveloperApiPanel({
               <span role="columnheader">Name</span>
               <span role="columnheader">Key</span>
               <span role="columnheader">Last used</span>
+              <span role="columnheader">This month</span>
               <span role="columnheader">
                 <span className="visually-hidden">Actions</span>
               </span>
@@ -967,6 +1034,9 @@ export function DeveloperApiPanel({
                 </span>
                 <span role="cell" className="app-table-muted">
                   {token.lastUsedAt ? formatDate(token.lastUsedAt) : "Never"}
+                </span>
+                <span role="cell">
+                  <KeyCapCell busy={busy} onSave={onApiTokenCapSave} token={token} />
                 </span>
                 <span role="cell" className="app-table-action">
                   <ConfirmButton
