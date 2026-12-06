@@ -81,6 +81,7 @@ const RankDepthPanel = lazy(() => import("./RankDepthPanel.jsx"));
 const KeywordTrendsPanel = lazy(() => import("./KeywordTrendsPanel.jsx"));
 const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx"));
 const ContentScorePanel = lazy(() => import("./ContentScorePanel.jsx"));
+const ContentInventoryPanel = lazy(() => import("./ContentInventoryPanel.jsx"));
 const MigrationPanel = lazy(() => import("./MigrationPanel.jsx"));
 const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
 const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
@@ -262,6 +263,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     report.id && (
       <Suspense key="playbook" fallback={null}>
         <CompetitorPlaybookPanel reportId={report.id} fromAudit={competitorPlaybook} />
+      </Suspense>
+    ),
+    report.id && !report.teaser && (
+      <Suspense key="content-inventory" fallback={null}>
+        <ContentInventoryPanel reportId={report.id} />
       </Suspense>
     ),
     report.id && !report.teaser && (

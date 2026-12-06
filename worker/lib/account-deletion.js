@@ -274,6 +274,8 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM keyword_import_batches WHERE owner_email = ?`, e),
     run(`DELETE FROM serp_snapshots WHERE owner_email = ?`, e),
     run(`DELETE FROM rank_device_sites WHERE owner_email = ?`, e),
+    run(`DELETE FROM content_inventory_sites WHERE owner_email = ?`, e),
+    run(`DELETE FROM content_inventory_pages WHERE owner_email = ?`, e),
     run(`DELETE FROM serp_keyword_tags WHERE owner_email = ?`, e),
     run(`DELETE FROM rank_alert_rules WHERE owner_email = ?`, e),
     run(`DELETE FROM rank_tasks WHERE owner_email = ?`, e),

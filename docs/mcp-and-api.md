@@ -71,6 +71,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `get_rank_positions` | Latest position to 100 per tracked keyword, depth checked, change and 14 checks of history |
 | `set_daily_rank_checks` | Turn daily top-30 rank checks with drop alerts on or off (Pro, Agency) |
 | `set_rank_devices` | Track Google positions on desktop, mobile or both (half the keywords on each when both) |
+| `get_content_inventory` | Monthly 0-100 content grades for the site's busiest Search Console pages, with last month's grade and drops |
 | `keyword_research` | Related keywords for a seed, or what any domain ranks for with the gap to yours (pay per call, cached) |
 | `backlink_history` | Backlink summary and 12 months of new and lost referring domains for any domain (pay per call, cached) |
 | `keyword_gap` | Merged top-20 keyword gap against up to 5 competitors, branded terms removed, grouped by intent (pay per call, cached) |

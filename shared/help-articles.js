@@ -434,6 +434,20 @@ export const HELP_ARTICLES = [
     related: ["rank-tracking", "backlinks"]
   },
   {
+    slug: "content-inventory",
+    category: "growth",
+    title: "Grade your busiest pages every month",
+    summary: "A monthly content grade for your top Search Console pages, with an email when one falls behind.",
+    keywords: ["content", "inventory", "grade", "score", "decay", "refresh", "pages", "clearscope"],
+    body: [
+      "On Pro and Agency Workspace, every site linked to Search Console gets a **Content inventory** in its report. Each month, its 25 (Pro) or 100 (Agency Workspace) busiest pages are matched to the search that brings them the most clicks and graded 0 to 100 against the pages ranking for that search.",
+      "80 and up is **strong**, 60 to 79 is **close**, under 60 is **behind**. Each row shows clicks, the grade, last month's grade and the change, and the table exports to CSV.",
+      "When a page drops 10 or more points from the month before, you get an email, and connected webhooks, chat apps and push get `content.grade_dropped`. Open the page in the content editor to see which topics and facts it lost.",
+      "Grades use your plan's data allowance for the top results, cached for a week, so pages that share a search cost one check."
+    ],
+    related: ["rank-tracking", "google-search-console"]
+  },
+  {
     slug: "rank-tracking",
     category: "growth",
     title: "Track rankings and keyword volumes",
@@ -1106,7 +1120,7 @@ export const HELP_ARTICLES = [
       "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
       { heading: "Events" },
       "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge` (sent when every page is crawled and the site summary is ready), and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
-      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `crawlers.silent`, `connection.broken`, `site.expiring`, `lead.created` (a new audit-widget lead) and `comment.mentioned` (a teammate was @mentioned).",
+      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `crawlers.silent`, `connection.broken`, `site.expiring`, `lead.created` (a new audit-widget lead) `comment.mentioned` (a teammate was @mentioned) and `content.grade_dropped` (a page's monthly content grade fell 10 or more points).",
       { heading: "Verify the signature" },
       "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
       {

@@ -57,7 +57,7 @@ export async function getContentScores(request, env) {
   });
 }
 
-async function pageFacts(url, fetcher, privateAddressResolver = resolvesToPrivateAddress) {
+export async function pageFacts(url, fetcher, privateAddressResolver = resolvesToPrivateAddress) {
   const { response, finalUrl } = await fetchPublicUrl(
     fetcher,
     url,
@@ -89,7 +89,7 @@ function vendorFetch(input, init) {
   return fetch(input, init);
 }
 
-async function competitorsFromSerp(env, { ownerEmail, accessMode, keyword, market, ownDomain, scope }, options) {
+export async function competitorsFromSerp(env, { ownerEmail, accessMode, keyword, market, ownDomain, scope }, options) {
   const plan = await paidPlanKey(env, ownerEmail, accessMode, scope);
   if (!plan || !serpProvider(env)) return { urls: [], note: "no-serp" };
   const allowance = await monthlyAllowance(env, ownerEmail, plan, options.now);

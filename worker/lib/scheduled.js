@@ -21,6 +21,7 @@ import { runAiVisibility } from "./ai-visibility.js";
 import { ensureOwnBrandTracking } from "./own-brand-visibility.js";
 import { recordSerpTurbulence } from "./serp-snapshots.js";
 import { collectRankTasks, queueDailyRankChecks } from "./rank-queue.js";
+import { runContentInventory } from "./content-inventory.js";
 import { runSilentCrawlerAlerts } from "./silent-crawlers.js";
 import { runConnectionAlerts } from "./connection-alerts.js";
 import { runTrafficAlerts } from "./traffic-alerts.js";
@@ -111,6 +112,7 @@ function scheduledLanes(env, extra = {}) {
       ["recordSerpTurbulence", (scheduledEnv) => recordSerpTurbulence(scheduledEnv)],
       ["queueDailyRankChecks", (scheduledEnv) => queueDailyRankChecks(scheduledEnv)],
       ["collectRankTasks", (scheduledEnv) => collectRankTasks(scheduledEnv)],
+      ["runContentInventory", (scheduledEnv) => runContentInventory(scheduledEnv)],
       ["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)],
       ["runBigQueryExports", runBigQueryExports],
       ["translateMissingUiStrings", translateMissingUiStrings],
