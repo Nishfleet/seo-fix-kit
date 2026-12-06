@@ -419,6 +419,7 @@ app.get("/support/csat/:token", route(support.showSupportCsat));
 app.post("/support/csat/:token", route(support.saveSupportCsat));
 app.post("/api/access/request", route(access.requestAccessLink));
 app.post("/api/access/verify", route(access.verifyAccessLink));
+app.post("/api/access/verify-code", route(access.verifyAccessCode));
 app.get("/api/sso/providers", route(sso.getSsoProviders));
 app.get("/api/sso/settings", route(sso.getSsoSettings));
 app.post("/api/sso/settings", route(sso.saveSsoSettings));

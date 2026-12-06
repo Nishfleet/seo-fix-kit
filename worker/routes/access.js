@@ -22,6 +22,7 @@ import {
   cleanAccessToken,
   cleanInviteCode,
   cleanText,
+  dayWindow,
   hourWindow,
   isoSecondsFromNow,
   normalizeDnsTxt,
@@ -74,6 +75,10 @@ const AccessLinkRequestBody = body(
 );
 
 const AccessLinkVerifyBody = body({ ...trackingFields, token: text(200) }, trackingAliases);
+const AccessCodeVerifyBody = body(
+  { ...trackingFields, email: z.unknown().optional(), code: text(20) },
+  { ...trackingAliases, ownerEmail: "email" }
+);
 
 const AccessBeaconBody = body(
   { ...trackingFields, step: text(40), email: optionalEmail(), timeOnPageMs: number() },
@@ -97,6 +102,19 @@ const funnelKeyFromRequest = (request, body) =>
 const landingPathFromRequest = (body, fallback = "/") => cleanText(body?.landingPath || fallback, 500) || fallback;
 
 const ACCESS_LINK_TTL_SECONDS = 60 * 15;
+const ACCESS_CODE_MAX_ATTEMPTS = 3;
+const ACCESS_CODE_PATTERN = /^\d{6}$/;
+
+function randomAccessCode() {
+  const values = new Uint32Array(1);
+  const limit = Math.floor(0x1_0000_0000 / 1_000_000) * 1_000_000;
+  do crypto.getRandomValues(values);
+  while (values[0] >= limit);
+  return String(values[0] % 1_000_000).padStart(6, "0");
+}
+
+const accessCodeHash = (tokenHash, code) => sha256Hex(`access-code:${tokenHash}:${code}`);
+const cleanAccessCode = (value) => String(value || "").replace(/[\s-]/g, "");
 
 const DEFAULT_INVITE_TTL_DAYS = 14;
 
@@ -175,10 +193,11 @@ async function requestAccessLink(request, env) {
 
   const token = randomToken();
   const tokenHash = await sha256Hex(token);
+  const code = randomAccessCode();
   const expiresAt = isoSecondsFromNow(ACCESS_LINK_TTL_SECONDS);
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO access_tokens (token_hash, owner_email, purpose, created_at, expires_at, used_at, ip_hash, user_agent)
-      VALUES (?, ?, 'self_serve_access', ?, ?, NULL, ?, ?)`
+    `INSERT INTO access_tokens (token_hash, owner_email, purpose, created_at, expires_at, used_at, ip_hash, user_agent,
+      code_hash) VALUES (?, ?, 'self_serve_access', ?, ?, NULL, ?, ?, ?)`
   )
     .bind(
       tokenHash,
@@ -186,7 +205,8 @@ async function requestAccessLink(request, env) {
       now,
       expiresAt,
       await requestIpHash(request),
-      cleanText(request.headers.get("user-agent") || "", 500)
+      cleanText(request.headers.get("user-agent") || "", 500),
+      await accessCodeHash(tokenHash, code)
     )
     .run();
 
@@ -194,7 +214,7 @@ async function requestAccessLink(request, env) {
   const returnTo = safeBetaReturnPath(body.returnTo);
   const accessUrl = `${origin}${returnTo}?access=${encodeURIComponent(token)}&email=${encodeURIComponent(ownerEmail)}`;
   try {
-    await sendAccessLinkEmail(env, { ownerEmail, accessUrl, expiresAt, tokenHash });
+    await sendAccessLinkEmail(env, { ownerEmail, accessUrl, code });
   } catch (error) {
     await env.WAITLIST_DB.prepare("DELETE FROM access_tokens WHERE token_hash = ?").bind(tokenHash).run();
     return jsonNoStore({ error: error?.message || "Access email could not be sent." }, 503);
@@ -210,7 +230,12 @@ async function requestAccessLink(request, env) {
     metadata: { expiresAt }
   });
 
-  return jsonNoStore({ ok: true, status: "sent", message: "Check your email. We sent you a sign-in link.", expiresAt });
+  return jsonNoStore({
+    ok: true,
+    status: "sent",
+    message: "Check your email. We sent you a sign-in link and a code.",
+    expiresAt
+  });
 }
 
 async function verifyAccessLink(request, env) {
@@ -249,6 +274,10 @@ async function verifyAccessLink(request, env) {
     );
   }
 
+  return signInWithToken(request, env, body, row);
+}
+
+async function signInWithToken(request, env, body, row) {
   await recordAccessEvent(env, {
     step: "access_link_verified",
     funnelKey: funnelKeyFromRequest(request, body),
@@ -284,6 +313,80 @@ async function verifyAccessLink(request, env) {
   return response;
 }
 
+async function verifyAccessCode(request, env) {
+  const parsed = await parseJsonBody(request, AccessCodeVerifyBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const body = parsed.data;
+  const ownerEmail = normalizeEmail(body.email);
+  const code = cleanAccessCode(body.code);
+  if (!ownerEmail || !ACCESS_CODE_PATTERN.test(code))
+    return jsonNoStore({ error: "Enter the 6-digit code from the email." }, 400);
+
+  const quota = await accessCodeQuotaStatus(request, env, ownerEmail);
+  if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
+
+  const now = new Date().toISOString();
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT token_hash, owner_email, expires_at, code_hash, code_attempts FROM access_tokens
+      WHERE owner_email = ? AND purpose = 'self_serve_access' AND used_at IS NULL AND expires_at > ?
+        AND code_hash IS NOT NULL
+      ORDER BY created_at DESC LIMIT 1`
+  )
+    .bind(ownerEmail, now)
+    .first();
+  const expired = "This code expired or was already used. Send yourself a new one.";
+  if (!row?.token_hash) return jsonNoStore({ error: expired }, 401);
+
+  if (!constantTimeEqual(await accessCodeHash(row.token_hash, code), row.code_hash)) {
+    const attempts = Number(row.code_attempts || 0) + 1;
+    await env.WAITLIST_DB.prepare(
+      `UPDATE access_tokens SET code_attempts = ?, used_at = CASE WHEN ? >= ? THEN ? ELSE used_at END
+        WHERE token_hash = ? AND used_at IS NULL`
+    )
+      .bind(attempts, attempts, ACCESS_CODE_MAX_ATTEMPTS, now, row.token_hash)
+      .run();
+    const left = ACCESS_CODE_MAX_ATTEMPTS - attempts;
+    return jsonNoStore(
+      {
+        error:
+          left > 0
+            ? `That code isn't right. ${left === 1 ? "1 try" : `${left} tries`} left.`
+            : "That code isn't right, and this one is now used up. Send yourself a new one."
+      },
+      401
+    );
+  }
+
+  const update = await env.WAITLIST_DB.prepare(
+    `UPDATE access_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`
+  )
+    .bind(now, row.token_hash, now)
+    .run();
+  if (Number(update?.meta?.changes || 0) !== 1) return jsonNoStore({ error: expired }, 401);
+  return signInWithToken(request, env, body, row);
+}
+
+async function accessCodeQuotaStatus(request, env, ownerEmail) {
+  const hour = hourWindow(new Date());
+  const day = dayWindow(new Date());
+  return checkQuotaSet(env, [
+    {
+      bucket: `access-code:ip:${hour.key}:${await requestIpHash(request)}`,
+      limit: 20,
+      windowStart: hour.key,
+      resetAt: hour.resetAt,
+      error: "Too many sign-in codes tried from this network. Try again in an hour."
+    },
+    {
+      bucket: `access-code:email:${day.key}:${await sha256Hex(ownerEmail)}`,
+      limit: 10,
+      windowStart: day.key,
+      resetAt: day.resetAt,
+      error: "Too many sign-in codes tried for this email today. Use the link in the email instead."
+    }
+  ]);
+}
+
 function safeBetaReturnPath(value) {
   const path = String(value || "").trim();
   if (path.length > 200) return "/beta";
@@ -291,7 +394,7 @@ function safeBetaReturnPath(value) {
   return path;
 }
 
-async function sendAccessLinkEmail(env, { ownerEmail, accessUrl }) {
+async function sendAccessLinkEmail(env, { ownerEmail, accessUrl, code }) {
   const subject = "Your sign-in link for SEO Fix Kit";
   const expiresMinutes = Math.max(1, Math.round(ACCESS_LINK_TTL_SECONDS / 60));
   const text = [
@@ -299,7 +402,9 @@ async function sendAccessLinkEmail(env, { ownerEmail, accessUrl }) {
     "",
     accessUrl,
     "",
-    `The link works once and expires in ${expiresMinutes} minutes. If it expires, request a new one on the sign-in page.`,
+    `Or enter this code on the sign-in page: ${code}`,
+    "",
+    `The link and code work once and expire in ${expiresMinutes} minutes. If it expires, request a new one on the sign-in page.`,
     "If you didn't ask for this, ignore this email. No one can sign in without the link."
   ].join("\n");
   const html = [
@@ -309,7 +414,11 @@ async function sendAccessLinkEmail(env, { ownerEmail, accessUrl }) {
       { html: true }
     ),
     emailButton(accessUrl, "Sign in"),
-    emailFootnote("If you didn’t ask for this, ignore this email. No one can sign in without the link.")
+    emailText(
+      `Signing in on another device, or in the installed app? Enter this code on the sign-in page instead: <strong style="font-weight:600;letter-spacing:0.12em">${code}</strong>`,
+      { html: true }
+    ),
+    emailFootnote("If you didn’t ask for this, ignore this email. No one can sign in without the link or code.")
   ].join("");
 
   return sendWorkerEmail(env, {
@@ -317,7 +426,7 @@ async function sendAccessLinkEmail(env, { ownerEmail, accessUrl }) {
     subject,
     text,
     html,
-    preheader: `This link works once and expires in ${expiresMinutes} minutes.`,
+    preheader: `Your code is ${code}. It works once and expires in ${expiresMinutes} minutes.`,
     tag: "access-link"
   });
 }
@@ -928,6 +1037,7 @@ export {
   randomInviteCode,
   readSmallText,
   recordAccessBeacon,
+  verifyAccessCode,
   recordWaitlistLead,
   requestAccessLink,
   safeBetaReturnPath,

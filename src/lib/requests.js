@@ -60,6 +60,15 @@ export async function verifyAccessToken(token, funnelKey) {
   });
 }
 
+export async function verifyAccessCode(email, code, funnelKey) {
+  return apiFetch("/api/access/verify-code", {
+    method: "POST",
+    headers: funnelKey ? { "x-seofixkit-funnel-key": funnelKey } : {},
+    body: { email, code, ...(funnelKey ? { funnelKey } : {}) },
+    fallbackError: "That code didn’t work. Check it, or send yourself a new one."
+  });
+}
+
 export const fetchAccountSummary = async () =>
   apiFetch("/api/account/summary", { fallbackError: "Your dashboard didn’t load. Try again." });
 

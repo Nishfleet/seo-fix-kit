@@ -3688,6 +3688,11 @@
   padding: 0 14px;
 }
 
+.signin-code-form input {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3em;
+}
+
 .signin-form input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(152, 240, 204, 0.18);
