@@ -16,7 +16,8 @@ const OWNER_ONLY = [
   /^\/api\/developer(\/|$)/,
   /^\/api\/beta\/[a-z-]*checkout$/,
   /^\/api\/beta\/fix-request$/,
-  /^\/api\/shopify\/billing(\/|$)/
+  /^\/api\/shopify\/billing(\/|$)/,
+  /^\/oauth\/authorize(\/|$)/
 ];
 
 const ADMIN_WRITES = [

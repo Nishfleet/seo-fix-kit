@@ -323,6 +323,9 @@ function signInHandoff(request, params, url) {
   return new Response(null, { status: 303, headers });
 }
 
+const TEAMMATE_MESSAGE =
+  "Only the workspace owner can connect apps to this workspace. Ask the owner to connect it, or switch to your own workspace and try again.";
+
 export async function authorizePage(request, env) {
   const url = new URL(request.url);
   const params = authorizeParams(url.searchParams);
@@ -330,6 +333,7 @@ export async function authorizePage(request, env) {
   if (checked.page) return checked.page;
   if (checked.redirect) return checked.redirect;
   const access = await betaAccessStatus(request, env);
+  if (access.code === "TEAM_ROLE") return errorPage(TEAMMATE_MESSAGE, 403);
   if (!access.ok) return signInHandoff(request, params, url);
   const paid = await hasAnyPaidPlan(env, access.ownerEmail, access);
   const target = new URL(checked.redirectUri);
@@ -381,6 +385,7 @@ export async function approveAuthorize(request, env) {
   if (checked.page) return checked.page;
   if (checked.redirect) return checked.redirect;
   const access = await betaAccessStatus(request, env);
+  if (access.code === "TEAM_ROLE") return errorPage(TEAMMATE_MESSAGE, 403);
   if (!access.ok) return signInHandoff(request, params, url);
   const code = randomHex(32);
   await env.WAITLIST_DB.prepare(
