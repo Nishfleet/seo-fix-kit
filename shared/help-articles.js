@@ -39,7 +39,7 @@ export const HELP_ARTICLES = [
     keywords: ["start", "begin", "new", "scan", "crawl", "check"],
     steps: [
       "To check a single page with no account, open [Check one page](/check) and paste its address.",
-      "To audit a site, [sign in](/beta) with the email link. Nothing to install, no password.",
+      "To audit a site, [sign in](/beta) with the link or the 6-digit code from the email. Nothing to install, no password. See [Sign in and keep your account safe](/docs/sign-in).",
       `Enter the site's address and start the audit. A ${TIER.quick.label} of up to ${TIER.quick.pages} pages starts straight away, even before you prove you own the site.`,
       "Small sites finish in about a minute. You get an email when the report is ready."
     ],
@@ -51,6 +51,47 @@ export const HELP_ARTICLES = [
       "The free audit shows the site's score and how many problems it found, by area and severity. A Fix Pack, Pro or Agency Workspace unlocks every problem with its evidence and fix. See [Plans and what they unlock](/docs/plans)."
     ],
     related: ["verify-site", "read-report", "plans"]
+  },
+  {
+    slug: "sign-in",
+    category: "start",
+    title: "Sign in and keep your account safe",
+    summary:
+      "Sign in with the email link, the 6-digit code or a passkey, sign out other devices and change your sign-in email.",
+    keywords: [
+      "sign in",
+      "log in",
+      "login",
+      "code",
+      "magic link",
+      "passkey",
+      "face id",
+      "touch id",
+      "sign out",
+      "sessions",
+      "change email",
+      "password"
+    ],
+    steps: [
+      "Open [sign in](/beta), type your email and click **Email me a sign-in link**. New emails get a free account.",
+      "Open the email and click the link, or type its 6-digit code on the sign-in page.",
+      "That's it. There's no password to remember."
+    ],
+    body: [
+      { heading: "Use the code on another device" },
+      "The code helps when the email is on your phone but you're signing in on a laptop, or in the installed app. On the sign-in page, type your email and click **I have a code**. The code box opens straight away, without sending another email. After signing up on the homepage, click **Enter the code instead**.",
+      "Any code from the last 15 minutes works, even if you asked for another email since. Each code works once, and signing in cancels every other code and link we sent you. After 3 wrong tries a code stops working; ask for a new one.",
+      "Nothing arrived? Check spam, then click **Resend link** on the sign-in page.",
+      { heading: "Passkeys" },
+      "A passkey signs you in with Face ID, Touch ID, Windows Hello or your phone, with no email. Add one under **Billing**, **Sign-in and security**, **Passkeys**, then choose **Sign in with a passkey** next time. Add one on each device you use. The email link keeps working too.",
+      { heading: "Sign out other devices" },
+      `**Billing**, **Sign-in and security**, **Where you're signed in** lists every browser and app that's signed in. Sign out one, sign out all the others, or **Sign out everywhere**. A sign-in lasts 7 days unless you sign out.`,
+      { heading: "Change your sign-in email" },
+      "Under **Billing**, **Sign-in email**, enter the new address. We email a confirmation link to it, and nothing changes until you open it. Your reports, sites, plan, teammates and connections move with you.",
+      { heading: "Work accounts and locked networks" },
+      "Agency teams can sign in with Google Workspace or Microsoft, and require it for their domain. See [Sign in with Google Workspace or Microsoft](/docs/company-sso). To allow sign-ins only from your office or VPN, see [Only allow sign-ins and API keys from approved networks](/docs/ip-allowlist)."
+    ],
+    related: ["first-audit", "company-sso", "ip-allowlist", "delete-account"]
   },
   {
     slug: "verify-site",
