@@ -73,7 +73,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `gsc_query` | Raw Search Analytics rows, any dimensions, up to 5,000 rows a call |
 | `gsc_inspect_url` | URL Inspection for up to 25 URLs |
 | `gsc_list_sitemaps` | Sitemaps with submitted and indexed counts |
-| `gsc_submit_sitemap` | Submit a sitemap to Google (needs the optional sitemap permission on the Google connection) |
+| `gsc_submit_sitemap` | Submit a sitemap to Google. Answers 409 `GOOGLE_SITEMAP_SCOPE` until the owner sets `GOOGLE_SITEMAP_SCOPE_READY=true` ([google-connect.md](google-connect.md#optional-sitemap-submits)), then needs the customer's optional sitemap permission |
 | `bing_list_sites` | Verified sites in your connected Bing Webmaster Tools |
 | `bing_queries` / `bing_pages` | Bing queries or pages with clicks, impressions, CTR and position for 7d, 28d, 90d or 6m |
 | `bing_traffic` | Daily Bing clicks and impressions |

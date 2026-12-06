@@ -11,7 +11,7 @@ import {
   ghlTokenRecord,
   ghlUninstallTarget
 } from "../../shared/gohighlevel.js";
-import { hasAgencyExtras } from "./paid-features.js";
+import { hasAgencyWorkspace } from "./paid-features.js";
 import { hasFullReportAccess } from "./plan-access.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
 import { parseJson } from "./text.js";
@@ -201,7 +201,7 @@ export async function ghlConnection(env, ownerEmail, locationId) {
 }
 
 export async function pushGhlLead(env, ownerEmail, lead, problems = [], origin = "", fetcher = vendorFetch) {
-  if (!ghlConfigured(env) || !(await hasAgencyExtras(env, ownerEmail))) return null;
+  if (!ghlConfigured(env) || !(await hasAgencyWorkspace(env, ownerEmail))) return null;
   const row = await env.WAITLIST_DB.prepare(
     `SELECT * FROM ghl_connections WHERE owner_email = ? AND widget_leads = 1 AND status = 'active' LIMIT 1`
   )
@@ -293,7 +293,7 @@ export async function pushGhlSummary(env, row, summary, fetcher = vendorFetch) {
 }
 
 export async function pushGhlSummaryForHost(env, ownerEmail, host, origin, fetcher = vendorFetch) {
-  if (!ghlConfigured(env) || !host || !(await hasAgencyExtras(env, ownerEmail))) return 0;
+  if (!ghlConfigured(env) || !host || !(await hasAgencyWorkspace(env, ownerEmail))) return 0;
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM ghl_connections WHERE owner_email = ? AND target_host = ? AND status = 'active' LIMIT 10`
   )

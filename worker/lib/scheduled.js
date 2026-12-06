@@ -33,6 +33,7 @@ import { runOutreachMail } from "./outreach-mail.js";
 import { runMetaTemplates } from "./meta-templates.js";
 import { recordedApply } from "../routes/cms-fixes.js";
 import { reportFixesUnlocked } from "../routes/fix-kit.js";
+import { sweepStuckProspects } from "../routes/agency.js";
 
 function scheduledTasks(env) {
   const tasks = [
@@ -44,6 +45,7 @@ function scheduledTasks(env) {
         await resumeStaleQueuedAuditJobs(scheduledEnv, { appOrigin: "https://seofixkit.com" });
       }
     ],
+    ["sweepStuckProspects", (scheduledEnv) => sweepStuckProspects(scheduledEnv)],
     ["recheckPendingSiteClaims", recheckPendingSiteClaims],
     ["runDueAuditSchedules", runDueAuditSchedules],
     ["rerunFixPackAudits", rerunFixPackAudits],

@@ -19,7 +19,6 @@ import {
   proposalHtml,
   proposalItems,
   prospectNeed,
-  prospectsCsv,
   rankProspects,
   summaryFacts,
   summaryPrompt
@@ -36,7 +35,7 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { scheduleRepairActionWebhook, updateRepairActionRecord } from "../lib/repair-agent-actions.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
-import { hasAgencyExtras, paidFeatureLockedResponse } from "../lib/paid-features.js";
+import { agencyWorkspaceLockedResponse, hasAgencyWorkspace } from "../lib/paid-features.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { ownerReportRow, reportJsonForRow, saveAuditReportWithContext } from "../lib/report-data.js";
 import {
@@ -68,6 +67,8 @@ const SESSION_DAYS = 30;
 const SUMMARIES_PER_DAY = 40;
 const PROSPECTS_PER_DAY = 300;
 const PROSPECT_STALE_MINUTES = 10;
+const PROSPECT_GIVE_UP_MINUTES = 60;
+const PROSPECT_TIMEOUT_ERROR = "This check timed out. Add the site again to retry it.";
 const SUMMARY_TIMEOUT_MS = 90_000;
 
 const ClientBody = body({
@@ -99,7 +100,7 @@ const summaryLanguages = () => ({ en: "English", ...REPORT_LANGUAGES });
 export async function agencyAccess(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
-  if (!(await hasAgencyExtras(env, access.ownerEmail, access))) return { response: paidFeatureLockedResponse() };
+  if (!(await hasAgencyWorkspace(env, access.ownerEmail, access))) return { response: agencyWorkspaceLockedResponse() };
   return { access, owner: access.ownerEmail };
 }
 
@@ -153,7 +154,7 @@ export async function listAgencyClients(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const owner = access.ownerEmail;
-  if (!(await hasAgencyExtras(env, owner, access))) {
+  if (!(await hasAgencyWorkspace(env, owner, access))) {
     return jsonNoStore({ ok: true, unlocked: false, clients: [], templates: AUDIT_TEMPLATES, areas: WIDGET_AREAS });
   }
   const [reports, saved, users, prospects, accessRows, intakeLinks, intake, implementation, workspace] =
@@ -547,19 +548,6 @@ export async function listProspects(request, env) {
   return jsonNoStore({ ok: true, ...(await latestBatch(env, gate.owner)) });
 }
 
-export async function downloadProspectsCsv(request, env) {
-  const gate = await agencyAccess(request, env);
-  if (gate.response) return gate.response;
-  const { prospects } = await latestBatch(env, gate.owner);
-  return new Response(prospectsCsv(prospects), {
-    headers: secureHeaders({
-      "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="prospects.csv"`,
-      "cache-control": "no-store"
-    })
-  });
-}
-
 export function startProspectsHandler({ process = processProspect } = {}) {
   return async (request, env, _params, origin, ctx) => {
     const gate = await agencyAccess(request, env);
@@ -570,9 +558,10 @@ export function startProspectsHandler({ process = processProspect } = {}) {
     if (!urls.length) return json({ error: "Paste or upload a list of websites, one per line." }, 400);
     const since = new Date(Date.now() - 86_400_000).toISOString();
     const used = await env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS n FROM agency_prospects WHERE owner_email = ? AND created_at > ?`
+      `SELECT COUNT(*) AS n FROM agency_prospects WHERE owner_email = ? AND created_at > ? AND NOT (status = 'failed'
+        AND error = ?)`
     )
-      .bind(gate.owner, since)
+      .bind(gate.owner, since, PROSPECT_TIMEOUT_ERROR)
       .first();
     const room = PROSPECTS_PER_DAY - Number(used?.n || 0);
     if (room <= 0)
@@ -613,6 +602,41 @@ export function startProspectsHandler({ process = processProspect } = {}) {
 
 export const startProspects = startProspectsHandler();
 
+export async function sweepStuckProspects(env, { now = Date.now(), appOrigin = "https://seofixkit.com" } = {}) {
+  const at = new Date(now).toISOString();
+  const giveUp = new Date(now - PROSPECT_GIVE_UP_MINUTES * 60_000).toISOString();
+  const stale = new Date(now - PROSPECT_STALE_MINUTES * 60_000).toISOString();
+  const failed = await env.WAITLIST_DB.prepare(
+    `UPDATE agency_prospects SET status = 'failed', error = ?, updated_at = ? WHERE status IN ('queued', 'running') AND
+      created_at < ?`
+  )
+    .bind(PROSPECT_TIMEOUT_ERROR, at, giveUp)
+    .run();
+  let requeued = 0;
+  if (env.AUDIT_QUEUE?.sendBatch) {
+    const { results = [] } = await env.WAITLIST_DB.prepare(
+      `SELECT id FROM agency_prospects WHERE status IN ('queued', 'running') AND updated_at < ? ORDER BY updated_at
+        LIMIT 50`
+    )
+      .bind(stale)
+      .all();
+    const ids = results.map((row) => row.id);
+    if (ids.length) {
+      await env.WAITLIST_DB.batch(
+        ids.map((id) =>
+          env.WAITLIST_DB.prepare(`UPDATE agency_prospects SET status = 'queued', updated_at = ? WHERE id = ?`).bind(
+            at,
+            id
+          )
+        )
+      );
+      await env.AUDIT_QUEUE.sendBatch(ids.map((id) => ({ body: { kind: "prospect", id, appOrigin } })));
+      requeued = ids.length;
+    }
+  }
+  return { failed: Number(failed?.meta?.changes || 0), requeued };
+}
+
 export async function processProspect(
   env,
   id,
@@ -632,7 +656,7 @@ export async function processProspect(
       .bind(cleanText(error, 200), nowIso(), id)
       .run();
   if (!row) return;
-  if (!(await hasAgencyExtras(env, row.owner_email))) return fail("Agency Workspace is no longer active.");
+  if (!(await hasAgencyWorkspace(env, row.owner_email))) return fail("Agency Workspace is no longer active.");
   if (await isPrivate(new URL(row.url).hostname)) return fail("This site points at a private address.");
   let report;
   try {
@@ -810,7 +834,7 @@ export async function showProposal(request, env, params, origin, ctx) {
     .bind(id)
     .first();
   const hostCheck = await clientReportHostAccess(env, request, row ? { owner_email: row.owner_email } : null);
-  if (!row || !hostCheck.ok || !(await hasAgencyExtras(env, row.owner_email))) return gone();
+  if (!row || !hostCheck.ok || !(await hasAgencyWorkspace(env, row.owner_email))) return gone();
   const branding = await reportBrandingForOwner(env, row.owner_email);
   const now = nowIso();
   await env.WAITLIST_DB.prepare(
@@ -872,7 +896,7 @@ export async function latestClientSummary(env, reportId, language = "") {
 export async function getClientSummary(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  const unlocked = await hasAgencyExtras(env, access.ownerEmail, access);
+  const unlocked = await hasAgencyWorkspace(env, access.ownerEmail, access);
   const language = new URL(request.url).searchParams.get("language") || "en";
   const row = await ownerReportRow(env, String(params.id || ""), access);
   if (!row) return json({ error: "Report not found." }, 404);
@@ -1053,7 +1077,7 @@ async function portalLoginQuota(request, env, userEmail) {
 
 export async function clientPortal(request, env, _params, origin, ctx) {
   const context = await portalContext(request, env);
-  if (!context || !(await hasAgencyExtras(env, context.owner))) {
+  if (!context || !(await hasAgencyWorkspace(env, context.owner))) {
     return htmlResponse(
       portalMessageHtml({ origin, title: "Portal not found", message: "Ask your agency for your portal link." }),
       404

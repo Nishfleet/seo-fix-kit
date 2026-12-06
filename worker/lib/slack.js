@@ -279,7 +279,7 @@ function largeCrawl(eventType, data, origin) {
   const crawl = data.large_crawl || {};
   const site = host(crawl.url || crawl.target_url);
   const header =
-    eventType === "large_crawl.ready_to_merge" ? `Large crawl ready for ${site}` : `Large crawl started for ${site}`;
+    eventType === "large_crawl.ready_to_merge" ? `Large crawl finished for ${site}` : `Large crawl started for ${site}`;
   return { text: header, header, body: "", action: { url: `${origin}/beta`, label: "Open SEO Fix Kit" } };
 }
 

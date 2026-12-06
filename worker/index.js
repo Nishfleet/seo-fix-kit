@@ -152,6 +152,7 @@ import {
   apiClaimLargeRenderedCrawlBatch,
   apiCreateLargeRenderedCrawl,
   apiGetLargeRenderedCrawl,
+  apiLargeCrawlIssueCsv,
   apiListLargeRenderedCrawls,
   apiMarkLargeRenderedCrawlReadyToMerge,
   apiProcessLargeRenderedCrawlBatch,
@@ -733,6 +734,7 @@ app.patch("/v1/audits/:id/repair-actions/:actionId", route(developerApi.apiUpdat
 app.get("/v1/large-crawls", route(apiListLargeRenderedCrawls));
 app.post("/v1/large-crawls", route(apiCreateLargeRenderedCrawl));
 app.get("/v1/large-crawls/:id", route(apiGetLargeRenderedCrawl));
+app.get("/v1/large-crawls/:id/issues/:file", route(apiLargeCrawlIssueCsv));
 app.post("/v1/large-crawls/:id/retry", route(apiRetryLargeRenderedCrawl));
 app.post("/v1/large-crawls/:id/batches/claim", route(apiClaimLargeRenderedCrawlBatch));
 app.post("/v1/large-crawls/:id/batches/process", route(apiProcessLargeRenderedCrawlBatch));
@@ -893,7 +895,6 @@ app.post("/api/agency/clients/:host/portal-users", badgeRoute(agency.addPortalUs
 app.delete("/api/agency/portal-users/:id", badgeRoute(agency.removePortalUser));
 app.get("/api/agency/prospects", badgeRoute(agency.listProspects));
 app.post("/api/agency/prospects", badgeRoute(agency.startProspects));
-app.get("/api/agency/prospects.csv", badgeRoute(agency.downloadProspectsCsv));
 app.get("/api/agency/proposals", badgeRoute(agency.listProposals));
 app.delete("/api/agency/proposals/:id", badgeRoute(agency.revokeProposal));
 app.get("/api/agency/widget", badgeRoute(agency.getWidgetSettings));
