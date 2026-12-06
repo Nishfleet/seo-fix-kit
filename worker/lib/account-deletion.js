@@ -54,6 +54,8 @@ const OWNER_TABLES = [
   "saved_views",
   "local_snapshots",
   "gbp_posts",
+  "review_watch",
+  "review_auto_replies",
   "retention_actions"
 ];
 const R2_DELETE_CHUNK = 1000;

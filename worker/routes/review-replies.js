@@ -5,6 +5,8 @@ import { jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { ReviewDraftError, draftReviewReplies } from "../lib/review-replies.js";
 import { hasAnyPaidPlan } from "../lib/paid-features.js";
+import { ensureReviewWatch, listAutoReplies, saveReviewWatch, undoAutoReply } from "../lib/review-watch.js";
+import { paidPlanKey } from "../lib/spend-budget.js";
 import { parseJson, safeHostname } from "../lib/text.js";
 
 async function loadReport(request, env) {
@@ -65,4 +67,57 @@ export async function postReportReviewReply(request, env) {
     error: String(error?.message || "Google didn't take the reply.")
   }));
   return result.ok ? jsonNoStore({ ok: true }) : jsonNoStore({ error: result.error }, 400);
+}
+
+const WATCH_PLANS = new Set(["agency_workspace", "proof_monitoring", "founder"]);
+
+async function loadWatchSite(request, env) {
+  const loaded = await loadReport(request, env);
+  if (loaded.response) return loaded;
+  const plan = await paidPlanKey(env, loaded.ownerEmail, loaded.access.accessMode, null);
+  return { ...loaded, plan, site: loaded.host.replace(/^www\./, ""), allowed: WATCH_PLANS.has(plan) };
+}
+
+const watchView = (watch, plan) => ({
+  mode: watch?.mode || "off",
+  checkedAt: watch?.checked_at || "",
+  every: plan === "agency_workspace" ? "hour" : "day"
+});
+
+export async function getReportReviewWatch(request, env) {
+  const loaded = await loadWatchSite(request, env);
+  if (loaded.response) return loaded.response;
+  if (!loaded.allowed) return jsonNoStore({ ok: true, locked: true, watch: watchView(null, ""), replies: [] });
+  const watch = await ensureReviewWatch(env, loaded.ownerEmail, loaded.site);
+  const replies = await listAutoReplies(env, loaded.ownerEmail, loaded.site);
+  return jsonNoStore({ ok: true, watch: watchView(watch, loaded.plan), replies });
+}
+
+export async function putReportReviewWatch(request, env) {
+  const loaded = await loadWatchSite(request, env);
+  if (loaded.response) return loaded.response;
+  if (!loaded.allowed) {
+    return jsonNoStore(
+      { error: "Review alerts come with the Pro and Agency Workspace plans.", code: "PAID_FEATURE_LOCKED" },
+      402
+    );
+  }
+  const body = await request.json().catch(() => ({}));
+  const result = await saveReviewWatch(env, loaded.ownerEmail, loaded.site, String(body?.mode || ""));
+  if (result.error) return jsonNoStore({ error: result.error }, 400);
+  return jsonNoStore({ ok: true, watch: watchView(result.watch, loaded.plan) });
+}
+
+export async function undoReportAutoReply(request, env) {
+  const loaded = await loadWatchSite(request, env);
+  if (loaded.response) return loaded.response;
+  if (!loaded.allowed) {
+    return jsonNoStore(
+      { error: "Review alerts come with the Pro and Agency Workspace plans.", code: "PAID_FEATURE_LOCKED" },
+      402
+    );
+  }
+  const reviewId = decodeURIComponent(new URL(request.url).pathname.split("/")[6] || "");
+  const result = await undoAutoReply(env, loaded.ownerEmail, loaded.site, reviewId);
+  return result.ok ? jsonNoStore({ ok: true }) : jsonNoStore({ error: result.error }, result.status || 400);
 }

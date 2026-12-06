@@ -1,0 +1,104 @@
+import { useEffect, useState } from "react";
+import { fetchReviewWatch, saveReviewWatch, undoAutoReply } from "../../lib/requests.js";
+import { REVIEW_WATCH_MODES } from "../../../shared/review-watch.js";
+import StatusMessage from "../../StatusMessage.jsx";
+
+export default function ReviewWatch({ reportId }) {
+  const [state, setState] = useState({ status: "loading", watch: null, replies: [], error: "" });
+  const [busy, setBusy] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    fetchReviewWatch(reportId).then(
+      (payload) =>
+        live &&
+        setState({
+          status: payload.locked ? "hidden" : "ready",
+          watch: payload.watch,
+          replies: payload.replies || [],
+          error: ""
+        }),
+      () => live && setState({ status: "hidden", watch: null, replies: [], error: "" })
+    );
+    return () => {
+      live = false;
+    };
+  }, [reportId]);
+
+  async function change(mode) {
+    setBusy("mode");
+    try {
+      const payload = await saveReviewWatch(reportId, mode);
+      setState((current) => ({ ...current, watch: payload.watch, error: "" }));
+    } catch (error) {
+      setState((current) => ({ ...current, error: error.message }));
+    }
+    setBusy("");
+  }
+
+  async function undo(reviewId) {
+    setBusy(reviewId);
+    try {
+      await undoAutoReply(reportId, reviewId);
+      setState((current) => ({
+        ...current,
+        error: "",
+        replies: current.replies.map((row) => (row.reviewId === reviewId ? { ...row, status: "removed" } : row))
+      }));
+    } catch (error) {
+      setState((current) => ({ ...current, error: error.message }));
+    }
+    setBusy("");
+  }
+
+  if (state.status !== "ready") return null;
+  const mode = state.watch?.mode || "off";
+  return (
+    <div className="content-score-form">
+      <label>
+        New review alerts
+        <select disabled={busy === "mode"} onChange={(event) => change(event.target.value)} value={mode}>
+          {Object.entries(REVIEW_WATCH_MODES).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="quiet-note">
+        {mode === "off"
+          ? "We won't check this profile for new reviews."
+          : `We check once an ${state.watch.every === "hour" ? "hour" : "day"} and email you, and any push or chat alerts you set up, when a 1 or 2 star review comes in.`}
+        {mode === "auto_positive" &&
+          " We also reply to new 4 and 5 star reviews for you, up to 20 a day. Every reply is listed here and you can remove it."}
+      </p>
+      {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {state.replies.length > 0 && (
+        <div className="keyword-rank-grid">
+          {state.replies.map((row) => (
+            <article key={row.reviewId} className="keyword-rank-row">
+              <div>
+                <span>
+                  {row.stars} stars · {row.reviewer || "A customer"} · {row.postedAt.slice(0, 10)}
+                </span>
+                <small>{row.reply}</small>
+              </div>
+              {row.status === "removed" ? (
+                <small>Removed</small>
+              ) : (
+                <button
+                  className="app-button-secondary"
+                  disabled={busy === row.reviewId}
+                  onClick={() => undo(row.reviewId)}
+                  type="button"
+                >
+                  {busy === row.reviewId ? "Removing…" : "Remove reply"}
+                </button>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

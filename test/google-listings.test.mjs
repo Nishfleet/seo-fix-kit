@@ -649,3 +649,76 @@ test("Business Profile posts: validation, scheduling, cancelling and the publish
     ]
   );
 });
+
+test("Review watch: new low-star alerts, auto-reply budget, chat text and the cron gate", async () => {
+  const { autoReplyBudget, lowStarAlertText, sortNewReviews, watchInterval } =
+    await import("../shared/review-watch.js");
+  const { buildLowStarEmail, ensureReviewWatch, listAutoReplies, runReviewWatch, saveReviewWatch, undoAutoReply } =
+    await import("../worker/lib/review-watch.js");
+  const { alertParts } = await import("../worker/lib/slack.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const reviews = [
+    { id: "r-1", starRating: "ONE", reviewer: "Sam", comment: "Cold coffee" },
+    { id: "r-2", starRating: "FIVE", reviewer: "Ana", comment: "Lovely" },
+    { id: "r-3", starRating: "THREE", reviewer: "Lee", comment: "Fine" },
+    { id: "r-4", starRating: "TWO", reviewer: "", comment: "" }
+  ];
+  assert.deepEqual(sortNewReviews(reviews, [], { first: true }).low, []);
+  const sorted = sortNewReviews(reviews, ["r-1"]);
+  assert.deepEqual(
+    sorted.low.map((review) => review.id),
+    ["r-4"]
+  );
+  assert.deepEqual(
+    sorted.positive.map((review) => review.id),
+    ["r-2"]
+  );
+  assert.deepEqual(sorted.ids, ["r-1", "r-2", "r-3", "r-4"]);
+  assert.equal(watchInterval("agency_workspace"), 3_600_000);
+  assert.equal(watchInterval("proof_monitoring"), 86_400_000);
+  assert.equal(autoReplyBudget({ auto_day: "2026-12-06", auto_count: 18 }, "2026-12-06"), 2);
+  assert.equal(autoReplyBudget({ auto_day: "2026-12-05", auto_count: 18 }, "2026-12-06"), 20);
+  const text = lowStarAlertText("bean.example", [reviews[0], reviews[3]]);
+  assert.equal(text.subject, "2 new low-star Google reviews for bean.example");
+  assert.equal(text.lines[1], "2★ A customer: No text, rating only.");
+  const email = buildLowStarEmail("bean.example", [reviews[0]], {
+    appOrigin: "https://seofixkit.com",
+    unsubscribeUrl: "https://seofixkit.com/email/unsubscribe/t"
+  });
+  assert.equal(email.subject, "A new low-star Google review for bean.example");
+  assert.match(email.html, /Cold coffee/);
+  const chat = alertParts("review.low_star", {
+    site: { host: "bean.example" },
+    reviews: [{ stars: 1, reviewer: "Sam", comment: "Cold coffee" }]
+  });
+  assert.equal(chat.header, "A new low-star Google review for bean.example");
+  assert.match(chat.body, /1★ Sam: Cold coffee/);
+
+  const env = { WAITLIST_DB: createTestD1() };
+  const owner = "owner@example.com";
+  const watch = await ensureReviewWatch(env, owner, "www.bean.example");
+  assert.equal(watch.mode, "alerts");
+  assert.equal(watch.site, "bean.example");
+  assert.match((await saveReviewWatch(env, owner, "bean.example", "loud")).error, /listed options/);
+  assert.equal((await saveReviewWatch(env, owner, "bean.example", "auto_positive")).watch.mode, "auto_positive");
+  const now = Date.parse("2026-12-06T12:00:00Z");
+  assert.deepEqual(await runReviewWatch(env, { now }), { checked: 0 });
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO offer_entitlements (id, owner_email, offer_key, status, created_at, updated_at) VALUES
+      ('e1', ?, 'proof_monitoring', 'active', ?, ?)`
+  )
+    .bind(owner, "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z")
+    .run();
+  assert.deepEqual(await runReviewWatch(env, { now }), { checked: 1 });
+  assert.deepEqual(await runReviewWatch(env, { now: now + 3_600_000 }), { checked: 0 });
+  assert.deepEqual(await runReviewWatch(env, { now: now + 86_400_000 }), { checked: 1 });
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO review_auto_replies (owner_email, site, review_id, stars, reviewer, reply, posted_at) VALUES (?,
+      'bean.example', 'review-2', 5, 'Ana', 'Thank you, Ana!', ?)`
+  )
+    .bind(owner, "2026-12-06T12:00:00Z")
+    .run();
+  assert.equal((await listAutoReplies(env, owner, "bean.example"))[0].reply, "Thank you, Ana!");
+  assert.equal((await undoAutoReply(env, owner, "bean.example", "nope")).status, 404);
+  assert.match((await undoAutoReply(env, owner, "bean.example", "review-2")).error, /Connect Google Business Profile/);
+});
