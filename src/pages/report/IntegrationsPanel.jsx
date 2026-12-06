@@ -18,7 +18,9 @@ const FIELD_LABELS = {
   boardId: "Board ID",
   groupId: "Group ID (optional)",
   databaseId: "Notion database link or ID",
-  titleProperty: "Title column name (optional, Name if blank)"
+  titleProperty: "Title column name (optional, Name if blank)",
+  portalId: "HubSpot account ID",
+  ownerId: "Owner ID (optional)"
 };
 const HELP = {
   github: "Create a fine-grained token with Issues: read and write on that repository.",
@@ -32,7 +34,9 @@ const HELP = {
   monday:
     "Your avatar, Developers, My access tokens. The board ID is the number in the board's URL. Each problem becomes an item with the details as an update.",
   notion:
-    "Create an internal integration at notion.so/profile/integrations, copy its secret, then add it to the database with Connections. Each problem becomes a page."
+    "Create an internal integration at notion.so/profile/integrations, copy its secret, then add it to the database with Connections. Each problem becomes a page.",
+  hubspot:
+    "Settings, Integrations, Private apps: create one with the crm.objects.contacts.write scope and copy its token (starts with pat-). Each problem becomes a HubSpot task due in a week, assigned to the owner ID if you give one."
 };
 
 async function call(path, init) {
@@ -203,7 +207,7 @@ export default function IntegrationsPanel({ reportId }) {
       )}
       {trackers.data?.available && (
         <details open={!connected.length}>
-          <summary>Connect GitHub Issues, Linear, Jira, Asana, ClickUp, Trello, monday.com or Notion</summary>
+          <summary>Connect GitHub Issues, Linear, Jira, Asana, ClickUp, Trello, monday.com, Notion or HubSpot</summary>
           <ConnectTracker
             onSaved={() => queryClient.invalidateQueries({ queryKey: ["trackers"] })}
             providers={trackers.data.providers}

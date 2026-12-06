@@ -19,6 +19,7 @@ import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js
 import { buildCompetitorBenchmark, competitorBenchmarkBriefLines } from "./competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
 import {
+  CRAWL_USER_AGENTS,
   EMPTY_CRAWL_SETTINGS,
   crawlScope,
   crawlSettingsSummary,
@@ -80,6 +81,7 @@ import {
 import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
+import { cloakProbeTargets, cloakView, seoSpamFindings } from "./seo-spam-rules.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
@@ -571,6 +573,7 @@ export function createAuditEngine({
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
       ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
       ...experienceFindings({ pages, probes: siteProbes.signalProbes || {} }),
+      ...seoSpamFindings({ pages, inventoryUrls, probes: siteProbes.signalProbes || {} }),
       ...writingFindings({ pages }),
       ...parityFindings(siteProbes.parity || []),
       ...sitemapFindings({
@@ -1108,6 +1111,7 @@ export function createAuditEngine({
     const conditionalUrl = homeOk ? home.finalUrl || home.url : "";
     const ampTargets = ampProbeTargets(pages);
     const pdfTargets = pdfProbeTargets(pages);
+    const cloakTargets = cloakProbeTargets(pages);
     const checkGreenHost = !allowLocalAudits && !isLocalhost(hostname) && !/^[\d.]+$|:/.test(hostname);
     const docsHosts = docsProbeHosts(pages);
     const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
@@ -1132,7 +1136,8 @@ export function createAuditEngine({
       appLinkResults,
       localeResult,
       pdfResults,
-      greenResult
+      greenResult,
+      cloakResults
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1165,7 +1170,19 @@ export function createAuditEngine({
         ? fetchText(`https://api.thegreenwebfoundation.org/api/v3/greencheck/${encodeURIComponent(hostname)}`, {
             anyType: true
           })
-        : null
+        : null,
+      Promise.all(
+        cloakTargets.map((url) =>
+          Promise.all([
+            fetchText(url, { userAgent: CRAWL_USER_AGENTS.chrome.value }),
+            fetchText(url, { userAgent: CRAWL_USER_AGENTS["googlebot-smartphone"].value }),
+            fetchText(url, {
+              userAgent: CRAWL_USER_AGENTS.chrome.value,
+              headers: { referer: "https://www.google.com/" }
+            })
+          ])
+        )
+      )
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1221,6 +1238,10 @@ export function createAuditEngine({
       }));
     const ownSite = hostname.replace(/^www\./, "");
     const signalProbes = {
+      cloak: cloakTargets.map((url, position) => {
+        const [browser, googlebot, fromGoogle] = cloakResults[position];
+        return { url, browser: cloakView(browser), googlebot: cloakView(googlebot), fromGoogle: cloakView(fromGoogle) };
+      }),
       amp: ampTargets.map((target, position) => ({
         ...target,
         status: ampResults[position].status,
@@ -4986,7 +5007,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-05T16:21:58Z",
-  "/pricing": "2026-12-05T16:21:58Z",
+  "/pricing": "2026-12-06T02:02:22Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
@@ -4995,8 +5016,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/webflow-seo-audit": "2026-12-05T11:23:17Z",
   "/privacy": "2026-12-05T21:02:22Z",
   "/proof": "2026-12-05T16:12:12Z",
-  "/support": "2026-12-05T16:21:58Z",
-  "/terms": "2026-12-05T16:21:58Z",
+  "/support": "2026-12-06T02:02:22Z",
+  "/terms": "2026-12-06T02:02:22Z",
   "/dpa": "2026-12-04T19:47:40Z",
   "/about": "2026-12-04T19:47:40Z",
   "/agencies": "2026-12-05T11:23:17Z",
@@ -5004,19 +5025,19 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-05T16:17:01Z",
-  "/docs/api": "2026-12-05T21:33:58Z",
+  "/docs": "2026-12-06T02:02:22Z",
+  "/docs/api": "2026-12-05T21:34:47Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
-  "/docs/read-report": "2026-12-05T16:36:45Z",
+  "/docs/read-report": "2026-12-06T02:02:22Z",
   "/docs/share-report": "2026-12-05T16:17:01Z",
   "/docs/fix-files": "2026-12-05T16:17:01Z",
   "/docs/github-pull-requests": "2026-12-05T16:17:01Z",
   "/docs/cms-fixes": "2026-12-05T16:17:01Z",
   "/docs/repair-queue": "2026-12-05T16:17:01Z",
   "/docs/google-search-console": "2026-12-05T16:17:01Z",
-  "/docs/search-console-numbers": "2026-12-05T21:21:58Z",
+  "/docs/search-console-numbers": "2026-12-06T02:02:22Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
   "/docs/ads-accounts": "2026-12-05T16:17:01Z",
   "/docs/monitoring-and-alerts": "2026-12-05T16:17:01Z",
@@ -5024,10 +5045,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ai-visibility": "2026-12-05T16:17:01Z",
   "/docs/rank-tracking": "2026-12-05T16:17:01Z",
   "/docs/backlinks": "2026-12-05T16:17:01Z",
-  "/docs/agency-white-label": "2026-12-05T16:17:01Z",
+  "/docs/agency-white-label": "2026-12-05T21:33:54Z",
   "/docs/report-domains": "2026-12-05T16:17:01Z",
   "/docs/audit-widget": "2026-12-05T16:17:01Z",
-  "/docs/teammates": "2026-12-05T16:17:01Z",
+  "/docs/teammates": "2026-12-05T21:33:54Z",
   "/docs/plans": "2026-12-05T16:17:01Z",
   "/docs/billing": "2026-12-05T16:17:01Z",
   "/docs/refunds": "2026-12-05T16:17:01Z",
@@ -5037,8 +5058,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-05T21:33:58Z",
-  "/issues": "2026-12-05T21:33:58Z",
+  "/checks": "2026-12-06T02:02:22Z",
+  "/issues": "2026-12-06T02:02:22Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",

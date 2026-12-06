@@ -924,6 +924,13 @@
     "issue": "security-headers"
   },
   {
+    "title": "Japanese text injected into pages in another language",
+    "severity": "critical",
+    "area": "content",
+    "source": "seo-spam-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Missing H1",
     "severity": "critical",
     "area": "content",
@@ -943,6 +950,13 @@
     "area": "content",
     "source": "audit-engine.js",
     "issue": "missing-title"
+  },
+  {
+    "title": "Pages carry injected pharma, casino or loan spam",
+    "severity": "critical",
+    "area": "content",
+    "source": "seo-spam-rules.js",
+    "issue": ""
   },
   {
     "title": "Placeholder text is live",
@@ -1034,6 +1048,13 @@
     "area": "content",
     "source": "hygiene-rules.js",
     "issue": "noindex"
+  },
+  {
+    "title": "Pages say \"not found\" or \"no results\" but return 200",
+    "severity": "warning",
+    "area": "content",
+    "source": "framework-rules.js",
+    "issue": ""
   },
   {
     "title": "Several pages share the same H1",
@@ -1225,6 +1246,13 @@
     "issue": "missing-canonical"
   },
   {
+    "title": "Canonical points at a preview, staging or http address",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Noindex found",
     "severity": "critical",
     "area": "indexing",
@@ -1260,6 +1288,20 @@
     "issue": "sitemap"
   },
   {
+    "title": "The sitemap lists spam pages",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "seo-spam-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Visitors from Google are redirected to another site",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "seo-spam-rules.js",
+    "issue": ""
+  },
+  {
     "title": "AI answer crawlers are being refused",
     "severity": "warning",
     "area": "indexing",
@@ -1285,6 +1327,13 @@
     "severity": "warning",
     "area": "indexing",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Cart, checkout, account or thank-you pages can be indexed",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "framework-rules.js",
     "issue": ""
   },
   {
@@ -1400,6 +1449,13 @@
     "issue": "near-duplicate-content"
   },
   {
+    "title": "Pages use #/ URLs that Google can't index",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Paginated pages point their canonical at page 1",
     "severity": "warning",
     "area": "indexing",
@@ -1496,6 +1552,13 @@
     "area": "indexing",
     "source": "audit-engine.js",
     "issue": "missing-canonical"
+  },
+  {
+    "title": "Canonical points at a different domain",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "framework-rules.js",
+    "issue": ""
   },
   {
     "title": "Canonical URL redirects",
@@ -1988,6 +2051,13 @@
     "issue": "broken-links"
   },
   {
+    "title": "Hidden links to spam sites, a sign the site was hacked",
+    "severity": "critical",
+    "area": "links",
+    "source": "seo-spam-rules.js",
+    "issue": ""
+  },
+  {
     "title": "No rendered internal links",
     "severity": "critical",
     "area": "links",
@@ -2042,6 +2112,13 @@
     "area": "links",
     "source": "nav-rules.js",
     "issue": "javascript-content"
+  },
+  {
+    "title": "Pages carry outbound links hidden from visitors",
+    "severity": "warning",
+    "area": "links",
+    "source": "seo-spam-rules.js",
+    "issue": ""
   },
   {
     "title": "Summarize-with-AI links carry biasing prompts",
@@ -2714,6 +2791,13 @@
     "area": "speed",
     "source": "speed-rules.js",
     "issue": "site-hygiene"
+  },
+  {
+    "title": "Pages don't preload on hover",
+    "severity": "notice",
+    "area": "speed",
+    "source": "framework-rules.js",
+    "issue": ""
   },
   {
     "title": "Site is served over HTTP/1.1",

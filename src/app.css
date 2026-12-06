@@ -2517,6 +2517,32 @@
   color: var(--ink);
 }
 
+.app-workspace {
+  display: grid;
+  gap: 4px;
+  padding: 0 6px;
+}
+
+.app-workspace-label {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.app-workspace select {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  min-width: 0;
+  padding: 6px 8px;
+  width: 100%;
+}
+
 .app-account-email {
   color: var(--ink-soft);
   font-size: 13px;
@@ -4706,6 +4732,78 @@
   font-size: 13px;
   min-height: 32px;
   padding: 4px 12px;
+}
+
+.keyword-rank-row:has(.outreach-composer) {
+  grid-column: 1 / -1;
+}
+
+.outreach-composer {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+  padding-top: var(--space-16);
+}
+
+.outreach-composer-head {
+  align-items: center;
+  display: flex;
+  gap: var(--space-12);
+  justify-content: space-between;
+}
+
+.outreach-composer-head h4 {
+  font-size: var(--text-16);
+  margin: 0;
+}
+
+.outreach-connect {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.outreach-connect p {
+  color: var(--ink-muted);
+  font-size: var(--text-14);
+  margin: 0;
+}
+
+.outreach-ai {
+  justify-self: start;
+}
+
+.outreach-follow-ups {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: grid;
+  gap: var(--space-12);
+  margin: var(--space-8) 0;
+  padding: var(--space-12) var(--space-16) var(--space-16);
+}
+
+.outreach-follow-ups legend {
+  color: var(--ink-soft);
+  font-size: var(--text-13);
+  padding: 0 var(--space-4);
+}
+
+.outreach-follow-up {
+  align-items: center;
+  display: grid;
+  gap: var(--space-8);
+  grid-template-columns: auto minmax(140px, 180px) 1fr;
+}
+
+.outreach-follow-up label {
+  white-space: nowrap;
+  align-items: center;
+  display: flex;
+  gap: var(--space-8);
+}
+
+.outreach-follow-up textarea {
+  grid-column: 1 / -1;
 }
 
 .log-file-input:focus-visible + .log-upload {
