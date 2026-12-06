@@ -13,7 +13,8 @@ const SiteRow = ({ row, label }) => (
     }
     detail={
       <>
-        {formatCount(row.referringDomains)} referring domains{row.rank ? ` · #${formatCount(row.rank)} on the web` : ""}
+        {formatCount(row.referringDomains)} referring domains
+        {row.rank ? <> · #{formatCount(row.rank)} on the web</> : ""}
       </>
     }
     proof={
@@ -232,14 +233,16 @@ export default function LinkProfilePanel({ profile }) {
             label={
               <>
                 Backlink
-                {link.authority != null
-                  ? ` · authority ${link.authority}`
-                  : link.vendorRank != null
-                    ? ` · DataForSEO rank ${link.vendorRank}`
-                    : ""}
-                {link.news ? ` · in the news ${day(link.seenAt)}` : link.isNew ? " · new" : ""}
+                {link.authority != null ? (
+                  <> · authority {link.authority}</>
+                ) : link.vendorRank != null ? (
+                  <> · DataForSEO rank {link.vendorRank}</>
+                ) : (
+                  ""
+                )}
+                {link.news ? <> · in the news {day(link.seenAt)}</> : link.isNew ? " · new" : ""}
                 {link.nofollow ? " · nofollow" : ""}
-                {link.verified === "live" ? ` · live ${day(link.verifiedAt)}` : ""}
+                {link.verified === "live" ? <> · live {day(link.verifiedAt)}</> : ""}
               </>
             }
             title={link.source}
@@ -262,7 +265,7 @@ export default function LinkProfilePanel({ profile }) {
               target.archivedAt ? (
                 <>
                   Last archived {target.archivedAt}
-                  {target.archivedTitle ? `: "${target.archivedTitle}"` : ""}
+                  {target.archivedTitle ? <>: "{target.archivedTitle}"</> : ""}
                 </>
               ) : (
                 <>Linked from {target.sourceDomains.slice(0, 3).join(", ")}</>
@@ -271,7 +274,7 @@ export default function LinkProfilePanel({ profile }) {
             proof={
               <>
                 Add a 301 redirect from this URL to the live page that covers the same topic
-                {target.archiveUrl ? ` (old copy: ${target.archiveUrl})` : ""}, so the links count again.
+                {target.archiveUrl ? <> (old copy: {target.archiveUrl})</> : ""}, so the links count again.
               </>
             }
             tone="is-lost"
@@ -304,9 +307,11 @@ export default function LinkProfilePanel({ profile }) {
             <>
               {formatCount(profile.backlinks.total)} backlinks from {formatCount(profile.backlinks.sourceDomains)}{" "}
               domains in Common Crawl's {profile.backlinks.crawl} sample
-              {profile.backlinks.lostSourceDomains.length
-                ? `; no longer seen from ${profile.backlinks.lostSourceDomains.slice(0, 5).join(", ")}`
-                : ""}
+              {profile.backlinks.lostSourceDomains.length ? (
+                <>; no longer seen from {profile.backlinks.lostSourceDomains.slice(0, 5).join(", ")}</>
+              ) : (
+                ""
+              )}
               .
             </>
           )}

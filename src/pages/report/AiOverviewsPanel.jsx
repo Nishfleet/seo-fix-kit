@@ -119,7 +119,7 @@ export default function AiOverviewsPanel({ tracking }) {
             key={row.keyword}
             label={row.aiOverview.cited ? <>Cited, source #{row.aiOverview.citedRank}</> : "Not cited"}
             title={row.keyword}
-            detail={<>Google rank: {row.position ? `#${row.position}` : "not in top 10"}</>}
+            detail={<>Google rank: {row.position ? <>#{row.position}</> : "not in top 10"}</>}
             proof={
               row.aiOverview.cited ? (
                 <>Cited page: {row.aiOverview.citedUrl}</>

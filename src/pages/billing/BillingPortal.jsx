@@ -250,13 +250,18 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const checkoutNotice = checkoutReturnNotice(checkoutParam, { monitoringActive, agencyActive });
   const planName = agencyActive ? "Agency" : monitoringActive ? "Pro" : billing?.teaser ? "No plan" : "Free beta";
   const renewsAt = (billing?.subscriptions || [])[0]?.currentPeriodEnd || "";
-  const planText = agencyActive
-    ? "Agency Workspace is on. Every report is unlocked, with client links and white-label reports."
-    : monitoringActive
-      ? `Pro is on. Every report is unlocked and your verified sites are rerun every week.${renewsAt ? ` Renews ${formatDate(renewsAt)}.` : ""}`
-      : billing?.teaser
-        ? "You can run audits and see what they find. Get Pro to unlock every report, or buy a Fix Pack for one report."
-        : "Audits and weekly checks for verified sites are free during the beta. You pay only if you buy a Fix Pack.";
+  const planText = agencyActive ? (
+    "Agency Workspace is on. Every report is unlocked, with client links and white-label reports."
+  ) : monitoringActive ? (
+    <>
+      Pro is on. Every report is unlocked and your verified sites are rerun every week.
+      {renewsAt ? <> Renews {formatDate(renewsAt)}.</> : ""}
+    </>
+  ) : billing?.teaser ? (
+    "You can run audits and see what they find. Get Pro to unlock every report, or buy a Fix Pack for one report."
+  ) : (
+    "Audits and weekly checks for verified sites are free during the beta. You pay only if you buy a Fix Pack."
+  );
   return (
     <div className="app-page">
       <PageHeader

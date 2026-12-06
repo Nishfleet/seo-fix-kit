@@ -423,7 +423,7 @@ export function KeywordRankAuditPanel({ audit, history = null }) {
             proof={
               <>
                 {formatCount(row.impressions)} impressions on a query just off page 1.
-                {row.searchVolume ? ` About ${formatCount(row.searchVolume)} Google searches a month.` : ""}
+                {row.searchVolume ? <> About {formatCount(row.searchVolume)} Google searches a month.</> : ""}
               </>
             }
           />

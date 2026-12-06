@@ -151,7 +151,8 @@ test("a blog index or collection page is not an article", () => {
 test("link cards and link lists are not quotable sections", () => {
   const markup = `<main><h2>Why canonical tags matter</h2><p>Canonical tags matter because duplicates split signals.</p>
     <h2>Related</h2><ul><li><a href="/a">Noindex</a></li><li><a href="/b">Robots.txt</a></li></ul>
-    <div><a href="/c"><h3>Sitemaps</h3><p>A list of URLs.</p></a></div></main>`;
+    <div><a href="/c"><h3>Sitemaps</h3><p>A list of URLs.</p></a></div>
+    <h2>Your details</h2><label>Page URL <input name="url"></label><button>Check</button></main>`;
   assert.deepEqual(
     staticContentSignals(markup).passages.map((passage) => passage.heading),
     ["Why canonical tags matter"]

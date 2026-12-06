@@ -158,10 +158,12 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
                 title={row.keyword}
                 detail={
                   <>
-                    You: {row.position ? `#${row.position}` : "not in top 10"}
-                    {row.mobile
-                      ? ` on desktop, ${row.mobile.position ? `#${row.mobile.position}` : "not in top 10"} on mobile`
-                      : ""}
+                    You: {row.position ? <>#{row.position}</> : "not in top 10"}
+                    {row.mobile ? (
+                      <> on desktop, {row.mobile.position ? `#${row.mobile.position}` : "not in top 10"} on mobile</>
+                    ) : (
+                      ""
+                    )}
                   </>
                 }
                 proof={

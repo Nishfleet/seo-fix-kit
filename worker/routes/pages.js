@@ -1259,6 +1259,7 @@ function publicProductPageHtml({
       ? `
       <section class="band" aria-label="Frequently asked questions">
         <h2>Frequently asked questions</h2>
+        <p>Questions people frequently ask, each with a short answer.</p>
         ${faqList(faq)}
       </section>
     `
@@ -1757,7 +1758,7 @@ const blogIndexHtml = (origin) =>
     description: "Practical guides to technical SEO and AI search readiness from the SEO Fix Kit team.",
     eyebrow: "Blog",
     heading: "Guides to fixing what search engines and AI see",
-    lead: "The SEO Fix Kit blog has short, practical articles on the problems our audits find most often, and how to fix them.",
+    lead: "The SEO Fix Kit blog has short, practical guides to the problems our audits find most often, and how to fix them.",
     body: `
       <section class="band"><ul class="check-list">${BLOG_POSTS.map(
         (post) => `

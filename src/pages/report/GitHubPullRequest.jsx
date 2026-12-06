@@ -116,7 +116,7 @@ export function GitHubPullRequest({ reportId }) {
           {opened.edited?.length ? (
             <>
               {" "}
-              It edits {opened.edited.length === 1 ? "1 page template" : `${opened.edited.length} page templates`} (
+              It edits {opened.edited.length === 1 ? "1 page template" : <>{opened.edited.length} page templates</>} (
               {opened.edited.join(", ")}).
             </>
           ) : (

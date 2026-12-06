@@ -95,12 +95,18 @@ function CancelPanel({ data, onClose, onDone }) {
     mutationFn: () => post("/api/billing/cancel", { reason: reason || null, comment, offerShown: offer?.kind || "" }),
     onSuccess: (result) =>
       onDone(
-        plan.status === "paused"
-          ? `Cancelled. ${plan.name} has ended and won’t restart. We’ve emailed you a confirmation.`
-          : `Cancelled. ${plan.name} stays on${result.endsAt ? ` until ${formatDate(result.endsAt)}` : " until the end of the period you paid for"} and won’t renew. We’ve emailed you a confirmation.`
+        plan.status === "paused" ? (
+          <>Cancelled. {plan.name} has ended and won’t restart. We’ve emailed you a confirmation.</>
+        ) : (
+          <>
+            Cancelled. {plan.name} stays on
+            {result.endsAt ? <> until {formatDate(result.endsAt)}</> : " until the end of the period you paid for"} and
+            won’t renew. We’ve emailed you a confirmation.
+          </>
+        )
       )
   });
-  const until = plan.renewsAt ? ` until ${formatDate(plan.renewsAt)}` : " until the end of the period you paid for";
+  const until = plan.renewsAt ? <> until {formatDate(plan.renewsAt)}</> : " until the end of the period you paid for";
   return (
     <form
       aria-labelledby="plan-cancel-title"
@@ -140,13 +146,15 @@ function CancelPanel({ data, onClose, onDone }) {
           offer={offer}
           onSaved={(result) =>
             onDone(
-              result.offer === "pause"
-                ? `Paused until ${formatDate(result.resumeAt)}. You won’t be charged until then.`
-                : result.offer === "downgrade"
-                  ? "Done. You move to Pro at your next renewal, and keep Agency Workspace until then."
-                  : result.offer === "yearly"
-                    ? "Done. You move to yearly billing at your next renewal."
-                    : "Done. Your next payment is discounted."
+              result.offer === "pause" ? (
+                <>Paused until {formatDate(result.resumeAt)}. You won’t be charged until then.</>
+              ) : result.offer === "downgrade" ? (
+                "Done. You move to Pro at your next renewal, and keep Agency Workspace until then."
+              ) : result.offer === "yearly" ? (
+                "Done. You move to yearly billing at your next renewal."
+              ) : (
+                "Done. Your next payment is discounted."
+              )
             )
           }
           pauseMonths={pauseMonths}
@@ -201,9 +209,14 @@ export function PlanLifecycle() {
   const plan = data?.plan;
   if (!plan) return null;
   const cadence = plan.interval === "year" ? "yearly" : "monthly";
-  const renewText = plan.renewsAt
-    ? `Renews ${cadence} on ${formatDate(plan.renewsAt)}${plan.amount ? ` for ${plan.amount}` : ""}.`
-    : `Renews ${cadence}.`;
+  const renewText = plan.renewsAt ? (
+    <>
+      Renews {cadence} on {formatDate(plan.renewsAt)}
+      {plan.amount ? <> for {plan.amount}</> : ""}.
+    </>
+  ) : (
+    <>Renews {cadence}.</>
+  );
   const failed = keep.error || resume.error;
   return (
     <div className="plan-lifecycle">
