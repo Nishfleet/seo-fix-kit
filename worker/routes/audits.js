@@ -967,6 +967,7 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     searchOpportunities: searchData.searchOpportunities,
     searchConsolePageKeys: searchData.searchConsolePageKeys,
     searchQualityPages: searchData.searchQualityPages || null,
+    consentGapData: searchData.consentGapData || null,
     keywordVolumes,
     keywordIdeas,
     adsAccount: inputs.adsAccount || null,
