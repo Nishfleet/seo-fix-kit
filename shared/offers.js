@@ -161,7 +161,7 @@ function effectiveOfferLimits(offer, storedLimits) {
 
 /** @param {OfferEntitlementRow[]} [entitlements]
  * @param {number} [activeCount]
- * @param {{ checkoutLive?: boolean, paidOnly?: boolean }} [options]
+ * @param {{ checkoutLive?: boolean, paidOnly?: boolean, agencyExtraSites?: number }} [options]
  * @returns {{ offerKey: string, status: string, activeCount: number, limit: number, remaining: number, cadenceDays: number, checkoutLive: boolean, currentPeriodEnd: string, message: string }}
  */
 function monitoringAccessFromEntitlements(entitlements = [], activeCount = 0, options = {}) {
@@ -176,7 +176,7 @@ function monitoringAccessFromEntitlements(entitlements = [], activeCount = 0, op
   const limit = Math.max(
     freeLimit,
     entitlement ? Math.max(Number(limits.monitoredSites || limits.monitors || 0), PAID_MONITOR_LIMIT) : 0,
-    agency ? PAID_AGENCY_LIMITS.clientSites : 0
+    agency ? PAID_AGENCY_LIMITS.clientSites + Math.max(0, Number(options.agencyExtraSites) || 0) : 0
   );
   const checkoutLive = Boolean(options.checkoutLive);
   if (!entitlement && !agency && options.paidOnly) {
@@ -266,7 +266,7 @@ function repairSprintEligibilityFromProposals(proposals = [], fixRequest = null,
 
 /** @param {OfferEntitlementRow[]} [entitlements]
  * @param {Record<string, unknown>} [usage]
- * @param {{ checkoutLive?: boolean }} [options]
+ * @param {{ checkoutLive?: boolean, addonLimits?: Record<string, number> }} [options]
  * @returns {{ offerKey: string, status: string, checkoutLive: boolean, limits: Record<string, number>, usage: { clientLinks: number, teamSeats: number, reportDomains: number, clientSites: number }, message: string }}
  */
 function agencyWorkspaceAccessFromEntitlements(entitlements = [], usage = {}, options = {}) {
@@ -279,6 +279,9 @@ function agencyWorkspaceAccessFromEntitlements(entitlements = [], usage = {}, op
     : { ...BETA_AGENCY_LIMITS };
   if (entitlement) {
     for (const [key, floor] of Object.entries(PAID_AGENCY_LIMITS)) limits[key] = Math.max(limits[key], floor);
+    for (const [key, extra] of Object.entries(options.addonLimits || {})) {
+      if (key in limits && Number(extra) > 0) limits[key] += Number(extra);
+    }
   }
   return {
     offerKey: OFFER_KEYS.AGENCY_WORKSPACE,

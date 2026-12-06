@@ -44,3 +44,30 @@ test("regional search crawlers are checked for the site's audience only", () => 
   );
   assert.deepEqual(allBlocked.blockedRegionalSearch, []);
 });
+
+test("removed pages that redirect to the homepage are recognised, normal home links are not", async () => {
+  const { redirectsToHomepage } = await import("../shared/audit-engine.js");
+  assert.equal(redirectsToHomepage("https://acme.com/old-product", "https://acme.com/"), true);
+  assert.equal(redirectsToHomepage("https://acme.com/blog/2019/post/", "https://acme.com/"), true);
+  assert.equal(redirectsToHomepage("https://acme.com/index.html", "https://acme.com/"), false);
+  assert.equal(redirectsToHomepage("https://acme.com/logout", "https://acme.com/"), false);
+  assert.equal(redirectsToHomepage("https://acme.com/en/", "https://acme.com/"), false);
+  assert.equal(redirectsToHomepage("https://acme.com/old", "https://acme.com/new"), false);
+  assert.equal(redirectsToHomepage("https://acme.com/old", "https://other.com/"), false);
+});
+
+test("Google's other crawlers and fetchers are not counted as people", async () => {
+  const { classifyCrawler } = await import("../shared/log-file-analysis.js");
+  assert.equal(
+    classifyCrawler("Mozilla/5.0 (compatible; GoogleDocs; apps-spreadsheets; +http://docs.google.com)")?.name,
+    "Google fetchers"
+  );
+  assert.equal(classifyCrawler("Mozilla/5.0 (Linux; Android 6.0.1) pageburst")?.name, "Google fetchers");
+  assert.equal(classifyCrawler("AdsBot-Google (+http://www.google.com/adsbot.html)")?.name, "Google ads checkers");
+  assert.equal(classifyCrawler("Googlebot-Image/1.0")?.name, "Google product crawlers");
+  assert.equal(
+    classifyCrawler("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")?.name,
+    "Googlebot"
+  );
+  assert.equal(classifyCrawler("Mozilla/5.0 (Windows NT 10.0) Chrome/130"), null);
+});

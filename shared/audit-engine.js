@@ -1,3 +1,4 @@
+import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
 import {
@@ -97,6 +98,8 @@ import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { cloakProbeTargets, cloakView, seoSpamFindings } from "./seo-spam-rules.js";
+import { pinterestClaimFindings, pinterestFacts } from "./pinterest.js";
+import { checkYouTubeVideos, youtubeEmbedSummary, youtubeEmbedsByVideo } from "./youtube-embeds.js";
 import { consentFindings, gpcFileStatus, probeConsent } from "./consent-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
@@ -195,6 +198,7 @@ export function createAuditEngine({
   fetchImpl = globalThis.fetch,
   pagespeedApiKey = "",
   pagespeedDisabled = false,
+  youtubeApiKey = "",
   appOrigin = "",
   allowLocalAudits = false,
   privateAddressResolver = null,
@@ -223,6 +227,7 @@ export function createAuditEngine({
     fetchImpl,
     pagespeedApiKey,
     pagespeedDisabled,
+    youtubeApiKey,
     appOrigin,
     allowLocalAudits,
     privateAddressResolver,
@@ -454,7 +459,14 @@ export function createAuditEngine({
     const inventoryUrls = crawlInventory.urls || [];
     const sitemapUrls = inventoryUrls.map((item) => item.url);
     const siteProbesPending = skipSiteProbes
-      ? Promise.resolve({ sitemapProbes: [], hostVariants: [], aiReach: null, securityProbes: {}, emailDns: null })
+      ? Promise.resolve({
+          sitemapProbes: [],
+          hostVariants: [],
+          aiReach: null,
+          securityProbes: {},
+          emailDns: null,
+          youtubeEmbeds: null
+        })
       : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending);
     siteProbesPending.catch(() => {});
     const [performance, pagePerformance, declaredImages] = await Promise.all([
@@ -554,6 +566,7 @@ export function createAuditEngine({
       Object.assign(report.crawlerAccess, siteProbes.aiReach);
       delete report.crawlerAccess.aiHeads;
     }
+    if (siteProbes.youtubeEmbeds) report.youtubeEmbeds = siteProbes.youtubeEmbeds;
     const localSeoPack = buildLocalSeoPack({
       grid: options.localRankGrid,
       citations: options.localCitations,
@@ -597,6 +610,7 @@ export function createAuditEngine({
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...regionFindings({ pages, now: clock.now() }),
       ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
       ...scrollPaginationFindings({ pages }),
       ...shopifyThinPageFindings({ pages }),
@@ -607,6 +621,7 @@ export function createAuditEngine({
         emailDns: siteProbes.emailDns,
         now: clock.now()
       }),
+      ...pinterestClaimFindings({ home: pages[0], emailDns: siteProbes.emailDns }),
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
@@ -1186,6 +1201,7 @@ export function createAuditEngine({
       ? platformProbeTargets(JSON.stringify(home.static || {}).slice(0, 500_000), hostname)
       : [];
     const docsHosts = docsProbeHosts(pages);
+    const youtubeEmbedIds = youtubeEmbedsByVideo(pages);
     const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
     const appPaths = [
       appSignals.some((signal) => signal.android) ? "/.well-known/assetlinks.json" : "",
@@ -1214,7 +1230,8 @@ export function createAuditEngine({
       videoResults,
       appResults,
       feedResult,
-      cloakResults
+      cloakResults,
+      youtubeCheck
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1264,7 +1281,10 @@ export function createAuditEngine({
             })
           ])
         )
-      )
+      ),
+      youtubeEmbedIds.size && youtubeApiKey && !allowLocalAudits
+        ? checkYouTubeVideos(fetchImpl, [...youtubeEmbedIds.keys()], { apiKey: youtubeApiKey }).catch(() => null)
+        : null
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1437,6 +1457,7 @@ export function createAuditEngine({
       aiReach,
       securityProbes,
       emailDns,
+      youtubeEmbeds: youtubeCheck ? youtubeEmbedSummary(youtubeEmbedIds, youtubeCheck) : null,
       hasFavicon,
       wikidata,
       slashProbe,
@@ -2993,7 +3014,8 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
       .map((match) => absolute(attr(match[0], "src"), base.href))
       .filter(Boolean)
-      .slice(0, 20)
+      .slice(0, 20),
+    pinterest: pinterestFacts(html, head)
   };
 }
 
@@ -3122,6 +3144,17 @@ function buildFindings({
         "Each of these links goes through a redirect before reaching the page. Linking to the final canonical URL saves a hop for visitors and crawlers.",
         formatResourceEvidence(redirectedInternalLinks),
         "Change each link to the URL it ends up at."
+      );
+
+    const homeRedirects = redirectedInternalLinks.filter((check) => redirectsToHomepage(check.url, check.finalUrl));
+    if (homeRedirects.length)
+      issue(
+        "warning",
+        "Links go to old pages that redirect to the homepage",
+        "Google treats a removed page that redirects to the homepage as a soft 404: the old page's links and rankings are dropped instead of passed on, and visitors land somewhere they didn't ask for.",
+        formatResourceEvidence(homeRedirects),
+        "Redirect each old URL to the closest matching page, or let it return 404 or 410 if nothing replaces it. Then update these links to point at the right page.",
+        { source: "https://developers.google.com/search/docs/crawling-indexing/http-network-errors#soft-404-errors" }
       );
 
     const temporaryRedirects = redirectedInternalLinks.filter((check) =>
@@ -4595,6 +4628,21 @@ export function isTransientCanonicalProbeFailure(check) {
   return Boolean(!check.status && !check.guarded && check.error);
 }
 
+export function redirectsToHomepage(from, to) {
+  try {
+    const source = new URL(from);
+    const target = new URL(to);
+    if (target.pathname !== "/" || target.search || source.origin !== target.origin) return false;
+    const path = source.pathname.replace(/\/+$/, "").toLowerCase();
+    if (!path || /^\/[a-z]{2}(?:-[a-z]{2})?$/.test(path)) return false;
+    return !/^\/(?:home|index\.(?:html?|php)|log-?out|sign-?out|log-?in|sign-?in|account|my-account|cart|checkout|wp-admin|admin)(?:\/|$)/.test(
+      path
+    );
+  } catch {
+    return false;
+  }
+}
+
 function isBrokenResource(check) {
   if (isThrottledResource(check)) return false;
   if (isSameOriginInfraFailure(check)) return false;
@@ -5174,7 +5222,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-05T16:21:58Z",
-  "/pricing": "2026-12-06T02:02:22Z",
+  "/pricing": "2026-12-06T02:24:01Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
@@ -5192,8 +5240,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-06T02:20:10Z",
-  "/docs/api": "2026-12-06T02:20:10Z",
+  "/docs": "2026-12-06T02:16:25Z",
+  "/docs/api": "2026-12-06T02:16:25Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -5203,12 +5251,12 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/github-pull-requests": "2026-12-05T16:17:01Z",
   "/docs/cms-fixes": "2026-12-05T16:17:01Z",
   "/docs/repair-queue": "2026-12-05T16:17:01Z",
-  "/docs/keyboard-shortcuts": "2026-12-06T02:20:10Z",
+  "/docs/keyboard-shortcuts": "2026-12-06T02:16:25Z",
   "/docs/google-search-console": "2026-12-05T16:17:01Z",
   "/docs/search-console-numbers": "2026-12-06T02:02:22Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
   "/docs/ads-accounts": "2026-12-05T16:17:01Z",
-  "/docs/monitoring-and-alerts": "2026-12-05T16:17:01Z",
+  "/docs/monitoring-and-alerts": "2026-12-06T02:16:25Z",
   "/docs/chrome-extension": "2026-12-05T16:17:01Z",
   "/docs/ai-visibility": "2026-12-05T16:17:01Z",
   "/docs/rank-tracking": "2026-12-05T16:17:01Z",
@@ -5226,8 +5274,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-06T02:20:10Z",
-  "/issues": "2026-12-06T02:20:10Z",
+  "/checks": "2026-12-06T02:24:01Z",
+  "/issues": "2026-12-06T02:24:01Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",

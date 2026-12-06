@@ -1,3 +1,5 @@
+import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
+
 function cellTone(rank) {
   if (rank === null) return "is-unknown";
   if (rank > 0 && rank <= 3) return "is-top";
@@ -51,6 +53,7 @@ export default function LocalRankGridPanel({ grid }) {
           amber is 4 to 10, red is lower or not listed. Checked {new Date(grid.checkedAt).toLocaleDateString()}.
         </p>
       </div>
+      <DataAllowanceMeter />
       <div className="rank-grid-list">
         {grid.keywords.map((row) => (
           <article key={row.keyword} className="rank-grid-card">

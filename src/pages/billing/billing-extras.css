@@ -1,0 +1,52 @@
+.billing-addons {
+  display: grid;
+  gap: var(--space-12);
+  margin-top: var(--space-16);
+}
+
+.billing-addon {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: var(--space-16);
+  justify-content: space-between;
+  padding-top: var(--space-12);
+}
+
+.billing-addon strong {
+  color: var(--ink);
+  font-size: var(--text-14);
+  font-weight: var(--weight-semibold);
+}
+
+.billing-addon p {
+  color: var(--ink-muted);
+  font-size: var(--text-13);
+  margin: var(--space-4) 0 0;
+}
+
+.billing-nonprofit-form {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.billing-nonprofit-form label {
+  color: var(--ink-soft);
+  font-size: var(--text-13);
+  font-weight: var(--weight-medium);
+}
+
+.billing-nonprofit-form input,
+.billing-nonprofit-form textarea {
+  background: var(--surface-field);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-14);
+  padding: var(--space-8) var(--space-12);
+}
+
+.billing-nonprofit-form textarea {
+  resize: vertical;
+}

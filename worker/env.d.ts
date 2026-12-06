@@ -18,6 +18,11 @@ interface EnvVars {
   SEOFIXKIT_LAUNCH_EMAIL?: string;
   SEOFIXKIT_REFERRALS?: string;
   SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS?: string;
+  SEOFIXKIT_DISCOUNT_CODES?: string;
+  SEOFIXKIT_NONPROFIT_DISCOUNT_CODE?: string;
+  SEOFIXKIT_PRO_SEATS?: string;
+  SEOFIXKIT_VAT_INVOICES?: string;
+  SEOFIXKIT_INVOICE_BILLING_EMAIL?: string;
 }
 
 interface EnvSecrets {
@@ -32,6 +37,11 @@ interface EnvSecrets {
   DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_T2_ID?: string;
   DODO_SEOFIXKIT_PRODUCT_AGENCY_T1_ID?: string;
   DODO_SEOFIXKIT_PRODUCT_AGENCY_T2_ID?: string;
+  DODO_SEOFIXKIT_BUSINESS_ID?: string;
+  DODO_SEOFIXKIT_PRODUCT_DATA_CREDITS_10_ID?: string;
+  DODO_SEOFIXKIT_PRODUCT_DATA_CREDITS_25_ID?: string;
+  DODO_SEOFIXKIT_PRODUCT_AGENCY_SITES_5_ID?: string;
+  DODO_SEOFIXKIT_PRODUCT_SEATS_5_ID?: string;
   DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_T1_ID?: string;
   DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_T2_ID?: string;
   DODO_SEOFIXKIT_WEBHOOK_SECRET?: string;
@@ -56,6 +66,18 @@ interface EnvSecrets {
   GITHUB_APP_CLIENT_ID?: string;
   GITHUB_APP_CLIENT_SECRET?: string;
   GITHUB_APP_PRIVATE_KEY?: string;
+  // Channel connections (worker/lib/vendor-oauth.js). Each turns on when all its keys are set.
+  GITLAB_CLIENT_ID?: string;
+  GITLAB_CLIENT_SECRET?: string;
+  YOUTUBE_API_KEY?: string;
+  PINTEREST_APP_ID?: string;
+  PINTEREST_APP_SECRET?: string;
+  ETSY_KEYSTRING?: string;
+  ETSY_SHARED_SECRET?: string;
+  AMAZON_SPAPI_CLIENT_ID?: string;
+  AMAZON_SPAPI_CLIENT_SECRET?: string;
+  AMAZON_SPAPI_APP_ID?: string;
+  AMAZON_SPAPI_DRAFT?: string;
   // AI visibility tracker: each engine turns on when its key is set.
   AI_VISIBILITY_OPENAI_API_KEY?: string;
   AI_VISIBILITY_ANTHROPIC_API_KEY?: string;
