@@ -26,10 +26,12 @@ import {
   matchingProductId,
   READ_ONLY_GRACE_DAYS,
   recordRetentionAction,
+  resolveOpenPauses,
   resumeDodoSubscription,
   saveDiscountPercent,
   scheduleDodoCancel,
-  undoDodoCancel
+  undoDodoCancel,
+  usedSaveOffers
 } from "../lib/retention.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
 
@@ -52,7 +54,7 @@ async function signedIn(request, env) {
   return access.ok ? { access } : { denied: betaAccessResponse(access) };
 }
 
-function saveOffersFor(env, row) {
+function saveOffersFor(env, row, used = new Set()) {
   const interval = intervalForProduct(env, row.offer_key, row.product_id);
   const input = {
     offerKey: row.offer_key,
@@ -62,7 +64,12 @@ function saveOffersFor(env, row) {
     pauseOn: pauseOfferOn(env),
     discountPercent: saveDiscountPercent(env)
   };
-  return Object.fromEntries(CANCEL_REASONS.map((reason) => [reason, pickSaveOffer({ ...input, reason })]));
+  return Object.fromEntries(
+    CANCEL_REASONS.map((reason) => {
+      const offer = pickSaveOffer({ ...input, reason });
+      return [reason, offer && used.has(offer.kind) ? null : offer];
+    })
+  );
 }
 
 async function liveSubscription(env, row) {
@@ -92,10 +99,11 @@ async function billingLifecycle(request, env) {
   if (denied) return denied;
   const ownerEmail = access.ownerEmail;
   const now = new Date();
-  const [row, events, pause] = await Promise.all([
+  const [row, events, pause, used] = await Promise.all([
     currentPlanRow(env, ownerEmail),
     ownerLifecycleEvents(env, ownerEmail, new Date(now.getTime() - 120 * DAY).toISOString()),
-    openPause(env, ownerEmail)
+    openPause(env, ownerEmail),
+    usedSaveOffers(env, ownerEmail, now)
   ]);
   const state = lifecycleStateFromEvents(events);
   const issue = state.issue ? { ...state.issue, name: planName(state.issue.offerKey) } : null;
@@ -125,7 +133,7 @@ async function billingLifecycle(request, env) {
     plan,
     issue,
     paused,
-    saveOffers: row.status === "active" ? saveOffersFor(env, row) : {},
+    saveOffers: row.status === "active" ? saveOffersFor(env, row, used) : {},
     reasons: REASON_LABELS.map(([value, label]) => ({ value, label })),
     pauseMonths: PAUSE_MONTHS,
     graceDays: READ_ONLY_GRACE_DAYS
@@ -171,6 +179,7 @@ async function cancelPlan(request, env, ctx) {
   } catch (error) {
     return dodoFailed(error);
   }
+  if (row.status === "paused") await resolveOpenPauses(env, access.ownerEmail, now.toISOString());
   const live = row.status === "paused" ? null : await liveSubscription(env, row);
   const endsAt = row.status === "paused" ? now.toISOString() : live?.nextBillingDate || row.current_period_end || "";
   const actionId = await recordRetentionAction(env, {
@@ -208,7 +217,7 @@ async function acceptSaveOffer(request, env) {
   const parsed = await parseJsonBody(request, SaveBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const { offer, reason, months } = parsed.data;
-  const allowed = saveOffersFor(env, row)[reason];
+  const allowed = saveOffersFor(env, row, await usedSaveOffers(env, access.ownerEmail))[reason];
   if (!allowed || allowed.kind !== offer) {
     return jsonNoStore({ error: "That offer isn't available for this plan.", code: "OFFER_UNAVAILABLE" }, 409);
   }
@@ -286,12 +295,7 @@ async function resumePlan(request, env) {
   } catch (error) {
     return dodoFailed(error);
   }
-  await env.WAITLIST_DB.prepare(
-    `UPDATE retention_actions SET resolved_at = ?
-      WHERE owner_email = ? AND offer = 'pause' AND outcome = 'saved' AND resolved_at IS NULL`
-  )
-    .bind(now, access.ownerEmail)
-    .run();
+  await resolveOpenPauses(env, access.ownerEmail, now);
   await recordRetentionAction(env, {
     ownerEmail: access.ownerEmail,
     offerKey: row.offer_key,

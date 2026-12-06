@@ -353,6 +353,37 @@ export async function ownerLifecycleEvents(env, ownerEmail, sinceIso) {
   return results;
 }
 
+export const SAVE_OFFER_COOLDOWN_DAYS = 365;
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {Date} [now]
+ * @returns {Promise<Set<string>>}
+ */
+export async function usedSaveOffers(env, ownerEmail, now = new Date()) {
+  const since = new Date(now.getTime() - SAVE_OFFER_COOLDOWN_DAYS * DAY).toISOString();
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT DISTINCT offer FROM retention_actions
+      WHERE owner_email = ? AND outcome = 'saved' AND offer != '' AND created_at >= ?`
+  )
+    .bind(ownerEmail, since)
+    .all();
+  return new Set(results.map((row) => String(row.offer)));
+}
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} nowIso
+ */
+export async function resolveOpenPauses(env, ownerEmail, nowIso) {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE retention_actions SET resolved_at = ?
+      WHERE owner_email = ? AND offer = 'pause' AND outcome = 'saved' AND resolved_at IS NULL`
+  )
+    .bind(nowIso, ownerEmail)
+    .run();
+}
+
 export async function openPause(env, ownerEmail) {
   return env.WAITLIST_DB.prepare(
     `SELECT id, offer_key, subscription_id, resume_at FROM retention_actions
@@ -406,14 +437,23 @@ export async function recordRetentionAction(env, row) {
 export async function resumeDuePauses(env, { now = new Date(), fetchImpl } = {}) {
   if (!dodoRetentionReady(env)) return [];
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, subscription_id FROM retention_actions
-      WHERE offer = 'pause' AND outcome = 'saved' AND resolved_at IS NULL AND resume_at <= ?
-      ORDER BY resume_at LIMIT 25`
+    `SELECT r.id, r.owner_email, r.subscription_id,
+            EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.subscription_id = r.subscription_id
+              AND e.status = 'paused') AS still_paused
+       FROM retention_actions r
+      WHERE r.offer = 'pause' AND r.outcome = 'saved' AND r.resolved_at IS NULL AND r.resume_at <= ?
+      ORDER BY r.resume_at LIMIT 25`
   )
     .bind(now.toISOString())
     .all();
   const resumed = [];
   for (const row of results) {
+    if (!Number(row.still_paused)) {
+      await env.WAITLIST_DB.prepare("UPDATE retention_actions SET resolved_at = ? WHERE id = ?")
+        .bind(now.toISOString(), row.id)
+        .run();
+      continue;
+    }
     try {
       await resumeDodoSubscription(env, row.subscription_id, fetchImpl ? { fetchImpl } : {});
       await env.WAITLIST_DB.prepare("UPDATE retention_actions SET resolved_at = ? WHERE id = ?")

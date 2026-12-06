@@ -2790,6 +2790,7 @@ async function processAddonWebhook(env, eventType, payment, webhookId) {
 
 const PLAN_REVOKE_EVENTS = new Set(["refund.succeeded", "dispute.accepted", "dispute.lost"]);
 const PLAN_RESTORE_EVENTS = new Set(["dispute.won"]);
+const ENDED_PLAN_STATUSES = ["cancelled", "canceled", "expired", "inactive"];
 
 async function subscriptionIdForPayment(env, payment) {
   if (payment.subscriptionId) return payment.subscriptionId;
@@ -2822,19 +2823,20 @@ async function processSubscriptionPaymentReversal(env, eventType, payment) {
   let changed = 0;
   for (const plan of plans) {
     let result = null;
-    if (revoke && !plan.revoked_at) {
+    if (revoke && (!plan.revoked_at || ENDED_PLAN_STATUSES.includes(plan.status))) {
       result = await env.WAITLIST_DB.prepare(
-        `UPDATE offer_entitlements SET status = ?, revoked_at = ?, updated_at = ? WHERE id = ? AND revoked_at IS NULL`
+        `UPDATE offer_entitlements SET status = ?, revoked_at = COALESCE(revoked_at, ?), updated_at = ?
+          WHERE id = ? AND (revoked_at IS NULL OR status IN (${ENDED_PLAN_STATUSES.map((s) => `'${s}'`).join(", ")}))`
       )
         .bind(toStatus, now, now, plan.id)
         .run();
     } else if (restore && plan.status === "disputed" && plan.revoked_at) {
       result = await env.WAITLIST_DB.prepare(
-        `UPDATE offer_entitlements SET status = 'active', revoked_at = NULL, updated_at = ?
+        `UPDATE offer_entitlements SET status = 'cancelled', revoked_at = ?, updated_at = ?
           WHERE id = ? AND NOT EXISTS (SELECT 1 FROM offer_entitlements other WHERE other.owner_email = ?
             AND other.offer_key = ? AND other.revoked_at IS NULL)`
       )
-        .bind(now, plan.id, plan.owner_email, plan.offer_key)
+        .bind(now, now, plan.id, plan.owner_email, plan.offer_key)
         .run();
     }
     if (!result?.meta?.changes) continue;
@@ -2845,7 +2847,7 @@ async function processSubscriptionPaymentReversal(env, eventType, payment) {
       offerKey: plan.offer_key,
       event: revoke ? "payment_reversed" : "payment_reversal_undone",
       fromStatus: plan.status,
-      toStatus: revoke ? toStatus : "active",
+      toStatus: revoke ? toStatus : "cancelled",
       detail: { eventType, paymentId: payment.paymentId, subscriptionId }
     });
   }
@@ -3604,6 +3606,9 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
       });
     }
     await endOtherPlansOnSubscription(env, subscription.subscriptionId, plan.offerKey, now);
+    if (plan.offerKey === OFFER_KEYS.AGENCY_WORKSPACE) {
+      await endSupersededProPlans(env, identity.ownerEmail, subscription.subscriptionId, now);
+    }
     await startMonitoringAfterPurchase(env, identity.ownerEmail, now);
   }
 
@@ -3651,6 +3656,51 @@ async function endOtherPlansOnSubscription(env, subscriptionId, offerKey, now) {
       fromStatus: row.status || "",
       toStatus: "plan_changed",
       detail: { subscriptionId, toOfferKey: offerKey }
+    });
+  }
+}
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} agencySubscriptionId
+ * @param {string} now
+ */
+async function endSupersededProPlans(env, ownerEmail, agencySubscriptionId, now) {
+  if (!ownerEmail) return;
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, owner_email, offer_key, status, subscription_id FROM offer_entitlements
+     WHERE provider = 'dodo' AND owner_email = ? AND offer_key = ? AND revoked_at IS NULL
+       AND COALESCE(subscription_id, '') != '' AND subscription_id != ?`
+  )
+    .bind(ownerEmail, OFFER_KEYS.MONITORING, agencySubscriptionId || "")
+    .all();
+  for (const row of results) {
+    try {
+      await cancelDodoNow(env, row.subscription_id, { comment: `Upgraded to Agency (${agencySubscriptionId}).` });
+    } catch (error) {
+      console.error("Dodo cancel of superseded Pro plan failed", error?.message);
+      await notifyAdminBillingAlert(env, {
+        reason: "superseded_pro_needs_cancel",
+        ownerEmail,
+        detail: { subscriptionId: row.subscription_id, agencySubscriptionId },
+        eventType: "subscription.active",
+        webhookId: ""
+      }).catch(() => {});
+      continue;
+    }
+    await env.WAITLIST_DB.prepare(
+      `UPDATE offer_entitlements SET status = 'plan_changed', revoked_at = ?, updated_at = ? WHERE id = ? AND revoked_at IS NULL`
+    )
+      .bind(now, now, row.id)
+      .run();
+    await logOfferEntitlementEvent(env, {
+      offerKey: row.offer_key,
+      ownerEmail: row.owner_email,
+      entitlementId: row.id,
+      event: "subscription_plan_changed",
+      fromStatus: row.status || "",
+      toStatus: "plan_changed",
+      detail: { subscriptionId: row.subscription_id, toOfferKey: OFFER_KEYS.AGENCY_WORKSPACE, agencySubscriptionId }
     });
   }
 }
@@ -3852,7 +3902,7 @@ async function revokePlanEntitlement(env, subscription, ownerEmail, nextStatus, 
   }
   await env.WAITLIST_DB.prepare(
     `UPDATE offer_entitlements
-     SET status = ?,
+     SET status = CASE WHEN status IN ('refunded', 'disputed') THEN status ELSE ? END,
          revoked_at = COALESCE(revoked_at, ?),
          current_period_end = COALESCE(NULLIF(?, ''), current_period_end),
          updated_at = ?

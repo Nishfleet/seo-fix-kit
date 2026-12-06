@@ -478,8 +478,8 @@ test("a refunded or lost-dispute plan payment ends the plan and cancels it, and 
 
   const won = await send(env, webhook({ type: "dispute.won", data: { payment_id: "pay_sub_1" } }, "wh_d2"));
   assert.equal(won.body.reason, "plan_restored");
-  assert.equal(status().status, "active");
-  assert.equal(status().revoked_at, null);
+  assert.equal(status().status, "cancelled", "the subscription was already cancelled at Dodo, so it ends normally");
+  assert.ok(status().revoked_at);
 
   const refunded = await send(
     env,
