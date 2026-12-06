@@ -1,3 +1,4 @@
+import { vendorCallBilled } from "../../shared/spend-budget.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import {
   CHECK_AFTER_DAYS,
@@ -186,9 +187,10 @@ async function writeDrafts(env, fetcher, prompt) {
     }),
     signal: AbortSignal.timeout(90_000)
   });
-  const payload = response.ok ? await response.json().catch(() => null) : null;
+  if (!response.ok) return { posts: null, billed: false };
+  const payload = await response.json().catch(() => null);
   const text = (payload?.content || []).find((block) => block.type === "text")?.text || "";
-  return parseJson(text, null)?.posts || null;
+  return { posts: parseJson(text, null)?.posts || null, billed: true };
 }
 
 export async function createPostStack(
@@ -231,7 +233,7 @@ export async function createPostStack(
   const links = Object.fromEntries(picked.map((channel) => [channel, trackedLink(target, channel)]));
   let drafts;
   try {
-    drafts = await writeDrafts(
+    const written = await writeDrafts(
       env,
       fetcher,
       postStackPrompt({
@@ -244,6 +246,11 @@ export async function createPostStack(
         links
       })
     );
+    if (!written.billed) allowance.refund(POST_STACK_COST_USD);
+    drafts = written.posts;
+  } catch (error) {
+    if (!vendorCallBilled(error)) allowance.refund(POST_STACK_COST_USD);
+    throw error;
   } finally {
     await recordSpend(env, ownerEmail, "anthropic-post-stack", allowance, now);
   }

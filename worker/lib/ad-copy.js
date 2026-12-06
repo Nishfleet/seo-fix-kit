@@ -1,3 +1,4 @@
+import { vendorCallBilled } from "../../shared/spend-budget.js";
 import { AD_COPY_SCHEMA, adCopyFacts, adCopyPrompt, adGroupsCsv, validAdGroups } from "../../shared/ad-copy.js";
 import { cleanText } from "../../shared/text.js";
 import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
@@ -68,7 +69,11 @@ export async function writeAdCopy(
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
+    if (!response.ok) allowance.refund(AD_COPY_COST_USD);
     payload = response.ok ? await response.json().catch(() => null) : null;
+  } catch (error) {
+    if (!vendorCallBilled(error)) allowance.refund(AD_COPY_COST_USD);
+    throw error;
   } finally {
     await recordSpend(env, ownerEmail, "anthropic-ad-copy", allowance, now);
   }
