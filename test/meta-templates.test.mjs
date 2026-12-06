@@ -136,6 +136,7 @@ test("Templates join the CMS fixes, and the weekly run applies them to new pages
     target_url: `${SITE}/`,
     target_host: "acme-widgets.example",
     status: "paid",
+    paid_at: iso(8),
     created_at: iso(8),
     updated_at: iso(8)
   });
@@ -204,6 +205,15 @@ test("Templates join the CMS fixes, and the weekly run applies them to new pages
     },
     0
   );
+  db.insert("audit_jobs", {
+    id: "job-week-2",
+    owner_email: OWNER,
+    target_url: `${SITE}/`,
+    target_host: "acme-widgets.example",
+    report_id: "acme-template-week-2",
+    created_at: iso(0),
+    updated_at: iso(0)
+  });
   const [outcome] = await runMetaTemplates(env, deps);
   assert.equal(outcome.status, "applied", JSON.stringify(outcome));
   assert.equal(outcome.changed, 1);

@@ -697,7 +697,23 @@ async function runDueLargeRenderedCrawlWorkers(env, deps = {}) {
   );
 }
 
+export const LARGE_CRAWL_PLAN_ENDED = "Stopped: large crawls need Pro or Agency Workspace, and this plan has ended.";
+
 async function runLargeCrawlJobWorker(env, row, { chunkSize, pageBudget, deadline, now, openRenderSession, sleep }) {
+  const billing = await largeCrawlBillingStatus(env, {
+    ownerEmail: row.owner_email,
+    accessMode: row.access_mode || "worker"
+  });
+  if (!billing.ok && billing.code === "LARGE_CRAWL_PLAN_REQUIRED") {
+    const stamp = new Date().toISOString();
+    await env.WAITLIST_DB.prepare(
+      `UPDATE large_crawl_jobs SET status = 'failed', error = ?, updated_at = ? WHERE id = ? AND status IN ('queued',
+        'retrying', 'running')`
+    )
+      .bind(LARGE_CRAWL_PLAN_ENDED, stamp, row.id)
+      .run();
+    return;
+  }
   const heartbeatId = workerLargeCrawlId("lwh");
   const workerId = `scheduled-${heartbeatId.slice(-8)}`;
   const startedAt = new Date().toISOString();

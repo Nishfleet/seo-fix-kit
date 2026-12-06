@@ -105,11 +105,14 @@ export function LargeCrawlCard({ sites = [] }) {
               <Badge tone="warn">Crawling</Badge>
             ) : crawl.status === "ready_to_merge" || crawl.status === "completed" ? (
               <Badge tone="good">Done</Badge>
+            ) : crawl.status === "failed" ? (
+              <Badge tone="bad">Stopped</Badge>
             ) : (
               <Badge>{crawl.status}</Badge>
             )}
             {crawl.createdAt && <span className="app-progress-label">Started {formatDate(crawl.createdAt)}</span>}
           </div>
+          {crawl.status === "failed" && crawl.error && <StatusMessage tone="error">{crawl.error}</StatusMessage>}
           {RUNNING.has(crawl.status) && (
             <>
               <span className="app-progress-label">

@@ -657,7 +657,8 @@ async function primaryVerifiedReportDomain(env, ownerEmail) {
   )
     .bind(ownerEmail)
     .first();
-  return row?.id ? row : null;
+  if (!row?.id || !(await hasAgencyExtras(env, ownerEmail))) return null;
+  return row;
 }
 
 async function clientReportHostAccess(env, request, share) {
