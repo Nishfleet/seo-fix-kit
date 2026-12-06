@@ -27,6 +27,22 @@ const PUBLIC = [
   "/shopify-seo-audit",
   "/tools",
   "/checks",
+  "/glossary/canonical-tag",
+  "/integrations/google-search-console",
+  "/docs/api",
+  "/issues/missing-title",
+  "/tools/meta-tags",
+  "/alternatives/ahrefs-webmaster-tools",
+  "/templates/seo-audit-report",
+  "/blog/can-ai-crawlers-read-your-site",
+  "/status",
+  "/security",
+  "/roadmap",
+  "/proof",
+  "/press",
+  "/accessibility",
+  "/ai-prompts",
+  "/terms",
   "/does-not-exist"
 ];
 const SEARCH_PERFORMANCE = {
@@ -223,7 +239,9 @@ async function shot(page, name) {
         metricValue: "main :is([class$='-metrics'], .performance-grid) > * > strong",
         metricLabel: "main :is([class$='-metrics'], .performance-grid) > * > span",
         pill: "main [class*='pill'], main [class*='badge']",
-        button: "main button, main .app-button, main .app-button-secondary"
+        button: "main button, main .app-button, main .app-button-secondary",
+        body: "main p:not([class*='eyebrow']), main li",
+        dt: "main dt, main th"
       };
       const out = {};
       for (const [role, selector] of Object.entries(roles)) {
@@ -238,6 +256,31 @@ async function shot(page, name) {
         }
         out[role] = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, [v.length, ...v.slice(0, 4)]]));
       }
+      const wide = [];
+      for (const el of document.querySelectorAll("body *")) {
+        const box = el.getBoundingClientRect();
+        if (
+          box.width &&
+          box.right > window.innerWidth + 1 &&
+          !el.closest("[aria-hidden='true'], .sr-only, .visually-hidden")
+        ) {
+          let clipped = false;
+          for (let up = el.parentElement; up; up = up.parentElement) {
+            const o = getComputedStyle(up).overflowX;
+            if (o === "auto" || o === "scroll" || o === "hidden" || o === "clip") {
+              clipped = up.getBoundingClientRect().right <= window.innerWidth + 1;
+              break;
+            }
+          }
+          if (!clipped)
+            wide.push(`${el.tagName.toLowerCase()}.${[...el.classList].join(".")} ${Math.round(box.right)}`);
+        }
+      }
+      out.overflow = {
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+        wide: wide.slice(0, 8)
+      };
       return out;
     });
     fs.writeFileSync(path.join(OUT, `${name}.styles.json`), JSON.stringify(styles, null, 1));
@@ -279,6 +322,7 @@ for (const vp of VIEWPORTS) {
     "/beta/reports",
     "/beta/sites",
     "/beta/ai-visibility",
+    "/beta/agency",
     "/beta/developers",
     "/beta/billing"
   ]) {
@@ -286,6 +330,10 @@ for (const vp of VIEWPORTS) {
     await shot(page, `${vp.name}-app-${slug(section)}`);
   }
   await page.goto(`${BASE}/beta/reports/${id}`, { waitUntil: "networkidle" });
+  await page
+    .getByRole("button", { name: "Skip tour" })
+    .click({ timeout: 3_000 })
+    .catch(() => {});
   const tabs = await page.getByRole("tab").allTextContents();
   for (let i = 0; i < tabs.length; i += 1) {
     await page.getByRole("tab").nth(i).click();

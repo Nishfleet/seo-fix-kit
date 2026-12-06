@@ -281,8 +281,45 @@ export function multiKeywordGap(ownRows, rivals, { ownDomain = "", limit = RESEA
 
 export const BACKLINK_LIST_ROWS = 100;
 export const BACKLINK_LIST_COST_USD = Number((0.02 + 0.00003 * BACKLINK_LIST_ROWS).toFixed(4));
-export const BACKLINK_REPORTS = Object.freeze(["backlinks", "referring_domains", "anchors", "new_lost", "intersect"]);
+export const BACKLINK_REPORTS = Object.freeze([
+  "backlinks",
+  "referring_domains",
+  "anchors",
+  "new_lost",
+  "intersect",
+  "bulk"
+]);
 export const INTERSECT_MAX_RIVALS = 3;
+export const BULK_MAX_TARGETS = 200;
+export const BULK_LINKS_COST_USD = (count) => Number((0.02 + 0.00003 * count).toFixed(4));
+export const BULK_TRAFFIC_COST_USD = (count) => Number((0.01 + 0.0001 * count).toFixed(4));
+export const bulkCostUsd = (count) =>
+  Number((2 * BULK_LINKS_COST_USD(count) + BULK_TRAFFIC_COST_USD(count)).toFixed(4));
+
+export function parseBulkDomains(targets, { ranks = null, referring = null, traffic = null } = {}) {
+  const byTarget = (payload) => {
+    const found = new Map();
+    for (const item of items(payload)) {
+      const key = text(item?.target, 200).toLowerCase();
+      if (key) found.set(key, item);
+    }
+    return found;
+  };
+  const [rankRows, referringRows, trafficRows] = [ranks, referring, traffic].map(byTarget);
+  return targets.map((target) => {
+    const rank = rankRows.get(target);
+    const refs = referringRows.get(target);
+    const organic = trafficRows.get(target)?.metrics?.organic;
+    return {
+      domain: target,
+      rank: num(rank?.rank),
+      referringDomains: num(refs?.referring_domains),
+      referringMainDomains: num(refs?.referring_main_domains),
+      organicTraffic: num(organic?.etv) === null ? null : Math.round(num(organic.etv)),
+      organicKeywords: num(organic?.count)
+    };
+  });
+}
 
 const items = (payload) => {
   const list = firstResult(payload)?.items;

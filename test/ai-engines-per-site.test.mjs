@@ -186,3 +186,41 @@ test("local mode asks each area, asks Google AI Mode from that place within the 
     8
   );
 });
+
+test("Meta AI answers through Meta's Model API with web search and its cost is metered", async () => {
+  const { askEngine, configuredEngines } = await import("../worker/lib/ai-answer-engines.js");
+  const { aiUsage, AI_PROVIDER_HOSTS } = await import("../shared/ai-pricing.js");
+  const env = { AI_VISIBILITY_META_API_KEY: "m" };
+  const [engine] = configuredEngines(env);
+  assert.deepEqual(engine, { key: "meta", model: "muse-spark-1.3" });
+  let sent;
+  const answer = await askEngine(env, engine, "Best deck saw?", async (url, init) => {
+    sent = { url: String(url), auth: init.headers.authorization, body: JSON.parse(init.body) };
+    return Response.json({
+      model: "muse-spark-1.3",
+      output: [
+        { type: "web_search_call" },
+        {
+          type: "message",
+          content: [
+            {
+              type: "output_text",
+              text: "Acme makes the best deck saw.",
+              annotations: [{ type: "url_citation", url: "https://acme.com/saws", title: "Acme" }]
+            }
+          ]
+        }
+      ]
+    });
+  });
+  assert.equal(sent.url, "https://api.meta.ai/v1/responses");
+  assert.equal(sent.auth, "Bearer m");
+  assert.deepEqual(sent.body.tools, [{ type: "web_search" }]);
+  assert.equal(answer.text, "Acme makes the best deck saw.");
+  assert.equal(answer.citations[0].url, "https://acme.com/saws");
+  assert.equal(AI_PROVIDER_HOSTS["api.meta.ai"], "meta");
+  assert.equal(
+    aiUsage("meta", { usage: { input_tokens: 10, output_tokens: 5 }, output: [{ type: "web_search_call" }] }).searches,
+    1
+  );
+});

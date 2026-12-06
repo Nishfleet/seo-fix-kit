@@ -1,0 +1,98 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import StatusMessage from "../../StatusMessage.jsx";
+import { apiFetch } from "../../api.js";
+import { Badge, LoadError } from "../../components/AppStates.jsx";
+
+const KEY = ["openai-ads"];
+
+export function OpenaiAdsCard() {
+  const queryClient = useQueryClient();
+  const status = useQuery({ queryKey: KEY, queryFn: () => apiFetch("/api/openai-ads", { requireOkFlag: false }) });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: KEY });
+  const [apiKey, setApiKey] = useState("");
+  const save = useMutation({
+    mutationFn: (/** @type {string} */ value) =>
+      apiFetch("/api/openai-ads", { method: "PUT", body: { apiKey: value } }),
+    onSuccess: () => {
+      setApiKey("");
+      refresh();
+    }
+  });
+  const disconnect = useMutation({
+    mutationFn: () => apiFetch("/api/openai-ads", { method: "DELETE" }),
+    onSuccess: refresh
+  });
+  const data = status.data;
+  if (!status.isError && !data?.configured) return null;
+  const connection = data?.connection;
+  const needsKey = data?.eligible && (!connection || connection.status !== "active");
+
+  return (
+    <section className="app-card" aria-labelledby="openai-ads-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="openai-ads-title">ChatGPT ads (OpenAI Ads)</h2>
+          <p className="app-card-subtle">
+            Paste your OpenAI Ads API key once. Every audit then checks the last 30 days of ChatGPT ad spend, clicks and
+            click rate per campaign, next to how often ChatGPT names you for free. Nothing changes in your account
+            unless you approve a change in a report.
+          </p>
+        </div>
+        {data && !data.eligible && (
+          <div className="app-card-actions">
+            <a className="app-button-secondary" href="/pricing#plans">
+              Unlock with a paid plan
+            </a>
+          </div>
+        )}
+      </div>
+      {status.isError && <LoadError message={status.error.message} onRetry={() => status.refetch()} />}
+      {disconnect.error && <StatusMessage tone="error">{disconnect.error.message}</StatusMessage>}
+      {connection && (
+        <p className="app-card-text">
+          {connection.status === "active" ? (
+            <Badge tone="good">Connected</Badge>
+          ) : (
+            <Badge tone="bad">Needs a new key</Badge>
+          )}{" "}
+          {connection.accountName || "Ad account"} · key {connection.keyHint || "saved"}{" "}
+          <button
+            className="action-link"
+            disabled={disconnect.isPending}
+            onClick={() => disconnect.mutate()}
+            type="button"
+          >
+            Remove key
+          </button>
+        </p>
+      )}
+      {connection?.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
+      {needsKey && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate(apiKey.trim());
+          }}
+        >
+          <label htmlFor="openai-ads-key">OpenAI Ads API key</label>
+          <input
+            autoComplete="off"
+            id="openai-ads-key"
+            onChange={(event) => setApiKey(event.target.value)}
+            placeholder="In Ads Manager: Settings, API keys"
+            spellCheck={false}
+            type="password"
+            value={apiKey}
+          />
+          <StatusMessage tone="error">{save.error?.message}</StatusMessage>
+          <div className="google-data-actions">
+            <button className="app-button" disabled={save.isPending || !apiKey.trim()} type="submit">
+              {save.isPending ? "Checking with OpenAI…" : "Save key"}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

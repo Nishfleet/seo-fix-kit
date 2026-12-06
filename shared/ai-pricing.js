@@ -21,6 +21,10 @@ const PER_MILLION = Object.freeze({
     [/sonar/, 1, 1],
     [/./, 3, 15]
   ],
+  meta: [
+    [/muse-spark/, 1.25, 4.25],
+    [/./, 1.25, 4.25]
+  ],
   gemini: [
     [/flash-lite/, 0.1, 0.4],
     [/flash/, 0.3, 2.5],
@@ -28,13 +32,14 @@ const PER_MILLION = Object.freeze({
   ]
 });
 
-const SEARCH_USD = Object.freeze({ anthropic: 0.01, openai: 0.01, perplexity: 0.005, gemini: 0.035 });
+const SEARCH_USD = Object.freeze({ anthropic: 0.01, openai: 0.01, perplexity: 0.005, gemini: 0.035, meta: 0.0025 });
 
 export const AI_PROVIDER_HOSTS = Object.freeze({
   "api.anthropic.com": "anthropic",
   "api.openai.com": "openai",
   "api.perplexity.ai": "perplexity",
-  "generativelanguage.googleapis.com": "gemini"
+  "generativelanguage.googleapis.com": "gemini",
+  "api.meta.ai": "meta"
 });
 
 const count = (value) => Math.max(0, Number(value) || 0);
@@ -51,7 +56,7 @@ export function aiUsage(provider, payload) {
       searches: count(usage.server_tool_use?.web_search_requests)
     };
   }
-  if (provider === "openai") {
+  if (provider === "openai" || provider === "meta") {
     return {
       input: count(usage.input_tokens),
       output: count(usage.output_tokens),

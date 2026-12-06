@@ -148,6 +148,49 @@ change): from the panel, `POST /v1/audits/{id}/ads-changes` with
 
 Until all three are set the card stays hidden and audits skip the read.
 
+## OpenAI Ads (ChatGPT ads) account audit (paid plans, "ChatGPT ads" card on Sites)
+
+The customer pastes their own OpenAI Ads Advertiser API key (Ads Manager,
+Settings). OpenAI scopes each key to one ad account and documents no public
+OAuth flow for third-party tools, so there is no app to register. The key is
+checked with `GET /v1/ad_account`, then sealed in `openai_ads_connections`
+(migration 0201) with the ad account id and name. Code:
+`worker/lib/openai-ads.js`, `shared/openai-ads-audit.js`, routes in
+`worker/routes/openai-ads.js` (`GET/PUT/DELETE /api/openai-ads`), card
+`src/pages/beta/OpenaiAdsCard.jsx`.
+
+On each audit (base `https://api.ads.openai.com/v1`, bearer key, free):
+
+1. `GET ad_account` for currency and timezone.
+2. `GET campaigns` (names and status) and `GET ad_account/insights` with
+   `aggregation_level=campaign`, `time_granularity=none`, one
+   `time_ranges[]` date range covering the last 30 full days in the account's
+   timezone (end exclusive), `fields[]` impressions, clicks, spend, and
+   `includes[]=zero_impression_items`. Spend is read in account currency, or
+   from `spend_micros` when the API returns micros.
+3. Checks: campaigns that spent (at least 5 or 2% of spend) with no clicks,
+   campaigns with 1,000+ impressions and under 40% of the account's CTR,
+   active campaigns with no impressions, and spend with no conversions when
+   the insights rows carry conversions.
+
+Results go in `report.paidAds.openaiAccount` (totals, campaigns, problems,
+changes). The one proposed change type is `pause_campaign` for campaigns that
+spent with no clicks, applied with `POST campaigns/{id}/pause` from the panel,
+`POST /v1/audits/{id}/ads-changes` with `"platform": "openai"`, or MCP
+`apply_ads_changes` with `platform: "openai"`. Applied changes are stored under
+`oa:<ad account id>`. The panel links to AI visibility so paid ChatGPT
+placements sit next to unpaid mentions. Ads data is never sent to the AI.
+
+The Ads API is still in beta and its insights response shape is only partly
+documented, so the parser accepts plain (`spend`), namespaced
+(`campaign.spend`) and nested (`metrics.spend`) fields. Check one live account
+when switching it on.
+
+### Owner setup (once)
+
+Set the Worker variable `OPENAI_ADS_ENABLED=true`. Until then the card stays
+hidden and audits skip the read.
+
 ## More approved changes (Google Ads and Microsoft Advertising)
 
 Besides negatives, each account audit proposes, in `changes` (each with a

@@ -93,7 +93,7 @@ Audits: page_check for one URL; start_audit then get_audit until complete, then 
 
 Sites: list_sites, get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
 AI answers: get_ai_visibility, get_ai_visibility_trend, ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
-Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook and backlink_history. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
+Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
 Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.`;
@@ -306,7 +306,7 @@ function createServer(request, env, ctx) {
       title: "Get paid ads audit",
       annotations: { title: "Get paid ads audit", ...READ_ONLY },
       description:
-        "Get a finished audit's paid ads checks and ready-to-use fixes: ad tags and consent mode found on the site, whether redirects keep gclid/msclkid/fbclid and UTM tags, whether robots.txt blocks AdsBot-Google, landing page calls to action, a keyword plan (non-brand searches you already rank top 3 for, and buyer-intent keywords worth bidding on with top-of-page bids), a negative keyword list to paste into Google Ads or Microsoft Advertising, and a responsive search ad draft (15 headlines, 4 descriptions, Google Ads Editor CSV). When the customer connected Google Ads on Sites, paidAds.account adds the account audit for the last 30 days: spend on search terms that never convert, negative keywords mined from them (with an Ads Editor CSV), paid searches the site already ranks top 3 for organically, low Quality Score keywords and their weakest part, budget- and rank-limited campaigns, broad match on manual bidding, weak or disapproved ads, and broken conversion tracking. When the customer connected Microsoft Advertising, paidAds.microsoftAccount has the same audit for that account. Needs an API key; without a paid plan it returns counts only. Example: 'which search terms waste money in my Google Ads?'.",
+        "Get a finished audit's paid ads checks and ready-to-use fixes: ad tags and consent mode found on the site, whether redirects keep gclid/msclkid/fbclid and UTM tags, whether robots.txt blocks AdsBot-Google, landing page calls to action, a keyword plan (non-brand searches you already rank top 3 for, and buyer-intent keywords worth bidding on with top-of-page bids), a negative keyword list to paste into Google Ads or Microsoft Advertising, and a responsive search ad draft (15 headlines, 4 descriptions, Google Ads Editor CSV). When the customer connected Google Ads on Sites, paidAds.account adds the account audit for the last 30 days: spend on search terms that never convert, negative keywords mined from them (with an Ads Editor CSV), paid searches the site already ranks top 3 for organically, low Quality Score keywords and their weakest part, budget- and rank-limited campaigns, broad match on manual bidding, weak or disapproved ads, and broken conversion tracking. When the customer connected Microsoft Advertising, paidAds.microsoftAccount has the same audit for that account. When the customer pasted an OpenAI Ads key, paidAds.openaiAccount has their ChatGPT ads for the last 30 days: spend, impressions, clicks and CTR per campaign, campaigns spending with no clicks, low-CTR ads, active campaigns that showed nothing, and missing conversion tracking. Needs an API key; without a paid plan it returns counts only. Example: 'which search terms waste money in my Google Ads?'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/paid-ads`, apiGetPaidAds)
@@ -357,7 +357,7 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Apply changes that get_paid_ads_audit proposed in paidAds.account.changes (Google Ads) or paidAds.microsoftAccount.changes (Microsoft Advertising; pass platform: microsoft) to the customer's connected account. Change types: add_negative_keyword (to the campaigns that wasted money on it), pause_keyword (keywords with spend and clicks but no conversions, only proposed when the account tracks conversions) and raise_budget (budget-limited campaigns that convert at or below the account's cost per conversion, funded by the wasted spend the negatives stop; the id fixes the exact new amount). Each change has a label to show the owner. Before calling, show the owner each change (keyword, match type, campaigns, the spend it would have saved) and get their explicit approval; pass only the change ids they approved and confirm: true. Changes already applied are skipped. Needs an API key and a paid plan. Example: 'add the suggested negative keywords to my account'.",
+        "Apply changes that get_paid_ads_audit proposed in paidAds.account.changes (Google Ads), paidAds.microsoftAccount.changes (Microsoft Advertising; pass platform: microsoft) or paidAds.openaiAccount.changes (ChatGPT ads; pass platform: openai) to the customer's connected account. Change types: add_negative_keyword (to the campaigns that wasted money on it), pause_keyword (keywords with spend and clicks but no conversions, only proposed when the account tracks conversions) and raise_budget (budget-limited campaigns that convert at or below the account's cost per conversion, funded by the wasted spend the negatives stop; the id fixes the exact new amount) and pause_campaign (OpenAI Ads campaigns that spent with no clicks). Each change has a label to show the owner. Before calling, show the owner each change (keyword, match type, campaigns, the spend it would have saved) and get their explicit approval; pass only the change ids they approved and confirm: true. Changes already applied are skipped. Needs an API key and a paid plan. Example: 'add the suggested negative keywords to my account'.",
       inputSchema: z.object({
         audit_id: auditId,
         change_ids: z
@@ -366,9 +366,11 @@ function createServer(request, env, ctx) {
           .max(50)
           .describe("Ids from paidAds.account.changes that the owner approved"),
         platform: z
-          .enum(["google", "microsoft"])
+          .enum(["google", "microsoft", "openai"])
           .optional()
-          .describe("google (default) for paidAds.account, microsoft for paidAds.microsoftAccount"),
+          .describe(
+            "google (default) for paidAds.account, microsoft for paidAds.microsoftAccount, openai for paidAds.openaiAccount"
+          ),
         confirm: z.literal(true).describe("true only after the owner approved these exact changes")
       })
     },
@@ -686,6 +688,30 @@ function createServer(request, env, ctx) {
       call(`/v1/audits/${encodeURIComponent(audit_id)}/backlink-depth`, apiBacklinkDepth, {
         method: "POST",
         body: { report, ...(target ? { target } : {}), ...(rivals?.length ? { rivals } : {}) }
+      })
+  );
+
+  server.registerTool(
+    "bulk_domains",
+    {
+      title: "Compare up to 200 domains at once",
+      annotations: { title: "Compare up to 200 domains at once", ...PAID_CALL },
+      description:
+        "For up to 200 domains in one go: domain rank (0 to 100), referring domains, referring main domains, estimated monthly organic traffic and the number of keywords each ranks for in the audited site's country. Three paid calls from the plan's monthly data allowance per new list (about $0.08 for 200 domains); cached 7 days. Returns one row per domain, plus missing when one of the three data sets didn't answer. Needs an API key and a paid plan. Use it when the user wants to sort a long list of prospects, competitors or link sources by strength. Example: targets ['rival.com', 'news.com'].",
+      inputSchema: z.object({
+        audit_id: auditId,
+        targets: z.array(z.string().max(200)).min(1).max(200).describe("Domains to compare, like rival.com; up to 200"),
+        country: z
+          .string()
+          .length(2)
+          .optional()
+          .describe("Two-letter country for traffic estimates, like GB; defaults to the audited site's country")
+      })
+    },
+    ({ audit_id, targets, country }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/backlink-depth`, apiBacklinkDepth, {
+        method: "POST",
+        body: { report: "bulk", targets, ...(country ? { country } : {}) }
       })
   );
 
@@ -1177,11 +1203,11 @@ function registerAiVisibilityTools(server, call) {
         idempotentHint: false,
         openWorldHint: true
       },
-      description: `Ask one question of ChatGPT, Claude, Perplexity, Gemini, Grok or Brave top 10 (those switched on) with live web search, and get each answer, its sources and, given brand or host, whether it names and cites that brand. Call it first without confirm: it returns the cost estimate and how many of today's explore answers are left (Pro 20, Agency 60). Show that to the user, then call again with confirm true. Each engine answer is one paid call included in the plan. Example: 'how often does ChatGPT mention acme next to rival?'.${AI_VISIBILITY_NOTE}`,
+      description: `Ask one question of ChatGPT, Claude, Perplexity, Gemini, Grok, Meta AI or Brave top 10 (those switched on) with live web search, and get each answer, its sources and, given brand or host, whether it names and cites that brand. Call it first without confirm: it returns the cost estimate and how many of today's explore answers are left (Pro 20, Agency 60). Show that to the user, then call again with confirm true. Each engine answer is one paid call included in the plan. Example: 'how often does ChatGPT mention acme next to rival?'.${AI_VISIBILITY_NOTE}`,
       inputSchema: z.object({
         prompt: z.string().min(3).max(400).describe("The question a buyer would ask"),
         engines: z
-          .array(z.enum(["openai", "anthropic", "perplexity", "gemini", "xai", "brave"]))
+          .array(z.enum(["openai", "anthropic", "perplexity", "gemini", "xai", "meta", "brave"]))
           .optional()
           .describe("Engines to ask; default every engine that is on"),
         brand: z.string().max(60).optional().describe("Brand name to look for in answers, like Acme"),

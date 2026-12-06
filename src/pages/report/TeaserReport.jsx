@@ -214,7 +214,8 @@ export function TeaserReport({ report }) {
         {report.paidAds?.problems +
           report.paidAds?.bidGaps +
           (report.paidAds?.account?.problems || 0) +
-          (report.paidAds?.microsoftAccount?.problems || 0) >
+          (report.paidAds?.microsoftAccount?.problems || 0) +
+          (report.paidAds?.openaiAccount?.problems || 0) >
           0 && (
           <p className="teaser-gain">
             Paid ads: <strong>{plural(report.paidAds.problems, "problem")}</strong> and{" "}
@@ -230,6 +231,9 @@ export function TeaserReport({ report }) {
                 . {report.paidAds.microsoftAccount.wastedCost} {report.paidAds.microsoftAccount.currency} of Microsoft
                 Advertising spend went to searches that never convert
               </>
+            )}
+            {report.paidAds.openaiAccount?.problems > 0 && (
+              <>. Your ChatGPT ads have {plural(report.paidAds.openaiAccount.problems, "problem")}</>
             )}
             . Unlock the fixes.
           </p>

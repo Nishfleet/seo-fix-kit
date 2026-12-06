@@ -107,7 +107,7 @@ const ApiAskBody = body({
 
 const ApiAdsChangesBody = body({
   change_ids: z.array(z.string().max(200)).min(1).max(50),
-  platform: z.enum(["google", "microsoft"]).optional(),
+  platform: z.enum(["google", "microsoft", "openai"]).optional(),
   confirm: z.literal(true)
 });
 
@@ -196,6 +196,7 @@ async function getDeveloperApiSummary(request, env) {
         "keyword_research",
         "backlink_history",
         "backlink_report",
+        "bulk_domains",
         "keyword_gap",
         "find_competitors",
         "keyword_metrics",
@@ -722,7 +723,7 @@ async function apiGetPaidAds(request, env) {
     .filter((finding) => PAID_ADS_TITLES.includes(finding.title))
     .map((finding) => apiIssueResponse(finding));
   const applied =
-    paidAds.account || paidAds.microsoftAccount
+    paidAds.account || paidAds.microsoftAccount || paidAds.openaiAccount
       ? await listAppliedChanges(env, access.ownerEmail, resolved.report.id)
       : [];
   return jsonNoStore({

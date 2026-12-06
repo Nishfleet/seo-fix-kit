@@ -29,6 +29,13 @@ export const BROKEN_CONNECTIONS = [
     reconnect: "Reconnect Microsoft Advertising"
   },
   {
+    table: "openai_ads_connections",
+    service: "OpenAI Ads",
+    feeds: "ChatGPT ads checks and changes",
+    products: "OpenAI Ads (ChatGPT ads)",
+    reconnect: "Paste a new OpenAI Ads key"
+  },
+  {
     table: "mail_connections",
     service: "Your outreach mailbox",
     feeds: "mailbox",

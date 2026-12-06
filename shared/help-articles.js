@@ -360,9 +360,18 @@ export const HELP_ARTICLES = [
     category: "connect",
     title: "Connect Google Ads or Microsoft Advertising",
     summary: "Audit recent ad spend for wasted searches, and apply approved changes or paused ad drafts.",
-    keywords: ["google ads", "microsoft ads", "ppc", "paid ads", "negative keywords", "adwords"],
+    keywords: [
+      "google ads",
+      "microsoft ads",
+      "chatgpt ads",
+      "openai ads",
+      "ppc",
+      "paid ads",
+      "negative keywords",
+      "adwords"
+    ],
     body: [
-      "Add Google Ads from the **Google data** card on Sites, or click **Connect Microsoft Advertising** on its own card.",
+      "Add Google Ads from the **Google data** card on Sites, or click **Connect Microsoft Advertising** on its own card. For ChatGPT ads, paste an OpenAI Ads API key (Ads Manager, Settings) on the **ChatGPT ads** card.",
       "Reports then show spend on searches that never convert, negative keywords to add, paid searches you already rank top 3 for, low Quality Score keywords, limited campaigns and broken conversion tracking.",
       "Nothing changes in your account unless you approve it in the report's paid ads panel. New ads are always added paused. You can also download everything for Google Ads Editor."
     ],
@@ -487,12 +496,12 @@ export const HELP_ARTICLES = [
     steps: [
       "Open a report and go to **Insights**, then **Find keywords and check any site's links**.",
       "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. **Our keyword library (free)** searches every keyword customers have looked up before, at no cost. Keyword rows show monthly volume, difficulty, cost per click and intent.",
-      "Pick a backlinks report, type a domain and click **Check backlinks**. **Overview and trend** shows referring domains and backlinks with 12 months of new and lost referring domains. **Best backlinks**, **Referring domains**, **Anchor text** and **New and lost, last 30 days** list up to 100 rows each. **Sites that link to rivals, not you** takes up to 3 rival domains and lists the sites that link to them but not to you."
+      "Pick a backlinks report, type a domain and click **Check backlinks**. **Overview and trend** shows referring domains and backlinks with 12 months of new and lost referring domains. **Best backlinks**, **Referring domains**, **Anchor text** and **New and lost, last 30 days** list up to 100 rows each. **Sites that link to rivals, not you** takes up to 3 rival domains and lists the sites that link to them but not to you. **Compare up to 200 domains** takes a list of domains, one per line, and shows each one's rank, referring domains, monthly organic visits and keyword count side by side, so you can sort a long prospect or competitor list by strength."
     ],
     body: [
       "Each new keyword, domain or backlinks report uses one paid lookup from your plan's monthly data allowance. Answers are kept for a week to a month, so asking again is free.",
       "To grow the free library, turn on **Share search terms anonymously** under **Account**. Your sites' Search Console queries are added without your site or email, and a query only shows once 3 different sites report it. Turning it off removes what you shared.",
-      "The data comes from DataForSEO, paid per lookup. It is included with a Fix Pack (for that site, for 30 days), Pro and Agency Workspace. Agents can run the same lookups with the `keyword_research`, `backlink_report` and `backlink_history` MCP tools."
+      "The data comes from DataForSEO, paid per lookup. It is included with a Fix Pack (for that site, for 30 days), Pro and Agency Workspace. Comparing a list of domains uses three paid lookups, about $0.08 for 200 domains. Agents can run the same lookups with the `keyword_research`, `backlink_report`, `bulk_domains` and `backlink_history` MCP tools."
     ],
     related: ["rank-tracking", "backlinks"]
   },
