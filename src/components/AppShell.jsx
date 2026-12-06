@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Link } from "../lib/router.jsx";
 import { APP_SECTIONS } from "../lib/app-sections.js";
 import { Icon } from "./Icon.jsx";
+import { KeyboardShortcuts } from "./KeyboardShortcuts.jsx";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher.jsx";
 
@@ -22,12 +23,12 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
         <Link className="app-brand" to="/beta">
           SEO Fix Kit
         </Link>
+        <KeyboardShortcuts />
         <nav aria-label="App">
           {items.map((item) => (
             <Link
               aria-current={active === item.key ? "page" : undefined}
               className={active === item.key ? "active" : ""}
-
               key={item.key}
               to={item.path}
             >

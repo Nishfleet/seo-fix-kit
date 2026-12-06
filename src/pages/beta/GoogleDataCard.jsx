@@ -46,7 +46,10 @@ export function GoogleDataCard({ sites = [] }) {
           </h2>
           <p className="app-card-subtle">
             Connect Google once. Every audit then pulls your real queries, clicks and organic conversions, and puts the
-            fixes behind your best pages first. Read-only: SEO Fix Kit cannot change anything in your Google account.
+            fixes behind your best pages first. Read-only: SEO Fix Kit cannot change anything in your Google account.{" "}
+            <a href="/docs/search-console-numbers" target="_blank" rel="noopener">
+              Why numbers can differ from Google
+            </a>
           </p>
           {data && !data.eligible && (
             <p className="app-card-subtle">
