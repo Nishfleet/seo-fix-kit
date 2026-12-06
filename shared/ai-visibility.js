@@ -1,3 +1,4 @@
+import { cleanLocal } from "./ai-visibility-local.js";
 import { cleanText } from "./text.js";
 import { parseUrl } from "./url.js";
 import {
@@ -32,7 +33,8 @@ export const PROVIDER_UNIT_COST_USD = Object.freeze({
   perplexity: 0.008,
   gemini: 0.04,
   xai: 0.03,
-  brave: 0.005
+  brave: 0.005,
+  google_ai_mode: 0.004
 });
 
 export const JUDGE_UNIT_COST_USD = 0.002;
@@ -43,7 +45,8 @@ export const PROVIDER_LABELS = Object.freeze({
   perplexity: "Perplexity",
   gemini: "Gemini",
   xai: "Grok",
-  brave: "Brave top 10"
+  brave: "Brave top 10",
+  google_ai_mode: "Google AI Mode"
 });
 
 const TWO_PART_SUFFIXES = new Set([
@@ -560,7 +563,8 @@ export function cleanSiteSettings(input) {
     facts: cleanText(input.facts, DEPTH_LIMITS.facts),
     repeats: Math.max(1, Math.min(DEPTH_LIMITS.repeats, Math.floor(Number(input.repeats)) || 1)),
     dailyTop: Math.max(0, Math.min(DEPTH_LIMITS.dailyTop, Math.floor(Number(input.dailyTop)) || 0)),
-    engines: cleanEngines(input.engines)
+    engines: cleanEngines(input.engines),
+    local: cleanLocal(input.local)
   };
 }
 
@@ -573,7 +577,7 @@ export function cleanEngines(list) {
 
 export function enginesForSite(engines = [], chosen = []) {
   const picked = engines.filter((engine) => chosen.includes(engine.key));
-  return picked.length ? picked : engines;
+  return picked.length ? picked : engines.filter((engine) => !engine.optIn);
 }
 
 function cleanPrompts(list) {

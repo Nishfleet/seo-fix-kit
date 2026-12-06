@@ -26,12 +26,19 @@ import {
   WIN_BACK_LIMIT,
   winBackPrompt
 } from "../../shared/ai-visibility-depth.js";
+import {
+  AI_MODE_ENGINE,
+  areaBreakdown,
+  areaDrops,
+  citedDirectories,
+  sitePrompts
+} from "../../shared/ai-visibility-local.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { cleanText } from "../../shared/text.js";
 import { askEngine, askJudge, configuredEngines, judgeEngine } from "./ai-answer-engines.js";
-import { checkListPages, sendCitationAlerts } from "./ai-visibility-alerts.js";
+import { checkListPages, sendAreaAlerts, sendCitationAlerts } from "./ai-visibility-alerts.js";
 import { runBounded } from "./bounded.js";
-import { paidPlanKey } from "./spend-budget.js";
+import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
 const AI_VISIBILITY_OFFERS = Object.freeze({ proof_monitoring: 3, agency_workspace: 25 });
@@ -82,6 +89,7 @@ export function siteFromRow(row) {
     repeats: Math.max(1, Number(row.repeats) || 1),
     dailyTop: Math.max(0, Number(row.daily_top) || 0),
     engines: parseJson(row.engines_json, []),
+    local: parseJson(row.local_json, null),
     status: row.status,
     cadenceDays: row.cadence_days,
     nextRunAt: row.next_run_at,
@@ -93,15 +101,18 @@ export function siteFromRow(row) {
 const addDays = (iso, days) => new Date(Date.parse(iso) + days * DAY_MS).toISOString();
 const addHours = (iso, hours) => new Date(Date.parse(iso) + hours * 3_600_000).toISOString();
 
-function runPlan(env, site, prompts, engines, items) {
+function runPlan(env, site, prompts, engines, items, extra = {}) {
   return {
+    ...extra,
     prompts,
     engines,
     items,
     variants: promptVariants(prompts.length, site.personas, site.places),
     facts: combinedFacts(site.facts, site.autoFacts),
     judge: judgeEngine(env),
-    brand: site.brand,
+    brand: site.local?.business
+      ? { ...site.brand, aliases: [...new Set([...site.brand.aliases, site.local.business])] }
+      : site.brand,
     competitors: site.competitors
   };
 }
@@ -130,7 +141,7 @@ async function startDueRuns(env, engines, now) {
   let started = 0;
   for (const row of due.results) {
     const site = siteFromRow(row);
-    const prompts = site.prompts.map((prompt) => prompt.text).filter(Boolean);
+    const { prompts, areas } = sitePrompts(site);
     const next = addDays(now, Math.max(1, Number(row.cadence_days) || 7));
     if (!(await withinSiteLimit(env, row))) {
       await db
@@ -156,7 +167,7 @@ async function startDueRuns(env, engines, now) {
       repeats: Math.min(site.repeats, repeatLimit(tier)),
       cap: RUN_ANSWER_CAP[tier] || prompts.length * siteEngines.length
     });
-    const plan = runPlan(env, site, prompts, siteEngines, items);
+    const plan = runPlan(env, site, prompts, siteEngines, items, { tier, areas });
     await db
       .prepare(
         `INSERT INTO ai_visibility_runs (id, site_id, owner_email, status, plan_json, total, cursor, started_at) VALUES
@@ -197,8 +208,9 @@ async function startDailyRuns(env, engines, now) {
       .run();
     if (!moved.meta.changes || !(await withinSiteLimit(env, row))) continue;
     const tier = await paidPlanKey(env, row.owner_email, row.access_mode);
-    const all = site.prompts.map((prompt) => prompt.text).filter(Boolean);
-    const prompts = all.slice(0, dailyTopFor(site.dailyTop, tier, all.length));
+    const all = sitePrompts(site);
+    const prompts = all.prompts.slice(0, dailyTopFor(site.dailyTop, tier, all.prompts.length));
+    const areas = all.areas ? all.areas.slice(0, prompts.length) : null;
     if (!prompts.length) continue;
     const siteEngines = enginesForSite(engines, site.engines);
     const items = buildRunItems({
@@ -217,7 +229,7 @@ async function startDailyRuns(env, engines, now) {
         crypto.randomUUID(),
         row.id,
         row.owner_email,
-        JSON.stringify(runPlan(env, site, prompts, siteEngines, items)),
+        JSON.stringify(runPlan(env, site, prompts, siteEngines, items, { tier, areas })),
         items.length,
         now
       )
@@ -244,13 +256,31 @@ async function judged(env, plan, text, fetcher) {
   }
 }
 
+const AI_MODE_COST_USD = 0.004;
+
+async function askAiMode(env, run, plan, promptIndex, prompt, fetcher) {
+  const engine = (plan.engines || []).find((item) => item.key === AI_MODE_ENGINE) || { key: AI_MODE_ENGINE };
+  const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "");
+  if (!allowance.take(AI_MODE_COST_USD)) throw new Error("This month's Google data allowance is used up.");
+  try {
+    return await askEngine(env, engine, prompt, fetcher, {
+      location: plan.areas?.[promptIndex] || plan.variants?.[promptIndex]?.place || ""
+    });
+  } finally {
+    await recordSpend(env, run.owner_email, "dataforseo", allowance);
+  }
+}
+
 async function sampleOne(env, run, plan, index, fetcher, now) {
   const { prompt, promptIndex, engine, repeat } = planItem(plan, index);
   const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
   let answer = null;
   let error = null;
   try {
-    answer = await askEngine(env, engine, askedPrompt(prompt, variant), fetcher);
+    answer =
+      engine.key === AI_MODE_ENGINE
+        ? await askAiMode(env, run, plan, promptIndex, askedPrompt(prompt, variant), fetcher)
+        : await askEngine(env, engine, askedPrompt(prompt, variant), fetcher);
   } catch (caught) {
     error = cleanText(
       caught?.name === "TimeoutError"
@@ -368,6 +398,11 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     summary.errors += Math.max(0, run.total - samples.length);
     summary.engines = (plan.engines || []).map((engine) => engine.key);
     const daily = run.kind === "daily";
+    if (Array.isArray(plan.areas)) {
+      summary.areas = areaBreakdown(samples, plan);
+      summary.directories = citedDirectories(samples);
+      if (!daily) summary.areaDrops = areaDrops(await previousAreas(env, run), summary.areas);
+    }
     if (daily) summary.kind = "daily";
     summary.listPages = daily ? [] : await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
     summary.lostCitations = await draftWinBacks(env, plan, await findLostCitations(env, run, samples, plan), fetcher);
@@ -383,9 +418,21 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
       finished += 1;
       const realLosses = summary.lostCitations.filter((row) => !row.withinNoise);
       if (realLosses.length) await sendCitationAlerts(env, run, plan, realLosses, webhookOptions).catch(() => {});
+      if (summary.areaDrops?.length)
+        await sendAreaAlerts(env, run, plan, summary.areaDrops, webhookOptions).catch(() => {});
     }
   }
   return finished;
+}
+
+async function previousAreas(env, run) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT summary_json FROM ai_visibility_runs WHERE site_id = ? AND status = 'done' AND COALESCE(kind, 'full') =
+      'full' AND id != ? ORDER BY finished_at DESC LIMIT 1`
+  )
+    .bind(run.site_id, run.id)
+    .first();
+  return parseJson(row?.summary_json, {}).areas || [];
 }
 
 async function findLostCitations(env, run, samples, plan) {
@@ -470,7 +517,7 @@ const sampleFromRow = (row) => ({
 
 export async function runAiVisibility(env, { fetcher, pageFetcher, webhookOptions } = {}) {
   const now = new Date().toISOString();
-  const engines = configuredEngines(env);
+  const engines = configuredEngines(env, { withOptIn: true });
   if (!engines.length) return { started: 0, sampled: 0, finished: 0 };
   const started = (await startDueRuns(env, engines, now)) + (await startDailyRuns(env, engines, now));
   const sampled = await sampleRuns(env, fetcher, now);

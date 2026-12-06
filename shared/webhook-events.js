@@ -14,6 +14,7 @@ export const WEBHOOK_EVENTS = Object.freeze([
   "traffic.dropped",
   "site.expiring",
   "ai_visibility.citation_lost",
+  "ai_visibility.area_dropped",
   "crawlers.silent",
   "connection.broken",
   "large_crawl.created",
@@ -31,6 +32,7 @@ export const CHAT_DEFAULT_EVENTS = Object.freeze([
   "site.expiring",
   "crawlers.silent",
   "ai_visibility.citation_lost",
+  "ai_visibility.area_dropped",
   "connection.broken"
 ]);
 
