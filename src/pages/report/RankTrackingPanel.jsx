@@ -4,6 +4,7 @@ import { RANK_RANGES, positionChange, rangeComparison } from "../../../shared/ra
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import RankDevices from "./RankDevices.jsx";
+import EngineRankings from "./EngineRankings.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import RankImport from "./RankImport.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
@@ -185,6 +186,7 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
           );
         })}
       </div>
+      <EngineRankings domain={tracking.domain} engines={tracking.engines} queued={tracking.depth?.engineQueued || 0} />
       {reportId && <RankImport reportId={reportId} />}
     </section>
   );

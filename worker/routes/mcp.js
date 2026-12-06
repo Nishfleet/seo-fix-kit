@@ -1076,6 +1076,36 @@ function createServer(request, env, ctx) {
       )
   );
 
+  server.registerTool(
+    "set_rank_engines",
+    {
+      title: "Track Bing and Yahoo positions too",
+      annotations: {
+        title: "Track Bing and Yahoo positions too",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Choose extra search engines whose top-10 positions are checked for the audited site's tracked keywords, beside Google: bing, yahoo, both, or none (an empty list). Checks run on the queue after each audit, paid from the plan's monthly data allowance, and drops alert like Google drops. Results arrive within minutes and show in the next report under engines. Needs the DataForSEO results provider; enginesReady says whether it is on. Leave engines out to read the current setting. Use it when the user asks about Bing, Yahoo or Copilot rankings. Needs an API key and a paid plan. Example: engines ['bing'].",
+      inputSchema: z.object({
+        audit_id: auditId,
+        engines: z
+          .array(z.enum(["bing", "yahoo"]))
+          .max(2)
+          .optional()
+          .describe("Engines besides Google; leave out to read")
+      })
+    },
+    ({ audit_id, engines }) =>
+      call(
+        `/v1/audits/${encodeURIComponent(audit_id)}/rank-devices`,
+        apiRankDevices,
+        engines ? { method: "PUT", body: { engines } } : undefined
+      )
+  );
+
   registerAiTrafficTools(server, call);
   server.registerTool(
     "get_rank_positions",

@@ -587,6 +587,7 @@ export function storeMarkupFindings({
   }
   findings.push(
     ...adultLabelFindings(products, googleListings),
+    ...freeListingFindings(googleListings),
     ...expiredItemFindings(products),
     ...saleClaimFindings(pages, priceHistory, now, label),
     ...reviewVerificationFindings(pages, label),
@@ -920,11 +921,70 @@ export const STORE_FEED_DESCRIPTIONS = {
     "The same products in the Google Shopping format that the Perplexity merchant program and Merchant Center accept."
 };
 
+export const FREE_LISTING_UNCLICKED_IMPRESSIONS = 100;
+
+export function freeListingSummary(googleListings = null) {
+  const report = googleListings?.merchant?.freeListings;
+  if (!report?.checked) return null;
+  const links = new Map(
+    (googleListings.merchant.products || [])
+      .filter((item) => item?.offerId)
+      .map((item) => [String(item.offerId).toLowerCase(), item.productAttributes?.link || ""])
+  );
+  const rows = (report.products || []).map((row) => {
+    const link = links.get(String(row.offerId).toLowerCase()) || "";
+    return {
+      offerId: row.offerId,
+      title: row.title || row.offerId,
+      link,
+      label: link ? pathOf(link) : row.offerId,
+      clicks: Number(row.clicks) || 0,
+      impressions: Number(row.impressions) || 0,
+      ctr: row.impressions ? Math.round((row.clicks / row.impressions) * 1000) / 10 : 0
+    };
+  });
+  const clicks = rows.reduce((sum, row) => sum + row.clicks, 0);
+  const impressions = rows.reduce((sum, row) => sum + row.impressions, 0);
+  return {
+    days: report.days || 28,
+    products: rows.length,
+    clicks,
+    impressions,
+    ctr: impressions ? Math.round((clicks / impressions) * 1000) / 10 : 0,
+    top: rows.filter((row) => row.clicks > 0).slice(0, 8),
+    unclicked: rows
+      .filter((row) => !row.clicks && row.impressions >= FREE_LISTING_UNCLICKED_IMPRESSIONS)
+      .sort((a, b) => b.impressions - a.impressions)
+      .slice(0, 8)
+  };
+}
+
+function freeListingFindings(googleListings) {
+  const summary = freeListingSummary(googleListings);
+  if (!summary?.unclicked.length) return [];
+  return [
+    finding(
+      "notice",
+      "Free Shopping listings are seen but never clicked",
+      `Google showed these products in free Shopping listings for the last ${summary.days} days and nobody clicked. The title, main image or price usually loses the click to the listings around it.`,
+      `${listed(summary.unclicked.map((row) => `${row.title} (${row.impressions} impressions, 0 clicks)`))}.`,
+      "Put the product type and the detail buyers compare (size, material, model) at the start of the title, use a clean main image on a plain background, and check the price and shipping against the listings next to yours.",
+      {
+        ...(summary.unclicked[0].link ? { pageUrl: summary.unclicked[0].link } : {}),
+        source: "https://support.google.com/merchants/answer/9199328",
+        effort: "30-60 min",
+        workType: "content"
+      }
+    )
+  ];
+}
+
 export function buildStoreMarkupAudit(report = {}, { googleListings = null } = {}) {
   const pages = report.pages || [];
   const { products, org } = siteStore(pages);
   const offered = products.filter((product) => product.hasOffer);
-  if (!offered.length) return { status: "skipped" };
+  const freeListings = freeListingSummary(googleListings);
+  if (!offered.length) return freeListings ? { status: "listings", freeListings } : { status: "skipped" };
   const share = (count) => count / offered.length;
   const productPages = pages.filter((page) => /\/products?\//i.test(page.finalUrl || page.url || ""));
   const productPagesWithSchema = productPages.filter((page) => page.storeFacts?.products?.length).length;
@@ -1003,7 +1063,8 @@ export function buildStoreMarkupAudit(report = {}, { googleListings = null } = {
     products: offered.length,
     feedProducts: feedProducts(report).products.length,
     merchantChecked: mismatches != null,
-    parts: parts.map(({ id, label, max, points }) => ({ id, label, max, points }))
+    parts: parts.map(({ id, label, max, points }) => ({ id, label, max, points })),
+    ...(freeListings ? { freeListings } : {})
   };
 }
 
