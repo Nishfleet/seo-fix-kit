@@ -98,7 +98,10 @@ test("every limit the help center quotes matches the code that enforces it", asy
     ["billing", `stay readable for ${READ_ONLY_GRACE_DAYS} days`],
     ["key-page-watch", `up to ${await number("shared/key-page-watch.js", "KEY_PAGE_LIMIT")} key pages`],
     ["ip-allowlist", `up to ${await number("shared/ip-allowlist.js", "MAX_ALLOWLIST_ENTRIES")} addresses or ranges`],
-    ["ip-allowlist", `up to ${Number((await constant("worker/lib/ip-allowlist.js", "CACHE_MS")).replace(/_/g, "")) / 1000} seconds`],
+    [
+      "ip-allowlist",
+      `up to ${Number((await constant("worker/lib/ip-allowlist.js", "CACHE_MS")).replace(/_/g, "")) / 1000} seconds`
+    ],
     ["excel-export", `up to ${(await constant("shared/xlsx.js", "MAX_ROWS")).replace(/_/g, "")} rows`],
     ["send-to-trackers", `up to ${await number("shared/trackers.js", "TRACKER_PUSH_LIMIT")} per click`],
     ["callrail", `import the last ${await number("shared/callrail.js", "CALLRAIL_FIRST_SYNC_DAYS")} days`],
