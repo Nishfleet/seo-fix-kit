@@ -93,3 +93,185 @@ export const WEBHOOK_EVENT_DETAILS = Object.freeze({
   "proposal.viewed": ["Proposal Viewed", "A client opened a proposal for the first time."],
   "portal.comment": ["Portal Comment", "A client commented in the portal."]
 });
+
+const SITE = { host: "example.com", url: "https://example.com/" };
+const REPORT = "https://seofixkit.com/beta/reports/example-com-abc123";
+
+export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
+  "audit.completed": {
+    audit: { audit_id: "3f1c2b9e-0000-4000-8000-000000000000", url: SITE.url, report_id: "example-com-abc123" },
+    report: {
+      id: "example-com-abc123",
+      url: SITE.url,
+      score: 82,
+      summary: { critical: 1, warnings: 6, notices: 12 },
+      report_delta: { summary: { newIssuesCount: 2, fixedIssuesCount: 3, scoreDelta: 4 } }
+    }
+  },
+  "audit.failed": {
+    audit: { audit_id: "3f1c2b9e-0000-4000-8000-000000000000", url: SITE.url },
+    error: "The site didn't answer within 30 seconds."
+  },
+  "page.critical_change": {
+    report_id: "example-com-abc123",
+    url: SITE.url,
+    critical_count: 1,
+    critical: [{ title: "/pricing now says noindex", url: "https://example.com/pricing" }]
+  },
+  "lead.created": {
+    lead: {
+      email: "jane@shop.example",
+      url: "https://shop.example/",
+      score: 64,
+      created_at: "2026-12-05T09:00:00.000Z",
+      top_problems: ["Missing title", "Slow largest image"]
+    }
+  },
+  "rank.dropped": {
+    url: SITE.url,
+    site: SITE.host,
+    source: "daily",
+    engine: "google",
+    threshold: 3,
+    drops: [{ keyword: "blue widgets", from: 4, to: 11, depth: 100, url: "https://example.com/widgets" }]
+  },
+  ...Object.fromEntries(
+    [
+      ["repair_action.drafted", "draft", "pending", "not_started"],
+      ["repair_action.approved", "draft", "approved", "not_started"],
+      ["repair_action.applied", "apply", "approved", "applied"],
+      ["repair_action.fixed", "apply", "approved", "applied"],
+      ["repair_action.regressed", "apply", "approved", "applied"],
+      ["repair_action.client_approved", "draft", "approved", "not_started"],
+      ["repair_action.client_rejected", "draft", "rejected", "not_started"]
+    ].map(([event, mode, approval, execution]) => [
+      event,
+      {
+        repair_action: {
+          id: "ra_1",
+          report_id: "example-com-abc123",
+          issue_title: "Missing meta description",
+          severity: "warning",
+          page_url: "https://example.com/pricing",
+          action_mode: mode,
+          approval_state: approval,
+          execution_state: execution,
+          report_path: "/beta/reports/example-com-abc123"
+        },
+        report: { id: "example-com-abc123", url: SITE.url, report_path: "/beta/reports/example-com-abc123" }
+      }
+    ])
+  ),
+  "traffic.dropped": {
+    traffic_drop: {
+      site: SITE.host,
+      site_url: SITE.url,
+      start_day: "2026-12-03",
+      day: "2026-12-04",
+      clicks: 120,
+      baseline_clicks: 300,
+      click_drop_percent: 60,
+      likely_causes: ["/pricing returns 500 since 3 Dec"],
+      top_pages: [{ page: "https://example.com/pricing", clicks_before: 90, clicks_after: 10 }],
+      top_queries: [{ query: "example pricing", clicks_before: 60, clicks_after: 5 }]
+    }
+  },
+  "site.expiring": {
+    site: SITE,
+    kind: "certificate",
+    domain: SITE.host,
+    expires_at: "2026-12-20T00:00:00.000Z",
+    days_left: 14,
+    threshold_days: 14
+  },
+  "ai_visibility.citation_lost": {
+    site: { host: SITE.host, id: "site_1" },
+    run_id: "run_1",
+    lost: [{ source: "chatgpt", prompt: "best blue widgets", replacedBy: ["rival.example"] }]
+  },
+  "ai_visibility.area_dropped": {
+    site: { host: SITE.host, id: "site_1" },
+    run_id: "run_1",
+    areas: [{ area: "Pricing", before: 40, now: 15 }]
+  },
+  "crawlers.silent": {
+    site: { host: SITE.host },
+    crawlers: [{ crawler: "GPTBot", daily_before: 42, last_day: "2026-12-02", snippet_still_sending: true }]
+  },
+  "connection.broken": {
+    connection: {
+      service: "Google Search Console",
+      reason: "Its sign-in has expired.",
+      since: "2026-12-05T09:00:00.000Z",
+      reconnect_url: "https://seofixkit.com/beta/sites"
+    }
+  },
+  "review.low_star": {
+    site: { host: SITE.host },
+    source: "google",
+    reviews: [{ id: "rev_1", stars: 1, reviewer: "Sam", comment: "Order arrived late.", created_at: "2026-12-05" }],
+    dashboard_url: "https://seofixkit.com/beta/sites"
+  },
+  "link.lost": {
+    site: { host: SITE.host },
+    links: [{ domain: "blog.example", page: "https://blog.example/tools", reason: "removed", contact: "" }],
+    dashboard_url: "https://seofixkit.com/beta/sites"
+  },
+  "large_crawl.created": {
+    large_crawl: { large_crawl_id: "lc_1", url: SITE.url, target_host: SITE.host, status: "queued", target_pages: 5000 }
+  },
+  "large_crawl.ready_to_merge": {
+    large_crawl: {
+      large_crawl_id: "lc_1",
+      url: SITE.url,
+      target_host: SITE.host,
+      status: "ready_to_merge",
+      target_pages: 5000
+    }
+  },
+  "comment.mentioned": {
+    comment: {
+      author: "alex@agency.example",
+      mentioned: ["sam@agency.example"],
+      issue_title: "Missing meta description",
+      body: "@sam can you take this one?",
+      url: REPORT
+    },
+    report_id: "example-com-abc123",
+    url: SITE.url
+  },
+  "content.grade_dropped": {
+    url: SITE.url,
+    site: SITE,
+    month: "2026-11",
+    points: 10,
+    drops: [{ url: "https://example.com/guide", query: "widget guide", score: 58, previous_score: 74, clicks: 40 }]
+  },
+  "client_report.sent": {
+    site: { host: SITE.host },
+    client_name: "Acme",
+    report_id: "example-com-abc123",
+    score: 82,
+    sent_to: ["ceo@acme.example"],
+    failed: [],
+    share_url: "https://seofixkit.com/r/abc"
+  },
+  "proposal.viewed": {
+    site: { host: SITE.host },
+    proposal_id: "prop_1",
+    title: "Fix the 12 problems holding back example.com",
+    client_name: "Acme",
+    price: 900,
+    currency: "USD",
+    viewed_at: "2026-12-05T09:00:00.000Z"
+  },
+  "portal.comment": {
+    site: { host: SITE.host },
+    comment_id: "c_1",
+    report_id: "example-com-abc123",
+    issue_id: "missing-description",
+    issue_title: "Missing meta description",
+    client_email: "ceo@acme.example",
+    body: "Can we do this one first?"
+  }
+});

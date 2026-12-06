@@ -28,42 +28,91 @@ const AUDIT_SAMPLE_EVENTS = new Set([
 
 const reportLink = (reportId) => (reportId ? `${API}/beta/reports/${reportId}` : "");
 
+const isPlain = (value) => value && typeof value === "object" && !Array.isArray(value);
+const isScalar = (value) => value === null || ["string", "number", "boolean"].includes(typeof value);
+const lineOf = (item) =>
+  Object.values(item)
+    .map((value) => (Array.isArray(value) ? value.filter(isScalar).join(", ") : value))
+    .filter((value) => isScalar(value) && value !== "" && value !== null)
+    .join(" · ");
+
+function flattenData(data, prefix = "", out = {}, depth = 0) {
+  for (const [key, value] of Object.entries(data || {})) {
+    const name = `${prefix}${key}`;
+    if (isScalar(value)) out[name] = value;
+    else if (Array.isArray(value)) {
+      out[name] = value.map((item) => (isPlain(item) ? lineOf(item) : item)).join("\n");
+      out[`${name}_count`] = value.length;
+    } else if (isPlain(value) && depth < 2) flattenData(value, `${name}_`, out, depth + 1);
+  }
+  return out;
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
+function siteOf(data, report, audit, drop) {
+  const site = data.site;
+  if (typeof site === "string" && site) return { host: site, url: data.url || `https://${site}/` };
+  const url =
+    site?.url || report.url || data.url || audit.url || drop?.site_url || data.lead?.url || data.large_crawl?.url || "";
+  const host = site?.host || drop?.site || data.large_crawl?.target_host || hostOf(url);
+  return { host, url: url || (host ? `https://${host}/` : "") };
+}
+
+const EXPLICIT_KEYS = new Set(["audit", "report", "traffic_drop", "critical", "critical_count", "error", "report_id"]);
+
+const filled = (fields) =>
+  Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== null && value !== undefined && value !== "")
+  );
+
 export function flattenEvent(payload = {}) {
   const data = payload.data || {};
   const audit = data.audit || {};
   const report = data.report || {};
   const summary = report.summary || {};
-  const reportId = report.id || data.report_id || audit.report_id || "";
+  const reportId = report.id || data.report_id || audit.report_id || data.repair_action?.report_id || "";
   const drop = data.traffic_drop || null;
+  const site = siteOf(data, report, audit, drop);
   return {
-    id: payload.id || audit.audit_id || reportId,
+    ...flattenData(Object.fromEntries(Object.entries(data).filter(([key]) => !EXPLICIT_KEYS.has(key)))),
+    ...filled({
+      audit_id: audit.audit_id,
+      report_id: reportId,
+      score: report.score,
+      critical: summary.critical,
+      warnings: summary.warnings,
+      notices: summary.notices,
+      new_issues: report.report_delta?.summary?.newIssuesCount,
+      fixed_issues: report.report_delta?.summary?.fixedIssuesCount,
+      score_change: report.report_delta?.summary?.scoreDelta,
+      critical_changes: data.critical_count,
+      critical_change_list: (data.critical || []).map((change) => change.title).join("\n"),
+      error: data.error || audit.error,
+      ...(drop
+        ? {
+            clicks: drop.clicks,
+            baseline_clicks: drop.baseline_clicks,
+            click_drop_percent: drop.click_drop_percent,
+            drop_days: drop.start_day && drop.day ? `${drop.start_day} to ${drop.day}` : drop.day,
+            likely_causes: (drop.likely_causes || []).join("\n"),
+            lost_pages: (drop.top_pages || []).map((row) => row.page).join("\n"),
+            lost_queries: (drop.top_queries || []).map((row) => row.query).join("\n")
+          }
+        : {})
+    }),
+    id: payload.id || audit.audit_id || reportId || `${payload.event || "event"}-${payload.created_at || ""}`,
     event: payload.event || "",
     created_at: payload.created_at || audit.completed_at || "",
-    site_url: report.url || data.url || audit.url || drop?.site_url || "",
-    audit_id: audit.audit_id || "",
-    report_id: reportId,
-    report_link: reportLink(reportId),
-    score: report.score ?? null,
-    critical: summary.critical ?? null,
-    warnings: summary.warnings ?? null,
-    notices: summary.notices ?? null,
-    new_issues: report.report_delta?.summary?.newIssuesCount ?? null,
-    fixed_issues: report.report_delta?.summary?.fixedIssuesCount ?? null,
-    score_change: report.report_delta?.summary?.scoreDelta ?? null,
-    critical_changes: data.critical_count ?? null,
-    critical_change_list: (data.critical || []).map((change) => change.title).join("\n"),
-    error: data.error || audit.error || "",
-    ...(drop
-      ? {
-          clicks: drop.clicks ?? null,
-          baseline_clicks: drop.baseline_clicks ?? null,
-          click_drop_percent: drop.click_drop_percent ?? null,
-          drop_days: drop.start_day && drop.day ? `${drop.start_day} to ${drop.day}` : drop.day || "",
-          likely_causes: (drop.likely_causes || []).join("\n"),
-          lost_pages: (drop.top_pages || []).map((row) => row.page).join("\n"),
-          lost_queries: (drop.top_queries || []).map((row) => row.query).join("\n")
-        }
-      : {})
+    site_host: site.host,
+    site_url: site.url,
+    report_link: reportLink(reportId)
   };
 }
 
@@ -81,7 +130,7 @@ const sampleFromAudit = (audit) => ({
   error: audit.error || ""
 });
 
-function hookTrigger(key, noun, label, description, event) {
+function hookTrigger(key, noun, label, description, event, sample) {
   return {
     key,
     noun,
@@ -112,20 +161,7 @@ function hookTrigger(key, noun, label, description, event) {
           .slice(0, 3)
           .map((audit) => ({ ...sampleFromAudit(audit), event }));
       },
-      sample: {
-        id: "evt_1",
-        event,
-        created_at: "2026-12-05T09:00:00.000Z",
-        site_url: "https://example.com/",
-        audit_id: "3f1c2b9e-0000-4000-8000-000000000000",
-        report_id: "example-com-abc123",
-        report_link: "https://seofixkit.com/beta/reports/example-com-abc123",
-        score: 82,
-        critical: 1,
-        warnings: 6,
-        critical_changes: event === "page.critical_change" ? 1 : null,
-        critical_change_list: event === "page.critical_change" ? "/pricing now says noindex" : ""
-      }
+      sample: flattenEvent({ id: "evt_1", event, created_at: "2026-12-05T09:00:00.000Z", data: sample })
     }
   };
 }
@@ -217,13 +253,14 @@ const NOUNS = {
 
 const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 
-export const triggers = EVENTS.map(({ name, value, description }) =>
+export const triggers = EVENTS.map(({ name, value, description, sample }) =>
   hookTrigger(
     TRIGGER_KEYS[value] || value.replace(/\./g, "_"),
     NOUNS[value.split(".")[0]] || "Event",
     name,
     `Triggers when ${lowerFirst(description)}`,
-    value
+    value,
+    sample
   )
 );
 
