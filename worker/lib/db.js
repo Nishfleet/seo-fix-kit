@@ -47,6 +47,7 @@ async function cleanupExpiredRows(env) {
     ["audit_usage", "updated_at < ?", [isoSecondsFromNow(-7 * day)]],
     ["rank_tasks", "status != 'posted' AND posted_at < ?", [isoSecondsFromNow(-14 * day)]],
     ["support_answer_views", "created_at < ?", [isoSecondsFromNow(-180 * day)]],
+    ["agent_desk_questions", "created_at < ?", [isoSecondsFromNow(-120 * day)]],
     ["crawler_hits", "day < ?", [isoSecondsFromNow(-120 * day).slice(0, 10)]],
     ...["rum_days", "rum_buckets", "rum_pages", "rum_ai_visits", "rum_missing"].map((table) => [
       table,

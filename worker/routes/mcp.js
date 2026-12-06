@@ -37,6 +37,7 @@ import {
 import { apiGetCompetitorPlaybook, apiUploadCompetitorPlaybook } from "./competitor-playbook.js";
 import { apiRankImport } from "./rank-import.js";
 import { apiGetAiCrawlers, apiGetAiReferrals } from "./ai-traffic-api.js";
+import { apiGetAgentDesk } from "./agent-desk.js";
 import { exploreAiVisibility, getAiVisibility, getAiVisibilitySite, getAiVisibilityTrend } from "./ai-visibility.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
@@ -932,6 +933,17 @@ function registerAiTrafficTools(server, call) {
       inputSchema: z.object({ site })
     },
     ({ site: host }) => call(`/v1/sites/${encodeURIComponent(host)}/ai-crawlers`, apiGetAiCrawlers)
+  );
+  server.registerTool(
+    "get_agent_desk",
+    {
+      title: "Questions AI agents asked the site",
+      annotations: { title: "Questions AI agents asked the site", ...READ_ONLY },
+      description:
+        "What AI agents asked the site's hosted agent desk in the last 30 days: total questions, how many its pages answered, questions per agent (ChatGPT, Claude, Perplexity, Gemini and others), the most asked questions, and the questions no page answers, which are the content gaps agents hit. Also returns the desk's endpoints and proxy snippets. Use it when the user asks what agents want to know about them or what to write next. Returns enabled false with how to turn it on when the desk is off. Pro and Agency Workspace only. Example: site 'example.com'.",
+      inputSchema: z.object({ site })
+    },
+    ({ site: host }) => call(`/v1/sites/${encodeURIComponent(host)}/agent-desk`, apiGetAgentDesk)
   );
   server.registerTool(
     "get_ai_referrals",

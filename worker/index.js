@@ -80,6 +80,7 @@ import * as access from "./routes/access.js";
 import * as sso from "./routes/sso.js";
 import * as reports from "./routes/reports.js";
 import * as crawlerHits from "./routes/crawler-hits.js";
+import { agentDeskOwner, agentDeskPublic, apiGetAgentDesk } from "./routes/agent-desk.js";
 import * as realVisitors from "./routes/real-visitors.js";
 import * as aiTrafficApi from "./routes/ai-traffic-api.js";
 import * as siteNotes from "./routes/site-notes.js";
@@ -550,6 +551,7 @@ for (const path of [
   "/api/reports/:id/log-analysis",
   "/api/reports/:id/crawler-beacon",
   "/api/reports/:id/crawler-hits",
+  "/api/reports/:id/agent-desk",
   "/api/reports/:id/rum-key",
   "/api/reports/:id/real-visitors",
   "/api/reports/:id/bing-ai-performance",
@@ -616,6 +618,8 @@ app.post("/api/reports/:id/repair-actions", route(repairAgent.createRepairAction
 app.post("/api/reports/:id/log-analysis", route(analyzeReportLogs));
 app.post("/api/reports/:id/crawler-beacon", route(crawlerHits.createCrawlerBeacon));
 app.get("/api/reports/:id/crawler-hits", route(crawlerHits.getCrawlerHits));
+app.on(["GET", "POST", "DELETE"], "/api/reports/:id/agent-desk", route(agentDeskOwner));
+app.all("/agent-desk/*", route(agentDeskPublic));
 app.post("/api/reports/:id/bing-ai-performance", route(crawlerHits.analyzeBingAiExport));
 app.post("/api/crawler-hits", route(crawlerHits.ingestCrawlerHits));
 app.post("/api/reports/:id/rum-key", route(realVisitors.createRumKey));
@@ -739,6 +743,7 @@ app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.get("/v1/sites/:host/notes", route(siteNotes.apiGetSiteNotes));
 app.get("/v1/sites/:host/ai-crawlers", route(aiTrafficApi.apiGetAiCrawlers));
+app.get("/v1/sites/:host/agent-desk", route(apiGetAgentDesk));
 app.get("/v1/sites/:host/ai-referrals", route(aiTrafficApi.apiGetAiReferrals));
 app.post("/v1/sites/:host/notes", route(siteNotes.apiPostSiteNote));
 app.delete("/v1/sites/:host/notes/:id", route(siteNotes.apiRemoveSiteNote));

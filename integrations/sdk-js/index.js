@@ -303,6 +303,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-crawlers`);
   }
 
+  getAgentDesk(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/agent-desk`);
+  }
+
   getAiReferrals(params = {}) {
     return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-referrals`, {
       query: pick(params, ["period"])

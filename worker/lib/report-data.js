@@ -1,5 +1,6 @@
 import { appendReportDeltaBrief, buildReportDelta, reportIssueFingerprints } from "../../shared/report-delta.js";
 import { segmentBaseline } from "../../shared/page-segments.js";
+import { deskIndex } from "../../shared/agent-desk.js";
 import { peerFields } from "../../shared/peer-benchmark.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { canSeeHost } from "../../shared/team-access.js";
@@ -212,8 +213,18 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     issueKeys: reportIssueFingerprints(saved),
     ...peerFields(saved)
   });
+  await refreshAgentDesk(env, access.ownerEmail, targetHost, report);
 
   return storageReport;
+}
+
+async function refreshAgentDesk(env, ownerEmail, targetHost, report) {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE agent_desks SET index_json = ?, indexed_at = ?, updated_at = ? WHERE target_host = ? AND owner_email = ?`
+  )
+    .bind(JSON.stringify(deskIndex(report)), new Date().toISOString(), new Date().toISOString(), targetHost, ownerEmail)
+    .run()
+    .catch(() => null);
 }
 
 const SCORE_HISTORY_DAYS = 366;
