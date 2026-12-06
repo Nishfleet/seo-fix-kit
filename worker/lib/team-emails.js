@@ -128,3 +128,33 @@ export async function sendTeamEmail(env, to, message) {
     return false;
   }
 }
+
+export function teamMentionMessage({ authorEmail, issueTitle, body, link }) {
+  const subject = `${authorEmail} mentioned you on “${issueTitle}”`;
+  const quote = String(body || "").slice(0, 600);
+  const why = "You get this when a teammate mentions you in a comment.";
+  const html = [
+    emailEyebrow("Mentioned"),
+    emailHeading(subject),
+    emailText(quote, { tone: "muted" }),
+    emailButton(link, "Reply in SEO Fix Kit"),
+    emailFootnote(why)
+  ].join("");
+  const text = [subject, "", quote, "", `Reply: ${link}`, "", why].join("\n");
+  return { subject, html, text, preheader: quote.slice(0, 120), tag: "team-mention" };
+}
+
+export function clientCommentMessage({ clientEmail, issueTitle, body, link }) {
+  const subject = `Your client ${clientEmail} commented on “${issueTitle}”`;
+  const quote = String(body || "").slice(0, 600);
+  const why = "You get this when a client comments in your client portal.";
+  const html = [
+    emailEyebrow("Client comment"),
+    emailHeading(subject),
+    emailText(quote, { tone: "muted" }),
+    emailButton(link, "Reply in SEO Fix Kit"),
+    emailFootnote(why)
+  ].join("");
+  const text = [subject, "", quote, "", `Reply: ${link}`, "", why].join("\n");
+  return { subject, html, text, preheader: quote.slice(0, 120), tag: "client-comment" };
+}

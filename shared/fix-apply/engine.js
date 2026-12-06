@@ -11,6 +11,7 @@ import {
   readHeadFields,
   sameFieldValue,
   SITE_KEYS,
+  robotsContentSignal,
   validateOp
 } from "./ops.js";
 
@@ -286,9 +287,7 @@ export async function verifyLive(fetchHtml, changes = [], { redirectTarget = nul
         redirects && pageChanges.every((change) => change.key === "redirect")
           ? {}
           : siteOnly
-            ? pageChanges.some((change) => change.key === "robotsTxt")
-              ? { robotsTxt: await fetchHtml(pageUrl) }
-              : {}
+            ? await siteFields(fetchHtml, pageUrl, pageChanges)
             : readHeadFields(await fetchHtml(pageUrl), pageUrl);
       if (redirects && redirectTarget) live.redirect = (await redirectTarget(pageUrl)) || "";
     } catch (caught) {
@@ -306,6 +305,23 @@ export async function verifyLive(fetchHtml, changes = [], { redirectTarget = nul
     }
   }
   return { ok: results.every((result) => result.ok), results };
+}
+
+async function siteFields(fetchText, pageUrl, pageChanges) {
+  const live = {};
+  if (pageChanges.some((change) => change.key === "robotsTxt" || change.key === "contentSignal")) {
+    live.robotsTxt = await fetchText(pageUrl);
+    live.contentSignal = robotsContentSignal(live.robotsTxt);
+  }
+  const key = pageChanges.find((change) => change.key === "indexNowKey");
+  if (key) {
+    if (key.after === null) live.indexNowKey = null;
+    else {
+      const body = await fetchText(new URL(`/${key.after}.txt`, pageUrl).href).catch(() => "");
+      live.indexNowKey = String(body).trim().slice(0, 128) || null;
+    }
+  }
+  return live;
 }
 
 function liveValue(key, live) {

@@ -9,7 +9,9 @@ export const FIELD_KEYS = [
   "robots",
   "redirect",
   "robotsTxt",
-  "crawlCleanup"
+  "crawlCleanup",
+  "indexNowKey",
+  "contentSignal"
 ];
 
 const FIELD_LIMITS = {
@@ -23,10 +25,32 @@ const FIELD_LIMITS = {
   robots: 40,
   redirect: 2048,
   robotsTxt: 32000,
-  crawlCleanup: 60
+  crawlCleanup: 60,
+  indexNowKey: 128,
+  contentSignal: 60
 };
 
-export const SITE_KEYS = ["robotsTxt", "crawlCleanup"];
+export const SITE_KEYS = ["robotsTxt", "crawlCleanup", "indexNowKey", "contentSignal"];
+export const CONTENT_SIGNALS = ["search", "ai-input", "ai-train"];
+
+export function normalizeContentSignal(value = "") {
+  const found = {};
+  for (const part of String(value).toLowerCase().split(/[,;]+/)) {
+    const match = /^\s*(search|ai-input|ai-train)\s*=\s*(yes|no)\s*$/.exec(part);
+    if (!part.trim()) continue;
+    if (!match) return "";
+    found[match[1]] = match[2];
+  }
+  return CONTENT_SIGNALS.filter((name) => found[name])
+    .map((name) => `${name}=${found[name]}`)
+    .join(", ");
+}
+
+export function robotsContentSignal(text = "") {
+  const match = /^\s*content-signal\s*:\s*(.+?)\s*$/im.exec(String(text));
+  return match ? normalizeContentSignal(match[1]) : "";
+}
+export const INDEX_NOW_KEY_PATTERN = /^[A-Za-z0-9-]{8,128}$/;
 export const CRAWL_CLEANUP_FLAGS = ["attachments", "feeds", "replytocom"];
 export const siteSettingsUrl = (pageUrl = "") => new URL("/robots.txt", pageUrl).href;
 
@@ -350,6 +374,17 @@ export function validateOp(op = {}, siteHost = "") {
       };
     return { ok: true, op: { ...op, key, pageUrl, value: text } };
   }
+  if (key === "contentSignal") {
+    const value = normalizeContentSignal(op.value);
+    if (!value) return { ok: false, error: "Content signals take search, ai-input and ai-train, each =yes or =no." };
+    return { ok: true, op: { ...op, key, pageUrl, value } };
+  }
+  if (key === "indexNowKey") {
+    const value = String(op.value ?? "").trim();
+    if (!INDEX_NOW_KEY_PATTERN.test(value))
+      return { ok: false, error: "An IndexNow key is 8 to 128 letters, numbers or dashes." };
+    return { ok: true, op: { ...op, key, pageUrl, value } };
+  }
   if (key === "crawlCleanup") {
     const flags = normalizeCrawlCleanup(op.value);
     if (!flags) return { ok: false, error: "Crawl cleanup takes attachments, feeds and replytocom." };
@@ -410,7 +445,9 @@ export function fieldLabel(key = "") {
       robots: "robots (index and follow)",
       redirect: "redirect",
       robotsTxt: "robots.txt",
-      crawlCleanup: "WordPress crawl cleanup"
+      crawlCleanup: "WordPress crawl cleanup",
+      indexNowKey: "IndexNow key file",
+      contentSignal: "content signals (AI use)"
     }[key] || key
   );
 }
@@ -422,6 +459,7 @@ export function sameFieldValue(key, a, b) {
   if (key === "jsonLd") return canonicalJsonLd(left) === canonicalJsonLd(right);
   if (key === "robotsTxt") return normalizeRobotsTxt(left) === normalizeRobotsTxt(right);
   if (key === "crawlCleanup") return normalizeCrawlCleanup(left) === normalizeCrawlCleanup(right);
+  if (key === "contentSignal") return normalizeContentSignal(left) === normalizeContentSignal(right);
   return cleanValue(left) === cleanValue(right);
 }
 
@@ -450,6 +488,16 @@ export function liveFieldMatches(key, expected, liveFields = {}) {
     return expected === null || normalizeRobotsTxt(liveFields.robotsTxt) === normalizeRobotsTxt(expected);
   }
   if (key === "crawlCleanup") return true;
+  if (key === "contentSignal") {
+    if (liveFields.contentSignal === undefined) return false;
+    return expected === null
+      ? !liveFields.contentSignal
+      : liveFields.contentSignal === normalizeContentSignal(expected);
+  }
+  if (key === "indexNowKey") {
+    if (liveFields.indexNowKey === undefined) return false;
+    return expected === null || liveFields.indexNowKey === expected;
+  }
   if (key === "robots") {
     const live = normalizeRobots(liveFields.robots || "index, follow");
     return (
