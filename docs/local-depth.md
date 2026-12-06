@@ -53,6 +53,8 @@ A warning fires when calls, clicks, directions, messages and bookings together f
 
 On paid plans, the Local depth panel can publish an update to the connected Business Profile listing, either straight away or at a chosen time. Each update has text up to 1,500 characters, an optional button (Learn more, Book, Order online, Buy, Sign up or Call now) and an optional photo URL. The API is `accounts/*/locations/*/localPosts` (Business Profile API v4).
 
+A post can be an update, an offer or an event. Offers and events have a title (up to 58 characters) and a start and end, entered in the business's local time and sent as the post's `event.schedule`. An offer can add a coupon code, a link to redeem online and terms (`offer`), and takes no button. The end must be after the start and after the post goes live. The type and its details are stored in `gbp_posts.topic_json` (migration 0209).
+
 Google has no scheduling of its own, so scheduled posts wait in D1 table `gbp_posts` (migration 0201). The messaging cron lane publishes due posts every 15 minutes and tries each one up to 3 times. A post stuck in "publishing" goes back to the queue after 15 minutes. Text containing a phone number is refused up front, because Google rejects it. Use the Call now button instead.
 
 ## Review alerts and automatic replies

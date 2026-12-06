@@ -6,7 +6,12 @@ export const POST_ACTIONS = Object.freeze({
   SIGN_UP: "Sign up",
   CALL: "Call now"
 });
+export const POST_TYPES = Object.freeze({ STANDARD: "Update", OFFER: "Offer", EVENT: "Event" });
 export const POST_SUMMARY_MAX = 1500;
+const TITLE_MAX = 58;
+const COUPON_MAX = 58;
+const TERMS_MAX = 5000;
+const LOCAL_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 const MAX_AHEAD_MS = 365 * 86_400_000;
 const PAST_SLACK_MS = 5 * 60_000;
 const PHONE_LIKE = /(\+?\d[\d\s().-]{7,}\d)/;
@@ -20,6 +25,33 @@ function httpsUrl(value) {
   } catch {
     return null;
   }
+}
+
+function cleanTopic(input, now, publishAt) {
+  const type = String(input.type || "STANDARD").toUpperCase();
+  if (!POST_TYPES[type]) return { error: "Pick update, offer or event." };
+  if (type === "STANDARD") return { topic: { type } };
+  const title = String(input.title || "").trim();
+  if (!title) return { error: `Give the ${type === "OFFER" ? "offer" : "event"} a title.` };
+  if (title.length > TITLE_MAX) return { error: `Keep the title to ${TITLE_MAX} characters.` };
+  const start = String(input.startAt || "");
+  const end = String(input.endAt || "");
+  if (!LOCAL_TIME.test(start) || !LOCAL_TIME.test(end)) return { error: "Pick a start and an end." };
+  if (end <= start) return { error: "The end must be after the start." };
+  const endTime = Date.parse(`${end}:00Z`);
+  const after = Math.max(now, publishAt ? Date.parse(publishAt) : 0);
+  if (endTime < after - 86_400_000) return { error: "The end must be after the post goes live." };
+  const topic = { type, title, startAt: start, endAt: end };
+  if (type === "OFFER") {
+    const couponCode = String(input.couponCode || "").trim();
+    if (couponCode.length > COUPON_MAX) return { error: `Keep the code to ${COUPON_MAX} characters.` };
+    const redeemUrl = httpsUrl(input.redeemUrl);
+    if (redeemUrl === null) return { error: "The redeem link must be a full https:// address." };
+    const terms = String(input.terms || "").trim();
+    if (terms.length > TERMS_MAX) return { error: `Keep the terms to ${TERMS_MAX} characters.` };
+    Object.assign(topic, { couponCode, redeemUrl: redeemUrl || "", terms });
+  }
+  return { topic };
 }
 
 export function cleanPostInput(input = {}, now = Date.now()) {
@@ -46,21 +78,46 @@ export function cleanPostInput(input = {}, now = Date.now()) {
     if (time > now + MAX_AHEAD_MS) return { error: "Schedule posts at most a year ahead." };
     publishAt = new Date(time).toISOString();
   }
+  const topic = cleanTopic(input, now, publishAt);
+  if (topic.error) return { error: topic.error };
+  const offer = topic.topic.type === "OFFER";
   return {
     post: {
       summary,
-      action: action || "",
-      actionUrl: action === "CALL" ? "" : actionUrl || "",
+      action: offer ? "" : action || "",
+      actionUrl: offer || action === "CALL" ? "" : actionUrl || "",
       imageUrl: imageUrl || "",
-      publishAt
+      publishAt,
+      topic: topic.topic
     }
   };
 }
 
+function dateTime(text) {
+  const [, year, month, day, hours, minutes] = String(text).match(LOCAL_TIME).map(Number);
+  return { date: { year, month, day }, time: { hours, minutes } };
+}
+
 export function localPostBody(post, languageCode = "en") {
+  const topic = post.topic?.type ? post.topic : { type: "STANDARD" };
+  const schedule = () => {
+    const start = dateTime(topic.startAt);
+    const end = dateTime(topic.endAt);
+    return { startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time };
+  };
   return {
     languageCode,
-    topicType: "STANDARD",
+    topicType: topic.type,
+    ...(topic.type === "STANDARD" ? {} : { event: { title: topic.title, schedule: schedule() } }),
+    ...(topic.type === "OFFER"
+      ? {
+          offer: {
+            ...(topic.couponCode ? { couponCode: topic.couponCode } : {}),
+            ...(topic.redeemUrl ? { redeemOnlineUrl: topic.redeemUrl } : {}),
+            ...(topic.terms ? { termsConditions: topic.terms } : {})
+          }
+        }
+      : {}),
     summary: post.summary,
     ...(post.action
       ? {

@@ -1,6 +1,6 @@
 import { cleanPostInput, localPostBody } from "../../shared/gbp-posts.js";
 import { publishBusinessPost } from "./google.js";
-import { cleanText } from "./text.js";
+import { cleanText, parseJson } from "./text.js";
 
 const DUE_BATCH = 20;
 const MAX_ATTEMPTS = 3;
@@ -21,6 +21,7 @@ function rowOut(row) {
     action: row.action,
     actionUrl: row.action_url,
     imageUrl: row.image_url,
+    topic: parseJson(row.topic_json, null) || { type: "STANDARD" },
     publishAt: row.publish_at,
     status: row.status,
     url: row.google_url,
@@ -38,7 +39,13 @@ export async function listGbpPosts(env, ownerEmail, site) {
 }
 
 async function publishRow(env, row, now) {
-  const post = { summary: row.summary, action: row.action, actionUrl: row.action_url, imageUrl: row.image_url };
+  const post = {
+    summary: row.summary,
+    action: row.action,
+    actionUrl: row.action_url,
+    imageUrl: row.image_url,
+    topic: parseJson(row.topic_json, null)
+  };
   const result = await publishBusinessPost(env, row.owner_email, row.site, localPostBody(post)).catch((error) => ({
     ok: false,
     error: String(error?.message || "Google didn't answer.")
@@ -74,6 +81,7 @@ export async function createGbpPost(env, ownerEmail, site, input, now = Date.now
     action: post.action,
     action_url: post.actionUrl,
     image_url: post.imageUrl,
+    topic_json: post.topic.type === "STANDARD" ? "" : JSON.stringify(post.topic),
     publish_at: post.publishAt || stamp,
     status: post.publishAt && Date.parse(post.publishAt) > now + 60_000 ? "scheduled" : "publishing",
     google_name: "",
@@ -82,8 +90,8 @@ export async function createGbpPost(env, ownerEmail, site, input, now = Date.now
     attempts: 0
   };
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO gbp_posts (id, owner_email, site, summary, action, action_url, image_url, publish_at, status,
-      created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO gbp_posts (id, owner_email, site, summary, action, action_url, image_url, topic_json, publish_at,
+      status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       row.id,
@@ -93,6 +101,7 @@ export async function createGbpPost(env, ownerEmail, site, input, now = Date.now
       row.action,
       row.action_url,
       row.image_url,
+      row.topic_json,
       row.publish_at,
       row.status,
       stamp,
