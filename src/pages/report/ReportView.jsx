@@ -100,6 +100,7 @@ const GrowthOpportunitiesPanel = lazyPanel("GrowthOpportunitiesPanel");
 const GeoReadinessPanel = lazyPanel("GeoReadinessPanel");
 
 const SerpInsightsPanel = lazy(() => import("./SerpInsightsPanel.jsx"));
+const BrandAuthorityPanel = lazy(() => import("./BrandAuthorityPanel.jsx"));
 const PostStackPanel = lazy(() =>
   import("./PostStackPanel.jsx").then((module) => ({ default: module.PostStackPanel }))
 );
@@ -273,6 +274,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       </Suspense>
     ),
     aiAnswerReadiness?.status === "ready" && <AiAnswerReadinessPanel key="ai" audit={aiAnswerReadiness} />,
+    !report.teaser && report.brandAuthority?.signals && (
+      <Suspense key="brand-authority" fallback={null}>
+        <BrandAuthorityPanel authority={report.brandAuthority} />
+      </Suspense>
+    ),
     aiAnswerReadiness?.status === "ready" && report.id && (
       <Suspense key="fan-out" fallback={null}>
         <FanOutPanel reportId={report.id} />

@@ -1,4 +1,6 @@
+import { opsFromDrafts } from "../../shared/ai-page-fixes.js";
 import { opsFromRepairItems } from "../../shared/fix-apply/ops.js";
+import { loadAiDrafts } from "../lib/ai-page-fixes.js";
 import { MAX_TEMPLATE_BYTES, templatePathsToRead } from "../../shared/fix-apply/repo-templates.js";
 import { fixBranchName, MAX_PLAN_BYTES, planBytes, planFixPullRequest } from "../../shared/github-fix-pr.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -22,7 +24,10 @@ export const MERGE_REQUESTS_PER_DAY = 20;
 
 async function templateOps(env, access, reportId, report) {
   try {
-    return opsFromRepairItems(await ensureRepairQueueRows(env, access, reportId, report));
+    return opsFromDrafts(
+      await loadAiDrafts(env, access.ownerEmail, reportId),
+      opsFromRepairItems(await ensureRepairQueueRows(env, access, reportId, report))
+    );
   } catch {
     return [];
   }

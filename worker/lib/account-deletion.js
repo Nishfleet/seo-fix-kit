@@ -28,7 +28,8 @@ const REPORT_CHILD_TABLES = [
   "ai_fix_drafts",
   "gitlab_merge_requests",
   "ads_changes",
-  "meta_template_sets"
+  "meta_template_sets",
+  "golden_page_baselines"
 ];
 
 const OWNER_TABLES = [
