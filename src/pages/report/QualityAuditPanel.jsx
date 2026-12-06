@@ -17,6 +17,19 @@ const REASONS = {
   "ctr-drop": "Same rank, fewer clicks",
   "demand-drop": "Fewer searches"
 };
+const DIMENSIONS = [
+  ["experience", "Experience"],
+  ["expertise", "Expertise"],
+  ["authority", "Authority"],
+  ["trust", "Trust"]
+];
+const INTENTS = {
+  informational: "Guides",
+  comparison: "Comparisons",
+  transactional: "Product pages",
+  local: "Location pages"
+};
+const tone = (value) => (value >= 75 ? "good" : value < 50 ? "bad" : undefined);
 
 export default function QualityAuditPanel({ audit }) {
   const helpful = audit?.helpfulness || { score: null, questions: [] };
@@ -24,6 +37,10 @@ export default function QualityAuditPanel({ audit }) {
   const decay = audit?.decay || [];
   const ratio = audit?.qualityRatio;
   const score = helpful.score;
+  const eeat = audit?.eeat;
+  const citability = audit?.citability;
+  const intents = audit?.intentMismatches || [];
+  const cro = audit?.cro;
   return (
     <section className="quality-audit-panel" aria-labelledby="quality-audit-title">
       <div className="section-heading">
@@ -170,6 +187,163 @@ export default function QualityAuditPanel({ audit }) {
             </tbody>
           </table>
         </div>
+      )}
+      {eeat && (
+        <>
+          <h3>E-E-A-T profile</h3>
+          <div className="quality-audit-metrics" aria-label="E-E-A-T profile">
+            <Metric label="Overall" value={`${eeat.score}/100`} tone={tone(eeat.score)} />
+            {DIMENSIONS.map(([key, label]) => (
+              <Metric key={key} label={label} value={`${eeat.dimensions[key]}/100`} tone={tone(eeat.dimensions[key])} />
+            ))}
+          </div>
+          <p className="quiet-note">
+            Weighted by page type: experience counts most on articles, trust on product and home pages. Clickbait
+            titles, undisclosed affiliate links and contradictions cap a page’s score.
+          </p>
+          {eeat.capped.length > 0 && (
+            <div className="search-performance-scroll">
+              <table className="search-performance-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Capped page</th>
+                    <th scope="col">Score</th>
+                    <th scope="col">Why</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {eeat.capped.map((row) => (
+                    <tr key={row.url}>
+                      <th scope="row">{pathOf(row.url)}</th>
+                      <td>{row.score}/100</td>
+                      <td>{row.reasons.join(", ")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+      {citability && (
+        <>
+          <h3>Passages AI answers can quote</h3>
+          <div className="quality-audit-metrics" aria-label="Passage citability">
+            <Metric label="Sections checked" value={formatCount(citability.blocks)} />
+            <Metric label="Average score" value={`${citability.average}/100`} tone={tone(citability.average)} />
+            <Metric
+              label="Weak sections"
+              value={formatCount(citability.weak)}
+              tone={citability.weak ? "bad" : "good"}
+            />
+          </div>
+          <p className="quiet-note">
+            A heuristic, not a forecast: each H2 or H3 section scores higher when its first sentence answers the
+            heading, it runs 120 to 180 words, it names its subject instead of opening with “it” or “this”, and it cites
+            a number or source.
+          </p>
+          <TableExport
+            filename="weak-passages"
+            label="weak sections"
+            rows={[
+              ["Page", "Section", "Score", "Fixes", "Suggested opening"],
+              ...citability.weakest.map((row) => [row.url, row.heading, row.score, row.fixes.join("; "), row.rewrite])
+            ]}
+          />
+          {citability.weakest.length > 0 && (
+            <div className="search-performance-scroll">
+              <table className="search-performance-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Section</th>
+                    <th scope="col">Score</th>
+                    <th scope="col">Fix</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {citability.weakest.map((row) => (
+                    <tr key={`${row.url}#${row.heading}`}>
+                      <th scope="row">
+                        {row.heading}
+                        <br />
+                        <small>{pathOf(row.url)}</small>
+                      </th>
+                      <td>{row.score}/100</td>
+                      <td>
+                        {row.fixes.join("; ")}
+                        {row.rewrite && (
+                          <>
+                            <br />
+                            <small>Try: “{row.rewrite}”</small>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+      {intents.length > 0 && (
+        <>
+          <h3>Pages that don’t match the search</h3>
+          <div className="search-performance-scroll">
+            <table className="search-performance-table">
+              <thead>
+                <tr>
+                  <th scope="col">Search</th>
+                  <th scope="col">Your page</th>
+                  <th scope="col">Google shows</th>
+                </tr>
+              </thead>
+              <tbody>
+                {intents.map((row) => (
+                  <tr key={row.keyword}>
+                    <th scope="row">
+                      {row.keyword} <small>#{row.position}</small>
+                    </th>
+                    <td>
+                      {INTENTS[row.ownIntent]} ({pathOf(row.url)})
+                    </td>
+                    <td>
+                      {INTENTS[row.serpIntent]} ({row.share}%)
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {cro && (
+        <>
+          <h3>First screen on key pages</h3>
+          <div className="quality-audit-metrics" aria-label="Conversion checks">
+            <Metric label="Key pages checked" value={formatCount(cro.checked)} />
+            <Metric
+              label="No button in first screen"
+              value={formatCount(cro.noCta)}
+              tone={cro.noCta ? "bad" : "good"}
+            />
+            <Metric
+              label="No clear value proposition"
+              value={formatCount(cro.noValue)}
+              tone={cro.noValue ? "bad" : "good"}
+            />
+            <Metric
+              label="Forms over 6 fields"
+              value={formatCount(cro.longForms)}
+              tone={cro.longForms ? "bad" : "good"}
+            />
+            <Metric
+              label="Testimonials or logos"
+              value={cro.socialProof ? "Yes" : "No"}
+              tone={cro.socialProof ? "good" : "bad"}
+            />
+          </div>
+        </>
       )}
     </section>
   );

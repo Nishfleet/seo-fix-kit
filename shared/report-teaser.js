@@ -22,7 +22,7 @@ const AREAS = [
   ],
   [
     "Content quality",
-    /\b(helpful content|template pages|best-of lists|third-party content|trust pages|verifiable author|stock photos|clickbait|google discover|lost clicks from their peak|earn no search clicks|merge, noindex or improve|noindexed pages still show)\b/i
+    /\b(helpful content|template pages|best-of lists|third-party content|trust pages|verifiable author|stock photos|clickbait|google discover|lost clicks from their peak|earn no search clicks|merge, noindex or improve|noindexed pages still show)\b|affiliate links with no disclosure|newer year than the content|tl;dr or key takeaways|table of contents|<article> and <time>|authors show no credentials|hard for ai answers to quote|match what google shows|button in the first screen|value proposition above the fold|too many fields|testimonials or customer logos/i
   ],
   ["Google listings", /\b(Business Profile|Google Shopping|Google reviews?|Google rating)\b/],
   ["AI crawler access", /\b(gptbot|claudebot|perplexity|ai crawlers?|answer bot|llms\.txt)\b/i],
