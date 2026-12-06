@@ -42,3 +42,17 @@ export function actionTypeForMode(mode) {
   const types = { cms_draft: "cms_draft", fix_pack: "fix_pack_handoff", github_pr: "github_pr_draft" };
   return types[mode] || "draft_fix";
 }
+
+export function boardIssues(issues = [], { status = "active", assignee = "", me = "" } = {}) {
+  const byStatus =
+    status === "all"
+      ? issues
+      : status === "active"
+        ? issues.filter((issue) => !["fixed", "ignored"].includes(issue.status))
+        : issues.filter((issue) => issue.status === status);
+  if (!assignee) return byStatus;
+  const who = (issue) => String(issue.assigneeEmail || "").toLowerCase();
+  if (assignee === "unassigned") return byStatus.filter((issue) => !who(issue));
+  const target = assignee === "me" ? String(me || "").toLowerCase() : assignee;
+  return target ? byStatus.filter((issue) => who(issue) === target) : [];
+}

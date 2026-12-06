@@ -31,7 +31,7 @@ export function connectionBrokenMessage(connection, reason, { appOrigin, unsubsc
   const subject = `${connection.service} disconnected from SEO Fix Kit`;
   const lead = `We can no longer read your ${connection.feeds}. ${reason || "The sign-in was revoked or expired."}`;
   const impact =
-    "Until you reconnect, audits, alerts and scheduled client reports go out without this data, and charts stop at the day it broke.";
+    "Until you reconnect, audits, alerts and charts go without this data, and scheduled client reports tell your clients this data is missing.";
   const href = `${appOrigin}/beta/sites`;
   const why = "You get this once each time a connected account stops working.";
   const html = [

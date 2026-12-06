@@ -1,5 +1,6 @@
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const pathOf = (url) => {
   try {
@@ -56,6 +57,14 @@ export default function QualityAuditPanel({ audit }) {
           lost traffic, and noindexed pages Google still shows.
         </p>
       )}
+      <TableExport
+        filename="helpful-content-questions"
+        label="helpful content questions"
+        rows={[
+          ["Google’s question", "Answer", "Evidence"],
+          ...helpful.questions.map((question) => [question.question, question.pass ? "Yes" : "No", question.evidence])
+        ]}
+      />
       {helpful.questions.length > 0 && (
         <div className="search-performance-scroll">
           <table className="search-performance-table">
@@ -78,6 +87,20 @@ export default function QualityAuditPanel({ audit }) {
           </table>
         </div>
       )}
+      <TableExport
+        filename="prune-plan"
+        label="prune plan"
+        rows={[
+          ["Page", "Action", "Into", ...(audit?.searchComplete ? ["Clicks (90 days)"] : []), "Words"],
+          ...plan.map((item) => [
+            item.url,
+            ACTIONS[item.action] || item.action,
+            item.into,
+            ...(audit.searchComplete ? [item.clicks || 0] : []),
+            item.words
+          ])
+        ]}
+      />
       {plan.length > 0 && (
         <div className="search-performance-scroll">
           <table className="search-performance-table">
@@ -105,6 +128,21 @@ export default function QualityAuditPanel({ audit }) {
           </table>
         </div>
       )}
+      <TableExport
+        filename="pages-losing-clicks"
+        label="pages losing clicks"
+        rows={[
+          ["Page", "Why", "Clicks", "Peak clicks", "Position", "Peak position"],
+          ...decay.map((item) => [
+            item.url,
+            REASONS[item.reason] || item.reason,
+            item.clicks,
+            item.peakClicks,
+            item.position,
+            item.peakPosition
+          ])
+        ]}
+      />
       {decay.length > 0 && (
         <div className="search-performance-scroll">
           <table className="search-performance-table">

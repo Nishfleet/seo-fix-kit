@@ -36,10 +36,23 @@ async function insertAuditSchedule(env, schedule) {
 async function autoEnableWeeklyCheck(env, job, completedAt) {
   if (job.schedule_id || job.access_mode === "api" || !job.owner_email) return null;
   try {
-    const existing = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_schedules WHERE owner_email = ? LIMIT 1`)
-      .bind(job.owner_email)
+    const host = job.target_host || safeHostname(job.target_url);
+    if (!host) return null;
+    const existing = await env.WAITLIST_DB.prepare(
+      `SELECT id FROM audit_schedules WHERE owner_email = ? AND lower(target_host) = lower(?) LIMIT 1`
+    )
+      .bind(job.owner_email, host)
       .first();
     if (existing?.id) return null;
+    const active = await env.WAITLIST_DB.prepare(
+      `SELECT COUNT(*) AS count FROM audit_schedules WHERE owner_email = ? AND status = 'active'`
+    )
+      .bind(job.owner_email)
+      .first();
+    const activeCount = Number(active?.count || 0);
+    const anySchedule = await env.WAITLIST_DB.prepare(`SELECT id FROM audit_schedules WHERE owner_email = ? LIMIT 1`)
+      .bind(job.owner_email)
+      .first();
     const access = {
       ownerEmail: job.owner_email,
       sessionHash: job.owner_session_hash || "",
@@ -47,9 +60,9 @@ async function autoEnableWeeklyCheck(env, job, completedAt) {
       accessMode: job.access_mode || "invite"
     };
     const authorization = await auditAuthorizationStatus(env, access, job.target_url, { allowLite: true });
-    if (!authorization.ok) return null;
-    const monitoring = await monitoringAccessForOwner(env, job.owner_email, 0);
-    if (Number(monitoring.limit || 0) < 1) return null;
+    if (!authorization.ok || (anySchedule?.id && authorization.lite)) return null;
+    const monitoring = await monitoringAccessForOwner(env, job.owner_email, activeCount);
+    if (Number(monitoring.limit || 0) <= activeCount) return null;
     const schedule = {
       id: crypto.randomUUID(),
       owner_email: job.owner_email,
@@ -57,7 +70,7 @@ async function autoEnableWeeklyCheck(env, job, completedAt) {
       owner_invite_id: access.inviteId,
       access_mode: access.accessMode,
       target_url: job.target_url,
-      target_host: job.target_host || safeHostname(job.target_url),
+      target_host: host,
       max_pages: authorization.lite
         ? Math.min(DEFAULT_CRAWL_PAGES, clampPageLimit(job.max_pages || 10))
         : clampPageLimit(job.max_pages || 10),
