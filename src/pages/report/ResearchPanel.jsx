@@ -4,45 +4,144 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { defaultDirection, filterKeywordRows, sortKeywordRows } from "../../../shared/keyword-table.js";
 
 const dash = (value) => (value === null || value === undefined ? "—" : value);
 const count = (value) => (value === null || value === undefined ? "—" : formatCount(value));
 const signed = (value) =>
   value === null || value === undefined ? "—" : `${value > 0 ? "+" : ""}${formatCount(value)}`;
 
-function KeywordTable({ rows, ranked = false, gap = false, pooled = false }) {
-  if (!rows.length) return <p className="field-note">No keywords came back for that.</p>;
+const INTENT_OPTIONS = ["commercial", "transactional", "informational", "navigational"];
+const PAGE_ROWS = 50;
+
+function SortHeader({ id, label, sort, onSort }) {
+  const active = sort.key === id;
   return (
-    <div className="search-performance-scroll">
-      <table className="search-performance-table">
-        <thead>
-          <tr>
-            <th scope="col">Keyword</th>
-            <th scope="col">Searches a month</th>
-            <th scope="col">Difficulty</th>
-            <th scope="col">CPC</th>
-            <th scope="col">Intent</th>
-            {ranked && <th scope="col">Position</th>}
-            {gap && <th scope="col">Yours</th>}
-            {pooled && <th scope="col">Search Console impressions</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.slice(0, 50).map((row) => (
-            <tr key={row.keyword}>
-              <th scope="row">{row.keyword}</th>
-              <td>{count(row.monthly)}</td>
-              <td>{dash(row.difficulty)}</td>
-              <td>{row.cpc === null ? "—" : <>${row.cpc.toFixed(2)}</>}</td>
-              <td>{dash(row.intent)}</td>
-              {ranked && <td>{row.position ? <>#{row.position}</> : "—"}</td>}
-              {gap && <td>{row.yourPosition ? <>#{row.yourPosition}</> : "Not ranking"}</td>}
-              {pooled && <td>{count(row.searchConsole?.impressions)}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <th aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"} scope="col">
+      <button className="keyword-sort" onClick={() => onSort(id)} type="button">
+        {label}
+        <span aria-hidden="true">{active ? (sort.direction === "asc" ? " ↑" : " ↓") : ""}</span>
+      </button>
+    </th>
+  );
+}
+
+function KeywordTable({ rows, ranked = false, gap = false, pooled = false }) {
+  const [filters, setFilters] = useState({ include: "", exclude: "", minVolume: "", maxDifficulty: "", intent: "" });
+  const [sort, setSort] = useState({ key: "", direction: "desc" });
+  const [showAll, setShowAll] = useState(false);
+  const [copied, setCopied] = useState(false);
+  if (!rows.length) return <p className="field-note">No keywords came back for that.</p>;
+  const shown = sortKeywordRows(filterKeywordRows(rows, filters), sort.key, sort.direction);
+  const visible = showAll ? shown : shown.slice(0, PAGE_ROWS);
+  const set = (name) => (event) => setFilters((current) => ({ ...current, [name]: event.target.value }));
+  const onSort = (key) =>
+    setSort((current) =>
+      current.key === key
+        ? { key, direction: current.direction === "asc" ? "desc" : "asc" }
+        : { key, direction: defaultDirection(key) }
+    );
+  async function copyKeywords() {
+    try {
+      await navigator.clipboard.writeText(shown.map((row) => row.keyword).join("\n"));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <>
+      <div className="keyword-filters" role="group" aria-label="Filter keywords">
+        <label>
+          Include words
+          <input onChange={set("include")} placeholder="price, best" type="text" value={filters.include} />
+        </label>
+        <label>
+          Exclude words
+          <input onChange={set("exclude")} placeholder="free, jobs" type="text" value={filters.exclude} />
+        </label>
+        <label>
+          Min searches
+          <input inputMode="numeric" min="0" onChange={set("minVolume")} type="number" value={filters.minVolume} />
+        </label>
+        <label>
+          Max difficulty
+          <input
+            inputMode="numeric"
+            max="100"
+            min="0"
+            onChange={set("maxDifficulty")}
+            type="number"
+            value={filters.maxDifficulty}
+          />
+        </label>
+        <label>
+          Intent
+          <select onChange={set("intent")} value={filters.intent}>
+            <option value="">Any</option>
+            {INTENT_OPTIONS.map((intent) => (
+              <option key={intent} value={intent}>
+                {intent[0].toUpperCase() + intent.slice(1)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="field-note keyword-filter-count">
+        {shown.length === rows.length
+          ? `${formatCount(rows.length)} keywords`
+          : `${formatCount(shown.length)} of ${formatCount(rows.length)} keywords match`}
+        {shown.length > 0 && (
+          <>
+            {" · "}
+            <button className="text-button" onClick={copyKeywords} type="button">
+              {copied ? "Copied" : "Copy keywords"}
+            </button>
+          </>
+        )}
+      </p>
+      {shown.length ? (
+        <div className="search-performance-scroll">
+          <table className="search-performance-table">
+            <thead>
+              <tr>
+                <SortHeader id="keyword" label="Keyword" onSort={onSort} sort={sort} />
+                <SortHeader id="monthly" label="Searches a month" onSort={onSort} sort={sort} />
+                <SortHeader id="difficulty" label="Difficulty" onSort={onSort} sort={sort} />
+                <SortHeader id="cpc" label="CPC" onSort={onSort} sort={sort} />
+                <th scope="col">Intent</th>
+                {ranked && <SortHeader id="position" label="Position" onSort={onSort} sort={sort} />}
+                {gap && <SortHeader id="yourPosition" label="Yours" onSort={onSort} sort={sort} />}
+                {pooled && (
+                  <SortHeader id="impressions" label="Search Console impressions" onSort={onSort} sort={sort} />
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((row) => (
+                <tr key={row.keyword}>
+                  <th scope="row">{row.keyword}</th>
+                  <td>{count(row.monthly)}</td>
+                  <td>{dash(row.difficulty)}</td>
+                  <td>{row.cpc === null ? "—" : <>${row.cpc.toFixed(2)}</>}</td>
+                  <td>{dash(row.intent)}</td>
+                  {ranked && <td>{row.position ? <>#{row.position}</> : "—"}</td>}
+                  {gap && <td>{row.yourPosition ? <>#{row.yourPosition}</> : "Not ranking"}</td>}
+                  {pooled && <td>{count(row.searchConsole?.impressions)}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="field-note">No keywords match these filters.</p>
+      )}
+      {shown.length > PAGE_ROWS && (
+        <button className="app-button-secondary" onClick={() => setShowAll((value) => !value)} type="button">
+          {showAll ? `Show the first ${PAGE_ROWS}` : `Show all ${formatCount(shown.length)}`}
+        </button>
+      )}
+    </>
   );
 }
 
