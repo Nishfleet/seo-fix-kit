@@ -1,5 +1,6 @@
 import DataAge from "../../components/DataAge.jsx";
 import { CRUX_METRICS } from "../../../shared/crux-history.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const shown = (metric, value) =>
   value === null || value === undefined ? "–" : metric === "cls" ? value.toFixed(2) : `${(value / 1000).toFixed(2)} s`;
@@ -29,6 +30,25 @@ export default function CruxHistoryPanel({ history }) {
         sources={[
           { label: "Chrome field data through", at: history.updatedThrough },
           { label: "Read", at: history.checkedAt }
+        ]}
+      />
+      <TableExport
+        filename="field-speed-by-site"
+        label="field speed by site"
+        rows={[
+          [
+            "Site",
+            "You",
+            ...metrics.flatMap((spec) => [`${spec.label} now`, `${spec.label} 12 weeks ago`, `${spec.label} rating`])
+          ],
+          ...history.sites.map((site) => [
+            site.domain,
+            site.own ? "yes" : "",
+            ...metrics.flatMap((spec) => {
+              const row = site.trend[spec.key] || {};
+              return [row.latest, row.before, row.rating];
+            })
+          ])
         ]}
       />
       <div className="search-performance-scroll">

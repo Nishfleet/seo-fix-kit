@@ -43,7 +43,9 @@ const SOURCES = {
   aba: "https://www.americanbar.org/groups/professional_responsibility/publications/model_rules_of_professional_conduct/rule_7_3_solicitation_of_clients/",
   imageRights: "https://developers.google.com/search/docs/appearance/structured-data/image-license-metadata",
   imageAi: "https://developers.google.com/search/docs/appearance/ai-generated-content",
-  iptc: "https://iptc.org/standards/photo-metadata/iptc-standard/"
+  iptc: "https://iptc.org/standards/photo-metadata/iptc-standard/",
+  restaurant: "https://developers.google.com/search/docs/appearance/structured-data/local-business",
+  menu: "https://schema.org/Menu"
 };
 
 const ARTICLE =
@@ -57,6 +59,10 @@ const MEDICAL =
 const FINANCE =
   /^(FinancialProduct|LoanOrCredit|MortgageLoan|BankAccount|DepositAccount|InvestmentOrDeposit|InvestmentFund|CreditCard|PaymentCard|BankOrCreditUnion|FinancialService|InsuranceAgency|AccountingService)$/;
 const LEGAL = /^(LegalService|Attorney|Notary)$/;
+const RESTAURANT =
+  /^(FoodEstablishment|Restaurant|FastFoodRestaurant|CafeOrCoffeeShop|Bakery|BarOrPub|Brewery|Distillery|Winery|IceCreamShop)$/;
+const MENU_LINK = /<a\b[^>]*href=["']([^"']*(?:menu|carte|speisekarte|menú)[^"']*)["']/i;
+const MENU_ITEMS_CHECKED = 200;
 const STATUS_SCHEDULED = /(^|\/)EventScheduled$/i;
 const ISO_DURATION =
   /^P(?!$)(\d+(?:\.\d+)?Y)?(\d+(?:\.\d+)?M)?(\d+(?:\.\d+)?W)?(\d+(?:\.\d+)?D)?(T(?=\d)(\d+(?:\.\d+)?H)?(\d+(?:\.\d+)?M)?(\d+(?:\.\d+)?S)?)?$/;
@@ -397,6 +403,46 @@ function lodgingFacts(node) {
   };
 }
 
+function menuFacts(node) {
+  const sections = [];
+  const collect = (item, depth = 0) => {
+    if (!item || typeof item !== "object" || depth > 4) return;
+    for (const section of asList(item.hasMenuSection)) collect(section, depth + 1);
+    for (const entry of asList(item.hasMenuItem)) if (entry && typeof entry === "object") sections.push(entry);
+  };
+  collect(node);
+  const items = sections.slice(0, MENU_ITEMS_CHECKED);
+  const price = (item) => asList(item.offers).some((offer) => offer && present(offer.price));
+  return {
+    name: text(node.name, 120),
+    items: sections.length,
+    unnamed: items.filter((item) => !present(item.name)).length,
+    unpriced: items.filter((item) => !price(item)).length
+  };
+}
+
+function restaurantFacts(node, markup) {
+  const menus = [...asList(node.hasMenu), ...asList(node.menu)].filter(present);
+  const menuUrl =
+    menus.map((item) => (typeof item === "string" ? item : item.url || item["@id"] || "")).find(present) || "";
+  return {
+    type: typesOf(node).find((type) => RESTAURANT.test(type)) || "Restaurant",
+    name: text(node.name, 120),
+    menu: menus.length > 0,
+    menuUrl: text(menuUrl, 300),
+    menuPdf: /\.pdf(\?|#|$)/i.test(menuUrl),
+    menuLink: menus.length ? "" : text(markup.match(MENU_LINK)?.[1] || "", 300),
+    missing: [
+      !present(node.servesCuisine) && "servesCuisine",
+      !present(node.acceptsReservations) && "acceptsReservations",
+      !present(node.priceRange) && "priceRange",
+      !present(node.openingHoursSpecification) && !present(node.openingHours) && "openingHoursSpecification",
+      !present(node.address) && "address",
+      !present(node.telephone) && "telephone"
+    ].filter(Boolean)
+  };
+}
+
 function imageFacts(node) {
   return {
     url: firstUrl(node.contentUrl) || firstUrl(node.url),
@@ -455,6 +501,8 @@ export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {})
     recipes: [],
     videos: [],
     lodging: [],
+    restaurants: [],
+    menus: [],
     images: [],
     recipeList: 0,
     medical: false,
@@ -490,6 +538,8 @@ export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {})
       push(facts.videos, videoFacts(node));
     }
     if (isType(node, LODGING)) push(facts.lodging, lodgingFacts(node));
+    if (isType(node, RESTAURANT)) push(facts.restaurants, restaurantFacts(node, markup));
+    else if (isType(node, /^Menu$/)) push(facts.menus, menuFacts(node));
     if (
       isType(node, /^ImageObject$/) &&
       (present(node.license) || present(node.acquireLicensePage) || present(node.digitalSourceType))
@@ -527,6 +577,8 @@ export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {})
     counts.recipes ||
     counts.videos ||
     facts.lodging.length ||
+    facts.restaurants.length ||
+    facts.menus.length ||
     facts.images.length ||
     facts.medical ||
     facts.finance ||
@@ -652,6 +704,7 @@ export function siteVerticals(pages = [], { newsEntries = 0 } = {}) {
     recipes: count((row) => row.facts.counts.recipes > 0) > 0,
     video: count((row) => row.facts.counts.videos > 0 || row.facts.signals.facade) > 0,
     lodging: count((row) => row.facts.lodging.length > 0) > 0,
+    restaurants: count((row) => (row.facts.restaurants || []).length > 0) > 0,
     ymyl: count((row) => row.facts.medical || row.facts.finance || row.facts.legal) > 0,
     images: count((row) => row.facts.images.length > 0) > 0
   };
@@ -1312,6 +1365,88 @@ function lodgingChecks({ rows }) {
   return findings;
 }
 
+function restaurantChecks({ rows }) {
+  const findings = [];
+  const places = rows.flatMap((row) => (row.facts.restaurants || []).map((item) => ({ row, item })));
+  if (!places.length) return findings;
+  const menuPages = rows.filter((row) => (row.facts.menus || []).length);
+  const noMenu = places.filter(({ item }) => !item.menu);
+  if (noMenu.length && !menuPages.length)
+    findings.push(
+      finding(
+        "warning",
+        "Restaurant markup doesn't point to your menu",
+        "Google shows a Menu link on your Business Profile and in local results when your restaurant markup names your menu. Without hasMenu, people and AI answers fall back to third-party menus that may be out of date.",
+        `${listed(
+          noMenu.map(
+            ({ row, item }) =>
+              `${row.label} (${item.type}${item.menuLink ? `, links to ${item.menuLink} but the markup doesn't` : ""})`
+          )
+        )}.`,
+        "Add hasMenu to your Restaurant markup with the URL of your menu page, or embed a Menu with hasMenuSection and hasMenuItem.",
+        { source: SOURCES.restaurant, effort: "15-30 min" }
+      )
+    );
+  const pdf = places.filter(({ item }) => item.menuPdf);
+  if (pdf.length)
+    findings.push(
+      finding(
+        "notice",
+        "Your menu is only a PDF",
+        "A PDF menu is hard to read on phones, slow to load, and its dishes rarely show up in search or AI answers. An HTML menu page with Menu markup can rank for the dishes you serve.",
+        `${listed(pdf.map(({ row, item }) => `${row.label} (${item.menuUrl})`))}.`,
+        "Publish the menu as an HTML page with Menu, MenuSection and MenuItem markup, keep the PDF as a download, and point hasMenu at the HTML page.",
+        { source: SOURCES.menu, workType: "content", effort: "1-2 hours" }
+      )
+    );
+  const menus = rows.flatMap((row) => (row.facts.menus || []).map((menu) => ({ row, menu })));
+  const broken = menus.filter(({ menu }) => !menu.items || menu.unnamed);
+  if (broken.length)
+    findings.push(
+      finding(
+        "warning",
+        "Menu markup has no dishes or unnamed dishes",
+        "A Menu with no MenuItem, or items without a name, gives search engines nothing to show for your dishes.",
+        `${listed(
+          broken.map(({ row, menu }) =>
+            menu.items
+              ? `${row.label} (${menu.unnamed} of ${menu.items} items have no name)`
+              : `${row.label} (no MenuItem)`
+          )
+        )}.`,
+        "Group dishes in hasMenuSection and give every hasMenuItem a name, a description and offers with a price.",
+        { source: SOURCES.menu }
+      )
+    );
+  const unpriced = menus.filter(
+    ({ menu }) => menu.items && menu.unpriced / Math.min(menu.items, MENU_ITEMS_CHECKED) > 0.5
+  );
+  if (unpriced.length)
+    findings.push(
+      finding(
+        "notice",
+        "Menu items have no prices",
+        "Prices in your menu markup let search and AI answers say what a dish costs, which is one of the first things people ask.",
+        `${listed(unpriced.map(({ row, menu }) => `${row.label} (${menu.unpriced} of ${Math.min(menu.items, MENU_ITEMS_CHECKED)} items)`))}.`,
+        "Add offers with price and priceCurrency to each MenuItem.",
+        { source: SOURCES.menu, workType: "content", effort: "30-60 min" }
+      )
+    );
+  const thin = places.filter(({ item }) => item.missing.length >= 3);
+  if (thin.length)
+    findings.push(
+      finding(
+        "notice",
+        "Restaurant markup is thin",
+        'Cuisine, reservations, price range and opening hours in your markup help Google and AI answers match you to searches like "Thai near me open now".',
+        `${listed(thin.map(({ row, item }) => `${row.label} (no ${item.missing.slice(0, 4).join(", ")})`))}.`,
+        "Add servesCuisine, acceptsReservations, priceRange and openingHoursSpecification to your Restaurant markup.",
+        { source: SOURCES.restaurant, workType: "content", effort: "15-30 min" }
+      )
+    );
+  return findings;
+}
+
 function ymylChecks({ rows, now }) {
   const findings = [];
   const medical = rows.filter(
@@ -1498,6 +1633,7 @@ export function verticalFindings({
     ...recipeChecks({ rows }),
     ...videoChecks({ rows, now }),
     ...lodgingChecks({ rows }),
+    ...restaurantChecks({ rows }),
     ...ymylChecks({ rows, now }),
     ...imageChecks({ rows, imageProbes })
   ];
@@ -1618,6 +1754,7 @@ const VERTICAL_LABELS = {
   recipes: "Recipes",
   video: "Video",
   lodging: "Lodging",
+  restaurants: "Restaurants",
   ymyl: "Health, money and legal",
   images: "Image rights"
 };
@@ -1628,6 +1765,7 @@ const VERTICAL_TITLES = {
   recipes: /[Rr]ecipe/,
   video: /[Vv]ideo|[Ll]ivestream|key moments/,
   lodging: /[Ll]odging|[Vv]acation/,
+  restaurants: /[Rr]estaurant|[Mm]enu/,
   ymyl: /[Hh]ealth|[Mm]edical|[Rr]ates|[Aa]ffiliate|[Ll]aw firm/,
   images: /[Ii]mage/
 };
@@ -1655,6 +1793,7 @@ export function buildVerticalAudit(
         if (key === "recipes") return facts.counts.recipes > 0;
         if (key === "video") return facts.counts.videos > 0 || facts.signals.facade;
         if (key === "lodging") return facts.lodging.length > 0;
+        if (key === "restaurants") return (facts.restaurants || []).length + (facts.menus || []).length > 0;
         if (key === "ymyl") return facts.medical || facts.finance || facts.legal;
         return facts.images.length > 0;
       }).length;
