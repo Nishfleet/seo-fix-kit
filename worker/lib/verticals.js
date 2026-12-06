@@ -1,4 +1,5 @@
 import { indexingCandidates } from "../../shared/vertical-rules.js";
+import { previousCacheStates } from "../../shared/cache-scroll-rules.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { betaAccessResponse, betaAccessStatus } from "./auth.js";
 import {
@@ -16,11 +17,15 @@ import { cleanText, parseJson, safeHostname } from "./text.js";
 
 const PINGS_PER_REQUEST = 100;
 
-export async function previousVerticalPagesForAudit(env, row) {
+export async function previousPagesForAudit(env, row) {
   const ownerEmail = String(row?.owner_email || "");
   const host = safeHostname(row?.target_url || "");
-  if (!ownerEmail || !host) return [];
+  if (!ownerEmail || !host) return { verticalPages: [], cacheStates: [] };
   const previous = await latestSavedReportForDelta(env, { ownerEmail }, host, new Date().toISOString());
+  return { verticalPages: previousVerticalPages(previous), cacheStates: previousCacheStates(previous?.pages || []) };
+}
+
+function previousVerticalPages(previous) {
   return (previous?.pages || [])
     .filter((page) => page?.verticalFacts?.fingerprint && page.verticalFacts.dateModified)
     .slice(0, 500)

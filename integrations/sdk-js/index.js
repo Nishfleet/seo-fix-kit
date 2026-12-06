@@ -165,6 +165,10 @@ export class SeoFixKit {
     );
   }
 
+  importRankHistory(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-history`, { body });
+  }
+
   getSerpInsights(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-insights`);
   }
@@ -179,6 +183,14 @@ export class SeoFixKit {
 
   pageCheck(body) {
     return this.request("POST", `/v1/page-check`, { body });
+  }
+
+  askAudit(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/ask`, { body });
+  }
+
+  draftCheck(body) {
+    return this.request("POST", `/v1/draft-check`, { body });
   }
 
   listProjects() {

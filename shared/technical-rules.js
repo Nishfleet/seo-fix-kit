@@ -1,3 +1,4 @@
+import { frameworkFindings, hasSpeculationRules, hashRoutesIn } from "./framework-rules.js";
 import { siteSignalFacts } from "./site-signal-rules.js";
 
 const LIST = 4;
@@ -262,6 +263,11 @@ export function technicalFacts(html = "", markup = "", base = "") {
     microdataTypes: microdataTypes(markup),
     ids: [...ids],
     fragmentLinks,
+    hashRoutes: hashRoutesIn(
+      anchors.map((tag) => quotedAttr(tag, "href")),
+      base
+    ),
+    speculation: hasSpeculationRules(html),
     unmarkedComments: [...new Set(unmarkedComments)].slice(0, 10),
     unmarkedCommentCount: unmarkedComments.length,
     unmarkedPaid: [...new Set(unmarkedPaid)].slice(0, 10),
@@ -533,6 +539,7 @@ export function technicalFindings({ pages = [], conditionalProbe = null, parity 
       )
     );
 
+  findings.push(...frameworkFindings({ pages }));
   return findings;
 }
 

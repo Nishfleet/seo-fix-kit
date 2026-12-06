@@ -30,7 +30,7 @@ import { json, jsonNoStore } from "../lib/http.js";
 import { monitoringAccessForOwner } from "../lib/offers.js";
 import { auditTemplateKey, templateSummary } from "../../shared/agency-kit.js";
 import { REPORT_RETENTION_DAYS, saveAuditReport, saveAuditReportWithContext } from "../lib/report-data.js";
-import { previousVerticalPagesForAudit, storePriceHistoryForAudit } from "../lib/verticals.js";
+import { previousPagesForAudit, storePriceHistoryForAudit } from "../lib/verticals.js";
 import { checkQuotaSet, quotaTargetKey, requestIpHash, workerLargeCrawlId } from "../lib/security.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { teaseReport } from "../../shared/report-teaser.js";
@@ -900,8 +900,8 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     webRiskForAudit(env, row),
     googleListingsForAudit(env, row).catch(() => null)
   ]);
-  const [previousVerticalPages, storePriceHistory] = await Promise.all([
-    previousVerticalPagesForAudit(env, row).catch(() => []),
+  const [previous, storePriceHistory] = await Promise.all([
+    previousPagesForAudit(env, row).catch(() => ({ verticalPages: [], cacheStates: [] })),
     storePriceHistoryForAudit(env, row).catch(() => [])
   ]);
   await addPaidBacklinks(env, row, competitorUrls, links);
@@ -944,7 +944,8 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     cruxHistory,
     webRisk,
     googleListings,
-    previousVerticalPages,
+    previousVerticalPages: previous.verticalPages,
+    previousCacheStates: previous.cacheStates,
     storePriceHistory
   };
 }
@@ -974,6 +975,7 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     cruxHistory: inputs.cruxHistory || null,
     discoverNews: searchData.discoverNews || null,
     previousVerticalPages: inputs.previousVerticalPages || [],
+    previousCacheStates: inputs.previousCacheStates || [],
     storePriceHistory: inputs.storePriceHistory || []
   };
 }

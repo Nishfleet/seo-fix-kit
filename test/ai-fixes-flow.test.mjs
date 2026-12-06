@@ -61,30 +61,36 @@ function fakeAnthropic(calls) {
     calls.push(body);
     const content = body.messages[0].content;
     const hasImage = content.some((block) => block.type === "image");
-    const payload = hasImage
+    const asking = body.output_config.format.schema.required.includes("answer");
+    const payload = asking
       ? {
-          images: [
-            {
-              src: `${SITE}/img/team.jpg`,
-              alt: "Image of the Acme engineering team in the workshop",
-              decorative: false
-            }
-          ]
+          answer: "Start with the missing meta description on /about.\n\nThen add alt text to the team photo.",
+          findings: ["Made-up finding"]
         }
-      : {
-          pages: JSON.parse(content.at(-1).text.split("\n").at(-1)).map((fact) => ({
-            url: fact.url,
-            title: fact.url.endsWith("/about") ? "About Acme Widgets, steel widget makers | Acme" : "x",
-            description:
-              "Meet the team behind Acme Widgets: steel widgets for workshops and factories, built in Europe since 1998.",
-            opening:
-              "Acme Widgets makes sturdy steel widgets for workshops and factories, and has built them in Europe since 1998.",
-            about: { name: "Steel widgets", type: "Product" },
-            mentions: [{ name: "Europe", type: "Place" }],
-            author_name: "Jane Doe",
-            author_role: "Head of Engineering"
-          }))
-        };
+      : hasImage
+        ? {
+            images: [
+              {
+                src: `${SITE}/img/team.jpg`,
+                alt: "Image of the Acme engineering team in the workshop",
+                decorative: false
+              }
+            ]
+          }
+        : {
+            pages: JSON.parse(content.at(-1).text.split("\n").at(-1)).map((fact) => ({
+              url: fact.url,
+              title: fact.url.endsWith("/about") ? "About Acme Widgets, steel widget makers | Acme" : "x",
+              description:
+                "Meet the team behind Acme Widgets: steel widgets for workshops and factories, built in Europe since 1998.",
+              opening:
+                "Acme Widgets makes sturdy steel widgets for workshops and factories, and has built them in Europe since 1998.",
+              about: { name: "Steel widgets", type: "Product" },
+              mentions: [{ name: "Europe", type: "Place" }],
+              author_name: "Jane Doe",
+              author_role: "Head of Engineering"
+            }))
+          };
     return Response.json({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(payload) }] });
   };
 }
@@ -222,6 +228,15 @@ test("AI fixes: paid only, drafts within limits, approve, preview and apply alt 
   const undone = await call(`/api/reports/${REPORT}/cms-fixes/${application.id}/rollback`, {});
   assert.equal(undone.status, 200);
   assert.equal(wp.posts[12].images[`${SITE}/img/team.jpg`], null);
+
+  const asked = await call(`/api/reports/${REPORT}/assistant`, { question: "What should I fix first?" });
+  assert.equal(asked.status, 200, await asked.clone().text());
+  const answer = await asked.json();
+  assert.match(answer.answer, /meta description on \/about\.\n\nThen/);
+  assert.deepEqual(answer.findings, [], "finding titles the report doesn't hold are dropped");
+  const prompt = calls.at(-1).messages[0].content[0].text;
+  assert.ok(prompt.includes(`${SITE}/about`) && prompt.endsWith("Question: What should I fix first?"));
+  assert.equal((await call(`/api/reports/${REPORT}/assistant`, { question: "x" })).status, 400);
 });
 
 test("AI fixes: limits hold for any model output, and alt ops round-trip through the edge worker", () => {

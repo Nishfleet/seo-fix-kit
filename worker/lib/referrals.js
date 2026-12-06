@@ -2,6 +2,7 @@ import { dodoApiKey, dodoBaseUrl, dodoFixPackProductId } from "../../shared/dodo
 import { planProductIds } from "../../shared/regional-pricing.js";
 import { normalizeEmail } from "../../shared/fulfillment.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
+import { winBackCheckoutCode } from "./retention.js";
 
 const REFERRAL_PERCENT = 20;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -88,6 +89,8 @@ async function storeDiscount(env, row) {
 }
 
 export async function checkoutDiscountCodes(env, ownerEmail, productId, { fetchImpl, now = new Date() } = {}) {
+  const winBack = await winBackCheckoutCode(env, normalizeEmail(ownerEmail), productId, now);
+  if (winBack) return [winBack];
   if (!referralsOn(env)) return [];
   try {
     const email = normalizeEmail(ownerEmail);
