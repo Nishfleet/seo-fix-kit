@@ -421,6 +421,17 @@ test("outreach mail: MIME is safe, follow-ups wait in order, and a reply from an
   assert.equal(followUpSubject("Re: hi"), "Re: hi");
 });
 
+const subscribe = (db, owner) =>
+  db.insert("offer_entitlements", {
+    id: `ent-${owner}`,
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: "2026-11-01T00:00:00.000Z",
+    updated_at: "2026-11-01T00:00:00.000Z"
+  });
+
 test("outreach sends from the connected Gmail, schedules follow-ups, then cancels them when the prospect replies", async () => {
   const db = createTestD1();
   const env = {
@@ -459,6 +470,7 @@ test("outreach sends from the connected Gmail, schedules follow-ups, then cancel
     "MAILBOX_NOT_CONNECTED"
   );
   await saveMailConnection(env, OWNER, "google", { refreshToken: "refresh", email: "me@site.com", canRead: true });
+  subscribe(db, OWNER);
   const blank = await sendOutreach(
     env,
     OWNER,
@@ -536,8 +548,10 @@ test("follow-ups are fair across mailboxes, check for a reply first, and a broke
   const BROKEN = "broken@example.com";
   const CAPPED = "capped@example.com";
   const FINE = "fine@example.com";
-  for (const owner of [BROKEN, CAPPED, FINE])
+  for (const owner of [BROKEN, CAPPED, FINE]) {
     await saveMailConnection(env, owner, "google", { refreshToken: `r-${owner}`, email: owner, canRead: true });
+    subscribe(db, owner);
+  }
   await db
     .prepare(
       `UPDATE mail_connections SET status = 'needs_reconnect', last_error = 'Revoked.', updated_at = ? WHERE owner_email = ?`

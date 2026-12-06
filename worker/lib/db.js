@@ -57,9 +57,21 @@ async function cleanupExpiredRows(env) {
     ["score_history", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
     ["widget_leads", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
     ["server_errors", "created_at < ?", [isoSecondsFromNow(-7 * day)]],
-    ["api_latency", "hour < ?", [isoSecondsFromNow(-35 * day).slice(0, 13)]]
+    ["api_latency", "hour < ?", [isoSecondsFromNow(-35 * day).slice(0, 13)]],
+    ["callrail_daily_calls", "day < ?", [isoSecondsFromNow(-CALLRAIL_KEEP_DAYS * day).slice(0, 10)]]
   ];
   const failures = [];
+  try {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE outreach_messages SET body = '', to_email = '' WHERE status != 'scheduled' AND body != '' AND
+        COALESCE(sent_at, send_at) < ?`
+    )
+      .bind(isoSecondsFromNow(-OUTREACH_KEEP_DAYS * day))
+      .run();
+  } catch (error) {
+    console.error("Cleanup of outreach_messages failed", error);
+    failures.push("outreach_messages");
+  }
   for (const [table, where, bindings] of deletes) {
     try {
       await deleteInBatches(env, table, where, bindings);
@@ -72,6 +84,8 @@ async function cleanupExpiredRows(env) {
 }
 
 const CLEANUP_BATCH_ROWS = 2000;
+const CALLRAIL_KEEP_DAYS = 800;
+const OUTREACH_KEEP_DAYS = 365;
 const CLEANUP_BATCHES_PER_TABLE = 5;
 
 async function deleteInBatches(

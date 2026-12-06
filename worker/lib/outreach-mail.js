@@ -13,6 +13,7 @@ import {
 import { cleanText } from "../../shared/text.js";
 import { openSecret, sealSecret, sealingConfigured } from "./google.js";
 import { saveOutreach } from "./link-opportunities.js";
+import { SUBSCRIPTION_OWNERS_SQL } from "./paid-features.js";
 
 export const MAIL_CALLBACK_PATH = "/api/outreach/mailbox/callback";
 export const MAIL_STATE_COOKIE = "sfk_mail_state";
@@ -39,6 +40,7 @@ const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 const STALE_FOLLOW_UP_DAYS = 14;
 export const PAUSED_REASON = "Waiting for you to reconnect your mailbox.";
+export const PLAN_REASON = "Follow-ups are paused until Pro or Agency Workspace is active again.";
 export const CAP_REASON = "Held back by the daily sending limit. It goes out when a slot frees up.";
 const STALE_REASON = "Too late to follow up, so it was not sent.";
 
@@ -485,6 +487,12 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
   )
     .bind(PAUSED_REASON, PAUSED_REASON)
     .run();
+  await env.WAITLIST_DB.prepare(
+    `UPDATE outreach_messages SET error = ? WHERE status = 'scheduled' AND (error IS NULL OR error != ?) AND
+      owner_email NOT IN (${SUBSCRIPTION_OWNERS_SQL})`
+  )
+    .bind(PLAN_REASON, PLAN_REASON)
+    .run();
 
   let replies = 0;
   const open = await env.WAITLIST_DB.prepare(
@@ -492,7 +500,7 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
       JOIN outreach_prospects p ON p.owner_email = m.owner_email AND p.site_domain = m.site_domain AND
       p.prospect_domain = m.prospect_domain JOIN mail_connections c ON c.owner_email = m.owner_email AND
       c.can_read = 1 AND c.status = 'active' WHERE m.step = 0 AND m.status = 'sent' AND m.thread_id != '' AND
-      p.status = 'contacted' AND m.sent_at >= ? ORDER BY COALESCE(m.reply_checked_at, '') ASC, m.sent_at ASC LIMIT ?`
+      p.status = 'contacted' AND m.sent_at >= ? AND m.owner_email IN (${SUBSCRIPTION_OWNERS_SQL}) ORDER BY COALESCE(m.reply_checked_at, '') ASC, m.sent_at ASC LIMIT ?`
   )
     .bind(new Date(now - 45 * DAY_MS).toISOString(), REPLY_CHECKS_PER_RUN)
     .all();
@@ -515,7 +523,7 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
   const due = await env.WAITLIST_DB.prepare(
     `SELECT * FROM (SELECT m.*, ROW_NUMBER() OVER (PARTITION BY m.owner_email ORDER BY m.send_at) AS owner_rank
       FROM outreach_messages m JOIN mail_connections c ON c.owner_email = m.owner_email AND c.status = 'active'
-      WHERE m.status = 'scheduled' AND m.send_at <= ?) ORDER BY owner_rank, send_at LIMIT ?`
+      WHERE m.status = 'scheduled' AND m.send_at <= ? AND m.owner_email IN (${SUBSCRIPTION_OWNERS_SQL})) ORDER BY owner_rank, send_at LIMIT ?`
   )
     .bind(stamp, FOLLOW_UPS_PER_RUN)
     .all();

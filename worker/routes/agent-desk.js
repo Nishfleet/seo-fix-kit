@@ -247,7 +247,8 @@ async function liveDesk(request, env) {
   const match = new URL(request.url).pathname.match(/^\/agent-desk\/([^/]+)(\/.*)?$/);
   const host = decodeURIComponent(match?.[1] || "").toLowerCase();
   const desk = host ? await deskRow(env, host) : null;
-  if (!desk?.enabled) return { response: withCors(json({ error: "No agent desk for this site." }, 404)) };
+  if (!desk?.enabled || !(await hasSubscriptionPlan(env, desk.owner_email)))
+    return { response: withCors(json({ error: "No agent desk for this site." }, 404)) };
   if (await busy(env, host))
     return { response: withCors(json({ error: "This desk is busy. Try again within the hour." }, 429)) };
   return {

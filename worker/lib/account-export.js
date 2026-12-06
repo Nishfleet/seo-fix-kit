@@ -1,7 +1,11 @@
 import { normalizeEmail } from "./text.js";
 
-const OWNER_COLUMNS = ["owner_email", "email"];
-const SECRET_COLUMN = /token|secret|hash|password|cookie|signature|credential|_key$|^key$/i;
+const OWNER_COLUMNS = ["owner_email", "email", "user_email", "member_email"];
+const CHILD_TABLES = {
+  agent_desk_questions: "target_host IN (SELECT target_host FROM agent_desks WHERE lower(owner_email) = ?)",
+  post_stack_posts: "stack_id IN (SELECT id FROM post_stacks WHERE lower(owner_email) = ?)"
+};
+const SECRET_COLUMN = /token|secret|hash|password|cookie|signature|credential|_key$|^key$|^auth$|^p256dh$/i;
 const SKIP_TABLE = /^(sqlite_|_cf_|d1_)/;
 const ROW_LIMIT = 1000;
 
@@ -17,11 +21,15 @@ export async function exportAccountData(env, ownerEmail, now = new Date().toISOS
     if (SKIP_TABLE.test(name)) continue;
     const info = await db.prepare(`PRAGMA table_info(${quoted(name)})`).all();
     const columns = (info.results || []).map((column) => column.name);
-    const ownerColumn = OWNER_COLUMNS.find((column) => columns.includes(column));
-    if (!ownerColumn) continue;
+    const ownerColumns = OWNER_COLUMNS.filter((column) => columns.includes(column));
+    const where = ownerColumns.length
+      ? ownerColumns.map((column) => `lower(${quoted(column)}) = ?`).join(" OR ")
+      : CHILD_TABLES[name];
+    if (!where) continue;
+    const bindings = ownerColumns.length ? ownerColumns.map(() => email) : [email];
     const rows = await db
-      .prepare(`SELECT * FROM ${quoted(name)} WHERE lower(${quoted(ownerColumn)}) = ? LIMIT ?`)
-      .bind(email, ROW_LIMIT + 1)
+      .prepare(`SELECT * FROM ${quoted(name)} WHERE ${where} LIMIT ?`)
+      .bind(...bindings, ROW_LIMIT + 1)
       .all();
     const results = rows.results || [];
     if (!results.length) continue;

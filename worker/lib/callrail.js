@@ -141,6 +141,8 @@ export async function syncCallRail(env, ownerEmail, { fetcher = callRailFetch, n
   return { ok: true, imported: rows.reduce((total, row) => total + row.calls, 0), complete, syncedThrough: throughDay };
 }
 
+export const CALLRAIL_PLAN_ERROR = "CallRail sync is paused until a paid plan is active.";
+
 export async function syncDueCallRail(env, { fetcher = callRailFetch, now = Date.now() } = {}) {
   if (!secretBoxConfigured(env)) return [];
   const cutoff = new Date(now - CALLRAIL_SYNC_EVERY_MS).toISOString();
@@ -152,6 +154,11 @@ export async function syncDueCallRail(env, { fetcher = callRailFetch, now = Date
     .all();
   const results = [];
   for (const row of due.results || []) {
+    if (!(await hasAnyPaidPlan(env, row.owner_email))) {
+      await recordSync(env, row.owner_email, { at: new Date(now).toISOString(), error: CALLRAIL_PLAN_ERROR });
+      results.push({ ok: false, skipped: "plan" });
+      continue;
+    }
     try {
       results.push(await syncCallRail(env, row.owner_email, { fetcher, now }));
     } catch {

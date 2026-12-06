@@ -347,7 +347,8 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     summary.recommendations = daily ? [] : aiVisibilityRecommendations(summary, plan);
     const done = await db
       .prepare(
-        `UPDATE ai_visibility_runs SET status = 'done', summary_json = ?, finished_at = ? WHERE id = ? AND status = 'running'`
+        `UPDATE ai_visibility_runs SET status = 'done', plan_json = '{}', summary_json = ?, finished_at = ? WHERE id = ? AND
+          status = 'running'`
       )
       .bind(JSON.stringify(summary), now, run.id)
       .run();
