@@ -349,6 +349,15 @@ export function aiVisibilityRecommendations(summary, site) {
     });
   }
 
+  const mispriced = (summary.products?.rows || []).find((row) => row.wrongPrice > 0);
+  if (mispriced) {
+    items.push({
+      kind: "product_price",
+      title: `AI answers quote the wrong price for ${mispriced.name}`,
+      detail: `${mispriced.wrongPrice} answer${mispriced.wrongPrice === 1 ? "" : "s"} gave ${mispriced.statedPrice}${mispriced.statedCurrency && mispriced.statedCurrency !== "$" ? ` ${mispriced.statedCurrency}` : ""}, but your page says ${mispriced.yourPrice} ${mispriced.currency}. Keep the price in your Product structured data and your shopping feed in step with the page, remove old prices from cached copies and comparison pages you control, and resubmit the feed so the engines pick up the new price.`
+    });
+  }
+
   for (const fact of (summary.wrongFacts || []).slice(0, 2)) {
     items.push({
       kind: "wrong_fact",

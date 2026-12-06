@@ -34,10 +34,13 @@ import {
   sitePrompts
 } from "../../shared/ai-visibility-local.js";
 import { registrableDomain } from "../../shared/link-graph.js";
+import { productList, productMentions, productSummary } from "../../shared/ai-product-mentions.js";
+import { storeProducts } from "../../shared/store-markup.js";
 import { cleanText } from "../../shared/text.js";
 import { askEngine, askJudge, configuredEngines, judgeEngine } from "./ai-answer-engines.js";
 import { checkListPages, sendAreaAlerts, sendCitationAlerts } from "./ai-visibility-alerts.js";
 import { runBounded } from "./bounded.js";
+import { hydrateReportRow } from "./report-data.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
@@ -117,6 +120,21 @@ function runPlan(env, site, prompts, engines, items, extra = {}) {
   };
 }
 
+async function siteProducts(env, row) {
+  try {
+    const saved = await env.WAITLIST_DB.prepare(
+      `SELECT id, report_json FROM audit_reports WHERE owner_email = ? AND target_host IN (?, ?) ORDER BY created_at DESC
+        LIMIT 1`
+    )
+      .bind(row.owner_email, row.target_host, `www.${row.target_host}`)
+      .first();
+    const report = saved ? parseJson((await hydrateReportRow(env, { ...saved }))?.report_json, null) : null;
+    return report ? productList(storeProducts(report)) : [];
+  } catch {
+    return [];
+  }
+}
+
 async function withinSiteLimit(env, row) {
   const { siteLimit } = await aiVisibilityPlan(env, { ownerEmail: row.owner_email, accessMode: row.access_mode });
   const ahead = await env.WAITLIST_DB.prepare(
@@ -167,7 +185,8 @@ async function startDueRuns(env, engines, now) {
       repeats: Math.min(site.repeats, repeatLimit(tier)),
       cap: RUN_ANSWER_CAP[tier] || prompts.length * siteEngines.length
     });
-    const plan = runPlan(env, site, prompts, siteEngines, items, { tier, areas });
+    const products = await siteProducts(env, row);
+    const plan = runPlan(env, site, prompts, siteEngines, items, { tier, areas, products });
     await db
       .prepare(
         `INSERT INTO ai_visibility_runs (id, site_id, owner_email, status, plan_json, total, cursor, started_at) VALUES
@@ -321,7 +340,8 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
       depth?.sentiment || null,
       JSON.stringify({
         ...(depth ? { objections: depth.objections, wrongFacts: depth.wrongFacts, judged: depth.judged } : {}),
-        ...(scored ? { strength: scored.strength, sourceRank: scored.sourceRank, sources: scored.sources } : {})
+        ...(scored ? { strength: scored.strength, sourceRank: scored.sourceRank, sources: scored.sources } : {}),
+        ...(answer && plan.products?.length ? { products: productMentions(answer.text, plan.products) } : {})
       })
     )
     .run();
@@ -407,6 +427,7 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
       if (!daily) summary.areaDrops = areaDrops(await previousAreas(env, run), summary.areas);
     }
     if (daily) summary.kind = "daily";
+    else if (plan.products?.length) summary.products = productSummary(samples, plan.products);
     summary.listPages = daily ? [] : await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
     summary.lostCitations = await draftWinBacks(env, plan, await findLostCitations(env, run, samples, plan), fetcher);
     summary.recommendations = daily ? [] : aiVisibilityRecommendations(summary, plan);
@@ -518,6 +539,7 @@ const sampleFromRow = (row) => ({
   strength: parseJson(row.analysis_json, {}).strength ?? null,
   sourceRank: parseJson(row.analysis_json, {}).sourceRank ?? null,
   sources: parseJson(row.analysis_json, {}).sources ?? null,
+  products: parseJson(row.analysis_json, {}).products ?? null,
   depth: row.sentiment ? { sentiment: row.sentiment, ...parseJson(row.analysis_json, {}) } : null
 });
 

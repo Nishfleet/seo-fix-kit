@@ -254,6 +254,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
           <ShareOfVoice rows={summary.shareOfVoice} />
           <RecommendationStrength rows={summary.recommendation} />
           <SourcePosition rows={summary.sourcePosition} />
+          <ProductMentions products={summary.products} />
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />
           <TopicCompare id={site.id} />
@@ -426,6 +427,49 @@ function SourcePosition({ rows }) {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+function ProductMentions({ products }) {
+  if (!products?.tracked) return null;
+  const money = (amount, currency) =>
+    amount == null ? "—" : currency === "$" ? `$${amount}` : `${amount}${currency ? ` ${currency}` : ""}`;
+  return (
+    <div className="aiv-local">
+      <h3>Your products in AI answers</h3>
+      <p className="quiet-note">
+        {products.named} of {products.tracked} products from your last audit were named
+        {products.wrongPrices ? `, ${products.wrongPrices} with a different price than your page` : ""}.
+      </p>
+      {products.rows.length > 0 && (
+        <table className="app-table">
+          <thead>
+            <tr>
+              <th scope="col">Product</th>
+              <th scope="col">Answers</th>
+              <th scope="col">Engines</th>
+              <th scope="col">Price in answers</th>
+              <th scope="col">Your price</th>
+            </tr>
+          </thead>
+          <tbody>
+            {products.rows.map((row) => (
+              <tr key={row.name}>
+                <th scope="row">{row.name}</th>
+                <td>{row.answers}</td>
+                <td>{row.engines.map((key) => PROVIDER_LABELS[key] || key).join(", ")}</td>
+                <td>
+                  {money(row.statedPrice, row.statedCurrency)}
+                  {row.wrongPrice > 0 && " "}
+                  {row.wrongPrice > 0 && <Badge tone="warn">Wrong price</Badge>}
+                </td>
+                <td>{money(row.yourPrice, row.currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }

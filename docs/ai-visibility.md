@@ -40,6 +40,10 @@ The score is stored with each sample (`analysis_json.strength`). Each check's su
 
 Each answer stores where the site and each competitor first appear in its list of cited sites (`sourceRank`, 1 = first, with `sources` = how many distinct sites it cited; in `analysis_json`). Each check's summary adds `sourcePosition`: per site, how often it is the first source, how often it is in the top 3, and its average place when cited. The site card shows this as a table. No extra calls.
 
+## Products and prices in AI shopping answers
+
+When a full check starts, it reads the products with an offer from the owner's latest audit of the site (Product structured data, up to 100, `shared/ai-product-mentions.js`) into the run's plan. Each answer is searched for each product's name, with or without the brand words, and for the first price stated just after it on the same line or list item ($, €, £, ¥, ₹ or a currency code). The matches are stored with the sample (`analysis_json.products`). Each full check's summary adds `products`: how many tracked products were named, in how many answers, and per product the engines that named it, the price the answers gave most often, the page's price, and how many answers gave a price more than 2% (and 50 cents) off. A wrong price adds a "What to do next" item. A price in another currency is not compared. The site card shows a "Your products in AI answers" table. Sites without Product markup get no table. No extra engine calls.
+
 ## Local mode
 
 For businesses that serve places (Edit, "Local business"). The owner gives what they are (for example "emergency plumber"), the business name on their listings if it differs from the brand, and up to 9 areas (`shared/ai-visibility-local.js`, `ai_visibility_sites.local_json`, migration 0199).
