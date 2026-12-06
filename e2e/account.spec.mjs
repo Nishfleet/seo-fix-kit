@@ -120,7 +120,7 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
   await expect(rows.filter({ hasText: "/pricing" })).toHaveCount(await rows.count());
   await expect(page.getByText(/Showing \d+ of 6/)).toBeVisible();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: /^Download CSV/ }).click();
+  await page.getByRole("group", { name: "Export problems" }).getByRole("button", { name: "Download CSV" }).click();
   expect((await download).suggestedFilename()).toMatch(/problems\.csv$/);
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(rows).toHaveCount(6);

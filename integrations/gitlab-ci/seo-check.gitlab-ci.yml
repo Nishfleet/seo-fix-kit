@@ -1,0 +1,44 @@
+# SEO Fix Kit regression check for GitLab merge requests.
+# Copy this job into .gitlab-ci.yml. Add SEOFIXKIT_API_KEY as a masked CI/CD variable.
+# Optional: SEOFIXKIT_GITLAB_TOKEN (project access token, api scope, Reporter role) posts the result as a merge request note.
+
+seo-check:
+  stage: test
+  image: node:24-alpine
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    SEOFIXKIT_PREVIEW_URL: "https://$CI_COMMIT_REF_SLUG.preview.example.com"
+    SEOFIXKIT_PRODUCTION_URL: "https://www.example.com"
+    SEOFIXKIT_PATHS: "/,/pricing,/blog"
+    SEOFIXKIT_FAIL_ON: "critical"
+    SEOFIXKIT_MAX_PAGES: "5"
+    SEOFIXKIT_REF: "main"
+  script:
+    - apk add --no-cache curl jq > /dev/null
+    - curl -fsSL "https://raw.githubusercontent.com/Nishfleet/seo-fix-kit/${SEOFIXKIT_REF}/integrations/github-action/dist/index.js" -o /tmp/seofixkit.mjs
+    - |
+      status=0
+      env "INPUT_API-KEY=$SEOFIXKIT_API_KEY" \
+        "INPUT_PREVIEW-URL=$SEOFIXKIT_PREVIEW_URL" \
+        "INPUT_PRODUCTION-URL=$SEOFIXKIT_PRODUCTION_URL" \
+        "INPUT_PATHS=$SEOFIXKIT_PATHS" \
+        "INPUT_FAIL-ON=$SEOFIXKIT_FAIL_ON" \
+        "INPUT_MAX-PAGES=$SEOFIXKIT_MAX_PAGES" \
+        "INPUT_REPORT-FILE=seofixkit-report.json" \
+        "INPUT_COMMENT=false" \
+        "GITHUB_STEP_SUMMARY=seofixkit-summary.md" \
+        node /tmp/seofixkit.mjs || status=$?
+      if [ -n "$SEOFIXKIT_GITLAB_TOKEN" ] && [ -s seofixkit-summary.md ] && [ -n "$CI_MERGE_REQUEST_IID" ]; then
+        jq -Rs '{body: .}' seofixkit-summary.md | curl -fsS -X POST \
+          -H "PRIVATE-TOKEN: $SEOFIXKIT_GITLAB_TOKEN" -H "content-type: application/json" --data @- \
+          "$CI_API_V4_URL/projects/$CI_PROJECT_ID/merge_requests/$CI_MERGE_REQUEST_IID/notes" > /dev/null \
+          || echo "Could not post the merge request note."
+      fi
+      exit $status
+  artifacts:
+    when: always
+    paths:
+      - seofixkit-report.json
+      - seofixkit-summary.md
+    expire_in: 30 days

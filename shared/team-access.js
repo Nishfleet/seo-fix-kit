@@ -1,6 +1,12 @@
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-const ALWAYS = [/^\/api\/beta\/(session|logout)$/, /^\/api\/team\/workspaces?$/];
+const ALWAYS = [
+  /^\/api\/beta\/(session|logout)$/,
+  /^\/api\/team\/workspaces?$/,
+  /^\/api\/push(\/|$)/,
+  /^\/api\/saved-views(\/|$)/,
+  /^\/api\/tours(\/|$)/
+];
 
 const OWNER_ONLY = [
   /^\/api\/account(\/|$)/,
@@ -32,4 +38,50 @@ export function teamAccessDecision({ path = "", method = "GET", role = "editor" 
   if (role !== "admin" && ADMIN_WRITES.some((pattern) => pattern.test(path)))
     return { ok: false, error: "Only the workspace owner or an admin can change teammates, connections and domains." };
   return { ok: true };
+}
+
+export function bareSiteHost(value = "") {
+  const raw = String(value || "")
+    .trim()
+    .toLowerCase();
+  if (!raw) return "";
+  try {
+    return new URL(raw.includes("://") ? raw : `https://${raw}`).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+export function canSeeHost(allowedHosts, host) {
+  if (!Array.isArray(allowedHosts) || !allowedHosts.length) return true;
+  const bare = bareSiteHost(host);
+  return Boolean(bare) && allowedHosts.includes(bare);
+}
+
+export function cleanDueOn(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return { ok: true, dueOn: "" };
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00Z`) : null;
+  if (!date || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw)
+    return { ok: false, error: "Pick a real due date, like 2026-12-31." };
+  return { ok: true, dueOn: raw };
+}
+
+export function utcDay(now = new Date(), offsetDays = 0) {
+  return new Date(now.getTime() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+}
+
+export function dueState(dueOn, today = utcDay()) {
+  if (!dueOn) return "";
+  if (dueOn < today) return "overdue";
+  if (dueOn === today) return "today";
+  return dueOn === utcDay(new Date(`${today}T00:00:00Z`), 1) ? "tomorrow" : "later";
+}
+
+export function sortByDueOn(items = [], pick = (item) => item.dueOn) {
+  return [...items].sort((a, b) => {
+    const left = pick(a) || "9999-99-99";
+    const right = pick(b) || "9999-99-99";
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
 }

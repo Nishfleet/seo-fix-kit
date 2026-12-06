@@ -102,6 +102,26 @@ the saved history.
 Until the three secrets are set, the Sites card is hidden and the routes answer
 503, so merging changes nothing live.
 
+## Optional sitemap submits
+
+Off until `GOOGLE_SITEMAP_SCOPE_READY=true`. When it's on, the Google card
+offers **Allow sitemap submits**. That asks the customer for the
+`https://www.googleapis.com/auth/webmasters` scope, which is edit access to Search
+Console. `gsc_submit_sitemap` and `POST /v1/search-console/sitemaps` then work
+for customers who allowed it. While it's off, those two answer 409
+`GOOGLE_SITEMAP_SCOPE` and the help article says it isn't switched on.
+
+To switch it on:
+
+1. Google Auth Platform, Data Access: add `.../auth/webmasters`.
+2. Resubmit for verification and explain that it's only used, on request, to
+   submit the customer's own sitemap. Update the demo video to show the
+   opt-in.
+3. Once Google approves it:
+   ```sh
+   npx cf workers secrets update GOOGLE_SITEMAP_SCOPE_READY --worker seo-fix-kit --text true
+   ```
+
 ## When a connection breaks
 
 A revoked or expired Google sign-in, Bing API key or Microsoft Advertising sign-in

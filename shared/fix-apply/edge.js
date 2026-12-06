@@ -12,11 +12,16 @@ export function edgeFixMap(ops = [], siteHost = "") {
   const skipped = [];
   for (const raw of ops) {
     const checked = validateOp(raw, siteHost);
-    if (!checked.ok || checked.op.value === null) {
+    if (
+      !checked.ok ||
+      checked.op.value === null ||
+      checked.op.key.startsWith("link:") ||
+      checked.op.key === "crawlCleanup"
+    ) {
       skipped.push({
         pageUrl: raw?.pageUrl || "",
         key: raw?.key || "",
-        reason: checked.ok ? "removal" : checked.error
+        reason: !checked.ok ? checked.error : checked.op.value === null ? "removal" : "needs the CMS"
       });
       continue;
     }
@@ -56,6 +61,7 @@ const htmlToMarkdown = ${htmlToMarkdown.toString()};
 
 const META = {
   description: ["name", "description"],
+  robots: ["name", "robots"],
   "og:title": ["property", "og:title"],
   "og:description": ["property", "og:description"],
   "og:image": ["property", "og:image"]
@@ -66,6 +72,17 @@ const escapeText = (value) => String(value).replace(/&/g, "&amp;").replace(/</g,
 
 ${PATH_OF}
 
+const SIGNAL = FIXES["/robots.txt"]?.contentSignal || "";
+
+function withSignal(text) {
+  if (!SIGNAL || /^\\s*content-signal\\s*:/im.test(text)) return text;
+  const lines = String(text).split("\\n");
+  const star = lines.findIndex((line) => /^\\s*user-agent\\s*:\\s*\\*\\s*$/i.test(line));
+  if (star === -1) return "User-agent: *\\nContent-Signal: " + SIGNAL + "\\nAllow: /\\n\\n" + text;
+  lines.splice(star + 1, 0, "Content-Signal: " + SIGNAL);
+  return lines.join("\\n");
+}
+
 export default {
   async fetch(request) {
     const wantsMarkdown = MARKDOWN && request.method === "GET" && /text\\/markdown/i.test(request.headers.get("accept") || "");
@@ -74,10 +91,34 @@ export default {
       headers.set("accept", "text/html");
       request = new Request(request, { headers });
     }
+    const fields = FIXES[pathOf(new URL(request.url))];
+    if (fields?.redirect && (request.method === "GET" || request.method === "HEAD"))
+      return Response.redirect(fields.redirect, 301);
+    const isRobots = new URL(request.url).pathname === "/robots.txt";
+    if (fields?.robotsTxt && (request.method === "GET" || request.method === "HEAD"))
+      return new Response(request.method === "HEAD" ? null : withSignal(fields.robotsTxt), {
+        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "max-age=300" }
+      });
+    if (isRobots && SIGNAL && request.method === "GET") {
+      const origin = await fetch(request.clone());
+      if (!origin.ok) return origin;
+      const headers = new Headers(origin.headers);
+      headers.delete("content-length");
+      headers.delete("content-encoding");
+      return new Response(withSignal(await origin.text()), { status: origin.status, headers });
+    }
+    const indexNowKey = FIXES["/robots.txt"]?.indexNowKey;
+    if (
+      indexNowKey &&
+      new URL(request.url).pathname === "/" + indexNowKey + ".txt" &&
+      (request.method === "GET" || request.method === "HEAD")
+    )
+      return new Response(request.method === "HEAD" ? null : indexNowKey, {
+        headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" }
+      });
     const response = await fetch(request);
     const type = response.headers.get("content-type") || "";
     if (request.method !== "GET" || !type.includes("text/html")) return response;
-    const fields = FIXES[pathOf(new URL(request.url))];
     const fixed = fields ? await rewrite(response, fields) : response;
     if (wantsMarkdown) {
       const markdown = htmlToMarkdown(await fixed.text(), request.url);
@@ -87,11 +128,16 @@ export default {
       headers.delete("content-length");
       headers.delete("content-encoding");
       headers.append("vary", "Accept");
+      if (SIGNAL) headers.set("content-signal", SIGNAL);
       return new Response(markdown, { status: fixed.status, headers });
     }
-    if (!MARKDOWN && !LINKS) return fixed;
+    if (!MARKDOWN && !LINKS && !SIGNAL) return fixed;
     const out = new Response(fixed.body, fixed);
-    if (MARKDOWN) out.headers.append("vary", "Accept");
+    if (SIGNAL) out.headers.set("content-signal", SIGNAL);
+    if (MARKDOWN) {
+      out.headers.append("vary", "Accept");
+      out.headers.append("link", "<" + request.url + '>; rel="alternate"; type="text/markdown"');
+    }
     if (LINKS && new URL(request.url).pathname === "/") out.headers.append("link", LINKS);
     return out;
   }
@@ -187,7 +233,7 @@ export function edgeSnippetScript(ops = [], { siteHost = "" } = {}) {
     return found;
   }
   if (fields.title !== undefined) document.title = fields.title;
-  [["description", "name"], ["og:title", "property"], ["og:description", "property"], ["og:image", "property"]].forEach(function (pair) {
+  [["description", "name"], ["robots", "name"], ["og:title", "property"], ["og:description", "property"], ["og:image", "property"]].forEach(function (pair) {
     if (fields[pair[0]] === undefined) return;
     tag('meta[' + pair[1] + '="' + pair[0] + '"]', ["meta", pair[1], pair[0]]).setAttribute("content", fields[pair[0]]);
   });

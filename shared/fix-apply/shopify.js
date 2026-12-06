@@ -10,8 +10,41 @@ export const SHOPIFY_SCOPES = [
   "write_content",
   "read_online_store_pages",
   "write_online_store_pages",
+  "read_themes",
+  "write_themes",
+  "read_online_store_navigation",
   "write_online_store_navigation"
 ];
+export const SHOPIFY_ROBOTS_FILE = "templates/robots.txt.liquid";
+const RAW_OPEN = "{% raw %}";
+const RAW_CLOSE = "{% endraw %}";
+
+export function robotsLiquid(text) {
+  return `${RAW_OPEN}\n${String(text).replace(/\{%\s*endraw\s*%\}/gi, "")}${RAW_CLOSE}\n`;
+}
+
+export function robotsFromLiquid(source) {
+  const text = String(source ?? "");
+  const trimmed = text.trim();
+  if (trimmed.startsWith(RAW_OPEN) && trimmed.endsWith(RAW_CLOSE))
+    return trimmed.slice(RAW_OPEN.length, -RAW_CLOSE.length).replace(/^\n/, "");
+  return text;
+}
+
+const THEME_ROBOTS = `query { themes(first: 1, roles: [MAIN]) { nodes { id files(filenames: ["${SHOPIFY_ROBOTS_FILE}"], first: 1) { nodes { filename body { ... on OnlineStoreThemeFileBodyText { content } } } } } } }`;
+
+const themeScopeHint = (error) => {
+  if (/access|scope|denied|exemption/i.test(String(error?.message || "")))
+    throw new Error("Reconnect Shopify and allow theme access to change robots.txt.");
+  throw error;
+};
+export const SHOPIFY_INDEX_NOW_PREFIX = "https://seofixkit.com/indexnow/";
+const INDEX_NOW_REDIRECTS = `query($query: String!) { urlRedirects(first: 20, query: $query) { nodes { id path target } } }`;
+const navigationScopeHint = (error) => {
+  if (/access|scope|denied/i.test(String(error?.message || "")))
+    throw new Error("Reconnect Shopify and allow URL redirects to add the IndexNow key file.");
+  throw error;
+};
 export const SHOPIFY_EMBED_HANDLE = "json-ld";
 
 const SHOP_DOMAIN = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
@@ -19,7 +52,8 @@ const SHOP_DOMAIN = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
 const METAFIELDS = {
   title: { namespace: "global", key: "title_tag", type: "single_line_text_field" },
   description: { namespace: "global", key: "description_tag", type: "single_line_text_field" },
-  jsonLd: { namespace: "seofixkit", key: "json_ld", type: "multi_line_text_field" }
+  jsonLd: { namespace: "seofixkit", key: "json_ld", type: "multi_line_text_field" },
+  robots: { namespace: "seo", key: "hidden", type: "number_integer" }
 };
 
 const RESOURCE_QUERIES = {
@@ -118,12 +152,24 @@ export function createShopifyAdapter({ request }) {
     provider: "shopify",
     label: "Shopify",
     supportedKeys: (connection, target) =>
-      target?.kind === "home"
-        ? []
-        : target?.kind === "product"
-          ? [...Object.keys(METAFIELDS), ALT_KEYS]
-          : Object.keys(METAFIELDS),
+      target?.kind === "theme"
+        ? ["robotsTxt", "indexNowKey"]
+        : target?.kind === "home"
+          ? []
+          : target?.kind === "product"
+            ? [...Object.keys(METAFIELDS), ALT_KEYS]
+            : Object.keys(METAFIELDS),
     async resolve(connection, pageUrl) {
+      if (new URL(pageUrl).pathname === "/robots.txt")
+        return {
+          ok: true,
+          target: {
+            id: "robots",
+            kind: "theme",
+            label: "robots.txt",
+            adminUrl: `https://${connection.meta.shop}/admin/themes/current/editor`
+          }
+        };
       const parsed = shopifyPathTarget(pageUrl);
       if (!parsed) return { ok: false, reason: "This URL is not a Shopify product, collection, page or blog post." };
       if (parsed.kind === "home") {
@@ -165,6 +211,19 @@ export function createShopifyAdapter({ request }) {
       };
     },
     async read(connection, target, keys) {
+      if (target.kind === "theme") {
+        const values = {};
+        if (keys.includes("robotsTxt")) {
+          const theme = await this.mainTheme(connection);
+          const content = theme.files?.nodes?.[0]?.body?.content;
+          values.robotsTxt = typeof content === "string" ? robotsFromLiquid(content) : null;
+        }
+        if (keys.includes("indexNowKey")) {
+          const [found] = await this.indexNowRedirects(connection);
+          values.indexNowKey = found ? found.path.slice(1, -4) : null;
+        }
+        return values;
+      }
       const values = await this.readMetafields(connection, target, keys);
       const altKeys = keys.filter(isAltKey);
       if (altKeys.length) {
@@ -175,6 +234,22 @@ export function createShopifyAdapter({ request }) {
         }
       }
       return values;
+    },
+    async indexNowRedirects(connection) {
+      const data = await shopifyGraphql(request, connection, INDEX_NOW_REDIRECTS, {
+        query: `target:${SHOPIFY_INDEX_NOW_PREFIX}*`
+      }).catch(navigationScopeHint);
+      return (data?.urlRedirects?.nodes || []).filter(
+        (node) =>
+          String(node.target || "").startsWith(SHOPIFY_INDEX_NOW_PREFIX) &&
+          /^\/[A-Za-z0-9-]{8,128}\.txt$/.test(node.path)
+      );
+    },
+    async mainTheme(connection) {
+      const data = await shopifyGraphql(request, connection, THEME_ROBOTS).catch(themeScopeHint);
+      const theme = data?.themes?.nodes?.[0];
+      if (!theme?.id) throw new Error("Shopify has no published theme.");
+      return theme;
     },
     async readMetafields(connection, target, keys) {
       const wanted = keys.filter((key) => METAFIELDS[key]);
@@ -196,12 +271,65 @@ export function createShopifyAdapter({ request }) {
       wanted.forEach((key, index) => {
         const field = data?.node?.[`f${index}`];
         if (field?.type) known[key] = field.type;
-        values[key] = field?.value ? String(field.value) : null;
+        values[key] =
+          key === "robots"
+            ? String(field?.value || "") === "1"
+              ? "noindex, follow"
+              : null
+            : field?.value
+              ? String(field.value)
+              : null;
       });
       types.set(target, known);
       return values;
     },
     async write(connection, target, values) {
+      if (target.kind === "theme" && "indexNowKey" in values) {
+        for (const found of await this.indexNowRedirects(connection)) {
+          const removed = await shopifyGraphql(
+            request,
+            connection,
+            `mutation($id: ID!) { result: urlRedirectDelete(id: $id) { userErrors { field message } } }`,
+            { id: found.id }
+          ).catch(navigationScopeHint);
+          throwUserErrors(removed?.result?.userErrors);
+        }
+        if (values.indexNowKey) {
+          const key = values.indexNowKey;
+          const made = await shopifyGraphql(
+            request,
+            connection,
+            `mutation($urlRedirect: UrlRedirectInput!) { result: urlRedirectCreate(urlRedirect: $urlRedirect) { userErrors { field message } } }`,
+            { urlRedirect: { path: `/${key}.txt`, target: `${SHOPIFY_INDEX_NOW_PREFIX}${key}.txt` } }
+          ).catch(navigationScopeHint);
+          throwUserErrors(made?.result?.userErrors);
+        }
+        if (!("robotsTxt" in values)) return;
+      }
+      if (target.kind === "theme") {
+        const theme = await this.mainTheme(connection);
+        const data =
+          values.robotsTxt === null
+            ? await shopifyGraphql(
+                request,
+                connection,
+                `mutation($themeId: ID!, $files: [String!]!) { result: themeFilesDelete(themeId: $themeId, files: $files) { userErrors { field message } } }`,
+                { themeId: theme.id, files: [SHOPIFY_ROBOTS_FILE] }
+              ).catch(themeScopeHint)
+            : await shopifyGraphql(
+                request,
+                connection,
+                `mutation($themeId: ID!, $files: [OnlineStoreThemeFilesUpsertFileInput!]!) { result: themeFilesUpsert(themeId: $themeId, files: $files) { userErrors { field message } } }`,
+                {
+                  themeId: theme.id,
+                  files: [
+                    { filename: SHOPIFY_ROBOTS_FILE, body: { type: "TEXT", value: robotsLiquid(values.robotsTxt) } }
+                  ]
+                }
+              ).catch(themeScopeHint);
+        throwUserErrors(data?.result?.userErrors);
+        return;
+      }
       const known = types.get(target) || {};
       const set = [];
       const remove = [];
@@ -225,6 +353,14 @@ export function createShopifyAdapter({ request }) {
         if (isAltKey(key)) continue;
         const field = METAFIELDS[key];
         if (!field) throw new Error(`Shopify cannot set ${key}.`);
+        if (key === "robots") {
+          if (value !== null && /nofollow/.test(value) && !/noindex/.test(value))
+            throw new Error("Shopify can hide a page from search engines (noindex) but not set nofollow on its own.");
+          if (value !== null && /noindex/.test(value))
+            set.push({ ownerId: target.id, namespace: field.namespace, key: field.key, type: field.type, value: "1" });
+          else remove.push({ ownerId: target.id, namespace: field.namespace, key: field.key });
+          continue;
+        }
         if (value === null) remove.push({ ownerId: target.id, namespace: field.namespace, key: field.key });
         else
           set.push({

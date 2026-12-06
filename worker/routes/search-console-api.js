@@ -11,7 +11,9 @@ import {
   listSitemaps,
   loadGoogleConnection,
   querySearchAnalytics,
-  searchDataForAudit
+  searchDataForAudit,
+  sitemapScopeReady,
+  submitSitemap
 } from "../lib/google.js";
 import { jsonNoStore } from "../lib/http.js";
 import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
@@ -75,11 +77,72 @@ export function resolveGscSite(sites, site) {
   return pickSearchConsoleSite(sites, host);
 }
 
+export const GSC_FILTER_DIMENSIONS = [
+  "query",
+  "page",
+  "country",
+  "device",
+  "searchAppearance",
+  "brandedClassification"
+];
+export const GSC_FILTER_LIST_DIMENSIONS = ["country", "device"];
+export const GSC_BRANDED_VALUES = ["BRANDED", "NON_BRANDED"];
+
 const FilterSchema = z.object({
-  dimension: z.enum(["query", "page", "country", "device", "searchAppearance"]),
+  dimension: z.enum(GSC_FILTER_DIMENSIONS),
   operator: z.enum(["contains", "equals", "notContains", "notEquals", "includingRegex", "excludingRegex"]).optional(),
   expression: z.string().min(1).max(4096)
 });
+
+const FilterListSchema = z.object({
+  dimension: z.enum(GSC_FILTER_LIST_DIMENSIONS),
+  expressions: z.array(z.string().min(1).max(64)).min(1).max(100)
+});
+
+export function gscFilterError({ filters = [], filterLists = [] } = {}) {
+  const branded = filters.filter((filter) => filter.dimension === "brandedClassification");
+  for (const filter of branded) {
+    if ((filter.operator || "equals") !== "equals") return "brandedClassification only takes operator equals.";
+    if (!GSC_BRANDED_VALUES.includes(filter.expression)) {
+      return "brandedClassification expression must be BRANDED or NON_BRANDED.";
+    }
+  }
+  if (branded.length && filters.some((filter) => filter.dimension === "query")) {
+    return "Google can't combine a brandedClassification filter with a query filter. Drop one of them.";
+  }
+  const listed = new Set();
+  for (const list of filterLists) {
+    if (listed.has(list.dimension)) return `Pass ${list.dimension} once in filterLists.`;
+    listed.add(list.dimension);
+    if (filters.some((filter) => filter.dimension === list.dimension)) {
+      return `${list.dimension} can't be in both filters and filterLists.`;
+    }
+  }
+  return "";
+}
+
+export function gscFilterGroups({ filters = [], filterLists = [] } = {}) {
+  if (!filters.length && !filterLists.length) return {};
+  const group = {};
+  if (filters.length) {
+    group.filters = filters.map((filter) => ({
+      dimension: filter.dimension,
+      operator: filter.operator || (filter.dimension === "brandedClassification" ? "equals" : "contains"),
+      expression: filter.expression
+    }));
+  }
+  if (filterLists.length) {
+    group.filterLists = filterLists.map((list) => ({
+      dimension: list.dimension,
+      expressions: [
+        ...new Set(
+          list.expressions.map((value) => (list.dimension === "country" ? value.toLowerCase() : value.toUpperCase()))
+        )
+      ]
+    }));
+  }
+  return { dimensionFilterGroups: [group] };
+}
 
 export const GscQueryShape = {
   site: z.string().max(300).optional(),
@@ -88,6 +151,7 @@ export const GscQueryShape = {
   endDate: z.string().max(10).optional(),
   dimensions: z.array(z.enum(GSC_DIMENSIONS)).max(4).optional(),
   filters: z.array(FilterSchema).max(10).optional(),
+  filterLists: z.array(FilterListSchema).max(GSC_FILTER_LIST_DIMENSIONS.length).optional(),
   searchType: z.enum(GSC_SEARCH_TYPES).optional(),
   limit: z.number().int().min(1).max(GSC_MAX_ROWS).optional(),
   offset: z.number().int().min(0).max(100000).optional()
@@ -229,6 +293,8 @@ export async function apiGscQuery(request, env) {
   const input = parsed.data;
   const range = gscDateRange(input);
   if (range.error) return jsonNoStore({ error: range.error }, 400);
+  const filterError = gscFilterError(input);
+  if (filterError) return jsonNoStore({ error: filterError, field: "filters" }, 400);
   const gate = await searchConsoleAccess(request, env);
   if (gate.response) return gate.response;
   const site = await withSite(request, env, gate, input.site);
@@ -246,19 +312,7 @@ export async function apiGscQuery(request, env) {
       rowLimit: limit,
       startRow: input.offset || 0,
       dataState: "all",
-      ...(input.filters?.length
-        ? {
-            dimensionFilterGroups: [
-              {
-                filters: input.filters.map((filter) => ({
-                  dimension: filter.dimension,
-                  operator: filter.operator || "contains",
-                  expression: filter.expression
-                }))
-              }
-            ]
-          }
-        : {})
+      ...gscFilterGroups(input)
     });
     return jsonNoStore({
       ok: true,
@@ -356,6 +410,42 @@ export async function apiGscSitemaps(request, env) {
         }))
       }))
     });
+  } catch (error) {
+    return googleFailure(error);
+  }
+}
+
+const SitemapSubmitBody = body({ site: z.string().max(300).optional(), sitemap: z.string().min(8).max(2048) });
+
+export async function apiGscSubmitSitemap(request, env) {
+  const parsed = await parseJsonBody(request, SitemapSubmitBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const gate = await searchConsoleAccess(request, env);
+  if (gate.response) return gate.response;
+  if (!grantedScopes(gate.connection.scopes).sitemaps) {
+    return jsonNoStore(
+      {
+        error: sitemapScopeReady(env)
+          ? `Submitting sitemaps needs one more Google permission: open ${gate.connectUrl} and choose Allow sitemap submits.`
+          : "Submitting sitemaps to Google isn't switched on yet. Submit it in Search Console, or use bing_submit_sitemap for Bing.",
+        code: "GOOGLE_SITEMAP_SCOPE",
+        connect_url: gate.connectUrl
+      },
+      409
+    );
+  }
+  const site = await withSite(request, env, gate, parsed.data.site || "");
+  if (site.response) return site.response;
+  const sitemap = parsed.data.sitemap.trim();
+  const host = site.siteUrl.startsWith("sc-domain:")
+    ? site.siteUrl.slice("sc-domain:".length)
+    : new URL(site.siteUrl).hostname.replace(/^www\./, "");
+  const sitemapHost = (URL.parse(sitemap)?.hostname || "").replace(/^www\./, "");
+  if (!/^https?:\/\//i.test(sitemap) || !(sitemapHost === host || sitemapHost.endsWith(`.${host}`)))
+    return jsonNoStore({ error: `The sitemap must be on ${site.siteUrl}.`, code: "BAD_REQUEST" }, 400);
+  try {
+    await submitSitemap(gate.accessToken, site.siteUrl, sitemap);
+    return jsonNoStore({ ok: true, siteUrl: site.siteUrl, submitted: sitemap });
   } catch (error) {
     return googleFailure(error);
   }

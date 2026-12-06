@@ -36,24 +36,30 @@ const read = (api) => async (request, env) => {
   return jsonNoStore({ ok: true, site: owned.host, custom: Boolean(segments), segments: segments || [] });
 };
 
-const write = (api) => async (request, env) => {
-  const owned = await access(request, env, api);
-  if (owned.error) return owned.error;
-  const cleaned = cleanSegments(await request.json().catch(() => null));
-  if (cleaned.error) return jsonNoStore({ error: cleaned.error }, 400);
+export async function saveSegments(env, ownerEmail, host, input) {
+  const cleaned = cleanSegments(input);
+  if (cleaned.error) return { error: cleaned.error };
   if (!cleaned.segments.length) {
     await env.WAITLIST_DB.prepare(`DELETE FROM site_segments WHERE owner_email = ? AND site_host = ?`)
-      .bind(owned.ownerEmail, owned.host)
+      .bind(ownerEmail, host)
       .run();
-    return jsonNoStore({ ok: true, site: owned.host, custom: false, segments: [] });
+    return { custom: false, segments: [] };
   }
   await env.WAITLIST_DB.prepare(
     `INSERT INTO site_segments (owner_email, site_host, segments_json, updated_at) VALUES (?, ?, ?, ?)
      ON CONFLICT (owner_email, site_host) DO UPDATE SET segments_json = excluded.segments_json, updated_at = excluded.updated_at`
   )
-    .bind(owned.ownerEmail, owned.host, JSON.stringify(cleaned.segments), new Date().toISOString())
+    .bind(ownerEmail, host, JSON.stringify(cleaned.segments), new Date().toISOString())
     .run();
-  return jsonNoStore({ ok: true, site: owned.host, custom: true, segments: cleaned.segments });
+  return { custom: true, segments: cleaned.segments };
+}
+
+const write = (api) => async (request, env) => {
+  const owned = await access(request, env, api);
+  if (owned.error) return owned.error;
+  const saved = await saveSegments(env, owned.ownerEmail, owned.host, await request.json().catch(() => null));
+  if ("error" in saved) return jsonNoStore({ error: saved.error }, 400);
+  return jsonNoStore({ ok: true, site: owned.host, ...saved });
 };
 
 export const getSiteSegments = read(false);

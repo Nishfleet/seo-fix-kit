@@ -22,6 +22,7 @@ import { reportIdFromPath, readOrCreateFunnelKey } from "../../lib/browser.js";
 import { handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY, CHECK_URL_KEY, FUNNEL_KEY } from "../../lib/constants.js";
 import { sectionFromPath } from "../../lib/app-sections.js";
+import { registerAppWorker } from "../../lib/push.js";
 import { queryKeys } from "../../lib/queries.js";
 import { formatCount, safeHostnameLabel } from "../../lib/format.js";
 import {
@@ -36,6 +37,7 @@ import {
   pauseAuditSchedule,
   postDeveloperToken,
   deleteDeveloperToken,
+  patchDeveloperTokenCap,
   postDeveloperWebhook,
   deleteDeveloperWebhook,
   fetchReport,
@@ -57,6 +59,7 @@ const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
 const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
+const PushCard = lazy(() => import("./PushCard.jsx"));
 const AiVisibilityPage = lazy(() =>
   import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
 );
@@ -102,7 +105,12 @@ export function BetaApp() {
   const sessionQuery = useQuery({
     queryKey: queryKeys.session,
     queryFn: async () => {
-      const next = await fetchSession();
+      const next = await fetchSession().catch((error) => {
+        if (error?.payload?.code !== "IP_BLOCKED") throw error;
+        setLoginStatus("error");
+        setLoginMessage(error.message);
+        return null;
+      });
       const previous = /** @type {{ ownerEmail: string } | null | undefined} */ (
         queryClient.getQueryData(queryKeys.session)
       );
@@ -275,6 +283,10 @@ export function BetaApp() {
   useEffect(() => {
     document.title = `${pageTitle} · SEO Fix Kit`;
   }, [pageTitle]);
+
+  useEffect(() => {
+    if (isAuthed) registerAppWorker();
+  }, [isAuthed]);
 
   useEffect(() => {
     if (!hasInviteParam) return;
@@ -459,6 +471,22 @@ export function BetaApp() {
     } catch (error) {
       setDeveloperStatus("error");
       setDeveloperMessage(error.message || "The API key wasn’t created. Try again.");
+    }
+  }
+
+  async function saveApiTokenCap(tokenId, monthlyLimit) {
+    setDeveloperStatus("loading");
+    setDeveloperMessage("Saving monthly cap…");
+    try {
+      const payload = await patchDeveloperTokenCap(tokenId, monthlyLimit);
+      setDeveloperStatus("success");
+      setDeveloperMessage(payload.message || "Monthly cap saved.");
+      await refreshDeveloper();
+      return true;
+    } catch (error) {
+      setDeveloperStatus("error");
+      setDeveloperMessage(error.message || "The monthly cap wasn’t saved. Try again.");
+      return false;
     }
   }
 
@@ -787,6 +815,9 @@ export function BetaApp() {
           title="Alerts & API"
           description="Get alerts when audits finish and when fixed problems come back, collect leads with a free audit on your own site, and run audits from your own code."
         />
+        <Suspense fallback={null}>
+          <PushCard />
+        </Suspense>
         <DeveloperApiPanel
           apiTokenSecret={apiTokenSecret}
           developerData={developerData}
@@ -796,6 +827,7 @@ export function BetaApp() {
             developerQuery.isError ? developerQuery.error?.message || "Your API keys didn’t load. Try again." : ""
           }
           loading={developerQuery.isLoading}
+          onApiTokenCapSave={saveApiTokenCap}
           onApiTokenCreate={createApiToken}
           onApiTokenRevoke={revokeApiToken}
           onRetry={() => developerQuery.refetch()}

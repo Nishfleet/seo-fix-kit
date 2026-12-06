@@ -30,7 +30,13 @@ export function IgnoreIssueControl({ finding, reportId }) {
   if (!reportId || !finding?.id) return null;
   if (!open)
     return (
-      <button className="app-button-secondary" onClick={() => setOpen(true)} type="button">
+      <button
+        aria-keyshortcuts="I"
+        className="app-button-secondary"
+        data-shortcut-key="i"
+        onClick={() => setOpen(true)}
+        type="button"
+      >
         Ignore this problem
       </button>
     );

@@ -1,6 +1,8 @@
 import { escapeHtml } from "../../shared/audit-engine.js";
 import { HELP_ARTICLES, HELP_CATEGORIES, helpArticle, helpArticleMarkdown } from "../../shared/help-articles.js";
 import { llmsText, publicProductPageHtml } from "./pages.js";
+import { sitemapScopeReady } from "../lib/google.js";
+import { referralsOn } from "../lib/referrals.js";
 
 const inline = (text, origin) =>
   escapeHtml(text)
@@ -12,14 +14,20 @@ const inline = (text, origin) =>
       return `<a href="${url}"${external ? ' rel="noopener"' : ""}>${label}</a>`;
     });
 
-function blockHtml(block, origin) {
+function blockHtml(block, origin, installs = {}) {
   if (typeof block === "string") return `<p>${inline(block, origin)}</p>`;
   if (block.heading) return `<h2>${escapeHtml(block.heading)}</h2>`;
   if (block.steps)
     return `<ol class="help-steps">${block.steps.map((step) => `<li>${inline(step, origin)}</li>`).join("")}</ol>`;
   if (block.list) return `<ul>${block.list.map((item) => `<li>${inline(item, origin)}</li>`).join("")}</ul>`;
   if (block.code) return `<pre class="help-code"><code>${escapeHtml(block.code)}</code></pre>`;
+  if (block.whenOff)
+    return installs.features?.[block.whenOff] === false ? `<p class="help-note">${inline(block.text, origin)}</p>` : "";
   if (block.note) return `<p class="help-note">${inline(block.note, origin)}</p>`;
+  if (block.install)
+    return installs[block.install]
+      ? `<p><a class="btn btn-primary" href="${escapeHtml(installs[block.install])}" rel="noopener">${escapeHtml(block.label)}</a></p>`
+      : "";
   return "";
 }
 
@@ -146,7 +154,15 @@ const videoBlock = (video) =>
     ? `<iframe class="help-video" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.youtubeId)}" title="${escapeHtml(video.title)}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>`
     : "";
 
-export function helpArticleHtml(origin, slug) {
+export function helpInstallLinks(env = {}) {
+  const chrome = String(env.CHROME_EXTENSION_URL || "");
+  return {
+    chrome: /^https:\/\/chromewebstore\.google\.com\//.test(chrome) ? chrome : "",
+    features: { referrals: referralsOn(env), sitemapSubmit: sitemapScopeReady(env) }
+  };
+}
+
+export function helpArticleHtml(origin, slug, installs = {}) {
   const article = helpArticle(slug);
   if (!article) return null;
   const category = HELP_CATEGORIES.find((item) => item.id === article.category);
@@ -199,7 +215,10 @@ export function helpArticleHtml(origin, slug) {
         <p class="help-crumb"><a href="${origin}/docs">Help center</a> · <a href="${origin}/docs#${article.category}">${escapeHtml(category?.title || "")}</a></p>
         ${videoBlock(article.video)}
         ${article.steps ? `<ol class="help-steps">${article.steps.map((step) => `<li>${inline(step, origin)}</li>`).join("")}</ol>` : ""}
-        ${article.body.map((block) => blockHtml(block, origin)).join("\n        ")}
+        ${article.body
+          .map((block) => blockHtml(block, origin, installs))
+          .filter(Boolean)
+          .join("\n        ")}
         <p class="help-meta">Updated ${escapeHtml(article.updated)} · <a href="${url}.md">Markdown</a></p>
       </article>${
         related.length
@@ -214,9 +233,9 @@ export function helpArticleHtml(origin, slug) {
   });
 }
 
-export function helpMarkdown(origin, slug) {
+export function helpMarkdown(origin, slug, installs = {}) {
   const article = helpArticle(slug);
-  return article ? helpArticleMarkdown(article, origin) : null;
+  return article ? helpArticleMarkdown(article, origin, installs) : null;
 }
 
 export const llmsFullText = (origin) =>
