@@ -105,11 +105,13 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
         const body = JSON.parse(init.body);
         if ("robotsTxt" in body) site.robotsTxt = body.robotsTxt || "";
         if ("crawlCleanup" in body) site.crawlCleanup = body.crawlCleanup || [];
+        if ("autoRedirects" in body) site.autoRedirects = Boolean(body.autoRedirects);
       }
       return Response.json({
         robotsTxt: site.robotsTxt || "",
         crawlCleanup: site.crawlCleanup || [],
-        physicalRobots: Boolean(site.physicalRobots)
+        physicalRobots: Boolean(site.physicalRobots),
+        autoRedirects: site.autoRedirects !== false
       });
     }
     if (parsed.pathname === "/wp-json/seofixkit/v1/site-schema") {

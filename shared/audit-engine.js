@@ -45,6 +45,7 @@ import { googleListingFindings, localSeoFromListing, pickListing } from "./googl
 import { multiLocationAudit, storeLocatorFindings, uncrawledLocationUrls, urlKey } from "./multi-location.js";
 import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "./local-depth.js";
 import { reviewRequestKit } from "./review-requests.js";
+import { buildConsentGap, consentCrawlSignals } from "./consent-gap.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
@@ -761,6 +762,12 @@ export function createAuditEngine({
 
     if (options.searchPerformance?.status === "ready") report.searchPerformance = options.searchPerformance;
     if (options.bingOrganic?.status === "ready") report.bingOrganic = options.bingOrganic;
+    const consentGap = buildConsentGap({
+      host: new URL(startUrl).hostname,
+      data: options.consentGapData || null,
+      crawl: consentCrawlSignals(pages)
+    });
+    if (consentGap) report.consentGap = consentGap;
     if (opportunitiesReady) {
       report.searchOpportunities = {
         ...options.searchOpportunities,
@@ -5220,7 +5227,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
   "/docs": "2026-12-06T02:16:25Z",
-  "/docs/api": "2026-12-06T02:16:25Z",
+  "/docs/api": "2026-12-06T02:21:51Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -5236,7 +5243,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
   "/docs/ads-accounts": "2026-12-05T16:17:01Z",
   "/docs/monitoring-and-alerts": "2026-12-06T02:16:25Z",
-  "/docs/chrome-extension": "2026-12-05T16:17:01Z",
+  "/docs/chrome-extension": "2026-12-06T02:16:04Z",
   "/docs/ai-visibility": "2026-12-05T16:17:01Z",
   "/docs/rank-tracking": "2026-12-05T16:17:01Z",
   "/docs/backlinks": "2026-12-05T16:17:01Z",
@@ -5249,12 +5256,12 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/refunds": "2026-12-05T16:17:01Z",
   "/docs/referrals": "2026-12-05T16:17:01Z",
   "/docs/delete-account": "2026-12-05T16:17:01Z",
-  "/docs/api-keys": "2026-12-05T16:17:01Z",
+  "/docs/api-keys": "2026-12-06T02:21:51Z",
   "/docs/webhooks": "2026-12-05T16:17:01Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-06T02:16:25Z",
-  "/issues": "2026-12-06T02:16:25Z",
+  "/checks": "2026-12-06T02:21:51Z",
+  "/issues": "2026-12-06T02:21:51Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",

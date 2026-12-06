@@ -22,9 +22,12 @@ import {
   repairBoardCounts,
   collaborationStatusForQueueStatus,
   manualRepairQueueStatus,
-  actionTypeForMode
+  actionTypeForMode,
+  boardIssues
 } from "../../lib/repair-board.js";
 import { queryKeys } from "../../lib/queries.js";
+import { useUrlFilters } from "../../lib/use-url-filters.js";
+import { SavedViews } from "./SavedViews.jsx";
 import {
   loadReportCollaboration,
   saveReportCollaboration,
@@ -61,7 +64,13 @@ export function TeamRepairBoard({ report }) {
   const members = board.data?.members || NO_ITEMS;
   const issues = board.data?.issues || NO_ITEMS;
   const [draftMember, setDraftMember] = useState({ email: "", name: "", role: "editor" });
-  const [statusFilter, setStatusFilter] = useState("active");
+  const [boardFilters, setBoardFilters] = useUrlFilters("repair");
+  const statusFilter = boardFilters.board;
+  const setStatusFilter = (board) => setBoardFilters({ board });
+  const session = /** @type {{ userEmail?: string, ownerEmail?: string } | undefined} */ (
+    queryClient.getQueryData(queryKeys.session)
+  );
+  const myEmail = String(session?.userEmail || session?.ownerEmail || "").toLowerCase();
   const [savingIssueId, setSavingIssueId] = useState("");
   const [actingIssueId, setActingIssueId] = useState("");
   const [actionStatus, setStatus] = useState("idle");
@@ -95,11 +104,11 @@ export function TeamRepairBoard({ report }) {
   }
 
   const boardCounts = useMemo(() => repairBoardCounts(issues), [issues]);
-  const visibleIssues = useMemo(() => {
-    if (statusFilter === "all") return issues;
-    if (statusFilter === "active") return issues.filter((issue) => !["fixed", "ignored"].includes(issue.status));
-    return issues.filter((issue) => issue.status === statusFilter);
-  }, [issues, statusFilter]);
+  const assigneeFilter = boardFilters.assignee;
+  const visibleIssues = useMemo(
+    () => boardIssues(issues, { status: statusFilter, assignee: assigneeFilter, me: myEmail }),
+    [issues, statusFilter, assigneeFilter, myEmail]
+  );
 
   function updateIssue(issueId, patch) {
     const nextPatch = { ...patch };
@@ -253,19 +262,35 @@ export function TeamRepairBoard({ report }) {
           <h2>Assign, draft and track each fix</h2>
           <StatusMessage tone={status}>{message}</StatusMessage>
         </div>
-        <label className="repair-filter">
-          View
-          <select onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
-            <option value="active">Active</option>
-            <option value="all">All</option>
-            <option value="drafted">Drafted</option>
-            <option value="approved">Approved</option>
-            <option value="applied">Applied</option>
-            <option value="fixed">Fixed</option>
-            <option value="ignored">Ignored</option>
-            <option value="regressed">Regressed</option>
-          </select>
-        </label>
+        <div className="repair-filters">
+          <label className="repair-filter">
+            Assigned to
+            <select onChange={(event) => setBoardFilters({ assignee: event.target.value })} value={assigneeFilter}>
+              <option value="">Anyone</option>
+              <option value="me">Me</option>
+              <option value="unassigned">No one</option>
+              {members.map((member) => (
+                <option key={member.id} value={member.email.toLowerCase()}>
+                  {member.name || member.email}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="repair-filter">
+            View
+            <select onChange={(event) => setStatusFilter(event.target.value)} value={statusFilter}>
+              <option value="active">Active</option>
+              <option value="all">All</option>
+              <option value="drafted">Drafted</option>
+              <option value="approved">Approved</option>
+              <option value="applied">Applied</option>
+              <option value="fixed">Fixed</option>
+              <option value="ignored">Ignored</option>
+              <option value="regressed">Regressed</option>
+            </select>
+          </label>
+          <SavedViews filters={boardFilters} onApply={setBoardFilters} scope="repair" />
+        </div>
       </div>
 
       <div className="team-board-summary">

@@ -51,6 +51,7 @@ import {
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { timedBrowser } from "../lib/spend-budget.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
+import { deployAuditFinished } from "../lib/deploy-hooks.js";
 import { autoEnableWeeklyCheck, insertAuditSchedule } from "../lib/audit-schedules.js";
 import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-delivery.js";
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
@@ -782,7 +783,7 @@ async function runDueAuditSchedules(env) {
 }
 
 async function runAuditSchedule(env, schedule) {
-  if (!schedule?.id) return;
+  if (!schedule?.id) return null;
   const now = new Date().toISOString();
   const access = {
     ownerEmail: schedule.owner_email,
@@ -823,7 +824,7 @@ async function runAuditSchedule(env, schedule) {
     )
       .bind("Skipped because an audit is already queued or running for this URL.", retryAt, now, schedule.id)
       .run();
-    return;
+    return null;
   }
 
   try {
@@ -841,6 +842,7 @@ async function runAuditSchedule(env, schedule) {
       .bind(now, job.id, isoDaysFromDate(now, 1), now, schedule.id)
       .run();
     await enqueueAuditJob(env, null, job.id, String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"));
+    return job.id;
   } catch (error) {
     const retryAt = isoDaysFromDate(now, 1);
     await env.WAITLIST_DB.prepare(
@@ -850,6 +852,7 @@ async function runAuditSchedule(env, schedule) {
     )
       .bind(cleanText(error?.message || "Scheduled audit failed.", 260), retryAt, new Date().toISOString(), schedule.id)
       .run();
+    return null;
   }
 }
 
@@ -964,6 +967,7 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     searchOpportunities: searchData.searchOpportunities,
     searchConsolePageKeys: searchData.searchConsolePageKeys,
     searchQualityPages: searchData.searchQualityPages || null,
+    consentGapData: searchData.consentGapData || null,
     keywordVolumes,
     keywordIdeas,
     adsAccount: inputs.adsAccount || null,
@@ -1263,9 +1267,14 @@ async function processAuditJob(env, jobId, context = {}) {
       completed_at: completedAt,
       updated_at: completedAt
     });
+    const deploy = await deployAuditFinished(env, jobId, saved).catch((/** @type {unknown} */ deployError) => {
+      console.error("Deploy audit summary failed", jobId, deployError);
+      return null;
+    });
     await deliverApiWebhooks(env, row.owner_email, "audit.completed", {
       audit: completedAudit,
-      report: fullAccess ? apiReportResponse(saved) : teaseReport(saved)
+      report: fullAccess ? apiReportResponse(saved) : teaseReport(saved),
+      ...(deploy ? { deploy } : {})
     });
     const pageChanges = saved.reportDelta?.pageChanges;
     if (fullAccess && Number(pageChanges?.criticalCount || 0) > 0)
