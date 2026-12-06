@@ -28,6 +28,8 @@ const bare = (site) =>
     .toLowerCase()
     .replace(/^www\./, "");
 
+const hhmm = (part) => `${String(part?.hours || 0).padStart(2, "0")}:${String(part?.minutes || 0).padStart(2, "0")}`;
+
 function hoursForm(location) {
   const days = Object.fromEntries(GBP_DAYS.map((day) => [day, { closed: true, open: "09:00", close: "17:00" }]));
   const pad = (part) => `${String(part?.hours || 0).padStart(2, "0")}:${String(part?.minutes || 0).padStart(2, "0")}`;
@@ -51,6 +53,14 @@ function listingView(location) {
       displayName: String(location.categories?.primaryCategory?.displayName || "")
     },
     services: gbpEditSummary("services", { serviceItems: location.serviceItems }).split(", ").filter(Boolean),
+    specialHours: (location.specialHours?.specialHourPeriods || [])
+      .filter((row) => row?.startDate)
+      .map((row) => ({
+        date: `${row.startDate.year}-${String(row.startDate.month).padStart(2, "0")}-${String(row.startDate.day).padStart(2, "0")}`,
+        closed: Boolean(row.closed),
+        open: hhmm(row.openTime),
+        close: hhmm(row.closeTime)
+      })),
     hasGoogleUpdated: Boolean(location.metadata?.hasGoogleUpdated)
   };
 }
@@ -162,11 +172,27 @@ function editView(row, context = {}) {
   };
 }
 
-export async function previewGbpEdit(env, ownerEmail, site, body, { google = googleApi } = {}) {
-  const cleaned = cleanGbpEdit(body?.edit);
+async function withAttributes(google, accessToken, listings, edit) {
+  if (edit.field !== "attributes") return listings;
+  return Promise.all(
+    listings.map(async (listing) => ({
+      ...listing,
+      attributes: await google.readBusinessAttributes(accessToken, listing.name)
+    }))
+  );
+}
+
+export async function previewGbpEdit(env, ownerEmail, site, body, { google = googleApi, now = Date.now() } = {}) {
+  const cleaned = cleanGbpEdit(body?.edit, now);
   if (cleaned.error) throw new GbpEditError(cleaned.error);
   const found = await listingsFor(env, ownerEmail, site, google);
-  return pickLocations(found.listings, body?.locations).map((listing) => {
+  const picked = await withAttributes(
+    google,
+    found.accessToken,
+    pickLocations(found.listings, body?.locations),
+    cleaned.edit
+  );
+  return picked.map((listing) => {
     if (cleaned.edit.field === "photo")
       return { location: listing.name, title: listing.title, before: "", after: cleaned.edit.value, changed: true };
     const plan = gbpEditPlan(cleaned.edit, listing);
@@ -193,6 +219,8 @@ async function sendPlan(env, google, accessToken, listing, field, edit, plan, co
   };
   try {
     if (field === "photo") row.media_name = await google.addBusinessPhoto(accessToken, listing, edit.value);
+    else if (field === "attributes")
+      await google.updateBusinessAttributes(accessToken, listing.name, plan.after.attributes, plan.mask);
     else await google.patchBusinessLocation(accessToken, listing.name, plan.after, plan.mask);
   } catch (error) {
     row.status = "failed";
@@ -203,11 +231,17 @@ async function sendPlan(env, google, accessToken, listing, field, edit, plan, co
 }
 
 export async function applyGbpEdit(env, ownerEmail, site, body, { google = googleApi, now = Date.now() } = {}) {
-  const cleaned = cleanGbpEdit(body?.edit);
+  const cleaned = cleanGbpEdit(body?.edit, now);
   if (cleaned.error) throw new GbpEditError(cleaned.error);
   const found = await listingsFor(env, ownerEmail, site, google);
   const results = [];
-  for (const listing of pickLocations(found.listings, body?.locations)) {
+  const picked = await withAttributes(
+    google,
+    found.accessToken,
+    pickLocations(found.listings, body?.locations),
+    cleaned.edit
+  );
+  for (const listing of picked) {
     const plan = cleaned.edit.field === "photo" ? null : gbpEditPlan(cleaned.edit, listing);
     results.push(
       await sendPlan(env, google, found.accessToken, listing, cleaned.edit.field, cleaned.edit, plan, {
@@ -224,7 +258,7 @@ export async function applyGbpEdit(env, ownerEmail, site, body, { google = googl
 export async function resolveGoogleUpdate(env, ownerEmail, site, body, { google = googleApi, now = Date.now() } = {}) {
   const field = String(body?.field || "");
   const choice = body?.choice === "google" ? "google" : body?.choice === "mine" ? "mine" : "";
-  if (!choice || !Object.hasOwn(GBP_EDIT_FIELDS, field) || field === "photo")
+  if (!choice || !Object.hasOwn(GBP_EDIT_FIELDS, field) || ["photo", "attributes"].includes(field))
     throw new GbpEditError("Pick keep mine or take Google's.");
   const found = await listingsFor(env, ownerEmail, site, google);
   const [listing] = pickLocations(found.listings, [body?.location]);
@@ -249,6 +283,13 @@ export async function undoGbpEdit(env, ownerEmail, site, id, { google = googleAp
   if (!listing) throw new GbpEditError("That location is no longer on this Google account.", 409);
   try {
     if (row.field === "photo") await google.deleteBusinessPhoto(found.accessToken, row.media_name);
+    else if (row.field === "attributes")
+      await google.updateBusinessAttributes(
+        found.accessToken,
+        row.location,
+        parseJson(row.before_json, {}).attributes || [],
+        row.mask
+      );
     else await google.patchBusinessLocation(found.accessToken, row.location, parseJson(row.before_json, {}), row.mask);
   } catch (error) {
     throw new GbpEditError(cleanText(error?.message || "Google didn't take the undo.", 300), 502);
@@ -265,4 +306,18 @@ export async function searchGbpCategories(env, ownerEmail, site, query, { google
   const found = await listingsFor(env, ownerEmail, site, google);
   const region = String(found.listings[0]?.storefrontAddress?.regionCode || "US");
   return google.searchBusinessCategories(found.accessToken, text, region);
+}
+
+export async function gbpAttributeOptions(env, ownerEmail, site, location, { google = googleApi } = {}) {
+  const found = await listingsFor(env, ownerEmail, site, google);
+  const [listing] = pickLocations(found.listings, [location]);
+  const [options, current] = await Promise.all([
+    google.businessAttributeOptions(found.accessToken, listing.name),
+    google.readBusinessAttributes(found.accessToken, listing.name)
+  ]);
+  const values = new Map(current.map((row) => [row.name, row.values?.[0]]));
+  return options.map((row) => ({
+    ...row,
+    value: typeof values.get(row.name) === "boolean" ? values.get(row.name) : null
+  }));
 }

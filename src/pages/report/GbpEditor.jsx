@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { GBP_DAYS, GBP_DESCRIPTION_MAX, GBP_EDIT_FIELDS } from "../../../shared/gbp-edits.js";
 import {
   applyGbpEdit,
+  fetchGbpAttributes,
   fetchGbpEdits,
   previewGbpEdit,
   resolveGoogleUpdate,
@@ -36,12 +37,117 @@ function startValue(field, listing) {
   if (field === "regularHours") return listing.hours;
   if (field === "primaryCategory") return listing.primaryCategory;
   if (field === "services") return listing.services.join("\n");
+  if (field === "specialHours") {
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = (listing.specialHours || []).filter((row) => row.date >= today);
+    return rows.length ? rows : [{ ...BLANK_DAY }];
+  }
+  if (field === "attributes") return {};
   return "";
 }
 
-function ValueInput({ field, value, onChange, reportId }) {
+const BLANK_DAY = { date: "", closed: true, open: "09:00", close: "17:00" };
+
+function SpecialHoursInput({ value, onChange }) {
+  const rows = Array.isArray(value) ? value : [];
+  const set = (index, patch) => onChange(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
+  return (
+    <fieldset className="content-score-form">
+      <legend>Holiday hours</legend>
+      {rows.map((row, index) => (
+        <div key={index} className="inline-fields">
+          <input
+            aria-label="Date"
+            onChange={(event) => set(index, { date: event.target.value })}
+            type="date"
+            value={row.date}
+          />
+          <label>
+            <input
+              checked={!row.closed}
+              onChange={(event) => set(index, { closed: !event.target.checked })}
+              type="checkbox"
+            />
+            Open
+          </label>
+          <input
+            aria-label="Opens"
+            disabled={row.closed}
+            onChange={(event) => set(index, { open: event.target.value })}
+            type="time"
+            value={row.open}
+          />
+          <input
+            aria-label="Closes"
+            disabled={row.closed}
+            onChange={(event) => set(index, { close: event.target.value })}
+            type="time"
+            value={row.close}
+          />
+          <button
+            className="app-button-secondary"
+            onClick={() => onChange(rows.filter((_, at) => at !== index))}
+            type="button"
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      <button className="app-button-secondary" onClick={() => onChange([...rows, { ...BLANK_DAY }])} type="button">
+        Add a date
+      </button>
+      <p className="quiet-note">Dates you leave out keep the holiday hours they already have.</p>
+    </fieldset>
+  );
+}
+
+function AttributesInput({ reportId, location, value, onChange }) {
+  const [options, setOptions] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetchGbpAttributes(reportId, location).then(
+      (payload) => live && setOptions(payload.attributes || []),
+      () => live && setOptions([])
+    );
+    return () => {
+      live = false;
+    };
+  }, [reportId, location]);
+  if (!options) return <p className="quiet-note">Loading the attributes Google offers for your category…</p>;
+  if (!options.length) return <p className="quiet-note">Google offers no yes-or-no attributes for this category.</p>;
+  const shown = (row) => (Object.hasOwn(value || {}, row.name) ? value[row.name] : row.value);
+  return (
+    <fieldset className="content-score-form">
+      <legend>Attributes</legend>
+      {options.map((row) => (
+        <label key={row.name}>
+          {row.group ? `${row.group}: ${row.label}` : row.label}
+          <select
+            onChange={(event) => {
+              const next = { ...(value || {}) };
+              const choice = event.target.value === "" ? null : event.target.value === "yes";
+              if (choice === row.value) delete next[row.name];
+              else next[row.name] = choice;
+              onChange(next);
+            }}
+            value={shown(row) === null ? "" : shown(row) ? "yes" : "no"}
+          >
+            <option value="">Not set</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </select>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function ValueInput({ field, value, onChange, reportId, location }) {
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState([]);
+  if (field === "specialHours") return <SpecialHoursInput onChange={onChange} value={value} />;
+  if (field === "attributes")
+    return <AttributesInput location={location} onChange={onChange} reportId={reportId} value={value} />;
   if (field === "description")
     return (
       <label>
@@ -297,6 +403,7 @@ export default function GbpEditor({ reportId }) {
             setValue(next);
             setPreview(null);
           }}
+          location={locations[0] || ""}
           reportId={reportId}
           value={value}
         />
