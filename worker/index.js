@@ -100,7 +100,9 @@ import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as outreachMail from "./routes/outreach-mail.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
 import * as reviewReplies from "./routes/review-replies.js";
+import * as keywordTrends from "./routes/keyword-trends.js";
 import * as serpInsights from "./routes/serp-insights.js";
+import { apiRankDevices, reportRankDevices } from "./routes/rank-devices.js";
 import * as research from "./routes/research.js";
 import { apiRankImport, postReportRankImport } from "./routes/rank-import.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
@@ -476,6 +478,8 @@ app.post("/api/saved-views", route(savedViews.createSavedView));
 app.delete("/api/saved-views/:id", route(savedViews.deleteSavedView));
 app.get("/api/account/email-preferences", route(emailPreferences.getEmailPreferences));
 app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
+app.get("/email/unsubscribe/:token/team-due", route(emailPreferences.showTeamDueUnsubscribe));
+app.post("/email/unsubscribe/:token/team-due", route(emailPreferences.confirmTeamDueUnsubscribe));
 app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
 app.post("/email/unsubscribe/:token", route(emailPreferences.confirmUnsubscribe));
 app.get("/email/client-unsubscribe/:token", route(emailPreferences.showClientUnsubscribe));
@@ -543,6 +547,8 @@ for (const path of [
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
+  "/api/reports/:id/rank-devices",
+  "/api/reports/:id/keyword-trends",
   "/api/reports/:id/research",
   "/api/reports/:id/keyword-research",
   "/api/reports/:id/backlink-depth",
@@ -607,6 +613,9 @@ app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
+app.get("/api/reports/:id/rank-devices", route(reportRankDevices));
+app.put("/api/reports/:id/rank-devices", route(reportRankDevices));
+app.get("/api/reports/:id/keyword-trends", route(keywordTrends.getReportKeywordTrends));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
 app.get("/api/reports/:id/research", route(research.getResearchStatus));
 app.post("/api/reports/:id/keyword-research", route(research.postKeywordResearch));
@@ -729,6 +738,9 @@ app.post("/v1/audits/:id/post-stacks/check", route(apiPostStacks));
 app.put("/v1/audits/:id/post-stacks/:stack_id", route(apiPostStacks));
 app.post("/v1/audits/:id/post-stacks/:stack_id/index", route(apiPostStacks));
 app.get("/v1/audits/:id/serp-insights", route(serpInsights.apiGetSerpInsights));
+app.get("/v1/audits/:id/rank-devices", route(apiRankDevices));
+app.put("/v1/audits/:id/rank-devices", route(apiRankDevices));
+app.get("/v1/audits/:id/keyword-trends", route(keywordTrends.apiGetKeywordTrends));
 app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
 app.post("/v1/audits/:id/keyword-research", route(research.apiKeywordResearch));
 app.post("/v1/audits/:id/backlink-depth", route(research.apiBacklinkDepth));

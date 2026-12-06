@@ -3184,6 +3184,26 @@
   flex-wrap: nowrap;
 }
 
+.email-updates-row {
+  align-items: flex-start;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  margin-top: 18px;
+  padding-top: 18px;
+}
+
+.email-updates-row h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.email-updates-row .app-card-subtle {
+  margin: 0;
+}
+
 .app-switch.on {
   background: var(--accent-strong);
 }
@@ -7304,6 +7324,22 @@
   font-weight: 600;
   min-height: 40px;
   padding: 0 20px;
+}
+
+.import-change {
+  border-left: 2px solid var(--line-accent);
+  display: grid;
+  gap: var(--space-4);
+  padding-left: var(--space-12);
+}
+
+.import-change h3 {
+  font-size: var(--text-14);
+  margin: 0;
+}
+
+.import-change p {
+  margin: 0;
 }
 
 .issue-board-column {

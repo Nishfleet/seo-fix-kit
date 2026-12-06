@@ -1,0 +1,51 @@
+---
+name: seofixkit-link-prospecting
+description: >-
+  Find sites worth asking for a link and run the outreach, through SEO Fix
+  Kit's hosted MCP (https://seofixkit.com/mcp): competitor link gap, sites
+  ranking and cited by AI answers for your keywords, contacts and a tracked
+  pipeline. Use for link building, backlink prospecting or digital PR lists.
+license: MIT
+metadata:
+  author: SEO Fix Kit
+  mcp: https://seofixkit.com/mcp
+  version: 1.0.0
+---
+
+# Link prospecting
+
+A ranked list of sites to contact, a reason for each, and a pipeline that remembers who you already asked.
+
+## Setup (about 30 seconds)
+
+1. Add the MCP server. Your client opens a browser to sign in the first time.
+
+   - Claude Code: `claude mcp add --transport http seofixkit https://seofixkit.com/mcp`, then run `/mcp` and choose Authenticate.
+   - Cursor (`.cursor/mcp.json`): `{ "mcpServers": { "seofixkit": { "url": "https://seofixkit.com/mcp" } } }`
+   - Codex: `codex mcp add seofixkit --url https://seofixkit.com/mcp`
+   - Clients without sign-in: send `Authorization: Bearer sfk_live_...` with a key from Developer API in your account.
+
+2. Call `list_sites` and use a verified site. If a tool returns `connect_url` or `upgrade_url`, give it to the user and stop until they're back.
+
+## Tools
+
+| Tool | Use |
+| --- | --- |
+| `domain_links` | Authority score, referring domains and the link gap against up to 5 competitors |
+| `link_opportunities` | One ranked list from the link gap, Google results for your tracked keywords, AI answer citations and your server logs |
+| `backlink_history` | 12 months of backlinks and referring domains, new and lost (paid, cached) |
+| `record_outreach` | Log contacted, replied, won (with `link_url`), lost or skipped |
+
+## Workflow
+
+1. Ask for up to 5 competitors if the user didn't name any. Run `domain_links` with them to see the gap.
+2. Run `link_opportunities` for the site's latest audit. Prefer prospects that appear in more than one source, such as one that links to two competitors and is cited by AI answers.
+3. For each of the top 10-20, give the reason (which source and evidence), the page on the user's site worth linking to, and a contact if one was found.
+4. Draft a short, specific pitch per site that names their page and what the user's page adds. No templates sent in bulk.
+5. After the user sends one, log it with `record_outreach`, so it stops coming back. Log replies and wins as they come in.
+
+## Rules
+
+- Never send email for the user unless they ask. Show the draft first.
+- Skip link farms, paid-link marketplaces and sites with a high spam score in `backlink_history`.
+- `link_opportunities` and page-level backlinks need a paid plan. Without one you get counts only: say so and share `upgrade_url`.

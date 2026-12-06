@@ -31,6 +31,24 @@ At about $0.001 per call (serper.dev credits, pay as you go). Unpaid owners
 get no calls; their teaser shows only how many tracked keywords are in the
 top 10. Each report stores `rankTracking.cost` with the calls it paid for.
 
+## Desktop, mobile or both
+
+Each site picks the device its checks use (`rank_device_sites`, migration
+0152; default desktop) in the rankings panel, `GET/PUT /api/reports/:id/rank-devices`,
+`GET/PUT /v1/audits/:id/rank-devices` or MCP `set_rank_devices`. It applies from
+the next audit.
+
+- **Mobile** asks DataForSEO with `device: "mobile"`, `os: "android"` for every
+  keyword. Those positions are saved under the plain market, like desktop.
+- **Both** splits the plan's checks: half the keywords on desktop, the same
+  keywords again on mobile, so a Pro audit runs 25 + 25 instead of 50. Each keyword
+  gets a `mobile` block (position, URL, history), the report gets a
+  `mobileSummary`, and the mobile results are saved under the market `US:mobile`
+  (and so on), so they never mix into desktop history, drops or insights.
+- serper.dev has no mobile results, so without DataForSEO a mobile choice falls back
+  to desktop with a warning, and the panel disables the mobile buttons.
+- Mobile results are cached separately (`serp-cache/dataforseo/<gl>-<hl>-mobile/`).
+
 ## Switching it on
 
 ```sh

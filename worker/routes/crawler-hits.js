@@ -147,7 +147,7 @@ async function analyzeBingAiExport(request, env) {
       {
         error:
           analysis.status === "unrecognized"
-            ? "That file has no citations column. In Bing Webmaster Tools, open AI Performance and export the grounding queries or pages as CSV."
+            ? "That file has no citations column. In Bing Webmaster Tools, open AI Performance and export the grounding queries, pages or Topics Portfolio as CSV."
             : "That export has no citations in it."
       },
       422

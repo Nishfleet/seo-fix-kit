@@ -1,0 +1,8 @@
+{
+  "name": "seofixkit",
+  "description": "Real-browser SEO audits with fixes, your own Search Console, weekly what-moved check-ins, keyword gaps and link prospecting, through SEO Fix Kit's hosted MCP.",
+  "version": "1.0.0",
+  "author": { "name": "SEO Fix Kit", "url": "https://seofixkit.com" },
+  "homepage": "https://seofixkit.com/docs/mcp",
+  "license": "MIT"
+}

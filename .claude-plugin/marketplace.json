@@ -1,0 +1,11 @@
+{
+  "name": "seofixkit",
+  "owner": { "name": "SEO Fix Kit", "url": "https://seofixkit.com" },
+  "plugins": [
+    {
+      "name": "seofixkit",
+      "source": "./plugins/seofixkit",
+      "description": "SEO audits with fixes, Search Console, weekly check-ins, keyword gaps and link prospecting through SEO Fix Kit's hosted MCP."
+    }
+  ]
+}

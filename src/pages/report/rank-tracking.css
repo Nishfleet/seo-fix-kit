@@ -80,3 +80,14 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+.rank-devices {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: start;
+}
+
+.rank-devices button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}

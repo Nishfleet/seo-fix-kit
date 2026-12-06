@@ -23,6 +23,43 @@ async function readJson(path, init) {
   return payload;
 }
 
+function TopicPortfolio({ portfolio }) {
+  return (
+    <div className="ai-crawler-portfolio">
+      <h4>{`Bing AI queries where others are cited and you aren’t: ${formatCount(portfolio.queryCount)}`}</h4>
+      <TableExport
+        filename="bing-topic-gaps"
+        label="Bing topic gaps"
+        rows={[
+          ["Topic", "Query", "Cited instead"],
+          ...portfolio.gaps.map((row) => [row.topic, row.query, row.rivals.join(" ")])
+        ]}
+      />
+      <ul>
+        {portfolio.topics
+          .filter((topic) => topic.gapQueries > 0)
+          .slice(0, 8)
+          .map((topic) => (
+            <li key={topic.topic}>
+              <strong>{topic.topic}</strong>{" "}
+              <small>
+                {`${topic.gapQueries} missed · ${topic.citedQueries} cited${topic.rivals.length ? ` · cited instead: ${topic.rivals.join(", ")}` : ""}`}
+              </small>
+              <ul>
+                {portfolio.gaps
+                  .filter((row) => row.topic === topic.topic)
+                  .slice(0, 5)
+                  .map((row) => (
+                    <li key={row.query}>{row.query}</li>
+                  ))}
+              </ul>
+            </li>
+          ))}
+      </ul>
+    </div>
+  );
+}
+
 function BingAiUpload({ reportId }) {
   const [state, setState] = useState({ status: "idle", analysis: null, error: "" });
   async function onFile(event) {
@@ -50,8 +87,8 @@ function BingAiUpload({ reportId }) {
       <h3>Bing AI citations</h3>
       <p>
         Bing Webmaster Tools shows how often Copilot and Bing’s AI answers cite your pages, but has no API for it yet.
-        Open AI Performance there, export the grounding queries or pages as CSV, and drop the file here. It isn’t
-        stored.
+        Open AI Performance there, export the grounding queries, pages or Topics Portfolio as CSV, and drop the file
+        here. It isn’t stored.
       </p>
       <input
         accept=".csv,.tsv,.txt,text/csv"
@@ -67,6 +104,7 @@ function BingAiUpload({ reportId }) {
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {analysis && (
         <div aria-live="polite">
+          {analysis.portfolio?.queryCount > 0 && <TopicPortfolio portfolio={analysis.portfolio} />}
           <div className="performance-grid">
             <Metric label="AI citations" value={formatCount(analysis.totalCitations)} />
             {analysis.queryCount > 0 && <Metric label="Grounding queries" value={formatCount(analysis.queryCount)} />}
