@@ -187,6 +187,14 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-insights`, { body });
   }
 
+  getRankDevices(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-devices`);
+  }
+
+  setRankDevices(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-devices`, { body });
+  }
+
   getKeywordTrends(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/keyword-trends`, {
       query: pick(params, ["keywords", "years"])

@@ -21,6 +21,7 @@ import { apiDraftCheck } from "./content-score.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
+import { apiRankDevices } from "./rank-devices.js";
 import { apiGetKeywordTrends } from "./keyword-trends.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
 import { apiBacklinkDepth, apiKeywordResearch } from "./research.js";
@@ -656,6 +657,29 @@ function createServer(request, env, ctx) {
     },
     ({ audit_id, csv }) =>
       call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-history`, apiRankImport, { method: "POST", body: { csv } })
+  );
+
+  server.registerTool(
+    "set_rank_devices",
+    {
+      title: "Track Google positions on desktop, mobile or both",
+      annotations: {
+        title: "Track Google positions on desktop, mobile or both",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Choose which device the audited site's Google rank checks use from the next audit: desktop (default), mobile, or both. Both checks half as many keywords on each device, so the plan's checks per audit stay the same, and mobile positions get their own history. Mobile needs the DataForSEO results provider; mobileReady says whether it is on. Leave devices out to read the current setting. Needs an API key and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId, devices: z.enum(["desktop", "mobile", "both"]).optional() })
+    },
+    ({ audit_id, devices }) =>
+      call(
+        `/v1/audits/${encodeURIComponent(audit_id)}/rank-devices`,
+        apiRankDevices,
+        devices ? { method: "PUT", body: { devices } } : undefined
+      )
   );
 
   registerSearchConsoleTools(server, call, env);
