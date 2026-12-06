@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { inboxFor } from "../../lib/inbox.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
+import { verifyAccessCode } from "../../lib/requests.js";
 
 const SsoButtons = lazy(() => import("./SsoButtons.jsx").then((module) => ({ default: module.SsoButtons })));
 
@@ -24,6 +25,8 @@ export function SignIn({
   const [now, setNow] = useState(() => Date.now());
   const [resent, setResent] = useState(false);
   const [passkey, setPasskey] = useState({ status: "idle", message: "" });
+  const [code, setCode] = useState("");
+  const [codeState, setCodeState] = useState({ status: "idle", message: "" });
   const busy = status === "submitting" || passkey.status === "working";
   const canUsePasskey = passkeysSupported();
   const inbox = inboxFor(email);
@@ -67,6 +70,18 @@ export function SignIn({
     }
   }
 
+  async function submitCode(event) {
+    event.preventDefault();
+    setCodeState({ status: "working", message: "" });
+    try {
+      const payload = await verifyAccessCode(email, code);
+      setCodeState({ status: "idle", message: "" });
+      onPasskeySignIn?.(payload.ownerEmail || email);
+    } catch (error) {
+      setCodeState({ status: "error", message: error.message });
+    }
+  }
+
   async function resend() {
     const sent = await onLinkRequest();
     if (sent) {
@@ -87,9 +102,35 @@ export function SignIn({
           <div className="signin-sent">
             <h1 id="beta-title">Check your inbox</h1>
             <p>
-              We sent a sign-in link to <strong>{email}</strong>.{returningToReport ? " It opens this report." : ""} The
-              link works once.
+              We sent a sign-in link and a 6-digit code to <strong>{email}</strong>.
+              {returningToReport ? " The link opens this report." : ""} Each works once.
             </p>
+            <form className="signin-form signin-code-form" onSubmit={submitCode}>
+              <label htmlFor="signin-code">Or enter the code</label>
+              <input
+                autoComplete="one-time-code"
+                id="signin-code"
+                inputMode="numeric"
+                maxLength={7}
+                onChange={(event) => setCode(event.target.value.replace(/[^\d]/g, "").slice(0, 6))}
+                pattern="[0-9]{6}"
+                placeholder="123456"
+                required
+                value={code}
+              />
+              <button
+                className="signin-submit"
+                disabled={codeState.status === "working" || code.length !== 6}
+                type="submit"
+              >
+                {codeState.status === "working" ? "Signing in…" : "Sign in with code"}
+              </button>
+              {codeState.status === "error" && (
+                <p className="form-message error" role="alert">
+                  {codeState.message}
+                </p>
+              )}
+            </form>
             {message && (
               <p className={`form-message ${status}`} role="status">
                 {message}
@@ -101,7 +142,7 @@ export function SignIn({
               </a>
             )}
             <p className="signin-hint" role="status">
-              {resent ? "We sent a new link." : "Not there? Check spam, or send it again."}
+              {resent ? "We sent a new link and code." : "Not there? Check spam, or send it again."}
             </p>
             <div className="signin-sent-actions">
               <button className="text-button accent-text" disabled={busy || waiting} onClick={resend} type="button">
@@ -112,6 +153,8 @@ export function SignIn({
                 onClick={() => {
                   setLinkSent(false);
                   setResent(false);
+                  setCode("");
+                  setCodeState({ status: "idle", message: "" });
                 }}
                 type="button"
               >
