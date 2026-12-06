@@ -3,7 +3,7 @@ import { MONTHLY_DATA_BUDGET_USD, createAllowance, spendMonth } from "../../shar
 import { emailEyebrow, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "./email.js";
-import { FIX_KIT_UNLOCKED_STATUSES, FIX_PACK_RERUN_DAYS, MONEY_KEPT_SQL } from "./paid-features.js";
+import { FIX_KIT_UNLOCKED_STATUSES, FIX_PACK_RERUN_DAYS, MONEY_KEPT_SQL, wwwPair } from "./paid-features.js";
 import { sendPushAlert } from "./push-alerts.js";
 import { dataCreditsUsd } from "./addons.js";
 import { allowanceSummary } from "../../shared/pricing-flags.js";
@@ -48,11 +48,11 @@ async function fixPackCovers(env, ownerEmail, scope) {
   const at = scope.at || new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
     // eslint-disable-next-line no-restricted-syntax -- a Fix Pack covers one site's reruns, which the per-owner paid view cannot answer
-    `SELECT 1 AS paid FROM fix_requests WHERE owner_email = ? AND target_host = ? AND status IN
+    `SELECT 1 AS paid FROM fix_requests WHERE owner_email = ? AND target_host IN (?, ?) AND status IN
       (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} AND paid_at IS NOT NULL AND
       paid_at <= ? AND ? <= strftime('%Y-%m-%dT%H:%M:%fZ', paid_at, '+${FIX_PACK_RERUN_DAYS} days') LIMIT 1`
   )
-    .bind(ownerEmail, scope.host, ...FIX_KIT_UNLOCKED_STATUSES, at, at)
+    .bind(ownerEmail, ...wwwPair(scope.host), ...FIX_KIT_UNLOCKED_STATUSES, at, at)
     .first()
     .catch(() => null);
   return Boolean(row);

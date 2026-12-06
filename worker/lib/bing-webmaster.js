@@ -243,7 +243,8 @@ export function fixedPageUrls(report = {}, host = "") {
   for (const issue of fixed) {
     try {
       const url = new URL(String(issue.pageUrl || ""));
-      if (!/^https?:$/.test(url.protocol) || url.hostname !== host) continue;
+      if (!/^https?:$/.test(url.protocol) || url.hostname.replace(/^www\./, "") !== String(host).replace(/^www\./, ""))
+        continue;
       url.hash = "";
       if (!urls.includes(url.href)) urls.push(url.href);
     } catch {

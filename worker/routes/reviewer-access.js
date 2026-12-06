@@ -3,13 +3,14 @@ import { json, jsonNoStore } from "../lib/http.js";
 import { sha256Hex } from "../lib/security.js";
 import { isoDaysFromNow, normalizeEmail } from "../lib/text.js";
 import { randomInviteCode } from "./access.js";
+import { DOMAIN_PATTERN } from "../../shared/search-data.js";
 
 export const REVIEWER_OFFERS = ["proof_monitoring", "agency_workspace"];
 export const REVIEWER_SOURCE = "directory-reviewer";
 const REVIEWER_DEFAULT_DAYS = 60;
 const REVIEWER_MAX_DAYS = 120;
 const REVIEWER_MAX_USES = 50;
-const HOST = /^[a-z0-9.-]+\.[a-z]{2,}$/;
+const HOST = DOMAIN_PATTERN;
 
 export async function grantReviewerAccess(request, env) {
   const admin = await adminAccessStatus(request, env, "grant-reviewer-access");

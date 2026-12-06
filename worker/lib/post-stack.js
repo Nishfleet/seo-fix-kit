@@ -1,5 +1,6 @@
 import { vendorCallBilled } from "../../shared/spend-budget.js";
 import { registrableDomain } from "../../shared/link-graph.js";
+import { hostKey } from "../../shared/search-data.js";
 import {
   CHECK_AFTER_DAYS,
   LIVE_LABELS,
@@ -50,6 +51,19 @@ function vendorFetch(input, init) {
 }
 
 const siteOf = (report) => registrableDomain(report?.url || "");
+
+async function searchConsoleProperty(env, ownerEmail, url, site) {
+  const host = URL.canParse(url) ? hostKey(new URL(url).hostname) : "";
+  const row = host
+    ? await env.WAITLIST_DB.prepare(
+        `SELECT gsc_site_url FROM google_site_links WHERE owner_email = ? AND target_host = ? AND gsc_site_url != '' LIMIT 1`
+      )
+        .bind(ownerEmail, host)
+        .first()
+        .catch(() => null)
+    : null;
+  return row?.gsc_site_url || `sc-domain:${site}`;
+}
 
 function postRow(row, stack, google, now) {
   const post = {
@@ -157,6 +171,7 @@ export async function postStacksFor(env, ownerEmail, report, { now = Date.now() 
   return {
     status: "ready",
     site,
+    searchConsoleProperty: await searchConsoleProperty(env, ownerEmail, report?.url, site),
     brand: brandFor(report),
     stacks: out,
     candidates: keywordCandidates(report).filter((row) => !made.has(row.keyword)),
@@ -366,7 +381,7 @@ export async function nudgeIndexing(env, ownerEmail, accessMode, report, stackId
   if (!stack) throw new PostStackError("Post stack not found.", 404, "NOT_FOUND");
   const host = URL.canParse(stack.target_url) ? new URL(stack.target_url).hostname : "";
   const bing = await submitUrlsToBing(env, ownerEmail, accessMode, host, [stack.target_url]);
-  const property = `sc-domain:${site}`;
+  const property = await searchConsoleProperty(env, ownerEmail, stack.target_url, site);
   return {
     targetUrl: stack.target_url,
     bing: bing.submitted ? "submitted" : bing.reason || "not-connected",

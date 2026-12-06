@@ -68,12 +68,8 @@ export function parseKeywordRows(input = {}, targetUrl = "", options = {}) {
         error: "Keyword landing page URLs must be public. Remove private or local URLs and try again."
       };
     }
-    if (pageUrl && targetHost && bareHost(pageUrl) !== targetHost) {
-      return {
-        ok: false,
-        error: "Keyword landing page URLs must be on the site you are auditing. Remove URLs from other sites."
-      };
-    }
+    if (pageUrl && targetHost && bareHost(pageUrl) !== targetHost && !bareHost(pageUrl).endsWith(`.${targetHost}`))
+      continue;
 
     const clicks = parseMetric(row.clicks || row.currentClicks || row.current_clicks);
     const impressions = parseMetric(row.impressions || row.currentImpressions || row.current_impressions);

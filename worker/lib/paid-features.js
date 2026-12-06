@@ -85,6 +85,18 @@ export const DATA_CONNECTION_MESSAGE =
 
 export const FIX_PACK_RERUN_DAYS = 30;
 
+/** @param {string} column */
+export const bareHostSql = (column) =>
+  `(CASE WHEN ${column} LIKE 'www.%' THEN substr(${column}, 5) ELSE ${column} END)`;
+
+/** @param {string} host */
+export function wwwPair(host) {
+  const bare = String(host || "")
+    .toLowerCase()
+    .replace(/^www\./, "");
+  return [bare, `www.${bare}`];
+}
+
 export const FIX_KIT_UNLOCKED_STATUSES = ["paid", "in_progress", "delivered"];
 
 export const DISPUTE_KEPT_EVENTS = ["dispute.won", "dispute.cancelled", "dispute.expired"];
@@ -104,7 +116,7 @@ export async function hasPaidFixPackForReport(env, ownerEmail, reportId) {
     `SELECT f.status FROM fix_requests f WHERE f.owner_email = ? AND f.status IN
       (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} AND (f.report_id = ? OR
       f.final_report_id = ? OR EXISTS (SELECT 1 FROM audit_jobs j WHERE j.report_id = ? AND j.owner_email =
-      f.owner_email AND j.target_host = f.target_host AND f.paid_at IS NOT NULL AND j.created_at >= f.paid_at AND
+      f.owner_email AND ${bareHostSql("j.target_host")} = ${bareHostSql("f.target_host")} AND f.paid_at IS NOT NULL AND j.created_at >= f.paid_at AND
       j.created_at <= strftime('%Y-%m-%dT%H:%M:%fZ', f.paid_at, '+${FIX_PACK_RERUN_DAYS} days'))) LIMIT 1`
   )
     .bind(ownerEmail, ...FIX_KIT_UNLOCKED_STATUSES, reportId, reportId, reportId)

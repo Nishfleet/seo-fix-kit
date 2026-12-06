@@ -6,10 +6,23 @@ export const SEARCH_DATA_PAGE_LIMIT = 200;
 const DAY_MS = 86_400_000;
 const SEVERITY_ORDER = ["critical", "warning", "notice"];
 
+export const DOMAIN_PATTERN = /^[a-z0-9.-]+\.(?:[a-z]{2,}|xn--[a-z0-9-]{2,})$/;
+
+function asciiHost(value) {
+  if (!/[^\x00-\x7f]/.test(value)) return value;
+  try {
+    return new URL(`https://${value}`).hostname;
+  } catch {
+    return value;
+  }
+}
+
 export function hostKey(value) {
-  return String(value || "")
-    .trim()
-    .toLowerCase()
+  return asciiHost(
+    String(value || "")
+      .trim()
+      .toLowerCase()
+  )
     .replace(/\.$/, "")
     .replace(/^www\./, "");
 }
@@ -67,8 +80,9 @@ export function pickSearchConsoleSite(sites = [], host = "") {
     } else {
       try {
         const parsed = new URL(siteUrl);
-        if (parsed.pathname === "/" && hostKey(parsed.hostname) === wanted) {
-          score = (parsed.hostname === exact ? 20 : 10) + (parsed.protocol === "https:" ? 1 : 0);
+        if (hostKey(parsed.hostname) === wanted) {
+          const base = parsed.pathname === "/" ? (parsed.hostname === exact ? 20 : 10) : 2;
+          score = base + (parsed.protocol === "https:" ? 1 : 0);
         }
       } catch {
         score = 0;
