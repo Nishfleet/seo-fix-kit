@@ -11,6 +11,7 @@ import {
 } from "../../shared/gbp-edits.js";
 import * as googleApi from "./google.js";
 import { cleanText, parseJson } from "./text.js";
+import { upcomingHolidays } from "../../shared/public-holidays.js";
 
 const MAX_LOCATIONS_PER_EDIT = 50;
 const STATUS_LOOKUPS = 10;
@@ -61,7 +62,8 @@ function listingView(location) {
         open: hhmm(row.openTime),
         close: hhmm(row.closeTime)
       })),
-    hasGoogleUpdated: Boolean(location.metadata?.hasGoogleUpdated)
+    hasGoogleUpdated: Boolean(location.metadata?.hasGoogleUpdated),
+    holidays: upcomingHolidays(Date.now(), location.storefrontAddress?.regionCode, 60)
   };
 }
 

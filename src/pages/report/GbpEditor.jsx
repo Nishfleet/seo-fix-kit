@@ -48,8 +48,14 @@ function startValue(field, listing) {
 
 const BLANK_DAY = { date: "", closed: true, open: "09:00", close: "17:00" };
 
-function SpecialHoursInput({ value, onChange }) {
+const shortDate = (date) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
+
+function SpecialHoursInput({ holidays = [], value, onChange }) {
   const rows = Array.isArray(value) ? value : [];
+  const taken = new Set(rows.map((row) => row.date));
+  const suggested = holidays.filter((holiday) => !taken.has(holiday.date));
+  const addHoliday = (holiday) => onChange([...rows.filter((row) => row.date), { ...BLANK_DAY, date: holiday.date }]);
   const set = (index, patch) => onChange(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
   return (
     <fieldset className="content-score-form">
@@ -96,6 +102,21 @@ function SpecialHoursInput({ value, onChange }) {
       <button className="app-button-secondary" onClick={() => onChange([...rows, { ...BLANK_DAY }])} type="button">
         Add a date
       </button>
+      {suggested.length ? (
+        <div className="inline-fields">
+          <span className="quiet-note">Coming up:</span>
+          {suggested.map((holiday) => (
+            <button
+              className="app-button-secondary"
+              key={holiday.date}
+              onClick={() => addHoliday(holiday)}
+              type="button"
+            >
+              {holiday.name} · {shortDate(holiday.date)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <p className="quiet-note">Dates you leave out keep the holiday hours they already have.</p>
     </fieldset>
   );
@@ -142,10 +163,10 @@ function AttributesInput({ reportId, location, value, onChange }) {
   );
 }
 
-function ValueInput({ field, value, onChange, reportId, location }) {
+function ValueInput({ field, holidays, value, onChange, reportId, location }) {
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState([]);
-  if (field === "specialHours") return <SpecialHoursInput onChange={onChange} value={value} />;
+  if (field === "specialHours") return <SpecialHoursInput holidays={holidays} onChange={onChange} value={value} />;
   if (field === "attributes")
     return <AttributesInput location={location} onChange={onChange} reportId={reportId} value={value} />;
   if (field === "description")
@@ -403,6 +424,7 @@ export default function GbpEditor({ reportId }) {
             setValue(next);
             setPreview(null);
           }}
+          holidays={first?.holidays}
           location={locations[0] || ""}
           reportId={reportId}
           value={value}

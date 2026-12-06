@@ -1027,3 +1027,40 @@ test("Business Profile holiday hours and attributes: finding, plans and undo", a
   await undoGbpEdit(env, "o@example.com", "bean.example", applied.id, { google, now });
   assert.deepEqual(calls[1], ["locations/111", attributePlan.mask, location.attributes]);
 });
+
+test("holiday hours reminder follows the listing's country", async () => {
+  const { COUNTRY_HOLIDAYS, upcomingHolidays } = await import("../shared/public-holidays.js");
+  const at = (date) => Date.parse(`${date}T12:00:00Z`);
+  const names = (date, country) => upcomingHolidays(at(date), country).map((holiday) => holiday.name);
+  assert.deepEqual(names("2026-11-10", "US"), ["Thanksgiving"]);
+  assert.deepEqual(names("2026-03-20", "GB"), ["Good Friday", "Easter Monday"]);
+  assert.deepEqual(names("2027-03-10", "GB"), ["Good Friday", "Easter Monday"]);
+  assert.deepEqual(names("2026-10-20", "IN"), ["Diwali"]);
+  assert.deepEqual(names("2026-11-10", "XX"), [], "unknown countries fall back to Christmas and New Year");
+  assert.deepEqual(names("2026-12-12", ""), ["Christmas Day", "New Year's Day"]);
+  for (const year of [2026, 2027, 2028])
+    for (const [country, list] of Object.entries(COUNTRY_HOLIDAYS))
+      for (const holiday of list) assert.ok(Number.isFinite(holiday.on(year)), `${country} ${holiday.name} ${year}`);
+  assert.ok(Object.keys(COUNTRY_HOLIDAYS).length >= 15);
+
+  const listing = {
+    ...shop,
+    storefrontAddress: { ...shop.storefrontAddress, regionCode: "US" },
+    regularHours: { periods: [{}] },
+    profile: { description: "Coffee" }
+  };
+  const holidayTitle = (location) =>
+    googleListingFindings({
+      googleListings: { business: { checked: true, locations: [location] } },
+      hostname: "beanthere.example",
+      now: at("2026-11-10")
+    }).find((finding) => /holiday hours/.test(finding.title))?.title;
+  assert.equal(holidayTitle(listing), "Your Google Business Profile has no holiday hours for Thanksgiving");
+  assert.equal(
+    holidayTitle({
+      ...listing,
+      specialHours: { specialHourPeriods: [{ startDate: { year: 2026, month: 11, day: 26 }, closed: true }] }
+    }),
+    undefined
+  );
+});
