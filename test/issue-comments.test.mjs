@@ -176,7 +176,7 @@ test("teammates comment and mention each other; email, chat alert and activity l
 
     const events = await db.prepare(`SELECT event_type FROM api_webhook_events`).all();
     assert.ok(events.results.some((row) => row.event_type === "comment.mentioned"));
-    const slack = fetches.find((item) => item.url.includes("hooks.slack.com"));
+    const slack = fetches.find((item) => new URL(item.url).hostname === "hooks.slack.com");
     assert.match(String(slack.body), /mate@example.com mentioned owner@example.com/);
 
     const log = await db
