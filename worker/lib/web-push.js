@@ -11,6 +11,7 @@ export const PUSH_KINDS = Object.freeze({
   "repair_action.regressed": "A fixed problem comes back",
   "connection.broken": "A connection stops working",
   "review.low_star": "A new 1 or 2 star Google review",
+  "link.lost": "A link you won is gone",
   "crawlers.silent": "Search or AI crawlers stop visiting",
   "site.expiring": "A domain or certificate is about to expire",
   "audit.failed": "An audit fails",
@@ -24,6 +25,7 @@ export const DEFAULT_PUSH_KINDS = Object.freeze([
   "repair_action.regressed",
   "connection.broken",
   "review.low_star",
+  "link.lost",
   "issue.assigned",
   "comment.mentioned"
 ]);

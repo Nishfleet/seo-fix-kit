@@ -135,6 +135,7 @@ export function LinkUrlField({ domain, onSave, busy }) {
       <button className="app-button-secondary" disabled={busy || !value.trim()} type="submit">
         Save and watch it
       </button>
+      <p className="quiet-note">On Pro and Agency Workspace we re-check it every week and tell you if the link goes.</p>
     </form>
   );
 }

@@ -1,0 +1,116 @@
+import { emailButton } from "../../shared/email-layout.js";
+import { escapeHtml } from "../../shared/html.js";
+import { PROMISED_LINK_LABELS } from "../../shared/link-outreach.js";
+import { emailPreferencesFor } from "./audit-emails.js";
+import { emailSender, sendWorkerEmail } from "./email.js";
+import { checkPromisedLinks } from "./link-outreach.js";
+import { SUBSCRIPTION_OWNERS_SQL } from "./paid-features.js";
+import { deliverApiWebhooks } from "./webhooks.js";
+
+const WATCH_EVERY_MS = 7 * 86_400_000;
+const SITES_PER_RUN = 8;
+const LOST = new Set(["missing", "page-gone", "nofollow", "noindex"]);
+const INK = "#0b0f0d";
+const MUTED = "#6b6f6c";
+const BAD = "#b42318";
+
+export function lostWonLinks(before, after) {
+  const was = new Map(before.map((row) => [row.prospect_domain, row]));
+  return after
+    .filter((row) => was.get(row.domain)?.link_status === "live" && LOST.has(row.status))
+    .map((row) => ({
+      domain: row.domain,
+      page: row.linkUrl,
+      reason: row.status,
+      label: PROMISED_LINK_LABELS[row.status] || row.status,
+      contact: String(was.get(row.domain)?.contact_email || "")
+    }));
+}
+
+export function buildLostLinkEmail(site, lost, { appOrigin, unsubscribeUrl }) {
+  const subject =
+    lost.length === 1 ? `A link you won on ${lost[0].domain} is gone` : `${lost.length} links you won are gone`;
+  const lines = lost.map(
+    (row) => `${row.domain}: ${row.label.toLowerCase()} on ${row.page}${row.contact ? `. Contact: ${row.contact}` : ""}`
+  );
+  const intro = `We re-check the links you won for ${site} every week. These were live last time and aren't now. A short, friendly note to the contact usually gets them back.`;
+  const link = `${appOrigin}/beta/sites`;
+  const why = "You get this because you track won links for this site.";
+  const html = [
+    `<p style="color:${BAD};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">Links</p>`,
+    `<p style="color:${INK};font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</p>`,
+    `<p style="color:${INK};font-size:14px;line-height:21px;margin:0">${escapeHtml(intro)}</p>`,
+    `<ul style="color:${INK};font-size:14px;line-height:21px;margin:16px 0 0;padding-left:18px">${lines
+      .map((line) => `<li>${escapeHtml(line)}</li>`)
+      .join("")}</ul>`,
+    emailButton(link, "See your links"),
+    `<p style="color:${MUTED};font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)}` +
+      ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">Stop audit emails</a>.</p>`
+  ].join("");
+  const text = [
+    subject,
+    "",
+    intro,
+    "",
+    ...lines.map((line) => `- ${line}`),
+    "",
+    `See your links: ${link}`,
+    "",
+    why,
+    `Stop audit emails: ${unsubscribeUrl}`
+  ].join("\n");
+  return { subject, html, text, preheader: lines[0] || subject, tag: "link-lost" };
+}
+
+async function alertLost(env, ownerEmail, site, lost) {
+  const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
+  await deliverApiWebhooks(env, ownerEmail, "link.lost", {
+    site: { host: site },
+    links: lost.map((row) => ({ domain: row.domain, page: row.page, reason: row.reason, contact: row.contact })),
+    dashboard_url: `${appOrigin}/beta/sites`
+  }).catch((error) => console.error("Lost link webhook failed", error));
+  if (!env.EMAIL || !emailSender(env)) return;
+  try {
+    const preferences = await emailPreferencesFor(env, ownerEmail);
+    if (!preferences?.auditEmails) return;
+    const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
+    const message = buildLostLinkEmail(site, lost, { appOrigin, unsubscribeUrl });
+    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
+  } catch (error) {
+    console.error("Lost link email failed", error);
+  }
+}
+
+export async function watchWonLinks(env, { now = Date.now(), fetcher, privateAddressResolver } = {}) {
+  if (!env?.WAITLIST_DB) return { sites: 0, lost: 0 };
+  const due = await env.WAITLIST_DB.prepare(
+    `SELECT owner_email, site_domain FROM outreach_prospects WHERE link_url != '' AND status IN ('replied', 'won')
+      AND owner_email IN (${SUBSCRIPTION_OWNERS_SQL}) GROUP BY owner_email, site_domain
+      HAVING MIN(COALESCE(link_checked_at, '')) < ? ORDER BY MIN(COALESCE(link_checked_at, '')) LIMIT ?`
+  )
+    .bind(new Date(now - WATCH_EVERY_MS).toISOString(), SITES_PER_RUN)
+    .all();
+  let lostCount = 0;
+  for (const { owner_email: ownerEmail, site_domain: site } of due.results || []) {
+    try {
+      const before = await env.WAITLIST_DB.prepare(
+        `SELECT prospect_domain, link_status, contact_email FROM outreach_prospects WHERE owner_email = ? AND
+          site_domain = ? AND link_url != ''`
+      )
+        .bind(ownerEmail, site)
+        .all();
+      const after = await checkPromisedLinks(env, ownerEmail, site, {
+        now,
+        ...(fetcher ? { fetcher } : {}),
+        ...(privateAddressResolver ? { privateAddressResolver } : {})
+      });
+      const lost = lostWonLinks(before.results || [], after || []);
+      if (!lost.length) continue;
+      lostCount += lost.length;
+      await alertLost(env, ownerEmail, site, lost);
+    } catch (error) {
+      console.error("Won link watch failed", site, error?.message || error);
+    }
+  }
+  return { sites: (due.results || []).length, lost: lostCount };
+}

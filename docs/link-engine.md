@@ -53,6 +53,11 @@ robots.txt obeyed, private addresses refused.
 - **Did the promised link go live** (`POST check-links`): each prospect with a "page where they'll add your link"
   is fetched; the result (live, nofollow, noindexed page, not there yet, page gone) is saved on the outreach row
   (migration 0142) and a live link moves "Replied" to "Won".
+- **Won-link watch** (`worker/lib/won-link-watch.js`, monitoring cron lane): on Pro and Agency Workspace, every
+  site with won or replied links is re-checked once a week (up to 8 sites per run). A link that was live and is now
+  removed, nofollow, on a noindexed page or on a gone page sends an audit email, a push alert and the `link.lost`
+  webhook (a chat default), naming the page, the reason and the outreach contact. A page that doesn't load is not
+  counted as lost.
 - **Outreach drafts** (`POST draft`): a short email per prospect from Claude, $0.03 from the plan allowance.
 - **Why a link was lost**: the live link checker (`server/crawl-links.js`) and the imported-backlink audit now
   say whether the linking page was deleted, redirects elsewhere, was noindexed, dropped the link, or made it
