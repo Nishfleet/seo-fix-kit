@@ -1982,6 +1982,44 @@ function cachedHostCheck(check, ttlMs) {
   };
 }
 
+// upstream: https://developer.chrome.com/docs/web-platform/long-animation-frames — Long Animation Frame entries (buffered) attribute main-thread script time to each script's source URL.
+async function scriptMainThreadTime(page) {
+  const rows = await page
+    .evaluate(
+      (waitMs) =>
+        new Promise((resolve) => {
+          const totals = new Map();
+          const add = (entries) => {
+            for (const frame of entries || [])
+              for (const script of frame.scripts || []) {
+                const source = String(script.sourceURL || "");
+                if (!/^https?:/.test(source)) continue;
+                totals.set(source, (totals.get(source) || 0) + Number(script.duration || 0));
+              }
+          };
+          try {
+            const observer = new PerformanceObserver((list) => add(list.getEntries()));
+            observer.observe({ type: "long-animation-frame", buffered: true });
+            setTimeout(() => {
+              add(observer.takeRecords());
+              observer.disconnect();
+              resolve([...totals].map(([url, ms]) => ({ url, ms: Math.round(ms) })));
+            }, waitMs);
+          } catch {
+            resolve([]);
+          }
+        }),
+      80
+    )
+    .catch(() => []);
+  return Array.isArray(rows)
+    ? rows
+        .filter((row) => row && typeof row.url === "string" && Number(row.ms) > 0)
+        .sort((a, b) => b.ms - a.ms)
+        .slice(0, 40)
+    : [];
+}
+
 async function extractRenderedFacts(browser, url, options = {}) {
   const clock = options.clock || SYSTEM_CLOCK;
   const page = await browser.newPage();
@@ -2615,6 +2653,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
     });
 
     const extraction = await runPageExtraction(page, options.extractionRules);
+    const scriptMainThread = await scriptMainThreadTime(page);
     const loadDurationMs = clock.now() - started;
     const axe = await runAxe(page, options.axeSource);
 
@@ -2622,6 +2661,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
       ...facts,
       ...(extraction ? { extraction } : {}),
       ...(axe ? { axe } : {}),
+      ...(scriptMainThread.length ? { scriptMainThread } : {}),
       status: response?.status() || null,
       tls: await tlsDetails(response),
       assetHeaders: network?.assets || [],

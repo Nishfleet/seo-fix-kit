@@ -172,3 +172,49 @@ test("Suggestions: a missing robots.txt, blocked answer bots and WordPress crawl
     issueIds: ["suggest-crawl-cleanup"]
   });
 });
+
+test("Shopify app cost: weight and main-thread time are charged to the app that injected them", async () => {
+  const { shopifyAppName } = await import("../shared/platform-seo-audit.js");
+  assert.equal(
+    shopifyAppName(
+      "https://cdn.shopify.com/extensions/c7477707-4967-4f1b-b14f-c43437ae7fe4/judgeme-reviews-118/assets/widget.js"
+    ),
+    "Judgeme Reviews"
+  );
+  assert.equal(
+    shopifyAppName("https://cdn.shopify.com/extensions/f836e57e-be90-416d-9e2d-5b8e1764d6e7/0.0.0/assets/quiz.js"),
+    "App extension f836e57e (quiz)"
+  );
+  assert.equal(shopifyAppName("https://static.klaviyo.com/onsite/js/klaviyo.js"), "Klaviyo");
+  assert.equal(shopifyAppName("https://cdn.shopify.com/s/files/1/0001/t/3/assets/theme.js"), "");
+  const resources = (kb) => [
+    { url: "https://cdn.shopify.com/s/files/1/0001/t/3/assets/theme.js", type: "script", sizeBytes: 90_000 },
+    { url: "https://static.klaviyo.com/onsite/js/klaviyo.js", type: "script", sizeBytes: kb * 1024 },
+    { url: "https://cdn.judge.me/widget.css", type: "stylesheet", sizeBytes: 10 * 1024 }
+  ];
+  const page = (path) => ({
+    url: `https://shop.example${path}`,
+    rendered: {
+      finalUrl: `https://shop.example${path}`,
+      generator: "Shopify",
+      scripts: [{ src: "https://cdn.shopify.com/s/files/1/0001/t/3/assets/theme.js" }],
+      scriptMainThread: [
+        { url: "https://static.klaviyo.com/onsite/js/klaviyo.js", ms: 180 },
+        { url: "https://cdn.shopify.com/s/files/1/0001/t/3/assets/theme.js", ms: 400 }
+      ]
+    },
+    resourceWaterfall: { resources: resources(120) }
+  });
+  const audit = buildPlatformSeoAudit({ pages: [page("/"), page("/products/lamp")] });
+  assert.equal(audit.summary.shopifyApps, 2);
+  assert.equal(audit.checks.shopifyApps.status, "needs_review");
+  assert.deepEqual(
+    audit.checks.shopifyApps.apps.map((app) => [app.name, app.perPageKb, app.perPageMs]),
+    [
+      ["Klaviyo", 120, 180],
+      ["Judge.me", 10, 0]
+    ]
+  );
+  const repair = audit.repairOpportunities.find((item) => item.title === "Shopify apps are slowing your store");
+  assert.match(repair.proof, /Heaviest: Klaviyo \(120 KB, 180 ms main thread per page\), Judge\.me \(10 KB per page\)/);
+});

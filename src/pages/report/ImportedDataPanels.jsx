@@ -325,7 +325,7 @@ export function PlatformSeoAuditPanel({ audit }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Platform checks</p>
         <h2>{platformNames} checks</h2>
-        <p>WordPress and online store checks: product schema, filter links, archive pages and plugin load.</p>
+        <p>WordPress and online store checks: product schema, filter links, archive pages and plugin and app load.</p>
       </div>
 
       <div className="platform-seo-metrics" aria-label="Platform SEO audit summary">
@@ -333,7 +333,11 @@ export function PlatformSeoAuditPanel({ audit }) {
         <Metric label="Product pages" value={summary.productLikePages || 0} />
         <Metric label="Product schema" value={`${summary.productSchemaCoveragePercent || 0}%`} />
         <Metric label="Filter links" value={summary.facetedLinks || 0} />
-        <Metric label="WordPress plugins" value={summary.wordpressPlugins || 0} />
+        {summary.shopifyApps ? (
+          <Metric label="Shopify apps" value={summary.shopifyApps} />
+        ) : (
+          <Metric label="WordPress plugins" value={summary.wordpressPlugins || 0} />
+        )}
         <Metric label="Fixes" value={summary.repairOpportunityCount || repairs.length} />
       </div>
 

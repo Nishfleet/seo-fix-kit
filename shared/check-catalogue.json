@@ -3031,6 +3031,13 @@
     "issue": ""
   },
   {
+    "title": "Shopify apps are slowing your store",
+    "severity": "warning",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": ""
+  },
+  {
     "title": "Star ratings about your own business won't show",
     "severity": "warning",
     "area": "stores",
