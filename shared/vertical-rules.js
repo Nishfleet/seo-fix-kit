@@ -572,10 +572,15 @@ export function readImageMetadata(bytes) {
       /digitalsourcetype\/(trainedAlgorithmicMedia|compositeWithTrainedAlgorithmicMedia|algorithmicMedia|compositeSynthetic)/i
     )?.[1] || "";
   const c2pa = /jumb[\s\S]{0,64}c2pa|c2pa\.(claim|assertions|signature)|caBX/.test(raw);
+  const stock =
+    raw.match(
+      /\b(Shutterstock|Getty Images|iStock|Adobe Stock|Depositphotos|Dreamstime|123RF|Alamy|Pexels|Unsplash|Freepik|Pixabay|Bigstock)\b/i
+    )?.[1] || "";
   return {
     rights,
     ai,
     c2pa,
+    stock,
     width: size?.width || 0,
     height: size?.height || 0,
     any: rights || Boolean(ai) || c2pa || /<x:xmpmeta|http:\/\/ns\.adobe\.com\/xap\/1\.0\//.test(raw)
@@ -1445,7 +1450,9 @@ function imageChecks({ rows, imageProbes }) {
         { source: SOURCES.imageRights, effort: "30-60 min" }
       )
     );
-  const probes = (imageProbes || []).filter((probe) => probe && probe.ok && probe.kind !== "product");
+  const probes = (imageProbes || []).filter(
+    (probe) => probe && probe.ok && !["product", "author"].includes(probe.kind)
+  );
   const stripped = probes.filter((probe) => probe.kind === "licensed" && !probe.meta.rights);
   if (stripped.length)
     findings.push(
@@ -1639,7 +1646,7 @@ export function buildVerticalAudit(
   const pages = report.pages || [];
   const kinds = siteVerticals(pages, { newsEntries });
   if (kinds.publisher) kinds.news = true;
-  const sampled = (imageProbes || []).filter((probe) => probe?.ok && probe.kind !== "product");
+  const sampled = (imageProbes || []).filter((probe) => probe?.ok && !["product", "author"].includes(probe.kind));
   if (sampled.some((probe) => probe.meta.rights || probe.meta.ai || probe.meta.c2pa)) kinds.images = true;
   const findings = (report.findings || []).filter((item) => item.category === "verticals");
   const verticals = Object.keys(VERTICAL_LABELS)
