@@ -361,6 +361,39 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
+    if (url.pathname === "/__e2e/site" && request.method === "POST") {
+      const { ownerEmail, host = "acme-widgets.example" } = JSON.parse((await readBody(request)).toString());
+      const now = new Date().toISOString();
+      env.WAITLIST_DB.insert("site_claims", {
+        id: seedId("site"),
+        owner_email: ownerEmail,
+        host,
+        verification_token: seedId("sfk-token"),
+        status: "verified",
+        verification_method: "meta",
+        created_at: now,
+        updated_at: now,
+        verified_at: now
+      });
+      env.WAITLIST_DB.insert("audit_schedules", {
+        id: seedId("schedule"),
+        owner_email: ownerEmail,
+        owner_session_hash: "e2e",
+        access_mode: "owner",
+        target_url: `https://${host}/`,
+        target_host: host,
+        max_pages: 100,
+        interval_days: 7,
+        status: "active",
+        next_run_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+        created_at: now,
+        updated_at: now
+      });
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
     if (url.pathname === "/__e2e/paid-fix-pack" && request.method === "POST") {
       const { ownerEmail, reportId = "acme-widgets-example-paid" } = JSON.parse((await readBody(request)).toString());
       const now = new Date().toISOString();
