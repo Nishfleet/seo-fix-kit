@@ -69,6 +69,29 @@ export function proposalStatusLabel(status = "") {
   return labels[status] || status || "Pending";
 }
 
+const PLAN_RETURNS = {
+  "monitoring-return": "pro",
+  "proof_monitoring-return": "pro",
+  "agency_workspace-return": "agency"
+};
+
+export function checkoutReturnNotice(param, { monitoringActive = false, agencyActive = false } = {}) {
+  if (param === "cancelled")
+    return { tone: "info", text: "Checkout was cancelled. You haven’t been charged.", waiting: false };
+  if (param === "expired")
+    return { tone: "error", text: "That checkout link expired. Start checkout again.", waiting: false };
+  const plan = PLAN_RETURNS[param];
+  if (!plan) return null;
+  const name = plan === "agency" ? "Agency Workspace" : "Pro";
+  const active = plan === "agency" ? agencyActive : monitoringActive || agencyActive;
+  if (active) return { tone: "success", text: `Thanks. ${name} is on.`, waiting: false };
+  return {
+    tone: "info",
+    text: `Thanks. ${name} turns on here as soon as the payment is confirmed, usually within a minute.`,
+    waiting: true
+  };
+}
+
 export function checkoutMessage(status, checkoutReturned) {
   if (status === "paid")
     return "Payment confirmed. Apply the fixes below. We re-check your site every 3 days and email you the before-and-after once they land.";
