@@ -1015,7 +1015,7 @@ export const OPENAPI = {
         operationId: "keywordResearch",
         summary: "Keyword research",
         description:
-          "mode related: up to 100 keywords related to a seed. mode ranked: up to 100 keywords a domain ranks for (default the audited site); for another domain, gap lists their top-20 keywords where you rank lower or not at all. Each row has search volume, difficulty, CPC, competition and intent. One paid call from your plan's monthly data allowance per new seed or domain; cached 14-30 days.",
+          "Seed modes (send seed), up to 100 keywords each: related (related searches), suggestions (phrases that contain the seed), questions (questions that contain the seed), ideas (keywords in the same topic). Domain modes (target, default the audited site): ranked (up to 100 keywords it ranks for; for another domain, gap lists their top-20 keywords where you rank lower or not at all), top_pages (up to 100 pages by estimated organic traffic, with ranking keyword counts), overview (estimated organic and paid traffic, keyword count, top-3 and top-10 counts, new and lost keywords, and monthly history). Keyword rows have search volume, difficulty, CPC, competition and intent. One paid call from your plan's monthly data allowance per new seed or domain; cached 14-30 days.",
         tags: ["Links"],
         requestBody: {
           required: true,
@@ -1025,7 +1025,10 @@ export const OPENAPI = {
                 type: "object",
                 required: ["mode"],
                 properties: {
-                  mode: { type: "string", enum: ["related", "ranked"] },
+                  mode: {
+                    type: "string",
+                    enum: ["related", "suggestions", "questions", "ideas", "ranked", "top_pages", "overview"]
+                  },
                   seed: { type: "string", maxLength: 80 },
                   target: { type: "string", description: "A domain, like rival.com." },
                   country: { type: "string", minLength: 2, maxLength: 2 }
@@ -1037,7 +1040,7 @@ export const OPENAPI = {
         },
         responses: {
           200: {
-            description: "Keywords, and gap for another domain.",
+            description: "research: keywords (with gap for another domain), pages for top_pages, or overview.",
             content: {
               "application/json": {
                 schema: {

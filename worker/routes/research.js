@@ -5,7 +5,9 @@ import {
   BACKLINK_REPORTS,
   GAP_MAX_COMPETITORS,
   INTERSECT_MAX_RIVALS,
+  KEYWORD_MODES,
   METRICS_MAX_KEYWORDS,
+  SEED_MODES,
   keywordGap
 } from "../../shared/research-data.js";
 import { discoveredCompetitors, latestByKeyword } from "../../shared/serp-insights.js";
@@ -49,10 +51,10 @@ function failure(error) {
 
 async function runKeywords(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
-  const mode = input?.mode === "related" ? "related" : "ranked";
+  const mode = KEYWORD_MODES.includes(input?.mode) ? input.mode : "ranked";
   const market = marketOf(env, own, input);
   try {
-    if (mode === "related") {
+    if (SEED_MODES.includes(mode)) {
       const seed = cleanSeed(input?.seed);
       if (!seed) return jsonNoStore({ error: "Enter a seed keyword." }, 400);
       return jsonNoStore({ ok: true, research: await keywordResearch(env, who, { mode, seed, market }, options) });
@@ -60,7 +62,7 @@ async function runKeywords(env, who, report, input, options) {
     const target = input?.target ? domainFrom(input.target) : own;
     if (!target) return jsonNoStore({ error: "Enter a domain, like rival.com." }, 400);
     const research = await keywordResearch(env, who, { mode, target, market }, options);
-    if (target === own || !own) return jsonNoStore({ ok: true, research });
+    if (mode !== "ranked" || target === own || !own) return jsonNoStore({ ok: true, research });
     const mine = await keywordResearch(env, who, { mode, target: own, market }, options);
     return jsonNoStore({ ok: true, research: { ...research, gap: keywordGap(mine.keywords, research.keywords) } });
   } catch (error) {

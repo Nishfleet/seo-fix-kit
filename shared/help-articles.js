@@ -469,11 +469,15 @@ export const HELP_ARTICLES = [
     category: "growth",
     title: "Research keywords and any site's backlinks",
     summary:
-      "Find related keywords, see what any domain ranks for, and check a domain's referring domains over 12 months.",
+      "Find keyword ideas and questions, see what any domain ranks for, its top pages and traffic, and check its links.",
     keywords: [
       "keyword research",
       "keyword gap",
       "related keywords",
+      "keyword suggestions",
+      "questions",
+      "top pages",
+      "traffic overview",
       "backlink history",
       "referring domains",
       "cpc",
@@ -481,7 +485,7 @@ export const HELP_ARTICLES = [
     ],
     steps: [
       "Open a report and go to **Insights**, then **Find keywords and check any site's links**.",
-      "Type a keyword to see related keywords, or a domain to see what it ranks for, then click **Find keywords**. Each row shows monthly volume, difficulty, cost per click and, for a domain, its position and estimated traffic.",
+      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. Keyword rows show monthly volume, difficulty, cost per click and intent.",
       "Pick a backlinks report, type a domain and click **Check backlinks**. **Overview and trend** shows referring domains and backlinks with 12 months of new and lost referring domains. **Best backlinks**, **Referring domains**, **Anchor text** and **New and lost, last 30 days** list up to 100 rows each. **Sites that link to rivals, not you** takes up to 3 rival domains and lists the sites that link to them but not to you."
     ],
     body: [

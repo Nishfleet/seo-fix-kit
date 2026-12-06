@@ -33,15 +33,79 @@ function keywordRow(data) {
 
 const byVolume = (a, b) => (b.monthly ?? -1) - (a.monthly ?? -1) || a.keyword.localeCompare(b.keyword);
 
-export function parseRelatedKeywords(payload) {
+export const SEED_MODES = ["related", "suggestions", "questions", "ideas"];
+export const DOMAIN_MODES = ["ranked", "top_pages", "overview"];
+export const KEYWORD_MODES = [...SEED_MODES, ...DOMAIN_MODES];
+const QUESTION_WORDS = "how|what|why|when|where|who|which|whose|can|could|does|do|did|is|are|was|should|will|would";
+export const QUESTION_REGEX = `^(${QUESTION_WORDS}) `;
+export const isQuestion = (keyword) => new RegExp(`^(${QUESTION_WORDS})\\b`, "i").test(String(keyword).trim());
+
+export function parseKeywordList(payload, { questionsOnly = false } = {}) {
   const items = firstResult(payload)?.items;
   const seen = new Set();
   return (Array.isArray(items) ? items : [])
-    .map((item) => keywordRow(item?.keyword_data))
-    .filter((row) => row && !seen.has(row.keyword.toLowerCase()) && seen.add(row.keyword.toLowerCase()))
+    .map((item) => keywordRow(item?.keyword_data || item))
+    .filter((row) => row && (!questionsOnly || isQuestion(row.keyword)))
+    .filter((row) => !seen.has(row.keyword.toLowerCase()) && seen.add(row.keyword.toLowerCase()))
     .sort(byVolume)
     .slice(0, RESEARCH_ROWS);
 }
+
+export const parseRelatedKeywords = (payload) => parseKeywordList(payload);
+
+export function parseTopPages(payload) {
+  const items = firstResult(payload)?.items;
+  const seen = new Set();
+  return (Array.isArray(items) ? items : [])
+    .map((item) => {
+      const organic = item?.metrics?.organic || {};
+      const top3 = (num(organic.pos_1) || 0) + (num(organic.pos_2_3) || 0);
+      return {
+        url: String(item?.page_address || "").slice(0, 500),
+        traffic: num(organic.etv),
+        keywords: num(organic.count),
+        top3,
+        top10: top3 + (num(organic.pos_4_10) || 0),
+        trafficValue: num(organic.estimated_paid_traffic_cost)
+      };
+    })
+    .filter((row) => /^https?:\/\//.test(row.url) && !seen.has(row.url) && seen.add(row.url))
+    .sort((a, b) => (b.traffic ?? -1) - (a.traffic ?? -1) || a.url.localeCompare(b.url))
+    .slice(0, RESEARCH_ROWS);
+}
+
+function organicSnapshot(organic = {}) {
+  const top3 = (num(organic.pos_1) || 0) + (num(organic.pos_2_3) || 0);
+  return {
+    traffic: num(organic.etv),
+    keywords: num(organic.count),
+    top3,
+    top10: top3 + (num(organic.pos_4_10) || 0),
+    trafficValue: num(organic.estimated_paid_traffic_cost),
+    newKeywords: num(organic.is_new),
+    lostKeywords: num(organic.is_lost)
+  };
+}
+
+export function parseDomainOverview(rankPayload, historyPayload) {
+  const metrics = firstResult(rankPayload)?.items?.[0]?.metrics || {};
+  const items = firstResult(historyPayload)?.items;
+  const history = (Array.isArray(items) ? items : [])
+    .map((item) => {
+      const organic = item?.metrics?.organic || {};
+      const month = `${Number(item?.year)}-${String(Number(item?.month)).padStart(2, "0")}`;
+      return { month, traffic: num(organic.etv), keywords: num(organic.count) };
+    })
+    .filter((row) => /^\d{4}-\d{2}$/.test(row.month))
+    .sort((a, b) => a.month.localeCompare(b.month));
+  return {
+    organic: organicSnapshot(metrics.organic),
+    paid: { traffic: num(metrics.paid?.etv), keywords: num(metrics.paid?.count) },
+    history
+  };
+}
+
+export const DOMAIN_OVERVIEW_COST_USD = Number((0.02 + 0.0001 * 13).toFixed(4));
 
 export function parseRankedKeywords(payload) {
   const items = firstResult(payload)?.items;
