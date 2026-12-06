@@ -127,3 +127,43 @@ export async function sendCitationAlerts(env, run, plan, lost, webhookOptions = 
     unsubscribeUrl
   });
 }
+
+export function areaDropEmail({ host, areas, appOrigin, unsubscribeUrl }) {
+  const subject = `AI answers name ${host} less in ${areas.length} area${areas.length === 1 ? "" : "s"}`;
+  const link = `${appOrigin}/beta/ai-visibility`;
+  const lines = areas
+    .slice(0, 9)
+    .map((row) => `${row.area}: named in ${row.before}% of answers last week, ${row.now}% now.`);
+  return {
+    subject,
+    preheader: lines[0] || subject,
+    text: `${subject}.\n\n${lines.map((line) => `- ${line}`).join("\n")}\n\nSee which answers and directories changed: ${link}\n\nStop these emails: ${unsubscribeUrl}`,
+    html:
+      `<h1 style="font-size:20px;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</h1>` +
+      `<ul style="padding-left:18px;margin:0 0 16px">${lines.map((line) => `<li style="margin:0 0 6px">${escapeHtml(line)}</li>`).join("")}</ul>` +
+      `<p style="margin:0 0 16px"><a href="${escapeHtml(link)}">See which answers and directories changed</a></p>` +
+      `<p style="font-size:12px;color:#6b6a65;margin:0"><a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6a65">Stop these emails</a>.</p>`,
+    tag: "ai-area-dropped"
+  };
+}
+
+export async function sendAreaAlerts(env, run, plan, areas, webhookOptions = {}) {
+  const host = plan.brand?.host || "";
+  await deliverApiWebhooks(
+    env,
+    run.owner_email,
+    "ai_visibility.area_dropped",
+    { site: { host, id: run.site_id }, run_id: run.id, areas },
+    webhookOptions
+  ).catch(() => {});
+  if (!env.EMAIL || !emailSender(env)) return;
+  const preferences = await emailPreferencesFor(env, run.owner_email);
+  if (!preferences?.auditEmails) return;
+  const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
+  const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
+  await sendWorkerEmail(env, {
+    to: preferences.ownerEmail,
+    ...areaDropEmail({ host, areas, appOrigin, unsubscribeUrl }),
+    unsubscribeUrl
+  });
+}

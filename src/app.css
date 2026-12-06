@@ -5776,6 +5776,33 @@
   gap: 6px;
 }
 
+.aiv-local-form {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 12px 14px 14px;
+}
+
+.aiv-local-form legend {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 4px;
+}
+
+.aiv-local {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.aiv-local h3 {
+  font-size: 15px;
+  margin: 0;
+}
+
 .aiv-host {
   color: var(--ink-muted);
   font-size: 14px;
