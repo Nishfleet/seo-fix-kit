@@ -11,6 +11,7 @@ import {
   isPushEndpoint,
   alertHost,
   pushMessage,
+  sendPush,
   vapidAuthorization
 } from "../worker/lib/web-push.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -424,4 +425,25 @@ test("a viewer teammate can manage push on their own device", async () => {
   assert.equal(saved.status, 200, saved.text);
   const row = await env.WAITLIST_DB.prepare(`SELECT user_email FROM push_subscriptions`).first();
   assert.equal(row.user_email, "viewer@example.com");
+});
+
+test("a push service that never answers is cut off instead of hanging the caller", async () => {
+  const keys = await vapidKeys();
+  const device = await browserKeys();
+  const subscription = {
+    endpoint: "https://fcm.googleapis.com/fcm/send/abc",
+    p256dh: device.p256dh,
+    auth: device.auth
+  };
+  const hung = (_url, init) =>
+    new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
+  const keepAlive = setTimeout(() => {}, 5000);
+  try {
+    await assert.rejects(
+      sendPush(keys, subscription, { title: "t", body: "b" }, { fetcher: hung, timeoutMs: 20 }),
+      (error) => error.name === "TimeoutError"
+    );
+  } finally {
+    clearTimeout(keepAlive);
+  }
 });

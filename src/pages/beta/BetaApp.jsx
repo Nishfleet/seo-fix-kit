@@ -735,10 +735,21 @@ export function BetaApp() {
           {reportQuery.isPending && <LoadingAuditState message="Loading report…" />}
           {reportQuery.isError && (
             <ErrorAuditState
-              hint="It may have expired, or it belongs to another account."
+              hint={
+                reportQuery.error?.status === 503
+                  ? "This is usually a brief hiccup on our side. Your report is safe."
+                  : reportQuery.error?.status === 409
+                    ? "Your report wasn’t deleted. We’ve logged the problem so support can look into it."
+                    : "It may have expired, or it belongs to another account."
+              }
               message={reportQuery.error?.message || "This report didn’t load."}
               title="Report unavailable"
             >
+              {reportQuery.error?.status === 503 && (
+                <button className="app-button-secondary" onClick={() => reportQuery.refetch()} type="button">
+                  Try again
+                </button>
+              )}
               <Link className="app-button-secondary" to="/beta/reports">
                 Back to reports
               </Link>
