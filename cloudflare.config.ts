@@ -30,9 +30,13 @@ export default defineConfig(({ isPreview }) => ({
     triggers: isPreview
       ? []
       : [
-          triggers.scheduled({
-            schedule: "*/15 * * * *"
-          }),
+          // One trigger per lane in worker/lib/scheduled.js (CRON_LANES): each lane gets its
+          // own CPU, wall and subrequest budget, and every lane still runs every 15 minutes.
+          triggers.scheduled({ schedule: "*/15 * * * *" }),
+          triggers.scheduled({ schedule: "1,16,31,46 * * * *" }),
+          triggers.scheduled({ schedule: "2,17,32,47 * * * *" }),
+          triggers.scheduled({ schedule: "3,18,33,48 * * * *" }),
+          triggers.scheduled({ schedule: "4,19,34,49 * * * *" }),
           triggers.queue({
             deadLetterQueue: "seofixkit-audit-dlq",
             maxBatchSize: 1,

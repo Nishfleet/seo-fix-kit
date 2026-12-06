@@ -1,11 +1,22 @@
 import { KEYWORD_MARKETS, marketFor } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
-import { keywordGap } from "../../shared/research-data.js";
+import { GAP_MAX_COMPETITORS, METRICS_MAX_KEYWORDS, keywordGap } from "../../shared/research-data.js";
+import { discoveredCompetitors, latestByKeyword } from "../../shared/serp-insights.js";
 import { publicUrlStatus } from "../../shared/url-safety.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
-import { ResearchError, backlinkDepth, keywordResearch, researchOn } from "../lib/paid-research.js";
+import {
+  ResearchError,
+  backlinkDepth,
+  competitorDomains,
+  keywordGapResearch,
+  keywordMetrics,
+  keywordResearch,
+  researchOn,
+  serpResults
+} from "../lib/paid-research.js";
+import { readSerpSnapshots } from "../lib/serp-snapshots.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
@@ -32,8 +43,7 @@ function failure(error) {
 async function runKeywords(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
   const mode = input?.mode === "related" ? "related" : "ranked";
-  const asked = String(input?.country || "").toUpperCase();
-  const market = KEYWORD_MARKETS[asked] ? asked : marketFor(own, env.KEYWORD_VOLUME_COUNTRY);
+  const market = marketOf(env, own, input);
   try {
     if (mode === "related") {
       const seed = cleanSeed(input?.seed);
@@ -46,6 +56,80 @@ async function runKeywords(env, who, report, input, options) {
     if (target === own || !own) return jsonNoStore({ ok: true, research });
     const mine = await keywordResearch(env, who, { mode, target: own, market }, options);
     return jsonNoStore({ ok: true, research: { ...research, gap: keywordGap(mine.keywords, research.keywords) } });
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+function marketOf(env, own, input) {
+  const asked = String(input?.country || "").toUpperCase();
+  return KEYWORD_MARKETS[asked] ? asked : marketFor(own, env.KEYWORD_VOLUME_COUNTRY);
+}
+
+async function runGap(env, who, report, input, options) {
+  const own = registrableDomain(report?.url || "");
+  const listed = Array.isArray(input?.competitors) ? input.competitors : String(input?.competitors || "").split(",");
+  const competitors = [...new Set(listed.map(domainFrom).filter((domain) => domain && domain !== own))];
+  if (!own) return jsonNoStore({ error: "This audit has no site to compare." }, 400);
+  if (!competitors.length) return jsonNoStore({ error: "Add at least one competitor domain, like rival.com." }, 400);
+  if (competitors.length > GAP_MAX_COMPETITORS)
+    return jsonNoStore({ error: `Compare up to ${GAP_MAX_COMPETITORS} competitors at a time.` }, 400);
+  try {
+    const gap = await keywordGapResearch(env, who, { own, competitors, market: marketOf(env, own, input) }, options);
+    return jsonNoStore({ ok: true, gap });
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+async function runCompetitors(env, who, report, input, options) {
+  const own = registrableDomain(report?.url || "");
+  if (!own) return jsonNoStore({ error: "This audit has no site to compare." }, 400);
+  const stored = await readSerpSnapshots(env, who.ownerEmail, own, { now: options.now ?? Date.now() });
+  const fromResults = discoveredCompetitors(latestByKeyword(stored), { domain: own, limit: 12 });
+  if (fromResults.length >= 3 || input?.source === "stored" || !researchOn(env))
+    return jsonNoStore({
+      ok: true,
+      competitors: {
+        site: own,
+        source: "stored-results",
+        keywordsChecked: latestByKeyword(stored).length,
+        domains: fromResults
+      }
+    });
+  try {
+    const found = await competitorDomains(env, who, { target: own, market: marketOf(env, own, input) }, options);
+    return jsonNoStore({
+      ok: true,
+      competitors: { site: own, source: "keyword-overlap", ...found, domains: found.competitors }
+    });
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+async function runMetrics(env, who, report, input, options) {
+  const own = registrableDomain(report?.url || "");
+  const listed = Array.isArray(input?.keywords) ? input.keywords : String(input?.keywords || "").split(",");
+  const keywords = [...new Set(listed.map(cleanSeed).filter(Boolean))];
+  if (!keywords.length) return jsonNoStore({ error: "Send keywords as a list." }, 400);
+  if (keywords.length > METRICS_MAX_KEYWORDS)
+    return jsonNoStore({ error: `Send up to ${METRICS_MAX_KEYWORDS} keywords at a time.` }, 400);
+  try {
+    const metrics = await keywordMetrics(env, who, { keywords, market: marketOf(env, own, input) }, options);
+    return jsonNoStore({ ok: true, metrics });
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+async function runSerp(env, who, report, input, options) {
+  const own = registrableDomain(report?.url || "");
+  const keyword = cleanSeed(input?.keyword);
+  if (!keyword) return jsonNoStore({ error: "Enter a search term." }, 400);
+  try {
+    const serp = await serpResults(env, who, { keyword, market: marketOf(env, own, input), domain: own }, options);
+    return jsonNoStore({ ok: true, serp });
   } catch (error) {
     return failure(error);
   }
@@ -69,7 +153,11 @@ async function ownedReport(request, env) {
   const parsed = row ? parseJson(row.report_json, null) : null;
   if (!parsed) return { response: json({ error: "Report not found." }, 404) };
   return {
-    who: { ownerEmail: row.owner_email || access.ownerEmail, accessMode: access.accessMode },
+    who: {
+      ownerEmail: row.owner_email || access.ownerEmail,
+      accessMode: access.accessMode,
+      scope: { reportId: row.id || reportId }
+    },
     report: reportWithAuditRow(parsed, row, reportId)
   };
 }
@@ -82,7 +170,10 @@ async function apiReport(request, env, suffix) {
     return {
       response: jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status)
     };
-  return { who: { ownerEmail: access.ownerEmail, accessMode: access.accessMode }, report: resolved.report };
+  return {
+    who: { ownerEmail: access.ownerEmail, accessMode: access.accessMode, scope: { reportId: resolved.report.id } },
+    report: resolved.report
+  };
 }
 
 export async function getResearchStatus(request, env) {
@@ -114,3 +205,15 @@ export async function apiBacklinkDepth(request, env, options = {}) {
   if (loaded.response) return loaded.response;
   return runBacklinks(env, loaded.who, loaded.report, await request.json().catch(() => ({})), options);
 }
+
+const apiRunner = (suffix, run) =>
+  async function (request, env, options = {}) {
+    const loaded = await apiReport(request, env, suffix);
+    if (loaded.response) return loaded.response;
+    return run(env, loaded.who, loaded.report, await request.json().catch(() => ({})), options);
+  };
+
+export const apiKeywordGap = apiRunner("/keyword-gap", runGap);
+export const apiFindCompetitors = apiRunner("/competitors", runCompetitors);
+export const apiKeywordMetrics = apiRunner("/keyword-metrics", runMetrics);
+export const apiSerpResults = apiRunner("/serp-results", runSerp);

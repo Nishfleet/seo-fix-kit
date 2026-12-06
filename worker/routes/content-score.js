@@ -15,7 +15,10 @@ import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatu
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess } from "../lib/plan-access.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { BudgetSpentError, googleSerp, serpProvider, storedOverviewText } from "../lib/rank-tracking.js";
-import { ownerReportRow } from "../lib/report-data.js";
+import { ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
+import { keywordMetrics, researchOn } from "../lib/paid-research.js";
+import { parseJson } from "../lib/text.js";
+import { buildBriefPlan, secondaryCandidates } from "../../shared/content-brief.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "../lib/spend-budget.js";
 
 const PAGE_BYTES = 1_000_000;
@@ -98,6 +101,7 @@ async function competitorsFromSerp(env, { ownerEmail, accessMode, keyword, marke
         .map((row) => row.url)
         .slice(0, CONTENT_SCORE_MAX_COMPETITORS),
       overview: serp.aiOverview?.shown ? String(serp.aiOverview.fullText || serp.aiOverview.text || "") : "",
+      questions: (serp.features?.questions || []).map((row) => row.q).filter(Boolean),
       note: serp.cached ? "serp-cached" : "serp"
     };
   } catch (error) {
@@ -226,6 +230,19 @@ function siteHost(value) {
   return status.ok ? new URL(status.url).hostname.toLowerCase() : "";
 }
 
+async function sitePages(env, ownerEmail, host, reportId) {
+  const row = await env.WAITLIST_DB?.prepare(
+    reportId
+      ? `SELECT report_json FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`
+      : `SELECT report_json FROM audit_reports WHERE target_host = ? AND owner_email = ? ORDER BY created_at DESC LIMIT 1`
+  )
+    .bind(reportId || host, ownerEmail)
+    .first()
+    .catch(() => null);
+  const report = row ? parseJson(await reportJsonForRow(env, row), null) : null;
+  return Array.isArray(report?.pages) ? report.pages : [];
+}
+
 export async function createContentBrief(
   env,
   { ownerEmail, accessMode, input, host = "", reportId = "" },
@@ -249,15 +266,18 @@ export async function createContentBrief(
   if (cached?.benchmark && now - Date.parse(cached.checkedAt) < BRIEF_CACHE_MS)
     return { brief: { ...cached, cached: true } };
   let source = "pasted";
+  let questions = [];
+  const scope = reportId ? { reportId } : host ? { host } : null;
   if (!pasted) {
     const found = await competitorsFromSerp(
       env,
-      { ownerEmail, accessMode, keyword, market, ownDomain, scope: reportId ? { reportId } : host ? { host } : null },
+      { ownerEmail, accessMode, keyword, market, ownDomain, scope },
       { now, ...options }
     );
     if (!found.urls.length) return { status: 422, error: competitorError(found.note) };
     urls = cleanUrls(found.urls, "");
     overview = found.overview;
+    questions = found.questions || [];
     source = "google-top-results";
   }
   if (!overview) overview = await storedOverviewText(env, keyword, market).catch(() => "");
@@ -275,6 +295,25 @@ export async function createContentBrief(
     overview
   });
   if (!benchmark) return { status: 422, error: "None of the competing pages could be read. Try other URLs." };
+  const who = { ownerEmail, accessMode, scope };
+  const candidates = [keyword, ...secondaryCandidates(benchmark, keyword)];
+  const [metrics, pages] = await Promise.all([
+    researchOn(env)
+      ? keywordMetrics(env, who, { keywords: candidates, market }, { fetcher: options.vendorFetcher, now }).catch(
+          () => null
+        )
+      : null,
+    host ? sitePages(env, ownerEmail, host, reportId) : []
+  ]);
+  const plan = buildBriefPlan({
+    keyword,
+    benchmark,
+    rivals: rivals.filter((facts) => !facts.failed),
+    questions,
+    metrics,
+    pages,
+    exclude: input?.pageUrl || ""
+  });
   const brief = {
     id,
     keyword,
@@ -282,6 +321,7 @@ export async function createContentBrief(
     site: host || null,
     source,
     checkedAt: new Date(now).toISOString(),
+    plan,
     benchmark,
     unreadable: rivals.filter((facts) => facts.failed).map((facts) => ({ url: facts.url, reason: facts.failed }))
   };

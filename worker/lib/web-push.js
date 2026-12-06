@@ -155,11 +155,13 @@ function pushFetch(input, init) {
   return fetch(input, init);
 }
 
+const PUSH_TIMEOUT_MS = 8000;
+
 export async function sendPush(
   env,
   subscription,
   message,
-  { fetcher = pushFetch, ttl = 86400, urgency = "normal" } = {}
+  { fetcher = pushFetch, ttl = 86400, urgency = "normal", timeoutMs = PUSH_TIMEOUT_MS } = {}
 ) {
   if (!isPushEndpoint(subscription.endpoint)) return { ok: false, gone: true, status: 0 };
   const body = await encryptPushPayload({
@@ -183,7 +185,8 @@ export async function sendPush(
           }
         : {})
     },
-    body
+    body,
+    signal: AbortSignal.timeout(timeoutMs)
   });
   return { ok: response.ok, gone: response.status === 404 || response.status === 410, status: response.status };
 }

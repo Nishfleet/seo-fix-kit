@@ -194,6 +194,11 @@ async function getDeveloperApiSummary(request, env) {
         "get_keyword_trends",
         "keyword_research",
         "backlink_history",
+        "keyword_gap",
+        "find_competitors",
+        "keyword_metrics",
+        "serp_results",
+        "competitor_playbook",
         "import_rank_history"
       ]
     },

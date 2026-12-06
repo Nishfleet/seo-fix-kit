@@ -1055,6 +1055,247 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/keyword-gap": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "keywordGap",
+        summary: "Keyword gap against competitors",
+        description:
+          "Keywords up to 5 competitor domains rank for in their top 20 where the audited site ranks lower or not at all, merged into one list, with branded terms of every domain removed and grouped by search intent (commercial, transactional, informational, navigational). Each keyword lists which competitors rank and where, with volume, CPC and difficulty; each competitor gets its estimated organic traffic and keyword count. One paid call from your plan's monthly data allowance per new domain, the audited site included; cached 14 days.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["competitors"],
+                properties: {
+                  competitors: { type: "array", items: { type: "string" }, maxItems: 5 },
+                  country: { type: "string", minLength: 2, maxLength: 2 }
+                }
+              },
+              example: { competitors: ["rival.com", "other.com"] }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Merged gap, intent groups and competitor sizes.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/competitors": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "findCompetitors",
+        summary: "Find the site's search competitors",
+        description:
+          "The domains that keep showing up in Google's results for the audited site's keywords. First from the results already stored for the site's tracked keywords (free); with fewer than 3 found, one paid call finds the domains that share the most ranking keywords with the site, with shared keywords, average position, keyword count and estimated traffic (cached 14 days). Pass source stored to skip the paid call.",
+        tags: ["Links"],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  source: { type: "string", enum: ["auto", "stored"] },
+                  country: { type: "string", minLength: 2, maxLength: 2 }
+                }
+              },
+              example: { source: "auto" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Competitor domains and where they came from.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/keyword-metrics": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "keywordMetrics",
+        summary: "Keyword metrics",
+        description:
+          'Google search volume, CPC, competition, difficulty and intent for up to 100 keywords, plus click value (monthly volume times CPC), for sizing pages such as "X vs Y" or "X for Y". One paid call from your plan\'s monthly data allowance per new list; cached 30 days.',
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["keywords"],
+                properties: {
+                  keywords: { type: "array", items: { type: "string", maxLength: 80 }, maxItems: 100 },
+                  country: { type: "string", minLength: 2, maxLength: 2 }
+                }
+              },
+              example: { keywords: ["crm for startups", "hubspot vs pipedrive"] }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Metrics per keyword.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/serp-results": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "serpResults",
+        summary: "Check Google page one",
+        description:
+          "Google's top 10 for one search term right now, with the audited site's position, AI Overview sources and result features. One paid results call from your plan's monthly data allowance; the same term is reused from cache for 6 days.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["keyword"],
+                properties: {
+                  keyword: { type: "string", maxLength: 80 },
+                  country: { type: "string", minLength: 2, maxLength: 2 }
+                }
+              },
+              example: { keyword: "best crm for startups" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The top 10 and the site's position.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/competitor-playbook": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getCompetitorPlaybook",
+        summary: "Get the competitor playbook",
+        description: "The competitor playbook last built for this audit, or null.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "The stored playbook or null.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      post: {
+        operationId: "uploadCompetitorPlaybook",
+        summary: "Build a competitor playbook",
+        description:
+          "Send a competitor's Top Pages CSV export (from Ahrefs, Semrush or any tool, or a plain list of URLs) as csv, and get back the competitor's page groups you don't cover yet, ranked by their traffic, as a content calendar. Replaces the stored playbook. No data calls.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { type: "object", required: ["csv"], properties: { csv: { type: "string" } } },
+              example: { csv: "URL,Traffic\\nhttps://rival.com/blog/a,1200" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The playbook.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/backlink-depth": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       post: {
@@ -2144,7 +2385,7 @@ export const OPENAPI = {
         operationId: "getAiCrawlers",
         summary: "AI crawler visits and crawls per visit",
         description:
-          "What the site's crawler beacon saw in the last 30 days: AI and search crawler hits, the pages AI crawlers read most, their errors, silent crawlers, pages read but never cited, and crawlToVisit, the crawls each AI engine made per visit it sent back, with a weekly trend. Returns connected false when no beacon is installed.",
+          "What the site's crawler beacon saw in the last 30 days: AI and search crawler hits, the pages AI crawlers read most, their errors, silent crawlers, pages read but never cited, and crawlToVisit, the crawls each AI engine made per visit it sent back, with a weekly trend. policy recommends allow, watch, charge or block for each AI bot, with robots.txt and Content-Signal lines. Returns connected false when no beacon is installed.",
         tags: ["Sites"],
         responses: {
           200: {
@@ -2207,6 +2448,7 @@ export const OPENAPI = {
                     organic: { type: "object", additionalProperties: true },
                     strongInGoogleNoAi: { type: "array", items: { type: "object", additionalProperties: true } },
                     crawlToVisit: { type: ["object", "null"], additionalProperties: true },
+                    policy: { type: ["object", "null"], additionalProperties: true },
                     currencyCode: { type: "string" }
                   }
                 }

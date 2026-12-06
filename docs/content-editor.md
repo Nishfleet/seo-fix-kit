@@ -61,3 +61,21 @@ income and tech terms such as "whitelist". Each comes with a suggestion and a
 level: "avoid" for terms widely seen as offensive, "consider" for ones that
 depend on context. Phrases only match as whole words. The check runs on the
 draft text alone and never changes the content score.
+## The brief's plan
+
+Each brief also has `plan`, a one-shot brief a writer can start from
+(`shared/content-brief.js`):
+
+- the target keyword and up to 8 secondary keywords, with volume, CPC and
+  difficulty. Candidates are the ranking pages' shared two-word terms, checked with one
+  keyword-volume call (about $0.011, cached 30 days). Without the data provider,
+  the candidates come back without volumes.
+- `targetWords`: the median length of the ranking pages.
+- `outline`: H2s that at least 2 ranking pages share, in the order they usually
+  appear, with the H3s under them. A last "Questions people ask" section holds
+  Google's People also ask questions.
+- `title` and `metaDescription`, trimmed to fit Google's width, plus the
+  ranking pages' own titles for comparison.
+- `internalLinks`: up to 5 of the site's own indexable pages (from its latest
+  audit) whose title or URL shares the keyword's words, so they can link to the new
+  page.

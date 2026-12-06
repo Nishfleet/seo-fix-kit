@@ -7,6 +7,7 @@ import { parseJson } from "./text.js";
 const WEEK_MS = 6.5 * 86_400_000;
 const AUTO_SETS_PER_RUN = 20;
 const AUTO_OPS = 100;
+const AUTO_OPS_PER_TICK = 300;
 
 export function publicTemplateSet(row) {
   return {
@@ -81,11 +82,22 @@ export async function runMetaTemplates(env, { now = Date.now(), unlocked, apply 
     .bind(cutoff, AUTO_SETS_PER_RUN)
     .all();
   const outcomes = [];
+  let opsLeft = AUTO_OPS_PER_TICK;
   for (const row of rows.results || []) {
-    const outcome = await runOne(env, row, { unlocked, apply }).catch((error) => ({
+    if (opsLeft <= 0) break;
+    const claimed = await env.WAITLIST_DB.prepare(
+      `UPDATE meta_template_sets SET last_auto_run_at = ? WHERE owner_email = ? AND site_host = ?
+        AND (last_auto_run_at IS NULL OR last_auto_run_at < ?)`
+    )
+      .bind(new Date(now).toISOString(), row.owner_email, row.site_host, cutoff)
+      .run();
+    if (Number(claimed?.meta?.changes || 0) !== 1) continue;
+    const budget = { maxOps: Math.min(AUTO_OPS, opsLeft), used: 0 };
+    const outcome = await runOne(env, row, { unlocked, apply, budget }).catch((error) => ({
       status: "failed",
       error: String(error?.message || error).slice(0, 300)
     }));
+    opsLeft -= budget.used;
     await env.WAITLIST_DB.prepare(
       `UPDATE meta_template_sets SET last_auto_run_at = ?, last_auto_result_json = ? WHERE owner_email = ? AND site_host = ?`
     )
@@ -103,7 +115,7 @@ export async function runMetaTemplates(env, { now = Date.now(), unlocked, apply 
   return outcomes;
 }
 
-async function runOne(env, row, { unlocked, apply }) {
+async function runOne(env, row, { unlocked, apply, budget = { maxOps: AUTO_OPS, used: 0 } }) {
   const latest = await latestReport(env, row.owner_email, row.site_host);
   if (!latest) return { status: "skipped", reason: "No audit of this site yet." };
   const access = { ownerEmail: row.owner_email, accessMode: "" };
@@ -118,7 +130,8 @@ async function runOne(env, row, { unlocked, apply }) {
     };
   const adapter = adapterFor(connection.provider);
   const set = publicTemplateSet(row);
-  const ops = templateOps(latest.report, set.templates, set).ops.slice(0, AUTO_OPS);
+  const ops = templateOps(latest.report, set.templates, set).ops.slice(0, budget.maxOps);
+  budget.used = ops.length;
   if (!ops.length) return { status: "applied", changed: 0, reportId: latest.id };
   const { result, applicationId } = await apply(env, {
     ownerEmail: row.owner_email,

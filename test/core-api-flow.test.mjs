@@ -220,7 +220,10 @@ test("a verified owner queues an audit, it is persisted and enqueued, and the ow
   assert.equal(rows[0].max_pages, 10);
   assert.ok(rows[0].expires_at > new Date().toISOString());
 
-  assert.deepEqual(world.queue.messages, [{ kind: "audit-job", jobId: body.jobId, appOrigin: ORIGIN }]);
+  assert.deepEqual(world.queue.messages, [
+    { kind: "audit-job", jobId: body.jobId, appOrigin: ORIGIN, enqueuedAt: rows[0].enqueued_at }
+  ]);
+  assert.ok(rows[0].enqueued_at, "the job carries the queue marker its message was sent with");
 
   const poll = await call(world, body.statusUrl, { session });
   assert.equal(poll.status, 200);
