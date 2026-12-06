@@ -589,6 +589,8 @@ export const HELP_ARTICLES = [
         code: 'curl -X POST https://seofixkit.com/v1/audits \\\n  -H "Authorization: Bearer $SEOFIXKIT_KEY" \\\n  -H "content-type: application/json" \\\n  -d \'{"url":"https://example.com/"}\''
       },
       "Poll `GET /v1/audits/{audit_id}` until `status` is `complete`, or subscribe to the `audit.completed` [webhook](/docs/webhooks). Then read `/issues` or `/report`.",
+      { heading: "Manage sites" },
+      'Add sites with `POST /v1/projects` or `POST /v1/projects/bulk`. Then `GET /v1/sites/{host}/settings` shows verification, the weekly check, uptime and page segments, and `PATCH` the same path changes them, for example `{"weekly_check":{"enabled":true,"interval_days":7}}`. Every endpoint is listed at `/docs/api`.',
       { heading: "Limits" },
       "API audits share your account's audit limits. Page checks: 60 an hour and 500 a day per key. Search Console: 300 queries an hour, 500 URL inspections and 40 opportunity reports a day.",
       "Without a paid plan, results are a teaser with `teaser: true` and an `upgrade_url`."

@@ -224,6 +224,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("DELETE", f"/v1/sites/{_need(params, 'host')}/notes/{_need(params, 'note_id')}", body=None, query=None)
 
+    def get_site_settings(self, params=None):
+        """Get a site's settings. GET /v1/sites/{host}/settings"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/settings", body=None, query=None)
+
+    def update_site_settings(self, params=None, body=None):
+        """Change a site's settings. PATCH /v1/sites/{host}/settings"""
+        params = params or {}
+        return self.request("PATCH", f"/v1/sites/{_need(params, 'host')}/settings", body=body, query=None)
+
     def get_site_segments(self, params=None):
         """Get a site's page segments. GET /v1/sites/{host}/segments"""
         params = params or {}

@@ -13,6 +13,7 @@ import {
   apiPublishAdDraft,
   apiLinkProfile,
   apiListAudits,
+  apiListProjects,
   apiPageCheck
 } from "./developer-api.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
@@ -21,6 +22,7 @@ import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
 import { apiRankImport } from "./rank-import.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
+import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { json } from "../lib/http.js";
 import { apiAccessStatus } from "../lib/auth.js";
@@ -695,6 +697,74 @@ function registerSearchConsoleTools(server, call) {
 
   const noteSite = z.string().describe("The site's domain, like example.com");
   const notesPath = (site) => `/v1/sites/${encodeURIComponent(site)}/notes`;
+
+  const settingsPath = (site) => `/v1/sites/${encodeURIComponent(site)}/settings`;
+
+  server.registerTool(
+    "list_sites",
+    {
+      title: "List your sites",
+      annotations: { title: "List your sites", ...READ_ONLY },
+      description:
+        "Every site on the account with its verification status (pending or verified), how it was verified and, for pending sites, the DNS record, meta tag or file that verifies it.",
+      inputSchema: z.object({})
+    },
+    () => call("/v1/projects", apiListProjects)
+  );
+
+  server.registerTool(
+    "get_site_settings",
+    {
+      title: "Get a site's settings",
+      annotations: { title: "Get a site's settings", ...READ_ONLY },
+      description:
+        "One site's settings and live state: verification, the weekly check (on or off, every 7, 14 or 30 days, pages per crawl, next and last run), uptime status and when it went down, domain and certificate expiry, custom page segments, and how many weekly checks the plan has left.",
+      inputSchema: z.object({ site: noteSite })
+    },
+    ({ site }) => call(settingsPath(site), apiGetSiteSettings)
+  );
+
+  server.registerTool(
+    "update_site_settings",
+    {
+      title: "Change a site's settings",
+      annotations: {
+        title: "Change a site's settings",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Turn a site's weekly check (and its uptime checks) on or off, change how often it runs and how many pages it crawls, or replace its page segments. Send only what changes. An empty segments list goes back to automatic segments. Returns the same settings as get_site_settings.",
+      inputSchema: z.object({
+        site: noteSite,
+        weekly_check: z
+          .object({
+            enabled: z
+              .boolean()
+              .optional()
+              .describe("true turns weekly checks and uptime checks on, false pauses them"),
+            interval_days: z
+              .union([z.literal(7), z.literal(14), z.literal(30)])
+              .optional()
+              .describe("Days between checks"),
+            max_pages: z.number().int().min(1).optional().describe("Pages to crawl each run, capped by the plan")
+          })
+          .optional(),
+        segments: z
+          .array(z.object({ name: z.string().max(40), pattern: z.string().max(200) }))
+          .max(20)
+          .optional()
+          .describe('Named URL patterns such as { name: "Blog", pattern: "/blog/" }; * matches anything')
+      })
+    },
+    ({ site, weekly_check, segments }) =>
+      call(settingsPath(site), apiUpdateSiteSettings, {
+        method: "PATCH",
+        body: { ...(weekly_check ? { weekly_check } : {}), ...(segments ? { segments } : {}) }
+      })
+  );
 
   server.registerTool(
     "list_site_notes",
