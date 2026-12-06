@@ -68,6 +68,7 @@ import { cruxHistoryForAudit } from "../lib/crux-history.js";
 import { localDepthForAudit } from "../lib/local-depth.js";
 import { localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
+import { pushGhlSummaryForHost } from "../lib/gohighlevel.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -1294,6 +1295,13 @@ async function processAuditJob(env, jobId, context = {}) {
         threshold: rankTracking.drops.threshold,
         drops: rankDrops.slice(0, 50)
       });
+    if (fullAccess)
+      await pushGhlSummaryForHost(
+        env,
+        row.owner_email,
+        row.target_host,
+        context.appOrigin || "https://seofixkit.com"
+      ).catch((error) => console.error("HighLevel summary failed", jobId, error?.status || ""));
   } catch (error) {
     // upstream: https://developers.cloudflare.com/browser-run/limits/ — Cloudflare's browser concurrency limits are transient, so requeue instead of failing.
     if (error?.code === "BROWSER_BUSY" && row.created_at && row.created_at > isoSecondsFromNow(-2 * 60 * 60)) {
