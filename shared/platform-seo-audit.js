@@ -79,6 +79,7 @@ export function buildPlatformSeoAudit(report = {}) {
   const signals = evidenceRows.flatMap((row) => row.signals);
   const detectedPlatforms = detectPlatforms(signals);
   const pluginResources = wordpressPluginResources(evidenceRows);
+  const appResources = shopifyAppResources(evidenceRows);
   const seoPlugins = detectSeoPlugins(signals);
   const productPages = evidenceRows.filter(isProductLikePage);
   const categoryPages = evidenceRows.filter(isCategoryLikePage);
@@ -87,6 +88,7 @@ export function buildPlatformSeoAudit(report = {}) {
     productPages.length > 0 ||
     categoryPages.length > 0;
   const wordpressDetected = detectedPlatforms.some((platform) => platform.id === "wordpress");
+  const shopifyDetected = detectedPlatforms.some((platform) => platform.id === "shopify");
 
   if (!wordpressDetected && !ecommerceDetected) {
     return {
@@ -106,9 +108,15 @@ export function buildPlatformSeoAudit(report = {}) {
     wordpressArchives: wordpressArchiveCheck(evidenceRows),
     wordpressCrawlCleanup: wordpressDetected ? wordpressCrawlCleanupCheck(evidenceRows) : { status: "skipped" },
     wordpressPlugins: wordpressPluginCheck(pluginResources),
+    shopifyApps: shopifyDetected ? shopifyAppCheck(appResources) : { status: "not_applicable", apps: [] },
     wordpressSeoPlugin: wordpressSeoPluginCheck(wordpressDetected, seoPlugins, evidenceRows)
   };
-  const repairOpportunities = platformRepairOpportunities({ checks, wordpressDetected, ecommerceDetected });
+  const repairOpportunities = platformRepairOpportunities({
+    checks,
+    wordpressDetected,
+    shopifyDetected,
+    ecommerceDetected
+  });
   const summary = {
     detectedPlatforms: detectedPlatforms.length,
     detectedPlatformNames: detectedPlatforms.map((platform) => platform.name),
@@ -126,6 +134,7 @@ export function buildPlatformSeoAudit(report = {}) {
       (checks.wordpressCrawlCleanup.replytocom || []).length,
     wordpressPlugins: pluginResources.plugins.length,
     wordpressPluginResources: pluginResources.resources.length,
+    shopifyApps: shopifyDetected ? appResources.apps.length : 0,
     seoPluginsDetected: seoPlugins.map((plugin) => plugin.name),
     repairOpportunityCount: repairOpportunities.length
   };
@@ -213,6 +222,7 @@ function pageEvidence(page = {}) {
     links: allLinks,
     scripts,
     resources,
+    scriptMainThread: Array.isArray(rendered.scriptMainThread) ? rendered.scriptMainThread : [],
     signals
   };
 }
@@ -279,6 +289,118 @@ function wordpressPluginResources(evidenceRows = []) {
   return {
     resources: resources.slice(0, 50),
     plugins: [...plugins.values()].sort((a, b) => b.resources - a.resources || b.transferBytes - a.transferBytes)
+  };
+}
+
+const SHOPIFY_APP_HOSTS = [
+  ["Klaviyo", /(^|\.)klaviyo\.com$/],
+  ["Judge.me", /(^|\.)judge\.me$/],
+  ["Yotpo", /(^|\.)yotpo\.com$/],
+  ["Okendo", /(^|\.)okendo\.io$/],
+  ["Loox", /(^|\.)loox\.io$/],
+  ["Stamped", /(^|\.)stamped\.io$/],
+  ["Reviews.io", /(^|\.)reviews\.io$/],
+  ["Trustpilot", /(^|\.)trustpilot\.com$/],
+  ["Privy", /(^|\.)privy\.com$/],
+  ["Recharge", /(^|\.)rechargecdn\.com$|(^|\.)rechargepayments\.com$/],
+  ["Rebuy", /(^|\.)rebuyengine\.com$/],
+  ["Gorgias", /(^|\.)gorgias\.(chat|io)$/],
+  ["Tidio", /(^|\.)tidio\.co$/],
+  ["Smile.io", /(^|\.)smile\.io$|(^|\.)sweettooth\.io$/],
+  ["Omnisend", /(^|\.)omnisend\.com$|(^|\.)omnisnippet1\.com$/],
+  ["Postscript", /(^|\.)postscript\.io$/],
+  ["Attentive", /(^|\.)attn\.tv$/],
+  ["Justuno", /(^|\.)justuno\.com$/],
+  ["Searchanise", /(^|\.)searchanise\.(com|io)$/],
+  ["Boost Commerce", /(^|\.)boostcommerce\.(net|io)$|(^|\.)bc-solutions\.net$/],
+  ["PageFly", /(^|\.)pagefly\.io$/],
+  ["GemPages", /(^|\.)gempages\.net$/],
+  ["Shogun", /(^|\.)getshogun\.com$/],
+  ["Bold", /(^|\.)boldapps\.net$|(^|\.)boldcommerce\.com$/],
+  ["Weglot", /(^|\.)weglot\.com$/],
+  ["Growave", /(^|\.)growave\.io$/],
+  ["Fera", /(^|\.)fera\.ai$/],
+  ["Elfsight", /(^|\.)elfsight\.com$|(^|\.)elfsightcdn\.com$/],
+  ["Lucky Orange", /(^|\.)luckyorange\.(com|net)$/],
+  ["Hextom", /(^|\.)hextom\.com$/],
+  ["Vitals", /(^|\.)vitals\.co$|(^|\.)appsolve\.io$/],
+  ["Afterpay", /(^|\.)afterpay\.com$/],
+  ["Klarna", /(^|\.)klarna\.com$|(^|\.)klarnaservices\.com$/],
+  ["Sezzle", /(^|\.)sezzle\.com$/]
+];
+
+export function shopifyAppName(url = "") {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "";
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === "cdn.shopify.com" || host.endsWith(".myshopify.com") || parsed.pathname.startsWith("/cdn/")) {
+    const extension = parsed.pathname.match(/\/extensions\/([0-9a-f-]{8,})\/([^/]+)\/assets\/([^/?#]+)/i);
+    if (extension) {
+      const handle = extension[2].replace(/-\d+$/, "");
+      if (/[a-z]/i.test(handle) && !/^\d+(\.\d+)*$/.test(extension[2]))
+        return handle.replace(/[-_]+/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+      return `App extension ${extension[1].slice(0, 8)} (${extension[3].replace(/\.(js|css)$/i, "")})`;
+    }
+    if (/\/shopifycloud\/shopify[_-]chat\//i.test(parsed.pathname)) return "Shopify Inbox";
+    return "";
+  }
+  const proxied = parsed.pathname.match(/^\/apps\/([^/?#]+)/);
+  if (proxied) return decodeURIComponent(proxied[1]).replace(/[-_]+/g, " ");
+  return SHOPIFY_APP_HOSTS.find(([, pattern]) => pattern.test(host))?.[0] || "";
+}
+
+function shopifyAppResources(evidenceRows = []) {
+  const apps = new Map();
+  const entry = (name) => {
+    if (!apps.has(name))
+      apps.set(name, { name, resources: 0, scriptBytes: 0, styleBytes: 0, mainThreadMs: 0, pages: 0 });
+    return apps.get(name);
+  };
+  for (const row of evidenceRows) {
+    const seen = new Set();
+    for (const resource of row.resources || []) {
+      const name = shopifyAppName(resource.url || "");
+      if (!name || !/^(script|stylesheet)$/.test(resource.type || "")) continue;
+      const app = entry(name);
+      app.resources += 1;
+      if (resource.type === "script") app.scriptBytes += Number(resource.sizeBytes || 0);
+      else app.styleBytes += Number(resource.sizeBytes || 0);
+      seen.add(name);
+    }
+    for (const script of row.scriptMainThread || []) {
+      const name = shopifyAppName(script.url || "");
+      if (!name) continue;
+      entry(name).mainThreadMs += Number(script.ms || 0);
+      seen.add(name);
+    }
+    for (const name of seen) entry(name).pages += 1;
+  }
+  return {
+    apps: [...apps.values()]
+      .map((app) => ({
+        ...app,
+        perPageKb: Math.round((app.scriptBytes + app.styleBytes) / 1024 / Math.max(1, app.pages)),
+        perPageMs: Math.round(app.mainThreadMs / Math.max(1, app.pages))
+      }))
+      .sort((a, b) => b.perPageMs - a.perPageMs || b.perPageKb - a.perPageKb)
+  };
+}
+
+function shopifyAppCheck(appResources) {
+  const apps = appResources.apps;
+  const heavy = apps.filter((app) => app.perPageMs >= 100 || app.perPageKb >= 100);
+  const totalMs = apps.reduce((sum, app) => sum + app.perPageMs, 0);
+  const totalKb = apps.reduce((sum, app) => sum + app.perPageKb, 0);
+  return {
+    status: heavy.length || totalMs >= 250 || totalKb >= 300 ? "needs_review" : "passed",
+    appCount: apps.length,
+    totalMs,
+    totalKb,
+    apps: apps.slice(0, 10)
   };
 }
 
@@ -425,7 +547,7 @@ function wordpressSeoPluginCheck(wordpressDetected, seoPlugins, evidenceRows = [
   };
 }
 
-function platformRepairOpportunities({ checks, wordpressDetected, ecommerceDetected }) {
+function platformRepairOpportunities({ checks, wordpressDetected, shopifyDetected, ecommerceDetected }) {
   const items = [];
   const add = (item) => {
     items.push({
@@ -524,6 +646,21 @@ function platformRepairOpportunities({ checks, wordpressDetected, ecommerceDetec
       title: "WordPress plugin resources may be slowing the page",
       proof: `${checks.wordpressPlugins.resourceCount} plugin resource${checks.wordpressPlugins.resourceCount === 1 ? "" : "s"} from ${checks.wordpressPlugins.pluginCount} plugin${checks.wordpressPlugins.pluginCount === 1 ? "" : "s"} loaded in the rendered browser.`,
       fix: "Turn off plugins you don't use, load plugin files only on pages that need them, and defer plugin scripts the first view doesn't need.",
+      estimatedEffort: "1-3 hours"
+    });
+  }
+
+  if (shopifyDetected && checks.shopifyApps.status === "needs_review") {
+    const named = checks.shopifyApps.apps
+      .slice(0, 5)
+      .map(
+        (app) => `${app.name} (${app.perPageKb} KB${app.perPageMs ? `, ${app.perPageMs} ms main thread` : ""} per page)`
+      );
+    add({
+      severity: "warning",
+      title: "Shopify apps are slowing your store",
+      proof: `${checks.shopifyApps.appCount} app${checks.shopifyApps.appCount === 1 ? "" : "s"} add about ${checks.shopifyApps.totalKb} KB of scripts and styles${checks.shopifyApps.totalMs ? ` and ${checks.shopifyApps.totalMs} ms of main-thread work` : ""} to each page. Heaviest: ${named.join(", ")}.`,
+      fix: "Remove apps you no longer use (and delete the code they left in your theme), turn off app embeds on pages that don't need them in the theme editor, and ask the heaviest app's developer for a lighter, deferred embed or switch to a lighter app.",
       estimatedEffort: "1-3 hours"
     });
   }

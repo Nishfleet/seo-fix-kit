@@ -41,7 +41,7 @@ import { json, jsonNoStore } from "../lib/http.js";
 import { monitoringAccessForOwner } from "../lib/offers.js";
 import { auditTemplateKey, templateSummary } from "../../shared/agency-kit.js";
 import { REPORT_RETENTION_DAYS, saveAuditReportWithContext } from "../lib/report-data.js";
-import { previousPagesForAudit } from "../lib/verticals.js";
+import { previousPagesForAudit, storePriceHistoryForAudit } from "../lib/verticals.js";
 import { checkQuotaSet, quotaTargetKey, requestIpHash, workerLargeCrawlId } from "../lib/security.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { teaseReport } from "../../shared/report-teaser.js";
@@ -933,9 +933,10 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     webRiskForAudit(env, row),
     googleListingsForAudit(env, row).catch(() => null)
   ]);
-  const [previous, siteProfile] = await Promise.all([
+  const [previous, siteProfile, storePriceHistory] = await Promise.all([
     previousPagesForAudit(env, row).catch(() => ({ verticalPages: [], cacheStates: [] })),
-    siteProfileFor(env, row.owner_email, row.target_url)
+    siteProfileFor(env, row.owner_email, row.target_url),
+    storePriceHistoryForAudit(env, row).catch(() => [])
   ]);
   await addPaidBacklinks(env, row, competitorUrls, links);
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };
@@ -985,7 +986,8 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     googleListings,
     previousVerticalPages: previous.verticalPages,
     previousCacheStates: previous.cacheStates,
-    siteProfile
+    siteProfile,
+    storePriceHistory
   };
 }
 function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKeywordRows }) {
@@ -1018,7 +1020,8 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     visualSearch: searchData.visualSearch || null,
     previousVerticalPages: inputs.previousVerticalPages || [],
     previousCacheStates: inputs.previousCacheStates || [],
-    siteProfile: inputs.siteProfile || null
+    siteProfile: inputs.siteProfile || null,
+    storePriceHistory: inputs.storePriceHistory || []
   };
 }
 

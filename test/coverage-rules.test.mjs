@@ -288,7 +288,8 @@ test("store markup: editorial pros and cons and merchant-page pros and cons", as
   }).map((item) => item.title);
   assert.deepEqual(titles, [
     "Pros and cons markup on product pages won't show",
-    "Review pages list pros and cons without markup"
+    "Review pages list pros and cons without markup",
+    "Reviews don't say how they are verified"
   ]);
 });
 
@@ -361,6 +362,124 @@ test("store markup round 2: expired item plan, locale currency, leftover app cod
     "Product markup currency doesn't match the price shown",
     "Leftover code from removed apps or plugins"
   ]);
+});
+
+test("store legal checks: EU sale prices, review verification, e-book accessibility", async () => {
+  const { storeLegalFacts, storeMarkupFacts, storeMarkupFindings, isEuLocale, REVIEW_POLICY_DRAFT } =
+    await import("../shared/store-markup.js");
+  const { storePriceHistoryForAudit } = await import("../worker/lib/verticals.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const now = Date.parse("2026-12-01T00:00:00Z");
+  assert.equal(isEuLocale("de-DE"), true);
+  assert.equal(isEuLocale("de-CH"), false);
+  assert.equal(isEuLocale("en-US", "EUR"), false);
+  assert.equal(isEuLocale("fr"), true);
+  assert.equal(isEuLocale("en", "EUR"), true);
+
+  const sale = storeLegalFacts({
+    html: '<p><s class="price">€100,00</s> €60,00</p><div id="judgeme_product_reviews" class="jdgm-widget"></div>',
+    bodyText: "€100,00 €60,00 -40%",
+    lang: "de-DE"
+  });
+  assert.deepEqual(sale.sale, { struck: [100], percentOff: true, lowestPriceText: false });
+  assert.deepEqual(sale.reviewWidgets, ["Judge.me"]);
+  assert.equal(
+    storeLegalFacts({ html: "<del>€100</del>", bodyText: "Niedrigster Preis der letzten 30 Tage: €80", lang: "de" })
+      .sale.lowestPriceText,
+    true
+  );
+  assert.equal(storeLegalFacts({ html: "<p>hello</p>", bodyText: "hello", lang: "en" }), null);
+  assert.equal(storeLegalFacts({ links: [{ href: "https://shop.example/book.epub" }], lang: "en" }).epubLinks, 1);
+
+  const product = (extra = {}) =>
+    storeMarkupFacts([
+      JSON.stringify({
+        "@type": "Product",
+        name: "Lamp",
+        offers: { "@type": "Offer", price: "60", priceCurrency: "EUR", availability: "https://schema.org/InStock" },
+        ...extra
+      })
+    ]);
+  const ebook = (extra = {}) =>
+    storeMarkupFacts([
+      JSON.stringify({ "@type": "Book", name: "Deep Sea", bookFormat: "https://schema.org/EBook", ...extra })
+    ]);
+  assert.deepEqual(ebook().ebooks[0].missingA11y, [
+    "accessibilityFeature",
+    "accessMode",
+    "accessibilitySummary",
+    "accessibilityHazard"
+  ]);
+  const page = (path, extra) => ({
+    url: `https://shop.example${path}`,
+    finalUrl: `https://shop.example${path}`,
+    isHtml: true,
+    rendered: { bodyText: "", title: "Deep Sea | Shop" },
+    ...extra
+  });
+  const pages = [
+    page("/lamp", {
+      storeFacts: product({ aggregateRating: { ratingValue: 4.5, ratingCount: 12 } }),
+      storeLegal: sale
+    }),
+    page("/book", { storeFacts: ebook() }),
+    page("/download", { storeLegal: { lang: "en", epubLinks: 1 } }),
+    page("/labelled", {
+      storeFacts: ebook({
+        accessibilityFeature: ["tableOfContents"],
+        accessMode: ["textual"],
+        accessibilitySummary: "ok",
+        accessibilityHazard: ["none"]
+      })
+    })
+  ];
+
+  const db = createTestD1();
+  const saved = (id, at, price) =>
+    db.insert("audit_reports", {
+      id,
+      url: "https://shop.example/",
+      origin: "https://shop.example",
+      score: 80,
+      summary_json: "{}",
+      report_json: JSON.stringify({ pages: [page("/lamp", { storeFacts: product({ offers: { price } }) })] }),
+      created_at: at,
+      updated_at: at,
+      owner_email: "owner@example.com",
+      owner_session_hash: "s",
+      target_host: "shop.example"
+    });
+  saved("r1", "2026-11-20T00:00:00Z", "80");
+  saved("r2", "2026-10-01T00:00:00Z", "50");
+  const priceHistory = await storePriceHistoryForAudit(
+    { WAITLIST_DB: db },
+    { owner_email: "owner@example.com", target_url: "https://shop.example/" },
+    now
+  );
+  assert.deepEqual(priceHistory, [{ url: "https://shop.example/lamp", price: 80, at: "2026-11-20T00:00:00Z" }]);
+
+  const findings = storeMarkupFindings({ pages, priceHistory, now });
+  const byTitle = Object.fromEntries(findings.map((item) => [item.title, item]));
+  assert.match(byTitle["Sale prices don't show the lowest price of the last 30 days"].evidence, /\/lamp/);
+  assert.match(byTitle["Struck-through prices are higher than your recent prices"].evidence, /was 100 shown, 80 seen/);
+  const reviews = byTitle["Reviews don't say how they are verified"];
+  assert.match(reviews.evidence, /Judge\.me/);
+  assert.equal(reviews.snippet, REVIEW_POLICY_DRAFT);
+  const books = findings.filter((item) => item.title === "E-book has no accessibility information");
+  assert.deepEqual(
+    books.map((item) => item.pageUrl),
+    ["https://shop.example/book", "https://shop.example/download"]
+  );
+  const { opsFromRepairItems } = await import("../shared/fix-apply/ops.js");
+  const [op] = opsFromRepairItems([{ pageUrl: books[0].pageUrl, snippet: books[0].snippet, issueId: "x" }]);
+  assert.equal(op.key, "jsonLd");
+  assert.equal(JSON.parse(op.value).bookFormat, "https://schema.org/EBook");
+
+  const verified = storeMarkupFindings({
+    pages: [...pages, page("/reviews", { storeLegal: { lang: "en", reviewVerification: true } })],
+    now
+  }).map((item) => item.title);
+  assert.ok(!verified.includes("Reviews don't say how they are verified"));
 });
 
 test("store markup: adult products without hasAdultConsideration", async () => {

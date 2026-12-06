@@ -133,7 +133,13 @@ import { consentFindings, gpcFileStatus, probeConsent } from "./consent-audit.js
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
-import { buildStoreMarkupAudit, leftoverAppCode, storeMarkupFacts, storeMarkupFindings } from "./store-markup.js";
+import {
+  buildStoreMarkupAudit,
+  leftoverAppCode,
+  storeLegalFacts,
+  storeMarkupFacts,
+  storeMarkupFindings
+} from "./store-markup.js";
 import {
   IMAGE_PROBE_BYTES,
   buildVerticalAudit,
@@ -693,7 +699,13 @@ export function createAuditEngine({
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
       ...coverageFindings({ pages, businessSize: options.siteProfile?.businessSize || "" }),
-      ...storeMarkupFindings({ pages, googleListings: options.googleListings, imageProbes, now: clock.now() }),
+      ...storeMarkupFindings({
+        pages,
+        googleListings: options.googleListings,
+        imageProbes,
+        priceHistory: options.storePriceHistory || [],
+        now: clock.now()
+      }),
       ...verticalFindings({
         pages,
         inventoryUrls,
@@ -1218,6 +1230,14 @@ export function createAuditEngine({
     delete rendered.extraction;
     const assets = assetSummary(rendered, finalUrl);
     const leftoverCode = leftoverAppCode(rendered);
+    const storeLegal = isHtml
+      ? storeLegalFacts({
+          html: staticFetch.body || "",
+          bodyText: rendered.bodyText || staticFacts.bodyText || "",
+          lang: rendered.lang || staticFacts.lang || "",
+          links: rendered.links || staticFacts.links || []
+        })
+      : null;
     delete rendered.assetHeaders;
 
     return {
@@ -1233,6 +1253,7 @@ export function createAuditEngine({
       ...(pageCarousel?.lists.length || pageCarousel?.entities.length ? { carouselFacts: pageCarousel } : {}),
       ...(pageVerticalFacts ? { verticalFacts: pageVerticalFacts } : {}),
       ...(leftoverCode ? { leftoverCode } : {}),
+      ...(storeLegal ? { storeLegal } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
       ...(decision.reason ? { renderReason: decision.reason } : {}),
@@ -1613,11 +1634,19 @@ export function createAuditEngine({
       if (result.status === 200 || !file.alt) return [file.key, result];
       return [file.key, await fetchText(`${origin}${file.alt}`, { headers: { accept: "application/json" } })];
     };
-    const [subdomainRobots, probes, markdown, agentFiles] = await Promise.all([
+    const productPage = pages.find((page) => page.storeFacts?.products?.some((product) => product.hasOffer));
+    const [subdomainRobots, probes, markdown, agentFiles, productProbe] = await Promise.all([
       Promise.all(contentSubdomains(startUrl, hrefs).map((origin) => fetchText(`${origin}/robots.txt`))),
       Promise.all(AI_PROBE_AGENTS.map(({ userAgent }) => fetchText(homeUrl, { userAgent }))),
       fetchText(homeUrl, { headers: { accept: MARKDOWN_ACCEPT } }),
-      Promise.all(AGENT_DISCOVERY_FILES.map(discoveryFile))
+      Promise.all(AGENT_DISCOVERY_FILES.map(discoveryFile)),
+      productPage
+        ? fetchText(productPage.finalUrl || productPage.url, {
+            userAgent: AI_PROBE_AGENTS[0].userAgent,
+            headers: { accept: "text/html, application/json;q=0.9" },
+            anyType: true
+          })
+        : null
     ]);
     const files = Object.fromEntries(agentFiles);
     const specUrl = serviceDescUrl(files.apiCatalog, origin);
@@ -1627,7 +1656,8 @@ export function createAuditEngine({
       homeHeaders: home?.headers || {},
       markdown,
       files,
-      openapi
+      openapi,
+      productProbe
     });
     agents.markdown.url = homeUrl;
     const subdomains = subdomainRobots
@@ -2269,6 +2299,44 @@ function cachedHostCheck(check, ttlMs) {
     answers.set(key, { answer, expiresAt: now + ttlMs });
     return answer;
   };
+}
+
+// upstream: https://developer.chrome.com/docs/web-platform/long-animation-frames — Long Animation Frame entries (buffered) attribute main-thread script time to each script's source URL.
+async function scriptMainThreadTime(page) {
+  const rows = await page
+    .evaluate(
+      (waitMs) =>
+        new Promise((resolve) => {
+          const totals = new Map();
+          const add = (entries) => {
+            for (const frame of entries || [])
+              for (const script of frame.scripts || []) {
+                const source = String(script.sourceURL || "");
+                if (!/^https?:/.test(source)) continue;
+                totals.set(source, (totals.get(source) || 0) + Number(script.duration || 0));
+              }
+          };
+          try {
+            const observer = new PerformanceObserver((list) => add(list.getEntries()));
+            observer.observe({ type: "long-animation-frame", buffered: true });
+            setTimeout(() => {
+              add(observer.takeRecords());
+              observer.disconnect();
+              resolve([...totals].map(([url, ms]) => ({ url, ms: Math.round(ms) })));
+            }, waitMs);
+          } catch {
+            resolve([]);
+          }
+        }),
+      80
+    )
+    .catch(() => []);
+  return Array.isArray(rows)
+    ? rows
+        .filter((row) => row && typeof row.url === "string" && Number(row.ms) > 0)
+        .sort((a, b) => b.ms - a.ms)
+        .slice(0, 40)
+    : [];
 }
 
 async function extractRenderedFacts(browser, url, options = {}) {
@@ -3107,6 +3175,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
     });
 
     const extraction = await runPageExtraction(page, options.extractionRules);
+    const scriptMainThread = await scriptMainThreadTime(page);
     const loadDurationMs = clock.now() - started;
     const axe = await runAxe(page, options.axeSource);
 
@@ -3114,6 +3183,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
       ...facts,
       ...(extraction ? { extraction } : {}),
       ...(axe ? { axe } : {}),
+      ...(scriptMainThread.length ? { scriptMainThread } : {}),
       status: response?.status() || null,
       tls: await tlsDetails(response),
       assetHeaders: network?.assets || [],

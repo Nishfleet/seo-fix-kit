@@ -211,3 +211,36 @@ test("agent readiness levels a site from its probes and asks for Markdown, disco
   addAgentReadinessRepairs(withSitemap, (item) => quieter.push(item.issueId));
   assert.ok(!quieter.includes("agent-readiness-discovery"), "a findable sitemap is enough for a store");
 });
+
+test("agent checkout: ACP discovery and x402 count as checkout, a bare 402 on product pages is flagged", () => {
+  const page = {
+    url: "https://shop.example/p/lamp",
+    finalUrl: "https://shop.example/p/lamp",
+    status: 200,
+    isHtml: true,
+    static: { schemaTypes: ["Product"], agent: { htmlTokens: 100, markdownTokens: 50, tools: {} } }
+  };
+  const run = (probeInput) => {
+    const agents = summariseAgentProbes({ homeUrl: page.url, ...probeInput });
+    const check = agentReadinessCheck({ pages: [page], crawlerAccess: { agents } }, { crawlerAccess: {} });
+    const issues = [];
+    addAgentReadinessRepairs(check, (item) => issues.push(item));
+    return { check, ids: issues.map((item) => item.issueId), issues };
+  };
+  const json = (body) => ({ ok: true, status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  assert.ok(!run({ files: { acp: json({ version: "2026-04-17" }) } }).ids.includes("agent-readiness-ucp"));
+  const x402 = run({
+    productProbe: { url: page.url, status: 402, headers: { "Payment-Required": "eyJ4NDAyVmVyc2lvbiI6Mn0=" }, body: "" }
+  });
+  assert.equal(x402.check.payment.x402, true);
+  assert.ok(!x402.ids.includes("agent-readiness-ucp") && !x402.ids.includes("agent-readiness-402"));
+  const paywalled = run({
+    productProbe: { url: page.url, status: 402, headers: { "crawler-price": "USD 0.01" }, body: "" }
+  });
+  assert.ok(paywalled.ids.includes("agent-readiness-ucp"));
+  const blocked = paywalled.issues.find((item) => item.issueId === "agent-readiness-402");
+  assert.match(blocked.proof, /pay-per-crawl price of USD 0\.01/);
+  const plain = run({ productProbe: { url: page.url, status: 200, headers: {}, body: "<html>" } });
+  assert.equal(plain.check.payment.x402, false);
+  assert.ok(!plain.ids.includes("agent-readiness-402"));
+});
