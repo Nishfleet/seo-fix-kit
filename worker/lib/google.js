@@ -359,6 +359,14 @@ export async function discoverNewsRows(accessToken, siteUrl, ranges) {
   };
 }
 
+export async function visualSearchRows(accessToken, siteUrl, ranges) {
+  const [current, previous] = await Promise.all([
+    surfaceRows(accessToken, siteUrl, ranges.current, "webMultimodal"),
+    surfaceRows(accessToken, siteUrl, ranges.previous, "webMultimodal")
+  ]);
+  return { range: ranges.current, current, previous };
+}
+
 export async function publishUrlNotification(accessToken, url, type = "URL_UPDATED") {
   return googleApi(accessToken, "https://indexing.googleapis.com/v3/urlNotifications:publish", { url, type });
 }
@@ -987,6 +995,9 @@ export async function searchDataForAudit(env, job) {
     const discoverNewsPending = gsc
       ? discoverNewsRows(accessToken, link.gscSiteUrl, ranges).catch(() => null)
       : Promise.resolve(null);
+    const visualSearchPending = gsc
+      ? visualSearchRows(accessToken, link.gscSiteUrl, ranges).catch(() => null)
+      : Promise.resolve(null);
     const pageRange = (range) =>
       gsc ? freshSearchAnalytics(accessToken, link.gscSiteUrl, range, ["page"], "all") : null;
     const [
@@ -1126,6 +1137,7 @@ export async function searchDataForAudit(env, job) {
       : null;
     return {
       discoverNews: await discoverNewsPending,
+      visualSearch: await visualSearchPending,
       searchQualityPages: longPages ? searchQuality : null,
       keywordRows: keywordRowsFromSearchConsole(queries || [], previousQueries || [], host),
       searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,

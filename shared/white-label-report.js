@@ -76,7 +76,8 @@ export function buildWhiteLabelReportHtml({
   includeDraftBriefs = false,
   clientSummary = null,
   implementation = null,
-  peerBenchmark = null
+  peerBenchmark = null,
+  extraSection = ""
 } = {}) {
   const cleanBrand = withAbsoluteLogo(normalizeBrandingInput(branding), origin);
   const host = bareHost(report.url || report.origin || "");
@@ -165,6 +166,8 @@ export function buildWhiteLabelReportHtml({
           ${metric("False alarms filtered", Number(report.summary?.guardedFalsePositives || 0))}
         </section>
         ${sourceNote("Site crawl", crawlDay)}
+
+        ${extraSection}
 
         <section class="section">
           <div class="section-title">

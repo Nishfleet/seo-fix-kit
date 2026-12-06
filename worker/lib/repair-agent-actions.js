@@ -171,7 +171,7 @@ async function createRepairActionRecord(env, access, reportId, report, body = {}
   return { ok: true, status: 201, action, events: ["repair_action.drafted"] };
 }
 
-async function updateRepairActionRecord(env, access, reportId, report, actionId, body = {}) {
+async function updateRepairActionRecord(env, access, reportId, report, actionId, body = {}, options = {}) {
   const action = await env.WAITLIST_DB.prepare(
     `SELECT * FROM repair_agent_actions WHERE id = ? AND report_id = ? AND owner_email = ? LIMIT 1`
   )
@@ -198,6 +198,11 @@ async function updateRepairActionRecord(env, access, reportId, report, actionId,
     return repairActionError("Rerun report not found.", 404);
   }
 
+  const client = options.client || null;
+  if (client && (action.approval_state !== "drafted" || action.execution_state !== "not_started")) {
+    return repairActionError("This fix was already decided.", 409);
+  }
+  const actorEmail = client?.decidedBy || access.ownerEmail;
   const approvedAt =
     approvalState === "approved" && action.approval_state !== "approved" ? now : action.approved_at || null;
   const appliedAt =
@@ -211,14 +216,27 @@ async function updateRepairActionRecord(env, access, reportId, report, actionId,
     updated_at: now,
     approved_at: approvedAt || "",
     applied_at: appliedAt || "",
-    updated_by_email: access.ownerEmail
+    updated_by_email: actorEmail,
+    ...(client
+      ? {
+          client_decision: client.decision,
+          client_decided_by: client.decidedBy,
+          client_decided_at: now,
+          client_note: client.note || ""
+        }
+      : {})
   };
 
+  const clientSet = client
+    ? ", client_decision = ?, client_decided_by = ?, client_decided_at = ?, client_note = ?"
+    : "";
+  const clientGuard = client ? " AND approval_state = 'drafted' AND execution_state = 'not_started'" : "";
+  const clientValues = client ? [client.decision, client.decidedBy, now, client.note || null] : [];
   const updateAction = env.WAITLIST_DB.prepare(
     `UPDATE repair_agent_actions SET approval_state = ?, execution_state = ?, rerun_state = ?, rerun_report_id = ?,
-      updated_at = ?, approved_at = ?, applied_at = ?, updated_by_email = ? WHERE id = ? AND report_id = ? AND
-      owner_email = ? AND EXISTS ( SELECT 1 FROM repair_queue_items WHERE id = ? AND report_id = ? AND owner_email = ?
-      )`
+      updated_at = ?, approved_at = ?, applied_at = ?, updated_by_email = ?${clientSet} WHERE id = ? AND report_id = ?
+      AND owner_email = ?${clientGuard} AND EXISTS ( SELECT 1 FROM repair_queue_items WHERE id = ? AND report_id = ?
+      AND owner_email = ? )`
   ).bind(
     approvalState,
     executionState,
@@ -227,7 +245,8 @@ async function updateRepairActionRecord(env, access, reportId, report, actionId,
     now,
     approvedAt,
     appliedAt,
-    access.ownerEmail,
+    actorEmail,
+    ...clientValues,
     actionId,
     reportId,
     access.ownerEmail,
@@ -241,14 +260,23 @@ async function updateRepairActionRecord(env, access, reportId, report, actionId,
     executionState,
     rerunState,
     rerunReportId,
-    now
+    now,
+    actorEmail,
+    clientGuard: client ? { actionId, at: now, by: client.decidedBy } : null
   });
   const mutation = await env.WAITLIST_DB.batch([updateAction, updateQueue]);
   if (mutationChangeCount(mutation, 0) !== 1 || mutationChangeCount(mutation, 1) !== 1) {
-    return repairActionError("This repair action changed while you were editing it. Refresh and try again.", 409);
+    return repairActionError(
+      client
+        ? "This fix was already decided."
+        : "This repair action changed while you were editing it. Refresh and try again.",
+      409
+    );
   }
 
-  return { ok: true, action: patchedAction, events: repairActionTransitionEvents(action, patchedAction) };
+  const events = repairActionTransitionEvents(action, patchedAction);
+  if (client) events.unshift(`repair_action.client_${client.decision}`);
+  return { ok: true, action: patchedAction, events };
 }
 
 async function ensureRepairQueueRows(env, access, reportId, report) {
@@ -322,20 +350,26 @@ async function ensureRepairQueueRows(env, access, reportId, report) {
 
 function queueUpdateFromActionStateStatement(db, access, reportId, queueItemId, state) {
   const status = queueStatusFromActionState(state);
+  const guard = state.clientGuard;
   return db
     .prepare(
       `UPDATE repair_queue_items SET status = ?, rerun_status = ?, last_rerun_report_id = ?, updated_at = ?,
-        updated_by_email = ? WHERE id = ? AND report_id = ? AND owner_email = ?`
+        updated_by_email = ? WHERE id = ? AND report_id = ? AND owner_email = ?${
+          guard
+            ? " AND EXISTS ( SELECT 1 FROM repair_agent_actions WHERE id = ? AND client_decided_at = ? AND client_decided_by = ? )"
+            : ""
+        }`
     )
     .bind(
       status,
       state.rerunState,
       state.rerunReportId || null,
       state.now,
-      access.ownerEmail,
+      state.actorEmail || access.ownerEmail,
       queueItemId,
       reportId,
-      access.ownerEmail
+      access.ownerEmail,
+      ...(guard ? [guard.actionId, guard.at, guard.by] : [])
     );
 }
 

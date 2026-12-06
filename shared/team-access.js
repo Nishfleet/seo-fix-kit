@@ -4,7 +4,8 @@ const ALWAYS = [
   /^\/api\/beta\/(session|logout)$/,
   /^\/api\/team\/workspaces?$/,
   /^\/api\/push(\/|$)/,
-  /^\/api\/saved-views(\/|$)/
+  /^\/api\/saved-views(\/|$)/,
+  /^\/api\/tours(\/|$)/
 ];
 
 const OWNER_ONLY = [

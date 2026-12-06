@@ -17,6 +17,82 @@
   padding: 0;
 }
 
+.coach-layer {
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  z-index: 60;
+}
+
+.coach-spot {
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 9999px rgba(0, 0, 0, 0.55);
+  position: fixed;
+  transition:
+    top var(--duration) var(--ease-out),
+    left var(--duration) var(--ease-out),
+    width var(--duration) var(--ease-out),
+    height var(--duration) var(--ease-out);
+}
+
+.coach-card {
+  animation: sfk-fade var(--duration) var(--ease-out);
+  background: linear-gradient(var(--surface-strong), var(--surface-strong)), var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  display: grid;
+  gap: 8px;
+  max-width: min(340px, calc(100vw - 32px));
+  padding: 18px 18px 14px;
+  pointer-events: auto;
+  position: fixed;
+  transition:
+    top var(--duration) var(--ease-out),
+    left var(--duration) var(--ease-out);
+  width: 340px;
+}
+
+.coach-card h2 {
+  font-size: 17px;
+  margin: 0;
+}
+
+.coach-card p {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.coach-card .coach-step {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.coach-actions {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.coach-actions > div {
+  display: flex;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-spot,
+  .coach-card {
+    animation: none;
+    transition: none;
+  }
+}
+
 /* Cards nested inside a panel: one inset look. */
 .fix-status-panel dl div,
 .repair-proposal-card,
@@ -851,6 +927,32 @@
 
 .repair-proof-block .code-block {
   margin-top: 0;
+}
+
+.repair-action-strip .repair-client-decision {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.repair-action-strip .repair-client-decision::before {
+  background: var(--success);
+  border-radius: 50%;
+  content: "";
+  display: inline-block;
+  height: 7px;
+  margin-right: 8px;
+  vertical-align: middle;
+  width: 7px;
+}
+
+.repair-action-strip .repair-client-decision.rejected::before {
+  background: var(--error);
+}
+
+.repair-action-strip .repair-client-note {
+  border-left: 2px solid var(--line-strong);
+  font-style: italic;
+  padding-left: 10px;
 }
 
 .issue-board-controls {
@@ -3560,7 +3662,57 @@
 }
 
 .app-table-row-keys {
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.3fr) auto;
+}
+
+.visual-search-tips {
+  color: var(--ink-muted);
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding-left: 18px;
+}
+
+.key-cap {
+  align-items: baseline;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.key-cap-usage {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.key-cap-usage.is-near {
+  color: var(--warning);
+}
+
+.key-cap-link {
+  background: none;
+  border: 0;
+  color: var(--ink-muted);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.key-cap-link:hover {
+  color: var(--ink);
+}
+
+.key-cap-form {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.key-cap-form input {
+  max-width: 120px;
+  min-height: 36px;
 }
 
 .app-table-row-hooks {
@@ -3811,6 +3963,7 @@
 
   .app-table-row-keys > :nth-child(2),
   .app-table-row-keys > :nth-child(3),
+  .app-table-row-keys > :nth-child(4),
   .app-table-row-hooks > :nth-child(2) {
     display: none;
   }

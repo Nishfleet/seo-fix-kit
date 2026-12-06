@@ -87,6 +87,13 @@ export const pauseAuditSchedule = async (scheduleId) =>
   send("DELETE", `/api/audit/schedules/${enc(scheduleId)}`, undefined, "Weekly checks didn’t pause. Try again.");
 export const postDeveloperToken = async () =>
   send("POST", "/api/developer/tokens", { label: "Default API key" }, "The API key wasn’t created. Try again.");
+export const patchDeveloperTokenCap = async (tokenId, monthlyLimit) =>
+  send(
+    "PATCH",
+    `/api/developer/tokens/${enc(tokenId)}`,
+    { monthly_limit: monthlyLimit },
+    "The monthly cap wasn’t saved. Try again."
+  );
 export const deleteDeveloperToken = async (tokenId) =>
   send("DELETE", `/api/developer/tokens/${enc(tokenId)}`, undefined, "The API key wasn’t revoked. Try again.");
 export const postDeveloperWebhook = async (url) =>
@@ -127,6 +134,9 @@ export const loadReportCollaboration = async (reportId) =>
   });
 export const saveReportCollaboration = async (reportId, body) =>
   send("PATCH", `/api/reports/${enc(reportId)}/collaboration`, body, "Your changes didn’t save. Try again.");
+export const fetchTours = async () => apiFetch("/api/tours", { fallbackError: "Tours didn’t load." });
+export const markTourSeen = async (tour, outcome) =>
+  send("POST", `/api/tours/${enc(tour)}/seen`, { outcome }, "That didn’t save.");
 export const loadRepairQueue = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/repair-queue`, { fallbackError: "The repair queue didn’t load. Try again." });
 export const saveRepairQueue = async (reportId, body) =>
