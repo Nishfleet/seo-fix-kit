@@ -3,64 +3,95 @@ import { MONTHLY_DATA_BUDGET_USD } from "./spend-budget.js";
 export const LIVE_COST_USD = Object.freeze({ dataforseo: 0.003, serper: 0.001 });
 export const QUEUED_PAGE_COST_USD = 0.0006;
 export const DEEP_DEPTH = 100;
-export const DAILY_DEPTH = 30;
+export const DAILY_DEPTH = 10;
+export const WEEKLY_DEPTH = 10;
 export const queuedCost = (depth) => Number((Math.ceil(depth / 10) * QUEUED_PAGE_COST_USD).toFixed(6));
 export const QUEUED_DEEP_COST_USD = queuedCost(DEEP_DEPTH);
 export const QUEUED_DAILY_COST_USD = queuedCost(DAILY_DEPTH);
+export const QUEUED_WEEKLY_COST_USD = queuedCost(WEEKLY_DEPTH);
 export const RANK_SHARE = 0.7;
-const SPLIT = Object.freeze({ keywords: 0.45, deep: 0.2, daily: 0.35 });
+export const RANK_ADDON_DAILY = 500;
+export const RANK_ADDON_USD = 10;
+export const SEARCH_CONSOLE_MOVE = 3;
+export const SEARCH_CONSOLE_CHECKS_PER_DAY = 10;
 const WEEKS_PER_MONTH = 4.35;
 const DAYS_PER_MONTH = 31;
 const CEILINGS = Object.freeze({
-  fix_pack: { keywords: 100, deep: 50, daily: 0 },
-  proof_monitoring: { keywords: 1000, deep: 500, daily: 250 },
-  agency_workspace: { keywords: 2000, deep: 1000, daily: 500 },
-  founder: { keywords: 2000, deep: 1000, daily: 500 }
+  fix_pack: { live: 25, keywords: 100, deep: 0, daily: 0 },
+  proof_monitoring: { live: 25, keywords: 300, deep: 0, daily: 100 },
+  agency_workspace: { live: 50, keywords: 1000, deep: 0, daily: 250 },
+  founder: { live: 50, keywords: 1000, deep: 0, daily: 250 }
 });
+const EMPTY = Object.freeze({ live: 0, keywords: 0, deep: 0, daily: 0, depth: 10, monthlyUsd: 0 });
 
-export function rankPlan(plan, { budgetUsd = MONTHLY_DATA_BUDGET_USD[plan], provider = "dataforseo" } = {}) {
-  const ceiling = CEILINGS[plan];
-  if (!ceiling || !provider || !(Number(budgetUsd) > 0) || !Number.isFinite(Number(budgetUsd)))
-    return Number(budgetUsd) === Infinity && ceiling && provider
-      ? capped(plan, ceiling, provider)
-      : { keywords: 0, deep: 0, daily: 0, depth: 10, monthlyUsd: 0 };
-  const units = unitCosts(plan, provider);
-  const active = Object.keys(units).filter((field) => ceiling[field] > 0);
-  const weight = active.reduce((sum, field) => sum + SPLIT[field], 0);
-  const share = Number(budgetUsd) * RANK_SHARE;
-  const counts = { keywords: 0, deep: 0, daily: 0 };
-  const room = (field) => (field === "keywords" ? ceiling.keywords : Math.min(ceiling[field], counts.keywords));
-  const spent = () => active.reduce((sum, field) => sum + counts[field] * units[field], 0);
-  for (const field of active)
-    counts[field] = Math.min(room(field), Math.floor((share * SPLIT[field]) / weight / units[field] + 1e-9));
-  for (const field of active) {
-    const extra = Math.floor((share - spent()) / units[field] + 1e-9);
-    counts[field] = Math.min(room(field), counts[field] + Math.max(0, extra));
-  }
-  return {
-    ...counts,
-    depth: units.deep ? DEEP_DEPTH : 10,
-    monthlyUsd: Number(spent().toFixed(4))
-  };
+export function rankCeiling(plan, { dailyAddon = false } = {}) {
+  const base = CEILINGS[plan];
+  if (!base) return null;
+  if (!dailyAddon || !base.daily) return { ...base };
+  const daily = Math.max(base.daily, RANK_ADDON_DAILY);
+  return { ...base, daily, keywords: Math.max(base.keywords, daily) };
 }
 
 export function unitCosts(plan, provider = "dataforseo") {
-  const live = LIVE_COST_USD[provider] ?? LIVE_COST_USD.dataforseo;
   const weeks = plan === "fix_pack" ? 1 : WEEKS_PER_MONTH;
-  const units = { keywords: live * weeks };
-  if (provider !== "dataforseo") return units;
-  units.deep = QUEUED_DEEP_COST_USD * weeks;
-  if (plan !== "fix_pack") units.daily = QUEUED_DAILY_COST_USD * DAYS_PER_MONTH;
-  return units;
+  const live = (LIVE_COST_USD[provider] ?? LIVE_COST_USD.dataforseo) * weeks;
+  if (provider !== "dataforseo") return { live, weekly: live };
+  return {
+    live,
+    weekly: QUEUED_WEEKLY_COST_USD * weeks,
+    deep: QUEUED_DEEP_COST_USD * weeks,
+    daily: plan === "fix_pack" ? 0 : QUEUED_DAILY_COST_USD * DAYS_PER_MONTH
+  };
 }
 
-function capped(plan, ceiling, provider) {
+export function rankCost(counts, units) {
+  const weeklyOnly = Math.max(0, counts.keywords - Math.max(counts.live, counts.daily));
+  return (
+    counts.live * units.live +
+    weeklyOnly * units.weekly +
+    counts.deep * (units.deep || 0) +
+    counts.daily * (units.daily || 0)
+  );
+}
+
+export function rankPlan(
+  plan,
+  { budgetUsd = MONTHLY_DATA_BUDGET_USD[plan], provider = "dataforseo", dailyAddon = false } = {}
+) {
+  const ceiling = rankCeiling(plan, { dailyAddon });
+  const budget = Number(budgetUsd);
+  if (!ceiling || !provider || !(budget > 0)) return { ...EMPTY };
   const units = unitCosts(plan, provider);
-  const counts = {
+  const queued = provider === "dataforseo";
+  const top = {
+    live: queued ? ceiling.live : ceiling.keywords,
     keywords: ceiling.keywords,
-    deep: units.deep ? ceiling.deep : 0,
-    daily: units.daily ? ceiling.daily : 0
+    deep: queued ? ceiling.deep : 0,
+    daily: queued && units.daily ? ceiling.daily : 0
   };
-  const usd = Object.keys(units).reduce((sum, field) => sum + counts[field] * units[field], 0);
-  return { ...counts, depth: units.deep ? DEEP_DEPTH : 10, monthlyUsd: Number(usd.toFixed(4)) };
+  const share = budget * RANK_SHARE + (dailyAddon && top.daily ? RANK_ADDON_USD : 0);
+  const counts = { live: 0, keywords: 0, deep: 0, daily: 0 };
+  const fits = () => rankCost(counts, units) <= share + 1e-9;
+  const fill = (field, alsoKeywords) => {
+    let low = counts[field];
+    let high = top[field];
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      const before = { ...counts };
+      counts[field] = mid;
+      if (alsoKeywords) counts.keywords = Math.max(before.keywords, mid);
+      const ok = fits();
+      Object.assign(counts, before);
+      if (ok) low = mid;
+      else high = mid - 1;
+    }
+    counts[field] = low;
+    if (alsoKeywords) counts.keywords = Math.max(counts.keywords, low);
+  };
+  fill("live", true);
+  fill("keywords", false);
+  fill("daily", true);
+  fill("deep", false);
+  counts.deep = Math.min(counts.deep, counts.keywords);
+  return { ...counts, depth: counts.deep ? DEEP_DEPTH : 10, monthlyUsd: Number(rankCost(counts, units).toFixed(4)) };
 }

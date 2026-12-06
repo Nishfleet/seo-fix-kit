@@ -123,7 +123,7 @@ export default function BillingExtras({ checkoutReturn = "" }) {
   if (query.isError) return <PanelLoadError className="app-card" query={query} title="Paid data and add-ons" />;
   if (!extras) return null;
   const allowance = extras.allowance || {};
-  const credits = (extras.addons || []).filter((addon) => addon.kind === "data_credits");
+  const credits = (extras.addons || []).filter((addon) => addon.kind === "data_credits" || addon.kind === "rank_daily");
   const agencyAddons = (extras.addons || []).filter((addon) => addon.kind === "agency_limit");
   return (
     <>

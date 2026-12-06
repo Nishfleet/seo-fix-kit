@@ -497,3 +497,40 @@ test("a refunded or lost-dispute plan payment ends the plan and cancels it, and 
   assert.equal(status().status, "refunded", "a won dispute doesn't undo a refund");
   assert.equal(again.status, 200);
 });
+
+test("the daily keywords add-on is a monthly subscription: each renewal payment grants 31 more days", async () => {
+  const { db, env } = world({ DODO_SEOFIXKIT_PRODUCT_RANK_DAILY_500_ID: "pdt_rank500" });
+  activePlan(db);
+  const subscriptionEvent = {
+    type: "subscription.active",
+    data: {
+      subscription_id: "sub_rank",
+      status: "active",
+      brand_id: "brand-1",
+      customer: { email: OWNER },
+      product_id: "pdt_rank500",
+      quantity: 1,
+      metadata: { owner_email: OWNER, product_key: "rank_daily_500" }
+    }
+  };
+  const active = await send(env, webhook(subscriptionEvent, "wh_sub"));
+  assert.equal(active.body.reason, "addon_subscription_paid_per_payment");
+  assert.equal(db.rows("SELECT * FROM offer_entitlements").length, 1, "no plan is created for the add-on");
+
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ product_id: "pdt_rank500", status: "active" });
+  try {
+    const renewal = await send(
+      env,
+      webhook(paidEvent("pay_r2", "", { product_cart: null, subscription_id: "sub_rank" }), "wh_r2")
+    );
+    assert.equal(renewal.body.reason, "addon_granted", JSON.stringify(renewal.body));
+  } finally {
+    globalThis.fetch = original;
+  }
+  const rows = db.rows("SELECT kind, credit_usd FROM addon_purchases");
+  assert.deepEqual(
+    rows.map((row) => [row.kind, row.credit_usd]),
+    [["rank_daily", 10]]
+  );
+});

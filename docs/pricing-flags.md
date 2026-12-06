@@ -9,6 +9,7 @@ var: `npx cf workers secrets update NAME --worker seo-fix-kit --text value`.
 | `SEOFIXKIT_DISCOUNT_CODES=true` | Dodo checkout shows a discount code field (`feature_flags.allow_discount_code: true`). Referral codes applied by the server keep working. | Create the codes in Dodo. |
 | `SEOFIXKIT_NONPROFIT_DISCOUNT_CODE` | Student and nonprofit request form under Billing, plus a line on /pricing. | Create the Dodo discount code (for example 50% off Pro) and set its code here. |
 | `DODO_SEOFIXKIT_PRODUCT_DATA_CREDITS_10_ID` | "$10 data top-up" under Billing, for paid plans. | Create a one-time $10 Dodo product. |
+| `DODO_SEOFIXKIT_PRODUCT_RANK_DAILY_500_ID` | "500 daily keywords" under Billing, for Pro and Agency Workspace. A monthly subscription: each payment covers 31 days and adds $10 of paid data. | Create a $15 a month subscription product in Dodo. |
 | `DODO_SEOFIXKIT_PRODUCT_DATA_CREDITS_25_ID` | "$25 data top-up" under Billing, for paid plans. | Create a one-time $25 Dodo product. |
 | `DODO_SEOFIXKIT_PRODUCT_AGENCY_SITES_5_ID` | "+5 client sites" under Billing, for active Agency workspaces. | Create a one-time Dodo product. |
 | `DODO_SEOFIXKIT_PRODUCT_SEATS_5_ID` | "+5 team seats" under Billing, for active Agency workspaces. | Create a one-time Dodo product. |

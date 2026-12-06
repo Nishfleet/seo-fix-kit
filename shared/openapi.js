@@ -946,9 +946,9 @@ export const OPENAPI = {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: {
         operationId: "getRankDepth",
-        summary: "Get rank positions to 100",
+        summary: "Get rank positions with daily history",
         description:
-          "Latest Google position per tracked keyword, to 100 for keywords outside the top 10 (checked after each audit) and to 30 every day for keywords on daily checks, with the depth each check looked to, the ranking URL, change and up to 14 checks of history. Also returns the plan's limits and whether daily checks are on. No new data calls. Needs a paid plan.",
+          "Latest Google position per tracked keyword: the busiest checked live during each audit and the rest within a few hours, every day for keywords on daily checks, with the depth each check looked to, the ranking URL, the Search Console position, change and up to 14 checks of history. Also returns the plan's limits and whether daily checks are on. No new data calls. Needs a paid plan.",
         tags: ["Audits"],
         responses: {
           200: {
@@ -975,7 +975,7 @@ export const OPENAPI = {
         operationId: "setDailyRankChecks",
         summary: "Turn daily rank checks on or off",
         description:
-          "When on, the site's busiest tracked keywords (up to the plan's daily limit) are checked every day to position 30, and drops past the alert threshold send rank.dropped. Each check comes from the plan's monthly data allowance. Pro and Agency Workspace.",
+          "When on, the site's busiest tracked keywords (up to the plan's daily limit) are checked every day in the top 10, and drops past the alert threshold send rank.dropped. Each check comes from the plan's monthly data allowance. Pro and Agency Workspace.",
         tags: ["Audits"],
         requestBody: {
           required: true,

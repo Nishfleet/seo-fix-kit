@@ -9,6 +9,7 @@ import { ChangeBadge, RankSpark } from "./RankTrackingPanel.jsx";
 
 function positionLabel(row) {
   if (row.position) return `#${row.position}`;
+  if (row.searchConsole) return `About #${Math.round(row.searchConsole)} in Search Console`;
   return row.checkedAt ? `Not in top ${row.depth}` : "Not checked yet";
 }
 
@@ -27,7 +28,7 @@ export default function RankDepthPanel({ reportId }) {
   const [state, setState] = useState({ status: "idle", error: "" });
   const saving = useRef(false);
   const data = loaded.data;
-  if (loaded.isError) return <PanelLoadError query={loaded} title="Google rankings to 100" />;
+  if (loaded.isError) return <PanelLoadError query={loaded} title="Google rankings" />;
   if (!data || !data.available || !data.rows.length) return null;
 
   async function toggle(event) {
@@ -46,36 +47,34 @@ export default function RankDepthPanel({ reportId }) {
     setState({ status: "idle", error: "" });
   }
 
-  const beyond = data.rows.filter((row) => row.position > 10).length;
+  const beyond = data.rows.filter((row) => !(row.position > 0) && row.searchConsole > 10).length;
   const top10 = data.rows.filter((row) => row.position > 0 && row.position <= 10).length;
   return (
     <section className="rank-depth-panel" aria-labelledby="rank-depth-heading">
       <div className="section-heading">
-        <p className="beta-eyebrow">Google rankings to 100</p>
+        <p className="beta-eyebrow">Google rankings</p>
         <h2 id="rank-depth-heading">Where every keyword sits, not just the top 10</h2>
         <p>
-          {data.plan.deep > 0 ? (
-            <>
-              After each audit we check up to {formatCount(data.plan.deep)} keywords outside the top 10 down to position{" "}
-              {data.plan.deepDepth}.
-            </>
-          ) : (
-            "Positions past the top 10 come with Pro and Agency Workspace."
-          )}
           {data.plan.daily > 0 ? (
             <>
-              {" "}
-              Daily checks follow your {formatCount(data.plan.daily)} busiest keywords to position{" "}
-              {data.plan.dailyDepth} every day.
+              Your {formatCount(data.plan.daily)} busiest keywords can be checked in Google every day, and the rest
+              every week. Past the top 10, positions come free from Search Console. With daily checks on, a keyword that
+              moves there gets an extra Google check that day.
             </>
           ) : (
-            " Daily checks come with Pro and Agency Workspace."
+            "Tracked keywords are checked in Google after each audit. Past the top 10, positions come free from Search Console."
           )}
         </p>
+        {data.plan.daily > 0 && data.plan.daily < data.plan.addonDaily && (
+          <p className="app-footnote">
+            Need more? The {formatCount(data.plan.addonDaily)} daily keywords add-on is under{" "}
+            <a href="/beta/billing">Billing</a>.
+          </p>
+        )}
       </div>
       <div className="rank-depth-metrics">
         <Metric label="In the top 10" value={formatCount(top10)} />
-        <Metric label="Positions 11 to 100" value={formatCount(beyond)} />
+        <Metric label="Past the top 10" value={formatCount(beyond)} />
         <Metric label="Keywords tracked" value={formatCount(data.rows.length)} />
       </div>
       {data.plan.daily > 0 && (

@@ -3,7 +3,7 @@ import { KEYWORD_VOLUME_CAPS } from "./keyword-volume.js";
 import { BETA_AGENCY_LIMITS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "./offers.js";
 import { RANK_TRACKING_CAPS } from "./rank-tracking.js";
 import { EXPLORE_DAILY_ANSWERS } from "./ai-visibility-depth.js";
-import { DAILY_DEPTH, DEEP_DEPTH, rankPlan } from "./rank-plan.js";
+import { DAILY_DEPTH, RANK_ADDON_DAILY, SEARCH_CONSOLE_MOVE, rankPlan } from "./rank-plan.js";
 
 const TIER = Object.fromEntries(CRAWL_DEPTH_TIERS.map((tier) => [tier.id, tier]));
 const pages = (count) => count.toLocaleString("en-US");
@@ -442,7 +442,8 @@ export const HELP_ARTICLES = [
     body: [
       "On paid plans, a report's **Insights** tab shows where you rank in Google's top 10 for your top keywords, next to your competitors, with keyword difficulty and how each position moved.",
       `Keywords tracked per audit: ${RANK_TRACKING_CAPS.fix_pack} with a Fix Pack, ${RANK_TRACKING_CAPS.proof_monitoring} with Pro, ${RANK_TRACKING_CAPS.agency_workspace} with Agency Workspace.`,
-      `Keywords outside the top 10 are checked again down to position ${DEEP_DEPTH} after each audit (up to ${rankPlan("proof_monitoring").deep} on Pro, ${rankPlan("agency_workspace").deep} on Agency Workspace). Turn on **daily checks** in the "Google rankings to 100" panel to follow your busiest ${rankPlan("proof_monitoring").daily} (Pro) or ${rankPlan("agency_workspace").daily} (Agency Workspace) keywords to position ${DAILY_DEPTH} every day, with drop alerts.`,
+      `Each audit checks your busiest ${rankPlan("proof_monitoring").live} keywords (${rankPlan("agency_workspace").live} on Agency Workspace) in Google straight away, and the rest within a few hours. Turn on **daily checks** in the "Google rankings" panel to check your busiest ${rankPlan("proof_monitoring").daily} (Pro) or ${rankPlan("agency_workspace").daily} (Agency Workspace) keywords every day, with drop alerts. Need more? The **${RANK_ADDON_DAILY} daily keywords** add-on under Billing, billed monthly, raises that to ${RANK_ADDON_DAILY}.`,
+      `Google checks read the top ${DAILY_DEPTH}. Past that, positions come free from your Search Console, and with daily checks on, a keyword whose Search Console position moves by ${SEARCH_CONSOLE_MOVE} or more gets an extra Google check that day.`,
       "Pick **Desktop**, **Mobile** or **Desktop and mobile** above the keyword list. Both checks half as many keywords on each device, so your plan's checks stay the same, and mobile positions keep their own history.",
       "A Fix Pack is one-time: its paid data (rankings, volumes, AI Overviews, the Maps grid) runs on audits of that site for the 30 days after you buy it, then stops. Pro and Agency Workspace cover every report.",
       `Monthly search volumes come from Bing keyword data or Google Ads Keyword Planner, calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`,
