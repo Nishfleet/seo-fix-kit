@@ -160,7 +160,8 @@ import {
   summariseAgentProbes
 } from "./agent-readiness.js";
 import { agentHeadLinks, serviceDescUrl, webmcpPageTools } from "./agent-tool-quality.js";
-import { agentFormFacts } from "./agent-jobs.js";
+import { agentFormFacts, agentSchemaSignals } from "./agent-jobs.js";
+import { orgSchemaFacts } from "./agent-desk.js";
 import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } from "./technical-rules.js";
 import {
   ampProbeTargets,
@@ -1207,6 +1208,8 @@ export function createAuditEngine({
     const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
     const localSchema = localBusinessSchema(pageSchemaNodes);
     const pageCarousel = isHtml ? carouselFacts(pageSchemaNodes) : null;
+    const rawSchema = rendered.schemaJson || staticFacts.schemaJson || [];
+    const agentSchema = { signals: agentSchemaSignals(rawSchema), org: orgSchemaFacts(rawSchema) };
     delete staticFacts.schemaJson;
     delete staticFacts.inlineSchemaJson;
     delete rendered.schemaJson;
@@ -1225,6 +1228,7 @@ export function createAuditEngine({
       ...(merchantGaps.length ? { merchantGaps } : {}),
       ...(orgSameAs ? { orgSameAs } : {}),
       ...(localSchema ? { localSchema } : {}),
+      ...(agentSchema.signals.length || Object.keys(agentSchema.org).length ? { agentSchema } : {}),
       ...(storeFacts ? { storeFacts } : {}),
       ...(pageCarousel?.lists.length || pageCarousel?.entities.length ? { carouselFacts: pageCarousel } : {}),
       ...(pageVerticalFacts ? { verticalFacts: pageVerticalFacts } : {}),

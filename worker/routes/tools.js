@@ -1,5 +1,11 @@
 import { FREE_TOOLS, TOOL_CATEGORIES, defaultValues, toolBySlug } from "../../shared/free-tools/catalog.js";
-import { esc, renderChecklist, renderFields, renderOutput } from "../../shared/free-tools/render.js";
+import {
+  esc,
+  renderChecklist,
+  renderFields,
+  renderOutput,
+  webmcpFormAttributes
+} from "../../shared/free-tools/render.js";
 import { publicProductPageHtml } from "./pages.js";
 
 const TOOLS_STYLE = `
@@ -193,7 +199,7 @@ function toolPageHtml(origin, tool) {
               <button class="btn btn-ghost btn-sm" type="button" data-tool-clear>Clear</button>
             </div>
           </div>
-          <form class="tool-form" data-tool-form novalidate>
+          <form class="tool-form" data-tool-form novalidate ${webmcpFormAttributes(tool)}>
         ${renderFields(tool, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide"><button class="btn btn-primary" type="submit" data-tool-run>Check</button></div>` : ""}
           </form>
         </section>

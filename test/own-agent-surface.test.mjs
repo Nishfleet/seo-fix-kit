@@ -77,3 +77,31 @@ test("seofixkit.com serves the agent discovery files and answers agents from its
     3
   );
 });
+
+test("agent checks still see schema facts after the raw JSON-LD is dropped from a saved report", async () => {
+  const { agentJobsCheck, agentSchemaSignals } = await import("../shared/agent-jobs.js");
+  const { deskIndex, orgSchemaFacts } = await import("../shared/agent-desk.js");
+  const raw = [
+    JSON.stringify({ "@type": "Organization", name: "Acme", email: "hi@acme.example", url: "https://acme.example/" }),
+    JSON.stringify({ "@type": "Offer", price: "99", priceCurrency: "USD" })
+  ];
+  const page = {
+    url: "https://acme.example/",
+    status: 200,
+    agentSchema: { signals: agentSchemaSignals(raw), org: orgSchemaFacts(raw) },
+    static: {
+      bodyText: "Acme audits. Terms of service apply.",
+      links: [
+        { href: "https://acme.example/support", text: "Support" },
+        { href: "https://acme.example/#start", text: "Create a free account" }
+      ]
+    }
+  };
+  assert.deepEqual(page.agentSchema.signals, ["price", "contact"]);
+  const jobs = agentJobsCheck({ pages: [page] }, { kind: "saas" }).jobs;
+  const facts = (job) => jobs.find((row) => row.job === job).steps.find((step) => step.key === "facts").passed;
+  assert.equal(facts("contact"), true);
+  assert.equal(facts("signup"), true);
+  assert.equal(jobs.find((row) => row.job === "signup").steps.find((step) => step.key === "linked").passed, true);
+  assert.equal(deskIndex({ pages: [page] }).facts.email, "hi@acme.example");
+});
