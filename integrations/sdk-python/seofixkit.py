@@ -186,6 +186,36 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/keyword-research", body=body, query=None)
 
+    def keyword_gap(self, params=None, body=None):
+        """Keyword gap against competitors. POST /v1/audits/{audit_id}/keyword-gap"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/keyword-gap", body=body, query=None)
+
+    def find_competitors(self, params=None, body=None):
+        """Find the site's search competitors. POST /v1/audits/{audit_id}/competitors"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/competitors", body=body, query=None)
+
+    def keyword_metrics(self, params=None, body=None):
+        """Keyword metrics. POST /v1/audits/{audit_id}/keyword-metrics"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/keyword-metrics", body=body, query=None)
+
+    def serp_results(self, params=None, body=None):
+        """Check Google page one. POST /v1/audits/{audit_id}/serp-results"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/serp-results", body=body, query=None)
+
+    def get_competitor_playbook(self, params=None):
+        """Get the competitor playbook. GET /v1/audits/{audit_id}/competitor-playbook"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/competitor-playbook", body=None, query=None)
+
+    def upload_competitor_playbook(self, params=None, body=None):
+        """Build a competitor playbook. POST /v1/audits/{audit_id}/competitor-playbook"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/competitor-playbook", body=body, query=None)
+
     def backlink_history(self, params=None, body=None):
         """Backlink summary and history. POST /v1/audits/{audit_id}/backlink-depth"""
         params = params or {}

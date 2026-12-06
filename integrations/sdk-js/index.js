@@ -172,6 +172,32 @@ export class SeoFixKit {
     });
   }
 
+  keywordGap(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/keyword-gap`, { body });
+  }
+
+  findCompetitors(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/competitors`, { body });
+  }
+
+  keywordMetrics(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/keyword-metrics`, { body });
+  }
+
+  serpResults(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-results`, { body });
+  }
+
+  getCompetitorPlaybook(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/competitor-playbook`);
+  }
+
+  uploadCompetitorPlaybook(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/competitor-playbook`, {
+      body
+    });
+  }
+
   backlinkHistory(params = {}, body) {
     return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/backlink-depth`, { body });
   }

@@ -26,7 +26,15 @@ import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
 import { apiRankDevices } from "./rank-devices.js";
 import { apiGetKeywordTrends } from "./keyword-trends.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
-import { apiBacklinkDepth, apiKeywordResearch } from "./research.js";
+import {
+  apiBacklinkDepth,
+  apiFindCompetitors,
+  apiKeywordGap,
+  apiKeywordMetrics,
+  apiKeywordResearch,
+  apiSerpResults
+} from "./research.js";
+import { apiGetCompetitorPlaybook, apiUploadCompetitorPlaybook } from "./competitor-playbook.js";
 import { apiRankImport } from "./rank-import.js";
 import { apiGetAiCrawlers, apiGetAiReferrals } from "./ai-traffic-api.js";
 import { exploreAiVisibility, getAiVisibility, getAiVisibilitySite, getAiVisibilityTrend } from "./ai-visibility.js";
@@ -596,7 +604,7 @@ function createServer(request, env, ctx) {
       title: "Keyword research",
       annotations: { title: "Keyword research", ...PAID_CALL },
       description:
-        "Keyword ideas with Google search volume, difficulty, CPC, competition and intent. mode related: up to 100 keywords related to a seed. mode ranked: up to 100 keywords a domain ranks for (default the audited site), with position, URL and estimated traffic; for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all. One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. Use it when the user wants new keywords to target or a competitor's keyword gap. Returns rows with keyword, volume, difficulty, CPC and intent. Needs an API key and a paid plan. Example: mode 'related', seed 'standing desk'.",
+        "Keyword ideas with Google search volume, difficulty, CPC, competition and intent. mode related: up to 100 keywords related to a seed. mode ranked: up to 100 keywords a domain ranks for (default the audited site), with position, URL and estimated traffic, and size (the domain's estimated organic traffic and ranking keyword count); for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all. One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. Use it when the user wants new keywords to target or a competitor's keyword gap. Returns rows with keyword, volume, difficulty, CPC and intent. Needs an API key and a paid plan. Example: mode 'related', seed 'standing desk'.",
       inputSchema: z.object({
         audit_id: auditId,
         mode: z.enum(["related", "ranked"]).describe("related for ideas from a seed, ranked for a domain's keywords"),
@@ -634,6 +642,98 @@ function createServer(request, env, ctx) {
         method: "POST",
         body: target ? { target } : {}
       })
+  );
+
+  server.registerTool(
+    "keyword_gap",
+    {
+      title: "Keyword gap against competitors",
+      annotations: { title: "Keyword gap against competitors", ...PAID_CALL },
+      description:
+        "Keywords that up to 5 competitor domains rank for in their top 20 where the audited site ranks lower or not at all, merged into one list sorted by how many competitors rank, with every domain's branded terms removed. groups splits the list by search intent (commercial, transactional, informational, navigational) with volume totals. Each keyword has volume, CPC, difficulty, the audited site's position and each competitor's position and URL; competitors gives each domain's estimated organic traffic and keyword count. One paid call from the plan's monthly data allowance per new domain, the audited site included; cached 14 days. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        competitors: z.array(z.string().max(200)).min(1).max(5).describe("Domains, like rival.com"),
+        country: z.string().length(2).optional()
+      })
+    },
+    ({ audit_id, ...body }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/keyword-gap`, apiKeywordGap, { method: "POST", body })
+  );
+
+  server.registerTool(
+    "find_competitors",
+    {
+      title: "Find search competitors",
+      annotations: { title: "Find search competitors", ...PAID_CALL },
+      description:
+        "The domains that keep showing up in Google's results for the audited site's keywords, with their share of those results. It reads the results already stored for the site's tracked keywords first, at no cost; when that finds fewer than 3, one paid call returns the domains that share the most ranking keywords with the site, with shared keywords, average position, keyword count and estimated traffic (cached 14 days). Pass source stored to never spend. Feed the domains to keyword_gap. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        source: z.enum(["auto", "stored"]).optional(),
+        country: z.string().length(2).optional()
+      })
+    },
+    ({ audit_id, ...body }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/competitors`, apiFindCompetitors, { method: "POST", body })
+  );
+
+  server.registerTool(
+    "keyword_metrics",
+    {
+      title: "Keyword volume, CPC and difficulty",
+      annotations: { title: "Keyword volume, CPC and difficulty", ...PAID_CALL },
+      description:
+        'Google search volume, CPC, competition, difficulty and intent for up to 100 keywords, with clickValue (monthly volume times CPC, what that traffic would cost in ads). Use it to size pages like "X vs Y" or "X for Y" before writing them. One paid call from the plan\'s monthly data allowance per new list; cached 30 days. Needs an API key and a paid plan.',
+      inputSchema: z.object({
+        audit_id: auditId,
+        keywords: z.array(z.string().min(1).max(80)).min(1).max(100),
+        country: z.string().length(2).optional()
+      })
+    },
+    ({ audit_id, ...body }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/keyword-metrics`, apiKeywordMetrics, { method: "POST", body })
+  );
+
+  server.registerTool(
+    "serp_results",
+    {
+      title: "Check Google page one",
+      annotations: { title: "Check Google page one", ...PAID_CALL },
+      description:
+        "Google's top 10 for one search term, with the audited site's position (null when it is not on page one), the domains an AI Overview cites, and result features such as People Also Ask. One paid results call from the plan's monthly data allowance; the same term is reused from cache for 6 days. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        keyword: z.string().min(1).max(80),
+        country: z.string().length(2).optional()
+      })
+    },
+    ({ audit_id, ...body }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/serp-results`, apiSerpResults, { method: "POST", body })
+  );
+
+  server.registerTool(
+    "competitor_playbook",
+    {
+      title: "Competitor content playbook",
+      annotations: {
+        title: "Competitor content playbook",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Without csv: the competitor playbook last built for the audited site, or null. With csv (a competitor's Top Pages export from Ahrefs, Semrush or any tool, or a plain list of their URLs): the competitor's page groups the site doesn't cover yet, ranked by their traffic, as a weekly content calendar. Building replaces the stored playbook. No data calls. Needs an API key and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId, csv: z.string().min(1).max(8_000_000).optional() })
+    },
+    ({ audit_id, csv }) =>
+      csv
+        ? call(`/v1/audits/${encodeURIComponent(audit_id)}/competitor-playbook`, apiUploadCompetitorPlaybook, {
+            method: "POST",
+            body: { csv }
+          })
+        : call(`/v1/audits/${encodeURIComponent(audit_id)}/competitor-playbook`, apiGetCompetitorPlaybook)
   );
 
   server.registerTool(
@@ -759,7 +859,7 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key. Use it before writing or refreshing a page for a search term. Example: keyword 'best crm for dentists'.",
+        "Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. plan is the one-shot brief: the target keyword and up to 8 secondary keywords with volume, CPC and difficulty, targetWords (the median length of the ranking pages), an H2/H3 outline built from the sections several ranking pages share plus the People also ask questions, a suggested title and meta description that fit Google's width, and with site, up to 5 of the site's own pages to link from. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call and one keyword volume call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key. Use it before writing or refreshing a page for a search term. Example: keyword 'best crm for dentists'.",
       inputSchema: z.object({
         keyword: z.string().min(1).max(120).describe("The search term the page should rank for"),
         site: z.string().max(200).optional().describe("The site the page is for, so its own pages are left out"),

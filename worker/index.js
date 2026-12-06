@@ -87,7 +87,12 @@ import * as siteSegments from "./routes/site-segments.js";
 import * as siteProfile from "./routes/site-profile.js";
 import * as siteSettings from "./routes/site-settings.js";
 import { analyzeReportLogs } from "./routes/log-analysis.js";
-import { getCompetitorPlaybook, uploadCompetitorPlaybook } from "./routes/competitor-playbook.js";
+import {
+  apiGetCompetitorPlaybook,
+  apiUploadCompetitorPlaybook,
+  getCompetitorPlaybook,
+  uploadCompetitorPlaybook
+} from "./routes/competitor-playbook.js";
 import { pingIndexingApi } from "./lib/verticals.js";
 import {
   apiCreateContentBrief,
@@ -776,6 +781,12 @@ app.get("/v1/audits/:id/rank-depth", route(rankDepth.apiGetRankDepth));
 app.put("/v1/audits/:id/rank-depth", route(rankDepth.apiSaveRankDepth));
 app.post("/v1/audits/:id/keyword-research", route(research.apiKeywordResearch));
 app.post("/v1/audits/:id/backlink-depth", route(research.apiBacklinkDepth));
+app.post("/v1/audits/:id/keyword-gap", route(research.apiKeywordGap));
+app.post("/v1/audits/:id/competitors", route(research.apiFindCompetitors));
+app.post("/v1/audits/:id/keyword-metrics", route(research.apiKeywordMetrics));
+app.post("/v1/audits/:id/serp-results", route(research.apiSerpResults));
+app.get("/v1/audits/:id/competitor-playbook", route(apiGetCompetitorPlaybook));
+app.post("/v1/audits/:id/competitor-playbook", route(apiUploadCompetitorPlaybook));
 app.post("/v1/audits/:id/rank-history", route(apiRankImport));
 app.patch("/v1/audits/:id/repair-queue", route(developerApi.apiSaveRepairQueue));
 app.post("/v1/audits/:id/repair-actions", route(developerApi.apiCreateRepairAction));
