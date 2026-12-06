@@ -478,3 +478,177 @@ details.group > summary:hover {
     transition-duration: 0s !important;
   }
 }
+
+/* Account: the signed-in view of this page, under the live checks */
+.account {
+  display: grid;
+  gap: 6px;
+}
+
+.account[hidden] {
+  display: none;
+}
+
+.account-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  overflow: hidden;
+}
+
+.account-pitch {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+
+.account-pitch p {
+  color: var(--ink-soft);
+}
+
+.account-meta {
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+}
+
+.account-stat {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.016em;
+}
+
+.account-sub {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.account-section {
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 2px;
+}
+
+.account-section:last-child {
+  border-bottom: 0;
+}
+
+.account-section .check + .check::before {
+  left: 14px;
+}
+
+.account-section > .group-title {
+  padding: 12px 14px 2px;
+}
+
+.fix {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+}
+
+.fix + .fix {
+  border-top: 1px solid var(--line);
+}
+
+.fix-value {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.fix-before {
+  color: var(--ink-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  text-decoration: line-through;
+}
+
+.account-actions {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.chip {
+  background: var(--surface-strong);
+  border: 0;
+  border-radius: 999px;
+  color: var(--ink);
+  cursor: pointer;
+  font: 600 12px/1 var(--font-sans);
+  height: 28px;
+  padding: 0 12px;
+  transition: background-color 120ms var(--ease-out);
+}
+
+.chip:hover {
+  background: var(--line);
+}
+
+.chip.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.chip.primary:hover {
+  background: var(--accent-hover);
+}
+
+.chip:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.fix .chip {
+  justify-self: start;
+}
+
+.link {
+  background: none;
+  border: 0;
+  color: var(--ink-muted);
+  cursor: pointer;
+  font: 500 12px/1.4 var(--font-sans);
+  padding: 0;
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--ink);
+}
+
+.account-actions .link:last-child {
+  margin-left: auto;
+}
+
+.account-status {
+  color: var(--ink-muted);
+  font-size: 12px;
+  padding: 0 14px 12px;
+}
+
+.account-status:empty {
+  display: none;
+}
+
+button.button {
+  border: 0;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  width: 100%;
+}
+
+.account-rows {
+  list-style: none;
+  padding: 0;
+}
+
+.account-status.loading,
+.account-section > .account-status {
+  padding-top: 12px;
+}
