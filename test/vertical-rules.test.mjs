@@ -114,6 +114,7 @@ test("news pack: news sitemap rules, NewsArticle gaps, stale publishing, site na
   const quiet = titles(run([withFeed, article("/d"), article("/e")]));
   assert.ok(!quiet.includes("No RSS or Atom feed linked"));
   assert.ok(!quiet.includes("No Add to favorites button for Google"));
+  assert.equal(preferredSourceUrl("site.example"), "https://www.google.com/preferences/favorites?q=site.example");
 
   const legacyLink = page("/", {
     html: '<a href="https://www.google.com/preferences/source?q=site.example">Prefer us</a>',
