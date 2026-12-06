@@ -728,6 +728,27 @@
     "issue": "unsafe-site"
   },
   {
+    "title": "AI agents can't finish a booking on your site",
+    "severity": "warning",
+    "area": "ai",
+    "source": "agent-jobs.js",
+    "issue": ""
+  },
+  {
+    "title": "AI agents can't finish a purchase on your site",
+    "severity": "warning",
+    "area": "ai",
+    "source": "agent-jobs.js",
+    "issue": ""
+  },
+  {
+    "title": "AI agents can't tell when or how to use your tools",
+    "severity": "warning",
+    "area": "ai",
+    "source": "agent-tool-quality.js",
+    "issue": ""
+  },
+  {
     "title": "AI Answer Readiness: agent tools can buy, send or delete without asking the user",
     "severity": "warning",
     "area": "ai",
@@ -831,6 +852,20 @@
     "area": "ai",
     "source": "geo-readiness.js",
     "issue": "structured-data"
+  },
+  {
+    "title": "AI agents can't send you a message",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-jobs.js",
+    "issue": ""
+  },
+  {
+    "title": "AI agents can't sign a user up",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-jobs.js",
+    "issue": ""
   },
   {
     "title": "AI Answer Readiness: agents can't call your search or booking forms",
@@ -950,6 +985,20 @@
     "area": "ai",
     "source": "ai-answer-readiness.js",
     "issue": "ai-answer-readiness"
+  },
+  {
+    "title": "Two agent tools share a name",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-tool-quality.js",
+    "issue": ""
+  },
+  {
+    "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-tool-quality.js",
+    "issue": "llms-txt"
   },
   {
     "title": "Your Web Bot Auth key directory can't be used to verify your bot",
@@ -2877,6 +2926,13 @@
     "issue": ""
   },
   {
+    "title": "Affiliate links with no disclosure",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
     "title": "Articles don't show a verifiable author",
     "severity": "warning",
     "area": "quality",
@@ -2888,6 +2944,13 @@
     "severity": "warning",
     "area": "quality",
     "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Key pages have no button in the first screen",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-depth.js",
     "issue": ""
   },
   {
@@ -2905,10 +2968,24 @@
     "issue": "search-console-signals"
   },
   {
+    "title": "Ranking pages don't match what Google shows for the search",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
     "title": "Template pages with little unique text",
     "severity": "warning",
     "area": "quality",
     "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Titles claim a newer year than the content",
+    "severity": "warning",
+    "area": "quality",
+    "source": "quality-depth.js",
     "issue": ""
   },
   {
@@ -2919,6 +2996,13 @@
     "issue": ""
   },
   {
+    "title": "Articles don't use <article> and <time> markup",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": "structured-data"
+  },
+  {
     "title": "Author profiles may not be real people",
     "severity": "notice",
     "area": "quality",
@@ -2926,10 +3010,52 @@
     "issue": ""
   },
   {
+    "title": "Authors show no credentials",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Forms ask for too many fields",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Long articles have no table of contents",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Long articles open without a TL;DR or key takeaways",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
     "title": "Most content images are stock photos",
     "severity": "notice",
     "area": "quality",
     "source": "quality-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "No clear value proposition above the fold",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "No testimonials or customer logos on key pages",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
     "issue": ""
   },
   {
@@ -2944,6 +3070,13 @@
     "severity": "notice",
     "area": "quality",
     "source": "content-refresh.js",
+    "issue": ""
+  },
+  {
+    "title": "Sections are hard for AI answers to quote",
+    "severity": "notice",
+    "area": "quality",
+    "source": "quality-depth.js",
     "issue": ""
   },
   {

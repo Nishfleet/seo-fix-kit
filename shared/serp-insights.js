@@ -270,11 +270,13 @@ export function rankDrops(previous, current, threshold = DEFAULT_DROP_THRESHOLD)
       const old = before.get(row.keyword);
       if (!old || !(old.position > 0)) return null;
       const lost = !(row.position > 0);
+      if (lost && old.position > (Number(row.depth) || 10)) return null;
       if (!lost && row.position - old.position < limit) return null;
       return {
         keyword: row.keyword,
         from: old.position,
         to: row.position || 0,
+        depth: Number(row.depth) || 10,
         url: row.url || old.url || "",
         since: old.checkedAt || ""
       };

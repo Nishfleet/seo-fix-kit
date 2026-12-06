@@ -7,6 +7,7 @@ import { reportContext, unlockedReportContext } from "./cms-fixes.js";
 import { reportFixesUnlocked } from "./fix-kit.js";
 import { askReport } from "../lib/report-assistant.js";
 import { schemaFromUrl } from "../lib/schema-from-url.js";
+import { goldenFromReport, goldenPagesStatus, saveGoldenBaselines } from "../lib/golden-pages.js";
 
 const GenerateBody = body({
   kinds: z
@@ -14,7 +15,8 @@ const GenerateBody = body({
     .min(1)
     .max(2)
     .optional(),
-  pageUrls: z.array(z.string().max(2048)).max(40).optional()
+  pageUrls: z.array(z.string().max(2048)).max(40).optional(),
+  source: z.enum(["golden"]).optional()
 });
 const SchemaFromUrlBody = body({ pageUrl: z.string().max(2048), sourceUrl: z.string().max(2048) });
 const ReviewBody = body({
@@ -87,9 +89,20 @@ export async function generateAiFixes(request, env, params) {
       )
     );
   if (statements.length) await env.WAITLIST_DB.batch(statements);
+  const baselines =
+    parsed.data.source === "golden" && result.drafts.length
+      ? await saveGoldenBaselines(env, {
+          ownerEmail: context.access.ownerEmail,
+          siteHost: context.siteHost,
+          reportId: params.id,
+          report: context.report,
+          pageUrls: [...new Set(result.drafts.map((draft) => draft.pageUrl))]
+        })
+      : 0;
   return jsonNoStore({
     ok: true,
     written: result.drafts.length,
+    baselines,
     skipped: result.skipped,
     stoppedForAllowance: result.stoppedForAllowance,
     drafts: await loadAiDrafts(env, context.access.ownerEmail, params.id)
@@ -188,4 +201,21 @@ export async function startSchemaFromUrl(request, env, params) {
     leftOut: result.leftOut,
     drafts: await loadAiDrafts(env, context.access.ownerEmail, params.id)
   });
+}
+
+export async function getGoldenPages(request, env, params) {
+  const context = await reportContext(request, env, params.id);
+  if (context.response) return context.response;
+  const unlocked = await reportFixesUnlocked(env, context.access, params.id);
+  const golden = goldenFromReport(context.report);
+  if (!unlocked)
+    return jsonNoStore({
+      ok: true,
+      unlocked,
+      ready: Boolean(golden),
+      count: golden?.pages.length || 0,
+      missedClicks: (golden?.pages || []).reduce((sum, page) => sum + page.missedClicks, 0)
+    });
+  const status = await goldenPagesStatus(env, { ownerEmail: context.access.ownerEmail, siteHost: context.siteHost });
+  return jsonNoStore({ ok: true, unlocked, ready: Boolean(golden), golden, ...status });
 }

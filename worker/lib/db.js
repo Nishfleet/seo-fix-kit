@@ -29,51 +29,70 @@ async function cleanupExpiredRows(env) {
     .bind(now)
     .all();
   await deleteReportRowsWithBlobs(env, expiredReports.results);
-  await env.WAITLIST_DB.batch([
-    env.WAITLIST_DB.prepare(
-      `DELETE FROM audit_jobs WHERE expires_at IS NOT NULL AND expires_at < ? AND NOT EXISTS ( SELECT 1 FROM
-        fix_requests WHERE status IN ('paid', 'in_progress', 'delivered', 'refunded', 'refund_failed', 'disputed') AND
-        (report_id = audit_jobs.report_id OR final_report_id = audit_jobs.report_id) )`
-    ).bind(now),
-    env.WAITLIST_DB.prepare(
-      `DELETE FROM access_tokens WHERE expires_at < ? OR (used_at IS NOT NULL AND used_at < ?)`
-    ).bind(now, isoSecondsFromNow(-24 * 60 * 60)),
-    env.WAITLIST_DB.prepare(
-      `DELETE FROM beta_sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)`
-    ).bind(now, isoSecondsFromNow(-24 * 60 * 60)),
-    env.WAITLIST_DB.prepare(`DELETE FROM passkey_challenges WHERE expires_at < ?`).bind(now),
-    env.WAITLIST_DB.prepare(
-      `DELETE FROM admin_sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)`
-    ).bind(now, isoSecondsFromNow(-24 * 60 * 60)),
-    env.WAITLIST_DB.prepare(`DELETE FROM workspace_audit_log WHERE created_at < ?`).bind(
-      isoSecondsFromNow(-AUDIT_KEEP_DAYS * 24 * 60 * 60)
-    ),
-    env.WAITLIST_DB.prepare(`DELETE FROM sso_states WHERE expires_at < ?`).bind(now),
-    env.WAITLIST_DB.prepare(`DELETE FROM audit_usage WHERE updated_at < ?`).bind(isoSecondsFromNow(-7 * 24 * 60 * 60)),
-    env.WAITLIST_DB.prepare(`DELETE FROM support_answer_views WHERE created_at < ?`).bind(
-      isoSecondsFromNow(-180 * 24 * 60 * 60)
-    ),
-    env.WAITLIST_DB.prepare(`DELETE FROM crawler_hits WHERE day < ?`).bind(
-      isoSecondsFromNow(-120 * 24 * 60 * 60).slice(0, 10)
-    ),
-    ...["rum_days", "rum_buckets", "rum_pages", "rum_ai_visits", "rum_missing"].map((table) =>
-      env.WAITLIST_DB.prepare(`DELETE FROM ${table} WHERE day < ?`).bind(
-        isoSecondsFromNow(-RUM_KEEP_DAYS * 24 * 60 * 60).slice(0, 10)
-      )
-    ),
-    env.WAITLIST_DB.prepare(`DELETE FROM score_history WHERE created_at < ?`).bind(
-      isoSecondsFromNow(-SCORE_HISTORY_DAYS * 24 * 60 * 60)
-    ),
-    env.WAITLIST_DB.prepare(`DELETE FROM widget_leads WHERE created_at < ?`).bind(
-      isoSecondsFromNow(-SCORE_HISTORY_DAYS * 24 * 60 * 60)
-    ),
-    env.WAITLIST_DB.prepare(`DELETE FROM server_errors WHERE created_at < ?`).bind(
-      isoSecondsFromNow(-7 * 24 * 60 * 60)
-    ),
-    env.WAITLIST_DB.prepare(`DELETE FROM api_latency WHERE hour < ?`).bind(
-      isoSecondsFromNow(-35 * 24 * 60 * 60).slice(0, 13)
-    )
-  ]);
+  const day = 24 * 60 * 60;
+  const deletes = [
+    [
+      "audit_jobs",
+      `expires_at IS NOT NULL AND expires_at < ? AND NOT EXISTS ( SELECT 1 FROM fix_requests WHERE status IN ('paid',
+        'in_progress', 'delivered', 'refunded', 'refund_failed', 'disputed') AND (report_id = audit_jobs.report_id OR
+        final_report_id = audit_jobs.report_id) )`,
+      [now]
+    ],
+    ["access_tokens", "expires_at < ? OR (used_at IS NOT NULL AND used_at < ?)", [now, isoSecondsFromNow(-day)]],
+    ["beta_sessions", "expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)", [now, isoSecondsFromNow(-day)]],
+    ["passkey_challenges", "expires_at < ?", [now]],
+    ["admin_sessions", "expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)", [now, isoSecondsFromNow(-day)]],
+    ["workspace_audit_log", "created_at < ?", [isoSecondsFromNow(-AUDIT_KEEP_DAYS * day)]],
+    ["sso_states", "expires_at < ?", [now]],
+    ["audit_usage", "updated_at < ?", [isoSecondsFromNow(-7 * day)]],
+    ["rank_tasks", "status != 'posted' AND posted_at < ?", [isoSecondsFromNow(-14 * day)]],
+    ["support_answer_views", "created_at < ?", [isoSecondsFromNow(-180 * day)]],
+    ["agent_desk_questions", "created_at < ?", [isoSecondsFromNow(-120 * day)]],
+    ["crawler_hits", "day < ?", [isoSecondsFromNow(-120 * day).slice(0, 10)]],
+    ...["rum_days", "rum_buckets", "rum_pages", "rum_ai_visits", "rum_missing"].map((table) => [
+      table,
+      "day < ?",
+      [isoSecondsFromNow(-RUM_KEEP_DAYS * day).slice(0, 10)]
+    ]),
+    ["score_history", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
+    ["widget_leads", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
+    ["server_errors", "created_at < ?", [isoSecondsFromNow(-7 * day)]],
+    ["api_latency", "hour < ?", [isoSecondsFromNow(-35 * day).slice(0, 13)]]
+  ];
+  const failures = [];
+  for (const [table, where, bindings] of deletes) {
+    try {
+      await deleteInBatches(env, table, where, bindings);
+    } catch (error) {
+      console.error(`Cleanup of ${table} failed`, error);
+      failures.push(table);
+    }
+  }
+  if (failures.length) throw new Error(`Cleanup failed for: ${failures.join(", ")}`);
 }
 
-export { cleanupExpiredRows, countRows, runD1BatchChunks };
+const CLEANUP_BATCH_ROWS = 2000;
+const CLEANUP_BATCHES_PER_TABLE = 5;
+
+async function deleteInBatches(
+  env,
+  table,
+  where,
+  bindings,
+  { batchRows = CLEANUP_BATCH_ROWS, maxBatches = CLEANUP_BATCHES_PER_TABLE } = {}
+) {
+  let deleted = 0;
+  for (let round = 0; round < maxBatches; round += 1) {
+    const result = await env.WAITLIST_DB.prepare(
+      `DELETE FROM ${table} WHERE rowid IN (SELECT rowid FROM ${table} WHERE ${where} LIMIT ${Number(batchRows)})`
+    )
+      .bind(...bindings)
+      .run();
+    const changes = Number(result?.meta?.changes || 0);
+    deleted += changes;
+    if (changes < batchRows) break;
+  }
+  return deleted;
+}
+
+export { cleanupExpiredRows, countRows, deleteInBatches, runD1BatchChunks };

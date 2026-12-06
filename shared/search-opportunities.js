@@ -1,4 +1,5 @@
 // upstream: analyses and thresholds adapted from the google-search-console skill in github.com/Illyism/seo-skills (MIT License, Copyright (c) 2026 Ilias Ism).
+import { goldenPages } from "./golden-pages.js";
 import { hostKey, pageKey } from "./search-data.js";
 
 export const SEARCH_CONSOLE_ROW_LIMIT = 5000;
@@ -420,6 +421,11 @@ export function buildSearchOpportunities(input) {
     truncated: (input.queries || []).length >= SEARCH_CONSOLE_ROW_LIMIT,
     strikingDistance: strikingDistancePages(current, { brand, minImpressions: small ? 30 : 100 }),
     ctrLeaks: ctrLeaks(current, { brand }),
+    goldenPages: goldenPages(current, {
+      brandMatch: (query) => isBrandQuery(query, brand),
+      inspections: inspected,
+      minImpressions: small ? 50 : 100
+    }),
     breakouts,
     fanOut,
     cannibalization: cannibalization(long.length ? long : current),

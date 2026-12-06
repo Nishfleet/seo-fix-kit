@@ -1,10 +1,12 @@
 import { appendReportDeltaBrief, buildReportDelta, reportIssueFingerprints } from "../../shared/report-delta.js";
 import { segmentBaseline } from "../../shared/page-segments.js";
+import { deskIndex } from "../../shared/agent-desk.js";
 import { peerFields } from "../../shared/peer-benchmark.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { canSeeHost } from "../../shared/team-access.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { cleanText, isSafeReportId, isoDaysFromNow, parseJson } from "./text.js";
+import { logServerError } from "./server-errors.js";
 
 const REPORT_RETENTION_DAYS = 30;
 
@@ -33,7 +35,8 @@ async function ownerReportRow(env, reportId, access) {
   }
   if (!canSeeHost(access.allowedHosts, row.target_host || row.url)) return null;
   const hydrated = await hydrateReportRow(env, row);
-  return hydrated?.report_json ? hydrated : null;
+  if (!hydrated?.report_json) throw await reportDataUnavailable(env, row);
+  return hydrated;
 }
 
 const PRESERVED_FIX_REQUEST_STATUSES = ["paid", "in_progress", "delivered", "refunded", "refund_failed", "disputed"];
@@ -210,8 +213,18 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     issueKeys: reportIssueFingerprints(saved),
     ...peerFields(saved)
   });
+  await refreshAgentDesk(env, access.ownerEmail, targetHost, report);
 
   return storageReport;
+}
+
+async function refreshAgentDesk(env, ownerEmail, targetHost, report) {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE agent_desks SET index_json = ?, indexed_at = ?, updated_at = ? WHERE target_host = ? AND owner_email = ?`
+  )
+    .bind(JSON.stringify(deskIndex(report)), new Date().toISOString(), new Date().toISOString(), targetHost, ownerEmail)
+    .run()
+    .catch(() => null);
 }
 
 const SCORE_HISTORY_DAYS = 366;
@@ -247,12 +260,40 @@ const R2_REPORT_MARKER = "r2:";
 
 const reportR2Key = (reportId) => `reports/${reportId}.json`;
 
+const REPORT_DATA_UNAVAILABLE_MESSAGE =
+  "This report is still on file, but its saved data could not be loaded. Run the audit again, or email support@seofixkit.com and we will look into it.";
+const REPORT_DATA_RETRY_MESSAGE = "We couldn't load this report just now. Try again in a minute.";
+const REPORT_READ_RETRY_MS = 150;
+
+function reportDataError(code, httpStatus, message, cause) {
+  return Object.assign(new Error(message, cause ? { cause } : undefined), { code, httpStatus });
+}
+
+async function reportDataUnavailable(env, row) {
+  await logServerError(env, `report-blob-missing:${String(row?.id || "").slice(0, 120)}`, "Report blob missing in R2");
+  return reportDataError("REPORT_DATA_UNAVAILABLE", 409, REPORT_DATA_UNAVAILABLE_MESSAGE);
+}
+
+async function readReportBlob(env, key, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const object = await env.REPORTS.get(key);
+      return object ? await object.text() : "";
+    } catch (error) {
+      if (attempt >= 1) {
+        await logServerError(env, `report-blob-read:${key.slice(0, 120)}`, error);
+        throw reportDataError("REPORT_DATA_RETRY", 503, REPORT_DATA_RETRY_MESSAGE, error);
+      }
+      await sleep(REPORT_READ_RETRY_MS);
+    }
+  }
+}
+
 async function reportJsonForRow(env, row) {
   const raw = String(row?.report_json || "");
   if (!raw.startsWith(R2_REPORT_MARKER)) return raw;
   if (!env.REPORTS) return "";
-  const object = await env.REPORTS.get(raw.slice(R2_REPORT_MARKER.length));
-  return object ? await object.text() : "";
+  return readReportBlob(env, raw.slice(R2_REPORT_MARKER.length));
 }
 
 async function hydrateReportRow(env, row) {
@@ -583,6 +624,7 @@ export {
   preserveFixRequestReports,
   protectedFixRequestForReport,
   protectedRepairExecutionForReport,
+  reportDataUnavailable,
   reportJsonForRow,
   reportR2Key,
   saveAuditReportWithContext

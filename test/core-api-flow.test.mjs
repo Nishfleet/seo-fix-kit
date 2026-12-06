@@ -3,7 +3,12 @@ import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import { sendUrgentOpsAlerts } from "../worker/routes/admin.js";
-import { apiDraftCheck, scoreContent } from "../worker/routes/content-score.js";
+import {
+  apiCreateContentBrief,
+  apiDraftCheck,
+  apiScoreContentDraft,
+  scoreContent
+} from "../worker/routes/content-score.js";
 import { pushToTracker } from "../worker/routes/integrations.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { VERSION } from "../shared/audit-engine.js";
@@ -215,7 +220,10 @@ test("a verified owner queues an audit, it is persisted and enqueued, and the ow
   assert.equal(rows[0].max_pages, 10);
   assert.ok(rows[0].expires_at > new Date().toISOString());
 
-  assert.deepEqual(world.queue.messages, [{ kind: "audit-job", jobId: body.jobId, appOrigin: ORIGIN }]);
+  assert.deepEqual(world.queue.messages, [
+    { kind: "audit-job", jobId: body.jobId, appOrigin: ORIGIN, enqueuedAt: rows[0].enqueued_at }
+  ]);
+  assert.ok(rows[0].enqueued_at, "the job carries the queue marker its message was sent with");
 
   const poll = await call(world, body.statusUrl, { session });
   assert.equal(poll.status, 200);
@@ -797,6 +805,58 @@ test("an owner scores a page against pasted competing pages and the score is kep
   assert.equal(checked.checks.title.fits, true);
   assert.equal(checked.checks.placement.title, true);
   assert.equal(checked.score.terms.find((term) => term.term === "heel drop").status, "missing");
+});
+
+test("an API key builds a content brief once and scores drafts against it live, owner only", async () => {
+  const world = createWorld();
+  const key = seedApiKey(world, OWNER);
+  const words = (seed) => Array.from({ length: 300 }, (_, i) => `w${seed}q${i}`).join(" ");
+  const pages = {
+    "https://a.example.net/": `<main><h2>Heel drop</h2><p>heel drop grip ${words(1)}</p></main>`,
+    "https://b.example.org/": `<main><h2>Heel drop</h2><p>heel drop grip ${words(2)}</p></main>`
+  };
+  let fetched = 0;
+  const fetcher = async (url) => {
+    fetched += 1;
+    return new Response(pages[url] || "", { status: pages[url] ? 200 : 404, headers: { "content-type": "text/html" } });
+  };
+  const post = (handler, path, body, secret = key) =>
+    handler(
+      new Request(`${ORIGIN}${path}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+        body: JSON.stringify(body)
+      }),
+      world.env,
+      { fetcher, privateAddressResolver: async () => false }
+    );
+  const input = {
+    keyword: "trail running shoes",
+    site: "shop.example.com",
+    competitorUrls: ["https://a.example.net/", "https://b.example.org/"],
+    title: "Shoes",
+    html: "# Shoes\nRoad running shoes."
+  };
+  const first = await (await post(apiCreateContentBrief, "/v1/content-briefs", input)).json();
+  assert.equal(first.ok, true);
+  assert.match(first.brief.id, /^[a-f0-9]{20}$/);
+  assert.equal(first.score.terms.find((term) => term.term === "heel drop").status, "missing");
+  assert.equal(fetched, 2);
+  const again = await (await post(apiCreateContentBrief, "/v1/content-briefs", input)).json();
+  assert.equal(again.brief.cached, true);
+  assert.equal(fetched, 2);
+
+  const path = `/v1/content-briefs/${first.brief.id}/score`;
+  const better = await (
+    await post(apiScoreContentDraft, path, {
+      title: "Trail running shoes",
+      html: `# Trail running shoes\n## Heel drop\nTrail running shoes: heel drop and grip. ${words(1)}`
+    })
+  ).json();
+  assert.ok(better.score.score > first.score.score + 20);
+  assert.equal(better.score.terms.find((term) => term.term === "heel drop").status, "covered");
+  const stranger = await post(apiScoreContentDraft, path, { html: "x" }, seedApiKey(world, OTHER));
+  assert.equal(stranger.status, 404);
 });
 
 test("an owner sends problems to GitHub Issues once, and a Sheets feed serves the latest audit", async () => {

@@ -1,4 +1,6 @@
+import { opsFromDrafts } from "../../shared/ai-page-fixes.js";
 import { opsFromRepairItems } from "../../shared/fix-apply/ops.js";
+import { loadAiDrafts } from "../lib/ai-page-fixes.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { MAX_TEMPLATE_BYTES, templatePathsToRead } from "../../shared/fix-apply/repo-templates.js";
 import { fixBranchName, MAX_PLAN_BYTES, planBytes, planFixPullRequest } from "../../shared/github-fix-pr.js";
@@ -158,7 +160,10 @@ export async function disconnectGitHub(request, env) {
 
 async function templateOps(env, access, reportId, report) {
   try {
-    return opsFromRepairItems(await ensureRepairQueueRows(env, access, reportId, report));
+    return opsFromDrafts(
+      await loadAiDrafts(env, access.ownerEmail, reportId),
+      opsFromRepairItems(await ensureRepairQueueRows(env, access, reportId, report))
+    );
   } catch (error) {
     console.warn("fix pull request: page fixes unavailable, sending fix files only", error?.message);
     return [];

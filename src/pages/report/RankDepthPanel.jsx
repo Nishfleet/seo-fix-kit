@@ -1,0 +1,106 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { apiErrorMessage, apiRequest } from "../../api.js";
+import { Metric } from "../../components/Metric.jsx";
+import { formatCount } from "../../lib/format.js";
+import StatusMessage from "../../StatusMessage.jsx";
+import { ChangeBadge, RankSpark } from "./RankTrackingPanel.jsx";
+
+function positionLabel(row) {
+  if (row.position) return `#${row.position}`;
+  return row.checkedAt ? `Not in top ${row.depth}` : "Not checked yet";
+}
+
+export default function RankDepthPanel({ reportId }) {
+  const queryClient = useQueryClient();
+  const path = `/api/reports/${encodeURIComponent(reportId)}/rank-depth`;
+  const key = ["rank-depth", reportId];
+  const loaded = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      const { ok, payload } = await apiRequest(path);
+      if (!ok || !payload.ok) throw new Error(apiErrorMessage(payload, "Positions didn’t load."));
+      return payload.rankDepth;
+    }
+  });
+  const [state, setState] = useState({ status: "idle", error: "" });
+  const saving = useRef(false);
+  const data = loaded.data;
+  if (!data || !data.available || !data.rows.length) return null;
+
+  async function toggle(event) {
+    if (saving.current) return;
+    saving.current = true;
+    const daily = event.target.checked;
+    setState({ status: "saving", error: "" });
+    const { ok, payload } = await apiRequest(path, { method: "PUT", body: { daily } }).finally(() => {
+      saving.current = false;
+    });
+    if (!ok || !payload.ok) {
+      setState({ status: "error", error: apiErrorMessage(payload, "That didn’t save. Try again.") });
+      return;
+    }
+    queryClient.setQueryData(key, payload.rankDepth);
+    setState({ status: "idle", error: "" });
+  }
+
+  const beyond = data.rows.filter((row) => row.position > 10).length;
+  const top10 = data.rows.filter((row) => row.position > 0 && row.position <= 10).length;
+  return (
+    <section className="rank-depth-panel" aria-labelledby="rank-depth-heading">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Google rankings to 100</p>
+        <h2 id="rank-depth-heading">Where every keyword sits, not just the top 10</h2>
+        <p>
+          {`After each audit we check up to ${formatCount(data.plan.deep)} keywords outside the top 10 down to position ${data.plan.deepDepth}.`}
+          {data.plan.daily > 0
+            ? ` Daily checks follow your ${formatCount(data.plan.daily)} busiest keywords to position ${data.plan.dailyDepth} every day.`
+            : " Daily checks come with Pro and Agency Workspace."}
+        </p>
+      </div>
+      <div className="rank-depth-metrics">
+        <Metric label="In the top 10" value={formatCount(top10)} />
+        <Metric label="Positions 11 to 100" value={formatCount(beyond)} />
+        <Metric label="Keywords tracked" value={formatCount(data.rows.length)} />
+      </div>
+      {data.plan.daily > 0 && (
+        <label className="rank-depth-toggle">
+          <input checked={data.daily.enabled} disabled={state.status === "saving"} onChange={toggle} type="checkbox" />
+          {`Check my ${formatCount(Math.min(data.plan.daily, data.rows.length))} busiest keywords every day`}
+        </label>
+      )}
+      {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      <div className="search-performance-scroll">
+        <table className="search-performance-table">
+          <thead>
+            <tr>
+              <th scope="col">Keyword</th>
+              <th scope="col">Position</th>
+              <th scope="col">Change</th>
+              <th scope="col">Last 14 checks</th>
+              <th scope="col">Checked</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.map((row) => (
+              <tr key={row.keyword}>
+                <th scope="row">
+                  {row.keyword}
+                  {row.daily && <small className="rank-depth-daily"> · daily</small>}
+                </th>
+                <td>{positionLabel(row)}</td>
+                <td>
+                  <ChangeBadge change={row.change} />
+                </td>
+                <td>
+                  <RankSpark history={row.history} keyword={row.keyword} />
+                </td>
+                <td>{row.checkedAt ? new Date(row.checkedAt).toLocaleDateString() : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

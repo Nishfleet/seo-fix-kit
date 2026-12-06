@@ -8,7 +8,7 @@ import { TableExport } from "../../components/TableExport.jsx";
 import RankImport from "./RankImport.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 
-function RankSpark({ history, keyword }) {
+export function RankSpark({ history, keyword }) {
   if (!history || history.length < 2) return null;
   const width = 96;
   const height = 28;
@@ -38,7 +38,7 @@ function RankSpark({ history, keyword }) {
   );
 }
 
-function ChangeBadge({ change }) {
+export function ChangeBadge({ change }) {
   if (change === null || change === 0) return null;
   if (change === "new") return <span className="progress-change good">New</span>;
   if (change === "lost") return <span className="progress-change bad">Dropped out</span>;

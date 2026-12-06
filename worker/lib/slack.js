@@ -256,7 +256,7 @@ function repairAction(eventType, data, origin) {
  */
 function rankDropped(data, origin) {
   const site = host(data.url);
-  /** @type {Array<{ keyword: string, from: number, to: number }>} */
+  /** @type {Array<{ keyword: string, from: number, to: number, depth?: number }>} */
   const drops = Array.isArray(data.drops) ? data.drops : [];
   const header = `${plural(drops.length, "keyword")} dropped on Google for ${site}`;
   return {
@@ -265,7 +265,10 @@ function rankDropped(data, origin) {
     body: [
       ...drops
         .slice(0, 5)
-        .map((row) => `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : "out of the top 10"}`),
+        .map(
+          (row) =>
+            `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : `out of the top ${row.depth || 10}`}`
+        ),
       ...(data.google_update?.name
         ? [
             "",

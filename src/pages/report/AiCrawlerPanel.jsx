@@ -109,6 +109,64 @@ function CrawlToVisit({ data }) {
   );
 }
 
+function AccessPolicy({ policy }) {
+  if (!policy?.seen) return null;
+  const rows = policy.rows.filter((row) => row.crawls > 0 || row.blockedNow);
+  return (
+    <details open>
+      <summary>
+        {policy.changes.length
+          ? `Access policy: ${policy.changes.length} AI bot${policy.changes.length === 1 ? "" : "s"} to change`
+          : "Access policy: your robots.txt already matches what each AI bot is worth"}
+      </summary>
+      <p className="quiet-note">
+        Each AI bot’s crawls weighed against the visits its engine sends back. Assistants fetching a page for a person
+        and AI search bots stay allowed; training bots that take far more than they send back are worth charging or
+        blocking.
+      </p>
+      <TableExport
+        filename="ai-access-policy"
+        label="AI access policy"
+        rows={[
+          ["Bot", "Used for", "Crawls", "Visits back", "Crawls per visit", "Now", "Recommended", "Why"],
+          ...rows.map((row) => [
+            row.agent,
+            row.product,
+            row.crawls,
+            row.visits,
+            row.ratio ?? "",
+            row.blockedNow ? "Blocked" : "Allowed",
+            row.label,
+            row.reason
+          ])
+        ]}
+      />
+      <ul>
+        {rows.map((row) => (
+          <li key={row.agent}>
+            <strong>{row.agent}</strong> <small>{`${row.blockedNow ? "Blocked" : "Allowed"} now · ${row.label}`}</small>
+            <br />
+            <small>{row.reason}</small>
+          </li>
+        ))}
+      </ul>
+      {policy.robotsTxt && (
+        <>
+          <h4>robots.txt lines</h4>
+          <CodeBlock code={policy.robotsTxt} />
+        </>
+      )}
+      <h4>Content signal for robots.txt</h4>
+      <CodeBlock code={policy.contentSignal} />
+      {policy.payPerCrawl.length > 0 && (
+        <p className="quiet-note">
+          {`You’re on Cloudflare: in AI Crawl Control, set Charge for ${policy.payPerCrawl.join(", ")} instead of blocking them, so they pay per crawl or stay out.`}
+        </p>
+      )}
+    </details>
+  );
+}
+
 function BingAiUpload({ reportId }) {
   const [state, setState] = useState({ status: "idle", analysis: null, error: "" });
   async function onFile(event) {
@@ -263,6 +321,7 @@ export default function AiCrawlerPanel({ reportId }) {
             </table>
           </div>
           <CrawlToVisit data={summary.crawlToVisit} />
+          <AccessPolicy policy={summary.policy} />
           <BotPurposeFunnel purposes={summary.purposes} />
           {summary.aiErrors.length > 0 && (
             <details open>
