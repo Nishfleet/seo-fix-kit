@@ -707,6 +707,13 @@
     "issue": "unsafe-site"
   },
   {
+    "title": "AI agents get 402 Payment Required on product pages",
+    "severity": "warning",
+    "area": "ai",
+    "source": "agent-readiness.js",
+    "issue": ""
+  },
+  {
     "title": "AI Answer Readiness: AI search crawlers blocked in robots.txt",
     "severity": "warning",
     "area": "ai",

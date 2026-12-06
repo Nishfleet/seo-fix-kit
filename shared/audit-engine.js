@@ -1462,17 +1462,26 @@ export function createAuditEngine({
       if (result.status === 200 || !file.alt) return [file.key, result];
       return [file.key, await fetchText(`${origin}${file.alt}`, { headers: { accept: "application/json" } })];
     };
-    const [subdomainRobots, probes, markdown, agentFiles] = await Promise.all([
+    const productPage = pages.find((page) => page.storeFacts?.products?.some((product) => product.hasOffer));
+    const [subdomainRobots, probes, markdown, agentFiles, productProbe] = await Promise.all([
       Promise.all(contentSubdomains(startUrl, hrefs).map((origin) => fetchText(`${origin}/robots.txt`))),
       Promise.all(AI_PROBE_AGENTS.map(({ userAgent }) => fetchText(homeUrl, { userAgent }))),
       fetchText(homeUrl, { headers: { accept: MARKDOWN_ACCEPT } }),
-      Promise.all(AGENT_DISCOVERY_FILES.map(discoveryFile))
+      Promise.all(AGENT_DISCOVERY_FILES.map(discoveryFile)),
+      productPage
+        ? fetchText(productPage.finalUrl || productPage.url, {
+            userAgent: AI_PROBE_AGENTS[0].userAgent,
+            headers: { accept: "text/html, application/json;q=0.9" },
+            anyType: true
+          })
+        : null
     ]);
     const agents = summariseAgentProbes({
       homeUrl,
       homeHeaders: home?.headers || {},
       markdown,
-      files: Object.fromEntries(agentFiles)
+      files: Object.fromEntries(agentFiles),
+      productProbe
     });
     agents.markdown.url = homeUrl;
     const subdomains = subdomainRobots

@@ -23,8 +23,10 @@ export const AGENT_DISCOVERY_FILES = [
     label: "OAuth discovery",
     tier: "saas"
   },
-  { key: "ucp", path: "/.well-known/ucp", label: "Universal Commerce Protocol profile", tier: "store" }
+  { key: "ucp", path: "/.well-known/ucp", label: "Universal Commerce Protocol profile", tier: "store" },
+  { key: "acp", path: "/.well-known/acp.json", label: "Agentic Commerce Protocol discovery", tier: "store" }
 ];
+const CHECKOUT_FILES = new Set(["ucp", "acp"]);
 
 export const MARKDOWN_ACCEPT = "text/markdown, text/html;q=0.5";
 
@@ -40,6 +42,8 @@ const DOCS = {
   readiness: "https://blog.cloudflare.com/agent-readiness/",
   webmcp: "https://developer.chrome.com/docs/ai/webmcp/declarative-api",
   ucp: "https://developers.google.com/merchant/ucp/guides/ucp-profile",
+  acp: "https://www.agenticcommerce.dev/",
+  x402: "https://docs.x402.org/",
   apiCatalog: "https://www.rfc-editor.org/rfc/rfc9727"
 };
 
@@ -186,11 +190,31 @@ const looksLikeJson = (result) => {
   }
 };
 
+// upstream: https://docs.x402.org/ — a 402 with a PAYMENT-REQUIRED header (v2) or an x402Version body (v1) asks the agent to pay over x402; Cloudflare pay per crawl answers 402 with crawler-price instead.
+export function paymentProbeFacts(result = null) {
+  if (!result || result.status == null) return null;
+  const headers = Object.fromEntries(
+    Object.entries(result.headers || {}).map(([key, value]) => [key.toLowerCase(), String(value)])
+  );
+  const body = String(result.body || "").slice(0, 20_000);
+  const x402 =
+    result.status === 402 &&
+    Boolean(headers["payment-required"] || headers["x-payment-required"] || /"x402Version"\s*:/.test(body));
+  return {
+    url: result.url || "",
+    status: result.status,
+    x402,
+    payPerCrawl: result.status === 402 && Boolean(headers["crawler-price"]),
+    ...(headers["crawler-price"] ? { crawlerPrice: headers["crawler-price"].slice(0, 40) } : {})
+  };
+}
+
 export function summariseAgentProbes({
   homeUrl = "",
   homeHeaders = { vary: "", link: "" },
   markdown = null,
-  files = {}
+  files = {},
+  productProbe = null
 } = {}) {
   const found = AGENT_DISCOVERY_FILES.map((file) => {
     const result = files[file.key];
@@ -216,7 +240,8 @@ export function summariseAgentProbes({
     },
     linkHeader: agentLinkHeader(homeHeaders.link),
     files: found,
-    paymentRequired: Object.values(files).some((result) => result?.status === 402)
+    paymentRequired: Object.values(files).some((result) => result?.status === 402),
+    payment: paymentProbeFacts(productProbe)
   };
 }
 
@@ -269,9 +294,10 @@ export function agentReadinessCheck(report = {}, checks = {}) {
   const readable = !(checks.jsDependence?.count > 0) && !heavy.length;
   const discoverable = Boolean(checks.discoveryFiles?.sitemapReady) || probes.linkHeader?.length > 0;
   const markdown = Boolean(probes.markdown?.served);
+  const x402 = Boolean(probes.payment?.x402);
   const actionable =
     kind === "store"
-      ? present.some((file) => file.key === "ucp") || webmcp
+      ? present.some((file) => CHECKOUT_FILES.has(file.key)) || x402 || webmcp
       : kind === "saas"
         ? present.some((file) => file.tier === "saas") || webmcp
         : true;
@@ -284,7 +310,7 @@ export function agentReadinessCheck(report = {}, checks = {}) {
       level: 5,
       label:
         kind === "store"
-          ? "Agents can search and check out (UCP or WebMCP)"
+          ? "Agents can search and check out (UCP, ACP, x402 or WebMCP)"
           : kind === "saas"
             ? "Agents can find your API or tools (API catalog, MCP card, OAuth, WebMCP)"
             : "Content site: no action layer needed",
@@ -318,7 +344,8 @@ export function agentReadinessCheck(report = {}, checks = {}) {
     sampleTokens: tokens[0] || null,
     webmcp,
     callableForms: callable.slice(0, 10),
-    paymentRequired: Boolean(probes.paymentRequired)
+    paymentRequired: Boolean(probes.paymentRequired),
+    payment: probes.payment || null
   };
 }
 
@@ -410,19 +437,38 @@ export function addAgentReadinessRepairs(check = {}, add) {
       docsUrl: DOCS.webmcp
     });
   }
-  if (check.kind === "store" && !check.present?.includes("Universal Commerce Protocol profile")) {
+  const checkout = (check.files || []).filter((file) => CHECKOUT_FILES.has(file.key) && file.present);
+  if (check.kind === "store" && !checkout.length && !check.payment?.x402) {
     add({
       issueId: "agent-readiness-ucp",
       severity: "notice",
       title: "AI Answer Readiness: no checkout profile for AI shopping agents",
       affectedPages: [],
-      proof: "GET /.well-known/ucp returned no Universal Commerce Protocol profile.",
-      why: "Google AI Mode, Gemini and other shopping agents read a store's UCP profile before they can check out for a buyer. Shopify, Salesforce and others publish it for you once it is switched on.",
-      fix: "Turn on agentic checkout in your store platform (Shopify Agentic Storefronts, Salesforce Commerce UCP), or publish a UCP profile at /.well-known/ucp.",
-      acceptance: "GET /.well-known/ucp returns a JSON profile listing your checkout capabilities.",
+      proof: `GET /.well-known/ucp and /.well-known/acp.json returned no profile${check.payment ? `, and ${pathLabel(check.payment.url)} answered ${check.payment.status} with no x402 payment offer` : ""}.`,
+      why: "Shopping agents look for a checkout protocol before they can buy for someone: Google AI Mode and Gemini read a Universal Commerce Protocol (UCP) profile, ChatGPT uses the Agentic Commerce Protocol (ACP), and pay-per-request agents use x402. Store platforms publish these for you once agentic checkout is on.",
+      fix: "Turn on agentic checkout in your store platform (Shopify Agentic Storefronts, Salesforce Commerce UCP, Stripe or Adyen for ACP), or publish a UCP profile at /.well-known/ucp and an ACP discovery file at /.well-known/acp.json.",
+      acceptance:
+        "GET /.well-known/ucp or /.well-known/acp.json returns a JSON profile listing your checkout capabilities.",
       estimatedEffort: "30-90 min",
       workType: "config",
       docsUrl: DOCS.ucp
+    });
+  }
+  if (check.payment?.status === 402 && !check.payment.x402) {
+    add({
+      issueId: "agent-readiness-402",
+      severity: "warning",
+      title: "AI agents get 402 Payment Required on product pages",
+      affectedPages: [{ url: check.payment.url, label: pathLabel(check.payment.url) }],
+      proof: `${pathLabel(check.payment.url)} answered 402 to an AI search agent${check.payment.payPerCrawl ? ` with a pay-per-crawl price of ${check.payment.crawlerPrice}` : ", with no x402 payment details"}.`,
+      why: "Shopping and answer agents that won't pay skip a page that answers 402, so these products can't be cited or bought through AI assistants. A 402 without x402 details can't be paid by an agent at all.",
+      fix: check.payment.payPerCrawl
+        ? "If you want AI shopping traffic, exempt product pages from pay per crawl (or allow OAI-SearchBot, PerplexityBot and Googlebot) in your Cloudflare AI Crawl Control settings."
+        : "Stop answering 402 on product pages to AI agents, or add a proper x402 offer (a PAYMENT-REQUIRED header) so agents can pay.",
+      acceptance: "The product page answers 200 to AI search agents, or 402 with an x402 PAYMENT-REQUIRED header.",
+      estimatedEffort: "15-30 min",
+      workType: "config",
+      docsUrl: DOCS.x402
     });
   }
 }
