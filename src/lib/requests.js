@@ -732,6 +732,21 @@ export const saveSmsSender = async (body) =>
   send("PUT", "/api/review-requests/sms", body, "Twilio wasn’t connected. Try again.");
 export const removeSmsSender = async () =>
   send("DELETE", "/api/review-requests/sms", undefined, "Twilio wasn’t disconnected. Try again.");
+export const fetchReviewSources = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/review-sources`, { fallbackError: "Review sites didn’t load." });
+export const linkReviewSource = async (reportId, body) =>
+  send("PUT", `/api/reports/${enc(reportId)}/review-sources`, body, "That page wasn’t added. Try again.");
+export const unlinkReviewSource = async (reportId, source) =>
+  send(
+    "DELETE",
+    `/api/reports/${enc(reportId)}/review-sources/${enc(source)}`,
+    undefined,
+    "It wasn’t removed. Try again."
+  );
+export const connectFacebookReviews = async (back) =>
+  send("POST", "/api/review-sources/facebook/connect", { back }, "The Facebook sign-in didn’t start. Try again.");
+export const disconnectFacebookReviews = async () =>
+  send("DELETE", "/api/review-sources/facebook", undefined, "Facebook wasn’t disconnected. Try again.");
 export const fetchMailbox = async () =>
   apiFetch("/api/outreach/mailbox", { fallbackError: "Your mailbox didn’t load." });
 export const connectMailbox = async (provider, back) =>

@@ -86,3 +86,14 @@ The MCP tools are `get_local_grid`, `get_reviews`, `draft_review_replies`, `post
 Pro and Agency Workspace owners can send the review request for them from the report's review panel. Paste a customer list (name plus email or mobile, or a CSV export) and pick email or text message. Emails go from the owner's connected Gmail or Outlook (the same mailbox as link outreach); texts go through the owner's own Twilio account (Account SID, Auth Token and a sending number, checked against Twilio and stored sealed), so Twilio bills them per message and we pay nothing.
 
 The messaging cron lane (`runReviewRequests`) sends up to 100 emails and 200 texts per owner a day, and one optional reminder 3, 5, 7 or 10 days later if the link wasn't opened. Every message carries a tracked link (`/rv/{token}`, which logs the click and redirects only to the Google review form) and, for email, an opt-out page (`/email/review-unsubscribe/{token}`). Texts end with "Reply STOP to opt out", which Twilio enforces. Anyone who opted out is skipped, and nobody is asked again for the same site within 90 days. Templates go through the same review policy check as the copy-paste templates (no gating, rewards or 5-star asks). Tables: `review_requests`, `review_request_settings`, `review_request_optouts`, `sms_connections`.
+
+## Reviews on other sites
+
+Pro and Agency Workspace owners can add their Facebook Page, Tripadvisor listing and Trustpilot page under "Reply to reviews". Each is read once a day by the review watch cron (`checkOtherSources` in `worker/lib/review-watch.js`, reading through `worker/lib/review-sources.js`): rating, review count (kept as history for a reviews-a-month pace) and the latest reviews. A new 1 or 2 star review sends the same `review.low_star` alert as Google, with `source` set to `facebook`, `tripadvisor` or `trustpilot`. The first read of a source never alerts.
+
+- **Facebook:** the owner signs in with Facebook (`pages_show_list`, `pages_read_engagement`, `pages_read_user_content`) and picks a Page they manage. Page tokens are sealed. Negative recommendations count as 1 star, positive as 5. Needs `META_APP_ID` and `META_APP_SECRET`, and Meta app review for `pages_read_user_content` (an owner step).
+- **Tripadvisor:** the owner pastes the listing address; we read the location id from `-d12345-`. Uses the Content API with `TRIPADVISOR_API_KEY` (5,000 free calls a month), two calls per site a day, capped by `TRIPADVISOR_DAILY_CALLS` (default 150).
+- **Trustpilot:** found from the site's domain with the public Business Units API and `TRUSTPILOT_API_KEY`, capped by `TRUSTPILOT_DAILY_CALLS` (default 500).
+- **Yelp** is not built: its API is a paid plan, which is the owner's call.
+
+Each source stays hidden until its keys are set. Tables: `review_sources`, `review_source_calls`, `meta_connections`.
