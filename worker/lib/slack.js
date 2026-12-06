@@ -16,7 +16,8 @@
  *   days_left?: number,
  *   crawlers?: Array<{ crawler?: string, daily_before?: number, last_day?: string, snippet_still_sending?: boolean }>,
  *   lost?: { prompt?: string }[],
- *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string }
+ *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string },
+ *   deploy?: SlackDeploy
  * }} SlackEventData
  */
 
@@ -30,6 +31,13 @@
  */
 
 /** @typedef {{ site?: string, start_day?: string, day?: string, clicks?: number, baseline_clicks?: number, click_drop_percent?: number, likely_causes?: string[], top_pages?: { page?: string, clicks_before?: number, clicks_after?: number }[], top_queries?: { query?: string, clicks_before?: number, clicks_after?: number }[], dashboard_url?: string }} SlackTrafficDrop
+ */
+
+/** @typedef {{
+ *   label?: string,
+ *   url?: string,
+ *   delta?: { firstRun?: boolean, scoreBefore?: number | null, scoreNow?: number | null, scoreDelta?: number, newCritical?: string[], newCount?: number, fixed?: string[], fixedCount?: number }
+ * }} SlackDeploy
  */
 
 /** @typedef {{ page_url?: string, issue_title?: string, page_label?: string, report_path?: string, report_id?: string }} SlackRepairAction
@@ -105,7 +113,47 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
  * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
  */
+function deployAudited(data, origin) {
+  /** @type {SlackReport} */
+  const report = data.report || {};
+  const deploy = data.deploy || {};
+  const delta = deploy.delta || {};
+  const site = host(report.url || data.audit?.url);
+  const reportUrl = report.id ? `${origin}/beta/reports/${report.id}` : `${origin}/beta`;
+  const score = delta.scoreNow ?? report.score ?? "–";
+  const change =
+    !delta.firstRun && delta.scoreBefore !== null && delta.scoreBefore !== undefined
+      ? `*Score ${delta.scoreBefore} → ${score}* (${(delta.scoreDelta || 0) > 0 ? "+" : ""}${delta.scoreDelta || 0})`
+      : `*Score ${score}*`;
+  const lines = [change];
+  const critical = delta.newCritical || [];
+  if (critical.length)
+    lines.push(
+      `*${plural(critical.length, "new critical problem")}:*`,
+      ...critical.slice(0, 5).map((title) => `• ${esc(title)}`)
+    );
+  else if (!delta.firstRun) lines.push("No new critical problems.");
+  const fixed = delta.fixed || [];
+  if (fixed.length)
+    lines.push(
+      `*${plural(delta.fixedCount || fixed.length, "problem")} fixed:*`,
+      ...fixed.slice(0, 3).map((title) => `• ${esc(title)}`)
+    );
+  const label = deploy.label || "your";
+  return {
+    text: `After your ${label} deploy, ${site} scores ${score}${critical.length ? `, ${plural(critical.length, "new critical problem")}` : ""}`,
+    header: `${critical.length ? "New critical problems after" : "Checked after"} your ${label} deploy: ${site}`,
+    body: lines.join("\n"),
+    action: { url: reportUrl, label: "Open the report" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
 function auditCompleted(data, origin) {
+  if (data.deploy) return deployAudited(data, origin);
   /** @type {SlackReport} */
   const report = data.report || {};
   const audit = data.audit || {};

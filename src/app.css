@@ -6245,6 +6245,67 @@
   margin-top: 4px;
 }
 
+/* Saved views */
+.issue-toolbar .saved-views {
+  display: contents;
+}
+
+.saved-views {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.repair-filters {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.repair-filters .repair-filter {
+  min-width: 150px;
+}
+
+.saved-views-form {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.saved-views-form input:not([type="checkbox"]) {
+  flex: 1 1 200px;
+  width: auto;
+}
+
+.issue-toolbar .saved-views-form input[type="checkbox"],
+.saved-views-share input {
+  min-height: 0;
+  width: auto;
+}
+
+.saved-views-share {
+  align-items: center;
+  color: var(--ink-soft);
+  display: inline-flex;
+  font-size: 14px;
+  gap: 8px;
+}
+
+.saved-views-error {
+  color: var(--error);
+  flex: 1 1 100%;
+  font-size: 13px;
+  margin: 0;
+}
 /* Keyboard shortcuts: jump button, Cmd+K menu and shortcut sheet */
 .app-jump {
   align-items: center;

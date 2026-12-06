@@ -381,6 +381,12 @@ export const deletePushSubscription = async (endpoint) =>
   send("POST", "/api/push/subscriptions/delete", { endpoint }, "Push didn’t turn off. Try again.");
 export const sendTestPush = async (endpoint) =>
   send("POST", "/api/push/test", { endpoint }, "The test didn’t send. Try again.");
+export const fetchSavedViews = async () =>
+  apiFetch("/api/saved-views", { fallbackError: "Saved views didn’t load. Try again." });
+export const createSavedView = async (view) =>
+  send("POST", "/api/saved-views", view, "That view didn’t save. Try again.");
+export const deleteSavedView = async (id) =>
+  send("DELETE", `/api/saved-views/${enc(id)}`, undefined, "That view wasn’t deleted. Try again.");
 export const saveEmailPreferences = async (auditEmails) =>
   send("POST", "/api/account/email-preferences", { auditEmails }, "That setting didn’t save. Try again.");
 export const saveScheduleClients = async (scheduleId, clientEmails, clientName) =>

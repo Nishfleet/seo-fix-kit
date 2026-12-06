@@ -9,6 +9,7 @@ import {
   dodoMonitoringProductId
 } from "../../shared/dodo.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
+import { configuredAddons, pricingPackaging } from "../../shared/pricing-flags.js";
 import { countryName, PRICE_TIERS, regionalProduct } from "../../shared/regional-pricing.js";
 import { KEYWORD_VOLUME_CAPS } from "../../shared/keyword-volume.js";
 import { GRID_KEYWORD_CAPS } from "../../shared/local-rank-grid.js";
@@ -217,6 +218,10 @@ export function publicPlans(env = {}, { now = new Date(), products = {}, tiers =
     teaser,
     plans: [free, ...paid],
     extras: keyedPlanFeatures(env),
+    packaging: {
+      ...pricingPackaging(env),
+      dataCredits: configuredAddons(env).some((addon) => addon.kind === "data_credits")
+    },
     region: adjusted ? { country, name: countryName(country) } : null
   };
 }

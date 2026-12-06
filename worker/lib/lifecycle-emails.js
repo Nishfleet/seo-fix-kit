@@ -34,6 +34,8 @@ import {
   renewalNoticeKey,
   winBackDiscountPercent
 } from "./retention.js";
+import { dataAllowanceForOwner } from "./spend-budget.js";
+import { spendMonth } from "../../shared/spend-budget.js";
 
 const HOUR = 3_600_000;
 const REMIND_AFTER_HOURS = 2;
@@ -546,6 +548,50 @@ async function dueWeeklyTasks(env, now, kind) {
   return due;
 }
 
+const usd = (value) => `$${Number(value || 0).toFixed(2)}`;
+
+function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd }) {
+  const full = threshold >= 100;
+  const subject = full
+    ? "You've used all of this month's paid data"
+    : `You've used ${threshold}% of this month's paid data`;
+  const body = render({
+    eyebrow: full ? "Paid data used up" : "Heads up",
+    headline: subject,
+    paragraphs: [
+      `Paid data this month: ${usd(spentUsd)} of ${usd(totalUsd)}. It covers rank checks, AI Overviews and the Maps grid.`,
+      full
+        ? "Those checks pause until the 1st of next month. Everything else in your reports keeps working."
+        : "When it runs out, those checks pause until the 1st of next month. Everything else keeps working."
+    ],
+    cta: { href: `${appOrigin}/beta/billing`, label: "See usage" },
+    why: "You get this at most twice a month, at 80% and at 100%."
+  });
+  return {
+    subject,
+    ...body,
+    preheader: `${usd(spentUsd)} of ${usd(totalUsd)} used this month.`,
+    tag: "data-allowance"
+  };
+}
+
+async function dueDataAllowanceAlerts(env, now) {
+  const month = spendMonth(now.getTime());
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT owner_email FROM vendor_spend WHERE month = ? AND owner_email != '*' GROUP BY owner_email
+      HAVING SUM(usd) > 0 LIMIT 200`
+  )
+    .bind(month)
+    .all();
+  const due = [];
+  for (const row of results) {
+    const allowance = await dataAllowanceForOwner(env, row.owner_email, "", now.getTime());
+    const threshold = allowance.level === "full" ? 100 : allowance.level === "warn" ? 80 : 0;
+    if (threshold) due.push({ owner_email: row.owner_email, threshold, month, allowance });
+  }
+  return due;
+}
+
 async function claimAndSend(env, { ownerEmail, kind, now, build, appOrigin, marketing = true }) {
   if (!isNudgeableEmail(ownerEmail)) return false;
   const claim = await env.WAITLIST_DB.prepare(
@@ -1015,6 +1061,19 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
           buildRoadmapShipped({ appOrigin, title: row.title, changelogDate: row.changelog_date, unsubscribeUrl })
       })),
     async () =>
+      (await dueDataAllowanceAlerts(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `data-allowance-${row.threshold}:${row.month}`,
+        marketing: false,
+        build: () =>
+          buildDataAllowanceAlert({
+            appOrigin,
+            threshold: row.threshold,
+            spentUsd: row.allowance.spentUsd,
+            totalUsd: row.allowance.totalUsd
+          })
+      })),
+    async () =>
       (await dueLaunchAnnouncements(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: "launch-announcement",
@@ -1042,6 +1101,7 @@ export {
   buildRecovered,
   buildRenewalNotice,
   claimAndSend,
+  buildDataAllowanceAlert,
   buildInactiveNudge,
   buildReferralReward,
   buildProUpsell,

@@ -161,6 +161,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM callrail_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM callrail_daily_calls WHERE owner_email = ?`, e),
     run(`DELETE FROM bigquery_exports WHERE owner_email = ?`, e),
+    run(`DELETE FROM deploy_hooks WHERE owner_email = ?`, e),
     shareLinks,
     run(`DELETE FROM crawler_hits WHERE owner_email = ?`, e),
     run(`DELETE FROM crawler_beacons WHERE owner_email = ?`, e),
@@ -276,6 +277,8 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`UPDATE offer_entitlements SET owner_email = ?, updated_at = ? WHERE owner_email = ?`, pseudonym, now, e),
     run(`DELETE FROM monitoring_checkout_sessions WHERE owner_email = ?`, e),
     run(`DELETE FROM plan_checkout_sessions WHERE owner_email = ?`, e),
+    run(`UPDATE addon_purchases SET owner_email = ? WHERE owner_email = ?`, pseudonym, e),
+    run(`DELETE FROM discount_requests WHERE owner_email = ?`, e),
 
     run(`DELETE FROM site_claims WHERE owner_email = ?`, e),
     run(`DELETE FROM google_site_links WHERE owner_email = ?`, e),

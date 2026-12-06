@@ -1,5 +1,6 @@
 import DataAge from "../../components/DataAge.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 
 export default function AiOverviewsPanel({ tracking }) {
   const summary = tracking.aiOverviews || { shown: 0, checked: 0, cited: 0, rivals: [], topSources: [] };
@@ -27,6 +28,7 @@ export default function AiOverviewsPanel({ tracking }) {
           </p>
         )}
       </div>
+      <DataAllowanceMeter />
       {aiMode?.checked > 0 && (
         <p>
           In Google's AI Mode, {tracking.domain} is cited for {aiMode.cited} of {aiMode.shown} keywords checked
