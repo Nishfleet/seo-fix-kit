@@ -11,7 +11,7 @@ import { nonprofitCheckoutCodes } from "../lib/discount-requests.js";
 import { addonForProductIds, configuredAddons, discountCodesOn } from "../../shared/pricing-flags.js";
 import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
 import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
-import { cancelDodoNow, fetchDodoSubscription } from "../lib/retention.js";
+import { cancelDodoNow, changeDodoPlan, fetchDodoSubscription, matchingProductId } from "../lib/retention.js";
 import { currentAccountEmail } from "../lib/email-change.js";
 import { proTrialDays, proTrialEligible, proTrialEndsAt, startProTrial } from "../lib/pro-trial.js";
 import {
@@ -1007,6 +1007,10 @@ async function requestAgencyCheckout(request, env) {
       offer: AGENCY_OFFER
     });
   }
+  if (!shopifyConnection) {
+    const upgraded = await upgradeProToAgency(env, access.ownerEmail, interval);
+    if (upgraded) return upgraded;
+  }
   const checkoutResponse = (checkoutUrl) =>
     jsonNoStore({
       ok: true,
@@ -1064,6 +1068,50 @@ async function requestAgencyCheckout(request, env) {
     )
     .run();
   return checkoutResponse(checkout.checkoutUrl);
+}
+
+async function upgradeProToAgency(env, ownerEmail, interval) {
+  const pro = await env.WAITLIST_DB.prepare(
+    `SELECT id, subscription_id, product_id FROM offer_entitlements
+      WHERE owner_email = ? AND offer_key = ? AND provider = 'dodo' AND status = 'active' AND revoked_at IS NULL
+        AND COALESCE(subscription_id, '') != '' LIMIT 1`
+  )
+    .bind(ownerEmail, OFFER_KEYS.MONITORING)
+    .first();
+  if (!pro) return null;
+  const productId = matchingProductId(env, OFFER_KEYS.AGENCY_WORKSPACE, interval, pro.product_id || "");
+  if (!productId) return null;
+  try {
+    await changeDodoPlan(env, pro.subscription_id, { productId, effectiveAt: "immediately" });
+  } catch (error) {
+    console.error("Dodo Pro to Agency plan change failed", error?.message);
+    return jsonNoStore(
+      {
+        error:
+          "Dodo Payments didn't make the upgrade. You haven't been charged. Try again, or email support@seofixkit.com.",
+        code: "AGENCY_UPGRADE_FAILED",
+        offer: AGENCY_OFFER
+      },
+      502
+    );
+  }
+  await logOfferEntitlementEvent(env, {
+    offerKey: OFFER_KEYS.MONITORING,
+    ownerEmail,
+    entitlementId: pro.id,
+    event: "upgrade_requested",
+    fromStatus: "active",
+    toStatus: "active",
+    detail: { subscriptionId: pro.subscription_id, toOfferKey: OFFER_KEYS.AGENCY_WORKSPACE, productId }
+  });
+  return jsonNoStore({
+    ok: true,
+    mode: "upgraded",
+    checkoutAvailable: false,
+    message:
+      "Upgraded. Agency Workspace starts as soon as Dodo confirms, usually within a minute. You pay only the difference for the rest of this billing period.",
+    offer: AGENCY_OFFER
+  });
 }
 
 async function claimPlanCheckout(env, ownerEmail, offerKey, interval = "month") {
