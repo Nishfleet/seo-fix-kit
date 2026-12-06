@@ -1,5 +1,6 @@
 import { languageDirection } from "./report-language.js";
 import { UI_LANGUAGES, isUiLanguage } from "./ui-language.js";
+import { PAGE_EN, PAGE_STRINGS } from "./client-page-strings.js";
 
 export const CLIENT_LANGUAGES = UI_LANGUAGES;
 export const SEND_HOUR = 8;
@@ -1578,6 +1579,9 @@ const STRINGS = {
     stopReports: "إيقاف هذه التقارير"
   }
 };
+
+Object.assign(EN, PAGE_EN);
+for (const [code, table] of Object.entries(PAGE_STRINGS)) Object.assign(STRINGS[code], table);
 
 export function clientLanguage(...codes) {
   for (const code of codes) {
