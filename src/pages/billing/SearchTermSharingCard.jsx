@@ -1,0 +1,53 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "../../api.js";
+import StatusMessage from "../../StatusMessage.jsx";
+import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+
+const KEY = ["search-term-sharing"];
+const PATH = "/api/account/search-term-sharing";
+
+export default function SearchTermSharingCard() {
+  const queryClient = useQueryClient();
+  const setting = useQuery({
+    queryKey: KEY,
+    queryFn: () => apiFetch(PATH, { fallbackError: "This setting didn’t load. Try again." })
+  });
+  const save = useMutation({
+    mutationFn: (/** @type {boolean} */ on) =>
+      apiFetch(PATH, { method: "POST", body: { on }, fallbackError: "That didn’t save. Try again." }),
+    onSuccess: (payload) => queryClient.setQueryData(KEY, payload)
+  });
+  return (
+    <section className="app-card" aria-labelledby="term-sharing-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="term-sharing-title">Share search terms anonymously</h2>
+          <p className="app-card-subtle">
+            Adds the Search Console queries your sites get to the shared keyword library, so every customer finds more
+            keywords for free. We store only the query and its impressions and clicks, never your site or email. A query
+            shows up only once 3 different sites report it, and branded queries, numbers, emails and links are left out.
+            Turning this off removes everything you shared.
+          </p>
+        </div>
+      </div>
+      {setting.isPending ? (
+        <SkeletonRows rows={1} label="Loading search term sharing" />
+      ) : setting.isError ? (
+        <LoadError message={setting.error?.message} onRetry={() => setting.refetch()} />
+      ) : (
+        <>
+          <label className="app-checkbox">
+            <input
+              checked={Boolean(setting.data.on)}
+              disabled={save.isPending}
+              onChange={(event) => save.mutate(event.target.checked)}
+              type="checkbox"
+            />{" "}
+            Share my sites’ search terms anonymously
+          </label>
+          {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
+        </>
+      )}
+    </section>
+  );
+}

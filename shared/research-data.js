@@ -35,7 +35,7 @@ const byVolume = (a, b) => (b.monthly ?? -1) - (a.monthly ?? -1) || a.keyword.lo
 
 export const SEED_MODES = ["related", "suggestions", "questions", "ideas"];
 export const DOMAIN_MODES = ["ranked", "top_pages", "overview"];
-export const KEYWORD_MODES = [...SEED_MODES, ...DOMAIN_MODES];
+export const KEYWORD_MODES = [...SEED_MODES, ...DOMAIN_MODES, "library"];
 const QUESTION_WORDS = "how|what|why|when|where|who|which|whose|can|could|does|do|did|is|are|was|should|will|would";
 export const QUESTION_REGEX = `^(${QUESTION_WORDS}) `;
 export const isQuestion = (keyword) => new RegExp(`^(${QUESTION_WORDS})\\b`, "i").test(String(keyword).trim());

@@ -29,6 +29,7 @@ import {
   parseTopPages,
   rankedSize
 } from "../../shared/research-data.js";
+import { freshKeywordFacts, saveKeywordFacts, searchKeywordLibrary } from "./keyword-library.js";
 import { BudgetSpentError, dataForSeoOn, googleSerp, serpProvider } from "./rank-tracking.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 
@@ -154,7 +155,9 @@ export async function keywordResearch(
         const refund = charge(LABS_COST_USD);
         const [path, task] = SEED_TASKS[mode](seed);
         const payload = await ask(env, path, { ...task, ...marketTask(market) }, fetcher).catch(refund);
-        return { mode, seed, market, keywords: parseKeywordList(payload, { questionsOnly: mode === "questions" }) };
+        const keywords = parseKeywordList(payload, { questionsOnly: mode === "questions" });
+        await saveKeywordFacts(env, market, keywords, now);
+        return { mode, seed, market, keywords };
       });
     }
     if (mode === "top_pages") return topPages(env, charge, { target, market, tag }, fetcher, now);
@@ -203,7 +206,9 @@ function rankedFor(env, charge, { target, market, tag }, fetcher, now) {
       },
       fetcher
     ).catch(refund);
-    return { mode: "ranked", target, market, size: rankedSize(payload), keywords: parseRankedKeywords(payload) };
+    const keywords = parseRankedKeywords(payload);
+    await saveKeywordFacts(env, market, keywords, now);
+    return { mode: "ranked", target, market, size: rankedSize(payload), keywords };
   });
 }
 
@@ -240,18 +245,45 @@ export async function keywordMetrics(env, who, { keywords, market }, { fetcher =
   const tag = marketTag(market);
   const list = [...new Set(keywords.map((keyword) => keyword.toLowerCase()))].sort();
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
-    const key = `research-cache/labs-overview/${tag}/${await sha256(list.join("\n"))}.json`;
-    return cached(env, key, CACHE.overview, now, async () => {
-      const refund = charge(OVERVIEW_COST_USD(list.length));
-      const payload = await ask(
-        env,
-        "/dataforseo_labs/google/keyword_overview/live",
-        { keywords: list, ...marketTask(market) },
-        fetcher
-      ).catch(refund);
-      return { market, keywords: parseKeywordOverview(payload) };
-    });
+    const known = await freshKeywordFacts(env, market, list, now);
+    const missing = list.filter((keyword) => !known.has(keyword));
+    const fetched = missing.length
+      ? await cached(
+          env,
+          `research-cache/labs-overview/${tag}/${await sha256(missing.join("\n"))}.json`,
+          CACHE.overview,
+          now,
+          async () => {
+            const refund = charge(OVERVIEW_COST_USD(missing.length));
+            const payload = await ask(
+              env,
+              "/dataforseo_labs/google/keyword_overview/live",
+              { keywords: missing, ...marketTask(market) },
+              fetcher
+            ).catch(refund);
+            const rows = parseKeywordOverview(payload);
+            await saveKeywordFacts(env, market, rows, now);
+            return { market, keywords: rows };
+          }
+        )
+      : { checkedAt: new Date(now).toISOString(), cached: true, keywords: [] };
+    return {
+      market,
+      keywords: [...known.values(), ...fetched.keywords].sort(
+        (a, b) => (b.monthly ?? -1) - (a.monthly ?? -1) || a.keyword.localeCompare(b.keyword)
+      ),
+      fromLibrary: known.size,
+      checkedAt: fetched.checkedAt,
+      cached: fetched.cached
+    };
   });
+}
+
+export async function keywordLibrary(env, who, { seed, market }, { now = Date.now() } = {}) {
+  const plan = await paidPlanKey(env, who.ownerEmail, who.accessMode, who.scope || null);
+  if (!plan)
+    throw new ResearchError("Keyword and backlink research comes with a Fix Pack, Pro or Agency Workspace.", 402);
+  return { mode: "library", seed, market, keywords: await searchKeywordLibrary(env, market, seed, now) };
 }
 
 export async function competitorDomains(

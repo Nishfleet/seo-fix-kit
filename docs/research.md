@@ -26,6 +26,18 @@ the gap for the keywords and domains a customer actually asks about.
 | Referring domains / anchors | `backlinks/referring_domains/live`, `backlinks/anchors/live`, 100 rows | $0.023 | 7 days per domain |
 | Link intersect (`report: intersect`, up to 3 rivals) | `backlinks/domain_intersection/live`, excluding the audited site | $0.023 | 7 days per rival set |
 
+## Keyword library (free)
+
+Every keyword row a paid lookup returns is saved to `keyword_facts` (market, keyword, volume, CPC, difficulty,
+competition, intent; no owner, no site). `mode: "library"` searches it for free, and keyword metrics answers from it
+first, paying only for keywords not seen in 30 days. Facts older than a year are pruned.
+
+Owners can also turn on **Share search terms anonymously** (Account). Their sites' Search Console queries then go to
+`search_term_pool`, keyed by a SHA-256 of the host and of the owner's email. Branded queries, queries with an email,
+link or 4+ digit number, and queries under 20 impressions are left out. A query shows in the library only once 3
+different sites report it. Turning sharing off, or deleting the account, removes every row the owner shared, and rows
+expire after 90 days.
+
 Each keyword row has search volume, difficulty, CPC, competition and intent. A
 ranked lookup for another domain also returns `gap`: their top-20 keywords where the
 audited site ranks lower or not at all (the site's own ranked keywords are one more
