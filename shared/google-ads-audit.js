@@ -1,3 +1,4 @@
+import { csvCell } from "./table-csv.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
 
 const STOP_WORDS = new Set(
@@ -122,11 +123,6 @@ export function negativeSuggestions({ searchTerms = [], keywords = [], wasted = 
     }));
   return [...phrase, ...exact];
 }
-
-const csvCell = (value) => {
-  const text = String(value ?? "");
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
 
 export function negativesCsv(negatives = []) {
   const rows = [["Campaign", "Keyword", "Criterion Type"]];

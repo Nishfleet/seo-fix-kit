@@ -12,7 +12,7 @@ export const GO_TARGETS = Object.freeze({
   i: { label: "Insights tab", tab: "insights" }
 });
 
-export const ROW_KEYS = Object.freeze({ a: "Assign", s: "Set status", i: "Ignore" });
+export const ROW_KEYS = Object.freeze({ x: "Select", a: "Assign", s: "Set status", i: "Ignore" });
 
 export const SHORTCUT_GROUPS = Object.freeze([
   {

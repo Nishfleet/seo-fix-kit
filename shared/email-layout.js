@@ -162,10 +162,12 @@ export function emailButton(href, label) {
   ].join("");
 }
 
-/** @param {{ preheader?: string, body?: string, brand?: { name: string, logoUrl?: string, color?: string, footer?: string } | null }} [parts]
+/** @param {{ preheader?: string, body?: string, brand?: { name: string, logoUrl?: string, color?: string, footer?: string } | null, language?: string, dir?: string }} [parts]
  * @returns {string}
  */
-export function emailLayout({ preheader = "", body = "", brand = null } = {}) {
+export function emailLayout({ preheader = "", body = "", brand = null, language = "en", dir = "ltr" } = {}) {
+  const lang = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(String(language)) ? language : "en";
+  const dirAttribute = dir === "rtl" ? ' dir="rtl"' : "";
   const brandColor = brand?.color && /^#[0-9a-f]{6}$/i.test(brand.color) ? brand.color : ACCENT;
   const logo = brand?.logoUrl && /^https:\/\//.test(brand.logoUrl) ? brand.logoUrl : "";
   const header = brand
@@ -185,7 +187,7 @@ export function emailLayout({ preheader = "", body = "", brand = null } = {}) {
   const preview = String(preheader || "").trim();
   return [
     "<!doctype html>",
-    '<html lang="en" xmlns="http://www.w3.org/1999/xhtml">',
+    `<html lang="${lang}"${dirAttribute} xmlns="http://www.w3.org/1999/xhtml">`,
     "<head>",
     '<meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',
@@ -211,7 +213,7 @@ export function emailLayout({ preheader = "", body = "", brand = null } = {}) {
     "</td>",
     "</tr>",
     "<tr>",
-    `<td class="sfk-card" bgcolor="${CARD}" style="background:${CARD};border:1px solid ${LINE};border-radius:14px;color:${INK};font-family:${EMAIL_FONT};font-size:16px;line-height:26px;padding:36px 36px 32px">`,
+    `<td class="sfk-card"${dirAttribute} bgcolor="${CARD}" style="background:${CARD};border:1px solid ${LINE};border-radius:14px;color:${INK};font-family:${EMAIL_FONT};font-size:16px;line-height:26px;padding:36px 36px 32px">`,
     body,
     "</td>",
     "</tr>",

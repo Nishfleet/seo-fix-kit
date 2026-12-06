@@ -5,7 +5,13 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
+import { TimeZoneSelect } from "../../components/TimeZoneSelect.jsx";
+import { prospectRows } from "../../../shared/agency-prospects.js";
 import { formatDate } from "../../lib/format.js";
+import { pollAuditJob } from "../../lib/requests.js";
+import { useNavigate } from "../../lib/router-hooks.js";
+import { UI_LANGUAGES } from "../../../shared/ui-language.js";
 import "./agency.css";
 
 const enc = encodeURIComponent;
@@ -15,13 +21,21 @@ const KEYS = {
   clients: ["agency", "clients"],
   prospects: ["agency", "prospects"],
   proposals: ["agency", "proposals"],
-  widget: ["agency", "widget"]
+  widget: ["agency", "widget"],
+  sender: ["agency", "sender"]
 };
 const TABS = [
   ["clients", "Clients"],
   ["prospects", "Prospects"],
   ["proposals", "Proposals"],
-  ["widget", "Lead widget"]
+  ["widget", "Lead widget"],
+  ["settings", "Settings"]
+];
+const ACCESS_STATUS = [
+  ["", "Not asked"],
+  ["requested", "Requested"],
+  ["granted", "Granted"],
+  ["not-needed", "Not needed"]
 ];
 
 export default function AgencyPage() {
@@ -49,6 +63,7 @@ export default function AgencyPage() {
           {tab === "prospects" && <ProspectsTab />}
           {tab === "proposals" && <ProposalsTab />}
           {tab === "widget" && <WidgetTab />}
+          {tab === "settings" && <SettingsTab />}
         </>
       )}
     </div>
@@ -86,8 +101,21 @@ function ClientsTab({ data }) {
           own reports and proposals, in your branding. Verify a report domain to put it on your own domain.
         </p>
       </section>
+      <section className="app-card" aria-labelledby="agency-intake">
+        <div className="app-card-head">
+          <h2 id="agency-intake">New client intake</h2>
+          <IntakeLink url={data.intakeUrl} />
+        </div>
+        <p className="app-card-text">
+          Send this form to a new client. Their goals, competitors, keywords and location land here, ready to start the
+          first audit.
+        </p>
+        {data.newIntake.map((submission) => (
+          <IntakeAnswers key={submission.id} submission={submission} />
+        ))}
+      </section>
       {active.length ? (
-        active.map((client) => <ClientCard client={client} key={client.host} />)
+        active.map((client) => <ClientCard client={client} key={client.host} workspace={data.workspace} />)
       ) : (
         <EmptyState icon="browser">No clients yet. Run an audit of a client’s site and it shows up here.</EmptyState>
       )}
@@ -95,7 +123,7 @@ function ClientsTab({ data }) {
         <details className="app-card agency-archived">
           <summary>Archived clients ({archived.length})</summary>
           {archived.map((client) => (
-            <ClientCard client={client} key={client.host} />
+            <ClientCard client={client} key={client.host} workspace={data.workspace} />
           ))}
         </details>
       )}
@@ -103,16 +131,23 @@ function ClientsTab({ data }) {
   );
 }
 
-function ClientCard({ client }) {
+function ClientCard({ client, workspace }) {
   const queryClient = useQueryClient();
   const [showLog, setShowLog] = useState(false);
+  const [showAccess, setShowAccess] = useState(false);
+  const accessDone = client.access.filter((row) => row.status === "granted" || row.status === "not-needed").length;
   const [portalEmail, setPortalEmail] = useState("");
+  const [regional, setRegional] = useState({ language: client.language || "", timeZone: client.timeZone || "" });
   const refresh = () => queryClient.invalidateQueries({ queryKey: KEYS.clients });
   const update = useMutation({
     mutationFn: (/** @type {Record<string, unknown>} */ body) =>
       send("PATCH", `/api/agency/clients/${enc(client.host)}`, body),
     onSuccess: refresh
   });
+  const setRegionalField = (field, value) => {
+    setRegional((current) => ({ ...current, [field]: value }));
+    update.mutate({ [field]: value });
+  };
   const addUser = useMutation({
     mutationFn: () => send("POST", `/api/agency/clients/${enc(client.host)}/portal-users`, { email: portalEmail }),
     onSuccess: () => {
@@ -145,6 +180,40 @@ function ClientCard({ client }) {
         </div>
       </div>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      <ImplementationRate implementation={client.implementation} />
+      {client.intake.map((submission) => (
+        <IntakeAnswers key={submission.id} submission={submission} />
+      ))}
+      {!client.archived && (
+        <div className="client-regional">
+          <div className="regional-field">
+            <label htmlFor={`client-language-${client.host}`}>Report and email language</label>
+            <select
+              disabled={update.isPending}
+              id={`client-language-${client.host}`}
+              onChange={(event) => setRegionalField("language", event.target.value)}
+              value={regional.language}
+            >
+              <option value="">Workspace default ({UI_LANGUAGES[workspace?.language] || "English"})</option>
+              {Object.entries(UI_LANGUAGES).map(([code, name]) => (
+                <option key={code} lang={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="regional-field">
+            <label htmlFor={`client-zone-${client.host}`}>Time zone for report emails</label>
+            <TimeZoneSelect
+              defaultLabel={`Workspace default (${workspace?.timeZone || "UTC"})`}
+              disabled={update.isPending}
+              id={`client-zone-${client.host}`}
+              onChange={(timeZone) => setRegionalField("timeZone", timeZone)}
+              value={regional.timeZone}
+            />
+          </div>
+        </div>
+      )}
       {!client.archived && (
         <form
           className="agency-inline-form"
@@ -189,6 +258,10 @@ function ClientCard({ client }) {
         <button className="text-button" onClick={() => setShowLog((open) => !open)} type="button">
           {showLog ? "Hide work log" : "Work log"}
         </button>
+        <button className="text-button" onClick={() => setShowAccess((open) => !open)} type="button">
+          {showAccess ? "Hide access" : `Access ${accessDone}/${client.access.length}`}
+        </button>
+        <IntakeLink host={client.host} url={client.intakeUrl} />
         <button
           className="text-button"
           disabled={update.isPending}
@@ -198,6 +271,7 @@ function ClientCard({ client }) {
           {client.archived ? "Restore client" : "Archive client"}
         </button>
       </div>
+      {showAccess && <AccessChecklist host={client.host} items={client.access} />}
       {showLog && <WorkLog host={client.host} />}
     </section>
   );
@@ -329,10 +403,8 @@ function ProspectsTab() {
             <span className="app-progress-label">
               {done} of {rows.length} checked
             </span>
-            <a className="app-button-secondary" download href="/api/agency/prospects.csv">
-              Download CSV
-            </a>
           </div>
+          <TableExport filename="prospects" label="prospects" rows={prospectRows(rows)} />
           <ol className="agency-list agency-prospects" aria-label="Prospects ranked by need">
             {rows.map((row) => (
               <li key={row.id}>
@@ -402,7 +474,7 @@ function ProposalsTab() {
             </span>
             <span className="agency-actions">
               <CopyButton className="text-button" label="Copy link" value={row.url} />
-              <a className="text-button" href={row.url} rel="noreferrer" target="_blank">
+              <a className="text-button" href={`${row.url}?preview=1`} rel="noreferrer" target="_blank">
                 Open
               </a>
               <button className="text-button" onClick={() => revoke.mutate(row.id)} type="button">
@@ -473,6 +545,281 @@ function WidgetTab() {
           lead to your channel.
         </p>
       </section>
+    </>
+  );
+}
+
+function ImplementationRate({ implementation }) {
+  if (implementation?.rate === null || implementation?.rate === undefined) return null;
+  return (
+    <div className="agency-impl">
+      <p>
+        <strong>{implementation.rate}%</strong> of recommended fixes shipped
+      </p>
+      <div className="app-progress" aria-hidden="true">
+        <span style={{ width: `${implementation.rate}%` }} />
+      </div>
+      <p className="app-card-subtle">
+        {implementation.shipped} of {implementation.recommended} fixed across {implementation.audits} audits since{" "}
+        {formatDate(implementation.from)}
+      </p>
+    </div>
+  );
+}
+
+function AccessChecklist({ host, items }) {
+  const queryClient = useQueryClient();
+  const save = useMutation({
+    mutationFn: (/** @type {{ item: string, status: string }} */ body) =>
+      send("PUT", `/api/agency/clients/${enc(host)}/access`, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEYS.clients })
+  });
+  return (
+    <div className="agency-log">
+      <ul className="agency-list agency-access" aria-label="Access checklist">
+        {items.map((row) => (
+          <li key={row.item}>
+            <span>
+              <strong>{row.label}</strong>
+              {row.updatedAt && <span className="app-card-subtle">Updated {formatDate(row.updatedAt)}</span>}
+            </span>
+            <select
+              aria-label={`${row.label} access`}
+              disabled={save.isPending}
+              onChange={(event) => save.mutate({ item: row.item, status: event.target.value })}
+              value={row.status}
+            >
+              {ACCESS_STATUS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </li>
+        ))}
+      </ul>
+      {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
+    </div>
+  );
+}
+
+function IntakeLink({ host = "", url = "" }) {
+  const queryClient = useQueryClient();
+  const create = useMutation({
+    mutationFn: () => send("POST", "/api/agency/intake-links", { host }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEYS.clients })
+  });
+  const link = url || create.data?.url;
+  const className = host ? "text-button" : "app-button-secondary";
+  if (link) return <CopyButton className={className} label="Copy intake form link" value={link} />;
+  return (
+    <button className={className} disabled={create.isPending} onClick={() => create.mutate()} type="button">
+      {create.isPending ? "Creating…" : "Get intake form link"}
+    </button>
+  );
+}
+
+function IntakeAnswers({ submission }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [progress, setProgress] = useState("");
+  const answers = submission.answers;
+  const start = useMutation({
+    mutationFn: async () => {
+      setProgress("Starting the audit…");
+      const payload = await apiFetch("/api/audit", {
+        method: "POST",
+        body: submission.auditBody,
+        requireOkFlag: false,
+        fallbackError: "The audit didn’t start. Try again."
+      });
+      if (payload.mode === "queued" && (payload.jobId || payload.job?.id)) {
+        const job = await pollAuditJob(payload.jobId || payload.job.id, setProgress);
+        return job.reportPath || `/beta/reports/${enc(job.reportId)}`;
+      }
+      return payload.reportPath || (payload.id ? `/beta/reports/${enc(payload.id)}` : "");
+    },
+    onSuccess: (path) => {
+      setProgress("");
+      queryClient.invalidateQueries({ queryKey: KEYS.clients });
+      if (path) navigate(path);
+    },
+    onError: () => setProgress("")
+  });
+  const dismiss = useMutation({
+    mutationFn: () => send("DELETE", `/api/agency/intake/${enc(submission.id)}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEYS.clients })
+  });
+  const rows = [
+    ["Site", answers.site],
+    ["Goals", answers.goals],
+    ["Competitors", (answers.competitors || []).join(", ")],
+    ["Keywords", (answers.keywords || []).join(", ")],
+    ["Location", answers.location],
+    ["Platform", answers.cms],
+    ["Contact", [answers.contactName, answers.contactEmail].filter(Boolean).join(" · ")]
+  ].filter(([, value]) => value);
+  const failure = start.error || dismiss.error;
+  return (
+    <div className="agency-intake">
+      <div className="agency-intake-head">
+        <strong>{answers.businessName}</strong>
+        <span className="app-card-subtle">Intake answers · {formatDate(submission.createdAt)}</span>
+      </div>
+      <dl className="agency-answers">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="agency-actions">
+        <button className="app-button" disabled={start.isPending} onClick={() => start.mutate()} type="button">
+          {start.isPending ? "Auditing…" : "Start first audit with these answers"}
+        </button>
+        <button className="text-button" disabled={dismiss.isPending} onClick={() => dismiss.mutate()} type="button">
+          Dismiss
+        </button>
+      </div>
+      {progress && (
+        <p className="app-card-subtle" role="status">
+          {progress}
+        </p>
+      )}
+      {failure && <StatusMessage tone="error">{failure.message}</StatusMessage>}
+    </div>
+  );
+}
+
+function SettingsTab() {
+  const queryClient = useQueryClient();
+  const sender = useQuery({ queryKey: KEYS.sender, queryFn: () => get("/api/agency/sender") });
+  const [form, setForm] = useState(/** @type {Record<string, string> | null} */ (null));
+  const save = useMutation({
+    mutationFn: () => send("PUT", "/api/agency/sender", form),
+    onSuccess: (data) => {
+      setForm(null);
+      queryClient.setQueryData(KEYS.sender, data);
+    }
+  });
+  const verify = useMutation({
+    mutationFn: () => send("POST", "/api/agency/sender/verify"),
+    onSuccess: (data) => queryClient.setQueryData(KEYS.sender, { ok: true, sender: data.sender })
+  });
+  if (sender.isPending) return <SkeletonRows rows={2} label="Loading settings" />;
+  if (sender.isError) return <LoadError message={sender.error.message} onRetry={() => sender.refetch()} />;
+  const current = sender.data.sender;
+  const values = form || {
+    senderName: current.senderName,
+    replyTo: current.replyTo,
+    senderAddress: current.senderAddress
+  };
+  const field = (name) => ({
+    value: values[name] || "",
+    onChange: (event) => setForm({ ...values, [name]: event.target.value })
+  });
+  const dnsError = !current.verified && (verify.data?.error || current.lastError);
+  return (
+    <>
+      <section className="app-card" aria-labelledby="agency-sender">
+        <div className="app-card-head">
+          <div>
+            <h2 id="agency-sender">Client emails</h2>
+            <p className="app-card-subtle">Portal invites and sign-in links go out in your name.</p>
+          </div>
+        </div>
+        <form
+          className="agency-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate();
+          }}
+        >
+          <div className="agency-fields">
+            <div>
+              <label htmlFor="sender-name">Sender name</label>
+              <input id="sender-name" maxLength={80} placeholder={current.agencyName} {...field("senderName")} />
+            </div>
+            <div>
+              <label htmlFor="sender-reply">Replies go to</label>
+              <input id="sender-reply" placeholder="you@youragency.com" type="email" {...field("replyTo")} />
+            </div>
+            <div>
+              <label htmlFor="sender-address">Send from your domain (optional)</label>
+              <input
+                id="sender-address"
+                placeholder="reports@youragency.com"
+                type="email"
+                {...field("senderAddress")}
+              />
+            </div>
+          </div>
+          <div className="agency-actions">
+            <button className="app-button" disabled={save.isPending || !form} type="submit">
+              {save.isPending ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </form>
+        {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
+        <dl className="agency-answers">
+          <div>
+            <dt>From</dt>
+            <dd className="agency-mono">{current.from}</dd>
+          </div>
+          {current.replyToShown && (
+            <div>
+              <dt>Reply-To</dt>
+              <dd className="agency-mono">{current.replyToShown}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
+      {current.senderAddress && (
+        <section className="app-card" aria-labelledby="agency-sender-domain">
+          <div className="app-card-head">
+            <h2 id="agency-sender-domain">Your sending domain</h2>
+            <Badge tone={current.active ? "good" : current.verified ? "warn" : "neutral"}>
+              {current.active ? "Sending from your domain" : current.verified ? "Waiting for setup" : "Not verified"}
+            </Badge>
+          </div>
+          {!current.verified && (
+            <>
+              <p className="app-card-text">Add this TXT record at your DNS provider, then check it.</p>
+              <dl className="agency-answers">
+                <div>
+                  <dt>Name</dt>
+                  <dd className="agency-mono">{current.dnsName}</dd>
+                </div>
+                <div>
+                  <dt>Value</dt>
+                  <dd className="agency-mono">
+                    {current.dnsValue} <CopyButton className="text-button" label="Copy" value={current.dnsValue} />
+                  </dd>
+                </div>
+              </dl>
+              <div className="agency-actions">
+                <button
+                  className="app-button-secondary"
+                  disabled={verify.isPending}
+                  onClick={() => verify.mutate()}
+                  type="button"
+                >
+                  {verify.isPending ? "Checking…" : "Check DNS"}
+                </button>
+              </div>
+            </>
+          )}
+          {current.verified && !current.onboarded && (
+            <p className="app-card-text">
+              Verified. Sending from this domain still has to be switched on at our end, so email support with the
+              domain. Until then, emails go from our address with your sender name.
+            </p>
+          )}
+          {dnsError && <StatusMessage tone="error">{dnsError}</StatusMessage>}
+          {verify.error && <StatusMessage tone="error">{verify.error.message}</StatusMessage>}
+        </section>
+      )}
     </>
   );
 }

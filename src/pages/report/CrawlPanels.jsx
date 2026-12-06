@@ -1,5 +1,6 @@
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, safeHostnameLabel } from "../../lib/format.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 export function CrawlInventoryPanel({ inventory }) {
   const summary = inventory.summary || {};
@@ -31,6 +32,11 @@ export function CrawlInventoryPanel({ inventory }) {
         <Metric label="Limit" value={formatCount(summary.inventoryLimit || 50000)} />
       </div>
 
+      <TableExport
+        filename="sitemap-urls"
+        label="sitemap URLs"
+        rows={[["URL", "Last updated"], ...sampleUrls.map((item) => [item.url, item.lastmod])]}
+      />
       {sampleUrls.length > 0 && (
         <div className="crawl-inventory-grid">
           {sampleUrls.slice(0, 8).map((item) => (
@@ -153,6 +159,33 @@ export function CrawlIntelligencePanel({ audit }) {
         </article>
       )}
 
+      <TableExport
+        filename="site-structure"
+        label="site structure findings"
+        rows={[
+          ["Finding", "Item", "Pages", "Detail"],
+          ...(checks.orphanInventoryCandidates || []).map((item) => ["Possible orphan", item.url, "", item.lastmod]),
+          ...(checks.duplicateTitles || []).map((group) => [
+            "Duplicate title",
+            group.value,
+            group.pages.map((page) => page.url || page.label).join(" "),
+            `${group.pages.length} pages`
+          ]),
+          ...(checks.duplicateContentPairs || []).map((pair) => [
+            "Duplicate content",
+            pair.left.title || pair.right.title,
+            `${pair.left.url} ${pair.right.url}`,
+            `${pair.similarityPercent}% similar`
+          ]),
+          ...(checks.cannibalizationGroups || []).map((group) => [
+            "Cannibalization",
+            group.keyword,
+            group.pages.map((page) => page.url || page.label).join(" "),
+            `${group.pages.length} pages`
+          ]),
+          ...(checks.parameterizedLinks || []).map((link) => ["URL parameter", link.href, link.pageLabel, link.text])
+        ]}
+      />
       <div className="crawl-intelligence-grid">
         {(checks.orphanInventoryCandidates || []).slice(0, 3).map((item) => (
           <article className="crawl-intelligence-row is-lost" key={`orphan-${item.url}`}>

@@ -162,7 +162,8 @@ test("a Pro crawl started from one URL discovers the site by links, finishes, an
   const job = db.sqlite.prepare("SELECT * FROM large_crawl_jobs").get();
   assert.equal(job.frontier_url_count, 100, "discovery stops at the crawl's page cap");
   assert.equal(job.rendered_url_count, 100);
-  assert.equal(job.status, "ready_to_merge");
+  assert.equal(job.status, "completed");
+  assert.equal(job.merge_status, "merged");
 
   const response = await app.fetch(
     new Request(`https://seofixkit.com/api/large-crawls/${job.id}`, {
@@ -202,4 +203,37 @@ test("a Pro crawl started from one URL discovers the site by links, finishes, an
     )
   ).json();
   assert.equal(list.allowance.pagesPerCrawl, 10000);
+
+  const key = `sfk_live_${randomBytes(24).toString("hex")}`;
+  db.insert("api_tokens", {
+    id: "tok_large",
+    owner_email: OWNER,
+    token_hash: createHash("sha256").update(key).digest("hex"),
+    token_prefix: key.slice(0, 12),
+    label: "test",
+    scopes_json: "[]",
+    status: "active",
+    created_at: now(),
+    updated_at: now()
+  });
+  const api = (path, method = "GET") =>
+    app.fetch(
+      new Request(`https://seofixkit.com${path}`, { method, headers: { authorization: `Bearer ${key}` } }),
+      env,
+      ctx
+    );
+  const viaApi = await (await api(`/v1/large-crawls/${job.id}`)).json();
+  assert.equal(viaApi.large_crawl.status, "completed");
+  assert.equal(viaApi.large_crawl.report_id, undefined);
+  assert.equal(viaApi.large_crawl.site_summary.pages_checked, 100);
+  const errorIssue = viaApi.large_crawl.site_summary.issues.find((issue) => issue.id === "error-status");
+  assert.equal(errorIssue.csv_url, `/v1/large-crawls/${job.id}/issues/error-status.csv`);
+  const apiCsv = await api(errorIssue.csv_url);
+  assert.equal(apiCsv.status, 200);
+  assert.match(await apiCsv.text(), /big\.example\/p7/);
+  const merged = await api(`/v1/large-crawls/${job.id}/merge`, "POST");
+  assert.equal(merged.status, 200);
+  const mergedBody = await merged.json();
+  assert.equal(mergedBody.status, "completed");
+  assert.equal(mergedBody.large_crawl.site_summary.pages_checked, 100);
 });

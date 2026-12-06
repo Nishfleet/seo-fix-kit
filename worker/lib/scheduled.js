@@ -1,6 +1,7 @@
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
 import { resumeDuePauses } from "./retention.js";
+import { expireShopifyTestPlans } from "./shopify-billing.js";
 import { sendFeedbackAsks } from "../routes/feedback.js";
 import { withD1Retry } from "./d1-retry.js";
 import { cleanupExpiredRows } from "./db.js";
@@ -13,6 +14,7 @@ import {
 import { sendDailyOpsDigest, sendUrgentOpsAlerts } from "../routes/admin.js";
 import { recheckPendingSiteClaims } from "../routes/access.js";
 import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
+import { runKeyPageWatch } from "./key-page-watch.js";
 import { runUptimeChecks } from "./uptime.js";
 import { runExpiryChecks } from "./expiry.js";
 import { runAiVisibility } from "./ai-visibility.js";
@@ -29,6 +31,10 @@ import { refreshGoogleUpdates } from "./site-notes.js";
 import { recordHeartbeats } from "./reliability.js";
 import { pollUpstreamStatus } from "./upstream-status.js";
 import { runOutreachMail } from "./outreach-mail.js";
+import { runMetaTemplates } from "./meta-templates.js";
+import { recordedApply } from "../routes/cms-fixes.js";
+import { reportFixesUnlocked } from "../routes/fix-kit.js";
+import { sweepStuckProspects } from "../routes/agency.js";
 
 function scheduledTasks(env) {
   const tasks = [
@@ -40,10 +46,12 @@ function scheduledTasks(env) {
         await resumeStaleQueuedAuditJobs(scheduledEnv, { appOrigin: "https://seofixkit.com" });
       }
     ],
+    ["sweepStuckProspects", (scheduledEnv) => sweepStuckProspects(scheduledEnv)],
     ["recheckPendingSiteClaims", recheckPendingSiteClaims],
     ["runDueAuditSchedules", runDueAuditSchedules],
     ["rerunFixPackAudits", rerunFixPackAudits],
     ["runUptimeChecks", runUptimeChecks],
+    ["runKeyPageWatch", (scheduledEnv) => runKeyPageWatch(scheduledEnv)],
     ["runExpiryChecks", (scheduledEnv) => runExpiryChecks(scheduledEnv)],
     ["recordStatusCheck", (scheduledEnv) => recordStatusCheck(scheduledEnv)],
     ["pollUpstreamStatus", (scheduledEnv) => pollUpstreamStatus(scheduledEnv)]
@@ -51,6 +59,7 @@ function scheduledTasks(env) {
   tasks.push(
     ["sendFirstAuditNudges", sendFirstAuditNudges],
     ["resumeDuePauses", (scheduledEnv) => resumeDuePauses(scheduledEnv)],
+    ["expireShopifyTestPlans", (scheduledEnv) => expireShopifyTestPlans(scheduledEnv)],
     ["sendLifecycleEmails", sendLifecycleEmails],
     ["sendFeedbackAsks", sendFeedbackAsks],
     ["sendDailyOpsDigest", sendDailyOpsDigest],
@@ -65,6 +74,10 @@ function scheduledTasks(env) {
   tasks.push(["runTrafficAlerts", (scheduledEnv) => runTrafficAlerts(scheduledEnv)]);
   tasks.push(["runSilentCrawlerAlerts", (scheduledEnv) => runSilentCrawlerAlerts(scheduledEnv)]);
   tasks.push(["runConnectionAlerts", (scheduledEnv) => runConnectionAlerts(scheduledEnv)]);
+  tasks.push([
+    "runMetaTemplates",
+    (scheduledEnv) => runMetaTemplates(scheduledEnv, { unlocked: reportFixesUnlocked, apply: recordedApply })
+  ]);
   tasks.push(["runOutreachMail", (scheduledEnv) => runOutreachMail(scheduledEnv)]);
   tasks.push(["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)]);
   tasks.push(["runBigQueryExports", runBigQueryExports]);

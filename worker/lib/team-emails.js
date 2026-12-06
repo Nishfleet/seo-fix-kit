@@ -1,57 +1,176 @@
-import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
+import {
+  emailButton,
+  emailEyebrow,
+  emailFootnote,
+  emailHeading,
+  emailList,
+  emailSubheading,
+  emailText
+} from "../../shared/email-layout.js";
+import { dictionaryFor, localizeEmail, recipientLanguage, same } from "./email-language.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 
-const ROLE_WORDS = {
-  admin: "manage teammates, connections and every report",
-  editor: "run audits, assign problems and mark fixes",
-  viewer: "read every report and its proof"
+const ROLE_LEADS = {
+  admin: "You can now manage teammates, connections and every report in this workspace.",
+  editor: "You can now run audits, assign problems and mark fixes in this workspace.",
+  viewer: "You can now read every report and its proof in this workspace."
 };
 
-export function teamInviteMessage({ ownerEmail, role = "editor", appOrigin }) {
-  const subject = `${ownerEmail} added you to their SEO Fix Kit workspace`;
-  const lead = `You can now ${ROLE_WORDS[role] || ROLE_WORDS.editor} in ${ownerEmail}'s workspace.`;
-  const how =
-    "Sign in with this email address. You land in the shared workspace, and the switcher at the top takes you back to your own.";
+export function dueLabel(dueOn) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(dueOn || "")) ? String(dueOn) : "";
+}
+
+const labelled = (t, label, value) => `${t(label)}: ${value}`;
+
+export function teamInviteMessage({ ownerEmail, role = "editor", appOrigin, hosts = [], t = same }) {
+  const subject = t("You were added to an SEO Fix Kit workspace");
+  const lead = t(ROLE_LEADS[role] || ROLE_LEADS.editor);
+  const details = [
+    labelled(t, "Workspace owner", ownerEmail),
+    labelled(t, "Sites", hosts.length ? hosts.join(", ") : t("All sites"))
+  ];
+  const how = t(
+    "Sign in with this email address. You land in the shared workspace, and the switcher at the top takes you back to your own."
+  );
   const href = `${appOrigin}/beta`;
-  const why = "You get this because a workspace owner added your email as a teammate.";
+  const label = t("Open the workspace");
+  const why = t("You get this because a workspace owner added your email as a teammate.");
   const html = [
-    emailEyebrow("Team invite"),
+    emailEyebrow(t("Team invite")),
     emailHeading(subject),
     emailText(lead),
+    ...details.map((line) => emailText(line, { size: 14 })),
     emailText(how),
-    emailButton(href, "Open the workspace"),
+    emailButton(href, label),
     emailFootnote(why)
   ].join("");
-  const text = [subject, "", lead, "", how, "", `Open the workspace: ${href}`, "", why].join("\n");
+  const text = [subject, "", lead, "", ...details, "", how, "", `${label}: ${href}`, "", why].join("\n");
   return { subject, html, text, preheader: lead, tag: "team-invite" };
 }
 
-export function teamAssignedMessage({ assignerEmail, items = [], reportId, appOrigin }) {
+export function teamAssignedMessage({ assignerEmail, items = [], reportId, appOrigin, t = same }) {
   const count = items.length;
   const subject =
-    count === 1 ? `New problem assigned to you: ${items[0].title}` : `${count} problems assigned to you in SEO Fix Kit`;
-  const lead = `${assignerEmail} assigned ${count === 1 ? "this problem" : "these problems"} to you.`;
-  const lines = items.slice(0, 10).map((item) => `${item.title}${item.pageLabel ? ` (${item.pageLabel})` : ""}`);
+    count === 1 ? `${t("Assigned to you")}: ${items[0].title}` : `${t("New problems assigned to you")} (${count})`;
+  const lead = labelled(t, "Assigned by", assignerEmail);
+  const lines = items.slice(0, 10).map((item) => {
+    const due = dueLabel(item.dueOn);
+    return `${item.title}${item.pageLabel ? ` (${item.pageLabel})` : ""}${due ? ` · ${labelled(t, "Due", due)}` : ""}`;
+  });
   const href = `${appOrigin}/beta/reports/${encodeURIComponent(reportId)}`;
-  const why = "You get this when a teammate assigns you a problem.";
+  const label = t("Open the report");
+  const why = t("You get this when a teammate assigns you a problem.");
   const html = [
-    emailEyebrow("Assigned to you"),
+    emailEyebrow(t("Assigned to you")),
     emailHeading(subject),
     emailText(lead),
     ...lines.map((line) => emailText(line, { size: 14 })),
-    emailButton(href, "Open the report"),
+    emailButton(href, label),
     emailFootnote(why)
   ].join("");
-  const text = [subject, "", lead, "", ...lines, "", `Open the report: ${href}`, "", why].join("\n");
+  const text = [subject, "", lead, "", ...lines, "", `${label}: ${href}`, "", why].join("\n");
   return { subject, html, text, preheader: lead, tag: "team-assigned" };
 }
 
-export async function sendTeamEmail(env, to, message) {
+const fixLine = (item) => `${item.title}${item.host ? ` · ${item.host}` : ""}`;
+
+export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOrigin, t = same }) {
+  const late = overdue.length;
+  const subject = late
+    ? t("You have overdue fixes")
+    : today.length
+      ? t("You have fixes due today")
+      : t("You have fixes due tomorrow");
+  const lead = late
+    ? t("These fixes assigned to you are past their due date. Ship them or agree a new date with your team.")
+    : t("A heads-up on the fixes assigned to you that are coming due.");
+  const groups = [
+    [
+      `${t("Overdue")} (${late})`,
+      overdue.map((item) => `${fixLine(item)} · ${labelled(t, "Due", dueLabel(item.dueOn))}`),
+      "bad",
+      "!"
+    ],
+    [`${t("Due today")} (${today.length})`, today.map(fixLine), "accent", "&bull;"],
+    [`${t("Due tomorrow")} (${tomorrow.length})`, tomorrow.map(fixLine), "accent", "&bull;"]
+  ].filter(([, lines]) => lines.length);
+  const href = `${appOrigin}/beta/reports`;
+  const label = t("Open my fixes");
+  const why = t("You get this once a day when a fix assigned to you is overdue or due soon.");
+  const html = [
+    emailEyebrow(t("My fixes"), late ? "bad" : "accent"),
+    emailHeading(subject),
+    emailText(lead),
+    ...groups.map(
+      ([title, lines, tone, mark]) =>
+        emailSubheading(title) + emailList(lines.slice(0, 15), { tone: /** @type {any} */ (tone), mark })
+    ),
+    emailButton(href, label),
+    emailFootnote(why)
+  ].join("");
+  const text = [
+    subject,
+    "",
+    lead,
+    ...groups.flatMap(([title, lines]) => ["", `${title}:`, ...lines.slice(0, 15).map((line) => `- ${line}`)]),
+    "",
+    `${label}: ${href}`,
+    "",
+    why
+  ].join("\n");
+  return { subject, html, text, preheader: lead, tag: "team-due" };
+}
+
+export async function sendTeamEmail(env, to, build, ownerEmail = "") {
   if (!env.EMAIL || !emailSender(env) || !to) return false;
   try {
+    const language = await recipientLanguage(env, to, ownerEmail);
+    const message = await localizeEmail(build, await dictionaryFor(env, language), language);
     await sendWorkerEmail(env, { to, ...message });
     return true;
   } catch {
     return false;
   }
+}
+
+function commentMessage({ eyebrow, subject, from, body, link, why, tag, t }) {
+  const quote = String(body || "").slice(0, 600);
+  const sender = labelled(t, "From", from);
+  const label = t("Reply in SEO Fix Kit");
+  const html = [
+    emailEyebrow(eyebrow),
+    emailHeading(subject),
+    emailText(sender, { size: 14 }),
+    emailText(quote, { tone: "muted" }),
+    emailButton(link, label),
+    emailFootnote(why)
+  ].join("");
+  const text = [subject, "", sender, "", quote, "", `${label}: ${link}`, "", why].join("\n");
+  return { subject, html, text, preheader: quote.slice(0, 120), tag };
+}
+
+export function teamMentionMessage({ authorEmail, issueTitle, body, link, t = same }) {
+  return commentMessage({
+    eyebrow: t("Mentioned"),
+    subject: `${t("You were mentioned")}: ${issueTitle}`,
+    from: authorEmail,
+    body,
+    link,
+    why: t("You get this when a teammate mentions you in a comment."),
+    tag: "team-mention",
+    t
+  });
+}
+
+export function clientCommentMessage({ clientEmail, issueTitle, body, link, t = same }) {
+  return commentMessage({
+    eyebrow: t("Client comment"),
+    subject: `${t("New client comment")}: ${issueTitle}`,
+    from: clientEmail,
+    body,
+    link,
+    why: t("You get this when a client comments in your client portal."),
+    tag: "client-comment",
+    t
+  });
 }

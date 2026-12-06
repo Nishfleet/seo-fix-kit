@@ -11,18 +11,21 @@ export const BROKEN_CONNECTIONS = [
     table: "google_connections",
     service: "Google",
     feeds: "Search Console and GA4 data",
+    products: "Google Search Console, Google Analytics",
     reconnect: "Reconnect Google"
   },
   {
     table: "bing_webmaster_connections",
     service: "Bing Webmaster Tools",
     feeds: "Bing search and backlink data",
+    products: "Bing Webmaster Tools",
     reconnect: "Paste a new Bing API key"
   },
   {
     table: "microsoft_ads_connections",
     service: "Microsoft Advertising",
     feeds: "Microsoft Ads checks and changes",
+    products: "Microsoft Advertising",
     reconnect: "Reconnect Microsoft Advertising"
   }
 ];
@@ -31,7 +34,7 @@ export function connectionBrokenMessage(connection, reason, { appOrigin, unsubsc
   const subject = `${connection.service} disconnected from SEO Fix Kit`;
   const lead = `We can no longer read your ${connection.feeds}. ${reason || "The sign-in was revoked or expired."}`;
   const impact =
-    "Until you reconnect, audits, alerts and scheduled client reports go out without this data, and charts stop at the day it broke.";
+    "Until you reconnect, audits, alerts and charts go without this data, and scheduled client reports tell your clients this data is missing.";
   const href = `${appOrigin}/beta/sites`;
   const why = "You get this once each time a connected account stops working.";
   const html = [

@@ -1,0 +1,177 @@
+import { bareSiteHost, canSeeHost } from "../../shared/team-access.js";
+
+const MAX_HOSTS = 200;
+
+const SITE_ERROR = "You don't have access to this site in this workspace. Ask the workspace owner to add it.";
+
+const PATH_LOOKUPS = [
+  [/^\/api\/reports\/([^/]+)(?:\/|$)/, `SELECT target_host AS host, url FROM audit_reports WHERE id = ? LIMIT 1`],
+  [/^\/api\/audit\/schedules\/([^/]+)(?:\/|$)/, `SELECT target_host AS host FROM audit_schedules WHERE id = ? LIMIT 1`],
+  [/^\/api\/audit\/jobs\/([^/]+)$/, `SELECT target_host AS host FROM audit_jobs WHERE id = ? LIMIT 1`],
+  [
+    /^\/api\/report-shares\/([^/]+)$/,
+    `SELECT r.target_host AS host, r.url FROM report_share_links s JOIN audit_reports r ON r.id = s.report_id WHERE s.id
+      = ? LIMIT 1`
+  ],
+  [/^\/api\/ai-visibility\/sites\/([^/]+)/, `SELECT target_host AS host FROM ai_visibility_sites WHERE id = ? LIMIT 1`],
+  [/^\/api\/fix-connections\/([^/]+)/, `SELECT site_host AS host FROM fix_connections WHERE id = ? LIMIT 1`],
+  [/^\/api\/large-crawls\/([^/]+)/, `SELECT target_host AS host FROM large_crawl_jobs WHERE id = ? LIMIT 1`],
+  [/^\/api\/agency\/portal-users\/([^/]+)$/, `SELECT host FROM client_portal_users WHERE id = ? LIMIT 1`],
+  [/^\/api\/agency\/proposals\/([^/]+)$/, `SELECT host FROM agency_proposals WHERE id = ? LIMIT 1`],
+  [/^\/api\/agency\/intake\/([^/]+)$/, `SELECT host FROM agency_intake_submissions WHERE id = ? LIMIT 1`]
+];
+const PATH_HOSTS = [
+  /^\/api\/sites\/([^/]+)\//,
+  /^\/api\/agency\/clients\/([^/]+)(?:\/|$)/,
+  /^\/api\/analytics-sources\/([^/]+)$/
+];
+
+const HOST_KEYS = ["url", "targetUrl", "target_url", "host", "domain", "site", "siteUrl"];
+const REPORT_KEYS = ["reportId", "report_id"];
+const LIST_KEYS = ["hosts", "urls"];
+
+async function memberHostsFor(env, ownerEmail, memberEmail) {
+  if (!ownerEmail || !memberEmail) return [];
+  try {
+    const rows = await env.WAITLIST_DB.prepare(
+      `SELECT host FROM team_member_hosts WHERE owner_email = ? AND member_email = ? ORDER BY host LIMIT ?`
+    )
+      .bind(ownerEmail, memberEmail, MAX_HOSTS)
+      .all();
+    return (rows.results || []).map((row) => String(row.host));
+  } catch {
+    return [];
+  }
+}
+
+async function memberHostsByEmail(env, ownerEmail) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT member_email, host FROM team_member_hosts WHERE owner_email = ? ORDER BY host LIMIT 2000`
+  )
+    .bind(ownerEmail)
+    .all();
+  const map = new Map();
+  for (const row of rows.results || []) map.set(row.member_email, [...(map.get(row.member_email) || []), row.host]);
+  return map;
+}
+
+function cleanHostList(hosts) {
+  if (!Array.isArray(hosts)) return [];
+  return [...new Set(hosts.map((host) => bareSiteHost(host)).filter(Boolean))].slice(0, MAX_HOSTS).sort();
+}
+
+async function saveMemberHosts(env, ownerEmail, memberEmail, hosts = []) {
+  const clean = cleanHostList(hosts);
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.prepare(`DELETE FROM team_member_hosts WHERE owner_email = ? AND member_email = ?`)
+    .bind(ownerEmail, memberEmail)
+    .run();
+  for (const host of clean) {
+    await env.WAITLIST_DB.prepare(
+      `INSERT OR IGNORE INTO team_member_hosts (owner_email, member_email, host, created_at) VALUES (?, ?, ?, ?)`
+    )
+      .bind(ownerEmail, memberEmail, host, now)
+      .run();
+  }
+  return clean;
+}
+
+async function workspaceSiteHosts(env, ownerEmail) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT target_host AS host FROM audit_reports WHERE owner_email = ? AND (expires_at IS NULL OR expires_at > ?)
+      UNION SELECT target_host AS host FROM audit_schedules WHERE owner_email = ? AND status = 'active'
+      UNION SELECT host FROM site_claims WHERE owner_email = ? AND revoked_at IS NULL LIMIT 1000`
+  )
+    .bind(ownerEmail, new Date().toISOString(), ownerEmail, ownerEmail)
+    .all();
+  return cleanHostList((rows.results || []).map((row) => row.host));
+}
+
+function hostInClause(access, column) {
+  if (!access?.allowedHosts?.length) return { sql: "", binds: [] };
+  const binds = access.allowedHosts.flatMap((host) => [host, `www.${host}`]);
+  return { sql: ` AND ${column} IN (${binds.map(() => "?").join(", ")})`, binds };
+}
+
+const visibleToMember = (access, host) => canSeeHost(access?.allowedHosts, host);
+
+const filterVisible = (access, rows = [], pick) =>
+  access?.allowedHosts?.length ? rows.filter((row) => visibleToMember(access, pick(row))) : rows;
+
+async function lookupHost(env, sql, id) {
+  try {
+    const row = await env.WAITLIST_DB.prepare(sql).bind(id).first();
+    return row ? row.host || row.url || "" : null;
+  } catch {
+    return null;
+  }
+}
+
+async function requestBody(request) {
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) return null;
+  if (!String(request.headers.get("content-type") || "").includes("application/json")) return null;
+  try {
+    const value = await request.clone().json();
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function candidatesFrom(source, get) {
+  const hosts = [];
+  const reports = [];
+  for (const key of HOST_KEYS) {
+    const value = get(source, key);
+    if (typeof value === "string" && value.trim()) hosts.push(value);
+  }
+  for (const key of REPORT_KEYS) {
+    const value = get(source, key);
+    if (typeof value === "string" && value.trim()) reports.push(value.trim());
+  }
+  for (const key of LIST_KEYS) {
+    const value = get(source, key);
+    if (Array.isArray(value)) hosts.push(...value.filter((item) => typeof item === "string").slice(0, 500));
+  }
+  return { hosts, reports };
+}
+
+async function siteScopeBlock(request, env, allowedHosts) {
+  if (!allowedHosts?.length) return null;
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const hosts = [];
+  for (const [pattern, sql] of PATH_LOOKUPS) {
+    const match = path.match(pattern);
+    if (!match) continue;
+    const host = await lookupHost(env, sql, decodeURIComponent(match[1]));
+    if (host !== null) hosts.push(host);
+  }
+  for (const pattern of PATH_HOSTS) {
+    const match = path.match(pattern);
+    if (match) hosts.push(decodeURIComponent(match[1]));
+  }
+  const fromQuery = candidatesFrom(url.searchParams, (params, key) => params.get(key));
+  const body = await requestBody(request);
+  const fromBody = body ? candidatesFrom(body, (value, key) => value[key]) : { hosts: [], reports: [] };
+  hosts.push(...fromQuery.hosts, ...fromBody.hosts);
+  for (const reportId of [...fromQuery.reports, ...fromBody.reports]) {
+    const host = await lookupHost(env, PATH_LOOKUPS[0][1], reportId);
+    if (host !== null) hosts.push(host);
+  }
+  const blocked = hosts.some((host) => bareSiteHost(host) && !canSeeHost(allowedHosts, host));
+  return blocked ? { ok: false, status: 403, code: "TEAM_SITE", error: SITE_ERROR } : null;
+}
+
+export {
+  SITE_ERROR,
+  cleanHostList,
+  filterVisible,
+  hostInClause,
+  memberHostsByEmail,
+  memberHostsFor,
+  saveMemberHosts,
+  siteScopeBlock,
+  visibleToMember,
+  workspaceSiteHosts
+};

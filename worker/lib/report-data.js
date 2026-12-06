@@ -1,6 +1,8 @@
-import { appendReportDeltaBrief, buildReportDelta } from "../../shared/report-delta.js";
+import { appendReportDeltaBrief, buildReportDelta, reportIssueFingerprints } from "../../shared/report-delta.js";
 import { segmentBaseline } from "../../shared/page-segments.js";
+import { peerFields } from "../../shared/peer-benchmark.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
+import { canSeeHost } from "../../shared/team-access.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { cleanText, isSafeReportId, isoDaysFromNow, parseJson } from "./text.js";
 
@@ -29,6 +31,7 @@ async function ownerReportRow(env, reportId, access) {
   ) {
     return null;
   }
+  if (!canSeeHost(access.allowedHosts, row.target_host || row.url)) return null;
   const hydrated = await hydrateReportRow(env, row);
   return hydrated?.report_json ? hydrated : null;
 }
@@ -127,11 +130,6 @@ async function preserveProtectedFixRequestReport(env, reportId) {
   return preserved.reportChanges === 1;
 }
 
-async function saveAuditReport(report, request, env, access) {
-  const origin = new URL(request.url).origin;
-  return saveAuditReportWithContext(report, env, access, origin);
-}
-
 async function saveAuditReportWithContext(report, env, access, origin, { jobId = "" } = {}) {
   const id = makePrivateReportId(report.url);
   const now = new Date().toISOString();
@@ -208,7 +206,9 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     targetHost,
     score: saved.score,
     totalFindings: saved.summary?.totalFindings,
-    createdAt: now
+    createdAt: now,
+    issueKeys: reportIssueFingerprints(saved),
+    ...peerFields(saved)
   });
 
   return storageReport;
@@ -221,7 +221,8 @@ async function recordScoreHistory(env, row) {
   try {
     await env.WAITLIST_DB.prepare(
       `INSERT OR IGNORE INTO score_history (owner_email, report_id, url, target_host, score, total_findings,
-        created_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM audit_reports WHERE id = ?)`
+        created_at, issue_keys_json, audit_template, platform) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT
+        1 FROM audit_reports WHERE id = ?)`
     )
       .bind(
         row.ownerEmail,
@@ -231,6 +232,9 @@ async function recordScoreHistory(env, row) {
         Math.round(Number(row.score) || 0),
         Math.round(Number(row.totalFindings) || 0),
         row.createdAt,
+        JSON.stringify(row.issueKeys || []),
+        row.template || null,
+        row.platform || null,
         row.reportId
       )
       .run();
@@ -540,6 +544,5 @@ export {
   protectedRepairExecutionForReport,
   reportJsonForRow,
   reportR2Key,
-  saveAuditReport,
   saveAuditReportWithContext
 };

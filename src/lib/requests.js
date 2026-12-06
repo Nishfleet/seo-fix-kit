@@ -1,5 +1,5 @@
 import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
-import { ApiError, apiErrorMessage, apiFetch, apiRequest, isAbortError } from "../api.js";
+import { ApiError, apiFetch, apiRequest, downloadFile, isAbortError } from "../api.js";
 import { DEVELOPER_WEBHOOK_EVENTS } from "../developer-webhooks.js";
 import { storageRemove, storageSet } from "../storage.js";
 import { fixPackCheckoutBody } from "../fix-pack-checkout.js";
@@ -17,6 +17,10 @@ export async function fetchSession() {
     storageRemove(BETA_SESSION_KEY);
     storageRemove(BETA_EMAIL_KEY);
     return null;
+  }
+  if (response.status === 403 && payload?.code === "IP_BLOCKED") {
+    storageRemove(BETA_SESSION_KEY);
+    throw new ApiError(payload.error, { status: response.status, payload });
   }
   if (!response.ok) {
     throw new ApiError("We couldn’t check your sign-in. Retrying…", { status: response.status, payload });
@@ -83,6 +87,13 @@ export const pauseAuditSchedule = async (scheduleId) =>
   send("DELETE", `/api/audit/schedules/${enc(scheduleId)}`, undefined, "Weekly checks didn’t pause. Try again.");
 export const postDeveloperToken = async () =>
   send("POST", "/api/developer/tokens", { label: "Default API key" }, "The API key wasn’t created. Try again.");
+export const patchDeveloperTokenCap = async (tokenId, monthlyLimit) =>
+  send(
+    "PATCH",
+    `/api/developer/tokens/${enc(tokenId)}`,
+    { monthly_limit: monthlyLimit },
+    "The monthly cap wasn’t saved. Try again."
+  );
 export const deleteDeveloperToken = async (tokenId) =>
   send("DELETE", `/api/developer/tokens/${enc(tokenId)}`, undefined, "The API key wasn’t revoked. Try again.");
 export const postDeveloperWebhook = async (url) =>
@@ -123,6 +134,37 @@ export const loadReportCollaboration = async (reportId) =>
   });
 export const saveReportCollaboration = async (reportId, body) =>
   send("PATCH", `/api/reports/${enc(reportId)}/collaboration`, body, "Your changes didn’t save. Try again.");
+export const bulkUpdateIssues = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/bulk`, body, "Those changes didn’t save. Try again.");
+export const loadTrackers = async () => apiFetch("/api/trackers", { fallbackError: "Trackers didn’t load." });
+export const pushIssuesToTracker = async (reportId, provider, issueIds) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/tracker-push`,
+    { provider, issueIds },
+    "Those problems weren’t sent. Try again."
+  );
+export const generateAiFixDrafts = async (reportId, pageUrls) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/ai-fixes/generate`,
+    { pageUrls },
+    "The AI writer didn’t answer. Try again."
+  );
+export const loadComments = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/comments`, { fallbackError: "Comments didn’t load. Try again." });
+export const addComment = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/comments`, body, "Your comment wasn’t posted. Try again.");
+export const deleteComment = async (reportId, commentId) =>
+  send(
+    "DELETE",
+    `/api/reports/${enc(reportId)}/comments/${enc(commentId)}`,
+    undefined,
+    "The comment wasn’t deleted. Try again."
+  );
+export const fetchTours = async () => apiFetch("/api/tours", { fallbackError: "Tours didn’t load." });
+export const markTourSeen = async (tour, outcome) =>
+  send("POST", `/api/tours/${enc(tour)}/seen`, { outcome }, "That didn’t save.");
 export const loadRepairQueue = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/repair-queue`, { fallbackError: "The repair queue didn’t load. Try again." });
 export const saveRepairQueue = async (reportId, body) =>
@@ -138,6 +180,11 @@ export const updateRepairAction = async (reportId, actionId, body) =>
   );
 export const createTeamMember = async (member) =>
   send("POST", "/api/team/members", member, "The teammate wasn’t added. Check the email and try again.");
+export const updateTeamMember = async (memberId, member) =>
+  send("PATCH", `/api/team/members/${enc(memberId)}`, member, "The teammate wasn’t updated. Try again.");
+export const loadTeam = async () => apiFetch("/api/team", { fallbackError: "Teammates didn’t load. Try again." });
+export const loadMyFixes = async () =>
+  apiFetch("/api/team/my-fixes", { fallbackError: "Your fixes didn’t load. Try again." });
 export const revokeTeamMember = async (memberId) =>
   send("DELETE", `/api/team/members/${enc(memberId)}`, undefined, "The teammate wasn’t removed. Try again.");
 
@@ -234,27 +281,8 @@ export function delay(milliseconds, signal) {
   });
 }
 
-export async function fetchBrief(id) {
-  const response = await fetch(`/api/reports/${enc(id)}/brief.md`, { credentials: "same-origin" });
-  if (!response.ok) {
-    const payload = await response.json().catch(() => ({}));
-    throw new ApiError(
-      apiErrorMessage(
-        payload,
-        response.status === 401 ? "Your session expired. Sign in again." : "The brief didn’t download. Try again."
-      ),
-      { status: response.status, payload }
-    );
-  }
-  const blob = await response.blob();
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `seofixkit-${id}.md`;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
+export function fetchBrief(id) {
+  return downloadFile(`/api/reports/${enc(id)}/brief.md`, `seofixkit-${id}.md`);
 }
 
 export async function requestFixQuote(reportId, selectedRepair) {
@@ -298,6 +326,17 @@ export const fetchAuditLog = async (before = "") =>
 
 export const fetchAccountSecurity = async () =>
   apiFetch("/api/account/security", { fallbackError: "Your sign-in settings didn’t load. Try again." });
+
+export const fetchIpAllowlist = async () =>
+  apiFetch("/api/account/ip-allowlist", { fallbackError: "Your allowed networks didn’t load. Try again." });
+
+export const saveIpAllowlist = async (cidrs, confirmLockout = false) =>
+  send(
+    "PUT",
+    "/api/account/ip-allowlist",
+    { cidrs, confirmLockout },
+    "Your allowed networks weren’t saved. Try again."
+  );
 
 export const removePasskey = async (id) =>
   send("DELETE", `/api/passkeys/${encodeURIComponent(id)}`, undefined, "That passkey wasn’t removed. Try again.");
@@ -373,6 +412,20 @@ export const patchAdminFixRequest = async (token, id, body) =>
 
 export const fetchEmailPreferences = async () =>
   apiFetch("/api/account/email-preferences", { fallbackError: "Your email settings didn’t load." });
+export const fetchPushSettings = async () =>
+  apiFetch("/api/push", { fallbackError: "Your push settings didn’t load. Try again." });
+export const savePushSubscription = async (subscription) =>
+  send("POST", "/api/push/subscriptions", subscription, "Push didn’t turn on. Try again.");
+export const deletePushSubscription = async (endpoint) =>
+  send("POST", "/api/push/subscriptions/delete", { endpoint }, "Push didn’t turn off. Try again.");
+export const sendTestPush = async (endpoint) =>
+  send("POST", "/api/push/test", { endpoint }, "The test didn’t send. Try again.");
+export const fetchSavedViews = async () =>
+  apiFetch("/api/saved-views", { fallbackError: "Saved views didn’t load. Try again." });
+export const createSavedView = async (view) =>
+  send("POST", "/api/saved-views", view, "That view didn’t save. Try again.");
+export const deleteSavedView = async (id) =>
+  send("DELETE", `/api/saved-views/${enc(id)}`, undefined, "That view wasn’t deleted. Try again.");
 export const saveEmailPreferences = async (auditEmails) =>
   send("POST", "/api/account/email-preferences", { auditEmails }, "That setting didn’t save. Try again.");
 export const saveScheduleClients = async (scheduleId, clientEmails, clientName) =>
@@ -595,3 +648,7 @@ export const fetchLargeCrawl = async (id) =>
 
 export const startLargeCrawl = async ({ url, targetPages }) =>
   send("POST", "/api/large-crawls", { url, targetPages }, "The large crawl didn’t start.");
+export const loadMetaTemplates = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/meta-templates`, { fallbackError: "Your templates didn’t load. Try again." });
+export const saveMetaTemplates = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/meta-templates`, body, "Your templates weren’t saved. Try again.");

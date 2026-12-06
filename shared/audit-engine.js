@@ -1,3 +1,6 @@
+import { presenceFindings } from "./presence-rules.js";
+import { carouselFacts, carouselFindings } from "./carousel-rules.js";
+import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
 import {
@@ -44,6 +47,7 @@ import { googleListingFindings, localSeoFromListing, pickListing } from "./googl
 import { multiLocationAudit, storeLocatorFindings, uncrawledLocationUrls, urlKey } from "./multi-location.js";
 import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "./local-depth.js";
 import { reviewRequestKit } from "./review-requests.js";
+import { buildConsentGap, consentCrawlSignals } from "./consent-gap.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
@@ -96,7 +100,25 @@ import {
 import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
 import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
+import {
+  MAX_DOCUMENT_BYTES,
+  dataFileTargets,
+  documentText,
+  findPersonalData,
+  personalDataFindings
+} from "./personal-data.js";
 import { cloakProbeTargets, cloakView, seoSpamFindings } from "./seo-spam-rules.js";
+import { pinterestClaimFindings, pinterestFacts } from "./pinterest.js";
+import { checkYouTubeVideos, youtubeEmbedSummary, youtubeEmbedsByVideo } from "./youtube-embeds.js";
+import {
+  JS_MAP_MAX_PROBES,
+  firstPartyScripts,
+  isSourceMap,
+  jsSecretFindings,
+  scanForSecrets,
+  sourceMapCandidate
+} from "./js-secrets.js";
+import { consentFindings, gpcFileStatus, probeConsent } from "./consent-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
@@ -117,6 +139,7 @@ import {
   verticalFacts,
   verticalFindings
 } from "./vertical-rules.js";
+import { buildVisualSearch } from "./visual-search.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
@@ -200,6 +223,7 @@ export function createAuditEngine({
   fetchImpl = globalThis.fetch,
   pagespeedApiKey = "",
   pagespeedDisabled = false,
+  youtubeApiKey = "",
   appOrigin = "",
   allowLocalAudits = false,
   privateAddressResolver = null,
@@ -228,6 +252,7 @@ export function createAuditEngine({
     fetchImpl,
     pagespeedApiKey,
     pagespeedDisabled,
+    youtubeApiKey,
     appOrigin,
     allowLocalAudits,
     privateAddressResolver,
@@ -313,6 +338,17 @@ export function createAuditEngine({
     );
     const resume = options.crawlResume || null;
     const stopAt = Number(options.crawlStopAt || 0);
+    const startConsentProbe = () =>
+      skipSiteProbes || options.consentProbe === false
+        ? null
+        : tabs
+            .run((browser) =>
+              probeConsent(browser, startUrl, {
+                prepare: (page) => installRenderRequestGuard(page, { urlGuard, privateDnsGuard }),
+                gpcFile: fetchText(`${origin}/.well-known/gpc.json`, { anyType: true }).then(gpcFileStatus, () => null)
+              })
+            )
+            .catch(() => null);
     const competitorsPending = resume?.competitors
       ? Promise.resolve(resume.competitors)
       : auditCompetitorUrls(startUrl, options, tabs);
@@ -367,6 +403,12 @@ export function createAuditEngine({
       scope,
       renderAll: options.renderAllPages === true || maxPages <= renderEveryPageUpTo
     });
+    const consentPending = stopAt
+      ? crawlPending.then(
+          (crawl) => (crawl.checkpoint ? null : startConsentProbe()),
+          () => null
+        )
+      : startConsentProbe();
     const startInventory = () =>
       Promise.all([robotsPending, sitemapPending]).then(([robots, sitemap]) =>
         buildCrawlInventory(startUrl, {
@@ -401,7 +443,7 @@ export function createAuditEngine({
       ? crawlPending.then((crawl) => (crawl.checkpoint ? [] : fetchCompetitorSitemaps()))
       : fetchCompetitorSitemaps();
     competitorSitemapsPending.catch(() => {});
-    const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
+    const browserReleased = Promise.allSettled([crawlPending, competitorsPending, consentPending]).then(() =>
       browserPending?.then((browser) => browser.close()).catch(() => {})
     );
     let pages;
@@ -442,7 +484,14 @@ export function createAuditEngine({
     const inventoryUrls = crawlInventory.urls || [];
     const sitemapUrls = inventoryUrls.map((item) => item.url);
     const siteProbesPending = skipSiteProbes
-      ? Promise.resolve({ sitemapProbes: [], hostVariants: [], aiReach: null, securityProbes: {}, emailDns: null })
+      ? Promise.resolve({
+          sitemapProbes: [],
+          hostVariants: [],
+          aiReach: null,
+          securityProbes: {},
+          emailDns: null,
+          youtubeEmbeds: null
+        })
       : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending);
     siteProbesPending.catch(() => {});
     const [performance, pagePerformance, declaredImages] = await Promise.all([
@@ -535,11 +584,14 @@ export function createAuditEngine({
     delete report.crawlInventory.urls;
 
     const siteProbes = await siteProbesPending;
+    const consentProbe = await consentPending;
+    if (consentProbe) report.consent = consentProbe;
     const imageProbes = skipSiteProbes ? [] : await probeImageMetadata(imageProbeTargets(pages));
     if (report.crawlerAccess && siteProbes.aiReach) {
       Object.assign(report.crawlerAccess, siteProbes.aiReach);
       delete report.crawlerAccess.aiHeads;
     }
+    if (siteProbes.youtubeEmbeds) report.youtubeEmbeds = siteProbes.youtubeEmbeds;
     const localSeoPack = buildLocalSeoPack({
       grid: options.localRankGrid,
       citations: options.localCitations,
@@ -583,19 +635,26 @@ export function createAuditEngine({
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...presenceFindings({ pages }),
+      ...carouselFindings({ pages }),
+      ...regionFindings({ pages, now: clock.now() }),
       ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
       ...scrollPaginationFindings({ pages }),
       ...shopifyThinPageFindings({ pages }),
+      ...jsSecretFindings(siteProbes.publicJs || {}),
+      ...consentFindings(consentProbe),
+      ...personalDataFindings({ pages, documents: siteProbes.documents || [] }),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,
         emailDns: siteProbes.emailDns,
         now: clock.now()
       }),
+      ...pinterestClaimFindings({ home: pages[0], emailDns: siteProbes.emailDns }),
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
-      ...coverageFindings({ pages }),
+      ...coverageFindings({ pages, businessSize: options.siteProfile?.businessSize || "" }),
       ...storeMarkupFindings({
         pages,
         googleListings: options.googleListings,
@@ -744,6 +803,8 @@ export function createAuditEngine({
       now: clock.now()
     });
     if (verticalAudit.status === "ready") report.verticalAudit = verticalAudit;
+    const visualSearch = buildVisualSearch(report, options.visualSearch);
+    if (visualSearch.status === "ready") report.visualSearch = visualSearch;
 
     const aiAnswerReadiness = buildAiAnswerReadiness(report, {
       llmsTxt: report.llmsTxt,
@@ -758,6 +819,12 @@ export function createAuditEngine({
 
     if (options.searchPerformance?.status === "ready") report.searchPerformance = options.searchPerformance;
     if (options.bingOrganic?.status === "ready") report.bingOrganic = options.bingOrganic;
+    const consentGap = buildConsentGap({
+      host: new URL(startUrl).hostname,
+      data: options.consentGapData || null,
+      crawl: consentCrawlSignals(pages)
+    });
+    if (consentGap) report.consentGap = consentGap;
     if (opportunitiesReady) {
       report.searchOpportunities = {
         ...options.searchOpportunities,
@@ -1084,10 +1151,21 @@ export function createAuditEngine({
             finalUrl
           )
         : null;
+    const personalData = isHtml
+      ? findPersonalData(
+          `${decodeEntities(stripTags(stripRawTextBlocks(String(staticFetch.body || "").slice(0, 2_000_000))))} ${renderedFacts?.bodyText || ""}`,
+          {
+            links: [...String(staticFetch.body || "").matchAll(/href=["']((?:mailto|tel):[^"']+)["']/gi)].map(
+              (m) => m[1]
+            )
+          }
+        )
+      : null;
     const pageSchemaNodes = schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []);
     const schemaArticle = articleMeta(pageSchemaNodes);
     const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
     const localSchema = localBusinessSchema(pageSchemaNodes);
+    const pageCarousel = isHtml ? carouselFacts(pageSchemaNodes) : null;
     delete staticFacts.schemaJson;
     delete staticFacts.inlineSchemaJson;
     delete rendered.schemaJson;
@@ -1115,6 +1193,7 @@ export function createAuditEngine({
       ...(orgSameAs ? { orgSameAs } : {}),
       ...(localSchema ? { localSchema } : {}),
       ...(storeFacts ? { storeFacts } : {}),
+      ...(pageCarousel?.lists.length || pageCarousel?.entities.length ? { carouselFacts: pageCarousel } : {}),
       ...(pageVerticalFacts ? { verticalFacts: pageVerticalFacts } : {}),
       ...(leftoverCode ? { leftoverCode } : {}),
       ...(storeLegal ? { storeLegal } : {}),
@@ -1147,7 +1226,10 @@ export function createAuditEngine({
       schemaProblems,
       schemaArticle,
       qualitySchema,
-      ...(policyHits ? { policyHits } : {})
+      ...(policyHits ? { policyHits } : {}),
+      ...(personalData && (personalData.emails || personalData.phones || personalData.ids.length)
+        ? { personalData }
+        : {})
     };
   }
 
@@ -1186,6 +1268,7 @@ export function createAuditEngine({
       ? platformProbeTargets(JSON.stringify(home.static || {}).slice(0, 500_000), hostname)
       : [];
     const docsHosts = docsProbeHosts(pages);
+    const youtubeEmbedIds = youtubeEmbedsByVideo(pages);
     const appSignals = pages.map((page) => page.static?.hygiene?.technical?.signals?.app || {});
     const appPaths = [
       appSignals.some((signal) => signal.android) ? "/.well-known/assetlinks.json" : "",
@@ -1214,7 +1297,10 @@ export function createAuditEngine({
       videoResults,
       appResults,
       feedResult,
-      cloakResults
+      cloakResults,
+      youtubeCheck,
+      publicJs,
+      documents
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1264,7 +1350,12 @@ export function createAuditEngine({
             })
           ])
         )
-      )
+      ),
+      youtubeEmbedIds.size && youtubeApiKey && !allowLocalAudits
+        ? checkYouTubeVideos(fetchImpl, [...youtubeEmbedIds.keys()], { apiKey: youtubeApiKey }).catch(() => null)
+        : null,
+      homeOk ? scanPublicJavaScript(home, origin, conditionalUrl) : null,
+      scanPublicDocuments([...pdfTargets, ...dataFileTargets(pages)])
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1436,7 +1527,10 @@ export function createAuditEngine({
       clickIdProbes,
       aiReach,
       securityProbes,
+      publicJs,
+      documents,
       emailDns,
+      youtubeEmbeds: youtubeCheck ? youtubeEmbedSummary(youtubeEmbedIds, youtubeCheck) : null,
       hasFavicon,
       wikidata,
       slashProbe,
@@ -1445,6 +1539,27 @@ export function createAuditEngine({
       signalProbes,
       hreflangProbes
     };
+  }
+
+  async function scanPublicJavaScript(home, origin, homeUrl) {
+    const scripts = firstPartyScripts(home, origin);
+    const [page, ...bodies] = await Promise.all([
+      fetchText(homeUrl),
+      ...scripts.map((url) => fetchText(url, { anyType: true }))
+    ]);
+    const secrets = [
+      ...scanForSecrets(page?.body, homeUrl),
+      ...bodies.flatMap((result, index) => (result?.ok ? scanForSecrets(result.body, scripts[index]) : []))
+    ];
+    const mapUrls = [
+      ...new Set(
+        bodies
+          .map((result, index) => (result?.ok ? sourceMapCandidate(result.body, scripts[index]) : ""))
+          .filter(Boolean)
+      )
+    ].slice(0, JS_MAP_MAX_PROBES);
+    const maps = await Promise.all(mapUrls.map((url) => fetchText(url, { anyType: true })));
+    return { secrets, sourceMaps: mapUrls.filter((url, index) => isSourceMap(maps[index])) };
   }
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
@@ -1800,6 +1915,58 @@ export function createAuditEngine({
     } catch (error) {
       return { ...failed, error: error.message };
     }
+  }
+
+  async function fetchBytes(url, maxBytes) {
+    if (!urlGuard(url).ok) return null;
+    const { response } = await fetchPublicUrl(
+      fetchImpl,
+      url,
+      {
+        headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)` },
+        signal: AbortSignal.timeout(15_000)
+      },
+      { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard }
+    );
+    if (!response.ok || /text\/html/i.test(response.headers.get("content-type") || "")) {
+      await response.body?.cancel().catch(() => {});
+      return null;
+    }
+    const reader = response.body?.getReader();
+    const chunks = [];
+    let size = 0;
+    while (reader && size < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      size += value.length;
+    }
+    await reader?.cancel().catch(() => {});
+    const bytes = new Uint8Array(Math.min(size, maxBytes));
+    let offset = 0;
+    for (const chunk of chunks) {
+      const part = chunk.subarray(0, bytes.length - offset);
+      bytes.set(part, offset);
+      offset += part.length;
+      if (offset >= bytes.length) break;
+    }
+    return bytes;
+  }
+
+  async function scanPublicDocuments(urls = []) {
+    const results = await Promise.all(
+      urls.map(async (url) => {
+        try {
+          const bytes = await fetchBytes(url, MAX_DOCUMENT_BYTES);
+          if (!bytes?.length) return null;
+          const facts = findPersonalData(await documentText(url, bytes));
+          return { url, dataFile: !/\.pdf$/i.test(new URL(url).pathname), facts };
+        } catch {
+          return null;
+        }
+      })
+    );
+    return results.filter(Boolean);
   }
 
   async function probeImageMetadata(targets = []) {
@@ -2329,6 +2496,120 @@ async function extractRenderedFacts(browser, url, options = {}) {
           )
             focusOutlineRemoved = true;
       }
+      const shortTag = (node) =>
+        `<${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ""}${
+          typeof node.className === "string" && node.className.trim()
+            ? `.${node.className.trim().split(/\s+/).slice(0, 2).join(".")}`
+            : ""
+        }>`;
+      const viewWidth = window.innerWidth;
+      const viewHeight = window.innerHeight;
+      const fixedBars = [];
+      let barsChecked = 0;
+      for (const node of document.body ? document.body.querySelectorAll("*") : []) {
+        if (barsChecked >= 3000 || fixedBars.length >= 6) break;
+        barsChecked += 1;
+        const position = getComputedStyle(node).position;
+        if (position !== "fixed" && position !== "sticky") continue;
+        if (fixedBars.some((bar) => bar.contains(node)) || !visible(node)) continue;
+        const box = node.getBoundingClientRect();
+        if (box.width < viewWidth * 0.5 || box.height < 30 || box.height > viewHeight * 0.4) continue;
+        if (/cookie|consent|gdpr/i.test(`${node.id} ${node.className} ${(node.textContent || "").slice(0, 400)}`))
+          continue;
+        fixedBars.push(node);
+      }
+      const focusObscured = [];
+      if (fixedBars.length) {
+        const [startX, startY] = [window.scrollX, window.scrollY];
+        const focusables = [
+          ...document.querySelectorAll(
+            "a[href], button, input:not([type=hidden]), select, textarea, [tabindex]:not([tabindex='-1'])"
+          )
+        ].filter((node) => !fixedBars.some((bar) => bar.contains(node)) && visible(node));
+        const hiddenBehind = (node) => {
+          const box = node.getBoundingClientRect();
+          const points = [
+            [box.left + 1, box.top + 1],
+            [box.right - 1, box.top + 1],
+            [box.left + 1, box.bottom - 1],
+            [box.right - 1, box.bottom - 1],
+            [box.left + box.width / 2, box.top + box.height / 2]
+          ].filter(([x, y]) => x >= 0 && y >= 0 && x < viewWidth && y < viewHeight);
+          let cover = null;
+          for (const [x, y] of points) {
+            const hit = document.elementFromPoint(x, y);
+            const bar = hit && fixedBars.find((item) => item.contains(hit));
+            if (!bar) return null;
+            cover = bar;
+          }
+          return cover;
+        };
+        const step = Math.max(1, Math.floor(focusables.length / 12));
+        for (let index = 0; index < focusables.length && focusObscured.length < 5; index += step) {
+          const node = focusables[index];
+          for (const block of ["start", "end"]) {
+            node.scrollIntoView({ block, inline: "nearest", behavior: "instant" });
+            const bar = hiddenBehind(node);
+            if (bar) {
+              focusObscured.push(`${describe(node).slice(0, 80)} hides behind ${shortTag(bar)}`);
+              break;
+            }
+          }
+        }
+        window.scrollTo(startX, startY);
+      }
+      const pasteBlocked = [];
+      for (const field of document.querySelectorAll(
+        "input[type=password], input[autocomplete~='one-time-code'], input[autocomplete~='username'], input[type=email], input[name*=user i]"
+      )) {
+        if (pasteBlocked.length >= 5) break;
+        const signIn =
+          field.type === "password" ||
+          /one-time-code/.test(field.getAttribute("autocomplete") || "") ||
+          Boolean(field.form?.querySelector("input[type=password]"));
+        if (!signIn || !visible(field)) continue;
+        let blocked = /return\s+false|preventDefault/.test(field.getAttribute("onpaste") || "");
+        if (!blocked) {
+          try {
+            const paste = new window.ClipboardEvent("paste", {
+              bubbles: true,
+              cancelable: true,
+              clipboardData: new window.DataTransfer()
+            });
+            field.dispatchEvent(paste);
+            blocked = paste.defaultPrevented;
+          } catch {
+            blocked = false;
+          }
+        }
+        if (blocked) pasteBlocked.push(describe(field));
+      }
+      const dragLists = new Set();
+      for (const node of document.querySelectorAll(
+        "[draggable=true], .ui-sortable > *, .ui-draggable, [data-rbd-draggable-id], [aria-roledescription*=sortable i], [data-swapy-item], [data-sortable-id]"
+      )) {
+        if (dragLists.size >= 20) break;
+        if (["A", "IMG"].includes(node.tagName) || !visible(node) || !node.parentElement) continue;
+        dragLists.add(node.parentElement);
+      }
+      const dragOnly = [...dragLists]
+        .filter((list) => {
+          const parent = list.parentElement;
+          const area =
+            parent &&
+            parent !== document.body &&
+            parent.querySelectorAll("*").length <= list.querySelectorAll("*").length + 20
+              ? parent
+              : list;
+          return ![...area.querySelectorAll("button, select, input:not([type=hidden]), [role=button]")].some(
+            (control) =>
+              visible(control) &&
+              !control.matches(
+                "[draggable=true], [data-rbd-drag-handle-draggable-id], [aria-roledescription*=draggable i], .handle, .drag-handle"
+              )
+          );
+        })
+        .map(shortTag);
       const accessibility = {
         unlabeledControls: sample(unlabeledControls),
         unnamedButtons: sample(unnamedButtons),
@@ -2340,6 +2621,9 @@ async function extractRenderedFacts(browser, url, options = {}) {
         zoomBlocked,
         contrastChecked,
         smallTargets: sample(smallTargets),
+        focusObscured: sample(focusObscured),
+        pasteBlocked: sample(pasteBlocked),
+        dragOnly: sample(dragOnly),
         noMainLandmark: !document.querySelector("main, [role=main]"),
         focusOutlineRemoved,
         statementLink: [...document.querySelectorAll("a[href]")].some((node) =>
@@ -2524,6 +2808,42 @@ async function extractRenderedFacts(browser, url, options = {}) {
                 }
               }
               return found.filter((item) => item.cover >= 15).slice(0, 4);
+            })(),
+            adDensity: (() => {
+              const width = window.innerWidth || 0;
+              const height = window.innerHeight || 0;
+              const slots = [
+                ...document.querySelectorAll(
+                  'ins.adsbygoogle, [id^="div-gpt-ad"], [data-ad-slot], [data-ad-unit], [data-google-query-id], iframe[src*="doubleclick.net"], iframe[src*="googlesyndication.com"], iframe[src*="amazon-adsystem.com"], iframe[src*="adnxs.com"], iframe[src*="criteo"], iframe[src*="taboola.com"], iframe[src*="outbrain.com"], iframe[id^="google_ads_iframe"]'
+                )
+              ].filter(
+                (node, index, all) => !all.some((other, at) => at !== index && other !== node && other.contains(node))
+              );
+              const visible = slots
+                .map((node) => node.getBoundingClientRect())
+                .filter((box) => box.width >= 50 && box.height >= 30);
+              if (!visible.length) return null;
+              const main = document.querySelector("main, article, [role='main']");
+              const mainBox = main?.getBoundingClientRect();
+              const inMain = mainBox
+                ? visible.filter((box) => box.bottom > mainBox.top && box.top < mainBox.bottom).length
+                : 0;
+              const foldArea = visible.reduce(
+                (sum, box) =>
+                  sum +
+                  Math.max(0, Math.min(box.right, width) - Math.max(box.left, 0)) *
+                    Math.max(0, Math.min(box.bottom, height) - Math.max(box.top, 0)),
+                0
+              );
+              const mainWords = String(main?.innerText || "")
+                .split(/\s+/)
+                .filter(Boolean).length;
+              return {
+                slots: visible.length,
+                inMain,
+                mainWords,
+                aboveFoldShare: width && height ? Math.min(100, Math.round((100 * foldArea) / (width * height))) : 0
+              };
             })()
           };
         })(),
@@ -3042,7 +3362,8 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     videoEmbeds: [...staticMarkup.matchAll(/<iframe\b[^>]*>/gi)]
       .map((match) => absolute(attr(match[0], "src"), base.href))
       .filter(Boolean)
-      .slice(0, 20)
+      .slice(0, 20),
+    pinterest: pinterestFacts(html, head)
   };
 }
 
@@ -3171,6 +3492,17 @@ function buildFindings({
         "Each of these links goes through a redirect before reaching the page. Linking to the final canonical URL saves a hop for visitors and crawlers.",
         formatResourceEvidence(redirectedInternalLinks),
         "Change each link to the URL it ends up at."
+      );
+
+    const homeRedirects = redirectedInternalLinks.filter((check) => redirectsToHomepage(check.url, check.finalUrl));
+    if (homeRedirects.length)
+      issue(
+        "warning",
+        "Links go to old pages that redirect to the homepage",
+        "Google treats a removed page that redirects to the homepage as a soft 404: the old page's links and rankings are dropped instead of passed on, and visitors land somewhere they didn't ask for.",
+        formatResourceEvidence(homeRedirects),
+        "Redirect each old URL to the closest matching page, or let it return 404 or 410 if nothing replaces it. Then update these links to point at the right page.",
+        { source: "https://developers.google.com/search/docs/crawling-indexing/http-network-errors#soft-404-errors" }
       );
 
     const temporaryRedirects = redirectedInternalLinks.filter((check) =>
@@ -4644,6 +4976,21 @@ export function isTransientCanonicalProbeFailure(check) {
   return Boolean(!check.status && !check.guarded && check.error);
 }
 
+export function redirectsToHomepage(from, to) {
+  try {
+    const source = new URL(from);
+    const target = new URL(to);
+    if (target.pathname !== "/" || target.search || source.origin !== target.origin) return false;
+    const path = source.pathname.replace(/\/+$/, "").toLowerCase();
+    if (!path || /^\/[a-z]{2}(?:-[a-z]{2})?$/.test(path)) return false;
+    return !/^\/(?:home|index\.(?:html?|php)|log-?out|sign-?out|log-?in|sign-?in|account|my-account|cart|checkout|wp-admin|admin)(?:\/|$)/.test(
+      path
+    );
+  } catch {
+    return false;
+  }
+}
+
 function isBrokenResource(check) {
   if (isThrottledResource(check)) return false;
   if (isSameOriginInfraFailure(check)) return false;
@@ -5219,18 +5566,18 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-05T16:36:45Z",
+  "/": "2026-12-06T03:12:33Z",
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
-  "/methodology": "2026-12-05T16:21:58Z",
-  "/pricing": "2026-12-06T02:02:22Z",
+  "/methodology": "2026-12-06T02:50:45Z",
+  "/pricing": "2026-12-06T02:50:45Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
   "/shopify-seo-audit": "2026-12-05T11:23:17Z",
   "/wordpress-seo-audit": "2026-12-05T11:23:17Z",
   "/webflow-seo-audit": "2026-12-05T11:23:17Z",
-  "/privacy": "2026-12-05T21:02:22Z",
+  "/privacy": "2026-12-06T03:00:53Z",
   "/proof": "2026-12-05T16:12:12Z",
   "/support": "2026-12-06T02:02:22Z",
   "/terms": "2026-12-06T02:02:22Z",
@@ -5241,41 +5588,49 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-06T02:02:22Z",
-  "/docs/api": "2026-12-05T21:34:47Z",
+  "/docs": "2026-12-06T03:12:33Z",
+  "/docs/api": "2026-12-06T03:20:18Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
-  "/docs/read-report": "2026-12-06T02:02:22Z",
+  "/docs/read-report": "2026-12-06T03:00:53Z",
   "/docs/share-report": "2026-12-05T16:17:01Z",
-  "/docs/fix-files": "2026-12-05T16:17:01Z",
-  "/docs/github-pull-requests": "2026-12-05T16:17:01Z",
-  "/docs/cms-fixes": "2026-12-05T16:17:01Z",
-  "/docs/repair-queue": "2026-12-05T16:17:01Z",
-  "/docs/google-search-console": "2026-12-05T16:17:01Z",
+  "/docs/fix-files": "2026-12-06T03:00:53Z",
+  "/docs/github-pull-requests": "2026-12-06T03:00:53Z",
+  "/docs/cms-fixes": "2026-12-06T03:00:53Z",
+  "/docs/repair-queue": "2026-12-06T03:12:33Z",
+  "/docs/keyboard-shortcuts": "2026-12-06T03:12:33Z",
+  "/docs/google-search-console": "2026-12-06T03:12:33Z",
   "/docs/search-console-numbers": "2026-12-06T02:02:22Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
   "/docs/ads-accounts": "2026-12-05T16:17:01Z",
-  "/docs/monitoring-and-alerts": "2026-12-05T16:17:01Z",
-  "/docs/chrome-extension": "2026-12-05T16:17:01Z",
+  "/docs/monitoring-and-alerts": "2026-12-06T03:00:53Z",
+  "/docs/chrome-extension": "2026-12-06T02:16:04Z",
   "/docs/ai-visibility": "2026-12-05T16:17:01Z",
   "/docs/rank-tracking": "2026-12-05T16:17:01Z",
   "/docs/backlinks": "2026-12-05T16:17:01Z",
   "/docs/agency-white-label": "2026-12-05T21:33:54Z",
   "/docs/report-domains": "2026-12-05T16:17:01Z",
   "/docs/audit-widget": "2026-12-05T16:17:01Z",
-  "/docs/teammates": "2026-12-05T21:33:54Z",
-  "/docs/plans": "2026-12-05T16:17:01Z",
-  "/docs/billing": "2026-12-05T16:17:01Z",
-  "/docs/refunds": "2026-12-05T16:17:01Z",
-  "/docs/referrals": "2026-12-05T16:17:01Z",
-  "/docs/delete-account": "2026-12-05T16:17:01Z",
-  "/docs/api-keys": "2026-12-05T16:17:01Z",
-  "/docs/webhooks": "2026-12-05T16:17:01Z",
+  "/docs/teammates": "2026-12-06T03:00:53Z",
+  "/docs/install-app": "2026-12-06T03:12:33Z",
+  "/docs/plans": "2026-12-06T03:00:53Z",
+  "/docs/bigquery-export": "2026-12-06T03:00:53Z",
+  "/docs/callrail": "2026-12-06T03:00:53Z",
+  "/docs/privacy-analytics": "2026-12-06T03:00:53Z",
+  "/docs/deploy-hooks": "2026-12-06T03:00:53Z",
+  "/docs/send-to-trackers": "2026-12-06T03:00:53Z",
+  "/docs/site-migration": "2026-12-06T03:00:53Z",
+  "/docs/billing": "2026-12-06T03:00:53Z",
+  "/docs/refunds": "2026-12-06T03:00:53Z",
+  "/docs/referrals": "2026-12-06T03:12:33Z",
+  "/docs/delete-account": "2026-12-06T03:00:53Z",
+  "/docs/api-keys": "2026-12-06T02:41:43Z",
+  "/docs/webhooks": "2026-12-06T03:20:18Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-06T02:02:22Z",
-  "/issues": "2026-12-06T02:02:22Z",
+  "/checks": "2026-12-06T03:00:53Z",
+  "/issues": "2026-12-06T03:00:53Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",

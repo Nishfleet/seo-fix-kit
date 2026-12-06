@@ -282,3 +282,64 @@ export function subscriptionRevenueMinor(entry, now) {
 export function rate(part, whole) {
   return ratio(part, whole);
 }
+
+export function firstTouchChannels(leads = [], channelOf = (lead) => lead.channel) {
+  const first = new Map();
+  const ordered = [...leads].sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
+  for (const lead of ordered) {
+    const owner = String(lead.owner || "").toLowerCase();
+    if (owner && !first.has(owner)) first.set(owner, channelOf(lead));
+  }
+  return first;
+}
+
+export function lifetimeRevenueByChannel({
+  channels = new Map(),
+  fixPacks = [],
+  payments = [],
+  timeline = new Map(),
+  now
+}) {
+  const buyers = new Map();
+  const buyer = (owner) => {
+    if (!buyers.has(owner)) buyers.set(owner, { fixPack: 0, subscription: 0, estimated: false });
+    return buyers.get(owner);
+  };
+  for (const row of fixPacks) {
+    const minor = Number(row.minor || 0);
+    if (row.owner && minor > 0) buyer(row.owner).fixPack += minor;
+  }
+  for (const row of payments) {
+    const minor = Number(row.minor || 0);
+    if (row.owner && minor > 0) buyer(row.owner).subscription += minor;
+  }
+  for (const [owner, entry] of timeline) {
+    if (buyers.get(owner)?.subscription > 0) continue;
+    const minor = subscriptionRevenueMinor(entry, now);
+    if (minor <= 0) continue;
+    const value = buyer(owner);
+    value.subscription += minor;
+    value.estimated = true;
+  }
+  const table = new Map();
+  const bucket = (channel) => {
+    if (!table.has(channel))
+      table.set(channel, { channel, signIns: 0, payers: 0, fixPackMinor: 0, subscriptionMinor: 0, estimatedPayers: 0 });
+    return table.get(channel);
+  };
+  for (const channel of channels.values()) bucket(channel).signIns += 1;
+  for (const [owner, value] of buyers) {
+    if (value.fixPack + value.subscription <= 0) continue;
+    const entry = bucket(channels.get(owner) || "unknown");
+    entry.payers += 1;
+    entry.fixPackMinor += value.fixPack;
+    entry.subscriptionMinor += value.subscription;
+    if (value.estimated) entry.estimatedPayers += 1;
+  }
+  return [...table.values()]
+    .map((entry) => {
+      const revenueMinor = entry.fixPackMinor + entry.subscriptionMinor;
+      return { ...entry, revenueMinor, ltvMinor: entry.payers ? Math.round(revenueMinor / entry.payers) : 0 };
+    })
+    .sort((a, b) => b.revenueMinor - a.revenueMinor || b.signIns - a.signIns || a.channel.localeCompare(b.channel));
+}

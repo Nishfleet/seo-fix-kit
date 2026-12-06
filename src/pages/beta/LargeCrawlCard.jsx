@@ -6,6 +6,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchLargeCrawl, fetchLargeCrawls, startLargeCrawl } from "../../lib/requests.js";
+import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const RUNNING = new Set(["queued", "running", "retrying"]);
 const number = (value) => Number(value || 0).toLocaleString("en-US");
@@ -132,13 +133,12 @@ export function LargeCrawlCard({ sites = [] }) {
                       <p>{issue.fix}</p>
                     </div>
                     <div className="site-row-actions">
-                      <a
+                      <DownloadLink
                         className="app-button-secondary"
-                        download
                         href={`/api/large-crawls/${encodeURIComponent(crawl.id)}/issues/${issue.id}.csv`}
                       >
                         Download pages
-                      </a>
+                      </DownloadLink>
                     </div>
                   </li>
                 ))}

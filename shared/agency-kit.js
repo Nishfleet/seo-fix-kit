@@ -1,7 +1,18 @@
 import { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES } from "./agency-constants.js";
+import { clientTranslator, formatClientDate } from "./client-locale.js";
 import { escapeHtml } from "./html.js";
 import { TEASER_AREAS, teaserArea } from "./report-teaser.js";
-import { brandHeader, fullHtml, metric, normalizeBrandingInput, withAbsoluteLogo } from "./white-label-report.js";
+import {
+  brandHeader,
+  fullHtml,
+  implementationLine,
+  metric,
+  normalizeBrandingInput,
+  sourceNote,
+  withAbsoluteLogo
+} from "./white-label-report.js";
+
+export { prospectRows, rankProspects } from "./agency-prospects.js";
 
 export { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES };
 
@@ -97,41 +108,6 @@ export function prospectNeed({ score = 0, critical = 0, warnings = 0, notices = 
   return Math.min(100, Math.round(raw));
 }
 
-export function rankProspects(rows = []) {
-  const order = { done: 0, running: 1, queued: 2, failed: 3 };
-  return [...rows].sort(
-    (a, b) =>
-      (order[a.status] ?? 4) - (order[b.status] ?? 4) ||
-      (b.need || 0) - (a.need || 0) ||
-      String(a.host).localeCompare(String(b.host))
-  );
-}
-
-export function prospectsCsv(rows = []) {
-  const cell = (value) => {
-    const text = String(value ?? "");
-    const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-    return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-  };
-  const header = ["rank", "site", "need", "score", "critical", "warnings", "notices", "top problems", "status"];
-  const lines = rankProspects(rows).map((row, index) =>
-    [
-      index + 1,
-      row.host,
-      row.status === "done" ? row.need : "",
-      row.score ?? "",
-      row.critical,
-      row.warnings,
-      row.notices,
-      (row.top || []).map((item) => item.title).join(" | "),
-      row.status
-    ]
-      .map(cell)
-      .join(",")
-  );
-  return `${[header.join(","), ...lines].join("\n")}\n`;
-}
-
 export const PROPOSAL_BILLING = { once: "one-time", month: "per month" };
 
 export function proposalItems(report = {}, titles = []) {
@@ -186,77 +162,100 @@ const PAGE_CSS = `<style>
   .portal-form { display: grid; gap: 10px; max-width: 420px; }
   .portal-form input { border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 0 12px; }
   .notice { background: var(--soft); border-radius: 10px; padding: 14px 16px; }
+  .intake-form { display: grid; gap: 14px; max-width: 640px; }
+  .intake-form label { display: grid; font-size: 14px; font-weight: 700; gap: 6px; }
+  .intake-form small { color: var(--muted); font-weight: 400; }
+  .intake-form input, .intake-form textarea { border: 1px solid var(--line); border-radius: 8px; font: inherit; min-height: 44px; padding: 10px 12px; }
+  .intake-form textarea { min-height: 88px; resize: vertical; }
+  .intake-form .pair { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .intake-form .trap { left: -9999px; position: absolute; }
 </style>`;
 
-function page({ title, branding, origin, body }) {
+function page({ title, branding, origin, body, t = clientTranslator("en") }) {
   const brand = withAbsoluteLogo(normalizeBrandingInput(branding), origin);
   return fullHtml({
     title,
     branding: brand,
-    body: `${PAGE_CSS}<main class="shell">${brandHeader(brand)}${body}</main>`
+    language: t.language,
+    body: `${PAGE_CSS}<main class="shell">${brandHeader(brand, t)}${body}</main>`
   });
 }
 
-export function proposalHtml({ proposal, branding = {}, origin = "" }) {
+export function proposalHtml({ proposal, branding = {}, origin = "", locale = null }) {
   const items = Array.isArray(proposal.items) ? proposal.items : [];
   const brand = normalizeBrandingInput(branding);
+  const t = clientTranslator(locale?.language);
+  const e = (key, vars) => escapeHtml(t(key, vars));
   const client = proposal.clientName || proposal.host;
   const booking = /^https:\/\//i.test(proposal.bookingUrl || "") ? proposal.bookingUrl : "";
+  const billing = proposal.billing === "month" ? "billing_month" : "billing_once";
+  const severity = (value) => (["critical", "warning", "notice"].includes(value) ? t(`sev_${value}`) : value);
   return page({
-    title: `${proposal.title} for ${client}`,
+    title: t("proposalTitle", { title: proposal.title, client }),
     branding: brand,
     origin,
+    t,
     body: `
     <section class="cover">
       <div>
-        <p class="eyebrow">Proposal</p>
+        <p class="eyebrow">${e("proposalEyebrow")}</p>
         <h1>${escapeHtml(proposal.title)}</h1>
-        <p class="client-line">Prepared for ${escapeHtml(client)} by ${escapeHtml(brand.agencyName)}</p>
+        <p class="client-line">${e("proposalFor", { client, agency: brand.agencyName })}</p>
         ${proposal.note ? `<p>${escapeHtml(proposal.note)}</p>` : ""}
       </div>
-      <aside class="score-card"><span>Score after the work</span><strong>${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</strong><small>/100</small></aside>
+      <aside class="score-card"><span>${e("scoreAfter")}</span><strong>${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</strong><small>/100</small></aside>
     </section>
-    <section class="meta-grid" aria-label="Proposal summary">
-      ${metric("Score today", `${proposal.score ?? 0}/100`)}
-      ${metric("Fixes in scope", items.length)}
-      ${metric("Critical", items.filter((item) => item.severity === "critical").length)}
-      ${metric("Site", proposal.host)}
+    <section class="meta-grid" aria-label="${e("proposalSummary")}">
+      ${metric(t("scoreToday"), `${proposal.score ?? 0}/100`)}
+      ${metric(t("fixesInScope"), items.length)}
+      ${metric(t("critical"), items.filter((item) => item.severity === "critical").length)}
+      ${metric(t("site"), proposal.host)}
     </section>
     <section class="section">
-      <div class="section-title"><p class="eyebrow">Scope</p><h2>What we will fix</h2></div>
+      <div class="section-title"><p class="eyebrow">${e("scopeEyebrow")}</p><h2>${e("weWillFix")}</h2></div>
       <ol class="scope">${items
         .map(
           (item) =>
-            `<li><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.area)} · ${escapeHtml(item.severity)}${item.scoreGain ? ` · +${escapeHtml(String(item.scoreGain))} points` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
+            `<li><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.area)} · ${escapeHtml(severity(item.severity))}${item.scoreGain ? ` · ${e("points", { points: item.scoreGain })}` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
         )
         .join("")}</ol>
     </section>
     <section class="section">
-      <div class="section-title"><p class="eyebrow">Investment</p><h2>Price</h2></div>
-      <p class="price"><strong>${escapeHtml(formatMoney(proposal.priceCents, proposal.currency))}</strong><span>${escapeHtml(PROPOSAL_BILLING[proposal.billing] || PROPOSAL_BILLING.once)}</span></p>
-      <p>Every fix is checked by a fresh audit when the work is done, so you can see each one pass.</p>
-      ${booking ? `<p class="actions"><a class="cta" href="${escapeHtml(booking)}" rel="noopener" target="_blank">Book a call</a></p>` : `<p class="muted">Reply to the email this proposal came with to go ahead.</p>`}
+      <div class="section-title"><p class="eyebrow">${e("investment")}</p><h2>${e("price")}</h2></div>
+      <p class="price"><strong>${escapeHtml(formatMoney(proposal.priceCents, proposal.currency))}</strong><span>${e(billing)}</span></p>
+      <p>${e("proposalProof")}</p>
+      ${booking ? `<p class="actions"><a class="cta" href="${escapeHtml(booking)}" rel="noopener" target="_blank">${e("bookCall")}</a></p>` : `<p class="muted">${e("replyToGoAhead")}</p>`}
     </section>
-    <footer>${escapeHtml(brand.footerText || `${brand.agencyName} · SEO proposal`)}</footer>`
+    <footer>${escapeHtml(brand.footerText || t("proposalFooter", { agency: brand.agencyName }))}</footer>`
   });
 }
 
-export function portalLoginHtml({ branding = {}, origin = "", action, sent = false, error = "" }) {
+export function portalLoginHtml({
+  branding = {},
+  origin = "",
+  action,
+  sent = false,
+  error = "",
+  minutes = 15,
+  locale = null
+}) {
   const brand = normalizeBrandingInput(branding);
+  const t = clientTranslator(locale?.language);
   return page({
-    title: `${brand.agencyName} client portal`,
+    title: t("portalTitle", { agency: brand.agencyName }),
     branding: brand,
     origin,
+    t,
     body: `
     <section class="section">
-      <div class="section-title"><p class="eyebrow">Client portal</p><h2>Sign in to see your reports</h2></div>
+      <div class="section-title"><p class="eyebrow">${escapeHtml(t("clientPortal"))}</p><h2>${escapeHtml(t("signInTitle"))}</h2></div>
       ${
         sent
-          ? `<p class="notice">If that email has access, a sign-in link is on its way. It works for 15 minutes.</p>`
+          ? `<p class="notice">${escapeHtml(t("linkSent", { minutes }))}</p>`
           : `<form class="portal-form" method="post" action="${escapeHtml(action)}">
-        <label for="portal-email">Work email</label>
-        <input id="portal-email" name="email" type="email" autocomplete="email" required />
-        <button type="submit">Email me a sign-in link</button>
+        <label for="portal-email">${escapeHtml(t("workEmail"))}</label>
+        <input id="portal-email" name="email" type="email" autocomplete="email" dir="ltr" required />
+        <button type="submit">${escapeHtml(t("emailLink"))}</button>
         ${error ? `<p class="error">${escapeHtml(error)}</p>` : ""}
       </form>`
       }
@@ -264,28 +263,31 @@ export function portalLoginHtml({ branding = {}, origin = "", action, sent = fal
   });
 }
 
-export function portalHomeHtml({ branding = {}, origin = "", base, email, clients = [] }) {
+export function portalHomeHtml({ branding = {}, origin = "", base, email, clients = [], locale = null }) {
   const brand = normalizeBrandingInput(branding);
+  const t = clientTranslator(locale?.language);
+  const dateOptions = { locale: locale?.locale || t.language, timeZone: locale?.timeZone || "UTC", time: false };
   const sections = clients.map(
     (client) => `
     <section class="section">
       <div class="section-title"><p class="eyebrow">${escapeHtml(client.host)}</p><h2>${escapeHtml(client.name || client.host)}</h2></div>
+      ${implementationLine(client.implementation)}
       ${
         client.reports.length
           ? `<ul class="portal-list">${client.reports
               .map(
                 (report) =>
-                  `<li><span><strong>${escapeHtml(report.date)}</strong> · score ${escapeHtml(String(report.score ?? "–"))}/100</span><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">Open report</a></li>`
+                  `<li><span><strong>${escapeHtml(report.createdAt ? formatClientDate(report.createdAt, dateOptions) : report.date || "")}</strong> · ${escapeHtml(t("scoreOf", { score: report.score ?? "–" }))}</span><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">${escapeHtml(t("openReport"))}</a></li>`
               )
-              .join("")}</ul>`
-          : `<p class="muted">No reports yet.</p>`
+              .join("")}</ul>${sourceNote("Site crawl", `latest ${client.reports[0].date}`)}`
+          : `<p class="muted">${escapeHtml(t("noReports"))}</p>`
       }
       ${
         client.proposals.length
-          ? `<h3>Proposals</h3><ul class="portal-list">${client.proposals
+          ? `<h3>${escapeHtml(t("proposals"))}</h3><ul class="portal-list">${client.proposals
               .map(
                 (proposal) =>
-                  `<li><span>${escapeHtml(proposal.title)}</span><a href="${escapeHtml(`/p/${encodeURIComponent(proposal.id)}`)}">Open proposal</a></li>`
+                  `<li><span>${escapeHtml(proposal.title)}</span><a href="${escapeHtml(`/p/${encodeURIComponent(proposal.id)}`)}">${escapeHtml(t("openProposal"))}</a></li>`
               )
               .join("")}</ul>`
           : ""
@@ -293,21 +295,81 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
     </section>`
   );
   return page({
-    title: `${brand.agencyName} client portal`,
+    title: t("portalTitle", { agency: brand.agencyName }),
     branding: brand,
     origin,
+    t,
     body: `
-    <section class="cover"><div><p class="eyebrow">Client portal</p><h1>Your SEO reports</h1><p class="client-line">Signed in as ${escapeHtml(email)}</p></div></section>
-    ${sections.join("") || `<section class="section"><p class="muted">Nothing has been shared with you yet.</p></section>`}
-    <form method="post" action="${escapeHtml(`${base}/logout`)}" class="section"><button type="submit">Sign out</button></form>`
+    <section class="cover"><div><p class="eyebrow">${escapeHtml(t("clientPortal"))}</p><h1>${escapeHtml(t("yourReports"))}</h1><p class="client-line">${escapeHtml(t("signedInAs", { email }))}</p></div></section>
+    ${sections.join("") || `<section class="section"><p class="muted">${escapeHtml(t("nothingShared"))}</p></section>`}
+    <form method="post" action="${escapeHtml(`${base}/logout`)}" class="section"><button type="submit">${escapeHtml(t("signOut"))}</button></form>`
   });
 }
 
-export function portalMessageHtml({ branding = {}, origin = "", title, message }) {
+const FIXES_CSS = `<style>
+  .portal-fixes { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
+  .portal-fix { border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 12px; padding: 18px 20px; }
+  .portal-fix-head { display: grid; gap: 4px; }
+  .portal-fix-head strong { font-size: 16px; letter-spacing: -0.01em; }
+  .portal-fix-head span { color: var(--muted); font-size: 13px; }
+  .portal-fix p { margin: 0; }
+  .portal-fix-actions { align-items: flex-start; display: flex; flex-wrap: wrap; gap: 10px; }
+  .portal-fix-actions form { margin: 0; }
+  .portal-fix-actions details { flex: 1 1 260px; }
+  .portal-fix-actions summary { align-items: center; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); cursor: pointer; display: inline-flex; font-weight: 700; list-style: none; min-height: 44px; padding: 0 16px; }
+  .portal-fix-actions summary::-webkit-details-marker { display: none; }
+  .portal-reject { display: grid; gap: 8px; margin-top: 10px; max-width: 420px; }
+  .portal-reject textarea { border: 1px solid var(--line); border-radius: 8px; font: inherit; min-height: 72px; padding: 10px 12px; resize: vertical; }
+  .portal-reject label { color: var(--muted); font-size: 13px; }
+  .portal-reject button { background: var(--ink); justify-self: start; }
+  #fixes .notice { background: var(--soft); border-radius: 10px; margin: 0 0 12px; padding: 14px 16px; }
+</style>`;
+
+const DECISION_NOTICES = {
+  approved: "Thanks. Your agency has been told you approved the fix.",
+  rejected: "Thanks. Your agency has been told you rejected the fix.",
+  stale: "That fix was already decided or is no longer waiting for you.",
+  invalid: "Your session expired. Reload the page and try again.",
+  limit: "Too many decisions in a short time. Try again in an hour."
+};
+
+export function portalFixesHtml({ fixes = [], action, csrf, notice = "" }) {
+  const message = DECISION_NOTICES[notice] || "";
+  if (!fixes.length && !message) return "";
+  const hidden = (id) =>
+    `<input type="hidden" name="csrf" value="${escapeHtml(csrf)}" /><input type="hidden" name="action_id" value="${escapeHtml(id)}" />`;
+  const items = fixes
+    .map(
+      (fix) => `<li class="portal-fix">
+        <div class="portal-fix-head"><strong>${escapeHtml(fix.title)}</strong><span>${escapeHtml([fix.severity, fix.page].filter(Boolean).join(" · "))}</span></div>
+        ${fix.change ? `<p>${escapeHtml(fix.change)}</p>` : ""}
+        <div class="portal-fix-actions">
+          <form method="post" action="${escapeHtml(action)}">${hidden(fix.id)}<input type="hidden" name="decision" value="approve" /><button type="submit">Approve</button></form>
+          <details><summary>Reject</summary>
+            <form class="portal-reject" method="post" action="${escapeHtml(action)}">${hidden(fix.id)}<input type="hidden" name="decision" value="reject" />
+              <label for="note-${escapeHtml(fix.id)}">Note for your agency (optional)</label>
+              <textarea id="note-${escapeHtml(fix.id)}" name="note" maxlength="300"></textarea>
+              <button type="submit">Reject fix</button>
+            </form>
+          </details>
+        </div>
+      </li>`
+    )
+    .join("");
+  return `${FIXES_CSS}<section class="section print-hidden" id="fixes">
+      <div class="section-title"><p class="eyebrow">Your approval</p><h2>${fixes.length ? "Fixes waiting for you" : "Fixes"}</h2></div>
+      ${message ? `<p class="notice" role="status">${escapeHtml(message)}</p>` : ""}
+      ${fixes.length ? `<ol class="portal-fixes">${items}</ol>` : ""}
+    </section>`;
+}
+
+export function portalMessageHtml({ branding = {}, origin = "", title, message, locale = null }) {
+  const t = clientTranslator(locale?.language);
   return page({
     title,
     branding,
     origin,
+    t,
     body: `<section class="section"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p></section>`
   });
 }
@@ -407,4 +469,221 @@ export function mergeWorkLog(entries = [], limit = 200) {
     .filter((entry) => entry?.at)
     .sort((a, b) => String(b.at).localeCompare(String(a.at)))
     .slice(0, limit);
+}
+
+export function implementationRate(history = []) {
+  const audits = (Array.isArray(history) ? history : [])
+    .filter((audit) => audit && Array.isArray(audit.keys))
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const recommended = new Set();
+  const trend = [];
+  audits.forEach((audit, index) => {
+    const current = new Set(audit.keys.map(String));
+    if (index > 0) {
+      let shipped = 0;
+      for (const key of recommended) if (!current.has(key)) shipped += 1;
+      trend.push({
+        at: audit.at,
+        shipped,
+        recommended: recommended.size,
+        rate: recommended.size ? Math.round((shipped / recommended.size) * 100) : null
+      });
+    }
+    for (const key of current) recommended.add(key);
+  });
+  const last = trend.at(-1);
+  return {
+    audits: audits.length,
+    rate: last?.rate ?? null,
+    shipped: last?.shipped || 0,
+    recommended: last?.recommended || 0,
+    from: audits[0]?.at || "",
+    to: audits.at(-1)?.at || "",
+    trend
+  };
+}
+
+export const ACCESS_ITEMS = {
+  "search-console": "Search Console",
+  ga4: "Google Analytics 4",
+  cms: "CMS login",
+  bing: "Bing Webmaster Tools",
+  hosting: "Hosting and DNS"
+};
+
+export const ACCESS_STATUSES = { requested: "Requested", granted: "Granted", "not-needed": "Not needed" };
+
+export function accessChecklist(rows = []) {
+  const saved = new Map(
+    (Array.isArray(rows) ? rows : [])
+      .filter((row) => Object.hasOwn(ACCESS_ITEMS, row?.item) && Object.hasOwn(ACCESS_STATUSES, row?.status))
+      .map((row) => [row.item, row])
+  );
+  return Object.entries(ACCESS_ITEMS).map(([item, label]) => ({
+    item,
+    label,
+    status: saved.get(item)?.status || "",
+    updatedAt: saved.get(item)?.updated_at || ""
+  }));
+}
+
+export const INTAKE_LIMITS = { competitors: 5, keywords: 20 };
+
+const EMAIL_LIKE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+const oneLine = (value, max) =>
+  String(value ?? "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+const listOf = (value) =>
+  (Array.isArray(value) ? value : String(value ?? "").split(/[\r\n,;]+/)).map((item) => oneLine(item, 200));
+
+export function cleanIntakeAnswers(input = {}) {
+  const site = parseProspectList(oneLine(input.site, 300), 1).urls[0];
+  if (!site) return { ok: false, error: "Enter your website address.", errorKey: "intakeNeedSite" };
+  const businessName = oneLine(input.businessName, 120);
+  if (!businessName) return { ok: false, error: "Enter your business name.", errorKey: "intakeNeedName" };
+  const contactEmail = oneLine(input.contactEmail, 200).toLowerCase();
+  if (!EMAIL_LIKE.test(contactEmail))
+    return { ok: false, error: "Enter an email we can reach you at.", errorKey: "intakeNeedEmail" };
+  const competitors = parseProspectList(listOf(input.competitors).join("\n"), INTAKE_LIMITS.competitors + 1)
+    .urls.filter((item) => item.host !== site.host)
+    .slice(0, INTAKE_LIMITS.competitors)
+    .map((item) => item.url);
+  const keywords = [
+    ...new Set(
+      listOf(input.keywords)
+        .map((item) => item.slice(0, 80))
+        .filter(Boolean)
+    )
+  ].slice(0, INTAKE_LIMITS.keywords);
+  return {
+    ok: true,
+    host: site.host,
+    answers: {
+      businessName,
+      site: site.url,
+      goals: String(input.goals ?? "")
+        .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, " ")
+        .trim()
+        .slice(0, 1000),
+      competitors,
+      keywords,
+      location: oneLine(input.location, 160),
+      cms: oneLine(input.cms, 60),
+      contactName: oneLine(input.contactName, 120),
+      contactEmail
+    }
+  };
+}
+
+export function intakeAuditBody(answers = {}) {
+  const keywords = Array.isArray(answers.keywords) ? answers.keywords : [];
+  return {
+    url: answers.site,
+    competitorUrls: Array.isArray(answers.competitors) ? answers.competitors : [],
+    keywordRows: keywords.map((query) => ({ query })),
+    ...(answers.location
+      ? {
+          localSeo: {
+            businessName: answers.businessName || "",
+            address: answers.location,
+            localKeywords: keywords.join("\n")
+          }
+        }
+      : {})
+  };
+}
+
+export function intakeHtml({
+  branding = {},
+  origin = "",
+  action,
+  clientName = "",
+  values = {},
+  sent = false,
+  error = "",
+  errorKey = "",
+  locale = null
+}) {
+  const brand = normalizeBrandingInput(branding);
+  const t = clientTranslator(locale?.language);
+  const e = (key, vars) => escapeHtml(t(key, vars));
+  const agency = brand.agencyName;
+  const value = (name) => escapeHtml(Array.isArray(values[name]) ? values[name].join("\n") : values[name] || "");
+  const hintOf = (hint) => (hint ? ` <small>${e(hint)}</small>` : "");
+  const field = (name, label, { type = "text", required = false, hint = "", autocomplete = "", dir = "" } = {}) =>
+    `<label>${e(label)}${hintOf(hint)}<input name="${name}" type="${type}" value="${value(name)}"${required ? " required" : ""}${autocomplete ? ` autocomplete="${autocomplete}"` : ""}${dir ? ` dir="${dir}"` : ""} /></label>`;
+  const area = (name, label, hint = "") =>
+    `<label>${e(label)}${hintOf(hint)}<textarea name="${name}">${value(name)}</textarea></label>`;
+  const message = errorKey ? t(errorKey) : error;
+  return page({
+    title: t("intakeTitle", { agency }),
+    branding: brand,
+    origin,
+    t,
+    body: `
+    <section class="cover"><div><p class="eyebrow">${e("gettingStarted")}</p><h1>${e("intakeHeading")}</h1><p class="client-line">${clientName ? e("intakeIntroFor", { agency, client: clientName }) : e("intakeIntro", { agency })}</p></div></section>
+    <section class="section">
+      ${
+        sent
+          ? `<p class="notice">${e("intakeThanks", { agency })}</p>`
+          : `<form class="intake-form" method="post" action="${escapeHtml(action)}">
+        ${message ? `<p class="error" role="alert">${escapeHtml(message)}</p>` : ""}
+        <div class="pair">${field("businessName", "businessName", { required: true, autocomplete: "organization" })}${field("site", "website", { required: true, autocomplete: "url", hint: "example.com", dir: "ltr" })}</div>
+        ${area("goals", "goals", "goalsHint")}
+        ${area("competitors", "competitors", "competitorsHint")}
+        ${area("keywords", "searches", "searchesHint")}
+        <div class="pair">${field("location", "customersWhere", { hint: "customersHint" })}${field("cms", "platform", { hint: "platformHint" })}</div>
+        <div class="pair">${field("contactName", "yourName", { autocomplete: "name" })}${field("contactEmail", "yourEmail", { type: "email", required: true, autocomplete: "email", dir: "ltr" })}</div>
+        <label class="trap" aria-hidden="true">${e("leaveEmpty")}<input name="website2" tabindex="-1" autocomplete="off" /></label>
+        <p><button type="submit">${e("sendAnswers")}</button></p>
+      </form>`
+      }
+    </section>
+    <footer>${escapeHtml(brand.footerText || agency)}</footer>`
+  });
+}
+
+export function parseSender(value = "") {
+  const text = String(value || "").trim();
+  const match = text.match(/^(.*?)<([^<>\s]+@[^<>\s]+)>$/);
+  if (match) return { name: match[1].replace(/^\s*"|"\s*$/g, "").trim(), email: match[2].toLowerCase() };
+  return { name: "", email: EMAIL_LIKE.test(text) ? text.toLowerCase() : "" };
+}
+
+export function senderDomain(address = "") {
+  const text = String(address || "");
+  const at = text.lastIndexOf("@");
+  return at > 0 ? text.slice(at + 1).toLowerCase() : "";
+}
+
+export function allowedSenderDomains(value = "") {
+  return String(value || "")
+    .split(",")
+    .map((item) => item.trim().toLowerCase().replace(/^@+/, ""))
+    .filter((item) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(item));
+}
+
+export function cleanSenderName(value = "") {
+  return oneLine(String(value || "").replace(/[<>"\\]+/g, " "), 80);
+}
+
+export function validSenderEmail(value = "") {
+  return EMAIL_LIKE.test(String(value || ""));
+}
+
+export function senderAddressReady(settings = {}, allowed = []) {
+  const address = String(settings.senderAddress || "").toLowerCase();
+  return Boolean(EMAIL_LIKE.test(address) && settings.verifiedAt && allowed.includes(senderDomain(address)));
+}
+
+export function resolveSender({ fallback = "", settings = {}, agencyName = "", allowed = [] } = {}) {
+  const base = parseSender(fallback);
+  const name = cleanSenderName(settings.senderName || agencyName) || base.name;
+  const custom = senderAddressReady(settings, allowed);
+  const email = custom ? String(settings.senderAddress).toLowerCase() : base.email;
+  const replyTo = EMAIL_LIKE.test(String(settings.replyTo || "")) ? String(settings.replyTo).toLowerCase() : "";
+  return { from: name && email ? { name, email } : email, replyTo, custom, brandName: name };
 }

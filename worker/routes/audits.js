@@ -1,5 +1,6 @@
 import axeSource from "axe-core/axe.min.js?raw";
 import { clientRecipients, mergeRecipients, parseClientEmails, sendClientReports } from "../lib/client-reports.js";
+import { siteProfileFor } from "./site-profile.js";
 import { hasAgencyExtras } from "../lib/paid-features.js";
 import { primaryVerifiedReportDomain, reportBrandingForOwner } from "./shares.js";
 import { friendlyCheckError } from "./public-check.js";
@@ -29,7 +30,7 @@ import { runD1BatchChunks } from "../lib/db.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { monitoringAccessForOwner } from "../lib/offers.js";
 import { auditTemplateKey, templateSummary } from "../../shared/agency-kit.js";
-import { REPORT_RETENTION_DAYS, saveAuditReport, saveAuditReportWithContext } from "../lib/report-data.js";
+import { REPORT_RETENTION_DAYS, saveAuditReportWithContext } from "../lib/report-data.js";
 import { previousPagesForAudit, storePriceHistoryForAudit } from "../lib/verticals.js";
 import { checkQuotaSet, quotaTargetKey, requestIpHash, workerLargeCrawlId } from "../lib/security.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
@@ -51,7 +52,9 @@ import {
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { timedBrowser } from "../lib/spend-budget.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
+import { deployAuditFinished } from "../lib/deploy-hooks.js";
 import { autoEnableWeeklyCheck, insertAuditSchedule } from "../lib/audit-schedules.js";
+import { nextScheduledRun } from "../lib/workspace-settings.js";
 import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-delivery.js";
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
 import { bingBacklinksForAudit, bingOrganicForAudit, submitFixedPagesToBing } from "../lib/bing-webmaster.js";
@@ -67,6 +70,8 @@ import { cruxHistoryForAudit } from "../lib/crux-history.js";
 import { localDepthForAudit } from "../lib/local-depth.js";
 import { localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
+import { pushGhlSummaryForHost } from "../lib/gohighlevel.js";
+import { filterVisible } from "../lib/team-sites.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -322,14 +327,14 @@ async function listAuditSchedules(request, env) {
      WHERE owner_email = ?
        AND status = 'active'
      ORDER BY updated_at DESC
-     LIMIT 20`
+     LIMIT 1000`
   )
     .bind(access.ownerEmail)
     .all();
 
   return jsonNoStore({
     ok: true,
-    schedules: rows.results.map(auditScheduleResponse),
+    schedules: filterVisible(access, rows.results, (row) => row.target_host).map(auditScheduleResponse),
     monitoring: await monitoringAccessForOwner(env, access.ownerEmail, rows.results.length)
   });
 }
@@ -771,18 +776,23 @@ async function runDueAuditSchedules(env) {
      WHERE status = 'active'
        AND next_run_at <= ?
      ORDER BY next_run_at ASC
-     LIMIT 5`
+     LIMIT ?`
   )
-    .bind(now)
+    .bind(now, SCHEDULES_PER_TICK)
     .all();
 
-  for (const schedule of rows.results) {
-    await runAuditSchedule(env, schedule);
-  }
+  const queue = [...rows.results];
+  const lane = async () => {
+    while (queue.length) await runAuditSchedule(env, queue.shift());
+  };
+  await Promise.all(Array.from({ length: Math.min(SCHEDULE_LANES, queue.length) }, lane));
 }
 
+const SCHEDULES_PER_TICK = 60;
+const SCHEDULE_LANES = 6;
+
 async function runAuditSchedule(env, schedule) {
-  if (!schedule?.id) return;
+  if (!schedule?.id) return null;
   const now = new Date().toISOString();
   const access = {
     ownerEmail: schedule.owner_email,
@@ -823,7 +833,7 @@ async function runAuditSchedule(env, schedule) {
     )
       .bind("Skipped because an audit is already queued or running for this URL.", retryAt, now, schedule.id)
       .run();
-    return;
+    return null;
   }
 
   try {
@@ -841,6 +851,7 @@ async function runAuditSchedule(env, schedule) {
       .bind(now, job.id, isoDaysFromDate(now, 1), now, schedule.id)
       .run();
     await enqueueAuditJob(env, null, job.id, String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"));
+    return job.id;
   } catch (error) {
     const retryAt = isoDaysFromDate(now, 1);
     await env.WAITLIST_DB.prepare(
@@ -850,6 +861,7 @@ async function runAuditSchedule(env, schedule) {
     )
       .bind(cleanText(error?.message || "Scheduled audit failed.", 260), retryAt, new Date().toISOString(), schedule.id)
       .run();
+    return null;
   }
 }
 
@@ -900,8 +912,9 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     webRiskForAudit(env, row),
     googleListingsForAudit(env, row).catch(() => null)
   ]);
-  const [previous, storePriceHistory] = await Promise.all([
+  const [previous, siteProfile, storePriceHistory] = await Promise.all([
     previousPagesForAudit(env, row).catch(() => ({ verticalPages: [], cacheStates: [] })),
+    siteProfileFor(env, row.owner_email, row.target_url),
     storePriceHistoryForAudit(env, row).catch(() => [])
   ]);
   await addPaidBacklinks(env, row, competitorUrls, links);
@@ -946,6 +959,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     googleListings,
     previousVerticalPages: previous.verticalPages,
     previousCacheStates: previous.cacheStates,
+    siteProfile,
     storePriceHistory
   };
 }
@@ -968,14 +982,17 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     searchOpportunities: searchData.searchOpportunities,
     searchConsolePageKeys: searchData.searchConsolePageKeys,
     searchQualityPages: searchData.searchQualityPages || null,
+    consentGapData: searchData.consentGapData || null,
     keywordVolumes,
     keywordIdeas,
     adsAccount: inputs.adsAccount || null,
     microsoftAdsAccount: inputs.microsoftAdsAccount || null,
     cruxHistory: inputs.cruxHistory || null,
     discoverNews: searchData.discoverNews || null,
+    visualSearch: searchData.visualSearch || null,
     previousVerticalPages: inputs.previousVerticalPages || [],
     previousCacheStates: inputs.previousCacheStates || [],
+    siteProfile: inputs.siteProfile || null,
     storePriceHistory: inputs.storePriceHistory || []
   };
 }
@@ -1235,7 +1252,9 @@ async function processAuditJob(env, jobId, context = {}) {
       )
         .bind(
           saved.id,
-          isoDaysFromDate(completedAt, Number(schedule?.interval_days || 7)),
+          schedule
+            ? await nextScheduledRun(env, schedule, isoDaysFromDate(completedAt, Number(schedule.interval_days || 7)))
+            : isoDaysFromDate(completedAt, 7),
           completedAt,
           row.schedule_id
         )
@@ -1268,9 +1287,14 @@ async function processAuditJob(env, jobId, context = {}) {
       completed_at: completedAt,
       updated_at: completedAt
     });
+    const deploy = await deployAuditFinished(env, jobId, saved).catch((/** @type {unknown} */ deployError) => {
+      console.error("Deploy audit summary failed", jobId, deployError);
+      return null;
+    });
     await deliverApiWebhooks(env, row.owner_email, "audit.completed", {
       audit: completedAudit,
-      report: fullAccess ? apiReportResponse(saved) : teaseReport(saved)
+      report: fullAccess ? apiReportResponse(saved) : teaseReport(saved),
+      ...(deploy ? { deploy } : {})
     });
     const pageChanges = saved.reportDelta?.pageChanges;
     if (fullAccess && Number(pageChanges?.criticalCount || 0) > 0)
@@ -1290,6 +1314,13 @@ async function processAuditJob(env, jobId, context = {}) {
         threshold: rankTracking.drops.threshold,
         drops: rankDrops.slice(0, 50)
       });
+    if (fullAccess)
+      await pushGhlSummaryForHost(
+        env,
+        row.owner_email,
+        row.target_host,
+        context.appOrigin || "https://seofixkit.com"
+      ).catch((error) => console.error("HighLevel summary failed", jobId, error?.status || ""));
   } catch (error) {
     // upstream: https://developers.cloudflare.com/browser-run/limits/ — Cloudflare's browser concurrency limits are transient, so requeue instead of failing.
     if (error?.code === "BROWSER_BUSY" && row.created_at && row.created_at > isoSecondsFromNow(-2 * 60 * 60)) {
@@ -1383,24 +1414,12 @@ async function getAuditJob(request, env) {
   });
 }
 
-async function runPrivateDemoAudit(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
-
-  const origin = new URL(request.url).origin;
-  const report = await auditUrl(`${origin}/fixture/rendered-page`, env, {
-    maxPages: 1,
-    appOrigin: origin
-  });
-  const saved = await saveAuditReport(report, request, env, access);
-  return jsonNoStore(saved);
-}
-
 function workerAuditEngine(env) {
   return createAuditEngine({
     launchBrowser: async () => timedBrowser(env, await puppeteer.launch(env.BROWSER)),
     pagespeedApiKey: env.GOOGLE_PAGESPEED_API_KEY || env.PAGESPEED_API_KEY || "",
     pagespeedDisabled: env.SEOFIXKIT_PAGESPEED_DISABLED === "1",
+    youtubeApiKey: env.YOUTUBE_API_KEY || "",
     privateAddressResolver: (hostname) => resolvesToPrivateAddress(hostname),
     axeSource: env.SEOFIXKIT_AXE_DISABLED === "1" ? "" : axeSource
   });
@@ -1523,6 +1542,5 @@ export {
   runAuditSchedule,
   autoEnableWeeklyCheck,
   runDueAuditSchedules,
-  runPrivateAudit,
-  runPrivateDemoAudit
+  runPrivateAudit
 };

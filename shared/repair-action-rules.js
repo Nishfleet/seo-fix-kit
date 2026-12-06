@@ -206,6 +206,10 @@ function repairActionWebhookPayload(action = {}, report = {}, options = {}) {
       updated_at: action.updated_at || "",
       approved_at: action.approved_at || "",
       applied_at: action.applied_at || "",
+      client_decision: action.client_decision || "",
+      client_decided_by: action.client_decided_by || "",
+      client_decided_at: action.client_decided_at || "",
+      client_note: action.client_note || "",
       report_path: reportPath
     },
     report: { id: reportId, url: report.url || "", report_path: reportPath, report_url: report.reportUrl || "" }

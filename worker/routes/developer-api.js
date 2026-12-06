@@ -36,6 +36,7 @@ import {
 import { json, jsonNoStore } from "../lib/http.js";
 import { deleteReportRowsWithBlobs, protectedFixRequestForReport, reportJsonForRow } from "../lib/report-data.js";
 import { sha256Hex } from "../lib/security.js";
+import { API_KEY_MONTHLY_LIMIT_MAX, apiKeyMonthlyLimit, apiKeyUsage } from "../lib/api-key-caps.js";
 import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
 import { apiAuditResponse, apiIssueResponse, apiProjectResponse, apiReportResponse } from "../lib/serializers.js";
 import {
@@ -83,6 +84,10 @@ import { linkProfileTeaser } from "../../shared/link-graph.js";
 import { backlinksFor, refPairs } from "../lib/backlinks.js";
 
 const DeveloperApiTokenBody = body({ label: text(80) });
+
+const DeveloperApiTokenCapBody = body({
+  monthly_limit: z.number().int().min(0).max(API_KEY_MONTHLY_LIMIT_MAX).nullable()
+});
 
 const DeveloperWebhookBody = body({ url: z.string().nullish(), events: z.array(z.unknown()).optional() });
 
@@ -153,11 +158,15 @@ async function getDeveloperApiSummary(request, env) {
       .all()
   ]);
 
+  const usage = await apiKeyUsage(
+    env,
+    tokens.results.map((row) => row.id)
+  );
   return jsonNoStore({
     ok: true,
     apiBaseUrl: "/v1",
     authHeader: "Authorization: Bearer YOUR_API_KEY",
-    tokens: tokens.results.map(apiTokenResponse),
+    tokens: tokens.results.map((row) => apiTokenResponse(row, usage[row.id] || 0)),
     webhooks: webhooks.results.map(apiWebhookResponse),
     mcp: {
       url: `${new URL(request.url).origin}/mcp`,
@@ -197,7 +206,7 @@ async function getDeveloperApiSummary(request, env) {
       projects: "GET /v1/projects",
       addProjects: "POST /v1/projects/bulk",
       webhookEvents:
-        "audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, ai_visibility.citation_lost, crawlers.silent, connection.broken"
+        "audit.completed, audit.failed, page.critical_change, rank.dropped, repair_action.drafted, repair_action.approved, repair_action.applied, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, ai_visibility.citation_lost, crawlers.silent, connection.broken, comment.mentioned"
     },
     issueFields: {
       repair_queue:
@@ -223,7 +232,7 @@ const API_TOKEN_SCOPES = [
   "search_console:read"
 ];
 
-async function insertApiToken(env, ownerEmail, label, extraScopes = []) {
+async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only = false } = {}) {
   const now = new Date().toISOString();
   const tokenSecret = randomApiTokenSecret();
   const row = {
@@ -232,7 +241,7 @@ async function insertApiToken(env, ownerEmail, label, extraScopes = []) {
     token_hash: await sha256Hex(tokenSecret),
     token_prefix: `${tokenSecret.slice(0, 12)}...${tokenSecret.slice(-4)}`,
     label,
-    scopes_json: JSON.stringify([...API_TOKEN_SCOPES, ...extraScopes]),
+    scopes_json: JSON.stringify(only ? extraScopes : [...API_TOKEN_SCOPES, ...extraScopes]),
     status: "active",
     created_at: now,
     updated_at: now,
@@ -257,7 +266,7 @@ async function createDeveloperApiToken(request, env) {
 
   const count = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS count FROM api_tokens WHERE owner_email = ? AND status = 'active' AND scopes_json NOT LIKE
-      '%"mcp:oauth"%'`
+      '%"mcp:oauth"%' AND scopes_json <> '["extension"]'`
   )
     .bind(access.ownerEmail)
     .first();
@@ -272,6 +281,32 @@ async function createDeveloperApiToken(request, env) {
     token: apiTokenResponse(row),
     tokenSecret,
     message: "Copy this API key now. You will not be able to see it again."
+  });
+}
+
+async function updateDeveloperApiToken(request, env) {
+  const parsed = await parseJsonBody(request, DeveloperApiTokenCapBody);
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const id = decodeURIComponent(new URL(request.url).pathname.split("/").pop() || "");
+  if (!isSafeUuid(id)) return jsonNoStore({ error: "API key not found." }, 404);
+  const limit = apiKeyMonthlyLimit(parsed.data.monthly_limit);
+  const now = new Date().toISOString();
+  const result = await env.WAITLIST_DB.prepare(
+    `UPDATE api_tokens SET monthly_limit = ?, updated_at = ? WHERE id = ? AND owner_email = ? AND status = 'active'`
+  )
+    .bind(limit || null, now, id, access.ownerEmail)
+    .run();
+  if (!Number(result?.meta?.changes || 0)) return jsonNoStore({ error: "API key not found." }, 404);
+  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM api_tokens WHERE id = ?`).bind(id).first();
+  const usage = await apiKeyUsage(env, [id]);
+  return jsonNoStore({
+    ok: true,
+    token: apiTokenResponse(row, usage[id] || 0),
+    message: limit
+      ? `This key is capped at ${limit.toLocaleString("en-US")} API units a month.`
+      : "This key has no monthly cap."
   });
 }
 
@@ -985,8 +1020,10 @@ async function apiDeleteAudit(request, env) {
   return jsonNoStore({ ok: true, deleted: true, auditId: id });
 }
 
-const apiTokenResponse = (row = {}) => ({
+const apiTokenResponse = (row = {}, unitsThisMonth = 0) => ({
   id: row.id || "",
+  monthlyLimit: apiKeyMonthlyLimit(row.monthly_limit) || null,
+  unitsThisMonth,
   label: row.label || "API key",
   tokenPrefix: row.token_prefix || "",
   scopes: parseJson(row.scopes_json, []),
@@ -1196,5 +1233,6 @@ export {
   randomApiTokenSecret,
   resolveApiAuditReport,
   revokeDeveloperApiToken,
-  revokeDeveloperWebhook
+  revokeDeveloperWebhook,
+  updateDeveloperApiToken
 };
