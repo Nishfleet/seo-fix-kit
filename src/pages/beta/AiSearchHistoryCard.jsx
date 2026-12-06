@@ -137,7 +137,7 @@ export function AiSearchHistoryCard({ sites = [] }) {
     retry: false
   });
   if (!hosts.length) return null;
-  if (history.error?.status === 402) return null;
+  if (history.error?.status === 402 || history.data?.locked) return null;
   return (
     <section className="app-card" aria-labelledby="ai-search-history-title">
       <div className="app-card-head">

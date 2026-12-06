@@ -430,7 +430,7 @@ export function BetaApp() {
   }
 
   async function createAllSchedules(urls) {
-    const room = Math.max(0, Number(accountData?.monitoring?.limit || 5) - (accountData?.schedules?.length || 0));
+    const room = Math.max(0, Number(accountData?.monitoring?.limit ?? 5) - (accountData?.schedules?.length || 0));
     const batch = urls.slice(0, room);
     if (!batch.length) {
       setScheduleStatus("error");

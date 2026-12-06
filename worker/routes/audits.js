@@ -409,6 +409,16 @@ async function createAuditSchedule(request, env) {
     .first();
   const activeSchedules = Number(count?.count || 0);
   const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, activeSchedules);
+  if (!monitoring.limit) {
+    return jsonNoStore(
+      {
+        error: "Weekly checks come with Pro and Agency Workspace. Choose one under Billing to turn them on.",
+        code: "PLAN_REQUIRED",
+        monitoring
+      },
+      402
+    );
+  }
   if (activeSchedules >= monitoring.limit) {
     return jsonNoStore(
       {
