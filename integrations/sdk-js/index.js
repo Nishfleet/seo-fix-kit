@@ -160,6 +160,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
   }
 
+  listLookerAiVisibilityRows(params = {}) {
+    return this.request("GET", `/v1/looker/ai-visibility`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
   listAudits() {
     return this.request("GET", `/v1/audits`);
   }

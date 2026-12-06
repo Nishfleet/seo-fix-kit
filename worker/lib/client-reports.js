@@ -7,6 +7,7 @@ import { normalizeEmail, parseJson, safeHostname } from "./text.js";
 import { emailSender, sendWorkerEmail, sendWorkerEmailWithRetry } from "./email.js";
 import { hasAgencyExtras } from "./paid-features.js";
 import { clientEmailBrand, clientEmailSender } from "./agency-sender.js";
+import { aiVisibilityForReport } from "./ai-visibility-report.js";
 import { BROKEN_CONNECTIONS } from "./connection-alerts.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 
@@ -78,6 +79,7 @@ export function buildClientReportEmail({
   missingData = [],
   language = "en",
   intervalDays = 7,
+  aiVisibility = null,
   summary = null
 }) {
   const t = clientTranslator(language);
@@ -97,6 +99,13 @@ export function buildClientReportEmail({
       : t("reportLineDays", { host, score, change, days: Math.max(1, Math.round(Number(intervalDays) || 7)) }),
     delta && fixed ? t("fixedLine", { count: fixed }) : "",
     t("openLine", { count: open }),
+    aiVisibility
+      ? t("aiLine", {
+          mention: aiVisibility.mentionRate,
+          citation: aiVisibility.citationRate,
+          share: aiVisibility.share
+        })
+      : "",
     missingData.length ? t("missingData", { missing: missingData.join(", "), agency }) : ""
   ].filter(Boolean);
   const sentBy = t("sentBy", { agency });
@@ -225,6 +234,11 @@ export async function sendClientReports(
     schedule.owner_email,
     schedule.target_host || safeHostname(report.url || "")
   );
+  const aiVisibility = await aiVisibilityForReport(
+    env,
+    schedule.owner_email,
+    schedule.target_host || safeHostname(report.url || "")
+  );
   let sent = 0;
   const failed = [];
   for (const recipient of recipients) {
@@ -239,6 +253,7 @@ export async function sendClientReports(
       missingData,
       language: locale.language,
       intervalDays: Number(schedule.interval_days || 7),
+      aiVisibility,
       summary
     });
     try {

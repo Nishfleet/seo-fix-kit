@@ -183,6 +183,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
 
+    def list_looker_ai_visibility_rows(self, params=None):
+        """AI visibility history for Looker Studio. GET /v1/looker/ai-visibility"""
+        params = params or {}
+        return self.request("GET", f"/v1/looker/ai-visibility", body=None, query=_pick(params, ['site','from','to']))
+
     def list_audits(self):
         """List audits. GET /v1/audits"""
         return self.request("GET", f"/v1/audits", body=None, query=None)

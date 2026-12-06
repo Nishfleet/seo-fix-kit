@@ -74,6 +74,10 @@ Since 31 Aug 2026, Search Console has a setting that keeps a site out of AI Over
 
 OpenAI's Business Hub (beta since 10 Nov 2026, https://chatgpt.com/business-hub) lets a business claim its ChatGPT profile, verify it (phone, business email, domain or Shopify, then an identity check), edit its details and connect a product feed. When ChatGPT named the brand in fewer than half of at least 3 answers in a check, "What to do next" links there. The local citation checklist lists "ChatGPT (Business Hub)" as a tier 1 listing to claim by hand, and the ChatGPT product feed note says to connect the feed in Business Hub. No calls, since Business Hub has no API or export yet.
 
+## In client reports, emails and Looker Studio
+
+When a site in a white-label report is also tracked here (same owner, with or without `www.`), the report shows an **AI answers** section built from the last 12 full checks (daily checks are left out): Named, Cited and Share of voice with the change since the previous check, a small Named and Cited line, a table by engine, the top four rivals by share, links lost (outside the noise band) and the top three next steps. The section appears in the client link, both PDFs and the agency portal. The AI Answer Readiness section then points to it instead of saying answers are not sampled. Scheduled client emails add one line, "AI answers: named in X%, cited in Y%, share of voice Z%", in all 16 client languages. Looker Studio has a fourth dataset, "AI visibility by check and engine", backed by `GET /v1/looker/ai-visibility` (one row per check for all engines together and one per engine; rates are whole percentages; filter by `site`, `from`, `to`).
+
 ## Local mode
 
 For businesses that serve places (Edit, "Local business"). The owner gives what they are (for example "emergency plumber"), the business name on their listings if it differs from the brand, and up to 9 areas (`shared/ai-visibility-local.js`, `ai_visibility_sites.local_json`, migration 0199).

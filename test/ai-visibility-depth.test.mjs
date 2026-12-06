@@ -1113,7 +1113,7 @@ test("products named in AI shopping answers, the price each answer gives, and wr
 });
 
 test("the trend keeps each engine's rates and each competitor's share, and the chart picks stable series", async () => {
-  const { trendPoint } = await import("../worker/routes/ai-visibility.js");
+  const { trendPoint } = await import("../shared/ai-visibility-trend.js");
   const { trendSeries } = await import("../shared/ai-visibility-trend.js");
   const run = (at, openai, perplexity, rival) => ({
     finishedAt: at,
@@ -1177,6 +1177,123 @@ test("ChatGPT Business Hub is a claim step when ChatGPT rarely names the brand",
   assert.ok(
     !recs({ answers: 2, mentioned: 0, cited: 0, errors: 0 }).some((item) => item.kind === "chatgpt_business_profile")
   );
+});
+
+test("client reports carry AI visibility: the PDF section, the email line and Looker rows come from the last full checks", async () => {
+  const { aiVisibilityForReport } = await import("../worker/lib/ai-visibility-report.js");
+  const { aiVisibilityRows } = await import("../shared/ai-visibility-report.js");
+  const { buildWhiteLabelReportHtml } = await import("../shared/white-label-report.js");
+  const { buildClientReportEmail } = await import("../worker/lib/client-reports.js");
+  const db = createTestD1();
+  const owner = "agency@acme.dev";
+  const at = "2026-12-01T00:00:00.000Z";
+  db.insert("ai_visibility_sites", {
+    id: "s1",
+    owner_email: owner,
+    target_host: "acme.com",
+    brand_json: JSON.stringify({ name: "Acme", aliases: [] }),
+    competitors_json: JSON.stringify([{ name: "Rival", host: "rival.com" }]),
+    next_run_at: at,
+    created_at: at,
+    updated_at: at
+  });
+  const summary = (mention, cited, share) =>
+    JSON.stringify({
+      answers: 20,
+      mentionRate: mention,
+      citationRate: cited,
+      shareOfVoice: [
+        { name: "Acme", isBrand: true, share },
+        { name: "Rival", isBrand: false, share: 100 - share }
+      ],
+      byProvider: {
+        openai: { answers: 10, mentionRate: mention + 10, citationRate: cited },
+        gemini: { answers: 10, mentionRate: mention - 10, citationRate: cited }
+      },
+      lostCitations: [{ url: "https://acme.com/a" }, { url: "https://acme.com/b", withinNoise: true }],
+      prompts: [],
+      topSources: []
+    });
+  const runs = [
+    ["r1", "full", "done", summary(30, 10, 40), "2026-11-01T00:00:00.000Z"],
+    ["r2", "full", "done", summary(45.4, 20, 55), "2026-11-08T00:00:00.000Z"],
+    ["r3", "daily", "done", summary(90, 90, 90), "2026-11-09T00:00:00.000Z"],
+    ["r4", "full", "running", null, "2026-11-10T00:00:00.000Z"]
+  ];
+  for (const [id, kind, status, json, started] of runs)
+    db.insert("ai_visibility_runs", {
+      id,
+      site_id: "s1",
+      owner_email: owner,
+      kind,
+      status,
+      plan_json: "{}",
+      total: 1,
+      cursor: 1,
+      summary_json: json,
+      started_at: started,
+      finished_at: status === "done" ? started : null
+    });
+  const env = { WAITLIST_DB: db };
+
+  assert.equal(await aiVisibilityForReport(env, "someone@else.dev", "acme.com"), null, "another owner sees nothing");
+  assert.equal(await aiVisibilityForReport(env, owner, "other.com"), null);
+  const ai = await aiVisibilityForReport(env, owner, "www.acme.com");
+  assert.equal(ai.mentionRate, 45, "the latest full check, not the daily one");
+  assert.deepEqual(ai.change, { mentionRate: 15, citationRate: 10, share: 15 });
+  assert.deepEqual(
+    ai.engines.map((row) => [row.label, row.mentionRate]),
+    [
+      ["ChatGPT", 55],
+      ["Gemini", 35]
+    ]
+  );
+  assert.deepEqual(ai.rivals, [{ name: "Rival", share: 45 }]);
+  assert.equal(ai.lostCitations, 1, "losses within noise are not counted");
+  assert.equal(ai.trend.length, 2);
+
+  const report = {
+    url: "https://acme.com/",
+    score: 80,
+    findings: [],
+    aiAnswerReadiness: { status: "ready", summary: {} }
+  };
+  const html = buildWhiteLabelReportHtml({ report, branding: { agencyName: "Agency" }, aiVisibility: ai });
+  assert.match(html, /Named in 45% of AI answers/);
+  assert.match(html, /<td>ChatGPT<\/td><td>55%<\/td>/);
+  assert.match(html, /Named \(\+15\)/);
+  assert.match(html, /class="ai-trend"/);
+  assert.doesNotMatch(html, /does not sample answer engines/, "the old disclaimer is gone once answers are sampled");
+  const without = buildWhiteLabelReportHtml({ report, branding: { agencyName: "Agency" } });
+  assert.doesNotMatch(without, /of AI answers/);
+  assert.match(without, /does not sample answer engines/);
+
+  const email = (aiVisibility, language = "en") =>
+    buildClientReportEmail({
+      report,
+      branding: { agencyName: "Agency" },
+      clientName: "Sam",
+      shareUrl: "https://x/r/1",
+      pdfUrl: "https://x/r/1.pdf",
+      unsubscribeUrl: "https://x/u",
+      language,
+      aiVisibility
+    });
+  assert.match(email(ai).text, /AI answers: named in 45%, cited in 20%, share of voice 55%\./);
+  assert.match(email(ai, "de").text, /KI-Antworten: genannt in 45 %/);
+  assert.doesNotMatch(email(null).text, /AI answers/);
+
+  const rows = aiVisibilityRows(ai);
+  assert.equal(rows.length, 6);
+  assert.deepEqual(rows[3], {
+    date: "2026-11-08",
+    site: "acme.com",
+    engine: "All engines",
+    mention_rate: 45,
+    citation_rate: 20,
+    share_of_voice: 55
+  });
+  assert.equal(rows[4].share_of_voice, null);
 });
 
 test("a site that ranks under AI Overviews but is never their source may be excluded from Google AI features", async () => {

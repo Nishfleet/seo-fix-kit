@@ -48,6 +48,7 @@ function getConfig() {
     .addOption(config.newOptionBuilder().setLabel("Audit score history").setValue("audits"))
     .addOption(config.newOptionBuilder().setLabel("Issues from the latest audit in the date range").setValue("issues"))
     .addOption(config.newOptionBuilder().setLabel("Search Console clicks and impressions by day").setValue("search"))
+    .addOption(config.newOptionBuilder().setLabel("AI visibility by check and engine").setValue("ai"))
     .setAllowOverride(true);
   var sites = config
     .newSelectSingle()
@@ -77,6 +78,7 @@ function getData(request) {
   var records;
   if (dataset === "issues") records = issueRecords_(site, range);
   else if (dataset === "search") records = searchRecords_(site, range);
+  else if (dataset === "ai") records = aiRecords_(site, range);
   else records = auditRows_(site, range).map(auditRecord_);
   return {
     schema: fieldsFor_(dataset).forIds(names).build(),
@@ -104,6 +106,16 @@ function fieldsFor_(dataset) {
     metric_(fields, "position", "Average position", types.NUMBER, agg.AVG);
     fields.setDefaultDimension("date");
     fields.setDefaultMetric("clicks");
+    return fields;
+  }
+  if (dataset === "ai") {
+    fields.getFieldById("date").setName("Check date");
+    dimension_(fields, "engine", "Engine", types.TEXT);
+    metric_(fields, "mentionRate", "Named", types.PERCENT, agg.AVG);
+    metric_(fields, "citationRate", "Cited", types.PERCENT, agg.AVG);
+    metric_(fields, "shareOfVoice", "Share of voice", types.PERCENT, agg.AVG);
+    fields.setDefaultDimension("date");
+    fields.setDefaultMetric("mentionRate");
     return fields;
   }
   dimension_(fields, "reportId", "Report ID", types.TEXT);
@@ -160,6 +172,24 @@ function auditRecord_(row) {
     pagesCrawled: row.pages_crawled,
     audits: 1
   };
+}
+
+function aiRecords_(site, range) {
+  var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
+  if (site) query += "&site=" + encodeURIComponent(site);
+  var fraction = function (value) {
+    return value === null || value === undefined ? null : value / 100;
+  };
+  return (apiJson_("/v1/looker/ai-visibility" + query).rows || []).map(function (row) {
+    return {
+      date: compactDate_(row.date),
+      site: row.site,
+      engine: row.engine,
+      mentionRate: fraction(row.mention_rate),
+      citationRate: fraction(row.citation_rate),
+      shareOfVoice: fraction(row.share_of_voice)
+    };
+  });
 }
 
 function issueRecords_(site, range) {
@@ -223,7 +253,7 @@ function projectHosts_() {
 
 function dataset_(request) {
   var value = request && request.configParams && request.configParams.dataset;
-  return value === "issues" || value === "search" ? value : "audits";
+  return value === "issues" || value === "search" || value === "ai" ? value : "audits";
 }
 
 function siteParam_(request) {

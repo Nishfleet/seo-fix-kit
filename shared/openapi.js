@@ -478,6 +478,70 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/ai-visibility": {
+      get: {
+        operationId: "listLookerAiVisibilityRows",
+        summary: "AI visibility history for Looker Studio",
+        description:
+          "Returns flat rows per finished AI visibility check, oldest first: one row for all engines together and one per engine, for Looker Studio, Sheets or any BI tool. Rates are whole percentages. Filter by site and by a from and to day.",
+        tags: ["AI visibility"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A tracked domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "AI visibility rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string" },
+                          site: { type: "string" },
+                          engine: { type: "string" },
+                          mention_rate: { type: "integer" },
+                          citation_rate: { type: "integer" },
+                          share_of_voice: { type: ["integer", "null"] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/audits": {
       get: {
         operationId: "listAudits",
