@@ -472,6 +472,16 @@ export function aiVisibilityRecommendations(summary, site) {
     });
   }
 
+  const chatgpt = summary.byProvider?.openai;
+  if (chatgpt?.answers >= 3 && chatgpt.mentioned / chatgpt.answers < 0.5) {
+    items.push({
+      kind: "chatgpt_business_profile",
+      title: `Claim ${brand} in ChatGPT Business Hub`,
+      detail: `ChatGPT named ${brand} in ${chatgpt.mentioned} of ${chatgpt.answers} answers. OpenAI now lets businesses claim a profile in ChatGPT: open Business Hub, search for ${brand}, verify by phone, business email, domain or Shopify, then check your details and connect your product feed. It is free and is the first-party way to correct how ChatGPT describes you.`,
+      url: "https://chatgpt.com/business-hub"
+    });
+  }
+
   const engines = Object.entries(summary.byProvider).filter(([, row]) => row.answers > 0);
   if (engines.some(([, row]) => row.mentioned > 0)) {
     for (const [provider, row] of engines.filter(([, row]) => row.mentioned === 0)) {

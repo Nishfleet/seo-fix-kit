@@ -1111,3 +1111,26 @@ test("products named in AI shopping answers, the price each answer gives, and wr
   );
   assert.ok(recs.some((item) => item.kind === "product_price" && /\$?29/.test(item.detail)));
 });
+
+test("ChatGPT Business Hub is a claim step when ChatGPT rarely names the brand", async () => {
+  const { CITATION_DIRECTORIES, directoriesFor } = await import("../shared/citation-directories.js");
+  const { STORE_FEED_DESCRIPTIONS } = await import("../shared/store-markup.js");
+  const hub = CITATION_DIRECTORIES.find((row) => row.id === "chatgpt");
+  assert.deepEqual([hub.tier, hub.searchable, hub.submit], [1, false, "https://chatgpt.com/business-hub"]);
+  assert.ok(directoriesFor("GB").some((row) => row.id === "chatgpt"));
+  assert.match(STORE_FEED_DESCRIPTIONS["feeds/chatgpt-products.tsv"], /Business Hub/);
+  const site = { brand: { name: "Acme", host: "acme.com" }, competitors: [] };
+  const recs = (openai) =>
+    aiVisibilityRecommendations({ answers: 10, prompts: [], topSources: [], byProvider: { openai } }, site);
+  const step = recs({ answers: 6, mentioned: 1, cited: 0, errors: 0 }).find(
+    (item) => item.kind === "chatgpt_business_profile"
+  );
+  assert.equal(step.url, "https://chatgpt.com/business-hub");
+  assert.match(step.detail, /1 of 6 answers/);
+  assert.ok(
+    !recs({ answers: 6, mentioned: 4, cited: 0, errors: 0 }).some((item) => item.kind === "chatgpt_business_profile")
+  );
+  assert.ok(
+    !recs({ answers: 2, mentioned: 0, cited: 0, errors: 0 }).some((item) => item.kind === "chatgpt_business_profile")
+  );
+});

@@ -3689,6 +3689,13 @@
     "issue": "product-markup"
   },
   {
+    "title": "Free Shopping listings are seen but never clicked",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
+  },
+  {
     "title": "Loyalty program is not marked up",
     "severity": "notice",
     "area": "stores",

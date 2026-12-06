@@ -1,3 +1,4 @@
+import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 
 const HINTS = {
@@ -12,7 +13,51 @@ const HINTS = {
   feed: "Match your Merchant Center feed to each page's price and stock."
 };
 
+function FreeListings({ listings }) {
+  return (
+    <>
+      <h3>Free Shopping listings</h3>
+      <p>
+        {formatCount(listings.clicks)} clicks from {formatCount(listings.impressions)} impressions ({listings.ctr}%)
+        over the last {listings.days} days, across {listings.products} products.
+      </p>
+      <div className="keyword-rank-grid">
+        {listings.top.map((row) => (
+          <KeywordRankRow
+            key={row.offerId}
+            label={`${formatCount(row.clicks)} clicks`}
+            title={row.title}
+            detail={`${formatCount(row.impressions)} impressions · ${row.ctr}% click rate`}
+            proof={row.link ? row.label : ""}
+            tone="is-live"
+          />
+        ))}
+        {listings.unclicked.map((row) => (
+          <KeywordRankRow
+            key={row.offerId}
+            label="0 clicks"
+            title={row.title}
+            detail={`${formatCount(row.impressions)} impressions`}
+            proof="Seen but never clicked. Check the title, main image and price."
+            tone="is-lost"
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
 export default function StoreMarkupPanel({ audit }) {
+  if (audit.status !== "ready")
+    return (
+      <section className="keyword-rank-panel" aria-labelledby="store-markup-title">
+        <div className="section-heading">
+          <p className="beta-eyebrow">Google Shopping</p>
+          <h2 id="store-markup-title">How your free listings perform</h2>
+        </div>
+        <FreeListings listings={audit.freeListings} />
+      </section>
+    );
   return (
     <section className="keyword-rank-panel" aria-labelledby="store-markup-title">
       <div className="section-heading">
@@ -44,6 +89,7 @@ export default function StoreMarkupPanel({ audit }) {
           />
         ))}
       </div>
+      {audit.freeListings && <FreeListings listings={audit.freeListings} />}
     </section>
   );
 }

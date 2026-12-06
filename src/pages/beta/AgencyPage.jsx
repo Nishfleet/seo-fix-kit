@@ -8,6 +8,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect.jsx";
 import { prospectRows } from "../../../shared/agency-prospects.js";
+import { LEAD_CATEGORIES, leadRows } from "../../../shared/agency-leads.js";
 import { formatDate } from "../../lib/format.js";
 import { pollAuditJob } from "../../lib/requests.js";
 import { useNavigate } from "../../lib/router-hooks.js";
@@ -339,6 +340,113 @@ function WorkLog({ host }) {
   );
 }
 
+function LeadFinder({ onUse }) {
+  const [category, setCategory] = useState(LEAD_CATEGORIES[0].key);
+  const [city, setCity] = useState("");
+  const [picked, setPicked] = useState(/** @type {Set<string>} */ (new Set()));
+  const search = useMutation({
+    mutationFn: () => send("POST", "/api/agency/leads", { category, city }),
+    onSuccess: (data) => setPicked(new Set(data.leads.filter((lead) => lead.website).map((lead) => lead.website)))
+  });
+  const leads = search.data?.leads || [];
+  const withSite = leads.filter((lead) => lead.website).length;
+  const toggle = (website) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(website)) next.delete(website);
+      else next.add(website);
+      return next;
+    });
+  return (
+    <section className="app-card" aria-labelledby="agency-leads">
+      <div className="app-card-head">
+        <h2 id="agency-leads">Find businesses to pitch</h2>
+      </div>
+      <p className="app-card-text">
+        Pick a type of business and a city. We list the ones on OpenStreetMap, then you check their sites in one go.
+      </p>
+      <form
+        className="agency-row agency-lead-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          search.mutate();
+        }}
+      >
+        <label className="visually-hidden" htmlFor="lead-category">
+          Type of business
+        </label>
+        <select id="lead-category" onChange={(event) => setCategory(event.target.value)} value={category}>
+          {LEAD_CATEGORIES.map((item) => (
+            <option key={item.key} value={item.key}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+        <label className="visually-hidden" htmlFor="lead-city">
+          City or town
+        </label>
+        <input
+          id="lead-city"
+          onChange={(event) => setCity(event.target.value)}
+          placeholder="City or town, like Leeds, UK"
+          value={city}
+        />
+        <button className="app-button" disabled={search.isPending || city.trim().length < 2} type="submit">
+          {search.isPending ? "Searching…" : "Find businesses"}
+        </button>
+      </form>
+      {search.error && <StatusMessage tone="error">{search.error.message}</StatusMessage>}
+      {search.data && (
+        <>
+          <p className="app-card-subtle">
+            {leads.length
+              ? `${leads.length} ${search.data.label.toLowerCase()} in ${search.data.area || search.data.city}. ${withSite} have a website${leads.length > withSite ? `, ${leads.length - withSite} don’t, which makes them leads for a new site` : ""}.`
+              : `No ${search.data.label.toLowerCase()} found in ${search.data.area || search.data.city} yet. Try a nearby city.`}
+          </p>
+          {leads.length > 0 && (
+            <>
+              <div className="agency-lead-actions">
+                <button
+                  className="app-button"
+                  disabled={!picked.size}
+                  onClick={() => onUse([...picked].slice(0, 100))}
+                  type="button"
+                >
+                  Check {Math.min(picked.size, 100)} {picked.size === 1 ? "site" : "sites"}
+                </button>
+                <TableExport filename={`leads-${search.data.category}`} label="leads" rows={leadRows(leads)} />
+              </div>
+              <ul className="agency-list agency-leads" aria-label="Businesses found">
+                {leads.map((lead) => (
+                  <li key={lead.osmUrl}>
+                    <label aria-label={lead.name} className="agency-lead">
+                      <input
+                        checked={Boolean(lead.website) && picked.has(lead.website)}
+                        disabled={!lead.website}
+                        onChange={() => toggle(lead.website)}
+                        type="checkbox"
+                      />
+                      <span>
+                        <strong>{lead.name}</strong>
+                        <span className="app-card-subtle">
+                          {[lead.website ? new URL(lead.website).hostname : "No website", lead.phone, lead.address]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <p className="app-card-subtle agency-lead-credit">{search.data.attribution}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 function ProspectsTab() {
   const queryClient = useQueryClient();
   const prospects = useQuery({
@@ -361,6 +469,12 @@ function ProspectsTab() {
   const done = rows.filter((row) => row.status === "done").length;
   return (
     <>
+      <LeadFinder
+        onUse={(sites) => {
+          setList(sites.join("\n"));
+          document.getElementById("prospect-list")?.focus();
+        }}
+      />
       <section className="app-card" aria-labelledby="agency-prospects">
         <div className="app-card-head">
           <h2 id="agency-prospects">Check a list of prospects</h2>

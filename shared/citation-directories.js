@@ -20,6 +20,15 @@ export const CITATION_DIRECTORIES = Object.freeze([
     searchable: false
   },
   {
+    id: "chatgpt",
+    name: "ChatGPT (Business Hub)",
+    domain: "chatgpt.com",
+    submit: "https://chatgpt.com/business-hub",
+    countries: ALL,
+    tier: 1,
+    searchable: false
+  },
+  {
     id: "facebook",
     name: "Facebook",
     domain: "facebook.com",
