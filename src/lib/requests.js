@@ -659,6 +659,30 @@ export const undoAutoReply = async (reportId, reviewId) =>
     undefined,
     "Google didn’t remove that reply. Try again."
   );
+export const fetchGbpEdits = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/gbp-edits`, { fallbackError: "Your Business Profile didn’t load." });
+export const searchGbpCategories = async (reportId, query) =>
+  apiFetch(`/api/reports/${enc(reportId)}/gbp-edits/categories?q=${encodeURIComponent(query)}`, {
+    fallbackError: "Google’s categories didn’t load."
+  });
+export const previewGbpEdit = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/gbp-edits/preview`, body, "The preview didn’t load. Try again.");
+export const applyGbpEdit = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/gbp-edits/apply`, body, "Google didn’t take the change. Try again.");
+export const resolveGoogleUpdate = async (reportId, body) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/gbp-edits/google-updates`,
+    body,
+    "Google didn’t take the change. Try again."
+  );
+export const undoGbpEdit = async (reportId, editId) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/gbp-edits/${enc(editId)}/undo`,
+    {},
+    "Google didn’t take the undo. Try again."
+  );
 export const fetchGbpPosts = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/gbp-posts`, { fallbackError: "Your Google posts didn’t load." });
 export const createGbpPost = async (reportId, post) =>

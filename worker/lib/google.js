@@ -705,6 +705,80 @@ async function businessListingFor(env, ownerEmail, host) {
   return { accessToken, listing };
 }
 
+export async function businessSiteListings(env, ownerEmail, host) {
+  const found = await businessListingFor(env, ownerEmail, host);
+  if (found.error) return { error: found.error, listings: [] };
+  const business = await businessLocations(found.accessToken);
+  const others = siteLocations(business.locations || [], host).filter(
+    (location) => location.name !== found.listing.name && listingPathOk(location)
+  );
+  return { accessToken: found.accessToken, listings: [found.listing, ...others].slice(0, 50) };
+}
+
+const locationPathOk = (name) => /^locations\/\d+$/.test(String(name || ""));
+
+export async function readBusinessLocation(accessToken, name, readMask) {
+  if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
+  return googleApi(accessToken, `${BUSINESS_INFO_API}/${name}?readMask=${encodeURIComponent(readMask)}`);
+}
+
+export async function googleUpdatedBusinessLocation(accessToken, name, readMask) {
+  if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
+  return googleApi(
+    accessToken,
+    `${BUSINESS_INFO_API}/${name}:getGoogleUpdated?readMask=${encodeURIComponent(readMask)}`
+  );
+}
+
+export async function patchBusinessLocation(accessToken, name, body, updateMask) {
+  if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
+  const response = await googleFetch(`${BUSINESS_INFO_API}/${name}?updateMask=${encodeURIComponent(updateMask)}`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) throw await googleError(response);
+  return response.json();
+}
+
+export async function addBusinessPhoto(accessToken, listing, sourceUrl) {
+  if (!listingPathOk(listing)) throw new GoogleApiError("Unknown location.", { status: 400 });
+  const payload = await googleApi(accessToken, `${BUSINESS_REVIEWS_API}/${listing.account}/${listing.name}/media`, {
+    mediaFormat: "PHOTO",
+    locationAssociation: { category: "ADDITIONAL" },
+    sourceUrl
+  });
+  return String(payload?.name || "");
+}
+
+export async function deleteBusinessPhoto(accessToken, mediaName) {
+  if (!/^accounts\/\d+\/locations\/\d+\/media\/[A-Za-z0-9_-]{4,200}$/.test(String(mediaName || "")))
+    throw new GoogleApiError("Unknown photo.", { status: 400 });
+  const response = await googleFetch(`${BUSINESS_REVIEWS_API}/${mediaName}`, {
+    method: "DELETE",
+    headers: { authorization: `Bearer ${accessToken}` }
+  });
+  if (!response.ok && response.status !== 404) throw await googleError(response);
+  return true;
+}
+
+export async function searchBusinessCategories(accessToken, query, regionCode = "US") {
+  const params = new URLSearchParams({
+    regionCode: /^[A-Z]{2}$/.test(regionCode) ? regionCode : "US",
+    languageCode: "en",
+    view: "BASIC",
+    pageSize: "20",
+    filter: `displayName=${String(query)
+      .replace(/[^\p{L}\p{N} &'-]/gu, "")
+      .slice(0, 60)}`
+  });
+  const payload = await googleApi(accessToken, `${BUSINESS_INFO_API}/categories?${params}`);
+  return (payload?.categories || []).map((row) => ({
+    name: String(row?.name || ""),
+    displayName: cleanText(row?.displayName || "", 120)
+  }));
+}
+
 export async function unansweredBusinessReviews(env, ownerEmail, host) {
   const found = await businessListingFor(env, ownerEmail, host);
   if (found.error) return { connected: false, error: found.error, reviews: [] };

@@ -1,0 +1,268 @@
+import {
+  GBP_DAYS,
+  GBP_EDIT_FIELDS,
+  GBP_EDIT_READ_MASK,
+  cleanGbpEdit,
+  editStatus,
+  gbpEditPlan,
+  gbpEditSummary,
+  googleUpdatePlan,
+  googleUpdateRows
+} from "../../shared/gbp-edits.js";
+import * as googleApi from "./google.js";
+import { cleanText, parseJson } from "./text.js";
+
+const MAX_LOCATIONS_PER_EDIT = 50;
+const STATUS_LOOKUPS = 10;
+const RECENT_MS = 14 * 86_400_000;
+
+export class GbpEditError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const bare = (site) =>
+  String(site || "")
+    .toLowerCase()
+    .replace(/^www\./, "");
+
+function hoursForm(location) {
+  const days = Object.fromEntries(GBP_DAYS.map((day) => [day, { closed: true, open: "09:00", close: "17:00" }]));
+  const pad = (part) => `${String(part?.hours || 0).padStart(2, "0")}:${String(part?.minutes || 0).padStart(2, "0")}`;
+  for (const period of location?.regularHours?.periods || []) {
+    if (!days[period.openDay]?.closed) continue;
+    days[period.openDay] = { closed: false, open: pad(period.openTime), close: pad(period.closeTime) };
+  }
+  return days;
+}
+
+function listingView(location) {
+  return {
+    name: location.name,
+    title: cleanText(location.title || "Unnamed location", 160),
+    description: String(location.profile?.description || ""),
+    websiteUri: String(location.websiteUri || ""),
+    hours: hoursForm(location),
+    hoursSummary: gbpEditSummary("regularHours", { regularHours: location.regularHours }),
+    primaryCategory: {
+      name: String(location.categories?.primaryCategory?.name || ""),
+      displayName: String(location.categories?.primaryCategory?.displayName || "")
+    },
+    services: gbpEditSummary("services", { serviceItems: location.serviceItems }).split(", ").filter(Boolean),
+    hasGoogleUpdated: Boolean(location.metadata?.hasGoogleUpdated)
+  };
+}
+
+async function listingsFor(env, ownerEmail, site, google) {
+  const found = await google.businessSiteListings(env, ownerEmail, bare(site));
+  if (found.error) throw new GbpEditError(found.error, 409);
+  return found;
+}
+
+function pickLocations(listings, names) {
+  const wanted = new Set((Array.isArray(names) ? names : []).map(String));
+  const picked = listings.filter((listing) => wanted.has(listing.name));
+  if (!picked.length) throw new GbpEditError("Pick at least one location.");
+  return picked.slice(0, MAX_LOCATIONS_PER_EDIT);
+}
+
+async function logEdit(env, row) {
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO gbp_edits (id, owner_email, site, location, location_title, field, source, mask, before_json,
+      after_json, media_name, status, error, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(
+      row.id,
+      row.owner_email,
+      row.site,
+      row.location,
+      row.location_title,
+      row.field,
+      row.source,
+      row.mask,
+      JSON.stringify(row.before),
+      JSON.stringify(row.after),
+      row.media_name || "",
+      row.status,
+      row.error || "",
+      row.created_at
+    )
+    .run();
+}
+
+async function editRows(env, ownerEmail, site) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM gbp_edits WHERE owner_email = ? AND site = ? ORDER BY created_at DESC LIMIT 50`
+  )
+    .bind(ownerEmail, bare(site))
+    .all();
+  return (rows.results || []).map((row) => ({
+    ...row,
+    before: parseJson(row.before_json, {}),
+    after: parseJson(row.after_json, {})
+  }));
+}
+
+export async function gbpEditorState(env, ownerEmail, site, { google = googleApi, now = Date.now() } = {}) {
+  const found = await google.businessSiteListings(env, ownerEmail, bare(site)).catch((error) => ({
+    error: String(error?.message || "Google didn't answer.")
+  }));
+  const edits = await editRows(env, ownerEmail, site);
+  if (found.error) return { connected: false, error: found.error, listings: [], edits: edits.map(editView) };
+  const recent = new Set(
+    edits
+      .filter((row) => row.status === "applied" && now - Date.parse(row.created_at) < RECENT_MS)
+      .map((row) => row.location)
+  );
+  const lookups = found.listings
+    .filter((listing) => listing.metadata?.hasGoogleUpdated || recent.has(listing.name))
+    .slice(0, STATUS_LOOKUPS);
+  const updated = new Map(
+    await Promise.all(
+      lookups.map(async (listing) => [
+        listing.name,
+        await google
+          .googleUpdatedBusinessLocation(found.accessToken, listing.name, GBP_EDIT_READ_MASK)
+          .catch(() => null)
+      ])
+    )
+  );
+  const byName = new Map(found.listings.map((listing) => [listing.name, listing]));
+  return {
+    connected: true,
+    listings: found.listings.map((listing) => ({
+      ...listingView(listing),
+      googleUpdates: listing.metadata?.hasGoogleUpdated ? googleUpdateRows(listing, updated.get(listing.name)) : []
+    })),
+    edits: edits.map((row) =>
+      editView(row, {
+        live: byName.get(row.location),
+        pendingMask: updated.get(row.location)?.pendingMask || ""
+      })
+    )
+  };
+}
+
+function editView(row, context = {}) {
+  return {
+    id: row.id,
+    location: row.location,
+    locationTitle: row.location_title,
+    field: row.field,
+    label: GBP_EDIT_FIELDS[row.field] || row.field,
+    source: row.source,
+    before: row.field === "photo" ? "" : gbpEditSummary(row.field, row.before),
+    after: gbpEditSummary(row.field, row.after),
+    status: editStatus(row, context),
+    error: row.error,
+    createdAt: row.created_at,
+    undoneAt: row.undone_at
+  };
+}
+
+export async function previewGbpEdit(env, ownerEmail, site, body, { google = googleApi } = {}) {
+  const cleaned = cleanGbpEdit(body?.edit);
+  if (cleaned.error) throw new GbpEditError(cleaned.error);
+  const found = await listingsFor(env, ownerEmail, site, google);
+  return pickLocations(found.listings, body?.locations).map((listing) => {
+    if (cleaned.edit.field === "photo")
+      return { location: listing.name, title: listing.title, before: "", after: cleaned.edit.value, changed: true };
+    const plan = gbpEditPlan(cleaned.edit, listing);
+    const before = gbpEditSummary(cleaned.edit.field, plan.before);
+    const after = gbpEditSummary(cleaned.edit.field, plan.after);
+    return { location: listing.name, title: listing.title, before, after, changed: before !== after };
+  });
+}
+
+async function sendPlan(env, google, accessToken, listing, field, edit, plan, context) {
+  const row = {
+    id: crypto.randomUUID(),
+    owner_email: context.ownerEmail,
+    site: bare(context.site),
+    location: listing.name,
+    location_title: cleanText(listing.title || "", 160),
+    field,
+    source: context.source,
+    mask: plan?.mask || "",
+    before: plan?.before || {},
+    after: plan?.after || { photo: edit?.value || "" },
+    status: "applied",
+    created_at: new Date(context.now).toISOString()
+  };
+  try {
+    if (field === "photo") row.media_name = await google.addBusinessPhoto(accessToken, listing, edit.value);
+    else await google.patchBusinessLocation(accessToken, listing.name, plan.after, plan.mask);
+  } catch (error) {
+    row.status = "failed";
+    row.error = cleanText(error?.message || "Google didn't take the change.", 300);
+  }
+  await logEdit(env, row);
+  return editView(row);
+}
+
+export async function applyGbpEdit(env, ownerEmail, site, body, { google = googleApi, now = Date.now() } = {}) {
+  const cleaned = cleanGbpEdit(body?.edit);
+  if (cleaned.error) throw new GbpEditError(cleaned.error);
+  const found = await listingsFor(env, ownerEmail, site, google);
+  const results = [];
+  for (const listing of pickLocations(found.listings, body?.locations)) {
+    const plan = cleaned.edit.field === "photo" ? null : gbpEditPlan(cleaned.edit, listing);
+    results.push(
+      await sendPlan(env, google, found.accessToken, listing, cleaned.edit.field, cleaned.edit, plan, {
+        ownerEmail,
+        site,
+        source: "edit",
+        now
+      })
+    );
+  }
+  return results;
+}
+
+export async function resolveGoogleUpdate(env, ownerEmail, site, body, { google = googleApi, now = Date.now() } = {}) {
+  const field = String(body?.field || "");
+  const choice = body?.choice === "google" ? "google" : body?.choice === "mine" ? "mine" : "";
+  if (!choice || !Object.hasOwn(GBP_EDIT_FIELDS, field) || field === "photo")
+    throw new GbpEditError("Pick keep mine or take Google's.");
+  const found = await listingsFor(env, ownerEmail, site, google);
+  const [listing] = pickLocations(found.listings, [body?.location]);
+  const updated = await google.googleUpdatedBusinessLocation(found.accessToken, listing.name, GBP_EDIT_READ_MASK);
+  const plan = googleUpdatePlan(field, choice, listing, updated);
+  return sendPlan(env, google, found.accessToken, listing, field, null, plan, {
+    ownerEmail,
+    site,
+    source: choice === "mine" ? "kept-mine" : "took-google",
+    now
+  });
+}
+
+export async function undoGbpEdit(env, ownerEmail, site, id, { google = googleApi, now = Date.now() } = {}) {
+  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM gbp_edits WHERE id = ? AND owner_email = ? AND site = ?`)
+    .bind(String(id), ownerEmail, bare(site))
+    .first();
+  if (!row) throw new GbpEditError("That change isn't in the log.", 404);
+  if (row.status !== "applied") throw new GbpEditError("Only applied changes can be undone.", 409);
+  const found = await listingsFor(env, ownerEmail, site, google);
+  const listing = found.listings.find((item) => item.name === row.location);
+  if (!listing) throw new GbpEditError("That location is no longer on this Google account.", 409);
+  try {
+    if (row.field === "photo") await google.deleteBusinessPhoto(found.accessToken, row.media_name);
+    else await google.patchBusinessLocation(found.accessToken, row.location, parseJson(row.before_json, {}), row.mask);
+  } catch (error) {
+    throw new GbpEditError(cleanText(error?.message || "Google didn't take the undo.", 300), 502);
+  }
+  await env.WAITLIST_DB.prepare(`UPDATE gbp_edits SET status = 'undone', undone_at = ? WHERE id = ?`)
+    .bind(new Date(now).toISOString(), row.id)
+    .run();
+  return true;
+}
+
+export async function searchGbpCategories(env, ownerEmail, site, query, { google = googleApi } = {}) {
+  const text = String(query || "").trim();
+  if (text.length < 2) return [];
+  const found = await listingsFor(env, ownerEmail, site, google);
+  const region = String(found.listings[0]?.storefrontAddress?.regionCode || "US");
+  return google.searchBusinessCategories(found.accessToken, text, region);
+}

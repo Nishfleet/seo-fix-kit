@@ -722,3 +722,127 @@ test("Review watch: new low-star alerts, auto-reply budget, chat text and the cr
   assert.equal((await undoAutoReply(env, owner, "bean.example", "nope")).status, 404);
   assert.match((await undoAutoReply(env, owner, "bean.example", "review-2")).error, /Connect Google Business Profile/);
 });
+
+test("Business Profile edits: validation, plans, preview, apply, Google updates and undo", async () => {
+  const { cleanGbpEdit, gbpEditPlan, googleUpdateRows } = await import("../shared/gbp-edits.js");
+  const { applyGbpEdit, gbpEditorState, previewGbpEdit, resolveGoogleUpdate, undoGbpEdit } =
+    await import("../worker/lib/gbp-edits.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  assert.match(cleanGbpEdit({ field: "description", value: "See https://x.example" }).error, /links/);
+  assert.match(cleanGbpEdit({ field: "websiteUri", value: "ftp://x" }).error, /full web address/);
+  assert.match(cleanGbpEdit({ field: "primaryCategory", value: "Dentist" }).error, /Google's list/);
+  assert.match(
+    cleanGbpEdit({ field: "regularHours", value: { MONDAY: { open: "9am", close: "5pm" } } }).error,
+    /24-hour/
+  );
+  const hours = cleanGbpEdit({
+    field: "regularHours",
+    value: {
+      MONDAY: { open: "09:00", close: "17:00" },
+      FRIDAY: { open: "18:00", close: "02:00" },
+      SUNDAY: { closed: true }
+    }
+  }).edit.value;
+  assert.deepEqual(hours.periods[1], {
+    openDay: "FRIDAY",
+    openTime: { hours: 18, minutes: 0 },
+    closeDay: "SATURDAY",
+    closeTime: { hours: 2, minutes: 0 }
+  });
+
+  const location = {
+    name: "locations/111",
+    account: "accounts/9",
+    title: "Bean Cafe",
+    websiteUri: "https://bean.example/",
+    profile: { description: "Old words" },
+    categories: {
+      primaryCategory: { name: "categories/gcid:cafe", displayName: "Cafe" },
+      additionalCategories: [{ name: "categories/gcid:bakery" }]
+    },
+    serviceItems: [
+      { structuredServiceItem: { serviceTypeId: "job_type_id:espresso" } },
+      { freeFormServiceItem: { label: { displayName: "Old cake" } } }
+    ],
+    metadata: { hasGoogleUpdated: true }
+  };
+  const category = gbpEditPlan(
+    cleanGbpEdit({ field: "primaryCategory", value: { name: "categories/gcid:coffee_shop" } }).edit,
+    location
+  );
+  assert.equal(category.mask, "categories");
+  assert.deepEqual(category.after.categories.additionalCategories, [
+    { name: "categories/gcid:bakery" },
+    { name: "categories/gcid:cafe" }
+  ]);
+  const services = gbpEditPlan(cleanGbpEdit({ field: "services", value: "Latte\nLatte\nScones" }).edit, location);
+  assert.equal(services.after.serviceItems.length, 3);
+  assert.equal(services.after.serviceItems[0].structuredServiceItem.serviceTypeId, "job_type_id:espresso");
+  const updated = {
+    location: { ...location, websiteUri: "https://bean-cafe.example/" },
+    diffMask: "websiteUri,unknownField",
+    pendingMask: "profile.description"
+  };
+  assert.deepEqual(googleUpdateRows(location, updated), [
+    { field: "websiteUri", label: "Website", mine: "https://bean.example/", google: "https://bean-cafe.example/" }
+  ]);
+
+  const calls = [];
+  const live = structuredClone(location);
+  const google = {
+    businessSiteListings: async () => ({ accessToken: "t", listings: [structuredClone(live)] }),
+    googleUpdatedBusinessLocation: async () => updated,
+    patchBusinessLocation: async (token, name, body, mask) => {
+      calls.push(["patch", name, mask, body]);
+      if (mask === "profile.description") live.profile = body.profile;
+      if (mask === "websiteUri") live.websiteUri = body.websiteUri;
+      return live;
+    },
+    addBusinessPhoto: async () => "accounts/9/locations/111/media/photo-1",
+    deleteBusinessPhoto: async (token, name) => calls.push(["delete", name])
+  };
+  const env = { WAITLIST_DB: createTestD1() };
+  const owner = "owner@example.com";
+  const edit = { field: "description", value: "Fresh coffee and cake in town." };
+  const rows = await previewGbpEdit(env, owner, "bean.example", { edit, locations: ["locations/111"] }, { google });
+  assert.deepEqual(rows[0], {
+    location: "locations/111",
+    title: "Bean Cafe",
+    before: "Old words",
+    after: "Fresh coffee and cake in town.",
+    changed: true
+  });
+  await assert.rejects(previewGbpEdit(env, owner, "bean.example", { edit, locations: [] }, { google }), /location/);
+  const [applied] = await applyGbpEdit(env, owner, "bean.example", { edit, locations: ["locations/111"] }, { google });
+  assert.equal(applied.status, "applied");
+  assert.deepEqual(calls[0].slice(0, 3), ["patch", "locations/111", "profile.description"]);
+  const [photo] = await applyGbpEdit(
+    env,
+    owner,
+    "bean.example",
+    { edit: { field: "photo", value: "https://bean.example/cake.jpg" }, locations: ["locations/111"] },
+    { google }
+  );
+  const state = await gbpEditorState(env, owner, "www.bean.example", { google });
+  assert.equal(state.listings[0].googleUpdates[0].field, "websiteUri");
+  const logged = state.edits.find((row) => row.id === applied.id);
+  assert.equal(logged.status, "in review");
+  assert.equal(state.edits.find((row) => row.id === photo.id).status, "live");
+
+  const kept = await resolveGoogleUpdate(
+    env,
+    owner,
+    "bean.example",
+    { location: "locations/111", field: "websiteUri", choice: "google" },
+    { google }
+  );
+  assert.equal(kept.source, "took-google");
+  assert.equal(live.websiteUri, "https://bean-cafe.example/");
+
+  assert.equal(await undoGbpEdit(env, owner, "bean.example", applied.id, { google }), true);
+  assert.equal(live.profile.description, "Old words");
+  await assert.rejects(undoGbpEdit(env, owner, "bean.example", applied.id, { google }), /Only applied/);
+  await undoGbpEdit(env, owner, "bean.example", photo.id, { google });
+  assert.deepEqual(calls.at(-1), ["delete", "accounts/9/locations/111/media/photo-1"]);
+  await assert.rejects(undoGbpEdit(env, "other@example.com", "bean.example", photo.id, { google }), /isn't in the log/);
+});

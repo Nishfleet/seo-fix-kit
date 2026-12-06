@@ -54,6 +54,7 @@ const OWNER_TABLES = [
   "saved_views",
   "local_snapshots",
   "gbp_posts",
+  "gbp_edits",
   "review_watch",
   "review_auto_replies",
   "retention_actions"
