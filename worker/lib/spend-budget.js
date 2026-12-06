@@ -3,7 +3,12 @@ import { MONTHLY_DATA_BUDGET_USD, createAllowance, spendMonth } from "../../shar
 import { emailEyebrow, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "./email.js";
-import { hasPaidFixPack } from "./paid-features.js";
+import {
+  FIX_KIT_UNLOCKED_STATUSES,
+  FIX_PACK_RERUN_DAYS,
+  MONEY_KEPT_SQL,
+  hasPaidFixPackForReport
+} from "./paid-features.js";
 import { sendPushAlert } from "./push-alerts.js";
 import { dataCreditsUsd } from "./addons.js";
 import { allowanceSummary } from "../../shared/pricing-flags.js";
@@ -15,7 +20,35 @@ const DEFAULT_AI_DAILY_CEILING_USD = 25;
 export const AI_SPEND_OWNER = "*ai";
 export const BROWSER_SPEND_OWNER = "*browser";
 
-export async function paidPlanKey(env, ownerEmail, accessMode) {
+export function jobScope(job) {
+  let host = String(job?.target_host || "");
+  if (!host) {
+    try {
+      host = new URL(String(job?.target_url || "")).hostname;
+    } catch {
+      host = "";
+    }
+  }
+  return { host, at: String(job?.created_at || "") };
+}
+
+async function fixPackCovers(env, ownerEmail, scope) {
+  if (scope?.reportId) return hasPaidFixPackForReport(env, ownerEmail, scope.reportId);
+  if (!scope?.host) return false;
+  const at = scope.at || new Date().toISOString();
+  const row = await env.WAITLIST_DB.prepare(
+    // eslint-disable-next-line no-restricted-syntax -- a Fix Pack covers one site's reruns, which the per-owner paid view cannot answer
+    `SELECT 1 AS paid FROM fix_requests WHERE owner_email = ? AND target_host = ? AND status IN
+      (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} AND paid_at IS NOT NULL AND
+      paid_at <= ? AND ? <= strftime('%Y-%m-%dT%H:%M:%fZ', paid_at, '+${FIX_PACK_RERUN_DAYS} days') LIMIT 1`
+  )
+    .bind(ownerEmail, scope.host, ...FIX_KIT_UNLOCKED_STATUSES, at, at)
+    .first()
+    .catch(() => null);
+  return Boolean(row);
+}
+
+export async function paidPlanKey(env, ownerEmail, accessMode, scope = null) {
   if (accessMode === "founder-override") return "founder";
   if (!ownerEmail || !env?.WAITLIST_DB) return "";
   const rows = await env.WAITLIST_DB.prepare(
@@ -27,7 +60,7 @@ export async function paidPlanKey(env, ownerEmail, accessMode) {
   const keys = (rows.results || []).map((row) => row.offer_key);
   if (keys.includes("agency_workspace")) return "agency_workspace";
   if (keys.includes("proof_monitoring")) return "proof_monitoring";
-  return (await hasPaidFixPack(env, ownerEmail)) ? "fix_pack" : "";
+  return (await fixPackCovers(env, ownerEmail, scope)) ? "fix_pack" : "";
 }
 
 function ceilingFrom(raw, fallback) {

@@ -11,7 +11,7 @@ export async function askReport(
   { fetcher = vendorFetch, now = Date.now() } = {}
 ) {
   if (!aiFixesConfigured(env)) throw new AiFixError("The report assistant isn't switched on yet.", 503, "AI_OFF");
-  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+  const plan = await paidPlanKey(env, ownerEmail, accessMode, { reportId: report?.id });
   if (!plan)
     throw new AiFixError(
       "The report assistant comes with the Fix Pack and the Pro and Agency Workspace plans.",

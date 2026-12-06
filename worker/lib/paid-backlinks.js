@@ -1,6 +1,6 @@
 import { parseDataForSeoBacklinks, VENDOR_BACKLINKS_LIMIT } from "../../shared/backlinks.js";
 import { dataForSeoOn } from "./rank-tracking.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { vendorCallBilled } from "../../shared/spend-budget.js";
 
 const BACKLINKS_URL = "https://api.dataforseo.com/v3/backlinks/backlinks/live";
@@ -49,7 +49,7 @@ export async function vendorBacklinksFor(env, job, domain, { fetcher = vendorFet
     if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
   }
   const ownerEmail = String(job?.owner_email || "");
-  const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""));
+  const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""), jobScope(job));
   if (!plan) return null;
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
   if (!allowance.take(BACKLINKS_CALL_COST_USD)) return null;

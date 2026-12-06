@@ -202,7 +202,7 @@ export async function createPostStack(
   if (!key) throw new PostStackError("Pass the keyword the posts are for.", 400, "BAD_KEYWORD");
   if (!env?.AI_VISIBILITY_ANTHROPIC_API_KEY)
     throw new PostStackError("Post stack drafts aren't switched on yet.", 503, "POST_STACK_OFF");
-  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+  const plan = await paidPlanKey(env, ownerEmail, accessMode, { reportId: report?.id });
   if (!plan)
     throw new PostStackError(
       "Post stacks come with the Fix Pack and the Pro and Agency Workspace plans.",
