@@ -78,6 +78,21 @@ class SeoFixKit:
         params = params or {}
         return self.request("PATCH", f"/v1/ai-visibility/sites/{_need(params, 'id')}", body=body, query=None)
 
+    def delete_ai_visibility_site(self, params=None):
+        """Stop tracking a site in AI answers. DELETE /v1/ai-visibility/sites/{id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/ai-visibility/sites/{_need(params, 'id')}", body=None, query=None)
+
+    def get_ai_visibility_ideas(self, params=None):
+        """Question ideas to track. GET /v1/ai-visibility/sites/{id}/ideas"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/ideas", body=None, query=None)
+
+    def get_ai_visibility_topics(self, params=None):
+        """AI answers against Google rankings by topic. GET /v1/ai-visibility/sites/{id}/topics"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/topics", body=None, query=None)
+
     def get_ai_visibility_trend(self, params=None):
         """AI visibility trend. GET /v1/ai-visibility/sites/{id}/trend"""
         params = params or {}

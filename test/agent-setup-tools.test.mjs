@@ -107,4 +107,30 @@ test("an agent on Pro starts AI visibility tracking for a site and changes its q
     (await call(`/v1/ai-visibility/sites/${site.id}`, other, { method: "PATCH", body: { status: "active" } })).status,
     402
   );
+
+  const patch = (body) => call(`/v1/ai-visibility/sites/${site.id}`, key, { method: "PATCH", body });
+  const alias = await patch({ engines: ["ChatGPT"] });
+  assert.equal(alias.status, 200);
+  assert.equal(db.rows("SELECT engines_json FROM ai_visibility_sites")[0].engines_json, '["openai"]');
+  const unknown = await patch({ engines: ["chatgpt", "bard"] });
+  assert.equal(unknown.status, 400);
+  const refused = await unknown.json();
+  assert.equal(refused.code, "UNKNOWN_ENGINE");
+  assert.match(refused.error, /bard/);
+  assert.deepEqual(refused.engines, ["openai"]);
+  const off = await (await patch({ engines: ["claude"] })).json();
+  assert.equal(off.code, "ENGINES_OFF");
+  assert.equal(db.rows("SELECT engines_json FROM ai_visibility_sites")[0].engines_json, '["openai"]');
+  assert.equal(
+    (await patch({ dailyTop: 1, local: { category: "plumber", areas: ["Austin,Texas,United States"] } })).status,
+    200
+  );
+  const saved = db.rows("SELECT daily_top, local_json FROM ai_visibility_sites")[0];
+  assert.equal(saved.daily_top, 1);
+  assert.equal(JSON.parse(saved.local_json).category, "plumber");
+  assert.equal((await call(`/v1/ai-visibility/sites/${site.id}/ideas`, key)).status, 200);
+  assert.equal((await call(`/v1/ai-visibility/sites/${site.id}/topics`, key)).status, 200);
+  assert.equal((await call(`/v1/ai-visibility/sites/${site.id}`, other, { method: "DELETE" })).status, 404);
+  assert.equal((await call(`/v1/ai-visibility/sites/${site.id}`, key, { method: "DELETE" })).status, 200);
+  assert.equal(db.rows("SELECT COUNT(*) AS n FROM ai_visibility_sites")[0].n, 0);
 });
