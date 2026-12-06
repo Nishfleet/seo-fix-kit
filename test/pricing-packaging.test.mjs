@@ -436,3 +436,64 @@ test("a top-up revoked when a dispute opens comes back when the dispute is won, 
   assert.notEqual(late.body.reason, "addon_restored");
   assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", now)).totalUsd, 5);
 });
+
+test("a refunded or lost-dispute plan payment ends the plan and cancels it, and a won dispute restores it", async (t) => {
+  const { db, env } = world();
+  const now = new Date().toISOString();
+  db.insert("offer_entitlements", {
+    id: "ent-pro",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    provider: "dodo",
+    subscription_id: "sub_1",
+    created_at: now,
+    updated_at: now
+  });
+  const calls = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push([init.method || "GET", String(url), init.body ? JSON.parse(init.body) : null]);
+    if (String(url).endsWith("/payments/pay_sub_1"))
+      return Response.json({ payment_id: "pay_sub_1", subscription_id: "sub_1" });
+    return Response.json({ ok: true });
+  };
+  t.after(() => (globalThis.fetch = original));
+  const status = () => db.rows("SELECT status, revoked_at FROM offer_entitlements WHERE id = 'ent-pro'")[0];
+
+  const partial = await send(
+    env,
+    webhook({ type: "refund.succeeded", data: { payment_id: "pay_sub_1", refund_id: "r0", is_partial: true } }, "wh_p")
+  );
+  assert.equal(partial.status, 200, JSON.stringify(partial.body));
+  assert.equal(status().status, "active", "a partial refund keeps the plan");
+
+  const lost = await send(env, webhook({ type: "dispute.lost", data: { payment_id: "pay_sub_1" } }, "wh_d1"));
+  assert.equal(lost.body.reason, "plan_revoked", JSON.stringify(lost.body));
+  assert.equal(status().status, "disputed");
+  assert.ok(status().revoked_at);
+  const cancel = calls.find(([method, url]) => method === "PATCH" && url.endsWith("/subscriptions/sub_1"));
+  assert.equal(cancel?.[2]?.status, "cancelled", "the Dodo subscription stops charging");
+
+  const won = await send(env, webhook({ type: "dispute.won", data: { payment_id: "pay_sub_1" } }, "wh_d2"));
+  assert.equal(won.body.reason, "plan_restored");
+  assert.equal(status().status, "active");
+  assert.equal(status().revoked_at, null);
+
+  const refunded = await send(
+    env,
+    webhook(
+      { type: "refund.succeeded", data: { payment_id: "pay_sub_2", subscription_id: "sub_1", refund_id: "r1" } },
+      "wh_r"
+    )
+  );
+  assert.equal(refunded.body.reason, "plan_revoked");
+  assert.equal(status().status, "refunded");
+  const again = await send(
+    env,
+    webhook({ type: "dispute.won", data: { payment_id: "pay_sub_2", subscription_id: "sub_1" } }, "wh_d3")
+  );
+  assert.equal(status().status, "refunded", "a won dispute doesn't undo a refund");
+  assert.equal(again.status, 200);
+});
