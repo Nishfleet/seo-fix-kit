@@ -48,12 +48,19 @@ const AUDIT_ACTIONS = Object.freeze({
   "passkey.added": "Passkey added",
   "passkey.removed": "Passkey removed",
   "session.revoked": "Device signed out",
-  "session.revoked_all": "Signed out everywhere"
+  "session.revoked_all": "Signed out everywhere",
+  "comment.added": "Comment added",
+  "comment.deleted": "Comment deleted"
 });
 
 const AUDITED_ROUTES = new Map(
   Object.entries({
     "POST /api/team/members": ["team.member_added", (json) => json?.member?.email],
+    "POST /api/reports/:id/comments": [
+      "comment.added",
+      (json) => (json?.mentioned?.length ? `mentioned ${json.mentioned.join(", ")}` : "")
+    ],
+    "DELETE /api/reports/:id/comments/:commentId": ["comment.deleted"],
     "DELETE /api/team/members/:id": ["team.member_removed"],
     "POST /api/developer/tokens": ["api_key.created", (json) => json?.token?.label],
     "DELETE /api/developer/tokens/:id": ["api_key.revoked"],
@@ -142,17 +149,21 @@ function sessionToken(request) {
 
 async function sessionOwner(env, request) {
   const token = sessionToken(request);
-  if (!token) return "";
-  const row = await env.WAITLIST_DB.prepare(`SELECT owner_email FROM beta_sessions WHERE token_hash = ? LIMIT 1`)
+  if (!token) return { owner: "", actor: "" };
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT s.owner_email, m.owner_email AS workspace FROM beta_sessions s LEFT JOIN team_members m ON m.owner_email =
+      s.workspace_owner AND m.member_email = s.owner_email AND m.status = 'active' AND (m.revoked_at IS NULL OR
+      m.revoked_at = '') WHERE s.token_hash = ? LIMIT 1`
+  )
     .bind(await sha256Hex(token))
     .first();
-  return row?.owner_email || "";
+  return { owner: row?.workspace || row?.owner_email || "", actor: row?.owner_email || "" };
 }
 
 async function auditRouteResponse(env, request, routeKey, params, response) {
   const entry = AUDITED_ROUTES.get(routeKey);
   if (!entry || !response || response.status >= 400) return;
-  const ownerEmail = await sessionOwner(env, request);
+  const { owner: ownerEmail, actor } = await sessionOwner(env, request);
   if (!ownerEmail) return;
   const [action, pick] = entry;
   let picked = "";
@@ -166,7 +177,7 @@ async function auditRouteResponse(env, request, routeKey, params, response) {
     picked = String(pick(null) || "");
   }
   const target = picked || params.id || params.provider || params.applicationId || "";
-  await recordWorkspaceEvent(env, request, { ownerEmail, action, target });
+  await recordWorkspaceEvent(env, request, { ownerEmail, action, target, actor });
 }
 
 async function listWorkspaceEvents(env, ownerEmail, { limit = 100, before = "" } = {}) {

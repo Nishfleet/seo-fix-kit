@@ -16,7 +16,8 @@
  *   days_left?: number,
  *   crawlers?: Array<{ crawler?: string, daily_before?: number, last_day?: string, snippet_still_sending?: boolean }>,
  *   lost?: { prompt?: string }[],
- *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string }
+ *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string },
+ *   comment?: { author?: string, mentioned?: string[], issue_title?: string, body?: string, url?: string }
  * }} SlackEventData
  */
 
@@ -235,6 +236,22 @@ function largeCrawl(eventType, data, origin) {
 /** @param {SlackEventData} data
  * @param {string} origin
  */
+function commentMentioned(data, origin) {
+  const comment = data.comment || {};
+  const who = (comment.mentioned || []).join(", ") || "a teammate";
+  const header = `${comment.author || "A teammate"} mentioned ${who}`;
+  const url = String(comment.url || "");
+  return {
+    text: `${header} on ${comment.issue_title || "a problem"}`,
+    header,
+    body: `*${esc(comment.issue_title || "A problem")}*\n${esc(comment.body || "")}`,
+    action: { url: url.startsWith(`${origin}/`) ? url : `${origin}/beta`, label: "Reply" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ */
 function leadCreated(data, origin) {
   const lead = data.lead || {};
   const header = `New lead: ${host(lead.url)} scored ${Number(lead.score) || 0}/100`;
@@ -373,6 +390,7 @@ function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   if (eventType === "traffic.dropped") return trafficDropped(data, base);
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);
+  if (eventType === "comment.mentioned") return commentMentioned(data, base);
   return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"

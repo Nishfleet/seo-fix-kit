@@ -24,6 +24,7 @@ export const queryKeys = {
   report: (id) => ["report", id],
   repairQueue: (id) => ["report", id, "repair-queue"],
   repairBoard: (id) => ["report", id, "repair-board"],
+  comments: (id) => ["report", id, "comments"],
   clientTools: (id) => ["report", id, "client-tools"],
   scoreBadge: (id) => ["report", id, "score-badge"],
   fixKit: (id) => ["report", id, "fix-kit"],
