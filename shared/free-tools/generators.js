@@ -547,7 +547,8 @@ export const AI_SEARCH_BOTS = [
   "Claude-SearchBot",
   "Claude-User",
   "PerplexityBot",
-  "Perplexity-User"
+  "Perplexity-User",
+  "meta-webindexer"
 ];
 export const AI_TRAINING_BOTS = [
   "GPTBot",
