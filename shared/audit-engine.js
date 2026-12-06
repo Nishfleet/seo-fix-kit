@@ -5197,11 +5197,11 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-05T16:36:45Z",
+  "/": "2026-12-06T02:26:55Z",
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-05T16:21:58Z",
-  "/pricing": "2026-12-06T02:02:22Z",
+  "/pricing": "2026-12-06T02:26:55Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
@@ -5250,11 +5250,11 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/referrals": "2026-12-05T16:17:01Z",
   "/docs/delete-account": "2026-12-05T16:17:01Z",
   "/docs/api-keys": "2026-12-05T16:17:01Z",
-  "/docs/webhooks": "2026-12-05T16:17:01Z",
+  "/docs/webhooks": "2026-12-06T02:26:55Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-06T02:16:25Z",
-  "/issues": "2026-12-06T02:16:25Z",
+  "/checks": "2026-12-06T02:26:55Z",
+  "/issues": "2026-12-06T02:26:55Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",
