@@ -295,6 +295,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/large-crawls/{_need(params, 'large_crawl_id')}/retry", body=None, query=None)
 
+    def complete_large_crawl(self, params=None):
+        """Finish a large crawl. POST /v1/large-crawls/{large_crawl_id}/merge"""
+        params = params or {}
+        return self.request("POST", f"/v1/large-crawls/{_need(params, 'large_crawl_id')}/merge", body=None, query=None)
+
+    def get_large_crawl_issue_csv(self, params=None):
+        """Download the pages with one issue. GET /v1/large-crawls/{large_crawl_id}/issues/{issue_file}"""
+        params = params or {}
+        return self.request("GET", f"/v1/large-crawls/{_need(params, 'large_crawl_id')}/issues/{_need(params, 'issue_file')}", body=None, query=None, text=True)
+
     def list_search_console_properties(self):
         """List Search Console properties. GET /v1/search-console/properties"""
         return self.request("GET", f"/v1/search-console/properties", body=None, query=None)

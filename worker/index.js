@@ -153,6 +153,7 @@ import {
   apiClaimLargeRenderedCrawlBatch,
   apiCreateLargeRenderedCrawl,
   apiGetLargeRenderedCrawl,
+  apiLargeCrawlIssueCsv,
   apiListLargeRenderedCrawls,
   apiMarkLargeRenderedCrawlReadyToMerge,
   apiProcessLargeRenderedCrawlBatch,
@@ -735,6 +736,7 @@ app.patch("/v1/audits/:id/repair-actions/:actionId", route(developerApi.apiUpdat
 app.get("/v1/large-crawls", route(apiListLargeRenderedCrawls));
 app.post("/v1/large-crawls", route(apiCreateLargeRenderedCrawl));
 app.get("/v1/large-crawls/:id", route(apiGetLargeRenderedCrawl));
+app.get("/v1/large-crawls/:id/issues/:file", route(apiLargeCrawlIssueCsv));
 app.post("/v1/large-crawls/:id/retry", route(apiRetryLargeRenderedCrawl));
 app.post("/v1/large-crawls/:id/batches/claim", route(apiClaimLargeRenderedCrawlBatch));
 app.post("/v1/large-crawls/:id/batches/process", route(apiProcessLargeRenderedCrawlBatch));

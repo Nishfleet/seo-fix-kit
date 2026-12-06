@@ -2178,6 +2178,78 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/large-crawls/{large_crawl_id}/merge": {
+      parameters: [{ $ref: "#/components/parameters/LargeCrawlId" }],
+      post: {
+        operationId: "completeLargeCrawl",
+        summary: "Finish a large crawl",
+        description:
+          "Marks a crawl completed once every batch has rendered, and returns its site summary. Crawls finish on their own when the last batch lands, so this is only needed to confirm; calling it again is safe. Returns 409 with blockers while batches are still running or failed.",
+        tags: ["Large crawls"],
+        responses: {
+          200: {
+            description: "The completed crawl and its site summary.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "status", "large_crawl"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    status: { type: "string", const: "completed" },
+                    large_crawl: { $ref: "#/components/schemas/LargeCrawl" }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: {
+            description: "Not every batch has rendered yet.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: { type: "string" },
+                    blockers: { type: "array", items: { type: "string" } },
+                    progress: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/large-crawls/{large_crawl_id}/issues/{issue_file}": {
+      parameters: [
+        { $ref: "#/components/parameters/LargeCrawlId" },
+        {
+          name: "issue_file",
+          in: "path",
+          required: true,
+          schema: { type: "string", pattern: "^[a-z0-9-]+\\.csv$" },
+          description: "An issue id from site_summary.issues followed by .csv, like missing-title.csv."
+        }
+      ],
+      get: {
+        operationId: "getLargeCrawlIssueCsv",
+        summary: "Download the pages with one issue",
+        description:
+          "Returns a CSV of every crawled page with this issue: URL, final URL, status, title, canonical and robots.",
+        tags: ["Large crawls"],
+        responses: {
+          200: {
+            description: "CSV of affected pages.",
+            content: { "text/csv": { schema: { type: "string" } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/search-console/properties": {
       get: {
         operationId: "listSearchConsoleProperties",
@@ -3676,6 +3748,31 @@ export const OPENAPI = {
           updated_at: { type: "string" }
         }
       },
+      LargeCrawlSiteSummary: {
+        type: "object",
+        description:
+          "Site-wide issue counts across every crawled page. Returned by getLargeCrawl and completeLargeCrawl.",
+        properties: {
+          pages_checked: { type: "integer" },
+          critical: { type: "integer" },
+          warning: { type: "integer" },
+          notice: { type: "integer" },
+          issues: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "string" },
+                severity: { type: "string", enum: ["critical", "warning", "notice"] },
+                title: { type: "string" },
+                fix: { type: "string" },
+                count: { type: "integer" },
+                csv_url: { type: "string", description: "Every affected URL, from getLargeCrawlIssueCsv." }
+              }
+            }
+          }
+        }
+      },
       LargeCrawl: {
         type: "object",
         properties: {
@@ -3714,7 +3811,7 @@ export const OPENAPI = {
           merge_status: { type: "string" },
           merge_readiness: { type: "object", additionalProperties: true },
           dead_letter_count: { type: "integer" },
-          report_id: { type: "string" },
+          site_summary: { $ref: "#/components/schemas/LargeCrawlSiteSummary" },
           error: { type: "string" },
           created_at: { type: "string" },
           updated_at: { type: "string" },
