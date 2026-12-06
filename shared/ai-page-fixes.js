@@ -47,7 +47,7 @@ export const clean = (value, max = 4000) =>
     .trim()
     .slice(0, max);
 
-const pageView = (page = {}) => {
+export const pageView = (page = {}) => {
   const rendered = page.rendered || {};
   const facts = page.static || {};
   const pick = (key) => rendered[key] ?? facts[key];

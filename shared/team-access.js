@@ -1,6 +1,11 @@
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-const ALWAYS = [/^\/api\/beta\/(session|logout)$/, /^\/api\/team\/workspaces?$/, /^\/api\/saved-views(\/|$)/];
+const ALWAYS = [
+  /^\/api\/beta\/(session|logout)$/,
+  /^\/api\/team\/workspaces?$/,
+  /^\/api\/saved-views(\/|$)/,
+  /^\/api\/tours(\/|$)/
+];
 
 const OWNER_ONLY = [
   /^\/api\/account(\/|$)/,

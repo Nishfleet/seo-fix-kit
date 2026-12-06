@@ -9,6 +9,7 @@ const AiFixesPanel = lazy(() => import("./AiFixesPanel.jsx"));
 const MoreCmsConnect = lazy(() => import("./MoreCmsConnect.jsx"));
 const WordPressSiteTools = lazy(() => import("./WordPressSiteTools.jsx"));
 const GuidedSteps = lazy(() => import("./GuidedSteps.jsx"));
+const MetaTemplates = lazy(() => import("./MetaTemplates.jsx"));
 
 const PROVIDERS = {
   wordpress: "WordPress",
@@ -408,6 +409,7 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
       )}
       <Suspense fallback={null}>
         <AiFixesPanel reportId={reportId} />
+        <MetaTemplates connectionId={connection?.id || ""} reportId={reportId} />
       </Suspense>
       {!connection && <ConnectForm providers={data.providers} reportId={reportId} siteHost={data.siteHost} />}
       {connection && (

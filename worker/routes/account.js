@@ -6,7 +6,13 @@ import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.j
 import { exportAccountData } from "../lib/account-export.js";
 import { listWorkspaceEvents, workspaceEventsCsv } from "../lib/audit-log.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
-import { agencyWorkspaceAccessForOwner, monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
+import {
+  agencyWorkspaceAccessForOwner,
+  monitoringAccessForOwner,
+  offerCatalogForOwner,
+  offerEntitlementsForOwner
+} from "../lib/offers.js";
+import { KEY_PAGE_CADENCE, keyPageWatchPlan } from "../../shared/key-page-watch.js";
 import { uptimeAlertsIncluded } from "../lib/uptime.js";
 import {
   auditJobResponse,
@@ -103,6 +109,11 @@ async function getAccountSummary(request, env) {
   const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, schedules.length);
   const agencyWorkspace = await agencyWorkspaceAccessForOwner(env, access.ownerEmail);
   const uptimeAlerts = { included: await uptimeAlertsIncluded(env, access.ownerEmail, access) };
+  const keyPagePlan = keyPageWatchPlan(await offerEntitlementsForOwner(env, access.ownerEmail));
+  const keyPageWatch = {
+    included: Boolean(keyPagePlan),
+    cadence: keyPagePlan ? KEY_PAGE_CADENCE[keyPagePlan].label : ""
+  };
   const agencyExtras = await hasAgencyExtras(env, access.ownerEmail, access);
   const progress = await withProgressNotes(
     env,
@@ -148,6 +159,7 @@ async function getAccountSummary(request, env) {
     monitoring,
     agencyWorkspace,
     uptimeAlerts,
+    keyPageWatch,
     agencyExtras,
     nextActions: accountNextActions(recentReports, requests, sites, recentAuditJobs, repairAgent)
   });
