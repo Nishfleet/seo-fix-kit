@@ -33,6 +33,7 @@ import {
   citedDirectories,
   sitePrompts
 } from "../../shared/ai-visibility-local.js";
+import { lookalikeDomains } from "../../shared/ai-lookalikes.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { cleanText } from "../../shared/text.js";
 import { askEngine, askJudge, configuredEngines, judgeEngine } from "./ai-answer-engines.js";
@@ -409,6 +410,11 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     if (daily) summary.kind = "daily";
     summary.listPages = daily ? [] : await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
     summary.lostCitations = await draftWinBacks(env, plan, await findLostCitations(env, run, samples, plan), fetcher);
+    summary.lookalikes = lookalikeDomains(
+      plan.brand?.host || "",
+      samples,
+      (plan.competitors || []).map((entity) => entity.host).filter(Boolean)
+    );
     summary.recommendations = daily ? [] : aiVisibilityRecommendations(summary, plan);
     const done = await db
       .prepare(

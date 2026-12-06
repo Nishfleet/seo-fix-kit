@@ -964,6 +964,34 @@ test("a fix's before-and-after verdict compares the same questions with a 95% in
   assert.equal((await get("/v1/sites/acme.com/ai-fix-verdicts?day=nope")).status, 400);
 });
 
+test("look-alike domains cited in AI answers are found and lead the next steps", async () => {
+  const { lookalikeDomains, lookalikeReason } = await import("../shared/ai-lookalikes.js");
+  const { aiVisibilityRecommendations } = await import("../shared/ai-visibility.js");
+  assert.equal(lookalikeReason("www.acme.com", "acrne.com"), "look-alike characters");
+  assert.equal(lookalikeReason("acme.com", "acme.co"), "same name, other ending");
+  assert.equal(lookalikeReason("acme.com", "acme-reviews.com"), "your name plus another word");
+  assert.equal(lookalikeReason("acme.com", "acmee.com"), "one or two letters off");
+  assert.equal(lookalikeReason("acme.com", "docs.acme.com"), null, "own subdomains are not look-alikes");
+  assert.equal(lookalikeReason("acme.com", "rival.com"), null);
+  const found = lookalikeDomains(
+    "acme.com",
+    [
+      { provider: "openai", citedHosts: ["acrne.com", "rival.com", "acme.com"] },
+      { provider: "gemini", citedHosts: ["www.acrne.com", "acmee.com"] },
+      { provider: "perplexity", error: "x", citedHosts: ["acme.co"] }
+    ],
+    ["acmee.com"]
+  );
+  assert.deepEqual(found, [
+    { host: "acrne.com", reason: "look-alike characters", answers: 2, engines: ["gemini", "openai"] }
+  ]);
+  const items = aiVisibilityRecommendations(
+    { answers: 4, mentionRate: 50, citationRate: 25, lookalikes: found, byProvider: {}, prompts: [], topSources: [] },
+    { brand: { name: "Acme", host: "acme.com", aliases: [] }, competitors: [] }
+  );
+  assert.equal(items[0].kind, "lookalike_domain");
+});
+
 test("recommendation strength separates the top pick from a passing mention and flags a rival picked first", async () => {
   const { recommendationStrength } = await import("../shared/ai-recommendation.js");
   const { analyzeAnswer, summarizeRun, aiVisibilityRecommendations } = await import("../shared/ai-visibility.js");

@@ -26,6 +26,16 @@ Weekly check of how answer engines answer your buyers' questions: whether they n
 
 Opt-in per site (Edit, "Check your top questions every day"). The first 1 to 3 tracked questions (Pro) or 1 to 5 (Agency) are asked of every engine once a day between weekly checks, inside a daily answer cap (`DAILY_ANSWER_CAP`: Pro 12, Agency 20). A daily check is skipped within 18 hours after a full check and 6 hours before one, so the weekly check covers its own day. Daily runs (`ai_visibility_runs.kind = 'daily'`) skip list fetches and recommendations; they feed the "Top questions, checked daily" strip (one dot per day for the last 7) and the lost-citation alert. Losses are measured against the newest answer for each question and engine, so a citation lost on a daily check is alerted once, not again on the next weekly check. Each lost citation names the page of the site that was cited before and the pages cited instead. For up to 3 losses per run (`WIN_BACK_LIMIT`), the judge model drafts a win-back: a heading and a 40 to 80 word answer built only from the site's facts, up to 3 follow-up questions, up to 3 concrete edits, and a ready `FAQPage` JSON-LD block (`faqSchema`), copyable from the card and sent with the webhook. About $0.002 a draft. Extra cost with the four original engines: about $9 per Pro site and $15 per Agency site a month at the cap.
 
+## Look-alike domains in AI answers
+
+Each full check lists cited domains that look like the brand's own (`shared/ai-lookalikes.js`, `summary.lookalikes`, up to 10):
+- the same name with another ending (`acme.co`);
+- look-alike characters (`acrne.com`, `acme1.com` read as `acmel`);
+- one or two letters off (two only for names of 8 letters or more);
+- the name plus a word such as reviews, login, support, coupon or official.
+
+Subdomains of the brand's own domain and the tracked competitors are skipped, and names shorter than 4 letters aren't checked. The first look-alike goes to the top of "What to do next", and the site card warns with the list. It reads stored citations only, so it makes no extra calls.
+
 ## Recommendation strength
 
 Each answer scores how strongly it recommends the brand and each competitor (`shared/ai-recommendation.js`):
