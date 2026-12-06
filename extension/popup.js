@@ -126,7 +126,7 @@ function renderPitch(url, message = "") {
 
 function findingRow(finding) {
   return row({
-    status: finding.severity === "error" ? "bad" : "warn",
+    status: finding.severity === "critical" ? "bad" : "warn",
     label: finding.title,
     detail: finding.assignee ? assigneeLine(finding.assignee) : ""
   });

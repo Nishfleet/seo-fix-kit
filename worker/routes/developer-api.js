@@ -378,6 +378,13 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
     }
   }
 
+  if (!chat && !env.SEOFIXKIT_API_WEBHOOK_SECRET) {
+    return jsonNoStore(
+      { error: "Signed webhooks aren't switched on here yet. Email support@seofixkit.com.", code: "WEBHOOKS_OFF" },
+      503
+    );
+  }
+  const signingSecret = chat ? "" : await apiWebhookSigningSecret(env, id);
   const now = new Date().toISOString();
   const row = {
     id,
@@ -421,7 +428,7 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
   return jsonNoStore({
     ok: true,
     webhook: apiWebhookResponse(row),
-    signingSecret: await apiWebhookSigningSecret(env, row.id),
+    signingSecret,
     message: "Copy this signing secret now. You will not be able to see it again."
   });
 }
@@ -649,11 +656,11 @@ async function apiLookerAudits(request, env) {
     `SELECT h.report_id, h.url, h.target_host, h.score, h.total_findings, h.created_at, r.summary_json FROM
       score_history h LEFT JOIN audit_reports r ON r.id = h.report_id AND r.owner_email = h.owner_email AND
       (r.expires_at IS NULL OR r.expires_at > ?) WHERE h.owner_email = ? AND (? = '' OR h.target_host = ?) AND
-      h.created_at >= ? AND h.created_at <= ? ORDER BY h.created_at ASC LIMIT 1000`
+      h.created_at >= ? AND h.created_at <= ? ORDER BY h.created_at DESC LIMIT 1000`
   )
     .bind(new Date().toISOString(), access.ownerEmail, site, site, from || "0000", to ? `${to}T23:59:59.999Z` : "9999")
     .all();
-  return jsonNoStore({ ok: true, rows: rows.results.map(lookerAuditRow) });
+  return jsonNoStore({ ok: true, rows: rows.results.reverse().map(lookerAuditRow) });
 }
 
 function lookerAuditRow(row) {

@@ -439,12 +439,6 @@ export async function exchangeToken(request, env) {
   const extension = row.scope === EXTENSION_SCOPE;
   const tokenScope = extension ? EXTENSION_SCOPE : MCP_OAUTH_SCOPE;
   const label = `${client?.name || "MCP client"} (sign-in)`.slice(0, 80);
-  await env.WAITLIST_DB.prepare(
-    `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ? WHERE owner_email = ? AND label = ? AND
-      status = 'active' AND scopes_json LIKE '%"${tokenScope}"%'`
-  )
-    .bind(now, now, row.owner_email, label)
-    .run();
   const { tokenSecret } = extension
     ? await insertApiToken(env, row.owner_email, label, [EXTENSION_SCOPE], { only: true })
     : await insertApiToken(env, row.owner_email, label, [MCP_OAUTH_SCOPE]);
