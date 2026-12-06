@@ -4,6 +4,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const GRADE_LABELS = { strong: "On par or ahead", close: "Close", behind: "Behind" };
 const TERM_LABELS = { missing: "Missing", thin: "Thin", covered: "Covered" };
@@ -34,6 +35,20 @@ function ScoreCard({ score }) {
       )}
       <details>
         <summary>Terms the competing pages use</summary>
+        <TableExport
+          filename="content-score-terms"
+          label="content terms"
+          rows={[
+            ["Term", "Competing pages", "Typical uses", "Your uses", "Status"],
+            ...score.terms.map((term) => [
+              term.term,
+              term.competitors,
+              term.typical,
+              term.yours,
+              TERM_LABELS[term.status]
+            ])
+          ]}
+        />
         <div className="search-performance-scroll">
           <table className="search-performance-table">
             <thead>

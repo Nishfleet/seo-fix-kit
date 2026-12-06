@@ -5,6 +5,7 @@ import { normalizeEmail, parseJson, safeHostname } from "./text.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { hasAgencyExtras } from "./paid-features.js";
 import { clientEmailBrand, clientEmailSender } from "./agency-sender.js";
+import { BROKEN_CONNECTIONS } from "./connection-alerts.js";
 
 export const CLIENT_RECIPIENT_LIMIT = 5;
 const SHARE_DAYS = 30;
@@ -40,7 +41,15 @@ export function scheduleClientResponse(row = {}) {
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-export function buildClientReportEmail({ report, branding, clientName, shareUrl, pdfUrl, unsubscribeUrl }) {
+export function buildClientReportEmail({
+  report,
+  branding,
+  clientName,
+  shareUrl,
+  pdfUrl,
+  unsubscribeUrl,
+  missingData = []
+}) {
   const host = safeHostname(report.url || "") || "your site";
   const agency = branding.agencyName || "Your SEO team";
   const score = Math.round(Number(report.score || 0));
@@ -54,7 +63,10 @@ export function buildClientReportEmail({ report, branding, clientName, shareUrl,
     `Hi${clientName ? ` ${clientName}` : ""},`,
     `Here is this week's SEO report for ${host}. The site scores ${score} out of 100${change}.`,
     delta && fixed ? `${plural(fixed, "problem")} fixed since the last report.` : "",
-    `${plural(open, "item")} still open, in priority order in the report.`
+    `${plural(open, "item")} still open, in priority order in the report.`,
+    missingData.length
+      ? `This report doesn't include ${missingData.join(" or ")}, because that connection needs to be renewed. ${agency} has been told and the next report will have it again.`
+      : ""
   ].filter(Boolean);
   const html = [
     ...lines.map((line) => `<p style="margin:0 0 14px">${escapeHtml(line)}</p>`),
@@ -87,6 +99,23 @@ async function createScheduledShare(env, { reportId, ownerEmail, clientName, now
   return share;
 }
 
+export async function brokenFeedsFor(env, ownerEmail) {
+  const feeds = [];
+  for (const connection of BROKEN_CONNECTIONS) {
+    try {
+      const row = await env.WAITLIST_DB.prepare(
+        `SELECT 1 AS broken FROM ${connection.table} WHERE owner_email = ? AND status = 'needs_reconnect' LIMIT 1`
+      )
+        .bind(ownerEmail)
+        .first();
+      if (row?.broken) feeds.push(connection.feeds);
+    } catch {
+      continue;
+    }
+  }
+  return feeds;
+}
+
 export async function sendClientReports(
   env,
   { schedule, report, appOrigin, now = new Date().toISOString(), branding, shareOrigin = "" }
@@ -102,6 +131,7 @@ export async function sendClientReports(
     now
   });
   const base = shareOrigin || appOrigin;
+  const missingData = await brokenFeedsFor(env, schedule.owner_email);
   const sender = await clientEmailSender(env, schedule.owner_email, branding.agencyName);
   const brand = clientEmailBrand(branding, sender);
   let sent = 0;
@@ -113,7 +143,8 @@ export async function sendClientReports(
       clientName: schedule.client_name || "",
       shareUrl: `${base}/r/${share.id}`,
       pdfUrl: `${base}/r/${share.id}.pdf`,
-      unsubscribeUrl
+      unsubscribeUrl,
+      missingData
     });
     try {
       await sendWorkerEmail(env, {

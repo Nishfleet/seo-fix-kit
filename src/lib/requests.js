@@ -18,6 +18,10 @@ export async function fetchSession() {
     storageRemove(BETA_EMAIL_KEY);
     return null;
   }
+  if (response.status === 403 && payload?.code === "IP_BLOCKED") {
+    storageRemove(BETA_SESSION_KEY);
+    throw new ApiError(payload.error, { status: response.status, payload });
+  }
   if (!response.ok) {
     throw new ApiError("We couldn’t check your sign-in. Retrying…", { status: response.status, payload });
   }
@@ -309,6 +313,17 @@ export const fetchAuditLog = async (before = "") =>
 
 export const fetchAccountSecurity = async () =>
   apiFetch("/api/account/security", { fallbackError: "Your sign-in settings didn’t load. Try again." });
+
+export const fetchIpAllowlist = async () =>
+  apiFetch("/api/account/ip-allowlist", { fallbackError: "Your allowed networks didn’t load. Try again." });
+
+export const saveIpAllowlist = async (cidrs, confirmLockout = false) =>
+  send(
+    "PUT",
+    "/api/account/ip-allowlist",
+    { cidrs, confirmLockout },
+    "Your allowed networks weren’t saved. Try again."
+  );
 
 export const removePasskey = async (id) =>
   send("DELETE", `/api/passkeys/${encodeURIComponent(id)}`, undefined, "That passkey wasn’t removed. Try again.");

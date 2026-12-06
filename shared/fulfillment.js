@@ -314,7 +314,7 @@ const pctText = (value) => (value === null || value === undefined ? "n/a" : `${v
 
 function revenueLines(revenue) {
   if (!revenue?.month) return [];
-  const { month, lastMonth, rates } = revenue;
+  const { month, lastMonth, rates, channels = [] } = revenue;
   const rateLine = (label, entry) =>
     `${label}: ${entry.refunded} refunded (${pctText(entry.refundPct)}), ${entry.disputed} disputed (${pctText(entry.disputePct)}) of ${entry.paid} paid`;
   return [
@@ -324,6 +324,11 @@ function revenueLines(revenue) {
       : []),
     ...(rates
       ? [rateLine("Fix Packs, 30 days", rates.fixPacks), rateLine("All Dodo payments, 30 days", rates.allPayments)]
+      : []),
+    ...(channels.length
+      ? [
+          `Lifetime revenue by first touch: ${channels.map((row) => `${row.channel} ${usd(row.revenueMinor)} from ${row.payers} (LTV ${usd(row.ltvMinor)})`).join(", ")}`
+        ]
       : [])
   ];
 }

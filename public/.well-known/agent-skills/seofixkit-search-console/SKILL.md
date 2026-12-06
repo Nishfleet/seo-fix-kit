@@ -44,6 +44,9 @@ Call `gsc_list_properties` first and pick the property for the repo's production
 | `gsc_query` | Search Analytics rows: `period` (`7d`, `28d`, `90d`, `12m`, `16m`) or `startDate`/`endDate`, `dimensions` (`query`, `page`, `date`, `country`, `device`, `searchAppearance`), `filters`, `searchType`, `limit` up to 5000, `offset` |
 | `gsc_inspect_url` | URL Inspection for up to 25 URLs: indexed or not and why, canonicals, robots.txt, last crawl, rich result issues |
 | `gsc_list_sitemaps` | Submitted vs indexed counts, warnings, errors, last download |
+| `gsc_submit_sitemap` | Submit a sitemap to Google, when the user allowed sitemap submits |
+
+Bing works the same way through the user's connected Bing Webmaster Tools: `bing_list_sites`, `bing_queries`, `bing_pages`, `bing_traffic`, `bing_crawl_issues`, `bing_inspect_url`, `bing_list_sitemaps`, `bing_submit_sitemap`, `bing_submit_urls` and `bing_ai_citations` (from an exported AI Performance CSV).
 
 The same account also gives you `page_check`, `start_audit`, `get_audit_issues` and `get_audit_report` for real-browser audits with a fix for each problem.
 
