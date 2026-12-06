@@ -8,10 +8,11 @@ import {
   pickVolumeKeywords,
   summarizeSeries
 } from "../../shared/keyword-volume.js";
+import { monthPoints } from "../../shared/keyword-trends.js";
 import { hostKey } from "../../shared/search-data.js";
 import { cleanText } from "../../shared/text.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
-import { paidPlanKey } from "./spend-budget.js";
+import { jobScope, paidPlanKey } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
 const TIMEOUT_MS = 30_000;
@@ -74,13 +75,13 @@ export function keywordVolumeProviders(env) {
   return Object.keys(KEYWORD_VOLUME_PROVIDERS).filter((key) => providerOn(env, key));
 }
 
-export async function paidPlanCap(env, ownerEmail, accessMode, caps) {
-  const plan = await paidPlanKey(env, ownerEmail, accessMode);
+export async function paidPlanCap(env, ownerEmail, accessMode, caps, scope = null) {
+  const plan = await paidPlanKey(env, ownerEmail, accessMode, scope);
   return plan ? caps[plan] || 0 : 0;
 }
 
-export function keywordVolumeCap(env, ownerEmail, accessMode = "") {
-  return paidPlanCap(env, ownerEmail, accessMode, KEYWORD_VOLUME_CAPS);
+export function keywordVolumeCap(env, ownerEmail, accessMode = "", scope = null) {
+  return paidPlanCap(env, ownerEmail, accessMode, KEYWORD_VOLUME_CAPS, scope);
 }
 
 async function requestJson(fetcher, url, init) {
@@ -271,14 +272,28 @@ const googleAdsTargeting = (market) => ({
   keywordPlanNetwork: "GOOGLE_SEARCH"
 });
 
-async function fetchGoogleAds(env, market, keywords, fetcher) {
+export function googleAdsMonthRange(now) {
+  const today = new Date(now);
+  const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
+  const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 46, 1));
+  const part = (date) => ({ year: date.getUTCFullYear(), month: MONTH_ENUM[date.getUTCMonth()] });
+  return { historicalMetricsOptions: { yearMonthRange: { start: part(start), end: part(end) } } };
+}
+
+async function fetchGoogleAds(env, market, keywords, fetcher, now = Date.now()) {
   const call = await googleAdsCaller(env, fetcher);
   const out = new Map();
+  let range = googleAdsMonthRange(now);
   for (let index = 0; index < keywords.length; index += GOOGLE_ADS_BATCH) {
-    const payload = await call("generateKeywordHistoricalMetrics", {
-      keywords: keywords.slice(index, index + GOOGLE_ADS_BATCH),
-      ...googleAdsTargeting(market)
-    });
+    const body = { keywords: keywords.slice(index, index + GOOGLE_ADS_BATCH), ...googleAdsTargeting(market) };
+    let payload;
+    try {
+      payload = await call("generateKeywordHistoricalMetrics", { ...body, ...range });
+    } catch (error) {
+      if (!range.historicalMetricsOptions) throw error;
+      range = {};
+      payload = await call("generateKeywordHistoricalMetrics", body);
+    }
     for (const [key, months] of parseGoogleAdsMetrics(payload)) out.set(key, months);
   }
   return out;
@@ -302,6 +317,24 @@ async function cachedSeries(env, provider, market, keywords, nowIso) {
   return hits;
 }
 
+async function keepMonths(env, provider, market, keywords, fetched, nowIso) {
+  const statements = keywords.flatMap((keyword) =>
+    monthPoints(fetched.get(keyword)).map(({ month, volume }) =>
+      env.WAITLIST_DB.prepare(
+        `INSERT INTO keyword_volume_months (provider, market, keyword, month, volume, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT(provider, market, keyword, month) DO UPDATE SET volume = excluded.volume, updated_at =
+          excluded.updated_at`
+      ).bind(provider, market, keyword.toLowerCase(), month, volume, nowIso)
+    )
+  );
+  try {
+    for (let index = 0; index < statements.length; index += 100)
+      await env.WAITLIST_DB.batch(statements.slice(index, index + 100));
+  } catch (error) {
+    console.error("Monthly keyword volumes could not be kept", error);
+  }
+}
+
 async function cacheSeries(env, provider, market, keywords, fetched, nowIso) {
   const statements = keywords.map((keyword) =>
     env.WAITLIST_DB.prepare(
@@ -313,6 +346,7 @@ async function cacheSeries(env, provider, market, keywords, fetched, nowIso) {
   for (let index = 0; index < statements.length; index += 50) {
     await env.WAITLIST_DB.batch(statements.slice(index, index + 50));
   }
+  await keepMonths(env, provider, market, keywords, fetched, nowIso);
   await env.WAITLIST_DB.prepare(`DELETE FROM keyword_volume_cache WHERE fetched_at < ?`)
     .bind(new Date(Date.parse(nowIso) - 2 * CACHE_DAYS * DAY_MS).toISOString())
     .run();
@@ -377,7 +411,12 @@ export async function keywordVolumesForAudit(
   const rows = [...(keywordRows || []), ...(searchConsoleRows || [])];
   if (!host || !rows.length) return null;
   try {
-    const cap = await keywordVolumeCap(env, String(job.owner_email || ""), String(job.access_mode || ""));
+    const cap = await keywordVolumeCap(
+      env,
+      String(job.owner_email || ""),
+      String(job.access_mode || ""),
+      jobScope(job)
+    );
     const keywords = pickVolumeKeywords(rows, cap);
     if (!keywords.length) return null;
     const market = marketFor(host, env.KEYWORD_VOLUME_COUNTRY);
@@ -428,7 +467,13 @@ export async function keywordIdeasForAudit(env, job, { keywordRows, searchConsol
   const market = marketFor(host, env.KEYWORD_VOLUME_COUNTRY);
   if (!KEYWORD_MARKETS[market].googleGeo) return null;
   try {
-    const cap = await paidPlanCap(env, String(job.owner_email || ""), String(job.access_mode || ""), KEYWORD_IDEA_CAPS);
+    const cap = await paidPlanCap(
+      env,
+      String(job.owner_email || ""),
+      String(job.access_mode || ""),
+      KEYWORD_IDEA_CAPS,
+      jobScope(job)
+    );
     if (!cap) return null;
     const rows = [...(keywordRows || []), ...(searchConsoleRows || [])];
     const known = pickVolumeKeywords(rows, 1000);

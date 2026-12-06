@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { crawlToVisit } from "../shared/crawl-referral.js";
+import { aiReferralReport } from "../worker/lib/google.js";
 import { analyzeBingAiPerformance } from "../shared/bing-ai-performance.js";
-import { beaconSnippets, cleanBeaconHits, summarizeCrawlerHits } from "../shared/crawler-beacon.js";
+import { beaconSnippets, cleanBeaconHits, crawledNeverCited, summarizeCrawlerHits } from "../shared/crawler-beacon.js";
 
 const NOW = Date.parse("2026-12-05T12:00:00Z");
 
@@ -43,6 +45,26 @@ test("the crawler summary splits AI from search, lists AI errors and pages AI ne
   assert.deepEqual(summary.aiErrors, [{ crawler: "ClaudeBot", status: 404, path: "/old", hits: 3 }]);
   assert.deepEqual(summary.neverCrawledByAi, ["/pricing"]);
   assert.equal(summarizeCrawlerHits([], { now: NOW }).status, "waiting");
+  assert.equal(summary.crawledNeverCited, null, "no AI visibility tracking, no cited list");
+  const never = crawledNeverCited(
+    [
+      { crawler: "GPTBot", path: "/guide/", status: 200, hits: 9 },
+      { crawler: "ChatGPT-User", path: "/pricing", status: 200, hits: 2 },
+      { crawler: "ClaudeBot", path: "/", status: 200, hits: 4 },
+      { crawler: "ClaudeBot", path: "/gone", status: 404, hits: 8 },
+      { crawler: "Googlebot", path: "/blog", status: 200, hits: 30 }
+    ],
+    ["https://example.com/", "https://example.com/?ref=x", "not a url"]
+  );
+  assert.deepEqual(never, {
+    readPages: 3,
+    citedPages: 1,
+    count: 2,
+    pages: [
+      { path: "/pricing", hits: 2, answers: true, crawlers: ["ChatGPT-User"] },
+      { path: "/guide", hits: 9, answers: false, crawlers: ["GPTBot"] }
+    ]
+  });
 });
 
 test("every beacon snippet carries the ingest URL and token", () => {
@@ -62,6 +84,33 @@ test("a Bing AI Performance export is read whatever its column names", () => {
   assert.deepEqual(analysis.queries[0], { key: "free crm", citations: 1003 });
   assert.deepEqual(analysis.pages, [{ key: "https://example.com/crm", citations: 1015 }]);
   assert.equal(analyzeBingAiPerformance("Name,Value\na,b\n").status, "unrecognized");
+  assert.equal(analysis.portfolio, null);
+
+  const portfolio = analyzeBingAiPerformance(
+    'Topic,Query,Citations,Other sites cited\nCRM,best crm,4,\nCRM,crm for agencies,0,"hubspot.com, https://www.pipedrive.com/en"\nCRM,crm pricing,0,\nEmail,cold email tips,0,lemlist.com\n'
+  );
+  assert.equal(portfolio.status, "ready");
+  assert.deepEqual(portfolio.portfolio.gaps, [
+    { query: "crm for agencies", topic: "CRM", rivals: ["hubspot.com", "pipedrive.com"] },
+    { query: "cold email tips", topic: "Email", rivals: ["lemlist.com"] }
+  ]);
+  assert.deepEqual(portfolio.portfolio.topics[0], {
+    topic: "CRM",
+    cited: 4,
+    citedQueries: 1,
+    gapQueries: 1,
+    rivals: ["hubspot.com", "pipedrive.com"]
+  });
+  const flags = analyzeBingAiPerformance("Topic,Prompt,Opportunity\nCRM,crm for agencies,Yes\nCRM,best crm,No\n");
+  assert.deepEqual(
+    flags.portfolio.gaps.map((row) => row.query),
+    ["crm for agencies"]
+  );
+  const cited = analyzeBingAiPerformance("Topic,Query,Cited you\nCRM,best crm,Yes\nCRM,crm for agencies,No\n");
+  assert.deepEqual(
+    cited.portfolio.gaps.map((row) => row.query),
+    ["crm for agencies"]
+  );
 });
 
 test("real-visitor beacons keep sane numbers only, and p75 comes from the buckets", async () => {
@@ -295,4 +344,50 @@ test("visits from AI browsers count with AI answer visits", async () => {
   assert.equal(view.aiEngine, "Comet browser");
   const referred = cleanRumView({ k: "sfk_rum_abc", p: "/", lcp: 1200, r: "perplexity.ai", b: "Comet" });
   assert.equal(referred.aiEngine, "Perplexity");
+});
+
+test("crawls per visit join each engine's crawlers with the visits it sent, week by week", () => {
+  const hits = [
+    { day: "2026-12-04", crawler: "GPTBot", hits: 60 },
+    { day: "2026-12-04", crawler: "ChatGPT-User", hits: 20 },
+    { day: "2026-11-12", crawler: "OAI-SearchBot", hits: 100 },
+    { day: "2026-12-03", crawler: "ClaudeBot", hits: 50 },
+    { day: "2026-12-03", crawler: "Googlebot", hits: 900 },
+    { day: "2026-10-01", crawler: "GPTBot", hits: 999 }
+  ];
+  const visits = [
+    { day: "2026-12-04", engine: "ChatGPT", views: 40 },
+    { day: "2026-11-12", engine: "ChatGPT", views: 10 },
+    { day: "2026-12-04", engine: "Copilot", views: 5 }
+  ];
+  const result = crawlToVisit(hits, visits, { now: NOW });
+  assert.equal(result.windowDays, 28);
+  assert.deepEqual(
+    result.engines.map((row) => [row.engine, row.crawls, row.visits, row.ratio, row.direction]),
+    [
+      ["ChatGPT", 180, 50, 3.6, "better"],
+      ["Claude", 50, 0, null, "flat"]
+    ]
+  );
+  const chatgpt = result.engines[0];
+  assert.deepEqual(
+    chatgpt.trend.map((week) => week.ratio),
+    [10, null, null, 2]
+  );
+});
+
+test("the GA4 AI referral report compares key events per session and lists Google pages with no AI visits", () => {
+  const report = aiReferralReport(
+    {
+      pages: [
+        { path: "/pricing", sessions: 200, keyEvents: 10, revenue: 0 },
+        { path: "/guide", sessions: 100, keyEvents: 0, revenue: 0 }
+      ]
+    },
+    { sessions: 20, keyEvents: 3, sources: [{ source: "ChatGPT", sessions: 20, keyEvents: 3 }], pages: [] },
+    ["/pricing"]
+  );
+  assert.equal(report.ai.keyEventsPerSession, 0.15);
+  assert.equal(report.organic.keyEventsPerSession, 0.033);
+  assert.deepEqual(report.strongInGoogleNoAi, [{ path: "/guide", organicSessions: 100, keyEvents: 0 }]);
 });

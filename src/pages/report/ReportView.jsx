@@ -72,9 +72,11 @@ const VisualSearchPanel = lazy(() => import("./VisualSearchPanel.jsx"));
 const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
 const ConsentGapPanel = lazy(() => import("./ConsentGapPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
+const ResearchPanel = lazy(() => import("./ResearchPanel.jsx"));
 const BingOrganicPanel = lazy(() => import("./BingOrganicPanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
+const KeywordTrendsPanel = lazy(() => import("./KeywordTrendsPanel.jsx"));
 const CompetitorPlaybookPanel = lazy(() => import("./CompetitorPlaybookPanel.jsx"));
 const ContentScorePanel = lazy(() => import("./ContentScorePanel.jsx"));
 const MigrationPanel = lazy(() => import("./MigrationPanel.jsx"));
@@ -282,6 +284,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <RankTrackingPanel reportId={report.teaser ? "" : report.id} tracking={rankTracking} />
       </Suspense>
     ),
+    !report.teaser && report.id && rankTracking?.status === "ready" && (
+      <Suspense key="keyword-trends" fallback={null}>
+        <KeywordTrendsPanel reportId={report.id} />
+      </Suspense>
+    ),
     report.id && rankTracking?.status === "ready" && (
       <Suspense key="serp-insights" fallback={null}>
         <SerpInsightsPanel reportId={report.id} />
@@ -298,6 +305,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <LinkProfilePanel profile={linkProfile} />
       </Suspense>
     ),
+    report.id && !report.teaser && (
+      <Suspense key="research" fallback={null}>
+        <ResearchPanel reportId={report.id} />
+      </Suspense>
+    ),
     report.id && (linkProfile?.status === "ready" || rankTracking?.status === "ready") && (
       <Suspense key="link-engine" fallback={null}>
         <LinkOpportunitiesPanel reportId={report.id} />
@@ -308,7 +320,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <PostStackPanel reportId={report.id} />
       </Suspense>
     ),
-    backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
+    backlinkAudit?.status === "ready" && (
+      <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} history={report.importHistory?.backlinks} />
+    ),
     localSeoAudit?.status === "ready" && <LocalSeoAuditPanel key="local" audit={localSeoAudit} />,
     cruxHistory?.status === "ready" && (
       <Suspense key="crux-history" fallback={null}>
@@ -327,7 +341,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     localSeoPack?.status === "ready" && (
       <Suspense key="local-pack" fallback={null}>
-        <LocalSeoPackPanel pack={localSeoPack} />
+        <LocalSeoPackPanel pack={localSeoPack} reviewTrend={localDepth?.reviewTrend || null} />
       </Suspense>
     ),
     (localDepth?.status === "ready" || (report.id && !report.teaser && localSeoAudit?.status === "ready")) && (
@@ -340,7 +354,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <LocationsPanel audit={multiLocation} />
       </Suspense>
     ),
-    keywordRankAudit?.status === "ready" && <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} />,
+    keywordRankAudit?.status === "ready" && (
+      <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} history={report.importHistory?.keywords} />
+    ),
     keywordVolumes?.status === "ready" && (
       <Suspense key="volumes" fallback={null}>
         <KeywordVolumePanel volumes={keywordVolumes} />
@@ -425,6 +441,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             <CopyButton className="app-button-secondary" label="Copy link" value={shareUrl} />
             <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
               Download PDF
+            </DownloadLink>
+            <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/issues.xlsx`}>
+              Download Excel
             </DownloadLink>
             <a
               className="app-button-secondary"

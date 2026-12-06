@@ -5,6 +5,13 @@ export const MONTHLY_DATA_BUDGET_USD = Object.freeze({
   fix_pack: 1
 });
 
+export const PAID_DATA_DEADLINE_MS = 180_000;
+
+export function vendorCallBilled(error) {
+  const name = String(error?.name || "");
+  return name === "TimeoutError" || name === "AbortError";
+}
+
 export function spendMonth(now = Date.now()) {
   return new Date(now).toISOString().slice(0, 7);
 }
@@ -21,6 +28,13 @@ export function createAllowance(budgetUsd, spentUsd) {
       used += cost;
       calls += 1;
       return true;
+    },
+    refund(costUsd) {
+      const cost = Math.max(0, Number(costUsd) || 0);
+      if (!calls || cost > used + 1e-9) return;
+      left += cost;
+      used -= cost;
+      calls -= 1;
     },
     get left() {
       return left;

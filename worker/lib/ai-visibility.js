@@ -5,18 +5,25 @@ import {
   summarizeRun
 } from "../../shared/ai-visibility.js";
 import {
+  DAILY_ANSWER_CAP,
+  DAILY_QUIET_HOURS,
   RUN_ANSWER_CAP,
   answerDepth,
   askedPrompt,
   buildRunItems,
   combinedFacts,
+  dailyTopFor,
   judgePrompt,
+  latestSamples,
   lostCitations,
   lostOverviewCitations,
   parseJudgeReply,
+  parseWinBack,
   planItem,
   promptVariants,
-  repeatLimit
+  repeatLimit,
+  WIN_BACK_LIMIT,
+  winBackPrompt
 } from "../../shared/ai-visibility-depth.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { cleanText } from "../../shared/text.js";
@@ -72,6 +79,7 @@ export function siteFromRow(row) {
     facts: row.facts || "",
     autoFacts: row.auto_facts || "",
     repeats: Math.max(1, Number(row.repeats) || 1),
+    dailyTop: Math.max(0, Number(row.daily_top) || 0),
     status: row.status,
     cadenceDays: row.cadence_days,
     nextRunAt: row.next_run_at,
@@ -81,6 +89,20 @@ export function siteFromRow(row) {
 }
 
 const addDays = (iso, days) => new Date(Date.parse(iso) + days * DAY_MS).toISOString();
+const addHours = (iso, hours) => new Date(Date.parse(iso) + hours * 3_600_000).toISOString();
+
+function runPlan(env, site, prompts, engines, items) {
+  return {
+    prompts,
+    engines,
+    items,
+    variants: promptVariants(prompts.length, site.personas, site.places),
+    facts: combinedFacts(site.facts, site.autoFacts),
+    judge: judgeEngine(env),
+    brand: site.brand,
+    competitors: site.competitors
+  };
+}
 
 async function startDueRuns(env, engines, now) {
   const db = env.WAITLIST_DB;
@@ -113,22 +135,65 @@ async function startDueRuns(env, engines, now) {
       repeats: Math.min(site.repeats, repeatLimit(tier)),
       cap: RUN_ANSWER_CAP[tier] || prompts.length * engines.length
     });
-    const plan = {
-      prompts,
-      engines,
-      items,
-      variants: promptVariants(prompts.length, site.personas, site.places),
-      facts: combinedFacts(site.facts, site.autoFacts),
-      judge: judgeEngine(env),
-      brand: site.brand,
-      competitors: site.competitors
-    };
+    const plan = runPlan(env, site, prompts, engines, items);
     await db
       .prepare(
         `INSERT INTO ai_visibility_runs (id, site_id, owner_email, status, plan_json, total, cursor, started_at) VALUES
           (?, ?, ?, 'running', ?, ?, 0, ?)`
       )
       .bind(id, row.id, row.owner_email, JSON.stringify(plan), items.length, now)
+      .run();
+    started += 1;
+  }
+  return started;
+}
+
+async function startDailyRuns(env, engines, now) {
+  const db = env.WAITLIST_DB;
+  const due = await db
+    .prepare(
+      `SELECT * FROM ai_visibility_sites s WHERE s.status = 'active' AND s.daily_top > 0 AND (s.daily_next_at IS NULL OR
+        s.daily_next_at <= ?) AND s.next_run_at > ? AND ${PLAN_SQL("s")} AND NOT EXISTS (SELECT 1 FROM
+        ai_visibility_runs r WHERE r.site_id = s.id AND (r.status = 'running' OR (r.kind = 'full' AND r.started_at > ?)))
+        ORDER BY s.daily_next_at ASC LIMIT ?`
+    )
+    .bind(
+      now,
+      addHours(now, DAILY_QUIET_HOURS.beforeFull),
+      addHours(now, -DAILY_QUIET_HOURS.afterFull),
+      STARTS_PER_TICK
+    )
+    .all();
+  let started = 0;
+  for (const row of due.results) {
+    const site = siteFromRow(row);
+    const moved = await db
+      .prepare(
+        `UPDATE ai_visibility_sites SET daily_next_at = ?, updated_at = ? WHERE id = ? AND daily_next_at IS ? AND
+          status = 'active'`
+      )
+      .bind(addDays(now, 1), now, row.id, row.daily_next_at ?? null)
+      .run();
+    if (!moved.meta.changes) continue;
+    const tier = await paidPlanKey(env, row.owner_email, row.access_mode);
+    const all = site.prompts.map((prompt) => prompt.text).filter(Boolean);
+    const prompts = all.slice(0, dailyTopFor(site.dailyTop, tier, all.length));
+    if (!prompts.length) continue;
+    const items = buildRunItems({ prompts: prompts.length, engines, repeats: 1, cap: DAILY_ANSWER_CAP[tier] || 0 });
+    if (!items.length) continue;
+    await db
+      .prepare(
+        `INSERT INTO ai_visibility_runs (id, site_id, owner_email, status, plan_json, total, cursor, started_at, kind)
+          VALUES (?, ?, ?, 'running', ?, ?, 0, ?, 'daily')`
+      )
+      .bind(
+        crypto.randomUUID(),
+        row.id,
+        row.owner_email,
+        JSON.stringify(runPlan(env, site, prompts, engines, items)),
+        items.length,
+        now
+      )
       .run();
     started += 1;
   }
@@ -239,7 +304,26 @@ async function sampleRuns(env, fetcher, now) {
   return sampled;
 }
 
-async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = {}) {
+async function draftWinBacks(env, plan, lost, fetcher) {
+  if (!plan.judge || !lost.length) return lost;
+  const drafted = await runBounded(lost.slice(0, WIN_BACK_LIMIT), 3, async (row) => {
+    try {
+      const reply = await askJudge(
+        env,
+        plan.judge,
+        winBackPrompt({ brand: plan.brand, facts: plan.facts, lost: row }),
+        fetcher
+      );
+      const draft = parseWinBack(reply);
+      return draft ? { ...row, draft } : row;
+    } catch {
+      return row;
+    }
+  });
+  return [...drafted, ...lost.slice(WIN_BACK_LIMIT)];
+}
+
+async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = {}, fetcher = undefined) {
   const db = env.WAITLIST_DB;
   const lostBefore = new Date(Date.parse(now) - LOST_CLAIM_MINUTES * 60_000).toISOString();
   const ready = await db
@@ -256,9 +340,11 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     const summary = summarizeRun(samples, plan);
     summary.errors += Math.max(0, run.total - samples.length);
     summary.engines = (plan.engines || []).map((engine) => engine.key);
-    summary.listPages = await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
-    summary.lostCitations = await findLostCitations(env, run, samples, plan);
-    summary.recommendations = aiVisibilityRecommendations(summary, plan);
+    const daily = run.kind === "daily";
+    if (daily) summary.kind = "daily";
+    summary.listPages = daily ? [] : await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
+    summary.lostCitations = await draftWinBacks(env, plan, await findLostCitations(env, run, samples, plan), fetcher);
+    summary.recommendations = daily ? [] : aiVisibilityRecommendations(summary, plan);
     const done = await db
       .prepare(
         `UPDATE ai_visibility_runs SET status = 'done', summary_json = ?, finished_at = ? WHERE id = ? AND status = 'running'`
@@ -267,8 +353,8 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
       .run();
     if (done.meta.changes) {
       finished += 1;
-      if (summary.lostCitations.length)
-        await sendCitationAlerts(env, run, plan, summary.lostCitations, webhookOptions).catch(() => {});
+      const realLosses = summary.lostCitations.filter((row) => !row.withinNoise);
+      if (realLosses.length) await sendCitationAlerts(env, run, plan, realLosses, webhookOptions).catch(() => {});
     }
   }
   return finished;
@@ -276,13 +362,25 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
 
 async function findLostCitations(env, run, samples, plan) {
   try {
-    const previous = await env.WAITLIST_DB.prepare(
-      `SELECT id, finished_at FROM ai_visibility_runs WHERE site_id = ? AND status = 'done' AND id != ? AND
-        summary_json IS NOT NULL ORDER BY started_at DESC LIMIT 1`
-    )
+    const db = env.WAITLIST_DB;
+    const lastFull = await db
+      .prepare(
+        `SELECT started_at FROM ai_visibility_runs WHERE site_id = ? AND status = 'done' AND kind = 'full' AND id != ? AND
+          summary_json IS NOT NULL ORDER BY started_at DESC LIMIT 1`
+      )
       .bind(run.site_id, run.id)
       .first();
-    const fromEngines = previous ? lostCitations(await runSamples(env, previous.id), samples) : [];
+    const earlier = await db
+      .prepare(
+        `SELECT id, finished_at FROM ai_visibility_runs WHERE site_id = ? AND status = 'done' AND id != ? AND
+          summary_json IS NOT NULL AND started_at >= ? AND started_at <= ? ORDER BY started_at DESC LIMIT 12`
+      )
+      .bind(run.site_id, run.id, lastFull?.started_at || "", run.started_at)
+      .all();
+    const previous = earlier.results?.[0] || null;
+    const baseline = [];
+    for (const row of earlier.results || []) baseline.push(await runSamples(env, row.id));
+    const fromEngines = previous ? lostCitations(latestSamples(baseline), samples, plan.brand?.host || "") : [];
     const domain = registrableDomain(plan.brand?.host || "");
     let fromOverviews = [];
     if (domain && previous?.finished_at) {
@@ -346,9 +444,9 @@ export async function runAiVisibility(env, { fetcher, pageFetcher, webhookOption
   const now = new Date().toISOString();
   const engines = configuredEngines(env);
   if (!engines.length) return { started: 0, sampled: 0, finished: 0 };
-  const started = await startDueRuns(env, engines, now);
+  const started = (await startDueRuns(env, engines, now)) + (await startDailyRuns(env, engines, now));
   const sampled = await sampleRuns(env, fetcher, now);
-  const finished = await finishRuns(env, now, pageFetcher, webhookOptions);
+  const finished = await finishRuns(env, now, pageFetcher, webhookOptions, fetcher);
   await env.WAITLIST_DB.prepare(`DELETE FROM ai_visibility_samples WHERE created_at < ?`)
     .bind(addDays(now, -SAMPLE_RETENTION_DAYS))
     .run();

@@ -1,0 +1,127 @@
+.keyword-trends-panel {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.keyword-trends-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  justify-content: space-between;
+}
+
+.keyword-trends-chips {
+  flex-wrap: wrap;
+}
+
+.keyword-trends-chips button:disabled,
+.keyword-trends-controls button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.keyword-trends-plot {
+  position: relative;
+}
+
+.keyword-trends-plot svg {
+  display: block;
+  height: auto;
+  touch-action: pan-y;
+  width: 100%;
+}
+
+.keyword-trends-plot svg:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.keyword-trends-grid line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.keyword-trends-grid text,
+.keyword-trends-axis {
+  fill: var(--ink-muted);
+  font-size: var(--text-12);
+}
+
+.keyword-trends-grid text {
+  text-anchor: end;
+}
+
+.keyword-trends-axis {
+  text-anchor: middle;
+}
+
+.keyword-trends-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.keyword-trends-crosshair {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.keyword-trends-dot {
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+.keyword-trends-label {
+  fill: var(--ink-soft);
+  font-size: var(--text-12);
+}
+
+.keyword-trends-tip {
+  background: var(--bg-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  display: grid;
+  font-size: var(--text-13);
+  gap: var(--space-4);
+  max-width: 280px;
+  padding: var(--space-8) var(--space-12);
+  pointer-events: none;
+  position: absolute;
+  top: var(--space-8);
+}
+
+.keyword-trends-tip span,
+.keyword-trends-summary li {
+  align-items: baseline;
+  color: var(--ink-soft);
+  display: flex;
+  gap: var(--space-8);
+}
+
+.keyword-trends-tip i,
+.keyword-trends-summary i {
+  border-radius: var(--radius-full);
+  flex: none;
+  height: 8px;
+  width: 8px;
+}
+
+.keyword-trends-summary {
+  display: grid;
+  gap: var(--space-8);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.keyword-trends-summary strong {
+  color: var(--ink);
+}
+
+.keyword-trends-table summary {
+  color: var(--ink-muted);
+  cursor: pointer;
+  font-size: var(--text-13);
+}

@@ -445,3 +445,59 @@ test("multi-location: every listing is checked against its page, and hidden stor
   };
   assert.deepEqual(storeLocatorFindings({ pages: [mapsOnly], sitemapUrls: [] }), []);
 });
+
+test("review velocity: new reviews a month against rivals from stored snapshots", async () => {
+  const { buildLocalDepth, reviewCounts, reviewVelocity } = await import("../shared/local-depth.js");
+  const now = Date.parse("2026-12-06T00:00:00Z");
+  const grid = {
+    status: "ready",
+    business: { ratingCount: 44 },
+    rivals: [
+      { name: "Pipe Pros", ratingCount: 160 },
+      { name: "Drain Kings", ratingCount: 90 },
+      { name: "New Rival", ratingCount: 12 }
+    ],
+    keywords: []
+  };
+  const current = reviewCounts({ grid });
+  assert.deepEqual(current.rivals[0], { name: "Pipe Pros", count: 160 });
+  const history = [
+    { checkedAt: "2026-12-01T00:00:00Z", reviews: { yours: 43, rivals: [{ name: "Pipe Pros", count: 158 }] } },
+    {
+      checkedAt: "2026-11-06T00:00:00Z",
+      reviews: {
+        yours: 40,
+        rivals: [
+          { name: "pipe pros", count: 130 },
+          { name: "Drain Kings", count: 89 }
+        ]
+      }
+    },
+    { checkedAt: "2026-05-01T00:00:00Z", reviews: { yours: 1, rivals: [] } }
+  ];
+  const trend = reviewVelocity(current, history, now);
+  assert.equal(trend.days, 30);
+  assert.deepEqual(trend.yours, { count: 44, perMonth: 4 });
+  assert.deepEqual(
+    trend.rivals.map((rival) => [rival.name, rival.perMonth]),
+    [
+      ["Pipe Pros", 30],
+      ["Drain Kings", 1]
+    ]
+  );
+  assert.equal(reviewVelocity(current, history.slice(0, 1), now), null);
+  assert.equal(reviewCounts({ grid: null, listing: null }), null);
+
+  const depth = buildLocalDepth({ grid, history, now });
+  const finding = depth.findings.find((item) => /gaining Google reviews faster/.test(item.title));
+  assert.equal(finding.title, "A rival is gaining Google reviews faster than you");
+  assert.match(finding.evidence, /you gained about 4 reviews a month\. Pipe Pros: about 30 a month \(160 in total\)/);
+  const even = buildLocalDepth({
+    grid,
+    history: [
+      { checkedAt: "2026-11-06T00:00:00Z", reviews: { yours: 10, rivals: [{ name: "Pipe Pros", count: 140 }] } }
+    ],
+    now
+  });
+  assert.ok(!even.findings.some((item) => /gaining Google reviews faster/.test(item.title)));
+});

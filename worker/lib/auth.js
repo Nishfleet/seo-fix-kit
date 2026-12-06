@@ -115,6 +115,8 @@ async function auditAuthorizationStatus(env, access, targetUrl, { allowLite = fa
   };
 }
 
+const HOST_UNBOUND_PROVIDERS = ["contentful", "sanity", "strapi", "storyblok", "payload", "datocms"];
+
 async function ownershipProof(env, ownerEmail, hosts) {
   const marks = hosts.map(() => "?").join(", ");
   const google = await env.WAITLIST_DB.prepare(
@@ -125,9 +127,10 @@ async function ownershipProof(env, ownerEmail, hosts) {
     .first();
   if (google?.host) return { host: String(google.host), method: "search-console" };
   const cms = await env.WAITLIST_DB.prepare(
-    `SELECT site_host AS host, provider FROM fix_connections WHERE owner_email = ? AND site_host IN (${marks}) LIMIT 1`
+    `SELECT site_host AS host, provider FROM fix_connections WHERE owner_email = ? AND site_host IN (${marks})
+      AND provider NOT IN (${HOST_UNBOUND_PROVIDERS.map(() => "?").join(", ")}) LIMIT 1`
   )
-    .bind(ownerEmail, ...hosts)
+    .bind(ownerEmail, ...hosts, ...HOST_UNBOUND_PROVIDERS)
     .first();
   if (cms?.host) return { host: String(cms.host), method: `cms-${cms.provider}` };
   return null;
@@ -178,7 +181,7 @@ async function betaAccessStatus(request, env) {
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT token_hash, owner_email, invite_id, access_mode, expires_at, revoked_at, workspace_owner FROM beta_sessions
+    `SELECT token_hash, owner_email, invite_id, access_mode, expires_at, revoked_at, workspace_owner, last_seen_at FROM beta_sessions
       WHERE token_hash = ? LIMIT 1`
   )
     .bind(tokenHash)
@@ -199,9 +202,11 @@ async function betaAccessStatus(request, env) {
     const ip = await ipAccessStatus(request, env, row.owner_email);
     if (!ip.ok) return ip;
   }
-  await env.WAITLIST_DB.prepare(`UPDATE beta_sessions SET last_seen_at = ?, workspace_owner = ? WHERE token_hash = ?`)
-    .bind(now, member ? row.workspace_owner : null, tokenHash)
-    .run();
+  const workspaceOwner = member ? row.workspace_owner : null;
+  if (seenLongAgo(row.last_seen_at, now) || (row.workspace_owner || null) !== workspaceOwner)
+    await env.WAITLIST_DB.prepare(`UPDATE beta_sessions SET last_seen_at = ?, workspace_owner = ? WHERE token_hash = ?`)
+      .bind(now, workspaceOwner, tokenHash)
+      .run();
 
   const own = {
     ok: true,
@@ -289,7 +294,7 @@ async function apiAccessStatus(request, env) {
   const tokenHash = await sha256Hex(bearer);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit FROM api_tokens WHERE token_hash = ? AND status = 'active'
+    `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit, last_used_at FROM api_tokens WHERE token_hash = ? AND status = 'active'
       AND revoked_at IS NULL LIMIT 1`
   )
     .bind(tokenHash)
@@ -309,9 +314,10 @@ async function apiAccessStatus(request, env) {
       status: 403,
       error: "This key belongs to the Chrome extension and only works there. Create an API key for other uses."
     };
-  await env.WAITLIST_DB.prepare(`UPDATE api_tokens SET last_used_at = ?, updated_at = ? WHERE id = ?`)
-    .bind(now, now, row.id)
-    .run();
+  if (seenLongAgo(row.last_used_at, now))
+    await env.WAITLIST_DB.prepare(`UPDATE api_tokens SET last_used_at = ?, updated_at = ? WHERE id = ?`)
+      .bind(now, now, row.id)
+      .run();
   if (pathname !== "/mcp") {
     const spent = await spendApiKeyUnit(env, row);
     if (!spent.ok)
@@ -501,12 +507,17 @@ const revokeOwnedRoute =
     return jsonNoStore({ ok: true, id, status: "revoked" });
   };
 
+const SEEN_WRITE_MS = 5 * 60_000;
+const seenLongAgo = (seen, now) =>
+  !seen || Date.parse(now) - Date.parse(seen) >= SEEN_WRITE_MS || !Number.isFinite(Date.parse(seen));
+
 export {
   adminAccessStatus,
   adminDeniedJson,
   apiAccessResponse,
   apiAccessStatus,
   auditAuthorizationStatus,
+  HOST_UNBOUND_PROVIDERS,
   betaAccessResponse,
   betaAccessStatus,
   betaSessionTokenFromRequest,

@@ -64,7 +64,11 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `list_post_stacks`, `create_post_stack`, `record_post`, `check_posts` | Per-keyword posts for your own channels, with live and Google tracking ([post-stack.md](post-stack.md)) |
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
 | `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |
+| `get_keyword_trends` | Month-by-month search interest (0-100), volume and your average position for up to 5 tracked keywords, with year-on-year change and busiest month, from stored monthly volumes |
 | `serp_settings` | Group a tracked keyword or set the rank drop alert threshold |
+| `set_rank_devices` | Track Google positions on desktop, mobile or both (half the keywords on each when both) |
+| `keyword_research` | Related keywords for a seed, or what any domain ranks for with the gap to yours (pay per call, cached) |
+| `backlink_history` | Backlink summary and 12 months of new and lost referring domains for any domain (pay per call, cached) |
 | `import_rank_history` | Bring past positions in from another rank tracker's CSV export |
 | `gsc_list_properties` | Search Console properties in your connected Google account |
 | `gsc_opportunities` | Striking distance, CTR leaks, breakouts, comparison and question searches, cannibalization, vanished and unindexed pages, sitemap errors |
@@ -82,6 +86,11 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `bing_list_sitemaps` / `bing_submit_sitemap` | Sitemaps Bing knows; submit one |
 | `bing_submit_urls` | Ask Bing to crawl up to 100 URLs now, within the site's daily quota |
 | `bing_ai_citations` | Read a Bing AI Performance CSV export (the API has no AI citations data) |
+| `get_ai_crawlers` | AI and search crawler visits from the site's beacon, and crawls per visit for each AI engine |
+| `get_ai_referrals` | GA4 visits from AI assistants, key events per session against organic, and Google pages with no AI visits |
+| `get_ai_visibility` | Tracked sites' AI answer visibility, or one site's questions, answers, sources and lost citations with win-back drafts (no engine calls) |
+| `get_ai_visibility_trend` | Mention, citation and share-of-voice trend per check, with model changes and the daily top-question strip |
+| `ai_visibility_explore` | Ask chosen AI engines one question; returns the cost estimate first and answers once called with `confirm: true` (Pro 20, Agency 60 answers a day) |
 | `list_site_notes` | Dated notes for a site: Google updates, audits, applied fixes, fix PRs, Fix Packs and your own notes |
 | `add_site_note` | Adds your own dated note to a site ("Launched the new homepage") |
 | `delete_site_note` | Deletes one of your own notes |
@@ -180,6 +189,9 @@ The MCP tools `list_sites`, `get_site_settings` and `update_site_settings` do th
 tools. See [serp-insights.md](serp-insights.md). `POST /v1/audits/{audit_id}/rank-history`
 (`{"csv":"…"}`) imports past positions from another rank tracker's export; see
 [rank-tracking.md](rank-tracking.md#bring-your-history).
+
+`GET /v1/audits/{audit_id}/keyword-trends?keywords=a,b&years=2` returns long-run keyword trends.
+See [keyword-volumes.md](keyword-volumes.md#long-run-trends).
 
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
 `status` is `complete`, or subscribe to the `audit.completed` webhook. Every endpoint is in the

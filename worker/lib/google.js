@@ -1,3 +1,4 @@
+import { AI_ASSISTANT_SOURCES } from "../../shared/ai-assistants.js";
 import {
   buildSearchPerformance,
   hostKey,
@@ -482,16 +483,7 @@ async function analyticsConsentGap(accessToken, property, range, host) {
   };
 }
 
-export const AI_ASSISTANT_SOURCES = [
-  ["ChatGPT", /(^|\.)(chatgpt\.com|chat\.openai\.com|openai\.com)$/],
-  ["Perplexity", /(^|\.)perplexity\.ai$/],
-  ["Gemini", /(^|\.)gemini\.google\.com$|^bard\.google\.com$/],
-  ["Copilot", /(^|\.)copilot\.microsoft\.com$|^copilot\.cloud\.microsoft$/],
-  ["Claude", /(^|\.)claude\.ai$/],
-  ["DeepSeek", /(^|\.)chat\.deepseek\.com$/],
-  ["Meta AI", /(^|\.)meta\.ai$/],
-  ["You.com", /(^|\.)you\.com$/]
-];
+export { AI_ASSISTANT_SOURCES };
 const AI_SOURCE_REGEX =
   ".*(chatgpt\\.com|openai\\.com|perplexity\\.ai|gemini\\.google\\.com|bard\\.google\\.com|copilot\\.microsoft\\.com|copilot\\.cloud\\.microsoft|claude\\.ai|chat\\.deepseek\\.com|meta\\.ai|you\\.com).*";
 
@@ -539,6 +531,57 @@ async function analyticsAiReferrals(accessToken, property, range, host) {
     limit: 500
   });
   return aiReferralSummary(payload?.rows || [], host);
+}
+
+const perSession = (events, sessions) => (sessions > 0 ? Math.round((events / sessions) * 1000) / 1000 : null);
+
+export function aiReferralReport(organic = { pages: [] }, ai = { sessions: 0, keyEvents: 0, pages: [] }, aiPaths = []) {
+  const organicSessions = organic.pages.reduce((sum, page) => sum + page.sessions, 0);
+  const organicEvents = organic.pages.reduce((sum, page) => sum + page.keyEvents, 0);
+  const visited = new Set(aiPaths);
+  return {
+    ai: {
+      sessions: ai.sessions,
+      keyEvents: ai.keyEvents,
+      keyEventsPerSession: perSession(ai.keyEvents, ai.sessions),
+      sources: ai.sources || [],
+      pages: ai.pages || []
+    },
+    organic: {
+      sessions: organicSessions,
+      keyEvents: organicEvents,
+      keyEventsPerSession: perSession(organicEvents, organicSessions)
+    },
+    strongInGoogleNoAi: organic.pages
+      .filter((page) => page.sessions > 0 && !visited.has(page.path))
+      .slice(0, 20)
+      .map((page) => ({ path: page.path, organicSessions: page.sessions, keyEvents: page.keyEvents }))
+  };
+}
+
+export async function ga4AiReferralReport(accessToken, property, range, host) {
+  const [organic, aiRows] = await Promise.all([
+    analyticsLandingPages(accessToken, property, range, host),
+    googleApi(accessToken, `${ANALYTICS_DATA_API}/${property}:runReport`, {
+      dateRanges: [range],
+      dimensions: [{ name: "hostName" }, { name: "sessionSource" }, { name: "landingPage" }],
+      metrics: [{ name: "sessions" }, { name: "keyEvents" }],
+      dimensionFilter: {
+        filter: { fieldName: "sessionSource", stringFilter: { matchType: "FULL_REGEXP", value: AI_SOURCE_REGEX } }
+      },
+      orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
+      limit: 1000
+    })
+  ]);
+  const rows = aiRows?.rows || [];
+  const wanted = hostKey(host);
+  const aiPaths = rows
+    .filter((row) => !wanted || hostKey(String(row?.dimensionValues?.[0]?.value || "")) === wanted)
+    .map((row) => String(row?.dimensionValues?.[2]?.value || "").split("?")[0] || "/");
+  return {
+    ...aiReferralReport(organic, aiReferralSummary(rows, host), aiPaths),
+    currencyCode: organic.currencyCode
+  };
 }
 
 async function businessLocations(accessToken) {
@@ -847,9 +890,14 @@ export async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
       ga4PropertyName: String(saved.ga4_property_name || "")
     };
   }
+  let listFailed = false;
+  const failedList = () => {
+    listFailed = true;
+    return [];
+  };
   const [sites, properties] = await Promise.all([
-    scopes.searchConsole ? listSearchConsoleSites(accessToken).catch(() => []) : [],
-    scopes.analytics ? listAnalyticsProperties(accessToken).catch(() => []) : []
+    scopes.searchConsole ? listSearchConsoleSites(accessToken).catch(failedList) : [],
+    scopes.analytics ? listAnalyticsProperties(accessToken).catch(failedList) : []
   ]);
   const property = pickAnalyticsProperty(properties, host);
   const link = {
@@ -859,6 +907,7 @@ export async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
     ga4PropertyName: property?.displayName || "",
     auto: true
   };
+  if (listFailed) return { ...link, listFailed: true };
   if (link.gscSiteUrl || link.ga4PropertyId) await saveSiteLink(env, ownerEmail, link);
   return link;
 }
@@ -958,6 +1007,8 @@ export async function searchDataForAudit(env, job) {
       ga4Pages: analyticsPagesFromTraffic(privacy.traffic),
       analyticsDaily: privacy.traffic.daily
     });
+    if (privacy.traffic.aiReferrals?.sessions)
+      searchPerformance.aiReferrals = { ...privacy.traffic.aiReferrals, keyEvents: 0, previousSessions: null };
     return {
       ...none,
       searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,
@@ -977,11 +1028,17 @@ export async function searchDataForAudit(env, job) {
       return {
         ...none,
         warnings: [
-          `No Search Console property or GA4 property in ${connection.google_email || "your Google account"} matches ${hostKey(host)}. Pick one on the Sites page.`
+          link.listFailed
+            ? "Google didn't answer when we asked for your Search Console and GA4 properties, so this audit has no Google data. The next audit tries again."
+            : `No Search Console property or GA4 property in ${connection.google_email || "your Google account"} matches ${hostKey(host)}. Pick one on the Sites page.`
         ]
       };
     }
     const warnings = chosen?.warning ? [chosen.warning] : [];
+    if (link.listFailed)
+      warnings.push(
+        "Google didn't list all your properties just now, so some Google data may be missing. The next audit tries again."
+      );
     const settle = (promise, label) =>
       promise.catch((error) => {
         warnings.push(`${label} data could not be read: ${cleanText(error?.message || "Google error.", 200)}`);
@@ -1073,6 +1130,8 @@ export async function searchDataForAudit(env, job) {
       currencyCode: analytics?.currencyCode || ""
     });
     if (aiCurrent) searchPerformance.aiReferrals = { ...aiCurrent, previousSessions: aiPrevious?.sessions ?? null };
+    else if (privacy?.traffic.aiReferrals?.sessions)
+      searchPerformance.aiReferrals = { ...privacy.traffic.aiReferrals, keyEvents: 0, previousSessions: null };
     const brandSplit =
       brandSplitFromSearchConsole(brandedCurrent, brandedPrevious) ||
       brandSplitFromQueries(queries, previousQueries, host);

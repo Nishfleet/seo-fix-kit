@@ -13,12 +13,26 @@ const FIELD_LABELS = {
     baseUrl: "Self-hosted address (leave empty for plausible.io)"
   },
   matomo: { baseUrl: "Matomo address, like https://you.matomo.cloud", siteId: "Site ID", token: "Auth token" },
-  fathom: { siteId: "Site ID", apiKey: "API key" }
+  fathom: { siteId: "Site ID", apiKey: "API key" },
+  posthog: {
+    projectId: "Project ID",
+    apiKey: "Personal API key",
+    baseUrl: "Self-hosted or EU address (leave empty for US Cloud)"
+  },
+  umami: {
+    websiteId: "Website ID",
+    apiKey: "API key",
+    baseUrl: "Self-hosted address (leave empty for Umami Cloud)"
+  }
 };
 const HELP = {
   plausible: "In Plausible: Account settings, API keys, New API key, Stats API.",
   matomo: "In Matomo: Administration, Personal, Security, Create new token. A view-only user is enough.",
-  fathom: "In Fathom: Settings, API, Create new key with read access to this site. The site ID is in the embed code."
+  fathom: "In Fathom: Settings, API, Create new key with read access to this site. The site ID is in the embed code.",
+  posthog:
+    "In PostHog: Settings, Personal API keys, Create key with Query read for this project. The project ID is in the project’s address. For EU Cloud use https://eu.posthog.com.",
+  umami:
+    "In Umami Cloud: Settings, API keys, Create key. The website ID is under Settings, Websites, Edit. A self-hosted Umami takes an API token instead."
 };
 const SECRET = /apiKey|token/;
 
@@ -35,7 +49,7 @@ function SourceForm({ host, providers, onSaved, onCancel }) {
     mutationFn: () => call("/api/analytics-sources", { method: "PUT", body: { host, provider, config } }),
     onSuccess: (payload) => onSaved(payload)
   });
-  const optional = (field) => provider === "plausible" && field === "baseUrl";
+  const optional = (field) => Boolean(providers[provider]?.optional?.includes(field));
   return (
     <form
       onSubmit={(event) => {
@@ -105,7 +119,7 @@ function SourceRow({ host, source, providers, onChanged }) {
         <p>
           {source ? `Traffic from ${source.providerLabel} (${source.label})` : "Traffic from GA4, if it is linked"}{" "}
           <button className="text-button" onClick={() => setEditing(true)} type="button">
-            {source ? "Change" : "Use Plausible, Matomo or Fathom"}
+            {source ? "Change" : "Use Plausible, Fathom, Matomo, PostHog or Umami"}
           </button>
           {source && (
             <button className="text-button" disabled={remove.isPending} onClick={() => remove.mutate()} type="button">
@@ -149,8 +163,9 @@ export function AnalyticsSourceCard({ sites = [] }) {
         <div>
           <h2 id="analytics-source-title">Traffic without GA4</h2>
           <p className="app-card-subtle">
-            Use Plausible, Matomo or Fathom instead of GA4. Audits then rank fixes by the visits each page gets from
-            search engines, and the report says where the numbers came from. Read-only.
+            Use Plausible, Fathom, Matomo, PostHog or Umami instead of GA4. Audits then rank fixes by the visits each
+            page gets from search engines, show the visits AI assistants send, and the report says where the numbers
+            came from. Read-only.
           </p>
         </div>
         {data?.available && !data.eligible && (
@@ -163,7 +178,9 @@ export function AnalyticsSourceCard({ sites = [] }) {
       </div>
       {status.isPending && <SkeletonRows rows={1} label="Loading your analytics" />}
       {status.isError && <LoadError message={status.error.message} onRetry={() => status.refetch()} />}
-      {data && !data.available && <p className="app-card-text">Plausible, Matomo and Fathom are switching on soon.</p>}
+      {data && !data.available && (
+        <p className="app-card-text">Plausible, Fathom, Matomo, PostHog and Umami are switching on soon.</p>
+      )}
       {data?.available && data.eligible && !hosts.length && (
         <p className="app-card-text">Verify a site above, then pick where its traffic comes from.</p>
       )}

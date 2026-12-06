@@ -9,7 +9,9 @@ const OUTCOMES = {
   denied: "Sign-in was cancelled.",
   busy: "Too many sign-in attempts from this network. Try again in an hour.",
   unavailable: "That sign-in option isn’t available right now.",
-  error: "Sign-in didn’t work. Try again, or use the email link."
+  error: "Sign-in didn’t work. Try again, or use the email link.",
+  "slow-google": "Google didn’t answer in time. Try again in a minute, or use the email link.",
+  "slow-microsoft": "Microsoft didn’t answer in time. Try again in a minute, or use the email link."
 };
 
 export function SsoButtons({ email = "", returnTo = "" }) {

@@ -1,4 +1,5 @@
 import { presenceFindings } from "./presence-rules.js";
+import { skillpackFindings } from "./skillpack-rules.js";
 import { carouselFacts, carouselFindings } from "./carousel-rules.js";
 import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
@@ -63,7 +64,7 @@ import {
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
 import { countWords, displayWidth, hasWideCharacters } from "./word-count.js";
 import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
-import { buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
+import { authorImageTargets, buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
 import { aiManipulationFacts } from "./ai-manipulation.js";
 import {
   AI_PROBE_AGENTS,
@@ -73,6 +74,7 @@ import {
   firewallBlocked,
   regionalCrawlersFor,
   robotsAccess,
+  rslLicenseOf,
   sectionBlocks
 } from "./robots-access.js";
 import {
@@ -586,7 +588,9 @@ export function createAuditEngine({
     const siteProbes = await siteProbesPending;
     const consentProbe = await consentPending;
     if (consentProbe) report.consent = consentProbe;
-    const imageProbes = skipSiteProbes ? [] : await probeImageMetadata(imageProbeTargets(pages));
+    const imageProbes = skipSiteProbes
+      ? []
+      : await probeImageMetadata([...imageProbeTargets(pages), ...authorImageTargets(pages)]);
     if (report.crawlerAccess && siteProbes.aiReach) {
       Object.assign(report.crawlerAccess, siteProbes.aiReach);
       delete report.crawlerAccess.aiHeads;
@@ -604,6 +608,7 @@ export function createAuditEngine({
       listing: listedBusiness(options, startUrl),
       googleUpdated: listedBusiness(options, startUrl)?.googleUpdated || [],
       previous: options.localDepth?.previous || null,
+      history: options.localDepth?.history || [],
       aiAnswers: options.localDepth?.aiAnswers || null,
       host: new URL(startUrl).hostname,
       now: clock.now()
@@ -617,7 +622,7 @@ export function createAuditEngine({
     const contentPolicy = policyRules.length ? contentPolicyFindings(policyRules, pages) : null;
     for (const page of pages) delete page.policyHits;
     if (contentPolicy) report.contentPolicy = contentPolicy.summary;
-    const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin });
+    const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin, imageProbes });
     for (const page of pages) delete page.static?.qualityFacts;
     if (qualityAudit.status === "ready") {
       report.qualityAudit = { ...qualityAudit };
@@ -631,7 +636,10 @@ export function createAuditEngine({
         heaviestPath: heaviest ? new URL(heaviest.page.finalUrl || heaviest.page.url).pathname : ""
       };
     }
+    const rslUrl = skipSiteProbes ? "" : rslLicenseOf(robots?.ok ? robots.body : "")[0];
+    const rslProbe = rslUrl ? await fetchText(rslUrl, { anyType: true }).catch(() => null) : null;
     const siteFindings = [
+      ...skillpackFindings({ pages, robots, performance, rslProbe }),
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
@@ -774,6 +782,7 @@ export function createAuditEngine({
     });
     if (reviewRequest) report.reviewRequest = reviewRequest;
     if (options.cruxHistory?.status === "ready") report.cruxHistory = options.cruxHistory;
+    if (options.importHistory?.status === "ready") report.importHistory = options.importHistory;
     const keywordInput = options.keywordRows || options.keywordRankRows || [];
     const opportunitiesReady = options.searchOpportunities?.status === "ready";
     const keywordRankAudit = buildKeywordRankAudit(report, keywordInput, {
@@ -1731,20 +1740,25 @@ export function createAuditEngine({
     if (typeof options.pageSpeedFetcher === "function") {
       return options.pageSpeedFetcher(url);
     }
-    const endpoint = new URL("https://pagespeedonline.googleapis.com/pagespeedonline/v5/runPagespeed");
-    endpoint.searchParams.set("url", url);
-    endpoint.searchParams.set("strategy", "mobile");
-    endpoint.searchParams.append("category", "performance");
-    endpoint.searchParams.set("locale", "en_US");
-    if (options.pageSpeedApiKey) {
-      endpoint.searchParams.set("key", options.pageSpeedApiKey);
-    }
-    const response = await fetchImpl(endpoint.href, {
-      headers: {
-        "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; PageSpeed proof audit)`
-      },
-      signal: AbortSignal.timeout(45_000)
-    });
+    const request = (agentic) => {
+      const endpoint = new URL("https://pagespeedonline.googleapis.com/pagespeedonline/v5/runPagespeed");
+      endpoint.searchParams.set("url", url);
+      endpoint.searchParams.set("strategy", "mobile");
+      endpoint.searchParams.append("category", "performance");
+      if (agentic) endpoint.searchParams.append("category", "AGENTIC_BROWSING");
+      endpoint.searchParams.set("locale", "en_US");
+      if (options.pageSpeedApiKey) {
+        endpoint.searchParams.set("key", options.pageSpeedApiKey);
+      }
+      return fetchImpl(endpoint.href, {
+        headers: {
+          "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; PageSpeed proof audit)`
+        },
+        signal: AbortSignal.timeout(45_000)
+      });
+    };
+    let response = await request(true);
+    if (response.status === 400) response = await request(false);
     if (!response.ok) {
       throw new Error(`PageSpeed Insights returned HTTP ${response.status}.`);
     }
@@ -4567,8 +4581,29 @@ function parsePageSpeedResult(raw = {}) {
       }
     },
     labMetrics,
-    opportunities: topPageSpeedOpportunities(audits)
+    opportunities: topPageSpeedOpportunities(audits),
+    ...(agenticBrowsingOf(lighthouse) ? { agenticBrowsing: agenticBrowsingOf(lighthouse) } : {})
   };
+}
+
+export function agenticBrowsingOf(lighthouse = {}) {
+  const category = lighthouse.categories?.["agentic-browsing"] || lighthouse.categories?.agenticBrowsing;
+  if (!category?.auditRefs?.length) return null;
+  const audits = category.auditRefs
+    .map((ref) => {
+      const audit = lighthouse.audits?.[ref.id];
+      if (!audit) return null;
+      const result =
+        typeof audit.score !== "number" || ["notApplicable", "manual", "informative"].includes(audit.scoreDisplayMode)
+          ? "n/a"
+          : audit.score >= 1
+            ? "pass"
+            : "fail";
+      return { id: ref.id, title: String(audit.title || ref.id).slice(0, 120), result };
+    })
+    .filter(Boolean);
+  const scored = audits.filter((audit) => audit.result !== "n/a");
+  return { passed: scored.filter((audit) => audit.result === "pass").length, total: scored.length, audits };
 }
 
 function metricFromAudit(audit = {}) {
@@ -5566,11 +5601,11 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-06T03:12:33Z",
+  "/": "2026-12-06T03:42:04Z",
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-06T02:50:45Z",
-  "/pricing": "2026-12-06T02:50:45Z",
+  "/pricing": "2026-12-06T03:42:04Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
@@ -5589,7 +5624,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
   "/docs": "2026-12-06T03:12:33Z",
-  "/docs/api": "2026-12-06T03:20:18Z",
+  "/docs/api": "2026-12-06T06:50:28Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -5604,17 +5639,17 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/search-console-numbers": "2026-12-06T02:02:22Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
   "/docs/ads-accounts": "2026-12-05T16:17:01Z",
-  "/docs/monitoring-and-alerts": "2026-12-06T03:00:53Z",
+  "/docs/monitoring-and-alerts": "2026-12-06T06:11:22Z",
   "/docs/chrome-extension": "2026-12-06T02:16:04Z",
   "/docs/ai-visibility": "2026-12-05T16:17:01Z",
-  "/docs/rank-tracking": "2026-12-05T16:17:01Z",
+  "/docs/rank-tracking": "2026-12-06T06:50:28Z",
   "/docs/backlinks": "2026-12-05T16:17:01Z",
   "/docs/agency-white-label": "2026-12-05T21:33:54Z",
   "/docs/report-domains": "2026-12-05T16:17:01Z",
   "/docs/audit-widget": "2026-12-05T16:17:01Z",
   "/docs/teammates": "2026-12-06T03:00:53Z",
   "/docs/install-app": "2026-12-06T03:12:33Z",
-  "/docs/plans": "2026-12-06T03:00:53Z",
+  "/docs/plans": "2026-12-06T06:02:00Z",
   "/docs/bigquery-export": "2026-12-06T03:00:53Z",
   "/docs/callrail": "2026-12-06T03:00:53Z",
   "/docs/privacy-analytics": "2026-12-06T03:00:53Z",
@@ -5627,10 +5662,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/delete-account": "2026-12-06T03:00:53Z",
   "/docs/api-keys": "2026-12-06T02:41:43Z",
   "/docs/webhooks": "2026-12-06T03:20:18Z",
-  "/docs/mcp": "2026-12-05T16:17:01Z",
+  "/docs/mcp": "2026-12-06T06:33:38Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-06T03:00:53Z",
-  "/issues": "2026-12-06T03:00:53Z",
+  "/checks": "2026-12-06T06:33:38Z",
+  "/issues": "2026-12-06T06:33:38Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",
@@ -5722,7 +5757,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/integrations/asana": "2026-12-05T16:05:30Z",
   "/integrations/google-ads": "2026-12-05T16:05:30Z",
   "/integrations/microsoft-advertising": "2026-12-05T16:05:30Z",
-  "/integrations/mcp": "2026-12-05T16:05:30Z",
+  "/integrations/mcp": "2026-12-06T06:33:38Z",
   "/integrations/api-webhooks": "2026-12-05T16:05:30Z",
   "/integrations/zapier": "2026-12-05T16:05:30Z",
   "/glossary": "2026-12-05T11:23:17Z",

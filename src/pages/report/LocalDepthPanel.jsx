@@ -295,6 +295,9 @@ export default function LocalDepthPanel({ depth, reportId }) {
               value={`${depth.aiAnswers.prompts.filter((row) => row.named).length} of ${depth.aiAnswers.prompts.length}`}
             />
           )}
+          {depth.reviewTrend?.yours?.perMonth !== null && depth.reviewTrend?.yours?.perMonth !== undefined && (
+            <Metric label="New reviews a month" value={depth.reviewTrend.yours.perMonth} />
+          )}
           <Metric label="Profile changes" value={depth.changes.length + depth.googleUpdated.length} />
         </div>
       }

@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
-import { fetchAiVisibilityIdeas } from "../../lib/requests.js";
+import { fetchAiVisibilityIdeas, fetchAiVisibilityTopics } from "../../lib/requests.js";
 import "./ai-visibility-depth.css";
 import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 
@@ -30,6 +31,66 @@ export function ModelShifts({ trend }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function LostCitation({ row, host }) {
+  const instead = row.replacedPages?.length
+    ? row.replacedPages
+    : (row.replacedBy || []).map((name) => ({ url: `https://${name}`, title: name }));
+  const draft = row.draft;
+  return (
+    <li className="aiv-lost-row">
+      <div>
+        {row.withinNoise ? <Badge tone="neutral">Within noise</Badge> : <Badge tone="bad">Lost</Badge>}{" "}
+        {engineName(row.source)} stopped citing{" "}
+        {row.lostPage ? (
+          <a href={row.lostPage.url} rel="noopener noreferrer" target="_blank">
+            {row.lostPage.title || host}
+          </a>
+        ) : (
+          host
+        )}{" "}
+        for “{row.prompt}”
+      </div>
+      {row.withinNoise && (
+        <p>It was cited in only some asks before, so this can be chance. No alert was sent for it.</p>
+      )}
+      {instead.length > 0 && (
+        <p>
+          Cites instead:{" "}
+          {instead.map((page, index) => (
+            <span key={page.url}>
+              {index > 0 && " · "}
+              <a href={page.url} rel="noopener noreferrer" target="_blank">
+                {page.title || page.url}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
+      {draft && (
+        <details className="aiv-winback">
+          <summary>Draft to win it back</summary>
+          <h4>{draft.heading}</h4>
+          <p>{draft.answer}</p>
+          {draft.steps.length > 0 && (
+            <ol>
+              {draft.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          )}
+          <div className="aiv-winback-actions">
+            <CopyButton label="Copy text" value={`${draft.heading}\n\n${draft.answer}`} />
+            <CopyButton
+              label="Copy FAQ schema"
+              value={`<script type="application/ld+json">\n${draft.schema}\n</script>`}
+            />
+          </div>
+        </details>
+      )}
+    </li>
   );
 }
 
@@ -104,10 +165,7 @@ export function DepthSections({ summary, host }) {
         <Section title="Citations lost since the last check">
           <ul>
             {lost.map((row) => (
-              <li key={`${row.source}-${row.prompt}`}>
-                {engineName(row.source)} stopped citing {host} for “{row.prompt}”
-                {row.replacedBy?.length > 0 && <span>{` · now cites ${row.replacedBy.join(", ")}`}</span>}
-              </li>
+              <LostCitation host={host} key={`${row.source}-${row.prompt}`} row={row} />
             ))}
           </ul>
         </Section>
@@ -218,5 +276,138 @@ export function PromptIdeas({ id, onAdd, chosen }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+const dayState = (day) => (!day ? "none" : day.cited ? "cited" : day.named ? "named" : "missed");
+const dayLabel = (day, at) =>
+  `${formatDate(at)}: ${
+    !day
+      ? "not checked"
+      : day.named
+        ? `named by ${day.named} of ${day.engines} engines${day.cited ? ", your site cited" : ""}`
+        : "not named"
+  }`;
+
+export function DailyTop({ daily, host }) {
+  if (!daily) return null;
+  const today = daily.days.at(-1);
+  return (
+    <section className="aiv-daily" aria-label="Top questions checked daily">
+      <h3>Top questions, checked daily</h3>
+      <p className="app-card-subtle">
+        {`Last checked ${formatDate(daily.lastAt)}. Named in ${today.mentionRate}% of answers, your site cited in ${today.citationRate}%.`}
+      </p>
+      <ul>
+        {daily.questions.map((row) => (
+          <li key={row.prompt}>
+            <span>{row.prompt}</span>
+            <span
+              className="aiv-days"
+              role="img"
+              aria-label={row.days.map((day, index) => dayLabel(day, daily.days[index].at)).join("; ")}
+            >
+              {row.days.map((day, index) => (
+                <span
+                  className="aiv-day"
+                  data-state={dayState(day)}
+                  key={daily.days[index].at}
+                  title={dayLabel(day, daily.days[index].at)}
+                />
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {daily.lost.length > 0 && (
+        <ul className="aiv-lost" aria-label="Citations lost since the last check">
+          {daily.lost.slice(0, 5).map((row) => (
+            <LostCitation host={host} key={`${row.source}-${row.prompt}`} row={row} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const VERDICTS = {
+  rank_not_ai: { label: "Ranks, but AI skips you", tone: "warn" },
+  ai_not_rank: { label: "AI names you, Google doesn't rank you", tone: "warn" },
+  both: { label: "Strong in both", tone: "good" },
+  neither: { label: "Weak in both", tone: "bad" },
+  no_questions: { label: "No AI question yet", tone: "neutral" }
+};
+
+export function TopicCompare({ id }) {
+  const [open, setOpen] = useState(false);
+  const query = useQuery({
+    queryKey: queryKeys.aiVisibilityTopics(id),
+    queryFn: () => fetchAiVisibilityTopics(id),
+    enabled: open
+  });
+  if (!open)
+    return (
+      <button className="text-button" onClick={() => setOpen(true)} type="button">
+        Compare with Google rank by topic
+      </button>
+    );
+  if (query.isPending) return <SkeletonRows rows={3} label="Comparing topics" />;
+  if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
+  const data = query.data;
+  if (!data.ranked)
+    return (
+      <p className="app-card-subtle">
+        Turn on rank tracking for this site to compare Google rank with AI answers by topic.
+      </p>
+    );
+  if (!data.topics.length)
+    return (
+      <p className="app-card-subtle">
+        Group your tracked keywords (Rank tracking, Groups) to compare them with AI answers by topic.
+      </p>
+    );
+  return (
+    <section className="aiv-depth-block aiv-topics">
+      <h3>Google rank and AI answers, by topic</h3>
+      <p className="app-card-subtle">
+        {data.source === "group" ? "Topics are your keyword groups." : "Topics are keywords that share Google results."}{" "}
+        AI questions are matched to the topic whose keywords they use.
+      </p>
+      <div className="aiv-table-wrap">
+        <table className="log-bots aiv-grid">
+          <thead>
+            <tr>
+              <th scope="col">Topic</th>
+              <th scope="col">Google top 10</th>
+              <th scope="col">AI Overviews cite you</th>
+              <th scope="col">AI answers name you</th>
+              <th scope="col">Read</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.topics.map((row) => (
+              <tr key={row.name}>
+                <th scope="row">{row.name}</th>
+                <td>
+                  {`${row.google.top10} of ${row.google.keywords}`}
+                  {row.google.averagePosition && <small>{` · avg #${row.google.averagePosition}`}</small>}
+                </td>
+                <td>{row.google.overviews ? `${row.google.overviewCited} of ${row.google.overviews}` : "—"}</td>
+                <td title={row.ai?.questions.join("\n")}>
+                  {row.ai ? `${row.ai.mentionRate}% of ${row.ai.answers}` : "—"}
+                  {row.ai && <small>{` · cited ${row.ai.citationRate}%`}</small>}
+                </td>
+                <td>
+                  <Badge tone={VERDICTS[row.verdict].tone}>{VERDICTS[row.verdict].label}</Badge>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {data.unmatched.length > 0 && (
+        <p className="app-card-subtle">{`${data.unmatched.length} tracked questions match no topic.`}</p>
+      )}
+    </section>
   );
 }

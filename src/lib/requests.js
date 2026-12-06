@@ -426,8 +426,8 @@ export const createSavedView = async (view) =>
   send("POST", "/api/saved-views", view, "That view didn’t save. Try again.");
 export const deleteSavedView = async (id) =>
   send("DELETE", `/api/saved-views/${enc(id)}`, undefined, "That view wasn’t deleted. Try again.");
-export const saveEmailPreferences = async (auditEmails) =>
-  send("POST", "/api/account/email-preferences", { auditEmails }, "That setting didn’t save. Try again.");
+export const saveEmailPreferences = async (changes) =>
+  send("POST", "/api/account/email-preferences", changes, "That setting didn’t save. Try again.");
 export const saveScheduleClients = async (scheduleId, clientEmails, clientName) =>
   send(
     "PUT",
@@ -562,6 +562,10 @@ export const fetchAiVisibilityIdeas = (id) =>
   apiFetch(`/api/ai-visibility/sites/${enc(id)}/ideas`, {
     fallbackError: "Suggested questions didn’t load. Try again."
   });
+export const fetchAiVisibilityTopics = (id) =>
+  apiFetch(`/api/ai-visibility/sites/${enc(id)}/topics`, {
+    fallbackError: "The topic comparison didn’t load. Try again."
+  });
 export const addAiVisibilitySite = async (body) =>
   send("POST", "/api/ai-visibility/sites", body, "The site wasn’t added. Try again.");
 export const updateAiVisibilitySite = async (id, body) =>
@@ -648,6 +652,16 @@ export const fetchLargeCrawl = async (id) =>
 
 export const startLargeCrawl = async ({ url, targetPages }) =>
   send("POST", "/api/large-crawls", { url, targetPages }, "The large crawl didn’t start.");
+
+export const fetchKeywordTrends = async (reportId, { keywords = [], years = 0 } = {}) => {
+  const query = new URLSearchParams();
+  if (keywords.length) query.set("keywords", keywords.join(","));
+  if (years) query.set("years", String(years));
+  const suffix = query.size ? `?${query}` : "";
+  return apiFetch(`/api/reports/${enc(reportId)}/keyword-trends${suffix}`, {
+    fallbackError: "Keyword trends didn’t load."
+  });
+};
 export const loadMetaTemplates = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/meta-templates`, { fallbackError: "Your templates didn’t load. Try again." });
 export const saveMetaTemplates = async (reportId, body) =>

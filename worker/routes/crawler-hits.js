@@ -1,4 +1,5 @@
 import { analyzeBingAiPerformance, MAX_BING_EXPORT_BYTES } from "../../shared/bing-ai-performance.js";
+import { crawlToVisit } from "../../shared/crawl-referral.js";
 import { beaconSnippets, cleanBeaconHits, summarizeCrawlerHits } from "../../shared/crawler-beacon.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
@@ -7,8 +8,10 @@ import { randomToken, sha256Hex } from "../lib/security.js";
 import { parseJson } from "../lib/text.js";
 
 const MAX_BEACON_BYTES = 64_000;
-const MAX_ROWS_PER_SITE_DAY = 20_000;
+export const CRAWLER_PATHS_PER_SITE_DAY = 2_000;
+export const OTHER_PATH = "(other)";
 const TOKEN_PREFIX = "sfk_beacon_";
+const CITED_WINDOW_DAYS = 90;
 
 const reportIdFrom = (request, suffix) => {
   const match = new URL(request.url).pathname.match(new RegExp(`^/api/reports/([^/]+)/${suffix}$`));
@@ -41,27 +44,77 @@ async function createCrawlerBeacon(request, env) {
 async function getCrawlerHits(request, env) {
   const owned = await ownedReport(request, env, "crawler-hits");
   if (owned.error) return owned.error;
+  return jsonNoStore(await crawlerHitsView(env, owned.ownerEmail, owned.host, parseJson(owned.row.report_json, {})));
+}
+
+export async function crawlerHitsView(env, ownerEmail, host, report = {}) {
   const beacon = await env.WAITLIST_DB.prepare(
     `SELECT created_at, last_seen_at FROM crawler_beacons WHERE owner_email = ? AND target_host = ? LIMIT 1`
   )
-    .bind(owned.ownerEmail, owned.host)
+    .bind(ownerEmail, host)
     .first();
-  if (!beacon) return jsonNoStore({ ok: true, connected: false });
+  if (!beacon) return { ok: true, connected: false };
   const since = new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10);
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT day, crawler, path, status, hits FROM crawler_hits WHERE owner_email = ? AND target_host = ? AND day >= ?
-      ORDER BY hits DESC LIMIT 5000`
-  )
-    .bind(owned.ownerEmail, owned.host, since)
-    .all();
-  const report = parseJson(owned.row.report_json, {});
-  return jsonNoStore({
+  const [rows, dailyHits, visits, citedUrls] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT day, crawler, path, status, hits FROM crawler_hits WHERE owner_email = ? AND target_host = ? AND day >= ?
+        ORDER BY hits DESC LIMIT 5000`
+    )
+      .bind(ownerEmail, host, since)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT day, crawler, SUM(hits) AS hits FROM crawler_hits WHERE owner_email = ? AND target_host = ? AND day >= ?
+        GROUP BY day, crawler LIMIT 2000`
+    )
+      .bind(ownerEmail, host, since)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT day, engine, SUM(views) AS views FROM rum_ai_visits WHERE owner_email = ? AND target_host = ? AND day >= ?
+        GROUP BY day, engine LIMIT 2000`
+    )
+      .bind(ownerEmail, host, since)
+      .all()
+      .catch(() => ({ results: [] })),
+    citedSiteUrls(env, ownerEmail, host)
+  ]);
+  return {
     ok: true,
     connected: true,
     connectedAt: beacon.created_at,
     lastSeenAt: beacon.last_seen_at || "",
-    summary: summarizeCrawlerHits(rows.results || [], { pages: report.pages || [] })
-  });
+    summary: {
+      ...summarizeCrawlerHits(rows.results || [], { pages: report.pages || [], citedUrls }),
+      crawlToVisit: crawlToVisit(dailyHits.results || [], visits.results || [])
+    }
+  };
+}
+
+async function citedSiteUrls(env, ownerEmail, host) {
+  const bare = host.replace(/^www\./, "");
+  const site = await env.WAITLIST_DB.prepare(
+    `SELECT id FROM ai_visibility_sites WHERE owner_email = ? AND target_host IN (?, ?) LIMIT 1`
+  )
+    .bind(ownerEmail, bare, `www.${bare}`)
+    .first()
+    .catch(() => null);
+  if (!site) return null;
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT citations_json FROM ai_visibility_samples WHERE site_id = ? AND cited = 1 AND created_at >= ? LIMIT 5000`
+  )
+    .bind(site.id, new Date(Date.now() - CITED_WINDOW_DAYS * 86_400_000).toISOString())
+    .all();
+  const urls = [];
+  for (const row of rows.results || []) {
+    for (const citation of parseJson(row.citations_json, [])) {
+      try {
+        const hostname = new URL(citation.url).hostname.replace(/^www\./, "");
+        if (hostname === bare || hostname.endsWith(`.${bare}`)) urls.push(citation.url);
+      } catch {
+        continue;
+      }
+    }
+  }
+  return urls;
 }
 
 async function ingestCrawlerHits(request, env) {
@@ -87,15 +140,27 @@ async function ingestCrawlerHits(request, env) {
     )
       .bind(beacon.owner_email, beacon.target_host, today)
       .first();
-    if (Number(used?.count || 0) < MAX_ROWS_PER_SITE_DAY) {
-      for (const row of rows)
-        await env.WAITLIST_DB.prepare(
-          `INSERT INTO crawler_hits (owner_email, target_host, day, crawler, path, status, hits) VALUES (?, ?, ?, ?, ?,
-            ?, 1) ON CONFLICT(owner_email, target_host, day, crawler, path, status) DO UPDATE SET hits = hits + 1`
-        )
-          .bind(beacon.owner_email, beacon.target_host, row.day, row.crawler, row.path, row.status)
-          .run();
-    }
+    const full = Number(used?.count || 0) >= CRAWLER_PATHS_PER_SITE_DAY;
+    const owner = beacon.owner_email;
+    const host = beacon.target_host;
+    const upsert = (row, path) =>
+      env.WAITLIST_DB.prepare(
+        `INSERT INTO crawler_hits (owner_email, target_host, day, crawler, path, status, hits) VALUES (?, ?, ?, ?, ?,
+          ?, 1) ON CONFLICT(owner_email, target_host, day, crawler, path, status) DO UPDATE SET hits = hits + 1`
+      ).bind(owner, host, row.day, row.crawler, path, row.status);
+    const statements = full
+      ? rows.flatMap((row) => [
+          env.WAITLIST_DB.prepare(
+            `UPDATE crawler_hits SET hits = hits + 1 WHERE owner_email = ? AND target_host = ? AND day = ? AND crawler = ?
+              AND path = ? AND status = ?`
+          ).bind(owner, host, row.day, row.crawler, row.path, row.status),
+          env.WAITLIST_DB.prepare(
+            `INSERT INTO crawler_hits (owner_email, target_host, day, crawler, path, status, hits) SELECT ?, ?, ?, ?, ?, ?, 1
+              WHERE changes() = 0 ON CONFLICT(owner_email, target_host, day, crawler, path, status) DO UPDATE SET hits = hits + 1`
+          ).bind(owner, host, row.day, row.crawler, OTHER_PATH, row.status)
+        ])
+      : rows.map((row) => upsert(row, row.path));
+    await env.WAITLIST_DB.batch(statements);
   }
   await env.WAITLIST_DB.prepare(`UPDATE crawler_beacons SET last_seen_at = ? WHERE token_hash = ?`)
     .bind(now, await sha256Hex(token))
@@ -117,7 +182,7 @@ async function analyzeBingAiExport(request, env) {
       {
         error:
           analysis.status === "unrecognized"
-            ? "That file has no citations column. In Bing Webmaster Tools, open AI Performance and export the grounding queries or pages as CSV."
+            ? "That file has no citations column. In Bing Webmaster Tools, open AI Performance and export the grounding queries, pages or Topics Portfolio as CSV."
             : "That export has no citations in it."
       },
       422

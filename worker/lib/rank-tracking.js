@@ -1,6 +1,7 @@
 import { keywordHistories, previousPosition } from "../../shared/rank-history.js";
 import { KEYWORD_MARKETS, marketFor, pickVolumeKeywords } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
+import { devicePlan, mobileMarket } from "../../shared/rank-devices.js";
 import {
   RANK_TRACKING_CAPS,
   keywordDifficulty,
@@ -11,6 +12,7 @@ import {
 } from "../../shared/rank-tracking.js";
 import {
   aiOverviewSummary,
+  brandSiteCard,
   overviewCitation,
   parseDataForSeoAiMode,
   parseDataForSeoSerp,
@@ -19,10 +21,12 @@ import {
 import { parseDataForSeoFeatures, parseSerperFeatures, serpFeatureRow } from "../../shared/serp-features.js";
 import { rankDrops, searchConsolePositions } from "../../shared/serp-insights.js";
 import { cleanText } from "../../shared/text.js";
+import { brandFromHost } from "../../shared/ai-visibility.js";
 import { runBounded } from "./bounded.js";
 import { lookupDomain } from "./link-graph.js";
 import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
 const DATAFORSEO_URL = "https://api.dataforseo.com/v3/serp/google/organic/live/advanced";
@@ -81,7 +85,7 @@ async function askSerper(env, keyword, gl, hl, fetcher) {
   };
 }
 
-async function askDataForSeo(env, keyword, market, hl, fetcher) {
+async function askDataForSeo(env, keyword, market, hl, fetcher, device = "desktop") {
   const auth = btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`);
   const response = await fetcher(DATAFORSEO_URL, {
     method: "POST",
@@ -91,7 +95,8 @@ async function askDataForSeo(env, keyword, market, hl, fetcher) {
         keyword,
         location_code: KEYWORD_MARKETS[market]?.googleGeo || 2840,
         language_code: hl,
-        device: "desktop",
+        device,
+        ...(device === "mobile" ? { os: "android" } : {}),
         depth: 10,
         load_async_ai_overview: true
       }
@@ -133,30 +138,50 @@ export async function googleAiMode(env, keyword, market, fetcher, now = Date.now
     if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
   }
   if (allowance && !allowance.take(AI_MODE_COST_USD)) throw new BudgetSpentError("budget");
-  const answer = await askAiMode(env, keyword, market, hl, fetcher);
+  const answer = await askAiMode(env, keyword, market, hl, fetcher).catch((error) => {
+    if (!vendorCallBilled(error)) allowance?.refund(AI_MODE_COST_USD);
+    throw error;
+  });
   const result = { ...answer, checkedAt: new Date(now).toISOString() };
-  await env.REPORTS?.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } });
+  await env.REPORTS?.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } }).catch(
+    () => null
+  );
   return { ...result, cached: false };
 }
 
-export async function googleSerp(env, keyword, market, fetcher, now = Date.now(), allowance = null) {
+export async function googleSerp(
+  env,
+  keyword,
+  market,
+  fetcher,
+  now = Date.now(),
+  allowance = null,
+  device = "desktop"
+) {
   const provider = serpProvider(env);
+  const mobile = device === "mobile" && provider === "dataforseo";
   const gl = market.toLowerCase();
   const hl = languageCode(KEYWORD_MARKETS[market]?.language);
   const folder = provider === "dataforseo" ? "serp-cache/dataforseo" : "serp-cache";
-  const key = `${folder}/${gl}-${hl}/${await sha256(keyword)}.json`;
+  const key = `${folder}/${gl}-${hl}${mobile ? "-mobile" : ""}/${await sha256(keyword)}.json`;
   const cached = await env.REPORTS?.get(key);
   if (cached) {
     const body = await cached.json().catch(() => null);
     if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
   }
   if (allowance && !allowance.take(serpCost(provider))) throw new BudgetSpentError("budget");
-  const answer =
+  const answer = await (
     provider === "dataforseo"
-      ? await askDataForSeo(env, keyword, market, hl, fetcher)
-      : await askSerper(env, keyword, gl, hl, fetcher);
-  const result = { ...answer, provider, checkedAt: new Date(now).toISOString() };
-  await env.REPORTS?.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } });
+      ? askDataForSeo(env, keyword, market, hl, fetcher, mobile ? "mobile" : "desktop")
+      : askSerper(env, keyword, gl, hl, fetcher)
+  ).catch((error) => {
+    if (!vendorCallBilled(error)) allowance?.refund(serpCost(provider));
+    throw error;
+  });
+  const result = { ...answer, provider, device: mobile ? "mobile" : "desktop", checkedAt: new Date(now).toISOString() };
+  await env.REPORTS?.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } }).catch(
+    () => null
+  );
   return { ...result, cached: false };
 }
 
@@ -181,11 +206,17 @@ export async function rankTrackingForAudit(
   if (!domain || !rows.length) return null;
   try {
     const ownerEmail = String(job.owner_email || "");
-    const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""));
-    const keywords = pickVolumeKeywords(rows, plan ? RANK_TRACKING_CAPS[plan] : 0);
+    const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""), jobScope(job));
+    const chosenDevices = await rankDevicesFor(env, ownerEmail, domain);
+    const mobileReady = serpProvider(env) === "dataforseo";
+    const devices = devicePlan(chosenDevices, plan ? RANK_TRACKING_CAPS[plan] : 0, mobileReady);
+    const keywords = pickVolumeKeywords(rows, devices.keywords);
     if (!keywords.length) return null;
+    const mobileKeywords = new Set(keywords.slice(0, devices.mobile));
     const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
     let budgetSpent = false;
+    let outOfTime = false;
+    const startedAt = Date.now();
     const competitors = [...new Set((competitorUrls || []).map(registrableDomain).filter(Boolean))]
       .filter((value) => value !== domain)
       .slice(0, 5);
@@ -196,9 +227,17 @@ export async function rankTrackingForAudit(
     const memo = new Map();
     const warnings = [];
     const snapshots = [];
+    const mobileSnapshots = [];
+    if (chosenDevices !== "desktop" && !mobileReady) {
+      warnings.push("Mobile positions need the DataForSEO results provider, so these are desktop positions.");
+    }
     const results = await runBounded(keywords, CONCURRENCY, async (keyword) => {
+      if (Date.now() - startedAt > PAID_DATA_DEADLINE_MS) {
+        outOfTime = true;
+        return null;
+      }
       try {
-        const serp = await googleSerp(env, keyword, market, fetcher, now, allowance);
+        const serp = await googleSerp(env, keyword, market, fetcher, now, allowance, devices.primary);
         const own = positionOf(serp.organic, domain);
         snapshots.push({
           keyword,
@@ -210,6 +249,27 @@ export async function rankTrackingForAudit(
           features: serp.features || null
         });
         const authorities = await Promise.all(serp.organic.map((row) => authorityOf(env, row.domain, memo)));
+        const mobile =
+          mobileKeywords.has(keyword) && !budgetSpent
+            ? await googleSerp(env, keyword, market, fetcher, now, allowance, "mobile")
+                .then((answer) => {
+                  const hit = positionOf(answer.organic, domain);
+                  mobileSnapshots.push({
+                    keyword,
+                    checkedAt: answer.checkedAt,
+                    position: hit.position,
+                    url: hit.url,
+                    organic: answer.organic,
+                    aiSources: null,
+                    features: answer.features || null
+                  });
+                  return { position: hit.position, url: hit.url };
+                })
+                .catch((error) => {
+                  if (error instanceof BudgetSpentError) budgetSpent = true;
+                  return null;
+                })
+            : null;
         return {
           keyword,
           position: own.position,
@@ -226,6 +286,7 @@ export async function rankTrackingForAudit(
           aiOverview: overviewRow(serp.aiOverview, domain, competitors),
           serp: serpFeatureRow(serp.features || null, domain, own.position),
           gsc: consolePositions.get(keyword) || null,
+          mobile,
           aiMode:
             aiModeKeywords.has(keyword) && !budgetSpent
               ? await googleAiMode(env, keyword, market, fetcher, now, allowance)
@@ -247,24 +308,53 @@ export async function rankTrackingForAudit(
         return null;
       }
     });
+    const brandQuery = brandFromHost(domain);
+    const brandCard =
+      aiModeKeywords.size && !budgetSpent && !outOfTime && brandQuery
+        ? await googleAiMode(env, brandQuery, market, fetcher, now, allowance)
+            .then((answer) => brandSiteCard(brandQuery, answer, domain, competitors))
+            .catch((error) => {
+              if (error instanceof BudgetSpentError) budgetSpent = true;
+              return null;
+            })
+        : null;
     const drops = await rankDropsFor(env, ownerEmail, domain, market, snapshots, now);
     await Promise.all([
       recordSpend(env, ownerEmail, serpProvider(env), allowance, now),
-      recordSerpSnapshots(env, ownerEmail, domain, market, snapshots)
+      recordSerpSnapshots(env, ownerEmail, domain, market, snapshots),
+      recordSerpSnapshots(env, ownerEmail, domain, mobileMarket(market), mobileSnapshots)
     ]);
     if (budgetSpent) {
       warnings.push(
         "This month's Google data allowance for your plan is used up, so some keywords were not checked. It resets on the 1st."
       );
     }
+    if (outOfTime) {
+      warnings.push(
+        "Google results answered slowly, so some keywords were not checked this time. They are checked on the next audit."
+      );
+    }
     const found = results.filter(Boolean);
     if (!found.length) return { status: "skipped", warnings };
-    const histories = await rankHistoriesFor(env, ownerEmail, domain, market, found, now);
+    const withMobile = found.filter((row) => row.mobile);
+    const [histories, mobileHistories] = await Promise.all([
+      rankHistoriesFor(env, ownerEmail, domain, market, found, now),
+      withMobile.length ? rankHistoriesFor(env, ownerEmail, domain, mobileMarket(market), withMobile, now) : new Map()
+    ]);
     const today = new Date(now).toISOString().slice(0, 10);
     const ranked = found.map((row) => {
       const history = histories.get(row.keyword.toLowerCase()) || [];
-      return { ...row, history, previousPosition: previousPosition(history, today) };
+      const mobileHistory = row.mobile ? mobileHistories.get(row.keyword.toLowerCase()) || [] : [];
+      return {
+        ...row,
+        history,
+        previousPosition: previousPosition(history, today),
+        mobile: row.mobile
+          ? { ...row.mobile, history: mobileHistory, previousPosition: previousPosition(mobileHistory, today) }
+          : null
+      };
     });
+    const mobileRows = ranked.filter((row) => row.mobile).map((row) => ({ ...row, ...row.mobile }));
     return {
       status: "ready",
       market,
@@ -273,13 +363,17 @@ export async function rankTrackingForAudit(
       checkedAt: new Date(now).toISOString(),
       provider: serpProvider(env) === "dataforseo" ? "Google results via DataForSEO" : "Google results via serper.dev",
       cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) },
+      devices: devices.devices,
+      device: devices.primary,
       keywords: ranked,
       summary: rankSummary(ranked),
+      mobileSummary: mobileRows.length ? rankSummary(mobileRows) : null,
       drops,
       aiOverviews: ranked.some((row) => row.aiOverview) ? aiOverviewSummary(ranked) : null,
       aiModes: ranked.some((row) => row.aiMode)
         ? aiOverviewSummary(ranked.map((row) => ({ ...row, aiOverview: row.aiMode })))
         : null,
+      brandCard,
       warnings
     };
   } catch (error) {
@@ -288,6 +382,30 @@ export async function rankTrackingForAudit(
       warnings: [`Google positions could not be read: ${cleanText(error?.message || "error", 200)}.`]
     };
   }
+}
+
+export async function rankDevicesFor(env, ownerEmail, domain) {
+  if (!env?.WAITLIST_DB || !ownerEmail || !domain) return "desktop";
+  try {
+    const row = await env.WAITLIST_DB.prepare(
+      `SELECT devices FROM rank_device_sites WHERE owner_email = ? AND site_domain = ?`
+    )
+      .bind(ownerEmail, domain)
+      .first();
+    return row?.devices || "desktop";
+  } catch (error) {
+    console.error("Rank device setting could not be read", error);
+    return "desktop";
+  }
+}
+
+export async function saveRankDevices(env, ownerEmail, domain, devices, now = Date.now()) {
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO rank_device_sites (owner_email, site_domain, devices, updated_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(owner_email, site_domain) DO UPDATE SET devices = excluded.devices, updated_at = excluded.updated_at`
+  )
+    .bind(ownerEmail, domain, devices, new Date(now).toISOString())
+    .run();
 }
 
 async function rankHistoriesFor(env, ownerEmail, domain, market, rows, now) {

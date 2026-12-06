@@ -3,17 +3,34 @@ import {
   AI_VISIBILITY_LIMITS,
   brandFromHost,
   buildBuyerPrompts,
+  analyzeAnswer,
   cleanSiteSettings,
   estimateMonthlyCost,
-  normalizeHost
+  normalizeHost,
+  PROVIDER_UNIT_COST_USD
 } from "../../shared/ai-visibility.js";
-import { DEPTH_LIMITS, modelShifts, promptIdeas, repeatLimit, siteFacts } from "../../shared/ai-visibility-depth.js";
-import { configuredEngines, engineStatus, judgeEngine } from "../lib/ai-answer-engines.js";
+import {
+  DEPTH_LIMITS,
+  dailyTopFor,
+  dailyTopLimit,
+  dailyView,
+  EXPLORE_DAILY_ANSWERS,
+  exploreEstimate,
+  modelShifts,
+  promptIdeas,
+  repeatLimit,
+  siteFacts,
+  trendMove
+} from "../../shared/ai-visibility-depth.js";
+import { askEngine, configuredEngines, engineStatus, judgeEngine } from "../lib/ai-answer-engines.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
+import { latestByKeyword, topicClusters } from "../../shared/serp-insights.js";
+import { topicComparison } from "../../shared/ai-visibility-topics.js";
+import { readSerpSnapshots, readTags } from "../lib/serp-snapshots.js";
 import { paidPlanKey } from "../lib/spend-budget.js";
 import { aiVisibilityPlan, runSamples, siteFromRow } from "../lib/ai-visibility.js";
-import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { isSafeUuid, parseJson } from "../lib/text.js";
@@ -22,9 +39,18 @@ import { filterVisible } from "../lib/team-sites.js";
 const PLAN_MESSAGE = "AI visibility tracking comes with the Pro and Agency Workspace plans.";
 const RUN_NOW_COOLDOWN_HOURS = 24;
 const TREND_RUNS = 12;
+const DAILY_DAYS = 7;
 const DAY_MS = 86_400_000;
+const TOPIC_DAYS = 90;
+
+const viaApi = (request) => new URL(request.url).pathname.startsWith("/v1/");
 
 async function signedIn(request, env) {
+  if (viaApi(request)) {
+    const access = await apiAccessStatus(request, env);
+    if (!access.ok) return { response: apiAccessResponse(access) };
+    return { access };
+  }
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   return { access };
@@ -33,7 +59,7 @@ async function signedIn(request, env) {
 const planLocked = () => json({ error: PLAN_MESSAGE, code: "PLAN_REQUIRED" }, 402);
 
 function siteIdFrom(request) {
-  const match = new URL(request.url).pathname.match(/^\/api\/ai-visibility\/sites\/([^/]+)/);
+  const match = new URL(request.url).pathname.match(/^\/(?:api|v1)\/ai-visibility\/sites\/([^/]+)/);
   const id = match ? decodeURIComponent(match[1]) : "";
   return isSafeUuid(id) ? id : "";
 }
@@ -59,12 +85,12 @@ async function latestReport(env, access, host) {
   return full ? { ...(parseJson(full.report_json, null) || {}), id: row.id } : null;
 }
 
-async function recentRuns(env, siteId, limit) {
+async function recentRuns(env, siteId, limit, kind = "full") {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, status, total, cursor, summary_json, started_at, finished_at FROM ai_visibility_runs WHERE site_id = ?
-      ORDER BY started_at DESC LIMIT ?`
+      AND kind = ? ORDER BY started_at DESC LIMIT ?`
   )
-    .bind(siteId, limit)
+    .bind(siteId, kind, limit)
     .all();
   return rows.results.map((row) => ({
     id: row.id,
@@ -86,6 +112,7 @@ function trendPoint(run) {
     mentionRate: run.summary?.mentionRate ?? 0,
     citationRate: run.summary?.citationRate ?? 0,
     share: brand?.share ?? 0,
+    answers: run.summary?.answers ?? 0,
     positiveRate: run.summary?.sentiment?.positiveRate ?? null,
     models: run.summary?.models || {}
   };
@@ -94,12 +121,19 @@ function trendPoint(run) {
 async function siteView(env, row, { detail = false } = {}) {
   const site = siteFromRow(row);
   const runs = await recentRuns(env, site.id, TREND_RUNS);
+  const dailyRuns = await recentRuns(env, site.id, DAILY_DAYS + 1, "daily");
   const latest = runs.find((run) => run.status === "done") || null;
   const running = runs.find((run) => run.status === "running") || null;
+  const dailyRunning = dailyRuns.find((run) => run.status === "running") || null;
   const view = {
     ...site,
     running: running ? { startedAt: running.startedAt, progress: running.progress } : null,
-    canRunNow: !running && !recentlyStarted(runs[0]),
+    dailyRunning: Boolean(dailyRunning),
+    daily: dailyView(
+      dailyRuns.filter((run) => run.status === "done"),
+      DAILY_DAYS
+    ),
+    canRunNow: !running && !dailyRunning && !recentlyStarted(runs[0]),
     latest: latest ? { id: latest.id, finishedAt: latest.finishedAt, summary: latest.summary } : null,
     trend: modelShifts(
       runs
@@ -108,6 +142,9 @@ async function siteView(env, row, { detail = false } = {}) {
         .map(trendPoint)
     )
   };
+  view.moves = Object.fromEntries(
+    ["mentionRate", "citationRate", "share"].map((metric) => [metric, trendMove(view.trend, metric)])
+  );
   if (detail && latest) view.answers = await runSamples(env, latest.id);
   return view;
 }
@@ -122,7 +159,11 @@ export async function getAiVisibility(request, env) {
   const tier = plan.included ? await paidPlanKey(env, access.ownerEmail, access.accessMode) : "";
   const base = {
     ok: true,
-    plan: { ...plan, repeatLimit: plan.included ? repeatLimit(tier) : 1 },
+    plan: {
+      ...plan,
+      repeatLimit: plan.included ? repeatLimit(tier) : 1,
+      dailyTopLimit: plan.included ? dailyTopLimit(tier) : 0
+    },
     engines,
     ready: on.length > 0,
     judge: Boolean(judgeEngine(env)),
@@ -251,15 +292,19 @@ export async function updateAiVisibilitySite(request, env) {
     personas: input.personas ?? current.personas,
     places: input.places ?? current.places,
     facts: input.facts ?? current.facts,
-    repeats: input.repeats ?? current.repeats
+    repeats: input.repeats ?? current.repeats,
+    dailyTop: input.dailyTop ?? current.dailyTop
   });
   if (!settings.prompts?.length) return json({ error: "Keep at least one question to track.", field: "prompts" }, 400);
   const status = input.status === "paused" || input.status === "active" ? input.status : current.status;
   const settingsChanged = ["brand", "facts", "prompts", "competitors"].some((key) => input[key] !== undefined);
   const report = settingsChanged ? await latestReport(env, access, current.host) : null;
+  const tier = await paidPlanKey(env, access.ownerEmail, access.accessMode);
+  const dailyTop = dailyTopFor(settings.dailyTop, tier, settings.prompts.length);
   await env.WAITLIST_DB.prepare(
     `UPDATE ai_visibility_sites SET brand_json = ?, competitors_json = ?, prompts_json = ?, personas_json = ?,
-      places_json = ?, facts = ?, auto_facts = ?, repeats = ?, status = ?, updated_at = ? WHERE id = ? AND owner_email = ?`
+      places_json = ?, facts = ?, auto_facts = ?, repeats = ?, daily_top = ?, status = ?, updated_at = ? WHERE id = ?
+      AND owner_email = ?`
   )
     .bind(
       JSON.stringify({ name: settings.brand.name, aliases: settings.brand.aliases }),
@@ -270,6 +315,7 @@ export async function updateAiVisibilitySite(request, env) {
       settings.facts,
       report ? siteFacts(report, settings.brand) || current.autoFacts : current.autoFacts,
       settings.repeats,
+      dailyTop,
       status,
       new Date().toISOString(),
       row.id,
@@ -295,7 +341,8 @@ export async function runAiVisibilitySiteNow(request, env) {
   const row = await ownedSite(env, access, siteIdFrom(request));
   if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const [last] = await recentRuns(env, row.id, 1);
-  if (last?.status === "running")
+  const [lastDaily] = await recentRuns(env, row.id, 1, "daily");
+  if (last?.status === "running" || lastDaily?.status === "running")
     return json({ error: "A check is already running for this site.", code: "RUNNING" }, 409);
   const now = new Date();
   if (recentlyStarted(last, now.getTime())) {
@@ -387,4 +434,162 @@ export async function getAiVisibilityIdeas(request, env) {
     room: Math.max(0, AI_VISIBILITY_LIMITS.prompts - site.prompts.length),
     limit: DEPTH_LIMITS.ideas
   });
+}
+
+export async function getAiVisibilityTopics(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  const domain = registrableDomain(row.target_host);
+  const [history, tagRows, run] = await Promise.all([
+    readSerpSnapshots(env, access.ownerEmail, domain, { days: TOPIC_DAYS }),
+    readTags(env, access.ownerEmail, domain),
+    env.WAITLIST_DB.prepare(
+      `SELECT summary_json FROM ai_visibility_runs WHERE site_id = ? AND kind = 'full' AND status = 'done' AND
+        summary_json IS NOT NULL ORDER BY started_at DESC LIMIT 1`
+    )
+      .bind(row.id)
+      .first()
+  ]);
+  const latest = latestByKeyword(history);
+  const comparison = topicComparison({
+    latest,
+    tagRows,
+    clusters: tagRows.length ? [] : topicClusters(latest),
+    prompts: parseJson(run?.summary_json, null)?.prompts || [],
+    domain
+  });
+  return jsonNoStore({ ok: true, ranked: latest.length > 0, checked: Boolean(run), ...comparison });
+}
+
+export async function getAiVisibilityTrend(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  const view = await siteView(env, row);
+  const summary = view.latest?.summary;
+  return jsonNoStore({
+    ok: true,
+    site: { id: view.id, host: view.host, brand: view.brand.name },
+    latest: summary
+      ? {
+          checkedAt: view.latest.finishedAt,
+          mentionRate: summary.mentionRate,
+          citationRate: summary.citationRate,
+          share: summary.shareOfVoice?.find((entry) => entry.isBrand)?.share ?? 0,
+          averagePosition: summary.averagePosition ?? null,
+          lostCitations: summary.lostCitations || []
+        }
+      : null,
+    trend: view.trend,
+    daily: view.daily
+  });
+}
+
+const EXPLORE_PROMPT_LENGTH = 400;
+
+function exploreInput(input, on) {
+  const prompt = String(input.prompt || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, EXPLORE_PROMPT_LENGTH);
+  const wanted =
+    Array.isArray(input.engines) && input.engines.length ? input.engines.map(String) : on.map((e) => e.key);
+  const engines = on.filter((engine) => wanted.includes(engine.key));
+  const host = normalizeHost(input.host || "");
+  const settings = cleanSiteSettings({
+    host,
+    brand: input.brand || (host ? brandFromHost(host) : ""),
+    competitors: Array.isArray(input.competitors) ? input.competitors : []
+  });
+  return { prompt, engines, unknown: wanted.filter((key) => !on.some((e) => e.key === key)), settings, host };
+}
+
+export async function exploreAiVisibility(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  const on = configuredEngines(env);
+  if (!on.length) return json({ error: "AI answer engines aren't switched on yet.", code: "ENGINES_OFF" }, 503);
+  const input = await readBody(request);
+  const { prompt, engines, unknown, settings, host } = exploreInput(input, on);
+  if (prompt.length < 3) return json({ error: "Send the question to ask as prompt.", field: "prompt" }, 400);
+  if (!engines.length)
+    return json(
+      { error: `None of those engines are on. On now: ${on.map((e) => e.key).join(", ")}.`, field: "engines" },
+      400
+    );
+  const tier = await paidPlanKey(env, access.ownerEmail, access.accessMode);
+  const cap = EXPLORE_DAILY_ANSWERS[tier] || 0;
+  const day = new Date().toISOString().slice(0, 10);
+  const used = Number(
+    (
+      await env.WAITLIST_DB.prepare(`SELECT answers FROM ai_visibility_explores WHERE owner_email = ? AND day = ?`)
+        .bind(access.ownerEmail, day)
+        .first()
+    )?.answers || 0
+  );
+  const estimate = {
+    ...exploreEstimate(
+      engines.map((engine) => engine.key),
+      PROVIDER_UNIT_COST_USD
+    ),
+    engines: engines.map((engine) => engine.key),
+    skipped: unknown,
+    includedInPlan: true,
+    dailyCap: cap,
+    usedToday: used,
+    leftToday: Math.max(0, cap - used)
+  };
+  if (input.confirm !== true)
+    return jsonNoStore({
+      ok: true,
+      confirmRequired: true,
+      estimate,
+      message: `Asks ${estimate.answers} engine${estimate.answers === 1 ? "" : "s"} once each, about $${estimate.costUsd.toFixed(3)} of provider cost, included in the plan (${estimate.leftToday} of ${cap} answers left today). Send confirm: true to ask.`
+    });
+  const reserved = await env.WAITLIST_DB.prepare(
+    `INSERT INTO ai_visibility_explores (owner_email, day, answers) VALUES (?, ?, ?) ON CONFLICT (owner_email, day)
+      DO UPDATE SET answers = answers + excluded.answers WHERE answers + excluded.answers <= ?`
+  )
+    .bind(access.ownerEmail, day, engines.length, cap)
+    .run();
+  if (!reserved.meta?.changes)
+    return json(
+      {
+        error: `That would pass today's ${cap} explore answers on this plan. ${Math.max(0, cap - used)} left; it resets at midnight UTC.`,
+        code: "EXPLORE_CAP",
+        estimate
+      },
+      429
+    );
+  const answers = await Promise.all(
+    engines.map(async (engine) => {
+      try {
+        const answer = await askEngine(env, engine, prompt);
+        const scored = settings.brand.name || host ? analyzeAnswer(answer, settings) : null;
+        return {
+          engine: engine.key,
+          model: answer.model || engine.model,
+          text: answer.text.slice(0, AI_VISIBILITY_LIMITS.answerExcerpt),
+          citations: (answer.citations || []).slice(0, AI_VISIBILITY_LIMITS.citations),
+          ...(scored
+            ? {
+                mentioned: scored.mentioned,
+                cited: scored.cited,
+                position: scored.position ?? null,
+                competitors: (scored.competitors || []).filter((row) => row.mentioned).map((row) => row.name)
+              }
+            : {})
+        };
+      } catch (caught) {
+        return { engine: engine.key, error: String(caught?.message || "The engine call failed.").slice(0, 200) };
+      }
+    })
+  );
+  return jsonNoStore({ ok: true, prompt, estimate: { ...estimate, usedToday: used + engines.length }, answers });
 }

@@ -2,6 +2,7 @@ const MICROSOFT_CONSUMER_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CLOCK_SKEW_SECONDS = 120;
 const JWKS_TTL_MS = 60 * 60 * 1000;
+const SSO_TIMEOUT_MS = 10_000;
 
 const PUBLIC_EMAIL_DOMAINS = new Set([
   "gmail.com",
@@ -107,7 +108,8 @@ async function exchangeCode(env, provider, { code, verifier, redirectUri }) {
       redirect_uri: redirectUri,
       client_id: provider.clientId(env),
       client_secret: provider.clientSecret(env)
-    })
+    }),
+    signal: AbortSignal.timeout(SSO_TIMEOUT_MS)
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || typeof payload.id_token !== "string") throw new Error("SSO code exchange failed");
@@ -120,7 +122,10 @@ async function signingKeys(url, { refresh = false } = {}) {
   const cached = jwksCache.get(url);
   if (cached && !refresh && cached.expiresAt > Date.now()) return cached.keys;
   // eslint-disable-next-line no-restricted-globals -- fixed Google and Microsoft key set endpoints
-  const response = await fetch(url, { headers: { accept: "application/json" } });
+  const response = await fetch(url, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(SSO_TIMEOUT_MS)
+  });
   if (!response.ok) throw new Error("SSO signing keys did not load");
   const payload = await response.json();
   const keys = Array.isArray(payload?.keys) ? payload.keys : [];

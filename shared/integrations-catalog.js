@@ -311,7 +311,7 @@ export const INTEGRATIONS = [
     steps: [
       "Run: claude mcp add --transport http seofixkit https://seofixkit.com/mcp (or add that URL in Cursor, Codex or Windsurf).",
       "Sign in in the browser window that opens.",
-      "Optional: npx skills add seofixkit.com installs the matching skill."
+      "Optional: npx skills add seofixkit.com installs five skills: audit and fix, Search Console, weekly check-in, keyword gap and link prospecting."
     ],
     plan: "The page check works on any account. Full results and Search Console tools need a paid plan.",
     docs: "/docs#api"
@@ -348,6 +348,22 @@ export const INTEGRATIONS = [
     ],
     steps: [
       "The app is built and waiting for Zapier's review. Until it is listed, the same events are available as webhooks."
+    ],
+    docs: "/integrations/api-webhooks"
+  },
+  {
+    slug: "n8n",
+    name: "n8n",
+    category: "developers",
+    status: "soon",
+    summary:
+      "Run n8n workflows when an audit finishes or a page breaks, and start audits or read issues from any workflow or AI agent.",
+    does: [
+      "Trigger: any SEO Fix Kit event, with each delivery's signature checked.",
+      "Actions: start an audit, get an audit or its issues, find the latest audit of a site."
+    ],
+    steps: [
+      "The community node is built and waiting to be published. Until then, point an n8n Webhook node at the same events."
     ],
     docs: "/integrations/api-webhooks"
   }

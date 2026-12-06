@@ -12,6 +12,7 @@ export const DEPTH_LIMITS = Object.freeze({
   wrongFacts: 3,
   claimLength: 200,
   repeats: 3,
+  dailyTop: 5,
   listPages: 10,
   platformUrls: 5,
   ideas: 30
@@ -510,28 +511,158 @@ export function modelShifts(points) {
   });
 }
 
-export function lostCitations(previous, current) {
+export function lostCitations(previous, current, host = "") {
   const key = (sample) => `${sample.provider}\u0000${sample.prompt}`;
   const cited = new Map();
-  for (const sample of previous) if (!sample.error && sample.cited) cited.set(key(sample), sample);
+  const tallies = new Map();
+  for (const sample of previous) {
+    if (sample.error) continue;
+    const tally = tallies.get(key(sample)) || { asks: 0, cited: 0 };
+    tally.asks += 1;
+    if (sample.cited) {
+      tally.cited += 1;
+      cited.set(key(sample), sample);
+    }
+    tallies.set(key(sample), tally);
+  }
   const answeredNow = new Map();
   for (const sample of current) {
     if (sample.error) continue;
-    const row = answeredNow.get(key(sample)) || { cited: false, sample };
+    const row = answeredNow.get(key(sample)) || { cited: false, sample, asks: 0 };
     row.cited ||= Boolean(sample.cited);
+    row.asks += 1;
     answeredNow.set(key(sample), row);
   }
   const out = [];
   for (const [pair, before] of cited) {
     const now = answeredNow.get(pair);
     if (!now || now.cited) continue;
-    out.push({
+    const row = {
       source: before.provider,
       prompt: before.prompt,
       replacedBy: [...new Set(now.sample.citedHosts || [])].slice(0, 3)
-    });
+    };
+    const lostPage = citationPages(before.citations, host, true)[0];
+    const replacedPages = citationPages(now.sample.citations, host, false).slice(0, 3);
+    if (lostPage) row.lostPage = lostPage;
+    if (replacedPages.length) row.replacedPages = replacedPages;
+    const tally = tallies.get(pair);
+    if (lossWithinNoise(tally.cited, tally.asks, now.asks)) row.withinNoise = true;
+    out.push(row);
+  }
+  return out.sort((a, b) => Number(Boolean(a.withinNoise)) - Number(Boolean(b.withinNoise)));
+}
+
+export const NOISE_CHANCE = 0.25;
+
+export function lossWithinNoise(citedBefore, asksBefore, asksNow) {
+  if (!(asksBefore > 0) || !(asksNow > 0)) return false;
+  const rate = Math.min(1, Math.max(0, citedBefore / asksBefore));
+  return (1 - rate) ** asksNow >= NOISE_CHANCE;
+}
+
+export function marginOfError(rate, answers) {
+  if (!(answers > 0)) return 100;
+  const share = Math.min(1, Math.max(0, Number(rate) / 100));
+  return Math.round(196 * Math.sqrt(Math.max(share * (1 - share), 0.25 / answers) / answers) * 10) / 10;
+}
+
+export function trendMove(trend = [], metric = "share") {
+  const points = trend.filter((point) => point.answers > 0);
+  if (points.length < 2) return null;
+  const [previous, latest] = points.slice(-2);
+  const change = Math.round((Number(latest[metric]) - Number(previous[metric])) * 10) / 10;
+  const margin =
+    Math.round(
+      Math.hypot(marginOfError(latest[metric], latest.answers), marginOfError(previous[metric], previous.answers)) * 10
+    ) / 10;
+  return { metric, change, margin, withinNoise: Math.abs(change) < margin };
+}
+
+function citationPages(citations, host, own) {
+  const domain = String(host || "").replace(/^www\./, "");
+  const seen = new Set();
+  const out = [];
+  for (const citation of Array.isArray(citations) ? citations : []) {
+    let hostname;
+    try {
+      hostname = new URL(citation.url).hostname.replace(/^www\./, "");
+    } catch {
+      continue;
+    }
+    const isOwn = Boolean(domain) && (hostname === domain || hostname.endsWith(`.${domain}`));
+    if (isOwn !== own || seen.has(citation.url)) continue;
+    seen.add(citation.url);
+    out.push({ url: citation.url, title: cleanText(citation.title, 160) });
   }
   return out;
+}
+
+export const WIN_BACK_LIMIT = 3;
+
+export function winBackPrompt({ brand, facts, lost }) {
+  const system =
+    "You help a site win back a citation an AI answer engine dropped. Reply with one JSON object only, no prose, " +
+    'in this shape: {"heading":"...","answer":"...","faq":[{"q":"...","a":"..."}],"steps":["..."]}. heading is a ' +
+    "section heading for the brand's page that matches the question. answer is a direct, factual answer of 40 to 80 " +
+    "words that the brand can publish under it, using only the facts given. faq holds up to 3 short follow-up " +
+    "questions with answers drawn from the facts. steps lists up to 3 concrete edits, each under 20 words, that would " +
+    "make the brand's page a better source than the pages now cited. Never invent prices, numbers or claims.";
+  const pages = (lost.replacedPages || []).map((page) => `- ${page.title || page.url} (${page.url})`);
+  const user = [
+    `Brand: ${brand.name}${brand.host ? ` (${brand.host})` : ""}`,
+    `Question buyers ask: ${lost.prompt}`,
+    lost.lostPage ? `Page of the brand that was cited before: ${lost.lostPage.url}` : "",
+    pages.length
+      ? `Pages cited instead:\n${pages.join("\n")}`
+      : `Sites cited instead: ${(lost.replacedBy || []).join(", ") || "unknown"}`,
+    `Facts from the brand's own site:\n${facts || "None given."}`
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { system, user };
+}
+
+export function parseWinBack(text) {
+  const raw = String(text || "");
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(raw.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+  const heading = cleanText(parsed?.heading, 120);
+  const answer = cleanText(parsed?.answer, 900);
+  if (!heading || !answer) return null;
+  const faq = (Array.isArray(parsed.faq) ? parsed.faq : [])
+    .map((item) => ({ q: cleanText(item?.q, 160), a: cleanText(item?.a, 400) }))
+    .filter((item) => item.q && item.a)
+    .slice(0, 3);
+  const steps = (Array.isArray(parsed.steps) ? parsed.steps : [])
+    .map((item) => cleanText(item, 160))
+    .filter(Boolean)
+    .slice(0, 3);
+  return { heading, answer, faq, steps, schema: faqSchema(heading, answer, faq) };
+}
+
+export function faqSchema(heading, answer, faq = []) {
+  const entries = [{ q: heading, a: answer }, ...faq];
+  return JSON.stringify(
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: entries.map((entry) => ({
+        "@type": "Question",
+        name: entry.q,
+        acceptedAnswer: { "@type": "Answer", text: entry.a }
+      }))
+    },
+    null,
+    2
+  );
 }
 
 export function lostOverviewCitations(snapshots, domain, since = "") {
@@ -656,4 +787,69 @@ export function contentFormats(samples, hostOf, { ownHost, matches }) {
   return [...tally.values()]
     .map((entry) => ({ ...entry, share: Math.round((entry.count * 100) / total) }))
     .sort((a, b) => b.count - a.count || a.format.localeCompare(b.format));
+}
+
+export const DAILY_TOP_LIMIT = Object.freeze({ proof_monitoring: 3, agency_workspace: 5, founder: 5 });
+export const DAILY_ANSWER_CAP = Object.freeze({ proof_monitoring: 12, agency_workspace: 20, founder: 30 });
+export const DAILY_QUIET_HOURS = Object.freeze({ afterFull: 18, beforeFull: 6 });
+
+export function dailyTopLimit(plan) {
+  return DAILY_TOP_LIMIT[plan] || 0;
+}
+
+export function dailyTopFor(requested, plan, prompts) {
+  return Math.max(0, Math.min(Math.floor(Number(requested)) || 0, dailyTopLimit(plan), prompts));
+}
+
+export function latestSamples(runsNewestFirst) {
+  const key = (sample) => `${sample.provider}\u0000${sample.prompt}`;
+  const claimed = new Set();
+  const out = [];
+  for (const samples of runsNewestFirst) {
+    const keys = new Set();
+    for (const sample of samples) {
+      if (claimed.has(key(sample))) continue;
+      keys.add(key(sample));
+      out.push(sample);
+    }
+    for (const pair of keys) claimed.add(pair);
+  }
+  return out;
+}
+
+export function dailyView(runsNewestFirst, days = 7) {
+  const done = runsNewestFirst.filter((run) => run.summary).slice(0, days);
+  if (!done.length) return null;
+  const oldestFirst = [...done].reverse();
+  const prompts = done[0].summary.prompts || [];
+  return {
+    lastAt: done[0].finishedAt || done[0].startedAt,
+    days: oldestFirst.map((run) => ({
+      at: run.finishedAt || run.startedAt,
+      mentionRate: run.summary.mentionRate ?? 0,
+      citationRate: run.summary.citationRate ?? 0
+    })),
+    questions: prompts.map((row) => ({
+      prompt: row.prompt,
+      days: oldestFirst.map((run) => {
+        const match = (run.summary.prompts || []).find((entry) => entry.prompt === row.prompt);
+        if (!match) return null;
+        const cells = Object.values(match.providers).filter((cell) => !cell.error);
+        if (!cells.length) return null;
+        return {
+          named: cells.filter((cell) => cell.mentioned).length,
+          cited: cells.some((cell) => cell.cited),
+          engines: cells.length
+        };
+      })
+    })),
+    lost: done[0].summary.lostCitations || []
+  };
+}
+
+export const EXPLORE_DAILY_ANSWERS = Object.freeze({ proof_monitoring: 20, agency_workspace: 60, founder: 100 });
+
+export function exploreEstimate(engineKeys, unitCosts) {
+  const costUsd = engineKeys.reduce((sum, key) => sum + (unitCosts[key] || 0), 0);
+  return { answers: engineKeys.length, costUsd: Math.round(costUsd * 1000) / 1000 };
 }

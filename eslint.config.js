@@ -119,6 +119,10 @@ export default [
     }
   },
   {
+    files: ["integrations/n8n/**/*.js"],
+    languageOptions: { sourceType: "commonjs" }
+  },
+  {
     // Cloudflare Worker runtime (service-worker style globals: fetch,
     // Request, Response, crypto, caches, ...). Tests under worker/ run in Node.
     files: ["worker/**/*.js"],

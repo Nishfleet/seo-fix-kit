@@ -11,6 +11,7 @@ import {
   ghlTokenRecord,
   ghlUninstallTarget
 } from "../../shared/gohighlevel.js";
+import { clearConnectionBroken, markConnectionBroken } from "./connection-alerts.js";
 import { hasAgencyWorkspace } from "./paid-features.js";
 import { hasFullReportAccess } from "./plan-access.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
@@ -92,10 +93,11 @@ async function storeLocation(env, ownerEmail, record, fetcher, now) {
   const stamp = new Date(now).toISOString();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO ghl_connections (owner_email, location_id, company_id, location_name, location_website, token_sealed,
-      status, last_error, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'active', '', ?, ?)
+      status, last_error, created_at, updated_at, installed_at) VALUES (?, ?, ?, ?, ?, ?, 'active', '', ?, ?, ?)
       ON CONFLICT(owner_email, location_id) DO UPDATE SET company_id = excluded.company_id,
       location_name = excluded.location_name, location_website = excluded.location_website,
-      token_sealed = excluded.token_sealed, status = 'active', last_error = '', updated_at = excluded.updated_at`
+      token_sealed = excluded.token_sealed, status = 'active', last_error = '', updated_at = excluded.updated_at,
+      installed_at = excluded.installed_at`
   )
     .bind(
       ownerEmail,
@@ -105,9 +107,11 @@ async function storeLocation(env, ownerEmail, record, fetcher, now) {
       website.slice(0, 500),
       await sealJson(env, record, sealContext(ownerEmail, record.locationId)),
       stamp,
+      stamp,
       stamp
     )
     .run();
+  await clearConnectionBroken(env, ownerEmail, "highlevel", record.locationId);
   return { locationId: record.locationId, name };
 }
 
@@ -145,6 +149,8 @@ export async function saveGhlInstall(env, ownerEmail, record, fetcher = vendorFe
   return saved;
 }
 
+const refreshesInFlight = new Map();
+
 export async function ghlAccessToken(env, row, fetcher = vendorFetch, now = Date.now()) {
   const context = sealContext(row.owner_email, row.location_id);
   let record;
@@ -155,6 +161,23 @@ export async function ghlAccessToken(env, row, fetcher = vendorFetch, now = Date
   }
   if (ghlTokenFresh(record, now)) return record.accessToken;
   if (!record.refreshToken) throw new HighLevelError("Reconnect HighLevel to keep sending.", 0, "needs_reconnect");
+  const key = context;
+  if (!refreshesInFlight.has(key))
+    refreshesInFlight.set(
+      key,
+      refreshGhlToken(env, row, record, context, fetcher, now).finally(() => refreshesInFlight.delete(key))
+    );
+  return refreshesInFlight.get(key);
+}
+
+async function tokenSavedMeanwhile(env, row, context, now) {
+  const latest = await ghlConnection(env, row.owner_email, row.location_id).catch(() => null);
+  if (!latest || latest.token_sealed === row.token_sealed) return "";
+  const record = await openJson(env, latest.token_sealed, context).catch(() => null);
+  return record && ghlTokenFresh(record, now) ? record.accessToken : "";
+}
+
+async function refreshGhlToken(env, row, record, context, fetcher, now) {
   try {
     const form = ghlTokenForm({
       clientId: env.GHL_CLIENT_ID,
@@ -176,10 +199,17 @@ export async function ghlAccessToken(env, row, fetcher = vendorFetch, now = Date
     )
       .bind(await sealJson(env, next, context), new Date(now).toISOString(), row.owner_email, row.location_id)
       .run();
+    await clearConnectionBroken(env, row.owner_email, "highlevel", row.location_id);
     return next.accessToken;
   } catch (error) {
     if (error instanceof HighLevelError && (error.code === "needs_reconnect" || error.status === 400)) {
+      const saved = await tokenSavedMeanwhile(env, row, context, now);
+      if (saved) return saved;
       await markGhlError(env, row, "Reconnect HighLevel. Its sign-in has expired.", "reconnect");
+      await markConnectionBroken(env, row.owner_email, "highlevel", row.location_id, {
+        label: row.location_name || "",
+        reason: "Its sign-in has expired. Reconnect HighLevel to keep sending audit leads."
+      });
       throw new HighLevelError("Reconnect HighLevel. Its sign-in has expired.", error.status, "needs_reconnect");
     }
     throw error;
@@ -344,12 +374,44 @@ export async function verifyGhlSignature(env, rawBody, signature) {
   }
 }
 
+const WEBHOOK_MAX_AGE_MS = 15 * 60_000;
+
+export function ghlEventTime(event) {
+  const value = event?.timestamp ?? event?.dateAdded;
+  if (value === undefined || value === null || value === "") return null;
+  const numeric = Number(value);
+  const ms = Number.isFinite(numeric) ? (numeric < 1e12 ? numeric * 1000 : numeric) : Date.parse(String(value));
+  return Number.isFinite(ms) ? ms : NaN;
+}
+
+export async function claimGhlWebhook(env, event, now = Date.now()) {
+  const at = ghlEventTime(event);
+  if (Number.isNaN(at)) return "The event timestamp can't be read.";
+  if (at !== null && (now - at > WEBHOOK_MAX_AGE_MS || at - now > WEBHOOK_MAX_AGE_MS)) return "The event is too old.";
+  const id = String(event?.webhookId || event?.eventId || event?.id || "").slice(0, 200);
+  if (!id) return "";
+  await env.WAITLIST_DB.prepare(`DELETE FROM ghl_webhook_events WHERE received_at < ?`)
+    .bind(new Date(now - 2 * WEBHOOK_MAX_AGE_MS).toISOString())
+    .run();
+  const claimed = await env.WAITLIST_DB.prepare(
+    `INSERT OR IGNORE INTO ghl_webhook_events (id, received_at) VALUES (?, ?)`
+  )
+    .bind(id, new Date(now).toISOString())
+    .run();
+  return claimed.meta?.changes ? "" : "This event was already handled.";
+}
+
 export async function removeGhlInstall(env, event) {
   const target = ghlUninstallTarget(event);
   if (!target) return 0;
   if (event?.appId && env.GHL_APP_ID && String(event.appId) !== String(env.GHL_APP_ID)) return 0;
-  const result = target.locationId
-    ? await env.WAITLIST_DB.prepare(`DELETE FROM ghl_connections WHERE location_id = ?`).bind(target.locationId).run()
-    : await env.WAITLIST_DB.prepare(`DELETE FROM ghl_connections WHERE company_id = ?`).bind(target.companyId).run();
+  const at = ghlEventTime(event);
+  const before = at === null || Number.isNaN(at) ? "9999-12-31T23:59:59.999Z" : new Date(at).toISOString();
+  const column = target.locationId ? "location_id" : "company_id";
+  const result = await env.WAITLIST_DB.prepare(
+    `DELETE FROM ghl_connections WHERE ${column} = ? AND (installed_at IS NULL OR installed_at <= ?)`
+  )
+    .bind(target.locationId || target.companyId, before)
+    .run();
   return result.meta?.changes || 0;
 }

@@ -60,6 +60,29 @@ class SeoFixKit:
             return raw
         return json.loads(raw) if raw else None
 
+    def list_ai_visibility_sites(self):
+        """List AI visibility sites. GET /v1/ai-visibility/sites"""
+        return self.request("GET", f"/v1/ai-visibility/sites", body=None, query=None)
+
+    def get_ai_visibility_site(self, params=None):
+        """Get one AI visibility site. GET /v1/ai-visibility/sites/{id}"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}", body=None, query=None)
+
+    def get_ai_visibility_trend(self, params=None):
+        """AI visibility trend. GET /v1/ai-visibility/sites/{id}/trend"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/trend", body=None, query=None)
+
+    def run_ai_visibility_check(self, params=None):
+        """Queue a full AI visibility check. POST /v1/ai-visibility/sites/{id}/run"""
+        params = params or {}
+        return self.request("POST", f"/v1/ai-visibility/sites/{_need(params, 'id')}/run", body=None, query=None)
+
+    def explore_ai_visibility(self, body=None):
+        """Ask AI engines one question. POST /v1/ai-visibility/explore"""
+        return self.request("POST", f"/v1/ai-visibility/explore", body=body, query=None)
+
     def list_looker_audit_rows(self, params=None):
         """Audit history for Looker Studio. GET /v1/looker/audits"""
         params = params or {}
@@ -148,6 +171,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/link-opportunities", body=None, query=None)
 
+    def keyword_research(self, params=None, body=None):
+        """Keyword research. POST /v1/audits/{audit_id}/keyword-research"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/keyword-research", body=body, query=None)
+
+    def backlink_history(self, params=None, body=None):
+        """Backlink summary and history. POST /v1/audits/{audit_id}/backlink-depth"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/backlink-depth", body=body, query=None)
+
     def list_post_stacks(self, params=None):
         """List post stacks. GET /v1/audits/{audit_id}/post-stacks"""
         params = params or {}
@@ -188,6 +221,21 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/serp-insights", body=body, query=None)
 
+    def get_rank_devices(self, params=None):
+        """Get the rank check device. GET /v1/audits/{audit_id}/rank-devices"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/rank-devices", body=None, query=None)
+
+    def set_rank_devices(self, params=None, body=None):
+        """Track on desktop, mobile or both. PUT /v1/audits/{audit_id}/rank-devices"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/rank-devices", body=body, query=None)
+
+    def get_keyword_trends(self, params=None):
+        """Get long-run keyword trends. GET /v1/audits/{audit_id}/keyword-trends"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/keyword-trends", body=None, query=_pick(params, ['keywords','years']))
+
     def save_outreach(self, params=None, body=None):
         """Record outreach to a site. PUT /v1/audits/{audit_id}/outreach"""
         params = params or {}
@@ -217,6 +265,16 @@ class SeoFixKit:
     def create_projects_bulk(self, body=None):
         """Add many sites. POST /v1/projects/bulk"""
         return self.request("POST", f"/v1/projects/bulk", body=body, query=None)
+
+    def get_ai_crawlers(self, params=None):
+        """AI crawler visits and crawls per visit. GET /v1/sites/{host}/ai-crawlers"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-crawlers", body=None, query=None)
+
+    def get_ai_referrals(self, params=None):
+        """AI referral visits from GA4. GET /v1/sites/{host}/ai-referrals"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-referrals", body=None, query=_pick(params, ['period']))
 
     def list_site_notes(self, params=None):
         """List a site's chart notes. GET /v1/sites/{host}/notes"""
