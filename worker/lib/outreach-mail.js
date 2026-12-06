@@ -36,6 +36,11 @@ const TIMEOUT_MS = 20_000;
 const FOLLOW_UPS_PER_RUN = 50;
 const REPLY_CHECKS_PER_RUN = 60;
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const STALE_FOLLOW_UP_DAYS = 14;
+export const PAUSED_REASON = "Waiting for you to reconnect your mailbox.";
+export const CAP_REASON = "Held back by the daily sending limit. It goes out when a slot frees up.";
+const STALE_REASON = "Too late to follow up, so it was not sent.";
 
 export class MailError extends Error {
   constructor(message, code = "") {
@@ -164,6 +169,11 @@ export async function saveMailConnection(env, ownerEmail, provider, { refreshTok
       updated_at = excluded.updated_at`
   )
     .bind(ownerEmail, provider, email, canRead ? 1 : 0, sealed, now, now)
+    .run();
+  await env.WAITLIST_DB.prepare(
+    `UPDATE outreach_messages SET error = NULL WHERE owner_email = ? AND status = 'scheduled' AND error = ?`
+  )
+    .bind(ownerEmail, PAUSED_REASON)
     .run();
 }
 
@@ -410,6 +420,40 @@ async function prospectStatus(env, ownerEmail, site, prospect) {
   return String(row?.status || "");
 }
 
+async function threadReply(mailbox, threadId, fetcher) {
+  const messages = await threadMessages(mailbox.token, mailbox.connection, threadId, fetcher);
+  return Boolean(replyFromThread(messages, mailbox.connection.mail_email));
+}
+
+async function markReplied(env, row, stamp) {
+  await saveOutreach(env, row.owner_email, row.site_domain, { domain: row.prospect_domain, status: "replied" }, stamp);
+  await cancelFollowUps(env, row.owner_email, row.site_domain, row.prospect_domain, "They replied.");
+}
+
+async function deferOwner(env, ownerEmail, until, reason, stamp) {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE outreach_messages SET send_at = ?, error = ? WHERE owner_email = ? AND status = 'scheduled' AND send_at <= ?`
+  )
+    .bind(until, reason, ownerEmail, stamp)
+    .run();
+}
+
+async function deferRow(env, id, until, reason) {
+  await env.WAITLIST_DB.prepare(`UPDATE outreach_messages SET send_at = ?, error = ? WHERE id = ?`)
+    .bind(until, reason, id)
+    .run();
+}
+
+async function capFreesAt(env, ownerEmail, now) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT MIN(sent_at) AS oldest FROM outreach_messages WHERE owner_email = ? AND status = 'sent' AND sent_at >= ?`
+  )
+    .bind(ownerEmail, new Date(now - DAY_MS).toISOString())
+    .first();
+  const oldest = Date.parse(row?.oldest || "");
+  return new Date((Number.isFinite(oldest) ? oldest + DAY_MS : now + HOUR_MS) + 60_000).toISOString();
+}
+
 export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.now() } = {}) {
   if (!env?.WAITLIST_DB || !sealingConfigured(env)) return { sent: 0, replies: 0 };
   const stamp = new Date(now).toISOString();
@@ -430,49 +474,90 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
     return tokens.get(ownerEmail);
   };
 
+  await env.WAITLIST_DB.prepare(
+    `UPDATE outreach_messages SET status = 'cancelled', error = ? WHERE status = 'scheduled' AND send_at < ?`
+  )
+    .bind(STALE_REASON, new Date(now - STALE_FOLLOW_UP_DAYS * DAY_MS).toISOString())
+    .run();
+  await env.WAITLIST_DB.prepare(
+    `UPDATE outreach_messages SET error = ? WHERE status = 'scheduled' AND (error IS NULL OR error != ?) AND
+      owner_email NOT IN (SELECT owner_email FROM mail_connections WHERE status = 'active')`
+  )
+    .bind(PAUSED_REASON, PAUSED_REASON)
+    .run();
+
   let replies = 0;
   const open = await env.WAITLIST_DB.prepare(
-    `SELECT m.owner_email, m.site_domain, m.prospect_domain, m.thread_id FROM outreach_messages m
+    `SELECT m.id, m.owner_email, m.site_domain, m.prospect_domain, m.thread_id FROM outreach_messages m
       JOIN outreach_prospects p ON p.owner_email = m.owner_email AND p.site_domain = m.site_domain AND
       p.prospect_domain = m.prospect_domain JOIN mail_connections c ON c.owner_email = m.owner_email AND
       c.can_read = 1 AND c.status = 'active' WHERE m.step = 0 AND m.status = 'sent' AND m.thread_id != '' AND
-      p.status = 'contacted' AND m.sent_at >= ? ORDER BY m.sent_at DESC LIMIT ?`
+      p.status = 'contacted' AND m.sent_at >= ? ORDER BY COALESCE(m.reply_checked_at, '') ASC, m.sent_at ASC LIMIT ?`
   )
     .bind(new Date(now - 45 * DAY_MS).toISOString(), REPLY_CHECKS_PER_RUN)
     .all();
   for (const row of open.results || []) {
     const mailbox = await tokenFor(row.owner_email);
     if (!mailbox) continue;
-    const messages = await threadMessages(mailbox.token, mailbox.connection, row.thread_id, fetcher).catch(() => null);
-    if (!messages || !replyFromThread(messages, mailbox.connection.mail_email)) continue;
+    const replied = await threadReply(mailbox, row.thread_id, fetcher).catch((error) => {
+      console.error("Outreach reply check failed", error?.message || error);
+      return null;
+    });
+    await env.WAITLIST_DB.prepare(`UPDATE outreach_messages SET reply_checked_at = ? WHERE id = ?`)
+      .bind(stamp, row.id)
+      .run();
+    if (!replied) continue;
     replies += 1;
-    await saveOutreach(
-      env,
-      row.owner_email,
-      row.site_domain,
-      { domain: row.prospect_domain, status: "replied" },
-      stamp
-    );
-    await cancelFollowUps(env, row.owner_email, row.site_domain, row.prospect_domain, "They replied.");
+    await markReplied(env, row, stamp);
   }
 
   let sent = 0;
   const due = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM outreach_messages WHERE status = 'scheduled' AND send_at <= ? ORDER BY send_at LIMIT ?`
+    `SELECT * FROM (SELECT m.*, ROW_NUMBER() OVER (PARTITION BY m.owner_email ORDER BY m.send_at) AS owner_rank
+      FROM outreach_messages m JOIN mail_connections c ON c.owner_email = m.owner_email AND c.status = 'active'
+      WHERE m.status = 'scheduled' AND m.send_at <= ?) ORDER BY owner_rank, send_at LIMIT ?`
   )
     .bind(stamp, FOLLOW_UPS_PER_RUN)
     .all();
+  const held = new Set();
   for (const row of due.results || []) {
+    if (held.has(row.owner_email)) continue;
     const status = await prospectStatus(env, row.owner_email, row.site_domain, row.prospect_domain);
     if (status !== "contacted") {
       await cancelFollowUps(env, row.owner_email, row.site_domain, row.prospect_domain, "Prospect closed or replied.");
       continue;
     }
     const mailbox = await tokenFor(row.owner_email);
-    if (!mailbox) continue;
-    if ((await sentToday(env, row.owner_email, now)) >= DAILY_SEND_CAP) continue;
+    if (!mailbox) {
+      held.add(row.owner_email);
+      continue;
+    }
+    if ((await sentToday(env, row.owner_email, now)) >= DAILY_SEND_CAP) {
+      held.add(row.owner_email);
+      await deferOwner(env, row.owner_email, await capFreesAt(env, row.owner_email, now), CAP_REASON, stamp);
+      continue;
+    }
+    if (Number(mailbox.connection.can_read) === 1 && row.thread_id) {
+      let replied;
+      try {
+        replied = await threadReply(mailbox, row.thread_id, fetcher);
+      } catch (error) {
+        await deferRow(
+          env,
+          row.id,
+          new Date(now + HOUR_MS).toISOString(),
+          cleanText(`Couldn’t check for a reply first, so this waits an hour. ${error?.message || ""}`, 240)
+        );
+        continue;
+      }
+      if (replied) {
+        replies += 1;
+        await markReplied(env, row, stamp);
+        continue;
+      }
+    }
     const claimed = await env.WAITLIST_DB.prepare(
-      `UPDATE outreach_messages SET status = 'sent', sent_at = ? WHERE id = ? AND status = 'scheduled'`
+      `UPDATE outreach_messages SET status = 'sent', sent_at = ?, error = NULL WHERE id = ? AND status = 'scheduled'`
     )
       .bind(stamp, row.id)
       .run();

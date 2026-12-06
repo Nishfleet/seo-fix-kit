@@ -27,12 +27,14 @@ import {
   replyFromThread,
   unfilledFields
 } from "../shared/outreach-mail.js";
-import { runOutreachMail, saveMailConnection, sendOutreach } from "../worker/lib/outreach-mail.js";
+import { BROKEN_CONNECTIONS, connectionBrokenMessage } from "../worker/lib/connection-alerts.js";
+import { PAUSED_REASON, runOutreachMail, saveMailConnection, sendOutreach } from "../worker/lib/outreach-mail.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
 const OWNER = "owner@example.com";
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
 
 const domainArb = fc
   .constantFrom("site.com", "rival.com", "blog.net", "news.org", "tool.io", "reddit.com", "guide.dev", "list.co")
@@ -519,4 +521,137 @@ test("outreach sends from the connected Gmail, schedules follow-ups, then cancel
   );
   const after = await db.prepare(`SELECT status FROM outreach_prospects WHERE prospect_domain = 'blog.net'`).first();
   assert.equal(after.status, "replied");
+});
+
+test("follow-ups are fair across mailboxes, check for a reply first, and a broken mailbox raises an alert", async () => {
+  const db = createTestD1();
+  const env = {
+    WAITLIST_DB: db,
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
+    GOOGLE_OAUTH_CLIENT_ID: "id",
+    GOOGLE_OAUTH_CLIENT_SECRET: "secret"
+  };
+  const now = Date.parse("2026-12-10T10:00:00.000Z");
+  const iso = (offset) => new Date(now + offset).toISOString();
+  const BROKEN = "broken@example.com";
+  const CAPPED = "capped@example.com";
+  const FINE = "fine@example.com";
+  for (const owner of [BROKEN, CAPPED, FINE])
+    await saveMailConnection(env, owner, "google", { refreshToken: `r-${owner}`, email: owner, canRead: true });
+  await db
+    .prepare(
+      `UPDATE mail_connections SET status = 'needs_reconnect', last_error = 'Revoked.', updated_at = ? WHERE owner_email = ?`
+    )
+    .bind(iso(-DAY), BROKEN)
+    .run();
+  let id = 0;
+  const add = async (owner, prospect, fields) => {
+    id += 1;
+    await db
+      .prepare(
+        `INSERT INTO outreach_messages (id, owner_email, site_domain, prospect_domain, to_email, subject, body, step,
+          provider, thread_id, status, send_at, sent_at, created_at) VALUES (?, ?, 'site.com', ?, ?, 'Hi', 'Bump', ?,
+          'google', ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        `m${id}`,
+        owner,
+        prospect,
+        `ed@${prospect}`,
+        fields.step,
+        `t-${prospect}`,
+        fields.status,
+        fields.sendAt,
+        fields.sentAt || null,
+        iso(-5 * DAY)
+      )
+      .run();
+  };
+  const prospect = (owner, domain) =>
+    db
+      .prepare(
+        `INSERT INTO outreach_prospects (owner_email, site_domain, prospect_domain, status, created_at, updated_at)
+          VALUES (?, 'site.com', ?, 'contacted', ?, ?)`
+      )
+      .bind(owner, domain, iso(-5 * DAY), iso(-5 * DAY))
+      .run();
+  for (let i = 0; i < 60; i += 1) {
+    await prospect(BROKEN, `b${i}.net`);
+    await add(BROKEN, `b${i}.net`, { step: 1, status: "scheduled", sendAt: iso(-2 * DAY - i) });
+  }
+  for (let i = 0; i < 40; i += 1)
+    await add(CAPPED, `sent${i}.net`, {
+      step: 0,
+      status: "sent",
+      sendAt: iso(-HOUR * 20),
+      sentAt: iso(-HOUR * 20 + i)
+    });
+  for (let i = 0; i < 5; i += 1) {
+    await prospect(CAPPED, `c${i}.net`);
+    await add(CAPPED, `c${i}.net`, { step: 1, status: "scheduled", sendAt: iso(-DAY - i) });
+  }
+  for (const domain of ["quiet.net", "answered.net"]) {
+    await prospect(FINE, domain);
+    await add(FINE, domain, { step: 0, status: "sent", sendAt: iso(-3 * DAY), sentAt: iso(-3 * DAY) });
+    await add(FINE, domain, { step: 1, status: "scheduled", sendAt: iso(-HOUR) });
+  }
+  const sends = [];
+  const fetcher = async (url, init = {}) => {
+    const target = String(url);
+    if (target.endsWith("/token")) return Response.json({ access_token: "token" });
+    if (target.endsWith("/messages/send")) {
+      sends.push(JSON.parse(String(init.body)).threadId);
+      return Response.json({ id: `s${sends.length}`, threadId: "x" });
+    }
+    const thread = target.match(/\/threads\/(t-[^?]+)/)?.[1];
+    if (thread) {
+      const from = thread === "t-answered.net" ? "ed@answered.net" : FINE;
+      return Response.json({ messages: [{ payload: { headers: [{ name: "From", value: from }] } }] });
+    }
+    return new Response("{}", { status: 404 });
+  };
+  const result = await runOutreachMail(env, { fetcher, now });
+  assert.deepEqual(sends, ["t-quiet.net"], "the healthy mailbox sends even behind 60 older broken rows");
+  assert.ok(result.replies >= 1);
+  const answered = await db
+    .prepare(`SELECT status, error FROM outreach_messages WHERE prospect_domain = 'answered.net' AND step = 1`)
+    .first();
+  assert.deepEqual(
+    { ...answered },
+    { status: "cancelled", error: "They replied." },
+    "a reply found just before sending stops it"
+  );
+  const paused = await db
+    .prepare(`SELECT COUNT(*) AS n FROM outreach_messages WHERE owner_email = ? AND status = 'scheduled' AND error = ?`)
+    .bind(BROKEN, PAUSED_REASON)
+    .first();
+  assert.equal(paused.n, 60, "a broken mailbox's follow-ups wait with a reason instead of blocking others");
+  const capped = await db
+    .prepare(
+      `SELECT MIN(send_at) AS next, COUNT(*) AS n FROM outreach_messages WHERE owner_email = ? AND status = 'scheduled'`
+    )
+    .bind(CAPPED)
+    .first();
+  assert.equal(capped.n, 5);
+  assert.ok(capped.next > iso(0), "capped rows move to when a slot frees, so they stop filling the batch");
+
+  await saveMailConnection(env, BROKEN, "google", { refreshToken: "new", email: BROKEN, canRead: true });
+  const resumed = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM outreach_messages WHERE owner_email = ? AND status = 'scheduled' AND error IS NULL`
+    )
+    .bind(BROKEN)
+    .first();
+  assert.equal(resumed.n, 60, "reconnecting picks the paused follow-ups back up");
+  await runOutreachMail(env, { fetcher, now: now + 20 * DAY });
+  const stale = await db
+    .prepare(`SELECT COUNT(*) AS n FROM outreach_messages WHERE status = 'cancelled' AND error LIKE 'Too late%'`)
+    .first();
+  assert.ok(stale.n >= 60, "follow-ups weeks overdue are dropped rather than sent late");
+
+  const mailbox = BROKEN_CONNECTIONS.find((row) => row.table === "mail_connections");
+  const message = connectionBrokenMessage(mailbox, "Revoked.", { appOrigin: "https://seofixkit.com" });
+  assert.match(message.subject, /outreach mailbox disconnected/i);
+  assert.match(message.text, /follow-ups wait/);
+  assert.match(message.text, /https:\/\/seofixkit\.com\/beta\/reports/);
 });
