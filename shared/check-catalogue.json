@@ -2149,6 +2149,13 @@
     "issue": "structured-data"
   },
   {
+    "title": "Menu markup has no dishes or unnamed dishes",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
     "title": "Paywall has no paywall markup",
     "severity": "warning",
     "area": "industry",
@@ -2182,6 +2189,13 @@
     "area": "industry",
     "source": "vertical-rules.js",
     "issue": ""
+  },
+  {
+    "title": "Restaurant markup doesn't point to your menu",
+    "severity": "warning",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
   },
   {
     "title": "Updated date changed but the content didn't",
@@ -2254,6 +2268,13 @@
     "issue": ""
   },
   {
+    "title": "Menu items have no prices",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
     "title": "No Google News sitemap",
     "severity": "notice",
     "area": "industry",
@@ -2296,6 +2317,13 @@
     "issue": "structured-data"
   },
   {
+    "title": "Restaurant markup is thin",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
     "title": "Several events share one page",
     "severity": "notice",
     "area": "industry",
@@ -2311,6 +2339,13 @@
   },
   {
     "title": "Video isn't the main content of the page",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Your menu is only a PDF",
     "severity": "notice",
     "area": "industry",
     "source": "vertical-rules.js",

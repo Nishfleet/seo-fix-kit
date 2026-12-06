@@ -1,6 +1,7 @@
 import DataAge from "../../components/DataAge.jsx";
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const SiteRow = ({ row, label }) => (
   <KeywordRankRow
@@ -71,6 +72,105 @@ export default function LinkProfilePanel({ profile }) {
           { label: "DataForSEO links", at: profile.backlinks?.vendor?.checkedAt }
         ]}
       />
+      <div className="table-export-stack">
+        <TableExport
+          filename={`${profile.target.domain}-link-authority`}
+          label="link authority"
+          title="Authority"
+          rows={[
+            ["Domain", "Role", "Authority", "Referring domains", "Web rank", "Strongest links"],
+            ...[profile.target, ...profile.competitors].map((row, index) => [
+              row.domain,
+              index === 0 ? "You" : "Competitor",
+              row.authority,
+              row.referringDomains,
+              row.rank,
+              row.topReferringDomains.map((ref) => `${ref.domain} (${ref.authority})`).join("; ")
+            ])
+          ]}
+        />
+        <TableExport
+          filename={`${profile.target.domain}-backlinks`}
+          label="backlinks"
+          title="Backlinks"
+          rows={[
+            [
+              "Linking page",
+              "Target page",
+              "Anchor text",
+              "Authority",
+              "DataForSEO rank",
+              "Nofollow",
+              "New",
+              "In the news",
+              "Verified",
+              "Verified on"
+            ],
+            ...(profile.backlinks?.links || []).map((link) => [
+              link.source,
+              link.target,
+              link.anchor,
+              link.authority,
+              link.vendorRank,
+              link.nofollow ? "Yes" : "No",
+              link.isNew ? "Yes" : "No",
+              link.news ? (link.seenAt || "Yes").slice(0, 10) : "",
+              link.verified,
+              (link.verifiedAt || "").slice(0, 10)
+            ])
+          ]}
+        />
+        <TableExport
+          filename={`${profile.target.domain}-link-gap`}
+          label="link gap"
+          title="Link gap"
+          rows={[
+            ["Domain", "Authority", "Links to"],
+            ...profile.linkGap.map((row) => [row.domain, row.authority, row.linksTo.join("; ")])
+          ]}
+        />
+        <TableExport
+          filename={`${profile.target.domain}-lost-links`}
+          label="lost links"
+          title="Lost links"
+          rows={[
+            ["Linking page", "Target page", "What changed", "Checked", "Fix"],
+            ...[...(profile.backlinks?.lostLinks || []), ...(profile.backlinks?.nofollowedLinks || [])].map((link) => [
+              link.source,
+              link.target,
+              LOST_LABEL[link.reason] || LOST_LABEL[link.status] || link.reason,
+              (link.checkedAt || "").slice(0, 10),
+              LOST_FIX[link.reason] || LOST_FIX["link-removed"]
+            ])
+          ]}
+        />
+        <TableExport
+          filename={`${profile.target.domain}-broken-backlinked-pages`}
+          label="broken backlinked pages"
+          title="Broken pages"
+          rows={[
+            ["Page", "HTTP status", "Linking sites", "Linked from", "Archived copy"],
+            ...(profile.backlinks?.brokenTargets || []).map((target) => [
+              target.url,
+              target.status,
+              target.sourceDomains.length,
+              target.sourceDomains.join("; "),
+              target.archiveUrl
+            ])
+          ]}
+        />
+        <TableExport
+          filename="competitor-new-pages"
+          label="new pages by site"
+          title="New pages"
+          rows={[
+            ["Site", "Page", "Title", "First seen"],
+            ...(profile.siteActivity || []).flatMap((site) =>
+              site.pages.map((page) => [site.domain, page.url, page.title, page.firstSeen])
+            )
+          ]}
+        />
+      </div>
       <div className="keyword-rank-grid">
         <SiteRow row={profile.target} label="Your site" />
         {profile.competitors.map((row) => (

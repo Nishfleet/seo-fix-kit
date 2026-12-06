@@ -1,5 +1,6 @@
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const pathOf = (url) => {
   try {
@@ -52,6 +53,21 @@ export default function ContentRefreshPanel({ refresh, brandSplit }) {
           Non-branded clicks are the ones SEO work wins.
         </p>
       )}
+      <TableExport
+        filename="refresh-queue"
+        label="pages to refresh"
+        rows={[
+          ["Page", "Clicks", "Clicks before", "Change (%)", "Reason", "Last updated"],
+          ...queue.map((item) => [
+            item.url,
+            item.clicks,
+            item.previousClicks,
+            item.reason === "losing-clicks" ? item.changePercent : "",
+            item.reason,
+            item.lastUpdated
+          ])
+        ]}
+      />
       {queue.length > 0 && (
         <div className="search-performance-scroll">
           <table className="search-performance-table">
@@ -79,6 +95,19 @@ export default function ContentRefreshPanel({ refresh, brandSplit }) {
           </table>
         </div>
       )}
+      <TableExport
+        filename="traffic-by-page-type"
+        label="traffic by page type"
+        rows={[
+          ["Page type", "Pages", ...(refresh?.hasSearchData ? ["Clicks", "Clicks before"] : []), "Problems"],
+          ...types.map((type) => [
+            type.label,
+            type.pages,
+            ...(refresh.hasSearchData ? [type.clicks, type.previousClicks] : []),
+            type.problems
+          ])
+        ]}
+      />
       {types.length > 0 && (
         <div className="search-performance-scroll">
           <table className="search-performance-table">
