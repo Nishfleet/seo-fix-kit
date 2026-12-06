@@ -120,17 +120,65 @@ function scheduledLanes(env, extra = {}) {
   };
 }
 
+function scheduledLane(cron = "") {
+  return CRON_LANES[cron] || "all";
+}
+
 function scheduledTasks(env, cron = "", extra = {}) {
   const lanes = scheduledLanes(env, extra);
   const lane = CRON_LANES[cron];
   return lane ? lanes[lane] : Object.values(lanes).flat();
 }
 
-async function runScheduledTasks(env, tasks, { budgetMs = LANE_BUDGET_MS, clock = Date.now } = {}) {
+const LEASE_SLACK_MS = 3 * 60_000;
+
+async function takeLease(db, lane, holder, now, until) {
+  try {
+    const result = await db
+      .prepare(
+        `INSERT INTO cron_leases (lane, holder, until) VALUES (?, ?, ?) ON CONFLICT(lane) DO UPDATE SET holder =
+          excluded.holder, until = excluded.until WHERE cron_leases.until < ?`
+      )
+      .bind(lane, holder, until, now)
+      .run();
+    return Number(result?.meta?.changes || 0) === 1;
+  } catch (error) {
+    console.error(`Cron lease for ${lane} failed; running without it`, error);
+    return true;
+  }
+}
+
+async function runScheduledTasks(env, tasks, { budgetMs = LANE_BUDGET_MS, clock = Date.now, lane = "" } = {}) {
   const scheduledEnv = { ...env, WAITLIST_DB: withD1Retry(env.WAITLIST_DB) };
+  const holder = crypto.randomUUID();
+  const started = clock();
+  if (
+    lane &&
+    !(await takeLease(
+      scheduledEnv.WAITLIST_DB,
+      lane,
+      holder,
+      new Date(started).toISOString(),
+      new Date(started + budgetMs + LEASE_SLACK_MS).toISOString()
+    ))
+  ) {
+    console.warn(`Scheduled lane ${lane} skipped: the previous run of this lane is still going`);
+    return;
+  }
+  try {
+    await runLaneTasks(scheduledEnv, tasks, started + budgetMs, clock);
+  } finally {
+    if (lane)
+      await scheduledEnv.WAITLIST_DB.prepare(`UPDATE cron_leases SET until = ? WHERE lane = ? AND holder = ?`)
+        .bind(new Date(0).toISOString(), lane, holder)
+        .run()
+        .catch((error) => console.error(`Cron lease release for ${lane} failed`, error));
+  }
+}
+
+async function runLaneTasks(scheduledEnv, tasks, stopAt, clock) {
   const failures = [];
   const beats = [];
-  const stopAt = clock() + budgetMs;
   for (const [name, task] of tasks) {
     if (clock() >= stopAt) {
       console.warn(`Scheduled task ${name} skipped: this tick's time budget is used up`);
@@ -149,4 +197,4 @@ async function runScheduledTasks(env, tasks, { budgetMs = LANE_BUDGET_MS, clock 
   if (failures.length) throw new Error(`Scheduled tasks failed: ${failures.join(", ")}`);
 }
 
-export { CRON_LANES, runScheduledTasks, scheduledLanes, scheduledTasks };
+export { CRON_LANES, runScheduledTasks, scheduledLanes, scheduledTasks, scheduledLane };

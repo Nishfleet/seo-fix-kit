@@ -344,13 +344,26 @@ export async function sendOutreach(env, ownerEmail, site, input, { fetcher = ven
   )
     .bind(ownerEmail, site, prospect)
     .first();
-  if (earlier) return { ok: false, status: 409, error: `You've already emailed ${prospect} from here.` };
+  const already = { ok: false, status: 409, error: `You've already emailed ${prospect} from here.` };
+  if (earlier) return already;
+  const claim = await env.WAITLIST_DB.prepare(
+    `INSERT OR IGNORE INTO outreach_send_claims (owner_email, site_domain, prospect_domain, created_at) VALUES
+      (?, ?, ?, ?)`
+  )
+    .bind(ownerEmail, site, prospect, stamp)
+    .run();
+  if (Number(claim?.meta?.changes || 0) !== 1) return already;
   let sent;
   try {
     const token = await accessToken(env, connection, fetcher);
     const send = connection.provider === "google" ? sendWithGmail : sendWithOutlook;
     sent = await send(token, connection, { to, subject, body }, fetcher);
   } catch (error) {
+    await env.WAITLIST_DB.prepare(
+      `DELETE FROM outreach_send_claims WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ?`
+    )
+      .bind(ownerEmail, site, prospect)
+      .run();
     return { ok: false, status: 502, error: cleanText(error?.message || "The email didn't send.", 240) };
   }
   const base = { ownerEmail, site, prospect, to, provider: connection.provider, createdAt: stamp };

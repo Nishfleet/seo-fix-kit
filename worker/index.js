@@ -48,7 +48,7 @@ import {
   refreshLocalizedPages,
   withPageHreflang
 } from "./routes/localized-pages.js";
-import { runScheduledTasks, scheduledTasks } from "./lib/scheduled.js";
+import { runScheduledTasks, scheduledLane, scheduledTasks } from "./lib/scheduled.js";
 import { withD1Retry } from "./lib/d1-retry.js";
 import {
   dbTimeOf,
@@ -1364,7 +1364,8 @@ export default {
                 refreshLocalizedPages(scheduledEnv, renderEnglishPage(scheduledEnv, "https://seofixkit.com"))
             ]
           ]
-        })
+        }),
+        { lane: scheduledLane(String(event?.cron || "")) }
       )
     );
   },

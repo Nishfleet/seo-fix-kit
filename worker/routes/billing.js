@@ -1315,6 +1315,13 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
   if (!owned) return { ignored: true };
   const plan = SHOPIFY_PLANS[row.offer_key];
   if (!plan) return { ignored: true };
+  const active = await env.WAITLIST_DB.prepare(
+    `SELECT 1 FROM offer_entitlements WHERE subscription_id = ? AND provider = ? AND status = 'active' AND revoked_at
+      IS NULL LIMIT 1`
+  )
+    .bind(id, SHOPIFY_BILLING_PROVIDER)
+    .first();
+  if (!active) return { ignored: true, duplicate: true };
   const now = new Date().toISOString();
   const result = await revokePlanEntitlement(
     env,
