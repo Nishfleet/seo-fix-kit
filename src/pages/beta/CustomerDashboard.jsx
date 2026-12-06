@@ -38,6 +38,7 @@ const AnalyticsSourceCard = lazy(() =>
   import("./AnalyticsSourceCard.jsx").then((module) => ({ default: module.AnalyticsSourceCard }))
 );
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
+const SsoCard = lazy(() => import("./SsoCard.jsx").then((module) => ({ default: module.SsoCard })));
 const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
 );
@@ -852,8 +853,8 @@ function EmailUpdatesCard() {
             Email updates <HelpLink article="monitoring-and-alerts" label="Monitoring and alerts" />
           </h2>
           <p className="app-card-subtle">
-            Get an email when an audit finishes, and after each weekly check with what you fixed, what’s new and what to
-            fix next.
+            Get an email when an audit finishes, after each weekly check, and on Mondays with only the top three fixes
+            for your site.
           </p>
         </div>
         {preferences.isSuccess && (
@@ -912,6 +913,9 @@ export function DeveloperApiPanel({
       <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>
       <EmailUpdatesCard />
       <AuditWidgetCard />
+      <Suspense fallback={null}>
+        <SsoCard />
+      </Suspense>
       <section className="app-card" aria-labelledby="api-keys-title">
         <div className="app-card-head">
           <div>
