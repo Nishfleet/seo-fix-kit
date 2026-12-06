@@ -199,8 +199,50 @@ function planStateOf(billing) {
   const agency = (billing?.offers || []).find((offer) => offer.key === "agency_workspace");
   return {
     monitoringActive: billing?.monitoring?.status === "active",
-    agencyActive: agency?.entitlementStatus === "active"
+    agencyActive: agency?.entitlementStatus === "active",
+    upgradeFailed: Boolean(billing?.monitoring?.upgradeFailedAt)
   };
+}
+
+function UpgradeConfirm({ upgrade, busy, onConfirm, onCancel }) {
+  const next = upgrade.nextAmount && upgrade.nextBillingDate;
+  return (
+    <div className="upgrade-confirm" role="group" aria-labelledby="upgrade-confirm-title">
+      <h3 id="upgrade-confirm-title">Upgrade Pro to Agency</h3>
+      {upgrade.trial ? (
+        <p className="app-card-text">
+          Your free trial carries on with Agency. You pay nothing today.
+          {next && (
+            <>
+              {" "}
+              The first charge is {upgrade.nextAmount} on {formatDate(upgrade.nextBillingDate)}, unless you cancel
+              before then.
+            </>
+          )}
+        </p>
+      ) : (
+        <p className="app-card-text">
+          You pay <strong>{upgrade.dueToday || "the prorated difference"}</strong> today for the rest of this billing
+          period, charged to the card on your Pro plan.
+          {next && (
+            <>
+              {" "}
+              Then {upgrade.nextAmount} from {formatDate(upgrade.nextBillingDate)}.
+            </>
+          )}
+        </p>
+      )}
+      <p className="app-footnote">If the payment fails you stay on Pro and nothing changes.</p>
+      <div className="upgrade-confirm-actions">
+        <button className="app-button" disabled={busy} onClick={onConfirm} type="button">
+          {busy ? "Upgrading…" : upgrade.trial ? "Upgrade now" : "Pay and upgrade"}
+        </button>
+        <button className="app-button-secondary" disabled={busy} onClick={onCancel} type="button">
+          Not now
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function YearlyToggle({ checked, onChange }) {
@@ -228,6 +270,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const [monitoringCheckoutMessage, setMonitoringCheckoutMessage] = useState("");
   const [agencyCheckoutStatus, setAgencyCheckoutStatus] = useState("idle");
   const [agencyCheckoutMessage, setAgencyCheckoutMessage] = useState("");
+  const [agencyUpgrade, setAgencyUpgrade] = useState(null);
   const [yearly, setYearly] = useState(false);
   const annualReady = billing?.provider?.annualReady || {};
   const interval = (offerKey) => (yearly && annualReady[offerKey] ? "year" : "month");
@@ -273,7 +316,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
     }
   }
 
-  async function startAgencyCheckout() {
+  async function startAgencyCheckout(confirm = false) {
     setAgencyCheckoutStatus("submitting");
     setAgencyCheckoutMessage("");
     try {
@@ -281,10 +324,16 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
         method: "POST",
         credentials: "include",
         headers: { accept: "application/json" },
-        body: { interval: interval("agency_workspace") }
+        body: { interval: interval("agency_workspace"), ...(confirm ? { confirm: true } : {}) }
       });
       if (!response.ok)
         throw new Error(apiErrorMessage(payload, "Agency Workspace checkout is unavailable.", ["error"]));
+      if (payload.mode === "upgrade_preview") {
+        setAgencyUpgrade(payload.upgrade || {});
+        setAgencyCheckoutStatus("idle");
+        return;
+      }
+      setAgencyUpgrade(null);
       setAgencyCheckoutStatus("success");
       setAgencyCheckoutMessage(payload.message || "");
       if (payload.checkoutUrl) window.location.href = payload.checkoutUrl;
@@ -296,7 +345,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   }
 
   const monitoringActive = monitoring.status === "active";
-  const checkoutNotice = checkoutReturnNotice(checkoutParam, { monitoringActive, agencyActive });
+  const checkoutNotice = checkoutReturnNotice(checkoutParam, planStateOf(billing));
   const planName = agencyActive ? "Agency" : monitoringActive ? "Pro" : billing?.teaser ? "No plan" : "Free beta";
   const renewsAt = (billing?.subscriptions || [])[0]?.currentPeriodEnd || "";
   const trialDays = Number(monitoring.trial?.days || 0);
@@ -394,17 +443,38 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               <p className="app-card-text">{agencyOffer.description}</p>
               {!agencyActive && (
                 <div>
-                  {annualReady.agency_workspace && <YearlyToggle checked={yearly} onChange={setYearly} />}
-                  <button
-                    className="app-button"
-                    disabled={agencyCheckoutStatus === "submitting"}
-                    onClick={startAgencyCheckout}
-                    type="button"
-                  >
-                    {agencyCheckoutStatus === "submitting" ? "Opening checkout…" : "Start Agency Workspace"}
-                  </button>
+                  {annualReady.agency_workspace && !agencyUpgrade && (
+                    <YearlyToggle checked={yearly} onChange={setYearly} />
+                  )}
+                  {agencyUpgrade ? (
+                    <UpgradeConfirm
+                      upgrade={agencyUpgrade}
+                      busy={agencyCheckoutStatus === "submitting"}
+                      onConfirm={() => startAgencyCheckout(true)}
+                      onCancel={() => setAgencyUpgrade(null)}
+                    />
+                  ) : (
+                    <button
+                      className="app-button"
+                      disabled={agencyCheckoutStatus === "submitting"}
+                      onClick={() => startAgencyCheckout()}
+                      type="button"
+                    >
+                      {agencyCheckoutStatus === "submitting"
+                        ? "Checking…"
+                        : monitoringActive
+                          ? "Upgrade to Agency"
+                          : "Start Agency Workspace"}
+                    </button>
+                  )}
                   <StatusMessage tone={agencyCheckoutStatus}>{agencyCheckoutMessage}</StatusMessage>
-                  <p className="app-footnote">You see the price on the Dodo checkout before you pay.</p>
+                  {!agencyUpgrade && (
+                    <p className="app-footnote">
+                      {monitoringActive
+                        ? "You see the exact amount and confirm before anything is charged."
+                        : "You see the price on the Dodo checkout before you pay."}
+                    </p>
+                  )}
                 </div>
               )}
             </section>

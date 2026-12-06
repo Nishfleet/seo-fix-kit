@@ -7879,3 +7879,24 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Pro to Agency upgrade confirm */
+.upgrade-confirm {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 12px;
+  background: var(--bg-raised);
+}
+
+.upgrade-confirm h3 {
+  margin: 0;
+}
+
+.upgrade-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
