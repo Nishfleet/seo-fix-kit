@@ -603,3 +603,63 @@ test("a declined upgrade payment leaves Pro on and tells the customer", async ()
   assert.ok(summary.monitoring.upgradeFailedAt, JSON.stringify(summary.monitoring));
   assert.equal(summary.monitoring.status, "active");
 });
+
+async function sendDodoWebhook(env, id, type, data) {
+  const { createHmac } = await import("node:crypto");
+  const body = JSON.stringify({ type, data });
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const key = Buffer.from(env.DODO_SEOFIXKIT_WEBHOOK_SECRET.replace(/^whsec_/, ""), "base64");
+  const signature = `v1,${createHmac("sha256", key).update(`${id}.${timestamp}.${body}`).digest("base64")}`;
+  return app.fetch(
+    new Request(`${ORIGIN}/api/webhooks/dodo`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "webhook-id": id,
+        "webhook-timestamp": timestamp,
+        "webhook-signature": signature
+      },
+      body
+    }),
+    env,
+    ctx
+  );
+}
+
+test("deleting an account cancels a Pro plan that Dodo's webhooks put on hold or paused", async () => {
+  const { deleteAccount } = await import("../worker/lib/account-deletion.js");
+  for (const status of ["on_hold", "paused"]) {
+    const db = createTestD1();
+    const owner = `${status}@acme.dev`;
+    const env = { WAITLIST_DB: db, ...DODO, DODO_SEOFIXKIT_WEBHOOK_SECRET: "whsec_dGVzdA==" };
+    const subscription = (subStatus) => ({
+      subscription_id: `sub_${status}`,
+      status: subStatus,
+      customer: { email: owner },
+      product_cart: [{ product_id: "pdt_pro", quantity: 1 }],
+      current_period_end: iso(-20),
+      metadata: { product_key: "seofixkit_proof_monitoring", offer_key: "proof_monitoring", owner_email: owner }
+    });
+    assert.equal(
+      (await sendDodoWebhook(env, `wh_${status}_1`, "subscription.active", subscription("active"))).status,
+      200
+    );
+    assert.equal(
+      (await sendDodoWebhook(env, `wh_${status}_2`, `subscription.${status}`, subscription(status))).status,
+      200
+    );
+    assert.deepEqual(db.rows("SELECT status, revoked_at IS NOT NULL AS revoked FROM offer_entitlements"), [
+      { status, revoked: 1 }
+    ]);
+    const dodo = stubFetch(() => ({}));
+    try {
+      const result = await deleteAccount(env, owner);
+      assert.equal(result.ok, true, JSON.stringify(result));
+      const cancel = dodo.calls.find((c) => c.method === "PATCH");
+      assert.equal(cancel?.url.endsWith(`/subscriptions/sub_${status}`), true, JSON.stringify(dodo.calls));
+      assert.equal(cancel.body.status, "cancelled");
+    } finally {
+      dodo.restore();
+    }
+  }
+});
