@@ -1,4 +1,5 @@
 import { issuePatternKey } from "./fix-patterns.js";
+import { tableCsv } from "./table-csv.js";
 
 const CATEGORY_RULES = [
   {
@@ -120,16 +121,10 @@ export function affectedUrls(finding, issues = []) {
   return [...new Set(urls.length ? urls : [pageOf(finding)].filter(Boolean))];
 }
 
-const csvCell = (value) => {
-  let text = String(value ?? "");
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
-
-export function issuesCsv(issues = [], plan = []) {
+export function issueRows(issues = [], plan = []) {
   const points = new Map(plan.map((item) => [item.title, item.scoreGain ?? ""]));
   const categories = new Map(ISSUE_CATEGORIES.map((item) => [item.key, item.label]));
-  const rows = [
+  return [
     ["Severity", "Category", "Problem", "Page", "Evidence", "Fix", "Points", "Guidance"],
     ...issues.map((issue) => [
       issue.severity,
@@ -142,5 +137,8 @@ export function issuesCsv(issues = [], plan = []) {
       issue.source
     ])
   ];
-  return `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
+}
+
+export function issuesCsv(issues = [], plan = []) {
+  return tableCsv(issueRows(issues, plan));
 }

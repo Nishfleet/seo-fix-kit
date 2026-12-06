@@ -3,6 +3,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { fetchLinkOutreach, runLinkOutreach } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const LINK_STATUS = {
   live: "Live",
@@ -171,6 +172,21 @@ export function MentionsAndRequests({ reportId }) {
           {mentions.data.linked ? `; ${mentions.data.linked} already link to you` : ""}.
         </StatusMessage>
       )}
+      <TableExport
+        filename="unlinked-mentions"
+        label="unlinked mentions"
+        rows={[
+          ["Title", "Domain", "URL", "Source", "Seen", "Snippet"],
+          ...(mentions.data?.mentions || []).map((row) => [
+            row.title,
+            row.domain,
+            row.url,
+            row.source,
+            row.seenAt,
+            row.snippet
+          ])
+        ]}
+      />
       {mentions.data?.mentions?.length > 0 && (
         <div className="keyword-rank-grid">
           {mentions.data.mentions.map((row) => (
@@ -212,6 +228,20 @@ export function MentionsAndRequests({ reportId }) {
           No open requests match your topics this fortnight. We check again each time you look.
         </StatusMessage>
       )}
+      <TableExport
+        filename="journalist-requests"
+        label="journalist requests"
+        rows={[
+          ["Author", "Posted", "Matches", "Request", "URL"],
+          ...(requests.data?.requests || []).map((row) => [
+            row.author,
+            row.postedAt.slice(0, 10),
+            row.matched.join("; "),
+            row.text,
+            row.url
+          ])
+        ]}
+      />
       {requests.data?.requests?.length > 0 && (
         <div className="keyword-rank-grid">
           {requests.data.requests.map((row) => (

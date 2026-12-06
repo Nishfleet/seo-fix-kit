@@ -61,6 +61,21 @@ test("the client email is branded, names the change and never mentions SEO Fix K
   assert.doesNotMatch(message.html + message.text, /SEO Fix Kit/i);
 });
 
+test("a client report says which data is missing while a connection is broken", () => {
+  const message = buildClientReportEmail({
+    report,
+    branding,
+    clientName: "Sam",
+    shareUrl: "https://reports.bright.example/r/s1",
+    pdfUrl: "https://reports.bright.example/r/s1.pdf",
+    unsubscribeUrl: "https://seofixkit.com/email/client-unsubscribe/t",
+    missingData: ["Search Console and GA4 data"]
+  });
+  assert.match(message.text, /doesn't include Search Console and GA4 data/);
+  assert.match(message.text, /Bright Agency has been told/);
+  assert.doesNotMatch(message.html + message.text, /SEO Fix Kit/i);
+});
+
 async function setup({ agency }) {
   const db = createTestD1();
   const sent = [];

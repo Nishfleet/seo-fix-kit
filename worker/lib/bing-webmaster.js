@@ -32,7 +32,7 @@ export function normalizeBingApiKey(value) {
   return /^[A-Za-z0-9_-]{16,128}$/.test(key) ? key : "";
 }
 
-async function bingGet(method, params, apiKey) {
+export async function bingGet(method, params, apiKey) {
   const url = new URL(`${BING_API}/${method}`);
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, String(value));
   url.searchParams.set("apikey", apiKey);
@@ -61,6 +61,42 @@ async function bingGet(method, params, apiKey) {
   return payload?.d ?? null;
 }
 
+export async function bingPost(method, body, apiKey) {
+  const url = new URL(`${BING_API}/${method}`);
+  url.searchParams.set("apikey", apiKey);
+  let response;
+  try {
+    // eslint-disable-next-line no-restricted-globals -- fixed vendor host only: ssl.bing.com
+    response = await fetch(url.href, {
+      method: "POST",
+      headers: { "content-type": "application/json; charset=utf-8", accept: "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    });
+  } catch {
+    throw new BingApiError("Bing Webmaster Tools did not answer. Try again later.");
+  }
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = cleanText(payload?.Message || payload?.message || "", 200);
+    const invalidKey = response.status === 401 || response.status === 403;
+    throw new BingApiError(
+      invalidKey
+        ? "Bing Webmaster Tools rejected the saved API key. Paste a new one on the Sites page."
+        : `Bing Webmaster Tools returned an error${message ? `: ${message}` : "."}`,
+      { status: response.status, invalidKey }
+    );
+  }
+  return payload?.d ?? null;
+}
+
+export async function openBingKey(env, ownerEmail) {
+  const connection = await loadBingConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active") return { connection, apiKey: "" };
+  const apiKey = await openSecret(env, connection.api_key_enc, bingKeyContext(ownerEmail));
+  return { connection, apiKey: apiKey || "" };
+}
+
 export async function listBingSites(apiKey) {
   const sites = await bingGet("GetUserSites", {}, apiKey);
   return (Array.isArray(sites) ? sites : [])
@@ -68,7 +104,7 @@ export async function listBingSites(apiKey) {
     .filter((site) => site.siteUrl);
 }
 
-const pickBingSite = (sites, host) =>
+export const pickBingSite = (sites, host) =>
   pickSearchConsoleSite(
     sites.map((site) => ({
       siteUrl: site.siteUrl,
@@ -143,7 +179,7 @@ export async function deleteBingConnection(env, ownerEmail) {
   ]);
 }
 
-async function markNeedsNewKey(env, ownerEmail, message) {
+export async function markNeedsNewKey(env, ownerEmail, message) {
   await env.WAITLIST_DB.prepare(
     `UPDATE bing_webmaster_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?`
   )

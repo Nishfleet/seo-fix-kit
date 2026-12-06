@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { signedNumber, safeHostnameLabel } from "../../lib/format.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const PageChangesList = lazy(() => import("./PageChangesList.jsx"));
 
@@ -47,6 +48,28 @@ export function ReportDeltaPanel({ delta }) {
         </Suspense>
       )}
 
+      {!firstRun && (
+        <TableExport
+          filename="problems-since-last-audit"
+          label="problems since last audit"
+          rows={[
+            ["Change", "Severity", "Problem", "Page"],
+            ...fixedIssues.map((issue) => ["Fixed", issue.severity, issue.title, issue.pageUrl || issue.pageLabel]),
+            ...newIssues.map((issue) => ["New", issue.severity, issue.title, issue.pageUrl || issue.pageLabel])
+          ]}
+        />
+      )}
+      {!firstRun && (
+        <TableExport
+          filename="problems-since-last-audit"
+          label="problems since last audit"
+          rows={[
+            ["Change", "Severity", "Problem", "Page"],
+            ...fixedIssues.map((issue) => ["Fixed", issue.severity, issue.title, issue.pageUrl || issue.pageLabel]),
+            ...newIssues.map((issue) => ["New", issue.severity, issue.title, issue.pageUrl || issue.pageLabel])
+          ]}
+        />
+      )}
       {!firstRun && (
         <div className="report-delta-grid">
           <DeltaIssueColumn

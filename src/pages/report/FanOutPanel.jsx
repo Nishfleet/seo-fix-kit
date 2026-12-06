@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { fetchFanOut, runFanOut } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const ENGINE_LABELS = { perplexity: "Perplexity", gemini: "Gemini", openai: "ChatGPT", anthropic: "Claude" };
 
@@ -85,6 +86,16 @@ export function FanOutPanel({ reportId }) {
           <p className="quiet-note">
             From {ENGINE_LABELS[result.engine] || result.engine} on {dateOnly(result.generatedAt)}.
           </p>
+          <TableExport
+            filename="ai-follow-up-searches"
+            label="AI follow-up searches"
+            rows={[
+              ["Page", "Seed search", "Follow-up search", "Answered on the page"],
+              ...result.pages.flatMap((row) =>
+                row.questions.map((question) => [row.url, row.seed, question.query, question.covered ? "Yes" : "No"])
+              )
+            ]}
+          />
           {result.pages
             .filter((row) => row.questions.length)
             .map((row) => (

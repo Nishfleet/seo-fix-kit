@@ -6,6 +6,7 @@ import { CodeBlock } from "../../components/CodeBlock.jsx";
 import DataAge from "../../components/DataAge.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const base = (reportId) => `/api/reports/${encodeURIComponent(reportId)}`;
 const DEVICE_LABEL = { phone: "Phones", desktop: "Desktops" };
@@ -39,6 +40,22 @@ function DeviceTable({ summary }) {
   const devices = Object.entries(summary.devices);
   return (
     <div className="search-performance-scroll">
+      <TableExport
+        filename="real-visitor-speed"
+        label="real-visitor speed"
+        rows={[
+          [
+            "Device",
+            "Visits",
+            ...SHOWN.flatMap((metric) => [`${RUM_METRICS[metric].label} p75`, `${RUM_METRICS[metric].label} rating`])
+          ],
+          ...devices.map(([device, data]) => [
+            DEVICE_LABEL[device] || device,
+            data.views,
+            ...SHOWN.flatMap((metric) => [data.metrics[metric]?.p75, data.metrics[metric]?.rating])
+          ])
+        ]}
+      />
       <table className="search-performance-table">
         <caption className="visually-hidden">Real-visitor speed by device</caption>
         <thead>
@@ -81,6 +98,30 @@ function SlowPages({ pages }) {
   return (
     <details open>
       <summary>Pages where many visitors wait</summary>
+      <TableExport
+        filename="slow-pages"
+        label="slow pages"
+        rows={[
+          [
+            "Page",
+            "Device",
+            "Visits",
+            "Slow to show (%)",
+            "Slow to respond (%)",
+            "Layout jumps (%)",
+            "Largest element"
+          ],
+          ...pages.map((page) => [
+            page.path,
+            DEVICE_LABEL[page.device] || page.device,
+            page.views,
+            page.lcpPoor,
+            page.inpPoor,
+            page.clsPoor,
+            page.lcpElement
+          ])
+        ]}
+      />
       <ul>
         {pages.map((page) => {
           const parts = [
@@ -116,6 +157,14 @@ function AiVisits({ visits }) {
         {`${formatCount(visits.total)} visits from AI answers in ${visits.windowDays} days: `}
         {visits.engines.map((row) => `${row.engine} ${formatCount(row.views)}`).join(", ")}
       </summary>
+      <TableExport
+        filename="ai-answer-visits"
+        label="visits from AI answers"
+        rows={[
+          ["Page", "Engine", "Visits"],
+          ...visits.pages.flatMap((page) => page.engines.map((row) => [page.path, row.engine, row.views]))
+        ]}
+      />
       <ul>
         {visits.pages.map((page) => (
           <li key={page.path}>
@@ -139,6 +188,20 @@ function MissingPages({ pages }) {
   return (
     <details open>
       <summary>Visitors who landed on a missing page (404)</summary>
+      <TableExport
+        filename="missing-pages"
+        label="missing pages"
+        rows={[
+          ["Missing page", "Visits", "Came from"],
+          ...pages.map((page) => [
+            page.path,
+            page.views,
+            page.sources
+              .map((source) => `${(SOURCE_LABEL[source.kind] || SOURCE_LABEL.direct)(source.from)} (${source.views})`)
+              .join("; ")
+          ])
+        ]}
+      />
       <ul>
         {pages.map((page) => (
           <li key={page.path} className="is-lost">
