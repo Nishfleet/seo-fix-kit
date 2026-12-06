@@ -1,7 +1,15 @@
 import { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES } from "./agency-constants.js";
 import { escapeHtml } from "./html.js";
 import { TEASER_AREAS, teaserArea } from "./report-teaser.js";
-import { brandHeader, fullHtml, metric, normalizeBrandingInput, withAbsoluteLogo } from "./white-label-report.js";
+import {
+  brandHeader,
+  fullHtml,
+  implementationLine,
+  metric,
+  normalizeBrandingInput,
+  sourceNote,
+  withAbsoluteLogo
+} from "./white-label-report.js";
 
 export { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES };
 
@@ -186,6 +194,13 @@ const PAGE_CSS = `<style>
   .portal-form { display: grid; gap: 10px; max-width: 420px; }
   .portal-form input { border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 0 12px; }
   .notice { background: var(--soft); border-radius: 10px; padding: 14px 16px; }
+  .intake-form { display: grid; gap: 14px; max-width: 640px; }
+  .intake-form label { display: grid; font-size: 14px; font-weight: 700; gap: 6px; }
+  .intake-form small { color: var(--muted); font-weight: 400; }
+  .intake-form input, .intake-form textarea { border: 1px solid var(--line); border-radius: 8px; font: inherit; min-height: 44px; padding: 10px 12px; }
+  .intake-form textarea { min-height: 88px; resize: vertical; }
+  .intake-form .pair { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .intake-form .trap { left: -9999px; position: absolute; }
 </style>`;
 
 function page({ title, branding, origin, body }) {
@@ -270,6 +285,7 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
     (client) => `
     <section class="section">
       <div class="section-title"><p class="eyebrow">${escapeHtml(client.host)}</p><h2>${escapeHtml(client.name || client.host)}</h2></div>
+      ${implementationLine(client.implementation)}
       ${
         client.reports.length
           ? `<ul class="portal-list">${client.reports
@@ -277,7 +293,7 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
                 (report) =>
                   `<li><span><strong>${escapeHtml(report.date)}</strong> · score ${escapeHtml(String(report.score ?? "–"))}/100</span><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">Open report</a></li>`
               )
-              .join("")}</ul>`
+              .join("")}</ul>${sourceNote("Site crawl", `latest ${client.reports[0].date}`)}`
           : `<p class="muted">No reports yet.</p>`
       }
       ${
@@ -407,4 +423,213 @@ export function mergeWorkLog(entries = [], limit = 200) {
     .filter((entry) => entry?.at)
     .sort((a, b) => String(b.at).localeCompare(String(a.at)))
     .slice(0, limit);
+}
+
+export function implementationRate(history = []) {
+  const audits = (Array.isArray(history) ? history : [])
+    .filter((audit) => audit && Array.isArray(audit.keys))
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const recommended = new Set();
+  const trend = [];
+  audits.forEach((audit, index) => {
+    const current = new Set(audit.keys.map(String));
+    if (index > 0) {
+      let shipped = 0;
+      for (const key of recommended) if (!current.has(key)) shipped += 1;
+      trend.push({
+        at: audit.at,
+        shipped,
+        recommended: recommended.size,
+        rate: recommended.size ? Math.round((shipped / recommended.size) * 100) : null
+      });
+    }
+    for (const key of current) recommended.add(key);
+  });
+  const last = trend.at(-1);
+  return {
+    audits: audits.length,
+    rate: last?.rate ?? null,
+    shipped: last?.shipped || 0,
+    recommended: last?.recommended || 0,
+    from: audits[0]?.at || "",
+    to: audits.at(-1)?.at || "",
+    trend
+  };
+}
+
+export const ACCESS_ITEMS = {
+  "search-console": "Search Console",
+  ga4: "Google Analytics 4",
+  cms: "CMS login",
+  bing: "Bing Webmaster Tools",
+  hosting: "Hosting and DNS"
+};
+
+export const ACCESS_STATUSES = { requested: "Requested", granted: "Granted", "not-needed": "Not needed" };
+
+export function accessChecklist(rows = []) {
+  const saved = new Map(
+    (Array.isArray(rows) ? rows : [])
+      .filter((row) => Object.hasOwn(ACCESS_ITEMS, row?.item) && Object.hasOwn(ACCESS_STATUSES, row?.status))
+      .map((row) => [row.item, row])
+  );
+  return Object.entries(ACCESS_ITEMS).map(([item, label]) => ({
+    item,
+    label,
+    status: saved.get(item)?.status || "",
+    updatedAt: saved.get(item)?.updated_at || ""
+  }));
+}
+
+export const INTAKE_LIMITS = { competitors: 5, keywords: 20 };
+
+const EMAIL_LIKE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+const oneLine = (value, max) =>
+  String(value ?? "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+const listOf = (value) =>
+  (Array.isArray(value) ? value : String(value ?? "").split(/[\r\n,;]+/)).map((item) => oneLine(item, 200));
+
+export function cleanIntakeAnswers(input = {}) {
+  const site = parseProspectList(oneLine(input.site, 300), 1).urls[0];
+  if (!site) return { ok: false, error: "Enter your website address." };
+  const businessName = oneLine(input.businessName, 120);
+  if (!businessName) return { ok: false, error: "Enter your business name." };
+  const contactEmail = oneLine(input.contactEmail, 200).toLowerCase();
+  if (!EMAIL_LIKE.test(contactEmail)) return { ok: false, error: "Enter an email we can reach you at." };
+  const competitors = parseProspectList(listOf(input.competitors).join("\n"), INTAKE_LIMITS.competitors + 1)
+    .urls.filter((item) => item.host !== site.host)
+    .slice(0, INTAKE_LIMITS.competitors)
+    .map((item) => item.url);
+  const keywords = [
+    ...new Set(
+      listOf(input.keywords)
+        .map((item) => item.slice(0, 80))
+        .filter(Boolean)
+    )
+  ].slice(0, INTAKE_LIMITS.keywords);
+  return {
+    ok: true,
+    host: site.host,
+    answers: {
+      businessName,
+      site: site.url,
+      goals: String(input.goals ?? "")
+        .replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, " ")
+        .trim()
+        .slice(0, 1000),
+      competitors,
+      keywords,
+      location: oneLine(input.location, 160),
+      cms: oneLine(input.cms, 60),
+      contactName: oneLine(input.contactName, 120),
+      contactEmail
+    }
+  };
+}
+
+export function intakeAuditBody(answers = {}) {
+  const keywords = Array.isArray(answers.keywords) ? answers.keywords : [];
+  return {
+    url: answers.site,
+    competitorUrls: Array.isArray(answers.competitors) ? answers.competitors : [],
+    keywordRows: keywords.map((query) => ({ query })),
+    ...(answers.location
+      ? {
+          localSeo: {
+            businessName: answers.businessName || "",
+            address: answers.location,
+            localKeywords: keywords.join("\n")
+          }
+        }
+      : {})
+  };
+}
+
+export function intakeHtml({
+  branding = {},
+  origin = "",
+  action,
+  clientName = "",
+  values = {},
+  sent = false,
+  error = ""
+}) {
+  const brand = normalizeBrandingInput(branding);
+  const value = (name) => escapeHtml(Array.isArray(values[name]) ? values[name].join("\n") : values[name] || "");
+  const hintOf = (hint) => (hint ? ` <small>${escapeHtml(hint)}</small>` : "");
+  const field = (name, label, { type = "text", required = false, hint = "", autocomplete = "" } = {}) =>
+    `<label>${escapeHtml(label)}${hintOf(hint)}<input name="${name}" type="${type}" value="${value(name)}"${required ? " required" : ""}${autocomplete ? ` autocomplete="${autocomplete}"` : ""} /></label>`;
+  const area = (name, label, hint = "") =>
+    `<label>${escapeHtml(label)}${hintOf(hint)}<textarea name="${name}">${value(name)}</textarea></label>`;
+  return page({
+    title: `${brand.agencyName}: tell us about your business`,
+    branding: brand,
+    origin,
+    body: `
+    <section class="cover"><div><p class="eyebrow">Getting started</p><h1>Tell us about your business</h1><p class="client-line">${escapeHtml(brand.agencyName)} uses your answers to plan your first SEO audit${clientName ? ` for ${escapeHtml(clientName)}` : ""}.</p></div></section>
+    <section class="section">
+      ${
+        sent
+          ? `<p class="notice">Thanks. Your answers are with ${escapeHtml(brand.agencyName)}. They will be in touch.</p>`
+          : `<form class="intake-form" method="post" action="${escapeHtml(action)}">
+        ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
+        <div class="pair">${field("businessName", "Business name", { required: true, autocomplete: "organization" })}${field("site", "Website", { required: true, autocomplete: "url", hint: "example.com" })}</div>
+        ${area("goals", "What do you want from SEO?", "More calls, more sales, a new market")}
+        ${area("competitors", "Top competitors", "Up to 5 websites, one per line")}
+        ${area("keywords", "Searches you want to show up for", "Up to 20, one per line")}
+        <div class="pair">${field("location", "Where are your customers?", { hint: "City or region, if local" })}${field("cms", "Website platform", { hint: "WordPress, Shopify" })}</div>
+        <div class="pair">${field("contactName", "Your name", { autocomplete: "name" })}${field("contactEmail", "Your email", { type: "email", required: true, autocomplete: "email" })}</div>
+        <label class="trap" aria-hidden="true">Leave empty<input name="website2" tabindex="-1" autocomplete="off" /></label>
+        <p><button type="submit">Send answers</button></p>
+      </form>`
+      }
+    </section>
+    <footer>${escapeHtml(brand.footerText || brand.agencyName)}</footer>`
+  });
+}
+
+export function parseSender(value = "") {
+  const text = String(value || "").trim();
+  const match = text.match(/^(.*?)<([^<>\s]+@[^<>\s]+)>$/);
+  if (match) return { name: match[1].replace(/^\s*"|"\s*$/g, "").trim(), email: match[2].toLowerCase() };
+  return { name: "", email: EMAIL_LIKE.test(text) ? text.toLowerCase() : "" };
+}
+
+export function senderDomain(address = "") {
+  const text = String(address || "");
+  const at = text.lastIndexOf("@");
+  return at > 0 ? text.slice(at + 1).toLowerCase() : "";
+}
+
+export function allowedSenderDomains(value = "") {
+  return String(value || "")
+    .split(",")
+    .map((item) => item.trim().toLowerCase().replace(/^@+/, ""))
+    .filter((item) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(item));
+}
+
+export function cleanSenderName(value = "") {
+  return oneLine(String(value || "").replace(/[<>"\\]+/g, " "), 80);
+}
+
+export function validSenderEmail(value = "") {
+  return EMAIL_LIKE.test(String(value || ""));
+}
+
+export function senderAddressReady(settings = {}, allowed = []) {
+  const address = String(settings.senderAddress || "").toLowerCase();
+  return Boolean(EMAIL_LIKE.test(address) && settings.verifiedAt && allowed.includes(senderDomain(address)));
+}
+
+export function resolveSender({ fallback = "", settings = {}, agencyName = "", allowed = [] } = {}) {
+  const base = parseSender(fallback);
+  const name = cleanSenderName(settings.senderName || agencyName) || base.name;
+  const custom = senderAddressReady(settings, allowed);
+  const email = custom ? String(settings.senderAddress).toLowerCase() : base.email;
+  const replyTo = EMAIL_LIKE.test(String(settings.replyTo || "")) ? String(settings.replyTo).toLowerCase() : "";
+  return { from: name && email ? { name, email } : email, replyTo, custom, brandName: name };
 }

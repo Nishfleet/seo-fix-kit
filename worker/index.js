@@ -21,6 +21,7 @@ import * as proof from "./routes/proof.js";
 import * as wordpressSite from "./routes/wordpress-site.js";
 import * as auditWidget from "./routes/audit-widget.js";
 import * as agency from "./routes/agency.js";
+import * as onboarding from "./routes/agency-onboarding.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
@@ -805,6 +806,15 @@ app.post("/api/reports/:id/client-summary", badgeRoute(agency.runClientSummary))
 app.get("/p/:id", badgeRoute(agency.showProposal));
 app.all("/portal", badgeRoute(agency.clientPortal));
 app.all("/portal/*", badgeRoute(agency.clientPortal));
+app.put("/api/agency/clients/:host/access", badgeRoute(onboarding.setClientAccess));
+app.post("/api/agency/intake-links", badgeRoute(onboarding.createIntakeLink));
+app.delete("/api/agency/intake/:id", badgeRoute(onboarding.dismissIntake));
+app.get("/api/agency/sender", badgeRoute(onboarding.getSenderSettings));
+app.put("/api/agency/sender", badgeRoute(onboarding.saveSenderSettings));
+app.post("/api/agency/sender/verify", badgeRoute(onboarding.verifySender));
+app.get("/api/reports/:id/peer-benchmark", badgeRoute(onboarding.getPeerBenchmark));
+app.get("/intake/:id", badgeRoute(onboarding.intakePage));
+app.post("/intake/:id", badgeRoute(onboarding.intakePage));
 
 app.get("/fixture/rendered-page", (c) =>
   textResponse(renderedFixture(originOf(c)), "text/html; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
