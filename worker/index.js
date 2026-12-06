@@ -130,6 +130,7 @@ import * as gbpPosts from "./routes/gbp-posts.js";
 import * as gbpEdits from "./routes/gbp-edits.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as localReport from "./routes/local-report.js";
+import * as reviewRequests from "./routes/review-requests.js";
 import * as keywordTrends from "./routes/keyword-trends.js";
 import * as serpInsights from "./routes/serp-insights.js";
 import * as rankDepth from "./routes/rank-depth.js";
@@ -476,6 +477,8 @@ app.get("/api/outreach/mailbox", route(outreachMail.getMailbox));
 app.post("/api/outreach/mailbox/connect", route(outreachMail.startMailboxConnect));
 app.get("/api/outreach/mailbox/callback", route(outreachMail.finishMailboxConnect));
 app.delete("/api/outreach/mailbox", route(outreachMail.disconnectMailbox));
+app.put("/api/review-requests/sms", route(reviewRequests.saveSmsSender));
+app.delete("/api/review-requests/sms", route(reviewRequests.removeSmsSender));
 app.post("/api/outreach/templates", route(outreachMail.writeTemplate));
 app.delete("/api/outreach/templates/:id", route(outreachMail.removeTemplate));
 
@@ -545,6 +548,9 @@ app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
 app.post("/email/unsubscribe/:token", route(emailPreferences.confirmUnsubscribe));
 app.get("/email/client-unsubscribe/:token", route(emailPreferences.showClientUnsubscribe));
 app.post("/email/client-unsubscribe/:token", route(emailPreferences.confirmClientUnsubscribe));
+app.get("/email/review-unsubscribe/:token", route(emailPreferences.showReviewUnsubscribe));
+app.post("/email/review-unsubscribe/:token", route(emailPreferences.confirmReviewUnsubscribe));
+app.get("/rv/:token", route(reviewRequests.followReviewLink));
 app.get("/feedback/:token", route(feedback.showFeedback));
 app.post("/feedback/:token", route(feedback.saveFeedback));
 app.get("/cancel-feedback/:eventId", route(feedback.showCancelFeedback));
@@ -618,6 +624,8 @@ for (const path of [
   "/api/reports/:id/outreach",
   "/api/reports/:id/outreach/*",
   "/api/reports/:id/reviews",
+  "/api/reports/:id/review-requests",
+  "/api/reports/:id/review-requests/*",
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/review-watch",
   "/api/reports/:id/review-watch/*",
@@ -766,6 +774,9 @@ app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach)
 app.post("/api/reports/:id/outreach/send", route(outreachMail.sendReportOutreach));
 app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutreachMessages));
 app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
+app.get("/api/reports/:id/review-requests", route(reviewRequests.getReportReviewRequests));
+app.post("/api/reports/:id/review-requests", route(reviewRequests.sendReportReviewRequests));
+app.post("/api/reports/:id/review-requests/cancel", route(reviewRequests.cancelReportReviewRequests));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/review-watch", route(reviewReplies.getReportReviewWatch));
