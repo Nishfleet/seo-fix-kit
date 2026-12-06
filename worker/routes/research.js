@@ -238,7 +238,13 @@ async function apiReport(request, env, suffix) {
 export async function getResearchStatus(request, env) {
   const loaded = await ownedReport(request, env);
   if (loaded.response) return loaded.response;
-  return jsonNoStore({ ok: true, available: researchOn(env) });
+  const own = registrableDomain(loaded.report?.url || "");
+  return jsonNoStore({
+    ok: true,
+    available: researchOn(env),
+    country: marketFor(own, env.KEYWORD_VOLUME_COUNTRY),
+    limits: { gapCompetitors: GAP_MAX_COMPETITORS, metricsKeywords: METRICS_MAX_KEYWORDS }
+  });
 }
 
 export async function postKeywordResearch(request, env, options = {}) {
@@ -271,6 +277,17 @@ const apiRunner = (suffix, run) =>
     if (loaded.response) return loaded.response;
     return run(env, loaded.who, loaded.report, await request.json().catch(() => ({})), options);
   };
+
+const ownedRunner = (run) =>
+  async function (request, env, options = {}) {
+    const loaded = await ownedReport(request, env);
+    if (loaded.response) return loaded.response;
+    return run(env, loaded.who, loaded.report, await request.json().catch(() => ({})), options);
+  };
+
+export const postKeywordGap = ownedRunner(runGap);
+export const postKeywordMetrics = ownedRunner(runMetrics);
+export const postSerpResults = ownedRunner(runSerp);
 
 export const apiKeywordGap = apiRunner("/keyword-gap", runGap);
 export const apiFindCompetitors = apiRunner("/competitors", runCompetitors);
