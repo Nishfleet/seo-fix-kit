@@ -597,6 +597,76 @@ export const HELP_ARTICLES = [
     related: ["agency-white-label"]
   },
   {
+    slug: "client-reporting",
+    category: "agency",
+    title: "Run client reporting",
+    summary:
+      "Email each client a branded report after every check, with an AI summary you approve, and give them a portal.",
+    keywords: [
+      "client report",
+      "scheduled report",
+      "email report",
+      "client summary",
+      "approve",
+      "portal",
+      "client login",
+      "work log",
+      "agency"
+    ],
+    steps: [
+      "On **Sites**, turn on the site's scheduled check, then choose **Email each report to a client** and add up to 5 client addresses.",
+      "Pick a plain-language summary mode: none, **Draft it and hold the email for my approval**, or **Write it and send it**.",
+      "With approval on, we email you when a report is ready. Open it, edit the summary on the **Agency** panel and press **Approve and send**.",
+      "On the **Agency** page, give the client a portal login so they can sign in and see every report and proposal."
+    ],
+    body: [
+      "Each client email carries your branding, a link to the report on your report domain and the PDF. Replies come to you, and clients can unsubscribe themselves.",
+      {
+        list: [
+          "**Summary**: wins, problems and next steps in plain words, in the client's language. Edit any line, add a personal note, and pull in recent work from the work log.",
+          "**Approval**: the client email waits until you approve. If you don't within 3 days, we send it without the summary or skip it, whichever you chose. Held reports show under **Awaiting approval** on the Agency page.",
+          "**Send now**: email any report to the client from its summary card, up to 20 a day.",
+          "**Portal**: clients sign in with their email, see only their own reports and proposals, approve or reject fixes and comment on problems. You get an email and a `portal.comment` webhook.",
+          "**Work log**: every audit, applied fix, client link, proposal and note per client, for your monthly call."
+        ]
+      },
+      "Agents can do all of this through the API and MCP: `set_client_report`, `publish_client_summary`, `send_client_report`, `invite_portal_user` and `add_work_log`. Client reporting comes with Agency Workspace."
+    ],
+    related: ["agency-white-label", "report-domains", "win-clients"]
+  },
+  {
+    slug: "win-clients",
+    category: "agency",
+    title: "Win clients",
+    summary:
+      "Find local businesses, check their sites in bulk, send a priced proposal and onboard them with an intake form.",
+    keywords: [
+      "lead finder",
+      "prospects",
+      "proposal",
+      "pitch",
+      "new clients",
+      "intake",
+      "onboarding",
+      "agency",
+      "sales"
+    ],
+    steps: [
+      "On the **Agency** page, open **Prospects** and use **Find leads**: pick a type of business and a city.",
+      "Send the websites to **Check prospects**. Each gets a one-page check, and the list sorts the neediest first.",
+      "Open a prospect's report and use **Make a proposal**: pick the fixes, set a price and add your booking link.",
+      "When they say yes, send them the **New client intake** link from the Clients tab."
+    ],
+    body: [
+      "Leads come from OpenStreetMap, with website, phone, email and address where the business listed them. You get 25 new searches a day, and repeating a search within 7 days is free.",
+      "You can check 50 prospect sites a day. Download the list as CSV to load it into your CRM.",
+      "A proposal page shows the scope, the price, the score the site would reach after the work and your booking link, in your branding. You get an email and a `proposal.viewed` webhook the first time the client opens it. Withdraw a proposal any time from the Agency page.",
+      "The intake form asks for goals, competitors, keywords and location. The answers land on the Agency page, ready to start the first audit.",
+      "Agents can run the same flow with `find_leads`, `start_prospects`, `create_proposal` and `create_intake_link`. These tools come with Agency Workspace."
+    ],
+    related: ["client-reporting", "audit-widget", "agency-white-label"]
+  },
+  {
     slug: "teammates",
     category: "agency",
     title: "Invite teammates",
@@ -1092,7 +1162,7 @@ export const HELP_ARTICLES = [
     body: [
       "On **Billing**, **Download my data** gives one JSON file with every record stored under your email. API keys and secrets are left out.",
       "**Delete account** asks you to type your email to confirm. It takes effect at once and removes reports, sites, checks, alerts, API keys, team, widget and settings. Payment records are kept, with personal details removed.",
-      "Cancel an active plan first, and wait for any Fix Pack in progress or open refund to finish. The [privacy policy](/privacy) lists every processor."
+      "Deleting the account cancels any Pro or Agency plan at once, including a paused or on-hold one, so nothing renews. There is no refund for the rest of the period. Wait for any Fix Pack in progress or open refund to finish first. The [privacy policy](/privacy) lists every processor."
     ],
     related: ["billing"]
   },
@@ -1133,7 +1203,7 @@ export const HELP_ARTICLES = [
       "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
       { heading: "Events" },
       "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge` (sent when every page is crawled and the site summary is ready), and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
-      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star Google review), `link.lost` (a link you won was removed or made nofollow), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
+      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star review on Google, Facebook, Tripadvisor or Trustpilot, named in `source`), `link.lost` (a link you won, or a strong link a scheduled audit found, was removed or made nofollow; `source` is `profile` for the second), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
       { heading: "Verify the signature" },
       "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
       {

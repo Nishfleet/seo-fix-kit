@@ -102,6 +102,7 @@ const funnelKeyFromRequest = (request, body) =>
 const landingPathFromRequest = (body, fallback = "/") => cleanText(body?.landingPath || fallback, 500) || fallback;
 
 const ACCESS_LINK_TTL_SECONDS = 60 * 15;
+const LIVE_ACCESS_CODES = 5;
 const ACCESS_CODE_MAX_ATTEMPTS = 3;
 const ACCESS_CODE_PATTERN = /^\d{6}$/;
 
@@ -326,18 +327,23 @@ async function verifyAccessCode(request, env) {
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
 
   const now = new Date().toISOString();
-  const row = await env.WAITLIST_DB.prepare(
+  const { results: live = [] } = await env.WAITLIST_DB.prepare(
     `SELECT token_hash, owner_email, expires_at, code_hash, code_attempts FROM access_tokens
       WHERE owner_email = ? AND purpose = 'self_serve_access' AND used_at IS NULL AND expires_at > ?
         AND code_hash IS NOT NULL
-      ORDER BY created_at DESC LIMIT 1`
+      ORDER BY created_at DESC LIMIT ?`
   )
-    .bind(ownerEmail, now)
-    .first();
+    .bind(ownerEmail, now, LIVE_ACCESS_CODES)
+    .all();
   const expired = "This code expired or was already used. Send yourself a new one.";
-  if (!row?.token_hash) return jsonNoStore({ error: expired }, 401);
+  if (!live.length) return jsonNoStore({ error: expired }, 401);
 
-  if (!constantTimeEqual(await accessCodeHash(row.token_hash, code), row.code_hash)) {
+  let row = null;
+  for (const candidate of live) {
+    if (constantTimeEqual(await accessCodeHash(candidate.token_hash, code), candidate.code_hash)) row = candidate;
+  }
+  if (!row) {
+    row = live[0];
     const attempts = Number(row.code_attempts || 0) + 1;
     await env.WAITLIST_DB.prepare(
       `UPDATE access_tokens SET code_attempts = ?, used_at = CASE WHEN ? >= ? THEN ? ELSE used_at END
@@ -363,6 +369,12 @@ async function verifyAccessCode(request, env) {
     .bind(now, row.token_hash, now)
     .run();
   if (Number(update?.meta?.changes || 0) !== 1) return jsonNoStore({ error: expired }, 401);
+  await env.WAITLIST_DB.prepare(
+    `UPDATE access_tokens SET used_at = ? WHERE owner_email = ? AND purpose = 'self_serve_access' AND used_at IS NULL
+      AND code_hash IS NOT NULL`
+  )
+    .bind(now, ownerEmail)
+    .run();
   return signInWithToken(request, env, body, row);
 }
 

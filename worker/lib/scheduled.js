@@ -1,3 +1,4 @@
+import { releaseHeldClientReports } from "./client-send.js";
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
 import { resumeDuePauses } from "./retention.js";
@@ -42,6 +43,7 @@ import { retryDueWebhookDeliveries } from "./webhooks.js";
 import { reportFixesUnlocked } from "../routes/fix-kit.js";
 import { sweepStuckProspects } from "../routes/agency.js";
 import { publishDueGbpPosts } from "./gbp-posts.js";
+import { runReviewRequests } from "./review-request-send.js";
 
 const appOriginFor = (env) => String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
 
@@ -109,7 +111,12 @@ function scheduledLanes(env, extra = {}) {
       ["sendFeedbackAsks", (scheduledEnv) => sendFeedbackAsks(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })],
       ["sendDailyOpsDigest", sendDailyOpsDigest],
       ["runOutreachMail", (scheduledEnv) => runOutreachMail(scheduledEnv)],
-      ["publishDueGbpPosts", (scheduledEnv) => publishDueGbpPosts(scheduledEnv)]
+      ["publishDueGbpPosts", (scheduledEnv) => publishDueGbpPosts(scheduledEnv)],
+      ["runReviewRequests", (scheduledEnv) => runReviewRequests(scheduledEnv)],
+      [
+        "releaseHeldClientReports",
+        (scheduledEnv) => releaseHeldClientReports(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
+      ]
     ],
     data: [
       ["cleanupExpiredRows", cleanupExpiredRows],

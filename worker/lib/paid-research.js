@@ -23,6 +23,7 @@ import {
   parseAnchors,
   parseBacklinkHistory,
   parseBacklinkList,
+  parseBrokenBacklinks,
   parseDomainIntersection,
   parseReferringDomains,
   parseBacklinkSummary,
@@ -36,6 +37,7 @@ import {
   parseTopPages,
   rankedSize
 } from "../../shared/research-data.js";
+import { verifyBrokenTargets } from "./broken-backlinks.js";
 import { freshKeywordFacts, saveKeywordFacts, searchKeywordLibrary } from "./keyword-library.js";
 import { BudgetSpentError, dataForSeoOn, googleSerp, serpProvider } from "./rank-tracking.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
@@ -403,6 +405,18 @@ function linkTask(report, { target, rivals = [], own = "" }, now) {
       }
     };
   }
+  if (report === "broken")
+    return {
+      path: "/backlinks/backlinks/live",
+      task: {
+        ...base,
+        target,
+        mode: "one_per_domain",
+        backlinks_status_type: "live",
+        filters: [["is_broken", "=", true]],
+        order_by: ["domain_from_rank,desc"]
+      }
+    };
   if (report === "intersect")
     return {
       path: "/backlinks/domain_intersection/live",
@@ -430,6 +444,7 @@ function parseLinks(report, payload, rivals) {
   if (report === "referring_domains") return parseReferringDomains(payload);
   if (report === "anchors") return parseAnchors(payload);
   if (report === "intersect") return parseDomainIntersection(payload, rivals);
+  if (report === "broken") return parseBrokenBacklinks(payload);
   return parseBacklinkList(payload);
 }
 
@@ -437,7 +452,7 @@ export async function backlinkReport(
   env,
   who,
   { report, target = "", rivals = [], own = "" },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = vendorFetch, now = Date.now(), privateAddressResolver } = {}
 ) {
   return withAllowance(env, who, "dataforseo-backlinks", now, async (charge) => {
     const subject = report === "intersect" ? [...rivals].sort().join("+") + (own ? `-${own}` : "") : target;
@@ -446,7 +461,9 @@ export async function backlinkReport(
       const refund = charge(BACKLINK_LIST_COST_USD);
       const { path, task } = linkTask(report, { target, rivals, own }, now);
       const payload = await ask(env, path, task, fetcher).catch(refund);
-      return { rows: parseLinks(report, payload, rivals) };
+      const rows = parseLinks(report, payload, rivals);
+      if (report !== "broken") return { rows };
+      return { rows: await verifyBrokenTargets(rows, { fetcher, privateAddressResolver }) };
     });
     return {
       report,

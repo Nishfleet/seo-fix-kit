@@ -1,3 +1,5 @@
+import { EVENTS } from "./events.js";
+
 export const API = "https://seofixkit.com";
 export const PLATFORM_VERSION = "19.3.0";
 
@@ -16,6 +18,13 @@ const checkStatus = (response) => {
   }
   return response;
 };
+
+const AUDIT_SAMPLE_EVENTS = new Set([
+  "audit.completed",
+  "audit.failed",
+  "page.critical_change",
+  "repair_action.regressed"
+]);
 
 const reportLink = (reportId) => (reportId ? `${API}/beta/reports/${reportId}` : "");
 
@@ -96,7 +105,7 @@ function hookTrigger(key, noun, label, description, event) {
       },
       perform: (z, bundle) => [flattenEvent(bundle.cleanedRequest)],
       performList: async (z) => {
-        if (event === "traffic.dropped") return [];
+        if (!AUDIT_SAMPLE_EVENTS.has(event)) return [];
         const response = await z.request({ url: `${API}/v1/audits` });
         return (response.data.audits || [])
           .filter((audit) => (event === "audit.failed" ? audit.status === "failed" : audit.report_id))
@@ -180,37 +189,43 @@ const findAudit = {
   }
 };
 
-const triggers = [
+const TRIGGER_KEYS = {
+  "page.critical_change": "critical_change",
+  "repair_action.regressed": "fix_regressed"
+};
+
+const NOUNS = {
+  audit: "Audit",
+  page: "Critical Change",
+  lead: "Lead",
+  rank: "Ranking",
+  repair_action: "Fix",
+  traffic: "Traffic Drop",
+  site: "Site",
+  ai_visibility: "AI Visibility",
+  crawlers: "Crawler",
+  connection: "Connection",
+  review: "Review",
+  link: "Link",
+  large_crawl: "Large Crawl",
+  comment: "Comment",
+  content: "Content Grade",
+  client_report: "Client Report",
+  proposal: "Proposal",
+  portal: "Portal Comment"
+};
+
+const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+
+export const triggers = EVENTS.map(({ name, value, description }) =>
   hookTrigger(
-    "audit_completed",
-    "Audit",
-    "Audit Finished",
-    "Fires when an audit finishes, with the score and problem counts.",
-    "audit.completed"
-  ),
-  hookTrigger("audit_failed", "Audit", "Audit Failed", "Fires when an audit can't finish.", "audit.failed"),
-  hookTrigger(
-    "critical_change",
-    "Critical Change",
-    "Page Broke Since Last Audit",
-    "Fires when a page turns noindex, is blocked, starts erroring, redirects or loses its title.",
-    "page.critical_change"
-  ),
-  hookTrigger(
-    "traffic_dropped",
-    "Traffic Drop",
-    "Search Clicks Dropped",
-    "Fires when Google search clicks fall well below the usual level for those weekdays.",
-    "traffic.dropped"
-  ),
-  hookTrigger(
-    "fix_regressed",
-    "Fix",
-    "Fixed Problem Came Back",
-    "Fires when a rerun finds a problem you had fixed.",
-    "repair_action.regressed"
+    TRIGGER_KEYS[value] || value.replace(/\./g, "_"),
+    NOUNS[value.split(".")[0]] || "Event",
+    name,
+    `Triggers when ${lowerFirst(description)}`,
+    value
   )
-];
+);
 
 export default {
   version: "1.0.0",

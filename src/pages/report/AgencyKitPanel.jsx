@@ -45,6 +45,7 @@ function summaryDraft(data) {
 function SummaryCard({ reportId }) {
   const [language, setLanguage] = useState("en");
   const [draft, setDraft] = useState(/** @type {ReturnType<typeof summaryDraft> | null} */ (null));
+  const [confirming, setConfirming] = useState(false);
   const key = ["report", reportId, "client-summary", language];
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -64,12 +65,15 @@ function SummaryCard({ reportId }) {
     }
   });
   const save = useMutation({
-    mutationFn: (/** @type {{ published: boolean, edits?: ReturnType<typeof summaryDraft> | null }} */ input) =>
+    mutationFn: (
+      /** @type {{ published: boolean, send?: boolean, edits?: ReturnType<typeof summaryDraft> | null }} */ input
+    ) =>
       apiFetch(`/api/reports/${enc(reportId)}/client-summary`, {
         method: "PUT",
         body: {
           language,
           published: input.published,
+          send: Boolean(input.send),
           ...(input.edits
             ? {
                 headline: input.edits.headline,
@@ -87,17 +91,32 @@ function SummaryCard({ reportId }) {
       setDraft(null);
     }
   });
+  const sendNow = useMutation({
+    mutationFn: () =>
+      apiFetch(`/api/reports/${enc(reportId)}/send-to-clients`, {
+        method: "POST",
+        body: {},
+        fallbackError: "The report email didn’t send. Try again."
+      }),
+    onSuccess: () => {
+      setConfirming(false);
+      queryClient.invalidateQueries({ queryKey: key });
+    }
+  });
   const data = query.data;
   if (!data?.unlocked) return null;
   const summary = data.summary;
-  const busy = write.isPending || save.isPending;
+  const busy = write.isPending || save.isPending || sendNow.isPending;
+  const recipients = data.clientEmail?.recipients || [];
+  const held = Boolean(data.clientEmail?.held);
+  const sent = save.data?.sent || sendNow.data?.sent;
   const field = (name) => ({
     value: draft?.[name] ?? "",
     onChange: (event) => setDraft((current) => ({ ...current, [name]: event.target.value }))
   });
   const addWork = (text) =>
     setDraft((current) => ({ ...current, wins: [current.wins.trim(), text].filter(Boolean).join("\n") }));
-  const error = write.error || save.error;
+  const error = write.error || save.error || sendNow.error;
   return (
     <section className="app-card" aria-labelledby="client-summary-title" id="client-summary">
       <div className="app-card-head">
@@ -142,6 +161,18 @@ function SummaryCard({ reportId }) {
       </div>
       {!data.enabled && <StatusMessage tone="info">Summaries aren’t switched on yet.</StatusMessage>}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {held && !sent && (
+        <StatusMessage tone="info">
+          The report email to {recipients.join(", ")} is on hold until you approve this summary.
+        </StatusMessage>
+      )}
+      {sent && (
+        <StatusMessage tone={sent.count ? "success" : "error"}>
+          {sent.count
+            ? `Sent to ${sent.count} client ${sent.count === 1 ? "address" : "addresses"}${sent.summaryIncluded ? " with the summary" : ""}.`
+            : "The report email didn’t reach anyone. Check the client addresses."}
+        </StatusMessage>
+      )}
       {summary && !draft && (
         <>
           <div className="agency-summary">
@@ -167,13 +198,23 @@ function SummaryCard({ reportId }) {
             {data.note && <p className="agency-summary-note">{data.note}</p>}
           </div>
           <div className="agency-actions">
+            {held && (
+              <button
+                className="app-button"
+                disabled={busy}
+                onClick={() => save.mutate({ published: true, send: true })}
+                type="button"
+              >
+                {save.isPending ? "Sending…" : "Approve and send"}
+              </button>
+            )}
             <button
-              className="app-button"
+              className={held ? "app-button-secondary" : "app-button"}
               disabled={busy}
               onClick={() => save.mutate({ published: !data.published })}
               type="button"
             >
-              {save.isPending ? "Saving…" : data.published ? "Unpublish" : "Publish"}
+              {save.isPending && !held ? "Saving…" : data.published ? "Unpublish" : "Publish"}
             </button>
             <button
               className="app-button-secondary"
@@ -183,6 +224,26 @@ function SummaryCard({ reportId }) {
             >
               Edit
             </button>
+            {!held && recipients.length > 0 && !confirming && (
+              <button className="text-button" disabled={busy} onClick={() => setConfirming(true)} type="button">
+                Email it to the client
+              </button>
+            )}
+            {confirming && (
+              <span className="confirm-inline">
+                <button
+                  className="text-button accent-text"
+                  disabled={busy}
+                  onClick={() => sendNow.mutate()}
+                  type="button"
+                >
+                  {sendNow.isPending ? "Sending…" : `Send to ${recipients.join(", ")}`}
+                </button>
+                <button className="text-button" onClick={() => setConfirming(false)} type="button">
+                  Cancel
+                </button>
+              </span>
+            )}
           </div>
         </>
       )}
@@ -237,10 +298,10 @@ function SummaryCard({ reportId }) {
               <button
                 className="app-button-secondary"
                 disabled={busy}
-                onClick={() => save.mutate({ published: true, edits: draft })}
+                onClick={() => save.mutate({ published: true, send: held, edits: draft })}
                 type="button"
               >
-                Save and publish
+                {held ? "Save, approve and send" : "Save and publish"}
               </button>
             )}
             <button className="text-button" disabled={busy} onClick={() => setDraft(null)} type="button">

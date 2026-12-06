@@ -130,6 +130,8 @@ import * as gbpPosts from "./routes/gbp-posts.js";
 import * as gbpEdits from "./routes/gbp-edits.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as localReport from "./routes/local-report.js";
+import * as reviewRequests from "./routes/review-requests.js";
+import * as reviewSources from "./routes/review-sources.js";
 import * as keywordTrends from "./routes/keyword-trends.js";
 import * as serpInsights from "./routes/serp-insights.js";
 import * as rankDepth from "./routes/rank-depth.js";
@@ -476,6 +478,11 @@ app.get("/api/outreach/mailbox", route(outreachMail.getMailbox));
 app.post("/api/outreach/mailbox/connect", route(outreachMail.startMailboxConnect));
 app.get("/api/outreach/mailbox/callback", route(outreachMail.finishMailboxConnect));
 app.delete("/api/outreach/mailbox", route(outreachMail.disconnectMailbox));
+app.put("/api/review-requests/sms", route(reviewRequests.saveSmsSender));
+app.delete("/api/review-requests/sms", route(reviewRequests.removeSmsSender));
+app.post("/api/review-sources/facebook/connect", route(reviewSources.startFacebookConnect));
+app.get("/api/review-sources/facebook/callback", route(reviewSources.finishFacebookConnect));
+app.delete("/api/review-sources/facebook", route(reviewSources.removeFacebook));
 app.post("/api/outreach/templates", route(outreachMail.writeTemplate));
 app.delete("/api/outreach/templates/:id", route(outreachMail.removeTemplate));
 
@@ -545,6 +552,9 @@ app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
 app.post("/email/unsubscribe/:token", route(emailPreferences.confirmUnsubscribe));
 app.get("/email/client-unsubscribe/:token", route(emailPreferences.showClientUnsubscribe));
 app.post("/email/client-unsubscribe/:token", route(emailPreferences.confirmClientUnsubscribe));
+app.get("/email/review-unsubscribe/:token", route(emailPreferences.showReviewUnsubscribe));
+app.post("/email/review-unsubscribe/:token", route(emailPreferences.confirmReviewUnsubscribe));
+app.get("/rv/:token", route(reviewRequests.followReviewLink));
 app.get("/feedback/:token", route(feedback.showFeedback));
 app.post("/feedback/:token", route(feedback.saveFeedback));
 app.get("/cancel-feedback/:eventId", route(feedback.showCancelFeedback));
@@ -618,8 +628,12 @@ for (const path of [
   "/api/reports/:id/outreach",
   "/api/reports/:id/outreach/*",
   "/api/reports/:id/reviews",
+  "/api/reports/:id/review-requests",
+  "/api/reports/:id/review-requests/*",
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/review-watch",
+  "/api/reports/:id/review-sources",
+  "/api/reports/:id/review-sources/*",
   "/api/reports/:id/review-watch/*",
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/gbp-posts",
@@ -766,9 +780,15 @@ app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach)
 app.post("/api/reports/:id/outreach/send", route(outreachMail.sendReportOutreach));
 app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutreachMessages));
 app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
+app.get("/api/reports/:id/review-requests", route(reviewRequests.getReportReviewRequests));
+app.post("/api/reports/:id/review-requests", route(reviewRequests.sendReportReviewRequests));
+app.post("/api/reports/:id/review-requests/cancel", route(reviewRequests.cancelReportReviewRequests));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/review-watch", route(reviewReplies.getReportReviewWatch));
+app.get("/api/reports/:id/review-sources", route(reviewSources.getReportReviewSources));
+app.put("/api/reports/:id/review-sources", route(reviewSources.putReportReviewSource));
+app.delete("/api/reports/:id/review-sources/:source", route(reviewSources.deleteReportReviewSource));
 app.put("/api/reports/:id/review-watch", route(reviewReplies.putReportReviewWatch));
 app.delete("/api/reports/:id/review-watch/replies/:reviewId", route(reviewReplies.undoReportAutoReply));
 app.get("/api/reports/:id/gbp-posts", route(gbpPosts.getReportGbpPosts));
@@ -1135,6 +1155,12 @@ app.patch("/v1/agency/clients/:host", badgeRoute(agencyApi.apiUpdateClient));
 app.get("/v1/agency/clients/:host/log", badgeRoute(agencyApi.apiGetClientLog));
 app.post("/v1/agency/clients/:host/log", badgeRoute(agencyApi.apiAddClientLog));
 app.put("/v1/agency/clients/:host/report", badgeRoute(agencyApi.apiSetClientReport));
+app.get("/v1/agency/clients/:host/portal-users", badgeRoute(agencyApi.apiListPortalUsers));
+app.post("/v1/agency/clients/:host/portal-users", badgeRoute(agencyApi.apiAddPortalUser));
+app.delete("/v1/agency/clients/:host/portal-users", badgeRoute(agencyApi.apiRemovePortalUser));
+app.post("/v1/agency/intake-links", badgeRoute(agencyApi.apiCreateIntakeLink));
+app.delete("/v1/agency/proposals/:id", badgeRoute(agencyApi.apiRevokeProposal));
+app.delete("/v1/audits/:id/shares/:share_id", badgeRoute(agencyApi.apiRevokeShare));
 app.get("/v1/agency/prospects", badgeRoute(agencyApi.apiListProspects));
 app.post("/v1/agency/prospects", badgeRoute(agencyApi.apiStartProspects));
 app.post("/v1/agency/leads", badgeRoute(agencyApi.apiFindLeads));
@@ -1145,6 +1171,7 @@ app.post("/v1/audits/:id/share", badgeRoute(agencyApi.apiCreateShare));
 app.get("/v1/audits/:id/client-summary", badgeRoute(agencyApi.apiGetClientSummary));
 app.post("/v1/audits/:id/client-summary", badgeRoute(agencyApi.apiDraftClientSummary));
 app.put("/v1/audits/:id/client-summary", badgeRoute(agencyApi.apiEditClientSummary));
+app.post("/v1/audits/:id/send-to-clients", badgeRoute(agencyApi.apiSendToClients));
 app.get("/api/agency/clients", badgeRoute(agency.listAgencyClients));
 app.patch("/api/agency/clients/:host", badgeRoute(agency.updateAgencyClient));
 app.get("/api/agency/clients/:host/log", badgeRoute(agency.getAgencyWorkLog));
@@ -1162,6 +1189,7 @@ app.post("/api/reports/:id/proposals", badgeRoute(agency.createProposal));
 app.get("/api/reports/:id/client-summary", badgeRoute(agency.getClientSummary));
 app.post("/api/reports/:id/client-summary", badgeRoute(agency.runClientSummary));
 app.put("/api/reports/:id/client-summary", badgeRoute(agency.updateClientSummary));
+app.post("/api/reports/:id/send-to-clients", badgeRoute(agency.sendReportToClientsNow));
 app.get("/p/:id", badgeRoute(agency.showProposal));
 app.all("/portal", badgeRoute(agency.clientPortal));
 app.all("/portal/*", badgeRoute(agency.clientPortal));

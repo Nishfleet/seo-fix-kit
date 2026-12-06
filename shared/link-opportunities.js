@@ -93,10 +93,33 @@ function candidate(map, domain) {
       engines: new Set(),
       prompts: new Set(),
       keywords: new Map(),
-      lists: new Map()
+      lists: new Map(),
+      broken: null
     });
   }
   return map.get(domain);
+}
+
+const STOP_WORDS = new Set(["the", "and", "for", "you", "your", "how", "with", "www", "html", "php", "index"]);
+const titleWords = (value) =>
+  new Set(
+    String(value || "")
+      .toLowerCase()
+      .replace(/https?:\/\/[^/]+/, "")
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length > 2 && !STOP_WORDS.has(word))
+  );
+
+export function matchingOwnPage(dead, pages = []) {
+  const wanted = titleWords(`${dead?.deadTitle || ""} ${dead?.to || ""}`);
+  if (!wanted.size) return "";
+  let best = { url: "", score: 0 };
+  for (const page of pages) {
+    const words = titleWords(`${page?.title || ""} ${page?.url || ""}`);
+    const score = [...wanted].filter((word) => words.has(word)).length;
+    if (score > best.score) best = { url: String(page.url || ""), score };
+  }
+  return best.score >= 2 ? best.url : "";
 }
 
 export function buildLinkOpportunities(input) {
@@ -116,6 +139,14 @@ export function buildLinkOpportunities(input) {
     const entry = candidate(found, domain);
     if (Number.isFinite(row.authority)) entry.authority = row.authority;
     for (const rival of row.linksTo || []) entry.linksTo.add(rival);
+  }
+  for (const row of input.broken || []) {
+    const domain = registrableDomain(row.fromDomain || row.from);
+    if (excluded(domain)) continue;
+    const entry = candidate(found, domain);
+    if (Number.isFinite(row.rank) && entry.authority === null) entry.authority = row.rank;
+    if (!entry.broken)
+      entry.broken = { rival: row.rival, from: row.from, deadUrl: row.to, deadTitle: row.deadTitle || "" };
   }
   for (const snapshot of input.serp || []) {
     for (const result of snapshot.results || []) {
@@ -167,9 +198,15 @@ export function buildLinkOpportunities(input) {
       .sort((a, b) => a.position - b.position || a.keyword.localeCompare(b.keyword));
     const engines = [...entry.engines].sort();
     const linksTo = [...entry.linksTo].sort();
-    const signals = [linksTo.length > 0, engines.length > 0, keywords.length > 0].filter(Boolean).length;
+    const signals = [linksTo.length > 0 || Boolean(entry.broken), engines.length > 0, keywords.length > 0].filter(
+      Boolean
+    ).length;
     if (!signals) continue;
     const reasons = [];
+    if (entry.broken)
+      reasons.push(
+        `Links to a dead page on ${entry.broken.rival}${entry.broken.deadTitle ? ` (“${entry.broken.deadTitle}”)` : ""}, so your page can replace that link`
+      );
     if (linksTo.length) reasons.push(`Links to ${listText(linksTo)}, not to you`);
     if (engines.length) {
       const prompts = entry.prompts.size;
@@ -189,7 +226,7 @@ export function buildLinkOpportunities(input) {
     rows.push({
       domain: entry.domain,
       score: opportunityScore({
-        competitors: linksTo.length,
+        competitors: linksTo.length + (entry.broken ? 1 : 0),
         engines: engines.length,
         keywords: keywords.length,
         authority: known
@@ -201,7 +238,12 @@ export function buildLinkOpportunities(input) {
       prompts: [...entry.prompts].slice(0, 5),
       keywords: keywords.slice(0, 5),
       reasons,
-      pitchUrl: pitchKeyword ? pitchFor.get(pitchKeyword.keyword) : "",
+      pitchUrl: pitchKeyword
+        ? pitchFor.get(pitchKeyword.keyword)
+        : entry.broken
+          ? matchingOwnPage({ deadTitle: entry.broken.deadTitle, to: entry.broken.deadUrl }, input.ownPages)
+          : "",
+      ...(entry.broken ? { brokenLink: entry.broken } : {}),
       ...(listUrl ? { listUrl } : {}),
       outreach: record?.status || ""
     });

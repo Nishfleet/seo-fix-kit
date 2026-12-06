@@ -30,13 +30,17 @@ export function autoReplyBudget(watch, day) {
   return Math.max(0, AUTO_REPLY_DAILY_CAP - used);
 }
 
+export const reviewSourceName = (source) =>
+  ({ facebook: "Facebook", tripadvisor: "Tripadvisor", trustpilot: "Trustpilot" })[String(source || "")] || "Google";
+
 export function lowStarAlertText(site, reviews) {
+  const where = reviewSourceName(reviews[0]?.source);
   const lines = reviews.slice(0, 5).map((review) => {
     const words = String(review.comment || "No text, rating only.").replace(/\s+/g, " ");
     return `${starsOf(review)}★ ${review.reviewer || "A customer"}: ${words.length > 200 ? `${words.slice(0, 200)}…` : words}`;
   });
   return {
-    subject: `${reviews.length === 1 ? "A new" : reviews.length} ${reviews.length === 1 ? "low-star Google review" : "new low-star Google reviews"} for ${site}`,
+    subject: `${reviews.length === 1 ? "A new" : reviews.length} ${reviews.length === 1 ? `low-star ${where} review` : `new low-star ${where} reviews`} for ${site}`,
     lines
   };
 }

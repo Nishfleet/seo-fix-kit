@@ -4,6 +4,7 @@ import { CHECKOUT_URL_TTL_HOURS } from "../routes/billing.js";
 import { recordReportBlobDeletionFailure } from "./report-data.js";
 import { sendWorkerEmail, SUPPORT_EMAIL } from "./email.js";
 import { disconnectGoogle } from "./google.js";
+import { cancelDodoNow, dodoRetentionReady, fetchDodoSubscription } from "./retention.js";
 import { sha256Hex } from "./security.js";
 import { DELETED_ACCOUNT_PREFIX, cleanText, isoSecondsFromNow, normalizeEmail } from "./text.js";
 
@@ -74,7 +75,7 @@ const BLOCKER_MESSAGES = {
   open_fix_pack:
     "A Fix Pack on this account is paid, in progress, or has an open refund or dispute. Delete the account once it is delivered or refunded, or email support@seofixkit.com.",
   active_subscription:
-    "This account has a paid subscription. Cancel it under Billing, Manage billing, then delete the account.",
+    "We couldn't cancel this account's subscription with Dodo Payments, so nothing was deleted and you won't be charged twice. Try again in a few minutes, or email support@seofixkit.com.",
   open_checkout: `This account has a checkout that is still open. Finish the payment, or wait for the checkout to expire (${CHECKOUT_URL_TTL_HOURS} hours after it was opened), then delete the account.`
 };
 
@@ -129,6 +130,56 @@ async function accountDeletionBlockers(env, ownerEmail) {
   if (subscriptions.count) blockers.push("active_subscription");
   if (fixPackCheckouts.count || monitoringCheckouts.count || planCheckouts.count) blockers.push("open_checkout");
   return blockers;
+}
+
+const DODO_ENDED = new Set(["cancelled", "canceled", "expired"]);
+
+async function dodoSubscriptionEnded(env, subscriptionId) {
+  try {
+    await cancelDodoNow(env, subscriptionId, { comment: "Account deleted." });
+    return true;
+  } catch (error) {
+    const current = await fetchDodoSubscription(env, subscriptionId).catch(() => null);
+    if (current && DODO_ENDED.has(current.status)) return true;
+    console.error("Dodo cancel on account deletion failed", error?.message || "");
+    return false;
+  }
+}
+
+async function cancelSubscriptionsForDeletion(env, ownerEmail) {
+  if (!dodoRetentionReady(env)) return;
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, offer_key, status, subscription_id FROM offer_entitlements WHERE owner_email = ? AND
+      source = 'dodo_subscription' AND revoked_at IS NULL AND COALESCE(subscription_id, '') != ''`
+  )
+    .bind(ownerEmail)
+    .all();
+  const ended = new Map();
+  for (const row of results) {
+    if (!ended.has(row.subscription_id)) {
+      ended.set(row.subscription_id, await dodoSubscriptionEnded(env, row.subscription_id));
+    }
+    if (!ended.get(row.subscription_id)) continue;
+    const now = new Date().toISOString();
+    await env.WAITLIST_DB.batch([
+      env.WAITLIST_DB.prepare(
+        `UPDATE offer_entitlements SET status = 'cancelled', revoked_at = ?, updated_at = ? WHERE id = ? AND
+          revoked_at IS NULL`
+      ).bind(now, now, row.id),
+      env.WAITLIST_DB.prepare(
+        `INSERT INTO offer_entitlement_events (id, offer_key, owner_email, entitlement_id, event, from_status,
+          to_status, detail_json, created_at) VALUES (?, ?, ?, ?, 'account_deleted', ?, 'cancelled', ?, ?)`
+      ).bind(
+        crypto.randomUUID(),
+        row.offer_key,
+        ownerEmail,
+        row.id,
+        row.status,
+        JSON.stringify({ subscriptionId: row.subscription_id }),
+        now
+      )
+    ]);
+  }
 }
 
 function reportBlobKeys(reportRows, shareRows) {
@@ -291,8 +342,15 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM outreach_messages WHERE owner_email = ?`, e),
     run(`DELETE FROM outreach_send_claims WHERE owner_email = ?`, e),
     run(`DELETE FROM outreach_bounces WHERE owner_email = ?`, e),
+    run(`DELETE FROM lost_link_alerts WHERE owner_email = ?`, e),
     run(`DELETE FROM outreach_templates WHERE owner_email = ?`, e),
     run(`DELETE FROM mail_connections WHERE owner_email = ?`, e),
+    run(`DELETE FROM review_requests WHERE owner_email = ?`, e),
+    run(`DELETE FROM review_request_settings WHERE owner_email = ?`, e),
+    run(`DELETE FROM review_request_optouts WHERE owner_email = ?`, e),
+    run(`DELETE FROM sms_connections WHERE owner_email = ?`, e),
+    run(`DELETE FROM review_sources WHERE owner_email = ?`, e),
+    run(`DELETE FROM meta_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM post_stack_posts WHERE stack_id IN (SELECT id FROM post_stacks WHERE owner_email = ?)`, e),
     run(`DELETE FROM post_stacks WHERE owner_email = ?`, e),
     run(`DELETE FROM log_signals WHERE owner_email = ?`, e),
@@ -502,7 +560,11 @@ async function sendDeletionConfirmation(env, ownerEmail, details) {
 async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
   const ownerEmail = normalizeEmail(rawEmail);
   if (!ownerEmail) return { ok: false, blockers: ["invalid_email"] };
-  const blockers = await accountDeletionBlockers(env, ownerEmail);
+  let blockers = await accountDeletionBlockers(env, ownerEmail);
+  if (blockers.length === 1 && blockers[0] === "active_subscription") {
+    await cancelSubscriptionsForDeletion(env, ownerEmail);
+    blockers = await accountDeletionBlockers(env, ownerEmail);
+  }
   if (blockers.length) return { ok: false, blockers };
 
   const known = await env.WAITLIST_DB.prepare(

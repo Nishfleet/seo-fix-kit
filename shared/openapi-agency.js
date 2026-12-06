@@ -110,17 +110,113 @@ export const AGENCY_PATHS = {
     put: {
       operationId: "setClientReport",
       summary: "Set who gets a client's scheduled report",
-      description: `Sets the client emails (up to 5) that get a branded email after each scheduled check, the client name, and the summary mode: off, review (we draft a summary and email you to publish it) or publish (we write it and send it). Leave a field out to keep it. The site needs a scheduled check. ${AGENCY}`,
+      description: `Sets the client emails (up to 5) that get a branded email after each scheduled check, the client name, and the summary mode: off, review (we draft a summary and hold the client email until you approve and send it) or publish (we write it and send it). Leave a field out to keep it. The site needs a scheduled check. ${AGENCY}`,
       tags: ["Agency"],
       requestBody: jsonBody(
         {
           emails: { type: "array", maxItems: 5, items: { type: "string", format: "email" } },
           client_name: { type: "string", maxLength: 120 },
-          summary_mode: { type: "string", enum: ["off", "review", "publish"] }
+          summary_mode: { type: "string", enum: ["off", "review", "publish"] },
+          summary_fallback: {
+            type: "string",
+            enum: ["send", "skip"],
+            description:
+              "In review mode, what happens if nobody approves within 3 days: send without the summary, or skip."
+          }
         },
         { example: { emails: ["owner@client.example"], summary_mode: "review" } }
       ),
       responses: { 200: anyObject("The saved recipients and mode."), ...errors(400, 401, 402, 404) }
+    }
+  },
+  "/v1/agency/clients/{host}/portal-users": {
+    parameters: host,
+    get: {
+      operationId: "listPortalUsers",
+      summary: "List a client's portal logins",
+      description: `The client's people who can sign in to your client portal, with when they last signed in. ${AGENCY}`,
+      tags: ["Agency"],
+      responses: { 200: anyObject("The portal logins."), ...errors(400, 401, 402) }
+    },
+    post: {
+      operationId: "addPortalUser",
+      summary: "Give a client a portal login",
+      description: `Adds a portal login for the client and emails them a branded invite with the portal link. Up to 500 logins. ${AGENCY}`,
+      tags: ["Agency"],
+      requestBody: jsonBody(
+        { email: { type: "string", format: "email" } },
+        { required: ["email"], example: { email: "owner@client.example" } }
+      ),
+      responses: {
+        200: anyObject("The portal URL and whether the invite went out."),
+        ...errors(400, 401, 402, 404, 429)
+      }
+    },
+    delete: {
+      operationId: "removePortalUser",
+      summary: "Remove a client's portal login",
+      description: `Ends a portal login straight away. ${AGENCY}`,
+      tags: ["Agency"],
+      parameters: [
+        {
+          name: "email",
+          in: "query",
+          required: true,
+          description: "The login's email address.",
+          schema: { type: "string", format: "email" }
+        }
+      ],
+      responses: { 200: anyObject("The removed login."), ...errors(400, 401, 402, 404) }
+    }
+  },
+  "/v1/agency/intake-links": {
+    post: {
+      operationId: "createIntakeLink",
+      summary: "Get a client intake link",
+      description: `Returns the intake form link for a client (or a general one without host). New clients fill in goals, competitors, keywords and location, and the answers land on the Agency page. Calling again returns the same link. ${AGENCY}`,
+      tags: ["Agency"],
+      requestBody: jsonBody(
+        { host: { type: "string", description: "An existing client's domain; leave out for a new-client link." } },
+        { example: { host: "client.example" } }
+      ),
+      responses: { 200: anyObject("The intake link."), ...errors(400, 401, 402, 404) }
+    }
+  },
+  "/v1/agency/proposals/{proposal_id}": {
+    parameters: [
+      {
+        name: "proposal_id",
+        in: "path",
+        required: true,
+        description: "The proposal id from listProposals or createProposal.",
+        schema: { type: "string" }
+      }
+    ],
+    delete: {
+      operationId: "revokeProposal",
+      summary: "Withdraw a proposal",
+      description: `Takes a proposal page down so its link stops working. ${AGENCY}`,
+      tags: ["Agency"],
+      responses: { 200: anyObject("The revoked proposal."), ...errors(401, 402, 404) }
+    }
+  },
+  "/v1/audits/{audit_id}/shares/{share_id}": {
+    parameters: [
+      ...audit,
+      {
+        name: "share_id",
+        in: "path",
+        required: true,
+        description: "The client link id from listClientLinks or createClientLink.",
+        schema: { type: "string" }
+      }
+    ],
+    delete: {
+      operationId: "revokeClientLink",
+      summary: "Revoke a client link",
+      description: "Stops a white-label client link and its PDF from working.",
+      tags: ["Agency"],
+      responses: { 200: anyObject("The revoked link."), ...errors(401, 402, 404, 409) }
     }
   },
   "/v1/agency/prospects": {
@@ -263,11 +359,22 @@ export const AGENCY_PATHS = {
           language: { type: "string", maxLength: 4 },
           ...summaryLists,
           note: { type: "string", maxLength: 2000 },
-          published: { type: "boolean" }
+          published: { type: "boolean" },
+          send: { type: "boolean", description: "With published true, email the report to the client now." }
         },
         { example: { language: "en", note: "Call me on Monday.", published: true } }
       ),
       responses: { 200: anyObject("The saved summary."), ...errors(400, 401, 402, 404, 409) }
+    }
+  },
+  "/v1/audits/{audit_id}/send-to-clients": {
+    parameters: audit,
+    post: {
+      operationId: "sendReportToClients",
+      summary: "Email an audit's report to the client now",
+      description: `Sends the branded report email to the client addresses on the site's scheduled check, with the published summary when there is one. Releases a report held for approval. 20 sends a day. ${AGENCY}`,
+      tags: ["Agency"],
+      responses: { 200: anyObject("How many emails were sent."), ...errors(401, 402, 404, 409, 429) }
     }
   }
 };

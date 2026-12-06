@@ -830,6 +830,33 @@ test("won links are re-checked weekly and a removed one alerts once", async () =
   );
   assert.deepEqual(await watchWonLinks(env, { now: now + 8 * DAY, ...options }), { sites: 1, lost: 0 }, "alerts once");
 
+  const busy = createTestD1();
+  subscribe(busy, OWNER);
+  for (let index = 0; index < 31; index += 1) {
+    busy.insert("outreach_prospects", {
+      ...row(`blog${index}.net`, "won", "live", ""),
+      link_url: `https://blog${index}.net/post`,
+      link_checked_at: null
+    });
+  }
+  const fetched = [];
+  const counting = async (url) => {
+    const text = String(url);
+    if (!text.endsWith("/robots.txt")) fetched.push(text);
+    return text.endsWith("/robots.txt")
+      ? new Response("", { status: 404 })
+      : new Response('<a href="https://site.com/">Site</a>', { status: 200, headers: { "content-type": "text/html" } });
+  };
+  const busyEnv = { WAITLIST_DB: busy };
+  const busyOptions = { fetcher: counting, privateAddressResolver: async () => false };
+  await watchWonLinks(busyEnv, { now, ...busyOptions });
+  assert.equal(fetched.length, 30, "30 links a run");
+  await watchWonLinks(busyEnv, { now: now + 15 * 60_000, ...busyOptions });
+  assert.equal(fetched.length, 31, "the next run checks only the link left over");
+  assert.equal(new Set(fetched).size, 31);
+  await watchWonLinks(busyEnv, { now: now + 30 * 60_000, ...busyOptions });
+  assert.equal(fetched.length, 31, "then the site waits a week");
+
   const lost = lostWonLinks(
     [{ prospect_domain: "a.net", link_status: "live", contact_email: "ed@a.net" }],
     [{ domain: "a.net", linkUrl: "https://a.net/p", status: "nofollow" }]
@@ -845,4 +872,57 @@ test("won links are re-checked weekly and a removed one alerts once", async () =
     links: [{ domain: "a.net", page: "https://a.net/p", reason: "nofollow" }]
   });
   assert.match(chat.body, /a\.net: now nofollow/);
+});
+
+test("profile lost links alert strong new losses once, capped weekly, email behind its switch", async () => {
+  const { alertProfileLostLinks } = await import("../worker/lib/profile-lost-links.js");
+  const { profileLostLinks } = await import("../shared/profile-lost-links.js");
+  const db = createTestD1();
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <hello@seofixkit.com>",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const profile = (lost) => ({
+    status: "ready",
+    backlinks: {
+      links: [10, 20, 30, 40, 50].map((authority) => ({ source: `https://keep${authority}.net/p`, authority })),
+      lostLinks: lost.map(([source, authority]) => ({ source, authority, reason: "link-removed" })),
+      nofollowedLinks: []
+    }
+  });
+  const weak = profileLostLinks(profile([["https://weak.net/a", 5]]));
+  assert.equal(weak.floor, 30);
+  assert.equal(weak.links.length, 0, "below the median is not alerted");
+
+  const now = Date.parse("2026-12-01T00:00:00.000Z");
+  assert.deepEqual(
+    await alertProfileLostLinks(env, OWNER, "www.site.com", profile([["https://old.net/a", 60]]), { now }),
+    [],
+    "the first audit only records what's already lost"
+  );
+  assert.equal(sent.length, 0);
+
+  const many = [["https://old.net/a", 60]];
+  for (let index = 0; index < 12; index += 1) many.push([`https://new${index}.net/a`, 70 + index]);
+  const first = await alertProfileLostLinks(env, OWNER, "site.com", profile(many), { now: now + DAY });
+  assert.equal(first.length, 10, "capped at 10 a week");
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject ?? JSON.stringify(sent[0]), /site\.com lost 10 strong links/);
+  assert.deepEqual(
+    await alertProfileLostLinks(env, OWNER, "site.com", profile(many), { now: now + 2 * DAY }),
+    [],
+    "already-seen links never alert again"
+  );
+
+  await db.prepare(`UPDATE email_preferences SET lost_link_emails = 'off' WHERE owner_email = ?`).bind(OWNER).run();
+  const later = await alertProfileLostLinks(env, OWNER, "site.com", profile([...many, ["https://fresh.net/a", 90]]), {
+    now: now + 9 * DAY
+  });
+  assert.deepEqual(
+    later.map((link) => link.domain),
+    ["fresh.net"]
+  );
+  assert.equal(sent.length, 1, "email follows the Lost links switch");
 });

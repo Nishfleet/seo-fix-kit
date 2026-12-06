@@ -4,6 +4,7 @@ import { agencyWorkspaceLockedResponse, hasAgencyWorkspace } from "../lib/paid-f
 import { scheduleClientResponse } from "../lib/client-reports.js";
 import * as agency from "./agency.js";
 import { findLeads } from "./agency-leads.js";
+import { createIntakeLink } from "./agency-onboarding.js";
 import { updateScheduleClients } from "./audits.js";
 import { resolveApiAuditReport, teaserLock } from "./developer-api.js";
 import { createReportShare, listReportShares } from "./shares.js";
@@ -144,7 +145,8 @@ export async function apiSetClientReport(request, env, params) {
   const forwarded = {
     clientEmails: body.emails ?? body.clientEmails ?? current.clientEmails,
     clientName: body.clientName ?? current.clientName,
-    clientSummaryMode: body.summaryMode ?? body.clientSummaryMode ?? current.clientSummaryMode
+    clientSummaryMode: body.summaryMode ?? body.clientSummaryMode ?? current.clientSummaryMode,
+    clientSummaryFallback: body.summaryFallback ?? body.clientSummaryFallback ?? current.clientSummaryFallback
   };
   const response = await updateScheduleClients(
     inner(request, allowed.access, `/api/audit/schedules/${enc(schedule.id)}/clients`, "PUT", forwarded),
@@ -161,6 +163,8 @@ export async function apiSetClientReport(request, env, params) {
     unsubscribedEmails: saved.unsubscribedEmails || [],
     clientName: saved.clientName || "",
     summaryMode: saved.clientSummaryMode || "off",
+    summaryFallback: saved.clientSummaryFallback || "send",
+    awaitingApprovalAuditId: saved.awaitingApprovalReportId || "",
     cadenceLabel: saved.cadenceLabel || "",
     nextRunAt: saved.nextRunAt || ""
   });
@@ -201,3 +205,79 @@ export const apiCreateShare = auditRoute(createReportShare, "share");
 export const apiGetClientSummary = auditRoute(agency.getClientSummary, "client-summary");
 export const apiDraftClientSummary = auditRoute(agency.runClientSummary, "client-summary");
 export const apiEditClientSummary = auditRoute(agency.updateClientSummary, "client-summary");
+export const apiSendToClients = auditRoute(agency.sendReportToClientsNow, "send-to-clients");
+
+const notFound = (error) => jsonNoStore({ error }, 404);
+
+export const apiAddPortalUser = hostRoute(
+  agency.addPortalUser,
+  (host) => `/api/agency/clients/${enc(host)}/portal-users`
+);
+
+export async function apiListPortalUsers(request, env, params) {
+  const allowed = await gate(request, env);
+  if (allowed.response) return allowed.response;
+  const host = agency.hostParam(params.host);
+  if (!host) return jsonNoStore({ error: "Use a client domain, like example.com." }, 400);
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT email, created_at, last_login_at FROM client_portal_users WHERE owner_email = ? AND host = ?
+      AND revoked_at IS NULL ORDER BY created_at`
+  )
+    .bind(allowed.access.ownerEmail, host)
+    .all();
+  return jsonNoStore({
+    ok: true,
+    host,
+    users: results.map((row) => ({ email: row.email, addedAt: row.created_at, lastLoginAt: row.last_login_at || "" }))
+  });
+}
+
+export async function apiRemovePortalUser(request, env, params) {
+  const allowed = await gate(request, env);
+  if (allowed.response) return allowed.response;
+  const host = agency.hostParam(params.host);
+  const email = String(new URL(request.url).searchParams.get("email") || "")
+    .trim()
+    .toLowerCase();
+  if (!host || !email) return jsonNoStore({ error: "Send the client domain and the login's email." }, 400);
+  const now = new Date().toISOString();
+  const updated = await env.WAITLIST_DB.prepare(
+    `UPDATE client_portal_users SET revoked_at = ? WHERE owner_email = ? AND host = ? AND email = ? AND revoked_at IS NULL`
+  )
+    .bind(now, allowed.access.ownerEmail, host, email)
+    .run();
+  if (!Number(updated?.meta?.changes || 0)) return notFound("That portal login was not found.");
+  await agency.logWork(env, allowed.access.ownerEmail, host, "portal", `Removed ${email}'s portal login`);
+  return jsonNoStore({ ok: true, host, email, removed: true });
+}
+
+export const apiCreateIntakeLink = plainRoute(createIntakeLink, "/api/agency/intake-links");
+
+export async function apiRevokeShare(request, env, params) {
+  const allowed = await gate(request, env);
+  if (allowed.response) return allowed.response;
+  const report = await auditReport(request, env, allowed.access, params.id);
+  if (report.response) return report.response;
+  const now = new Date().toISOString();
+  const updated = await env.WAITLIST_DB.prepare(
+    `UPDATE report_share_links SET status = 'revoked', updated_at = ? WHERE id = ? AND report_id = ? AND owner_email = ?
+      AND status = 'active'`
+  )
+    .bind(now, String(params.share_id || ""), report.reportId, allowed.access.ownerEmail)
+    .run();
+  if (!Number(updated?.meta?.changes || 0)) return notFound("That client link was not found.");
+  return jsonNoStore({ ok: true, id: params.share_id, status: "revoked" });
+}
+
+export async function apiRevokeProposal(request, env, params) {
+  const allowed = await gate(request, env);
+  if (allowed.response) return allowed.response;
+  const now = new Date().toISOString();
+  const updated = await env.WAITLIST_DB.prepare(
+    `UPDATE agency_proposals SET revoked_at = ?, updated_at = ? WHERE id = ? AND owner_email = ? AND revoked_at IS NULL`
+  )
+    .bind(now, now, String(params.id || ""), allowed.access.ownerEmail)
+    .run();
+  if (!Number(updated?.meta?.changes || 0)) return notFound("That proposal was not found.");
+  return jsonNoStore({ ok: true, id: params.id, status: "revoked" });
+}

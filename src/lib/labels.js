@@ -75,7 +75,10 @@ const PLAN_RETURNS = {
   "agency_workspace-return": "agency"
 };
 
-export function checkoutReturnNotice(param, { monitoringActive = false, agencyActive = false } = {}) {
+export function checkoutReturnNotice(
+  param,
+  { monitoringActive = false, agencyActive = false, upgradeFailed = false } = {}
+) {
   if (param === "cancelled")
     return { tone: "info", text: "Checkout was cancelled. You haven’t been charged.", waiting: false };
   if (param === "expired")
@@ -85,6 +88,12 @@ export function checkoutReturnNotice(param, { monitoringActive = false, agencyAc
   const name = plan === "agency" ? "Agency Workspace" : "Pro";
   const active = plan === "agency" ? agencyActive : monitoringActive || agencyActive;
   if (active) return { tone: "success", text: `Thanks. ${name} is on.`, waiting: false };
+  if (plan === "agency" && upgradeFailed)
+    return {
+      tone: "error",
+      text: "The upgrade payment didn’t go through, so you’re still on Pro and nothing changed. Update your card under Manage billing, then try again.",
+      waiting: false
+    };
   return {
     tone: "info",
     text: `Thanks. ${name} turns on here as soon as the payment is confirmed, usually within a minute.`,

@@ -1,0 +1,139 @@
+const EVENTS = [
+  {
+    name: "Audit Finished",
+    value: "audit.completed",
+    description: "An audit finished, with the score and problem counts."
+  },
+  {
+    name: "Audit Failed",
+    value: "audit.failed",
+    description: "An audit couldn't finish."
+  },
+  {
+    name: "Page Broke Since Last Audit",
+    value: "page.critical_change",
+    description: "A page turned noindex, got blocked, started erroring, redirects or lost its title."
+  },
+  {
+    name: "New Lead",
+    value: "lead.created",
+    description: "Someone used your audit form."
+  },
+  {
+    name: "Ranking Dropped",
+    value: "rank.dropped",
+    description: "A tracked keyword fell more than its allowed positions."
+  },
+  {
+    name: "Fix Drafted",
+    value: "repair_action.drafted",
+    description: "A fix was drafted."
+  },
+  {
+    name: "Fix Approved",
+    value: "repair_action.approved",
+    description: "A fix was approved."
+  },
+  {
+    name: "Fix Applied",
+    value: "repair_action.applied",
+    description: "A fix was applied to the site."
+  },
+  {
+    name: "Fix Confirmed",
+    value: "repair_action.fixed",
+    description: "A rerun confirmed a fix."
+  },
+  {
+    name: "Fixed Problem Came Back",
+    value: "repair_action.regressed",
+    description: "A rerun found a problem you had fixed."
+  },
+  {
+    name: "Client Approved a Fix",
+    value: "repair_action.client_approved",
+    description: "A client approved a fix in the portal."
+  },
+  {
+    name: "Client Rejected a Fix",
+    value: "repair_action.client_rejected",
+    description: "A client rejected a fix in the portal."
+  },
+  {
+    name: "Search Clicks Dropped",
+    value: "traffic.dropped",
+    description: "Google search clicks fell well below the usual level for those weekdays."
+  },
+  {
+    name: "Domain or Certificate Expiring",
+    value: "site.expiring",
+    description: "A domain or TLS certificate expires soon."
+  },
+  {
+    name: "AI Citation Lost",
+    value: "ai_visibility.citation_lost",
+    description: "An AI assistant stopped citing your site for a prompt."
+  },
+  {
+    name: "AI Visibility Dropped",
+    value: "ai_visibility.area_dropped",
+    description: "AI answers name your site less often in a topic area than last week."
+  },
+  {
+    name: "Crawlers Went Silent",
+    value: "crawlers.silent",
+    description: "Search or AI crawlers stopped visiting."
+  },
+  {
+    name: "Connection Broke",
+    value: "connection.broken",
+    description: "A connected account stopped working."
+  },
+  {
+    name: "Low-Star Review",
+    value: "review.low_star",
+    description: "A new 1 or 2 star Google review arrived."
+  },
+  {
+    name: "Link Lost",
+    value: "link.lost",
+    description: "A link you won was removed or made nofollow."
+  },
+  {
+    name: "Large Crawl Created",
+    value: "large_crawl.created",
+    description: "A large crawl started."
+  },
+  {
+    name: "Large Crawl Ready",
+    value: "large_crawl.ready_to_merge",
+    description: "A large crawl is ready to merge."
+  },
+  {
+    name: "Mentioned in a Comment",
+    value: "comment.mentioned",
+    description: "A teammate mentioned you in a comment."
+  },
+  {
+    name: "Content Grade Dropped",
+    value: "content.grade_dropped",
+    description: "A page's monthly content grade fell 10 or more points."
+  },
+  {
+    name: "Client Report Sent",
+    value: "client_report.sent",
+    description: "A scheduled report reached a client."
+  },
+  {
+    name: "Proposal Viewed",
+    value: "proposal.viewed",
+    description: "A client opened a proposal for the first time."
+  },
+  {
+    name: "Portal Comment",
+    value: "portal.comment",
+    description: "A client commented in the portal."
+  }
+];
+
+module.exports = { EVENTS };

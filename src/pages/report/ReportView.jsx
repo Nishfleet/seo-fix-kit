@@ -355,7 +355,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     reviewRequest?.link && (
       <Suspense key="review-request" fallback={null}>
-        <ReviewRequestPanel kit={reviewRequest} />
+        <ReviewRequestPanel kit={reviewRequest} reportId={report.teaser ? "" : report.id} />
       </Suspense>
     ),
     localSeoPack?.status === "ready" && (

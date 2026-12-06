@@ -69,6 +69,8 @@ Settings live in D1 table `review_watch` (migration 0206), which also keeps the 
 
 On paid plans, the Local depth panel edits the connected listing directly through the Business Information API (`locations.patch` with an `updateMask`): the description, the website, the opening hours, holiday hours (`specialHours`, merged by date so dates you leave out keep their hours), yes-or-no attributes (`locations.updateAttributes` with an `attributeMask`, offered from `attributes.list` for the location's category), the primary category, the free-form services, and new photos (v4 `media`, from an https address). The current primary category moves to the additional categories. Structured services stay as they are.
 
+Public holidays come from `shared/public-holidays.js`: a bundled table for 15 countries (US, CA, GB, IE, AU, NZ, IN, DE, FR, ES, IT, NL, BR, MX and ZA) built from fixed dates, Easter offsets and nth-weekday rules, with Diwali dated to 2028. The listing's `storefrontAddress.regionCode` picks the country; any other country gets Christmas and New Year's Day. The audit flags each holiday in the next 21 days that has no special hours, and the holiday hours editor offers the next 60 days' holidays as one-tap dates.
+
 Each change shows a before and after preview first. One change can go to every location on the account whose website is this site, up to 50 at a time. Every change is logged in D1 table `gbp_edits` (migration 0208) with the previous value, and Undo sends that value back (for a photo, it deletes the photo).
 
 The log shows each edit's state: sent, under Google's review (the field is in `getGoogleUpdated`'s `pendingMask`), live (the listing now shows the new value), or changed on Google (Google shows something else, which usually means it rejected or overrode the edit). When Google has changed a field itself (`metadata.hasGoogleUpdated`), the panel shows both versions with "Keep mine", which sends your value again, and "Take Google's", which saves Google's value as yours. Both are logged and can be undone.
@@ -80,3 +82,20 @@ A listing with regular hours but no special hours within 21 days of Christmas Da
 Every local action is also on `/v1` with an API key, under `/v1/audits/{audit_id}/`: `local-grid`, `gbp-performance`, `reviews`, `review-drafts`, `reviews/{review_id}/reply`, `review-watch`, `gbp-posts`, `gbp-edits` (with `preview`, `apply` and `{edit_id}/undo`). They share the `/api/reports/:id/...` handlers through `worker/routes/local-report.js`, which accepts either a session or an API key and resolves an audit id to its report.
 
 The MCP tools are `get_local_grid`, `get_reviews`, `draft_review_replies`, `post_review_reply`, `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit` and `undo_gbp_edit`. Posting, publishing and applying need `confirm: true`. `apply_gbp_edit` takes `expected_before` (location name to the preview's before text); a location that changed since comes back with status `changed` and nothing is sent. The `seofixkit-local-seo` skill tells agents the workflow.
+
+## Sending review requests
+
+Pro and Agency Workspace owners can send the review request for them from the report's review panel. Paste a customer list (name plus email or mobile, or a CSV export) and pick email or text message. Emails go from the owner's connected Gmail or Outlook (the same mailbox as link outreach); texts go through the owner's own Twilio account (Account SID, Auth Token and a sending number, checked against Twilio and stored sealed), so Twilio bills them per message and we pay nothing.
+
+The messaging cron lane (`runReviewRequests`) sends up to 100 emails and 200 texts per owner a day, and one optional reminder 3, 5, 7 or 10 days later if the link wasn't opened. Every message carries a tracked link (`/rv/{token}`, which logs the click and redirects only to the Google review form) and, for email, an opt-out page (`/email/review-unsubscribe/{token}`). Texts end with "Reply STOP to opt out", which Twilio enforces. Anyone who opted out is skipped, and nobody is asked again for the same site within 90 days. Templates go through the same review policy check as the copy-paste templates (no gating, rewards or 5-star asks). Tables: `review_requests`, `review_request_settings`, `review_request_optouts`, `sms_connections`.
+
+## Reviews on other sites
+
+Pro and Agency Workspace owners can add their Facebook Page, Tripadvisor listing and Trustpilot page under "Reply to reviews". Each is read once a day by the review watch cron (`checkOtherSources` in `worker/lib/review-watch.js`, reading through `worker/lib/review-sources.js`): rating, review count (kept as history for a reviews-a-month pace) and the latest reviews. A new 1 or 2 star review sends the same `review.low_star` alert as Google, with `source` set to `facebook`, `tripadvisor` or `trustpilot`. The first read of a source never alerts.
+
+- **Facebook:** the owner signs in with Facebook (`pages_show_list`, `pages_read_engagement`, `pages_read_user_content`) and picks a Page they manage. Page tokens are sealed. Negative recommendations count as 1 star, positive as 5. Needs `META_APP_ID` and `META_APP_SECRET`, and Meta app review for `pages_read_user_content` (an owner step).
+- **Tripadvisor:** the owner pastes the listing address; we read the location id from `-d12345-`. Uses the Content API with `TRIPADVISOR_API_KEY` (5,000 free calls a month), two calls per site a day, capped by `TRIPADVISOR_DAILY_CALLS` (default 150).
+- **Trustpilot:** found from the site's domain with the public Business Units API and `TRUSTPILOT_API_KEY`, capped by `TRUSTPILOT_DAILY_CALLS` (default 500).
+- **Yelp** is not built: its API is a paid plan, which is the owner's call.
+
+Each source stays hidden until its keys are set. Tables: `review_sources`, `review_source_calls`, `meta_connections`.

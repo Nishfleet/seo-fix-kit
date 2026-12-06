@@ -23,6 +23,7 @@
  *   critical?: Array<{ title?: string, before?: string, after?: string, url?: string }>,
  *   critical_count?: number,
  *   reviews?: Array<{ stars?: number, reviewer?: string, comment?: string }>,
+ *   source?: string,
  *   links?: Array<{ domain?: string, page?: string, reason?: string, contact?: string }>,
  *   deploy?: SlackDeploy,
  *   client_name?: string,
@@ -562,10 +563,16 @@ function pageCriticalChange(data, origin) {
 function reviewLowStar(data, origin) {
   const reviews = data.reviews || [];
   const site = data.site?.host || "your site";
+  const where =
+    new Map([
+      ["facebook", "Facebook"],
+      ["tripadvisor", "Tripadvisor"],
+      ["trustpilot", "Trustpilot"]
+    ]).get(String(data.source || "")) || "Google";
   const header =
     reviews.length === 1
-      ? `A new low-star Google review for ${site}`
-      : `${reviews.length} new low-star Google reviews for ${site}`;
+      ? `A new low-star ${where} review for ${site}`
+      : `${reviews.length} new low-star ${where} reviews for ${site}`;
   const body = reviews
     .slice(0, 5)
     .map((review) => {

@@ -7,17 +7,16 @@ import {
   clientTokenStatements,
   mergeRecipients,
   parseClientEmails,
-  sendClientReports,
   scheduleClientResponse,
   SUMMARY_MODES,
   summaryReviewMessage,
   suppressedClientEmails
 } from "../lib/client-reports.js";
 import { publishedClientSummary } from "../lib/client-summary.js";
+import { deliverClientReport, holdClientReport, SUMMARY_FALLBACKS } from "../lib/client-send.js";
 import { siteProfileFor } from "./site-profile.js";
 import { hasAgencyExtras, hasAgencyWorkspace } from "../lib/paid-features.js";
 import { sendWorkerEmail } from "../lib/email.js";
-import { primaryVerifiedReportDomain, reportBrandingForOwner } from "./shares.js";
 import { friendlyCheckError } from "./public-check.js";
 import puppeteer from "@cloudflare/puppeteer";
 import {
@@ -82,6 +81,7 @@ import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-vol
 import { poolSearchTerms } from "../lib/keyword-library.js";
 import { marketFor } from "../../shared/keyword-volume.js";
 import { linkProfile } from "../lib/link-graph.js";
+import { alertProfileLostLinks } from "../lib/profile-lost-links.js";
 import { addPaidBacklinks } from "../lib/backlinks.js";
 import { webRiskForAudit } from "../lib/web-risk.js";
 import { competitorCitationsForAudit, localCitationsForAudit } from "../lib/local-citations.js";
@@ -508,7 +508,8 @@ async function deleteAuditSchedule(request, env) {
 const ScheduleClientsBody = body({
   clientEmails: z.unknown(),
   clientName: text(120),
-  clientSummaryMode: z.enum(SUMMARY_MODES).nullish()
+  clientSummaryMode: z.enum(SUMMARY_MODES).nullish(),
+  clientSummaryFallback: z.enum(SUMMARY_FALLBACKS).nullish()
 });
 
 async function updateScheduleClients(request, env) {
@@ -535,6 +536,7 @@ async function updateScheduleClients(request, env) {
     );
   }
   const summaryMode = parsed.data.clientSummaryMode ?? scheduleClientResponse(schedule).clientSummaryMode;
+  const summaryFallback = parsed.data.clientSummaryFallback ?? scheduleClientResponse(schedule).clientSummaryFallback;
   if (summaryMode !== "off" && !(await hasAgencyWorkspace(env, access.ownerEmail, access))) {
     return jsonNoStore({ error: "Client summaries come with Agency Workspace.", code: "AGENCY_REQUIRED" }, 402);
   }
@@ -548,9 +550,9 @@ async function updateScheduleClients(request, env) {
   const now = new Date().toISOString();
   await env.WAITLIST_DB.batch([
     env.WAITLIST_DB.prepare(
-      `UPDATE audit_schedules SET client_emails_json = ?, client_name = ?, client_summary_mode = ?, updated_at = ?
-        WHERE id = ?`
-    ).bind(JSON.stringify(recipients), parsed.data.clientName || "", summaryMode, now, id),
+      `UPDATE audit_schedules SET client_emails_json = ?, client_name = ?, client_summary_mode = ?,
+        client_summary_fallback = ?, updated_at = ? WHERE id = ?`
+    ).bind(JSON.stringify(recipients), parsed.data.clientName || "", summaryMode, summaryFallback, now, id),
     ...clientTokenStatements(env, schedule, recipients, now)
   ]);
   return jsonNoStore({
@@ -559,7 +561,8 @@ async function updateScheduleClients(request, env) {
       ...schedule,
       client_emails_json: JSON.stringify(recipients),
       client_name: parsed.data.clientName || "",
-      client_summary_mode: summaryMode
+      client_summary_mode: summaryMode,
+      client_summary_fallback: summaryFallback
     })
   });
 }
@@ -1460,7 +1463,7 @@ async function processAuditJob(env, jobId, context = {}) {
   }
 }
 
-async function draftClientSummaryStep(env, { schedule, report, appOrigin }) {
+async function draftClientSummaryStep(env, { schedule, report, appOrigin, hold = false }) {
   if (!["review", "publish"].includes(schedule.client_summary_mode)) return null;
   const { draftScheduledSummary } = await import("./agency.js");
   const drafted = await draftScheduledSummary(env, { schedule, report }).catch(async (error) => {
@@ -1472,7 +1475,9 @@ async function draftClientSummaryStep(env, { schedule, report, appOrigin }) {
       clientName: schedule.client_name || "",
       host: schedule.target_host || safeHostname(report.url || ""),
       headline: drafted.summary.headline,
-      reviewUrl: `${appOrigin}/beta/reports/${encodeURIComponent(report.id)}#client-summary`
+      reviewUrl: `${appOrigin}/beta/reports/${encodeURIComponent(report.id)}#client-summary`,
+      held: hold,
+      fallback: schedule.client_summary_fallback === "skip" ? "skip" : "send"
     });
     await sendWorkerEmail(env, { to: schedule.owner_email, ...message }).catch((error) =>
       logServerError(env, "post-audit:clientSummaryEmail", error)
@@ -1509,15 +1514,18 @@ async function runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTrac
         "clientReports",
         async () => {
           if (!schedule) return;
-          const drafted = await draftClientSummaryStep(env, { schedule, report: saved, appOrigin });
-          if (!activeRecipients(schedule).length) return;
-          const domain = await primaryVerifiedReportDomain(env, row.owner_email);
-          await sendClientReports(env, {
+          const recipients = activeRecipients(schedule).length;
+          const hold = schedule.client_summary_mode === "review" && recipients > 0;
+          const drafted = await draftClientSummaryStep(env, { schedule, report: saved, appOrigin, hold });
+          if (!recipients) return;
+          if (hold && drafted && !drafted.published) {
+            await holdClientReport(env, schedule, saved.id, completedAt);
+            return;
+          }
+          await deliverClientReport(env, {
             schedule,
             report: saved,
             appOrigin,
-            branding: await reportBrandingForOwner(env, row.owner_email),
-            shareOrigin: domain?.domain ? `https://${domain.domain}` : "",
             summary: drafted?.published ? await publishedClientSummary(env, saved.id, drafted.language) : null
           });
         }
@@ -1622,6 +1630,13 @@ async function runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTrac
           drops: rankDrops.slice(0, 50),
           google_update: await rankDropUpdate(env)
         });
+      }
+    ],
+    [
+      "lostLinkAlert",
+      async () => {
+        if (!fullAccess || !row.schedule_id || saved.linkProfile?.status !== "ready") return;
+        await alertProfileLostLinks(env, row.owner_email, row.target_host || saved.url, saved.linkProfile);
       }
     ],
     [
