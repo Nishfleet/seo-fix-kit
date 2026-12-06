@@ -8,6 +8,9 @@ import {
   dodoMonitoringCheckoutConfigStatus,
   dodoRepairSprintCheckoutConfigStatus
 } from "../../shared/dodo.js";
+import { agencyAddonLimits } from "./addons.js";
+import { OFFER_KEYS } from "../../shared/offers.js";
+import { proSeats } from "../../shared/pricing-flags.js";
 
 /** @typedef {import("../../shared/offers.js").OfferEntitlementRow} OfferEntitlementRow */
 
@@ -51,8 +54,12 @@ async function offerCatalogForOwner(env, ownerEmail, options = {}) {
  * @returns {Promise<ReturnType<typeof monitoringAccessFromEntitlements>>}
  */
 async function monitoringAccessForOwner(env, ownerEmail, activeCount = 0) {
-  const entitlements = await offerEntitlementsForOwner(env, ownerEmail);
+  const [entitlements, addonLimits] = await Promise.all([
+    offerEntitlementsForOwner(env, ownerEmail),
+    agencyAddonLimits(env, ownerEmail)
+  ]);
   return monitoringAccessFromEntitlements(entitlements, activeCount, {
+    agencyExtraSites: addonLimits.clientSites || 0,
     checkoutLive: await monitoringCheckoutReady(env),
     paidOnly: String(env?.SEOFIXKIT_TEASER_REPORTS || "").toLowerCase() === "true"
   });
@@ -64,8 +71,30 @@ async function monitoringAccessForOwner(env, ownerEmail, activeCount = 0) {
  * @returns {Promise<ReturnType<typeof agencyWorkspaceAccessFromEntitlements>>}
  */
 async function agencyWorkspaceAccessForOwner(env, ownerEmail, usage = {}) {
+  const [entitlements, addonLimits] = await Promise.all([
+    offerEntitlementsForOwner(env, ownerEmail),
+    agencyAddonLimits(env, ownerEmail)
+  ]);
+  return agencyWorkspaceAccessFromEntitlements(entitlements, usage, {
+    checkoutLive: await agencyCheckoutReady(env),
+    addonLimits
+  });
+}
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {{ status: string, limits: Record<string, number> }} agency
+ * @returns {Promise<number>}
+ */
+async function teamSeatLimitForOwner(env, ownerEmail, agency) {
+  const base = Number(agency.limits.teamSeats || 0);
+  const seats = proSeats(env);
+  if (agency.status === "active" || !seats) return base;
   const entitlements = await offerEntitlementsForOwner(env, ownerEmail);
-  return agencyWorkspaceAccessFromEntitlements(entitlements, usage, { checkoutLive: await agencyCheckoutReady(env) });
+  const pro = entitlements.some(
+    (row) => (row.offer_key || row.offerKey) === OFFER_KEYS.MONITORING && row.status === "active"
+  );
+  return pro ? Math.max(base, seats) : base;
 }
 
 /** @param {Env} env
@@ -105,5 +134,6 @@ export {
   offerCatalogForOwner,
   offerEntitlementsForOwner,
   monitoringAccessForOwner,
-  monitoringCheckoutReady
+  monitoringCheckoutReady,
+  teamSeatLimitForOwner
 };

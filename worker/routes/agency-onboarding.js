@@ -1,0 +1,325 @@
+import {
+  ACCESS_ITEMS,
+  ACCESS_STATUSES,
+  allowedSenderDomains,
+  cleanIntakeAnswers,
+  cleanSenderName,
+  intakeHtml,
+  portalMessageHtml,
+  resolveSender,
+  senderAddressReady,
+  senderDomain,
+  validSenderEmail
+} from "../../shared/agency-kit.js";
+import { escapeHtml } from "../../shared/html.js";
+import { hostImplementation, reportPeerBenchmark } from "../lib/agency-insights.js";
+import { senderSettingsFromRow, senderSettingsRow } from "../lib/agency-sender.js";
+import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { sendWorkerEmail } from "../lib/email.js";
+import { json, jsonNoStore } from "../lib/http.js";
+import { hasAgencyWorkspace } from "../lib/paid-features.js";
+import { ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
+import { checkQuotaSet, requestIpHash, sha256Hex } from "../lib/security.js";
+import { cleanText, dayWindow, hourWindow, normalizeDnsTxt, parseJson, randomHex } from "../lib/text.js";
+import { body, parseJsonBody, text } from "../lib/validation.js";
+import { dnsRecordCheck } from "./access.js";
+import { agencyAccess, hostParam, htmlResponse, knownClientHost, logWork, proposalOrigin } from "./agency.js";
+import { clientReportHostAccess, reportBrandingForOwner } from "./shares.js";
+
+const INTAKE_ID = /^[a-f0-9]{24}$/;
+const INTAKE_PER_IP_HOUR = 5;
+const INTAKE_PER_LINK_DAY = 30;
+const AccessBody = body({ item: text(40), status: text(20) });
+const IntakeLinkBody = body({ host: text(253) });
+const SenderBody = body({ senderName: text(80), replyTo: text(200), senderAddress: text(200) });
+
+const nowIso = () => new Date().toISOString();
+
+export async function setClientAccess(request, env, params) {
+  const gate = await agencyAccess(request, env);
+  if (gate.response) return gate.response;
+  const host = hostParam(params.host);
+  if (!host || !(await knownClientHost(env, gate.owner, host))) return json({ error: "Client not found." }, 404);
+  const parsed = await parseJsonBody(request, AccessBody);
+  if (parsed.error) return json(parsed.error, 400);
+  const { item, status } = parsed.data;
+  if (!Object.hasOwn(ACCESS_ITEMS, item)) return json({ error: "Pick an access item." }, 400);
+  if (status && !Object.hasOwn(ACCESS_STATUSES, status)) return json({ error: "Pick a status." }, 400);
+  if (!status) {
+    await env.WAITLIST_DB.prepare(`DELETE FROM agency_client_access WHERE owner_email = ? AND host = ? AND item = ?`)
+      .bind(gate.owner, host, item)
+      .run();
+  } else {
+    await env.WAITLIST_DB.prepare(
+      `INSERT INTO agency_client_access (owner_email, host, item, status, updated_at) VALUES (?, ?, ?, ?, ?) ON
+        CONFLICT(owner_email, host, item) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at`
+    )
+      .bind(gate.owner, host, item, status, nowIso())
+      .run();
+    if (status === "granted") await logWork(env, gate.owner, host, "access", `${ACCESS_ITEMS[item]} access granted`);
+  }
+  return jsonNoStore({ ok: true, item, status: status || "" });
+}
+
+export async function createIntakeLink(request, env) {
+  const gate = await agencyAccess(request, env);
+  if (gate.response) return gate.response;
+  const parsed = await parseJsonBody(request, IntakeLinkBody);
+  if (parsed.error) return json(parsed.error, 400);
+  const host = parsed.data.host ? hostParam(parsed.data.host) : "";
+  if (parsed.data.host && (!host || !(await knownClientHost(env, gate.owner, host)))) {
+    return json({ error: "Client not found." }, 404);
+  }
+  await env.WAITLIST_DB.prepare(
+    `INSERT OR IGNORE INTO agency_intake_links (id, owner_email, host, created_at) VALUES (?, ?, ?, ?)`
+  )
+    .bind(randomHex(12), gate.owner, host, nowIso())
+    .run();
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id FROM agency_intake_links WHERE owner_email = ? AND host = ? AND revoked_at IS NULL`
+  )
+    .bind(gate.owner, host)
+    .first();
+  const origin = await proposalOrigin(env, gate.owner, new URL(request.url).origin);
+  return jsonNoStore({ ok: true, host, url: `${origin}/intake/${row.id}` });
+}
+
+export async function dismissIntake(request, env, params) {
+  const gate = await agencyAccess(request, env);
+  if (gate.response) return gate.response;
+  await env.WAITLIST_DB.prepare(
+    `UPDATE agency_intake_submissions SET dismissed_at = ? WHERE id = ? AND owner_email = ? AND dismissed_at IS NULL`
+  )
+    .bind(nowIso(), String(params.id || ""), gate.owner)
+    .run();
+  return jsonNoStore({ ok: true });
+}
+
+async function intakeQuota(request, env, linkId) {
+  const hour = hourWindow(new Date());
+  const day = dayWindow(new Date());
+  return checkQuotaSet(env, [
+    {
+      bucket: `intake:ip:${hour.key}:${await requestIpHash(request)}`,
+      limit: INTAKE_PER_IP_HOUR,
+      windowStart: hour.key,
+      resetAt: hour.resetAt,
+      error: "Too many answers sent from here. Try again in an hour."
+    },
+    {
+      bucket: `intake:link:${day.key}:${await sha256Hex(linkId)}`,
+      limit: INTAKE_PER_LINK_DAY,
+      windowStart: day.key,
+      resetAt: day.resetAt,
+      error: "This form has had a lot of answers today. Try again tomorrow."
+    }
+  ]);
+}
+
+const FORM_FIELDS = [
+  "businessName",
+  "site",
+  "goals",
+  "competitors",
+  "keywords",
+  "location",
+  "cms",
+  "contactName",
+  "contactEmail"
+];
+
+export async function intakePage(request, env, params, origin, ctx) {
+  const id = String(params.id || "");
+  const gone = (branding = {}) =>
+    htmlResponse(
+      portalMessageHtml({
+        branding,
+        origin,
+        title: "Form not found",
+        message: "This form link was not found or was turned off. Ask the sender for a new link."
+      }),
+      404
+    );
+  if (!INTAKE_ID.test(id)) return gone();
+  const link = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_intake_links WHERE id = ? AND revoked_at IS NULL`)
+    .bind(id)
+    .first();
+  const hostCheck = await clientReportHostAccess(env, request, link ? { owner_email: link.owner_email } : null);
+  if (!link || !hostCheck.ok || !(await hasAgencyWorkspace(env, link.owner_email))) return gone();
+  const branding = await reportBrandingForOwner(env, link.owner_email);
+  const client = link.host
+    ? await env.WAITLIST_DB.prepare(`SELECT name FROM agency_clients WHERE owner_email = ? AND host = ?`)
+        .bind(link.owner_email, link.host)
+        .first()
+    : null;
+  const clientName = client?.name || link.host || "";
+  const action = `/intake/${id}`;
+  if (request.method !== "POST") {
+    return htmlResponse(
+      intakeHtml({ branding, origin, action, clientName, values: link.host ? { site: link.host } : {} })
+    );
+  }
+  const form = await request.formData().catch(() => null);
+  const values = Object.fromEntries(FORM_FIELDS.map((name) => [name, String(form?.get(name) || "").slice(0, 4000)]));
+  if (String(form?.get("website2") || "")) return htmlResponse(intakeHtml({ branding, origin, action, sent: true }));
+  const cleaned = cleanIntakeAnswers(values);
+  if (!cleaned.ok) {
+    return htmlResponse(intakeHtml({ branding, origin, action, clientName, values, error: cleaned.error }), 400);
+  }
+  const quota = await intakeQuota(request, env, id);
+  if (!quota.ok) {
+    return htmlResponse(intakeHtml({ branding, origin, action, clientName, values, error: quota.error }), 429);
+  }
+  const host = link.host || cleaned.host;
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO agency_intake_submissions (id, owner_email, link_id, host, answers_json, created_at) VALUES (?, ?, ?, ?,
+      ?, ?)`
+  )
+    .bind(crypto.randomUUID(), link.owner_email, id, host, JSON.stringify(cleaned.answers), nowIso())
+    .run();
+  if (await knownClientHost(env, link.owner_email, host)) {
+    await logWork(env, link.owner_email, host, "intake", `${cleaned.answers.businessName} sent the intake form`);
+  }
+  if (env.EMAIL) {
+    const sending = sendWorkerEmail(env, {
+      to: link.owner_email,
+      subject: `${cleaned.answers.businessName} filled in your intake form`,
+      preheader: `Answers for ${cleaned.answers.site} are ready.`,
+      tag: "intake-received",
+      text: `${cleaned.answers.businessName} (${cleaned.answers.site}) sent their answers. Open Clients in SEO Fix Kit to start the first audit with them.`,
+      html: `<p><strong>${escapeHtml(cleaned.answers.businessName)}</strong> (${escapeHtml(cleaned.answers.site)}) sent their answers.</p><p>Open Clients in SEO Fix Kit to start the first audit with them.</p>`
+    }).catch(() => {});
+    if (ctx?.waitUntil) ctx.waitUntil(sending);
+  }
+  return htmlResponse(intakeHtml({ branding, origin, action, sent: true }));
+}
+
+export async function getPeerBenchmark(request, env, params) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const row = await ownerReportRow(env, String(params.id || ""), access);
+  if (!row) return json({ error: "Report not found." }, 404);
+  if (!(await hasAgencyWorkspace(env, access.ownerEmail, access))) return jsonNoStore({ ok: true, unlocked: false });
+  const report = parseJson(await reportJsonForRow(env, row), null);
+  if (!report) return json({ error: "Report not found." }, 404);
+  const host = String(row.target_host || "");
+  const [benchmark, implementation] = await Promise.all([
+    reportPeerBenchmark(env, report),
+    host ? hostImplementation(env, access.ownerEmail, host).catch(() => null) : null
+  ]);
+  return jsonNoStore({ ok: true, unlocked: true, score: Number(report.score) || 0, benchmark, implementation });
+}
+
+const senderDnsName = (address) => {
+  const domain = senderDomain(address);
+  return domain ? `_seofixkit-sender.${domain}` : "";
+};
+
+async function senderView(env, owner) {
+  const settings = senderSettingsFromRow(await senderSettingsRow(env, owner));
+  const branding = await reportBrandingForOwner(env, owner);
+  const allowed = allowedSenderDomains(env.SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS);
+  const resolved = resolveSender({
+    fallback: String(env.SEOFIXKIT_EMAIL_FROM || ""),
+    settings,
+    agencyName: branding.agencyName,
+    allowed
+  });
+  const from = typeof resolved.from === "string" ? resolved.from : `${resolved.from.name} <${resolved.from.email}>`;
+  return {
+    senderName: settings.senderName,
+    agencyName: branding.agencyName,
+    replyTo: settings.replyTo,
+    senderAddress: settings.senderAddress,
+    dnsName: senderDnsName(settings.senderAddress),
+    dnsValue: settings.verificationToken,
+    verified: Boolean(settings.verifiedAt),
+    verifiedAt: settings.verifiedAt,
+    onboarded: Boolean(settings.senderAddress) && allowed.includes(senderDomain(settings.senderAddress)),
+    active: senderAddressReady(settings, allowed),
+    lastError: settings.lastError,
+    from,
+    replyToShown: resolved.replyTo || cleanText(env.SEOFIXKIT_REPLY_TO || "", 200)
+  };
+}
+
+export async function getSenderSettings(request, env) {
+  const gate = await agencyAccess(request, env);
+  if (gate.response) return gate.response;
+  return jsonNoStore({ ok: true, sender: await senderView(env, gate.owner) });
+}
+
+export async function saveSenderSettings(request, env) {
+  const gate = await agencyAccess(request, env);
+  if (gate.response) return gate.response;
+  const parsed = await parseJsonBody(request, SenderBody);
+  if (parsed.error) return json(parsed.error, 400);
+  const senderName = cleanSenderName(parsed.data.senderName);
+  const replyTo = String(parsed.data.replyTo || "").toLowerCase();
+  const senderAddress = String(parsed.data.senderAddress || "").toLowerCase();
+  if (replyTo && !validSenderEmail(replyTo)) return json({ error: "Enter a valid reply address." }, 400);
+  if (senderAddress && !validSenderEmail(senderAddress)) return json({ error: "Enter a valid sender address." }, 400);
+  const current = senderSettingsFromRow(await senderSettingsRow(env, gate.owner));
+  const sameDomain = senderAddress && senderDomain(senderAddress) === senderDomain(current.senderAddress);
+  const token =
+    sameDomain && current.verificationToken
+      ? current.verificationToken
+      : senderAddress
+        ? `sfk-sender=${randomHex(16)}`
+        : "";
+  const verifiedAt = sameDomain ? current.verifiedAt : "";
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO agency_sender_settings (owner_email, sender_name, reply_to, sender_address, verification_token,
+      verified_at, last_checked_at, last_error, updated_at) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?) ON
+      CONFLICT(owner_email) DO UPDATE SET sender_name = excluded.sender_name, reply_to = excluded.reply_to,
+      sender_address = excluded.sender_address, verification_token = excluded.verification_token, verified_at =
+      excluded.verified_at, last_error = CASE WHEN excluded.verified_at IS NULL THEN NULL ELSE
+      agency_sender_settings.last_error END, updated_at = excluded.updated_at`
+  )
+    .bind(
+      gate.owner,
+      senderName || null,
+      replyTo || null,
+      senderAddress || null,
+      token || null,
+      verifiedAt || null,
+      nowIso()
+    )
+    .run();
+  return jsonNoStore({ ok: true, sender: await senderView(env, gate.owner) });
+}
+
+export function verifySenderHandler({ check = dnsRecordCheck } = {}) {
+  return async (request, env) => {
+    const gate = await agencyAccess(request, env);
+    if (gate.response) return gate.response;
+    const settings = senderSettingsFromRow(await senderSettingsRow(env, gate.owner));
+    if (!settings.senderAddress || !settings.verificationToken) {
+      return json({ error: "Save a sender address on your domain first." }, 400);
+    }
+    const result = await check(senderDnsName(settings.senderAddress), "TXT", (data) =>
+      normalizeDnsTxt(data).includes(settings.verificationToken)
+    );
+    const now = nowIso();
+    await env.WAITLIST_DB.prepare(
+      `UPDATE agency_sender_settings SET verified_at = ?, last_checked_at = ?, last_error = ?, updated_at = ? WHERE
+        owner_email = ?`
+    )
+      .bind(
+        result.ok ? settings.verifiedAt || now : null,
+        now,
+        result.ok ? null : cleanText(result.error, 200),
+        now,
+        gate.owner
+      )
+      .run();
+    return jsonNoStore({
+      ok: true,
+      verified: result.ok,
+      error: result.ok ? "" : result.error,
+      sender: await senderView(env, gate.owner)
+    });
+  };
+}
+
+export const verifySender = verifySenderHandler();

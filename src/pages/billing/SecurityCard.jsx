@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
@@ -7,6 +7,8 @@ import { formatDate } from "../../lib/format.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAccountSecurity, removePasskey, revokeAllSessions, revokeSession } from "../../lib/requests.js";
+
+const IpAllowlistPanel = lazy(() => import("./IpAllowlistPanel.jsx"));
 
 const METHODS = {
   passkey: "Passkey",
@@ -24,6 +26,7 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
   const queryClient = useQueryClient();
   const security = useQuery({ queryKey: queryKeys.accountSecurity, queryFn: fetchAccountSecurity });
   const [notice, setNotice] = useState({ tone: "", text: "" });
+  const [networksOpen, setNetworksOpen] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.accountSecurity });
   const supported = passkeysSupported();
 
@@ -170,6 +173,30 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
               onConfirm={() => endAll.mutate(true)}
             />
           </div>
+          <h3>Allowed networks</h3>
+          <div className="app-card-head">
+            <p className="app-card-subtle">
+              {security.data?.allowedNetworks
+                ? `On. Sign-ins and API keys only work from ${security.data.allowedNetworks === 1 ? "1 approved range" : `${security.data.allowedNetworks} approved ranges`}.`
+                : "Off. You, your teammates and your API keys can connect from any network."}
+            </p>
+            <button
+              aria-controls="ip-allowlist-panel"
+              aria-expanded={networksOpen}
+              className="text-button"
+              onClick={() => setNetworksOpen((open) => !open)}
+              type="button"
+            >
+              {networksOpen ? "Close" : security.data?.allowedNetworks ? "Edit" : "Set up"}
+            </button>
+          </div>
+          {networksOpen && (
+            <div id="ip-allowlist-panel">
+              <Suspense fallback={<SkeletonRows rows={1} label="Loading allowed networks" />}>
+                <IpAllowlistPanel />
+              </Suspense>
+            </div>
+          )}
         </>
       )}
     </section>

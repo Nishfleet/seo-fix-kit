@@ -1,5 +1,13 @@
+import { createBigCommerceAdapter, createMagentoAdapter } from "../../shared/fix-apply/commerce.js";
 import { createContentfulAdapter } from "../../shared/fix-apply/contentful.js";
 import { createGhostAdapter } from "../../shared/fix-apply/ghost.js";
+import {
+  createDatoCmsAdapter,
+  createDudaAdapter,
+  createPayloadAdapter,
+  createStoryblokAdapter,
+  createStrapiAdapter
+} from "../../shared/fix-apply/headless.js";
 import { createHubSpotAdapter } from "../../shared/fix-apply/hubspot.js";
 import { createSanityAdapter } from "../../shared/fix-apply/sanity.js";
 import { createShopifyAdapter } from "../../shared/fix-apply/shopify.js";
@@ -18,7 +26,14 @@ const VENDOR_HOSTS = new Set([
   "webflow.com",
   "api.contentful.com",
   "api.hubapi.com",
-  "www.wixapis.com"
+  "www.wixapis.com",
+  "api.bigcommerce.com",
+  "mapi.storyblok.com",
+  "api-us.storyblok.com",
+  "api-ca.storyblok.com",
+  "api-ap.storyblok.com",
+  "api.duda.co",
+  "site-api.datocms.com"
 ]);
 const SANITY_HOST = /^[a-z0-9]{6,16}\.api\.sanity\.io$/;
 
@@ -32,7 +47,14 @@ export function providerAvailability(env) {
     contentful: sealed,
     sanity: sealed,
     hubspot: sealed && Boolean(env.HUBSPOT_CLIENT_ID && env.HUBSPOT_CLIENT_SECRET),
-    wix: sealed && Boolean(env.WIX_APP_ID && env.WIX_APP_SECRET)
+    wix: sealed && Boolean(env.WIX_APP_ID && env.WIX_APP_SECRET),
+    bigcommerce: sealed,
+    magento: sealed,
+    strapi: sealed,
+    storyblok: sealed,
+    duda: sealed,
+    payload: sealed,
+    datocms: sealed
   };
 }
 
@@ -41,7 +63,7 @@ export function vendorRequest(url, init = {}) {
   if (!VENDOR_HOSTS.has(host) && !SHOPIFY_HOST.test(host) && !SANITY_HOST.test(host)) {
     return Promise.reject(new Error(`Refusing to call ${host}.`));
   }
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Webflow, Shopify, Contentful, Sanity, HubSpot, Wix), checked above
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Webflow, Shopify, Contentful, Sanity, HubSpot, Wix, BigCommerce, Storyblok, Duda, DatoCMS), checked above
   return fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 }
 
@@ -66,6 +88,20 @@ export async function customerSiteRequest(url, init = {}, options = {}) {
   return response;
 }
 
+export async function siteRedirectTarget(url) {
+  const { redirectChain } = await fetchPublicUrl(
+    runtimeFetch,
+    url,
+    {
+      method: "GET",
+      headers: { "user-agent": "SEOFixKitVerifier/1.0" },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    },
+    { maxRedirects: 1, privateAddressResolver: (host) => resolvesToPrivateAddress(host, runtimeFetch) }
+  );
+  return redirectChain[0]?.to || "";
+}
+
 export function adapterFor(provider) {
   if (provider === "wordpress") return createWordPressAdapter({ request: customerSiteRequest });
   if (provider === "shopify") return createShopifyAdapter({ request: vendorRequest });
@@ -75,6 +111,13 @@ export function adapterFor(provider) {
   if (provider === "sanity") return createSanityAdapter({ request: vendorRequest });
   if (provider === "hubspot") return createHubSpotAdapter({ request: vendorRequest });
   if (provider === "wix") return createWixAdapter({ request: vendorRequest });
+  if (provider === "bigcommerce") return createBigCommerceAdapter({ request: vendorRequest });
+  if (provider === "magento") return createMagentoAdapter({ request: customerSiteRequest });
+  if (provider === "strapi") return createStrapiAdapter({ request: customerSiteRequest });
+  if (provider === "storyblok") return createStoryblokAdapter({ request: vendorRequest });
+  if (provider === "duda") return createDudaAdapter({ request: vendorRequest });
+  if (provider === "payload") return createPayloadAdapter({ request: customerSiteRequest });
+  if (provider === "datocms") return createDatoCmsAdapter({ request: vendorRequest });
   return null;
 }
 

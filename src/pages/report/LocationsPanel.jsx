@@ -1,4 +1,5 @@
 import { Metric } from "../../components/Metric.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const PAGE_LABEL = { ok: "Works", broken: "Broken", "not crawled": "Not checked" };
 
@@ -32,6 +33,34 @@ export default function LocationsPanel({ audit }) {
         <Metric label="Broken pages" value={audit.broken} />
         <Metric label="Details don't match" value={audit.mismatched} />
       </div>
+      <TableExport
+        filename="locations"
+        label="locations"
+        rows={[
+          [
+            "Location",
+            "Address",
+            "Maps link",
+            "Links to",
+            "Page",
+            "Address and phone",
+            "Reviews",
+            "Rating",
+            "Unanswered"
+          ],
+          ...audit.rows.map((row) => [
+            row.name,
+            row.address,
+            row.mapsUrl,
+            row.landing === "homepage" ? "Homepage" : row.url,
+            PAGE_LABEL[row.page] || row.page,
+            matchLabel(row),
+            row.reviews,
+            row.rating,
+            row.unanswered
+          ])
+        ]}
+      />
       <div className="search-performance-scroll">
         <table className="search-performance-table">
           <thead>

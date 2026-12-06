@@ -1,5 +1,6 @@
 import { Metric } from "../../components/Metric.jsx";
 import { metricDisplay, performanceOpportunityLabel, formatBytes, formatMs } from "../../lib/format.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 export function PerformancePanel({ performance }) {
   const metrics = performance.labMetrics || {};
@@ -91,6 +92,28 @@ export function ResourceWaterfallPanel({ waterfall }) {
           <Metric key={row.label} label={row.label} value={row.value} />
         ))}
       </div>
+      <TableExport
+        filename="page-resources"
+        label="page resources"
+        rows={[
+          ["List", "URL", "Type", "Host", "Duration (ms)", "Size (bytes)"],
+          ...[
+            ["Slow request", slowResources],
+            ["Large file", heavyResources],
+            ["Render blocker", blockers]
+          ].flatMap(([list, resources]) =>
+            resources.map((resource) => [
+              list,
+              resource.url,
+              resource.type,
+              resource.host,
+              resource.durationMs,
+              resource.sizeBytes
+            ])
+          ),
+          ...thirdPartyHosts.map((host) => ["Third-party host", "", "", host.host, "", host.transferBytes])
+        ]}
+      />
       <div className="resource-waterfall-grid">
         <ResourceTimingList
           title="Slow requests"

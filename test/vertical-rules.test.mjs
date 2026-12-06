@@ -480,3 +480,53 @@ test("property: random schema never throws, and findings only fire when a vertic
     assert.ok(indexingCandidates(pages, NOW).length <= 200);
   }
 });
+
+test("restaurants: menu link, PDF menus, Menu markup and thin restaurant markup", () => {
+  const cafe = { "@type": "CafeOrCoffeeShop", name: "Bean There", address: "1 High St" };
+  const noMenu = run([page("/", { schema: [cafe], html: '<a href="/our-menu">Menu</a>' })]);
+  const missing = noMenu.find((item) => item.title === "Restaurant markup doesn't point to your menu");
+  assert.ok(missing);
+  assert.match(missing.evidence, /CafeOrCoffeeShop, links to \/our-menu but the markup doesn't/);
+  assert.ok(titles(noMenu).includes("Restaurant markup is thin"));
+
+  const pdf = titles(run([page("/", { schema: [{ ...cafe, hasMenu: "https://site.example/menu.pdf" }] })]));
+  assert.ok(pdf.includes("Your menu is only a PDF"));
+  assert.ok(!pdf.includes("Restaurant markup doesn't point to your menu"));
+
+  const menu = {
+    "@type": "Menu",
+    hasMenuSection: [
+      {
+        "@type": "MenuSection",
+        name: "Coffee",
+        hasMenuItem: [
+          { "@type": "MenuItem", name: "Flat white" },
+          { "@type": "MenuItem", description: "Strong" }
+        ]
+      }
+    ]
+  };
+  const inline = titles(run([page("/menu", { schema: [{ ...cafe, hasMenu: menu }] })]));
+  assert.ok(inline.includes("Menu markup has no dishes or unnamed dishes"));
+  assert.ok(inline.includes("Menu items have no prices"));
+
+  const good = {
+    ...cafe,
+    servesCuisine: "Coffee",
+    acceptsReservations: false,
+    priceRange: "££",
+    openingHours: "Mo-Fr 07:00-17:00",
+    telephone: "+44 113 496 0000",
+    hasMenu: {
+      "@type": "Menu",
+      hasMenuItem: [{ "@type": "MenuItem", name: "Latte", offers: { "@type": "Offer", price: "3.20" } }]
+    }
+  };
+  const clean = run([page("/menu", { schema: [good] })]);
+  assert.deepEqual(
+    clean.filter((item) => /[Rr]estaurant|[Mm]enu/.test(item.title)).map((item) => item.title),
+    []
+  );
+  const audit = buildVerticalAudit({ url: ORIGIN, pages: [page("/menu", { schema: [good] })], findings: [] });
+  assert.equal(audit.verticals.find((item) => item.id === "restaurants")?.pages, 1);
+});

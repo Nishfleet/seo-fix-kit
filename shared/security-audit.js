@@ -74,7 +74,8 @@ export async function lookupEmailDns(fetchImpl, hostname) {
       domain,
       spf: apex.filter((record) => /^v=spf1\b/i.test(record)),
       dmarc: dmarc.find((record) => /^v=DMARC1\b/i.test(record)) || "",
-      bimi: bimi.find((record) => /^v=BIMI1\b/i.test(record)) || ""
+      bimi: bimi.find((record) => /^v=BIMI1\b/i.test(record)) || "",
+      pinterest: apex.some((record) => /^pinterest-site-verification=/i.test(record))
     };
   } catch (error) {
     return { ok: false, domain, error: String(error?.message || error) };

@@ -35,6 +35,7 @@ export const AI_CRAWLERS = [
   { agent: "Claude-User", product: "Claude", purpose: "answers" },
   { agent: "DuckAssistBot", product: "DuckDuckGo AI answers", purpose: "answers" },
   { agent: "MistralAI-User", product: "Mistral Le Chat", purpose: "answers" },
+  { agent: "Google-Agent", product: "Google AI agents acting for a user", purpose: "answers" },
   { agent: "GPTBot", product: "OpenAI model training", purpose: "training" },
   { agent: "ClaudeBot", product: "Anthropic model training", purpose: "training" },
   { agent: "Google-Extended", product: "Gemini training and grounding", purpose: "training" },

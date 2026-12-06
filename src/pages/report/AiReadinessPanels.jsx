@@ -1,6 +1,7 @@
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import { growthTypeLabel, geoCheckLabel } from "../../lib/labels.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 export function AiAnswerReadinessPanel({ audit }) {
   const summary = audit.summary || {};
@@ -213,6 +214,21 @@ export function GrowthOpportunitiesPanel({ growth }) {
         </article>
       )}
 
+      <TableExport
+        filename="growth-opportunities"
+        label="growth opportunities"
+        rows={[
+          ["Type", "Opportunity", "Action", "Proof", "Effort", "Sections"],
+          ...opportunities.map((item) => [
+            growthTypeLabel(item.type),
+            item.title,
+            item.draftBrief?.summary || item.suggestedAction,
+            item.proof,
+            item.estimatedEffort,
+            (item.draftBrief?.sections || []).join(" | ")
+          ])
+        ]}
+      />
       <div className="growth-opportunities-grid">
         {opportunities.slice(0, 6).map((item) => (
           <article className="growth-opportunities-row is-live" key={item.id || item.title}>

@@ -295,7 +295,7 @@ export async function dodoWebhookSelfTest(secret) {
  */
 
 /** @param {DodoWebhookObject} [payment]
- * @returns {{ paymentId: string, refundId: string, checkoutSessionId: string, metadataFixRequestId: string, metadataReportId: string, metadataProductKey: string, metadataRepairIssueId: string, metadataRepairQueueItemId: string, metadataRepairTitle: string, metadataWebhookDrill: boolean, businessId: string, brandId: string, customerEmail: string, productIds: string[], productItems: { productId: string, quantity: number }[], productQuantity: number, amount: number, currency: string, refundReason: string, refundStatus: string, isPartialRefund: boolean, status: string }}
+ * @returns {{ paymentId: string, refundId: string, checkoutSessionId: string, metadataFixRequestId: string, metadataReportId: string, metadataProductKey: string, metadataOwnerEmail: string, metadataRepairIssueId: string, metadataRepairQueueItemId: string, metadataRepairTitle: string, metadataWebhookDrill: boolean, businessId: string, brandId: string, customerEmail: string, productIds: string[], productItems: { productId: string, quantity: number }[], productQuantity: number, amount: number, currency: string, refundReason: string, refundStatus: string, isPartialRefund: boolean, status: string }}
  */
 export function extractDodoPayment(payment = {}) {
   const metadata = objectOrEmpty(payment.metadata);
@@ -313,6 +313,7 @@ export function extractDodoPayment(payment = {}) {
     metadataFixRequestId: firstText(metadata.fix_request_id, metadata.fixRequestId),
     metadataReportId: firstText(metadata.report_id, metadata.reportId),
     metadataProductKey: firstText(metadata.product_key, metadata.productKey),
+    metadataOwnerEmail: normalizeEmailText(metadata.owner_email || metadata.ownerEmail),
     metadataRepairIssueId: firstText(
       metadata.repair_issue_id,
       metadata.repairIssueId,

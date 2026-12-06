@@ -4,7 +4,9 @@ import { RANK_RANGES, positionChange, rangeComparison } from "../../../shared/ra
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import RankDevices from "./RankDevices.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 import RankImport from "./RankImport.jsx";
+import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 
 function RankSpark({ history, keyword }) {
   if (!history || history.length < 2) return null;
@@ -91,6 +93,7 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
         </p>
       </div>
       {reportId && <RankDevices current={tracking.devices} reportId={reportId} />}
+      <DataAllowanceMeter />
       {comparison?.current && (
         <div className="rank-period">
           <div className="severity-filter" role="group" aria-label="Ranking period">
@@ -121,6 +124,23 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
           )}
         </div>
       )}
+      <TableExport
+        filename={`${tracking.domain}-rankings`}
+        label="rankings"
+        rows={[
+          ["Keyword", "Position", "Previous position", "Difficulty", "Top result", "Competitors"],
+          ...rows.map((row) => [
+            row.keyword,
+            row.position,
+            row.previousPosition,
+            row.difficulty,
+            row.top?.[0]?.domain,
+            Object.entries(row.competitors || {})
+              .map(([domain, position]) => `${domain} ${position ? `#${position}` : "not in top 10"}`)
+              .join("; ")
+          ])
+        ]}
+      />
       <div className="keyword-rank-grid">
         {rows.slice(0, 20).map((row) => {
           const rivals = Object.entries(row.competitors || {})

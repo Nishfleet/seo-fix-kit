@@ -1,5 +1,7 @@
 import DataAge from "../../components/DataAge.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 export default function AiOverviewsPanel({ tracking }) {
   const summary = tracking.aiOverviews || { shown: 0, checked: 0, cited: 0, rivals: [], topSources: [] };
@@ -27,6 +29,7 @@ export default function AiOverviewsPanel({ tracking }) {
           </p>
         )}
       </div>
+      <DataAllowanceMeter />
       {aiMode?.checked > 0 && (
         <p>
           In Google's AI Mode, {tracking.domain} is cited for {aiMode.cited} of {aiMode.shown} keywords checked
@@ -50,6 +53,34 @@ export default function AiOverviewsPanel({ tracking }) {
                 .filter(Boolean)
                 .sort()[0] || tracking.checkedAt
           }
+        ]}
+      />
+      <TableExport
+        filename={`${tracking.domain}-ai-overviews`}
+        label="AI Overview citations"
+        rows={[
+          [
+            "Keyword",
+            "Google rank",
+            "AI Overview",
+            "Cited",
+            "Cited rank",
+            "Cited page",
+            "Sources cited",
+            "AI Mode",
+            "AI Mode cited page"
+          ],
+          ...tracking.keywords.map((row) => [
+            row.keyword,
+            row.position,
+            row.aiOverview?.shown ? "Shown" : "None",
+            row.aiOverview?.shown ? (row.aiOverview.cited ? "Yes" : "No") : "",
+            row.aiOverview?.citedRank,
+            row.aiOverview?.citedUrl,
+            (row.aiOverview?.sources || []).join(" "),
+            row.aiMode?.shown ? (row.aiMode.cited ? "Cited" : "Not cited") : "",
+            row.aiMode?.citedUrl
+          ])
         ]}
       />
       <div className="keyword-rank-grid">
