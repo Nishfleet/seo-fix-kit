@@ -39,6 +39,7 @@ import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { listedPlanPrice, loadPublicPlans } from "./lib/plan-pricing.js";
+import { ownRobotsTxt } from "../shared/ai-access-policy.js";
 import { OFFER_KEYS } from "../shared/offers.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
 import { LOCALES, LOCALIZED_PATHS, localizedPath } from "../shared/localized-pages.js";
@@ -1073,9 +1074,7 @@ app.get("/fixture/sitemap.xml", (c) =>
   )
 );
 
-app.get("/robots.txt", (c) =>
-  textResponse(`User-agent: *\nAllow: /\n\nSitemap: ${originOf(c)}/sitemap.xml\n`, "text/plain; charset=utf-8")
-);
+app.get("/robots.txt", (c) => textResponse(ownRobotsTxt(originOf(c)), "text/plain; charset=utf-8"));
 // upstream: https://www.indexnow.org/documentation — the key file is served at the spec root and at the .well-known alias.
 for (const keyPath of indexNowKeyFilePaths()) {
   app.get(keyPath, () =>
