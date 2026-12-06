@@ -213,7 +213,7 @@ function originOf(c) {
   return hostname === CANONICAL_HOST || hostname === `www.${CANONICAL_HOST}` ? CANONICAL_ORIGIN : url.origin;
 }
 
-const LLMS_LINK = '</llms.txt>; rel="alternate"; type="text/plain"';
+const LLMS_LINK = '</llms.txt>; rel="describedby"; type="text/plain"';
 
 function textResponse(body, contentType, extraHeaders = {}) {
   const llms = contentType.startsWith("text/html") ? { link: LLMS_LINK } : {};
@@ -1225,6 +1225,9 @@ const isAppErrorCode = (code) =>
 
 app.onError((error, c) => {
   if (error instanceof URIError) return json({ error: "This URL is malformed. Check the address and try again." }, 400);
+  if (isAppErrorCode(error?.code) && [409, 503].includes(error?.httpStatus) && error?.message) {
+    return json({ error: error.message, code: error.code }, error.httpStatus);
+  }
   const { pathname } = new URL(c.req.url);
   console.error(`Unhandled error on ${c.req.method} ${pathname}`, error);
   recordServerError(c, pathname, error);
@@ -1258,16 +1261,20 @@ export { app };
 export { D1BackupWorkflow } from "./d1-backup-workflow.js";
 
 export default {
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
     ctx.waitUntil(
-      runScheduledTasks(env, [
-        ...scheduledTasks(env),
-        [
-          "refreshLocalizedPages",
-          (scheduledEnv) =>
-            refreshLocalizedPages(scheduledEnv, renderEnglishPage(scheduledEnv, "https://seofixkit.com"))
-        ]
-      ])
+      runScheduledTasks(
+        env,
+        scheduledTasks(env, String(event?.cron || ""), {
+          data: [
+            [
+              "refreshLocalizedPages",
+              (scheduledEnv) =>
+                refreshLocalizedPages(scheduledEnv, renderEnglishPage(scheduledEnv, "https://seofixkit.com"))
+            ]
+          ]
+        })
+      )
     );
   },
 
@@ -1277,7 +1284,10 @@ export default {
       const body = message.body || {};
       try {
         if (body.kind === "audit-job" && isSafeUuid(String(body.jobId || ""))) {
-          await processAuditJob(env, body.jobId, { appOrigin: body.appOrigin || "https://seofixkit.com" });
+          await processAuditJob(env, body.jobId, {
+            appOrigin: body.appOrigin || "https://seofixkit.com",
+            enqueuedAt: typeof body.enqueuedAt === "string" ? body.enqueuedAt : ""
+          });
         }
         if (body.kind === LARGE_CRAWL_FRONTIER_MESSAGE) await storeLargeCrawlFrontierChunk(env, body);
         if (body.kind === "prospect" && isSafeUuid(String(body.id || ""))) {

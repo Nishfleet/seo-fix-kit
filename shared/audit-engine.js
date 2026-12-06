@@ -1,5 +1,12 @@
 import { presenceFindings } from "./presence-rules.js";
 import { skillpackFindings } from "./skillpack-rules.js";
+import {
+  PAGESPEED_REASONS,
+  browserLaunchError,
+  browserLooksDead,
+  pageSpeedFailureReason,
+  retryOnceOnTransient
+} from "./failure-modes.js";
 import { carouselFacts, carouselFindings } from "./carousel-rules.js";
 import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
@@ -152,6 +159,8 @@ import {
   htmlToMarkdown,
   summariseAgentProbes
 } from "./agent-readiness.js";
+import { agentHeadLinks, serviceDescUrl, webmcpPageTools } from "./agent-tool-quality.js";
+import { agentFormFacts } from "./agent-jobs.js";
 import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } from "./technical-rules.js";
 import {
   ampProbeTargets,
@@ -316,13 +325,14 @@ export function createAuditEngine({
     if (!tabs) {
       browserPending = launchAuditBrowser();
       browserPending.catch(() => {});
-      tabs = createTabPool(browserPending, RENDER_TABS);
+      tabs = createTabPool(browserPending, RENDER_TABS, { relaunch: launchAuditBrowser });
     }
 
     const pageSpeedOptions = {
       pageSpeed: options.pageSpeed,
       pageSpeedApiKey: pagespeedApiKey,
       pageSpeedFetcher: options.pageSpeedFetcher,
+      pageSpeedSleep: options.pageSpeedSleep,
       disabled: pagespeedDisabled
     };
     const pageSpeedPending = Promise.resolve(browserPending).then(
@@ -443,10 +453,11 @@ export function createAuditEngine({
       : fetchCompetitorSitemaps();
     competitorSitemapsPending.catch(() => {});
     const browserReleased = Promise.allSettled([crawlPending, competitorsPending, consentPending]).then(() =>
-      browserPending?.then((browser) => browser.close()).catch(() => {})
+      browserPending ? tabs.close() : null
     );
     let pages;
     let validated;
+    let failedPages;
     try {
       const crawl = await crawlPending;
       if (crawl.checkpoint) {
@@ -455,6 +466,7 @@ export function createAuditEngine({
         return { checkpoint: { ...crawl.checkpoint, competitors, startedAt } };
       }
       ({ pages, validated } = crawl);
+      failedPages = crawl.failed || null;
       if (options.lateOptions) options = { ...options, ...(await options.lateOptions) };
     } catch (error) {
       await browserReleased;
@@ -552,6 +564,10 @@ export function createAuditEngine({
         body: `${robotsSkipped.size} linked ${robotsSkipped.size === 1 ? "page is" : "pages are"} disallowed for our crawler by robots.txt, so ${robotsSkipped.size === 1 ? "it was" : "they were"} not audited.`,
         detail: `To include them, add "User-agent: ${CRAWLER_AGENT}" followed by "Allow: /" to robots.txt.`
       });
+    }
+    if (failedPages?.count) {
+      report.warnings.push(failedPagesWarning(failedPages));
+      if (failedPages.browserLost) report.partial = { reason: "browser-lost", pagesNotAudited: failedPages.count };
     }
     const customExtraction = buildCustomExtraction(extractionRules, pages);
     if (customExtraction) report.customExtraction = customExtraction;
@@ -887,12 +903,7 @@ export function createAuditEngine({
     try {
       return await launchBrowser();
     } catch (error) {
-      const busyError = new Error(
-        "Audit capacity is busy right now. Your audit stays queued and retries automatically."
-      );
-      busyError.code = "BROWSER_BUSY";
-      busyError.cause = error;
-      throw busyError;
+      throw browserLaunchError(error);
     }
   }
 
@@ -932,6 +943,11 @@ export function createAuditEngine({
     let crawlOrigin = resume?.crawlOrigin || origin;
     let startOrigin = origin;
     const pages = resume?.pages || [];
+    const failed = {
+      count: Number(resume?.failed?.count || 0),
+      reason: String(resume?.failed?.reason || ""),
+      browserLost: false
+    };
     const queue = resume?.queue || [...new Set([startUrl, ...scope.seeds])];
     const queued = new Set(queue.map(crawlKey));
     const visited = new Set(resume?.visited || []);
@@ -1027,7 +1043,8 @@ export function createAuditEngine({
               crawlOrigin,
               validationBudget: Math.max(0, resourceValidationBudget),
               renderPlan: renderPlan.snapshot(),
-              robotsSkipped: [...robotsSkipped]
+              robotsSkipped: [...robotsSkipped],
+              failed: { count: failed.count, reason: failed.reason }
             }
           };
         }
@@ -1046,7 +1063,14 @@ export function createAuditEngine({
           page = await pending;
         } catch (error) {
           if (!pages.length || error?.code === "BROWSER_BUSY") throw error;
-          console.warn("Audit skipped a page that failed to load", nextUrl, error?.message);
+          failed.count += 1;
+          if (!failed.reason) failed.reason = failedPageReason(error);
+          if (error?.code === "BROWSER_GONE") {
+            failed.browserLost = true;
+            failed.reason = failedPageReason(error);
+            failed.count += Math.max(0, Math.min(queue.length - head, maxPages - pages.length - 1));
+            break;
+          }
           continue;
         }
         if (!page?.isHtml) continue;
@@ -1089,7 +1113,7 @@ export function createAuditEngine({
       finished = true;
     }
 
-    return { pages, validated: Promise.all(validations), checkpoint: null };
+    return { pages, failed, validated: Promise.all(validations), checkpoint: null };
   }
 
   async function inspectPage(
@@ -1589,11 +1613,15 @@ export function createAuditEngine({
       fetchText(homeUrl, { headers: { accept: MARKDOWN_ACCEPT } }),
       Promise.all(AGENT_DISCOVERY_FILES.map(discoveryFile))
     ]);
+    const files = Object.fromEntries(agentFiles);
+    const specUrl = serviceDescUrl(files.apiCatalog, origin);
+    const openapi = specUrl ? await fetchText(specUrl, { headers: { accept: "application/json" } }) : null;
     const agents = summariseAgentProbes({
       homeUrl,
       homeHeaders: home?.headers || {},
       markdown,
-      files: Object.fromEntries(agentFiles)
+      files,
+      openapi
     });
     agents.markdown.url = homeUrl;
     const subdomains = subdomainRobots
@@ -1745,10 +1773,14 @@ export function createAuditEngine({
         signal: AbortSignal.timeout(45_000)
       });
     };
-    let response = await request(true);
-    if (response.status === 400) response = await request(false);
+    const send = (agentic) =>
+      retryOnceOnTransient(() => request(agentic), { sleep: options.pageSpeedSleep }).catch((error) => {
+        throw error?.name === "TimeoutError" ? new Error(PAGESPEED_REASONS.timeout, { cause: error }) : error;
+      });
+    let response = await send(true);
+    if (response.status === 400) response = await send(false);
     if (!response.ok) {
-      throw new Error(`PageSpeed Insights returned HTTP ${response.status}.`);
+      throw new Error(pageSpeedFailureReason(response.status));
     }
     return response.json();
   }
@@ -2104,22 +2136,90 @@ function memoized(compute) {
   };
 }
 
-function createTabPool(browser, size) {
+function createTabPool(browser, size, { relaunch = null } = {}) {
   let active = 0;
   const waiting = [];
+  let current = Promise.resolve(browser);
+  const launched = [current];
+  let relaunched = false;
+  let lost = null;
+  const goneError = (cause) =>
+    Object.assign(new Error("The audit browser stopped responding, so the crawl stopped early."), {
+      code: "BROWSER_GONE",
+      cause
+    });
+  const handled = new Set();
+  const recover = async (deadBrowser, cause) => {
+    if (lost) return false;
+    if (handled.has(deadBrowser)) {
+      await current.catch(() => null);
+      return !lost;
+    }
+    handled.add(deadBrowser);
+    if (relaunched || typeof relaunch !== "function") {
+      lost = cause;
+      return false;
+    }
+    relaunched = true;
+    Promise.resolve(deadBrowser?.close?.()).catch(() => {});
+    current = Promise.resolve().then(relaunch);
+    launched.push(current);
+    try {
+      await current;
+      return true;
+    } catch (error) {
+      lost = error;
+      return false;
+    }
+  };
+  const attempt = async (task, retried) => {
+    if (lost) throw goneError(lost);
+    const opened = await current;
+    try {
+      return await task(opened);
+    } catch (error) {
+      if (!browserLooksDead(opened, error)) throw error;
+      if (!retried && (await recover(opened, error))) return attempt(task, true);
+      throw goneError(lost || error);
+    }
+  };
   return {
     size,
+    get lost() {
+      return Boolean(lost);
+    },
     async run(task) {
       if (active < size) active += 1;
       else await new Promise((resolve) => waiting.push(resolve));
       try {
-        return await task(await browser);
+        return await attempt(task, false);
       } finally {
         const next = waiting.shift();
         if (next) next();
         else active -= 1;
       }
-    }
+    },
+    close: () =>
+      Promise.allSettled(launched.map((pending) => pending.then((opened) => opened?.close?.()))).then(() => {})
+  };
+}
+
+function failedPageReason(error) {
+  if (error?.code === "BROWSER_GONE") return "the audit browser stopped responding partway through the crawl";
+  const message = String(error?.message || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/timeout|timed out/i.test(message)) return "the pages took too long to load";
+  return message ? message.slice(0, 160).replace(/\.$/, "") : "the pages did not load";
+}
+
+function failedPagesWarning({ count, reason, browserLost }) {
+  return {
+    title: `${count} ${count === 1 ? "page" : "pages"} could not be loaded`,
+    body: `${count} ${count === 1 ? "page was" : "pages were"} left out of this audit because ${reason || "the pages did not load"}. The score and findings only cover the pages we could load.`,
+    detail: browserLost
+      ? "This report is partial. Run the audit again to cover the rest of the site."
+      : "Run the audit again later. If the same pages keep failing, check that they load in a normal browser."
   };
 }
 
@@ -3361,7 +3461,10 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     agent: {
       htmlTokens: estimateTokens(html),
       markdownTokens: estimateTokens(htmlToMarkdown(html, base.href)),
-      tools: agentToolFacts(html)
+      tools: agentToolFacts(html),
+      declaredTools: webmcpPageTools(html),
+      head: agentHeadLinks(head, base.href),
+      jobs: agentFormFacts(html)
     },
     qualityFacts: {
       sentences: qualityTextFacts(

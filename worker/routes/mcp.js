@@ -154,7 +154,7 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Check an unpublished draft (HTML) for word count, headings, title width in pixels and where the target search term appears. Pass up to 5 competing page URLs to also score it against them and get the missing terms and sections. Paid plans only.",
+        "Check an unpublished draft (HTML) for word count, headings, title width in pixels and where the target search term appears. Pass up to 5 competing page URLs to also score it against them and get the missing terms and sections. Use it before publishing a post or page. Returns the counts, the pixel width, where the term appears and, with competitors, a score and the missing terms. Paid plans only. Example: a draft blog post with keyword 'trail running shoes'.",
       inputSchema: z.object({
         html: z.string().describe("The draft body as HTML, with h2/h3 headings"),
         title: z.string().optional().describe("The planned title tag"),
@@ -177,7 +177,7 @@ function createServer(request, env, ctx) {
         openWorldHint: false
       },
       description:
-        "Answer a plain-language question about one audit (what to fix first, why a page scores low) from its findings only. Paid plans only; each question uses a little of the monthly AI allowance.",
+        "Answer a plain-language question about one audit (what to fix first, why a page scores low) from its findings only. Use it after get_audit says the audit is complete. Returns a short answer that names the findings it used. Paid plans only; each question uses a little of the monthly AI allowance. Example: 'Which three fixes would lift the score most?'",
       inputSchema: z.object({
         audit_id: z.string().describe("Audit id from list_audits or start_audit"),
         question: z.string().describe("The question, in plain words")
@@ -258,7 +258,8 @@ function createServer(request, env, ctx) {
     {
       title: "Get audit status",
       annotations: { title: "Get audit status", ...READ_ONLY },
-      description: "Get one audit's status. Needs an API key.",
+      description:
+        "Get one audit's status. Use it to poll after start_audit until status is complete, then call get_audit_issues or get_audit_report. Returns status, progress, pages crawled and the score once done. Needs an API key. Example: audit_id from start_audit.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}`, apiGetAudit)
@@ -312,7 +313,7 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Write responsive search ads for a finished audit's site with AI: keywords grouped into up to 3 ad groups, each with 15 headlines (30 characters), 4 descriptions (90 characters) and display paths, plus a Google Ads Editor CSV. Uses only facts on the landing page plus Keyword Planner ideas or the keywords you pass; Search Console and Google Ads data are never sent to the AI. Needs an API key and a paid plan; each call uses part of the plan's monthly AI and data allowance.",
+        "Write responsive search ads for a finished audit's site with AI: keywords grouped into up to 3 ad groups, each with 15 headlines (30 characters), 4 descriptions (90 characters) and display paths, plus a Google Ads Editor CSV. Uses only facts on the landing page plus Keyword Planner ideas or the keywords you pass; Search Console and Google Ads data are never sent to the AI. Use it when the user wants ads for the audited site, after get_paid_ads_audit. Returns the ad groups and the CSV text. Needs an API key and a paid plan; each call uses part of the plan's monthly AI and data allowance. Example: keywords ['emergency plumber', 'plumber near me'].",
       inputSchema: z.object({
         audit_id: auditId,
         landing_url: z
@@ -444,11 +445,13 @@ function createServer(request, env, ctx) {
         openWorldHint: false
       },
       description:
-        "Record a step of link outreach to one site for the audited site, so link_opportunities stops suggesting it and tracks the result: contacted, replied, won (they linked; pass link_url), lost or skipped. Needs an API key and a paid plan.",
+        "Record a step of link outreach to one site for the audited site, so link_opportunities stops suggesting it and tracks the result: contacted, replied, won (they linked; pass link_url), lost or skipped. Use it each time outreach to a prospect from link_opportunities moves on. Returns the saved outreach row. Needs an API key and a paid plan. Example: domain 'blog.com', status 'won', link_url 'https://blog.com/best-tools'.",
       inputSchema: z.object({
         audit_id: auditId,
         domain: z.string().describe("The prospect site's domain, like blog.com"),
-        status: z.enum(OUTREACH_STATUSES),
+        status: z
+          .enum(OUTREACH_STATUSES)
+          .describe("Where the outreach stands: contacted, replied, won, lost or skipped"),
         note: z.string().max(500).optional().describe("Who you wrote to, what you pitched"),
         link_url: z.string().optional().describe("The page that now links to you, when status is won")
       })
@@ -484,7 +487,7 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Drafts one original, non-duplicate post per channel for a keyword, each linking (UTM-tagged) to the site's page for it. Nothing is published: the owner posts each draft from their own accounts and records the URL with record_post. Limits: one stack per keyword per 30 days and 5 stacks a week per site, to stay clear of Google's scaled content and site reputation policies. Uses the plan's AI allowance ($0.05). Needs an API key and a paid plan.",
+        "Drafts one original, non-duplicate post per channel for a keyword, each linking (UTM-tagged) to the site's page for it. Nothing is published: the owner posts each draft from their own accounts and records the URL with record_post. Limits: one stack per keyword per 30 days and 5 stacks a week per site, to stay clear of Google's scaled content and site reputation policies. Use it when the user wants more places pointing at a page for a keyword not yet in the top 3. Returns the stack with one draft and composer link per channel. Uses the plan's AI allowance ($0.05). Needs an API key and a paid plan. Example: keyword 'invoice software for freelancers'.",
       inputSchema: z.object({
         audit_id: auditId,
         keyword: z.string().describe("The search the posts are for"),
@@ -515,14 +518,14 @@ function createServer(request, env, ctx) {
         openWorldHint: false
       },
       description:
-        "For one channel of a post stack: record the URL it was posted at (status becomes posted), mark it skipped, or save an edited body. The URL must be on that channel's site. Needs an API key and a paid plan.",
+        "For one channel of a post stack: record the URL it was posted at (status becomes posted), mark it skipped, or save an edited body. The URL must be on that channel's site. Use it after the owner posts a draft from create_post_stack. Returns the updated stack. Needs an API key and a paid plan. Example: channel 'linkedin', post_url 'https://www.linkedin.com/posts/acme_123'.",
       inputSchema: z.object({
         audit_id: auditId,
-        stack_id: z.string(),
-        channel: z.enum(CHANNEL_IDS),
-        status: z.enum(POST_STATUSES).optional(),
-        post_url: z.string().optional(),
-        body: z.string().max(8000).optional()
+        stack_id: z.string().describe("The stack's id from list_post_stacks or create_post_stack"),
+        channel: z.enum(CHANNEL_IDS).describe("Which channel of the stack this is, like linkedin or gist"),
+        status: z.enum(POST_STATUSES).optional().describe("New status; posted is set for you when post_url is given"),
+        post_url: z.string().optional().describe("Where the post went live, on that channel's own site"),
+        body: z.string().max(8000).optional().describe("An edited draft to keep instead of the AI draft")
       })
     },
     ({ audit_id, stack_id, ...input }) =>
@@ -544,7 +547,7 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Opens every posted URL of the audited site's post stacks (politely, honouring robots.txt) and saves whether it is live, still links to the site, is hidden by noindex, was removed, or sits behind a login wall. Needs an API key and a paid plan.",
+        "Opens every posted URL of the audited site's post stacks (politely, honouring robots.txt) and saves whether it is live, still links to the site, is hidden by noindex, was removed, or sits behind a login wall. Use it a few days after posts go live, or when a post may have been removed. Returns each post's new state. Needs an API key and a paid plan. Example: run it weekly for the audit's site.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) =>
@@ -575,12 +578,12 @@ function createServer(request, env, ctx) {
         openWorldHint: false
       },
       description:
-        "For the audited site: set the groups (tags) of one tracked keyword, replacing its old ones (pass keyword and tags, empty tags to clear), and/or set how many positions a keyword may fall before a rank.dropped alert goes to the user's webhooks and Slack, Teams or Discord (drop_by, 1-50, default 3). Returns the updated serp_insights. Needs an API key and a paid plan.",
+        "For the audited site: set the groups (tags) of one tracked keyword, replacing its old ones (pass keyword and tags, empty tags to clear), and/or set how many positions a keyword may fall before a rank.dropped alert goes to the user's webhooks and Slack, Teams or Discord (drop_by, 1-50, default 3). Use it when the user wants to group keywords or change when rank drops alert them. Returns the updated serp_insights. Needs an API key and a paid plan. Example: keyword 'crm for dentists', tags ['dental'], drop_by 5.",
       inputSchema: z.object({
         audit_id: auditId,
-        keyword: z.string().max(200).optional(),
-        tags: z.array(z.string().max(40)).max(5).optional(),
-        drop_by: z.number().int().min(1).max(50).optional()
+        keyword: z.string().max(200).optional().describe("A tracked keyword whose groups to replace"),
+        tags: z.array(z.string().max(40)).max(5).optional().describe("Group names for that keyword; empty clears them"),
+        drop_by: z.number().int().min(1).max(50).optional().describe("Places a keyword may fall before an alert, 1-50")
       })
     },
     ({ audit_id, keyword, tags, drop_by }) =>
@@ -601,13 +604,17 @@ function createServer(request, env, ctx) {
       title: "Keyword research",
       annotations: { title: "Keyword research", ...PAID_CALL },
       description:
-        "Keyword ideas with Google search volume, difficulty, CPC, competition and intent. mode related: up to 100 keywords related to a seed. mode ranked: up to 100 keywords a domain ranks for (default the audited site), with position, URL and estimated traffic, and size (the domain's estimated organic traffic and ranking keyword count); for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all. One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. Needs an API key and a paid plan.",
+        "Keyword ideas with Google search volume, difficulty, CPC, competition and intent. mode related: up to 100 keywords related to a seed. mode ranked: up to 100 keywords a domain ranks for (default the audited site), with position, URL and estimated traffic, and size (the domain's estimated organic traffic and ranking keyword count); for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all. One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. Use it when the user wants new keywords to target or a competitor's keyword gap. Returns rows with keyword, volume, difficulty, CPC and intent. Needs an API key and a paid plan. Example: mode 'related', seed 'standing desk'.",
       inputSchema: z.object({
         audit_id: auditId,
-        mode: z.enum(["related", "ranked"]),
-        seed: z.string().max(80).optional(),
+        mode: z.enum(["related", "ranked"]).describe("related for ideas from a seed, ranked for a domain's keywords"),
+        seed: z.string().max(80).optional().describe("Seed keyword for mode related, like standing desk"),
         target: z.string().max(200).optional().describe("A domain, like rival.com"),
-        country: z.string().length(2).optional()
+        country: z
+          .string()
+          .length(2)
+          .optional()
+          .describe("Two-letter country code, like us or gb; defaults to the site's market")
       })
     },
     ({ audit_id, ...body }) =>
@@ -620,8 +627,15 @@ function createServer(request, env, ctx) {
       title: "Backlink summary and 12-month history",
       annotations: { title: "Backlink summary and 12-month history", ...PAID_CALL },
       description:
-        "For a domain (default the audited site): live backlinks, referring domains, referring IPs, broken backlinks, spam score and domain rank, plus 12 months of backlinks, referring domains and new and lost referring domains per month, with the change over the year. Two paid calls from the plan's monthly data allowance per new domain; cached 7 days (summary) and 30 days (history). Needs an API key and a paid plan.",
-      inputSchema: z.object({ audit_id: auditId, target: z.string().max(200).optional() })
+        "For a domain (default the audited site): live backlinks, referring domains, referring IPs, broken backlinks, spam score and domain rank, plus 12 months of backlinks, referring domains and new and lost referring domains per month, with the change over the year. Two paid calls from the plan's monthly data allowance per new domain; cached 7 days (summary) and 30 days (history). Use it when the user asks how a site's links are growing or shrinking. Returns the summary and 12 monthly rows. Needs an API key and a paid plan. Example: target 'rival.com'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        target: z
+          .string()
+          .max(200)
+          .optional()
+          .describe("A domain to look up, like rival.com; defaults to the audited site")
+      })
     },
     ({ audit_id, target }) =>
       call(`/v1/audits/${encodeURIComponent(audit_id)}/backlink-depth`, apiBacklinkDepth, {
@@ -728,11 +742,14 @@ function createServer(request, env, ctx) {
       title: "Long-run keyword trends",
       annotations: { title: "Long-run keyword trends", ...READ_ONLY },
       description:
-        "Month-by-month search demand for up to 5 of the audited site's tracked keywords, from monthly volumes this account has stored over time (kept past what the volume providers still serve), with no new data calls. Interest is scaled 0-100 against the busiest month of the chosen keywords, Google Trends style, next to raw volume and the site's average Google position that month. Each keyword also gets its year-over-year change (last 3 months against the same months a year earlier) and its peak month. Pass keywords to choose them (default: the tracked keywords with the most history) and years (2 or 5; default all). Needs an API key and a paid plan; without one it returns counts only.",
+        "Month-by-month search demand for up to 5 of the audited site's tracked keywords, from monthly volumes this account has stored over time (kept past what the volume providers still serve), with no new data calls. Interest is scaled 0-100 against the busiest month of the chosen keywords, Google Trends style, next to raw volume and the site's average Google position that month. Each keyword also gets its year-over-year change (last 3 months against the same months a year earlier) and its peak month. Pass keywords to choose them (default: the tracked keywords with the most history) and years (2 or 5; default all). Use it when the user asks whether demand is seasonal or falling. Needs an API key and a paid plan; without one it returns counts only. Example: keywords ['air fryer'], years 5.",
       inputSchema: z.object({
         audit_id: auditId,
-        keywords: z.array(z.string().min(1).max(120)).max(5).optional(),
-        years: z.union([z.literal(2), z.literal(5)]).optional()
+        keywords: z.array(z.string().min(1).max(120)).max(5).optional().describe("Up to 5 tracked keywords to chart"),
+        years: z
+          .union([z.literal(2), z.literal(5)])
+          .optional()
+          .describe("How many years back: 2 or 5")
       })
     },
     ({ audit_id, keywords, years }) => {
@@ -756,8 +773,11 @@ function createServer(request, env, ctx) {
         openWorldHint: false
       },
       description:
-        "Bring past Google positions into the audited site's rank history from another rank tracker's CSV export (Semrush Position Tracking, SE Ranking, AccuRanker, AgencyAnalytics, Wincher or any file with a Keyword column plus either Date and Position columns or one column per date). Rows are marked imported, never replace our own checks, and importing the same file twice adds nothing. Returns how many rows, keywords and dates were read and saved. Needs an API key and a paid plan.",
-      inputSchema: z.object({ audit_id: auditId, csv: z.string().min(1).max(8_000_000) })
+        "Bring past Google positions into the audited site's rank history from another rank tracker's CSV export (Semrush Position Tracking, SE Ranking, AccuRanker, AgencyAnalytics, Wincher or any file with a Keyword column plus either Date and Position columns or one column per date). Rows are marked imported, never replace our own checks, and importing the same file twice adds nothing. Returns how many rows, keywords and dates were read and saved. Use it once when a user moves from another rank tracker. Needs an API key and a paid plan. Example: a Semrush Position Tracking export.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        csv: z.string().min(1).max(8_000_000).describe("The whole CSV export as text, header row first")
+      })
     },
     ({ audit_id, csv }) =>
       call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-history`, apiRankImport, { method: "POST", body: { csv } })
@@ -775,8 +795,11 @@ function createServer(request, env, ctx) {
         openWorldHint: false
       },
       description:
-        "Choose which device the audited site's Google rank checks use from the next audit: desktop (default), mobile, or both. Both checks half as many keywords on each device, so the plan's checks per audit stay the same, and mobile positions get their own history. Mobile needs the DataForSEO results provider; mobileReady says whether it is on. Leave devices out to read the current setting. Needs an API key and a paid plan.",
-      inputSchema: z.object({ audit_id: auditId, devices: z.enum(["desktop", "mobile", "both"]).optional() })
+        "Choose which device the audited site's Google rank checks use from the next audit: desktop (default), mobile, or both. Both checks half as many keywords on each device, so the plan's checks per audit stay the same, and mobile positions get their own history. Mobile needs the DataForSEO results provider; mobileReady says whether it is on. Leave devices out to read the current setting. Use it when the user cares about phone rankings. Returns the setting and mobileReady. Needs an API key and a paid plan. Example: devices 'both'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        devices: z.enum(["desktop", "mobile", "both"]).optional().describe("desktop, mobile or both; leave out to read")
+      })
     },
     ({ audit_id, devices }) =>
       call(
@@ -811,8 +834,11 @@ function createServer(request, env, ctx) {
         openWorldHint: false
       },
       description:
-        "Turn daily Google rank checks on or off for an audited site. When on, the busiest tracked keywords (up to the plan's daily limit) are checked every day to position 30, and drops past the alert threshold send rank.dropped to the user's webhooks and Slack, Teams or Discord. Each check comes from the plan's monthly data allowance. Pro and Agency Workspace only.",
-      inputSchema: z.object({ audit_id: auditId, daily: z.boolean() })
+        "Turn daily Google rank checks on or off for an audited site. When on, the busiest tracked keywords (up to the plan's daily limit) are checked every day to position 30, and drops past the alert threshold send rank.dropped to the user's webhooks and Slack, Teams or Discord. Each check comes from the plan's monthly data allowance. Use it when the user wants to hear about rank drops within a day. Returns the saved setting. Pro and Agency Workspace only. Example: daily true.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        daily: z.boolean().describe("true checks the busiest keywords every day, false goes back to each audit")
+      })
     },
     ({ audit_id, daily }) =>
       call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-depth`, apiSaveRankDepth, {
@@ -833,14 +859,18 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. plan is the one-shot brief: the target keyword and up to 8 secondary keywords with volume, CPC and difficulty, targetWords (the median length of the ranking pages), an H2/H3 outline built from the sections several ranking pages share plus the People also ask questions, a suggested title and meta description that fit Google's width, and with site, up to 5 of the site's own pages to link from. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call and one keyword volume call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key.",
+        "Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. plan is the one-shot brief: the target keyword and up to 8 secondary keywords with volume, CPC and difficulty, targetWords (the median length of the ranking pages), an H2/H3 outline built from the sections several ranking pages share plus the People also ask questions, a suggested title and meta description that fit Google's width, and with site, up to 5 of the site's own pages to link from. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call and one keyword volume call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key. Use it before writing or refreshing a page for a search term. Example: keyword 'best crm for dentists'.",
       inputSchema: z.object({
-        keyword: z.string().min(1).max(120),
+        keyword: z.string().min(1).max(120).describe("The search term the page should rank for"),
         site: z.string().max(200).optional().describe("The site the page is for, so its own pages are left out"),
         country: z.string().length(2).optional().describe("Two-letter market, like US or GB"),
-        competitor_urls: z.array(z.string()).max(5).optional(),
-        title: z.string().max(300).optional(),
-        draft: z.string().max(400000).optional()
+        competitor_urls: z
+          .array(z.string())
+          .max(5)
+          .optional()
+          .describe("Up to 5 pages to compare against instead of Google's top results"),
+        title: z.string().max(300).optional().describe("The draft's planned title tag"),
+        draft: z.string().max(400000).optional().describe("The draft as HTML or Markdown, to score it at once")
       })
     },
     ({ keyword, site, country, competitor_urls, title, draft }) =>
@@ -930,7 +960,7 @@ function registerAiVisibilityTools(server, call) {
     {
       title: "AI visibility",
       annotations: { title: "AI visibility", ...READ_ONLY },
-      description: `How AI answer engines answer the user's tracked buyer questions. Without site_id: every tracked site with its latest mention rate, citation rate, share of voice and what to do next. With site_id: every question per engine, answer excerpts, cited sources, lost citations with win-back drafts. Reads saved checks only; no engine calls.${AI_VISIBILITY_NOTE}`,
+      description: `How AI answer engines answer the user's tracked buyer questions. Without site_id: every tracked site with its latest mention rate, citation rate, share of voice and what to do next. With site_id: every question per engine, answer excerpts, cited sources, lost citations with win-back drafts. Reads saved checks only; no engine calls. Use it when the user asks whether ChatGPT, Perplexity or Gemini mention them. Example: no site_id to see every site first.${AI_VISIBILITY_NOTE}`,
       inputSchema: z.object({ site_id: siteId })
     },
     ({ site_id }) =>
@@ -943,7 +973,7 @@ function registerAiVisibilityTools(server, call) {
     {
       title: "AI visibility trend",
       annotations: { title: "AI visibility trend", ...READ_ONLY },
-      description: `Mention rate, citation rate and share of voice for each full check of a tracked site, oldest first, with engine model changes marked; the last 7 daily checks of its top questions; and citations lost at the latest check. No engine calls.${AI_VISIBILITY_NOTE}`,
+      description: `Mention rate, citation rate and share of voice for each full check of a tracked site, oldest first, with engine model changes marked; the last 7 daily checks of its top questions; and citations lost at the latest check. No engine calls. Use it when the user asks if AI visibility is improving. Returns rows oldest first. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
       inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
     },
     ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/trend`, getAiVisibilityTrend)
@@ -1298,7 +1328,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
       title: "List your sites",
       annotations: { title: "List your sites", ...READ_ONLY },
       description:
-        "Every site on the account with its verification status (pending or verified), how it was verified and, for pending sites, the DNS record, meta tag or file that verifies it.",
+        "Every site on the account with its verification status (pending or verified), how it was verified and, for pending sites, the DNS record, meta tag or file that verifies it. Use it first to find a site's domain for the other site tools. Returns one row per site. Example: call with no inputs.",
       inputSchema: z.object({})
     },
     () => call("/v1/projects", apiListProjects)
@@ -1310,7 +1340,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
       title: "Get a site's settings",
       annotations: { title: "Get a site's settings", ...READ_ONLY },
       description:
-        "One site's settings and live state: verification, the weekly check (on or off, every 7, 14 or 30 days, pages per crawl, next and last run), uptime status and when it went down, domain and certificate expiry, custom page segments, and how many weekly checks the plan has left.",
+        "One site's settings and live state: verification, the weekly check (on or off, every 7, 14 or 30 days, pages per crawl, next and last run), uptime status and when it went down, domain and certificate expiry, custom page segments, and how many weekly checks the plan has left. Use it before update_site_settings. Returns the settings object. Example: site 'example.com'.",
       inputSchema: z.object({ site: noteSite })
     },
     ({ site }) => call(settingsPath(site), apiGetSiteSettings)
@@ -1364,7 +1394,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
       title: "List chart notes for a site",
       annotations: { title: "List chart notes for a site", ...READ_ONLY },
       description:
-        "Dated notes that explain traffic and score changes on a site: Google core, spam and helpful content updates with their official source, audits run, fixes applied in the CMS, fix pull requests, delivered Fix Packs and the owner's own notes. Optional from/to (YYYY-MM-DD) limit the dates.",
+        "Dated notes that explain traffic and score changes on a site: Google core, spam and helpful content updates with their official source, audits run, fixes applied in the CMS, fix pull requests, delivered Fix Packs and the owner's own notes. Optional from/to (YYYY-MM-DD) limit the dates. Use it when the user asks why traffic or the score changed on a date. Returns notes newest first. Example: from '2026-11-01'.",
       inputSchema: z.object({
         site: noteSite,
         from: z.string().optional().describe("First day, YYYY-MM-DD"),
@@ -1412,7 +1442,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
         openWorldHint: false
       },
       description:
-        "Delete one of the owner's own notes by the id list_site_notes returned. Google updates and events can't be deleted.",
+        "Delete one of the owner's own notes by the id list_site_notes returned. Google updates and events can't be deleted. Use it only when the user asks to remove their own note. Returns ok. Example: note_id from list_site_notes.",
       inputSchema: z.object({ site: noteSite, note_id: z.string().describe("The note's id") })
     },
     ({ site, note_id }) =>
