@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
@@ -116,4 +117,15 @@ test("deliveries pass only with a fresh, valid signature", async () => {
 
   const old = String(Number(t) - 3600);
   assert.equal(verifySignature("s3cret", `t=${old},v1=${sign("s3cret", old)}`, raw), false);
+});
+
+test("the package meets n8n's verified-node rules and publishes with provenance from CI", () => {
+  assert.equal(pkg.dependencies, undefined, "verified community nodes may not have runtime dependencies");
+  assert.match(pkg.name, /^n8n-nodes-/);
+  assert.equal(pkg.repository.directory, "integrations/n8n");
+  assert.match(pkg.repository.url, /github\.com\/Nishfleet\/seo-fix-kit\.git$/);
+  const workflow = readFileSync(new URL("../.github/workflows/publish-npm.yml", import.meta.url), "utf8");
+  assert.match(workflow, /- n8n\n/);
+  assert.match(workflow, /inputs\.package == 'n8n' && 'n8n'/);
+  assert.match(workflow, /npm publish --provenance/);
 });

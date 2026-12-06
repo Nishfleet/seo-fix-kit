@@ -7,19 +7,37 @@ CTR and position by day (`POST /v1/search-console/query`). Pick one site or all 
 as `Authorization: Bearer`. Full issue titles and Search Console need a paid plan; free keys get scores, counts and
 locked issue areas.
 
-Publish (needs a Google account; no Google Cloud billing):
+## Share it with customers (about 15 minutes, no review needed)
 
-1. Go to https://script.google.com and create a new project named "SEO Fix Kit".
-2. Project Settings: tick "Show appsscript.json manifest file in editor".
-3. Replace `appsscript.json` with this folder's `appsscript.json`, and replace `Code.gs` with this folder's `Code.gs`.
-   Save.
-4. Deploy > Test deployments > Looker Studio > copy the Head deployment ID, then open
-   `https://lookerstudio.google.com/datasources/create?connectorId=HEAD_DEPLOYMENT_ID`, paste an API key from the API
-   keys section of the SEO Fix Kit dashboard, and build a test report.
-5. Deploy > New deployment > type "Add-on", describe it, and Deploy. The deployment ID lives only in Apps Script and
-   the Looker Studio link you share, never in this repo. Share
-   `https://lookerstudio.google.com/datasources/create?connectorId=DEPLOYMENT_ID` with customers.
-6. Optional, for the public gallery: link the script to a standard Google Cloud project (Project Settings > Google
-   Cloud Platform project), set up its OAuth consent screen, then submit the production deployment through the Looker
-   Studio partner connector form at https://developers.google.com/looker-studio/connector/pscc-requirements. The
-   manifest already carries the logo, support, privacy and terms links the review asks for.
+You need the Google account that should own the connector. No Google Cloud billing is needed.
+
+1. Open https://script.google.com, click **New project**, and rename it "SEO Fix Kit" (click "Untitled project").
+2. Click the gear (**Project Settings**) and tick **Show "appsscript.json" manifest file in editor**.
+3. Back in **Editor**, open `appsscript.json`, replace everything with this folder's `appsscript.json`, then open
+   `Code.gs` and replace everything with this folder's `Code.gs`. Press Ctrl+S (Cmd+S on a Mac).
+4. Click **Deploy, Test deployments**, pick **Looker Studio** if asked, and copy the **Head deployment ID**.
+5. Open `https://lookerstudio.google.com/datasources/create?connectorId=` followed by that ID. Approve access, paste an
+   API key from SEO Fix Kit (**Account, API**), pick a data set and click **Connect**, then **Create report**. Check the
+   numbers match the app.
+6. Click **Deploy, New deployment**, pick **Add-on** as the type (click the gear next to "Select type" if it isn't
+   shown), write "First release" as the description, and click **Deploy**. Copy the **Deployment ID**.
+7. The customer link is `https://lookerstudio.google.com/datasources/create?connectorId=` followed by that deployment
+   ID. Send it to customers, or ask for it to be added to the Google Sheets and Looker Studio entry in
+   `shared/integrations-catalog.js` so the integrations page links it.
+
+## Optional: the public Looker Studio gallery (Google review)
+
+1. In Google Cloud (https://console.cloud.google.com) create a project named "SEO Fix Kit".
+2. In Apps Script **Project Settings, Google Cloud Platform (GCP) Project**, click **Change project** and paste the new
+   project's number.
+3. In Google Cloud open **APIs and Services, OAuth consent screen**, choose **External**, fill in the app name, support
+   email, logo (`public/brand/app-icon-512.png`), and the homepage, privacy and terms links on seofixkit.com, add the
+   scope `https://www.googleapis.com/auth/script.external_request`, and publish the app.
+4. Submit the production deployment ID through the partner connector form linked from
+   https://developers.google.com/looker-studio/connector/pscc-requirements. The manifest already carries the logo,
+   support, privacy and terms links the review asks for.
+
+## Ship a new version
+
+Paste the new `Code.gs`, then **Deploy, Manage deployments**, edit the production deployment, pick **New version** and
+click **Deploy**. The link stays the same.

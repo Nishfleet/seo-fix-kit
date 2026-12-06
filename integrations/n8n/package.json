@@ -10,6 +10,15 @@
   ],
   "license": "MIT",
   "homepage": "https://seofixkit.com/integrations/api-webhooks",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nishfleet/seo-fix-kit.git",
+    "directory": "integrations/n8n"
+  },
+  "author": {
+    "name": "SEO Fix Kit",
+    "url": "https://seofixkit.com"
+  },
   "type": "commonjs",
   "main": "index.js",
   "files": [
