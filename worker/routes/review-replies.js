@@ -40,7 +40,8 @@ export async function draftReportReviewReplies(request, env) {
       ownerEmail: loaded.ownerEmail,
       accessMode: loaded.access.accessMode,
       business: loaded.report.localSeoAudit?.input?.businessName || loaded.host,
-      reviews: body?.reviews
+      reviews: body?.reviews,
+      reportId: loaded.report.id
     });
     return jsonNoStore({ ok: true, replies });
   } catch (error) {

@@ -1,10 +1,13 @@
-import { emailButton } from "../../shared/email-layout.js";
+import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
+import { clientTranslator } from "../../shared/client-locale.js";
 import { escapeHtml } from "../../shared/html.js";
+import { clientLocaleFor } from "./workspace-settings.js";
 import { randomToken } from "./security.js";
 import { normalizeEmail, parseJson, safeHostname } from "./text.js";
-import { emailSender, sendWorkerEmail } from "./email.js";
+import { emailSender, sendWorkerEmail, sendWorkerEmailWithRetry } from "./email.js";
 import { hasAgencyExtras } from "./paid-features.js";
 import { clientEmailBrand, clientEmailSender } from "./agency-sender.js";
+import { BROKEN_CONNECTIONS } from "./connection-alerts.js";
 
 export const CLIENT_RECIPIENT_LIMIT = 5;
 const SHARE_DAYS = 30;
@@ -38,9 +41,18 @@ export function scheduleClientResponse(row = {}) {
   return { clientEmails: clientRecipients(row).map((item) => item.email), clientName: row.client_name || "" };
 }
 
-const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
-export function buildClientReportEmail({ report, branding, clientName, shareUrl, pdfUrl, unsubscribeUrl }) {
+export function buildClientReportEmail({
+  report,
+  branding,
+  clientName,
+  shareUrl,
+  pdfUrl,
+  unsubscribeUrl,
+  missingData = [],
+  language = "en",
+  intervalDays = 7
+}) {
+  const t = clientTranslator(language);
   const host = safeHostname(report.url || "") || "your site";
   const agency = branding.agencyName || "Your SEO team";
   const score = Math.round(Number(report.score || 0));
@@ -48,29 +60,33 @@ export function buildClientReportEmail({ report, branding, clientName, shareUrl,
   const scoreDelta = Number(delta?.scoreDelta || 0);
   const fixed = Number(delta?.fixedIssuesCount || 0);
   const open = (report.findings || []).filter((finding) => finding?.severity && finding.severity !== "good").length;
-  const change = delta && scoreDelta ? ` (${scoreDelta > 0 ? "up" : "down"} ${Math.abs(scoreDelta)})` : "";
-  const subject = `${host} SEO report: score ${score}${change}`;
+  const change = delta && scoreDelta ? t("scoreChange", { delta: scoreDelta }) : "";
+  const subject = t("reportSubject", { host, score, change });
   const lines = [
-    `Hi${clientName ? ` ${clientName}` : ""},`,
-    `Here is this week's SEO report for ${host}. The site scores ${score} out of 100${change}.`,
-    delta && fixed ? `${plural(fixed, "problem")} fixed since the last report.` : "",
-    `${plural(open, "item")} still open, in priority order in the report.`
+    t("greeting", { name: clientName }),
+    Number(intervalDays) === 7
+      ? t("reportLine", { host, score, change })
+      : t("reportLineDays", { host, score, change, days: Math.max(1, Math.round(Number(intervalDays) || 7)) }),
+    delta && fixed ? t("fixedLine", { count: fixed }) : "",
+    t("openLine", { count: open }),
+    missingData.length ? t("missingData", { missing: missingData.join(", "), agency }) : ""
   ].filter(Boolean);
+  const sentBy = t("sentBy", { agency });
   const html = [
     ...lines.map((line) => `<p style="margin:0 0 14px">${escapeHtml(line)}</p>`),
-    emailButton(shareUrl, "Open the report"),
-    `<p style="margin:0 0 14px"><a href="${escapeHtml(pdfUrl)}">Download the PDF</a></p>`,
-    `<p style="color:#6b6f6c;font-size:12px;margin:24px 0 0">Sent by ${escapeHtml(agency)}. Reply to this email to reach them. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c">Stop these reports</a>.</p>`
+    emailButton(shareUrl, t("openTheReport")),
+    `<p style="margin:0 0 14px"><a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadThePdf"))}</a></p>`,
+    `<p style="color:#6b6f6c;font-size:12px;margin:24px 0 0">${escapeHtml(sentBy)} <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c">${escapeHtml(t("stopReports"))}</a>.</p>`
   ].join("");
   const text = [
     ...lines,
     "",
-    `Open the report: ${shareUrl}`,
+    `${t("openTheReport")}: ${shareUrl}`,
     `PDF: ${pdfUrl}`,
     "",
-    `Sent by ${agency}. Reply to reach them. Stop these reports: ${unsubscribeUrl}`
+    `${sentBy} ${t("stopReports")}: ${unsubscribeUrl}`
   ].join("\n");
-  return { subject, html, text, preheader: lines[1], tag: "client-report" };
+  return { subject, html, text, preheader: lines[1], tag: "client-report", language: t.language };
 }
 
 async function createScheduledShare(env, { reportId, ownerEmail, clientName, now }) {
@@ -85,6 +101,23 @@ async function createScheduledShare(env, { reportId, ownerEmail, clientName, now
     .bind(share.id, reportId, ownerEmail, clientName || null, share.expires_at, now, now)
     .run();
   return share;
+}
+
+export async function brokenFeedsFor(env, ownerEmail) {
+  const feeds = [];
+  for (const connection of BROKEN_CONNECTIONS) {
+    try {
+      const row = await env.WAITLIST_DB.prepare(
+        `SELECT 1 AS broken FROM ${connection.table} WHERE owner_email = ? AND status = 'needs_reconnect' LIMIT 1`
+      )
+        .bind(ownerEmail)
+        .first();
+      if (row?.broken) feeds.push(connection.products);
+    } catch {
+      continue;
+    }
+  }
+  return feeds;
 }
 
 export async function sendClientReports(
@@ -102,9 +135,16 @@ export async function sendClientReports(
     now
   });
   const base = shareOrigin || appOrigin;
+  const missingData = await brokenFeedsFor(env, schedule.owner_email);
   const sender = await clientEmailSender(env, schedule.owner_email, branding.agencyName);
   const brand = clientEmailBrand(branding, sender);
+  const locale = await clientLocaleFor(
+    env,
+    schedule.owner_email,
+    schedule.target_host || safeHostname(report.url || "")
+  );
   let sent = 0;
+  const failed = [];
   for (const recipient of recipients) {
     const unsubscribeUrl = `${appOrigin}/email/client-unsubscribe/${recipient.token}`;
     const message = buildClientReportEmail({
@@ -113,10 +153,13 @@ export async function sendClientReports(
       clientName: schedule.client_name || "",
       shareUrl: `${base}/r/${share.id}`,
       pdfUrl: `${base}/r/${share.id}.pdf`,
-      unsubscribeUrl
+      unsubscribeUrl,
+      missingData,
+      language: locale.language,
+      intervalDays: Number(schedule.interval_days || 7)
     });
     try {
-      await sendWorkerEmail(env, {
+      await sendWorkerEmailWithRetry(env, {
         to: recipient.email,
         ...message,
         unsubscribeUrl,
@@ -127,9 +170,44 @@ export async function sendClientReports(
       sent += 1;
     } catch (error) {
       console.error("Client report email failed", schedule.id, error);
+      failed.push(recipient.email);
     }
   }
-  return { sent, shareId: share.id };
+  if (failed.length)
+    await tellAgencyReportFailed(env, { schedule, report, failed, shareUrl: `${base}/r/${share.id}`, appOrigin }).catch(
+      (error) => console.error("Could not tell the agency a client report failed", schedule.id, error)
+    );
+  return { sent, failed, shareId: share.id };
+}
+
+export function clientReportFailedMessage({ clientName, host, failed, shareUrl, appOrigin }) {
+  const who = clientName || host;
+  const subject = `Your report for ${who} didn’t reach ${failed.length === 1 ? failed[0] : `${failed.length} people`}`;
+  const lead = `We tried three times to email this week’s report and couldn’t send it to ${failed.join(", ")}.`;
+  const next = "Send them the report link yourself, and check the address on the Agency page.";
+  const html = [
+    emailEyebrow("Client report not sent", "bad"),
+    emailHeading(subject),
+    emailText(lead),
+    emailText(next),
+    emailButton(shareUrl, "Open the report link"),
+    emailFootnote(
+      `You get this when a scheduled client report email fails. Manage clients at ${appOrigin}/beta/agency.`
+    )
+  ].join("");
+  const text = [subject, "", lead, "", next, "", `Report link: ${shareUrl}`].join("\n");
+  return { subject, html, text, preheader: lead, tag: "client-report-failed" };
+}
+
+async function tellAgencyReportFailed(env, { schedule, report, failed, shareUrl, appOrigin }) {
+  const message = clientReportFailedMessage({
+    clientName: schedule.client_name || "",
+    host: schedule.target_host || safeHostname(report.url || ""),
+    failed,
+    shareUrl,
+    appOrigin
+  });
+  await sendWorkerEmail(env, { to: schedule.owner_email, ...message });
 }
 
 export async function scheduleForClientToken(env, token) {

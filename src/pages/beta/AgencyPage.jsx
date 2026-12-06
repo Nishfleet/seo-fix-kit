@@ -5,9 +5,13 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
+import { TimeZoneSelect } from "../../components/TimeZoneSelect.jsx";
+import { prospectRows } from "../../../shared/agency-prospects.js";
 import { formatDate } from "../../lib/format.js";
 import { pollAuditJob } from "../../lib/requests.js";
 import { useNavigate } from "../../lib/router-hooks.js";
+import { UI_LANGUAGES } from "../../../shared/ui-language.js";
 import "./agency.css";
 
 const enc = encodeURIComponent;
@@ -111,7 +115,7 @@ function ClientsTab({ data }) {
         ))}
       </section>
       {active.length ? (
-        active.map((client) => <ClientCard client={client} key={client.host} />)
+        active.map((client) => <ClientCard client={client} key={client.host} workspace={data.workspace} />)
       ) : (
         <EmptyState icon="browser">No clients yet. Run an audit of a client’s site and it shows up here.</EmptyState>
       )}
@@ -119,7 +123,7 @@ function ClientsTab({ data }) {
         <details className="app-card agency-archived">
           <summary>Archived clients ({archived.length})</summary>
           {archived.map((client) => (
-            <ClientCard client={client} key={client.host} />
+            <ClientCard client={client} key={client.host} workspace={data.workspace} />
           ))}
         </details>
       )}
@@ -127,18 +131,23 @@ function ClientsTab({ data }) {
   );
 }
 
-function ClientCard({ client }) {
+function ClientCard({ client, workspace }) {
   const queryClient = useQueryClient();
   const [showLog, setShowLog] = useState(false);
   const [showAccess, setShowAccess] = useState(false);
   const accessDone = client.access.filter((row) => row.status === "granted" || row.status === "not-needed").length;
   const [portalEmail, setPortalEmail] = useState("");
+  const [regional, setRegional] = useState({ language: client.language || "", timeZone: client.timeZone || "" });
   const refresh = () => queryClient.invalidateQueries({ queryKey: KEYS.clients });
   const update = useMutation({
     mutationFn: (/** @type {Record<string, unknown>} */ body) =>
       send("PATCH", `/api/agency/clients/${enc(client.host)}`, body),
     onSuccess: refresh
   });
+  const setRegionalField = (field, value) => {
+    setRegional((current) => ({ ...current, [field]: value }));
+    update.mutate({ [field]: value });
+  };
   const addUser = useMutation({
     mutationFn: () => send("POST", `/api/agency/clients/${enc(client.host)}/portal-users`, { email: portalEmail }),
     onSuccess: () => {
@@ -171,10 +180,45 @@ function ClientCard({ client }) {
         </div>
       </div>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {addUser.data?.invited === false && (
+        <StatusMessage tone="info">
+          Login added, but the invite email didn’t send. Copy the portal link and send it to them yourself.
+        </StatusMessage>
+      )}
       <ImplementationRate implementation={client.implementation} />
       {client.intake.map((submission) => (
         <IntakeAnswers key={submission.id} submission={submission} />
       ))}
+      {!client.archived && (
+        <div className="client-regional">
+          <div className="regional-field">
+            <label htmlFor={`client-language-${client.host}`}>Report and email language</label>
+            <select
+              disabled={update.isPending}
+              id={`client-language-${client.host}`}
+              onChange={(event) => setRegionalField("language", event.target.value)}
+              value={regional.language}
+            >
+              <option value="">Workspace default ({UI_LANGUAGES[workspace?.language] || "English"})</option>
+              {Object.entries(UI_LANGUAGES).map(([code, name]) => (
+                <option key={code} lang={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="regional-field">
+            <label htmlFor={`client-zone-${client.host}`}>Time zone for report emails</label>
+            <TimeZoneSelect
+              defaultLabel={`Workspace default (${workspace?.timeZone || "UTC"})`}
+              disabled={update.isPending}
+              id={`client-zone-${client.host}`}
+              onChange={(timeZone) => setRegionalField("timeZone", timeZone)}
+              value={regional.timeZone}
+            />
+          </div>
+        </div>
+      )}
       {!client.archived && (
         <form
           className="agency-inline-form"
@@ -364,10 +408,8 @@ function ProspectsTab() {
             <span className="app-progress-label">
               {done} of {rows.length} checked
             </span>
-            <a className="app-button-secondary" download href="/api/agency/prospects.csv">
-              Download CSV
-            </a>
           </div>
+          <TableExport filename="prospects" label="prospects" rows={prospectRows(rows)} />
           <ol className="agency-list agency-prospects" aria-label="Prospects ranked by need">
             {rows.map((row) => (
               <li key={row.id}>
@@ -437,7 +479,7 @@ function ProposalsTab() {
             </span>
             <span className="agency-actions">
               <CopyButton className="text-button" label="Copy link" value={row.url} />
-              <a className="text-button" href={row.url} rel="noreferrer" target="_blank">
+              <a className="text-button" href={`${row.url}?preview=1`} rel="noreferrer" target="_blank">
                 Open
               </a>
               <button className="text-button" onClick={() => revoke.mutate(row.id)} type="button">

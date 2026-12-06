@@ -9,6 +9,7 @@ const AiFixesPanel = lazy(() => import("./AiFixesPanel.jsx"));
 const MoreCmsConnect = lazy(() => import("./MoreCmsConnect.jsx"));
 const WordPressSiteTools = lazy(() => import("./WordPressSiteTools.jsx"));
 const GuidedSteps = lazy(() => import("./GuidedSteps.jsx"));
+const MetaTemplates = lazy(() => import("./MetaTemplates.jsx"));
 
 const PROVIDERS = {
   wordpress: "WordPress",
@@ -135,7 +136,7 @@ function ConnectForm({ reportId, siteHost, providers }) {
   );
 }
 
-const OPT_IN_KEYS = ["robots", "redirect", "robotsTxt", "crawlCleanup"];
+const OPT_IN_KEYS = ["robots", "redirect", "robotsTxt", "crawlCleanup", "contentSignal"];
 
 function lineDiff(before = "", after = "") {
   const old = String(before || "").split("\n");
@@ -408,6 +409,7 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
       )}
       <Suspense fallback={null}>
         <AiFixesPanel reportId={reportId} />
+        <MetaTemplates connectionId={connection?.id || ""} reportId={reportId} />
       </Suspense>
       {!connection && <ConnectForm providers={data.providers} reportId={reportId} siteHost={data.siteHost} />}
       {connection && (
@@ -425,6 +427,15 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
             </button>
           </p>
           <UninstallCheck connectionId={connection.id} onReverted={refresh} />
+          {data.indexNow && (
+            <p className="cms-site-meta">
+              {data.indexNow.live
+                ? "IndexNow is on. Every change you apply is announced to Bing, Yandex, Seznam and Naver straight away."
+                : data.indexNow.state === "mismatch"
+                  ? "Your IndexNow key file doesn’t match. The fix below replaces it, so applied changes reach Bing, Yandex, Seznam and Naver straight away."
+                  : "Add the IndexNow key file below and every change you apply is announced to Bing, Yandex, Seznam and Naver straight away."}
+            </p>
+          )}
           {!preview && (
             <button
               className="app-button"

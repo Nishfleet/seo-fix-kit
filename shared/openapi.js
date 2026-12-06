@@ -19,9 +19,169 @@ export const OPENAPI = {
     { name: "Paid ads", description: "Paid ads checks, AI ad copy and changes to connected ad accounts." },
     { name: "Webhooks", description: "Get events posted to your own URL, Slack or another chat app." },
     { name: "Large crawls", description: "Rendered crawls of up to 50,000 pages, run in batches." },
-    { name: "Search Console", description: "Read data from your connected Google Search Console account." }
+    {
+      name: "Search Console",
+      description: "Read data from your connected Google Search Console account and submit sitemaps."
+    },
+    {
+      name: "Bing",
+      description:
+        "Read and act on your connected Bing Webmaster Tools: queries, pages, crawl problems, URL and sitemap submits."
+    },
+    {
+      name: "AI visibility",
+      description:
+        "How ChatGPT, Claude, Perplexity, Gemini, Grok and Brave answer buyer questions about your sites. Pro and Agency Workspace; pay-per-call engines inside plan caps."
+    }
   ],
   paths: {
+    "/v1/ai-visibility/sites": {
+      get: {
+        operationId: "listAiVisibilitySites",
+        summary: "List AI visibility sites",
+        description:
+          "Every tracked site with its latest check (mention rate, citation rate, share of voice, recommendations), weekly trend, daily top-question strip and the plan's caps. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Sites, plan and engines.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilitySite",
+        summary: "Get one AI visibility site",
+        description:
+          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, and the trend. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "The site and its latest answers.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}/trend": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilityTrend",
+        summary: "AI visibility trend",
+        description:
+          "Mention rate, citation rate and share of voice for each full check (oldest first, with model changes), the last 7 daily top-question checks, and lost citations from the latest check. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Latest numbers, trend and daily strip.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}/run": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      post: {
+        operationId: "runAiVisibilityCheck",
+        summary: "Queue a full AI visibility check",
+        description:
+          "Queues a full check of every tracked question on every engine within 15 minutes, once per 24 hours per site. Engine calls are included in the plan and capped per run (Pro 120 answers, Agency 180).",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Queued.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" },
+          429: { $ref: "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/v1/ai-visibility/explore": {
+      post: {
+        operationId: "exploreAiVisibility",
+        summary: "Ask AI engines one question",
+        description:
+          "Asks one question of the chosen engines (all that are on by default) with live web search, and returns each answer, its sources and, when brand or host is given, whether it names and cites the brand. Without confirm it only returns the estimate: answers, provider cost and how many of today's explore answers are left (Pro 20 a day, Agency 60). Send confirm: true to ask.",
+        tags: ["AI visibility"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["prompt"],
+                properties: {
+                  prompt: { type: "string", maxLength: 400 },
+                  engines: {
+                    type: "array",
+                    items: { type: "string", enum: ["openai", "anthropic", "perplexity", "gemini", "xai", "brave"] }
+                  },
+                  brand: { type: "string", maxLength: 60 },
+                  host: { type: "string", maxLength: 300 },
+                  competitors: { type: "array", maxItems: 5, items: { type: "string" } },
+                  confirm: { type: "boolean" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The estimate (confirmRequired: true) or the answers.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          503: {
+            description: "No answer engine is switched on.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          }
+        }
+      }
+    },
     "/v1/looker/audits": {
       get: {
         operationId: "listLookerAuditRows",
@@ -780,6 +940,91 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/keyword-research": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "keywordResearch",
+        summary: "Keyword research",
+        description:
+          "mode related: up to 100 keywords related to a seed. mode ranked: up to 100 keywords a domain ranks for (default the audited site); for another domain, gap lists their top-20 keywords where you rank lower or not at all. Each row has search volume, difficulty, CPC, competition and intent. One paid call from your plan's monthly data allowance per new seed or domain; cached 14-30 days.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["mode"],
+                properties: {
+                  mode: { type: "string", enum: ["related", "ranked"] },
+                  seed: { type: "string", maxLength: 80 },
+                  target: { type: "string", description: "A domain, like rival.com." },
+                  country: { type: "string", minLength: 2, maxLength: 2 }
+                }
+              },
+              example: { mode: "ranked", target: "rival.com" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Keywords, and gap for another domain.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/backlink-depth": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "backlinkHistory",
+        summary: "Backlink summary and history",
+        description:
+          "Live backlinks, referring domains, broken links, spam score and rank for a domain (default the audited site), plus 12 months of backlinks and new and lost referring domains. Two paid calls from your plan's monthly data allowance per new domain; cached 7 and 30 days.",
+        tags: ["Links"],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: { type: "object", properties: { target: { type: "string" } } },
+              example: { target: "rival.com" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Summary, history and trend.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/post-stacks": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: {
@@ -1161,6 +1406,138 @@ export const OPENAPI = {
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
           402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/rank-devices": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getRankDevices",
+        summary: "Get the rank check device",
+        description:
+          "Which device the site's Google rank checks use: desktop, mobile or both, and whether mobile checks are available.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "The device setting for the audited site.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankDevices"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankDevices: {
+                      type: "object",
+                      properties: {
+                        site: { type: "string" },
+                        devices: { type: "string", enum: ["desktop", "mobile", "both"] },
+                        mobileReady: { type: "boolean" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      put: {
+        operationId: "setRankDevices",
+        summary: "Track on desktop, mobile or both",
+        description:
+          "Sets the device for the site's Google rank checks from the next audit. Both checks half as many keywords on each device, so the plan's checks per audit stay the same. Mobile needs the DataForSEO results provider.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["devices"],
+                properties: { devices: { type: "string", enum: ["desktop", "mobile", "both"] } }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The device setting for the audited site.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankDevices"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankDevices: {
+                      type: "object",
+                      properties: {
+                        site: { type: "string" },
+                        devices: { type: "string", enum: ["desktop", "mobile", "both"] },
+                        mobileReady: { type: "boolean" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/keyword-trends": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getKeywordTrends",
+        summary: "Get long-run keyword trends",
+        description:
+          "Month-by-month search demand for up to 5 tracked keywords from monthly volumes stored over time, with no new data calls: interest scaled 0-100 against the busiest month (Google Trends style), raw volume, the site's average position each month, year-over-year change and peak month. Without a paid plan this returns counts with teaser: true and upgrade_url.",
+        tags: ["Links"],
+        parameters: [
+          {
+            name: "keywords",
+            in: "query",
+            description: "Comma-separated keywords, up to 5. Defaults to the tracked keywords with the most history.",
+            schema: { type: "string" }
+          },
+          {
+            name: "years",
+            in: "query",
+            description: "Limit to the last 2 or 5 years. Defaults to all stored months.",
+            schema: { type: "integer", enum: [2, 5] }
+          }
+        ],
+        responses: {
+          200: {
+            description: "Keyword trends, or a teaser without a paid plan.",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/TeaserFields" },
+                    {
+                      type: "object",
+                      required: ["ok", "trends"],
+                      properties: {
+                        ok: { type: "boolean", const: true },
+                        trends: { type: "object", additionalProperties: true }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
           404: { $ref: "#/components/responses/NotFound" }
         }
       }
@@ -1741,6 +2118,75 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/sites/{host}/profile": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getSiteProfile",
+        summary: "Get a site's business profile",
+        description:
+          "Returns the business size saved for the site. Audits use it to decide whether the European Accessibility Act's micro-enterprise exemption applies. Empty means not answered yet.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "The site's profile.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    ok: { type: "boolean" },
+                    site: { type: "string", example: "shop.example" },
+                    business_size: { type: "string", enum: ["", "micro", "larger", "no-eu"] },
+                    business_sizes: { type: "object", additionalProperties: { type: "string" } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      },
+      put: {
+        operationId: "updateSiteProfile",
+        summary: "Set a site's business size",
+        description:
+          "micro is fewer than 10 people and under €2 million a year, larger is anything bigger, and no-eu means the site doesn't sell to people in the EU. Send an empty string to clear it. The next audit uses it.",
+        tags: ["Sites"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: { business_size: { type: "string", enum: ["", "micro", "larger", "no-eu"] } }
+              },
+              example: { business_size: "micro" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The saved profile.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    ok: { type: "boolean" },
+                    site: { type: "string", example: "shop.example" },
+                    business_size: { type: "string", enum: ["", "micro", "larger", "no-eu"] },
+                    business_sizes: { type: "object", additionalProperties: { type: "string" } }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/sites/{host}/segments": {
       parameters: [{ $ref: "#/components/parameters/Host" }],
       get: {
@@ -2101,6 +2547,78 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/large-crawls/{large_crawl_id}/merge": {
+      parameters: [{ $ref: "#/components/parameters/LargeCrawlId" }],
+      post: {
+        operationId: "completeLargeCrawl",
+        summary: "Finish a large crawl",
+        description:
+          "Marks a crawl completed once every batch has rendered, and returns its site summary. Crawls finish on their own when the last batch lands, so this is only needed to confirm; calling it again is safe. Returns 409 with blockers while batches are still running or failed.",
+        tags: ["Large crawls"],
+        responses: {
+          200: {
+            description: "The completed crawl and its site summary.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "status", "large_crawl"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    status: { type: "string", const: "completed" },
+                    large_crawl: { $ref: "#/components/schemas/LargeCrawl" }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: {
+            description: "Not every batch has rendered yet.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: { type: "string" },
+                    blockers: { type: "array", items: { type: "string" } },
+                    progress: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/large-crawls/{large_crawl_id}/issues/{issue_file}": {
+      parameters: [
+        { $ref: "#/components/parameters/LargeCrawlId" },
+        {
+          name: "issue_file",
+          in: "path",
+          required: true,
+          schema: { type: "string", pattern: "^[a-z0-9-]+\\.csv$" },
+          description: "An issue id from site_summary.issues followed by .csv, like missing-title.csv."
+        }
+      ],
+      get: {
+        operationId: "getLargeCrawlIssueCsv",
+        summary: "Download the pages with one issue",
+        description:
+          "Returns a CSV of every crawled page with this issue: URL, final URL, status, title, canonical and robots.",
+        tags: ["Large crawls"],
+        responses: {
+          200: {
+            description: "CSV of affected pages.",
+            content: { "text/csv": { schema: { type: "string" } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/search-console/properties": {
       get: {
         operationId: "listSearchConsoleProperties",
@@ -2196,6 +2714,295 @@ export const OPENAPI = {
           409: { $ref: "#/components/responses/GoogleNotConnected" },
           502: { $ref: "#/components/responses/UpstreamError" },
           503: { $ref: "#/components/responses/Unavailable" }
+        }
+      },
+      post: {
+        operationId: "submitSearchConsoleSitemap",
+        summary: "Submit a sitemap to Google",
+        description:
+          "Submits a sitemap URL of the property to Google Search Console. Answers 409 with code GOOGLE_SITEMAP_SCOPE while sitemap submits aren't switched on for the service, or when the Google connection lacks the optional sitemap permission (then connect_url says where to add it).",
+        tags: ["Search Console"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["sitemap"],
+                properties: {
+                  site: { type: "string", maxLength: 300 },
+                  sitemap: { type: "string", format: "uri", maxLength: 2048 }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/SitemapSubmitted" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/GscSiteNotFound" },
+          409: { $ref: "#/components/responses/GoogleNotConnected" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/sites": {
+      get: {
+        operationId: "listBingSites",
+        summary: "List Bing Webmaster sites",
+        description: "Returns the verified sites in the connected Bing Webmaster Tools account.",
+        tags: ["Bing"],
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/queries": {
+      get: {
+        operationId: "getBingQueries",
+        summary: "Bing search queries",
+        description:
+          "Returns Bing search queries with clicks, impressions, click rate and average position for the period, best first.",
+        tags: ["Bing"],
+        parameters: [
+          { $ref: "#/components/parameters/BingSite" },
+          { $ref: "#/components/parameters/BingPeriod" },
+          { $ref: "#/components/parameters/BingLimit" }
+        ],
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/pages": {
+      get: {
+        operationId: "getBingPages",
+        summary: "Bing top pages",
+        description:
+          "Returns pages in Bing search with clicks, impressions, click rate and average position for the period, best first.",
+        tags: ["Bing"],
+        parameters: [
+          { $ref: "#/components/parameters/BingSite" },
+          { $ref: "#/components/parameters/BingPeriod" },
+          { $ref: "#/components/parameters/BingLimit" }
+        ],
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/traffic": {
+      get: {
+        operationId: "getBingTraffic",
+        summary: "Bing clicks and impressions by day",
+        description: "Returns daily Bing clicks and impressions with totals for the period.",
+        tags: ["Bing"],
+        parameters: [{ $ref: "#/components/parameters/BingSite" }, { $ref: "#/components/parameters/BingPeriod" }],
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/crawl-issues": {
+      get: {
+        operationId: "getBingCrawlIssues",
+        summary: "Bing crawl problems",
+        description:
+          "Returns pages Bing could not crawl or index, counted by type with the worst URLs first, plus pages in the index and last week's crawl numbers.",
+        tags: ["Bing"],
+        parameters: [{ $ref: "#/components/parameters/BingSite" }, { $ref: "#/components/parameters/BingLimit" }],
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/url-info": {
+      post: {
+        operationId: "getBingUrlInfo",
+        summary: "Inspect a URL in Bing",
+        description:
+          "Returns Bing's record of one URL: HTTP status, last crawl, discovery date, size, links and child URLs.",
+        tags: ["Bing"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["url"],
+                properties: {
+                  site: { type: "string", maxLength: 300 },
+                  url: { type: "string", format: "uri", maxLength: 2048 }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/submit-urls": {
+      post: {
+        operationId: "submitBingUrls",
+        summary: "Submit URLs to Bing",
+        description:
+          "Asks Bing to crawl up to 100 URLs of the site now. Checks the site's daily quota first and returns what is left.",
+        tags: ["Bing"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["urls"],
+                properties: {
+                  site: { type: "string", maxLength: 300 },
+                  urls: { type: "array", minItems: 1, maxItems: 100, items: { type: "string", format: "uri" } }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/sitemaps": {
+      get: {
+        operationId: "listBingSitemaps",
+        summary: "List Bing sitemaps",
+        description:
+          "Returns the sitemaps and feeds Bing knows for the site with status, URL count, submit and last crawl dates.",
+        tags: ["Bing"],
+        parameters: [{ $ref: "#/components/parameters/BingSite" }],
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      },
+      post: {
+        operationId: "submitBingSitemap",
+        summary: "Submit a sitemap to Bing",
+        description: "Submits a sitemap or feed URL of the site to Bing.",
+        tags: ["Bing"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["sitemap"],
+                properties: {
+                  site: { type: "string", maxLength: 300 },
+                  sitemap: { type: "string", format: "uri", maxLength: 2048 }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
+        }
+      }
+    },
+    "/v1/bing/ai-citations": {
+      post: {
+        operationId: "analyzeBingAiCitations",
+        summary: "Read a Bing AI Performance export",
+        description:
+          "Bing's API has no AI citations data: send the CSV exported from Bing Webmaster Tools, AI Performance. Returns how often Copilot and Bing AI cited the site, by query and page.",
+        tags: ["Bing"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["csv"],
+                properties: {
+                  site: { type: "string", maxLength: 300 },
+                  csv: { type: "string", maxLength: 5000000 }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { $ref: "#/components/responses/BingResult" },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/BingSiteNotFound" },
+          409: { $ref: "#/components/responses/BingNotConnected" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          502: { $ref: "#/components/responses/UpstreamError" }
         }
       }
     },
@@ -2318,7 +3125,7 @@ export const OPENAPI = {
                     maxItems: 4,
                     items: {
                       type: "string",
-                      enum: ["query", "page", "date", "country", "device", "searchAppearance"]
+                      enum: ["query", "page", "date", "country", "device", "searchAppearance", "brandedClassification"]
                     },
                     default: ["query"]
                   },
@@ -2331,7 +3138,9 @@ export const OPENAPI = {
                       properties: {
                         dimension: {
                           type: "string",
-                          enum: ["query", "page", "country", "device", "searchAppearance"]
+                          enum: ["query", "page", "country", "device", "searchAppearance", "brandedClassification"],
+                          description:
+                            "brandedClassification takes operator equals with BRANDED or NON_BRANDED, and can't be combined with a query filter."
                         },
                         operator: {
                           type: "string",
@@ -2342,10 +3151,32 @@ export const OPENAPI = {
                       }
                     }
                   },
+                  filterLists: {
+                    type: "array",
+                    maxItems: 2,
+                    description:
+                      "Match rows whose country or device equals any listed value. A dimension can't be in both filters and filterLists.",
+                    items: {
+                      type: "object",
+                      required: ["dimension", "expressions"],
+                      properties: {
+                        dimension: { type: "string", enum: ["country", "device"] },
+                        expressions: {
+                          type: "array",
+                          minItems: 1,
+                          maxItems: 100,
+                          items: { type: "string", minLength: 1, maxLength: 64 },
+                          description: "ISO 3166-1 alpha-3 country codes (deu) or DESKTOP, MOBILE, TABLET."
+                        }
+                      }
+                    }
+                  },
                   searchType: {
                     type: "string",
-                    enum: ["web", "image", "video", "news", "discover", "googleNews"],
-                    default: "web"
+                    enum: ["web", "image", "video", "news", "discover", "googleNews", "webMultimodal"],
+                    default: "web",
+                    description:
+                      "webMultimodal is Google Lens, Circle to Search and image uploads; its rows have no query text."
                   },
                   limit: { type: "integer", minimum: 1, maximum: 5000, default: 500 },
                   offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 }
@@ -2550,6 +3381,27 @@ export const OPENAPI = {
         description: "The site's domain, like example.com.",
         schema: { type: "string" }
       },
+      BingSite: {
+        name: "site",
+        in: "query",
+        required: false,
+        description: "Bing Webmaster site (https://example.com/) or a domain. Optional when the account has one site.",
+        schema: { type: "string", maxLength: 300 }
+      },
+      BingPeriod: {
+        name: "period",
+        in: "query",
+        required: false,
+        description: "Last 7d, 28d (default), 90d or 6m.",
+        schema: { type: "string", enum: ["7d", "28d", "90d", "6m"] }
+      },
+      BingLimit: {
+        name: "limit",
+        in: "query",
+        required: false,
+        description: "Rows, default 100, at most 1,000.",
+        schema: { type: "integer", minimum: 1, maximum: 1000 }
+      },
       GscSite: {
         name: "site",
         in: "query",
@@ -2736,6 +3588,44 @@ export const OPENAPI = {
             }
           }
         }
+      },
+      BingResult: {
+        description: "The Bing data or the result of the submit.",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["ok"],
+              properties: { ok: { type: "boolean", const: true }, siteUrl: { type: "string" } },
+              additionalProperties: true
+            }
+          }
+        }
+      },
+      SitemapSubmitted: {
+        description: "The sitemap was submitted.",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["ok", "siteUrl", "submitted"],
+              properties: {
+                ok: { type: "boolean", const: true },
+                siteUrl: { type: "string" },
+                submitted: { type: "string" }
+              }
+            }
+          }
+        }
+      },
+      BingNotConnected: {
+        description:
+          "Bing Webmaster Tools is not connected, or its key was rejected (code BING_NOT_CONNECTED or BING_RECONNECT, with connect_url).",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+      },
+      BingSiteNotFound: {
+        description: "No verified Bing site covers the site you passed (code SITE_NOT_FOUND, with the list of sites).",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
       },
       GscSiteNotFound: {
         description: "No connected Search Console property covers the site. properties lists the ones you have.",
@@ -3079,6 +3969,8 @@ export const OPENAPI = {
           "repair_action.applied",
           "repair_action.fixed",
           "repair_action.regressed",
+          "repair_action.client_approved",
+          "repair_action.client_rejected",
           "site.expiring"
         ]
       },
@@ -3225,6 +4117,31 @@ export const OPENAPI = {
           updated_at: { type: "string" }
         }
       },
+      LargeCrawlSiteSummary: {
+        type: "object",
+        description:
+          "Site-wide issue counts across every crawled page. Returned by getLargeCrawl and completeLargeCrawl.",
+        properties: {
+          pages_checked: { type: "integer" },
+          critical: { type: "integer" },
+          warning: { type: "integer" },
+          notice: { type: "integer" },
+          issues: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "string" },
+                severity: { type: "string", enum: ["critical", "warning", "notice"] },
+                title: { type: "string" },
+                fix: { type: "string" },
+                count: { type: "integer" },
+                csv_url: { type: "string", description: "Every affected URL, from getLargeCrawlIssueCsv." }
+              }
+            }
+          }
+        }
+      },
       LargeCrawl: {
         type: "object",
         properties: {
@@ -3263,7 +4180,7 @@ export const OPENAPI = {
           merge_status: { type: "string" },
           merge_readiness: { type: "object", additionalProperties: true },
           dead_letter_count: { type: "integer" },
-          report_id: { type: "string" },
+          site_summary: { $ref: "#/components/schemas/LargeCrawlSiteSummary" },
           error: { type: "string" },
           created_at: { type: "string" },
           updated_at: { type: "string" },

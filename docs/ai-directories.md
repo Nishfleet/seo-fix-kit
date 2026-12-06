@@ -5,7 +5,7 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 
 ## What is already in place
 
-- Streamable HTTP MCP server at `/mcp`, 25 tools, each with a `title` and all four hints (`readOnlyHint`,
+- Streamable HTTP MCP server at `/mcp`, 40 tools, each with a `title` and all four hints (`readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`), enforced by `test/core-api-flow.test.mjs`.
 - 4 MCP prompts (`prompts/list`): `audit_site`, `quick_wins`, `search_console_opportunities`, `compare_competitors`,
   from `shared/mcp-prompts.js`. The same prompts, with 11 or 12 examples each, are public at `/ai-prompts`.
@@ -67,6 +67,8 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 | `record_outreach`        | Record link outreach                                              | no        | no          | yes        | no         |
 | `serp_insights`          | Google results insights                                           | yes       | no          | yes        | no         |
 | `serp_settings`          | Group keywords or set the rank drop alert                         | no        | no          | yes        | no         |
+| `set_rank_devices`       | Track Google positions on desktop, mobile or both                 | no        | no          | yes        | no         |
+| `get_keyword_trends`     | Long-run keyword trends                                           | yes       | no          | yes        | no         |
 | `gsc_list_properties`    | List Search Console properties                                    | yes       | no          | yes        | yes        |
 | `gsc_opportunities`      | Find Search Console opportunities                                 | yes       | no          | yes        | yes        |
 | `gsc_comparison_queries` | Find comparison and alternatives searches                         | yes       | no          | yes        | yes        |
@@ -74,6 +76,20 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 | `gsc_query`              | Query Search Console                                              | yes       | no          | yes        | yes        |
 | `gsc_inspect_url`        | Inspect URLs in Search Console                                    | yes       | no          | yes        | yes        |
 | `gsc_list_sitemaps`      | List Search Console sitemaps                                      | yes       | no          | yes        | yes        |
+| `gsc_submit_sitemap` | Submit a sitemap to Google | no | no | yes | yes |
+| `bing_list_sites` | List Bing Webmaster sites | yes | no | yes | yes |
+| `bing_queries` | Bing search queries | yes | no | yes | yes |
+| `bing_pages` | Bing top pages | yes | no | yes | yes |
+| `bing_traffic` | Bing clicks and impressions by day | yes | no | yes | yes |
+| `bing_crawl_issues` | Bing crawl problems | yes | no | yes | yes |
+| `bing_list_sitemaps` | List Bing sitemaps | yes | no | yes | yes |
+| `bing_inspect_url` | Inspect a URL in Bing | yes | no | yes | yes |
+| `bing_submit_urls` | Submit URLs to Bing | no | no | yes | yes |
+| `bing_submit_sitemap` | Submit a sitemap to Bing | no | no | yes | yes |
+| `bing_ai_citations` | Read a Bing AI Performance export | yes | no | yes | yes |
+| `get_ai_visibility` | AI visibility for tracked sites | yes | no | yes | no |
+| `get_ai_visibility_trend` | AI visibility trend | yes | no | yes | no |
+| `ai_visibility_explore` | Ask AI engines one question | no | no | no | yes |
 | `list_site_notes`        | List chart notes for a site                                       | yes       | no          | yes        | no         |
 | `add_site_note`          | Add a chart note                                                  | no        | no          | no         | no         |
 | `delete_site_note`       | Delete a chart note                                               | no        | yes         | yes        | no         |

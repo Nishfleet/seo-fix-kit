@@ -2,6 +2,7 @@ import { appendReportDeltaBrief, buildReportDelta, reportIssueFingerprints } fro
 import { segmentBaseline } from "../../shared/page-segments.js";
 import { peerFields } from "../../shared/peer-benchmark.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
+import { canSeeHost } from "../../shared/team-access.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { cleanText, isSafeReportId, isoDaysFromNow, parseJson } from "./text.js";
 
@@ -30,6 +31,7 @@ async function ownerReportRow(env, reportId, access) {
   ) {
     return null;
   }
+  if (!canSeeHost(access.allowedHosts, row.target_host || row.url)) return null;
   const hydrated = await hydrateReportRow(env, row);
   return hydrated?.report_json ? hydrated : null;
 }
@@ -126,11 +128,6 @@ async function preserveProtectedFixRequestReport(env, reportId) {
   if (!protectedFixRequest && !protectedRepairExecution) return false;
   const preserved = await preserveReportIds(env, [reportId]);
   return preserved.reportChanges === 1;
-}
-
-async function saveAuditReport(report, request, env, access) {
-  const origin = new URL(request.url).origin;
-  return saveAuditReportWithContext(report, env, access, origin);
 }
 
 async function saveAuditReportWithContext(report, env, access, origin, { jobId = "" } = {}) {
@@ -276,8 +273,9 @@ async function deleteReportRowsWithBlobs(env, rows = []) {
       protectedIds.push(row.id);
       continue;
     }
-    if (await deleteReportRowWithRepairCleanup(env, row, placeholders)) {
-      deletedRows.push(row);
+    const removed = await deleteReportRowWithRepairCleanup(env, row, placeholders);
+    if (removed.deleted) {
+      deletedRows.push({ ...row, shareIds: removed.shareIds });
       continue;
     }
     if (await preserveProtectedFixRequestReport(env, row.id)) protectedIds.push(row.id);
@@ -292,7 +290,21 @@ async function deleteReportRowsWithBlobs(env, rows = []) {
     .filter((row) => row.key);
   const failedBlobDeletes = [];
   if (env.REPORTS && deletedRows.length) {
-    await env.REPORTS.delete(deletedRows.map((row) => `competitor-playbooks/${row.id}.json`)).catch(() => {});
+    const derivedKeys = deletedRows.flatMap((row) => [
+      ...reportDerivedBlobKeys(row.id),
+      ...row.shareIds.map((shareId) => `report-pdfs/shares/${shareId}.pdf`)
+    ]);
+    try {
+      await env.REPORTS.delete(derivedKeys);
+    } catch (error) {
+      for (const key of derivedKeys) {
+        await recordReportBlobDeletionFailure(env, {
+          reportId: "",
+          key,
+          error: cleanText(error?.message || "Report file deletion failed.", 500)
+        });
+      }
+    }
   }
   if (env.REPORTS && blobRows.length) {
     try {
@@ -311,6 +323,21 @@ async function deleteReportRowsWithBlobs(env, rows = []) {
   }
   return { deletedIds: deletedRows.map((row) => row.id), protectedIds, preservedIds: protectedIds, failedBlobDeletes };
 }
+
+const reportDerivedBlobKeys = (reportId) => [
+  `report-pdfs/owner/${reportId}.pdf`,
+  `competitor-playbooks/${reportId}.json`,
+  `content-scores/${reportId}.json`
+];
+
+const REPORT_SCOPED_TABLES = [
+  "report_translations",
+  "report_client_summaries",
+  "issue_comments",
+  "issue_collaboration",
+  "report_fan_outs",
+  "ai_fix_drafts"
+];
 
 async function deleteReportRowWithRepairCleanup(env, row, protectedStatusPlaceholders) {
   const now = new Date().toISOString();
@@ -352,6 +379,16 @@ async function deleteReportRowWithRepairCleanup(env, row, protectedStatusPlaceho
       row.id,
       ...PRESERVED_FIX_REQUEST_STATUSES
     ),
+    ...REPORT_SCOPED_TABLES.map((table) =>
+      env.WAITLIST_DB.prepare(`DELETE FROM ${table} WHERE report_id = ? AND ${cleanupAllowedPredicate}`).bind(
+        row.id,
+        row.id,
+        ...PRESERVED_FIX_REQUEST_STATUSES
+      )
+    ),
+    env.WAITLIST_DB.prepare(
+      `DELETE FROM report_share_links WHERE report_id = ? AND ${cleanupAllowedPredicate} RETURNING id`
+    ).bind(row.id, row.id, ...PRESERVED_FIX_REQUEST_STATUSES),
     env.WAITLIST_DB.prepare(
       `DELETE FROM audit_reports WHERE id = ? AND NOT EXISTS ( SELECT 1 FROM fix_requests WHERE status IN
         (${protectedStatusPlaceholders}) AND (report_id = ? OR final_report_id = ?) )`
@@ -359,7 +396,8 @@ async function deleteReportRowWithRepairCleanup(env, row, protectedStatusPlaceho
   ];
   const results = await env.WAITLIST_DB.batch(statements);
   const deleted = results[results.length - 1];
-  return Number(deleted?.meta?.changes || 0) === 1;
+  const shares = results[results.length - 2]?.results || [];
+  return { deleted: Number(deleted?.meta?.changes || 0) === 1, shareIds: shares.map((share) => String(share.id)) };
 }
 
 async function recordReportBlobDeletionFailure(env, failure = {}) {
@@ -547,6 +585,5 @@ export {
   protectedRepairExecutionForReport,
   reportJsonForRow,
   reportR2Key,
-  saveAuditReport,
   saveAuditReportWithContext
 };

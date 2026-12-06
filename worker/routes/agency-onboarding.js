@@ -17,13 +17,14 @@ import { senderSettingsFromRow, senderSettingsRow } from "../lib/agency-sender.j
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore } from "../lib/http.js";
-import { hasAgencyExtras } from "../lib/paid-features.js";
+import { hasAgencyWorkspace } from "../lib/paid-features.js";
 import { ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
 import { checkQuotaSet, requestIpHash, sha256Hex } from "../lib/security.js";
 import { cleanText, dayWindow, hourWindow, normalizeDnsTxt, parseJson, randomHex } from "../lib/text.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
 import { dnsRecordCheck } from "./access.js";
 import { agencyAccess, hostParam, htmlResponse, knownClientHost, logWork, proposalOrigin } from "./agency.js";
+import { clientLocaleFor } from "../lib/workspace-settings.js";
 import { clientReportHostAccess, reportBrandingForOwner } from "./shares.js";
 
 const INTAKE_ID = /^[a-f0-9]{24}$/;
@@ -104,17 +105,21 @@ async function intakeQuota(request, env, linkId) {
       limit: INTAKE_PER_IP_HOUR,
       windowStart: hour.key,
       resetAt: hour.resetAt,
-      error: "Too many answers sent from here. Try again in an hour."
+      error: INTAKE_TOO_MANY
     },
     {
       bucket: `intake:link:${day.key}:${await sha256Hex(linkId)}`,
       limit: INTAKE_PER_LINK_DAY,
       windowStart: day.key,
       resetAt: day.resetAt,
-      error: "This form has had a lot of answers today. Try again tomorrow."
+      error: INTAKE_BUSY_TODAY
     }
   ]);
 }
+
+const INTAKE_TOO_MANY = "Too many answers sent from here. Try again in an hour.";
+const INTAKE_BUSY_TODAY = "This form has had a lot of answers today. Try again tomorrow.";
+const QUOTA_KEYS = { [INTAKE_TOO_MANY]: "intakeTooMany", [INTAKE_BUSY_TODAY]: "intakeBusyToday" };
 
 const FORM_FIELDS = [
   "businessName",
@@ -145,8 +150,13 @@ export async function intakePage(request, env, params, origin, ctx) {
     .bind(id)
     .first();
   const hostCheck = await clientReportHostAccess(env, request, link ? { owner_email: link.owner_email } : null);
-  if (!link || !hostCheck.ok || !(await hasAgencyExtras(env, link.owner_email))) return gone();
-  const branding = await reportBrandingForOwner(env, link.owner_email);
+  if (!link || !hostCheck.ok || !(await hasAgencyWorkspace(env, link.owner_email))) return gone();
+  const [branding, locale] = await Promise.all([
+    reportBrandingForOwner(env, link.owner_email),
+    clientLocaleFor(env, link.owner_email, link.host || "")
+  ]);
+  const render = (options, status) =>
+    htmlResponse(intakeHtml({ branding, origin, action, locale, ...options }), status);
   const client = link.host
     ? await env.WAITLIST_DB.prepare(`SELECT name FROM agency_clients WHERE owner_email = ? AND host = ?`)
         .bind(link.owner_email, link.host)
@@ -155,20 +165,18 @@ export async function intakePage(request, env, params, origin, ctx) {
   const clientName = client?.name || link.host || "";
   const action = `/intake/${id}`;
   if (request.method !== "POST") {
-    return htmlResponse(
-      intakeHtml({ branding, origin, action, clientName, values: link.host ? { site: link.host } : {} })
-    );
+    return render({ clientName, values: link.host ? { site: link.host } : {} });
   }
   const form = await request.formData().catch(() => null);
   const values = Object.fromEntries(FORM_FIELDS.map((name) => [name, String(form?.get(name) || "").slice(0, 4000)]));
-  if (String(form?.get("website2") || "")) return htmlResponse(intakeHtml({ branding, origin, action, sent: true }));
+  if (String(form?.get("website2") || "")) return render({ sent: true });
   const cleaned = cleanIntakeAnswers(values);
   if (!cleaned.ok) {
-    return htmlResponse(intakeHtml({ branding, origin, action, clientName, values, error: cleaned.error }), 400);
+    return render({ clientName, values, error: cleaned.error, errorKey: cleaned.errorKey }, 400);
   }
   const quota = await intakeQuota(request, env, id);
   if (!quota.ok) {
-    return htmlResponse(intakeHtml({ branding, origin, action, clientName, values, error: quota.error }), 429);
+    return render({ clientName, values, error: quota.error, errorKey: QUOTA_KEYS[quota.error] || "" }, 429);
   }
   const host = link.host || cleaned.host;
   await env.WAITLIST_DB.prepare(
@@ -191,7 +199,7 @@ export async function intakePage(request, env, params, origin, ctx) {
     }).catch(() => {});
     if (ctx?.waitUntil) ctx.waitUntil(sending);
   }
-  return htmlResponse(intakeHtml({ branding, origin, action, sent: true }));
+  return render({ sent: true });
 }
 
 export async function getPeerBenchmark(request, env, params) {
@@ -199,7 +207,7 @@ export async function getPeerBenchmark(request, env, params) {
   if (!access.ok) return betaAccessResponse(access);
   const row = await ownerReportRow(env, String(params.id || ""), access);
   if (!row) return json({ error: "Report not found." }, 404);
-  if (!(await hasAgencyExtras(env, access.ownerEmail, access))) return jsonNoStore({ ok: true, unlocked: false });
+  if (!(await hasAgencyWorkspace(env, access.ownerEmail, access))) return jsonNoStore({ ok: true, unlocked: false });
   const report = parseJson(await reportJsonForRow(env, row), null);
   if (!report) return json({ error: "Report not found." }, 404);
   const host = String(row.target_host || "");

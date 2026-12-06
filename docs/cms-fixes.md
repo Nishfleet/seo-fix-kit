@@ -137,3 +137,78 @@ Two site-wide fix types. Both are set on the site's `/robots.txt` address and st
 - A switch in the WordPress tools panel turns automatic redirects off (`autoRedirects` in `/site-settings`).
 - Shopify already creates a redirect when a product, collection or page handle changes in the admin ("Create a URL
   redirect", on by default). SEO Fix Kit never changes Shopify handles, so there's nothing extra to hook there.
+
+## Structured data: start from another page
+
+In the AI fixes panel, "Start structured data from another page" takes one of the report's pages and the address of any
+public page whose markup the owner likes (`POST /api/reports/:id/ai-fixes/schema-from-url`).
+
+- `shared/schema-from-url.js` reads that page's JSON-LD and microdata and picks the block with the most page-level
+  rich result types (breadcrumbs, `WebSite` and `Organization` don't count).
+- The model rewrites it with this page's facts only (`metaFacts`), and lists what it had to drop. Output that still names
+  the source site's host is refused. What's left is checked against `RICH_RESULT_RULES`, and missing required fields
+  are shown next to the draft.
+- The result is saved as a normal `schema` draft, so it goes through the same approve, preview, apply, verify and undo
+  flow as the other JSON-LD fixes. Paid plans only, $0.08 from the monthly allowance, charged only once the source page
+  has markup.
+
+## Templates by page type
+
+"Templates by page type" in the CMS fixes panel holds one pattern per page type (product, category, article and the
+other types from `pageTypeOf`) for titles, meta descriptions and image alt text, such as
+`{product} – {brand} | {shop}`.
+
+- `shared/meta-templates.js` fills in `{name}` (alias `{product}`, `{title}`: the H1, else the first part of the
+  title), `{category}` (the parent folder in the address), `{brand}`, `{shop}` (alias `{site}`: the owner's value, else
+  the title suffix most pages share), `{excerpt}` (descriptions; trimmed to fit) and `{n}` (alt text image number). A
+  token the page lacks is dropped with its separator, and a title that would be cut off loses its last part.
+- By default only pages with a missing, cut-off, too-short or duplicate title or description change; "Also replace
+  titles and descriptions that are already fine" covers every page of that type. Alt text only fills images with no alt.
+- Saved sets live in `meta_template_sets` (one per owner and site). Their ops (issue ids `template-<type>-<field>`) join
+  the CMS fix candidates, so they go through the normal preview, apply, verify and undo flow.
+- With "Each week, apply the templates to new pages" on, the `runMetaTemplates` scheduled task takes the newest audit of
+  the site at most once every 6.5 days, applies the template ops (up to 100) through the saved connection and records a
+  normal undoable application. Pages that already carry the template's value are left alone. It stops when the Fix
+  Pack or plan has ended or the connection is gone, and the panel shows the last run's result.
+
+## IndexNow for customer sites
+
+Each site gets its own IndexNow key (`indexNowKeyFor`: an HMAC of the site host with `INDEX_NOW_SITE_SECRET`, else
+`FIX_APPLY_ENCRYPTION_KEY`, so nothing is stored). The `indexNowKey` site op (on `<origin>/robots.txt`) puts the key
+file at `<origin>/<key>.txt`:
+
+| Target | How |
+| --- | --- |
+| WordPress | plugin 1.8.0 serves it from the `indexNowKey` site setting |
+| Edge worker | served from the worker's fix map |
+| Shopify | a URL redirect from `/<key>.txt` to `https://seofixkit.com/indexnow/<key>.txt`, which echoes the key (needs the `read_online_store_navigation` and `write_online_store_navigation` scopes, so stores reconnect once) |
+
+- The CMS panel checks the live key file each time it loads (`indexNowStatus`: live, missing or mismatch). A missing
+  or mismatched file adds the op as a fix (issue id `suggest-indexnow`), and verify fetches the file and compares it.
+- After every applied change (by hand or by the weekly template run), `pingIndexNow` re-checks the key file and, only if
+  it matches, posts the changed page addresses to `api.indexnow.org`, which shares them with Bing, Yandex, Seznam and
+  Naver. The result is kept on the application (`result.indexNow`). No Bing connection is needed.
+
+## Content signals and Markdown links
+
+- The `contentSignal` site op (on `<origin>/robots.txt`) holds the owner's Content Signals choice, such as
+  `search=yes, ai-input=yes, ai-train=no` (only `search`, `ai-input` and `ai-train`, each `yes` or `no`). The CMS panel
+  suggests that value, unticked, when the live robots.txt has no `Content-Signal` line.
+- WordPress plugin 1.9.0 stores it in site settings, sends it as a `Content-Signal` header on pages and Markdown
+  responses, and adds the line to the `User-agent: *` group of robots.txt. The edge worker does the same from its fix
+  map. Verify reads the line back from robots.txt.
+- Both the plugin and the edge worker now send `Link: <page>; rel="alternate"; type="text/markdown"` on HTML pages, so
+  agents can find the Markdown version they already serve for `Accept: text/markdown`.
+
+## WordPress dashboard widget and Google Analytics tag (plugin 1.10.0)
+
+- "Show Google search clicks, top searches and top pages on the WordPress dashboard" in the WordPress tools panel sends
+  the plugin a site key (an HMAC of the connection id) and `https://seofixkit.com/api/wordpress/dashboard`. The
+  plugin only accepts a seofixkit.com address. Its dashboard widget calls that route with the key at most every 6 hours
+  and shows 28-day clicks, impressions, click rate and position against the 28 days before, plus the top 5 searches
+  and pages.
+- `GET /api/wordpress/dashboard` (`worker/lib/wordpress-dashboard.js`) checks the key, that the connection still
+  exists, a paid plan, and the owner's Google connection and Search Console property for the site, then runs four
+  Search Analytics queries. Turning the widget off removes the key from the plugin.
+- An optional GA4 measurement ID (`G-…`) makes the plugin print Google's tag in `wp_head`. It stays off when Site Kit,
+  MonsterInsights or ExactMetrics is active, and the panel says so.

@@ -7,11 +7,13 @@ import {
   emailList,
   emailText
 } from "../../shared/email-layout.js";
+import { isLocalSendHour } from "../../shared/client-locale.js";
 import { earlyBirdOffer } from "../../shared/early-bird.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { ownerCanFix } from "../../shared/platform-limits.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
+import { dictionaryFor, localizeEmail, same } from "./email-language.js";
 import { isNudgeableEmail } from "./activation-emails.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
@@ -36,6 +38,9 @@ import {
 } from "./retention.js";
 import { dataAllowanceForOwner } from "./spend-budget.js";
 import { spendMonth } from "../../shared/spend-budget.js";
+import { teamDueMessage } from "./team-emails.js";
+import { canSeeHost, dueState, utcDay, zonedDay } from "../../shared/team-access.js";
+import { workspaceSettingsFor } from "./workspace-settings.js";
 
 const HOUR = 3_600_000;
 const REMIND_AFTER_HOURS = 2;
@@ -44,25 +49,33 @@ const WELCOME_WITHIN_DAYS = 3;
 const LAUNCH_BATCH = 40;
 const PLAN_NAMES = { [OFFER_KEYS.MONITORING]: "Pro", [OFFER_KEYS.AGENCY_WORKSPACE]: "Agency Workspace" };
 
-function render({ eyebrow, headline, paragraphs, bullets = [], cta, why, unsubscribeUrl = "" }) {
+function render({ eyebrow, headline, paragraphs, bullets = [], cta, why, unsubscribeUrl = "", t = same }) {
+  const copy = {
+    headline: t(headline),
+    paragraphs: paragraphs.map((text) => t(text)),
+    bullets: bullets.map(([title, detail]) => [t(title), t(detail)]),
+    label: t(cta.label),
+    why: t(why),
+    stop: t("Stop these emails")
+  };
   const html = [
-    emailEyebrow(eyebrow),
-    emailHeading(headline),
-    ...paragraphs.map((text) => emailText(text)),
-    bullets.length ? emailList(bullets, { mark: "✓" }) : "",
-    emailButton(cta.href, cta.label),
-    emailFootnote(why, { unsubscribeUrl })
+    emailEyebrow(t(eyebrow)),
+    emailHeading(copy.headline),
+    ...copy.paragraphs.map((text) => emailText(text)),
+    copy.bullets.length ? emailList(copy.bullets, { mark: "✓" }) : "",
+    emailButton(cta.href, copy.label),
+    emailFootnote(copy.why, { unsubscribeUrl, unsubscribeLabel: copy.stop })
   ].join("");
   const text = [
-    headline,
+    copy.headline,
     "",
-    ...paragraphs,
-    ...bullets.map(([title, detail]) => `- ${title} ${detail}`),
+    ...copy.paragraphs,
+    ...copy.bullets.map(([title, detail]) => `- ${title} ${detail}`),
     "",
-    `${cta.label}: ${cta.href}`,
+    `${copy.label}: ${cta.href}`,
     "",
-    why,
-    ...(unsubscribeUrl ? [`Stop these emails: ${unsubscribeUrl}`] : [])
+    copy.why,
+    ...(unsubscribeUrl ? [`${copy.stop}: ${unsubscribeUrl}`] : [])
   ].join("\n");
   return { html, text };
 }
@@ -72,7 +85,8 @@ function buildCheckoutReminder({
   host = "",
   reportId = "",
   offerKey = OFFER_KEYS.FIX_PACK,
-  unsubscribeUrl
+  unsubscribeUrl,
+  t = same
 }) {
   const fixPack = offerKey === OFFER_KEYS.FIX_PACK;
   const name = fixPack ? "Fix Pack" : PLAN_NAMES[offerKey] || "plan";
@@ -80,6 +94,7 @@ function buildCheckoutReminder({
   const href =
     fixPack && reportId ? `${appOrigin}/beta/reports/${encodeURIComponent(reportId)}` : `${appOrigin}/beta/billing`;
   const body = render({
+    t,
     eyebrow: "Still there?",
     headline: subject,
     paragraphs: [
@@ -93,14 +108,14 @@ function buildCheckoutReminder({
     unsubscribeUrl
   });
   return {
-    subject,
+    subject: t(subject),
     ...body,
-    preheader: "Your report is saved. Reply if checkout gave you trouble.",
+    preheader: t("Your report is saved. Reply if checkout gave you trouble."),
     tag: "checkout-reminder"
   };
 }
 
-function buildWelcome({ appOrigin, offerKey }) {
+function buildWelcome({ appOrigin, offerKey, t = same }) {
   const name = PLAN_NAMES[offerKey] || "your plan";
   const agency = offerKey === OFFER_KEYS.AGENCY_WORKSPACE;
   const subject = `Welcome to ${name}: three things to set up first`;
@@ -116,6 +131,7 @@ function buildWelcome({ appOrigin, offerKey }) {
         ["Track AI answers.", "See whether ChatGPT, Claude, Perplexity and Gemini cite your site."]
       ];
   const body = render({
+    t,
     eyebrow: "You're in",
     headline: `Thanks for choosing ${name}.`,
     paragraphs: [
@@ -125,13 +141,14 @@ function buildWelcome({ appOrigin, offerKey }) {
     cta: { href: `${appOrigin}/beta`, label: "Open my dashboard" },
     why: "Questions or a problem? Reply to this email and it reaches the founder directly. Invoices and cancelling are under Billing in your dashboard."
   });
-  return { subject, ...body, preheader: "Three things to set up first.", tag: "plan-welcome" };
+  return { subject: t(subject), ...body, preheader: t("Three things to set up first."), tag: "plan-welcome" };
 }
 
-function buildLaunchAnnouncement({ appOrigin, launchDate, now = new Date(), unsubscribeUrl }) {
+function buildLaunchAnnouncement({ appOrigin, launchDate, now = new Date(), unsubscribeUrl, t = same }) {
   const offer = earlyBirdOffer(launchDate, now);
   const subject = "SEO Fix Kit is live";
   const body = render({
+    t,
     eyebrow: "We're live",
     headline: "SEO Fix Kit is open. Check your site in a minute.",
     paragraphs: [
@@ -150,7 +167,12 @@ function buildLaunchAnnouncement({ appOrigin, launchDate, now = new Date(), unsu
     why: "You get this once because you joined the SEO Fix Kit waitlist.",
     unsubscribeUrl
   });
-  return { subject, ...body, preheader: "Check your site free in about a minute.", tag: "launch-announcement" };
+  return {
+    subject: t(subject),
+    ...body,
+    preheader: t("Check your site free in about a minute."),
+    tag: "launch-announcement"
+  };
 }
 
 function dateLabel(iso) {
@@ -160,7 +182,7 @@ function dateLabel(iso) {
     : "";
 }
 
-function buildPaymentFailed({ appOrigin, offerKey, stillActive = false, followUpDay = 0 }) {
+function buildPaymentFailed({ appOrigin, offerKey, stillActive = false, followUpDay = 0, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const subject = followUpDay
     ? followUpDay >= 7
@@ -171,6 +193,7 @@ function buildPaymentFailed({ appOrigin, offerKey, stillActive = false, followUp
     ? `The latest payment for your ${name} subscription failed. Your plan stays on while we retry the card over the next few days.`
     : `The latest payment for your ${name} subscription failed, so the plan is on hold. Your reports and settings are safe.`;
   const body = render({
+    t,
     eyebrow: followUpDay ? "Reminder" : "Action needed",
     headline: subject,
     paragraphs: [
@@ -185,17 +208,18 @@ function buildPaymentFailed({ appOrigin, offerKey, stillActive = false, followUp
       : "You get this because a subscription payment failed. Reply if you need help."
   });
   return {
-    subject,
+    subject: t(subject),
     ...body,
-    preheader: "Your reports are safe. Update your card to carry on.",
+    preheader: t("Your reports are safe. Update your card to carry on."),
     tag: followUpDay ? `dunning-day-${followUpDay}` : "payment-failed"
   };
 }
 
-function buildRecovered({ appOrigin, offerKey, resumed = false }) {
+function buildRecovered({ appOrigin, offerKey, resumed = false, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const subject = resumed ? `${name} is back on` : `Payment received: ${name} is back on`;
   const body = render({
+    t,
     eyebrow: "All set",
     headline: subject,
     paragraphs: [
@@ -207,18 +231,19 @@ function buildRecovered({ appOrigin, offerKey, resumed = false }) {
     why: "You get this once, to confirm your plan is on again."
   });
   return {
-    subject,
+    subject: t(subject),
     ...body,
-    preheader: "Everything is unlocked again.",
+    preheader: t("Everything is unlocked again."),
     tag: resumed ? "plan-resumed" : "payment-recovered"
   };
 }
 
-function buildPaused({ appOrigin, offerKey, resumeAt = "" }) {
+function buildPaused({ appOrigin, offerKey, resumeAt = "", t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const until = dateLabel(resumeAt);
   const subject = until ? `${name} is paused until ${until}` : `${name} is paused`;
   const body = render({
+    t,
     eyebrow: "Paused",
     headline: subject,
     paragraphs: [
@@ -230,14 +255,20 @@ function buildPaused({ appOrigin, offerKey, resumeAt = "" }) {
     cta: { href: `${appOrigin}/beta/billing`, label: "Manage my plan" },
     why: "You get this once, to confirm the pause."
   });
-  return { subject, ...body, preheader: "No charges while paused. Your reports stay readable.", tag: "plan-paused" };
+  return {
+    subject: t(subject),
+    ...body,
+    preheader: t("No charges while paused. Your reports stay readable."),
+    tag: "plan-paused"
+  };
 }
 
-function buildPauseEnding({ appOrigin, offerKey, resumeAt }) {
+function buildPauseEnding({ appOrigin, offerKey, resumeAt, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const until = dateLabel(resumeAt);
   const subject = `${name} resumes on ${until}`;
   const body = render({
+    t,
     eyebrow: "Heads up",
     headline: subject,
     paragraphs: [
@@ -247,16 +278,17 @@ function buildPauseEnding({ appOrigin, offerKey, resumeAt }) {
     cta: { href: `${appOrigin}/beta/billing`, label: "Manage my plan" },
     why: "You get this once, a few days before a pause ends."
   });
-  return { subject, ...body, preheader: "Billing restarts when the pause ends.", tag: "pause-ending" };
+  return { subject: t(subject), ...body, preheader: t("Billing restarts when the pause ends."), tag: "pause-ending" };
 }
 
-function buildRenewalNotice({ appOrigin, offerKey, interval = "month", renewsAt = "", amount = "" }) {
+function buildRenewalNotice({ appOrigin, offerKey, interval = "month", renewsAt = "", amount = "", t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const yearly = interval === "year";
   const on = dateLabel(renewsAt);
   const subject = yearly ? `Your yearly ${name} plan renews on ${on}` : `A yearly reminder about your ${name} plan`;
   const price = amount ? `${amount} (plus any tax shown at checkout)` : "the price shown under Billing";
   const body = render({
+    t,
     eyebrow: "Renewal notice",
     headline: subject,
     paragraphs: [
@@ -270,14 +302,20 @@ function buildRenewalNotice({ appOrigin, offerKey, interval = "month", renewsAt 
       ? "You get this before each yearly renewal, as automatic-renewal laws require."
       : "You get this once a year while your subscription renews automatically, as automatic-renewal laws require."
   });
-  return { subject, ...body, preheader: `Renews automatically. Cancel any time under Billing.`, tag: "renewal-notice" };
+  return {
+    subject: t(subject),
+    ...body,
+    preheader: t(`Renews automatically. Cancel any time under Billing.`),
+    tag: "renewal-notice"
+  };
 }
 
-function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = false }) {
+function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = false, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const until = dateLabel(endsAt);
   const subject = `Your ${name} cancellation is confirmed`;
   const body = render({
+    t,
     eyebrow: "Cancellation confirmed",
     headline: subject,
     paragraphs: [
@@ -290,17 +328,45 @@ function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = fal
     why: "You get this once, to confirm you cancelled."
   });
   return {
-    subject,
+    subject: t(subject),
     ...body,
-    preheader: until ? `Your plan stays on until ${until}.` : "You won't be charged again.",
+    preheader: t(until ? `Your plan stays on until ${until}.` : "You won't be charged again."),
     tag: "cancel-confirmed"
   };
 }
 
-function buildCancelled({ appOrigin, offerKey, eventId = "", reasonKnown = false }) {
+function buildDiscountDecision({ appOrigin, approved, organisation = "" }) {
+  const subject = approved ? "Your nonprofit discount is approved" : "About your nonprofit discount request";
+  const body = render({
+    eyebrow: approved ? "Discount approved" : "Discount request",
+    headline: approved ? "You're approved." : "We couldn't approve this one.",
+    paragraphs: approved
+      ? [
+          `Your student and nonprofit discount${organisation ? ` for ${organisation}` : ""} is ready.`,
+          "Choose Pro under Billing and the discount is already applied at checkout. There's no code to enter."
+        ]
+      : [
+          `We couldn't confirm the request${organisation ? ` for ${organisation}` : ""} as a school, student or nonprofit.`,
+          "If we got it wrong, reply to this email with a link that shows your organisation, and we'll look again."
+        ],
+    cta: approved
+      ? { href: `${appOrigin}/beta/billing`, label: "Choose Pro" }
+      : { href: `${appOrigin}/beta/billing`, label: "Open billing" },
+    why: "You get this once, because you asked for a student or nonprofit discount."
+  });
+  return {
+    subject,
+    ...body,
+    preheader: approved ? "It's applied at checkout, no code needed." : "Reply if we got it wrong.",
+    tag: "discount-decision"
+  };
+}
+
+function buildCancelled({ appOrigin, offerKey, eventId = "", reasonKnown = false, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const subject = `Your ${name} plan is cancelled`;
   const body = render({
+    t,
     eyebrow: "Cancelled",
     headline: "Sorry to see you go.",
     paragraphs: [
@@ -315,12 +381,18 @@ function buildCancelled({ appOrigin, offerKey, eventId = "", reasonKnown = false
         : { href: `${appOrigin}/beta`, label: "Open my reports" },
     why: "You get this once because your subscription ended."
   });
-  return { subject, ...body, preheader: "Your reports stay. One quick question.", tag: "plan-cancelled" };
+  return {
+    subject: t(subject),
+    ...body,
+    preheader: t("Your reports stay. One quick question."),
+    tag: "plan-cancelled"
+  };
 }
 
-function buildProUpsell({ appOrigin, host, unsubscribeUrl }) {
+function buildProUpsell({ appOrigin, host, unsubscribeUrl, t = same }) {
   const subject = host ? `Keep ${host} fixed` : "Keep your site fixed";
   const body = render({
+    t,
     eyebrow: "What's next",
     headline: subject,
     paragraphs: [
@@ -336,10 +408,10 @@ function buildProUpsell({ appOrigin, host, unsubscribeUrl }) {
     why: "You get this once, after your first Fix Pack was delivered.",
     unsubscribeUrl
   });
-  return { subject, ...body, preheader: "Weekly checks so fixes stay fixed.", tag: "pro-upsell" };
+  return { subject: t(subject), ...body, preheader: t("Weekly checks so fixes stay fixed."), tag: "pro-upsell" };
 }
 
-function buildWinBack({ appOrigin, unsubscribeUrl, reason = "", discount = null }) {
+function buildWinBack({ appOrigin, unsubscribeUrl, reason = "", discount = null, t = same }) {
   const subject = discount
     ? `${discount.percent}% off your first month back`
     : reason === "missing"
@@ -371,6 +443,7 @@ function buildWinBack({ appOrigin, unsubscribeUrl, reason = "", discount = null 
       ? { href: `${appOrigin}/changelog`, label: "See what's new" }
       : { href: `${appOrigin}/beta#new-audit`, label: "Run a free audit" };
   const body = render({
+    t,
     eyebrow: "Checking in",
     headline: subject,
     paragraphs,
@@ -378,13 +451,14 @@ function buildWinBack({ appOrigin, unsubscribeUrl, reason = "", discount = null 
     why: "You get this once, a month after your plan ended.",
     unsubscribeUrl
   });
-  return { subject, ...body, preheader: "Your reports are still here.", tag: "win-back" };
+  return { subject: t(subject), ...body, preheader: t("Your reports are still here."), tag: "win-back" };
 }
 
-function buildInactiveNudge({ appOrigin, offerKey, unsubscribeUrl }) {
+function buildInactiveNudge({ appOrigin, offerKey, unsubscribeUrl, t = same }) {
   const name = PLAN_NAMES[offerKey] || "your plan";
   const subject = "Your site hasn't been checked in three weeks";
   const body = render({
+    t,
     eyebrow: "Quick check",
     headline: subject,
     paragraphs: [
@@ -395,11 +469,12 @@ function buildInactiveNudge({ appOrigin, offerKey, unsubscribeUrl }) {
     why: "You get this at most once a month while your plan is unused.",
     unsubscribeUrl
   });
-  return { subject, ...body, preheader: "One click turns on weekly checks.", tag: "inactive-nudge" };
+  return { subject: t(subject), ...body, preheader: t("One click turns on weekly checks."), tag: "inactive-nudge" };
 }
 
-function buildReferralReward({ appOrigin }) {
+function buildReferralReward({ appOrigin, t = same }) {
   const body = render({
+    t,
     eyebrow: "Referral reward",
     headline: `Someone you referred bought a Fix Pack. Your next purchase is ${REFERRAL_PERCENT}% off.`,
     paragraphs: [
@@ -410,41 +485,37 @@ function buildReferralReward({ appOrigin }) {
     why: "You're getting this because someone signed up with your referral link and paid."
   });
   return {
-    subject: `You earned ${REFERRAL_PERCENT}% off your next SEO Fix Kit purchase`,
+    subject: t(`You earned ${REFERRAL_PERCENT}% off your next SEO Fix Kit purchase`),
     ...body,
-    preheader: "Applied at checkout, no code needed.",
+    preheader: t("Applied at checkout, no code needed."),
     tag: "referral-reward"
   };
 }
 
-function buildSupportCsat({ appOrigin, token }) {
+function buildSupportCsat({ appOrigin, token, t = same }) {
   const href = (answer) => `${appOrigin}/support/csat/${token}?answer=${answer}`;
-  const subject = "Did this solve it?";
+  const subject = t("Did this solve it?");
+  const intro = t("We marked your question as done. One tap tells us whether our reply actually solved it.");
+  const yes = t("Yes, it’s solved");
+  const no = t("No, not yet");
+  const why = t("You get this once per question. If it isn’t solved, tapping No reopens it and a person follows up.");
   const html = [
-    emailEyebrow("SEO Fix Kit support"),
+    emailEyebrow(t("SEO Fix Kit support")),
     emailHeading(subject),
-    emailText("We marked your question as done. One tap tells us whether our reply actually solved it."),
-    emailButton(href("yes"), "Yes, it’s solved"),
-    emailText(emailLink(href("no"), "No, not yet"), { html: true }),
-    emailFootnote("You get this once per question. If it isn’t solved, tapping No reopens it and a person follows up.")
+    emailText(intro),
+    emailButton(href("yes"), yes),
+    emailText(emailLink(href("no"), no), { html: true }),
+    emailFootnote(why)
   ].join("");
-  const text = [
-    subject,
-    "",
-    "We marked your question as done. One tap tells us whether our reply actually solved it.",
-    "",
-    `Yes, it’s solved: ${href("yes")}`,
-    `No, not yet: ${href("no")}`,
-    "",
-    "You get this once per question. If it isn’t solved, tapping No reopens it and a person follows up."
-  ].join("\n");
-  return { subject, html, text, preheader: "One tap: yes or no.", tag: "support-csat" };
+  const text = [subject, "", intro, "", `${yes}: ${href("yes")}`, `${no}: ${href("no")}`, "", why].join("\n");
+  return { subject, html, text, preheader: t("One tap: yes or no."), tag: "support-csat" };
 }
 
-function buildRoadmapShipped({ appOrigin, title, changelogDate = "", unsubscribeUrl }) {
+function buildRoadmapShipped({ appOrigin, title, changelogDate = "", unsubscribeUrl, t = same }) {
   const href = `${appOrigin}/changelog${changelogDate ? `#${changelogDate}` : ""}`;
   const subject = `Shipped: ${title}`;
   const body = render({
+    t,
     eyebrow: "You voted for this",
     headline: subject,
     paragraphs: [
@@ -455,7 +526,7 @@ function buildRoadmapShipped({ appOrigin, title, changelogDate = "", unsubscribe
     why: "You get this once because you voted for this item on the public roadmap.",
     unsubscribeUrl
   });
-  return { subject, ...body, preheader: "Something you voted for is live.", tag: "roadmap-shipped" };
+  return { subject: t(subject), ...body, preheader: t("Something you voted for is live."), tag: "roadmap-shipped" };
 }
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
@@ -489,11 +560,12 @@ function isoWeekKey(now) {
   return `${day.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
-function buildWeeklyTasks({ appOrigin, host = "", reportId = "", tasks = [], unsubscribeUrl }) {
+function buildWeeklyTasks({ appOrigin, host = "", reportId = "", tasks = [], unsubscribeUrl, t = same }) {
   const site = host || "your site";
   const count = tasks.length;
   const subject = count === 3 ? `This week's three tasks for ${site}` : `This week's tasks for ${site}`;
   const body = render({
+    t,
     eyebrow: "This week",
     headline:
       count === 1 ? `One fix for ${site} this week.` : `${count === 3 ? "Three" : "Two"} fixes for ${site} this week.`,
@@ -511,13 +583,23 @@ function buildWeeklyTasks({ appOrigin, host = "", reportId = "", tasks = [], uns
     why: "You get this every Monday while your plan is active. It counts as an audit email.",
     unsubscribeUrl
   });
-  return { subject, ...body, preheader: "Only the top fixes from your latest report.", tag: "weekly-tasks" };
+  return {
+    subject: t(subject),
+    ...body,
+    preheader: t("Only the top fixes from your latest report."),
+    tag: "weekly-tasks"
+  };
 }
 
-async function dueWeeklyTasks(env, now, kind) {
-  if (now.getUTCDay() !== 1) return [];
+function localMonday(now, timeZone) {
+  const day = new Date(`${zonedDay(now, timeZone || "UTC")}T00:00:00Z`);
+  return day.getUTCDay() === 1 ? day : null;
+}
+
+async function dueWeeklyTasks(env, now) {
+  if (![0, 1, 2].includes(now.getUTCDay())) return [];
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT o.owner_email, r.id AS report_id, r.target_host, r.report_json FROM (
+    `SELECT o.owner_email, r.id AS report_id, r.target_host FROM (
        SELECT DISTINCT owner_email FROM offer_entitlements
        WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL
      ) o
@@ -525,15 +607,36 @@ async function dueWeeklyTasks(env, now, kind) {
        SELECT x.id FROM audit_reports x WHERE x.owner_email = o.owner_email
          AND (x.expires_at IS NULL OR x.expires_at > ?) ORDER BY x.created_at DESC LIMIT 1
      )
-     WHERE NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = o.owner_email AND l.kind = ?)
+     WHERE NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = o.owner_email
+         AND l.kind LIKE 'weekly-tasks:%' AND l.sent_at >= ?)
        AND NOT EXISTS (SELECT 1 FROM email_preferences p WHERE p.owner_email = o.owner_email AND p.audit_emails = 'off')
-     LIMIT 25`
+     ORDER BY o.owner_email LIMIT 1000`
   )
-    .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, now.toISOString(), kind)
+    .bind(
+      OFFER_KEYS.MONITORING,
+      OFFER_KEYS.AGENCY_WORKSPACE,
+      now.toISOString(),
+      new Date(now.getTime() - 3 * 24 * HOUR).toISOString()
+    )
     .all();
-  const due = [];
+  const settings = await workspaceSettingsFor(
+    env,
+    results.map((row) => row.owner_email)
+  );
+  const ready = [];
   for (const row of results) {
-    const hydrated = await hydrateReportRow(env, row);
+    const timeZone = settings.get(row.owner_email)?.timeZone || "";
+    const monday = localMonday(now, timeZone);
+    if (!monday || (timeZone && !isLocalSendHour(now, timeZone))) continue;
+    ready.push({ ...row, kind: `weekly-tasks:${isoWeekKey(monday)}` });
+    if (ready.length >= 25) break;
+  }
+  const due = [];
+  for (const row of ready) {
+    const stored = await env.WAITLIST_DB.prepare("SELECT id, report_json FROM audit_reports WHERE id = ? LIMIT 1")
+      .bind(row.report_id)
+      .first();
+    const hydrated = stored ? await hydrateReportRow(env, stored) : null;
     let report;
     try {
       report = JSON.parse(hydrated?.report_json || "null");
@@ -543,19 +646,21 @@ async function dueWeeklyTasks(env, now, kind) {
     if (!report) continue;
     const kept = applyIgnoredIssues(report, await ignoreRulesFor(env, row.owner_email, row.target_host));
     const tasks = weeklyTasks(kept);
-    if (tasks.length) due.push({ ownerEmail: row.owner_email, reportId: row.report_id, host: row.target_host, tasks });
+    if (tasks.length)
+      due.push({ ownerEmail: row.owner_email, reportId: row.report_id, host: row.target_host, kind: row.kind, tasks });
   }
   return due;
 }
 
 const usd = (value) => `$${Number(value || 0).toFixed(2)}`;
 
-function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd }) {
+function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd, t = same }) {
   const full = threshold >= 100;
   const subject = full
     ? "You've used all of this month's paid data"
     : `You've used ${threshold}% of this month's paid data`;
   const body = render({
+    t,
     eyebrow: full ? "Paid data used up" : "Heads up",
     headline: subject,
     paragraphs: [
@@ -568,9 +673,9 @@ function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd }) {
     why: "You get this at most twice a month, at 80% and at 100%."
   });
   return {
-    subject,
+    subject: t(subject),
     ...body,
-    preheader: `${usd(spentUsd)} of ${usd(totalUsd)} used this month.`,
+    preheader: t(`${usd(spentUsd)} of ${usd(totalUsd)} used this month.`),
     tag: "data-allowance"
   };
 }
@@ -578,10 +683,13 @@ function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd }) {
 async function dueDataAllowanceAlerts(env, now) {
   const month = spendMonth(now.getTime());
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email FROM vendor_spend WHERE month = ? AND owner_email != '*' GROUP BY owner_email
-      HAVING SUM(usd) > 0 LIMIT 200`
+    `SELECT v.owner_email FROM vendor_spend v WHERE v.month = ? AND v.owner_email != '*'
+      AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = v.owner_email AND l.kind = ?)
+      GROUP BY v.owner_email HAVING SUM(v.usd) > 0
+      ORDER BY EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = v.owner_email AND l.kind = ?),
+        SUM(v.usd) DESC, v.owner_email LIMIT 200`
   )
-    .bind(month)
+    .bind(month, `data-allowance-100:${month}`, `data-allowance-80:${month}`)
     .all();
   const due = [];
   for (const row of results) {
@@ -592,8 +700,22 @@ async function dueDataAllowanceAlerts(env, now) {
   return due;
 }
 
-async function claimAndSend(env, { ownerEmail, kind, now, build, appOrigin, marketing = true }) {
+async function claimAndSend(
+  env,
+  {
+    ownerEmail,
+    kind,
+    now,
+    build,
+    appOrigin,
+    marketing = true,
+    teamDue = false,
+    settings = {},
+    dictionaries = new Map()
+  }
+) {
   if (!isNudgeableEmail(ownerEmail)) return false;
+  if (marketing && settings.timeZone && !isLocalSendHour(now, settings.timeZone)) return false;
   const claim = await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO lifecycle_emails (owner_email, kind, sent_at) VALUES (?, ?, ?)`
   )
@@ -604,8 +726,16 @@ async function claimAndSend(env, { ownerEmail, kind, now, build, appOrigin, mark
     const preferences = await emailPreferencesFor(env, ownerEmail);
     if (!preferences) return false;
     if (marketing && !preferences.auditEmails) return false;
-    const unsubscribeUrl = marketing ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}` : "";
-    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...(await build(unsubscribeUrl)), unsubscribeUrl });
+    if (teamDue && !preferences.teamDueEmails) return false;
+    const unsubscribeUrl = marketing
+      ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`
+      : teamDue
+        ? `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}/team-due`
+        : "";
+    const language = settings.language || "en";
+    const dictionary = await dictionaryFor(env, language, dictionaries);
+    const message = await localizeEmail((t) => build(unsubscribeUrl, t), dictionary, language);
+    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
     return true;
   } catch (error) {
     console.error(`Lifecycle email ${kind} failed`, error);
@@ -619,6 +749,8 @@ async function dueFixPackReminders(env, now) {
       "WHERE f.is_test = 0 AND f.status = 'checkout_created' AND f.paid_at IS NULL " +
       "AND f.checkout_created_at <= ? AND f.checkout_created_at >= ? " +
       "AND NOT EXISTS (SELECT 1 FROM fix_requests p WHERE p.report_id = f.report_id AND p.paid_at IS NOT NULL) " +
+      "AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = f.owner_email " +
+      "AND l.kind = 'checkout-reminder:fix:' || f.report_id) " +
       "ORDER BY f.checkout_created_at LIMIT 25"
   )
     .bind(
@@ -643,6 +775,8 @@ async function duePlanReminders(env, now) {
      WHERE s.checkout_created_at <= ? AND s.checkout_created_at >= ?
        AND NOT EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email = s.owner_email
          AND e.offer_key = s.offer_key AND e.status = 'active' AND e.revoked_at IS NULL)
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = s.owner_email
+         AND l.kind = 'checkout-reminder:' || s.offer_key)
      ORDER BY s.checkout_created_at LIMIT 25`
   )
     .bind(...window)
@@ -655,6 +789,8 @@ async function dueWelcomes(env, now) {
     `SELECT owner_email, offer_key FROM offer_entitlements
      WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL
        AND provider IN ('dodo', 'shopify') AND created_at >= ?
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlements.owner_email
+         AND l.kind = 'welcome:' || offer_entitlements.offer_key)
      ORDER BY created_at LIMIT 25`
   )
     .bind(
@@ -671,6 +807,9 @@ async function dueSubscriptionEndings(env, now) {
     `SELECT id, owner_email, offer_key, event, from_status, to_status, detail_json FROM offer_entitlement_events
      WHERE ((event = 'subscription_inactive' AND from_status = 'active') OR event = 'subscription_unchanged')
        AND offer_key IN (?, ?) AND created_at >= ?
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlement_events.owner_email
+         AND l.kind IN ('payment-failed:' || offer_entitlement_events.id, 'cancelled:' || offer_entitlement_events.id,
+           'paused:' || offer_entitlement_events.id))
      ORDER BY created_at LIMIT 50`
   )
     .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, new Date(now.getTime() - 2 * 24 * HOUR).toISOString())
@@ -738,6 +877,8 @@ async function dueRecoveries(env, now) {
     `SELECT id, owner_email, offer_key, from_status FROM offer_entitlement_events
       WHERE event = 'subscription_active' AND from_status IN ('on_hold', 'failed', 'paused')
         AND offer_key IN (?, ?) AND created_at >= ?
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlement_events.owner_email
+          AND l.kind = 'recovered:' || offer_entitlement_events.id)
       ORDER BY created_at LIMIT 25`
   )
     .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, new Date(now.getTime() - 2 * 24 * HOUR).toISOString())
@@ -749,6 +890,8 @@ async function duePauseEndings(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, resume_at FROM retention_actions
       WHERE offer = 'pause' AND outcome = 'saved' AND resolved_at IS NULL AND resume_at > ? AND resume_at <= ?
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = retention_actions.owner_email
+          AND l.kind = 'pause-ending:' || retention_actions.id)
       ORDER BY resume_at LIMIT 25`
   )
     .bind(now.toISOString(), new Date(now.getTime() + 3 * 24 * HOUR).toISOString())
@@ -763,9 +906,17 @@ async function dueRenewalNotices(env, now) {
        FROM offer_entitlements
       WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL AND provider = 'dodo'
         AND subscription_id IS NOT NULL AND subscription_id != ''
-      ORDER BY created_at LIMIT 500`
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlements.owner_email
+          AND l.kind LIKE 'renewal-notice:' || offer_entitlements.id || ':%' AND l.sent_at >= ?)
+        AND (current_period_end IS NULL OR current_period_end = '' OR current_period_end <= ?)
+      ORDER BY current_period_end IS NULL OR current_period_end = '', current_period_end, created_at LIMIT 500`
   )
-    .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE)
+    .bind(
+      OFFER_KEYS.MONITORING,
+      OFFER_KEYS.AGENCY_WORKSPACE,
+      new Date(now.getTime() - 40 * 24 * HOUR).toISOString(),
+      new Date(now.getTime() + 40 * 24 * HOUR).toISOString()
+    )
     .all();
   const due = [];
   for (const row of results) {
@@ -808,7 +959,9 @@ async function dueProUpsells(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     "SELECT f.owner_email, MAX(f.target_host) AS target_host FROM fix_requests f " +
       "WHERE f.is_test = 0 AND f.delivered_at IS NOT NULL AND f.delivered_at >= ? AND f.refunded_at IS NULL " +
-      `AND NOT ${ACTIVE_PLAN_SQL("f")} GROUP BY f.owner_email LIMIT 25`
+      `AND NOT ${ACTIVE_PLAN_SQL("f")} ` +
+      "AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = f.owner_email AND l.kind = 'pro-upsell') " +
+      "GROUP BY f.owner_email ORDER BY MIN(f.delivered_at) LIMIT 25"
   )
     .bind(new Date(now.getTime() - 3 * 24 * HOUR).toISOString())
     .all();
@@ -820,6 +973,7 @@ async function dueWinBacks(env, now) {
     `SELECT x.owner_email, x.event, x.to_status, x.detail_json FROM offer_entitlement_events x
      WHERE x.event = 'subscription_inactive' AND x.from_status = 'active'
        AND x.created_at <= ? AND x.created_at >= ? AND NOT ${ACTIVE_PLAN_SQL("x")}
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = x.owner_email AND l.kind = 'win-back')
      ORDER BY x.created_at LIMIT 50`
   )
     .bind(
@@ -878,9 +1032,17 @@ async function dueInactiveNudges(env, now) {
      WHERE e.offer_key IN (?, ?) AND e.status = 'active' AND e.revoked_at IS NULL AND e.created_at <= ?
        AND NOT EXISTS (SELECT 1 FROM audit_reports r WHERE r.owner_email = e.owner_email AND r.created_at >= ?)
        AND NOT EXISTS (SELECT 1 FROM audit_jobs j WHERE j.owner_email = e.owner_email AND j.created_at >= ?)
-     GROUP BY e.owner_email LIMIT 25`
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = e.owner_email AND l.kind = ?)
+     GROUP BY e.owner_email ORDER BY e.owner_email LIMIT 25`
   )
-    .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, quiet, quiet, quiet)
+    .bind(
+      OFFER_KEYS.MONITORING,
+      OFFER_KEYS.AGENCY_WORKSPACE,
+      quiet,
+      quiet,
+      quiet,
+      `inactive-nudge:${now.toISOString().slice(0, 7)}`
+    )
     .all();
   return results;
 }
@@ -905,7 +1067,10 @@ async function dueSupportCsats(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, email, csat_token FROM support_messages
       WHERE status = 'closed' AND replied_at IS NOT NULL AND csat_token IS NOT NULL AND csat_answer IS NULL
-        AND closed_at >= ? LIMIT 50`
+        AND closed_at >= ?
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = support_messages.email
+          AND l.kind = 'support-csat:' || support_messages.id)
+      ORDER BY closed_at LIMIT 50`
   )
     .bind(new Date(now.getTime() - 3 * 24 * HOUR).toISOString())
     .all();
@@ -916,11 +1081,48 @@ async function dueRoadmapShipped(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT v.owner_email, i.id, i.title, i.changelog_date FROM roadmap_votes v
       JOIN roadmap_items i ON i.id = v.item_id
-      WHERE i.status = 'shipped' AND i.shipped_at >= ? LIMIT 200`
+      WHERE i.status = 'shipped' AND i.shipped_at >= ?
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = v.owner_email
+          AND l.kind = 'roadmap-shipped:' || i.id)
+      ORDER BY i.shipped_at, v.owner_email LIMIT 200`
   )
     .bind(new Date(now.getTime() - 7 * 24 * HOUR).toISOString())
     .all();
   return results;
+}
+
+async function dueTeamFixes(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT c.owner_email, c.assignee_email, c.report_id, c.issue_title, c.due_on, r.target_host, r.url,
+      (SELECT group_concat(h.host, ' ') FROM team_member_hosts h WHERE h.owner_email = c.owner_email AND h.member_email
+      = c.assignee_email) AS allowed_hosts FROM issue_collaboration c JOIN team_members m ON m.owner_email =
+      c.owner_email AND m.member_email = c.assignee_email AND m.status = 'active' AND (m.revoked_at IS NULL OR
+      m.revoked_at = '') LEFT JOIN audit_reports r ON r.id = c.report_id WHERE c.due_on IS NOT NULL AND c.due_on <> ''
+      AND c.due_on <= ? AND c.due_on >= ? AND c.status NOT IN ('fixed', 'ignored')
+      AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = c.assignee_email AND l.kind = ?)
+      ORDER BY c.assignee_email, c.due_on LIMIT 1000`
+  )
+    .bind(utcDay(now, 2), utcDay(now, -30), `team-due:${utcDay(now)}`)
+    .all();
+  const zones = await workspaceSettingsFor(
+    env,
+    results.map((row) => row.owner_email)
+  );
+  const byMember = new Map();
+  for (const row of results) {
+    const allowed = String(row.allowed_hosts || "")
+      .split(" ")
+      .filter(Boolean);
+    const host = String(row.target_host || "").replace(/^www\./, "");
+    if (!canSeeHost(allowed, row.target_host || row.url)) continue;
+    const state = dueState(row.due_on, zonedDay(now, zones.get(row.owner_email)?.timeZone || "UTC"));
+    if (state === "later") continue;
+    const bucket = state === "overdue" ? "overdue" : state === "today" ? "today" : "tomorrow";
+    const entry = byMember.get(row.assignee_email) || { overdue: [], today: [], tomorrow: [] };
+    entry[bucket].push({ title: row.issue_title || "Assigned fix", host, dueOn: row.due_on, reportId: row.report_id });
+    byMember.set(row.assignee_email, entry);
+  }
+  return [...byMember].map(([memberEmail, groups]) => ({ memberEmail, ...groups })).slice(0, 200);
 }
 
 async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
@@ -931,32 +1133,37 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
       (await dueFixPackReminders(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: `checkout-reminder:fix:${row.report_id}`,
-        build: (unsubscribeUrl) =>
-          buildCheckoutReminder({ appOrigin, host: row.target_host, reportId: row.report_id, unsubscribeUrl })
+        build: (unsubscribeUrl, t) =>
+          buildCheckoutReminder({ appOrigin, host: row.target_host, reportId: row.report_id, unsubscribeUrl, t })
       })),
     async () =>
       (await duePlanReminders(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: `checkout-reminder:${row.offer_key}`,
-        build: (unsubscribeUrl) => buildCheckoutReminder({ appOrigin, offerKey: row.offer_key, unsubscribeUrl })
+        build: (unsubscribeUrl, t) => buildCheckoutReminder({ appOrigin, offerKey: row.offer_key, unsubscribeUrl, t })
       })),
     async () =>
       (await dueWelcomes(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: `welcome:${row.offer_key}`,
         marketing: false,
-        build: () => buildWelcome({ appOrigin, offerKey: row.offer_key })
+        build: (_unsubscribeUrl, t) => buildWelcome({ appOrigin, offerKey: row.offer_key, t })
       })),
     async () =>
       (await dueSubscriptionEndings(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: `${row.kind}:${row.id}`,
         marketing: false,
-        build: async () =>
+        build: async (_unsubscribeUrl, t) =>
           row.kind === "payment-failed"
-            ? buildPaymentFailed({ appOrigin, offerKey: row.offer_key, stillActive: Boolean(row.stillActive) })
+            ? buildPaymentFailed({ appOrigin, offerKey: row.offer_key, stillActive: Boolean(row.stillActive), t })
             : row.kind === "paused"
-              ? buildPaused({ appOrigin, offerKey: row.offer_key, resumeAt: await pauseResumeAt(env, row.owner_email) })
+              ? buildPaused({
+                  appOrigin,
+                  offerKey: row.offer_key,
+                  resumeAt: await pauseResumeAt(env, row.owner_email),
+                  t
+                })
               : buildCancelled({
                   appOrigin,
                   offerKey: row.offer_key,
@@ -967,7 +1174,8 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
                       row.owner_email,
                       new Date(now.getTime() - 400 * 24 * HOUR).toISOString()
                     )
-                  )
+                  ),
+                  t
                 })
       })),
     async () =>
@@ -975,68 +1183,77 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         ownerEmail: row.owner_email,
         kind: `dunning-${row.day}:${row.issueId}`,
         marketing: false,
-        build: () =>
-          buildPaymentFailed({ appOrigin, offerKey: row.offer_key, stillActive: row.stillActive, followUpDay: row.day })
+        build: (_unsubscribeUrl, t) =>
+          buildPaymentFailed({
+            appOrigin,
+            offerKey: row.offer_key,
+            stillActive: row.stillActive,
+            followUpDay: row.day,
+            t
+          })
       })),
     async () =>
       (await dueRecoveries(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: `recovered:${row.id}`,
         marketing: false,
-        build: () => buildRecovered({ appOrigin, offerKey: row.offer_key, resumed: row.from_status === "paused" })
+        build: (_unsubscribeUrl, t) =>
+          buildRecovered({ appOrigin, offerKey: row.offer_key, resumed: row.from_status === "paused", t })
       })),
     async () =>
       (await duePauseEndings(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: `pause-ending:${row.id}`,
         marketing: false,
-        build: () => buildPauseEnding({ appOrigin, offerKey: row.offer_key, resumeAt: row.resume_at })
+        build: (_unsubscribeUrl, t) =>
+          buildPauseEnding({ appOrigin, offerKey: row.offer_key, resumeAt: row.resume_at, t })
       })),
     async () =>
       (await dueRenewalNotices(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: row.kind,
         marketing: false,
-        build: () =>
+        build: (_unsubscribeUrl, t) =>
           buildRenewalNotice({
             appOrigin,
             offerKey: row.offer_key,
             interval: row.interval,
             renewsAt: row.renewsAt,
-            amount: row.amount
+            amount: row.amount,
+            t
           })
       })),
     async () =>
       (await dueProUpsells(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: "pro-upsell",
-        build: (unsubscribeUrl) => buildProUpsell({ appOrigin, host: row.target_host, unsubscribeUrl })
+        build: (unsubscribeUrl, t) => buildProUpsell({ appOrigin, host: row.target_host, unsubscribeUrl, t })
       })),
     async () =>
       (await dueWinBacks(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: "win-back",
-        build: async (unsubscribeUrl) =>
+        build: async (unsubscribeUrl, t) =>
           buildWinBack({
             appOrigin,
             unsubscribeUrl,
             reason: row.reason,
-            discount: await winBackDiscount(env, row.owner_email, row.reason, now)
+            discount: await winBackDiscount(env, row.owner_email, row.reason, now),
+            t
           })
       })),
     async () =>
       (await dueInactiveNudges(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: `inactive-nudge:${now.toISOString().slice(0, 7)}`,
-        build: (unsubscribeUrl) => buildInactiveNudge({ appOrigin, offerKey: row.offer_key, unsubscribeUrl })
+        build: (unsubscribeUrl, t) => buildInactiveNudge({ appOrigin, offerKey: row.offer_key, unsubscribeUrl, t })
       })),
     async () => {
-      const kind = `weekly-tasks:${isoWeekKey(now)}`;
-      return (await dueWeeklyTasks(env, now, kind)).map((row) => ({
+      return (await dueWeeklyTasks(env, now)).map((row) => ({
         ownerEmail: row.ownerEmail,
-        kind,
-        build: (unsubscribeUrl) =>
-          buildWeeklyTasks({ appOrigin, host: row.host, reportId: row.reportId, tasks: row.tasks, unsubscribeUrl })
+        kind: row.kind,
+        build: (unsubscribeUrl, t) =>
+          buildWeeklyTasks({ appOrigin, host: row.host, reportId: row.reportId, tasks: row.tasks, unsubscribeUrl, t })
       }));
     },
     async () =>
@@ -1044,47 +1261,63 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         ownerEmail: row.owner_email,
         kind: `referral-reward:${row.referred_email}`,
         marketing: false,
-        build: () => buildReferralReward({ appOrigin })
+        build: (_unsubscribeUrl, t) => buildReferralReward({ appOrigin, t })
       })),
     async () =>
       (await dueSupportCsats(env, now)).map((row) => ({
         ownerEmail: row.email,
         kind: `support-csat:${row.id}`,
         marketing: false,
-        build: () => buildSupportCsat({ appOrigin, token: row.csat_token })
+        build: (_unsubscribeUrl, t) => buildSupportCsat({ appOrigin, token: row.csat_token, t })
       })),
     async () =>
       (await dueRoadmapShipped(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: `roadmap-shipped:${row.id}`,
-        build: (unsubscribeUrl) =>
-          buildRoadmapShipped({ appOrigin, title: row.title, changelogDate: row.changelog_date, unsubscribeUrl })
+        build: (unsubscribeUrl, t) =>
+          buildRoadmapShipped({ appOrigin, title: row.title, changelogDate: row.changelog_date, unsubscribeUrl, t })
       })),
     async () =>
       (await dueDataAllowanceAlerts(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: `data-allowance-${row.threshold}:${row.month}`,
         marketing: false,
-        build: () =>
+        build: (_unsubscribeUrl, t) =>
           buildDataAllowanceAlert({
             appOrigin,
             threshold: row.threshold,
             spentUsd: row.allowance.spentUsd,
-            totalUsd: row.allowance.totalUsd
+            totalUsd: row.allowance.totalUsd,
+            t
           })
+      })),
+    async () =>
+      (await dueTeamFixes(env, now)).map((row) => ({
+        ownerEmail: row.memberEmail,
+        kind: `team-due:${utcDay(now)}`,
+        marketing: false,
+        teamDue: true,
+        build: (unsubscribeUrl, t) => teamDueMessage({ ...row, appOrigin, unsubscribeUrl, t })
       })),
     async () =>
       (await dueLaunchAnnouncements(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: "launch-announcement",
-        build: (unsubscribeUrl) =>
-          buildLaunchAnnouncement({ appOrigin, launchDate: env.SEOFIXKIT_LAUNCH_DATE, now, unsubscribeUrl })
+        build: (unsubscribeUrl, t) =>
+          buildLaunchAnnouncement({ appOrigin, launchDate: env.SEOFIXKIT_LAUNCH_DATE, now, unsubscribeUrl, t })
       }))
   ];
+  const dictionaries = new Map();
   for (const job of jobs) {
     try {
-      for (const email of await job()) {
-        if (await claimAndSend(env, { ...email, now, appOrigin })) sent.push(`${email.kind} ${email.ownerEmail}`);
+      const emails = await job();
+      const settings = await workspaceSettingsFor(
+        env,
+        emails.map((email) => email.ownerEmail)
+      );
+      for (const email of emails) {
+        const options = { ...email, now, appOrigin, settings: settings.get(email.ownerEmail), dictionaries };
+        if (await claimAndSend(env, options)) sent.push(`${email.kind} ${email.ownerEmail}`);
       }
     } catch (error) {
       console.error("Lifecycle emails failed", error);
@@ -1095,7 +1328,9 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
 
 export {
   buildCancelScheduled,
+  localizeEmail,
   buildCancelled,
+  buildDiscountDecision,
   buildPaused,
   buildPauseEnding,
   buildRecovered,
@@ -1113,6 +1348,7 @@ export {
   buildSupportCsat,
   buildWeeklyTasks,
   buildWelcome,
+  dueTeamFixes,
   isoWeekKey,
   sendLifecycleEmails,
   weeklyTasks

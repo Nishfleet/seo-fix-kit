@@ -61,6 +61,49 @@ test("the client email is branded, names the change and never mentions SEO Fix K
   assert.doesNotMatch(message.html + message.text, /SEO Fix Kit/i);
 });
 
+test("a client report says which data is missing while a connection is broken", () => {
+  const message = buildClientReportEmail({
+    report,
+    branding,
+    clientName: "Sam",
+    shareUrl: "https://reports.bright.example/r/s1",
+    pdfUrl: "https://reports.bright.example/r/s1.pdf",
+    unsubscribeUrl: "https://seofixkit.com/email/client-unsubscribe/t",
+    missingData: ["Google Search Console, Google Analytics"]
+  });
+  assert.match(message.text, /doesn't include data from Google Search Console, Google Analytics/);
+  assert.match(message.text, /Bright Agency has been told/);
+  assert.doesNotMatch(message.html + message.text, /SEO Fix Kit/i);
+  const german = buildClientReportEmail({
+    report,
+    branding,
+    clientName: "Sam",
+    shareUrl: "https://reports.bright.example/r/s1",
+    pdfUrl: "https://reports.bright.example/r/s1.pdf",
+    unsubscribeUrl: "https://seofixkit.com/email/client-unsubscribe/t",
+    missingData: ["Bing Webmaster Tools"],
+    language: "de",
+    intervalDays: 30
+  });
+  assert.match(german.text, /enthält keine Daten aus Bing Webmaster Tools/);
+  assert.match(german.text, /letzten 30 Tage/);
+  assert.doesNotMatch(german.text, /wöchentliche|doesn't include/);
+});
+
+test("a client report names the period of a 14-day schedule instead of saying this week", () => {
+  const message = buildClientReportEmail({
+    report,
+    branding,
+    clientName: "Sam",
+    shareUrl: "https://reports.bright.example/r/s1",
+    pdfUrl: "https://reports.bright.example/r/s1.pdf",
+    unsubscribeUrl: "https://seofixkit.com/email/client-unsubscribe/t",
+    intervalDays: 14
+  });
+  assert.match(message.text, /covering the last 14 days/);
+  assert.doesNotMatch(message.text, /this week/);
+});
+
 async function setup({ agency }) {
   const db = createTestD1();
   const sent = [];

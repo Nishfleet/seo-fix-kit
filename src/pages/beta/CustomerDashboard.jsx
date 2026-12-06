@@ -18,6 +18,7 @@ import {
   auditJobDetail,
   auditScheduleDetail,
   expiryDetail,
+  keyPageDetail,
   uptimeDetail
 } from "../../lib/labels.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
@@ -37,6 +38,7 @@ const LargeCrawlCard = lazy(() =>
 const AnalyticsSourceCard = lazy(() =>
   import("./AnalyticsSourceCard.jsx").then((module) => ({ default: module.AnalyticsSourceCard }))
 );
+const HighLevelCard = lazy(() => import("./HighLevelCard.jsx").then((module) => ({ default: module.HighLevelCard })));
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
 const SsoCard = lazy(() => import("./SsoCard.jsx").then((module) => ({ default: module.SsoCard })));
 const MicrosoftAdsCard = lazy(() =>
@@ -191,6 +193,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
 }
 
 const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
+const MyFixes = lazy(() => import("./MyFixes.jsx"));
 const SparkNotes = lazy(() => import("./SparkNotes.jsx"));
 const SparkNotesList = lazy(() => import("./SparkNotes.jsx").then((module) => ({ default: module.SparkNotesList })));
 
@@ -401,6 +404,9 @@ export function ReportsPage({ accountData, message, status, onRetry }) {
         }
       />
       {status === "error" && <LoadError message={message} onRetry={onRetry} />}
+      <Suspense fallback={null}>
+        <MyFixes />
+      </Suspense>
       {Boolean(auditJobs.length) && (
         <section className="app-card" aria-labelledby="running-title">
           <div className="app-card-head">
@@ -624,6 +630,9 @@ export function SitesPage({
                         : "Add one of these to your site, then click Verify. Most people use the homepage tag."}
                     </p>
                     {verified && monitor && <p className="site-row-uptime">{uptimeDetail(monitor, uptimeIncluded)}</p>}
+                    {verified && monitor && (
+                      <p className="site-row-uptime">{keyPageDetail(monitor, accountData?.keyPageWatch)}</p>
+                    )}
                     {verified && monitor && agencyExtras && (
                       <Suspense fallback={null}>
                         <ClientReportRecipients schedule={monitor} />
@@ -721,6 +730,7 @@ export function SitesPage({
                       : `Checks ${schedule.targetUrl} every week. Add and verify the site above to check every page.`}
                   </p>
                   <p className="site-row-uptime">{uptimeDetail(schedule, uptimeIncluded)}</p>
+                  <p className="site-row-uptime">{keyPageDetail(schedule, accountData?.keyPageWatch)}</p>
                   {agencyExtras && (
                     <Suspense fallback={null}>
                       <ClientReportRecipients schedule={schedule} />
@@ -844,7 +854,9 @@ function EmailUpdatesCard() {
     mutationFn: saveEmailPreferences,
     onSuccess: (data) => queryClient.setQueryData(queryKeys.emailPreferences, data)
   });
-  const enabled = save.isPending ? save.variables : Boolean(preferences.data?.auditEmails);
+  const pending = save.isPending ? save.variables || {} : {};
+  const enabled = pending.auditEmails ?? Boolean(preferences.data?.auditEmails);
+  const dueEnabled = pending.teamDueEmails ?? Boolean(preferences.data?.teamDueEmails);
   return (
     <section className="app-card email-updates" aria-labelledby="email-updates-title">
       <div className="app-card-head">
@@ -852,18 +864,21 @@ function EmailUpdatesCard() {
           <h2 id="email-updates-title">
             Email updates <HelpLink article="monitoring-and-alerts" label="Monitoring and alerts" />
           </h2>
-          <p className="app-card-subtle">
-            Get an email when an audit finishes, after each weekly check, and on Mondays with only the top three fixes
-            for your site.
-          </p>
+          {preferences.data?.auditEmails !== null && (
+            <p className="app-card-subtle">
+              Get an email when an audit finishes, after each weekly check, on Mondays with only the top three fixes for
+              your site, and when a site goes down, a domain or certificate is about to expire, traffic drops or a
+              connection breaks.
+            </p>
+          )}
         </div>
-        {preferences.isSuccess && (
+        {preferences.isSuccess && preferences.data?.auditEmails !== null && (
           <button
             aria-checked={enabled}
             aria-labelledby="email-updates-title"
             className={`app-switch${enabled ? " on" : ""}`}
             disabled={save.isPending}
-            onClick={() => save.mutate(!enabled)}
+            onClick={() => save.mutate({ auditEmails: !enabled })}
             role="switch"
             type="button"
           >
@@ -871,10 +886,93 @@ function EmailUpdatesCard() {
           </button>
         )}
       </div>
+      {preferences.data?.teammate && (
+        <div className="email-updates-row">
+          <div>
+            <h3 id="team-due-title">Fixes due</h3>
+            <p className="app-card-subtle">
+              A daily email when a fix assigned to you is overdue or due soon, in any workspace you belong to.
+            </p>
+          </div>
+          <button
+            aria-checked={dueEnabled}
+            aria-labelledby="team-due-title"
+            className={`app-switch${dueEnabled ? " on" : ""}`}
+            disabled={save.isPending}
+            onClick={() => save.mutate({ teamDueEmails: !dueEnabled })}
+            role="switch"
+            type="button"
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {preferences.isPending && <SkeletonRows rows={1} label="Loading email settings" />}
       {preferences.isError && <LoadError message={preferences.error.message} onRetry={() => preferences.refetch()} />}
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
     </section>
+  );
+}
+
+const units = (value) => Number(value || 0).toLocaleString("en-US");
+
+function KeyCapCell({ busy, onSave, token }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const used = units(token.unitsThisMonth);
+  const capped = Number(token.monthlyLimit || 0) > 0;
+  const nearLimit = capped && token.unitsThisMonth >= token.monthlyLimit * 0.9;
+
+  if (editing) {
+    return (
+      <form
+        className="key-cap-form"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          const limit = value.trim() === "" ? null : Math.max(0, Math.floor(Number(value)));
+          if (await onSave(token.id, limit)) setEditing(false);
+        }}
+      >
+        <label className="visually-hidden" htmlFor={`key-cap-${token.id}`}>
+          Monthly API units for {token.label || "this key"}
+        </label>
+        <input
+          id={`key-cap-${token.id}`}
+          inputMode="numeric"
+          min="0"
+          onChange={(event) => setValue(event.target.value)}
+          placeholder="No cap"
+          step="1"
+          type="number"
+          value={value}
+        />
+        <button className="app-button-secondary" disabled={busy} type="submit">
+          Save
+        </button>
+        <button className="key-cap-link" disabled={busy} onClick={() => setEditing(false)} type="button">
+          Cancel
+        </button>
+      </form>
+    );
+  }
+
+  return (
+    <span className="key-cap">
+      <span className={nearLimit ? "key-cap-usage is-near" : "key-cap-usage"}>
+        {capped ? `${used} of ${units(token.monthlyLimit)}` : `${used} units`}
+      </span>
+      <button
+        className="key-cap-link"
+        disabled={busy}
+        onClick={() => {
+          setValue(capped ? String(token.monthlyLimit) : "");
+          setEditing(true);
+        }}
+        type="button"
+      >
+        {capped ? "Change cap" : "Set cap"}
+      </button>
+    </span>
   );
 }
 
@@ -885,6 +983,7 @@ export function DeveloperApiPanel({
   developerStatus,
   loadError,
   loading,
+  onApiTokenCapSave,
   onApiTokenCreate,
   onApiTokenRevoke,
   onRetry,
@@ -915,6 +1014,7 @@ export function DeveloperApiPanel({
       <AuditWidgetCard />
       <Suspense fallback={null}>
         <SsoCard />
+        <HighLevelCard />
       </Suspense>
       <section className="app-card" aria-labelledby="api-keys-title">
         <div className="app-card-head">
@@ -922,7 +1022,10 @@ export function DeveloperApiPanel({
             <h2 id="api-keys-title">
               API keys <HelpLink article="api-keys" label="API keys" />
             </h2>
-            <p className="app-card-subtle">Run audits and read results from your own code.</p>
+            <p className="app-card-subtle">
+              Run audits and read results from your own code. Each API or MCP call uses one unit; cap a key to keep a
+              client or script within budget.
+            </p>
           </div>
           <div className="app-card-actions">
             {!loading && (
@@ -951,6 +1054,7 @@ export function DeveloperApiPanel({
               <span role="columnheader">Name</span>
               <span role="columnheader">Key</span>
               <span role="columnheader">Last used</span>
+              <span role="columnheader">This month</span>
               <span role="columnheader">
                 <span className="visually-hidden">Actions</span>
               </span>
@@ -965,6 +1069,9 @@ export function DeveloperApiPanel({
                 </span>
                 <span role="cell" className="app-table-muted">
                   {token.lastUsedAt ? formatDate(token.lastUsedAt) : "Never"}
+                </span>
+                <span role="cell">
+                  <KeyCapCell busy={busy} onSave={onApiTokenCapSave} token={token} />
                 </span>
                 <span role="cell" className="app-table-action">
                   <ConfirmButton

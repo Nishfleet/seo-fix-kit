@@ -8,6 +8,7 @@
  *   url?: string,
  *   report_id?: string,
  *   drops?: Array<{ keyword: string, from: number, to: number }>,
+ *   google_update?: { name?: string, start?: string, end?: string, url?: string } | null,
  *   traffic_drop?: SlackTrafficDrop,
  *   site?: { url?: string, host?: string },
  *   kind?: string,
@@ -17,6 +18,7 @@
  *   crawlers?: Array<{ crawler?: string, daily_before?: number, last_day?: string, snippet_still_sending?: boolean }>,
  *   lost?: { prompt?: string }[],
  *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string },
+ *   comment?: { author?: string, mentioned?: string[], issue_title?: string, body?: string, url?: string },
  *   deploy?: SlackDeploy
  * }} SlackEventData
  */
@@ -221,7 +223,9 @@ const REPAIR_HEADERS = {
   "repair_action.approved": "Fix approved",
   "repair_action.applied": "Fix applied, waiting for a rerun",
   "repair_action.fixed": "Fix confirmed by rerun",
-  "repair_action.regressed": "A fixed problem is back"
+  "repair_action.regressed": "A fixed problem is back",
+  "repair_action.client_approved": "Your client approved a fix",
+  "repair_action.client_rejected": "Your client rejected a fix"
 };
 
 /** @param {string} eventType
@@ -256,10 +260,19 @@ function rankDropped(data, origin) {
   return {
     text: header,
     header,
-    body: drops
-      .slice(0, 5)
-      .map((row) => `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : "out of the top 10"}`)
-      .join("\n"),
+    body: [
+      ...drops
+        .slice(0, 5)
+        .map((row) => `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : "out of the top 10"}`),
+      ...(data.google_update?.name
+        ? [
+            "",
+            data.google_update.end
+              ? `Google's ${esc(data.google_update.name)} ran ${esc(data.google_update.start)} to ${esc(data.google_update.end)}.`
+              : `Google's ${esc(data.google_update.name)} has been rolling out since ${esc(data.google_update.start)}.`
+          ]
+        : [])
+    ].join("\n"),
     action: {
       url: data.report_id ? `${origin}/beta/reports/${data.report_id}` : `${origin}/beta`,
       label: "Open the report"
@@ -276,8 +289,24 @@ function largeCrawl(eventType, data, origin) {
   const crawl = data.large_crawl || {};
   const site = host(crawl.url || crawl.target_url);
   const header =
-    eventType === "large_crawl.ready_to_merge" ? `Large crawl ready for ${site}` : `Large crawl started for ${site}`;
+    eventType === "large_crawl.ready_to_merge" ? `Large crawl finished for ${site}` : `Large crawl started for ${site}`;
   return { text: header, header, body: "", action: { url: `${origin}/beta`, label: "Open SEO Fix Kit" } };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ */
+function commentMentioned(data, origin) {
+  const comment = data.comment || {};
+  const who = (comment.mentioned || []).join(", ") || "a teammate";
+  const header = `${comment.author || "A teammate"} mentioned ${who}`;
+  const url = String(comment.url || "");
+  return {
+    text: `${header} on ${comment.issue_title || "a problem"}`,
+    header,
+    body: `*${esc(comment.issue_title || "A problem")}*\n${esc(comment.body || "")}`,
+    action: { url: url.startsWith(`${origin}/`) ? url : `${origin}/beta`, label: "Reply" }
+  };
 }
 
 /** @param {SlackEventData} data
@@ -413,7 +442,7 @@ function connectionBroken(data, origin) {
  * @param {SlackEventData} [data]
  * @param {string} [origin]
  */
-function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
+export function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   const base = String(origin).replace(/\/+$/, "");
   if (eventType === "lead.created") return leadCreated(data, base);
   if (eventType === "ai_visibility.citation_lost") return aiCitationLost(data, base);
@@ -421,6 +450,7 @@ function alertParts(eventType, data = {}, origin = "https://seofixkit.com") {
   if (eventType === "traffic.dropped") return trafficDropped(data, base);
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);
+  if (eventType === "comment.mentioned") return commentMentioned(data, base);
   return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"

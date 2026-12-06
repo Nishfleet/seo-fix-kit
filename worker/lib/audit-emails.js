@@ -1,3 +1,4 @@
+import { zonedDay } from "../../shared/team-access.js";
 import {
   EMAIL_COLORS,
   emailButton,
@@ -9,7 +10,9 @@ import {
   emailList,
   emailSubheading
 } from "../../shared/email-layout.js";
+import { cleanTimeZone } from "../../shared/client-locale.js";
 import { teaserSummary } from "../../shared/report-teaser.js";
+import { workspaceSettings } from "./workspace-settings.js";
 import { hasFullReportAccess } from "./plan-access.js";
 import { issuePatternKey } from "../../shared/fix-patterns.js";
 import { escapeHtml } from "../../shared/html.js";
@@ -26,7 +29,8 @@ async function emailPreferencesFor(env, ownerEmail) {
   if (!email) return null;
   const select = () =>
     env.WAITLIST_DB.prepare(
-      `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ? LIMIT 1`
+      `SELECT owner_email, audit_emails, team_due_emails, unsubscribe_token FROM email_preferences WHERE owner_email = ?
+        LIMIT 1`
     )
       .bind(email)
       .first();
@@ -45,6 +49,7 @@ async function emailPreferencesFor(env, ownerEmail) {
 const preferenceResponse = (row) => ({
   ownerEmail: row.owner_email,
   auditEmails: row.audit_emails !== "off",
+  teamDueEmails: row.team_due_emails !== "off",
   unsubscribeToken: row.unsubscribe_token
 });
 
@@ -57,10 +62,22 @@ async function setAuditEmails(env, ownerEmail, enabled) {
   return { ...preferences, auditEmails: Boolean(enabled) };
 }
 
+async function setTeamDueEmails(env, email, enabled) {
+  const preferences = await emailPreferencesFor(env, email);
+  if (!preferences) return null;
+  await env.WAITLIST_DB.prepare(
+    `UPDATE email_preferences SET team_due_emails = ?, updated_at = ? WHERE owner_email = ?`
+  )
+    .bind(enabled ? "on" : "off", new Date().toISOString(), preferences.ownerEmail)
+    .run();
+  return { ...preferences, teamDueEmails: Boolean(enabled) };
+}
+
 async function preferencesForToken(env, token) {
   if (!/^[a-f0-9]{48}$/.test(token)) return null;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, audit_emails, unsubscribe_token FROM email_preferences WHERE unsubscribe_token = ? LIMIT 1`
+    `SELECT owner_email, audit_emails, team_due_emails, unsubscribe_token FROM email_preferences WHERE
+      unsubscribe_token = ? LIMIT 1`
   )
     .bind(token)
     .first();
@@ -137,7 +154,50 @@ function uniqueTitles(issues = []) {
   return titles;
 }
 
-function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked }) {
+async function overdueFixCount(env, ownerEmail, host, today = zonedDay()) {
+  const bare = String(host || "").replace(/^www\./, "");
+  if (!ownerEmail || !bare) return 0;
+  try {
+    const row = await env.WAITLIST_DB.prepare(
+      `SELECT COUNT(*) AS count FROM issue_collaboration c JOIN audit_reports r ON r.id = c.report_id WHERE
+        c.owner_email = ? AND r.target_host IN (?, ?) AND c.assignee_email IS NOT NULL AND c.assignee_email <> '' AND
+        c.due_on IS NOT NULL AND c.due_on <> '' AND c.due_on < ? AND c.status NOT IN ('fixed', 'ignored')`
+    )
+      .bind(ownerEmail, bare, `www.${bare}`, today)
+      .first();
+    return Number(row?.count || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function formatNextCheck(value, { locale = "", timeZone = "" } = {}) {
+  const zone = cleanTimeZone(timeZone);
+  const tag = /^en(-|$)/.test(locale) ? locale : "en-US";
+  const date = new Date(value);
+  if (!zone) {
+    return date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+  }
+  const day = date.toLocaleDateString(tag, { weekday: "long", month: "long", day: "numeric", timeZone: zone });
+  const time = new Intl.DateTimeFormat(tag, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: zone,
+    timeZoneName: "short"
+  }).format(date);
+  return `${day}, ${time}`;
+}
+
+function buildAuditEmail({
+  report,
+  job,
+  autoSchedule,
+  appOrigin,
+  unsubscribeUrl,
+  locked,
+  overdueCount = 0,
+  regional = {}
+}) {
   const host = reportHost(report, job);
   const scheduled = Boolean(job.schedule_id);
   const delta = report.reportDelta?.status === "ready" ? report.reportDelta : null;
@@ -184,7 +244,7 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
     subject = `${host}: ${plural(newCount, "new problem")} found`;
     headline = `${plural(newCount, "new problem")} showed up on ${host}.`;
   } else if (delta) {
-    subject = scheduled ? `${host}: weekly check done, score ${score}` : `${host}: rerun done, score ${score}`;
+    subject = scheduled ? `${host}: scheduled check done, score ${score}` : `${host}: rerun done, score ${score}`;
     headline = openCount ? `No change on ${host} since the last check.` : `${host} is still clean.`;
   } else {
     subject = `Your ${host} report is ready: score ${score}`;
@@ -193,7 +253,7 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
       : `${host} scored ${score}. We found nothing to fix.`;
   }
 
-  const kicker = scheduled ? "Weekly check" : "Audit finished";
+  const kicker = scheduled ? "Scheduled check" : "Audit finished";
   const scoreNote = delta && scoreDelta ? ` (${signed(scoreDelta)} since last check)` : "";
   const stats = delta
     ? [
@@ -243,20 +303,17 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
         .join("")
     : "";
 
-  const nextCheck = autoSchedule?.next_run_at
-    ? new Date(autoSchedule.next_run_at).toLocaleDateString("en-US", {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-        timeZone: "UTC"
-      })
-    : "";
+  const nextCheck = autoSchedule?.next_run_at ? formatNextCheck(autoSchedule.next_run_at, regional) : "";
   const autoNote = nextCheck
     ? `Weekly checks are now on. We’ll check ${host} again on ${nextCheck} and email you what you fixed and what’s new.`
     : "";
 
+  const overdueNote = overdueCount
+    ? `${overdueCount === 1 ? "1 assigned fix is" : `${overdueCount} assigned fixes are`} overdue on ${host}.`
+    : "";
+
   const why = scheduled
-    ? `You get this because weekly checks are on for ${host}.`
+    ? `You get this because scheduled checks are on for ${host}.`
     : "You get this when an audit you started finishes.";
 
   const html = [
@@ -265,6 +322,7 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px"><tr><td class="sfk-stats" bgcolor="${TINT}" style="background:${TINT};border-radius:12px;padding:16px 4px">`,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${statCells}</tr></table>`,
     "</td></tr></table>",
+    overdueNote ? emailCallout(escapeHtml(overdueNote)) : "",
     listBlock("Critical changes since last check", criticalLines, "bad", "!"),
     listBlock("Fixed since last check", fixedTitles, "accent", "✓"),
     listBlock("New since last check", newTitles, "bad", "!"),
@@ -283,6 +341,7 @@ function buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl,
     delta
       ? `Fixed: ${fixedCount} · New: ${newCount} · Still open: ${Number(summary.persistentIssuesCount || 0)}`
       : `Problems: ${openCount} · Pages checked: ${pagesScanned}`,
+    ...(overdueNote ? ["", overdueNote] : []),
     ...(criticalLines.length
       ? ["", "Critical changes since last check:", ...criticalLines.map((line) => `- ${line}`)]
       : []),
@@ -315,7 +374,20 @@ async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrig
     if (!preferences.auditEmails) return { sent: false, reason: "unsubscribed" };
     const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
     const locked = !(await hasFullReportAccess(env, { ownerEmail: preferences.ownerEmail }, report.id || ""));
-    const message = buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked });
+    const regional = await workspaceSettings(env, preferences.ownerEmail);
+    const overdueCount = job.schedule_id
+      ? await overdueFixCount(env, job.owner_email, reportHost(report, job), zonedDay(new Date(), regional.timeZone))
+      : 0;
+    const message = buildAuditEmail({
+      report,
+      job,
+      autoSchedule,
+      appOrigin,
+      unsubscribeUrl,
+      locked,
+      overdueCount,
+      regional
+    });
     await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
     return { sent: true, tag: message.tag };
   } catch (error) {
@@ -324,4 +396,12 @@ async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrig
   }
 }
 
-export { buildAuditEmail, emailPreferencesFor, preferencesForToken, sendAuditCompletedEmail, setAuditEmails };
+export {
+  buildAuditEmail,
+  emailPreferencesFor,
+  overdueFixCount,
+  preferencesForToken,
+  sendAuditCompletedEmail,
+  setAuditEmails,
+  setTeamDueEmails
+};

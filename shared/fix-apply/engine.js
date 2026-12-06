@@ -11,6 +11,7 @@ import {
   readHeadFields,
   sameFieldValue,
   SITE_KEYS,
+  robotsContentSignal,
   validateOp
 } from "./ops.js";
 
@@ -27,15 +28,18 @@ function groupByPage(items = []) {
 }
 
 const errorMessage = (error) => String(error?.message || error || "Unknown error").slice(0, 500);
+export const signInRefused = (error) => [401, 403].includes(Number(error?.status));
 
 async function resolvePages(adapter, connection, ops) {
   const resolved = [];
   const unsupported = [];
+  let refused = false;
   for (const [pageUrl, pageOps] of groupByPage(ops)) {
     let result;
     try {
       result = await adapter.resolve(connection, pageUrl);
     } catch (error) {
+      refused ||= signInRefused(error);
       result = { ok: false, reason: errorMessage(error) };
     }
     if (!result?.ok) {
@@ -59,7 +63,7 @@ async function resolvePages(adapter, connection, ops) {
     }
     if (usable.length) resolved.push({ pageUrl, target: result.target, ops: usable });
   }
-  return { resolved, unsupported };
+  return { resolved, unsupported, refused };
 }
 
 export function validateOps(ops = [], siteHost = "") {
@@ -112,8 +116,16 @@ export async function previewFixes(adapter, connection, ops = []) {
 export async function applyFixes(adapter, connection, ops = [], options = {}) {
   const { valid, invalid } = validateOps(ops, connection.siteHost);
   if (invalid.length) return { ok: false, status: 400, error: invalid[0].reason, invalid };
-  const { resolved, unsupported } = await resolvePages(adapter, connection, valid);
-  if (unsupported.length) return { ok: false, status: 409, error: unsupported[0].reason, unsupported };
+  const resolvedPages = await resolvePages(adapter, connection, valid);
+  const { resolved, unsupported, refused } = resolvedPages;
+  if (unsupported.length)
+    return {
+      ok: false,
+      status: 409,
+      error: unsupported[0].reason,
+      unsupported,
+      ...(refused && { signInRefused: true })
+    };
 
   const expected = options.expectedBefore || null;
   const pages = [];
@@ -185,6 +197,7 @@ export async function applyFixes(adapter, connection, ops = [], options = {}) {
         status: 502,
         code: "CMS_WRITE_FAILED",
         error: `${adapter.label} refused the change on ${page.changes[0].pageUrl}: ${errorMessage(error)}`,
+        ...(signInRefused(error) && { signInRefused: true }),
         changes,
         rolledBack: restore.ok,
         restoreErrors: restore.errors
@@ -286,9 +299,7 @@ export async function verifyLive(fetchHtml, changes = [], { redirectTarget = nul
         redirects && pageChanges.every((change) => change.key === "redirect")
           ? {}
           : siteOnly
-            ? pageChanges.some((change) => change.key === "robotsTxt")
-              ? { robotsTxt: await fetchHtml(pageUrl) }
-              : {}
+            ? await siteFields(fetchHtml, pageUrl, pageChanges)
             : readHeadFields(await fetchHtml(pageUrl), pageUrl);
       if (redirects && redirectTarget) live.redirect = (await redirectTarget(pageUrl)) || "";
     } catch (caught) {
@@ -306,6 +317,23 @@ export async function verifyLive(fetchHtml, changes = [], { redirectTarget = nul
     }
   }
   return { ok: results.every((result) => result.ok), results };
+}
+
+async function siteFields(fetchText, pageUrl, pageChanges) {
+  const live = {};
+  if (pageChanges.some((change) => change.key === "robotsTxt" || change.key === "contentSignal")) {
+    live.robotsTxt = await fetchText(pageUrl);
+    live.contentSignal = robotsContentSignal(live.robotsTxt);
+  }
+  const key = pageChanges.find((change) => change.key === "indexNowKey");
+  if (key) {
+    if (key.after === null) live.indexNowKey = null;
+    else {
+      const body = await fetchText(new URL(`/${key.after}.txt`, pageUrl).href).catch(() => "");
+      live.indexNowKey = String(body).trim().slice(0, 128) || null;
+    }
+  }
+  return live;
 }
 
 function liveValue(key, live) {

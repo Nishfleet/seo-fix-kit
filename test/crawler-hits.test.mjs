@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { analyzeBingAiPerformance } from "../shared/bing-ai-performance.js";
-import { beaconSnippets, cleanBeaconHits, summarizeCrawlerHits } from "../shared/crawler-beacon.js";
+import { beaconSnippets, cleanBeaconHits, crawledNeverCited, summarizeCrawlerHits } from "../shared/crawler-beacon.js";
 
 const NOW = Date.parse("2026-12-05T12:00:00Z");
 
@@ -43,6 +43,26 @@ test("the crawler summary splits AI from search, lists AI errors and pages AI ne
   assert.deepEqual(summary.aiErrors, [{ crawler: "ClaudeBot", status: 404, path: "/old", hits: 3 }]);
   assert.deepEqual(summary.neverCrawledByAi, ["/pricing"]);
   assert.equal(summarizeCrawlerHits([], { now: NOW }).status, "waiting");
+  assert.equal(summary.crawledNeverCited, null, "no AI visibility tracking, no cited list");
+  const never = crawledNeverCited(
+    [
+      { crawler: "GPTBot", path: "/guide/", status: 200, hits: 9 },
+      { crawler: "ChatGPT-User", path: "/pricing", status: 200, hits: 2 },
+      { crawler: "ClaudeBot", path: "/", status: 200, hits: 4 },
+      { crawler: "ClaudeBot", path: "/gone", status: 404, hits: 8 },
+      { crawler: "Googlebot", path: "/blog", status: 200, hits: 30 }
+    ],
+    ["https://example.com/", "https://example.com/?ref=x", "not a url"]
+  );
+  assert.deepEqual(never, {
+    readPages: 3,
+    citedPages: 1,
+    count: 2,
+    pages: [
+      { path: "/pricing", hits: 2, answers: true, crawlers: ["ChatGPT-User"] },
+      { path: "/guide", hits: 9, answers: false, crawlers: ["GPTBot"] }
+    ]
+  });
 });
 
 test("every beacon snippet carries the ingest URL and token", () => {
@@ -62,6 +82,33 @@ test("a Bing AI Performance export is read whatever its column names", () => {
   assert.deepEqual(analysis.queries[0], { key: "free crm", citations: 1003 });
   assert.deepEqual(analysis.pages, [{ key: "https://example.com/crm", citations: 1015 }]);
   assert.equal(analyzeBingAiPerformance("Name,Value\na,b\n").status, "unrecognized");
+  assert.equal(analysis.portfolio, null);
+
+  const portfolio = analyzeBingAiPerformance(
+    'Topic,Query,Citations,Other sites cited\nCRM,best crm,4,\nCRM,crm for agencies,0,"hubspot.com, https://www.pipedrive.com/en"\nCRM,crm pricing,0,\nEmail,cold email tips,0,lemlist.com\n'
+  );
+  assert.equal(portfolio.status, "ready");
+  assert.deepEqual(portfolio.portfolio.gaps, [
+    { query: "crm for agencies", topic: "CRM", rivals: ["hubspot.com", "pipedrive.com"] },
+    { query: "cold email tips", topic: "Email", rivals: ["lemlist.com"] }
+  ]);
+  assert.deepEqual(portfolio.portfolio.topics[0], {
+    topic: "CRM",
+    cited: 4,
+    citedQueries: 1,
+    gapQueries: 1,
+    rivals: ["hubspot.com", "pipedrive.com"]
+  });
+  const flags = analyzeBingAiPerformance("Topic,Prompt,Opportunity\nCRM,crm for agencies,Yes\nCRM,best crm,No\n");
+  assert.deepEqual(
+    flags.portfolio.gaps.map((row) => row.query),
+    ["crm for agencies"]
+  );
+  const cited = analyzeBingAiPerformance("Topic,Query,Cited you\nCRM,best crm,Yes\nCRM,crm for agencies,No\n");
+  assert.deepEqual(
+    cited.portfolio.gaps.map((row) => row.query),
+    ["crm for agencies"]
+  );
 });
 
 test("real-visitor beacons keep sane numbers only, and p75 comes from the buckets", async () => {

@@ -23,8 +23,38 @@ export const AGENT_DISCOVERY_FILES = [
     label: "OAuth discovery",
     tier: "saas"
   },
-  { key: "ucp", path: "/.well-known/ucp", label: "Universal Commerce Protocol profile", tier: "store" }
+  { key: "ucp", path: "/.well-known/ucp", label: "Universal Commerce Protocol profile", tier: "store" },
+  {
+    key: "nlweb",
+    path: `/ask?query=${encodeURIComponent("What do you offer?")}&streaming=false`,
+    label: "NLWeb /ask endpoint",
+    tier: "any"
+  },
+  {
+    key: "botSignatures",
+    path: "/.well-known/http-message-signatures-directory",
+    label: "Web Bot Auth key directory",
+    tier: "bot"
+  }
 ];
+
+export function botSignatureDirectory(result = null) {
+  if (!result || result.status !== 200) return { present: false, keys: 0, contentType: "" };
+  const contentType = String(result.contentType || result.headers?.["content-type"] || "")
+    .toLowerCase()
+    .split(";")[0]
+    .trim();
+  let keys = 0;
+  try {
+    const parsed = JSON.parse(String(result.body || "").trim());
+    keys = Array.isArray(parsed?.keys)
+      ? parsed.keys.filter((key) => key && typeof key === "object" && key.kty && (key.x || key.n)).length
+      : 0;
+  } catch {
+    if (contentType.includes("html")) return { present: false, keys: 0, contentType };
+  }
+  return { present: true, keys, contentType };
+}
 
 export const MARKDOWN_ACCEPT = "text/markdown, text/html;q=0.5";
 
@@ -186,6 +216,32 @@ const looksLikeJson = (result) => {
   }
 };
 
+const schemaTypes = (value) => {
+  const items = Array.isArray(value) ? value : [value];
+  return items.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const type = item["@type"];
+    return (Array.isArray(type) ? type : [type]).filter((entry) => typeof entry === "string" && entry);
+  });
+};
+
+export function nlwebAnswer(result) {
+  if (!result) return { checked: false, answers: false, schemaOrg: false, results: 0, types: [] };
+  if (!looksLikeJson(result)) return { checked: true, answers: false, schemaOrg: false, results: 0, types: [] };
+  const parsed = JSON.parse(String(result.body).trim());
+  const list = [parsed.results, parsed.content, parsed.items].find(Array.isArray) || [];
+  const types = [...new Set(list.flatMap((item) => schemaTypes(item?.schema_object ?? item?.schemaObject ?? item)))];
+  return {
+    checked: true,
+    answers: list.length > 0 || Boolean(parsed._meta),
+    schemaOrg: types.length > 0,
+    results: list.length,
+    types: types.slice(0, 6),
+    version: typeof parsed._meta?.version === "string" ? parsed._meta.version.slice(0, 20) : ""
+  };
+}
+
+/** @param {{ homeUrl?: string, homeHeaders?: { vary?: string, link?: string }, markdown?: any, files?: Record<string, any> }} [input] */
 export function summariseAgentProbes({
   homeUrl = "",
   homeHeaders = { vary: "", link: "" },
@@ -200,7 +256,7 @@ export function summariseAgentProbes({
       tier: file.tier,
       url: result?.url || "",
       status: result?.status ?? null,
-      present: looksLikeJson(result)
+      present: file.key === "nlweb" ? nlwebAnswer(result).schemaOrg : looksLikeJson(result)
     };
   });
   const markdownType = String(markdown?.contentType || "").toLowerCase();
@@ -216,6 +272,8 @@ export function summariseAgentProbes({
     },
     linkHeader: agentLinkHeader(homeHeaders.link),
     files: found,
+    nlweb: nlwebAnswer(files.nlweb),
+    botSignatures: botSignatureDirectory(Object.entries(files).find(([key]) => key === "botSignatures")?.[1]),
     paymentRequired: Object.values(files).some((result) => result?.status === 402)
   };
 }
@@ -318,6 +376,8 @@ export function agentReadinessCheck(report = {}, checks = {}) {
     sampleTokens: tokens[0] || null,
     webmcp,
     callableForms: callable.slice(0, 10),
+    botSignatures: probes.botSignatures || null,
+    nlweb: probes.nlweb || null,
     paymentRequired: Boolean(probes.paymentRequired)
   };
 }
@@ -408,6 +468,26 @@ export function addAgentReadinessRepairs(check = {}, add) {
       estimatedEffort: "15-30 min",
       workType: "code",
       docsUrl: DOCS.webmcp
+    });
+  }
+  const signatures = check.botSignatures;
+  if (
+    signatures?.present &&
+    (!signatures.keys || signatures.contentType !== "application/http-message-signatures-directory+json")
+  ) {
+    add({
+      issueId: "agent-readiness-bot-signatures",
+      severity: "notice",
+      title: "Your Web Bot Auth key directory can't be used to verify your bot",
+      affectedPages: [],
+      proof: `GET /.well-known/http-message-signatures-directory returned ${signatures.keys ? `${plural(signatures.keys, "key")}` : "no usable Ed25519 or RSA keys"} with content type ${signatures.contentType || "none"}.`,
+      why: "Sites and CDNs such as Cloudflare check a bot's Signature-Agent header against this directory to let it through as a verified bot. If the file has no keys, or the wrong content type, your crawler or agent is treated as unverified and can be blocked.",
+      fix: 'Serve a JSON Web Key Set with your public signing keys under "keys", with content type application/http-message-signatures-directory+json, and sign the response itself as the Web Bot Auth draft describes.',
+      acceptance:
+        "The directory returns application/http-message-signatures-directory+json with at least one public key, and a signed request from your bot validates against it.",
+      estimatedEffort: "30-90 min",
+      workType: "config",
+      docsUrl: "https://developers.cloudflare.com/bots/reference/bot-verification/web-bot-auth/"
     });
   }
   if (check.kind === "store" && !check.present?.includes("Universal Commerce Protocol profile")) {

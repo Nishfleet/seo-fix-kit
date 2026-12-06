@@ -3,7 +3,7 @@ import { recordAccessEvent } from "../lib/access-events.js";
 import { dnsRecordCheck } from "../lib/dns.js";
 import { betaAccessResponse, betaAccessStatus, createBetaSession } from "../lib/auth.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
-import { hasAgencyExtras } from "../lib/paid-features.js";
+import { AGENCY_WORKSPACE_OWNERS_SQL, hasAgencyWorkspace } from "../lib/paid-features.js";
 import { checkQuotaSet, constantTimeEqual, requestIpHash, sha256Hex } from "../lib/security.js";
 import {
   authorizationUrl,
@@ -59,7 +59,7 @@ async function ssoDomainRow(env, domain) {
   if (!domain) return null;
   return env.WAITLIST_DB.prepare(
     `SELECT d.domain, d.owner_email, d.require_sso FROM sso_domains d
-     JOIN agency_extras_owners a ON a.owner_email = d.owner_email
+     JOIN (${AGENCY_WORKSPACE_OWNERS_SQL}) a ON a.owner_email = d.owner_email
      WHERE d.domain = ? AND d.verified_at IS NOT NULL LIMIT 1`
   )
     .bind(domain)
@@ -74,10 +74,10 @@ async function ssoRequiredForEmail(env, email) {
 
 async function agencySignInAllowed(env, email) {
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT 1 AS ok FROM agency_extras_owners WHERE owner_email = ?
-     UNION ALL SELECT 1 FROM team_members t JOIN agency_extras_owners a ON a.owner_email = t.owner_email
+    `SELECT 1 AS ok FROM (${AGENCY_WORKSPACE_OWNERS_SQL}) w WHERE w.owner_email = ?
+     UNION ALL SELECT 1 FROM team_members t JOIN (${AGENCY_WORKSPACE_OWNERS_SQL}) a ON a.owner_email = t.owner_email
        WHERE t.member_email = ? AND t.status = 'active'
-     UNION ALL SELECT 1 FROM sso_domains d JOIN agency_extras_owners a ON a.owner_email = d.owner_email
+     UNION ALL SELECT 1 FROM sso_domains d JOIN (${AGENCY_WORKSPACE_OWNERS_SQL}) a ON a.owner_email = d.owner_email
        WHERE d.domain = ? AND d.verified_at IS NOT NULL
      LIMIT 1`
   )
@@ -178,7 +178,7 @@ async function finishSso(request, env, params) {
     verified = await verifyIdToken(env, provider, idToken, { nonce: pending.nonce });
   } catch (error) {
     console.error("SSO sign-in failed", provider.id, error instanceof Error ? error.message : "unknown");
-    return failed(request, "error");
+    return failed(request, error?.name === "TimeoutError" ? `slow-${provider.id}` : "error");
   }
   if (!verified.ok) {
     console.error("SSO token rejected", provider.id, verified.reason);
@@ -220,7 +220,7 @@ async function domainRow(env, domain) {
 
 async function settingsFor(env, access) {
   const domain = emailDomain(access.ownerEmail);
-  const unlocked = await hasAgencyExtras(env, access.ownerEmail, access);
+  const unlocked = await hasAgencyWorkspace(env, access.ownerEmail, access);
   const row = await domainRow(env, domain);
   const mine = Boolean(row && row.owner_email === access.ownerEmail);
   return {

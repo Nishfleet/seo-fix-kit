@@ -1,3 +1,4 @@
+import { clientTranslator, formatClientDate, htmlLangAttributes } from "./client-locale.js";
 import { escapeHtml } from "./html.js";
 import { competitorBenchmarkSummaryCopy } from "./competitor-benchmark.js";
 import { crawlIntelligenceSummaryCopy } from "./crawl-intelligence.js";
@@ -76,14 +77,17 @@ export function buildWhiteLabelReportHtml({
   includeDraftBriefs = false,
   clientSummary = null,
   implementation = null,
-  peerBenchmark = null
+  peerBenchmark = null,
+  extraSection = "",
+  locale = share.locale || null
 } = {}) {
+  const t = clientTranslator(locale?.language);
   const cleanBrand = withAbsoluteLogo(normalizeBrandingInput(branding), origin);
   const host = bareHost(report.url || report.origin || "");
   const renderedCrawlScale = report.renderedCrawlScale || report.rendered_crawl_scale || null;
   const title = locked
-    ? `${cleanBrand.agencyName} client report`
-    : `${cleanBrand.agencyName} SEO audit for ${host || "client site"}`;
+    ? t("titleLocked", { agency: cleanBrand.agencyName })
+    : t("titleReport", { agency: cleanBrand.agencyName, host: host || t("clientSite") });
   const clientName = cleanText(share.clientName || share.client_name || "", 120);
   const shareId = cleanText(share.id || "", 160);
   const reportUrl = shareId ? `${origin || ""}/r/${encodeURIComponent(shareId)}` : "";
@@ -93,20 +97,21 @@ export function buildWhiteLabelReportHtml({
     return fullHtml({
       title,
       branding: cleanBrand,
+      language: t.language,
       body: `
         <main class="shell locked-shell">
-          ${brandHeader(cleanBrand)}
+          ${brandHeader(cleanBrand, t)}
           <section class="cover locked-cover">
-            <p class="eyebrow">Password-protected report</p>
-            <h1>${escapeHtml(clientName || "This report")} is password protected.</h1>
-            <p>Enter the password to see the audit results and fix list.</p>
+            <p class="eyebrow">${escapeHtml(t("lockedEyebrow"))}</p>
+            <h1>${escapeHtml(t("lockedTitle", { name: clientName || t("thisReport") }))}</h1>
+            <p>${escapeHtml(t("lockedIntro"))}</p>
             <form class="password-form" action="/r/${escapeHtml(encodeURIComponent(shareId))}/unlock" method="post">
-              <label for="report-password">Password</label>
+              <label for="report-password">${escapeHtml(t("password"))}</label>
               <div>
                 <input id="report-password" name="password" type="password" autocomplete="current-password" required />
-                <button type="submit">Open report</button>
+                <button type="submit">${escapeHtml(t("openReport"))}</button>
               </div>
-              ${share.passwordHint ? `<p class="hint">Hint: ${escapeHtml(share.passwordHint)}</p>` : ""}
+              ${share.passwordHint ? `<p class="hint">${escapeHtml(t("hint", { hint: share.passwordHint }))}</p>` : ""}
               ${error ? `<p class="error">${escapeHtml(error)}</p>` : ""}
             </form>
           </section>
@@ -123,7 +128,10 @@ export function buildWhiteLabelReportHtml({
   const maxPages = Number(report.summary?.maxPages || pagesScanned || 0);
   const topFindings = findings.slice(0, 12);
   const repairPlan = (report.repairPlan || []).slice(0, 10);
-  const scannedAt = formatDate(report.scannedAt || report.createdAt || "");
+  const scannedAt = formatClientDate(report.scannedAt || report.createdAt || "", {
+    locale: locale?.locale || t.language,
+    timeZone: locale?.timeZone || "UTC"
+  });
   const crawlDay = dayLabel(report.scannedAt || report.createdAt || "");
   const crawled = (html, source = "Site crawl") => withSource(html, source, crawlDay);
   const performance = report.performance || null;
@@ -139,47 +147,50 @@ export function buildWhiteLabelReportHtml({
   return fullHtml({
     title,
     branding: cleanBrand,
+    language: t.language,
     body: `
       <main class="shell">
-        ${brandHeader(cleanBrand)}
+        ${brandHeader(cleanBrand, t)}
         <section class="cover">
           <div>
-            <p class="eyebrow">Client SEO audit report</p>
-            <h1>${escapeHtml(host || report.url || "Website audit")}</h1>
-            ${clientName ? `<p class="client-line">Prepared for ${escapeHtml(clientName)}</p>` : ""}
-            ${report.auditTemplate?.label ? `<p class="client-line">Scope: ${escapeHtml(report.auditTemplate.label)}</p>` : ""}
-            <p>Each problem below comes with what we found on the page, how to fix it, and how to confirm the fix on the next audit.</p>
+            <p class="eyebrow">${escapeHtml(t("reportEyebrow"))}</p>
+            <h1>${escapeHtml(host || report.url || t("websiteAudit"))}</h1>
+            ${clientName ? `<p class="client-line">${escapeHtml(t("preparedFor", { name: clientName }))}</p>` : ""}
+            ${report.auditTemplate?.label ? `<p class="client-line">${escapeHtml(t("scope", { label: report.auditTemplate.label }))}</p>` : ""}
+            <p>${escapeHtml(t("intro"))}</p>
           </div>
           <aside class="score-card">
-            <span>SEO score</span>
+            <span>${escapeHtml(t("seoScore"))}</span>
             <strong>${escapeHtml(String(Number(report.score || 0)))}</strong>
             <small>/100</small>
           </aside>
         </section>
 
-        <section class="meta-grid" aria-label="Audit summary">
-          ${metric("Pages", `${pagesScanned}${maxPages ? `/${maxPages}` : ""}`)}
-          ${metric("Critical", criticalCount)}
-          ${metric("Warnings", warningCount)}
-          ${metric("Notices", noticeCount)}
-          ${metric("False alarms filtered", Number(report.summary?.guardedFalsePositives || 0))}
+        <section class="meta-grid" aria-label="${escapeHtml(t("auditSummary"))}">
+          ${metric(t("pages"), `${pagesScanned}${maxPages ? `/${maxPages}` : ""}`)}
+          ${metric(t("critical"), criticalCount)}
+          ${metric(t("warnings"), warningCount)}
+          ${metric(t("notices"), noticeCount)}
+          ${metric(t("filtered"), Number(report.summary?.guardedFalsePositives || 0))}
         </section>
         ${sourceNote("Site crawl", crawlDay)}
 
+        ${extraSection}
+
         <section class="section">
           <div class="section-title">
-            <p class="eyebrow">Executive summary</p>
-            <h2>${topFindings.length ? "Problems to fix" : "No priority problems found"}</h2>
+            <p class="eyebrow">${escapeHtml(t("executiveSummary"))}</p>
+            <h2>${escapeHtml(topFindings.length ? t("problemsToFix") : t("noProblems"))}</h2>
           </div>
-          <p>${escapeHtml(summaryCopy({ report, findings, pagesScanned }))}</p>
+          <p>${escapeHtml(summaryCopy({ report, findings, pagesScanned, t }))}</p>
           <div class="actions print-hidden">
-            <button type="button" data-print>Print or save PDF</button>
-            ${reportUrl ? `<a href="${escapeHtml(reportUrl)}">Client link</a>` : ""}
-            ${pdfUrl ? `<a href="${escapeHtml(pdfUrl)}">Download PDF</a>` : ""}
+            <button type="button" data-print>${escapeHtml(t("print"))}</button>
+            ${reportUrl ? `<a href="${escapeHtml(reportUrl)}">${escapeHtml(t("clientLink"))}</a>` : ""}
+            ${pdfUrl ? `<a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a>` : ""}
           </div>
         </section>
 
-        ${clientSummarySection(clientSummary)}
+        ${clientSummarySection(clientSummary, t)}
 
         ${progressSection(implementation, peerBenchmark, report)}
 
@@ -217,8 +228,8 @@ export function buildWhiteLabelReportHtml({
 
         <section class="section">
           <div class="section-title">
-            <p class="eyebrow">Action plan</p>
-            <h2>Fix these in order</h2>
+            <p class="eyebrow">${escapeHtml(t("actionPlan"))}</p>
+            <h2>${escapeHtml(t("fixInOrder"))}</h2>
           </div>
           ${
             repairPlan.length
@@ -233,39 +244,39 @@ export function buildWhiteLabelReportHtml({
   `
                   )
                   .join("")}</ol>`
-              : `<p class="muted">Nothing to fix from this audit.</p>`
+              : `<p class="muted">${escapeHtml(t("nothingToFix"))}</p>`
           }
         </section>
 
         <section class="section page-break">
           <div class="section-title">
-            <p class="eyebrow">Technical findings</p>
-            <h2>What we found and how to confirm each fix</h2>
+            <p class="eyebrow">${escapeHtml(t("technicalFindings"))}</p>
+            <h2>${escapeHtml(t("findingsTitle"))}</h2>
           </div>
-          ${topFindings.length ? `<div class="finding-list">${topFindings.map(findingItem).join("")}</div>` : `<p class="muted">No critical problems or warnings found.</p>`}
+          ${topFindings.length ? `<div class="finding-list">${topFindings.map((finding) => findingItem(finding, t)).join("")}</div>` : `<p class="muted">${escapeHtml(t("noFindings"))}</p>`}
         </section>
 
         <section class="section">
           <div class="section-title">
-            <p class="eyebrow">Coverage</p>
-            <h2>Pages checked</h2>
+            <p class="eyebrow">${escapeHtml(t("coverage"))}</p>
+            <h2>${escapeHtml(t("pagesChecked"))}</h2>
           </div>
-          ${pagesTable(report.pageSummaries?.length ? report.pageSummaries : report.pages || [])}
+          ${pagesTable(report.pageSummaries?.length ? report.pageSummaries : report.pages || [], t)}
         </section>
 
         <footer>
           <span>${escapeHtml(cleanBrand.footerText)}</span>
-          ${scannedAt ? `<span>Scanned ${escapeHtml(scannedAt)}</span>` : ""}
+          ${scannedAt ? `<span>${escapeHtml(t("scanned", { date: scannedAt }))}</span>` : ""}
         </footer>
       </main>
     `
   });
 }
 
-function fullHtml({ title, branding, body }) {
+function fullHtml({ title, branding, body, language = "en" }) {
   const brand = normalizeBrandingInput(branding);
   return `<!doctype html>
-<html lang="en">
+<html ${htmlLangAttributes(language)}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -399,7 +410,7 @@ function fullHtml({ title, branding, body }) {
         min-height: 44px;
         padding: 0 14px;
       }
-      .repair-list { display: grid; gap: 12px; margin: 0; padding-left: 22px; }
+      .repair-list { display: grid; gap: 12px; margin: 0; padding-inline-start: 22px; }
       .repair-list li, .finding {
         background: #fff;
         border: 1px solid var(--line);
@@ -409,7 +420,7 @@ function fullHtml({ title, branding, body }) {
       .repair-list strong, .finding strong { display: block; font-size: 17px; margin-bottom: 8px; }
       .repair-list span, .finding-meta { color: var(--muted); display: block; font-size: 13px; font-weight: 750; margin-bottom: 8px; }
       .finding-list { display: grid; gap: 12px; }
-      .url-list { color: var(--muted); display: grid; gap: 8px; margin: 18px 0 0; overflow-wrap: anywhere; padding-left: 22px; }
+      .url-list { color: var(--muted); display: grid; gap: 8px; margin: 18px 0 0; overflow-wrap: anywhere; padding-inline-start: 22px; }
       .finding h3 { font-size: 20px; margin: 0 0 8px; }
       .badge {
         background: color-mix(in srgb, var(--accent) 14%, white);
@@ -423,7 +434,7 @@ function fullHtml({ title, branding, body }) {
         text-transform: uppercase;
       }
       table { border-collapse: collapse; width: 100%; }
-      th, td { border-bottom: 1px solid var(--line); font-size: 14px; padding: 12px 10px; text-align: left; vertical-align: top; }
+      th, td { border-bottom: 1px solid var(--line); font-size: 14px; padding: 12px 10px; text-align: start; vertical-align: top; }
       th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
       td { overflow-wrap: anywhere; }
       .muted, .hint { color: var(--muted); }
@@ -487,7 +498,7 @@ function fullHtml({ title, branding, body }) {
 </html>`;
 }
 
-function clientSummarySection(summary) {
+function clientSummarySection(summary, t = clientTranslator("en")) {
   if (!summary?.headline) return "";
   const list = (title, items) =>
     items?.length
@@ -496,12 +507,12 @@ function clientSummarySection(summary) {
   return `
         <section class="section">
           <div class="section-title">
-            <p class="eyebrow">${escapeHtml(summary.labels?.eyebrow || "Summary")}</p>
+            <p class="eyebrow">${escapeHtml(summary.labels?.eyebrow || t("summary"))}</p>
             <h2>${escapeHtml(summary.headline)}</h2>
           </div>
-          ${list(summary.labels?.wins || "Wins", summary.wins)}
-          ${list(summary.labels?.problems || "Problems", summary.problems)}
-          ${list(summary.labels?.nextSteps || "Next steps", summary.nextSteps)}
+          ${list(summary.labels?.wins || t("wins"), summary.wins)}
+          ${list(summary.labels?.problems || t("problems"), summary.problems)}
+          ${list(summary.labels?.nextSteps || t("nextSteps"), summary.nextSteps)}
         </section>`;
 }
 
@@ -510,7 +521,7 @@ function withAbsoluteLogo(branding, origin) {
   return { ...branding, logoUrl: `${origin.replace(/\/+$/, "")}${branding.logoUrl}` };
 }
 
-function brandHeader(branding) {
+function brandHeader(branding, t = clientTranslator("en")) {
   const logo = branding.logoUrl
     ? `<span class="brand-logo"><img src="${escapeHtml(branding.logoUrl)}" alt="" /></span>`
     : `<span class="brand-logo">${escapeHtml(initials(branding.agencyName))}</span>`;
@@ -520,7 +531,7 @@ function brandHeader(branding) {
         ${logo}
         <div>
           <strong>${escapeHtml(branding.agencyName)}</strong>
-          ${branding.customDomain ? `<span>${escapeHtml(branding.customDomain)}</span>` : "<span>SEO audit report</span>"}
+          ${branding.customDomain ? `<span>${escapeHtml(branding.customDomain)}</span>` : `<span>${escapeHtml(t("reportLabel"))}</span>`}
         </div>
       </div>
     </header>
@@ -555,13 +566,11 @@ const effortRepairs = (repairs, title, effort, work, proof, empty, listClass) =>
 const metric = (label, value) =>
   `<div class="metric"><strong>${escapeHtml(String(value))}</strong><span>${escapeHtml(label)}</span></div>`;
 
-function summaryCopy({ report, findings, pagesScanned }) {
+function summaryCopy({ report, findings, pagesScanned, t = clientTranslator("en") }) {
   const critical = Number(report.summary?.critical || 0);
   const warnings = Number(report.summary?.warnings || 0);
-  if (!findings.length) {
-    return `The audit reviewed ${pagesScanned || 1} page${pagesScanned === 1 ? "" : "s"} and found no priority technical SEO problems. Run it again after big changes to content, templates or platform.`;
-  }
-  return `The audit reviewed ${pagesScanned || 1} page${pagesScanned === 1 ? "" : "s"} and found ${critical} critical issue${critical === 1 ? "" : "s"} plus ${warnings} warning${warnings === 1 ? "" : "s"}. The fix list below puts the biggest problems first.`;
+  const pages = pagesScanned || 1;
+  return findings.length ? t("summaryIssues", { pages, critical, warnings }) : t("summaryClean", { pages });
 }
 
 function crawlInventorySection(inventory = {}) {
@@ -944,18 +953,24 @@ function growthOpportunitiesSection(growth = {}) {
   `;
 }
 
-function findingItem(finding) {
+function severityLabel(severity, t) {
+  if (!severity) return "issue";
+  const label = t(`sev_${severity}`);
+  return label === `sev_${severity}` ? severity : label;
+}
+
+function findingItem(finding, t = clientTranslator("en")) {
   const proof = finding.proof || finding.evidence || finding.snippet || "";
   const page = finding.page || finding.url || finding.pageUrl || finding.pageLabel || "";
   const acceptanceCheck = finding.acceptanceCheck || finding.acceptance || defaultFindingAcceptanceCheck(finding);
   return `
     <article class="finding">
-      <span class="badge">${escapeHtml(finding.severity || "issue")}</span>
+      <span class="badge">${escapeHtml(severityLabel(finding.severity, t))}</span>
       <h3>${escapeHtml(finding.title || "SEO issue")}</h3>
       <span class="finding-meta">${escapeHtml(page)}</span>
-      ${proof ? `<p><strong>Proof</strong>${escapeHtml(proof)}</p>` : ""}
-      ${finding.fix ? `<p><strong>Fix</strong>${escapeHtml(finding.fix)}</p>` : ""}
-      ${acceptanceCheck ? `<p><strong>How to confirm</strong>${escapeHtml(acceptanceCheck)}</p>` : ""}
+      ${proof ? `<p><strong>${escapeHtml(t("proof"))}</strong>${escapeHtml(proof)}</p>` : ""}
+      ${finding.fix ? `<p><strong>${escapeHtml(t("fix"))}</strong>${escapeHtml(finding.fix)}</p>` : ""}
+      ${acceptanceCheck ? `<p><strong>${escapeHtml(t("confirm"))}</strong>${escapeHtml(acceptanceCheck)}</p>` : ""}
     </article>
   `;
 }
@@ -976,12 +991,15 @@ function defaultFindingAcceptanceCheck(finding = {}) {
   return "Rerun the audit. This problem no longer appears.";
 }
 
-function pagesTable(pages) {
-  if (!pages.length) return `<p class="muted">This report has no per-page results.</p>`;
+function pagesTable(pages, t = clientTranslator("en")) {
+  if (!pages.length) return `<p class="muted">${escapeHtml(t("noPages"))}</p>`;
+  const heads = ["colPage", "colStatus", "colScore", "colProblems", "colTitle"]
+    .map((key) => `<th>${escapeHtml(t(key))}</th>`)
+    .join("");
   return `
     <table>
       <thead>
-        <tr><th>Page</th><th>Status</th><th>Score</th><th>Problems</th><th>Title</th><th>H1</th></tr>
+        <tr>${heads}<th>H1</th></tr>
       </thead>
       <tbody>
         ${pages
@@ -1016,13 +1034,6 @@ function pageH1Text(page = {}) {
 function metricValue(metric) {
   if (!metric) return "n/a";
   return metric.displayValue || metric.category || String(metric.value ?? "n/a");
-}
-
-function formatDate(value) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
 }
 
 function initials(name) {

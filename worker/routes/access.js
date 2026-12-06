@@ -28,6 +28,7 @@ import {
 import { recordAccessEvent, isFunnelStep } from "../lib/access-events.js";
 import { ssoRequiredForEmail } from "./sso.js";
 import { body, email, number, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
+import { filterVisible } from "../lib/team-sites.js";
 
 const trackingFields = { funnelKey: text(64), landingPath: text(500), source: text(80) };
 const firstTouchFields = { ref: text(120), firstReferrer: text(500) };
@@ -450,7 +451,10 @@ async function listSiteClaims(request, env) {
     .bind(access.ownerEmail)
     .all();
 
-  return jsonNoStore({ ok: true, sites: rows.results.map(siteClaimResponse) });
+  return jsonNoStore({
+    ok: true,
+    sites: filterVisible(access, rows.results, (row) => row.host).map(siteClaimResponse)
+  });
 }
 
 async function createSiteClaim(request, env) {

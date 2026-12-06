@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatPercent, formatPosition, safeHostnameLabel } from "../../lib/format.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 export function CompetitorBenchmarkPanel({ benchmark }) {
   const summary = benchmark.summary || {};
@@ -31,6 +32,21 @@ export function CompetitorBenchmarkPanel({ benchmark }) {
         <Metric label="Gaps to fix" value={repairs.length} />
       </div>
 
+      <TableExport
+        filename="competitor-benchmark"
+        label="competitor benchmark"
+        rows={[
+          ["Site", "Role", "Score", "Problems found", "Avoids"],
+          [target.host || safeHostnameLabel(target.url), "You", target.score || 0, target.issueCount, ""],
+          ...competitors.map((site) => [
+            site.host || safeHostnameLabel(site.url),
+            "Competitor",
+            site.score || 0,
+            site.issueCount || 0,
+            (site.strengths || []).join("; ")
+          ])
+        ]}
+      />
       <div className="benchmark-grid">
         <article className="benchmark-site benchmark-target">
           <div>
@@ -55,6 +71,21 @@ export function CompetitorBenchmarkPanel({ benchmark }) {
         ))}
       </div>
 
+      <TableExport
+        filename="competitor-gaps"
+        label="gaps to fix"
+        rows={[
+          ["Priority", "Severity", "Gap", "Proof", "Effort", "Work type"],
+          ...repairs.map((repair) => [
+            repair.priority,
+            repair.severity,
+            repair.title,
+            repair.proof,
+            repair.estimatedEffort,
+            repair.workType
+          ])
+        ]}
+      />
       <div className="benchmark-repairs">
         {repairs.slice(0, 5).map((repair) => (
           <article className="benchmark-repair" key={`${repair.priority}-${repair.title}`}>
@@ -72,7 +103,48 @@ export function CompetitorBenchmarkPanel({ benchmark }) {
   );
 }
 
-export function BacklinkAuditPanel({ audit }) {
+const importDay = (iso) =>
+  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+const names = (items, more) =>
+  items.length ? `${items.join(", ")}${more > items.length ? ` and ${more - items.length} more` : ""}` : "";
+
+function BacklinkImportChange({ history }) {
+  if (!history) return null;
+  return (
+    <div className="import-change" aria-label="Change since your last import">
+      <h3>Since your import on {importDay(history.previousImportedAt)}</h3>
+      <p>
+        {history.newCount || history.lostCount
+          ? `${history.newCount} new linking ${history.newCount === 1 ? "site" : "sites"}, ${history.lostCount} no longer in your export (${history.previousDomains} to ${history.domains} sites).`
+          : `The same ${history.domains} linking sites as last time.`}
+      </p>
+      {history.newCount > 0 && <p className="field-note">New: {names(history.newDomains, history.newCount)}.</p>}
+      {history.lostCount > 0 && <p className="field-note">Gone: {names(history.lostDomains, history.lostCount)}.</p>}
+    </div>
+  );
+}
+
+function KeywordImportChange({ history }) {
+  if (!history) return null;
+  const move = (row) => `${row.query} (${row.from} → ${row.to})`;
+  return (
+    <div className="import-change" aria-label="Change since your last import">
+      <h3>Since your import on {importDay(history.previousImportedAt)}</h3>
+      <p>
+        Clicks {formatCount(history.previousClicks)} → {formatCount(history.clicks)}. {history.newCount} new{" "}
+        {history.newCount === 1 ? "keyword" : "keywords"}, {history.lostCount} gone, {history.improved.length} up and{" "}
+        {history.declined.length} down 3 or more places.
+      </p>
+      {history.improved.length > 0 && <p className="field-note">Up: {history.improved.map(move).join(", ")}.</p>}
+      {history.declined.length > 0 && <p className="field-note">Down: {history.declined.map(move).join(", ")}.</p>}
+      {history.newCount > 0 && <p className="field-note">New: {names(history.newQueries, history.newCount)}.</p>}
+      {history.lostCount > 0 && <p className="field-note">Gone: {names(history.lostQueries, history.lostCount)}.</p>}
+    </div>
+  );
+}
+
+export function BacklinkAuditPanel({ audit, history = null }) {
   const summary = audit.summary || {};
   const rows = audit.rows || [];
   const repairs = audit.repairOpportunities || [];
@@ -97,6 +169,7 @@ export function BacklinkAuditPanel({ audit }) {
             : "We load each linking page you imported and check the link is still there. We don’t find new backlinks for you."}
         </p>
       </div>
+      <BacklinkImportChange history={history} />
 
       <div className="backlink-metrics" aria-label="Backlink audit summary">
         <Metric label={fromBing ? "From Bing" : "Imported"} value={summary.imported || rows.length} />
@@ -114,6 +187,34 @@ export function BacklinkAuditPanel({ audit }) {
 
       <PriorityRepair className="backlink-priority" repair={repairs[0]} workType="review" />
 
+      <TableExport
+        filename="backlinks"
+        label="backlinks"
+        rows={[
+          [
+            "Linking page",
+            "Target page",
+            "Status",
+            "Anchor text",
+            "Rel",
+            "Linking page HTTP",
+            "Target HTTP",
+            "Risk signals",
+            "Proof"
+          ],
+          ...rows.map((row) => [
+            row.sourceUrl,
+            row.targetUrl,
+            row.live ? "Live" : row.lostReason ? `Lost (${row.lostReason})` : "Lost",
+            row.discoveredAnchorText || row.anchorText,
+            row.rel,
+            row.sourceStatus,
+            row.targetStatus,
+            (row.riskySignals || []).join("; "),
+            row.proof
+          ])
+        ]}
+      />
       <div className="backlink-grid">
         {rows.slice(0, 6).map((row) => (
           <article
@@ -164,6 +265,27 @@ export function LocalSeoAuditPanel({ audit }) {
 
       <PriorityRepair className="local-seo-priority" repair={repairs[0]} workType="review" />
 
+      <TableExport
+        filename="local-seo-checks"
+        label="local SEO checks"
+        rows={[
+          ["Check", "Item", "Result", "Detail", "Proof"],
+          ...citations.map((row) => [
+            "Listing",
+            row.sourceUrl,
+            row.ok ? "Consistent" : "Mismatch",
+            row.mismatches?.length ? `Missing ${row.mismatches.join(", ")}` : "",
+            row.proof
+          ]),
+          ...keywords.map((item) => [
+            "Keyword",
+            item.keyword,
+            item.found ? "Covered" : "Missing",
+            (item.pages || []).map((page) => page.label).join("; "),
+            ""
+          ])
+        ]}
+      />
       <div className="local-seo-grid">
         {citations.slice(0, 4).map((row) => (
           <article className={`local-seo-row ${row.ok ? "is-live" : "is-lost"}`} key={row.id || row.sourceUrl}>
@@ -194,7 +316,7 @@ export function LocalSeoAuditPanel({ audit }) {
   );
 }
 
-export function KeywordRankAuditPanel({ audit }) {
+export function KeywordRankAuditPanel({ audit, history = null }) {
   const summary = audit.summary || {};
   const checks = audit.checks || {};
   const repairs = audit.repairOpportunities || [];
@@ -215,6 +337,7 @@ export function KeywordRankAuditPanel({ audit }) {
             : "Uses the Search Console or rank-tracker rows you pasted, checked against each landing page. This is not live search volume or ongoing rank tracking."}
         </p>
       </div>
+      <KeywordImportChange history={history} />
 
       <div className="keyword-rank-metrics" aria-label="Keyword audit summary">
         <Metric label="Rows" value={summary.imported || 0} />
@@ -226,6 +349,22 @@ export function KeywordRankAuditPanel({ audit }) {
       </div>
 
       <PriorityRepair className="keyword-rank-priority" repair={repairs[0]} workType="content" />
+      <TableExport
+        filename="keywords"
+        label="keywords"
+        rows={[
+          ["Query", "Page", "Clicks", "Impressions", "CTR", "Position", "Monthly searches"],
+          ...(audit.rows || []).map((row) => [
+            row.query,
+            row.pageUrl,
+            row.clicks,
+            row.impressions,
+            row.ctr,
+            row.position,
+            row.searchVolume
+          ])
+        ]}
+      />
 
       <div className="keyword-rank-grid">
         {(checks.lowCtrRows || []).slice(0, 3).map((row) => (
@@ -398,6 +537,11 @@ const perDay = (period, field) => period[field] / Math.max(1, period.days);
 const percentChange = (now, before) =>
   before ? `${now >= before ? "+" : ""}${Math.round(((now - before) / before) * 100)}%` : "–";
 
+const movedRows = (rows) => [
+  ["Page", "Direction", "Clicks", "Clicks before"],
+  ...rows.map((row) => [row.page, row.tone === "is-live" ? "gained" : "lost", row.clicks, row.previousClicks])
+];
+
 function MovedPages({ pages }) {
   const rows = [
     ...(pages?.rising || []).map((row) => ({ ...row, tone: "is-live" })),
@@ -407,6 +551,7 @@ function MovedPages({ pages }) {
   return (
     <details>
       <summary>Pages that gained or lost the most clicks</summary>
+      <TableExport filename="pages-moved" label="pages that moved" rows={movedRows(rows)} />
       <ul>
         {rows.map((row) => (
           <li key={row.page} className={row.tone}>
@@ -519,6 +664,7 @@ function SearchPulse({ pulse }) {
           <summary>
             Pages that moved on {pulse.day} vs {pulse.weekBeforeDay}
           </summary>
+          <TableExport filename={`pages-moved-${pulse.day}`} label="pages that moved" rows={movedRows(pages)} />
           <ul>
             {pages.map((row) => (
               <li key={row.page} className={row.tone}>
@@ -649,6 +795,24 @@ function GoogleSearchPerformance({ performance, site, bing, onEngine }) {
           .
         </p>
       )}
+      <TableExport
+        filename="search-performance-pages"
+        label="search performance by page"
+        rows={[
+          [
+            "Page",
+            ...(gsc ? ["Clicks", "Position"] : []),
+            ...(analytics && !conversions ? ["Visits from search"] : []),
+            ...(conversions ? ["Key events"] : [])
+          ],
+          ...pages.map((page) => [
+            page.url,
+            ...(gsc ? [page.clicks, page.position] : []),
+            ...(analytics && !conversions ? [page.sessions] : []),
+            ...(conversions ? [page.keyEvents] : [])
+          ])
+        ]}
+      />
       <div className="search-performance-scroll">
         <table className="search-performance-table">
           <thead>

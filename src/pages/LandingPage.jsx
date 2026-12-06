@@ -68,7 +68,7 @@ const FEATURES = [
   {
     icon: "pulse",
     title: "Weekly reruns and downtime alerts",
-    text: "With Pro or Agency Workspace, verified sites are audited again every week and checked every 15 minutes, with an email if a site goes down."
+    text: "With Pro or Agency Workspace, each verified site you audit gets a weekly rerun and an uptime check every 15 minutes, up to your plan's site limit, with an email if a site goes down."
   },
   {
     icon: "plug",
@@ -80,7 +80,7 @@ const FEATURES = [
 const FAQ = [
   {
     q: "Do I need an account?",
-    a: "Not to check one page. To audit a whole site, sign in with your email and verify you own the site. Then you can audit up to 1,000 pages at a time, keep every report, and use the repair queue."
+    a: "Not to check one page. To audit a whole site, sign in with your email and verify you own the site. Then you can audit up to 1,000 pages at a time, keep every report and track your score. Unlock a report to see every fix and use the repair queue."
   },
   {
     q: "What does the Fix Pack include?",
@@ -157,8 +157,8 @@ export function WaitlistPage() {
 
         <section className="landing-facts reveal" aria-label="At a glance">
           <div>
-            <strong>1,000</strong>
-            <span>pages per audit</span>
+            <strong>50,000</strong>
+            <span>pages per crawl on Agency, 1,000 on every plan</span>
           </div>
           <div>
             <strong>Chromium</strong>

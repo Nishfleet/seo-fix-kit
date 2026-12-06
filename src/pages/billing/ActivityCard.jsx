@@ -3,6 +3,7 @@ import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAuditLog } from "../../lib/requests.js";
+import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 export default function ActivityCard() {
   const log = useInfiniteQuery({
@@ -24,9 +25,9 @@ export default function ActivityCard() {
           </p>
         </div>
         {events.length > 0 && (
-          <a className="app-button-secondary" download href="/api/account/audit-log?format=csv">
+          <DownloadLink className="app-button-secondary" href="/api/account/audit-log?format=csv">
             Download CSV
-          </a>
+          </DownloadLink>
         )}
       </div>
       {log.isPending ? (

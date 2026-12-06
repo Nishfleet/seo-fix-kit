@@ -39,9 +39,19 @@ export const GOOGLE_SCOPES = {
   ads: "https://www.googleapis.com/auth/adwords",
   indexing: "https://www.googleapis.com/auth/indexing",
   youtube: "https://www.googleapis.com/auth/youtube.readonly",
-  youtubeAnalytics: "https://www.googleapis.com/auth/yt-analytics.readonly"
+  youtubeAnalytics: "https://www.googleapis.com/auth/yt-analytics.readonly",
+  sitemaps: "https://www.googleapis.com/auth/webmasters"
 };
-export const OPTIONAL_GOOGLE_SCOPES = ["business", "merchant", "ads", "indexing", "youtube", "youtubeAnalytics"];
+export const OPTIONAL_GOOGLE_SCOPES = [
+  "business",
+  "merchant",
+  "ads",
+  "indexing",
+  "youtube",
+  "youtubeAnalytics",
+  "sitemaps"
+];
+export const sitemapScopeReady = (env) => String(env?.GOOGLE_SITEMAP_SCOPE_READY || "").toLowerCase() === "true";
 export const GOOGLE_CALLBACK_PATH = "/api/google/callback";
 export const GOOGLE_STATE_COOKIE = "sfk_google_oauth";
 export const GOOGLE_STATE_TTL_SECONDS = 600;
@@ -349,6 +359,14 @@ export async function discoverNewsRows(accessToken, siteUrl, ranges) {
   };
 }
 
+export async function visualSearchRows(accessToken, siteUrl, ranges) {
+  const [current, previous] = await Promise.all([
+    surfaceRows(accessToken, siteUrl, ranges.current, "webMultimodal"),
+    surfaceRows(accessToken, siteUrl, ranges.previous, "webMultimodal")
+  ]);
+  return { range: ranges.current, current, previous };
+}
+
 export async function publishUrlNotification(accessToken, url, type = "URL_UPDATED") {
   return googleApi(accessToken, "https://indexing.googleapis.com/v3/urlNotifications:publish", { url, type });
 }
@@ -370,6 +388,14 @@ export async function inspectUrl(accessToken, siteUrl, url) {
 export async function listSitemaps(accessToken, siteUrl) {
   const payload = await googleApi(accessToken, `${SEARCH_CONSOLE_API}/sites/${encodeURIComponent(siteUrl)}/sitemaps`);
   return Array.isArray(payload?.sitemap) ? payload.sitemap : [];
+}
+
+export async function submitSitemap(accessToken, siteUrl, feedpath) {
+  const response = await googleFetch(
+    `${SEARCH_CONSOLE_API}/sites/${encodeURIComponent(siteUrl)}/sitemaps/${encodeURIComponent(feedpath)}`,
+    { method: "PUT", headers: { authorization: `Bearer ${accessToken}` } }
+  );
+  if (!response.ok) throw await googleError(response);
 }
 
 async function inspectUrls(accessToken, siteUrl, urls) {
@@ -808,7 +834,7 @@ export async function saveSiteLink(env, ownerEmail, link) {
     .run();
 }
 
-async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
+export async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
   const saved = await env.WAITLIST_DB.prepare(
     `SELECT * FROM google_site_links WHERE owner_email = ? AND target_host = ? LIMIT 1`
   )
@@ -821,9 +847,14 @@ async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
       ga4PropertyName: String(saved.ga4_property_name || "")
     };
   }
+  let listFailed = false;
+  const failedList = () => {
+    listFailed = true;
+    return [];
+  };
   const [sites, properties] = await Promise.all([
-    scopes.searchConsole ? listSearchConsoleSites(accessToken).catch(() => []) : [],
-    scopes.analytics ? listAnalyticsProperties(accessToken).catch(() => []) : []
+    scopes.searchConsole ? listSearchConsoleSites(accessToken).catch(failedList) : [],
+    scopes.analytics ? listAnalyticsProperties(accessToken).catch(failedList) : []
   ]);
   const property = pickAnalyticsProperty(properties, host);
   const link = {
@@ -833,6 +864,7 @@ async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
     ga4PropertyName: property?.displayName || "",
     auto: true
   };
+  if (listFailed) return { ...link, listFailed: true };
   if (link.gscSiteUrl || link.ga4PropertyId) await saveSiteLink(env, ownerEmail, link);
   return link;
 }
@@ -951,11 +983,17 @@ export async function searchDataForAudit(env, job) {
       return {
         ...none,
         warnings: [
-          `No Search Console property or GA4 property in ${connection.google_email || "your Google account"} matches ${hostKey(host)}. Pick one on the Sites page.`
+          link.listFailed
+            ? "Google didn't answer when we asked for your Search Console and GA4 properties, so this audit has no Google data. The next audit tries again."
+            : `No Search Console property or GA4 property in ${connection.google_email || "your Google account"} matches ${hostKey(host)}. Pick one on the Sites page.`
         ]
       };
     }
     const warnings = chosen?.warning ? [chosen.warning] : [];
+    if (link.listFailed)
+      warnings.push(
+        "Google didn't list all your properties just now, so some Google data may be missing. The next audit tries again."
+      );
     const settle = (promise, label) =>
       promise.catch((error) => {
         warnings.push(`${label} data could not be read: ${cleanText(error?.message || "Google error.", 200)}`);
@@ -968,6 +1006,9 @@ export async function searchDataForAudit(env, job) {
     const historyRanges = searchHistoryRanges(now);
     const discoverNewsPending = gsc
       ? discoverNewsRows(accessToken, link.gscSiteUrl, ranges).catch(() => null)
+      : Promise.resolve(null);
+    const visualSearchPending = gsc
+      ? visualSearchRows(accessToken, link.gscSiteUrl, ranges).catch(() => null)
       : Promise.resolve(null);
     const pageRange = (range) =>
       gsc ? freshSearchAnalytics(accessToken, link.gscSiteUrl, range, ["page"], "all") : null;
@@ -1108,6 +1149,7 @@ export async function searchDataForAudit(env, job) {
       : null;
     return {
       discoverNews: await discoverNewsPending,
+      visualSearch: await visualSearchPending,
       searchQualityPages: longPages ? searchQuality : null,
       keywordRows: keywordRowsFromSearchConsole(queries || [], previousQueries || [], host),
       searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,

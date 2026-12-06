@@ -10,6 +10,7 @@ import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { hasAgencyExtras, paidFeatureLockedResponse } from "../lib/paid-features.js";
 import { sendWorkerEmail } from "../lib/email.js";
+import { pushGhlLead } from "../lib/gohighlevel.js";
 import { jsonNoStore, secureHeaders } from "../lib/http.js";
 import { checkQuotaSet, requestIpHash } from "../lib/security.js";
 import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
@@ -211,7 +212,8 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
     notifyOwner(env, origin, widget, lead, problems).catch(() => {}),
     deliverApiWebhooks(env, widget.owner_email, "lead.created", {
       lead: { ...lead, created_at: new Date().toISOString(), top_problems: problems.map((item) => item.title) }
-    }).catch(() => {})
+    }).catch(() => {}),
+    pushGhlLead(env, widget.owner_email, lead, problems, origin).catch(() => {})
   ]);
   if (ctx?.waitUntil) ctx.waitUntil(sending);
   else await sending;

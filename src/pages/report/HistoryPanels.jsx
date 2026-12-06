@@ -2,6 +2,8 @@ import { Suspense, lazy } from "react";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { signedNumber, safeHostnameLabel } from "../../lib/format.js";
+import { TableExport } from "../../components/TableExport.jsx";
+import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const PageChangesList = lazy(() => import("./PageChangesList.jsx"));
 
@@ -48,6 +50,28 @@ export function ReportDeltaPanel({ delta }) {
       )}
 
       {!firstRun && (
+        <TableExport
+          filename="problems-since-last-audit"
+          label="problems since last audit"
+          rows={[
+            ["Change", "Severity", "Problem", "Page"],
+            ...fixedIssues.map((issue) => ["Fixed", issue.severity, issue.title, issue.pageUrl || issue.pageLabel]),
+            ...newIssues.map((issue) => ["New", issue.severity, issue.title, issue.pageUrl || issue.pageLabel])
+          ]}
+        />
+      )}
+      {!firstRun && (
+        <TableExport
+          filename="problems-since-last-audit"
+          label="problems since last audit"
+          rows={[
+            ["Change", "Severity", "Problem", "Page"],
+            ...fixedIssues.map((issue) => ["Fixed", issue.severity, issue.title, issue.pageUrl || issue.pageLabel]),
+            ...newIssues.map((issue) => ["New", issue.severity, issue.title, issue.pageUrl || issue.pageLabel])
+          ]}
+        />
+      )}
+      {!firstRun && (
         <div className="report-delta-grid">
           <DeltaIssueColumn
             title="Fixed since last audit"
@@ -93,9 +117,12 @@ export function RemediationBriefPanel({ brief, developerBrief, reportId }) {
           <CopyButton className="app-button-secondary" label="Copy developer brief" value={developerBrief} />
         )}
         {reportId && (
-          <a className="action-link" href={`/api/reports/${encodeURIComponent(reportId)}/remediation-brief.json`}>
+          <DownloadLink
+            className="action-link"
+            href={`/api/reports/${encodeURIComponent(reportId)}/remediation-brief.json`}
+          >
             Download brief (JSON)
-          </a>
+          </DownloadLink>
         )}
       </div>
     </section>

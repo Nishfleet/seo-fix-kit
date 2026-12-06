@@ -21,8 +21,12 @@ import { apiDraftCheck } from "./content-score.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
+import { apiRankDevices } from "./rank-devices.js";
+import { apiGetKeywordTrends } from "./keyword-trends.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
+import { apiBacklinkDepth, apiKeywordResearch } from "./research.js";
 import { apiRankImport } from "./rank-import.js";
+import { exploreAiVisibility, getAiVisibility, getAiVisibilitySite, getAiVisibilityTrend } from "./ai-visibility.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
@@ -30,8 +34,11 @@ import { json } from "../lib/http.js";
 import { apiAccessStatus } from "../lib/auth.js";
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
 import { mcpUnauthorized } from "./mcp-oauth.js";
+import { sitemapScopeReady } from "../lib/google.js";
 import {
   GSC_DIMENSIONS,
+  GSC_FILTER_DIMENSIONS,
+  GSC_FILTER_LIST_DIMENSIONS,
   GSC_SEARCH_TYPES,
   GSC_MAX_INSPECT,
   GSC_MAX_ROWS,
@@ -41,15 +48,31 @@ import {
   apiGscOpportunities,
   apiGscProperties,
   apiGscQuery,
-  apiGscSitemaps
+  apiGscSitemaps,
+  apiGscSubmitSitemap
 } from "./search-console-api.js";
+import {
+  BING_API_LIMITS,
+  BING_PERIODS,
+  apiBingAiCitations,
+  apiBingCrawlIssues,
+  apiBingPages,
+  apiBingQueries,
+  apiBingSitemaps,
+  apiBingSites,
+  apiBingSubmitSitemap,
+  apiBingSubmitUrls,
+  apiBingTraffic,
+  apiBingUrlInfo
+} from "./bing-api.js";
 
 export const MCP_INSTRUCTIONS = `SEO Fix Kit: real-browser SEO audits with fixes, plus the user's own Google Search Console data (read-only).
 
 Search Console: call gsc_list_properties first and match the repo's production domain (prefer sc-domain: properties). If nothing is connected, give the user the connect_url from the error; it takes 30 seconds, read-only, no Google Cloud setup.
 - gsc_opportunities runs every workflow below in one call: striking-distance pages (positions 5-20), CTR leaks against position floors, breakout and AI fan-out queries, cannibalization, comparison (vs/alternatives) searches, unanswered question searches, vanished pages, unindexed pages and sitemap errors.
 - gsc_comparison_queries and gsc_question_queries pull just those two buyer-intent cuts.
-- For custom cuts use gsc_query (dimensions query/page/date/country/device/searchAppearance, period 7d/28d/90d/12m/16m or startDate/endDate, filters, up to 5000 rows, paginate with next_offset), gsc_inspect_url (up to 25 URLs) and gsc_list_sitemaps.
+- Bing: bing_list_sites, bing_queries, bing_pages, bing_traffic, bing_crawl_issues, bing_inspect_url, bing_submit_urls, bing_list_sitemaps and bing_submit_sitemap read and act on the user's connected Bing Webmaster Tools the same way; gsc_submit_sitemap submits a sitemap to Google when the service has it switched on and the user allowed it.
+- For custom cuts use gsc_query (dimensions query/page/date/country/device/searchAppearance/brandedClassification, filters incl. branded vs non-branded, filterLists for several countries or devices, period 7d/28d/90d/12m/16m or startDate/endDate, filters, up to 5000 rows, paginate with next_offset), gsc_inspect_url (up to 25 URLs) and gsc_list_sitemaps.
 Map every URL to its file in the codebase before editing, use exact numbers and queries from the results, and never commit raw query dumps to a public repo.
 
 Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix. Without a paid plan results are a preview with an upgrade_url.`;
@@ -559,6 +582,65 @@ function createServer(request, env, ctx) {
       })
   );
 
+  const PAID_CALL = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+
+  server.registerTool(
+    "keyword_research",
+    {
+      title: "Keyword research",
+      annotations: { title: "Keyword research", ...PAID_CALL },
+      description:
+        "Keyword ideas with Google search volume, difficulty, CPC, competition and intent. mode related: up to 100 keywords related to a seed. mode ranked: up to 100 keywords a domain ranks for (default the audited site), with position, URL and estimated traffic; for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all. One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        mode: z.enum(["related", "ranked"]),
+        seed: z.string().max(80).optional(),
+        target: z.string().max(200).optional().describe("A domain, like rival.com"),
+        country: z.string().length(2).optional()
+      })
+    },
+    ({ audit_id, ...body }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/keyword-research`, apiKeywordResearch, { method: "POST", body })
+  );
+
+  server.registerTool(
+    "backlink_history",
+    {
+      title: "Backlink summary and 12-month history",
+      annotations: { title: "Backlink summary and 12-month history", ...PAID_CALL },
+      description:
+        "For a domain (default the audited site): live backlinks, referring domains, referring IPs, broken backlinks, spam score and domain rank, plus 12 months of backlinks, referring domains and new and lost referring domains per month, with the change over the year. Two paid calls from the plan's monthly data allowance per new domain; cached 7 days (summary) and 30 days (history). Needs an API key and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId, target: z.string().max(200).optional() })
+    },
+    ({ audit_id, target }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/backlink-depth`, apiBacklinkDepth, {
+        method: "POST",
+        body: target ? { target } : {}
+      })
+  );
+
+  server.registerTool(
+    "get_keyword_trends",
+    {
+      title: "Long-run keyword trends",
+      annotations: { title: "Long-run keyword trends", ...READ_ONLY },
+      description:
+        "Month-by-month search demand for up to 5 of the audited site's tracked keywords, from monthly volumes this account has stored over time (kept past what the volume providers still serve), with no new data calls. Interest is scaled 0-100 against the busiest month of the chosen keywords, Google Trends style, next to raw volume and the site's average Google position that month. Each keyword also gets its year-over-year change (last 3 months against the same months a year earlier) and its peak month. Pass keywords to choose them (default: the tracked keywords with the most history) and years (2 or 5; default all). Needs an API key and a paid plan; without one it returns counts only.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        keywords: z.array(z.string().min(1).max(120)).max(5).optional(),
+        years: z.union([z.literal(2), z.literal(5)]).optional()
+      })
+    },
+    ({ audit_id, keywords, years }) => {
+      const query = new URLSearchParams();
+      if (keywords?.length) query.set("keywords", keywords.join(","));
+      if (years) query.set("years", String(years));
+      const suffix = query.size ? `?${query}` : "";
+      return call(`/v1/audits/${encodeURIComponent(audit_id)}/keyword-trends${suffix}`, apiGetKeywordTrends);
+    }
+  );
+
   server.registerTool(
     "import_rank_history",
     {
@@ -578,13 +660,223 @@ function createServer(request, env, ctx) {
       call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-history`, apiRankImport, { method: "POST", body: { csv } })
   );
 
-  registerSearchConsoleTools(server, call);
+  server.registerTool(
+    "set_rank_devices",
+    {
+      title: "Track Google positions on desktop, mobile or both",
+      annotations: {
+        title: "Track Google positions on desktop, mobile or both",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Choose which device the audited site's Google rank checks use from the next audit: desktop (default), mobile, or both. Both checks half as many keywords on each device, so the plan's checks per audit stay the same, and mobile positions get their own history. Mobile needs the DataForSEO results provider; mobileReady says whether it is on. Leave devices out to read the current setting. Needs an API key and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId, devices: z.enum(["desktop", "mobile", "both"]).optional() })
+    },
+    ({ audit_id, devices }) =>
+      call(
+        `/v1/audits/${encodeURIComponent(audit_id)}/rank-devices`,
+        apiRankDevices,
+        devices ? { method: "PUT", body: { devices } } : undefined
+      )
+  );
+
+  registerSearchConsoleTools(server, call, env);
+  registerBingTools(server, call);
+  registerAiVisibilityTools(server, call);
   registerPrompts(server);
   return server;
 }
 
 const PAID_NOTE =
   " Reads the user's own connected Search Console (read-only); needs a Fix Pack, Pro or Agency Workspace. If Search Console isn't connected it returns connect_url for the user.";
+
+const BING_NOTE =
+  " Reads the user's own connected Bing Webmaster Tools through their saved API key; needs a Fix Pack, Pro or Agency Workspace. If Bing isn't connected it returns connect_url for the user.";
+const WRITE_WEB = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+
+const AI_VISIBILITY_NOTE =
+  " Needs an API key and the Pro or Agency Workspace plan. Sites are added and edited in the app at /beta/ai-visibility.";
+
+function registerAiVisibilityTools(server, call) {
+  const siteId = z.string().uuid().optional().describe("AI visibility site id; leave out to list every tracked site");
+  server.registerTool(
+    "get_ai_visibility",
+    {
+      title: "AI visibility",
+      annotations: { title: "AI visibility", ...READ_ONLY },
+      description: `How AI answer engines answer the user's tracked buyer questions. Without site_id: every tracked site with its latest mention rate, citation rate, share of voice and what to do next. With site_id: every question per engine, answer excerpts, cited sources, lost citations with win-back drafts. Reads saved checks only; no engine calls.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: siteId })
+    },
+    ({ site_id }) =>
+      site_id
+        ? call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}`, getAiVisibilitySite)
+        : call("/v1/ai-visibility/sites", getAiVisibility)
+  );
+  server.registerTool(
+    "get_ai_visibility_trend",
+    {
+      title: "AI visibility trend",
+      annotations: { title: "AI visibility trend", ...READ_ONLY },
+      description: `Mention rate, citation rate and share of voice for each full check of a tracked site, oldest first, with engine model changes marked; the last 7 daily checks of its top questions; and citations lost at the latest check. No engine calls.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
+    },
+    ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/trend`, getAiVisibilityTrend)
+  );
+  server.registerTool(
+    "ai_visibility_explore",
+    {
+      title: "Ask AI engines one question",
+      annotations: {
+        title: "Ask AI engines one question",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description: `Ask one question of ChatGPT, Claude, Perplexity, Gemini, Grok or Brave top 10 (those switched on) with live web search, and get each answer, its sources and, given brand or host, whether it names and cites that brand. Call it first without confirm: it returns the cost estimate and how many of today's explore answers are left (Pro 20, Agency 60). Show that to the user, then call again with confirm true. Each engine answer is one paid call included in the plan.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({
+        prompt: z.string().min(3).max(400).describe("The question a buyer would ask"),
+        engines: z
+          .array(z.enum(["openai", "anthropic", "perplexity", "gemini", "xai", "brave"]))
+          .optional()
+          .describe("Engines to ask; default every engine that is on"),
+        brand: z.string().max(60).optional(),
+        host: z.string().max(300).optional().describe("The brand's site, like example.com"),
+        competitors: z.array(z.string().max(200)).max(5).optional(),
+        confirm: z.literal(true).optional().describe("true only after the user saw the estimate")
+      })
+    },
+    (input) => call("/v1/ai-visibility/explore", exploreAiVisibility, { method: "POST", body: input })
+  );
+}
+
+function registerBingTools(server, call) {
+  const site = z.string().optional().describe("Bing site (https://example.com/) or a domain; optional with one site");
+  const period = z.enum(Object.keys(BING_PERIODS)).optional().describe("Last 7d, 28d (default), 90d or 6m");
+  const limit = z.number().int().min(1).max(BING_API_LIMITS.rows).optional().describe("Rows, default 100");
+  const query = (input) =>
+    new URLSearchParams(Object.entries(input).filter(([, value]) => value !== undefined && value !== ""));
+  const readTool = (name, title, description, path, handler, shape) =>
+    server.registerTool(
+      name,
+      {
+        title,
+        annotations: { title, ...READ_ONLY_WEB },
+        description: `${description}${BING_NOTE}`,
+        inputSchema: z.object(shape)
+      },
+      (input) => call(`${path}?${query(input)}`, handler)
+    );
+  const postTool = (name, title, description, path, handler, shape, hints = WRITE_WEB) =>
+    server.registerTool(
+      name,
+      {
+        title,
+        annotations: { title, ...hints },
+        description: `${description}${BING_NOTE}`,
+        inputSchema: z.object(shape)
+      },
+      (input) => call(path, handler, { method: "POST", body: input })
+    );
+
+  readTool(
+    "bing_list_sites",
+    "List Bing Webmaster sites",
+    "List the verified sites in the user's Bing Webmaster Tools, with the names the other Bing tools take.",
+    "/v1/bing/sites",
+    apiBingSites,
+    {}
+  );
+  readTool(
+    "bing_queries",
+    "Bing search queries",
+    "Bing search queries for a site with clicks, impressions, ctr and average position, best first.",
+    "/v1/bing/queries",
+    apiBingQueries,
+    { site, period, limit }
+  );
+  readTool(
+    "bing_pages",
+    "Bing top pages",
+    "Pages of a site in Bing search with clicks, impressions, ctr and average position, best first.",
+    "/v1/bing/pages",
+    apiBingPages,
+    { site, period, limit }
+  );
+  readTool(
+    "bing_traffic",
+    "Bing clicks and impressions by day",
+    "Daily Bing clicks and impressions for a site, with totals for the period.",
+    "/v1/bing/traffic",
+    apiBingTraffic,
+    { site, period }
+  );
+  readTool(
+    "bing_crawl_issues",
+    "Bing crawl problems",
+    "Pages Bing could not crawl or index (redirects, 4xx, 5xx, blocked by robots.txt, DNS, timeouts, malware), counted by type with the worst URLs first, plus pages in Bing's index and last week's crawl numbers.",
+    "/v1/bing/crawl-issues",
+    apiBingCrawlIssues,
+    { site, limit }
+  );
+  readTool(
+    "bing_list_sitemaps",
+    "List Bing sitemaps",
+    "Sitemaps and feeds Bing knows for a site, with status, URL count, submit and last crawl dates.",
+    "/v1/bing/sitemaps",
+    apiBingSitemaps,
+    { site }
+  );
+  postTool(
+    "bing_inspect_url",
+    "Inspect a URL in Bing",
+    "Bing's record of one URL: HTTP status, last crawl, discovery date, size, links and child URLs.",
+    "/v1/bing/url-info",
+    apiBingUrlInfo,
+    {
+      site,
+      url: z.string().describe("Full URL on the site, like https://example.com/pricing")
+    },
+    READ_ONLY_WEB
+  );
+  postTool(
+    "bing_submit_urls",
+    "Submit URLs to Bing",
+    `Ask Bing to crawl up to ${BING_API_LIMITS.submitBatch} URLs of the site now. Checks the site's daily quota first and returns what is left.`,
+    "/v1/bing/submit-urls",
+    apiBingSubmitUrls,
+    {
+      site,
+      urls: z.array(z.string()).min(1).max(BING_API_LIMITS.submitBatch).describe("Full URLs on the site")
+    }
+  );
+  postTool(
+    "bing_submit_sitemap",
+    "Submit a sitemap to Bing",
+    "Submit a sitemap or feed URL of the site to Bing.",
+    "/v1/bing/sitemaps",
+    apiBingSubmitSitemap,
+    {
+      site,
+      sitemap: z.string().describe("Sitemap URL on the site, like https://example.com/sitemap.xml")
+    }
+  );
+  postTool(
+    "bing_ai_citations",
+    "Read a Bing AI Performance export",
+    "Bing's API has no AI citations data, so pass the CSV the user exports from Bing Webmaster Tools, AI Performance (grounding queries or pages). Returns how often Copilot and Bing AI cited the site, by query and page.",
+    "/v1/bing/ai-citations",
+    apiBingAiCitations,
+    {
+      site,
+      csv: z.string().describe("The exported CSV text")
+    },
+    READ_ONLY_WEB
+  );
+}
 
 export function promptListing() {
   return PROMPT_LIBRARY.map(({ name, title, description, argument }) => ({
@@ -616,7 +908,7 @@ function registerPrompts(server) {
   }
 }
 
-function registerSearchConsoleTools(server, call) {
+function registerSearchConsoleTools(server, call, env = {}) {
   server.registerTool(
     "gsc_list_properties",
     {
@@ -692,7 +984,7 @@ function registerSearchConsoleTools(server, call) {
         filters: z
           .array(
             z.object({
-              dimension: z.enum(["query", "page", "country", "device", "searchAppearance"]),
+              dimension: z.enum(GSC_FILTER_DIMENSIONS),
               operator: z
                 .enum(["contains", "equals", "notContains", "notEquals", "includingRegex", "excludingRegex"])
                 .optional(),
@@ -701,7 +993,21 @@ function registerSearchConsoleTools(server, call) {
           )
           .max(10)
           .optional()
-          .describe('Like [{"dimension":"page","operator":"contains","expression":"/blog/"}]'),
+          .describe(
+            'Like [{"dimension":"page","operator":"contains","expression":"/blog/"}]. Brand split: {"dimension":"brandedClassification","expression":"NON_BRANDED"} (equals only, not with a query filter)'
+          ),
+        filterLists: z
+          .array(
+            z.object({
+              dimension: z.enum(GSC_FILTER_LIST_DIMENSIONS),
+              expressions: z.array(z.string()).min(1).max(100)
+            })
+          )
+          .max(GSC_FILTER_LIST_DIMENSIONS.length)
+          .optional()
+          .describe(
+            'Match any of several values: [{"dimension":"country","expressions":["deu","aut"]},{"dimension":"device","expressions":["MOBILE","TABLET"]}]'
+          ),
         searchType: z
           .enum(GSC_SEARCH_TYPES)
           .optional()
@@ -740,6 +1046,22 @@ function registerSearchConsoleTools(server, call) {
       inputSchema: z.object({ site: siteParam })
     },
     ({ site }) => call(`/v1/search-console/sitemaps?${new URLSearchParams(site ? { site } : {})}`, apiGscSitemaps)
+  );
+
+  server.registerTool(
+    "gsc_submit_sitemap",
+    {
+      title: "Submit a sitemap to Google",
+      annotations: { title: "Submit a sitemap to Google", ...WRITE_WEB },
+      description: sitemapScopeReady(env)
+        ? "Submit a sitemap URL of the property to Google Search Console. Needs the optional sitemap permission on the user's Google connection; without it the error says how to add it. Needs a Fix Pack, Pro or Agency Workspace."
+        : "Not switched on for this service yet: every call answers GOOGLE_SITEMAP_SCOPE. Ask the user to submit the sitemap in Search Console, or use bing_submit_sitemap for Bing.",
+      inputSchema: z.object({
+        site: siteParam,
+        sitemap: z.string().describe("Sitemap URL on the property, like https://example.com/sitemap.xml")
+      })
+    },
+    (input) => call("/v1/search-console/sitemaps", apiGscSubmitSitemap, { method: "POST", body: input })
   );
 
   const noteSite = z.string().describe("The site's domain, like example.com");
