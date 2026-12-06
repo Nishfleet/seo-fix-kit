@@ -1432,7 +1432,9 @@ async function portalComment(request, env, { owner, hosts, reportId, base, origi
     }
   ]);
   if (!quota.ok) return jsonNoStore({ error: quota.error }, 429);
-  const count = await env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS total FROM issue_comments WHERE report_id = ?`)
+  const count = await env.WAITLIST_DB.prepare(
+    `SELECT COUNT(*) AS total FROM issue_comments WHERE report_id = ? AND deleted_at IS NULL`
+  )
     .bind(row.id)
     .first();
   if (Number(count?.total || 0) >= 1000)
@@ -1447,12 +1449,15 @@ async function portalComment(request, env, { owner, hosts, reportId, base, origi
   await sendTeamEmail(
     env,
     owner,
-    clientCommentMessage({
-      clientEmail: userEmail,
-      issueTitle: issue.title,
-      body: text,
-      link: `${appOrigin}/beta/reports/${encodeURIComponent(row.id)}#repair`
-    })
+    (t) =>
+      clientCommentMessage({
+        clientEmail: userEmail,
+        issueTitle: issue.title,
+        body: text,
+        link: `${appOrigin}/beta/reports/${encodeURIComponent(row.id)}#repair`,
+        t
+      }),
+    owner
   ).catch(() => {});
   return new Response(null, { status: 303, headers: secureHeaders({ location: back }) });
 }

@@ -7,6 +7,7 @@ import {
 } from "../../shared/client-locale.js";
 import { isUiLanguage } from "../../shared/ui-language.js";
 import { parseJson } from "./text.js";
+import { zonedDay } from "../../shared/team-access.js";
 
 const hostVariants = (host) => {
   const clean = String(host || "").toLowerCase();
@@ -31,6 +32,10 @@ export async function workspaceSettings(env, ownerEmail) {
     .first()
     .catch(() => null);
   return settingsView(row);
+}
+
+export async function workspaceToday(env, ownerEmail, now = new Date()) {
+  return zonedDay(now, (await workspaceSettings(env, ownerEmail)).timeZone || "UTC");
 }
 
 export async function workspaceSettingsFor(env, ownerEmails = []) {

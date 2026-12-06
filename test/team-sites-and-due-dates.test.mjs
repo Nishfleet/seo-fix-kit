@@ -245,7 +245,7 @@ test("due dates are validated, saved, and only go to teammates who can see the s
   });
   assert.equal(saved.status, 200, saved.text);
   assert.equal(saved.json.issues.find((issue) => issue.issueId === "f-title").dueOn, "2026-12-20");
-  assert.match(String(sent.at(-1).text), /Missing title \(\/\), due Dec 20/);
+  assert.match(String(sent.at(-1).text), /Missing title \(\/\) · Due: 2026-12-20/);
   assert.equal(sent.length, before + 1);
 
   const untouched = await call(env, `/api/reports/${REPORT_A}/collaboration`, {
@@ -329,9 +329,9 @@ test("the due-tomorrow and overdue email goes out once a day per teammate", asyn
   assert.ok(first.includes(`team-due:2026-12-05 ${MATE}`), first.join(", "));
   const mail = dueMails().at(-1);
   assert.equal(dueMails().length, before + 1);
-  assert.equal(mail.subject, "1 fix is overdue, 1 due soon");
-  assert.match(String(mail.text), /Overdue:\n- Missing title on alpha\.dev, due Dec 3/);
-  assert.match(String(mail.text), /Due tomorrow:\n- Missing description on alpha\.dev/);
+  assert.equal(mail.subject, "You have overdue fixes");
+  assert.match(String(mail.text), /Overdue \(1\):\n- Missing title · alpha\.dev · Due: 2026-12-03/);
+  assert.match(String(mail.text), /Due tomorrow \(1\):\n- Missing description · alpha\.dev/);
   assert.doesNotMatch(String(mail.text), /Images without alt text|Two H1 headings/);
 
   await sendLifecycleEmails(env, { now: new Date("2026-12-05T20:00:00Z"), appOrigin: ORIGIN });
@@ -362,9 +362,8 @@ test("the weekly check email shows how many assigned fixes are overdue", async (
       ]
     }
   });
-  const now = new Date("2026-12-05T08:00:00Z");
-  assert.equal(await overdueFixCount(env, OWNER, "alpha.dev", now), 2);
-  assert.equal(await overdueFixCount(env, OWNER, "bravo.dev", now), 0);
+  assert.equal(await overdueFixCount(env, OWNER, "alpha.dev", "2026-12-05"), 2);
+  assert.equal(await overdueFixCount(env, OWNER, "bravo.dev", "2026-12-05"), 0);
 
   const report = { id: REPORT_A, url: "https://alpha.dev/", score: 70, findings: FINDINGS };
   const job = { owner_email: OWNER, schedule_id: SCHEDULE_A, target_url: "https://alpha.dev/" };

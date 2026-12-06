@@ -58,6 +58,11 @@ export function canSeeHost(allowedHosts, host) {
   return Boolean(bare) && allowedHosts.includes(bare);
 }
 
+export function canManageMember(allowedHosts, memberHosts = []) {
+  if (!Array.isArray(allowedHosts) || !allowedHosts.length) return true;
+  return memberHosts.length > 0 && memberHosts.every((host) => allowedHosts.includes(host));
+}
+
 export function cleanDueOn(value) {
   const raw = String(value ?? "").trim();
   if (!raw) return { ok: true, dueOn: "" };
@@ -69,6 +74,20 @@ export function cleanDueOn(value) {
 
 export function utcDay(now = new Date(), offsetDays = 0) {
   return new Date(now.getTime() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+}
+
+export function zonedDay(now = new Date(), timeZone = "UTC", offsetDays = 0) {
+  const at = new Date(now.getTime() + offsetDays * 86_400_000);
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: timeZone || "UTC",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(at);
+  } catch {
+    return utcDay(at);
+  }
 }
 
 export function dueState(dueOn, today = utcDay()) {
