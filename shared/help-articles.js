@@ -1182,7 +1182,7 @@ export const HELP_ARTICLES = [
       { heading: "Tools" },
       "Audits (page_check, start_audit, get_audit_issues, get_audit_report and more), links, paid ads, and with Search Console connected the `gsc_` tools for striking-distance pages, CTR leaks, comparison and question searches and URL inspection. Tools that change anything outside your account ask you to confirm first.",
       { heading: "Skills" },
-      "`npx skills add seofixkit.com` installs 16 skills that tell your assistant how to use the tools: site audit and fix, fixes applied straight in your CMS, Search Console, a weekly what-moved check-in, keyword gap and money pages, competitor strategy, link prospecting, ranking in AI answers, AI answer readiness, content briefs, pre-publish and deploy checks, backlink audits, Bing and Copilot, SEO vs paid search, and international SEO. Add `--skill seofixkit-weekly-check` for just one.",
+      "`npx skills add seofixkit.com` installs 17 skills that tell your assistant how to use the tools: site audit and fix, fixes applied straight in your CMS, Search Console, a weekly what-moved check-in, keyword gap and money pages, competitor strategy, link prospecting, ranking in AI answers, a free no-account AI search audit, AI answer readiness, content briefs, pre-publish and deploy checks, backlink audits, Bing and Copilot, SEO vs paid search, and international SEO. Add `--skill seofixkit-weekly-check` for just one.",
       "In Claude Code you can also install them with the MCP server in one step: `/plugin marketplace add Nishfleet/seo-fix-kit`, then `/plugin install seofixkit@seofixkit`."
     ],
     related: ["api-keys", "google-search-console"]
