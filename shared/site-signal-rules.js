@@ -203,13 +203,13 @@ function hreflangMap(tags = []) {
   return new Map(tags.map((tag) => [String(tag.hreflang).toLowerCase(), comparable(tag.href)]));
 }
 
-export function hreflangConflicts(htmlTags = [], headerTags = []) {
+export function hreflangConflicts(htmlTags = [], headerTags = [], { other = "the HTTP header" } = {}) {
   if (!htmlTags.length || !headerTags.length) return [];
   const html = hreflangMap(htmlTags);
   const header = hreflangMap(headerTags);
   const conflicts = [];
   for (const code of new Set([...html.keys(), ...header.keys()])) {
-    if (!html.has(code)) conflicts.push(`${code} only in the HTTP header`);
+    if (!html.has(code)) conflicts.push(`${code} only in ${other}`);
     else if (!header.has(code)) conflicts.push(`${code} only in the HTML`);
     else if (html.get(code) !== header.get(code)) conflicts.push(`${code} points to different URLs`);
   }

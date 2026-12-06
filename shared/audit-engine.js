@@ -1,3 +1,4 @@
+import { presenceFindings } from "./presence-rules.js";
 import { carouselFacts, carouselFindings } from "./carousel-rules.js";
 import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
@@ -601,6 +602,7 @@ export function createAuditEngine({
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
       ...navFindings({ pages, rules: robotsRules(robots) }),
       ...backgroundImageFindings({ pages }),
+      ...presenceFindings({ pages }),
       ...carouselFindings({ pages }),
       ...regionFindings({ pages, now: clock.now() }),
       ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
@@ -2524,6 +2526,42 @@ async function extractRenderedFacts(browser, url, options = {}) {
                 }
               }
               return found.filter((item) => item.cover >= 15).slice(0, 4);
+            })(),
+            adDensity: (() => {
+              const width = window.innerWidth || 0;
+              const height = window.innerHeight || 0;
+              const slots = [
+                ...document.querySelectorAll(
+                  'ins.adsbygoogle, [id^="div-gpt-ad"], [data-ad-slot], [data-ad-unit], [data-google-query-id], iframe[src*="doubleclick.net"], iframe[src*="googlesyndication.com"], iframe[src*="amazon-adsystem.com"], iframe[src*="adnxs.com"], iframe[src*="criteo"], iframe[src*="taboola.com"], iframe[src*="outbrain.com"], iframe[id^="google_ads_iframe"]'
+                )
+              ].filter(
+                (node, index, all) => !all.some((other, at) => at !== index && other !== node && other.contains(node))
+              );
+              const visible = slots
+                .map((node) => node.getBoundingClientRect())
+                .filter((box) => box.width >= 50 && box.height >= 30);
+              if (!visible.length) return null;
+              const main = document.querySelector("main, article, [role='main']");
+              const mainBox = main?.getBoundingClientRect();
+              const inMain = mainBox
+                ? visible.filter((box) => box.bottom > mainBox.top && box.top < mainBox.bottom).length
+                : 0;
+              const foldArea = visible.reduce(
+                (sum, box) =>
+                  sum +
+                  Math.max(0, Math.min(box.right, width) - Math.max(box.left, 0)) *
+                    Math.max(0, Math.min(box.bottom, height) - Math.max(box.top, 0)),
+                0
+              );
+              const mainWords = String(main?.innerText || "")
+                .split(/\s+/)
+                .filter(Boolean).length;
+              return {
+                slots: visible.length,
+                inMain,
+                mainWords,
+                aboveFoldShare: width && height ? Math.min(100, Math.round((100 * foldArea) / (width * height))) : 0
+              };
             })()
           };
         })(),

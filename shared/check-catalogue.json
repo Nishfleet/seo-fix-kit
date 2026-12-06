@@ -917,6 +917,13 @@
     "issue": "ai-answer-readiness"
   },
   {
+    "title": "Your Web Bot Auth key directory can't be used to verify your bot",
+    "severity": "notice",
+    "area": "ai",
+    "source": "agent-readiness.js",
+    "issue": ""
+  },
+  {
     "title": "Forms send data over plain HTTP",
     "severity": "critical",
     "area": "content",
@@ -985,6 +992,13 @@
     "area": "content",
     "source": "compliance-rules.js",
     "issue": "tracking-tags"
+  },
+  {
+    "title": "Ads crowd the main content",
+    "severity": "warning",
+    "area": "content",
+    "source": "presence-rules.js",
+    "issue": ""
   },
   {
     "title": "Age-gated pages show search engines only the gate",
@@ -1274,6 +1288,13 @@
     "issue": ""
   },
   {
+    "title": "Lawyer and adviser profiles don't mark up their credentials",
+    "severity": "notice",
+    "area": "content",
+    "source": "presence-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Meta keywords tag is still in use",
     "severity": "notice",
     "area": "content",
@@ -1281,10 +1302,24 @@
     "issue": "site-hygiene"
   },
   {
+    "title": "No … verification tag found",
+    "severity": "notice",
+    "area": "content",
+    "source": "presence-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Old docs versions compete with the latest",
     "severity": "notice",
     "area": "content",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Pages aren't ready for Pinterest Rich Pins",
+    "severity": "notice",
+    "area": "content",
+    "source": "presence-rules.js",
     "issue": ""
   },
   {
@@ -1736,6 +1771,13 @@
     "issue": "hreflang"
   },
   {
+    "title": "Sitemap hreflang disagrees with the page's hreflang tags",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "hreflang"
+  },
+  {
     "title": "Sitemap not found",
     "severity": "warning",
     "area": "indexing",
@@ -1951,6 +1993,13 @@
     "area": "indexing",
     "source": "audit-engine.js",
     "issue": "robots-txt"
+  },
+  {
+    "title": "Signed AI agents visit your site",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": ""
   },
   {
     "title": "Sitemap inventory exceeds rendered proof depth",
@@ -2434,6 +2483,13 @@
     "area": "links",
     "source": "technical-rules.js",
     "issue": "broken-links"
+  },
+  {
+    "title": "Links still point to Google Podcasts, which shut down",
+    "severity": "notice",
+    "area": "links",
+    "source": "presence-rules.js",
+    "issue": ""
   },
   {
     "title": "Menu links to pages kept out of search",
