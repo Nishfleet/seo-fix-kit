@@ -43,6 +43,7 @@ import { checkListPages, sendAreaAlerts, sendCitationAlerts } from "./ai-visibil
 import { runBounded } from "./bounded.js";
 import { hydrateReportRow } from "./report-data.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { TRIAL_AI_VISIBILITY_SITES, proTrialEndsAt } from "./pro-trial.js";
 import { parseJson } from "./text.js";
 
 const AI_VISIBILITY_OFFERS = Object.freeze({ proof_monitoring: 3, agency_workspace: 25 });
@@ -74,8 +75,10 @@ export async function aiVisibilityPlan(env, access) {
   )
     .bind(access.ownerEmail)
     .all();
-  const siteLimit = Math.max(0, ...rows.results.map((row) => AI_VISIBILITY_OFFERS[row.offer_key] || 0));
-  return { included: siteLimit > 0, siteLimit };
+  const planLimit = Math.max(0, ...rows.results.map((row) => AI_VISIBILITY_OFFERS[row.offer_key] || 0));
+  const trial = planLimit > 0 && Boolean(await proTrialEndsAt(env, access.ownerEmail));
+  const siteLimit = trial ? Math.min(planLimit, TRIAL_AI_VISIBILITY_SITES) : planLimit;
+  return { included: siteLimit > 0, siteLimit, trial };
 }
 
 export function siteFromRow(row) {

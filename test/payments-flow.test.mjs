@@ -446,7 +446,8 @@ test("Pro: checkout, activation once, cancellation, and billing summary", async 
     owner_email: OWNER,
     target_host: "example.com",
     site_claim_id: "site-claim-1",
-    audit_schedule_id: ""
+    audit_schedule_id: "",
+    trial_days: "7"
   });
   assert.equal(world.db.rows("SELECT id FROM offer_entitlements").length, 0, "no access before the webhook");
 
@@ -726,6 +727,9 @@ test("Regional Pro and Agency: Brazil checks out on the regional products, and t
   const [proCheckout] = dodoCheckoutCalls(pro.calls);
   assert.deepEqual(proCheckout.body.product_cart, [{ product_id: "pdt_monitoring_t2", quantity: 1 }]);
   assert.deepEqual(proCheckout.body.billing_address, { country: "BR" });
+  assert.deepEqual(proCheckout.body.subscription_data, { trial_period_days: 7 }, "a first Pro plan starts with the trial");
+  assert.equal(proCheckout.body.metadata.trial_days, "7");
+  assert.match(pro.response.body.message, /7-day free trial/);
   assert.equal(proCheckout.body.feature_flags.allow_customer_editing_country, false);
 
   const agency = await withDodo(async (calls) => ({

@@ -12,6 +12,7 @@ import { addonForProductIds, configuredAddons, discountCodesOn } from "../../sha
 import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
 import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
 import { cancelDodoNow, fetchDodoSubscription } from "../lib/retention.js";
+import { proTrialDays, proTrialEligible, proTrialEndsAt, startProTrial } from "../lib/pro-trial.js";
 import {
   DODO_DISPUTE_EVENTS,
   DODO_DISPUTE_RESOLVED_EVENTS,
@@ -883,6 +884,7 @@ async function requestMonitoringCheckout(request, env) {
     });
   }
 
+  const trialDays = !shopifyConnection && (await proTrialEligible(env, access.ownerEmail)) ? proTrialDays(env) : 0;
   const checkoutResponse = (checkoutUrl) =>
     jsonNoStore({
       ok: true,
@@ -891,7 +893,10 @@ async function requestMonitoringCheckout(request, env) {
       checkoutAvailable: true,
       message: shopifyConnection
         ? "Approve the charge in Shopify. Pro starts as soon as you do."
-        : "Checkout opens on Dodo Payments. Monitoring starts once Dodo confirms your payment.",
+        : trialDays
+          ? `Checkout opens on Dodo Payments. Add a card to start your ${trialDays}-day free trial. You pay nothing unless you keep Pro past day ${trialDays}.`
+          : "Checkout opens on Dodo Payments. Pro starts once Dodo confirms your payment.",
+      trialDays,
       monitoring,
       offer: MONITORING_OFFER,
       target: monitoringCheckoutTargetResponse(context)
@@ -924,7 +929,7 @@ async function requestMonitoringCheckout(request, env) {
   try {
     checkout = shopifyConnection
       ? await createShopifyPlanCharge(request, env, shopifyConnection, access, MONITORING_PLAN)
-      : await createDodoMonitoringCheckout(request, env, access, context, interval);
+      : await createDodoMonitoringCheckout(request, env, access, context, interval, trialDays);
   } catch (error) {
     await releaseMonitoringCheckoutLock(env, access.ownerEmail);
     return monitoringCheckoutErrorResponse({
@@ -1455,6 +1460,10 @@ async function getBillingSummary(request, env) {
     checkoutReady: monitoringCheckoutReady
   };
   const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, activeMonitorCount);
+  const [trialEligible, trialEndsAt] = await Promise.all([
+    proTrialEligible(env, access.ownerEmail),
+    proTrialEndsAt(env, access.ownerEmail)
+  ]);
   const pricing = await billingPricingState(request, env, access, dodoConfig);
   const offers = await offerCatalogForOwner(env, access.ownerEmail, {
     fixPackCheckoutReady: dodoConfig.checkoutReady,
@@ -1527,6 +1536,7 @@ async function getBillingSummary(request, env) {
       ...monitoring,
       ...monitoringEligibility,
       checkoutReady: monitoringCheckoutReady,
+      trial: { days: trialEligible ? proTrialDays(env) : 0, endsAt: trialEndsAt },
       checkoutMissing: [
         ...dodoConfigMissing(monitoringConfig),
         ...(monitoringEntitlementSchema.ok ? [] : ["entitlementSchema"])
@@ -2355,7 +2365,7 @@ async function previewDodoFixPackPricing(request, env, access) {
 async function createDodoCheckout(
   request,
   env,
-  { productId, tier = "", returnPath, returnParams, email, metadata, label, discountCodes = [] }
+  { productId, tier = "", returnPath, returnParams, email, metadata, label, discountCodes = [], subscriptionData = null }
 ) {
   const returnUrl = new URL(request.url);
   returnUrl.pathname = returnPath;
@@ -2370,7 +2380,8 @@ async function createDodoCheckout(
       adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
       feature_flags: { allow_discount_code: discountCodesOn(env) },
       customer: { email },
-      metadata
+      metadata,
+      ...(subscriptionData ? { subscription_data: subscriptionData } : {})
     },
     request,
     { tier }
@@ -2461,11 +2472,12 @@ async function monitoringDiscountCodes(env, ownerEmail, productId) {
   return nonprofit.length ? nonprofit : checkoutDiscountCodes(env, ownerEmail, productId);
 }
 
-async function createDodoMonitoringCheckout(request, env, access, context, interval = "month") {
+async function createDodoMonitoringCheckout(request, env, access, context, interval = "month", trialDays = 0) {
   const { productId, tier } = planProductFor(request, env, MONITORING_PLAN, interval);
   return createDodoCheckout(request, env, {
     productId,
     tier,
+    subscriptionData: { trial_period_days: trialDays },
     discountCodes: await monitoringDiscountCodes(env, access.ownerEmail, productId),
     returnPath: "/beta/billing",
     returnParams: { checkout: "monitoring-return", host: context.targetHost || "" },
@@ -2477,7 +2489,8 @@ async function createDodoMonitoringCheckout(request, env, access, context, inter
       owner_email: access.ownerEmail,
       target_host: context.targetHost || "",
       site_claim_id: context.siteClaimId || "",
-      audit_schedule_id: context.auditScheduleId || ""
+      audit_schedule_id: context.auditScheduleId || "",
+      trial_days: String(trialDays)
     }
   });
 }
@@ -3572,6 +3585,14 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
   }
 
   if (nextStatus === "active" && !result.ignored) {
+    if (plan.offerKey === OFFER_KEYS.MONITORING) {
+      await startProTrial(env, {
+        ownerEmail: identity.ownerEmail,
+        subscription,
+        entitlementId: result.entitlementId || "",
+        now
+      });
+    }
     await endOtherPlansOnSubscription(env, subscription.subscriptionId, plan.offerKey, now);
     await startMonitoringAfterPurchase(env, identity.ownerEmail, now);
   }

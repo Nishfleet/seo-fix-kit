@@ -645,6 +645,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
           <p class="plan-price">${plan.price ? `<strong>${escapeHtml(plan.price)}</strong>` : ""}<span>${escapeHtml(plan.cadence)}</span></p>
           ${earlyBirdLine(plan.earlyBird)}
           ${plan.annual ? `<p class="plan-annual">Or ${escapeHtml(plan.annual.price)} a year${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.</p>` : ""}
+          ${plan.trialDays ? `<p class="plan-annual">First ${plan.trialDays} days free on your first plan. Card required. Cancel before then and you pay nothing.</p>` : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           ${planPackagingLines(plan.key, packaging)}
           <a class="btn ${plan.featured ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(plan.cta.label)}</a>
@@ -750,7 +751,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
         : []),
       {
         q: "Can I cancel or get a refund?",
-        a: "Yes. Pro and Agency Workspace renew monthly or yearly, whichever you chose, and you can cancel any time under Billing. When you cancel, you can choose to pause instead. Your first plan payment is refundable in full within 14 days, and so is a Fix Pack whose repair pass hasn’t started. The terms page has the details."
+        a: "Yes. Pro and Agency Workspace renew monthly or yearly, whichever you chose, and you can cancel any time under Billing. When you cancel, you can choose to pause instead. New Pro customers start with a free trial, and cancelling before it ends costs nothing. Your first plan payment is refundable in full within 14 days, and so is a Fix Pack whose repair pass hasn’t started. The terms page has the details."
       },
       {
         q: "Do you guarantee rankings or traffic?",
@@ -1875,6 +1876,7 @@ const termsHtml = (origin) =>
         <li>We email yearly subscribers 15 to 45 days before each yearly renewal with the date, the amount and how to cancel, and we email monthly subscribers a reminder of their renewal terms once a year.</li>
         <li>Cancel any time under Billing in your account, in one step, or by emailing support. Cancelling stops all future charges and your plan stays on until the end of the period you paid for. We email you to confirm the cancellation. Payments already made for a started month or year are not refunded, except as below or where the law requires.</li>
         <li>You can pause a monthly or yearly plan for 1 to 3 months instead of cancelling. You are not charged while paused, and the plan resumes automatically at the end of the pause.</li>
+        <li>When we offer a free Pro trial, checkout shows its length. You add a card, nothing is charged during the trial, and Pro then renews automatically at the price shown at checkout unless you cancel before the trial ends. We email you a couple of days before it ends. One trial per person. During a trial the paid-data allowance is $1 and AI visibility tracks one site.</li>
         <li>You may request a full refund of your first plan payment within 14 days of paying, monthly or yearly.</li>
         <li>We refund in full any charge made after you cancelled, and any duplicate charge.</li>
         <li>If a payment fails, we retry it and email you; the plan goes on hold until the card is updated.</li>

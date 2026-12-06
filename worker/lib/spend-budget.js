@@ -7,6 +7,7 @@ import { FIX_KIT_UNLOCKED_STATUSES, FIX_PACK_RERUN_DAYS, MONEY_KEPT_SQL, wwwPair
 import { sendPushAlert } from "./push-alerts.js";
 import { dataCreditsUsd } from "./addons.js";
 import { allowanceSummary } from "../../shared/pricing-flags.js";
+import { TRIAL_DATA_BUDGET_USD, proTrialEndsAt } from "./pro-trial.js";
 
 const GLOBAL_OWNER = "*";
 const GLOBAL_VENDOR = "all";
@@ -113,9 +114,15 @@ async function creditsWithCarryover(env, ownerEmail, plan, month) {
   return current + unused;
 }
 
+async function planBudgetUsd(env, ownerEmail, plan, now) {
+  const budget = MONTHLY_DATA_BUDGET_USD[plan] ?? 0;
+  if (plan !== "proof_monitoring" || !ownerEmail) return budget;
+  return (await proTrialEndsAt(env, ownerEmail, now)) ? Math.min(budget, TRIAL_DATA_BUDGET_USD) : budget;
+}
+
 export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) {
-  const planBudget = MONTHLY_DATA_BUDGET_USD[plan] ?? 0;
-  if (!env?.WAITLIST_DB) return createAllowance(Math.min(planBudget, dailyCeiling(env)), 0);
+  if (!env?.WAITLIST_DB) return createAllowance(Math.min(MONTHLY_DATA_BUDGET_USD[plan] ?? 0, dailyCeiling(env)), 0);
+  const planBudget = await planBudgetUsd(env, ownerEmail, plan, now);
   const metered = plan !== "founder" && Boolean(ownerEmail);
   const [ownerSpent, todaySpent, credits] = await Promise.all([
     metered ? spentUsd(env, ownerEmail, spendMonth(now), { failClosed: true }) : 0,
@@ -134,14 +141,16 @@ export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", no
   if (!plan || plan === "founder" || !ownerEmail || !env?.WAITLIST_DB) {
     return { plan, month, ...allowanceSummary({ budgetUsd: plan === "founder" ? Infinity : 0, spentUsd: 0 }) };
   }
-  const [spent, credits] = await Promise.all([
+  const [spent, credits, budgetUsd] = await Promise.all([
     spentUsd(env, ownerEmail, month),
-    creditsWithCarryover(env, ownerEmail, plan, month)
+    creditsWithCarryover(env, ownerEmail, plan, month),
+    planBudgetUsd(env, ownerEmail, plan, now)
   ]);
   return {
     plan,
     month,
-    ...allowanceSummary({ budgetUsd: MONTHLY_DATA_BUDGET_USD[plan] ?? 0, creditsUsd: credits, spentUsd: spent })
+    trial: budgetUsd < (MONTHLY_DATA_BUDGET_USD[plan] ?? 0),
+    ...allowanceSummary({ budgetUsd, creditsUsd: credits, spentUsd: spent })
   };
 }
 

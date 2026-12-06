@@ -251,12 +251,23 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const checkoutNotice = checkoutReturnNotice(checkoutParam, { monitoringActive, agencyActive });
   const planName = agencyActive ? "Agency" : monitoringActive ? "Pro" : billing?.teaser ? "No plan" : "Free beta";
   const renewsAt = (billing?.subscriptions || [])[0]?.currentPeriodEnd || "";
+  const trialDays = Number(monitoring.trial?.days || 0);
+  const trialEndsAt = monitoring.trial?.endsAt || "";
   const planText = agencyActive ? (
     "Agency Workspace is on. Every report is unlocked, with client links and white-label reports."
   ) : monitoringActive ? (
     <>
       Pro is on. Every report is unlocked and your verified sites are rerun every week.
-      {renewsAt ? <> Renews {formatDate(renewsAt)}.</> : ""}
+      {trialEndsAt ? (
+        <>
+          {" "}
+          Your free trial ends {formatDate(trialEndsAt)}. Cancel before then and you pay nothing.
+        </>
+      ) : renewsAt ? (
+        <> Renews {formatDate(renewsAt)}.</>
+      ) : (
+        ""
+      )}
     </>
   ) : billing?.teaser ? (
     "You can run audits and see what they find. Get Pro to unlock every report, or buy a Fix Pack for one report."
@@ -309,9 +320,19 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                   onClick={startMonitoringCheckout}
                   type="button"
                 >
-                  {monitoringCheckoutStatus === "submitting" ? "Opening checkout…" : "Get Pro"}
+                  {monitoringCheckoutStatus === "submitting"
+                    ? "Opening checkout…"
+                    : trialDays
+                      ? `Try Pro free for ${trialDays} days`
+                      : "Get Pro"}
                 </button>
                 <StatusMessage tone={monitoringCheckoutStatus}>{monitoringCheckoutMessage}</StatusMessage>
+                {trialDays > 0 && (
+                  <p className="app-footnote">
+                    Card required. You pay nothing for {trialDays} days, and we email you before the trial ends. Cancel
+                    under Billing any time before then.
+                  </p>
+                )}
                 <p className="app-footnote">{monitoring.message || monitoringOffer.description}</p>
               </div>
             )}
