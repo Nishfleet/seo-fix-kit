@@ -3435,6 +3435,8 @@ export const OPENAPI = {
           "repair_action.applied",
           "repair_action.fixed",
           "repair_action.regressed",
+          "repair_action.client_approved",
+          "repair_action.client_rejected",
           "site.expiring"
         ]
       },
