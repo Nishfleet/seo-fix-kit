@@ -335,6 +335,33 @@ function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = fal
   };
 }
 
+function buildDiscountDecision({ appOrigin, approved, organisation = "" }) {
+  const subject = approved ? "Your nonprofit discount is approved" : "About your nonprofit discount request";
+  const body = render({
+    eyebrow: approved ? "Discount approved" : "Discount request",
+    headline: approved ? "You're approved." : "We couldn't approve this one.",
+    paragraphs: approved
+      ? [
+          `Your student and nonprofit discount${organisation ? ` for ${organisation}` : ""} is ready.`,
+          "Choose Pro under Billing and the discount is already applied at checkout. There's no code to enter."
+        ]
+      : [
+          `We couldn't confirm the request${organisation ? ` for ${organisation}` : ""} as a school, student or nonprofit.`,
+          "If we got it wrong, reply to this email with a link that shows your organisation, and we'll look again."
+        ],
+    cta: approved
+      ? { href: `${appOrigin}/beta/billing`, label: "Choose Pro" }
+      : { href: `${appOrigin}/beta/billing`, label: "Open billing" },
+    why: "You get this once, because you asked for a student or nonprofit discount."
+  });
+  return {
+    subject,
+    ...body,
+    preheader: approved ? "It's applied at checkout, no code needed." : "Reply if we got it wrong.",
+    tag: "discount-decision"
+  };
+}
+
 function buildCancelled({ appOrigin, offerKey, eventId = "", reasonKnown = false, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const subject = `Your ${name} plan is cancelled`;
@@ -1218,6 +1245,7 @@ export {
   buildCancelScheduled,
   localizeEmail,
   buildCancelled,
+  buildDiscountDecision,
   buildPaused,
   buildPauseEnding,
   buildRecovered,

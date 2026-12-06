@@ -121,10 +121,20 @@ export async function nextScheduledRun(env, schedule, fromIso) {
     preferClient: hasClientRecipients(schedule)
   });
   if (!zone) return fromIso;
-  const next = localSendTime(fromIso, zone);
   const now = Date.now();
-  if (Date.parse(next) < now && Date.parse(fromIso) >= now) return localSendTime(now + 12 * 3_600_000, zone);
-  return next;
+  const next =
+    Date.parse(localSendTime(fromIso, zone)) < now && Date.parse(fromIso) >= now
+      ? localSendTime(now + 12 * 3_600_000, zone)
+      : localSendTime(fromIso, zone);
+  return new Date(Date.parse(next) - scheduleLeadMinutes(schedule.id) * 60_000).toISOString();
+}
+
+export const SCHEDULE_LEAD_WINDOW_MINUTES = 45;
+
+export function scheduleLeadMinutes(id) {
+  let hash = 0;
+  for (const char of String(id || "")) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % SCHEDULE_LEAD_WINDOW_MINUTES;
 }
 
 function hasClientRecipients(schedule) {

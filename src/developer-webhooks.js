@@ -13,5 +13,10 @@ export const DEVELOPER_WEBHOOK_EVENTS = [
   "repair_action.client_rejected",
   "traffic.dropped",
   "site.expiring",
-  "ai_visibility.citation_lost"
+  "ai_visibility.citation_lost",
+  "crawlers.silent",
+  "connection.broken",
+  "large_crawl.created",
+  "large_crawl.ready_to_merge",
+  "comment.mentioned"
 ];

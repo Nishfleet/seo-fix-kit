@@ -15,7 +15,15 @@ const PATH_LOOKUPS = [
   ],
   [/^\/api\/ai-visibility\/sites\/([^/]+)/, `SELECT target_host AS host FROM ai_visibility_sites WHERE id = ? LIMIT 1`],
   [/^\/api\/fix-connections\/([^/]+)/, `SELECT site_host AS host FROM fix_connections WHERE id = ? LIMIT 1`],
-  [/^\/api\/large-crawls\/([^/]+)/, `SELECT target_host AS host FROM large_crawl_jobs WHERE id = ? LIMIT 1`]
+  [/^\/api\/large-crawls\/([^/]+)/, `SELECT target_host AS host FROM large_crawl_jobs WHERE id = ? LIMIT 1`],
+  [/^\/api\/agency\/portal-users\/([^/]+)$/, `SELECT host FROM client_portal_users WHERE id = ? LIMIT 1`],
+  [/^\/api\/agency\/proposals\/([^/]+)$/, `SELECT host FROM agency_proposals WHERE id = ? LIMIT 1`],
+  [/^\/api\/agency\/intake\/([^/]+)$/, `SELECT host FROM agency_intake_submissions WHERE id = ? LIMIT 1`]
+];
+const PATH_HOSTS = [
+  /^\/api\/sites\/([^/]+)\//,
+  /^\/api\/agency\/clients\/([^/]+)(?:\/|$)/,
+  /^\/api\/analytics-sources\/([^/]+)$/
 ];
 
 const HOST_KEYS = ["url", "targetUrl", "target_url", "host", "domain", "site", "siteUrl"];
@@ -139,8 +147,10 @@ async function siteScopeBlock(request, env, allowedHosts) {
     const host = await lookupHost(env, sql, decodeURIComponent(match[1]));
     if (host !== null) hosts.push(host);
   }
-  const siteMatch = path.match(/^\/api\/sites\/([^/]+)\//);
-  if (siteMatch) hosts.push(decodeURIComponent(siteMatch[1]));
+  for (const pattern of PATH_HOSTS) {
+    const match = path.match(pattern);
+    if (match) hosts.push(decodeURIComponent(match[1]));
+  }
   const fromQuery = candidatesFrom(url.searchParams, (params, key) => params.get(key));
   const body = await requestBody(request);
   const fromBody = body ? candidatesFrom(body, (value, key) => value[key]) : { hosts: [], reports: [] };

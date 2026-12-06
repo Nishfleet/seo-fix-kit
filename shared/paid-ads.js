@@ -1,3 +1,4 @@
+import { csvCell } from "./table-csv.js";
 import robotsParser from "robots-parser";
 import { adsAccountTeaser } from "./google-ads-audit.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
@@ -533,11 +534,6 @@ const fitWords = (value, max) => {
     .trim();
   if (text.length <= max) return text;
   return "";
-};
-
-const csvCell = (value) => {
-  const text = String(value ?? "");
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
 function sentencesOf(text = "") {
