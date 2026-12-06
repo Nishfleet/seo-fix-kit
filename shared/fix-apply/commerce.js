@@ -1,0 +1,193 @@
+import { lastPathSegment, nullable } from "./head-html.js";
+import { comparableHost } from "./ops.js";
+
+const pathOf = (url = "") => {
+  try {
+    return new URL(url).pathname.replace(/\/+$/, "") || "/";
+  } catch {
+    return "";
+  }
+};
+
+async function json(request, url, init, label) {
+  const response = await request(url, init);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = data?.title || data?.message || data?.errors?.[0]?.message || `HTTP ${response.status}`;
+    const error = new Error(`${label}: ${String(message).slice(0, 300)}`);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export const BIGCOMMERCE_HASH = /^[a-z0-9]{5,20}$/;
+
+export function bigcommerceJson(request, connection, method, path, body = undefined) {
+  return json(
+    request,
+    `https://api.bigcommerce.com/stores/${connection.meta.storeHash}${path}`,
+    {
+      method,
+      headers: {
+        accept: "application/json",
+        "x-auth-token": connection.credentials.token,
+        ...(body === undefined ? {} : { "content-type": "application/json" })
+      },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    },
+    "BigCommerce"
+  );
+}
+
+const BC_KINDS = {
+  product: {
+    list: "/v3/catalog/products?include_fields=id,name,custom_url,page_title,meta_description&limit=250",
+    item: "/v3/catalog/products/",
+    title: "page_title",
+    description: "meta_description",
+    url: (item) => item.custom_url?.url
+  },
+  category: {
+    list: "/v3/catalog/categories?include_fields=id,name,custom_url,page_title,meta_description&limit=250",
+    item: "/v3/catalog/categories/",
+    title: "page_title",
+    description: "meta_description",
+    url: (item) => item.custom_url?.url
+  },
+  page: {
+    list: "/v3/content/pages?limit=250",
+    item: "/v3/content/pages/",
+    title: "meta_title",
+    description: "meta_description",
+    url: (item) => item.url
+  }
+};
+
+export function createBigCommerceAdapter({ request }) {
+  const item = async (connection, target) =>
+    (await bigcommerceJson(request, connection, "GET", `${BC_KINDS[target.kind].item}${target.id}`))?.data || {};
+  return {
+    provider: "bigcommerce",
+    label: "BigCommerce",
+    supportedKeys: () => ["title", "description"],
+    async resolve(connection, pageUrl) {
+      const path = pathOf(pageUrl);
+      for (const [kind, spec] of Object.entries(BC_KINDS)) {
+        for (let page = 1; page <= 8; page += 1) {
+          const data = await bigcommerceJson(request, connection, "GET", `${spec.list}&page=${page}`);
+          const found = (data?.data || []).find((row) => pathOf(`https://x${spec.url(row) || ""}`) === path);
+          if (found)
+            return {
+              ok: true,
+              target: { id: String(found.id), kind, label: String(found.name || path).slice(0, 200), adminUrl: "" }
+            };
+          if (Number(data?.meta?.pagination?.total_pages || 1) <= page) break;
+        }
+      }
+      return { ok: false, reason: "BigCommerce has no product, category or page at this URL." };
+    },
+    async read(connection, target, keys) {
+      const row = await item(connection, target);
+      return Object.fromEntries(keys.map((key) => [key, nullable(row[BC_KINDS[target.kind][key]])]));
+    },
+    async write(connection, target, values) {
+      const update = {};
+      for (const [key, value] of Object.entries(values)) update[BC_KINDS[target.kind][key]] = value ?? "";
+      await bigcommerceJson(request, connection, "PUT", `${BC_KINDS[target.kind].item}${target.id}`, update);
+    }
+  };
+}
+
+export async function bigcommerceStoreHost(request, connection) {
+  const store = await bigcommerceJson(request, connection, "GET", "/v2/store");
+  return comparableHost(store?.secure_url || store?.domain || "");
+}
+
+export function magentoJson(request, connection, method, path, body = undefined) {
+  return json(
+    request,
+    `${connection.meta.baseUrl}/rest/V1${path}`,
+    {
+      method,
+      headers: {
+        accept: "application/json",
+        authorization: `Bearer ${connection.credentials.token}`,
+        ...(body === undefined ? {} : { "content-type": "application/json" })
+      },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    },
+    "Magento"
+  );
+}
+
+const search = (field, value) =>
+  new URLSearchParams({
+    "searchCriteria[filter_groups][0][filters][0][field]": field,
+    "searchCriteria[filter_groups][0][filters][0][value]": value,
+    "searchCriteria[pageSize]": "2"
+  }).toString();
+const attribute = (row, code) => (row?.custom_attributes || []).find((item) => item.attribute_code === code)?.value;
+
+export function createMagentoAdapter({ request }) {
+  async function load(connection, target) {
+    if (target.kind === "page") return magentoJson(request, connection, "GET", `/cmsPage/${target.id}`);
+    if (target.kind === "category") return magentoJson(request, connection, "GET", `/categories/${target.id}`);
+    return magentoJson(request, connection, "GET", `/products/${encodeURIComponent(target.id)}`);
+  }
+  const value = (row, target, key) => {
+    const code = key === "title" ? "meta_title" : "meta_description";
+    return target.kind === "page" ? row?.[code] : attribute(row, code);
+  };
+  return {
+    provider: "magento",
+    label: "Magento",
+    supportedKeys: () => ["title", "description"],
+    async resolve(connection, pageUrl) {
+      const slug = lastPathSegment(pageUrl).replace(/\.html$/, "") || "home";
+      const attempts = [
+        ["product", `/products?${search("url_key", slug)}`, (row) => row.sku],
+        ["category", `/categories/list?${search("url_key", slug)}`, (row) => row.id],
+        ["page", `/cmsPage/search?${search("identifier", slug)}`, (row) => row.id]
+      ];
+      for (const [kind, path, idOf] of attempts) {
+        const row = (await magentoJson(request, connection, "GET", path))?.items?.[0];
+        if (row)
+          return {
+            ok: true,
+            target: {
+              id: String(idOf(row)),
+              kind,
+              label: String(row.name || row.title || slug).slice(0, 200),
+              adminUrl: ""
+            }
+          };
+      }
+      return { ok: false, reason: `Magento has no product, category or CMS page with the URL key "${slug}".` };
+    },
+    async read(connection, target, keys) {
+      const row = await load(connection, target);
+      return Object.fromEntries(keys.map((key) => [key, nullable(value(row, target, key))]));
+    },
+    async write(connection, target, values) {
+      const codes = Object.entries(values).map(([key, next]) => ({
+        attribute_code: key === "title" ? "meta_title" : "meta_description",
+        value: next ?? ""
+      }));
+      if (target.kind === "page") {
+        const page = Object.fromEntries(codes.map((item) => [item.attribute_code, item.value]));
+        await magentoJson(request, connection, "PUT", `/cmsPage/${target.id}`, {
+          page: { id: Number(target.id), ...page }
+        });
+      } else if (target.kind === "category") {
+        await magentoJson(request, connection, "PUT", `/categories/${target.id}`, {
+          category: { id: Number(target.id), custom_attributes: codes }
+        });
+      } else {
+        await magentoJson(request, connection, "PUT", `/products/${encodeURIComponent(target.id)}`, {
+          product: { sku: target.id, custom_attributes: codes }
+        });
+      }
+    }
+  };
+}

@@ -150,3 +150,88 @@ test("agency workspace gets its larger site limit and the REST API returns proje
   assert.equal(overSingle.status, 402);
   assert.match(overSingle.body.error, /allows 25 sites/);
 });
+
+test("an API key reads and changes a site's weekly check, segments, uptime and verification", async () => {
+  const w = world();
+  const now = new Date().toISOString();
+  w.db.insert("offer_entitlements", {
+    id: "agency",
+    owner_email: OWNER,
+    offer_key: "agency_workspace",
+    provider: "dodo",
+    status: "active",
+    created_at: now,
+    updated_at: now
+  });
+  const bearer = apiKey(w);
+  const call = async (method, path, body) => {
+    const response = await app.fetch(
+      new Request(`https://seofixkit.com${path}`, {
+        method,
+        headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      }),
+      w.env,
+      { waitUntil() {}, passThroughOnException() {} }
+    );
+    return { status: response.status, body: await response.json() };
+  };
+  await post(w, "/v1/projects/bulk", { hosts: ["verified.example.com", "pending.example.com"] }, { bearer });
+  w.db.sqlite
+    .prepare("UPDATE site_claims SET status = 'verified', verification_method = 'dns', verified_at = ? WHERE host = ?")
+    .run(now, "verified.example.com");
+
+  assert.equal((await call("GET", "/v1/sites/nobody.example.com/settings")).status, 404);
+  const before = await call("GET", "/v1/sites/verified.example.com/settings");
+  assert.equal(before.status, 200);
+  assert.equal(before.body.verification.status, "verified");
+  assert.equal(before.body.weekly_check.enabled, false);
+  assert.equal(before.body.uptime.monitored, false);
+  assert.equal(before.body.segments.custom, false);
+
+  const on = await call("PATCH", "/v1/sites/verified.example.com/settings", {
+    weekly_check: { enabled: true, interval_days: 14, max_pages: 100 },
+    segments: [{ name: "Blog", pattern: "/blog/" }]
+  });
+  assert.equal(on.status, 200, JSON.stringify(on.body));
+  assert.deepEqual(
+    [on.body.weekly_check.enabled, on.body.weekly_check.interval_days, on.body.weekly_check.max_pages],
+    [true, 14, 100]
+  );
+  assert.equal(on.body.uptime.monitored, true);
+  assert.deepEqual(on.body.segments, { custom: true, segments: [{ name: "Blog", pattern: "/blog/" }] });
+  assert.equal(on.body.monitoring.active, 1);
+
+  const again = await call("PATCH", "/v1/sites/verified.example.com/settings", { weekly_check: { enabled: true } });
+  assert.equal(again.body.weekly_check.interval_days, 14, "turning it on again keeps the cadence");
+  assert.equal(
+    w.db.rows("SELECT id FROM audit_schedules WHERE owner_email = ? AND status = 'active'", OWNER).length,
+    1,
+    "no duplicate schedule"
+  );
+
+  const pending = await call("PATCH", "/v1/sites/pending.example.com/settings", {
+    weekly_check: { enabled: true, max_pages: 500 }
+  });
+  assert.equal(pending.status, 200);
+  assert.equal(pending.body.verification.status, "pending");
+  assert.ok(pending.body.weekly_check.max_pages <= 10, "an unverified site gets a Quick check only");
+
+  const off = await call("PATCH", "/v1/sites/verified.example.com/settings", { weekly_check: { enabled: false } });
+  assert.equal(off.body.weekly_check.enabled, false);
+  assert.ok(off.body.weekly_check.paused_at);
+  const back = await call("PATCH", "/v1/sites/verified.example.com/settings", { weekly_check: { enabled: true } });
+  assert.equal(back.body.weekly_check.interval_days, 14, "a paused check comes back with its old settings");
+  assert.equal(w.db.rows("SELECT id FROM audit_schedules WHERE target_host = ?", "verified.example.com").length, 1);
+
+  assert.equal((await call("PATCH", "/v1/sites/verified.example.com/settings", {})).status, 400);
+  assert.equal(
+    (await call("PATCH", "/v1/sites/verified.example.com/settings", { weekly_check: { interval_days: 3 } })).status,
+    400
+  );
+  const badSegments = await call("PATCH", "/v1/sites/verified.example.com/settings", {
+    segments: [{ name: "Blog", pattern: "https://example.com/blog" }]
+  });
+  assert.equal(badSegments.status, 400);
+  assert.equal(badSegments.body.field, "segments");
+});

@@ -9,6 +9,7 @@ import {
   dodoMonitoringProductId
 } from "../../shared/dodo.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
+import { configuredAddons, pricingPackaging } from "../../shared/pricing-flags.js";
 import { countryName, PRICE_TIERS, regionalProduct } from "../../shared/regional-pricing.js";
 import { KEYWORD_VOLUME_CAPS } from "../../shared/keyword-volume.js";
 import { GRID_KEYWORD_CAPS } from "../../shared/local-rank-grid.js";
@@ -188,8 +189,8 @@ export function publicPlans(env = {}, { now = new Date(), products = {}, tiers =
     cadence: teaser ? "No card needed" : "Free during the beta",
     earlyBird: null,
     summary: teaser
-      ? "Check a page with no account, or audit up to 1,000 pages with one. See your score and how many problems we found, by severity and area."
-      : "Check a page with no account, or audit up to 1,000 pages with one. See every problem with its evidence and fix.",
+      ? "Check a page with no account, or audit up to 1,000 pages of a site you’ve verified. See your score and how many problems we found, by severity and area."
+      : "Check a page with no account, or audit up to 1,000 pages of a site you’ve verified. See every problem with its evidence and fix.",
     short: teaser
       ? "Your score and how many problems we found, by severity and area. Up to 1,000 pages."
       : "Every problem with its evidence and fix. Up to 1,000 pages per audit.",
@@ -228,6 +229,10 @@ export function publicPlans(env = {}, { now = new Date(), products = {}, tiers =
     teaser,
     plans: [free, ...paid],
     extras: keyedPlanFeatures(env),
+    packaging: {
+      ...pricingPackaging(env),
+      dataCredits: configuredAddons(env).some((addon) => addon.kind === "data_credits")
+    },
     region: adjusted ? { country, name: countryName(country) } : null
   };
 }

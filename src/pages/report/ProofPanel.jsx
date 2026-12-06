@@ -5,6 +5,7 @@ import { formatCount } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { endSplitTest, loadCmsFixes, loadProof, saveGoal, startSplitTest } from "../../lib/requests.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const GOAL_LABELS = {
   clicks: "Google clicks a month",
@@ -37,6 +38,20 @@ function ForecastSection({ forecast }) {
           {formatCount(forecast.totals.gainAtTop1)} a month.
         </p>
       </div>
+      <TableExport
+        filename="click-forecast"
+        label="click forecast"
+        rows={[
+          ["Search", "Page", "Position now", "AI Overview", "Extra clicks a month by target position"],
+          ...forecast.rows.map((row) => [
+            row.query,
+            row.url,
+            row.position,
+            row.aiOverview ? "Yes" : "No",
+            row.targets.map((target) => `#${target.position}: +${target.gain}`).join("; ")
+          ])
+        ]}
+      />
       <div className="keyword-rank-grid">
         {forecast.rows.slice(0, 8).map((row) => (
           <KeywordRankRow
@@ -163,6 +178,40 @@ export default function ProofPanel({ reportId, forecast }) {
       {data?.impact?.length > 0 && (
         <>
           <h3>Before and after each fix</h3>
+          <TableExport
+            filename="fix-impact"
+            label="before and after each fix"
+            rows={[
+              [
+                "Fix",
+                "Applied",
+                "Status",
+                "Clicks before",
+                "Clicks after",
+                "Change",
+                "Days after",
+                "Verdict",
+                "Key events before",
+                "Key events after",
+                "Calls before",
+                "Calls after"
+              ],
+              ...data.impact.map((row) => [
+                row.label,
+                String(row.appliedAt || "").slice(0, 10),
+                row.status,
+                row.before?.clicks,
+                row.after?.clicks,
+                row.clicksChange,
+                row.daysAfter,
+                row.status === "measured" ? VERDICTS[row.verdict]?.[0] : "",
+                row.before?.keyEvents,
+                row.after?.keyEvents,
+                row.calls?.before,
+                row.calls?.after
+              ])
+            ]}
+          />
           <div className="keyword-rank-grid">
             {data.impact.map((row) => (
               <KeywordRankRow

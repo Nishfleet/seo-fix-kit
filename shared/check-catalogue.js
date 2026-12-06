@@ -9,6 +9,7 @@ export const CHECK_AREAS = [
   { id: "images", title: "Images" },
   { id: "accessibility", title: "Accessibility" },
   { id: "security", title: "Security" },
+  { id: "privacy", title: "Privacy and consent" },
   { id: "ai", title: "AI search and agents" },
   { id: "quality", title: "Content quality" },
   { id: "search", title: "Rankings and search data" },

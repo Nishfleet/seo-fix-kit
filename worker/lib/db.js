@@ -48,6 +48,7 @@ async function cleanupExpiredRows(env) {
     env.WAITLIST_DB.prepare(`DELETE FROM workspace_audit_log WHERE created_at < ?`).bind(
       isoSecondsFromNow(-AUDIT_KEEP_DAYS * 24 * 60 * 60)
     ),
+    env.WAITLIST_DB.prepare(`DELETE FROM sso_states WHERE expires_at < ?`).bind(now),
     env.WAITLIST_DB.prepare(`DELETE FROM audit_usage WHERE updated_at < ?`).bind(isoSecondsFromNow(-7 * 24 * 60 * 60)),
     env.WAITLIST_DB.prepare(`DELETE FROM rank_tasks WHERE status != 'posted' AND posted_at < ?`).bind(
       isoSecondsFromNow(-14 * 24 * 60 * 60)

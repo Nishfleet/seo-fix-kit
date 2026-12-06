@@ -37,9 +37,21 @@ export const GOOGLE_SCOPES = {
   business: "https://www.googleapis.com/auth/business.manage",
   merchant: "https://www.googleapis.com/auth/content",
   ads: "https://www.googleapis.com/auth/adwords",
-  indexing: "https://www.googleapis.com/auth/indexing"
+  indexing: "https://www.googleapis.com/auth/indexing",
+  youtube: "https://www.googleapis.com/auth/youtube.readonly",
+  youtubeAnalytics: "https://www.googleapis.com/auth/yt-analytics.readonly",
+  sitemaps: "https://www.googleapis.com/auth/webmasters"
 };
-export const OPTIONAL_GOOGLE_SCOPES = ["business", "merchant", "ads", "indexing"];
+export const OPTIONAL_GOOGLE_SCOPES = [
+  "business",
+  "merchant",
+  "ads",
+  "indexing",
+  "youtube",
+  "youtubeAnalytics",
+  "sitemaps"
+];
+export const sitemapScopeReady = (env) => String(env?.GOOGLE_SITEMAP_SCOPE_READY || "").toLowerCase() === "true";
 export const GOOGLE_CALLBACK_PATH = "/api/google/callback";
 export const GOOGLE_STATE_COOKIE = "sfk_google_oauth";
 export const GOOGLE_STATE_TTL_SECONDS = 600;
@@ -347,6 +359,14 @@ export async function discoverNewsRows(accessToken, siteUrl, ranges) {
   };
 }
 
+export async function visualSearchRows(accessToken, siteUrl, ranges) {
+  const [current, previous] = await Promise.all([
+    surfaceRows(accessToken, siteUrl, ranges.current, "webMultimodal"),
+    surfaceRows(accessToken, siteUrl, ranges.previous, "webMultimodal")
+  ]);
+  return { range: ranges.current, current, previous };
+}
+
 export async function publishUrlNotification(accessToken, url, type = "URL_UPDATED") {
   return googleApi(accessToken, "https://indexing.googleapis.com/v3/urlNotifications:publish", { url, type });
 }
@@ -368,6 +388,14 @@ export async function inspectUrl(accessToken, siteUrl, url) {
 export async function listSitemaps(accessToken, siteUrl) {
   const payload = await googleApi(accessToken, `${SEARCH_CONSOLE_API}/sites/${encodeURIComponent(siteUrl)}/sitemaps`);
   return Array.isArray(payload?.sitemap) ? payload.sitemap : [];
+}
+
+export async function submitSitemap(accessToken, siteUrl, feedpath) {
+  const response = await googleFetch(
+    `${SEARCH_CONSOLE_API}/sites/${encodeURIComponent(siteUrl)}/sitemaps/${encodeURIComponent(feedpath)}`,
+    { method: "PUT", headers: { authorization: `Bearer ${accessToken}` } }
+  );
+  if (!response.ok) throw await googleError(response);
 }
 
 async function inspectUrls(accessToken, siteUrl, urls) {
@@ -403,6 +431,55 @@ async function analyticsLandingPages(accessToken, property, range, host) {
     pages.push({ path: landingPage.split("?")[0], sessions, keyEvents, revenue });
   }
   return { pages, currencyCode: String(payload?.metadata?.currencyCode || "") };
+}
+
+export function organicGoogleSessions(rows = [], host = "") {
+  const wanted = hostKey(host);
+  let sessions = 0;
+  for (const row of rows) {
+    const hostName = String(row?.dimensionValues?.[0]?.value || "");
+    if (wanted && hostKey(hostName) !== wanted) continue;
+    sessions += Number(row?.metricValues?.[0]?.value || 0) || 0;
+  }
+  return sessions;
+}
+
+async function analyticsConsentGap(accessToken, property, range, host) {
+  const [organic, daily] = await Promise.all([
+    googleApi(accessToken, `${ANALYTICS_DATA_API}/${property}:runReport`, {
+      dateRanges: [range],
+      dimensions: [{ name: "hostName" }],
+      metrics: [{ name: "sessions" }],
+      dimensionFilter: {
+        andGroup: {
+          expressions: [
+            {
+              filter: {
+                fieldName: "sessionDefaultChannelGroup",
+                stringFilter: { matchType: "EXACT", value: "Organic Search" }
+              }
+            },
+            { filter: { fieldName: "sessionSource", stringFilter: { matchType: "EXACT", value: "google" } } }
+          ]
+        }
+      },
+      limit: 100
+    }),
+    googleApi(accessToken, `${ANALYTICS_DATA_API}/${property}:runReport`, {
+      dateRanges: [range],
+      dimensions: [{ name: "date" }],
+      metrics: [{ name: "activeUsers" }, { name: "eventCount" }],
+      limit: 100
+    })
+  ]);
+  return {
+    organicGoogleSessions: organicGoogleSessions(organic?.rows || [], host),
+    daily: (daily?.rows || []).map((row) => ({
+      date: String(row?.dimensionValues?.[0]?.value || ""),
+      activeUsers: Number(row?.metricValues?.[0]?.value || 0) || 0,
+      eventCount: Number(row?.metricValues?.[1]?.value || 0) || 0
+    }))
+  };
 }
 
 export const AI_ASSISTANT_SOURCES = [
@@ -605,6 +682,7 @@ async function merchantProducts(accessToken) {
               link: String(product?.productAttributes?.link || ""),
               title: String(product?.productAttributes?.title || "").slice(0, 150),
               availability: String(product?.productAttributes?.availability || ""),
+              adult: product?.productAttributes?.adult === true,
               price: {
                 amountMicros: product?.productAttributes?.price?.amountMicros ?? null,
                 currencyCode: String(product?.productAttributes?.price?.currencyCode || "")
@@ -756,7 +834,7 @@ export async function saveSiteLink(env, ownerEmail, link) {
     .run();
 }
 
-async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
+export async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
   const saved = await env.WAITLIST_DB.prepare(
     `SELECT * FROM google_site_links WHERE owner_email = ? AND target_host = ? LIMIT 1`
   )
@@ -851,6 +929,7 @@ export async function searchDataForAudit(env, job) {
     searchOpportunities: null,
     searchConsolePageKeys: null,
     searchQualityPages: null,
+    consentGapData: null,
     warnings: []
   };
   const ownerEmail = String(job.owner_email || "");
@@ -916,6 +995,9 @@ export async function searchDataForAudit(env, job) {
     const discoverNewsPending = gsc
       ? discoverNewsRows(accessToken, link.gscSiteUrl, ranges).catch(() => null)
       : Promise.resolve(null);
+    const visualSearchPending = gsc
+      ? visualSearchRows(accessToken, link.gscSiteUrl, ranges).catch(() => null)
+      : Promise.resolve(null);
     const pageRange = (range) =>
       gsc ? freshSearchAnalytics(accessToken, link.gscSiteUrl, range, ["page"], "all") : null;
     const [
@@ -940,7 +1022,8 @@ export async function searchDataForAudit(env, job) {
       monthPages,
       monthPagesBefore,
       longPages,
-      yearAgoPages
+      yearAgoPages,
+      consentGap
     ] = await Promise.all([
       gsc
         ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["query", "page"]), "Search Console")
@@ -971,7 +1054,8 @@ export async function searchDataForAudit(env, job) {
       gsc ? searchAnalytics(accessToken, link.gscSiteUrl, longRange, ["page"]).catch(() => null) : null,
       gsc
         ? searchAnalytics(accessToken, link.gscSiteUrl, yearAgoRange(ranges.current), ["page"]).catch(() => null)
-        : null
+        : null,
+      ga4 && gsc ? analyticsConsentGap(accessToken, link.ga4PropertyId, ranges.current, host).catch(() => null) : null
     ]);
     const searchPerformance = buildSearchPerformance({
       host,
@@ -1053,11 +1137,22 @@ export async function searchDataForAudit(env, job) {
       : null;
     return {
       discoverNews: await discoverNewsPending,
+      visualSearch: await visualSearchPending,
       searchQualityPages: longPages ? searchQuality : null,
       keywordRows: keywordRowsFromSearchConsole(queries || [], previousQueries || [], host),
       searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,
       searchOpportunities: searchOpportunities?.status === "ready" ? searchOpportunities : null,
       searchConsolePageKeys: gscPages && gscPages.length < SEARCH_CONSOLE_ROW_LIMIT ? searchConsolePageKeys : null,
+      consentGapData:
+        consentGap && gscPages && analytics
+          ? {
+              ...consentGap,
+              range: ranges.current,
+              gscClicks: searchPerformance.totals.clicks,
+              gscPages,
+              ga4Pages: analytics.pages
+            }
+          : null,
       warnings: [...new Set(warnings)]
     };
   } catch (error) {
