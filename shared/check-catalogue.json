@@ -1064,6 +1064,13 @@
     "issue": "missing-h1"
   },
   {
+    "title": "Page answers with HTTP …",
+    "severity": "critical",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
     "title": "Pages carry injected pharma, casino or loan spam",
     "severity": "critical",
     "area": "content",

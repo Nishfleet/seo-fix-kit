@@ -56,7 +56,7 @@ import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
 import { applyCmsFixes, getCmsFixes, previewCmsFixes, rollbackCmsFix, verifyCmsFix } from "./cms-fixes.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { json } from "../lib/http.js";
-import { apiAccessStatus } from "../lib/auth.js";
+import { apiAccessResponse, apiAccessStatus } from "../lib/auth.js";
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
 import { mcpUnauthorized } from "./mcp-oauth.js";
 import { sitemapScopeReady } from "../lib/google.js";
@@ -1924,7 +1924,12 @@ export async function mcpEndpoint(request, env, ctx) {
   if (request.method === "OPTIONS") return serve(request, env, ctx);
   if (!/^bearer\s+\S/i.test(request.headers.get("authorization") || "")) return mcpUnauthorized(request);
   const access = await apiAccessStatus(request, env);
-  if (!access.ok) return mcpUnauthorized(request, access.error);
+  if (!access.ok) {
+    if (access.status === 401) return mcpUnauthorized(request, access.error);
+    const refused = apiAccessResponse(access);
+    refused.headers.set("access-control-allow-origin", "*");
+    return refused;
+  }
   return serve(request, env, ctx);
 }
 

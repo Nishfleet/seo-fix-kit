@@ -285,6 +285,9 @@ export function createAuditEngine({
 
   async function auditUrl(inputUrl, options = {}, shared = {}) {
     if (!options.crawlResume) axeRuns.delete(originOrEmpty(inputUrl));
+    for (const [origin, used] of Object.entries(options.crawlResume?.axeUsed || {})) {
+      axeRuns.set(origin, Math.max(axeRuns.get(origin) || 0, Number(used) || 0));
+    }
     const profile = shared.profiled ? null : requestProfile(options.crawlSettings, options.crawlAuth || null);
     if (profile) {
       const profiled = createAuditEngine({
@@ -1059,6 +1062,7 @@ export function createAuditEngine({
               crawlOrigin,
               validationBudget: Math.max(0, resourceValidationBudget),
               renderPlan: renderPlan.snapshot(),
+              axeUsed: Object.fromEntries(axeRuns),
               robotsSkipped: [...robotsSkipped],
               failed: { count: failed.count, reason: failed.reason }
             }
@@ -1090,6 +1094,13 @@ export function createAuditEngine({
           continue;
         }
         if (!page?.isHtml) continue;
+        if (pages.length && Number(page.status) >= 400) continue;
+        const finalKey = page.rendered?.finalUrl ? crawlKey(withoutHash(page.rendered.finalUrl)) : nextKey;
+        if (finalKey !== nextKey) {
+          if (visited.has(finalKey)) continue;
+          visited.add(finalKey);
+          queued.add(finalKey);
+        }
         pages.push(page);
         try {
           onProgress?.(pages.length, maxPages);
@@ -3818,6 +3829,19 @@ function buildFindings({
         { source: DOCS.javascript, confidence: "needs-review" }
       );
 
+    if (Number(page.status) >= 400)
+      issue(
+        "critical",
+        `Page answers with HTTP ${page.status}`,
+        "Search engines drop pages that answer with an error code, and visitors see an error instead of your content. The other checks on this page describe the error page, not your real one.",
+        `The server sent HTTP ${page.status} for ${page.url}.`,
+        "Fix the server or the redirect so this URL answers with HTTP 200, then rerun the audit.",
+        {
+          source: "https://developers.google.com/search/docs/crawling-indexing/http-network-errors",
+          confidence: "verified"
+        }
+      );
+
     if (page.htmlBytes > GOOGLEBOT_HTML_BYTES)
       issue(
         "warning",
@@ -5477,7 +5501,22 @@ export async function readTextLimited(response, maxBytes, countUpTo = maxBytes) 
     offset += chunk.byteLength;
     if (offset >= merged.length) break;
   }
-  return { text: new TextDecoder().decode(merged), bytes: total };
+  return { text: decodeHtmlBytes(merged, response.headers?.get?.("content-type") || ""), bytes: total };
+}
+
+/** @param {Uint8Array} bytes
+ * @param {string} contentType
+ */
+export function decodeHtmlBytes(bytes, contentType = "") {
+  const declared =
+    /charset\s*=\s*["']?([\w.:-]+)/i.exec(contentType)?.[1] ||
+    /<meta[^>]+charset\s*=\s*["']?([\w.:-]+)/i.exec(new TextDecoder("latin1").decode(bytes.subarray(0, 2048)))?.[1] ||
+    "utf-8";
+  try {
+    return new TextDecoder(declared.toLowerCase()).decode(bytes);
+  } catch {
+    return new TextDecoder().decode(bytes);
+  }
 }
 
 function serpPageInput(page) {

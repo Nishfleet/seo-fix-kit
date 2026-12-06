@@ -1028,3 +1028,45 @@ test("an owner saves content policy rules for a site; bad rules are refused and 
   assert.equal(read.rules, "ban: guaranteed results\nrequire /blog/: Affiliate links\nbrand: Shop Example");
   assert.equal((await call(world, path, { session: signIn(world, OTHER) })).status, 404);
 });
+
+test("webhooks refuse cleanly when signing is off, and nothing half-made is left behind", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  const created = await call(world, "/v1/webhooks", {
+    method: "POST",
+    bearer,
+    body: { url: "https://hooks.zapier.com/hooks/standard/1/abc/", events: ["page.critical_change"] }
+  });
+  assert.equal(created.status, 503);
+  assert.equal((await created.json()).code, "WEBHOOKS_OFF");
+  assert.equal(world.db.rows("SELECT id FROM api_webhooks").length, 0);
+});
+
+test("the Looker feed keeps the newest 1,000 rows, oldest first", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  for (let day = 0; day < 1005; day += 1)
+    world.db.insert("score_history", {
+      owner_email: OWNER,
+      report_id: `r-${day}`,
+      url: "https://shop.example.com/",
+      target_host: "shop.example.com",
+      score: 70,
+      total_findings: 1,
+      created_at: new Date(Date.UTC(2024, 0, 1) + day * 86_400_000).toISOString()
+    });
+  const { rows } = await (await call(world, "/v1/looker/audits", { bearer })).json();
+  assert.equal(rows.length, 1000);
+  assert.equal(rows.at(-1).report_id, "r-1004");
+  assert.equal(rows[0].report_id, "r-5");
+});
+
+test("/mcp passes a key's real refusal through instead of calling every key invalid", async () => {
+  const world = createWorld();
+  const secret = seedApiKey(world, OWNER);
+  world.db.sqlite.prepare("UPDATE api_tokens SET scopes_json = ? WHERE owner_email = ?").run('["extension"]', OWNER);
+  const { response } = await mcpCall(world, secret, "tools/list");
+  const unknown = await mcpCall(world, "sfk_live_not-a-real-key", "tools/list");
+  assert.equal(unknown.response.status, 401);
+  assert.notEqual(response.status, 401, "an extension-only key is a 403, not an invalid token");
+});
