@@ -5,6 +5,7 @@ import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
 import { DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { languageDirection, translateReport } from "../../../shared/report-language.js";
 import { distinctFixes, issuePatternKey } from "../../../shared/fix-patterns.js";
+import { ownerCanFix } from "../../../shared/platform-limits.js";
 import {
   ISSUE_CATEGORIES,
   ISSUE_SORTS,
@@ -187,9 +188,10 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const pageSummaries = report.pageSummaries || summarizePages(report.pages || [], report.findings || [], report.url);
   const shareUrl = report.reportUrl || `${window.location.origin}${report.reportPath || window.location.pathname}`;
   const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
-  const topThree = topFixes.length
-    ? distinctFixes(topFixes, 3)
-    : [...issues]
+  const fixableTopFixes = topFixes.filter(ownerCanFix);
+  const topThree = fixableTopFixes.length
+    ? distinctFixes(fixableTopFixes, 3)
+    : [...issues.filter(ownerCanFix)]
         .sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3))
         .slice(0, 3)
         .map((finding) => ({ title: finding.title, workType: finding.severity, estimatedEffort: finding.pageLabel }));
