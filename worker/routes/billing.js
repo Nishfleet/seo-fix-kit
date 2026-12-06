@@ -1148,8 +1148,10 @@ const SHOPIFY_PLANS = {
   [OFFER_KEYS.AGENCY_WORKSPACE]: SUBSCRIPTION_PLANS[AGENCY_OFFER.productKey]
 };
 
-const shopifyBilling = (chargeId) => ({
-  source: "shopify_billing",
+const SHOPIFY_TEST_PLAN_DAYS = 7;
+
+const shopifyBilling = (chargeId, test = false) => ({
+  source: test ? "shopify_billing_test" : "shopify_billing",
   provider: SHOPIFY_BILLING_PROVIDER,
   productId: chargeId
 });
@@ -1248,12 +1250,12 @@ async function finishShopifyCharge(request, env) {
     {
       subscriptionId: charge.id,
       currentPeriodStart: charge.currentPeriodStart,
-      currentPeriodEnd: charge.currentPeriodEnd
+      currentPeriodEnd: charge.test ? isoDaysFromNow(SHOPIFY_TEST_PLAN_DAYS) : charge.currentPeriodEnd
     },
     ownerEmail,
     now,
     plan,
-    shopifyBilling(charge.id)
+    shopifyBilling(charge.id, Boolean(charge.test))
   );
   await logOfferEntitlementEvent(env, {
     offerKey: plan.offerKey,
@@ -4114,6 +4116,7 @@ function fixRequestNotificationRecipients(env, fixRequest) {
   const ownerEmail = normalizeEmail(fixRequest.owner_email);
   const recipients = [];
   if (ownerEmail && !isDeletedAccountEmail(ownerEmail)) recipients.push({ type: "owner", email: ownerEmail });
+  if (Number(fixRequest.is_test || 0) === 1) return recipients;
   recipients.push({ type: "admin", email: adminNotificationEmail(env) });
   return recipients;
 }

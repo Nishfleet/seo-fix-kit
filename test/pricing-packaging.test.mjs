@@ -203,7 +203,31 @@ test("a data top-up is granted once per payment, raises this month's allowance a
 
   const nextMonth = new Date(now);
   nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
-  assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", nextMonth.getTime())).totalUsd, 5);
+  assert.equal(
+    (await dataAllowanceForOwner(env, OWNER, "self-serve", nextMonth.getTime())).totalUsd,
+    15,
+    "an unused top-up carries into the next month"
+  );
+  const monthAfter = new Date(now);
+  monthAfter.setUTCMonth(monthAfter.getUTCMonth() + 2);
+  assert.equal(
+    (await dataAllowanceForOwner(env, OWNER, "self-serve", monthAfter.getTime())).totalUsd,
+    5,
+    "it carries over once only"
+  );
+  db.insert("vendor_spend", {
+    owner_email: OWNER,
+    month: new Date(now).toISOString().slice(0, 7),
+    vendor: "dataforseo",
+    calls: 1,
+    usd: 12,
+    updated_at: new Date(now).toISOString()
+  });
+  assert.equal(
+    (await dataAllowanceForOwner(env, OWNER, "self-serve", nextMonth.getTime())).totalUsd,
+    8,
+    "only the unspent part of the top-up carries over"
+  );
 
   const refund = await send(
     env,

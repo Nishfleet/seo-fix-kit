@@ -448,3 +448,21 @@ test("prospect checks stuck in the queue are retried, then failed, and stop coun
   assert.deepEqual(status, { fresh: "queued", stalled: "queued", lost: "failed" });
   assert.deepEqual(await sweepStuckProspects(env), { failed: 0, requeued: 0 });
 });
+
+test("expired client links don't count toward the per-report link cap", async () => {
+  const { db, call } = world();
+  const past = new Date(Date.now() - 86_400_000).toISOString();
+  for (let index = 0; index < 25; index += 1) {
+    db.insert("report_share_links", {
+      id: `expired-link-${index}`,
+      report_id: "client-report-0001",
+      owner_email: OWNER,
+      status: "active",
+      expires_at: past,
+      created_at: past,
+      updated_at: past
+    });
+  }
+  const response = await call("POST", "/api/reports/client-report-0001/share", { clientName: "Client Co" });
+  assert.equal(response.status, 200, await response.clone().text());
+});
