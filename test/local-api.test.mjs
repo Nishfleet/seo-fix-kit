@@ -160,3 +160,56 @@ test("local tools are locked without a paid plan", async () => {
   const reviews = await (await api(`/v1/audits/${REPORT_ID}/reviews`)).json();
   assert.equal(reviews.locked, true);
 });
+
+test("review requests and other review sites are on the API and MCP", async () => {
+  const { db, api } = world();
+  const stranger = seedKey(db, "stranger@example.com");
+  assert.equal((await api(`/v1/audits/${REPORT_ID}/review-requests`, { bearer: stranger })).status, 404);
+  const state = await (await api(`/v1/audits/${REPORT_ID}/review-requests`)).json();
+  assert.equal(state.ok, true);
+  assert.equal(state.mailbox, null);
+  const refused = await api(`/v1/audits/${REPORT_ID}/review-requests`, {
+    method: "POST",
+    body: { channel: "email", customers: [{ name: "Sam", email: "sam@example.com" }] }
+  });
+  assert.equal(refused.status, 400, "no review link on this report yet");
+  const sources = await (await api(`/v1/audits/${REPORT_ID}/review-sources`)).json();
+  assert.deepEqual(sources.sources, []);
+  assert.equal((await api(`/v1/audits/${REPORT_ID}/review-sources/tripadvisor`, { method: "DELETE" })).status, 200);
+
+  const mcp = async (name, args) => {
+    const response = await api("/mcp", {
+      method: "POST",
+      body: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }
+    });
+    const text = await response.text();
+    const data = text
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("");
+    return JSON.parse(data || text).result;
+  };
+  const requests = await mcp("get_review_requests", { audit_id: REPORT_ID });
+  assert.equal(requests.isError, false);
+  const unconfirmed = await mcp("send_review_requests", {
+    audit_id: REPORT_ID,
+    channel: "email",
+    customers: [{ email: "sam@example.com" }]
+  });
+  assert.equal(unconfirmed.isError, true, "confirm is required");
+  const reviewsResult = await mcp("get_reviews", { audit_id: REPORT_ID });
+  const reviews = JSON.parse(reviewsResult.content[0].text);
+  assert.deepEqual(reviews.otherSites, []);
+});
+
+test("review requests and review sources are locked without a subscription", async () => {
+  const { api } = world({ paid: false });
+  const requests = await (await api(`/v1/audits/${REPORT_ID}/review-requests`)).json();
+  assert.equal(requests.locked, true);
+  assert.equal((await api(`/v1/audits/${REPORT_ID}/review-sources`)).status, 200);
+  assert.equal(
+    (await api(`/v1/audits/${REPORT_ID}/review-sources`, { method: "PUT", body: { source: "trustpilot" } })).status,
+    402
+  );
+});

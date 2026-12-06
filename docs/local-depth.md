@@ -79,9 +79,9 @@ Help articles for owners: the Local businesses category in `shared/help-articles
 
 ## Agents and the API
 
-Every local action is also on `/v1` with an API key, under `/v1/audits/{audit_id}/`: `local-grid`, `gbp-performance`, `reviews`, `review-drafts`, `reviews/{review_id}/reply`, `review-watch`, `gbp-posts`, `gbp-edits` (with `preview`, `apply` and `{edit_id}/undo`). They share the `/api/reports/:id/...` handlers through `worker/routes/local-report.js`, which accepts either a session or an API key and resolves an audit id to its report.
+Every local action is also on `/v1` with an API key, under `/v1/audits/{audit_id}/`: `local-grid`, `gbp-performance`, `reviews`, `review-drafts`, `reviews/{review_id}/reply`, `review-watch`, `gbp-posts`, `gbp-edits` (with `preview`, `apply` and `{edit_id}/undo`), `review-requests` (with `cancel`) and `review-sources` (with `{source}` to remove). They share the `/api/reports/:id/...` handlers through `worker/routes/local-report.js`, which accepts either a session or an API key and resolves an audit id to its report.
 
-The MCP tools are `get_local_grid`, `get_reviews`, `draft_review_replies`, `post_review_reply`, `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit` and `undo_gbp_edit`. Posting, publishing and applying need `confirm: true`. `apply_gbp_edit` takes `expected_before` (location name to the preview's before text); a location that changed since comes back with status `changed` and nothing is sent. The `seofixkit-local-seo` skill tells agents the workflow.
+The MCP tools are `get_local_grid`, `get_reviews`, `draft_review_replies`, `post_review_reply`, `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit`, `undo_gbp_edit`, `get_review_requests`, `send_review_requests` and `set_review_source`; `get_reviews` also returns the other review sites. The Zapier app has a Send Review Requests action, so a finished sale or job can ask for a review. Posting, publishing and applying need `confirm: true`. `apply_gbp_edit` takes `expected_before` (location name to the preview's before text); a location that changed since comes back with status `changed` and nothing is sent. The `seofixkit-local-seo` skill tells agents the workflow.
 
 ## Sending review requests
 

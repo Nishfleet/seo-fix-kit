@@ -1,11 +1,9 @@
 import { serialize as serializeCookie } from "cookie";
-import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { trustpilotDomain, tripadvisorLocationId } from "../../shared/review-sources.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { openSecret, randomState, sealSecret } from "../lib/google.js";
 import { cookieValue, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { hasSubscriptionPlan } from "../lib/paid-features.js";
-import { ownerReportRow } from "../lib/report-data.js";
 import {
   FACEBOOK_CALLBACK_PATH,
   FACEBOOK_STATE_COOKIE,
@@ -21,24 +19,19 @@ import {
   unlinkReviewSource
 } from "../lib/review-sources.js";
 import { ensureReviewWatch } from "../lib/review-watch.js";
+import { ownedLocalReport, pathPart } from "./local-report.js";
 import { constantTimeEqual } from "../lib/security.js";
-import { parseJson, safeHostname } from "../lib/text.js";
+import { parseJson } from "../lib/text.js";
 
 const LOCKED = "Reviews from other sites come with the Pro and Agency Workspace plans.";
 const STATE_TTL_SECONDS = 600;
 
 async function loadSite(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return { response: betaAccessResponse(access) };
-  const reportId = decodeURIComponent(new URL(request.url).pathname.split("/")[3] || "");
-  const row = await ownerReportRow(env, reportId, access);
-  const parsed = row ? parseJson(row.report_json, null) : null;
-  if (!parsed) return { response: jsonNoStore({ error: "Report not found." }, 404) };
-  const report = reportWithAuditRow(parsed, row, reportId);
-  const ownerEmail = row.owner_email || access.ownerEmail;
-  if (!(await hasSubscriptionPlan(env, ownerEmail, access)))
+  const loaded = await ownedLocalReport(request, env);
+  if (loaded.response) return loaded;
+  if (!(await hasSubscriptionPlan(env, loaded.ownerEmail, loaded.access)))
     return { locked: true, response: jsonNoStore({ error: LOCKED, code: "PAID_FEATURE_LOCKED" }, 402) };
-  return { ownerEmail, site: safeHostname(report.url || "").replace(/^www\./, "") };
+  return { ownerEmail: loaded.ownerEmail, site: loaded.host.replace(/^www\./, "") };
 }
 
 async function state(env, ownerEmail, site) {
@@ -79,7 +72,7 @@ export async function putReportReviewSource(request, env, { fetcher } = {}) {
 export async function deleteReportReviewSource(request, env) {
   const loaded = await loadSite(request, env);
   if (loaded.response) return loaded.response;
-  await unlinkReviewSource(env, loaded.ownerEmail, loaded.site, new URL(request.url).pathname.split("/")[5] || "");
+  await unlinkReviewSource(env, loaded.ownerEmail, loaded.site, pathPart(request, 5));
   return jsonNoStore({ ok: true, ...(await state(env, loaded.ownerEmail, loaded.site)) });
 }
 

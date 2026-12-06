@@ -355,16 +355,6 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/review-watch", body=body, query=None)
 
-    def get_review_requests(self, params=None):
-        """Read review requests. GET /v1/audits/{audit_id}/review-requests"""
-        params = params or {}
-        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/review-requests", body=None, query=None)
-
-    def send_review_requests(self, params=None, body=None):
-        """Send review requests. POST /v1/audits/{audit_id}/review-requests"""
-        params = params or {}
-        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/review-requests", body=body, query=None)
-
     def undo_auto_reply(self, params=None):
         """Undo an auto reply. DELETE /v1/audits/{audit_id}/review-watch/replies/{review_id}"""
         params = params or {}
@@ -384,6 +374,36 @@ class SeoFixKit:
         """Cancel a scheduled post. DELETE /v1/audits/{audit_id}/gbp-posts/{post_id}"""
         params = params or {}
         return self.request("DELETE", f"/v1/audits/{_need(params, 'audit_id')}/gbp-posts/{_need(params, 'post_id')}", body=None, query=None)
+
+    def get_review_requests(self, params=None):
+        """Review request status. GET /v1/audits/{audit_id}/review-requests"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/review-requests", body=None, query=None)
+
+    def send_review_requests(self, params=None, body=None):
+        """Send review requests. POST /v1/audits/{audit_id}/review-requests"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/review-requests", body=body, query=None)
+
+    def cancel_review_requests(self, params=None):
+        """Cancel queued review requests. POST /v1/audits/{audit_id}/review-requests/cancel"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/review-requests/cancel", body=None, query=None)
+
+    def get_review_sources(self, params=None):
+        """Reviews on Facebook, Tripadvisor and Trustpilot. GET /v1/audits/{audit_id}/review-sources"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/review-sources", body=None, query=None)
+
+    def set_review_source(self, params=None, body=None):
+        """Add a review source. PUT /v1/audits/{audit_id}/review-sources"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/review-sources", body=body, query=None)
+
+    def remove_review_source(self, params=None):
+        """Remove a review source. DELETE /v1/audits/{audit_id}/review-sources/{source}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/audits/{_need(params, 'audit_id')}/review-sources/{_need(params, 'source')}", body=None, query=None)
 
     def get_gbp_edits(self, params=None):
         """List Business Profile locations and edits. GET /v1/audits/{audit_id}/gbp-edits"""

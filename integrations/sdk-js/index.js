@@ -323,14 +323,6 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-watch`, { body });
   }
 
-  getReviewRequests(params = {}) {
-    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-requests`);
-  }
-
-  sendReviewRequests(params = {}, body) {
-    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-requests`, { body });
-  }
-
   undoAutoReply(params = {}) {
     return this.request(
       "DELETE",
@@ -350,6 +342,33 @@ export class SeoFixKit {
     return this.request(
       "DELETE",
       `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/gbp-posts/${encodeURIComponent(need(params, "post_id"))}`
+    );
+  }
+
+  getReviewRequests(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-requests`);
+  }
+
+  sendReviewRequests(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-requests`, { body });
+  }
+
+  cancelReviewRequests(params = {}) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-requests/cancel`);
+  }
+
+  getReviewSources(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-sources`);
+  }
+
+  setReviewSource(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-sources`, { body });
+  }
+
+  removeReviewSource(params = {}) {
+    return this.request(
+      "DELETE",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-sources/${encodeURIComponent(need(params, "source"))}`
     );
   }
 

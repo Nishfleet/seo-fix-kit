@@ -4,9 +4,10 @@ description: >-
   Run a local business's Google presence through SEO Fix Kit's hosted MCP
   (https://seofixkit.com/mcp): Google Maps rank grid, Business Profile
   performance, unanswered reviews and replies, update, offer and event posts,
-  and profile edits (hours, holiday hours, attributes, description, category,
-  services) with a preview first and an undo after. Use for local SEO, Google
-  Business Profile or "reply to our reviews".
+  profile edits (hours, holiday hours, attributes, description, category,
+  services) with a preview first and an undo after, review requests by email or
+  text, and Facebook, Tripadvisor and Trustpilot ratings. Use for local SEO,
+  Google Business Profile, "reply to our reviews" or "ask customers for reviews".
 license: MIT
 metadata:
   author: SEO Fix Kit
@@ -35,7 +36,10 @@ Read how the business shows on Google Maps, then answer reviews, post and edit t
 | --- | --- |
 | `list_audits` | Find the latest audit of the site |
 | `get_local_grid` | Maps rank at each grid point, share of local voice, change since last run, review velocity and Business Profile performance |
-| `get_reviews` | Unanswered reviews and the review alert setting |
+| `get_reviews` | Unanswered reviews, the review alert setting, and ratings on Facebook, Tripadvisor and Trustpilot |
+| `set_review_source` | Add a Facebook, Tripadvisor or Trustpilot page to watch |
+| `get_review_requests` | Review request templates, connected mailbox and Twilio, and results |
+| `send_review_requests` | Ask customers for a Google review by email or text |
 | `draft_review_replies` | Reply drafts, nothing posted |
 | `post_review_reply` | Post one approved reply |
 | `schedule_gbp_post` | Publish or schedule an update, offer or event post |
@@ -50,10 +54,12 @@ Read how the business shows on Google Maps, then answer reviews, post and edit t
 3. For a post, show the text, type, dates and button, then call `schedule_gbp_post` with `confirm: true`.
 4. For a profile change, call `get_gbp_edit_preview` and show a table: location, before, after. Apply only the rows the owner approves with `apply_gbp_edit`, passing each row's before text in `expected_before` and `confirm: true`. Google can review a change before it shows; the edit log in the next preview shows its status.
 5. If the owner doesn't like a change, call `undo_gbp_edit` with its id.
+6. To ask customers for reviews, call `get_review_requests` to check the mailbox or Twilio is connected (if not, ask the owner to connect it in the app). Tell the owner how many customers will get the ask and by which channel, then call `send_review_requests` with `confirm: true`.
 
 ## Rules
 
-- Never post a reply, publish a post or apply an edit without the owner's explicit OK. Never set `confirm` on your own.
+- Never post a reply, publish a post, apply an edit or send review requests without the owner's explicit OK. Never set `confirm` on your own.
+- Never ask only happy customers for reviews, offer anything for a review or ask for 5 stars; Google forbids it and the tool refuses it.
 - Don't put phone numbers in post text; Google rejects them. Use the Call now button.
 - Descriptions can't hold links; keep them under 750 characters.
 - If an edit comes back with status `changed`, the location was edited since the preview: preview again and show the new before value.
