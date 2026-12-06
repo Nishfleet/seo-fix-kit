@@ -177,7 +177,7 @@ function topPages(env, charge, { target, market, tag }, fetcher, now) {
 }
 
 function domainOverview(env, charge, { target, market, tag }, fetcher, now) {
-  return cached(env, `research-cache/labs-overview/${tag}/${target}.json`, CACHE.ranked, now, async () => {
+  return cached(env, `research-cache/labs-domain-overview/${tag}/${target}.json`, CACHE.ranked, now, async () => {
     const refund = charge(DOMAIN_OVERVIEW_COST_USD);
     const task = { target, ...marketTask(market) };
     const [rank, history] = await Promise.all([
