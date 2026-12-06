@@ -74,7 +74,7 @@ function buildUptimeEmail({ kind, host, url, error = "", since = "", now, appOri
     ? "Check your hosting dashboard or ask whoever runs your server. We keep checking every 15 minutes and will email you when it is back."
     : "Nothing else to do. If this keeps happening, ask your host about it, because search engines may skip pages they can't reach.";
   const sitesUrl = `${appOrigin}/beta/sites`;
-  const why = "You get this because weekly checks are on for this site.";
+  const why = "You get this because scheduled checks are on for this site.";
   const html = [
     emailEyebrow(down ? "Site down" : "Site back up", down ? "bad" : "accent"),
     emailHeading(headline),

@@ -29,6 +29,9 @@ Opt-in per site (Edit, "Check your top questions every day"). The first 1 to 3 t
 ## Bing Topics Portfolio
 
 Bing Webmaster Tools added a Topics Portfolio tab to AI Performance on 13 Oct 2026 (beta). It groups the queries Bing's AI answers cite the site for into topics and lists queries in those topics where other sites are cited and this one isn't. Bing has no API for it and its export columns are not documented yet, so the existing upload (`analyzeBingAiPerformance`, also the `bing_ai_citations` MCP tool) reads it by column meaning: a topic column and a query column, plus any of a citations count, an opportunity or gap flag, a "cited you" flag, or an "other sites cited" list. Rows flagged as gaps, rows that say the site isn't cited, or rows with no citations and other sites listed become `portfolio.gaps`, grouped by topic with the sites cited instead. Check the parser against a real export once one is available.
+## Google rank and AI answers by topic
+
+`GET /api/ai-visibility/sites/:id/topics` (`shared/ai-visibility-topics.js`, no paid calls) joins rank tracking with AI answers per topic. Topics are the owner's keyword groups, or keywords that share Google results when there are no groups. Each tracked question goes to the topic whose keywords it uses (a whole keyword counts 2, each shared word 1; at least 2 to match). Per topic: keywords in Google's top 10 and average rank, AI Overviews that cite the site (`serp_snapshots.ai_sources_json`, last 90 days), and the share of the latest full check's answers that name and cite the site. Each topic is read as "ranks, but AI skips you", "AI names you, Google doesn't rank you", strong or weak in both, or "no AI question yet". The site card loads it on demand ("Compare with Google rank by topic").
 
 ## Switching it on
 

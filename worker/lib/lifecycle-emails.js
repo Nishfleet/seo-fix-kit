@@ -591,10 +591,15 @@ function buildWeeklyTasks({ appOrigin, host = "", reportId = "", tasks = [], uns
   };
 }
 
-async function dueWeeklyTasks(env, now, kind) {
-  if (now.getUTCDay() !== 1) return [];
+function localMonday(now, timeZone) {
+  const day = new Date(`${zonedDay(now, timeZone || "UTC")}T00:00:00Z`);
+  return day.getUTCDay() === 1 ? day : null;
+}
+
+async function dueWeeklyTasks(env, now) {
+  if (![0, 1, 2].includes(now.getUTCDay())) return [];
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT o.owner_email, r.id AS report_id, r.target_host, r.report_json FROM (
+    `SELECT o.owner_email, r.id AS report_id, r.target_host FROM (
        SELECT DISTINCT owner_email FROM offer_entitlements
        WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL
      ) o
@@ -602,15 +607,36 @@ async function dueWeeklyTasks(env, now, kind) {
        SELECT x.id FROM audit_reports x WHERE x.owner_email = o.owner_email
          AND (x.expires_at IS NULL OR x.expires_at > ?) ORDER BY x.created_at DESC LIMIT 1
      )
-     WHERE NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = o.owner_email AND l.kind = ?)
+     WHERE NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = o.owner_email
+         AND l.kind LIKE 'weekly-tasks:%' AND l.sent_at >= ?)
        AND NOT EXISTS (SELECT 1 FROM email_preferences p WHERE p.owner_email = o.owner_email AND p.audit_emails = 'off')
-     LIMIT 25`
+     ORDER BY o.owner_email LIMIT 1000`
   )
-    .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, now.toISOString(), kind)
+    .bind(
+      OFFER_KEYS.MONITORING,
+      OFFER_KEYS.AGENCY_WORKSPACE,
+      now.toISOString(),
+      new Date(now.getTime() - 3 * 24 * HOUR).toISOString()
+    )
     .all();
-  const due = [];
+  const settings = await workspaceSettingsFor(
+    env,
+    results.map((row) => row.owner_email)
+  );
+  const ready = [];
   for (const row of results) {
-    const hydrated = await hydrateReportRow(env, row);
+    const timeZone = settings.get(row.owner_email)?.timeZone || "";
+    const monday = localMonday(now, timeZone);
+    if (!monday || (timeZone && !isLocalSendHour(now, timeZone))) continue;
+    ready.push({ ...row, kind: `weekly-tasks:${isoWeekKey(monday)}` });
+    if (ready.length >= 25) break;
+  }
+  const due = [];
+  for (const row of ready) {
+    const stored = await env.WAITLIST_DB.prepare("SELECT id, report_json FROM audit_reports WHERE id = ? LIMIT 1")
+      .bind(row.report_id)
+      .first();
+    const hydrated = stored ? await hydrateReportRow(env, stored) : null;
     let report;
     try {
       report = JSON.parse(hydrated?.report_json || "null");
@@ -620,7 +646,8 @@ async function dueWeeklyTasks(env, now, kind) {
     if (!report) continue;
     const kept = applyIgnoredIssues(report, await ignoreRulesFor(env, row.owner_email, row.target_host));
     const tasks = weeklyTasks(kept);
-    if (tasks.length) due.push({ ownerEmail: row.owner_email, reportId: row.report_id, host: row.target_host, tasks });
+    if (tasks.length)
+      due.push({ ownerEmail: row.owner_email, reportId: row.report_id, host: row.target_host, kind: row.kind, tasks });
   }
   return due;
 }
@@ -656,10 +683,13 @@ function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd, t =
 async function dueDataAllowanceAlerts(env, now) {
   const month = spendMonth(now.getTime());
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email FROM vendor_spend WHERE month = ? AND owner_email != '*' GROUP BY owner_email
-      HAVING SUM(usd) > 0 LIMIT 200`
+    `SELECT v.owner_email FROM vendor_spend v WHERE v.month = ? AND v.owner_email != '*'
+      AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = v.owner_email AND l.kind = ?)
+      GROUP BY v.owner_email HAVING SUM(v.usd) > 0
+      ORDER BY EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = v.owner_email AND l.kind = ?),
+        SUM(v.usd) DESC, v.owner_email LIMIT 200`
   )
-    .bind(month)
+    .bind(month, `data-allowance-100:${month}`, `data-allowance-80:${month}`)
     .all();
   const due = [];
   for (const row of results) {
@@ -704,6 +734,8 @@ async function dueFixPackReminders(env, now) {
       "WHERE f.is_test = 0 AND f.status = 'checkout_created' AND f.paid_at IS NULL " +
       "AND f.checkout_created_at <= ? AND f.checkout_created_at >= ? " +
       "AND NOT EXISTS (SELECT 1 FROM fix_requests p WHERE p.report_id = f.report_id AND p.paid_at IS NOT NULL) " +
+      "AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = f.owner_email " +
+      "AND l.kind = 'checkout-reminder:fix:' || f.report_id) " +
       "ORDER BY f.checkout_created_at LIMIT 25"
   )
     .bind(
@@ -728,6 +760,8 @@ async function duePlanReminders(env, now) {
      WHERE s.checkout_created_at <= ? AND s.checkout_created_at >= ?
        AND NOT EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email = s.owner_email
          AND e.offer_key = s.offer_key AND e.status = 'active' AND e.revoked_at IS NULL)
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = s.owner_email
+         AND l.kind = 'checkout-reminder:' || s.offer_key)
      ORDER BY s.checkout_created_at LIMIT 25`
   )
     .bind(...window)
@@ -740,6 +774,8 @@ async function dueWelcomes(env, now) {
     `SELECT owner_email, offer_key FROM offer_entitlements
      WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL
        AND provider IN ('dodo', 'shopify') AND created_at >= ?
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlements.owner_email
+         AND l.kind = 'welcome:' || offer_entitlements.offer_key)
      ORDER BY created_at LIMIT 25`
   )
     .bind(
@@ -756,6 +792,9 @@ async function dueSubscriptionEndings(env, now) {
     `SELECT id, owner_email, offer_key, event, from_status, to_status, detail_json FROM offer_entitlement_events
      WHERE ((event = 'subscription_inactive' AND from_status = 'active') OR event = 'subscription_unchanged')
        AND offer_key IN (?, ?) AND created_at >= ?
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlement_events.owner_email
+         AND l.kind IN ('payment-failed:' || offer_entitlement_events.id, 'cancelled:' || offer_entitlement_events.id,
+           'paused:' || offer_entitlement_events.id))
      ORDER BY created_at LIMIT 50`
   )
     .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, new Date(now.getTime() - 2 * 24 * HOUR).toISOString())
@@ -823,6 +862,8 @@ async function dueRecoveries(env, now) {
     `SELECT id, owner_email, offer_key, from_status FROM offer_entitlement_events
       WHERE event = 'subscription_active' AND from_status IN ('on_hold', 'failed', 'paused')
         AND offer_key IN (?, ?) AND created_at >= ?
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlement_events.owner_email
+          AND l.kind = 'recovered:' || offer_entitlement_events.id)
       ORDER BY created_at LIMIT 25`
   )
     .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, new Date(now.getTime() - 2 * 24 * HOUR).toISOString())
@@ -834,6 +875,8 @@ async function duePauseEndings(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, resume_at FROM retention_actions
       WHERE offer = 'pause' AND outcome = 'saved' AND resolved_at IS NULL AND resume_at > ? AND resume_at <= ?
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = retention_actions.owner_email
+          AND l.kind = 'pause-ending:' || retention_actions.id)
       ORDER BY resume_at LIMIT 25`
   )
     .bind(now.toISOString(), new Date(now.getTime() + 3 * 24 * HOUR).toISOString())
@@ -848,9 +891,17 @@ async function dueRenewalNotices(env, now) {
        FROM offer_entitlements
       WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL AND provider = 'dodo'
         AND subscription_id IS NOT NULL AND subscription_id != ''
-      ORDER BY created_at LIMIT 500`
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlements.owner_email
+          AND l.kind LIKE 'renewal-notice:' || offer_entitlements.id || ':%' AND l.sent_at >= ?)
+        AND (current_period_end IS NULL OR current_period_end = '' OR current_period_end <= ?)
+      ORDER BY current_period_end IS NULL OR current_period_end = '', current_period_end, created_at LIMIT 500`
   )
-    .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE)
+    .bind(
+      OFFER_KEYS.MONITORING,
+      OFFER_KEYS.AGENCY_WORKSPACE,
+      new Date(now.getTime() - 40 * 24 * HOUR).toISOString(),
+      new Date(now.getTime() + 40 * 24 * HOUR).toISOString()
+    )
     .all();
   const due = [];
   for (const row of results) {
@@ -893,7 +944,9 @@ async function dueProUpsells(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     "SELECT f.owner_email, MAX(f.target_host) AS target_host FROM fix_requests f " +
       "WHERE f.is_test = 0 AND f.delivered_at IS NOT NULL AND f.delivered_at >= ? AND f.refunded_at IS NULL " +
-      `AND NOT ${ACTIVE_PLAN_SQL("f")} GROUP BY f.owner_email LIMIT 25`
+      `AND NOT ${ACTIVE_PLAN_SQL("f")} ` +
+      "AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = f.owner_email AND l.kind = 'pro-upsell') " +
+      "GROUP BY f.owner_email ORDER BY MIN(f.delivered_at) LIMIT 25"
   )
     .bind(new Date(now.getTime() - 3 * 24 * HOUR).toISOString())
     .all();
@@ -905,6 +958,7 @@ async function dueWinBacks(env, now) {
     `SELECT x.owner_email, x.event, x.to_status, x.detail_json FROM offer_entitlement_events x
      WHERE x.event = 'subscription_inactive' AND x.from_status = 'active'
        AND x.created_at <= ? AND x.created_at >= ? AND NOT ${ACTIVE_PLAN_SQL("x")}
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = x.owner_email AND l.kind = 'win-back')
      ORDER BY x.created_at LIMIT 50`
   )
     .bind(
@@ -963,9 +1017,17 @@ async function dueInactiveNudges(env, now) {
      WHERE e.offer_key IN (?, ?) AND e.status = 'active' AND e.revoked_at IS NULL AND e.created_at <= ?
        AND NOT EXISTS (SELECT 1 FROM audit_reports r WHERE r.owner_email = e.owner_email AND r.created_at >= ?)
        AND NOT EXISTS (SELECT 1 FROM audit_jobs j WHERE j.owner_email = e.owner_email AND j.created_at >= ?)
-     GROUP BY e.owner_email LIMIT 25`
+       AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = e.owner_email AND l.kind = ?)
+     GROUP BY e.owner_email ORDER BY e.owner_email LIMIT 25`
   )
-    .bind(OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, quiet, quiet, quiet)
+    .bind(
+      OFFER_KEYS.MONITORING,
+      OFFER_KEYS.AGENCY_WORKSPACE,
+      quiet,
+      quiet,
+      quiet,
+      `inactive-nudge:${now.toISOString().slice(0, 7)}`
+    )
     .all();
   return results;
 }
@@ -990,7 +1052,10 @@ async function dueSupportCsats(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, email, csat_token FROM support_messages
       WHERE status = 'closed' AND replied_at IS NOT NULL AND csat_token IS NOT NULL AND csat_answer IS NULL
-        AND closed_at >= ? LIMIT 50`
+        AND closed_at >= ?
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = support_messages.email
+          AND l.kind = 'support-csat:' || support_messages.id)
+      ORDER BY closed_at LIMIT 50`
   )
     .bind(new Date(now.getTime() - 3 * 24 * HOUR).toISOString())
     .all();
@@ -1001,7 +1066,10 @@ async function dueRoadmapShipped(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT v.owner_email, i.id, i.title, i.changelog_date FROM roadmap_votes v
       JOIN roadmap_items i ON i.id = v.item_id
-      WHERE i.status = 'shipped' AND i.shipped_at >= ? LIMIT 200`
+      WHERE i.status = 'shipped' AND i.shipped_at >= ?
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = v.owner_email
+          AND l.kind = 'roadmap-shipped:' || i.id)
+      ORDER BY i.shipped_at, v.owner_email LIMIT 200`
   )
     .bind(new Date(now.getTime() - 7 * 24 * HOUR).toISOString())
     .all();
@@ -1015,9 +1083,11 @@ async function dueTeamFixes(env, now) {
       = c.assignee_email) AS allowed_hosts FROM issue_collaboration c JOIN team_members m ON m.owner_email =
       c.owner_email AND m.member_email = c.assignee_email AND m.status = 'active' AND (m.revoked_at IS NULL OR
       m.revoked_at = '') LEFT JOIN audit_reports r ON r.id = c.report_id WHERE c.due_on IS NOT NULL AND c.due_on <> ''
-      AND c.due_on <= ? AND c.status NOT IN ('fixed', 'ignored') ORDER BY c.assignee_email, c.due_on LIMIT 1000`
+      AND c.due_on <= ? AND c.due_on >= ? AND c.status NOT IN ('fixed', 'ignored')
+      AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = c.assignee_email AND l.kind = ?)
+      ORDER BY c.assignee_email, c.due_on LIMIT 1000`
   )
-    .bind(utcDay(now, 2))
+    .bind(utcDay(now, 2), utcDay(now, -30), `team-due:${utcDay(now)}`)
     .all();
   const zones = await workspaceSettingsFor(
     env,
@@ -1164,10 +1234,9 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         build: (unsubscribeUrl, t) => buildInactiveNudge({ appOrigin, offerKey: row.offer_key, unsubscribeUrl, t })
       })),
     async () => {
-      const kind = `weekly-tasks:${isoWeekKey(now)}`;
-      return (await dueWeeklyTasks(env, now, kind)).map((row) => ({
+      return (await dueWeeklyTasks(env, now)).map((row) => ({
         ownerEmail: row.ownerEmail,
-        kind,
+        kind: row.kind,
         build: (unsubscribeUrl, t) =>
           buildWeeklyTasks({ appOrigin, host: row.host, reportId: row.reportId, tasks: row.tasks, unsubscribeUrl, t })
       }));

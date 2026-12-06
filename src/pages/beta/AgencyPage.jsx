@@ -180,6 +180,11 @@ function ClientCard({ client, workspace }) {
         </div>
       </div>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {addUser.data?.invited === false && (
+        <StatusMessage tone="info">
+          Login added, but the invite email didn’t send. Copy the portal link and send it to them yourself.
+        </StatusMessage>
+      )}
       <ImplementationRate implementation={client.implementation} />
       {client.intake.map((submission) => (
         <IntakeAnswers key={submission.id} submission={submission} />

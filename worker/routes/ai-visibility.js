@@ -20,6 +20,9 @@ import {
 import { configuredEngines, engineStatus, judgeEngine } from "../lib/ai-answer-engines.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
+import { latestByKeyword, topicClusters } from "../../shared/serp-insights.js";
+import { topicComparison } from "../../shared/ai-visibility-topics.js";
+import { readSerpSnapshots, readTags } from "../lib/serp-snapshots.js";
 import { paidPlanKey } from "../lib/spend-budget.js";
 import { aiVisibilityPlan, runSamples, siteFromRow } from "../lib/ai-visibility.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -33,6 +36,7 @@ const RUN_NOW_COOLDOWN_HOURS = 24;
 const TREND_RUNS = 12;
 const DAILY_DAYS = 7;
 const DAY_MS = 86_400_000;
+const TOPIC_DAYS = 90;
 
 async function signedIn(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -414,4 +418,32 @@ export async function getAiVisibilityIdeas(request, env) {
     room: Math.max(0, AI_VISIBILITY_LIMITS.prompts - site.prompts.length),
     limit: DEPTH_LIMITS.ideas
   });
+}
+
+export async function getAiVisibilityTopics(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  const domain = registrableDomain(row.target_host);
+  const [history, tagRows, run] = await Promise.all([
+    readSerpSnapshots(env, access.ownerEmail, domain, { days: TOPIC_DAYS }),
+    readTags(env, access.ownerEmail, domain),
+    env.WAITLIST_DB.prepare(
+      `SELECT summary_json FROM ai_visibility_runs WHERE site_id = ? AND kind = 'full' AND status = 'done' AND
+        summary_json IS NOT NULL ORDER BY started_at DESC LIMIT 1`
+    )
+      .bind(row.id)
+      .first()
+  ]);
+  const latest = latestByKeyword(history);
+  const comparison = topicComparison({
+    latest,
+    tagRows,
+    clusters: tagRows.length ? [] : topicClusters(latest),
+    prompts: parseJson(run?.summary_json, null)?.prompts || [],
+    domain
+  });
+  return jsonNoStore({ ok: true, ranked: latest.length > 0, checked: Boolean(run), ...comparison });
 }

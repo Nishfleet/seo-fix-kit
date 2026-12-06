@@ -8,6 +8,7 @@ import {
   gitlabProjectPath
 } from "../../shared/gitlab.js";
 import { isPrivateHostname, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { clearConnectionBroken, markConnectionBroken } from "./connection-alerts.js";
 import { openJson, sealJson } from "./secret-box.js";
 import { refreshVendorToken, vendorConfigured } from "./vendor-oauth.js";
 
@@ -52,6 +53,9 @@ export function guardedGitLabFetcher(site, options = {}) {
   };
 }
 
+export const gitlabSignInRevoked = (error) =>
+  [400, 401].includes(Number(error?.status)) && String(error?.code || "") === "invalid_grant";
+
 export async function freshGitLabConfig(env, request, ownerEmail, config, fetcher) {
   if (!config.refreshToken || Number(config.expiresAt || 0) - 60_000 > Date.now()) return config;
   if (!vendorConfigured(env, "gitlab")) throw new GitLabError("Reconnect GitLab with a personal access token.", 401);
@@ -59,8 +63,15 @@ export async function freshGitLabConfig(env, request, ownerEmail, config, fetche
   let fresh;
   try {
     fresh = await refreshVendorToken(env, "gitlab", config.refreshToken, redirectUri, fetcher);
-  } catch {
-    throw new GitLabError("Your GitLab sign-in expired. Connect GitLab again.", 401);
+  } catch (error) {
+    if (gitlabSignInRevoked(error)) {
+      await markConnectionBroken(env, ownerEmail, "gitlab", "gitlab", {
+        label: config.project || "",
+        reason: "Its sign-in expired or was revoked. Connect GitLab again to keep opening merge requests."
+      });
+      throw new GitLabError("Your GitLab sign-in expired. Connect GitLab again.", 401);
+    }
+    throw new GitLabError("GitLab didn’t refresh the sign-in just now. Try again in a minute.", 503);
   }
   const next = { ...config, token: fresh.accessToken, refreshToken: fresh.refreshToken, expiresAt: fresh.expiresAt };
   await env.WAITLIST_DB.prepare(
@@ -68,6 +79,7 @@ export async function freshGitLabConfig(env, request, ownerEmail, config, fetche
   )
     .bind(await sealJson(env, next, trackerSealContext(ownerEmail, "gitlab")), ownerEmail)
     .run();
+  await clearConnectionBroken(env, ownerEmail, "gitlab", "gitlab");
   return next;
 }
 
