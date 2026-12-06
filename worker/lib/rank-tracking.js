@@ -23,7 +23,8 @@ import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } fr
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
 import { WEEKLY_DEPTH, rankPlan } from "../../shared/rank-plan.js";
-import { dailyRankSettings, queueRankChecks, rankQueueOn, refreshDailyKeywords } from "./rank-queue.js";
+import { businessProfileAddress } from "./google.js";
+import { dailyRankSettings, findPlace, queueRankChecks, rankQueueOn, refreshDailyKeywords } from "./rank-queue.js";
 import { rankDailyAddonActive } from "./addons.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
@@ -381,7 +382,10 @@ export async function rankTrackingForAudit(
       engineQueued += queued.queued;
       if (queued.budgetSpent) budgetSpent = true;
     }
-    const place = mobileReady && rankQueueOn(env) ? await rankPlaceFor(env, ownerEmail, domain) : null;
+    const place =
+      mobileReady && rankQueueOn(env)
+        ? await placeWithBusinessDefault(env, ownerEmail, domain, market, { fetcher, now }).catch(() => null)
+        : null;
     if (place && !budgetSpent) {
       const queued = await queueRankChecks(
         env,
@@ -508,10 +512,9 @@ export async function saveRankEngines(env, ownerEmail, domain, engines, now = Da
     .run();
 }
 
-export async function rankPlaceFor(env, ownerEmail, domain) {
-  if (!env?.WAITLIST_DB || !ownerEmail || !domain) return null;
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT place_code, place_name FROM rank_device_sites WHERE owner_email = ? AND site_domain = ?`
+async function placeRow(env, ownerEmail, domain) {
+  return env.WAITLIST_DB.prepare(
+    `SELECT place_code, place_name, place_source FROM rank_device_sites WHERE owner_email = ? AND site_domain = ?`
   )
     .bind(ownerEmail, domain)
     .first()
@@ -519,21 +522,55 @@ export async function rankPlaceFor(env, ownerEmail, domain) {
       console.error("Rank place setting could not be read", error);
       return null;
     });
-  const code = Number(row?.place_code) || 0;
-  return code && row?.place_name ? { code, name: String(row.place_name) } : null;
 }
 
-export async function saveRankPlace(env, ownerEmail, domain, place, now = Date.now()) {
+const placeFromRow = (row) => {
+  const code = Number(row?.place_code) || 0;
+  return code && row?.place_name
+    ? { code, name: String(row.place_name), source: String(row.place_source || "user") || "user" }
+    : null;
+};
+
+export async function rankPlaceFor(env, ownerEmail, domain) {
+  if (!env?.WAITLIST_DB || !ownerEmail || !domain) return null;
+  return placeFromRow(await placeRow(env, ownerEmail, domain));
+}
+
+export async function saveRankPlace(env, ownerEmail, domain, place, now = Date.now(), source = "user") {
   const code = Number(place?.code) || null;
   const name = code ? cleanPlaceQuery(place.name) : "";
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO rank_device_sites (owner_email, site_domain, devices, place_code, place_name, updated_at)
-      VALUES (?, ?, 'desktop', ?, ?, ?)
+    `INSERT INTO rank_device_sites (owner_email, site_domain, devices, place_code, place_name, place_source, updated_at)
+      VALUES (?, ?, 'desktop', ?, ?, ?, ?)
       ON CONFLICT(owner_email, site_domain) DO UPDATE SET place_code = excluded.place_code,
-        place_name = excluded.place_name, updated_at = excluded.updated_at`
+        place_name = excluded.place_name, place_source = excluded.place_source, updated_at = excluded.updated_at`
   )
-    .bind(ownerEmail, domain, code, name, new Date(now).toISOString())
+    .bind(ownerEmail, domain, code, name, code ? source : "off", new Date(now).toISOString())
     .run();
+}
+
+export async function placeWithBusinessDefault(
+  env,
+  ownerEmail,
+  domain,
+  market,
+  { fetcher, now = Date.now(), lookupAddress = businessProfileAddress } = {}
+) {
+  if (!env?.WAITLIST_DB || !ownerEmail || !domain) return null;
+  const row = await placeRow(env, ownerEmail, domain);
+  const saved = placeFromRow(row);
+  if (saved || row?.place_source === "off") return saved;
+  const address = await lookupAddress(env, ownerEmail, domain).catch(() => null);
+  if (!address || (address.regionCode && address.regionCode !== market)) return null;
+  for (const query of [address.locality, address.postalCode].filter(Boolean)) {
+    const found = await findPlace(env, market, query, fetcher ? { fetcher } : {});
+    if (found.unavailable) return null;
+    if (!found.place) continue;
+    await saveRankPlace(env, ownerEmail, domain, found.place, now, "business_profile");
+    return { code: found.place.code, name: found.place.name, source: "business_profile" };
+  }
+  await saveRankPlace(env, ownerEmail, domain, null, now);
+  return null;
 }
 
 async function storedRankings(env, ownerEmail, domain, storedMarket, tracked, now) {

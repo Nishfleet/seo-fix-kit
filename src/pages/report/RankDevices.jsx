@@ -102,7 +102,8 @@ export default function RankDevices({ reportId, current }) {
         <label htmlFor={`rank-place-${reportId}`}>Also check from a city or ZIP code</label>
         {settings.place ? (
           <p className="field-note">
-            Checking Google near <strong>{settings.place.name}</strong> after each audit.{" "}
+            Checking Google near <strong>{settings.place.name}</strong> after each audit
+            {settings.place.source === "business_profile" ? ", from your Business Profile address." : "."}{" "}
             <button
               className="text-button"
               disabled={state.status === "saving"}
@@ -143,7 +144,7 @@ export default function RankDevices({ reportId, current }) {
         )}
         <p className="field-note">
           {settings.enginesReady
-            ? "Local searches rank differently. Your tracked keywords’ Google top 10 from that place, from your data allowance."
+            ? "Local searches rank differently. Your tracked keywords’ Google top 10 from that place, from your data allowance. With Business Profile connected, its town is used until you pick one."
             : "City and ZIP checks aren’t available yet."}
         </p>
       </form>

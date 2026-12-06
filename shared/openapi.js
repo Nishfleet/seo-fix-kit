@@ -2087,8 +2087,13 @@ export const OPENAPI = {
                         enginesReady: { type: "boolean" },
                         place: {
                           type: ["object", "null"],
-                          description: "The city or ZIP code whose local Google top 10 is also checked.",
-                          properties: { code: { type: "integer" }, name: { type: "string" } }
+                          description:
+                            "The city or ZIP code whose local Google top 10 is also checked. Without one, a connected Business Profile's town is used.",
+                          properties: {
+                            code: { type: "integer" },
+                            name: { type: "string" },
+                            source: { type: "string", enum: ["user", "business_profile"] }
+                          }
                         }
                       }
                     }
@@ -2155,8 +2160,13 @@ export const OPENAPI = {
                         enginesReady: { type: "boolean" },
                         place: {
                           type: ["object", "null"],
-                          description: "The city or ZIP code whose local Google top 10 is also checked.",
-                          properties: { code: { type: "integer" }, name: { type: "string" } }
+                          description:
+                            "The city or ZIP code whose local Google top 10 is also checked. Without one, a connected Business Profile's town is used.",
+                          properties: {
+                            code: { type: "integer" },
+                            name: { type: "string" },
+                            source: { type: "string", enum: ["user", "business_profile"] }
+                          }
                         }
                       }
                     }

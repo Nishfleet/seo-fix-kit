@@ -5,7 +5,13 @@ import { matchPlace, placeCodeOfMarket, placeMarket } from "../shared/rank-place
 import { engineOfMarket } from "../shared/rank-engines.js";
 import { collectRankTasks, findPlace } from "../worker/lib/rank-queue.js";
 import { resetLinkGraphCache } from "../worker/lib/link-graph.js";
-import { rankPlaceFor, rankTrackingForAudit, saveRankPlace } from "../worker/lib/rank-tracking.js";
+import {
+  placeWithBusinessDefault,
+  rankPlaceFor,
+  rankTrackingForAudit,
+  saveRankPlace
+} from "../worker/lib/rank-tracking.js";
+import { buildWhiteLabelReportHtml, rankingsSection } from "../shared/white-label-report.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 function memoryBucket() {
@@ -90,7 +96,8 @@ test("local positions are queued from the place, kept apart from country results
   await saveRankPlace(env, "owner@site.com", "site.com", found.place);
   assert.deepEqual(await rankPlaceFor(env, "owner@site.com", "site.com"), {
     code: 9073477,
-    name: "10001,New York,United States"
+    name: "10001,New York,United States",
+    source: "user"
   });
 
   const posted = [];
@@ -149,4 +156,75 @@ test("local positions are queued from the place, kept apart from country results
 
   await saveRankPlace(env, "owner@site.com", "site.com", null);
   assert.equal(await rankPlaceFor(env, "owner@site.com", "site.com"), null);
+});
+
+test("a connected Business Profile's town is the default place until the owner picks or stops one", async () => {
+  const db = createTestD1();
+  const env = { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p", WAITLIST_DB: db };
+  const fetcher = async () => Response.json({ tasks: [{ status_code: 20000, result: LOCATIONS }] });
+  let lookups = 0;
+  const lookupAddress = async () => {
+    lookups += 1;
+    return { locality: "New York", postalCode: "10001", regionCode: "US" };
+  };
+  const first = await placeWithBusinessDefault(env, "owner@site.com", "site.com", "US", { fetcher, lookupAddress });
+  assert.deepEqual(first, { code: 1023191, name: "New York,New York,United States", source: "business_profile" });
+  assert.equal((await rankPlaceFor(env, "owner@site.com", "site.com")).source, "business_profile");
+  await placeWithBusinessDefault(env, "owner@site.com", "site.com", "US", { fetcher, lookupAddress });
+  assert.equal(lookups, 1, "a saved default is not looked up again");
+
+  await saveRankPlace(env, "owner@site.com", "site.com", null);
+  assert.equal(
+    await placeWithBusinessDefault(env, "owner@site.com", "site.com", "US", { fetcher, lookupAddress }),
+    null
+  );
+  assert.equal(lookups, 1, "stopping it keeps the Business Profile from coming back");
+
+  const abroad = async () => ({ locality: "Leeds", postalCode: "LS1", regionCode: "GB" });
+  assert.equal(
+    await placeWithBusinessDefault(env, "owner@other.com", "other.com", "US", { fetcher, lookupAddress: abroad }),
+    null,
+    "a listing in another country is not used"
+  );
+});
+
+test("client reports show each tracked keyword's Google, engine and place positions side by side", () => {
+  const html = rankingsSection({
+    status: "ready",
+    summary: { tracked: 2, top10: 1 },
+    keywords: [
+      { keyword: "plumber", position: 4 },
+      { keyword: "boiler repair", position: 0 }
+    ],
+    engines: [
+      { engine: "bing", label: "Bing", rows: [{ keyword: "plumber", position: 2 }] },
+      {
+        engine: "google",
+        key: "near9073477",
+        label: "Google near 10001",
+        rows: [
+          { keyword: "Plumber", position: 1 },
+          { keyword: "boiler repair", position: 0 }
+        ]
+      }
+    ]
+  });
+  assert.match(html, /<th>Keyword<\/th><th>Google<\/th><th>Bing<\/th><th>Google near 10001<\/th>/);
+  assert.match(html, /<td>plumber<\/td><td>#4<\/td><td>#2<\/td><td>#1<\/td>/);
+  assert.match(html, /<td>boiler repair<\/td><td>Not in top 10<\/td><td>Waiting<\/td><td>Not in top 10<\/td>/);
+  assert.equal(rankingsSection({ status: "ready", keywords: [] }), "");
+  assert.match(
+    buildWhiteLabelReportHtml({
+      report: {
+        url: "https://site.com/",
+        rankTracking: {
+          status: "ready",
+          summary: { tracked: 1, top10: 1 },
+          keywords: [{ keyword: "plumber", position: 3 }],
+          checkedAt: "2026-12-06T10:00:00Z"
+        }
+      }
+    }),
+    /1 of 1 tracked keywords in Google&#39;s top 10|1 of 1 tracked keywords in Google's top 10/
+  );
 });
