@@ -1,5 +1,15 @@
+import { updateDuring } from "../../shared/google-updates.js";
+import { loadGoogleUpdates } from "../lib/site-notes.js";
 import axeSource from "axe-core/axe.min.js?raw";
-import { clientRecipients, mergeRecipients, parseClientEmails, sendClientReports } from "../lib/client-reports.js";
+import {
+  activeRecipients,
+  clientRecipients,
+  clientTokenStatements,
+  mergeRecipients,
+  parseClientEmails,
+  sendClientReports,
+  suppressedClientEmails
+} from "../lib/client-reports.js";
 import { siteProfileFor } from "./site-profile.js";
 import { hasAgencyExtras } from "../lib/paid-features.js";
 import { primaryVerifiedReportDomain, reportBrandingForOwner } from "./shares.js";
@@ -500,13 +510,20 @@ async function updateScheduleClients(request, env) {
       402
     );
   }
-  const recipients = mergeRecipients(clientRecipients(schedule), emails.emails);
+  const suppressed = await suppressedClientEmails(env, access.ownerEmail, emails.emails);
+  const existing = clientRecipients(schedule);
+  const merged = mergeRecipients(existing, emails.emails, suppressed);
+  const recipients = [
+    ...merged,
+    ...existing.filter((item) => item.unsubscribedAt && !emails.emails.includes(item.email))
+  ];
   const now = new Date().toISOString();
-  await env.WAITLIST_DB.prepare(
-    `UPDATE audit_schedules SET client_emails_json = ?, client_name = ?, updated_at = ? WHERE id = ?`
-  )
-    .bind(JSON.stringify(recipients), parsed.data.clientName || "", now, id)
-    .run();
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(
+      `UPDATE audit_schedules SET client_emails_json = ?, client_name = ?, updated_at = ? WHERE id = ?`
+    ).bind(JSON.stringify(recipients), parsed.data.clientName || "", now, id),
+    ...clientTokenStatements(env, schedule, recipients, now)
+  ]);
   return jsonNoStore({
     ok: true,
     schedule: auditScheduleResponse({
@@ -1041,6 +1058,13 @@ async function failStaleRunningAuditJobs(env, ownerEmail = "") {
   return failedCount;
 }
 
+async function rankDropUpdate(env, now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  const updates = await loadGoogleUpdates(env).catch(() => []);
+  const update = updateDuring(updates, new Date(now.getTime() - 7 * 86_400_000).toISOString().slice(0, 10), day);
+  return update ? { name: update.name, start: update.start, end: update.end || "", url: update.url } : null;
+}
+
 async function resumeStaleQueuedAuditJobs(env, context = {}) {
   const cutoff = isoSecondsFromNow(-AUDIT_JOB_QUEUED_STALE_MINUTES * 60);
   const rows = await env.WAITLIST_DB.prepare(
@@ -1235,7 +1259,7 @@ async function processAuditJob(env, jobId, context = {}) {
       const schedule = await env.WAITLIST_DB.prepare(`SELECT * FROM audit_schedules WHERE id = ? LIMIT 1`)
         .bind(row.schedule_id)
         .first();
-      if (schedule && clientRecipients(schedule).length) {
+      if (schedule && activeRecipients(schedule).length) {
         try {
           const appOrigin = context.appOrigin || "https://seofixkit.com";
           const domain = await primaryVerifiedReportDomain(env, row.owner_email);
@@ -1317,7 +1341,8 @@ async function processAuditJob(env, jobId, context = {}) {
         report_id: saved.id,
         url: saved.url,
         threshold: rankTracking.drops.threshold,
-        drops: rankDrops.slice(0, 50)
+        drops: rankDrops.slice(0, 50),
+        google_update: await rankDropUpdate(env)
       });
     if (fullAccess)
       await pushGhlSummaryForHost(

@@ -246,7 +246,7 @@ test("a verified owner queues an audit, it is persisted and enqueued, and the ow
 
 test("another owner cannot read a saved report, and anonymous requests are rejected", async () => {
   const world = createWorld();
-  signIn(world, OWNER);
+  const ownerSession = signIn(world, OWNER);
   const rivalSession = signIn(world, OTHER);
   const id = "shop-example-com-private-report-1";
   seedReport(world, { id, ownerEmail: OWNER });
@@ -254,7 +254,8 @@ test("another owner cannot read a saved report, and anonymous requests are rejec
   for (const path of [
     `/api/reports/${id}`,
     `/api/reports/${id}/remediation-brief.json`,
-    `/api/reports/${id}/brief.md`
+    `/api/reports/${id}/brief.md`,
+    `/api/reports/${id}/issues.xlsx`
   ]) {
     const rival = await call(world, path, { session: rivalSession });
     assert.ok([403, 404].includes(rival.status), `${path} -> ${rival.status}`);
@@ -264,6 +265,11 @@ test("another owner cannot read a saved report, and anonymous requests are rejec
     const anonymous = await call(world, path);
     assert.equal(anonymous.status, 401, path);
   }
+
+  const workbook = await call(world, `/api/reports/${id}/issues.xlsx`, { session: ownerSession });
+  assert.equal(workbook.status, 200, await workbook.clone().text());
+  assert.match(workbook.headers.get("content-type"), /spreadsheetml/);
+  assert.equal(new Uint8Array(await workbook.arrayBuffer())[0], 0x50);
 
   const missing = await call(world, "/api/reports/no-such-report-exists-here", { session: rivalSession });
   assert.equal(missing.status, 404);

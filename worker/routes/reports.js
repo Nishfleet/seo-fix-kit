@@ -1,3 +1,5 @@
+import { issueSheets } from "../../shared/issue-list.js";
+import { XLSX_TYPE, xlsxWorkbook } from "../../shared/xlsx.js";
 import { issuePatternKey, projectedScore } from "../../shared/audit-engine.js";
 import { normalizeFixRequestStatus } from "../../shared/fulfillment.js";
 import { dodoRepairSprintCheckoutConfigStatus } from "../../shared/dodo.js";
@@ -700,11 +702,14 @@ async function getSavedReport(request, env) {
   const relative = decodeURIComponent(url.pathname.slice("/api/reports/".length));
   const wantsBrief = relative.endsWith("/brief.md");
   const wantsRemediationBrief = relative.endsWith("/remediation-brief.json");
+  const wantsWorkbook = relative.endsWith("/issues.xlsx");
   const id = wantsBrief
     ? relative.slice(0, -"/brief.md".length)
     : wantsRemediationBrief
       ? relative.slice(0, -"/remediation-brief.json".length)
-      : relative;
+      : wantsWorkbook
+        ? relative.slice(0, -"/issues.xlsx".length)
+        : relative;
   if (!isSafeReportId(id)) return json({ error: "Report not found." }, 404);
 
   const row = await env.WAITLIST_DB.prepare(
@@ -744,7 +749,19 @@ async function getSavedReport(request, env) {
 
   const fullAccess = await hasFullReportAccess(env, access, id);
   report.earlyBird = earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE);
-  if (!fullAccess && (wantsBrief || wantsRemediationBrief)) return planRequiredResponse();
+  if (!fullAccess && (wantsBrief || wantsRemediationBrief || wantsWorkbook)) return planRequiredResponse();
+
+  if (wantsWorkbook) {
+    const issues = (report.findings || []).filter((finding) => finding.severity !== "good");
+    return new Response(xlsxWorkbook(issueSheets(issues, report.repairPlan || [])), {
+      headers: {
+        "cache-control": "no-store",
+        "content-disposition": `attachment; filename="seofixkit-${id}-issues.xlsx"`,
+        "content-type": XLSX_TYPE,
+        "x-robots-tag": "noindex, nofollow"
+      }
+    });
+  }
 
   if (wantsBrief) {
     return new Response(report.repairBrief || "# SEO Fix Kit repair brief\n", {
