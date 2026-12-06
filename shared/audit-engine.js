@@ -4007,7 +4007,7 @@ function buildFindings({
           snippet: `<meta name="description" content="${escapeHtml(suggestDescription(rendered))}" />`
         }
       );
-    } else if (rendered.description.length < 70 || rendered.description.length > 165) {
+    } else if (displayWidth(rendered.description) < 70 || displayWidth(rendered.description) > 165) {
       issue(
         "warning",
         "Meta description needs tightening",
@@ -4136,7 +4136,7 @@ function buildFindings({
         "If this page should show up in search, remove the noindex tag or header."
       );
 
-    if (!rendered.openGraph.image || !rendered.twitter.image) {
+    if (!rendered.openGraph.image) {
       issue(
         "warning",
         "Social share image incomplete",
@@ -4306,8 +4306,8 @@ function buildFindings({
       type: "issue",
       severity: "notice",
       title: "Your no-AI-training signal is overridden by robots.txt",
-      why: "You declare Content-Usage: train-ai=n, but robots.txt still lets training crawlers in. Anthropic and others follow the more specific per-crawler robots.txt rule, so your content can still be used for training.",
-      evidence: `Content-Usage: ${usage.lines.join("; ")}. robots.txt allows ${trainingAllowed.map((bot) => bot.agent).join(", ")}.`,
+      why: `You declare ${usage.lines.length ? "Content-Usage: train-ai=n" : "Content-Signal: ai-train=no"}, but robots.txt still lets training crawlers in. Anthropic and others follow the more specific per-crawler robots.txt rule, so your content can still be used for training.`,
+      evidence: `${usage.lines.length ? `Content-Usage: ${usage.lines.join("; ")}` : "Content-Signal in robots.txt says ai-train=no"}. robots.txt allows ${trainingAllowed.map((bot) => bot.agent).join(", ")}.`,
       fix: "If you don't want AI training, add Disallow: / groups for the training crawlers (GPTBot, ClaudeBot, Google-Extended, CCBot and others). Keep answer crawlers such as OAI-SearchBot and Claude-SearchBot allowed so you still appear in AI answers.",
       source: "https://datatracker.ietf.org/wg/aipref/about/"
     });

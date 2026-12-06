@@ -133,6 +133,7 @@ export function qualitySchemaFacts(nodes = []) {
       const type = String(Array.isArray(entry?.["@type"]) ? entry["@type"][0] : entry?.["@type"] || "").toLowerCase();
       authors.push({
         name: name.slice(0, 80),
+        id: String(entry?.["@id"] || ""),
         type: type || "unknown",
         url: Boolean(entry?.url),
         sameAs: authorEntries(entry?.sameAs).filter(Boolean).length,
@@ -141,16 +142,22 @@ export function qualitySchemaFacts(nodes = []) {
     }
   }
   const people = new Map();
-  for (const item of nodes)
-    if (item.types.includes("person") && item.node.name)
-      people.set(String(item.node.name).trim(), {
-        sameAs: authorEntries(item.node.sameAs).filter(Boolean).length,
-        url: Boolean(item.node.url),
-        image: imageUrl(item.node.image)
-      });
+  for (const item of nodes) {
+    const kind = item.types.includes("person") ? "person" : item.types.includes("organization") ? "organization" : "";
+    if (!kind || (!item.node.name && !item.node["@id"])) continue;
+    const facts = {
+      type: kind,
+      sameAs: authorEntries(item.node.sameAs).filter(Boolean).length,
+      url: Boolean(item.node.url),
+      image: imageUrl(item.node.image)
+    };
+    if (item.node["@id"]) people.set(`#${item.node["@id"]}`, facts);
+    if (kind === "person" && item.node.name) people.set(String(item.node.name).trim(), facts);
+  }
   for (const author of authors) {
-    const person = people.get(author.name);
+    const person = (author.id && people.get(`#${author.id}`)) || people.get(author.name);
     if (!person) continue;
+    if (author.type === "unknown") author.type = person.type;
     if (!author.sameAs) author.sameAs = person.sameAs;
     if (!author.url) author.url = person.url;
     if (!author.image) author.image = person.image;
@@ -503,7 +510,9 @@ export function buildQualityAudit({
   const unlinkedAuthors = articles.filter(
     (item) =>
       item.schema.authors.length > 0 &&
-      !item.schema.authors.some((author) => author.type === "person" && (author.sameAs > 0 || author.url))
+      !item.schema.authors.some(
+        (author) => ["person", "organization"].includes(author.type) && (author.sameAs > 0 || author.url)
+      )
   );
 
   const questions = [];

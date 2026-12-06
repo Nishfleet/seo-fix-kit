@@ -59,6 +59,11 @@ const HELPFUL_SCHEMA_TYPES = new Set([
   "softwareapplication"
 ]);
 
+const HELPFUL_SCHEMA_SUBTYPES =
+  /(?:article|posting|business|service|store|restaurant|contractor|agent|dentist|plumber|electrician|locksmith|repair|company|painter|pestcontrol|clinic|physician|hotel|bakery|cafeorcoffeeshop|application)$/;
+
+const isHelpfulSchemaType = (type) => HELPFUL_SCHEMA_TYPES.has(type) || HELPFUL_SCHEMA_SUBTYPES.test(String(type));
+
 const QUESTION_PATTERNS = [
   /\?$/,
   /\bfaq\b/i,
@@ -252,9 +257,7 @@ function structuredDataCheck(pages = []) {
     status: !indexablePages.length || pagesWithHelpfulSchema.length ? "passed" : "needs_review",
     pagesWithHelpfulSchema: pagesWithHelpfulSchema.length,
     missingPages,
-    helpfulTypes: [
-      ...new Set(indexablePages.flatMap((page) => page.schemaTypes).filter((type) => HELPFUL_SCHEMA_TYPES.has(type)))
-    ].sort()
+    helpfulTypes: [...new Set(indexablePages.flatMap((page) => page.schemaTypes).filter(isHelpfulSchemaType))].sort()
   };
 }
 
@@ -1101,7 +1104,7 @@ function aiReadinessSummary(pages, checks, repairs, trafficIndex) {
   };
 }
 
-const hasHelpfulSchema = (page) => page.schemaTypes.some((type) => HELPFUL_SCHEMA_TYPES.has(type));
+const hasHelpfulSchema = (page) => page.schemaTypes.some(isHelpfulSchemaType);
 
 function hasQuestionStructure(page) {
   if (page.schemaTypes.some((type) => ["faqpage", "howto"].includes(type))) return true;

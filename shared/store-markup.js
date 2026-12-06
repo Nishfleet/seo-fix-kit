@@ -1012,7 +1012,9 @@ const STRUCK_PRICE =
 const PERCENT_OFF =
   /(?:^|[\s(])[-−–]\s?\d{1,2}\s?%|\b\d{1,2}\s?%\s?(?:off|rabatt|de descuento|de réduction|de remise|korting|sconto|zniżki|desconto|rabat)\b/i;
 const LOWEST_PRICE_TEXT =
-  /lowest price|lowest.{0,40}30|niedrigste[rn]?\s+(?:gesamt)?preis|tiefstpreis|prix le plus bas|precio más bajo|prezzo più basso|laagste prijs|najniższa cena|preço mais baixo|lägsta pris|laveste pris|alhaisin hinta|nejnižší cena|najnižšia cena|legalacsonyabb ár|cel mai mic preț|30[- ](?:days|tage[n]?|jours|días|giorni|dagen|dni|dias|dagar|dage|päivän|dní)/i;
+  /lowest price|lowest.{0,40}30|niedrigste[rn]?\s+(?:gesamt)?preis|tiefstpreis|prix le plus bas|precio más bajo|prezzo più basso|laagste prijs|najniższa cena|preço mais baixo|lägsta pris|laveste pris|alhaisin hinta|nejnižší cena|najnižšia cena|legalacsonyabb ár|cel mai mic preț|(?:price|preis|prix|precio|prezzo|prijs|cena|preço|pris|hinta)[^.\n]{0,40}30[- ](?:days|tage[n]?|jours|días|giorni|dagen|dni|dias|dagar|dage|päivän|dní)|30[- ](?:days|tage[n]?|jours|días|giorni|dagen|dni|dias|dagar|dage|päivän|dní)[^.\n]{0,40}(?:price|preis|prix|precio|prezzo|prijs|cena|preço|pris|hinta)/i;
+const REFERENCE_PRICE_LABEL =
+  /\b(?:UVP|RRP|MSRP|PVP|SRP)\b|unverbindliche|empfohlene[rn]? (?:Verkaufs)?preis|prix (?:de vente )?conseillé|precio (?:de venta )?recomendado|prezzo (?:di vendita )?consigliato|adviesprijs|list price|recommended retail/i;
 const REVIEW_WIDGETS = [
   ["Judge.me", /cdn\.judge\.me|class=["'][^"']*\bjdgm-|id=["']judgeme_/i],
   ["Yotpo", /(?:cdn-widgetsrepository|staticw2)\.yotpo\.com|class=["'][^"']*\byotpo[-_ ]/i],
@@ -1040,6 +1042,11 @@ const moneyAmount = (value = "") => {
   return Number.isFinite(amount) && amount > 0 ? amount : null;
 };
 
+export function isEuOrUkLocale(lang = "", currency = "") {
+  const region = String(lang || "").split(/[-_]/)[1] || "";
+  return isEuLocale(lang, currency) || region.toUpperCase() === "GB" || String(currency).toUpperCase() === "GBP";
+}
+
 export function isEuLocale(lang = "", currency = "") {
   const [primary = "", region = ""] = String(lang || "")
     .toLowerCase()
@@ -1053,6 +1060,11 @@ export function storeLegalFacts({ html = "", bodyText = "", lang = "", links = [
   const struck = [];
   for (const match of source.matchAll(STRUCK_PRICE)) {
     const inner = match[2] ?? match[3] ?? "";
+    const around = `${source.slice(Math.max(0, match.index - 120), match.index)}${match[0]}${source.slice(
+      match.index + match[0].length,
+      match.index + match[0].length + 120
+    )}`.replace(/<[^>]+>/g, " ");
+    if (REFERENCE_PRICE_LABEL.test(around)) continue;
     if (!/\d/.test(inner) || !/[$€£¥]|\b(?:EUR|USD|GBP|SEK|DKK|PLN|CZK|HUF|RON|kr|zł)\b|\d[.,]\d{2}\b/i.test(inner))
       continue;
     const amount = moneyAmount(inner);
@@ -1149,8 +1161,12 @@ function reviewVerificationFindings(pages, label) {
   if (!sellsProducts(pages)) return [];
   const withReviews = pages.filter(
     (page) =>
-      page.storeLegal?.reviewWidgets?.length ||
-      page.storeFacts?.products?.some((product) => product.rated || product.reviewCount)
+      isEuOrUkLocale(
+        page.storeLegal?.lang || "",
+        page.storeFacts?.products?.find((product) => product.currency)?.currency || ""
+      ) &&
+      (page.storeLegal?.reviewWidgets?.length ||
+        page.storeFacts?.products?.some((product) => product.rated || product.reviewCount))
   );
   if (!withReviews.length || pages.some((page) => page.storeLegal?.reviewVerification)) return [];
   const widgets = [...new Set(withReviews.flatMap((page) => page.storeLegal?.reviewWidgets || []))];

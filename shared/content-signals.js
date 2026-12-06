@@ -1,5 +1,6 @@
 import { classifyPage } from "./competitor-playbook.js";
 import { contentTokens } from "./aeo-signals.js";
+import { countWords } from "./word-count.js";
 
 const PASSAGE_LIMIT = 25;
 const PASSAGE_CHARS = 1500;
@@ -43,7 +44,7 @@ function passageParts(markup) {
 
 function linkShare(markup, words) {
   const linked = [...markup.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map((match) => textOf(match[1])).join(" ");
-  const linkedWords = linked.trim() ? linked.trim().split(/\s+/).length : 0;
+  const linkedWords = countWords(linked);
   return words ? linkedWords / words : 0;
 }
 
@@ -56,7 +57,7 @@ export function staticContentSignals(contentMarkup = "", pageMarkup = contentMar
     if (!heading) continue;
     const bodyMarkup = part.slice(heading[0].length);
     const text = textOf(bodyMarkup).slice(0, PASSAGE_CHARS);
-    const words = text ? text.split(/\s+/).length : 0;
+    const words = countWords(text);
     if (!words || INTERACTIVE.test(bodyMarkup) || linkShare(bodyMarkup, words) >= LINK_LIST_SHARE) continue;
     passages.push({ heading: textOf(heading[2]).slice(0, 160), level: heading[1].toLowerCase(), text, words });
     if (passages.length >= PASSAGE_LIMIT) break;
@@ -111,7 +112,7 @@ export function isAffiliateLink(href = "", rel = "") {
 export const AFFILIATE_DISCLOSURE =
   /\b(affiliate (links?|commission|partner)|we (may )?earn (a )?(small )?commission|as an amazon associate|paid links?|commission (if|when) you (buy|purchase)|we may receive (a )?(compensation|commission)|this (post|page|article) contains affiliate)\b/i;
 
-const firstSentence = (text) => String(text).split(/(?<=[.!?])\s+/)[0] || "";
+const firstSentence = (text) => String(text).split(/(?<=[.!?])\s+|(?<=[。！？])/)[0] || "";
 
 function headingSubject(heading) {
   return String(heading)
