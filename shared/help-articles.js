@@ -380,8 +380,12 @@ export const HELP_ARTICLES = [
     summary: "Check the page in your current tab in one click, then open a full audit.",
     keywords: ["chrome", "extension", "browser", "toolbar"],
     body: [
+      { install: "chrome", label: "Add to Chrome" },
       "The extension checks the tab you're on: title, meta description, canonical, noindex, headings, viewport, language, structured data, image alt text, Open Graph, hreflang and more. One click opens a full audit of that page.",
-      "It asks only for access to the active tab when you click it, and sends nothing anywhere."
+      "It asks only for access to the active tab when you click it. Until you connect your account, it sends nothing anywhere.",
+      { heading: "Connect your account" },
+      "Connecting is optional. Click **Connect account** in the extension and approve it on seofixkit.com. For the page in your tab you then see the open problems from your last audit, who they're assigned to, its Google clicks over the last 28 days, and AI fixes waiting for you, with **Approve** and **Re-check** buttons.",
+      "Connected, the extension sends the tab's URL to seofixkit.com to look these up. Its key only works for the extension, and **Disconnect** removes it."
     ],
     related: ["first-audit"]
   },
@@ -665,7 +669,7 @@ export const HELP_PATHS = HELP_ARTICLES.map((article) => `/docs/${article.slug}`
 
 for (const article of HELP_ARTICLES) article.updated ||= UPDATED;
 
-const markdownBlock = (block, origin) => {
+const markdownBlock = (block, origin, installs = {}) => {
   const links = (text) => text.replace(/\]\((\/[^)\s]*)\)/g, `](${origin}$1)`);
   if (typeof block === "string") return links(block);
   if (block.heading) return `## ${block.heading}`;
@@ -673,13 +677,15 @@ const markdownBlock = (block, origin) => {
   if (block.list) return block.list.map((item) => `- ${links(item)}`).join("\n");
   if (block.code) return `\`\`\`\n${block.code}\n\`\`\``;
   if (block.note) return `> ${links(block.note)}`;
+  if (block.install) return installs[block.install] ? `[${block.label}](${installs[block.install]})` : "";
   return "";
 };
 
-export function helpArticleMarkdown(article, origin) {
+export function helpArticleMarkdown(article, origin, installs = {}) {
   const parts = [`# ${article.title}`, article.summary];
   if (article.steps) parts.push(markdownBlock({ steps: article.steps }, origin));
-  for (const block of article.body) parts.push(markdownBlock(block, origin));
+  for (const block of article.body) parts.push(markdownBlock(block, origin, installs));
+  if (!parts.at(-1)) parts.pop();
   const related = (article.related || []).map(helpArticle).filter(Boolean);
   if (related.length)
     parts.push(`## Related\n${related.map((item) => `- [${item.title}](${origin}/docs/${item.slug})`).join("\n")}`);
