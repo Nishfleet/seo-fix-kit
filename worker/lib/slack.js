@@ -231,6 +231,24 @@ const REPAIR_HEADERS = {
   "repair_action.client_rejected": "Your client rejected a fix"
 };
 
+/** @param {SlackEventData} data
+ * @param {string} origin */
+function contentGradeDropped(data, origin) {
+  const drops = /** @type {Array<{ url: string, query: string, score: number, previous_score: number }>} */ (
+    /** @type {unknown} */ (Array.isArray(data.drops) ? data.drops : [])
+  );
+  const header = `${plural(drops.length, "page")} fell behind the top results on ${esc(data.site?.host || "")}`;
+  return {
+    text: header,
+    header,
+    body: drops
+      .slice(0, 5)
+      .map((row) => `• ${esc(row.url)} ("${esc(row.query)}"): ${row.previous_score} → ${row.score}`)
+      .join("\n"),
+    action: { url: `${origin}/beta`, label: "Open the inventory" }
+  };
+}
+
 /** @param {string} eventType
  * @param {SlackEventData} data
  * @param {string} origin
@@ -496,6 +514,7 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   if (eventType === "ai_visibility.citation_lost") return aiCitationLost(data, base);
   if (eventType === "ai_visibility.area_dropped") return aiAreaDropped(data, base);
   if (eventType === "rank.dropped") return rankDropped(data, base);
+  if (eventType === "content.grade_dropped") return contentGradeDropped(data, base);
   if (eventType === "traffic.dropped") return trafficDropped(data, base);
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);

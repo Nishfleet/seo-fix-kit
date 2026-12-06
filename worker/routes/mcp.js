@@ -27,6 +27,7 @@ import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
 import { apiRankDevices } from "./rank-devices.js";
 import { apiRankKeywords } from "./rank-keywords.js";
+import { apiContentInventory } from "./content-inventory.js";
 import { apiGetKeywordTrends } from "./keyword-trends.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
 import {
@@ -1074,6 +1075,29 @@ function createServer(request, env, ctx) {
         `/v1/audits/${encodeURIComponent(audit_id)}/rank-devices`,
         apiRankDevices,
         devices ? { method: "PUT", body: { devices } } : undefined
+      )
+  );
+
+  server.registerTool(
+    "get_content_inventory",
+    {
+      title: "Monthly content grades for the site's busiest pages",
+      annotations: { title: "Monthly content grades for the site's busiest pages", ...READ_ONLY },
+      description:
+        "For the audited site: its busiest Search Console pages (25 on Pro, 100 on Agency Workspace), each matched to the search that brings it the most clicks and graded 0-100 once a month against the pages ranking for that search (strong 80+, close 60-79, behind under 60). Returns clicks, impressions, the grade, last month's grade and the change, plus a summary and the months available. Pages down 10 or more points also send the content.grade_dropped alert. No new data calls. Needs a linked Search Console property, an API key and Pro or Agency Workspace. Use it when the user asks which pages need a refresh or how content quality is trending. Example: month '2026-12'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        month: z
+          .string()
+          .regex(/^\d{4}-\d{2}$/)
+          .optional()
+          .describe("YYYY-MM; leave out for the latest month")
+      })
+    },
+    ({ audit_id, month }) =>
+      call(
+        `/v1/audits/${encodeURIComponent(audit_id)}/content-inventory${month ? `?month=${encodeURIComponent(month)}` : ""}`,
+        apiContentInventory
       )
   );
 

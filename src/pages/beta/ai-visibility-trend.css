@@ -1,0 +1,116 @@
+.aiv-trend-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.aiv-trend-head h3 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.aiv-trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.aiv-trend-legend li,
+.aiv-trend-tip span {
+  align-items: center;
+  color: var(--ink-soft);
+  display: inline-flex;
+  font-size: 13px;
+  gap: 6px;
+}
+
+.aiv-trend-legend li::before,
+.aiv-trend-tip span::before {
+  background: var(--swatch);
+  border-radius: 2px;
+  content: "";
+  height: 3px;
+  width: 14px;
+}
+
+.aiv-trend-svg {
+  display: block;
+  height: auto;
+  overflow: visible;
+  width: 100%;
+}
+
+.aiv-trend-grid line {
+  stroke: var(--line);
+}
+
+.aiv-trend-grid text,
+.aiv-trend-date {
+  fill: var(--ink-muted);
+  font-size: 11px;
+}
+
+.aiv-trend-grid text {
+  text-anchor: end;
+}
+
+.aiv-trend-line {
+  fill: none;
+  stroke: var(--stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.aiv-trend-line.is-own {
+  stroke-width: 3;
+}
+
+.aiv-trend-dot {
+  fill: var(--stroke);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+.aiv-trend-cross {
+  stroke: var(--line-strong);
+}
+
+.aiv-trend-hit {
+  fill: transparent;
+}
+
+.aiv-trend-tip {
+  background: var(--surface-field);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  display: grid;
+  gap: 2px;
+  min-width: 140px;
+  padding: 8px 10px;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  transform: translateX(12px);
+  z-index: 2;
+}
+
+.aiv-trend-tip.is-end {
+  transform: translateX(calc(-100% - 12px));
+}
+
+.aiv-trend-tip small {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.aiv-trend-tip b {
+  color: var(--ink);
+  margin-left: auto;
+  padding-left: 8px;
+}

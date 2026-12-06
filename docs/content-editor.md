@@ -79,3 +79,27 @@ Each brief also has `plan`, a one-shot brief a writer can start from
 - `internalLinks`: up to 5 of the site's own indexable pages (from its latest
   audit) whose title or URL shares the keyword's words, so they can link to the new
   page.
+
+## Monthly content inventory
+
+Each site linked to a Search Console property gets its busiest pages graded once a month
+(`worker/lib/content-inventory.js`, run from the `data` cron lane): 25 pages on Pro and
+100 on Agency Workspace (`INVENTORY_PAGES`). One-time Fix Packs are not included.
+
+- **Seed:** on the first tick of a month, the job reads 28 days of `page` × `query` rows
+  (ending 3 days ago). It keeps the site's own pages and picks each page's
+  biggest-click search (`inventoryPages`). Rows go into `content_inventory_pages` as
+  `pending`, and `content_inventory_sites` records the month (migration 0202).
+- **Grade:** each tick grades 6 pending pages the same way as the editor. It takes the
+  top results for the page's search (`competitorsFromSerp`, 7-day SERP cache, plan
+  allowance), reads them, and runs `buildContentScore`. Pages that can't be graded are
+  kept as `failed` with a note.
+- **Alert:** once no page of the site's month is pending, grades are compared with the
+  month before (`gradeDrops`). A page down 10 or more points sends the
+  "fell behind its top results" email and the `content.grade_dropped` webhook
+  (also shown in chat apps and push).
+- **Read it:** `GET /api/reports/:id/content-inventory?month=YYYY-MM`,
+  `GET /v1/audits/:id/content-inventory`, or MCP `get_content_inventory`. The report shows
+  the "Content inventory" panel with month buttons, grades, last month's grade and a
+  CSV export.
+- Set `CONTENT_INVENTORY=false` to stop the job. Account deletion clears both tables.

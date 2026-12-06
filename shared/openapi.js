@@ -190,7 +190,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilityTrend",
         summary: "AI visibility trend",
         description:
-          "Mention rate, citation rate and share of voice for each full check (oldest first, with model changes), the last 7 daily top-question checks, and lost citations from the latest check. No engine calls.",
+          "Mention rate, citation rate and share of voice for each full check (oldest first, with model changes, per-engine mention and citation rates in byEngine, and each competitor's share in rivals), the last 7 daily top-question checks, and lost citations from the latest check. No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {
@@ -2269,6 +2269,74 @@ export const OPENAPI = {
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" },
           422: { description: "Past the plan's keyword cap." }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/content-inventory": {
+      parameters: [
+        { $ref: "#/components/parameters/AuditId" },
+        {
+          name: "month",
+          in: "query",
+          required: false,
+          schema: { type: "string", pattern: "^\\d{4}-\\d{2}$" },
+          description: "A month (YYYY-MM) from months; defaults to the latest."
+        }
+      ],
+      get: {
+        operationId: "getContentInventory",
+        summary: "Get the monthly content inventory",
+        description:
+          "The audited site's busiest pages from Search Console (25 on Pro, 100 on Agency Workspace), each matched to its main search and graded 0-100 against the pages ranking for it, once a month. Each row has clicks, impressions, the grade, last month's grade and the change. A page down 10 or more points sends content.grade_dropped. Needs a linked Search Console property and Pro or Agency Workspace. No new data calls.",
+        tags: ["Content"],
+        responses: {
+          200: {
+            description: "The inventory for one month.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "inventory"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    inventory: {
+                      type: "object",
+                      properties: {
+                        site: { type: "string" },
+                        month: { type: "string" },
+                        previousMonth: { type: "string" },
+                        months: { type: "array", items: { type: "string" } },
+                        pagesPerMonth: { type: "integer" },
+                        available: { type: "boolean" },
+                        summary: { type: "object", additionalProperties: true },
+                        rows: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              url: { type: "string" },
+                              query: { type: "string" },
+                              clicks: { type: "integer" },
+                              impressions: { type: "integer" },
+                              position: { type: ["number", "null"] },
+                              score: { type: ["integer", "null"] },
+                              grade: { type: "string", enum: ["strong", "close", "behind", "unknown"] },
+                              status: { type: "string", enum: ["pending", "done", "failed"] },
+                              previousScore: { type: ["integer", "null"] },
+                              change: { type: ["integer", "null"] }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
         }
       }
     },

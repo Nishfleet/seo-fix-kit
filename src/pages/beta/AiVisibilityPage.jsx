@@ -18,6 +18,7 @@ import { DailyTop, DepthSections, ModelShifts, PromptIdeas, TopicCompare } from 
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 
+const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiFixVerdicts = lazy(() => import("./AiFixVerdicts.jsx").then((module) => ({ default: module.AiFixVerdicts })));
 
 const lines = (value) =>
@@ -243,9 +244,9 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
             />
           </div>
           {site.trend.length > 1 && (
-            <p className="app-card-subtle">
-              Share of voice by week: {site.trend.map((point) => `${point.share}%`).join(" → ")}
-            </p>
+            <Suspense fallback={<SkeletonRows rows={3} />}>
+              <AiVisibilityTrendChart site={site} trend={site.trend} />
+            </Suspense>
           )}
           <Moves moves={site.moves} />
           <ModelShifts trend={site.trend} />

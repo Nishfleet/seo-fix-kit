@@ -193,6 +193,7 @@ async function getDeveloperApiSummary(request, env) {
         "get_rank_positions",
         "set_daily_rank_checks",
         "set_rank_devices",
+        "get_content_inventory",
         "set_rank_engines",
         "set_tracked_keywords",
         "get_keyword_trends",

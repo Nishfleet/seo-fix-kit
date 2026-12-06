@@ -106,7 +106,7 @@ async function recentRuns(env, siteId, limit, kind = "full") {
 const recentlyStarted = (run, now = Date.now()) =>
   Boolean(run) && now - Date.parse(run.startedAt) < RUN_NOW_COOLDOWN_HOURS * 3_600_000;
 
-function trendPoint(run) {
+export function trendPoint(run) {
   const brand = run.summary?.shareOfVoice?.find((row) => row.isBrand);
   return {
     at: run.finishedAt || run.startedAt,
@@ -115,7 +115,17 @@ function trendPoint(run) {
     share: brand?.share ?? 0,
     answers: run.summary?.answers ?? 0,
     positiveRate: run.summary?.sentiment?.positiveRate ?? null,
-    models: run.summary?.models || {}
+    models: run.summary?.models || {},
+    byEngine: Object.fromEntries(
+      Object.entries(run.summary?.byProvider || {})
+        .filter(([, row]) => row?.answers > 0)
+        .map(([engine, row]) => [engine, { mentionRate: row.mentionRate ?? 0, citationRate: row.citationRate ?? 0 }])
+    ),
+    rivals: Object.fromEntries(
+      (run.summary?.shareOfVoice || [])
+        .filter((row) => !row.isBrand && row.name)
+        .map((row) => [row.name, row.share ?? 0])
+    )
   };
 }
 
