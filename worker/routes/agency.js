@@ -24,6 +24,7 @@ import {
   summaryFacts,
   summaryPrompt
 } from "../../shared/agency-kit.js";
+import { cleanCommentBody, portalDiscussionHtml, withPortalDiscussion } from "../../shared/comments.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
 import { escapeHtml } from "../../shared/html.js";
 import { REPORT_LANGUAGES } from "../../shared/report-language.js";
@@ -49,6 +50,8 @@ import {
 import { cleanText, dayWindow, hourWindow, normalizeEmail, parseJson, randomHex, workerAppHost } from "../lib/text.js";
 import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { auditUrl } from "./audits.js";
+import { commentResponse, reportComments } from "./comments.js";
+import { clientCommentMessage, sendTeamEmail } from "../lib/team-emails.js";
 import { auditWhenBrowserFrees, friendlyCheckError } from "./public-check.js";
 import { cleanTimeZone, clientText } from "../../shared/client-locale.js";
 import { isUiLanguage } from "../../shared/ui-language.js";
@@ -1156,6 +1159,8 @@ export async function clientPortal(request, env, _params, origin, ctx) {
   const userEmail = await portalSession(request, env, owner);
   const hosts = userEmail ? await portalHosts(env, owner, userEmail) : [];
   if (!userEmail || !hosts.length) return htmlResponse(login({}));
+  if (request.method === "POST" && action === "reports" && value && rest[2] === "comments")
+    return portalComment(request, env, { owner, hosts, reportId: value, base, origin, userEmail });
   if (action === "reports" && value) {
     const portal = { owner, hosts, reportId: value, branding, origin, base, userEmail };
     if (request.method === "POST" && rest[2] === "fixes") return portalDecision(request, env, ctx, portal);
@@ -1311,7 +1316,7 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
   return back(decision);
 }
 
-async function portalReport(request, env, { owner, hosts, reportId, branding, origin, base }) {
+async function portalReportRow(env, { owner, hosts, reportId }) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT id, report_json, target_host, expires_at FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`
   )
@@ -1319,7 +1324,18 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
     .first();
   const allowed = row && hosts.some((item) => item.host === row.target_host);
   const fresh = row && (!row.expires_at || row.expires_at > nowIso());
-  if (!allowed || !fresh || !(await hasFullReportAccess(env, { ownerEmail: owner }, row.id))) {
+  if (!allowed || !fresh || !(await hasFullReportAccess(env, { ownerEmail: owner }, row.id))) return null;
+  return row;
+}
+
+const portalIssues = (report) =>
+  (report.findings || [])
+    .filter((finding) => finding?.id && finding.title && finding.severity !== "good")
+    .map((finding) => ({ id: finding.id, title: finding.title }));
+
+async function portalReport(request, env, { owner, hosts, reportId, branding, origin, base }) {
+  const row = await portalReportRow(env, { owner, hosts, reportId });
+  if (!row) {
     const locale = await clientLocaleFor(env, owner, hosts[0]?.host || "");
     return htmlResponse(
       portalMessageHtml({
@@ -1335,10 +1351,11 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
   const report = parseJson(await reportJsonForRow(env, row), {});
   const client = hosts.find((item) => item.host === row.target_host);
   const locale = await clientLocaleFor(env, owner, row.target_host);
-  const [fixes, csrf, clientSummary] = await Promise.all([
+  const [fixes, csrf, clientSummary, rawComments] = await Promise.all([
     pendingClientFixes(env, owner, row.target_host),
     portalCsrf(request),
-    latestClientSummary(env, row.id, locale.language)
+    latestClientSummary(env, row.id, locale.language),
+    reportComments(env, owner, row.id, { clientOnly: true })
   ]);
   const extraSection = portalFixesHtml({
     fixes,
@@ -1346,16 +1363,72 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
     action: `${base}/reports/${encodeURIComponent(row.id)}/fixes`,
     notice: new URL(request.url).searchParams.get("done") || ""
   });
+  const html = buildWhiteLabelReportHtml({
+    report,
+    branding,
+    origin,
+    locale,
+    share: { clientName: client?.name || "" },
+    clientSummary,
+    extraSection,
+    ...(await reportInsights(env, owner, report))
+  });
   return htmlResponse(
-    buildWhiteLabelReportHtml({
-      report,
-      branding,
-      origin,
-      locale,
-      share: { clientName: client?.name || "" },
-      clientSummary,
-      extraSection,
-      ...(await reportInsights(env, owner, report))
-    })
+    withPortalDiscussion(
+      html,
+      portalDiscussionHtml({
+        comments: rawComments.map((item) => commentResponse(item)),
+        issues: portalIssues(report),
+        action: `${base}/reports/${encodeURIComponent(row.id)}/comments`,
+        agencyName: branding.agencyName || "your agency",
+        escape: escapeHtml
+      })
+    )
   );
+}
+
+async function portalComment(request, env, { owner, hosts, reportId, base, origin, userEmail }) {
+  const row = await portalReportRow(env, { owner, hosts, reportId });
+  if (!row) return jsonNoStore({ error: "Report not available." }, 404);
+  const form = await request.formData().catch(() => null);
+  const report = parseJson(await reportJsonForRow(env, row), {});
+  const issueId = String(form?.get("issueId") || "").slice(0, 200);
+  const issue = portalIssues(report).find((item) => item.id === issueId);
+  const text = cleanCommentBody(form?.get("body"));
+  const back = `${base}/reports/${encodeURIComponent(row.id)}#discussion`;
+  if (!issue || !text) return new Response(null, { status: 303, headers: secureHeaders({ location: back }) });
+  const day = dayWindow(new Date());
+  const quota = await checkQuotaSet(env, [
+    {
+      bucket: `portal-comment:${day.key}:${await sha256Hex(`${owner}:${userEmail}`)}`,
+      limit: 30,
+      windowStart: day.key,
+      resetAt: day.resetAt,
+      error: "Too many comments today. Try again tomorrow."
+    }
+  ]);
+  if (!quota.ok) return jsonNoStore({ error: quota.error }, 429);
+  const count = await env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS total FROM issue_comments WHERE report_id = ?`)
+    .bind(row.id)
+    .first();
+  if (Number(count?.total || 0) >= 1000)
+    return jsonNoStore({ error: "This report has reached its comment limit." }, 409);
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO issue_comments (id, owner_email, report_id, issue_id, author_email, author_kind, visibility, body,
+      mentions_json, created_at) VALUES (?, ?, ?, ?, ?, 'client', 'client', ?, '[]', ?)`
+  )
+    .bind(crypto.randomUUID(), owner, row.id, issue.id, userEmail, text, nowIso())
+    .run();
+  const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || origin).replace(/\/+$/, "");
+  await sendTeamEmail(
+    env,
+    owner,
+    clientCommentMessage({
+      clientEmail: userEmail,
+      issueTitle: issue.title,
+      body: text,
+      link: `${appOrigin}/beta/reports/${encodeURIComponent(row.id)}#repair`
+    })
+  ).catch(() => {});
+  return new Response(null, { status: 303, headers: secureHeaders({ location: back }) });
 }

@@ -136,7 +136,7 @@ function ConnectForm({ reportId, siteHost, providers }) {
   );
 }
 
-const OPT_IN_KEYS = ["robots", "redirect", "robotsTxt", "crawlCleanup"];
+const OPT_IN_KEYS = ["robots", "redirect", "robotsTxt", "crawlCleanup", "contentSignal"];
 
 function lineDiff(before = "", after = "") {
   const old = String(before || "").split("\n");

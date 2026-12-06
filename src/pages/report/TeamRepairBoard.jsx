@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import {
   repairActionImplementationPackAvailable,
@@ -45,6 +45,7 @@ import {
 import { TableExport } from "../../components/TableExport.jsx";
 
 const NO_ITEMS = [];
+const IssueComments = lazy(() => import("./IssueComments.jsx"));
 const NEW_MEMBER = { email: "", name: "", role: "editor", all: true, hosts: [] };
 
 async function fetchRepairBoard(reportId) {
@@ -786,6 +787,9 @@ export function TeamRepairBoard({ report }) {
                     {savingIssueId === issue.issueId ? "Saving…" : "Save"}
                   </button>
                 </div>
+                <Suspense fallback={null}>
+                  <IssueComments issueId={issue.issueId} reportId={report.id} />
+                </Suspense>
               </div>
             </details>
           ))}

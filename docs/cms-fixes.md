@@ -188,3 +188,14 @@ file at `<origin>/<key>.txt`:
 - After every applied change (by hand or by the weekly template run), `pingIndexNow` re-checks the key file and, only if
   it matches, posts the changed page addresses to `api.indexnow.org`, which shares them with Bing, Yandex, Seznam and
   Naver. The result is kept on the application (`result.indexNow`). No Bing connection is needed.
+
+## Content signals and Markdown links
+
+- The `contentSignal` site op (on `<origin>/robots.txt`) holds the owner's Content Signals choice, such as
+  `search=yes, ai-input=yes, ai-train=no` (only `search`, `ai-input` and `ai-train`, each `yes` or `no`). The CMS panel
+  suggests that value, unticked, when the live robots.txt has no `Content-Signal` line.
+- WordPress plugin 1.9.0 stores it in site settings, sends it as a `Content-Signal` header on pages and Markdown
+  responses, and adds the line to the `User-agent: *` group of robots.txt. The edge worker does the same from its fix
+  map. Verify reads the line back from robots.txt.
+- Both the plugin and the edge worker now send `Link: <page>; rel="alternate"; type="text/markdown"` on HTML pages, so
+  agents can find the Markdown version they already serve for `Accept: text/markdown`.

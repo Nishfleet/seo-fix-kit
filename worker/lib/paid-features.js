@@ -36,6 +36,8 @@ export async function hasAgencyExtras(env, ownerEmail, access = null) {
 export const DATA_CONNECTION_MESSAGE =
   "Connecting Search Console, GA4 and Bing Webmaster Tools comes with a Fix Pack, Pro or Agency Workspace.";
 
+export const FIX_PACK_RERUN_DAYS = 30;
+
 export const FIX_KIT_UNLOCKED_STATUSES = ["paid", "in_progress", "delivered"];
 
 export const DISPUTE_KEPT_EVENTS = ["dispute.won", "dispute.cancelled", "dispute.expired"];
@@ -52,10 +54,13 @@ export async function hasPaidFixPackForReport(env, ownerEmail, reportId) {
   if (!ownerEmail || !reportId) return false;
   const row = await env.WAITLIST_DB.prepare(
     // eslint-disable-next-line no-restricted-syntax -- unlocks one report for its own order, which the per-owner view cannot answer
-    `SELECT status FROM fix_requests WHERE report_id = ? AND owner_email = ? AND status IN
-      (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} LIMIT 1`
+    `SELECT f.status FROM fix_requests f WHERE f.owner_email = ? AND f.status IN
+      (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} AND (f.report_id = ? OR
+      f.final_report_id = ? OR EXISTS (SELECT 1 FROM audit_jobs j WHERE j.report_id = ? AND j.owner_email =
+      f.owner_email AND j.target_host = f.target_host AND f.paid_at IS NOT NULL AND j.created_at >= f.paid_at AND
+      j.created_at <= strftime('%Y-%m-%dT%H:%M:%fZ', f.paid_at, '+${FIX_PACK_RERUN_DAYS} days'))) LIMIT 1`
   )
-    .bind(reportId, ownerEmail, ...FIX_KIT_UNLOCKED_STATUSES)
+    .bind(ownerEmail, ...FIX_KIT_UNLOCKED_STATUSES, reportId, reportId, reportId)
     .first();
   return Boolean(row);
 }

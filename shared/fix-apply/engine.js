@@ -11,6 +11,7 @@ import {
   readHeadFields,
   sameFieldValue,
   SITE_KEYS,
+  robotsContentSignal,
   validateOp
 } from "./ops.js";
 
@@ -308,7 +309,10 @@ export async function verifyLive(fetchHtml, changes = [], { redirectTarget = nul
 
 async function siteFields(fetchText, pageUrl, pageChanges) {
   const live = {};
-  if (pageChanges.some((change) => change.key === "robotsTxt")) live.robotsTxt = await fetchText(pageUrl);
+  if (pageChanges.some((change) => change.key === "robotsTxt" || change.key === "contentSignal")) {
+    live.robotsTxt = await fetchText(pageUrl);
+    live.contentSignal = robotsContentSignal(live.robotsTxt);
+  }
   const key = pageChanges.find((change) => change.key === "indexNowKey");
   if (key) {
     if (key.after === null) live.indexNowKey = null;

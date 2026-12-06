@@ -6830,6 +6830,160 @@
   }
 }
 
+.issue-comments {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: var(--space-12);
+  padding-top: var(--space-12);
+}
+
+.issue-comments h4 {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+
+.issue-comment-list {
+  display: grid;
+  gap: var(--space-8);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.issue-comment {
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.issue-comment.client {
+  box-shadow: inset 2px 0 0 var(--gold);
+}
+
+.issue-comment-meta {
+  align-items: center;
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 8px;
+}
+
+.issue-comment-meta strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.issue-comment-meta .status-pill {
+  font-size: 10px;
+  padding: 4px 8px;
+}
+
+.issue-comment p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.issue-comment-mention {
+  background: rgba(152, 240, 204, 0.12);
+  border-radius: 4px;
+  color: var(--accent);
+  padding: 0 3px;
+}
+
+.issue-comment-delete {
+  background: none;
+  border: 0;
+  color: var(--ink-muted);
+  cursor: pointer;
+  font: inherit;
+  margin-inline-start: auto;
+  padding: 0;
+}
+
+.issue-comment-delete:hover,
+.issue-comment-delete:focus-visible {
+  color: var(--error);
+}
+
+.issue-comment-form {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.issue-comment-field {
+  position: relative;
+}
+
+.issue-comment-field textarea {
+  min-height: 64px;
+  resize: vertical;
+  width: 100%;
+}
+
+.issue-mention-menu {
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  display: grid;
+  gap: 1px;
+  inset-inline-start: 0;
+  list-style: none;
+  margin: 4px 0 0;
+  max-width: 360px;
+  padding: 4px;
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  z-index: 5;
+}
+
+.issue-mention-menu li {
+  border-radius: 6px;
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+}
+
+.issue-mention-menu li[aria-selected="true"] {
+  background: var(--surface-hover);
+}
+
+.issue-mention-menu small {
+  color: var(--ink-muted);
+}
+
+.issue-comment-actions {
+  align-items: center;
+  display: flex;
+  gap: var(--space-12);
+  justify-content: space-between;
+}
+
+.issue-comment-toggle {
+  align-items: center;
+  color: var(--ink-soft);
+  display: flex;
+  font-size: 13px;
+  gap: 8px;
+}
+
+.issue-comments-error {
+  color: var(--error);
+  font-size: 13px;
+  margin: 0;
+}
+
 .table-export {
   align-items: center;
   display: flex;

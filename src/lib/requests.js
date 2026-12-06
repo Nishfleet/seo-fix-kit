@@ -134,6 +134,17 @@ export const loadReportCollaboration = async (reportId) =>
   });
 export const saveReportCollaboration = async (reportId, body) =>
   send("PATCH", `/api/reports/${enc(reportId)}/collaboration`, body, "Your changes didn’t save. Try again.");
+export const loadComments = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/comments`, { fallbackError: "Comments didn’t load. Try again." });
+export const addComment = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/comments`, body, "Your comment wasn’t posted. Try again.");
+export const deleteComment = async (reportId, commentId) =>
+  send(
+    "DELETE",
+    `/api/reports/${enc(reportId)}/comments/${enc(commentId)}`,
+    undefined,
+    "The comment wasn’t deleted. Try again."
+  );
 export const fetchTours = async () => apiFetch("/api/tours", { fallbackError: "Tours didn’t load." });
 export const markTourSeen = async (tour, outcome) =>
   send("POST", `/api/tours/${enc(tour)}/seen`, { outcome }, "That didn’t save.");
