@@ -50,6 +50,10 @@ The AI crawler panel joins the crawler beacon (`crawler_hits`) with visits from 
 - `GET /v1/sites/{host}/ai-crawlers` (MCP `get_ai_crawlers`): the beacon summary above, including crawls per visit. Returns `connected: false` with setup steps when there is no beacon.
 - `GET /v1/sites/{host}/ai-referrals?period=7d|28d|90d` (MCP `get_ai_referrals`): reads the site's connected GA4 property (read-only). Returns AI assistant sessions and key events by source and landing page, key events per session for AI visitors against organic search, up to 20 pages with Google organic visits but no AI visits (`strongInGoogleNoAi`), and crawls per visit when a beacon is installed. Up to 100 reports a day per account. Both need an API key and a paid plan.
 
+## API and MCP
+
+API key, Pro or Agency Workspace: `GET /v1/ai-visibility/sites`, `GET /v1/ai-visibility/sites/{id}`, `GET /v1/ai-visibility/sites/{id}/trend` and `POST /v1/ai-visibility/sites/{id}/run` (the same 24-hour limit as Check now) serve the same data as the app. `POST /v1/ai-visibility/explore` asks one question of the chosen engines: without `confirm` it returns only the estimate (answers, provider cost, answers left today); with `confirm: true` it asks and returns each answer, its sources and, given `brand` or `host`, whether it names and cites the brand. Explore answers are capped per day (`EXPLORE_DAILY_ANSWERS`: Pro 20, Agency 60; table `ai_visibility_explores`). MCP tools: `get_ai_visibility`, `get_ai_visibility_trend` and `ai_visibility_explore`.
+
 ## Switching it on
 
 Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed until a key is set, and only sites of owners with an active paid plan are ever sampled (Pro: 3 sites, Agency: 25; 25 questions per site; weekly; one manual re-check a day). Google AI Overviews come from rank tracking (DataForSEO, see docs/rank-tracking.md); lost AI Overview citations are read from its stored results. Each engine turns on independently:
