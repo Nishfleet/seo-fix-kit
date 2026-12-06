@@ -12,10 +12,11 @@ import {
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { formatDate } from "../../lib/format.js";
-import { statusLabel } from "../../lib/labels.js";
+import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
 import { deleteOwnAccount, fetchBillingSummary } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
 const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
@@ -80,10 +81,8 @@ function DeleteAccountCard({ ownerEmail, onDeleted }) {
             must keep for accounting and tax stay, with your email, site and notes removed. This can’t be undone.
           </p>
           <p className="app-card-subtle">
-            <a download href="/api/account/export">
-              Download my data
-            </a>{" "}
-            first if you want a copy: one JSON file with every record stored under your email.
+            <DownloadLink href="/api/account/export">Download my data</DownloadLink> first if you want a copy: one JSON
+            file with every record stored under your email.
           </p>
         </div>
       </div>
@@ -148,6 +147,14 @@ function ReferralCard({ referral }) {
   );
 }
 
+function planStateOf(billing) {
+  const agency = (billing?.offers || []).find((offer) => offer.key === "agency_workspace");
+  return {
+    monitoringActive: billing?.monitoring?.status === "active",
+    agencyActive: agency?.entitlementStatus === "active"
+  };
+}
+
 function YearlyToggle({ checked, onChange }) {
   return (
     <label className="app-checkbox">
@@ -158,7 +165,16 @@ function YearlyToggle({ checked, onChange }) {
 }
 
 export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, onSignedOut = () => {} }) {
-  const billingQuery = useQuery({ queryKey: queryKeys.billing, queryFn: fetchBillingSummary });
+  const [checkoutParam] = useState(() => new URLSearchParams(window.location.search).get("checkout") || "");
+  const [returnedAt] = useState(() => Date.now());
+  const billingQuery = useQuery({
+    queryKey: queryKeys.billing,
+    queryFn: fetchBillingSummary,
+    refetchInterval: (query) => {
+      const notice = checkoutReturnNotice(checkoutParam, planStateOf(query.state.data));
+      return notice?.waiting && Date.now() - returnedAt < 180_000 ? 4000 : false;
+    }
+  });
   const billing = billingQuery.data || null;
   const [monitoringCheckoutStatus, setMonitoringCheckoutStatus] = useState("idle");
   const [monitoringCheckoutMessage, setMonitoringCheckoutMessage] = useState("");
@@ -231,6 +247,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   }
 
   const monitoringActive = monitoring.status === "active";
+  const checkoutNotice = checkoutReturnNotice(checkoutParam, { monitoringActive, agencyActive });
   const planName = agencyActive ? "Agency" : monitoringActive ? "Pro" : billing?.teaser ? "No plan" : "Free beta";
   const renewsAt = (billing?.subscriptions || [])[0]?.currentPeriodEnd || "";
   const planText = agencyActive
@@ -260,6 +277,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
       )}
       {billing && (
         <>
+          {checkoutNotice && <StatusMessage tone={checkoutNotice.tone}>{checkoutNotice.text}</StatusMessage>}
           <section className="app-card" aria-labelledby="plan-title">
             <div className="app-card-head">
               <h2 id="plan-title">
@@ -380,9 +398,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                           </Link>
                         )}
                         {request.briefPath && (
-                          <a className="app-button-secondary" href={request.briefPath}>
+                          <DownloadLink className="app-button-secondary" href={request.briefPath}>
                             Download brief
-                          </a>
+                          </DownloadLink>
                         )}
                         {request.deliveryUrl && (
                           <a className="app-button" href={request.deliveryUrl} target="_blank" rel="noreferrer">

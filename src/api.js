@@ -76,3 +76,31 @@ export function apiErrorMessage(payload, fallbackError, errorKeys = ["error"]) {
 export function isAbortError(error) {
   return Boolean(error) && error.name === "AbortError";
 }
+
+/** @param {string} path
+ * @param {string} [fallbackName]
+ */
+export async function downloadFile(path, fallbackName) {
+  const response = await fetch(path, { credentials: "same-origin" });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new ApiError(
+      apiErrorMessage(
+        payload,
+        response.status === 401 ? "Your session expired. Sign in again." : "The download didn’t start. Try again."
+      ),
+      { status: response.status, payload }
+    );
+  }
+  const disposition = response.headers.get("content-disposition") || "";
+  const named = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i)?.[1];
+  const name = named ? decodeURIComponent(named) : fallbackName || path.split("?")[0].split("/").pop() || "download";
+  const url = URL.createObjectURL(await response.blob());
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

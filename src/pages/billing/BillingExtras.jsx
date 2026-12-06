@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
-import { Badge } from "../../components/AppStates.jsx";
+import { Badge, PanelLoadError } from "../../components/AppStates.jsx";
 import { DataAllowanceBar } from "../../components/DataAllowanceMeter.jsx";
 
 const extrasKey = ["billing-extras"];
@@ -120,6 +120,7 @@ function NonprofitCard({ status }) {
 export default function BillingExtras({ checkoutReturn = "" }) {
   const query = useQuery({ queryKey: extrasKey, queryFn: fetchExtras, retry: false });
   const extras = query.data;
+  if (query.isError) return <PanelLoadError className="app-card" query={query} title="Paid data and add-ons" />;
   if (!extras) return null;
   const allowance = extras.allowance || {};
   const credits = (extras.addons || []).filter((addon) => addon.kind === "data_credits");

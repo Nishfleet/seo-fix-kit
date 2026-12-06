@@ -3,6 +3,7 @@ import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { startGoogleConnect } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { PanelLoadError } from "../../components/AppStates.jsx";
 
 const ARRIVALS = {
   connected: ["good", "Connected."],
@@ -334,6 +335,7 @@ export default function ChannelsPanel({ reportId }) {
   const channels = useQuery({ queryKey: ["channels"], queryFn: () => call("/api/channels") });
   const [arrived] = useState(arrival);
   const data = channels.data;
+  if (channels.isError) return <PanelLoadError query={channels} title="YouTube, Pinterest and marketplaces" />;
   if (!data) return null;
   async function disconnect(provider) {
     await call(`/api/channels/${provider}`, { method: "DELETE" }).catch(() => null);

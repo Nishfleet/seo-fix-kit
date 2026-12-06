@@ -157,8 +157,8 @@ export function WaitlistPage() {
 
         <section className="landing-facts reveal" aria-label="At a glance">
           <div>
-            <strong>1,000</strong>
-            <span>pages per audit</span>
+            <strong>50,000</strong>
+            <span>pages per crawl on Agency, 1,000 on every plan</span>
           </div>
           <div>
             <strong>Chromium</strong>
