@@ -14,12 +14,12 @@ export function rankDropLine(drop) {
   return `"${drop.keyword}": ${position(drop.from)} to ${position(drop.to)}${drop.url ? ` (${drop.url})` : ""}`;
 }
 
-export function buildRankDropEmail({ site, drops, threshold, reportUrl }, { unsubscribeUrl }) {
+export function buildRankDropEmail({ site, drops, threshold, reportUrl, engine = "Google" }, { unsubscribeUrl }) {
   const count = drops.length;
   const subject =
     count === 1
-      ? `"${drops[0].keyword}" fell from ${position(drops[0].from)} to ${position(drops[0].to)} on Google for ${site}`
-      : `${count} keywords fell on Google for ${site}`;
+      ? `"${drops[0].keyword}" fell from ${position(drops[0].from)} to ${position(drops[0].to)} on ${engine} for ${site}`
+      : `${count} keywords fell on ${engine} for ${site}`;
   const summary = `Your latest rank check found ${count === 1 ? "a keyword" : `${count} keywords`} down ${threshold} or more places, or out of the results it checked, since the check before.`;
   const lines = drops.slice(0, SHOWN).map(rankDropLine);
   const more = count > SHOWN ? [`and ${count - SHOWN} more in the report`] : [];

@@ -91,3 +91,16 @@
   cursor: not-allowed;
   opacity: 0.45;
 }
+
+.engine-rankings {
+  display: grid;
+  gap: var(--space-24);
+  margin-top: var(--space-24);
+}
+
+.engine-rankings-block h3 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin: 0 0 var(--space-4);
+}

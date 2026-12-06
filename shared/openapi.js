@@ -2065,7 +2065,7 @@ export const OPENAPI = {
         operationId: "getRankDevices",
         summary: "Get the rank check device",
         description:
-          "Which device the site's Google rank checks use: desktop, mobile or both, and whether mobile checks are available.",
+          "Which device the site's Google rank checks use (desktop, mobile or both), which other engines (Bing, Yahoo) are also checked, and whether each is available.",
         tags: ["Links"],
         responses: {
           200: {
@@ -2082,7 +2082,9 @@ export const OPENAPI = {
                       properties: {
                         site: { type: "string" },
                         devices: { type: "string", enum: ["desktop", "mobile", "both"] },
-                        mobileReady: { type: "boolean" }
+                        mobileReady: { type: "boolean" },
+                        engines: { type: "array", items: { type: "string", enum: ["bing", "yahoo"] } },
+                        enginesReady: { type: "boolean" }
                       }
                     }
                   }
@@ -2097,9 +2099,9 @@ export const OPENAPI = {
       },
       put: {
         operationId: "setRankDevices",
-        summary: "Track on desktop, mobile or both",
+        summary: "Choose rank check devices and engines",
         description:
-          "Sets the device for the site's Google rank checks from the next audit. Both checks half as many keywords on each device, so the plan's checks per audit stay the same. Mobile needs the DataForSEO results provider.",
+          "Sets the device for the site's Google rank checks from the next audit. Both checks half as many keywords on each device, so the plan's checks per audit stay the same. Engines adds Bing and Yahoo top-10 checks on the queue for the tracked keywords, paid from the plan's data allowance. Mobile and engines need the DataForSEO results provider.",
         tags: ["Links"],
         requestBody: {
           required: true,
@@ -2107,8 +2109,17 @@ export const OPENAPI = {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["devices"],
-                properties: { devices: { type: "string", enum: ["desktop", "mobile", "both"] } }
+                minProperties: 1,
+                properties: {
+                  devices: { type: "string", enum: ["desktop", "mobile", "both"] },
+                  engines: {
+                    type: "array",
+                    maxItems: 2,
+                    items: { type: "string", enum: ["bing", "yahoo"] },
+                    description:
+                      "Engines besides Google whose top-10 positions are also checked. An empty list stops them."
+                  }
+                }
               }
             }
           }
@@ -2128,7 +2139,9 @@ export const OPENAPI = {
                       properties: {
                         site: { type: "string" },
                         devices: { type: "string", enum: ["desktop", "mobile", "both"] },
-                        mobileReady: { type: "boolean" }
+                        mobileReady: { type: "boolean" },
+                        engines: { type: "array", items: { type: "string", enum: ["bing", "yahoo"] } },
+                        enginesReady: { type: "boolean" }
                       }
                     }
                   }
