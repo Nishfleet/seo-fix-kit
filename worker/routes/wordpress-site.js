@@ -1,4 +1,4 @@
-import { DashboardError, dashboardToken, wordpressDashboardData } from "../lib/wordpress-dashboard.js";
+import { DashboardError, setDashboardKey, wordpressDashboardData } from "../lib/wordpress-dashboard.js";
 import { buildSiteSchema, suggestRedirect } from "../../shared/fix-apply/site-tools.js";
 import {
   wordpressNotFound,
@@ -123,7 +123,7 @@ export async function saveWordPressSettings(request, env, params) {
   if (parsed.data.autoRedirects !== undefined) update.autoRedirects = parsed.data.autoRedirects;
   if (parsed.data.ga4Id !== undefined) update.ga4Id = parsed.data.ga4Id.toUpperCase();
   if (parsed.data.dashboard !== undefined) {
-    const token = parsed.data.dashboard ? await dashboardToken(env, context.connection.id) : "";
+    const token = await setDashboardKey(env, context.connection.id, Boolean(parsed.data.dashboard));
     update.dashboardUrl = token ? `${DASHBOARD_ORIGIN}/api/wordpress/dashboard` : "";
     update.dashboardToken = token;
     update.dashboardConnection = token ? context.connection.id : "";

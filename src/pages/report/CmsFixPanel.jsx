@@ -33,6 +33,7 @@ const STATUS_LABELS = {
   applying: "Applying",
   applied: "Applied",
   failed: "Failed, nothing changed",
+  partially_applied: "Partly applied",
   rolled_back: "Undone",
   partially_rolled_back: "Partly undone"
 };
@@ -367,14 +368,14 @@ function Application({ reportId, application, onChange }) {
           </button>
         </div>
       )}
-      {application.status === "partially_rolled_back" && (
+      {(application.status === "partially_rolled_back" || application.status === "partially_applied") && (
         <button
           className="app-button-secondary"
           disabled={act.isPending}
           onClick={() => act.mutate("rollback")}
           type="button"
         >
-          Try undo again
+          {application.status === "partially_applied" ? "Undo what was applied" : "Try undo again"}
         </button>
       )}
     </li>

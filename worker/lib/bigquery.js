@@ -228,11 +228,14 @@ export async function ensureSchema(call, destination) {
 }
 
 export function nextBatch(rows, key, limit) {
-  if (rows.length < limit) return { rows, cursor: rows.at(-1)?.[key] ?? null, more: false };
-  const last = rows.at(-1)[key];
-  const kept = rows.filter((row) => row[key] !== last);
-  if (!kept.length) return { rows, cursor: last, more: true };
-  return { rows: kept, cursor: kept.at(-1)[key], more: true };
+  const last = rows.at(-1);
+  return { rows, cursor: last ? `${last[key]}#${last._rowid}` : null, more: rows.length >= limit };
+}
+
+/** @param {unknown} cursor */
+export function cursorParts(cursor) {
+  const [at = "", id] = String(cursor || "").split("#");
+  return [at, at, id === undefined ? Number.MAX_SAFE_INTEGER : Number(id) || 0];
 }
 
 export function hostVariants(host) {
@@ -306,25 +309,28 @@ export async function collectRows(env, connection, cursors = {}) {
   const hostSql = (column) => (hosts.length ? ` AND ${column} IN (${inClause(hosts)})` : "");
   const audits = await db
     .prepare(
-      `SELECT id, target_host, score, summary_json, report_json, created_at FROM audit_reports WHERE owner_email = ? AND
-        created_at > ?${hostSql("target_host")} ORDER BY created_at ASC LIMIT ?`
+      `SELECT rowid AS _rowid, id, target_host, score, summary_json, report_json, created_at FROM audit_reports WHERE
+        owner_email = ? AND (created_at > ? OR (created_at = ? AND rowid > ?))${hostSql("target_host")}
+        ORDER BY created_at ASC, rowid ASC LIMIT ?`
     )
-    .bind(owner, cursors.audits || "", ...hosts, REPORTS_PER_RUN)
+    .bind(owner, ...cursorParts(cursors.audits), ...hosts, REPORTS_PER_RUN)
     .all();
   const ranks = await db
     .prepare(
-      `SELECT site_domain, keyword, market, checked_at, position, url FROM serp_snapshots WHERE owner_email = ? AND
-        checked_at > ?${hostSql("site_domain")} ORDER BY checked_at ASC LIMIT ?`
+      `SELECT rowid AS _rowid, site_domain, keyword, market, checked_at, position, url FROM serp_snapshots WHERE
+        owner_email = ? AND (checked_at > ? OR (checked_at = ? AND rowid > ?))${hostSql("site_domain")}
+        ORDER BY checked_at ASC, rowid ASC LIMIT ?`
     )
-    .bind(owner, cursors.ranks || "", ...hosts, ROWS_PER_RUN)
+    .bind(owner, ...cursorParts(cursors.ranks), ...hosts, ROWS_PER_RUN)
     .all();
   const answers = await db
     .prepare(
-      `SELECT s.target_host, x.provider, x.model, x.prompt, x.mentioned, x.cited, x.position, x.created_at FROM
-        ai_visibility_samples x JOIN ai_visibility_sites s ON s.id = x.site_id WHERE s.owner_email = ? AND x.created_at
-        > ? AND x.error IS NULL${hostSql("s.target_host")} ORDER BY x.created_at ASC LIMIT ?`
+      `SELECT x.rowid AS _rowid, s.target_host, x.provider, x.model, x.prompt, x.mentioned, x.cited, x.position,
+        x.created_at FROM ai_visibility_samples x JOIN ai_visibility_sites s ON s.id = x.site_id WHERE s.owner_email = ?
+        AND (x.created_at > ? OR (x.created_at = ? AND x.rowid > ?)) AND x.error IS NULL${hostSql("s.target_host")}
+        ORDER BY x.created_at ASC, x.rowid ASC LIMIT ?`
     )
-    .bind(owner, cursors.ai_visibility || "", ...hosts, ROWS_PER_RUN)
+    .bind(owner, ...cursorParts(cursors.ai_visibility), ...hosts, ROWS_PER_RUN)
     .all();
   const auditBatch = nextBatch(audits.results || [], "created_at", REPORTS_PER_RUN);
   const rankBatch = nextBatch(ranks.results || [], "checked_at", ROWS_PER_RUN);

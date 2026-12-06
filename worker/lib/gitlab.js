@@ -56,8 +56,21 @@ export function guardedGitLabFetcher(site, options = {}) {
 export const gitlabSignInRevoked = (error) =>
   [400, 401].includes(Number(error?.status)) && String(error?.code || "") === "invalid_grant";
 
-export async function freshGitLabConfig(env, request, ownerEmail, config, fetcher) {
-  if (!config.refreshToken || Number(config.expiresAt || 0) - 60_000 > Date.now()) return config;
+const refreshing = new Map();
+
+export function freshGitLabConfig(env, request, ownerEmail, config, fetcher) {
+  if (!config.refreshToken || Number(config.expiresAt || 0) - 60_000 > Date.now()) return Promise.resolve(config);
+  const key = `${ownerEmail}\n${config.refreshToken}`;
+  if (!refreshing.has(key)) {
+    refreshing.set(
+      key,
+      refreshGitLabConfig(env, request, ownerEmail, config, fetcher).finally(() => refreshing.delete(key))
+    );
+  }
+  return refreshing.get(key);
+}
+
+async function refreshGitLabConfig(env, request, ownerEmail, config, fetcher) {
   if (!vendorConfigured(env, "gitlab")) throw new GitLabError("Reconnect GitLab with a personal access token.", 401);
   const redirectUri = `${new URL(request.url).origin}/api/connect/gitlab/callback`;
   let fresh;
@@ -65,6 +78,8 @@ export async function freshGitLabConfig(env, request, ownerEmail, config, fetche
     fresh = await refreshVendorToken(env, "gitlab", config.refreshToken, redirectUri, fetcher);
   } catch (error) {
     if (gitlabSignInRevoked(error)) {
+      const saved = await loadGitLabConfig(env, ownerEmail).catch(() => null);
+      if (saved?.refreshToken && saved.refreshToken !== config.refreshToken) return saved;
       await markConnectionBroken(env, ownerEmail, "gitlab", "gitlab", {
         label: config.project || "",
         reason: "Its sign-in expired or was revoked. Connect GitLab again to keep opening merge requests."
