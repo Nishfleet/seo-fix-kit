@@ -157,7 +157,10 @@ export const OPENAPI = {
                   prompt: { type: "string", maxLength: 400 },
                   engines: {
                     type: "array",
-                    items: { type: "string", enum: ["openai", "anthropic", "perplexity", "gemini", "xai", "meta", "brave"] }
+                    items: {
+                      type: "string",
+                      enum: ["openai", "anthropic", "perplexity", "gemini", "xai", "meta", "brave"]
+                    }
                   },
                   brand: { type: "string", maxLength: 60 },
                   host: { type: "string", maxLength: 300 },
