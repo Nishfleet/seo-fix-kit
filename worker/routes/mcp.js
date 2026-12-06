@@ -83,11 +83,18 @@ export const MCP_INSTRUCTIONS = `SEO Fix Kit: real-browser SEO audits with fixes
 Search Console: call gsc_list_properties first and match the repo's production domain (prefer sc-domain: properties). If nothing is connected, give the user the connect_url from the error; it takes 30 seconds, read-only, no Google Cloud setup.
 - gsc_opportunities runs every workflow below in one call: striking-distance pages (positions 5-20), CTR leaks against position floors, breakout and AI fan-out queries, cannibalization, comparison (vs/alternatives) searches, unanswered question searches, vanished pages, unindexed pages and sitemap errors.
 - gsc_comparison_queries and gsc_question_queries pull just those two buyer-intent cuts.
-- Bing: bing_list_sites, bing_queries, bing_pages, bing_traffic, bing_crawl_issues, bing_inspect_url, bing_submit_urls, bing_list_sitemaps and bing_submit_sitemap read and act on the user's connected Bing Webmaster Tools the same way; gsc_submit_sitemap submits a sitemap to Google when the service has it switched on and the user allowed it.
+- Bing: bing_list_sites, bing_queries, bing_pages, bing_traffic, bing_crawl_issues, bing_inspect_url, bing_ai_citations, bing_submit_urls, bing_list_sitemaps and bing_submit_sitemap read and act on the user's connected Bing Webmaster Tools the same way; gsc_submit_sitemap submits a sitemap to Google when the service has it switched on and the user allowed it.
 - For custom cuts use gsc_query (dimensions query/page/date/country/device/searchAppearance/brandedClassification, filters incl. branded vs non-branded, filterLists for several countries or devices, period 7d/28d/90d/12m/16m or startDate/endDate, filters, up to 5000 rows, paginate with next_offset), gsc_inspect_url (up to 25 URLs) and gsc_list_sitemaps.
 Map every URL to its file in the codebase before editing, use exact numbers and queries from the results, and never commit raw query dumps to a public repo.
 
-Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix. Without a paid plan results are a preview with an upgrade_url.`;
+Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix. Without a paid plan results are a preview with an upgrade_url. ask_audit answers a question about one saved report; check_draft scores a draft before it is published.
+
+Sites: list_sites, get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
+AI answers: get_ai_visibility, get_ai_visibility_trend, ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
+Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook and backlink_history. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
+Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
+Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
+Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.`;
 
 const siteParam = z
   .string()

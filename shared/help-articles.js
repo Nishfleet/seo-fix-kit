@@ -2,6 +2,7 @@ import { CRAWL_DEPTH_TIERS } from "./crawl-depth.js";
 import { KEYWORD_VOLUME_CAPS } from "./keyword-volume.js";
 import { BETA_AGENCY_LIMITS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "./offers.js";
 import { RANK_TRACKING_CAPS } from "./rank-tracking.js";
+import { EXPLORE_DAILY_ANSWERS } from "./ai-visibility-depth.js";
 import { DAILY_DEPTH, DEEP_DEPTH, rankPlan } from "./rank-plan.js";
 
 const TIER = Object.fromEntries(CRAWL_DEPTH_TIERS.map((tier) => [tier.id, tier]));
@@ -393,7 +394,7 @@ export const HELP_ARTICLES = [
       { heading: "Email" },
       "On **Alerts & API**, the email toggle sends a note when an audit finishes and after each weekly check: what got fixed, what's new and what to do next.",
       { heading: "Chat alerts" },
-      "Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL under **Alerts and webhooks**. By default you hear about finished and failed audits, and fixes that are confirmed or that regress. Any other HTTPS URL gets signed JSON. See [Webhooks](/docs/webhooks)."
+      "Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL under **Alerts and webhooks**. By default you hear about finished and failed audits, fixes that are confirmed or that regress, ranking and traffic drops, lost AI citations, silent crawlers, broken connections and expiring domains. Traffic drops, silent crawlers, broken connections and @mentions always reach your chat channel. Any other HTTPS URL gets signed JSON. See [Webhooks](/docs/webhooks)."
     ],
     related: ["repair-queue", "webhooks"]
   },
@@ -422,7 +423,9 @@ export const HELP_ARTICLES = [
     keywords: ["ai", "chatgpt", "claude", "perplexity", "gemini", "geo", "aeo", "citations", "share of voice", "llm"],
     body: [
       "Open **AI visibility** in the app. Add the questions your buyers ask and the competitors you want to compare against.",
-      "Every week we ask each engine and record whether your site is mentioned or cited, your share of voice against competitors, and the gaps to close.",
+      "Every week we ask each engine and record whether your site is mentioned or cited, your share of voice against competitors, and the gaps to close. Your top questions are also checked daily, so a lost citation shows up the next day.",
+      "**Google rank and AI answers, by topic** compares your Google position with how often AI answers cite you, topic by topic. Where an answer stopped citing you, open **Draft to win it back** for text and schema to copy.",
+      `Agents and the API can ask a question you don't track once, with \`ai_visibility_explore\`. It shows the cost first, and Pro gets ${EXPLORE_DAILY_ANSWERS.proof_monitoring} of these answers a day, Agency Workspace ${EXPLORE_DAILY_ANSWERS.agency_workspace}.`,
       "Pro and Agency Workspace each cover a set number of sites; the AI visibility page shows how many you have left.",
       "Reports separately score AI answer readiness for every audit: content an AI crawler can read without JavaScript, helpful schema, and clear structure."
     ],
@@ -440,9 +443,10 @@ export const HELP_ARTICLES = [
       `Keywords outside the top 10 are checked again down to position ${DEEP_DEPTH} after each audit (up to ${rankPlan("proof_monitoring").deep} on Pro, ${rankPlan("agency_workspace").deep} on Agency Workspace). Turn on **daily checks** in the "Google rankings to 100" panel to follow your busiest ${rankPlan("proof_monitoring").daily} (Pro) or ${rankPlan("agency_workspace").daily} (Agency Workspace) keywords to position ${DAILY_DEPTH} every day, with drop alerts.`,
       "Pick **Desktop**, **Mobile** or **Desktop and mobile** above the keyword list. Both checks half as many keywords on each device, so your plan's checks stay the same, and mobile positions keep their own history.",
       "A Fix Pack is one-time: its paid data (rankings, volumes, AI Overviews, the Maps grid) runs on audits of that site for the 30 days after you buy it, then stops. Pro and Agency Workspace cover every report.",
-      `Monthly search volumes come from Bing keyword data calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`
+      `Monthly search volumes come from Bing keyword data or Google Ads Keyword Planner, calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`,
+      "Moving from another rank tracker? Under the keyword list, click **Upload a CSV export** and pick an export from Semrush, SE Ranking, AccuRanker, AgencyAnalytics or Wincher. Its positions join your history, marked as imported, and use none of your plan's checks."
     ],
-    related: ["google-search-console", "ai-visibility"]
+    related: ["google-search-console", "ai-visibility", "keyword-research"]
   },
   {
     slug: "backlinks",
@@ -453,9 +457,62 @@ export const HELP_ARTICLES = [
     body: [
       "Paid reports list the strongest pages linking to you, with anchor text and nofollow flags, plus links you gained or lost. Links are re-checked weekly.",
       "Link opportunities joins sites that link to your competitors but not to you, sites ranking for your keywords, and sites AI engines cite for your buyers' questions, into one ranked list. Mark each as contacted, replied, won or lost to track outreach.",
-      "Data comes from Common Crawl's public web graph, your own Bing Webmaster Tools, and links you import."
+      "Data comes from Common Crawl's public web graph, your own Bing Webmaster Tools, and links you import. To check any other domain's backlink totals and 12-month history, use [Keyword and link research](/docs/keyword-research)."
     ],
-    related: ["bing-webmaster-tools", "ai-visibility"]
+    related: ["bing-webmaster-tools", "ai-visibility", "keyword-research"]
+  },
+  {
+    slug: "keyword-research",
+    category: "growth",
+    title: "Research keywords and any site's backlinks",
+    summary:
+      "Find related keywords, see what any domain ranks for, and check a domain's referring domains over 12 months.",
+    keywords: [
+      "keyword research",
+      "keyword gap",
+      "related keywords",
+      "backlink history",
+      "referring domains",
+      "cpc",
+      "difficulty"
+    ],
+    steps: [
+      "Open a report and go to **Insights**, then **Find keywords and check any site's links**.",
+      "Type a keyword to see related keywords, or a domain to see what it ranks for, then click **Find keywords**. Each row shows monthly volume, difficulty, cost per click and, for a domain, its position and estimated traffic.",
+      "Type a domain and click **Check backlinks** for its referring domains and backlinks, with new and lost referring domains for each of the last 12 months."
+    ],
+    body: [
+      "Each new keyword or domain uses one paid lookup from your plan's monthly data allowance. Answers are kept for up to a month, so asking again is free.",
+      "The data comes from DataForSEO, paid per lookup. It is included with a Fix Pack (for that site, for 30 days), Pro and Agency Workspace. Agents can run the same lookups with the `keyword_research` and `backlink_history` MCP tools."
+    ],
+    related: ["rank-tracking", "backlinks"]
+  },
+  {
+    slug: "post-stack",
+    category: "growth",
+    title: "Share a keyword's page on your own channels",
+    summary: "Get a different post for each channel you own, each linking to your page, then check they stay live.",
+    keywords: [
+      "post stack",
+      "linkedin",
+      "facebook",
+      "github gist",
+      "google doc",
+      "youtube",
+      "reddit",
+      "instagram",
+      "parasite"
+    ],
+    steps: [
+      "Open a report and go to **Insights**, then **Share each keyword's page on your own channels**.",
+      "Pick a keyword from **Keywords to start with**. We write a different, useful post for LinkedIn, your Facebook Page, a public Google Doc, a GitHub Gist, a YouTube community post, your subreddit and Instagram, each linking to your page.",
+      "Post each one from your own account and paste its link back. We check it stays live with your link and watch for it in Google results."
+    ],
+    body: [
+      "We never post for you and never use third-party indexing services. If Bing Webmaster Tools is connected, we also ask Bing to recrawl your page.",
+      "Agents can do the same with `create_post_stack`, `record_post` and `check_posts`."
+    ],
+    related: ["backlinks", "bing-webmaster-tools"]
   },
   {
     slug: "agency-white-label",
@@ -616,12 +673,23 @@ export const HELP_ARTICLES = [
   {
     slug: "privacy-analytics",
     category: "connect",
-    title: "Use Plausible, Matomo or Fathom instead of GA4",
+    title: "Use Plausible, Matomo, Fathom, PostHog or Umami instead of GA4",
     summary: "Bring search traffic from a privacy-first analytics tool into your reports, one site at a time.",
-    keywords: ["plausible", "matomo", "fathom", "analytics", "traffic", "privacy", "without ga4", "ga4 alternative"],
+    keywords: [
+      "plausible",
+      "matomo",
+      "fathom",
+      "posthog",
+      "umami",
+      "analytics",
+      "traffic",
+      "privacy",
+      "without ga4",
+      "ga4 alternative"
+    ],
     steps: [
       "Open **Sites & monitoring** and find **Traffic without GA4**. Your site needs to be verified first.",
-      "Next to the site, click **Use Plausible, Matomo or Fathom** and pick your tool.",
+      "Next to the site, click **Use Plausible, Fathom, Matomo, PostHog or Umami** and pick your tool.",
       "Fill in its details and click **Connect**. We test them by reading last week's search visits."
     ],
     body: [
@@ -629,7 +697,9 @@ export const HELP_ARTICLES = [
         list: [
           "**Plausible**: the site domain as Plausible shows it, and a Stats API key (Account settings, API keys, New API key, Stats API). Self-hosted? Add your https address.",
           "**Matomo**: your Matomo address, the site ID and an auth token (Administration, Personal, Security, Create new token). A view-only user is enough.",
-          "**Fathom**: the site ID (it's in the embed code) and an API key with read access to the site (Settings, API)."
+          "**Fathom**: the site ID (it's in the embed code) and an API key with read access to the site (Settings, API).",
+          "**PostHog**: the project ID (it's in the project's address) and a personal API key with Query read for this project (Settings, Personal API keys). For EU Cloud, add https://eu.posthog.com.",
+          "**Umami**: the website ID (Settings, Websites, Edit) and an API key (Settings, API keys). Self-hosted? Add your address and use an API token."
         ]
       },
       "We only read visits from search engines: daily visits, entry pages and which engine sent them, from Google and Bing to DuckDuckGo, Ecosia, Brave and others. Every audit and weekly check reads the latest numbers when it runs. Your details are encrypted when they're saved.",
@@ -1022,7 +1092,7 @@ export const HELP_ARTICLES = [
       "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
       { heading: "Events" },
       "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge` (sent when every page is crawled and the site summary is ready), and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
-      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `crawlers.silent`, `connection.broken`, `site.expiring` and `lead.created` (a new audit-widget lead).",
+      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `crawlers.silent`, `connection.broken`, `site.expiring`, `lead.created` (a new audit-widget lead) and `comment.mentioned` (a teammate was @mentioned).",
       { heading: "Verify the signature" },
       "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
       {

@@ -1,4 +1,5 @@
 import { VERSION } from "./audit-engine.js";
+import { WEBHOOK_EVENTS } from "./webhook-events.js";
 
 export const OPENAPI = {
   openapi: "3.1.0",
@@ -2884,7 +2885,7 @@ export const OPENAPI = {
         operationId: "createWebhook",
         summary: "Add a webhook",
         description:
-          "Adds a public HTTPS URL that receives event posts, up to 5 per account. For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, repair_action.fixed, repair_action.regressed and site.expiring.",
+          "Adds a public HTTPS URL that receives event posts, up to 5 per account. For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost and connection.broken. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,
@@ -4531,21 +4532,7 @@ export const OPENAPI = {
       },
       WebhookEvent: {
         type: "string",
-        enum: [
-          "audit.completed",
-          "audit.failed",
-          "large_crawl.created",
-          "large_crawl.ready_to_merge",
-          "page.critical_change",
-          "repair_action.drafted",
-          "repair_action.approved",
-          "repair_action.applied",
-          "repair_action.fixed",
-          "repair_action.regressed",
-          "repair_action.client_approved",
-          "repair_action.client_rejected",
-          "site.expiring"
-        ]
+        enum: [...WEBHOOK_EVENTS]
       },
       Webhook: {
         type: "object",

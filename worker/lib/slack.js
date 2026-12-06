@@ -19,6 +19,8 @@
  *   lost?: { prompt?: string }[],
  *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string },
  *   comment?: { author?: string, mentioned?: string[], issue_title?: string, body?: string, url?: string },
+ *   critical?: Array<{ title?: string, before?: string, after?: string, url?: string }>,
+ *   critical_count?: number,
  *   deploy?: SlackDeploy
  * }} SlackEventData
  */
@@ -441,6 +443,30 @@ function connectionBroken(data, origin) {
   };
 }
 
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function pageCriticalChange(data, origin) {
+  const site = host(data.url);
+  const changes = Array.isArray(data.critical) ? data.critical : [];
+  const count = Number(data.critical_count || changes.length || 1);
+  const header = `${plural(count, "critical SEO change")} on ${site}`;
+  const body = changes
+    .slice(0, 5)
+    .map((change) => `• ${esc(change.title || "Change")}${change.after ? `: ${esc(change.after)}` : ""}`)
+    .join("\n");
+  return {
+    text: header,
+    header,
+    body,
+    action: {
+      url: data.report_id ? `${origin}/beta/reports/${encodeURIComponent(data.report_id)}` : `${origin}/beta`,
+      label: data.report_id ? "Open the report" : "Open SEO Fix Kit"
+    }
+  };
+}
+
 /** @param {string} eventType
  * @param {SlackEventData} [data]
  * @param {string} [origin]
@@ -454,6 +480,7 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);
   if (eventType === "comment.mentioned") return commentMentioned(data, base);
+  if (eventType === "page.critical_change") return pageCriticalChange(data, base);
   return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"
