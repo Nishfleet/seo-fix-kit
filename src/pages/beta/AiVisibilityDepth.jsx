@@ -4,7 +4,7 @@ import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
-import { fetchAiVisibilityIdeas } from "../../lib/requests.js";
+import { fetchAiVisibilityIdeas, fetchAiVisibilityTopics } from "../../lib/requests.js";
 import "./ai-visibility-depth.css";
 import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 
@@ -321,6 +321,88 @@ export function DailyTop({ daily, host }) {
             <LostCitation host={host} key={`${row.source}-${row.prompt}`} row={row} />
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+const VERDICTS = {
+  rank_not_ai: { label: "Ranks, but AI skips you", tone: "warn" },
+  ai_not_rank: { label: "AI names you, Google doesn't rank you", tone: "warn" },
+  both: { label: "Strong in both", tone: "good" },
+  neither: { label: "Weak in both", tone: "bad" },
+  no_questions: { label: "No AI question yet", tone: "neutral" }
+};
+
+export function TopicCompare({ id }) {
+  const [open, setOpen] = useState(false);
+  const query = useQuery({
+    queryKey: queryKeys.aiVisibilityTopics(id),
+    queryFn: () => fetchAiVisibilityTopics(id),
+    enabled: open
+  });
+  if (!open)
+    return (
+      <button className="text-button" onClick={() => setOpen(true)} type="button">
+        Compare with Google rank by topic
+      </button>
+    );
+  if (query.isPending) return <SkeletonRows rows={3} label="Comparing topics" />;
+  if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
+  const data = query.data;
+  if (!data.ranked)
+    return (
+      <p className="app-card-subtle">
+        Turn on rank tracking for this site to compare Google rank with AI answers by topic.
+      </p>
+    );
+  if (!data.topics.length)
+    return (
+      <p className="app-card-subtle">
+        Group your tracked keywords (Rank tracking, Groups) to compare them with AI answers by topic.
+      </p>
+    );
+  return (
+    <section className="aiv-depth-block aiv-topics">
+      <h3>Google rank and AI answers, by topic</h3>
+      <p className="app-card-subtle">
+        {data.source === "group" ? "Topics are your keyword groups." : "Topics are keywords that share Google results."}{" "}
+        AI questions are matched to the topic whose keywords they use.
+      </p>
+      <div className="aiv-table-wrap">
+        <table className="log-bots aiv-grid">
+          <thead>
+            <tr>
+              <th scope="col">Topic</th>
+              <th scope="col">Google top 10</th>
+              <th scope="col">AI Overviews cite you</th>
+              <th scope="col">AI answers name you</th>
+              <th scope="col">Read</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.topics.map((row) => (
+              <tr key={row.name}>
+                <th scope="row">{row.name}</th>
+                <td>
+                  {`${row.google.top10} of ${row.google.keywords}`}
+                  {row.google.averagePosition && <small>{` · avg #${row.google.averagePosition}`}</small>}
+                </td>
+                <td>{row.google.overviews ? `${row.google.overviewCited} of ${row.google.overviews}` : "—"}</td>
+                <td title={row.ai?.questions.join("\n")}>
+                  {row.ai ? `${row.ai.mentionRate}% of ${row.ai.answers}` : "—"}
+                  {row.ai && <small>{` · cited ${row.ai.citationRate}%`}</small>}
+                </td>
+                <td>
+                  <Badge tone={VERDICTS[row.verdict].tone}>{VERDICTS[row.verdict].label}</Badge>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {data.unmatched.length > 0 && (
+        <p className="app-card-subtle">{`${data.unmatched.length} tracked questions match no topic.`}</p>
       )}
     </section>
   );

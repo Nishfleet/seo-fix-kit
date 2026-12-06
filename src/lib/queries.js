@@ -44,5 +44,6 @@ export const queryKeys = {
   proof: (id) => ["report", id, "proof"],
   aiVisibility: ["ai-visibility"],
   aiVisibilitySite: (id) => ["ai-visibility", id],
-  aiVisibilityIdeas: (id) => ["ai-visibility", id, "ideas"]
+  aiVisibilityIdeas: (id) => ["ai-visibility", id, "ideas"],
+  aiVisibilityTopics: (id) => ["ai-visibility", id, "topics"]
 };
