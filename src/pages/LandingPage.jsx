@@ -436,7 +436,15 @@ function ProofTicker() {
 }
 
 const HeroCheckForm = () => (
-  <form className="landing-form" action="/check" method="get" role="search" aria-label="Check a page">
+  <form
+    className="landing-form"
+    action="/check"
+    method="get"
+    role="search"
+    aria-label="Check a page"
+    toolname="check_page"
+    tooldescription="Run a free SEO Fix Kit check on one public page. Use it when someone wants to know how a page scores for Google and AI answers. Returns the score and where the problems are. Example: yoursite.com"
+  >
     <label className="sr-only" htmlFor="hero-url">
       Page to check
     </label>
@@ -448,6 +456,7 @@ const HeroCheckForm = () => (
         inputMode="url"
         name="url"
         placeholder="yoursite.com"
+        toolparamdescription="The page to check, like yoursite.com or https://yoursite.com/pricing"
         required
         spellCheck="false"
         type="text"
@@ -517,7 +526,13 @@ function AccessForm() {
   }
 
   return (
-    <form className="landing-form" id="get-started" onSubmit={requestAccess}>
+    <form
+      className="landing-form"
+      id="get-started"
+      onSubmit={requestAccess}
+      toolname="start_free_account"
+      tooldescription="Create a free SEO Fix Kit account by email. Use it when someone wants to audit a whole site. Returns a message saying a sign-in link was emailed. Example: you@company.com"
+    >
       <label className="sr-only" htmlFor="email">
         Email
       </label>
@@ -526,9 +541,11 @@ function AccessForm() {
           autoComplete="email"
           id="email"
           inputMode="email"
+          name="email"
           onChange={handleEmailChange}
           placeholder="you@company.com"
           required
+          toolparamdescription="The email address that gets the sign-in link"
           type="email"
           value={email}
         />

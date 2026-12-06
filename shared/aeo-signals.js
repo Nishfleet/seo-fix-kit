@@ -153,7 +153,9 @@ export function articleMeta(nodes = []) {
 }
 
 export function looksLikeArticle(path, types = []) {
-  return types.some((type) => ARTICLE_TYPES.has(type)) || ARTICLE_PATH.test(String(path || ""));
+  const lower = types.map((type) => String(type).toLowerCase());
+  if (lower.some((type) => type === "collectionpage" || type === "searchresultspage")) return false;
+  return lower.some((type) => ARTICLE_TYPES.has(type)) || ARTICLE_PATH.test(String(path || ""));
 }
 
 const SECTION_WORDS = new Set(
