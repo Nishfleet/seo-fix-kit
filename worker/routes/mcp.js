@@ -1112,21 +1112,28 @@ function createServer(request, env, ctx) {
         openWorldHint: false
       },
       description:
-        "Choose extra search engines whose top-10 positions are checked for the audited site's tracked keywords, beside Google: bing, yahoo, both, or none (an empty list). Checks run on the queue after each audit, paid from the plan's monthly data allowance, and drops alert like Google drops. Results arrive within minutes and show in the next report under engines. Needs the DataForSEO results provider; enginesReady says whether it is on. Leave engines out to read the current setting. Use it when the user asks about Bing, Yahoo or Copilot rankings. Needs an API key and a paid plan. Example: engines ['bing'].",
+        "Choose extra search engines whose top-10 positions are checked for the audited site's tracked keywords, beside Google: bing, yahoo, both, or none (an empty list). Checks run on the queue after each audit, paid from the plan's monthly data allowance, and drops alert like Google drops. Results arrive within minutes and show in the next report under engines. Needs the DataForSEO results provider; enginesReady says whether it is on. Leave engines out to read the current setting. Also sets one city or ZIP code (place) whose local Google top 10 is checked the same way, so a local business sees where it ranks from its own town; an ambiguous place returns suggestions to pick from, and an empty string stops it. Use it when the user asks about Bing, Yahoo or Copilot rankings, or rankings in a city or ZIP code. Needs an API key and a paid plan. Example: engines ['bing'], place 'Leeds'.",
       inputSchema: z.object({
         audit_id: auditId,
         engines: z
           .array(z.enum(["bing", "yahoo"]))
           .max(2)
           .optional()
-          .describe("Engines besides Google; leave out to read")
+          .describe("Engines besides Google; leave out to read"),
+        place: z
+          .string()
+          .max(120)
+          .optional()
+          .describe("City or ZIP code for local Google checks, a full name from suggestions, or '' to stop")
       })
     },
-    ({ audit_id, engines }) =>
+    ({ audit_id, engines, place }) =>
       call(
         `/v1/audits/${encodeURIComponent(audit_id)}/rank-devices`,
         apiRankDevices,
-        engines ? { method: "PUT", body: { engines } } : undefined
+        engines || place !== undefined
+          ? { method: "PUT", body: { ...(engines ? { engines } : {}), ...(place !== undefined ? { place } : {}) } }
+          : undefined
       )
   );
 
