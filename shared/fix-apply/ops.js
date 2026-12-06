@@ -9,7 +9,8 @@ export const FIELD_KEYS = [
   "robots",
   "redirect",
   "robotsTxt",
-  "crawlCleanup"
+  "crawlCleanup",
+  "indexNowKey"
 ];
 
 const FIELD_LIMITS = {
@@ -23,10 +24,12 @@ const FIELD_LIMITS = {
   robots: 40,
   redirect: 2048,
   robotsTxt: 32000,
-  crawlCleanup: 60
+  crawlCleanup: 60,
+  indexNowKey: 128
 };
 
-export const SITE_KEYS = ["robotsTxt", "crawlCleanup"];
+export const SITE_KEYS = ["robotsTxt", "crawlCleanup", "indexNowKey"];
+export const INDEX_NOW_KEY_PATTERN = /^[A-Za-z0-9-]{8,128}$/;
 export const CRAWL_CLEANUP_FLAGS = ["attachments", "feeds", "replytocom"];
 export const siteSettingsUrl = (pageUrl = "") => new URL("/robots.txt", pageUrl).href;
 
@@ -350,6 +353,12 @@ export function validateOp(op = {}, siteHost = "") {
       };
     return { ok: true, op: { ...op, key, pageUrl, value: text } };
   }
+  if (key === "indexNowKey") {
+    const value = String(op.value ?? "").trim();
+    if (!INDEX_NOW_KEY_PATTERN.test(value))
+      return { ok: false, error: "An IndexNow key is 8 to 128 letters, numbers or dashes." };
+    return { ok: true, op: { ...op, key, pageUrl, value } };
+  }
   if (key === "crawlCleanup") {
     const flags = normalizeCrawlCleanup(op.value);
     if (!flags) return { ok: false, error: "Crawl cleanup takes attachments, feeds and replytocom." };
@@ -410,7 +419,8 @@ export function fieldLabel(key = "") {
       robots: "robots (index and follow)",
       redirect: "redirect",
       robotsTxt: "robots.txt",
-      crawlCleanup: "WordPress crawl cleanup"
+      crawlCleanup: "WordPress crawl cleanup",
+      indexNowKey: "IndexNow key file"
     }[key] || key
   );
 }
@@ -450,6 +460,10 @@ export function liveFieldMatches(key, expected, liveFields = {}) {
     return expected === null || normalizeRobotsTxt(liveFields.robotsTxt) === normalizeRobotsTxt(expected);
   }
   if (key === "crawlCleanup") return true;
+  if (key === "indexNowKey") {
+    if (liveFields.indexNowKey === undefined) return false;
+    return expected === null || liveFields.indexNowKey === expected;
+  }
   if (key === "robots") {
     const live = normalizeRobots(liveFields.robots || "index, follow");
     return (

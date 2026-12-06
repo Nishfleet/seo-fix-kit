@@ -141,9 +141,11 @@ export function createWordPressAdapter({ request }) {
             key,
             key === "robotsTxt"
               ? emptyToNull(settings.robotsTxt)
-              : (settings.crawlCleanup || []).length
-                ? settings.crawlCleanup.join(", ")
-                : null
+              : key === "indexNowKey"
+                ? emptyToNull(settings.indexNowKey)
+                : (settings.crawlCleanup || []).length
+                  ? settings.crawlCleanup.join(", ")
+                  : null
           ])
         );
       }
@@ -188,6 +190,7 @@ export function createWordPressAdapter({ request }) {
       if (target.kind === SITE_KIND && SITE_KEYS.some((key) => key in values)) {
         const body = {};
         if ("robotsTxt" in values) body.robotsTxt = values.robotsTxt ?? "";
+        if ("indexNowKey" in values) body.indexNowKey = values.indexNowKey ?? "";
         if ("crawlCleanup" in values)
           body.crawlCleanup = values.crawlCleanup ? values.crawlCleanup.split(/,\s*/).filter(Boolean) : [];
         await wordpressSiteSettings(request, connection, body);
