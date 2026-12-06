@@ -85,6 +85,8 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `bing_list_sitemaps` / `bing_submit_sitemap` | Sitemaps Bing knows; submit one |
 | `bing_submit_urls` | Ask Bing to crawl up to 100 URLs now, within the site's daily quota |
 | `bing_ai_citations` | Read a Bing AI Performance CSV export (the API has no AI citations data) |
+| `get_ai_crawlers` | AI and search crawler visits from the site's beacon, and crawls per visit for each AI engine |
+| `get_ai_referrals` | GA4 visits from AI assistants, key events per session against organic, and Google pages with no AI visits |
 | `list_site_notes` | Dated notes for a site: Google updates, audits, applied fixes, fix PRs, Fix Packs and your own notes |
 | `add_site_note` | Adds your own dated note to a site ("Launched the new homepage") |
 | `delete_site_note` | Deletes one of your own notes |

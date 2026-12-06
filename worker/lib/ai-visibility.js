@@ -353,8 +353,8 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
       .run();
     if (done.meta.changes) {
       finished += 1;
-      if (summary.lostCitations.length)
-        await sendCitationAlerts(env, run, plan, summary.lostCitations, webhookOptions).catch(() => {});
+      const realLosses = summary.lostCitations.filter((row) => !row.withinNoise);
+      if (realLosses.length) await sendCitationAlerts(env, run, plan, realLosses, webhookOptions).catch(() => {});
     }
   }
   return finished;

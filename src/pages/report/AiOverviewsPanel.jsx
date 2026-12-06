@@ -6,6 +6,7 @@ import { TableExport } from "../../components/TableExport.jsx";
 export default function AiOverviewsPanel({ tracking }) {
   const summary = tracking.aiOverviews || { shown: 0, checked: 0, cited: 0, rivals: [], topSources: [] };
   const aiMode = tracking.aiModes;
+  const brandCard = tracking.brandCard;
   const modeRows = tracking.keywords.filter((row) => row.aiMode?.shown);
   const rows = tracking.keywords
     .filter((row) => row.aiOverview?.shown)
@@ -41,6 +42,17 @@ export default function AiOverviewsPanel({ tracking }) {
               .map((source) => `${source.domain} (${source.count})`)
               .join(", ")}`}
           .
+        </p>
+      )}
+      {brandCard && (
+        <p>
+          {brandCard.owner === "you"
+            ? `Searching "${brandCard.query}" in AI Mode shows your site card (${brandCard.domain}).`
+            : brandCard.owner === "rival"
+              ? `Searching "${brandCard.query}" in AI Mode shows a competitor's site card (${brandCard.domain}) instead of yours.`
+              : brandCard.owner === "other"
+                ? `Searching "${brandCard.query}" in AI Mode shows a site card for ${brandCard.domain}, not you.`
+                : `Searching "${brandCard.query}" in AI Mode shows no site card. Clear Organization schema with your logo and sameAs links helps Google show one.`}
         </p>
       )}
       <DataAge

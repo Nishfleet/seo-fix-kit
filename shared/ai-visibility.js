@@ -291,9 +291,10 @@ export function aiVisibilityRecommendations(summary, site) {
     });
   }
 
-  const lostCount = (summary.lostCitations || []).length;
+  const realLosses = (summary.lostCitations || []).filter((row) => !row.withinNoise);
+  const lostCount = realLosses.length;
   if (lostCount) {
-    const first = summary.lostCitations[0];
+    const first = realLosses[0];
     items.push({
       kind: "citation_lost",
       title: `Win back ${lostCount} lost citation${lostCount === 1 ? "" : "s"}`,

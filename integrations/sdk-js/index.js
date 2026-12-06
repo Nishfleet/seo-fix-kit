@@ -221,6 +221,16 @@ export class SeoFixKit {
     return this.request("POST", `/v1/projects/bulk`, { body });
   }
 
+  getAiCrawlers(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-crawlers`);
+  }
+
+  getAiReferrals(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-referrals`, {
+      query: pick(params, ["period"])
+    });
+  }
+
   listSiteNotes(params = {}) {
     return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/notes`, {
       query: pick(params, ["from", "to"])

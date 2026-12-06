@@ -86,6 +86,8 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 | `bing_submit_urls` | Submit URLs to Bing | no | no | yes | yes |
 | `bing_submit_sitemap` | Submit a sitemap to Bing | no | no | yes | yes |
 | `bing_ai_citations` | Read a Bing AI Performance export | yes | no | yes | yes |
+| `get_ai_crawlers` | AI crawler visits to a site | yes | no | yes | no |
+| `get_ai_referrals` | AI referral visits from GA4 | yes | no | yes | yes |
 | `list_site_notes`        | List chart notes for a site                                       | yes       | no          | yes        | no         |
 | `add_site_note`          | Add a chart note                                                  | no        | no          | no         | no         |
 | `delete_site_note`       | Delete a chart note                                               | no        | yes         | yes        | no         |

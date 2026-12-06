@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { crawlToVisit } from "../shared/crawl-referral.js";
+import { aiReferralReport } from "../worker/lib/google.js";
 import { analyzeBingAiPerformance } from "../shared/bing-ai-performance.js";
 import { beaconSnippets, cleanBeaconHits, crawledNeverCited, summarizeCrawlerHits } from "../shared/crawler-beacon.js";
 
@@ -342,4 +344,50 @@ test("visits from AI browsers count with AI answer visits", async () => {
   assert.equal(view.aiEngine, "Comet browser");
   const referred = cleanRumView({ k: "sfk_rum_abc", p: "/", lcp: 1200, r: "perplexity.ai", b: "Comet" });
   assert.equal(referred.aiEngine, "Perplexity");
+});
+
+test("crawls per visit join each engine's crawlers with the visits it sent, week by week", () => {
+  const hits = [
+    { day: "2026-12-04", crawler: "GPTBot", hits: 60 },
+    { day: "2026-12-04", crawler: "ChatGPT-User", hits: 20 },
+    { day: "2026-11-12", crawler: "OAI-SearchBot", hits: 100 },
+    { day: "2026-12-03", crawler: "ClaudeBot", hits: 50 },
+    { day: "2026-12-03", crawler: "Googlebot", hits: 900 },
+    { day: "2026-10-01", crawler: "GPTBot", hits: 999 }
+  ];
+  const visits = [
+    { day: "2026-12-04", engine: "ChatGPT", views: 40 },
+    { day: "2026-11-12", engine: "ChatGPT", views: 10 },
+    { day: "2026-12-04", engine: "Copilot", views: 5 }
+  ];
+  const result = crawlToVisit(hits, visits, { now: NOW });
+  assert.equal(result.windowDays, 28);
+  assert.deepEqual(
+    result.engines.map((row) => [row.engine, row.crawls, row.visits, row.ratio, row.direction]),
+    [
+      ["ChatGPT", 180, 50, 3.6, "better"],
+      ["Claude", 50, 0, null, "flat"]
+    ]
+  );
+  const chatgpt = result.engines[0];
+  assert.deepEqual(
+    chatgpt.trend.map((week) => week.ratio),
+    [10, null, null, 2]
+  );
+});
+
+test("the GA4 AI referral report compares key events per session and lists Google pages with no AI visits", () => {
+  const report = aiReferralReport(
+    {
+      pages: [
+        { path: "/pricing", sessions: 200, keyEvents: 10, revenue: 0 },
+        { path: "/guide", sessions: 100, keyEvents: 0, revenue: 0 }
+      ]
+    },
+    { sessions: 20, keyEvents: 3, sources: [{ source: "ChatGPT", sessions: 20, keyEvents: 3 }], pages: [] },
+    ["/pricing"]
+  );
+  assert.equal(report.ai.keyEventsPerSession, 0.15);
+  assert.equal(report.organic.keyEventsPerSession, 0.033);
+  assert.deepEqual(report.strongInGoogleNoAi, [{ path: "/guide", organicSessions: 100, keyEvents: 0 }]);
 });

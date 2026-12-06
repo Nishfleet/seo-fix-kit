@@ -1,4 +1,5 @@
 import { analyzeBingAiPerformance, MAX_BING_EXPORT_BYTES } from "../../shared/bing-ai-performance.js";
+import { crawlToVisit } from "../../shared/crawl-referral.js";
 import { beaconSnippets, cleanBeaconHits, summarizeCrawlerHits } from "../../shared/crawler-beacon.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
@@ -42,28 +43,49 @@ async function createCrawlerBeacon(request, env) {
 async function getCrawlerHits(request, env) {
   const owned = await ownedReport(request, env, "crawler-hits");
   if (owned.error) return owned.error;
+  return jsonNoStore(await crawlerHitsView(env, owned.ownerEmail, owned.host, parseJson(owned.row.report_json, {})));
+}
+
+export async function crawlerHitsView(env, ownerEmail, host, report = {}) {
   const beacon = await env.WAITLIST_DB.prepare(
     `SELECT created_at, last_seen_at FROM crawler_beacons WHERE owner_email = ? AND target_host = ? LIMIT 1`
   )
-    .bind(owned.ownerEmail, owned.host)
+    .bind(ownerEmail, host)
     .first();
-  if (!beacon) return jsonNoStore({ ok: true, connected: false });
+  if (!beacon) return { ok: true, connected: false };
   const since = new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10);
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT day, crawler, path, status, hits FROM crawler_hits WHERE owner_email = ? AND target_host = ? AND day >= ?
-      ORDER BY hits DESC LIMIT 5000`
-  )
-    .bind(owned.ownerEmail, owned.host, since)
-    .all();
-  const report = parseJson(owned.row.report_json, {});
-  const citedUrls = await citedSiteUrls(env, owned.ownerEmail, owned.host);
-  return jsonNoStore({
+  const [rows, dailyHits, visits, citedUrls] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT day, crawler, path, status, hits FROM crawler_hits WHERE owner_email = ? AND target_host = ? AND day >= ?
+        ORDER BY hits DESC LIMIT 5000`
+    )
+      .bind(ownerEmail, host, since)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT day, crawler, SUM(hits) AS hits FROM crawler_hits WHERE owner_email = ? AND target_host = ? AND day >= ?
+        GROUP BY day, crawler LIMIT 2000`
+    )
+      .bind(ownerEmail, host, since)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT day, engine, SUM(views) AS views FROM rum_ai_visits WHERE owner_email = ? AND target_host = ? AND day >= ?
+        GROUP BY day, engine LIMIT 2000`
+    )
+      .bind(ownerEmail, host, since)
+      .all()
+      .catch(() => ({ results: [] })),
+    citedSiteUrls(env, ownerEmail, host)
+  ]);
+  return {
     ok: true,
     connected: true,
     connectedAt: beacon.created_at,
     lastSeenAt: beacon.last_seen_at || "",
-    summary: summarizeCrawlerHits(rows.results || [], { pages: report.pages || [], citedUrls })
-  });
+    summary: {
+      ...summarizeCrawlerHits(rows.results || [], { pages: report.pages || [], citedUrls }),
+      crawlToVisit: crawlToVisit(dailyHits.results || [], visits.results || [])
+    }
+  };
 }
 
 async function citedSiteUrls(env, ownerEmail, host) {
