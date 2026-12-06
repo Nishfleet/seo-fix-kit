@@ -102,6 +102,14 @@ import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./securi
 import { cloakProbeTargets, cloakView, seoSpamFindings } from "./seo-spam-rules.js";
 import { pinterestClaimFindings, pinterestFacts } from "./pinterest.js";
 import { checkYouTubeVideos, youtubeEmbedSummary, youtubeEmbedsByVideo } from "./youtube-embeds.js";
+import {
+  JS_MAP_MAX_PROBES,
+  firstPartyScripts,
+  isSourceMap,
+  jsSecretFindings,
+  scanForSecrets,
+  sourceMapCandidate
+} from "./js-secrets.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
@@ -597,6 +605,7 @@ export function createAuditEngine({
       ...cacheFindings({ pages, inventoryUrls, previousCache: options.previousCacheStates || [], now: clock.now() }),
       ...scrollPaginationFindings({ pages }),
       ...shopifyThinPageFindings({ pages }),
+      ...jsSecretFindings(siteProbes.publicJs || {}),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,
@@ -1221,7 +1230,8 @@ export function createAuditEngine({
       appResults,
       feedResult,
       cloakResults,
-      youtubeCheck
+      youtubeCheck,
+      publicJs
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
@@ -1274,7 +1284,8 @@ export function createAuditEngine({
       ),
       youtubeEmbedIds.size && youtubeApiKey && !allowLocalAudits
         ? checkYouTubeVideos(fetchImpl, [...youtubeEmbedIds.keys()], { apiKey: youtubeApiKey }).catch(() => null)
-        : null
+        : null,
+      homeOk ? scanPublicJavaScript(home, origin, conditionalUrl) : null
     ]);
     const securityProbes = Object.fromEntries(
       SECURITY_PROBE_PATHS.map((path, position) => [
@@ -1446,6 +1457,7 @@ export function createAuditEngine({
       clickIdProbes,
       aiReach,
       securityProbes,
+      publicJs,
       emailDns,
       youtubeEmbeds: youtubeCheck ? youtubeEmbedSummary(youtubeEmbedIds, youtubeCheck) : null,
       hasFavicon,
@@ -1456,6 +1468,27 @@ export function createAuditEngine({
       signalProbes,
       hreflangProbes
     };
+  }
+
+  async function scanPublicJavaScript(home, origin, homeUrl) {
+    const scripts = firstPartyScripts(home, origin);
+    const [page, ...bodies] = await Promise.all([
+      fetchText(homeUrl),
+      ...scripts.map((url) => fetchText(url, { anyType: true }))
+    ]);
+    const secrets = [
+      ...scanForSecrets(page?.body, homeUrl),
+      ...bodies.flatMap((result, index) => (result?.ok ? scanForSecrets(result.body, scripts[index]) : []))
+    ];
+    const mapUrls = [
+      ...new Set(
+        bodies
+          .map((result, index) => (result?.ok ? sourceMapCandidate(result.body, scripts[index]) : ""))
+          .filter(Boolean)
+      )
+    ].slice(0, JS_MAP_MAX_PROBES);
+    const maps = await Promise.all(mapUrls.map((url) => fetchText(url, { anyType: true })));
+    return { secrets, sourceMaps: mapUrls.filter((url, index) => isSourceMap(maps[index])) };
   }
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
