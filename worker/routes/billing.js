@@ -8,10 +8,10 @@ import {
   revokeAddonPurchase
 } from "../lib/addons.js";
 import { nonprofitCheckoutCodes } from "../lib/discount-requests.js";
-import { addonForProductIds, discountCodesOn } from "../../shared/pricing-flags.js";
+import { addonForProductIds, configuredAddons, discountCodesOn } from "../../shared/pricing-flags.js";
 import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
 import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
-import { cancelDodoNow } from "../lib/retention.js";
+import { cancelDodoNow, fetchDodoSubscription } from "../lib/retention.js";
 import {
   DODO_DISPUTE_EVENTS,
   DODO_DISPUTE_RESOLVED_EVENTS,
@@ -2728,6 +2728,15 @@ async function reserveDodoWebhookEvent(env, { webhookId, eventType, payment, pay
   throw new Error("Webhook receipt could not be reserved.");
 }
 
+async function addonRenewalPayment(env, payment) {
+  if (addonForProductIds(env, payment.productIds) || !payment.subscriptionId) return payment;
+  if (!configuredAddons(env).some((addon) => addon.kind === "rank_daily")) return payment;
+  if (!dodoApiKey(env) || !dodoBaseUrl(env)) return payment;
+  const subscription = await fetchDodoSubscription(env, payment.subscriptionId).catch(() => null);
+  if (!subscription?.productId || !addonForProductIds(env, [subscription.productId])) return payment;
+  return { ...payment, productIds: [subscription.productId], productQuantity: 1 };
+}
+
 async function processAddonWebhook(env, eventType, payment, webhookId) {
   if (isRefundOrDisputeEvent(eventType)) {
     const purchase = await addonPurchaseByPayment(env, payment.paymentId);
@@ -2743,11 +2752,12 @@ async function processAddonWebhook(env, eventType, payment, webhookId) {
       reason: revoked ? "addon_revoked" : restored ? "addon_restored" : `addon_${eventType}`
     };
   }
-  const addon = addonForProductIds(env, payment.productIds);
+  const renewal = await addonRenewalPayment(env, payment);
+  const addon = addonForProductIds(env, renewal.productIds);
   if (!addon) return null;
   return processAddonPayment(env, {
     eventType,
-    payment,
+    payment: renewal,
     addon,
     webhookId,
     successEvent: DODO_PAYMENT_SUCCESS_EVENTS.has(eventType),
@@ -3407,6 +3417,16 @@ async function replayPendingMoneyEvents(env, paymentId, currentWebhookId = "") {
 async function processDodoSubscriptionWebhook(env, eventType, subscription, webhookId = "") {
   if (!subscription?.subscriptionId) {
     return { ok: false, ignored: true, status: "ignored", reason: "missing_subscription_id" };
+  }
+  const addonSubscription = addonForProductIds(env, subscription.productIds);
+  if (addonSubscription) {
+    return {
+      ok: true,
+      ignored: true,
+      status: "ignored",
+      reason: "addon_subscription_paid_per_payment",
+      addonKey: addonSubscription.key
+    };
   }
 
   const changedPlan = await changedSubscriptionPlan(env, subscription);

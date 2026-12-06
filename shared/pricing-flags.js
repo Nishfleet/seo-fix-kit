@@ -23,7 +23,8 @@ export const ADDONS = [
     envName: "DODO_SEOFIXKIT_PRODUCT_RANK_DAILY_500_ID",
     kind: "rank_daily",
     name: "500 daily keywords",
-    detail: "Checks up to 500 keywords in Google every day for 31 days, and adds $10 of paid data to cover them.",
+    detail:
+      "Checks up to 500 keywords in Google every day. Billed monthly, cancel any time; each month adds $10 of paid data to cover the checks.",
     usd: 10
   },
   {

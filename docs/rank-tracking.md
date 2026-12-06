@@ -58,8 +58,9 @@ Every check reads the top 10 (`WEEKLY_DEPTH`, `DAILY_DEPTH`).
   queued check (`kind = 'search-console'`), which can also raise drop alerts.
 - Past the top 10, the panel shows the Search Console position instead.
 - **Add-on**: `rank_daily_500` (`DODO_SEOFIXKIT_PRODUCT_RANK_DAILY_500_ID`)
-  raises daily keywords to 500 for 31 days from each payment and adds $10 to
-  that month's data allowance (`addon_purchases.kind = 'rank_daily'`).
+  is a monthly Dodo subscription. Each payment raises daily keywords to 500
+  for 31 days and adds $10 to that month's data allowance; subscription events
+  for it are ignored, and renewals are matched through the subscription's product (`addon_purchases.kind = 'rank_daily'`).
 - Every posted task is paid from the monthly allowance up front and counted
   against the daily ceiling. Set `RANK_QUEUE=false` to stop queued checks.
 - Read the positions with `GET /v1/audits/{id}/rank-depth` or MCP
