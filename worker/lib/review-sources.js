@@ -17,7 +17,20 @@ const GRAPH = "https://graph.facebook.com/v25.0";
 const FACEBOOK_DIALOG = "https://www.facebook.com/v25.0/dialog/oauth";
 export const FACEBOOK_CALLBACK_PATH = "/api/review-sources/facebook/callback";
 export const FACEBOOK_STATE_COOKIE = "sfk_fb_state";
-export const FACEBOOK_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_read_user_content"];
+export const FACEBOOK_SCOPES = [
+  "pages_show_list",
+  "pages_read_engagement",
+  "pages_read_user_content",
+  "pages_manage_engagement"
+];
+const TRUSTPILOT_PRIVATE = "https://api.trustpilot.com/v1/private/reviews";
+const TRUSTPILOT_OAUTH = "https://api.trustpilot.com/v1/oauth/oauth-business-users-for-applications";
+const TRUSTPILOT_AUTHORIZE = "https://authenticate.trustpilot.com";
+export const TRUSTPILOT_CALLBACK_PATH = "/api/review-sources/trustpilot/callback";
+export const TRUSTPILOT_STATE_COOKIE = "sfk_tp_state";
+export const trustpilotStateContext = () => "trustpilot-oauth-state";
+const trustpilotContext = (ownerEmail) => `trustpilot-tokens:${String(ownerEmail).toLowerCase()}`;
+const KEPT_REVIEWS = 25;
 const DAILY_CALLS = { tripadvisor: 150, trustpilot: 500, facebook: 5000 };
 const DAY_MS = 86_400_000;
 const pageContext = (ownerEmail) => `facebook-page-tokens:${String(ownerEmail).toLowerCase()}`;
@@ -47,6 +60,8 @@ export function reviewSourcesOn(env) {
     trustpilot: Boolean(env.TRUSTPILOT_API_KEY)
   };
 }
+
+export const trustpilotRepliesOn = (env) => Boolean(env.TRUSTPILOT_API_KEY && env.TRUSTPILOT_API_SECRET);
 
 async function takeCall(env, source, now) {
   const day = new Date(now).toISOString().slice(0, 10);
@@ -159,8 +174,18 @@ export async function listReviewSources(env, ownerEmail, site, now = Date.now())
   const rows = await env.WAITLIST_DB.prepare(`SELECT * FROM review_sources WHERE owner_email = ? AND site = ?`)
     .bind(ownerEmail, bare(site))
     .all();
+  const [replies, trustpilot] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT source, review_id, reply, posted_at FROM review_source_replies WHERE owner_email = ? AND site = ?`
+    )
+      .bind(ownerEmail, bare(site))
+      .all(),
+    trustpilotConnection(env, ownerEmail)
+  ]);
+  const replied = new Map((replies.results || []).map((row) => [`${row.source}:${row.review_id}`, row]));
   return (rows.results || []).map((row) => {
     const history = parseJson(row.history_json, []);
+    const canReply = row.source === "facebook" || (row.source === "trustpilot" && Boolean(trustpilot));
     return {
       source: row.source,
       label: row.label,
@@ -169,10 +194,24 @@ export async function listReviewSources(env, ownerEmail, site, now = Date.now())
       count: row.review_count,
       velocity: sourceVelocity(history, now),
       checkedAt: row.checked_at || "",
-      error: row.error || ""
+      error: row.error || "",
+      canReply,
+      reviews: parseJson(row.reviews_json, [])
+        .slice(0, 10)
+        .map((review) => {
+          const mine = replied.get(`${row.source}:${review.id}`);
+          return {
+            ...review,
+            replyable: canReply && replyableId(row.source, review.id),
+            reply: mine ? { text: mine.reply, postedAt: mine.posted_at } : null
+          };
+        })
     };
   });
 }
+
+const replyableId = (source, id) =>
+  source === "facebook" ? /^[\w.-]+$/.test(String(id || "")) : source === "trustpilot" && Boolean(id);
 
 async function saveSource(env, row, now) {
   const stamp = new Date(now).toISOString();
@@ -253,7 +292,7 @@ async function storeRead(env, row, read, now) {
   const history = addHistory(parseJson(row.history_json, []), { at: stamp, count: read.count, rating: read.rating });
   await env.WAITLIST_DB.prepare(
     `UPDATE review_sources SET label = COALESCE(NULLIF(?, ''), label), rating = ?, review_count = ?, seen_json = ?,
-      history_json = ?, checked_at = ?, error = NULL WHERE owner_email = ? AND site = ? AND source = ?`
+      history_json = ?, reviews_json = ?, checked_at = ?, error = NULL WHERE owner_email = ? AND site = ? AND source = ?`
   )
     .bind(
       cleanText(read.label || "", 160),
@@ -261,6 +300,7 @@ async function storeRead(env, row, read, now) {
       read.count,
       JSON.stringify(sorted.ids),
       JSON.stringify(history),
+      JSON.stringify((read.reviews || []).slice(0, KEPT_REVIEWS)),
       stamp,
       row.owner_email,
       row.site,
@@ -357,4 +397,151 @@ export async function disconnectFacebook(env, ownerEmail) {
   await env.WAITLIST_DB.prepare(`DELETE FROM review_sources WHERE owner_email = ? AND source = 'facebook'`)
     .bind(ownerEmail)
     .run();
+}
+
+async function trustpilotConnection(env, ownerEmail) {
+  return env.WAITLIST_DB.prepare(`SELECT * FROM trustpilot_connections WHERE owner_email = ?`).bind(ownerEmail).first();
+}
+
+export function trustpilotAuthorizationUrl(env, { redirectUri, state }) {
+  const url = new URL(TRUSTPILOT_AUTHORIZE);
+  url.searchParams.set("client_id", env.TRUSTPILOT_API_KEY);
+  url.searchParams.set("redirect_uri", redirectUri);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("state", state);
+  return url.toString();
+}
+
+async function saveTrustpilotTokens(env, ownerEmail, payload, now) {
+  if (!payload?.access_token || !payload?.refresh_token)
+    throw new ReviewSourceError("Trustpilot didn't finish the sign-in.", 502);
+  const stamp = new Date(now).toISOString();
+  const expires = new Date(now + Math.max(60, Number(payload.expires_in) || 0) * 1000 - 300_000).toISOString();
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO trustpilot_connections (owner_email, token_enc, refresh_enc, expires_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET token_enc = excluded.token_enc,
+      refresh_enc = excluded.refresh_enc, expires_at = excluded.expires_at, updated_at = excluded.updated_at`
+  )
+    .bind(
+      ownerEmail,
+      await sealSecret(env, String(payload.access_token), trustpilotContext(ownerEmail)),
+      await sealSecret(env, String(payload.refresh_token), trustpilotContext(ownerEmail)),
+      expires,
+      stamp,
+      stamp
+    )
+    .run();
+  return String(payload.access_token);
+}
+
+async function trustpilotTokenCall(env, path, params, fetcher) {
+  const response = await fetcher(`${TRUSTPILOT_OAUTH}/${path}`, {
+    method: "POST",
+    headers: {
+      authorization: `Basic ${btoa(`${env.TRUSTPILOT_API_KEY}:${env.TRUSTPILOT_API_SECRET}`)}`,
+      "content-type": "application/x-www-form-urlencoded"
+    },
+    body: new URLSearchParams(params).toString()
+  });
+  return response.ok ? response.json().catch(() => null) : null;
+}
+
+export async function connectTrustpilot(
+  env,
+  ownerEmail,
+  { code, redirectUri },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  const payload = await trustpilotTokenCall(
+    env,
+    "accesstoken",
+    { grant_type: "authorization_code", code, redirect_uri: redirectUri },
+    fetcher
+  );
+  await saveTrustpilotTokens(env, ownerEmail, payload, now);
+}
+
+export async function disconnectTrustpilot(env, ownerEmail) {
+  await env.WAITLIST_DB.prepare(`DELETE FROM trustpilot_connections WHERE owner_email = ?`).bind(ownerEmail).run();
+}
+
+async function trustpilotToken(env, ownerEmail, fetcher, now) {
+  const row = await trustpilotConnection(env, ownerEmail);
+  if (!row) throw new ReviewSourceError("Sign in with Trustpilot to reply to Trustpilot reviews.", 409);
+  if (Date.parse(row.expires_at) > now) {
+    const token = await openSecret(env, row.token_enc, trustpilotContext(ownerEmail));
+    if (token) return token;
+  }
+  const refresh = await openSecret(env, row.refresh_enc, trustpilotContext(ownerEmail));
+  const payload = refresh
+    ? await trustpilotTokenCall(env, "refresh", { grant_type: "refresh_token", refresh_token: refresh }, fetcher)
+    : null;
+  if (!payload?.access_token) {
+    await disconnectTrustpilot(env, ownerEmail);
+    throw new ReviewSourceError("Your Trustpilot sign-in ran out. Sign in with Trustpilot again to reply.", 409);
+  }
+  return saveTrustpilotTokens(env, ownerEmail, { refresh_token: refresh, ...payload }, now);
+}
+
+export async function replyToSourceReview(
+  env,
+  ownerEmail,
+  site,
+  input,
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  const source = String(input?.source || "");
+  const reviewId = String(input?.reviewId || "");
+  const comment = cleanText(input?.comment || "", 4000);
+  if (!comment) throw new ReviewSourceError("Write the reply first.");
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM review_sources WHERE owner_email = ? AND site = ? AND source = ?`
+  )
+    .bind(ownerEmail, bare(site), source)
+    .first();
+  if (!row) throw new ReviewSourceError("Add that review site first.", 404);
+  if (source === "tripadvisor")
+    throw new ReviewSourceError("Tripadvisor only takes replies on its own site, from your Management Center.");
+  if (!replyableId(source, reviewId) || !parseJson(row.reviews_json, []).some((review) => review.id === reviewId))
+    throw new ReviewSourceError("That review isn't in the latest reviews we read.", 404);
+  if (source === "facebook") {
+    const token = await openSecret(env, row.token_enc, pageContext(ownerEmail));
+    if (!token) throw new ReviewSourceError("Reconnect Facebook: the saved Page access can't be read.", 409);
+    const response = await fetcher(`${GRAPH}/${encodeURIComponent(reviewId)}/comments`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ message: comment, access_token: token }).toString()
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const denied = [10, 200, 190].includes(Number(payload?.error?.code));
+      throw new ReviewSourceError(
+        denied
+          ? "Reconnect Facebook and allow replies, so we can post on your Page."
+          : cleanText(payload?.error?.message || `Facebook answered ${response.status}.`, 240),
+        denied ? 409 : 502
+      );
+    }
+  } else {
+    const token = await trustpilotToken(env, ownerEmail, fetcher, now);
+    const response = await fetcher(`${TRUSTPILOT_PRIVATE}/${encodeURIComponent(reviewId)}/reply`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ message: comment })
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new ReviewSourceError(
+        cleanText(payload?.message || payload?.error || `Trustpilot answered ${response.status}.`, 240),
+        response.status === 401 || response.status === 403 ? 409 : 502
+      );
+    }
+  }
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO review_source_replies (owner_email, site, source, review_id, reply, posted_at) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(owner_email, site, source, review_id) DO UPDATE SET reply = excluded.reply, posted_at = excluded.posted_at`
+  )
+    .bind(ownerEmail, bare(site), source, reviewId, comment, new Date(now).toISOString())
+    .run();
+  return listReviewSources(env, ownerEmail, site, now);
 }

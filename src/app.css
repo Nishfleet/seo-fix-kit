@@ -6292,6 +6292,27 @@
   margin: 0;
 }
 
+.source-reviews ul {
+  display: grid;
+  gap: var(--space-16);
+  list-style: none;
+  margin: var(--space-12) 0 0;
+  padding: 0;
+}
+
+.source-review {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.source-review p {
+  margin: 0;
+}
+
+.source-review textarea {
+  width: 100%;
+}
+
 .review-policy-warning {
   color: var(--error);
   font-size: var(--text-13);

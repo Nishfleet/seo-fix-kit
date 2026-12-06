@@ -749,6 +749,12 @@ export const unlinkReviewSource = async (reportId, source) =>
     undefined,
     "It wasn’t removed. Try again."
   );
+export const replySourceReview = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/review-sources/reply`, body, "The reply wasn’t posted. Try again.");
+export const connectTrustpilotReplies = async (back) =>
+  send("POST", "/api/review-sources/trustpilot/connect", { back }, "The Trustpilot sign-in didn’t start. Try again.");
+export const disconnectTrustpilotReplies = async () =>
+  send("DELETE", "/api/review-sources/trustpilot", undefined, "Trustpilot wasn’t disconnected. Try again.");
 export const connectFacebookReviews = async (back) =>
   send("POST", "/api/review-sources/facebook/connect", { back }, "The Facebook sign-in didn’t start. Try again.");
 export const disconnectFacebookReviews = async () =>

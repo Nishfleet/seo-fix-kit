@@ -30,7 +30,7 @@ import {
 } from "./review-replies.js";
 import { createReportGbpPost } from "./gbp-posts.js";
 import { getReportReviewRequests, sendReportReviewRequests } from "./review-requests.js";
-import { getReportReviewSources, putReportReviewSource } from "./review-sources.js";
+import { getReportReviewSources, putReportReviewSource, replyReportSourceReview } from "./review-sources.js";
 import { applyReportGbpEdit, getReportGbpEdits, previewReportGbpEdit, undoReportGbpEdit } from "./gbp-edits.js";
 import { getGbpPerformance, getLocalGrid } from "./local-report.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
@@ -620,28 +620,37 @@ function createServer(request, env, ctx) {
   server.registerTool(
     "post_review_reply",
     {
-      title: "Post a reply to a Google review",
+      title: "Post a reply to a Google, Facebook or Trustpilot review",
       annotations: {
-        title: "Post a reply to a Google review",
+        title: "Post a reply to a Google, Facebook or Trustpilot review",
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: true,
         openWorldHint: true
       },
       description:
-        "Posts the owner's reply under one Google review, publicly, replacing any reply already there. Before calling, show the owner the exact text and get their explicit approval; then pass confirm: true. Returns ok. Needs an API key, a connected Google account and a paid plan. Example: 'post the reply to Sam's review'.",
+        "Posts the owner's reply under one review, publicly. Google replies replace any reply already there; Facebook replies post as the Page's comment on the recommendation; Trustpilot replies need the owner to have signed in with Trustpilot in the app. Tripadvisor takes replies only on its own site. Before calling, show the owner the exact text and get their explicit approval; then pass confirm: true. Returns ok. Needs an API key and a paid plan (Pro or Agency Workspace for Facebook and Trustpilot). Example: 'post the reply to Sam's review'.",
       inputSchema: z.object({
         audit_id: auditId,
-        review_id: z.string().max(200).describe("The review id from get_reviews"),
+        review_id: z.string().max(200).describe("The review id from get_reviews (or otherSites[].reviews[].id)"),
+        source: z
+          .enum(["google", "facebook", "trustpilot"])
+          .optional()
+          .describe("Where the review is; google if left out"),
         comment: z.string().min(1).max(4000).describe("The reply the owner approved"),
         confirm: z.literal(true).describe("true only after the owner approved this exact reply")
       })
     },
-    ({ audit_id, review_id, comment }) =>
-      call(localPath(audit_id, `reviews/${encodeURIComponent(review_id)}/reply`), postReportReviewReply, {
-        method: "PUT",
-        body: { comment }
-      })
+    ({ audit_id, review_id, source, comment }) =>
+      source && source !== "google"
+        ? call(localPath(audit_id, "review-sources/reply"), replyReportSourceReview, {
+            method: "POST",
+            body: { source, reviewId: review_id, comment }
+          })
+        : call(localPath(audit_id, `reviews/${encodeURIComponent(review_id)}/reply`), postReportReviewReply, {
+            method: "PUT",
+            body: { comment }
+          })
   );
 
   server.registerTool(

@@ -93,9 +93,17 @@ The messaging cron lane (`runReviewRequests`) sends up to 100 emails and 200 tex
 
 Pro and Agency Workspace owners can add their Facebook Page, Tripadvisor listing and Trustpilot page under "Reply to reviews". Each is read once a day by the review watch cron (`checkOtherSources` in `worker/lib/review-watch.js`, reading through `worker/lib/review-sources.js`): rating, review count (kept as history for a reviews-a-month pace) and the latest reviews. A new 1 or 2 star review sends the same `review.low_star` alert as Google, with `source` set to `facebook`, `tripadvisor` or `trustpilot`. The first read of a source never alerts. These reads run on their own daily pass, keyed on `review_sources.checked_at`, whatever the Google alert mode: setting "New review alerts" to Off stops the alerts but the ratings and history keep updating.
 
-- **Facebook:** the owner signs in with Facebook (`pages_show_list`, `pages_read_engagement`, `pages_read_user_content`) and picks a Page they manage. Page tokens are sealed. Negative recommendations count as 1 star, positive as 5. Needs `META_APP_ID` and `META_APP_SECRET`, and Meta app review for `pages_read_user_content` (an owner step).
+- **Facebook:** the owner signs in with Facebook (`pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_manage_engagement`) and picks a Page they manage. Page tokens are sealed. Negative recommendations count as 1 star, positive as 5. Needs `META_APP_ID` and `META_APP_SECRET`, and Meta app review for `pages_read_user_content` and `pages_manage_engagement` (an owner step).
 - **Tripadvisor:** the owner pastes the listing address; we read the location id from `-d12345-`. Uses the Content API with `TRIPADVISOR_API_KEY` (5,000 free calls a month), two calls per site a day, capped by `TRIPADVISOR_DAILY_CALLS` (default 150).
 - **Trustpilot:** found from the site's domain with the public Business Units API and `TRUSTPILOT_API_KEY`, capped by `TRUSTPILOT_DAILY_CALLS` (default 500).
 - **Yelp** is not built: its API is a paid plan, which is the owner's call.
 
-Each source stays hidden until its keys are set. Tables: `review_sources`, `review_source_calls`, `meta_connections`.
+Each source stays hidden until its keys are set. Tables: `review_sources` (with the latest 25 reviews in `reviews_json`), `review_source_calls`, `meta_connections`.
+
+### Replying to Facebook and Trustpilot reviews
+
+Each source's latest reviews show under it with **Draft a reply** (the same AI drafter as Google) and **Post on Facebook/Trustpilot** (`POST /api/reports/:id/review-sources/reply`, `/v1/audits/:id/review-sources/reply`, MCP `post_review_reply` with `source`). Only reviews from the latest read can be answered; posted replies are kept in `review_source_replies` and shown under the review.
+
+- **Facebook:** posts the Page's comment on the recommendation's story (`POST /{story-id}/comments` with the Page token). A permission error asks the owner to reconnect and allow replies.
+- **Trustpilot:** the owner signs in with Trustpilot once (business-user OAuth, `/api/review-sources/trustpilot/connect` and `/callback`); tokens are sealed in `trustpilot_connections` and refreshed when they run out. Replies go to `POST /v1/private/reviews/{id}/reply`. Owner step: set `TRUSTPILOT_API_SECRET` and add `https://seofixkit.com/api/review-sources/trustpilot/callback` as the app's redirect URL. Without the secret the sign-in button stays hidden.
+- **Tripadvisor** only takes owner replies on its own site (Management Center), so we link there instead.
