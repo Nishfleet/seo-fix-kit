@@ -5,6 +5,9 @@ import {
   BACKLINKS_HISTORY_COST_USD,
   BACKLINK_LIST_COST_USD,
   BACKLINK_LIST_ROWS,
+  BULK_LINKS_COST_USD,
+  BULK_TRAFFIC_COST_USD,
+  parseBulkDomains,
   BACKLINKS_SUMMARY_COST_USD,
   COMPETITORS_COST_USD,
   COMPETITOR_ROWS,
@@ -446,6 +449,52 @@ export async function backlinkReport(
       target: report === "intersect" ? null : target,
       rivals: report === "intersect" ? rivals : [],
       rows: loaded.rows,
+      checkedAt: loaded.checkedAt,
+      cached: loaded.cached
+    };
+  });
+}
+
+export async function bulkDomains(env, who, { targets, market }, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  const list = [...new Set(targets)].sort();
+  return withAllowance(env, who, "dataforseo-backlinks", now, async (charge, allowance) => {
+    const key = `link-cache/dataforseo-bulk/${await sha256(`${market}:${list.join(",")}`)}.json`;
+    const loaded = await cached(env, key, CACHE.links, now, async () => {
+      const calls = [
+        ["/backlinks/bulk_ranks/live", { targets: list, rank_scale: "one_hundred" }, BULK_LINKS_COST_USD(list.length)],
+        ["/backlinks/bulk_referring_domains/live", { targets: list }, BULK_LINKS_COST_USD(list.length)],
+        [
+          "/dataforseo_labs/google/bulk_traffic_estimation/live",
+          { targets: list, ...marketTask(market), item_types: ["organic"] },
+          BULK_TRAFFIC_COST_USD(list.length)
+        ]
+      ];
+      const refunds = [];
+      try {
+        for (const [, , cost] of calls) refunds.push(charge(cost));
+      } catch (error) {
+        calls.slice(0, refunds.length).forEach(([, , cost]) => allowance.refund(cost));
+        throw error;
+      }
+      const [ranks, referring, traffic] = await Promise.allSettled(
+        calls.map(([path, task], index) => ask(env, path, task, fetcher).catch(refunds[index]))
+      );
+      const settled = [ranks, referring, traffic];
+      if (settled.every((result) => result.status === "rejected")) throw settled[0].reason;
+      const value = (result) => (result.status === "fulfilled" ? result.value : null);
+      return {
+        rows: parseBulkDomains(list, { ranks: value(ranks), referring: value(referring), traffic: value(traffic) }),
+        missing: ["rank", "referringDomains", "organicTraffic"].filter(
+          (_, index) => settled[index].status === "rejected"
+        )
+      };
+    });
+    if (loaded.missing.length) await env.REPORTS?.delete?.(key);
+    return {
+      report: "bulk",
+      market,
+      rows: loaded.rows,
+      missing: loaded.missing,
       checkedAt: loaded.checkedAt,
       cached: loaded.cached
     };

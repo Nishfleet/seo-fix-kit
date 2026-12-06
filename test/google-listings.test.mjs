@@ -579,3 +579,73 @@ test("Business Profile performance: 28-day totals, search terms and a drop warni
   assert.deepEqual(performanceFindings({ ...summary, previous: { ...summary.previous, actions: 10 } }), []);
   assert.equal(summarizePerformance(null, null, ranges), null);
 });
+
+test("Business Profile posts: validation, scheduling, cancelling and the publish loop", async () => {
+  const { cleanPostInput, localPostBody } = await import("../shared/gbp-posts.js");
+  const { cancelGbpPost, createGbpPost, listGbpPosts, publishDueGbpPosts } = await import("../worker/lib/gbp-posts.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const now = Date.parse("2026-12-06T12:00:00Z");
+  assert.equal(cleanPostInput({}, now).error, "Write the post first.");
+  assert.match(cleanPostInput({ summary: "Call 0113 496 0000 today" }, now).error, /phone number/);
+  assert.match(cleanPostInput({ summary: "Hi", action: "BOOK" }, now).error, /page the button should open/);
+  assert.match(cleanPostInput({ summary: "Hi", imageUrl: "http://x.example/a.jpg" }, now).error, /https/);
+  assert.match(cleanPostInput({ summary: "Hi", publishAt: "2026-12-01T00:00:00Z" }, now).error, /future/);
+  const { post } = cleanPostInput(
+    {
+      summary: " Winter menu is here ",
+      action: "call",
+      actionUrl: "https://x.example",
+      imageUrl: "https://x.example/a.jpg"
+    },
+    now
+  );
+  assert.deepEqual(localPostBody(post), {
+    languageCode: "en",
+    topicType: "STANDARD",
+    summary: "Winter menu is here",
+    callToAction: { actionType: "CALL" },
+    media: [{ mediaFormat: "PHOTO", sourceUrl: "https://x.example/a.jpg" }]
+  });
+
+  const env = { WAITLIST_DB: createTestD1() };
+  const owner = "owner@example.com";
+  const later = await createGbpPost(
+    env,
+    owner,
+    "bean.example",
+    {
+      summary: "Open late on Friday",
+      action: "LEARN_MORE",
+      actionUrl: "https://bean.example/",
+      publishAt: "2026-12-08T09:00:00Z"
+    },
+    now
+  );
+  assert.equal(later.status, "scheduled");
+  const nowPost = await createGbpPost(env, owner, "bean.example", { summary: "Hello" }, now);
+  assert.equal(nowPost.status, "failed");
+  assert.match(nowPost.error, /Connect Google Business Profile/);
+  const third = await createGbpPost(
+    env,
+    owner,
+    "bean.example",
+    { summary: "Gone", publishAt: "2026-12-07T09:00:00Z" },
+    now
+  );
+  assert.equal(await cancelGbpPost(env, owner, "bean.example", third.id, now), true);
+  assert.equal(await cancelGbpPost(env, owner, "bean.example", third.id, now), false);
+  assert.equal(await cancelGbpPost(env, "other@example.com", "bean.example", later.id, now), false);
+
+  assert.deepEqual(await publishDueGbpPosts(env, now), { due: 0, posted: 0 });
+  const due = Date.parse("2026-12-08T09:05:00Z");
+  for (let attempt = 0; attempt < 3; attempt += 1) await publishDueGbpPosts(env, due + attempt * 900_000);
+  const rows = await listGbpPosts(env, owner, "bean.example");
+  assert.deepEqual(
+    rows.map((row) => [row.summary, row.status]),
+    [
+      ["Open late on Friday", "failed"],
+      ["Gone", "cancelled"],
+      ["Hello", "failed"]
+    ]
+  );
+});

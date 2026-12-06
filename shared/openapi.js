@@ -157,7 +157,10 @@ export const OPENAPI = {
                   prompt: { type: "string", maxLength: 400 },
                   engines: {
                     type: "array",
-                    items: { type: "string", enum: ["openai", "anthropic", "perplexity", "gemini", "xai", "brave"] }
+                    items: {
+                      type: "string",
+                      enum: ["openai", "anthropic", "perplexity", "gemini", "xai", "meta", "brave"]
+                    }
                   },
                   brand: { type: "string", maxLength: 60 },
                   host: { type: "string", maxLength: 300 },
@@ -1306,7 +1309,7 @@ export const OPENAPI = {
         operationId: "backlinkHistory",
         summary: "Backlink summary and history",
         description:
-          "Without report: live backlinks, referring domains, broken links, spam score and rank for a domain (default the audited site), plus 12 months of backlinks and new and lost referring domains (two paid calls per new domain; cached 7 and 30 days). With report: up to 100 rows of backlinks (best first, one per linking domain), referring_domains, anchors, new_lost (new or lost in the last 30 days) or intersect (sites linking to up to 3 rivals but not the audited site). One paid call from your plan's monthly data allowance per new lookup; cached 7 days.",
+          "Without report: live backlinks, referring domains, broken links, spam score and rank for a domain (default the audited site), plus 12 months of backlinks and new and lost referring domains (two paid calls per new domain; cached 7 and 30 days). With report: up to 100 rows of backlinks (best first, one per linking domain), referring_domains, anchors, new_lost (new or lost in the last 30 days) or intersect (sites linking to up to 3 rivals but not the audited site). report bulk with targets (up to 200 domains) returns rank, referring domains, estimated organic traffic and keyword count per domain in three paid calls, about $0.08 for 200. Otherwise one paid call from your plan's monthly data allowance per new lookup; cached 7 days.",
         tags: ["Links"],
         requestBody: {
           required: false,
@@ -1318,9 +1321,11 @@ export const OPENAPI = {
                   target: { type: "string" },
                   report: {
                     type: "string",
-                    enum: ["backlinks", "referring_domains", "anchors", "new_lost", "intersect"]
+                    enum: ["backlinks", "referring_domains", "anchors", "new_lost", "intersect", "bulk"]
                   },
-                  rivals: { type: "array", items: { type: "string" }, maxItems: 3 }
+                  rivals: { type: "array", items: { type: "string" }, maxItems: 3 },
+                  targets: { type: "array", items: { type: "string" }, maxItems: 200 },
+                  country: { type: "string", minLength: 2, maxLength: 2 }
                 }
               },
               example: { report: "intersect", rivals: ["rival.com", "other.com"] }

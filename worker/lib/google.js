@@ -732,6 +732,23 @@ export async function replyToBusinessReview(env, ownerEmail, host, reviewId, com
   return { ok: true };
 }
 
+export async function publishBusinessPost(env, ownerEmail, host, body) {
+  const found = await businessListingFor(env, ownerEmail, host);
+  if (found.error) return { ok: false, error: found.error };
+  const response = await googleFetch(
+    `${BUSINESS_REVIEWS_API}/${found.listing.account}/${found.listing.name}/localPosts`,
+    {
+      method: "POST",
+      headers: { authorization: `Bearer ${found.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify(body)
+    }
+  );
+  if (!response.ok)
+    return { ok: false, error: (await googleError(response)).message || "Google didn't take the post." };
+  const payload = await response.json().catch(() => ({}));
+  return { ok: true, name: String(payload?.name || ""), url: String(payload?.searchUrl || "") };
+}
+
 async function merchantProducts(accessToken) {
   const accounts = await googleApi(accessToken, `${MERCHANT_API}/accounts/v1/accounts?pageSize=50`);
   const names = (accounts?.accounts || [])

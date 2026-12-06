@@ -36,6 +36,7 @@ export const PROVIDER_UNIT_COST_USD = Object.freeze({
   perplexity: 0.008,
   gemini: 0.04,
   xai: 0.03,
+  meta: 0.006,
   brave: 0.005,
   google_ai_mode: 0.004
 });
@@ -48,6 +49,7 @@ export const PROVIDER_LABELS = Object.freeze({
   perplexity: "Perplexity",
   gemini: "Gemini",
   xai: "Grok",
+  meta: "Meta AI",
   brave: "Brave top 10",
   google_ai_mode: "Google AI Mode"
 });
@@ -145,20 +147,56 @@ export function analyzeAnswer(answer, site) {
     .map((row) => row.entity.key);
   const brand = seen[0];
   const strength = (row) => recommendationStrength(text, row.at, order.indexOf(row.entity.key) + 1);
+  const sourceRank = (entity) => {
+    if (!entity.host) return null;
+    const index = citedHosts.findIndex((host) => hostMatches(host, entity.host));
+    return index >= 0 ? index + 1 : null;
+  };
   return {
     mentioned: brand.at >= 0,
     cited: brand.cited,
     position: brand.at >= 0 ? order.indexOf("brand") + 1 : null,
     strength: strength(brand),
+    sourceRank: sourceRank(brand.entity),
+    sources: citedHosts.length,
     competitors: seen.slice(1).map((row) => ({
       name: row.entity.name,
       host: row.entity.host || "",
       mentioned: row.at >= 0,
       cited: row.cited,
-      strength: strength(row)
+      strength: strength(row),
+      sourceRank: sourceRank(row.entity)
     })),
     citedHosts
   };
+}
+
+export function sourcePositionSummary(answered = [], site = {}) {
+  const ranked = answered.filter((sample) => sample.sources !== undefined && sample.sources !== null);
+  if (!ranked.length) return [];
+  const entities = [
+    { name: site.brand?.name || "", isBrand: true, rank: (sample) => sample.sourceRank },
+    ...(site.competitors || [])
+      .filter((entity) => entity.host)
+      .map((entity) => ({
+        name: entity.name,
+        isBrand: false,
+        rank: (sample) => (sample.competitors || []).find((row) => row.name === entity.name)?.sourceRank
+      }))
+  ];
+  return entities.map((entity) => {
+    const ranks = ranked.map(entity.rank).filter((value) => Number(value) > 0);
+    return {
+      name: entity.name,
+      isBrand: entity.isBrand,
+      cited: ranks.length,
+      averageRank: ranks.length
+        ? Math.round((ranks.reduce((sum, value) => sum + value, 0) / ranks.length) * 10) / 10
+        : null,
+      firstSource: rate(ranks.filter((value) => value === 1).length, ranked.length),
+      topThree: rate(ranks.filter((value) => value <= 3).length, ranked.length)
+    };
+  });
 }
 
 export function percentShares(counts) {
@@ -214,6 +252,7 @@ export function summarizeRun(samples, site) {
   ];
 
   const recommendation = recommendationSummary(answered, site);
+  const sourcePosition = sourcePositionSummary(answered, site);
 
   const byProvider = {};
   for (const sample of samples) {
@@ -277,6 +316,7 @@ export function summarizeRun(samples, site) {
       : null,
     shareOfVoice,
     recommendation,
+    sourcePosition,
     byProvider,
     prompts: [...promptMap.values()],
     topSources,
@@ -439,6 +479,14 @@ export function aiVisibilityRecommendations(summary, site) {
       kind: "invisible",
       title: `No AI answer named ${brand} yet`,
       detail: `Start with the basics answer engines read: an About page that says what ${brand} does and for whom, consistent name and description across directories, and pages that answer the questions above directly.`
+    });
+  }
+  const lookalike = (summary.lookalikes || [])[0];
+  if (lookalike) {
+    items.unshift({
+      kind: "lookalike_domain",
+      title: `AI answers cite ${lookalike.host}, which looks like ${site.brand.host}`,
+      detail: `${lookalike.answers} answer${lookalike.answers === 1 ? "" : "s"} cited ${lookalike.host} (${lookalike.reason}). If it isn't yours, check who owns it and what it says about ${brand}: report it to the engines and the registrar if it impersonates you, and make sure your own pages answer the same questions so answers cite you instead.`
     });
   }
   return items.slice(0, 12);

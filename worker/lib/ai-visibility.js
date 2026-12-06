@@ -33,6 +33,7 @@ import {
   citedDirectories,
   sitePrompts
 } from "../../shared/ai-visibility-local.js";
+import { lookalikeDomains } from "../../shared/ai-lookalikes.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { cleanText } from "../../shared/text.js";
 import { askEngine, askJudge, configuredEngines, judgeEngine } from "./ai-answer-engines.js";
@@ -321,7 +322,7 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
       depth?.sentiment || null,
       JSON.stringify({
         ...(depth ? { objections: depth.objections, wrongFacts: depth.wrongFacts, judged: depth.judged } : {}),
-        ...(scored ? { strength: scored.strength } : {})
+        ...(scored ? { strength: scored.strength, sourceRank: scored.sourceRank, sources: scored.sources } : {})
       })
     )
     .run();
@@ -409,6 +410,11 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     if (daily) summary.kind = "daily";
     summary.listPages = daily ? [] : await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
     summary.lostCitations = await draftWinBacks(env, plan, await findLostCitations(env, run, samples, plan), fetcher);
+    summary.lookalikes = lookalikeDomains(
+      plan.brand?.host || "",
+      samples,
+      (plan.competitors || []).map((entity) => entity.host).filter(Boolean)
+    );
     summary.recommendations = daily ? [] : aiVisibilityRecommendations(summary, plan);
     const done = await db
       .prepare(
@@ -516,6 +522,8 @@ const sampleFromRow = (row) => ({
   persona: row.persona || "",
   place: row.place || "",
   strength: parseJson(row.analysis_json, {}).strength ?? null,
+  sourceRank: parseJson(row.analysis_json, {}).sourceRank ?? null,
+  sources: parseJson(row.analysis_json, {}).sources ?? null,
   depth: row.sentiment ? { sentiment: row.sentiment, ...parseJson(row.analysis_json, {}) } : null
 });
 
