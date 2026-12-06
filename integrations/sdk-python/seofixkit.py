@@ -222,6 +222,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/looker/ai-visibility", body=None, query=_pick(params, ['site','from','to']))
 
+    def list_looker_ranking_rows(self, params=None):
+        """Keyword rankings for Looker Studio. GET /v1/looker/rankings"""
+        params = params or {}
+        return self.request("GET", f"/v1/looker/rankings", body=None, query=_pick(params, ['site','from','to']))
+
     def list_audits(self):
         """List audits. GET /v1/audits"""
         return self.request("GET", f"/v1/audits", body=None, query=None)

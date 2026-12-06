@@ -1134,3 +1134,61 @@ test("an API key reads AI visibility rows for Looker Studio, per engine, filtere
   );
   assert.equal((await call(world, "/v1/looker/ai-visibility?to=8/11/2026", { bearer })).status, 400);
 });
+
+test("Looker Studio rankings are flat rows per keyword check, scoped to the key's owner", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  const snapshot = (owner, site, keyword, market, day, position, url = "") =>
+    world.db.insert("serp_snapshots", {
+      owner_email: owner,
+      site_domain: site,
+      keyword,
+      market,
+      checked_at: `${day}T06:00:00.000Z`,
+      position,
+      url,
+      results_json: "[]",
+      depth: 100
+    });
+  snapshot(OWNER, "shop.example.com", "blue widgets", "US", "2026-11-01", 4, "https://shop.example.com/widgets");
+  snapshot(OWNER, "shop.example.com", "blue widgets", "US:mobile", "2026-11-01", 7, "https://shop.example.com/widgets");
+  snapshot(OWNER, "shop.example.com", "blue widgets", "US:bing", "2026-11-02", 0);
+  snapshot(OWNER, "www.blog.example.com", "widget guide", "GB", "2026-11-03", 12, "https://www.blog.example.com/g");
+  snapshot(OTHER, "rival.example.org", "blue widgets", "US", "2026-11-01", 1);
+
+  assert.equal((await call(world, "/v1/looker/rankings")).status, 401);
+  const all = await (await call(world, "/v1/looker/rankings", { bearer })).json();
+  assert.equal(all.rows.length, 4);
+  assert.deepEqual(all.rows[1], {
+    date: "2026-11-01",
+    site: "shop.example.com",
+    keyword: "blue widgets",
+    market: "US",
+    device: "mobile",
+    engine: "google",
+    position: 7,
+    ranked: true,
+    depth: 100,
+    url: "https://shop.example.com/widgets"
+  });
+  assert.deepEqual(
+    all.rows.map((row) => [row.engine, row.position, row.ranked]),
+    [
+      ["google", 4, true],
+      ["google", 7, true],
+      ["bing", null, false],
+      ["google", 12, true]
+    ]
+  );
+  const blog = await (await call(world, "/v1/looker/rankings?site=https://blog.example.com/", { bearer })).json();
+  assert.deepEqual(
+    blog.rows.map((row) => [row.site, row.keyword]),
+    [["blog.example.com", "widget guide"]]
+  );
+  const ranged = await (await call(world, "/v1/looker/rankings?from=2026-11-02&to=2026-11-02", { bearer })).json();
+  assert.deepEqual(
+    ranged.rows.map((row) => row.date),
+    ["2026-11-02"]
+  );
+  assert.equal((await call(world, "/v1/looker/rankings?from=2/11/2026", { bearer })).status, 400);
+});
