@@ -5496,7 +5496,7 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-06T02:50:45Z",
+  "/": "2026-12-06T03:09:39Z",
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-06T02:50:45Z",
@@ -5518,7 +5518,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-05T16:21:58Z",
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
-  "/docs": "2026-12-06T03:00:53Z",
+  "/docs": "2026-12-06T03:09:39Z",
   "/docs/api": "2026-12-06T02:50:45Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
@@ -5528,8 +5528,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/fix-files": "2026-12-06T03:00:53Z",
   "/docs/github-pull-requests": "2026-12-06T03:00:53Z",
   "/docs/cms-fixes": "2026-12-06T03:00:53Z",
-  "/docs/repair-queue": "2026-12-06T03:00:53Z",
-  "/docs/keyboard-shortcuts": "2026-12-06T03:00:53Z",
+  "/docs/repair-queue": "2026-12-06T03:09:39Z",
+  "/docs/keyboard-shortcuts": "2026-12-06T03:09:39Z",
   "/docs/google-search-console": "2026-12-06T02:50:45Z",
   "/docs/search-console-numbers": "2026-12-06T02:02:22Z",
   "/docs/bing-webmaster-tools": "2026-12-05T16:17:01Z",
@@ -5543,6 +5543,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/report-domains": "2026-12-05T16:17:01Z",
   "/docs/audit-widget": "2026-12-05T16:17:01Z",
   "/docs/teammates": "2026-12-06T03:00:53Z",
+  "/docs/install-app": "2026-12-06T03:09:39Z",
   "/docs/plans": "2026-12-06T03:00:53Z",
   "/docs/bigquery-export": "2026-12-06T03:00:53Z",
   "/docs/callrail": "2026-12-06T03:00:53Z",
