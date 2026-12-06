@@ -326,6 +326,29 @@ function extraProblems(type, node) {
   return [];
 }
 
+const ratingNumber = (value) => {
+  const raw = asList(value)[0];
+  if (raw === undefined || raw === null || raw === "") return null;
+  const number = Number(String(raw).trim().replace(",", "."));
+  return Number.isFinite(number) ? number : NaN;
+};
+
+function invalidValues(type, node) {
+  if (type !== "AggregateRating" && type !== "EmployerAggregateRating") return [];
+  const value = ratingNumber(node.ratingValue);
+  const best = ratingNumber(node.bestRating) ?? 5;
+  const worst = ratingNumber(node.worstRating) ?? 1;
+  const invalid = [];
+  if (Number.isNaN(value)) invalid.push(`ratingValue "${asList(node.ratingValue)[0]}" that isn't a number`);
+  else if (value !== null && Number.isFinite(best) && Number.isFinite(worst) && (value > best || value < worst))
+    invalid.push(`ratingValue ${value} outside its ${worst}-${best} scale`);
+  for (const field of ["ratingCount", "reviewCount"]) {
+    const count = ratingNumber(node[field]);
+    if (count !== null && !(count > 0)) invalid.push(`${field} ${asList(node[field])[0]}, which must be above 0`);
+  }
+  return invalid;
+}
+
 export function structuredDataProblems(jsonTexts = []) {
   const problems = [];
   const seen = new Set();
@@ -367,11 +390,18 @@ export function structuredDataProblems(jsonTexts = []) {
         ...(ancestors.length ? [] : missingFields(node, rule.topLevel || [])),
         ...extraProblems(type, node)
       ];
-      if (!missing.length) continue;
-      const key = `${format}|${type}|${missing.join(",")}`;
+      const invalid = invalidValues(type, node);
+      if (!missing.length && !invalid.length) continue;
+      const key = `${format}|${type}|${missing.join(",")}|${invalid.join(",")}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      problems.push({ type, missing, doc: `${SCHEMA_DOCS}/${rule.doc}`, ...(format ? { format } : {}) });
+      problems.push({
+        type,
+        missing,
+        ...(invalid.length ? { invalid } : {}),
+        doc: `${SCHEMA_DOCS}/${rule.doc}`,
+        ...(format ? { format } : {})
+      });
     }
     const nextAncestors = types.length ? [...ancestors, ...types] : ancestors;
     for (const [key, value] of Object.entries(node)) {
@@ -544,18 +574,33 @@ export function pageRuleFindings(page = {}, label = page.url) {
 
   const schema = page.schemaProblems || [];
   if (schema.length)
-    add("issue", "warning", "Structured data missing required properties", {
-      why: "Google only shows rich results when every required property is present, so this markup earns nothing in search as it stands.",
-      evidence:
-        schema
-          .map((item) => `${item.type}${item.format ? ` (${item.format})` : ""} is missing ${item.missing.join(", ")}`)
-          .join(". ") + ".",
-      fix: "Add the missing properties with values that match what the page shows. Leave out any you can't fill truthfully.",
-      acceptance: "Google's Rich Results Test shows no missing required properties for this page.",
-      source: schema[0].doc,
-      effort: "15-45 min",
-      workType: "code"
-    });
+    add(
+      "issue",
+      "warning",
+      schema.some((item) => item.missing.length)
+        ? "Structured data missing required properties"
+        : "Structured data has values Google rejects",
+      {
+        why: "Google only shows rich results when every required property is present and valid, so this markup earns nothing in search as it stands.",
+        evidence:
+          schema
+            .map((item) =>
+              [
+                item.missing.length ? `is missing ${item.missing.join(", ")}` : "",
+                item.invalid?.length ? `has ${item.invalid.join(", ")}` : ""
+              ]
+                .filter(Boolean)
+                .map((part) => `${item.type}${item.format ? ` (${item.format})` : ""} ${part}`)
+                .join(". ")
+            )
+            .join(". ") + ".",
+        fix: "Add the missing properties and correct any invalid values so they match what the page shows. Leave out any you can't fill truthfully.",
+        acceptance: "Google's Rich Results Test shows no missing required properties for this page.",
+        source: schema[0].doc,
+        effort: "15-45 min",
+        workType: "code"
+      }
+    );
 
   return findings;
 }
