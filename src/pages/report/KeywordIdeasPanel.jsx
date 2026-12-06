@@ -1,5 +1,6 @@
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 
 export default function KeywordIdeasPanel({ ideas }) {
   return (
@@ -13,6 +14,14 @@ export default function KeywordIdeasPanel({ ideas }) {
           the quickest win.
         </p>
       </div>
+      <TableExport
+        filename="keyword-ideas"
+        label="keyword ideas"
+        rows={[
+          ["Keyword", "Monthly searches", "Competition", "Top of page bid"],
+          ...ideas.ideas.map((idea) => [idea.keyword, idea.monthly, idea.competition, idea.topOfPageBid])
+        ]}
+      />
       <div className="keyword-rank-grid">
         {ideas.ideas.slice(0, 24).map((idea) => (
           <KeywordRankRow
