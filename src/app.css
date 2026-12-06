@@ -5751,6 +5751,31 @@
   margin-top: 8px;
 }
 
+.aiv-engine-pick {
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 4px 0;
+  padding: 0;
+}
+
+.aiv-engine-pick legend {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.aiv-engine-pick label {
+  align-items: center;
+  color: var(--ink);
+  display: inline-flex;
+  font-weight: 500;
+  gap: 6px;
+}
+
 .aiv-host {
   color: var(--ink-muted);
   font-size: 14px;

@@ -2,6 +2,7 @@ import {
   AI_VISIBILITY_LIMITS,
   aiVisibilityRecommendations,
   analyzeAnswer,
+  enginesForSite,
   summarizeRun
 } from "../../shared/ai-visibility.js";
 import {
@@ -80,6 +81,7 @@ export function siteFromRow(row) {
     autoFacts: row.auto_facts || "",
     repeats: Math.max(1, Number(row.repeats) || 1),
     dailyTop: Math.max(0, Number(row.daily_top) || 0),
+    engines: parseJson(row.engines_json, []),
     status: row.status,
     cadenceDays: row.cadence_days,
     nextRunAt: row.next_run_at,
@@ -147,13 +149,14 @@ async function startDueRuns(env, engines, now) {
       .run();
     if (!moved.meta.changes || !prompts.length) continue;
     const tier = await paidPlanKey(env, row.owner_email, row.access_mode);
+    const siteEngines = enginesForSite(engines, site.engines);
     const items = buildRunItems({
       prompts: prompts.length,
-      engines,
+      engines: siteEngines,
       repeats: Math.min(site.repeats, repeatLimit(tier)),
-      cap: RUN_ANSWER_CAP[tier] || prompts.length * engines.length
+      cap: RUN_ANSWER_CAP[tier] || prompts.length * siteEngines.length
     });
-    const plan = runPlan(env, site, prompts, engines, items);
+    const plan = runPlan(env, site, prompts, siteEngines, items);
     await db
       .prepare(
         `INSERT INTO ai_visibility_runs (id, site_id, owner_email, status, plan_json, total, cursor, started_at) VALUES
@@ -197,7 +200,13 @@ async function startDailyRuns(env, engines, now) {
     const all = site.prompts.map((prompt) => prompt.text).filter(Boolean);
     const prompts = all.slice(0, dailyTopFor(site.dailyTop, tier, all.length));
     if (!prompts.length) continue;
-    const items = buildRunItems({ prompts: prompts.length, engines, repeats: 1, cap: DAILY_ANSWER_CAP[tier] || 0 });
+    const siteEngines = enginesForSite(engines, site.engines);
+    const items = buildRunItems({
+      prompts: prompts.length,
+      engines: siteEngines,
+      repeats: 1,
+      cap: DAILY_ANSWER_CAP[tier] || 0
+    });
     if (!items.length) continue;
     await db
       .prepare(
@@ -208,7 +217,7 @@ async function startDailyRuns(env, engines, now) {
         crypto.randomUUID(),
         row.id,
         row.owner_email,
-        JSON.stringify(runPlan(env, site, prompts, engines, items)),
+        JSON.stringify(runPlan(env, site, prompts, siteEngines, items)),
         items.length,
         now
       )

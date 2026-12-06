@@ -559,8 +559,21 @@ export function cleanSiteSettings(input) {
     places: cleanList(input.places, DEPTH_LIMITS.places, DEPTH_LIMITS.placeLength),
     facts: cleanText(input.facts, DEPTH_LIMITS.facts),
     repeats: Math.max(1, Math.min(DEPTH_LIMITS.repeats, Math.floor(Number(input.repeats)) || 1)),
-    dailyTop: Math.max(0, Math.min(DEPTH_LIMITS.dailyTop, Math.floor(Number(input.dailyTop)) || 0))
+    dailyTop: Math.max(0, Math.min(DEPTH_LIMITS.dailyTop, Math.floor(Number(input.dailyTop)) || 0)),
+    engines: cleanEngines(input.engines)
   };
+}
+
+export function cleanEngines(list) {
+  if (!Array.isArray(list)) return [];
+  return [
+    ...new Set(list.map((key) => String(key).toLowerCase().trim()).filter((key) => /^[a-z0-9_-]{2,20}$/.test(key)))
+  ].slice(0, 12);
+}
+
+export function enginesForSite(engines = [], chosen = []) {
+  const picked = engines.filter((engine) => chosen.includes(engine.key));
+  return picked.length ? picked : engines;
 }
 
 function cleanPrompts(list) {
