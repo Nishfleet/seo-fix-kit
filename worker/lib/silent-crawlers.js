@@ -9,7 +9,7 @@ import {
 import { SILENT_BASELINE_DAYS, SILENT_QUIET_DAYS, silentCrawlers } from "../../shared/crawler-beacon.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
+import { hasSubscriptionPlan } from "./paid-features.js";
 import { parseJson } from "./text.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 
@@ -94,7 +94,7 @@ export async function runSilentCrawlerAlerts(env, now = Date.now()) {
     const silent = silentCrawlers(rows.results || [], { now });
     const fresh = newlySilent(silent, parseJson(beacon.silent_json, []));
     let outcome = silent.length ? "still-silent" : "ok";
-    if (fresh.length && (await hasAnyPaidPlan(env, beacon.owner_email).catch(() => false))) {
+    if (fresh.length && (await hasSubscriptionPlan(env, beacon.owner_email).catch(() => false))) {
       await sendSilentEmail(env, beacon.owner_email, beacon.target_host, fresh, appOrigin).catch((error) =>
         console.error("Silent crawler email failed", error)
       );

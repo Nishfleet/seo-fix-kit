@@ -23,7 +23,7 @@ const MAILBOX_OUTCOMES = {
   connected: "Mailbox connected. Outreach now sends from it.",
   denied: "The mailbox wasn’t connected because access was declined.",
   scope: "Allow sending email on Google’s screen to send from Gmail.",
-  locked: "Sending outreach comes with a paid plan.",
+  locked: "Sending outreach comes with Pro and Agency Workspace.",
   expired: "That sign-in took too long. Try again.",
   error: "The mailbox didn’t connect. Try again."
 };
