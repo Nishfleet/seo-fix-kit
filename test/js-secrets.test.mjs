@@ -95,3 +95,36 @@ test("a real audit flags a live key in a first-party script and its public sourc
     server.close();
   }
 });
+
+test("cloud, code host, chat, email and private key formats are caught", () => {
+  const kinds = (text) => scanForSecrets(text, "app.js").map((hit) => hit.kind);
+  const hex = (length) => "9f3a7c1e5b2d8046".repeat(8).slice(0, length);
+  const upper = (length) =>
+    body(length)
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "Q");
+  const alnum = (length) => body(length).replace(/[^A-Za-z0-9]/g, "q");
+  const samples = {
+    "aws-access-key": `const id = "${["AK", "IA"].join("")}${upper(16)}";`,
+    "aws-secret-key": `secretAccessKey: "${alnum(36)}a/b+"`,
+    "azure-storage-key": `"DefaultEndpointsProtocol=https;AccountName=shop;Account${"Key"}=${alnum(86)}==;"`,
+    "github-token": `token: "${["gh", "p_"].join("")}${alnum(36)}"`,
+    "gitlab-token": `"${["gl", "pat-"].join("")}${alnum(20)}"`,
+    "slack-token": `"${["xo", "xb-"].join("")}1234567890-${alnum(24)}"`,
+    "discord-webhook": `"https://discord.com/api/web${"hooks"}/123456789012345678/${alnum(68)}"`,
+    "telegram-bot": `"123456789:${"AA"}${alnum(33)}"`,
+    sendgrid: `"${["S", "G."].join("")}${alnum(22)}.${alnum(43)}"`,
+    mailgun: `mailgun.client({ key: "${["ke", "y-"].join("")}${hex(32)}" })`,
+    mailchimp: `"${hex(32)}-${"us"}21"`,
+    brevo: `"${["xkey", "sib-"].join("")}${hex(64)}-${alnum(16)}"`,
+    resend: `new Resend("${["r", "e_"].join("")}${alnum(8)}_${alnum(24)}")`,
+    "private-key": `const pem = "${["-----BEGIN", "PRIVATE KEY-----"].join(" ")}\\nMIIEv...";`
+  };
+  for (const [kind, text] of Object.entries(samples)) assert.deepEqual(kinds(text), [kind], kind);
+  assert.deepEqual(kinds(`"${["ke", "y-"].join("")}${hex(32)}"`), [], "a bare key- value needs Mailgun nearby");
+  assert.deepEqual(kinds(`"${["AK", "IA"].join("")}IOSFODNN7EXAMPLE"`), [], "documentation keys are skipped");
+  assert.deepEqual(kinds(`"${["gh", "p_"].join("")}${"x".repeat(36)}"`), [], "placeholders are skipped");
+  const [finding] = jsSecretFindings({ secrets: scanForSecrets(samples["github-token"], "app.js") });
+  assert.match(finding.fix, /Revoke the token in GitHub/);
+  assert.doesNotMatch(finding.evidence, new RegExp(alnum(36)));
+});
