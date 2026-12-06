@@ -4,6 +4,7 @@ import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { saveScheduleClients } from "../../lib/requests.js";
+import { sentences } from "../../lib/sentences.js";
 
 export function ClientReportRecipients({ schedule }) {
   const queryClient = useQueryClient();
@@ -13,7 +14,7 @@ export function ClientReportRecipients({ schedule }) {
   const [emails, setEmails] = useState(saved.join(", "));
   const [clientName, setClientName] = useState(schedule.clientName || "");
   const [status, setStatus] = useState("idle");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(/** @type {string | string[]} */ (""));
 
   async function save(event) {
     event.preventDefault();
@@ -32,12 +33,10 @@ export function ClientReportRecipients({ schedule }) {
       );
       setStatus("success");
       setMessage(
-        [
+        sentences([
           active.length ? `Each new report goes to ${active.join(", ")}.` : "Client reports are off.",
           skipped.length ? `${skipped.join(", ")} unsubscribed, so they won’t get reports.` : ""
-        ]
-          .filter(Boolean)
-          .join(" ")
+        ])
       );
       setOpen(false);
     } catch (error) {

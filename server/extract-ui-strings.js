@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "@babel/parser";
-import { uiStringOf } from "../shared/ui-language.js";
+import { uiPatternOf, uiStringOf } from "../shared/ui-language.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SOURCES = ["src"];
@@ -72,6 +72,9 @@ export function extractStrings(source, path = "file.jsx") {
       if (insideJsx(parents) || /\.(js|jsx)$/.test(path)) add(node.value);
     } else if (node.type === "TemplateElement" && !isClassName(parents)) {
       add(node.value.cooked);
+    } else if (node.type === "TemplateLiteral" && node.expressions.length && !isClassName(parents)) {
+      const pattern = uiPatternOf(node.quasis.map((quasi) => quasi.value.cooked));
+      if (pattern && !SQL.test(pattern)) found.add(pattern);
     }
   });
   return [...found];

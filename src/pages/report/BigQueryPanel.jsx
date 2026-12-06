@@ -3,6 +3,7 @@ import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PanelLoadError } from "../../components/AppStates.jsx";
+import { sentences } from "../../lib/sentences.js";
 
 const QUERY_KEY = ["bigquery-export"];
 
@@ -94,14 +95,14 @@ function ConnectForm({ host, onSaved }) {
 export default function BigQueryPanel({ host }) {
   const queryClient = useQueryClient();
   const status = useQuery({ queryKey: QUERY_KEY, queryFn: () => call("/api/bigquery") });
-  const [state, setState] = useState({ busy: false, message: "", tone: "" });
+  const [state, setState] = useState({ busy: false, message: /** @type {string | string[]} */ (""), tone: "" });
   const refresh = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
   async function exportNow() {
     setState({ busy: true, message: "", tone: "" });
     try {
       const result = await call("/api/bigquery/export", { method: "POST", body: {} });
-      const more = result.more ? " More is on its way in the next few minutes." : "";
-      setState({ busy: false, tone: "good", message: `Sent ${result.rows} new rows.${more}` });
+      const more = result.more ? "More is on its way in the next few minutes." : "";
+      setState({ busy: false, tone: "good", message: sentences([`Sent ${result.rows} new rows.`, more]) });
     } catch (failure) {
       setState({ busy: false, tone: "error", message: failure.message });
     }
