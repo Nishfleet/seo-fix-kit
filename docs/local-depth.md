@@ -75,7 +75,7 @@ Each change shows a before and after preview first. One change can go to every l
 
 The log shows each edit's state: sent, under Google's review (the field is in `getGoogleUpdated`'s `pendingMask`), live (the listing now shows the new value), or changed on Google (Google shows something else, which usually means it rejected or overrode the edit). When Google has changed a field itself (`metadata.hasGoogleUpdated`), the panel shows both versions with "Keep mine", which sends your value again, and "Take Google's", which saves Google's value as yours. Both are logged and can be undone.
 
-A listing with regular hours but no special hours within 21 days of Christmas Day or New Year's Day gets a notice that points to the editor.
+Help articles for owners: the Local businesses category in `shared/help-articles.js` (`maps-rankings`, `business-profile`, `get-reviews`), linked from the panels.
 
 ## Agents and the API
 

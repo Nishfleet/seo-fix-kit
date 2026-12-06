@@ -8,6 +8,7 @@ import GooglePosts from "./GooglePosts.jsx";
 import ReviewWatch from "./ReviewWatch.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { HelpLink } from "../../components/HelpLink.jsx";
 
 const ReviewSources = lazy(() => import("./ReviewSources.jsx"));
 
@@ -23,7 +24,9 @@ function VoiceSection({ voice, compare }) {
   const previous = new Map((compare?.keywords || []).map((row) => [row.keyword, row]));
   return (
     <>
-      <h3>Share of local voice</h3>
+      <h3>
+        Share of local voice <HelpLink article="maps-rankings" label="Maps rankings" />
+      </h3>
       <p className="quiet-note">
         How often you make the Google Maps top 3 across the grid around your business, and who leads where you
         don&apos;t.
@@ -260,7 +263,9 @@ function ReviewReplies({ reportId, standalone = false }) {
   const Wrap = standalone ? StandaloneSection : Fragment;
   return (
     <Wrap>
-      <h3>Reply to reviews</h3>
+      <h3>
+        Reply to reviews <HelpLink article="get-reviews" label="Reviews" />
+      </h3>
       <p className="quiet-note">
         We draft a reply for each review. Nothing is posted until you read it, edit it if you like, and press Post.
       </p>

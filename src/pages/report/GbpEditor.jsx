@@ -11,6 +11,7 @@ import {
 } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { HelpLink } from "../../components/HelpLink.jsx";
 
 const STATUS = {
   live: ["Live on Google", "is-live"],
@@ -337,7 +338,9 @@ export default function GbpEditor({ reportId }) {
   const updates = state.listings.flatMap((listing) => listing.googleUpdates.map((row) => ({ ...row, listing })));
   return (
     <>
-      <h3>Edit your Business Profile</h3>
+      <h3>
+        Edit your Business Profile <HelpLink article="business-profile" label="Business Profile" />
+      </h3>
       <p className="quiet-note">
         Change your listing here instead of in Google. You see the before and after first, Google reviews each edit, and
         every change can be undone.
