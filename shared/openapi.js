@@ -76,12 +76,37 @@ export const OPENAPI = {
                   },
                   engines: {
                     type: "array",
-                    items: { type: "string" },
-                    description: "Engines to ask; all included engines when left out"
+                    items: {
+                      type: "string",
+                      enum: ["openai", "anthropic", "perplexity", "gemini", "xai", "meta", "brave", "google_ai_mode"]
+                    },
+                    description:
+                      "Engine keys to ask; all included engines when left out. chatgpt, claude and grok are accepted as aliases. Unknown keys are refused with a 400 that lists the engines that are on."
                   },
                   facts: { type: "string", description: "Facts about the brand that answers should get right" },
                   personas: { type: "array", items: { type: "string" } },
                   places: { type: "array", items: { type: "string" } },
+                  repeats: {
+                    type: "integer",
+                    minimum: 1,
+                    maximum: 3,
+                    description: "Times each question is asked per check"
+                  },
+                  dailyTop: {
+                    type: "integer",
+                    minimum: 0,
+                    maximum: 5,
+                    description: "Top questions also checked daily; 0 turns daily checks off"
+                  },
+                  local: {
+                    type: ["object", "null"],
+                    description: "Local mode; null turns it off",
+                    properties: {
+                      category: { type: "string" },
+                      areas: { type: "array", items: { type: "string" } },
+                      business: { type: "string" }
+                    }
+                  },
                   url: { type: "string", description: "The site, like example.com" }
                 }
               },
@@ -151,12 +176,37 @@ export const OPENAPI = {
                   },
                   engines: {
                     type: "array",
-                    items: { type: "string" },
-                    description: "Engines to ask; all included engines when left out"
+                    items: {
+                      type: "string",
+                      enum: ["openai", "anthropic", "perplexity", "gemini", "xai", "meta", "brave", "google_ai_mode"]
+                    },
+                    description:
+                      "Engine keys to ask; all included engines when left out. chatgpt, claude and grok are accepted as aliases. Unknown keys are refused with a 400 that lists the engines that are on."
                   },
                   facts: { type: "string", description: "Facts about the brand that answers should get right" },
                   personas: { type: "array", items: { type: "string" } },
                   places: { type: "array", items: { type: "string" } },
+                  repeats: {
+                    type: "integer",
+                    minimum: 1,
+                    maximum: 3,
+                    description: "Times each question is asked per check"
+                  },
+                  dailyTop: {
+                    type: "integer",
+                    minimum: 0,
+                    maximum: 5,
+                    description: "Top questions also checked daily; 0 turns daily checks off"
+                  },
+                  local: {
+                    type: ["object", "null"],
+                    description: "Local mode; null turns it off",
+                    properties: {
+                      category: { type: "string" },
+                      areas: { type: "array", items: { type: "string" } },
+                      business: { type: "string" }
+                    }
+                  },
                   status: { type: "string", enum: ["active", "paused"] }
                 }
               },
@@ -170,6 +220,75 @@ export const OPENAPI = {
             content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
           },
           400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      delete: {
+        operationId: "deleteAiVisibilitySite",
+        summary: "Stop tracking a site in AI answers",
+        description:
+          "Stops tracking and deletes the site's saved answers and check history, freeing a place in the plan's site limit. Can't be undone; to keep the history, PATCH status to paused instead.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Deleted.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}/ideas": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilityIdeas",
+        summary: "Question ideas to track",
+        description:
+          "Buyer questions the site isn't tracking yet, from Search Console queries, People also ask boxes and AI fan-out questions, with how many more fit. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Question ideas to track.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}/topics": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilityTopics",
+        summary: "AI answers against Google rankings by topic",
+        description:
+          "Per topic, how the site ranks in stored Google results next to how often AI answers name it. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "AI answers against Google rankings by topic.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
           401: { $ref: "#/components/responses/Unauthorized" },
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" }

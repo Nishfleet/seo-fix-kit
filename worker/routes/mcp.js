@@ -44,9 +44,12 @@ import { apiGetAiSearchPerformance, apiPostAiSearchPerformance } from "./ai-sear
 import { apiGetAgentDesk } from "./agent-desk.js";
 import {
   createAiVisibilitySite,
+  deleteAiVisibilitySite,
   exploreAiVisibility,
   getAiVisibility,
+  getAiVisibilityIdeas,
   getAiVisibilitySite,
+  getAiVisibilityTopics,
   getAiVisibilityTrend,
   updateAiVisibilitySite
 } from "./ai-visibility.js";
@@ -56,6 +59,7 @@ import { apiGetAiFixVerdicts } from "./ai-fix-verdict.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
 import { applyCmsFixes, getCmsFixes, previewCmsFixes, rollbackCmsFix, verifyCmsFix } from "./cms-fixes.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
+import { ENGINE_KEYS } from "../../shared/ai-visibility.js";
 import { json } from "../lib/http.js";
 import { apiAccessResponse, apiAccessStatus } from "../lib/auth.js";
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
@@ -104,7 +108,7 @@ Map every URL to its file in the codebase before editing, use exact numbers and 
 Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix. Without a paid plan results are a preview with an upgrade_url. ask_audit answers a question about one saved report; check_draft scores a draft before it is published.
 
 Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
-AI answers: get_ai_visibility, get_ai_visibility_trend, track_ai_visibility and update_ai_visibility (set up what is tracked), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
+AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
 Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
@@ -1355,8 +1359,43 @@ function registerAiVisibilityTools(server, call) {
       .array(z.string().max(40))
       .max(12)
       .optional()
-      .describe("Engines to ask, like chatgpt or perplexity; every included engine when left out"),
-    facts: z.string().max(1200).optional().describe("Facts answers should get right, like prices and locations")
+      .describe(
+        `Engine keys to ask: ${ENGINE_KEYS.join(", ")} (chatgpt, claude and grok also work). Every included engine when left out; unknown keys are refused with the list of engines that are on`
+      ),
+    facts: z.string().max(1200).optional().describe("Facts answers should get right, like prices and locations"),
+    personas: z
+      .array(z.string().max(60))
+      .max(3)
+      .optional()
+      .describe("Who is asking, rotated across questions at no extra cost, like a small agency owner"),
+    places: z
+      .array(z.string().max(60))
+      .max(3)
+      .optional()
+      .describe("Where the asker is, rotated across questions at no extra cost, like Austin, Texas"),
+    repeats: z
+      .number()
+      .int()
+      .min(1)
+      .max(3)
+      .optional()
+      .describe("Times each question is asked per check for steadier numbers, within the plan's answer cap"),
+    dailyTop: z
+      .number()
+      .int()
+      .min(0)
+      .max(5)
+      .optional()
+      .describe("Top questions also checked daily (0 turns daily checks off), within the plan's daily cap"),
+    local: z
+      .object({
+        category: z.string().max(80).describe("What the business is, like emergency plumber"),
+        areas: z.array(z.string().max(80)).min(1).max(9).describe("Areas served, like Austin,Texas,United States"),
+        business: z.string().max(80).optional().describe("The name on its listings, if it differs from the brand")
+      })
+      .nullable()
+      .optional()
+      .describe("Local mode: asks best-in-area questions per area; null turns it off")
   };
   server.registerTool(
     "track_ai_visibility",
@@ -1397,6 +1436,46 @@ function registerAiVisibilityTools(server, call) {
         method: "PATCH",
         body: input
       })
+  );
+  server.registerTool(
+    "untrack_ai_visibility",
+    {
+      title: "Stop tracking a site in AI answers",
+      annotations: {
+        title: "Stop tracking a site in AI answers",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description: `Stops AI visibility tracking for a site and deletes its saved answers and check history, freeing a place in the plan's site limit. It can't be undone: confirm with the owner first, and pass confirm: true. To stop checks but keep the history, use update_ai_visibility with status paused instead. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({
+        site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility"),
+        confirm: z.literal(true).describe("true once the owner agreed to delete the history")
+      })
+    },
+    ({ site_id }) =>
+      call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}`, deleteAiVisibilitySite, { method: "DELETE" })
+  );
+  server.registerTool(
+    "get_ai_visibility_ideas",
+    {
+      title: "Question ideas to track in AI answers",
+      annotations: { title: "Question ideas to track in AI answers", ...READ_ONLY },
+      description: `Suggests buyer questions a tracked site isn't tracking yet, from its Search Console queries, People also ask boxes and AI fan-out questions, with how many more fit. No engine calls. Add the ones the owner picks with update_ai_visibility. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
+    },
+    ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/ideas`, getAiVisibilityIdeas)
+  );
+  server.registerTool(
+    "get_ai_visibility_topics",
+    {
+      title: "AI answers compared with Google rankings by topic",
+      annotations: { title: "AI answers compared with Google rankings by topic", ...READ_ONLY },
+      description: `Compares, topic by topic, how a tracked site ranks in stored Google results with how often AI answers name it, so topics strong in one and weak in the other stand out. No engine calls. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
+    },
+    ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/topics`, getAiVisibilityTopics)
   );
   server.registerTool(
     "get_ai_visibility_trend",
