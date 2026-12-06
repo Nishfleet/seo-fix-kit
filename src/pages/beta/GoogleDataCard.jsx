@@ -161,6 +161,24 @@ export function GoogleDataCard({ sites = [] }) {
                 </div>
               </div>
             )}
+          {connection.status === "active" && data.sitemapsReady && !connection.scopes.sitemaps && (
+            <div className="google-data-extras">
+              <p className="app-card-subtle">
+                Let SEO Fix Kit and your AI assistant submit sitemaps to Search Console for you. Google asks for edit
+                access to do this; nothing else changes.
+              </p>
+              <div className="app-card-actions">
+                <button
+                  className="app-button-secondary"
+                  disabled={connect.isPending}
+                  onClick={() => connect.mutate(["sitemaps"])}
+                  type="button"
+                >
+                  Allow sitemap submits
+                </button>
+              </div>
+            </div>
+          )}
           {connection.status === "active" && hosts.length > 0 && (
             <ul className="google-data-sites">
               {hosts.map((host) => (

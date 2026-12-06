@@ -39,6 +39,7 @@ import {
   createTeamMember,
   revokeTeamMember
 } from "../../lib/requests.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const NO_ITEMS = [];
 const BulkBar = lazy(() => import("./BulkBar.jsx"));
@@ -387,6 +388,22 @@ export function TeamRepairBoard({ report }) {
           </div>
         </form>
 
+        <TableExport
+          filename="repair-board"
+          label="repair board"
+          rows={[
+            ["Severity", "Problem", "Page", "Status", "Assignee", "Fix", "Evidence"],
+            ...visibleIssues.map((issue) => [
+              issue.severity,
+              issue.title,
+              issue.pageUrl || issue.pageLabel,
+              repairStatusLabel(issue.status),
+              issue.assigneeEmail,
+              issue.fix,
+              issue.proof
+            ])
+          ]}
+        />
         <div className="issue-board-list">
           {shownIssues.length > 1 && (
             <label className="issue-board-select-all">
