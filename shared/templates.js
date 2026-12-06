@@ -110,7 +110,7 @@ export const TEMPLATES = [
     slug: "technical-seo-checklist",
     title: "Technical SEO checklist (tracker)",
     summary:
-      "Fifty checks across crawling, indexing, tags, links, speed, structured data and AI crawlers, as a spreadsheet you can tick off.",
+      "A technical SEO checklist of fifty checks across crawling, indexing, tags, links, speed, structured data and AI crawlers, as a spreadsheet you can tick off.",
     format: "CSV",
     filename: "technical-seo-checklist.csv",
     useWhen: [
@@ -268,7 +268,7 @@ export const TEMPLATES = [
     slug: "site-migration-redirect-map",
     title: "Site migration redirect map",
     summary:
-      "The spreadsheet for moving to a new domain, platform or URL structure without losing traffic: old URL, new URL, status and checks.",
+      "A site migration redirect map is the spreadsheet for moving to a new domain, platform or URL structure without losing traffic: old URL, new URL, status and checks.",
     format: "CSV",
     filename: "redirect-map.csv",
     useWhen: [
@@ -332,7 +332,7 @@ export const TEMPLATES = [
     slug: "content-brief",
     title: "SEO content brief template",
     summary:
-      "One page that tells a writer the search intent, the questions to answer, the sources to cite and the links to add.",
+      "An SEO content brief is one page that tells a writer the search intent, the questions to answer, the sources to cite and the links to add.",
     format: "Markdown",
     filename: "seo-content-brief-template.md",
     useWhen: [

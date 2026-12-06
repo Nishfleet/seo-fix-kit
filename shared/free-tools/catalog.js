@@ -134,7 +134,7 @@ const LIVE_TOOLS = [
     title: "Free indexability and canonical checker",
     description:
       "Check if a page can be indexed: status code, canonical tag, robots meta tag, X-Robots-Tag and robots.txt, all in one place, with the blocker named.",
-    lead: "One bad signal is enough to keep a page out of Google. This checks all of them together and names the one that blocks you.",
+    lead: "This indexability and canonical checker reads the status code, canonical tag, robots tags and robots.txt together. One bad signal keeps a page out of Google, so it names the one that blocks you.",
     generate: indexabilityCheck,
     example: "https://seofixkit.com/pricing",
     howTo: ["Enter the page URL.", "Press Check.", "Fix any blocker it names, then check again."],
@@ -176,7 +176,7 @@ const LIVE_TOOLS = [
     title: "Free structured data validator",
     description:
       "Validate a page's JSON-LD: every schema.org type it declares, invalid JSON, and the fields Google needs for Product, Article, FAQ and other rich results.",
-    lead: "Enter a URL to pull every JSON-LD block from the page, see the types it declares, and find fields rich results need.",
+    lead: "Enter a URL to pull every JSON-LD structured data block from the page, see the types it declares, and find fields rich results need.",
     generate: structuredDataCheck,
     example: "https://seofixkit.com/pricing",
     howTo: ["Enter the page URL.", "Press Check.", "Add the missing fields, or fix invalid JSON, then check again."],
@@ -195,7 +195,7 @@ const LIVE_TOOLS = [
     title: "Free Core Web Vitals checker",
     description:
       "Look up a page's real-user Core Web Vitals (LCP, INP, CLS) plus FCP and TTFB at the 75th percentile, from the Chrome UX Report, with a pass or fail for each.",
-    lead: "These are the numbers from real Chrome visitors that Google uses, not a lab test. Enter a URL to see them.",
+    lead: "Core Web Vitals here are the numbers from real Chrome visitors that Google uses, not a lab test. Enter a URL to see them.",
     generate: vitalsCheck,
     example: "https://seofixkit.com/",
     howTo: [
@@ -315,7 +315,7 @@ export const FREE_TOOLS = [
     title: "Free Open Graph and Twitter Card generator",
     description:
       "Generate Open Graph and Twitter Card tags with a live share preview, so links to your pages look right on social apps and in chat.",
-    lead: "These tags decide the title, text and image people see when your link is shared in chat or on social apps.",
+    lead: "Open Graph and Twitter Card tags decide the title, text and image people see when your link is shared in chat or on social apps.",
     generate: openGraph,
     fields: [
       text("title", "Title", "Trail Running Shoes for Wet Ground", { wide: true }),
@@ -643,7 +643,7 @@ export const FREE_TOOLS = [
     title: "Free hreflang tag generator",
     description:
       "Generate hreflang tags for international sites as HTML link tags, HTTP headers or XML sitemap entries. Invalid language and region codes are caught.",
-    lead: "Tell Google which version of a page to show in each language and country. Invalid codes, like en-UK, are caught before they cost you traffic.",
+    lead: "Hreflang tags tell Google which version of a page to show in each language and country. Invalid codes, like en-UK, are caught before they cost you traffic.",
     generate: hreflang,
     fields: [
       area(
@@ -680,7 +680,7 @@ export const FREE_TOOLS = [
     title: "Free 301 redirect generator",
     description:
       "Turn old and new URLs into redirect rules for Apache .htaccess, Nginx, Netlify, Cloudflare Pages, Vercel or Next.js. Chains and loops are flagged.",
-    lead: "Paste old and new paths, pick your server, and copy the rules. Chains and loops are caught before they slow down crawlers or break pages.",
+    lead: "Paste old and new paths, pick your server, and copy the 301 redirect rules. Chains and loops are caught before they slow down crawlers or break pages.",
     generate: redirects,
     fields: [
       area(
@@ -800,7 +800,7 @@ export const FREE_TOOLS = [
     title: "Free word counter with reading time",
     description:
       "Count words, characters, sentences and paragraphs, and see reading time, speaking time and average sentence length for any text.",
-    lead: "Paste any text to count it. Nothing leaves your browser.",
+    lead: "Paste any text to get its word count and reading time. Nothing leaves your browser.",
     generate: wordCount,
     fields: [area("text", "Text", SAMPLE_TEXT, { rows: 10 })],
     howTo: [
@@ -824,7 +824,7 @@ export const FREE_TOOLS = [
     title: "Free keyword density checker",
     description:
       "See which words and two- and three-word phrases a text repeats most, and how often a target keyword appears, with common stop words filtered out.",
-    lead: "Paste a page’s text to see the words and phrases it repeats most. Use it to spot missing topics or stuffing, not to hit a number.",
+    lead: "Paste a page’s text to check its keyword density: the words and phrases it repeats most. Use it to spot missing topics or stuffing, not to hit a number.",
     generate: keywordDensity,
     fields: [
       area("text", "Text", SAMPLE_TEXT, { rows: 10 }),

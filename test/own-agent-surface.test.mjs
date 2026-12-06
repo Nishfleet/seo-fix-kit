@@ -187,3 +187,32 @@ test("the glossary index reads plainly", async () => {
     .replace(/<[^>]+>/g, " ");
   assert.equal(readability(text, "en").hard, false);
 });
+
+test("every glossary, tool, integration and template page opens by naming its subject", async () => {
+  const { contentTokens } = await import("../shared/aeo-signals.js");
+  const { GLOSSARY } = await import("../shared/glossary.js");
+  const { FREE_TOOLS } = await import("../shared/free-tools/catalog.js");
+  const { INTEGRATIONS } = await import("../shared/integrations-catalog.js");
+  const { TEMPLATES } = await import("../shared/templates.js");
+  const { integrationHtml } = await import("../worker/routes/growth-pages.js");
+  const misses = (heading, lead) => {
+    const words = new Set(contentTokens(lead));
+    const subject = contentTokens(heading);
+    return subject.length > 0 && !subject.some((word) => words.has(word)) && !/\d/.test(lead);
+  };
+  const missing = [
+    ...GLOSSARY.filter((entry) => misses(entry.term, entry.lead)).map((entry) => entry.slug),
+    ...FREE_TOOLS.filter((tool) => misses(tool.title, tool.lead)).map((tool) => tool.slug),
+    ...TEMPLATES.filter((item) => misses(item.title, item.summary)).map((item) => item.slug)
+  ];
+  assert.deepEqual(missing, []);
+  assert.deepEqual(
+    INTEGRATIONS.filter((item) => /^(A|An|The) /.test(item.summary)).map((item) => item.slug),
+    [],
+    "integration summaries start with a verb, so the lead reads “The X integration lets you …”"
+  );
+  assert.match(
+    integrationHtml("https://seofixkit.com", "zapier"),
+    /The Zapier integration will let you connect audits/
+  );
+});

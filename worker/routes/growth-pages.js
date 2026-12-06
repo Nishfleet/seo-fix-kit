@@ -142,7 +142,7 @@ export function integrationHtml(origin, slug) {
     description: metaDescription(`${item.summary} How it works and how to set it up.`),
     eyebrow: item.status === "soon" ? `${category.label} · Coming soon` : category.label,
     heading: `SEO Fix Kit + ${item.name}`,
-    lead: item.summary,
+    lead: `The ${item.name} integration ${item.status === "soon" ? "will let" : "lets"} you ${lowerFirst(item.summary)}`,
     body: `
       ${crumbs(origin, trail)}
       <section class="growth-section">
@@ -240,7 +240,7 @@ export function glossaryTermHtml(origin, slug) {
     description: metaDescription(`${entry.definition} ${entry.why}`),
     eyebrow: "SEO glossary",
     heading: entry.term,
-    lead: entry.definition,
+    lead: entry.lead,
     body: `
       ${crumbs(origin, trail)}
       <section class="growth-section">

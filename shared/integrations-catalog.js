@@ -76,7 +76,7 @@ export const INTEGRATIONS = [
     name: "Google Sheets and Looker Studio",
     category: "data",
     status: "live",
-    summary: "A private feed of your latest audit for a sheet or dashboard that stays current after every rerun.",
+    summary: "Get a private feed of your latest audit for a sheet or dashboard that stays current after every rerun.",
     does: [
       "Two feeds per report: problems in fix order, and score history.",
       "Works with =IMPORTDATA in Google Sheets, and with Looker Studio through that sheet.",
