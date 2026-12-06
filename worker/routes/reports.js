@@ -29,13 +29,8 @@ import { sha256Hex } from "../lib/security.js";
 import { ipAccessStatus } from "../lib/ip-allowlist.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner, teamSeatLimitForOwner } from "../lib/offers.js";
-import {
-  PLAN_REQUIRED_MESSAGE,
-  hasFullReportAccess,
-  planRequiredResponse,
-  teaserReportsOn
-} from "../lib/plan-access.js";
-import { hasAgencyExtras, hasAnyPaidPlan } from "../lib/paid-features.js";
+import { teammatesAllowed, workspaceSeats } from "../lib/team-seats.js";
+import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess, planRequiredResponse } from "../lib/plan-access.js";
 import { teaseReport } from "../../shared/report-teaser.js";
 import { earlyBirdOffer } from "../../shared/early-bird.js";
 import {
@@ -55,11 +50,7 @@ import { contentPolicyText, parseContentPolicy } from "../../shared/content-poli
 const TEAMMATES_PLAN_MESSAGE =
   "Teammates come with a paid plan. Choose Pro or Agency Workspace under Billing to invite them.";
 
-async function teammatesAllowed(env, access) {
-  if (!teaserReportsOn(env)) return true;
-  if (await hasAnyPaidPlan(env, access.ownerEmail, access)) return true;
-  return hasAgencyExtras(env, access.ownerEmail, access);
-}
+const teammatesAllowedFor = (env, access) => teammatesAllowed(env, access.ownerEmail, access);
 
 const TeamMemberBody = body({
   email: z.string().nullish(),
@@ -113,13 +104,15 @@ const REPAIR_PROPOSAL_ACTIVE_FIX_REQUEST_STATUSES = new Set(["paid", "in_progres
 async function getTeamMembers(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  const [members, sites] = await Promise.all([
+  const [members, sites, seats] = await Promise.all([
     teamMembersForOwner(env, access.ownerEmail),
-    workspaceSiteHosts(env, access.ownerEmail)
+    workspaceSiteHosts(env, access.ownerEmail),
+    workspaceSeats(env, access.ownerEmail, access)
   ]);
   return jsonNoStore({
     ok: true,
-    members,
+    members: members.map((member) => ({ ...member, overLimit: !seats.seated.has(member.id) })),
+    seatLimit: seats.limit,
     sites: filterVisible(access, sites, (host) => host),
     viewerEmail: access.userEmail || access.ownerEmail
   });
@@ -167,7 +160,7 @@ async function createTeamMember(request, env) {
     .bind(access.ownerEmail)
     .first();
   const agency = await agencyWorkspaceAccessForOwner(env, access.ownerEmail, { teamSeats: Number(count?.count || 0) });
-  if (agency.status !== "active" && !(await teammatesAllowed(env, access))) {
+  if (agency.status !== "active" && !(await teammatesAllowedFor(env, access))) {
     return jsonNoStore({ error: TEAMMATES_PLAN_MESSAGE, code: "PLAN_REQUIRED" }, 402);
   }
   const seatLimit = await teamSeatLimitForOwner(env, access.ownerEmail, agency);
