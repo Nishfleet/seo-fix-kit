@@ -1,12 +1,16 @@
 import { cleanText } from "../../shared/text.js";
 import { AI_VISIBILITY_LIMITS } from "../../shared/ai-visibility.js";
+import { parseDataForSeoAiMode } from "../../shared/ai-overviews.js";
+import { AI_MODE_ENGINE } from "../../shared/ai-visibility-local.js";
 import { meteredAiFetch } from "./spend-budget.js";
 
 const TIMEOUT_MS = 60_000;
 const SYSTEM_HINT =
   "Answer the question the way you would for a buyer researching options. Name specific companies or products where relevant and cite your sources.";
 
-const ENGINE_KEYS = ["openai", "anthropic", "perplexity", "gemini", "xai", "brave"];
+const ENGINE_KEYS = ["openai", "anthropic", "perplexity", "gemini", "xai", "brave", AI_MODE_ENGINE];
+const OPT_IN_ENGINES = new Set([AI_MODE_ENGINE]);
+const AI_MODE_URL = "https://api.dataforseo.com/v3/serp/google/ai_mode/live/advanced";
 const JUDGE_ORDER = ["openai", "gemini", "anthropic", "xai"];
 
 class EngineError extends Error {
@@ -301,6 +305,45 @@ const JUDGES = {
   }
 };
 
+ENGINES[AI_MODE_ENGINE] = {
+  keys: ["DATAFORSEO_LOGIN", "DATAFORSEO_PASSWORD"],
+  modelVar: "",
+  defaultModel: "google-ai-mode",
+  async ask(env, model, prompt, fetcher, context = {}) {
+    const auth = btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`);
+    const location = cleanText(context.location, 120);
+    const response = await fetcher(AI_MODE_URL, {
+      method: "POST",
+      headers: { authorization: `Basic ${auth}`, "content-type": "application/json" },
+      body: JSON.stringify([
+        {
+          keyword: cleanText(prompt, 700),
+          language_code: "en",
+          device: "desktop",
+          ...(location ? { location_name: location } : { location_code: 2840 })
+        }
+      ]),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    const payload = await response.json().catch(() => null);
+    const task = payload?.tasks?.[0];
+    if (!response.ok || !task || Number(task.status_code) !== 20000) {
+      throw new EngineError(
+        Number(task?.status_code) === 40501
+          ? `Google AI Mode doesn't know the place "${location}". Write it as City,Region,Country.`
+          : `Google AI Mode answered ${task?.status_code || response.status}`,
+        response.status
+      );
+    }
+    const answer = parseDataForSeoAiMode(payload);
+    return {
+      text: answer.text,
+      citations: answer.references.map((ref) => ({ url: ref.url, title: ref.title || "" })),
+      model: model || "google-ai-mode"
+    };
+  }
+};
+
 export function judgeEngine(env) {
   const on = new Set(configuredEngines(env).map((engine) => engine.key));
   const key = JUDGE_ORDER.find((name) => on.has(name));
@@ -317,21 +360,22 @@ export function engineStatus(env) {
   return ENGINE_KEYS.map((key) => ({
     key,
     on: ENGINES[key].keys.every((name) => String(env[name] || "").trim()),
+    optIn: OPT_IN_ENGINES.has(key),
     secrets: ENGINES[key].keys,
     model: cleanText(env[ENGINES[key].modelVar], 80) || ENGINES[key].defaultModel
   }));
 }
 
-export function configuredEngines(env) {
+export function configuredEngines(env, { withOptIn = false } = {}) {
   return engineStatus(env)
-    .filter((engine) => engine.on)
-    .map(({ key, model }) => ({ key, model }));
+    .filter((engine) => engine.on && (withOptIn || !engine.optIn))
+    .map(({ key, model, optIn }) => ({ key, model, ...(optIn ? { optIn } : {}) }));
 }
 
-export function askEngine(env, engine, prompt, fetcher = vendorFetch) {
+export function askEngine(env, engine, prompt, fetcher = vendorFetch, context = {}) {
   const definition = ENGINES[engine.key];
   if (!definition) return Promise.reject(new EngineError(`Unknown engine ${engine.key}`));
-  return definition.ask(env, engine.model, prompt, meteredAiFetch(env, "ai-visibility", fetcher));
+  return definition.ask(env, engine.model, prompt, meteredAiFetch(env, "ai-visibility", fetcher), context);
 }
 
 function vendorFetch(input, init) {

@@ -26,6 +26,16 @@ Weekly check of how answer engines answer your buyers' questions: whether they n
 
 Opt-in per site (Edit, "Check your top questions every day"). The first 1 to 3 tracked questions (Pro) or 1 to 5 (Agency) are asked of every engine once a day between weekly checks, inside a daily answer cap (`DAILY_ANSWER_CAP`: Pro 12, Agency 20). A daily check is skipped within 18 hours after a full check and 6 hours before one, so the weekly check covers its own day. Daily runs (`ai_visibility_runs.kind = 'daily'`) skip list fetches and recommendations; they feed the "Top questions, checked daily" strip (one dot per day for the last 7) and the lost-citation alert. Losses are measured against the newest answer for each question and engine, so a citation lost on a daily check is alerted once, not again on the next weekly check. Each lost citation names the page of the site that was cited before and the pages cited instead. For up to 3 losses per run (`WIN_BACK_LIMIT`), the judge model drafts a win-back: a heading and a 40 to 80 word answer built only from the site's facts, up to 3 follow-up questions, up to 3 concrete edits, and a ready `FAQPage` JSON-LD block (`faqSchema`), copyable from the card and sent with the webhook. About $0.002 a draft. Extra cost with the four original engines: about $9 per Pro site and $15 per Agency site a month at the cap.
 
+## Local mode
+
+For businesses that serve places (Edit, "Local business"). The owner gives what they are (for example "emergency plumber"), the business name on their listings if it differs from the brand, and up to 9 areas (`shared/ai-visibility-local.js`, `ai_visibility_sites.local_json`, migration 0199).
+
+- **Questions.** Each area adds two questions, "What is the best {category} in {area}?" and "Which {category} near {area} do people recommend?". They are asked before the owner's own questions, within the 25-question limit. The listing name counts as a brand name.
+- **Engines.** Per-site engine choice applies as usual. Google AI Mode is opt in: it is not in the default set, and other features (fan-out, explore, local checks on reports) never ask it. When picked, each answer is a DataForSEO AI Mode call made from the question's area (`location_name`; write areas as "City,Region,Country" so DataForSEO knows them), or from the site's first "Ask from" place for other questions, else the United States. Each call takes $0.004 from the owner's monthly data allowance (`monthlyAllowance`, the same one rank tracking uses) and is recorded as `dataforseo` spend. When the allowance runs out, the answer is stored as an error and no call is made.
+- **Repeats.** The plan's repeat limit and answer cap apply, so asking each question more than once gives steadier per-area numbers.
+- **Results.** Each full check's summary adds `areas` (per area: answers, named, cited, named and cited rates, and how many Google AI Mode answers named the business) and `directories` (Google Maps, Yelp, Tripadvisor, Facebook, Nextdoor, Yellow Pages, BBB, Angi, Thumbtack, Houzz, Foursquare, OpenTable, Zocdoc, Healthgrades, Avvo, Trustpilot, Checkatrade, Bark, Justdial and Reddit, with how many answers cited each). The site card shows both as a "By area" table.
+- **Weekly alerts.** After each weekly check, an area whose named rate fell by at least 10 points and by more than the 95% margin of error of the two checks (`areaDrops`) is alerted: the `ai_visibility.area_dropped` webhook (and Slack, Teams, Discord or Google Chat channels) and an email unless the owner stopped audit emails.
+
 ## Did a fix move AI visibility
 
 Each tracked site card has "Did a change move AI answers?" (`shared/ai-fix-verdict.js`, `worker/routes/ai-fix-verdict.js`). It judges the site's last 10 changes in 180 days, or one chosen day. Changes come from the site's chart notes: applied fixes, fix pull requests, Fix Packs and the owner's own notes.
@@ -76,6 +86,7 @@ Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed unt
 | Gemini | `AI_VISIBILITY_GEMINI_API_KEY` | `gemini-2.5-flash` (`AI_VISIBILITY_GEMINI_MODEL`) |
 | Grok | `AI_VISIBILITY_XAI_API_KEY` | `grok-4.7` on the xAI Responses API with `web_search` (`AI_VISIBILITY_XAI_MODEL`) |
 | Brave top 10 | `BRAVE_SEARCH_API_KEY` | Brave Web Search, top 10 results read as the answer (`BRAVE_SEARCH_COUNTRY`, two letters, optional). Brave's index feeds several AI engines' web search. |
+| Google AI Mode (opt in per site) | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | DataForSEO's live AI Mode results, asked from the site's local areas. Never asked unless a site picks it. |
 
 The judge models can be changed with `AI_VISIBILITY_JUDGE_OPENAI_MODEL` (default `gpt-5-mini`), `AI_VISIBILITY_JUDGE_GEMINI_MODEL` (`gemini-2.5-flash`), `AI_VISIBILITY_JUDGE_ANTHROPIC_MODEL` (`claude-haiku-5-5`) and `AI_VISIBILITY_JUDGE_XAI_MODEL` (`grok-4.7`).
 

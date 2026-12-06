@@ -51,7 +51,12 @@ export function AiVisibilityPage() {
           )}
           {data.ready && (
             <p className="app-card-subtle aiv-engines">
-              Asking {engines.map((engine) => PROVIDER_LABELS[engine.key]).join(", ")}, with live web search on.
+              Asking{" "}
+              {engines
+                .filter((engine) => !engine.optIn)
+                .map((engine) => PROVIDER_LABELS[engine.key])
+                .join(", ")}
+              , with live web search on.
             </p>
           )}
           <AddSiteCard full={data.sites.length >= data.plan.siteLimit} limit={data.plan.siteLimit} />
@@ -245,6 +250,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
           <Moves moves={site.moves} />
           <ModelShifts trend={site.trend} />
           <DailyTop daily={site.daily} host={site.host} />
+          <LocalAreas areas={summary.areas} directories={summary.directories} />
           <ShareOfVoice rows={summary.shareOfVoice} />
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />
@@ -264,11 +270,47 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
         </>
       ) : (
         <p className="app-card-text">
-          Tracking {site.prompts.length} questions against {site.competitors.length} competitors. Results show here
-          after the first check.
+          Tracking {site.prompts.length + (site.local?.areas?.length || 0) * 2} questions against{" "}
+          {site.competitors.length} competitors. Results show here after the first check.
         </p>
       )}
     </section>
+  );
+}
+
+function LocalAreas({ areas, directories }) {
+  if (!areas?.length) return null;
+  return (
+    <div className="aiv-local">
+      <h3>By area</h3>
+      <table className="app-table">
+        <thead>
+          <tr>
+            <th scope="col">Area</th>
+            <th scope="col">Named</th>
+            <th scope="col">Cited</th>
+            <th scope="col">Google AI Mode</th>
+          </tr>
+        </thead>
+        <tbody>
+          {areas.map((row) => (
+            <tr key={row.area}>
+              <th scope="row">{row.area}</th>
+              <td>{row.mentionRate}%</td>
+              <td>{row.citationRate}%</td>
+              <td>{row.aiMode.answers ? `Named in ${row.aiMode.named} of ${row.aiMode.answers}` : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {directories?.length > 0 && (
+        <p className="app-card-subtle">
+          Directories the answers cite:{" "}
+          {directories.map((row) => `${row.name} (${row.answers} answer${row.answers === 1 ? "" : "s"})`).join(", ")}.
+          Keep your listing on each one complete and matching your site.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -480,10 +522,15 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
   const [facts, setFacts] = useState(site.facts || "");
   const [repeats, setRepeats] = useState(Math.min(site.repeats || 1, repeatLimit));
   const [dailyTop, setDailyTop] = useState(Math.min(site.dailyTop || 0, dailyTopLimit));
+  const [category, setCategory] = useState(site.local?.category || "");
+  const [business, setBusiness] = useState(site.local?.business || "");
+  const [areas, setAreas] = useState((site.local?.areas || []).join("\n"));
+  const standard = engines.filter((engine) => !engine.optIn).map((engine) => engine.key);
   const [picked, setPicked] = useState(() => {
     const saved = (site.engines || []).filter((key) => engines.some((engine) => engine.key === key));
-    return new Set(saved.length ? saved : engines.map((engine) => engine.key));
+    return new Set(saved.length ? saved : standard);
   });
+  const isStandard = picked.size === standard.length && standard.every((key) => picked.has(key));
   const togglePicked = (key) =>
     setPicked((current) => {
       const next = new Set(current);
@@ -505,7 +552,8 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
         facts,
         repeats,
         dailyTop,
-        engines: picked.size === engines.length ? [] : [...picked]
+        engines: isStandard ? [] : [...picked],
+        local: category.trim() && lines(areas).length ? { category, business, areas: lines(areas) } : null
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
@@ -567,6 +615,36 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
         rows={3}
         value={facts}
       />
+      <fieldset className="aiv-local-form">
+        <legend>Local business (optional)</legend>
+        <p className="app-card-subtle">
+          Adds two questions per area, such as “What is the best plumber in Leeds?”, and shows how often each area’s
+          answers name you and which directories they cite.
+        </p>
+        <label htmlFor={`aiv-category-${site.id}`}>What you are</label>
+        <input
+          id={`aiv-category-${site.id}`}
+          maxLength={60}
+          onChange={(event) => setCategory(event.target.value)}
+          placeholder="emergency plumber"
+          value={category}
+        />
+        <label htmlFor={`aiv-business-${site.id}`}>Business name on your listings, if different</label>
+        <input
+          id={`aiv-business-${site.id}`}
+          maxLength={60}
+          onChange={(event) => setBusiness(event.target.value)}
+          value={business}
+        />
+        <label htmlFor={`aiv-areas-${site.id}`}>Areas you serve (one per line, up to 9)</label>
+        <textarea
+          id={`aiv-areas-${site.id}`}
+          onChange={(event) => setAreas(event.target.value)}
+          placeholder={"Leeds,England,United Kingdom\nBradford,England,United Kingdom"}
+          rows={3}
+          value={areas}
+        />
+      </fieldset>
       {engines.length > 1 && (
         <fieldset className="aiv-engine-pick">
           <legend>AI engines to ask</legend>
@@ -574,6 +652,7 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
             <label key={engine.key}>
               <input checked={picked.has(engine.key)} onChange={() => togglePicked(engine.key)} type="checkbox" />
               {PROVIDER_LABELS[engine.key] || engine.key}
+              {engine.optIn && <span className="app-card-subtle"> · pay per check, from your data allowance</span>}
             </label>
           ))}
         </fieldset>
