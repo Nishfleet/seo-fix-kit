@@ -30,13 +30,20 @@ const listed = (items, limit = LIST) =>
   items.length > limit ? `${items.slice(0, limit).join("; ")} and ${items.length - limit} more` : items.join("; ");
 const asList = (value) => (Array.isArray(value) ? value : value == null ? [] : [value]);
 const typesOf = (node) => asList(node?.["@type"]).map((type) => String(type).replace(/^https?:\/\/schema\.org\//i, ""));
-const metaContent = (html, attr, name) =>
-  html.match(
-    new RegExp(
-      `<meta\\b(?=[^>]*\\b${attr}\\s*=\\s*["']${name.replace(/[.:]/g, "\\$&")}["'])[^>]*\\bcontent\\s*=\\s*["']([^"']*)["']`,
-      "i"
-    )
-  )?.[1] ?? null;
+function metaTags(html) {
+  const tags = new Map();
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const attr = (name) =>
+      match[0]
+        .match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i"))
+        ?.slice(1)
+        .find((value) => value !== undefined);
+    const key = (attr("property") ?? attr("name") ?? "").toLowerCase();
+    const content = attr("content");
+    if (key && content !== undefined && !tags.has(key)) tags.set(key, content);
+  }
+  return tags;
+}
 
 function schemaFacts(html) {
   const result = { types: new Set(), people: [], productOffer: false };
@@ -71,26 +78,23 @@ function schemaFacts(html) {
 export function presenceFacts(html = "") {
   const source = String(html).slice(0, 1_500_000);
   const schema = schemaFacts(source);
-  const ogType = (metaContent(source, "property", "og:type") || "").toLowerCase();
+  const meta = metaTags(source);
+  const metaContent = (name) => (meta.has(name) ? meta.get(name) : null);
+  const ogType = (metaContent("og:type") || "").toLowerCase();
   return {
     verification: Object.entries(VERIFY_TAGS)
-      .filter(([, tag]) => metaContent(source, "name", tag.meta) !== null)
+      .filter(([, tag]) => metaContent(tag.meta) !== null)
       .map(([engine]) => engine),
     pinterest: /p:domain_verify|pinit(?:_main)?\.js|assets\.pinterest\.com|pinterest\.[a-z.]+\/(?!pin\/create)/i.test(
       source
     ),
     pins: {
       ogType,
-      title: Boolean(metaContent(source, "property", "og:title")),
-      description: Boolean(metaContent(source, "property", "og:description")),
-      price: Boolean(
-        metaContent(source, "property", "product:price:amount") || metaContent(source, "property", "og:price:amount")
-      ),
-      currency: Boolean(
-        metaContent(source, "property", "product:price:currency") ||
-        metaContent(source, "property", "og:price:currency")
-      ),
-      published: Boolean(metaContent(source, "property", "article:published_time")),
+      title: Boolean(metaContent("og:title")),
+      description: Boolean(metaContent("og:description")),
+      price: Boolean(metaContent("product:price:amount") || metaContent("og:price:amount")),
+      currency: Boolean(metaContent("product:price:currency") || metaContent("og:price:currency")),
+      published: Boolean(metaContent("article:published_time")),
       product: schema.types.has("Product"),
       productOffer: schema.productOffer
     },

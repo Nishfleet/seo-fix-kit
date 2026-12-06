@@ -240,7 +240,7 @@ export function summariseAgentProbes({
     },
     linkHeader: agentLinkHeader(homeHeaders.link),
     files: found,
-    botSignatures: botSignatureDirectory(files.botSignatures),
+    botSignatures: botSignatureDirectory(Object.entries(files).find(([key]) => key === "botSignatures")?.[1]),
     paymentRequired: Object.values(files).some((result) => result?.status === 402)
   };
 }
