@@ -21,7 +21,10 @@ export const WEBHOOK_EVENTS = Object.freeze([
   "large_crawl.created",
   "large_crawl.ready_to_merge",
   "comment.mentioned",
-  "content.grade_dropped"
+  "content.grade_dropped",
+  "client_report.sent",
+  "proposal.viewed",
+  "portal.comment"
 ]);
 
 export const CHAT_DEFAULT_EVENTS = Object.freeze([

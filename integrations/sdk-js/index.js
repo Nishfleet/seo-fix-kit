@@ -54,6 +54,68 @@ export class SeoFixKit {
     return parsed;
   }
 
+  listAgencyClients(params = {}) {
+    return this.request("GET", `/v1/agency/clients`, { query: pick(params, ["hosts", "archived"]) });
+  }
+
+  updateAgencyClient(params = {}, body) {
+    return this.request("PATCH", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}`, { body });
+  }
+
+  getAgencyWorkLog(params = {}) {
+    return this.request("GET", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/log`);
+  }
+
+  addAgencyWorkNote(params = {}, body) {
+    return this.request("POST", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/log`, { body });
+  }
+
+  setClientReport(params = {}, body) {
+    return this.request("PUT", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/report`, { body });
+  }
+
+  listProspects() {
+    return this.request("GET", `/v1/agency/prospects`);
+  }
+
+  startProspects(body) {
+    return this.request("POST", `/v1/agency/prospects`, { body });
+  }
+
+  findLeads(body) {
+    return this.request("POST", `/v1/agency/leads`, { body });
+  }
+
+  listProposals() {
+    return this.request("GET", `/v1/agency/proposals`);
+  }
+
+  createProposal(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/proposals`, { body });
+  }
+
+  listClientLinks(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/shares`);
+  }
+
+  createClientLink(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/share`, { body });
+  }
+
+  getClientSummary(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/client-summary`, {
+      query: pick(params, ["language"])
+    });
+  }
+
+  draftClientSummary(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/client-summary`, { body });
+  }
+
+  editClientSummary(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/client-summary`, { body });
+  }
+
   listAiVisibilitySites() {
     return this.request("GET", `/v1/ai-visibility/sites`);
   }

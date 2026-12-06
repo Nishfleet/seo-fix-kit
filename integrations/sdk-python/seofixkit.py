@@ -60,6 +60,77 @@ class SeoFixKit:
             return raw
         return json.loads(raw) if raw else None
 
+    def list_agency_clients(self, params=None):
+        """List agency clients. GET /v1/agency/clients"""
+        params = params or {}
+        return self.request("GET", f"/v1/agency/clients", body=None, query=_pick(params, ['hosts','archived']))
+
+    def update_agency_client(self, params=None, body=None):
+        """Rename, archive or restore a client. PATCH /v1/agency/clients/{host}"""
+        params = params or {}
+        return self.request("PATCH", f"/v1/agency/clients/{_need(params, 'host')}", body=body, query=None)
+
+    def get_agency_work_log(self, params=None):
+        """Read a client's work log. GET /v1/agency/clients/{host}/log"""
+        params = params or {}
+        return self.request("GET", f"/v1/agency/clients/{_need(params, 'host')}/log", body=None, query=None)
+
+    def add_agency_work_note(self, params=None, body=None):
+        """Add a note to a client's work log. POST /v1/agency/clients/{host}/log"""
+        params = params or {}
+        return self.request("POST", f"/v1/agency/clients/{_need(params, 'host')}/log", body=body, query=None)
+
+    def set_client_report(self, params=None, body=None):
+        """Set who gets a client's scheduled report. PUT /v1/agency/clients/{host}/report"""
+        params = params or {}
+        return self.request("PUT", f"/v1/agency/clients/{_need(params, 'host')}/report", body=body, query=None)
+
+    def list_prospects(self):
+        """List the latest prospect batch. GET /v1/agency/prospects"""
+        return self.request("GET", f"/v1/agency/prospects", body=None, query=None)
+
+    def start_prospects(self, body=None):
+        """Check a list of prospect sites. POST /v1/agency/prospects"""
+        return self.request("POST", f"/v1/agency/prospects", body=body, query=None)
+
+    def find_leads(self, body=None):
+        """Find local businesses to pitch. POST /v1/agency/leads"""
+        return self.request("POST", f"/v1/agency/leads", body=body, query=None)
+
+    def list_proposals(self):
+        """List proposals. GET /v1/agency/proposals"""
+        return self.request("GET", f"/v1/agency/proposals", body=None, query=None)
+
+    def create_proposal(self, params=None, body=None):
+        """Make a priced proposal from an audit. POST /v1/audits/{audit_id}/proposals"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/proposals", body=body, query=None)
+
+    def list_client_links(self, params=None):
+        """List an audit's client links. GET /v1/audits/{audit_id}/shares"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/shares", body=None, query=None)
+
+    def create_client_link(self, params=None, body=None):
+        """Create a white-label client link. POST /v1/audits/{audit_id}/share"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/share", body=body, query=None)
+
+    def get_client_summary(self, params=None):
+        """Read an audit's client summary. GET /v1/audits/{audit_id}/client-summary"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/client-summary", body=None, query=_pick(params, ['language']))
+
+    def draft_client_summary(self, params=None, body=None):
+        """Write a client summary draft. POST /v1/audits/{audit_id}/client-summary"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/client-summary", body=body, query=None)
+
+    def edit_client_summary(self, params=None, body=None):
+        """Edit or publish a client summary. PUT /v1/audits/{audit_id}/client-summary"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/client-summary", body=body, query=None)
+
     def list_ai_visibility_sites(self):
         """List AI visibility sites. GET /v1/ai-visibility/sites"""
         return self.request("GET", f"/v1/ai-visibility/sites", body=None, query=None)

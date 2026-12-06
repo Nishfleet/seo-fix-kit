@@ -23,7 +23,15 @@
  *   critical?: Array<{ title?: string, before?: string, after?: string, url?: string }>,
  *   critical_count?: number,
  *   reviews?: Array<{ stars?: number, reviewer?: string, comment?: string }>,
- *   deploy?: SlackDeploy
+ *   deploy?: SlackDeploy,
+ *   client_name?: string,
+ *   title?: string,
+ *   client_email?: string,
+ *   issue_title?: string,
+ *   body?: string,
+ *   score?: number,
+ *   sent_to?: string[],
+ *   share_url?: string
  * }} SlackEventData
  */
 
@@ -334,6 +342,47 @@ function commentMentioned(data, origin) {
   };
 }
 
+/** @param {string} eventType
+ * @param {SlackEventData} data
+ * @param {string} origin
+ */
+function agencyEvent(eventType, data, origin) {
+  const host = data.site?.host || "a client";
+  const who = data.client_name || host;
+  if (eventType === "proposal.viewed") {
+    const header = `${who} opened your proposal`;
+    return {
+      text: `${header}: ${data.title || ""}`,
+      header,
+      body: `*${esc(data.title || "Proposal")}*\nA good moment to follow up.`,
+      action: { url: `${origin}/beta/agency`, label: "Open proposals" }
+    };
+  }
+  if (eventType === "portal.comment") {
+    const header = `${data.client_email || "Your client"} commented on ${host}`;
+    return {
+      text: `${header}: ${data.issue_title || ""}`,
+      header,
+      body: `*${esc(data.issue_title || "A problem")}*\n${esc(data.body || "")}`,
+      action: {
+        url: data.report_id ? `${origin}/beta/reports/${encodeURIComponent(data.report_id)}#repair` : `${origin}/beta`,
+        label: "Reply"
+      }
+    };
+  }
+  const header = `Report sent to ${who}`;
+  const sent = (data.sent_to || []).join(", ");
+  return {
+    text: `${header} (score ${data.score ?? "?"})`,
+    header,
+    body: `Score ${data.score ?? "?"}${sent ? ` · sent to ${esc(sent)}` : ""}`,
+    action: {
+      url: String(data.share_url || "").startsWith("https://") ? String(data.share_url) : `${origin}/beta/agency`,
+      label: "Open the report"
+    }
+  };
+}
+
 /** @param {SlackEventData} data
  * @param {string} origin
  */
@@ -543,6 +592,8 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   if (eventType === "review.low_star") return reviewLowStar(data, base);
   if (eventType === "comment.mentioned") return commentMentioned(data, base);
   if (eventType === "page.critical_change") return pageCriticalChange(data, base);
+  if (["client_report.sent", "proposal.viewed", "portal.comment"].includes(eventType))
+    return agencyEvent(eventType, data, base);
   return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"

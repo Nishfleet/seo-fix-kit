@@ -63,6 +63,7 @@ import { ENGINE_KEYS } from "../../shared/ai-visibility.js";
 import { json } from "../lib/http.js";
 import { apiAccessResponse, apiAccessStatus } from "../lib/auth.js";
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
+import { registerAgencyTools } from "./mcp-agency.js";
 import { mcpUnauthorized } from "./mcp-oauth.js";
 import { sitemapScopeReady } from "../lib/google.js";
 import {
@@ -112,7 +113,8 @@ AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas,
 Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
-Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.`;
+Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
+Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves), find_leads, start_prospects, list_prospects, create_proposal and list_proposals.`;
 
 const siteParam = z
   .string()
@@ -1237,6 +1239,9 @@ function createServer(request, env, ctx) {
   registerSearchConsoleTools(server, call, env);
   registerBingTools(server, call);
   registerAiVisibilityTools(server, call);
+  registerAgencyTools(server, (path, handler, params, options) =>
+    handler(forwardedRequest(request, path, options), env, params, new URL(request.url).origin, ctx).then(toolResult)
+  );
   registerPrompts(server);
   return server;
 }
