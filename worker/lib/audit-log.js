@@ -49,6 +49,7 @@ const AUDIT_ACTIONS = Object.freeze({
   "passkey.removed": "Passkey removed",
   "session.revoked": "Device signed out",
   "session.revoked_all": "Signed out everywhere",
+  "issues.bulk_updated": "Problems updated in bulk",
   "comment.added": "Comment added",
   "comment.deleted": "Comment deleted",
   "ip_allowlist.changed": "Allowed networks changed"
@@ -57,6 +58,10 @@ const AUDIT_ACTIONS = Object.freeze({
 const AUDITED_ROUTES = new Map(
   Object.entries({
     "POST /api/team/members": ["team.member_added", (json) => json?.member?.email],
+    "POST /api/reports/:id/bulk": [
+      "issues.bulk_updated",
+      (json) => (json?.action ? `${json.action}: ${json.changed} problem${json.changed === 1 ? "" : "s"}` : "")
+    ],
     "POST /api/reports/:id/comments": [
       "comment.added",
       (json) => (json?.mentioned?.length ? `mentioned ${json.mentioned.join(", ")}` : "")

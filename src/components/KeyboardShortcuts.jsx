@@ -26,7 +26,8 @@ function focusRow(row) {
 }
 
 function actOnRow(row, key, tries = 12) {
-  const control = [...row.querySelectorAll(`[data-shortcut-key="${key}"]`)].find(visible);
+  const scope = row.closest("[data-shortcut-scope]") || row;
+  const control = [...scope.querySelectorAll(`[data-shortcut-key="${key}"]`)].find(visible);
   if (control) {
     if (control instanceof HTMLSelectElement || control instanceof HTMLInputElement) {
       if (control.type === "checkbox") control.click();

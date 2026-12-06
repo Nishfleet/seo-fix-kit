@@ -884,6 +884,119 @@
   gap: 12px;
 }
 
+.issue-board-row {
+  align-items: start;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+
+.issue-board-check,
+.issue-board-select-all input {
+  accent-color: var(--accent);
+  cursor: pointer;
+  height: 16px;
+  margin: 22px 0 0;
+  width: 16px;
+}
+
+.issue-board-select-all {
+  align-items: center;
+  color: var(--ink-muted);
+  display: flex;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 14px;
+}
+
+.issue-board-select-all input {
+  margin: 0 0 0 2px;
+}
+
+.issue-board-row.selected .issue-board-card {
+  border-color: rgba(152, 240, 204, 0.45);
+}
+
+.bulk-bar {
+  align-items: end;
+  animation: sfk-fade var(--duration) var(--ease-out);
+  backdrop-filter: blur(16px);
+  background: linear-gradient(var(--surface-strong), var(--surface-strong)), var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  bottom: 76px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+  padding: 12px 16px;
+  position: sticky;
+  z-index: 6;
+}
+
+.bulk-bar-count {
+  align-self: center;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.bulk-bar-field {
+  color: var(--ink-muted);
+  display: grid;
+  font-size: 11px;
+  font-weight: 600;
+  gap: 4px;
+}
+
+.bulk-bar-field select,
+.bulk-bar-field input {
+  min-height: 36px;
+  min-width: 132px;
+  padding-block: 6px;
+}
+
+.bulk-bar-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+@media (max-width: 720px) {
+  .bulk-bar {
+    bottom: 76px;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .bulk-bar-count {
+    flex: 1 1 100%;
+  }
+
+  .bulk-bar-field {
+    flex: 1 1 40%;
+  }
+
+  .bulk-bar-field:has(select) span {
+    block-size: 1px;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    overflow: hidden;
+    position: absolute;
+  }
+
+  .bulk-bar-field select,
+  .bulk-bar-field input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .bulk-bar-actions {
+    margin-inline-start: 0;
+  }
+}
+
 .team-member-row {
   align-items: center;
   border-top: 1px solid rgba(251, 248, 239, 0.1);
