@@ -31,6 +31,7 @@ import {
   verifyAccessToken,
   fetchAccountSummary,
   fetchDeveloperSummary,
+  deleteSite,
   postSiteClaim,
   postSiteVerify,
   postAuditSchedule,
@@ -397,6 +398,20 @@ export function BetaApp() {
     } catch (error) {
       setSiteStatus("error");
       setSiteMessage(error.message || "The verification check didn’t run. Try again.");
+    }
+  }
+
+  async function removeSite(host) {
+    setSiteStatus("loading");
+    setSiteMessage(`Removing ${host}…`);
+    try {
+      await deleteSite(host);
+      setSiteStatus("success");
+      setSiteMessage(`${host} is removed. Its checks, tracking and automations are stopped.`);
+      await refreshAccount();
+    } catch (error) {
+      setSiteStatus("error");
+      setSiteMessage(error.message || "That site wasn’t removed. Try again.");
     }
   }
 
@@ -791,6 +806,7 @@ export function BetaApp() {
         onScheduleDelete={deleteSchedule}
         onSiteClaim={claimSite}
         onSiteHostChange={setSiteHost}
+        onSiteRemove={removeSite}
         onSiteVerify={verifySite}
         scheduleMessage={scheduleMessage}
         scheduleStatus={scheduleStatus}

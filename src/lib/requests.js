@@ -74,6 +74,8 @@ export const postSiteClaim = async (host) =>
   send("POST", "/api/sites/claim", { host }, "Couldn’t add this site. Check the domain and try again.");
 export const postSiteClaimBulk = async (text) =>
   send("POST", "/api/sites/claim-bulk", { text }, "Couldn’t add these sites. Check the list and try again.");
+export const deleteSite = async (host) =>
+  send("DELETE", `/api/sites/${enc(host)}`, undefined, "That site wasn’t removed. Try again.");
 export const postSiteVerify = async (claimId) =>
   send("POST", "/api/sites/verify", { claimId }, "The verification check didn’t run. Try again.");
 export const postAuditSchedule = async (url) =>

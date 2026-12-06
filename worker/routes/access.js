@@ -29,6 +29,7 @@ import { recordAccessEvent, isFunnelStep } from "../lib/access-events.js";
 import { ssoRequiredForEmail } from "./sso.js";
 import { body, email, number, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
 import { filterVisible } from "../lib/team-sites.js";
+import { stopHostWork } from "../lib/site-lifecycle.js";
 
 const trackingFields = { funnelKey: text(64), landingPath: text(500), source: text(80) };
 const firstTouchFields = { ref: text(120), firstReferrer: text(500) };
@@ -492,6 +493,30 @@ async function createSiteClaimsBulk(request, env) {
   });
 }
 
+async function removeSite(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const raw = decodeURIComponent(new URL(request.url).pathname.split("/").pop() || "");
+  const host = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^www\./, "");
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) return json({ error: "That site was not found." }, 404);
+  const now = new Date().toISOString();
+  const revoked = await env.WAITLIST_DB.prepare(
+    `UPDATE site_claims SET revoked_at = ?, updated_at = ? WHERE owner_email = ? AND host IN (?, ?) AND revoked_at IS NULL`
+  )
+    .bind(now, now, access.ownerEmail, host, `www.${host}`)
+    .run();
+  if (Number(revoked?.meta?.changes || 0) === 0) return json({ error: "That site was not found." }, 404);
+  const stopped = await stopHostWork(env, access.ownerEmail, host, { now });
+  return jsonNoStore({
+    ok: true,
+    host,
+    stopped: Object.fromEntries(Object.entries(stopped).map(([key, list]) => [key, list.length]))
+  });
+}
+
 async function verifySiteClaim(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -851,6 +876,7 @@ export {
   joinWaitlist,
   listSiteClaims,
   loginQuotaStatus,
+  removeSite,
   randomInviteCode,
   readSmallText,
   recordAccessBeacon,

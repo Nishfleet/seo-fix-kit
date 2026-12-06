@@ -420,6 +420,7 @@ app.get("/api/sites", route(access.listSiteClaims));
 app.post("/api/sites/claim", route(access.createSiteClaim));
 app.post("/api/sites/claim-bulk", route(access.createSiteClaimsBulk));
 app.post("/api/sites/verify", route(access.verifySiteClaim));
+app.delete("/api/sites/:host", route(access.removeSite));
 app.get("/api/sites/:host/notes", route(siteNotes.getSiteNotes));
 app.post("/api/sites/:host/notes", route(siteNotes.postSiteNote));
 app.delete("/api/sites/:host/notes/:id", route(siteNotes.removeSiteNote));

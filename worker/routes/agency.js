@@ -38,6 +38,7 @@ import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { agencyWorkspaceLockedResponse, hasAgencyWorkspace } from "../lib/paid-features.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { filterVisible } from "../lib/team-sites.js";
+import { resumeHostWork, stopHostWork } from "../lib/site-lifecycle.js";
 import { ownerReportRow, reportJsonForRow, saveAuditReportWithContext } from "../lib/report-data.js";
 import {
   checkQuotaSet,
@@ -285,7 +286,7 @@ export async function updateAgencyClient(request, env, params) {
   if (parsed.error) return json(parsed.error, 400);
   const now = nowIso();
   const current = await env.WAITLIST_DB.prepare(
-    `SELECT name, archived_at, language, time_zone FROM agency_clients WHERE owner_email = ? AND host = ?`
+    `SELECT name, archived_at, language, time_zone, stopped_json FROM agency_clients WHERE owner_email = ? AND host = ?`
   )
     .bind(gate.owner, host)
     .first();
@@ -306,24 +307,34 @@ export async function updateAgencyClient(request, env, params) {
     .bind(gate.owner, host, name || null, archivedAt || null, language || null, timeZone || null, now, now)
     .run();
   if ((timeZone || null) !== (current?.time_zone || null)) await realignSchedules(env, gate.owner, host);
-  const [first, second] = hostVariants(host);
   if (archive === true && !current?.archived_at) {
-    await env.WAITLIST_DB.prepare(
-      `UPDATE audit_schedules SET status = 'paused', paused_at = ?, updated_at = ? WHERE owner_email = ? AND
-        target_host IN (?, ?) AND status = 'active'`
-    )
-      .bind(archivedAt, now, gate.owner, first, second)
+    const stopped = await stopHostWork(env, gate.owner, host, { now: archivedAt, reason: "client archived" });
+    await env.WAITLIST_DB.prepare(`UPDATE agency_clients SET stopped_json = ? WHERE owner_email = ? AND host = ?`)
+      .bind(JSON.stringify(stopped), gate.owner, host)
       .run();
-    await logWork(env, gate.owner, host, "archive", "Client archived. Scheduled audits paused and portal access off.");
+    await logWork(
+      env,
+      gate.owner,
+      host,
+      "archive",
+      "Client archived. Scheduled audits, AI visibility, rank checks, autopilot and the agent desk paused, and portal access off."
+    );
   }
   if (archive === false && current?.archived_at) {
-    await env.WAITLIST_DB.prepare(
-      `UPDATE OR IGNORE audit_schedules SET status = 'active', paused_at = NULL, next_run_at = ?, updated_at = ? WHERE
-        owner_email = ? AND target_host IN (?, ?) AND status = 'paused' AND paused_at = ?`
-    )
-      .bind(now, now, gate.owner, first, second, current.archived_at)
+    if (current.stopped_json) await resumeHostWork(env, gate.owner, current.stopped_json, { now });
+    else {
+      const [first, second] = hostVariants(host);
+      await env.WAITLIST_DB.prepare(
+        `UPDATE OR IGNORE audit_schedules SET status = 'active', paused_at = NULL, next_run_at = ?, updated_at = ? WHERE
+          owner_email = ? AND target_host IN (?, ?) AND status = 'paused' AND paused_at = ?`
+      )
+        .bind(now, now, gate.owner, first, second, current.archived_at)
+        .run();
+    }
+    await env.WAITLIST_DB.prepare(`UPDATE agency_clients SET stopped_json = NULL WHERE owner_email = ? AND host = ?`)
+      .bind(gate.owner, host)
       .run();
-    await logWork(env, gate.owner, host, "restore", "Client restored. Scheduled audits resumed.");
+    await logWork(env, gate.owner, host, "restore", "Client restored. Everything paused at archive is running again.");
   }
   return jsonNoStore({
     ok: true,
