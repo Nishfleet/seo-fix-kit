@@ -58,6 +58,8 @@ robots.txt obeyed, private addresses refused.
   removed, nofollow, on a noindexed page or on a gone page sends an audit email, a push alert and the `link.lost`
   webhook (a chat default), naming the page, the reason and the outreach contact. A page that doesn't load is not
   counted as lost.
+  Each run takes the 30 stalest links not checked in the last week, so a site with more catches up on the
+  next run instead of refetching the same pages.
 - **Outreach drafts** (`POST draft`): a short email per prospect from Claude, $0.03 from the plan allowance.
 - **Why a link was lost**: the live link checker (`server/crawl-links.js`) and the imported-backlink audit now
   say whether the linking page was deleted, redirects elsewhere, was noindexed, dropped the link, or made it
