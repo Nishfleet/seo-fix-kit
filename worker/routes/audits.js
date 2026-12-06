@@ -327,7 +327,7 @@ async function listAuditSchedules(request, env) {
      WHERE owner_email = ?
        AND status = 'active'
      ORDER BY updated_at DESC
-     LIMIT 20`
+     LIMIT 1000`
   )
     .bind(access.ownerEmail)
     .all();
@@ -776,15 +776,20 @@ async function runDueAuditSchedules(env) {
      WHERE status = 'active'
        AND next_run_at <= ?
      ORDER BY next_run_at ASC
-     LIMIT 5`
+     LIMIT ?`
   )
-    .bind(now)
+    .bind(now, SCHEDULES_PER_TICK)
     .all();
 
-  for (const schedule of rows.results) {
-    await runAuditSchedule(env, schedule);
-  }
+  const queue = [...rows.results];
+  const lane = async () => {
+    while (queue.length) await runAuditSchedule(env, queue.shift());
+  };
+  await Promise.all(Array.from({ length: Math.min(SCHEDULE_LANES, queue.length) }, lane));
 }
+
+const SCHEDULES_PER_TICK = 60;
+const SCHEDULE_LANES = 6;
 
 async function runAuditSchedule(env, schedule) {
   if (!schedule?.id) return null;
