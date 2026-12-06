@@ -418,12 +418,14 @@ export function createAuditEngine({
           () => null
         )
       : startConsentProbe();
+    const crawledPagesPending = crawlPending.then((crawl) => crawl.pages);
+    crawledPagesPending.catch(() => {});
     const startInventory = () =>
       Promise.all([robotsPending, sitemapPending]).then(([robots, sitemap]) =>
         buildCrawlInventory(startUrl, {
           robots,
           sitemap,
-          pages: crawlPending.then((crawl) => crawl.pages),
+          pages: crawledPagesPending,
           maxUrls: options.crawlInventoryMaxUrls,
           maxSitemaps: options.crawlInventoryMaxSitemaps,
           allowPrivate: allowLocalAudits && isPrivateHost(startUrl),
