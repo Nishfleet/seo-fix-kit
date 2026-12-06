@@ -111,6 +111,7 @@ import {
   scanForSecrets,
   sourceMapCandidate
 } from "./js-secrets.js";
+import { consentFindings, gpcFileStatus, probeConsent } from "./consent-audit.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
@@ -324,6 +325,17 @@ export function createAuditEngine({
     );
     const resume = options.crawlResume || null;
     const stopAt = Number(options.crawlStopAt || 0);
+    const startConsentProbe = () =>
+      skipSiteProbes || options.consentProbe === false
+        ? null
+        : tabs
+            .run((browser) =>
+              probeConsent(browser, startUrl, {
+                prepare: (page) => installRenderRequestGuard(page, { urlGuard, privateDnsGuard }),
+                gpcFile: fetchText(`${origin}/.well-known/gpc.json`, { anyType: true }).then(gpcFileStatus, () => null)
+              })
+            )
+            .catch(() => null);
     const competitorsPending = resume?.competitors
       ? Promise.resolve(resume.competitors)
       : auditCompetitorUrls(startUrl, options, tabs);
@@ -378,6 +390,12 @@ export function createAuditEngine({
       scope,
       renderAll: options.renderAllPages === true || maxPages <= renderEveryPageUpTo
     });
+    const consentPending = stopAt
+      ? crawlPending.then(
+          (crawl) => (crawl.checkpoint ? null : startConsentProbe()),
+          () => null
+        )
+      : startConsentProbe();
     const startInventory = () =>
       Promise.all([robotsPending, sitemapPending]).then(([robots, sitemap]) =>
         buildCrawlInventory(startUrl, {
@@ -412,7 +430,7 @@ export function createAuditEngine({
       ? crawlPending.then((crawl) => (crawl.checkpoint ? [] : fetchCompetitorSitemaps()))
       : fetchCompetitorSitemaps();
     competitorSitemapsPending.catch(() => {});
-    const browserReleased = Promise.allSettled([crawlPending, competitorsPending]).then(() =>
+    const browserReleased = Promise.allSettled([crawlPending, competitorsPending, consentPending]).then(() =>
       browserPending?.then((browser) => browser.close()).catch(() => {})
     );
     let pages;
@@ -553,6 +571,8 @@ export function createAuditEngine({
     delete report.crawlInventory.urls;
 
     const siteProbes = await siteProbesPending;
+    const consentProbe = await consentPending;
+    if (consentProbe) report.consent = consentProbe;
     const imageProbes = skipSiteProbes ? [] : await probeImageMetadata(imageProbeTargets(pages));
     if (report.crawlerAccess && siteProbes.aiReach) {
       Object.assign(report.crawlerAccess, siteProbes.aiReach);
@@ -609,6 +629,7 @@ export function createAuditEngine({
       ...scrollPaginationFindings({ pages }),
       ...shopifyThinPageFindings({ pages }),
       ...jsSecretFindings(siteProbes.publicJs || {}),
+      ...consentFindings(consentProbe),
       ...securityFindings({
         home: pages[0],
         probes: siteProbes.securityProbes,

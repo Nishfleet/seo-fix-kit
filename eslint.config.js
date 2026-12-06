@@ -143,6 +143,7 @@ export default [
   {
     files: [
       "shared/audit-engine.js",
+      "shared/consent-audit.js",
       "shared/public-page-fingerprints.js",
       "server/**/*.js",
       "server/**/*.mjs",

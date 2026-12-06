@@ -1400,13 +1400,6 @@
     "issue": ""
   },
   {
-    "title": "The cookie banner covers a large part of the screen",
-    "severity": "notice",
-    "area": "content",
-    "source": "site-signal-rules.js",
-    "issue": ""
-  },
-  {
     "title": "The footer copyright year is out of date",
     "severity": "notice",
     "area": "content",
@@ -2728,6 +2721,97 @@
     "area": "local",
     "source": "local-depth.js",
     "issue": "structured-data"
+  },
+  {
+    "title": "Trackers still run after the visitor clicks Reject all",
+    "severity": "critical",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Ad trackers ignore Global Privacy Control",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Consent tool did not answer TCF requests",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Consent tool uses an outdated TCF version",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Cookie banner has no Reject all button on its first screen",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Publisher ads run without a certified consent tool",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Reject button is less prominent than Accept on the cookie banner",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Trackers load before the visitor answers the cookie banner",
+    "severity": "warning",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Chat widget loads before the visitor answers the cookie banner",
+    "severity": "notice",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "No confirmation shown when Global Privacy Control is honored",
+    "severity": "notice",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "No Do Not Sell or Share link for US visitors",
+    "severity": "notice",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "The cookie banner covers a large part of the screen",
+    "severity": "notice",
+    "area": "privacy",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Trackers run and no cookie banner was shown",
+    "severity": "notice",
+    "area": "privacy",
+    "source": "consent-audit.js",
+    "issue": ""
   },
   {
     "title": "A section looks like third-party content hosted for your rankings",
