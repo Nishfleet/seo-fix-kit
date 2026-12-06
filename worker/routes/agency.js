@@ -640,16 +640,18 @@ export async function sweepStuckProspects(env, { now = Date.now(), appOrigin = "
     )
       .bind(stale)
       .all();
-    const ids = results.map((row) => row.id);
-    if (ids.length) {
-      await env.WAITLIST_DB.batch(
-        ids.map((id) =>
-          env.WAITLIST_DB.prepare(`UPDATE agency_prospects SET status = 'queued', updated_at = ? WHERE id = ?`).bind(
-            at,
-            id
+    const claims = results.length
+      ? await env.WAITLIST_DB.batch(
+          results.map((row) =>
+            env.WAITLIST_DB.prepare(
+              `UPDATE agency_prospects SET status = 'queued', updated_at = ? WHERE id = ? AND status IN ('queued',
+                'running') AND updated_at < ?`
+            ).bind(at, row.id, stale)
           )
         )
-      );
+      : [];
+    const ids = results.map((row) => row.id).filter((_id, index) => Number(claims[index]?.meta?.changes || 0) === 1);
+    if (ids.length) {
       await env.AUDIT_QUEUE.sendBatch(ids.map((id) => ({ body: { kind: "prospect", id, appOrigin } })));
       requeued = ids.length;
     }

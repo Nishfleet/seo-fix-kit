@@ -243,11 +243,13 @@ export async function queueDailyRankChecks(env, { fetcher = vendorFetch, now = D
     ).results || [];
   let queued = 0;
   for (const site of sites) {
-    await env.WAITLIST_DB.prepare(
-      `UPDATE rank_daily_sites SET last_queued_day = ? WHERE owner_email = ? AND site_domain = ?`
+    const claimed = await env.WAITLIST_DB.prepare(
+      `UPDATE rank_daily_sites SET last_queued_day = ? WHERE owner_email = ? AND site_domain = ? AND
+        (last_queued_day IS NULL OR last_queued_day < ?)`
     )
-      .bind(today, site.owner_email, site.site_domain)
+      .bind(today, site.owner_email, site.site_domain, today)
       .run();
+    if (Number(claimed?.meta?.changes || 0) !== 1) continue;
     const plan = await paidPlanKey(env, site.owner_email, String(site.access_mode || ""));
     const limit = rankPlan(plan).daily;
     if (!limit) continue;
