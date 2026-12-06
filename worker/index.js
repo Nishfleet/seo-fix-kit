@@ -608,6 +608,8 @@ for (const path of [
   "/api/reports/:id/outreach/*",
   "/api/reports/:id/reviews",
   "/api/reports/:id/review-drafts",
+  "/api/reports/:id/review-watch",
+  "/api/reports/:id/review-watch/*",
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/gbp-posts",
   "/api/reports/:id/gbp-posts/*",
@@ -750,6 +752,9 @@ app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutrea
 app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
+app.get("/api/reports/:id/review-watch", route(reviewReplies.getReportReviewWatch));
+app.put("/api/reports/:id/review-watch", route(reviewReplies.putReportReviewWatch));
+app.delete("/api/reports/:id/review-watch/replies/:reviewId", route(reviewReplies.undoReportAutoReply));
 app.get("/api/reports/:id/gbp-posts", route(gbpPosts.getReportGbpPosts));
 app.post("/api/reports/:id/gbp-posts", route(gbpPosts.createReportGbpPost));
 app.delete("/api/reports/:id/gbp-posts/:postId", route(gbpPosts.cancelReportGbpPost));

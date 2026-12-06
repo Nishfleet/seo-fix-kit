@@ -4,6 +4,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { draftReviewReplies, fetchReviews, postReviewReply } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import GooglePosts from "./GooglePosts.jsx";
+import ReviewWatch from "./ReviewWatch.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 
@@ -260,6 +261,7 @@ function ReviewReplies({ reportId, standalone = false }) {
       <p className="quiet-note">
         We draft a reply for each review. Nothing is posted until you read it, edit it if you like, and press Post.
       </p>
+      {state.connected && <ReviewWatch reportId={reportId} />}
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {state.connected && !state.reviews.length && <StatusMessage>Every recent review has a reply.</StatusMessage>}
       {state.connected && state.reviews.length > 0 && (

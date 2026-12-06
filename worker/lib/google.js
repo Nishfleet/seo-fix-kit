@@ -716,6 +716,18 @@ export async function unansweredBusinessReviews(env, ownerEmail, host) {
   };
 }
 
+export async function deleteBusinessReviewReply(env, ownerEmail, host, reviewId) {
+  if (!/^[A-Za-z0-9_-]{4,200}$/.test(reviewId)) return { ok: false, error: "Unknown review." };
+  const found = await businessListingFor(env, ownerEmail, host);
+  if (found.error) return { ok: false, error: found.error };
+  const response = await googleFetch(
+    `${BUSINESS_REVIEWS_API}/${found.listing.account}/${found.listing.name}/reviews/${reviewId}/reply`,
+    { method: "DELETE", headers: { authorization: `Bearer ${found.accessToken}` } }
+  );
+  if (!response.ok && response.status !== 404) return { ok: false, error: (await googleError(response)).message };
+  return { ok: true };
+}
+
 export async function replyToBusinessReview(env, ownerEmail, host, reviewId, comment) {
   if (!/^[A-Za-z0-9_-]{4,200}$/.test(reviewId)) return { ok: false, error: "Unknown review." };
   const found = await businessListingFor(env, ownerEmail, host);

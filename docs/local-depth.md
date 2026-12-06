@@ -54,3 +54,11 @@ A warning fires when calls, clicks, directions, messages and bookings together f
 On paid plans, the Local depth panel can publish an update to the connected Business Profile listing, either straight away or at a chosen time. Each update has text up to 1,500 characters, an optional button (Learn more, Book, Order online, Buy, Sign up or Call now) and an optional photo URL. The API is `accounts/*/locations/*/localPosts` (Business Profile API v4).
 
 Google has no scheduling of its own, so scheduled posts wait in D1 table `gbp_posts` (migration 0201). The messaging cron lane publishes due posts every 15 minutes and tries each one up to 3 times. A post stuck in "publishing" goes back to the queue after 15 minutes. Text containing a phone number is refused up front, because Google rejects it. Use the Call now button instead.
+
+## Review alerts and automatic replies
+
+On Pro and Agency Workspace, a connected Business Profile listing is watched for new reviews: once an hour on Agency Workspace and once a day on Pro. Watching starts when the reviews section first loads, set to alerts only. The first check only records the reviews already there, so old reviews never trigger an alert.
+
+Each 1 or 2 star review that comes in sends an audit email (unless the owner stopped audit emails), a push alert and the `review.low_star` webhook, which chat URLs get by default. The owner can switch the watch off, or opt in to automatic replies to new 4 and 5 star reviews. Replies are written by the same review reply writer and count against the plan's monthly AI allowance. At most 20 are posted per site per day. Every automatic reply is logged in D1 table `review_auto_replies` and listed under the setting, where Remove reply deletes it from Google. Low-star reviews are never answered automatically.
+
+Settings live in D1 table `review_watch` (migration 0206), which also keeps the last 300 review ids seen. The monitoring cron lane runs `runReviewWatch` every 15 minutes and checks up to 10 due sites per run.

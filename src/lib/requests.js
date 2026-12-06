@@ -640,6 +640,17 @@ export const fetchReviews = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/reviews`, { fallbackError: "Reviews didn’t load." });
 export const draftReviewReplies = async (reportId, reviews) =>
   send("POST", `/api/reports/${enc(reportId)}/review-drafts`, { reviews }, "The replies weren’t drafted. Try again.");
+export const fetchReviewWatch = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/review-watch`, { fallbackError: "Review alerts didn’t load." });
+export const saveReviewWatch = async (reportId, mode) =>
+  send("PUT", `/api/reports/${enc(reportId)}/review-watch`, { mode }, "That setting wasn’t saved. Try again.");
+export const undoAutoReply = async (reportId, reviewId) =>
+  send(
+    "DELETE",
+    `/api/reports/${enc(reportId)}/review-watch/replies/${enc(reviewId)}`,
+    undefined,
+    "Google didn’t remove that reply. Try again."
+  );
 export const fetchGbpPosts = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/gbp-posts`, { fallbackError: "Your Google posts didn’t load." });
 export const createGbpPost = async (reportId, post) =>

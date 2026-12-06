@@ -22,6 +22,7 @@
  *   comment?: { author?: string, mentioned?: string[], issue_title?: string, body?: string, url?: string },
  *   critical?: Array<{ title?: string, before?: string, after?: string, url?: string }>,
  *   critical_count?: number,
+ *   reviews?: Array<{ stars?: number, reviewer?: string, comment?: string }>,
  *   deploy?: SlackDeploy
  * }} SlackEventData
  */
@@ -504,6 +505,27 @@ function pageCriticalChange(data, origin) {
   };
 }
 
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function reviewLowStar(data, origin) {
+  const reviews = data.reviews || [];
+  const site = data.site?.host || "your site";
+  const header =
+    reviews.length === 1
+      ? `A new low-star Google review for ${site}`
+      : `${reviews.length} new low-star Google reviews for ${site}`;
+  const body = reviews
+    .slice(0, 5)
+    .map((review) => {
+      const words = String(review.comment || "No text, rating only.").replace(/\s+/g, " ");
+      return `• ${review.stars ?? 0}★ ${esc(review.reviewer || "A customer")}: ${esc(words.length > 200 ? `${words.slice(0, 200)}…` : words)}`;
+    })
+    .join("\n");
+  return { text: header, header, body, action: { url: `${origin}/beta/sites`, label: "Draft a reply" } };
+}
+
 /** @param {string} eventType
  * @param {SlackEventData} [data]
  * @param {string} [origin]
@@ -518,6 +540,7 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   if (eventType === "traffic.dropped") return trafficDropped(data, base);
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);
+  if (eventType === "review.low_star") return reviewLowStar(data, base);
   if (eventType === "comment.mentioned") return commentMentioned(data, base);
   if (eventType === "page.critical_change") return pageCriticalChange(data, base);
   return eventType.startsWith("repair_action.")

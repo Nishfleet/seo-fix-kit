@@ -24,6 +24,7 @@ import { collectRankTasks, queueDailyRankChecks } from "./rank-queue.js";
 import { runContentInventory } from "./content-inventory.js";
 import { runSilentCrawlerAlerts } from "./silent-crawlers.js";
 import { runConnectionAlerts } from "./connection-alerts.js";
+import { runReviewWatch } from "./review-watch.js";
 import { runTrafficAlerts } from "./traffic-alerts.js";
 import { syncDueCallRail } from "./callrail.js";
 import { runBigQueryExports } from "./bigquery.js";
@@ -79,7 +80,8 @@ function scheduledLanes(env, extra = {}) {
       ["runExpiryChecks", (scheduledEnv) => runExpiryChecks(scheduledEnv)],
       ["runTrafficAlerts", (scheduledEnv) => runTrafficAlerts(scheduledEnv)],
       ["runSilentCrawlerAlerts", (scheduledEnv) => runSilentCrawlerAlerts(scheduledEnv)],
-      ["runConnectionAlerts", (scheduledEnv) => runConnectionAlerts(scheduledEnv)]
+      ["runConnectionAlerts", (scheduledEnv) => runConnectionAlerts(scheduledEnv)],
+      ["runReviewWatch", (scheduledEnv) => runReviewWatch(scheduledEnv)]
     ],
     crawls: [
       ["runKeyPageWatch", (scheduledEnv) => runKeyPageWatch(scheduledEnv)],
