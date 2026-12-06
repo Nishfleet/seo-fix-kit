@@ -38,6 +38,7 @@ const LargeCrawlCard = lazy(() =>
 const AnalyticsSourceCard = lazy(() =>
   import("./AnalyticsSourceCard.jsx").then((module) => ({ default: module.AnalyticsSourceCard }))
 );
+const HighLevelCard = lazy(() => import("./HighLevelCard.jsx").then((module) => ({ default: module.HighLevelCard })));
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
 const SsoCard = lazy(() => import("./SsoCard.jsx").then((module) => ({ default: module.SsoCard })));
 const MicrosoftAdsCard = lazy(() =>
@@ -920,6 +921,7 @@ export function DeveloperApiPanel({
       <AuditWidgetCard />
       <Suspense fallback={null}>
         <SsoCard />
+        <HighLevelCard />
       </Suspense>
       <section className="app-card" aria-labelledby="api-keys-title">
         <div className="app-card-head">

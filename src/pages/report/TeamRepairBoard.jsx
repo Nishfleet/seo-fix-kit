@@ -38,6 +38,7 @@ import {
   createTeamMember,
   revokeTeamMember
 } from "../../lib/requests.js";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const NO_ITEMS = [];
 
@@ -358,6 +359,22 @@ export function TeamRepairBoard({ report }) {
           </div>
         </form>
 
+        <TableExport
+          filename="repair-board"
+          label="repair board"
+          rows={[
+            ["Severity", "Problem", "Page", "Status", "Assignee", "Fix", "Evidence"],
+            ...visibleIssues.map((issue) => [
+              issue.severity,
+              issue.title,
+              issue.pageUrl || issue.pageLabel,
+              repairStatusLabel(issue.status),
+              issue.assigneeEmail,
+              issue.fix,
+              issue.proof
+            ])
+          ]}
+        />
         <div className="issue-board-list">
           {visibleIssues.slice(0, 12).map((issue) => (
             <details className={`issue-board-card ${issue.status}`} data-shortcut-row="" key={issue.issueId}>

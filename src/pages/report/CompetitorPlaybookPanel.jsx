@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { calendarCsv, calendarIcs, decodeCsvBytes, scheduleCalendar } from "../../../shared/competitor-playbook.js";
+import { calendarIcs, calendarRows, decodeCsvBytes, scheduleCalendar } from "../../../shared/competitor-playbook.js";
 import { Metric } from "../../components/Metric.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount } from "../../lib/format.js";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -34,8 +35,19 @@ const SOURCE_LABELS = { sitemap: "their sitemaps", csv: "your Top Pages export",
 
 function PatternTable({ entry }) {
   if (!entry.patterns.length) return null;
+  const rows = [
+    ["Group", "Pages", ...(entry.hasTraffic ? ["Share of traffic (%)"] : []), "No links (%)", "Added in 12 months"],
+    ...entry.patterns.map((pattern) => [
+      `${pattern.label}${pattern.programmatic ? " (at scale)" : ""}`,
+      pattern.pages,
+      ...(entry.hasTraffic ? [pattern.trafficShare ?? 0] : []),
+      pattern.zeroLinkShare,
+      pattern.publishedLast12Months
+    ])
+  ];
   return (
     <div className="scroll-x">
+      <TableExport filename={`${entry.domain}-page-groups`} label={`page groups on ${entry.domain}`} rows={rows} />
       <table className="log-bots playbook-table">
         <caption>Page groups on {entry.domain}</caption>
         <thead>
@@ -189,13 +201,6 @@ export default function CompetitorPlaybookPanel({ reportId, fromAudit }) {
                 <button
                   className="app-button-secondary"
                   type="button"
-                  onClick={() => downloadText("content-calendar.csv", calendarCsv(calendar), "text/csv")}
-                >
-                  Download CSV
-                </button>
-                <button
-                  className="app-button-secondary"
-                  type="button"
                   onClick={() =>
                     downloadText(
                       "content-calendar.ics",
@@ -207,6 +212,7 @@ export default function CompetitorPlaybookPanel({ reportId, fromAudit }) {
                   Add to calendar
                 </button>
               </div>
+              <TableExport filename="content-calendar" label="content calendar" rows={calendarRows(calendar)} />
               <div className="scroll-x">
                 <table className="log-bots playbook-table">
                   <caption>Most valuable gaps first. Each row links to the competitor page to beat.</caption>

@@ -24,6 +24,7 @@ import {
   saveSiteLink,
   sealSecret,
   siteLinksFor,
+  sitemapScopeReady,
   stateContext
 } from "../lib/google.js";
 import { cookieValue, jsonNoStore, secureHeaders } from "../lib/http.js";
@@ -74,6 +75,7 @@ export async function getGoogleStatus(request, env) {
   return jsonNoStore({
     configured,
     adsReady: adsAccountReady(env),
+    sitemapsReady: sitemapScopeReady(env),
     eligible: await eligible(env, access),
     lockedMessage: DATA_CONNECTION_MESSAGE,
     connection: connectionResponse(connection),
@@ -118,6 +120,7 @@ export async function startGoogleConnect(request, env) {
       extras: String(new URL(request.url).searchParams.get("add") || "")
         .split(",")
         .filter((key) => key !== "ads" || adsAccountReady(env))
+        .filter((key) => key !== "sitemaps" || sitemapScopeReady(env))
     })
   });
   response.headers.append("set-cookie", stateCookie(request, sealed, GOOGLE_STATE_TTL_SECONDS));

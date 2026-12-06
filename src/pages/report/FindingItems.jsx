@@ -5,6 +5,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
 import { findingAnchor, formatLoadMs } from "../../lib/format.js";
 import { Suspense, lazy } from "react";
+import { TableExport } from "../../components/TableExport.jsx";
 
 const IgnoreIssueControl = lazy(() =>
   import("./IgnoreIssue.jsx").then((module) => ({ default: module.IgnoreIssueControl }))
@@ -214,6 +215,46 @@ export function PageSummaryTable({ pages }) {
   if (!pages?.length) return <p className="quiet-note">No page details were saved for this audit.</p>;
   return (
     <>
+      <TableExport
+        filename="crawled-pages"
+        label="crawled pages"
+        rows={[
+          [
+            "Page",
+            "Score",
+            "Indexable",
+            "Link score",
+            "Critical",
+            "Warnings",
+            "Notices",
+            "H1",
+            "Words",
+            "Internal links",
+            "Broken links",
+            "Broken images",
+            "Load (ms)",
+            "Rendered",
+            "Schema"
+          ],
+          ...pages.map((page) => [
+            page.url,
+            page.score,
+            indexableLabel(page),
+            page.linkScore,
+            page.critical,
+            page.warnings,
+            page.notices,
+            page.h1,
+            page.wordCount,
+            page.internalLinks,
+            page.brokenLinks || 0,
+            page.brokenImages || 0,
+            page.rendered === false ? page.responseTimeMs : page.loadDurationMs,
+            page.rendered === false ? "No" : "Yes",
+            (page.schemaTypes || []).join("; ")
+          ])
+        ]}
+      />
       <div className="page-table" role="table" aria-label="Crawled pages">
         <div className="page-table-row page-table-head" role="row">
           <span>Page</span>
