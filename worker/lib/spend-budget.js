@@ -52,6 +52,23 @@ async function spentUsd(env, owner, period) {
   return Number(row?.usd) || 0;
 }
 
+function previousMonth(month) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, monthNumber - 2, 1)).toISOString().slice(0, 7);
+}
+
+async function creditsWithCarryover(env, ownerEmail, plan, month) {
+  const before = previousMonth(month);
+  const [current, earlier, earlierSpent] = await Promise.all([
+    dataCreditsUsd(env, ownerEmail, month),
+    dataCreditsUsd(env, ownerEmail, before),
+    spentUsd(env, ownerEmail, before)
+  ]);
+  const planBudget = MONTHLY_DATA_BUDGET_USD[plan] ?? 0;
+  const unused = Math.max(0, earlier - Math.max(0, earlierSpent - planBudget));
+  return current + unused;
+}
+
 export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) {
   const planBudget = MONTHLY_DATA_BUDGET_USD[plan] ?? 0;
   if (!env?.WAITLIST_DB) return createAllowance(Math.min(planBudget, dailyCeiling(env)), 0);
@@ -59,7 +76,7 @@ export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) 
   const [ownerSpent, todaySpent, credits] = await Promise.all([
     metered ? spentUsd(env, ownerEmail, spendMonth(now)) : 0,
     spentUsd(env, GLOBAL_OWNER, spendDay(now)),
-    metered && plan ? dataCreditsUsd(env, ownerEmail, spendMonth(now)) : 0
+    metered && plan ? creditsWithCarryover(env, ownerEmail, plan, spendMonth(now)) : 0
   ]);
   const budget = planBudget + credits;
   const ownerLeft = Math.max(0, budget - ownerSpent);
@@ -75,7 +92,7 @@ export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", no
   }
   const [spent, credits] = await Promise.all([
     spentUsd(env, ownerEmail, month),
-    dataCreditsUsd(env, ownerEmail, month)
+    creditsWithCarryover(env, ownerEmail, plan, month)
   ]);
   return {
     plan,

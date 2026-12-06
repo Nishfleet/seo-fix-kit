@@ -172,9 +172,10 @@ async function createReportShare(request, env) {
   const row = await ownerReportRow(env, reportId, access);
   if (!row) return json({ error: "Report not found." }, 404);
   const count = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS count FROM report_share_links WHERE report_id = ? AND owner_email = ? AND status = 'active'`
+    `SELECT COUNT(*) AS count FROM report_share_links WHERE report_id = ? AND owner_email = ? AND status = 'active'
+      AND (expires_at IS NULL OR expires_at = '' OR expires_at > ?)`
   )
-    .bind(reportId, access.ownerEmail)
+    .bind(reportId, access.ownerEmail, new Date().toISOString())
     .first();
   const agencyWorkspace = await agencyWorkspaceAccessForOwner(env, access.ownerEmail, {
     clientLinks: Number(count?.count || 0)

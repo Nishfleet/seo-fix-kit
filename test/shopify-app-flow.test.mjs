@@ -4,6 +4,7 @@ import test from "node:test";
 import { shopifyOAuthHmacMessage } from "../shared/fix-apply/shopify.js";
 import { app } from "../worker/index.js";
 import { loadConnection } from "../worker/lib/fix-connections.js";
+import { expireShopifyTestPlans } from "../worker/lib/shopify-billing.js";
 import { hmacSha256Hex } from "../worker/lib/secret-box.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -278,6 +279,12 @@ test("a store installed from Shopify pays through Shopify Billing, and a cancell
   assert.equal(entitlement.status, "active");
   assert.equal(entitlement.provider, "shopify");
   assert.equal(entitlement.subscription_id, subscriptionId);
+  assert.equal(entitlement.source, "shopify_billing_test", "a development-store charge is flagged as a test");
+  const days = (Date.parse(entitlement.current_period_end) - Date.now()) / 86_400_000;
+  assert.ok(days > 6 && days <= 7, `a test plan lasts a week, got ${days}`);
+  assert.equal((await expireShopifyTestPlans(env)).expired, 0);
+  assert.equal((await expireShopifyTestPlans(env, new Date(Date.now() + 8 * 86_400_000))).expired, 1);
+  assert.equal(db.rows("SELECT status FROM offer_entitlements")[0].status, "expired");
 
   const portal = await (await post("/api/billing/portal", {})).json();
   assert.equal(portal.url, "https://admin.shopify.com/store/acme/settings/billing/subscriptions");
