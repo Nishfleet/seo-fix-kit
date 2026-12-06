@@ -233,7 +233,8 @@ export async function createAiVisibilitySite(request, env) {
     personas: input.personas,
     places: input.places,
     facts: input.facts,
-    repeats: input.repeats
+    repeats: input.repeats,
+    engines: input.engines
   });
   const prompts = settings.prompts?.length
     ? settings.prompts
@@ -248,8 +249,9 @@ export async function createAiVisibilitySite(request, env) {
   const firstRunAt = Number(recent?.n || 0) >= plan.siteLimit ? new Date(Date.parse(now) + DAY_MS).toISOString() : now;
   const inserted = await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO ai_visibility_sites (id, owner_email, access_mode, target_host, brand_json,
-      competitors_json, prompts_json, personas_json, places_json, facts, auto_facts, repeats, status, cadence_days,
-      next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`
+      competitors_json, prompts_json, personas_json, places_json, facts, auto_facts, repeats, engines_json, status,
+      cadence_days, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?,
+      ?, ?)`
   )
     .bind(
       id,
@@ -264,6 +266,7 @@ export async function createAiVisibilitySite(request, env) {
       settings.facts,
       siteFacts(report, settings.brand),
       settings.repeats,
+      JSON.stringify(settings.engines),
       AI_VISIBILITY_CADENCE_DAYS,
       firstRunAt,
       now,
@@ -293,7 +296,8 @@ export async function updateAiVisibilitySite(request, env) {
     places: input.places ?? current.places,
     facts: input.facts ?? current.facts,
     repeats: input.repeats ?? current.repeats,
-    dailyTop: input.dailyTop ?? current.dailyTop
+    dailyTop: input.dailyTop ?? current.dailyTop,
+    engines: input.engines ?? current.engines
   });
   if (!settings.prompts?.length) return json({ error: "Keep at least one question to track.", field: "prompts" }, 400);
   const status = input.status === "paused" || input.status === "active" ? input.status : current.status;
@@ -303,8 +307,8 @@ export async function updateAiVisibilitySite(request, env) {
   const dailyTop = dailyTopFor(settings.dailyTop, tier, settings.prompts.length);
   await env.WAITLIST_DB.prepare(
     `UPDATE ai_visibility_sites SET brand_json = ?, competitors_json = ?, prompts_json = ?, personas_json = ?,
-      places_json = ?, facts = ?, auto_facts = ?, repeats = ?, daily_top = ?, status = ?, updated_at = ? WHERE id = ?
-      AND owner_email = ?`
+      places_json = ?, facts = ?, auto_facts = ?, repeats = ?, daily_top = ?, engines_json = ?, status = ?, updated_at =
+      ? WHERE id = ? AND owner_email = ?`
   )
     .bind(
       JSON.stringify({ name: settings.brand.name, aliases: settings.brand.aliases }),
@@ -316,6 +320,7 @@ export async function updateAiVisibilitySite(request, env) {
       report ? siteFacts(report, settings.brand) || current.autoFacts : current.autoFacts,
       settings.repeats,
       dailyTop,
+      JSON.stringify(settings.engines),
       status,
       new Date().toISOString(),
       row.id,
