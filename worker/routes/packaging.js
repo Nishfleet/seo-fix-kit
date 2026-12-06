@@ -18,6 +18,7 @@ import {
   logAdminAction
 } from "../lib/auth.js";
 import { nonprofitRequestFor } from "../lib/discount-requests.js";
+import { buildDiscountDecision } from "../lib/lifecycle-emails.js";
 import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "../lib/email.js";
 import { jsonNoStore } from "../lib/http.js";
 import { offerEntitlementsForOwner } from "../lib/offers.js";
@@ -136,25 +137,34 @@ async function createNonprofitRequest(request, env) {
       .bind(organisation, note, existing.id)
       .run();
   } else {
+    const id = crypto.randomUUID();
     await env.WAITLIST_DB.prepare(
       `INSERT OR IGNORE INTO discount_requests (id, owner_email, kind, organisation, note, status, created_at)
        VALUES (?, ?, 'nonprofit', ?, ?, 'pending', ?)`
     )
-      .bind(crypto.randomUUID(), access.ownerEmail, organisation, note, now)
+      .bind(id, access.ownerEmail, organisation, note, now)
       .run();
-    await alertNonprofitRequest(env, { ownerEmail: access.ownerEmail, organisation, note, eligibleDomain });
+    await alertNonprofitRequest(env, {
+      id,
+      appOrigin: new URL(request.url).origin,
+      ownerEmail: access.ownerEmail,
+      organisation,
+      note,
+      eligibleDomain
+    });
   }
   return jsonNoStore({ ok: true, status: "pending" });
 }
 
-async function alertNonprofitRequest(env, { ownerEmail, organisation, note, eligibleDomain }) {
+async function alertNonprofitRequest(env, { id, appOrigin, ownerEmail, organisation, note, eligibleDomain }) {
   if (!env?.EMAIL || !emailSender(env)) return;
   const line = `Nonprofit discount request from ${ownerEmail}${organisation ? ` (${organisation})` : ""}`;
-  const email = buildOpsAlertEmail({ appOrigin: "https://seofixkit.com", line });
+  const email = buildOpsAlertEmail({ appOrigin, line });
   const details = [
+    `Request: ${id}`,
     eligibleDomain ? "Email domain: school or nonprofit." : "Email domain: not a school or nonprofit domain.",
     note ? `Note: ${note}` : "",
-    "Approve: POST /admin/discount-requests/<id>/approve. List: GET /admin/discount-requests."
+    `Approve or decline: ${appOrigin}/beta/admin?discount=${encodeURIComponent(id)}#discount-requests`
   ].filter(Boolean);
   await sendWorkerEmail(env, {
     to: adminNotificationEmail(env) || SUPPORT_EMAIL,
@@ -202,8 +212,21 @@ function decideDiscountRequest(status) {
     if (!result.meta.changes)
       return jsonNoStore({ error: "Request not found, or its discount was already used." }, 404);
     const row = await env.WAITLIST_DB.prepare("SELECT * FROM discount_requests WHERE id = ?").bind(id).first();
+    await emailDiscountDecision(env, row, new URL(request.url).origin);
     return jsonNoStore({ ok: true, request: discountRequestResponse(row) });
   };
+}
+
+async function emailDiscountDecision(env, row, appOrigin) {
+  if (!row?.owner_email || !env?.EMAIL || !emailSender(env)) return;
+  const email = buildDiscountDecision({
+    appOrigin,
+    approved: row.status === "approved",
+    organisation: row.organisation || ""
+  });
+  await sendWorkerEmail(env, { to: row.owner_email, ...email }).catch((error) =>
+    console.error("Discount decision email failed", error?.message)
+  );
 }
 
 const approveDiscountRequest = decideDiscountRequest("approved");

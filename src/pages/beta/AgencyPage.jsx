@@ -474,7 +474,7 @@ function ProposalsTab() {
             </span>
             <span className="agency-actions">
               <CopyButton className="text-button" label="Copy link" value={row.url} />
-              <a className="text-button" href={row.url} rel="noreferrer" target="_blank">
+              <a className="text-button" href={`${row.url}?preview=1`} rel="noreferrer" target="_blank">
                 Open
               </a>
               <button className="text-button" onClick={() => revoke.mutate(row.id)} type="button">

@@ -130,11 +130,6 @@ async function preserveProtectedFixRequestReport(env, reportId) {
   return preserved.reportChanges === 1;
 }
 
-async function saveAuditReport(report, request, env, access) {
-  const origin = new URL(request.url).origin;
-  return saveAuditReportWithContext(report, env, access, origin);
-}
-
 async function saveAuditReportWithContext(report, env, access, origin, { jobId = "" } = {}) {
   const id = makePrivateReportId(report.url);
   const now = new Date().toISOString();
@@ -590,6 +585,5 @@ export {
   protectedRepairExecutionForReport,
   reportJsonForRow,
   reportR2Key,
-  saveAuditReport,
   saveAuditReportWithContext
 };

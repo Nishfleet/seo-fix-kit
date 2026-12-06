@@ -5496,11 +5496,11 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-06T03:12:33Z",
+  "/": "2026-12-06T03:42:04Z",
   "/demo": "2026-12-04T19:47:40Z",
   "/check": "2026-12-05T11:23:17Z",
   "/methodology": "2026-12-06T02:50:45Z",
-  "/pricing": "2026-12-06T02:50:45Z",
+  "/pricing": "2026-12-06T03:42:04Z",
   "/small-business-seo-audit": "2026-12-05T11:23:17Z",
   "/rendered-vs-static-seo-audit": "2026-12-05T11:23:17Z",
   "/ai-answer-readiness": "2026-12-05T11:23:17Z",
@@ -5519,7 +5519,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
   "/docs": "2026-12-06T03:12:33Z",
-  "/docs/api": "2026-12-06T03:12:33Z",
+  "/docs/api": "2026-12-06T03:20:18Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -5556,7 +5556,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/referrals": "2026-12-06T03:12:33Z",
   "/docs/delete-account": "2026-12-06T03:00:53Z",
   "/docs/api-keys": "2026-12-06T02:41:43Z",
-  "/docs/webhooks": "2026-12-06T02:50:45Z",
+  "/docs/webhooks": "2026-12-06T03:20:18Z",
   "/docs/mcp": "2026-12-05T16:17:01Z",
   "/changelog": "2026-12-05T11:23:17Z",
   "/checks": "2026-12-06T03:00:53Z",

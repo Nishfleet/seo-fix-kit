@@ -12,7 +12,11 @@ import {
 import { buildWhiteLabelReportHtml } from "../shared/white-label-report.js";
 import { buildClientReportEmail } from "../worker/lib/client-reports.js";
 import { buildWinBack, localizeEmail, sendLifecycleEmails } from "../worker/lib/lifecycle-emails.js";
-import { nextScheduledRun } from "../worker/lib/workspace-settings.js";
+import {
+  nextScheduledRun,
+  scheduleLeadMinutes,
+  SCHEDULE_LEAD_WINDOW_MINUTES
+} from "../worker/lib/workspace-settings.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -224,6 +228,15 @@ test("scheduled emails go out at 08:00 in the owner's zone, not 08:00 UTC", asyn
 
   const schedule = { owner_email: "kolkata@acme.dev", target_host: "acme.dev", client_emails_json: "[]" };
   assert.equal(await nextScheduledRun(env, schedule, "2030-01-22T09:10:00Z"), "2030-01-22T02:30:00.000Z");
+  const starts = [];
+  for (const id of ["s-1", "s-2", "s-3", "s-4", "s-5", "s-6"]) {
+    const next = await nextScheduledRun(env, { ...schedule, id }, "2030-01-22T09:10:00Z");
+    assert.equal(Date.parse(next), Date.parse("2030-01-22T02:30:00Z") - scheduleLeadMinutes(id) * 60_000);
+    assert.ok(scheduleLeadMinutes(id) < SCHEDULE_LEAD_WINDOW_MINUTES);
+    assert.equal(await nextScheduledRun(env, { ...schedule, id }, next), next, "realigning keeps the same start");
+    starts.push(next);
+  }
+  assert.ok(new Set(starts).size > 3, "monitors in one workspace start at different minutes before 8:00");
   const utc = { owner_email: "nozone@acme.dev", target_host: "acme.dev", client_emails_json: "[]" };
   assert.equal(await nextScheduledRun(env, utc, "2030-01-22T09:10:00Z"), "2030-01-22T09:10:00Z");
 });
@@ -331,7 +344,11 @@ test("workspace language, time zone and date format save from account settings",
     { timeZone: "Asia/Kolkata", locale: "en-IN", language: "ar", saved: true }
   );
   const row = await db.prepare(`SELECT next_run_at FROM audit_schedules WHERE id = 'sched-1'`).first();
-  assert.equal(row.next_run_at, "2030-01-23T02:30:00.000Z");
+  assert.equal(
+    Date.parse(row.next_run_at),
+    Date.parse("2030-01-23T02:30:00Z") - scheduleLeadMinutes("sched-1") * 60_000,
+    "realigned to 8:00 Kolkata, started a few minutes early so the report lands on time"
+  );
   assert.equal((await call("POST", "/api/account/regional", { timeZone: "Nowhere/Land" })).status, 400);
   assert.equal((await call("POST", "/api/account/regional", { language: "xx" })).status, 400);
 });

@@ -42,14 +42,32 @@ export const aiDailyCeiling = (env) => ceilingFrom(env?.AI_SPEND_DAILY_USD, DEFA
 
 const spendDay = (now) => new Date(now).toISOString().slice(0, 10);
 
-async function spentUsd(env, owner, period) {
+async function spentUsd(env, owner, period, { failClosed = false } = {}) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = ? AND month = ?`
   )
     .bind(owner, period)
     .first()
     .catch(() => null);
+  if (!row && failClosed) return Infinity;
   return Number(row?.usd) || 0;
+}
+
+function previousMonth(month) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, monthNumber - 2, 1)).toISOString().slice(0, 7);
+}
+
+async function creditsWithCarryover(env, ownerEmail, plan, month) {
+  const before = previousMonth(month);
+  const [current, earlier, earlierSpent] = await Promise.all([
+    dataCreditsUsd(env, ownerEmail, month),
+    dataCreditsUsd(env, ownerEmail, before),
+    spentUsd(env, ownerEmail, before)
+  ]);
+  const planBudget = MONTHLY_DATA_BUDGET_USD[plan] ?? 0;
+  const unused = Math.max(0, earlier - Math.max(0, earlierSpent - planBudget));
+  return current + unused;
 }
 
 export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) {
@@ -57,9 +75,9 @@ export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) 
   if (!env?.WAITLIST_DB) return createAllowance(Math.min(planBudget, dailyCeiling(env)), 0);
   const metered = plan !== "founder" && Boolean(ownerEmail);
   const [ownerSpent, todaySpent, credits] = await Promise.all([
-    metered ? spentUsd(env, ownerEmail, spendMonth(now)) : 0,
-    spentUsd(env, GLOBAL_OWNER, spendDay(now)),
-    metered && plan ? dataCreditsUsd(env, ownerEmail, spendMonth(now)) : 0
+    metered ? spentUsd(env, ownerEmail, spendMonth(now), { failClosed: true }) : 0,
+    spentUsd(env, GLOBAL_OWNER, spendDay(now), { failClosed: true }),
+    metered && plan ? creditsWithCarryover(env, ownerEmail, plan, spendMonth(now)) : 0
   ]);
   const budget = planBudget + credits;
   const ownerLeft = Math.max(0, budget - ownerSpent);
@@ -75,7 +93,7 @@ export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", no
   }
   const [spent, credits] = await Promise.all([
     spentUsd(env, ownerEmail, month),
-    dataCreditsUsd(env, ownerEmail, month)
+    creditsWithCarryover(env, ownerEmail, plan, month)
   ]);
   return {
     plan,

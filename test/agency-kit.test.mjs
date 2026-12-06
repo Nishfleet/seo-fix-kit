@@ -226,8 +226,8 @@ test("agency features are locked without Agency Workspace", async () => {
   assert.equal((await call("GET", "/api/agency/prospects")).status, 402);
 });
 
-test("a proposal page shows scope and price, and tells the agency on first view", async () => {
-  const { call, sent } = world();
+test("a proposal page shows scope and price, and tells the agency once on the client's first view", async () => {
+  const { db, call, sent } = world();
   const created = await call("POST", "/api/reports/client-report-0001/proposals", {
     title: "SEO repair plan",
     clientName: "Client Co",
@@ -240,14 +240,28 @@ test("a proposal page shows scope and price, and tells the agency on first view"
   const { proposal } = await created.json();
   assert.equal(proposal.items, 2);
   assert.equal(proposal.price, "$1,200");
+  const opened = () => sent.filter((message) => message.subject?.includes("opened your proposal")).length;
   const viewed = await call("GET", `/p/${proposal.id}`);
   assert.equal(viewed.status, 200);
   const html = await viewed.text();
   assert.ok(html.includes("Missing structured data"));
   assert.ok(html.includes("Book a call"));
   assert.ok(html.includes(">75<"));
-  await call("GET", `/p/${proposal.id}`);
-  assert.equal(sent.filter((message) => message.subject?.includes("opened your proposal")).length, 1);
+  assert.equal(opened(), 0);
+  assert.equal(db.rows(`SELECT first_viewed_at FROM agency_proposals`)[0].first_viewed_at, null);
+  await call("GET", `/p/${proposal.id}?preview=1`, null, { cookie: "" });
+  assert.equal(opened(), 0);
+  await Promise.all([1, 2, 3].map(() => call("GET", `/p/${proposal.id}`, null, { cookie: "" })));
+  assert.equal(opened(), 1);
+  const row = db.rows(`SELECT first_viewed_at, view_count FROM agency_proposals`)[0];
+  assert.ok(row.first_viewed_at);
+  assert.equal(row.view_count, 3);
+
+  await call("PATCH", "/api/agency/clients/client.example", { language: "es" });
+  const spanish = await (await call("GET", `/p/${proposal.id}`)).text();
+  assert.match(spanish, /lang="es"/);
+  assert.ok(spanish.includes("Reservar una llamada"));
+  assert.ok(spanish.includes("Qué vamos a corregir"));
   assert.equal(
     (await call("POST", "/api/reports/client-report-0001/proposals", { items: ["Missing title"], price: 0 })).status,
     400
@@ -447,4 +461,22 @@ test("prospect checks stuck in the queue are retried, then failed, and stop coun
   );
   assert.deepEqual(status, { fresh: "queued", stalled: "queued", lost: "failed" });
   assert.deepEqual(await sweepStuckProspects(env), { failed: 0, requeued: 0 });
+});
+
+test("expired client links don't count toward the per-report link cap", async () => {
+  const { db, call } = world();
+  const past = new Date(Date.now() - 86_400_000).toISOString();
+  for (let index = 0; index < 25; index += 1) {
+    db.insert("report_share_links", {
+      id: `expired-link-${index}`,
+      report_id: "client-report-0001",
+      owner_email: OWNER,
+      status: "active",
+      expires_at: past,
+      created_at: past,
+      updated_at: past
+    });
+  }
+  const response = await call("POST", "/api/reports/client-report-0001/share", { clientName: "Client Co" });
+  assert.equal(response.status, 200, await response.clone().text());
 });

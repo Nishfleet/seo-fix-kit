@@ -49,7 +49,8 @@ export function buildClientReportEmail({
   pdfUrl,
   unsubscribeUrl,
   missingData = [],
-  language = "en"
+  language = "en",
+  intervalDays = 7
 }) {
   const t = clientTranslator(language);
   const host = safeHostname(report.url || "") || "your site";
@@ -63,12 +64,12 @@ export function buildClientReportEmail({
   const subject = t("reportSubject", { host, score, change });
   const lines = [
     t("greeting", { name: clientName }),
-    t("reportLine", { host, score, change }),
+    Number(intervalDays) === 7
+      ? t("reportLine", { host, score, change })
+      : t("reportLineDays", { host, score, change, days: Math.max(1, Math.round(Number(intervalDays) || 7)) }),
     delta && fixed ? t("fixedLine", { count: fixed }) : "",
     t("openLine", { count: open }),
-    missingData.length
-      ? `This report doesn't include ${missingData.join(" or ")}, because that connection needs to be renewed. ${agency} has been told and the next report will have it again.`
-      : ""
+    missingData.length ? t("missingData", { missing: missingData.join(", "), agency }) : ""
   ].filter(Boolean);
   const sentBy = t("sentBy", { agency });
   const html = [
@@ -111,7 +112,7 @@ export async function brokenFeedsFor(env, ownerEmail) {
       )
         .bind(ownerEmail)
         .first();
-      if (row?.broken) feeds.push(connection.feeds);
+      if (row?.broken) feeds.push(connection.products);
     } catch {
       continue;
     }
@@ -153,7 +154,8 @@ export async function sendClientReports(
       pdfUrl: `${base}/r/${share.id}.pdf`,
       unsubscribeUrl,
       missingData,
-      language: locale.language
+      language: locale.language,
+      intervalDays: Number(schedule.interval_days || 7)
     });
     try {
       await sendWorkerEmail(env, {

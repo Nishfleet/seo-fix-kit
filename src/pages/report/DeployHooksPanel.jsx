@@ -3,6 +3,7 @@ import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
+import { PanelLoadError } from "../../components/AppStates.jsx";
 
 const TABS = [
   { key: "vercel", label: "Vercel" },
@@ -93,6 +94,7 @@ export default function DeployHooksPanel({ reportId }) {
     setSecret("");
   };
   const remove = () => run(() => call(base, { method: "DELETE" }), "Deploy hook removed.").then(() => setUrl(""));
+  if (status.isError) return <PanelLoadError query={status} title="Audit this site each time you ship" />;
   if (!status.data) return null;
   const { included, monitored, hook, secretsAvailable } = status.data;
   return (
