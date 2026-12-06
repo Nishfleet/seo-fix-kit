@@ -18,23 +18,23 @@ export const SHORTCUT_GROUPS = Object.freeze([
   {
     title: "Anywhere",
     items: [
-      [["Mod", "K"], "Jump to a site, report or page"],
-      [["?"], "Show these shortcuts"],
-      [["/"], "Search this list"],
-      [["Esc"], "Leave a field or close a menu"]
+      { keys: ["Mod", "K"], label: "Jump to a site, report or page" },
+      { keys: ["?"], label: "Show these shortcuts" },
+      { keys: ["/"], label: "Search this list" },
+      { keys: ["Esc"], label: "Leave a field or close a menu" }
     ]
   },
   {
     title: "Go to",
-    items: Object.entries(GO_TARGETS).map(([key, target]) => [["G", key.toUpperCase()], target.label])
+    items: Object.entries(GO_TARGETS).map(([key, target]) => ({ keys: ["G", key.toUpperCase()], label: target.label }))
   },
   {
     title: "Lists of problems",
     items: [
-      [["J"], "Next problem"],
-      [["K"], "Previous problem"],
-      [["Enter"], "Open or close it"],
-      ...Object.entries(ROW_KEYS).map(([key, label]) => [[key.toUpperCase()], label])
+      { keys: ["J"], label: "Next problem" },
+      { keys: ["K"], label: "Previous problem" },
+      { keys: ["Enter"], label: "Open or close it" },
+      ...Object.entries(ROW_KEYS).map(([key, label]) => ({ keys: [key.toUpperCase()], label }))
     ]
   }
 ]);

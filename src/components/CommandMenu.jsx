@@ -69,7 +69,7 @@ function ShortcutSheet() {
         <section key={group.title}>
           <h3>{group.title}</h3>
           <dl>
-            {group.items.map(([keys, label]) => (
+            {group.items.map(({ keys, label }) => (
               <div key={label}>
                 <dt>{label}</dt>
                 <dd>

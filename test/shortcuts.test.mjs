@@ -55,9 +55,9 @@ test("row keys, movement, help and search resolve outside fields", () => {
 });
 
 test("the help sheet lists every shortcut once and every key it names resolves", () => {
-  const labels = SHORTCUT_GROUPS.flatMap((group) => group.items.map(([, label]) => label));
+  const labels = SHORTCUT_GROUPS.flatMap((group) => group.items.map((item) => item.label));
   assert.equal(new Set(labels).size, labels.length);
-  const goKeys = SHORTCUT_GROUPS.find((group) => group.title === "Go to").items.map(([keys]) => keys[1]);
+  const goKeys = SHORTCUT_GROUPS.find((group) => group.title === "Go to").items.map((item) => item.keys[1]);
   assert.deepEqual(goKeys.map((key) => key.toLowerCase()).sort(), Object.keys(GO_TARGETS).sort());
 });
 
