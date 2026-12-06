@@ -171,6 +171,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/link-opportunities", body=None, query=None)
 
+    def get_rank_depth(self, params=None):
+        """Get rank positions to 100. GET /v1/audits/{audit_id}/rank-depth"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/rank-depth", body=None, query=None)
+
+    def set_daily_rank_checks(self, params=None, body=None):
+        """Turn daily rank checks on or off. PUT /v1/audits/{audit_id}/rank-depth"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/rank-depth", body=body, query=None)
+
     def keyword_research(self, params=None, body=None):
         """Keyword research. POST /v1/audits/{audit_id}/keyword-research"""
         params = params or {}

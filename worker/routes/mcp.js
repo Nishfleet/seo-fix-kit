@@ -1,4 +1,5 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
+import { apiGetRankDepth, apiSaveRankDepth } from "./rank-depth.js";
 import { z } from "zod";
 import { VERSION } from "../../shared/audit-engine.js";
 import { PROMPT_LIBRARY } from "../../shared/mcp-prompts.js";
@@ -685,6 +686,40 @@ function createServer(request, env, ctx) {
   );
 
   registerAiTrafficTools(server, call);
+  server.registerTool(
+    "get_rank_positions",
+    {
+      title: "Rank positions to 100, with daily history",
+      annotations: { title: "Rank positions to 100, with daily history", ...READ_ONLY },
+      description:
+        "For an audit's tracked keywords: the latest Google position (to 100 for keywords outside the top 10, checked after each audit; to 30 every day for keywords on daily checks), how deep that check looked, the ranking URL, change since the previous check and up to 14 days of positions. Also returns the plan's limits (keywords per audit, top-100 checks per audit, daily keywords) and whether daily checks are on. No new data calls. Needs an API key and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-depth`, apiGetRankDepth)
+  );
+
+  server.registerTool(
+    "set_daily_rank_checks",
+    {
+      title: "Turn daily rank checks on or off",
+      annotations: {
+        title: "Turn daily rank checks on or off",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Turn daily Google rank checks on or off for an audited site. When on, the busiest tracked keywords (up to the plan's daily limit) are checked every day to position 30, and drops past the alert threshold send rank.dropped to the user's webhooks and Slack, Teams or Discord. Each check comes from the plan's monthly data allowance. Pro and Agency Workspace only.",
+      inputSchema: z.object({ audit_id: auditId, daily: z.boolean() })
+    },
+    ({ audit_id, daily }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-depth`, apiSaveRankDepth, {
+        method: "PUT",
+        body: { daily }
+      })
+  );
+
   registerSearchConsoleTools(server, call, env);
   registerBingTools(server, call);
   registerAiVisibilityTools(server, call);

@@ -16,6 +16,7 @@ import { LARGE_CRAWL_PLANS } from "../../shared/crawl-depth.js";
 import { GRID_KEYWORD_CAPS, GRID_SIZES } from "../../shared/local-rank-grid.js";
 import { MONTHLY_DATA_BUDGET_USD } from "../../shared/spend-budget.js";
 import { RANK_TRACKING_CAPS } from "../../shared/rank-tracking.js";
+import { rankPlan } from "../../shared/rank-plan.js";
 import { configuredEngines } from "./ai-answer-engines.js";
 import { githubAppConfigured } from "./github-app.js";
 import { keywordVolumeProviders } from "./keyword-volumes.js";
@@ -141,6 +142,16 @@ const KEYED_FEATURES = [
     on: rankTrackingOn,
     label: "Google rank tracking and keyword difficulty, per audit",
     values: perAudit(RANK_TRACKING_CAPS)
+  },
+  {
+    key: "dailyRanks",
+    on: dataForSeoOn,
+    label: "Positions to 100 after each audit, and daily rank checks with drop alerts",
+    values: {
+      fix_pack: `${rankPlan("fix_pack").deep} keywords to 100`,
+      proof_monitoring: `${rankPlan("proof_monitoring").daily} daily keywords`,
+      agency_workspace: `${rankPlan("agency_workspace").daily} daily keywords`
+    }
   },
   {
     key: "aiOverviews",
