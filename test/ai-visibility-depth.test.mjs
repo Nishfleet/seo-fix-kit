@@ -1111,3 +1111,47 @@ test("products named in AI shopping answers, the price each answer gives, and wr
   );
   assert.ok(recs.some((item) => item.kind === "product_price" && /\$?29/.test(item.detail)));
 });
+
+test("the trend keeps each engine's rates and each competitor's share, and the chart picks stable series", async () => {
+  const { trendPoint } = await import("../worker/routes/ai-visibility.js");
+  const { trendSeries } = await import("../shared/ai-visibility-trend.js");
+  const run = (at, openai, perplexity, rival) => ({
+    finishedAt: at,
+    summary: {
+      mentionRate: 40,
+      citationRate: 20,
+      answers: 10,
+      shareOfVoice: [
+        { name: "Acme", isBrand: true, share: 100 - rival },
+        { name: "Rival", isBrand: false, share: rival }
+      ],
+      byProvider: {
+        openai: { answers: 5, mentioned: 2, mentionRate: openai, citationRate: 10 },
+        ...(perplexity == null ? {} : { perplexity: { answers: 5, mentionRate: perplexity, citationRate: 30 } }),
+        gemini: { answers: 0, errors: 5, mentionRate: 0, citationRate: 0 }
+      }
+    }
+  });
+  const first = trendPoint(run("2026-11-01T00:00:00Z", 40, null, 60));
+  assert.deepEqual(first.byEngine, { openai: { mentionRate: 40, citationRate: 10 } });
+  assert.deepEqual(first.rivals, { Rival: 60 });
+  const trend = [first, trendPoint(run("2026-11-08T00:00:00Z", 60, 20, 45))];
+  assert.deepEqual(
+    trendSeries(trend, "mentionRate").map((row) => [row.key, row.values]),
+    [
+      ["openai", [40, 60]],
+      ["perplexity", [null, 20]]
+    ]
+  );
+  assert.deepEqual(
+    trendSeries(trend, "share", { brand: "Acme", competitors: [{ name: "Rival" }] }).map((row) => [
+      row.label,
+      row.values
+    ]),
+    [
+      ["Acme", [40, 55]],
+      ["Rival", [60, 45]]
+    ]
+  );
+  assert.deepEqual(trendSeries([{ share: 10 }], "citationRate"), []);
+});
