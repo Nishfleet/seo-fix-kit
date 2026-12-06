@@ -17,7 +17,7 @@ import { llmsText } from "./pages.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { hasSubscriptionPlan } from "../lib/paid-features.js";
-import { publicPlans } from "../lib/plan-pricing.js";
+import { loadPublicPlans } from "../lib/plan-pricing.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 
@@ -203,10 +203,13 @@ export function ownDeskIndex(origin) {
   return index;
 }
 
-function pricingRow(env, origin) {
-  const { plans } = publicPlans(env);
+const earlyBirdLine = (offer) =>
+  offer ? `early-bird price until ${offer.endsLabel}, then ${offer.regularPrice} (save ${offer.savePercent}%)` : "";
+
+export async function pricingRow(env, origin, options = {}) {
+  const { plans } = await loadPublicPlans(env, options);
   const lines = plans.map((plan) =>
-    [plan.name, plan.price, plan.cadence, plan.earlyBird?.label, plan.summary || plan.short]
+    [plan.name, plan.price, plan.cadence, earlyBirdLine(plan.earlyBird), plan.summary || plan.short]
       .filter((part) => typeof part === "string" && part)
       .join(": ")
   );
@@ -225,7 +228,7 @@ export async function ownAgentDesk(request, env) {
   return deskResponse(request, env, {
     host: OWN_DESK_HOST,
     path: OWN_DESK_PATHS[url.pathname] || url.pathname,
-    index: { ...index, pages: [pricingRow(env, url.origin), ...index.pages] },
+    index: { ...index, pages: [await pricingRow(env, url.origin), ...index.pages] },
     base: url.origin
   });
 }

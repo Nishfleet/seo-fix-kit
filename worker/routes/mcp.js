@@ -689,7 +689,9 @@ function createServer(request, env, ctx) {
         source: z
           .enum(["auto", "stored"])
           .optional()
-          .describe("auto looks competitors up again; stored reuses the ones already found"),
+          .describe(
+            "auto reads stored results first and pays for one lookup only when they show fewer than 3 competitors; stored never spends"
+          ),
         country: z
           .string()
           .length(2)

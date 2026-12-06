@@ -552,7 +552,7 @@ const PRICING_FEATURES = [
   },
   {
     label: "Downtime alerts every 15 minutes on those sites",
-    values: (teaser) => ({ ...(teaser ? {} : { fix_pack: true }), proof_monitoring: true, agency_workspace: true })
+    values: () => ({ proof_monitoring: true, agency_workspace: true })
   },
   {
     label: "Your logo, colours and domain on client reports",

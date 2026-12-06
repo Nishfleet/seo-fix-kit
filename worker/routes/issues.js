@@ -61,6 +61,11 @@ export const issuesIndexHtml = (origin) =>
   });
 
 const SUBJECTS = {
+  "missing-title": "a missing or weak title",
+  "long-title": "a title that's too long",
+  "missing-meta-description": "a missing meta description",
+  "missing-h1": "a missing H1",
+  "ai-crawlers-blocked": "blocked AI crawlers",
   noindex: "a stray noindex",
   "mobile-parity": "content that differs on phones",
   "llms-txt": "llms.txt problems",
