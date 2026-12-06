@@ -1029,6 +1029,20 @@
     "issue": ""
   },
   {
+    "title": "GA4 misses search visits because its tag is missing on some pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "consent-gap.js",
+    "issue": ""
+  },
+  {
+    "title": "GA4 sees far fewer search visits than Google sends, most likely from refused consent",
+    "severity": "warning",
+    "area": "content",
+    "source": "consent-gap.js",
+    "issue": ""
+  },
+  {
     "title": "Heading hierarchy needs cleanup",
     "severity": "warning",
     "area": "content",
@@ -1197,6 +1211,13 @@
     "issue": ""
   },
   {
+    "title": "Category pages aren't ready for Google's carousels in Europe",
+    "severity": "notice",
+    "area": "content",
+    "source": "carousel-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Character encoding missing",
     "severity": "notice",
     "area": "content",
@@ -1208,6 +1229,13 @@
     "severity": "notice",
     "area": "content",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "GA4 sees far fewer search visits than Google sends",
+    "severity": "notice",
+    "area": "content",
+    "source": "consent-gap.js",
     "issue": ""
   },
   {
@@ -1341,6 +1369,13 @@
     "severity": "notice",
     "area": "content",
     "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Too few daily users for GA4 to model visitors who refuse consent",
+    "severity": "notice",
+    "area": "content",
+    "source": "consent-gap.js",
     "issue": ""
   },
   {

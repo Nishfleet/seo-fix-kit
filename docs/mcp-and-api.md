@@ -73,6 +73,15 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `gsc_query` | Raw Search Analytics rows, any dimensions, up to 5,000 rows a call |
 | `gsc_inspect_url` | URL Inspection for up to 25 URLs |
 | `gsc_list_sitemaps` | Sitemaps with submitted and indexed counts |
+| `gsc_submit_sitemap` | Submit a sitemap to Google (needs the optional sitemap permission on the Google connection) |
+| `bing_list_sites` | Verified sites in your connected Bing Webmaster Tools |
+| `bing_queries` / `bing_pages` | Bing queries or pages with clicks, impressions, CTR and position for 7d, 28d, 90d or 6m |
+| `bing_traffic` | Daily Bing clicks and impressions |
+| `bing_crawl_issues` | Pages Bing couldn't crawl or index, by type, worst first, plus index size |
+| `bing_inspect_url` | Bing's record of one URL: status, last crawl, discovery, links |
+| `bing_list_sitemaps` / `bing_submit_sitemap` | Sitemaps Bing knows; submit one |
+| `bing_submit_urls` | Ask Bing to crawl up to 100 URLs now, within the site's daily quota |
+| `bing_ai_citations` | Read a Bing AI Performance CSV export (the API has no AI citations data) |
 | `list_site_notes` | Dated notes for a site: Google updates, audits, applied fixes, fix PRs, Fix Packs and your own notes |
 | `add_site_note` | Adds your own dated note to a site ("Launched the new homepage") |
 | `delete_site_note` | Deletes one of your own notes |
@@ -154,6 +163,17 @@ steps under `project.verification`. Sites past your plan's limit are not added; 
 `limit` field shows how many fit. A single `POST /v1/projects` past the limit answers 402
 with `code: "SITE_LIMIT"`. The same list can be pasted or uploaded as a CSV on
 the Sites page.
+
+Then manage each site with `GET /v1/sites/{host}/settings` and
+`PATCH /v1/sites/{host}/settings`. The read returns verification status, the weekly
+check (on or off, every 7, 14 or 30 days, pages per crawl, next and last run), uptime,
+domain and certificate expiry, page segments and how many weekly checks the plan has left.
+The update takes only what changes:
+`{"weekly_check":{"enabled":true,"interval_days":7,"max_pages":100}}` turns the weekly
+check and its uptime checks on, `{"weekly_check":{"enabled":false}}` pauses them, and
+`{"segments":[...]}` replaces the page segments. A full plan answers 429 with
+`MONITORING_ENTITLEMENT_LIMIT`. Unverified sites get a Quick check of up to 10 pages.
+The MCP tools `list_sites`, `get_site_settings` and `update_site_settings` do the same.
 
 `GET /v1/audits/{audit_id}/serp-insights` and `PUT /v1/audits/{audit_id}/serp-insights`
 (`{"keyword":"crm pricing","tags":["pricing"]}` or `{"dropBy":5}`) back the results

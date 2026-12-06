@@ -233,6 +233,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("DELETE", f"/v1/sites/{_need(params, 'host')}/notes/{_need(params, 'note_id')}", body=None, query=None)
 
+    def get_site_settings(self, params=None):
+        """Get a site's settings. GET /v1/sites/{host}/settings"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/settings", body=None, query=None)
+
+    def update_site_settings(self, params=None, body=None):
+        """Change a site's settings. PATCH /v1/sites/{host}/settings"""
+        params = params or {}
+        return self.request("PATCH", f"/v1/sites/{_need(params, 'host')}/settings", body=body, query=None)
+
     def get_site_segments(self, params=None):
         """Get a site's page segments. GET /v1/sites/{host}/segments"""
         params = params or {}
@@ -283,6 +293,55 @@ class SeoFixKit:
         """List submitted sitemaps. GET /v1/search-console/sitemaps"""
         params = params or {}
         return self.request("GET", f"/v1/search-console/sitemaps", body=None, query=_pick(params, ['site']))
+
+    def submit_search_console_sitemap(self, body=None):
+        """Submit a sitemap to Google. POST /v1/search-console/sitemaps"""
+        return self.request("POST", f"/v1/search-console/sitemaps", body=body, query=None)
+
+    def list_bing_sites(self):
+        """List Bing Webmaster sites. GET /v1/bing/sites"""
+        return self.request("GET", f"/v1/bing/sites", body=None, query=None)
+
+    def get_bing_queries(self, params=None):
+        """Bing search queries. GET /v1/bing/queries"""
+        params = params or {}
+        return self.request("GET", f"/v1/bing/queries", body=None, query=_pick(params, ['site','period','limit']))
+
+    def get_bing_pages(self, params=None):
+        """Bing top pages. GET /v1/bing/pages"""
+        params = params or {}
+        return self.request("GET", f"/v1/bing/pages", body=None, query=_pick(params, ['site','period','limit']))
+
+    def get_bing_traffic(self, params=None):
+        """Bing clicks and impressions by day. GET /v1/bing/traffic"""
+        params = params or {}
+        return self.request("GET", f"/v1/bing/traffic", body=None, query=_pick(params, ['site','period']))
+
+    def get_bing_crawl_issues(self, params=None):
+        """Bing crawl problems. GET /v1/bing/crawl-issues"""
+        params = params or {}
+        return self.request("GET", f"/v1/bing/crawl-issues", body=None, query=_pick(params, ['site','limit']))
+
+    def get_bing_url_info(self, body=None):
+        """Inspect a URL in Bing. POST /v1/bing/url-info"""
+        return self.request("POST", f"/v1/bing/url-info", body=body, query=None)
+
+    def submit_bing_urls(self, body=None):
+        """Submit URLs to Bing. POST /v1/bing/submit-urls"""
+        return self.request("POST", f"/v1/bing/submit-urls", body=body, query=None)
+
+    def list_bing_sitemaps(self, params=None):
+        """List Bing sitemaps. GET /v1/bing/sitemaps"""
+        params = params or {}
+        return self.request("GET", f"/v1/bing/sitemaps", body=None, query=_pick(params, ['site']))
+
+    def submit_bing_sitemap(self, body=None):
+        """Submit a sitemap to Bing. POST /v1/bing/sitemaps"""
+        return self.request("POST", f"/v1/bing/sitemaps", body=body, query=None)
+
+    def analyze_bing_ai_citations(self, body=None):
+        """Read a Bing AI Performance export. POST /v1/bing/ai-citations"""
+        return self.request("POST", f"/v1/bing/ai-citations", body=body, query=None)
 
     def get_search_console_opportunities(self, params=None):
         """Find search opportunities. GET /v1/search-console/opportunities"""

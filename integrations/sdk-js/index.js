@@ -222,6 +222,14 @@ export class SeoFixKit {
     );
   }
 
+  getSiteSettings(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/settings`);
+  }
+
+  updateSiteSettings(params = {}, body) {
+    return this.request("PATCH", `/v1/sites/${encodeURIComponent(need(params, "host"))}/settings`, { body });
+  }
+
   getSiteSegments(params = {}) {
     return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/segments`);
   }
@@ -264,6 +272,50 @@ export class SeoFixKit {
 
   listSearchConsoleSitemaps(params = {}) {
     return this.request("GET", `/v1/search-console/sitemaps`, { query: pick(params, ["site"]) });
+  }
+
+  submitSearchConsoleSitemap(body) {
+    return this.request("POST", `/v1/search-console/sitemaps`, { body });
+  }
+
+  listBingSites() {
+    return this.request("GET", `/v1/bing/sites`);
+  }
+
+  getBingQueries(params = {}) {
+    return this.request("GET", `/v1/bing/queries`, { query: pick(params, ["site", "period", "limit"]) });
+  }
+
+  getBingPages(params = {}) {
+    return this.request("GET", `/v1/bing/pages`, { query: pick(params, ["site", "period", "limit"]) });
+  }
+
+  getBingTraffic(params = {}) {
+    return this.request("GET", `/v1/bing/traffic`, { query: pick(params, ["site", "period"]) });
+  }
+
+  getBingCrawlIssues(params = {}) {
+    return this.request("GET", `/v1/bing/crawl-issues`, { query: pick(params, ["site", "limit"]) });
+  }
+
+  getBingUrlInfo(body) {
+    return this.request("POST", `/v1/bing/url-info`, { body });
+  }
+
+  submitBingUrls(body) {
+    return this.request("POST", `/v1/bing/submit-urls`, { body });
+  }
+
+  listBingSitemaps(params = {}) {
+    return this.request("GET", `/v1/bing/sitemaps`, { query: pick(params, ["site"]) });
+  }
+
+  submitBingSitemap(body) {
+    return this.request("POST", `/v1/bing/sitemaps`, { body });
+  }
+
+  analyzeBingAiCitations(body) {
+    return this.request("POST", `/v1/bing/ai-citations`, { body });
   }
 
   getSearchConsoleOpportunities(params = {}) {

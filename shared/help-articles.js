@@ -220,6 +220,8 @@ export const HELP_ARTICLES = [
       { heading: "The repair board" },
       "The **Repair board** tab tracks each fix through open, in progress, drafted, approved, applied and fixed. Assign items to teammates and add notes.",
       "An item is marked fixed only when a rerun report no longer finds the problem. If it comes back later, it's marked regressed and you're alerted.",
+      { heading: "Saved views" },
+      "Filters on the problem list and the repair board live in the page address, so a bookmark or a pasted link opens the same list. Click **Save view** to name it, and tick **Share with the team** so every teammate sees it too. On the repair board, **Assigned to: Me** shows only your fixes.",
       "Pro and Agency Workspace re-audit verified sites every week. See [Weekly checks and alerts](/docs/monitoring-and-alerts)."
     ],
     related: ["monitoring-and-alerts", "github-pull-requests", "cms-fixes"]
@@ -380,8 +382,12 @@ export const HELP_ARTICLES = [
     summary: "Check the page in your current tab in one click, then open a full audit.",
     keywords: ["chrome", "extension", "browser", "toolbar"],
     body: [
+      { install: "chrome", label: "Add to Chrome" },
       "The extension checks the tab you're on: title, meta description, canonical, noindex, headings, viewport, language, structured data, image alt text, Open Graph, hreflang and more. One click opens a full audit of that page.",
-      "It asks only for access to the active tab when you click it, and sends nothing anywhere."
+      "It asks only for access to the active tab when you click it. Until you connect your account, it sends nothing anywhere.",
+      { heading: "Connect your account" },
+      "Connecting is optional. Click **Connect account** in the extension and approve it on seofixkit.com. For the page in your tab you then see the open problems from your last audit, who they're assigned to, its Google clicks over the last 28 days, and AI fixes waiting for you, with **Approve** and **Re-check** buttons.",
+      "Connected, the extension sends the tab's URL to seofixkit.com to look these up. Its key only works for the extension, and **Disconnect** removes it."
     ],
     related: ["first-audit"]
   },
@@ -589,6 +595,8 @@ export const HELP_ARTICLES = [
         code: 'curl -X POST https://seofixkit.com/v1/audits \\\n  -H "Authorization: Bearer $SEOFIXKIT_KEY" \\\n  -H "content-type: application/json" \\\n  -d \'{"url":"https://example.com/"}\''
       },
       "Poll `GET /v1/audits/{audit_id}` until `status` is `complete`, or subscribe to the `audit.completed` [webhook](/docs/webhooks). Then read `/issues` or `/report`.",
+      { heading: "Manage sites" },
+      'Add sites with `POST /v1/projects` or `POST /v1/projects/bulk`. Then `GET /v1/sites/{host}/settings` shows verification, the weekly check, uptime and page segments, and `PATCH` the same path changes them, for example `{"weekly_check":{"enabled":true,"interval_days":7}}`. Every endpoint is listed at `/docs/api`.',
       { heading: "Limits" },
       "API audits share your account's audit limits. Page checks: 60 an hour and 500 a day per key. Search Console: 300 queries an hour, 500 URL inspections and 40 opportunity reports a day.",
       "Without a paid plan, results are a teaser with `teaser: true` and an `upgrade_url`."
@@ -666,7 +674,7 @@ export const HELP_PATHS = HELP_ARTICLES.map((article) => `/docs/${article.slug}`
 
 for (const article of HELP_ARTICLES) article.updated ||= UPDATED;
 
-const markdownBlock = (block, origin) => {
+const markdownBlock = (block, origin, installs = {}) => {
   const links = (text) => text.replace(/\]\((\/[^)\s]*)\)/g, `](${origin}$1)`);
   if (typeof block === "string") return links(block);
   if (block.heading) return `## ${block.heading}`;
@@ -674,13 +682,15 @@ const markdownBlock = (block, origin) => {
   if (block.list) return block.list.map((item) => `- ${links(item)}`).join("\n");
   if (block.code) return `\`\`\`\n${block.code}\n\`\`\``;
   if (block.note) return `> ${links(block.note)}`;
+  if (block.install) return installs[block.install] ? `[${block.label}](${installs[block.install]})` : "";
   return "";
 };
 
-export function helpArticleMarkdown(article, origin) {
+export function helpArticleMarkdown(article, origin, installs = {}) {
   const parts = [`# ${article.title}`, article.summary];
   if (article.steps) parts.push(markdownBlock({ steps: article.steps }, origin));
-  for (const block of article.body) parts.push(markdownBlock(block, origin));
+  for (const block of article.body) parts.push(markdownBlock(block, origin, installs));
+  if (!parts.at(-1)) parts.pop();
   const related = (article.related || []).map(helpArticle).filter(Boolean);
   if (related.length)
     parts.push(`## Related\n${related.map((item) => `- [${item.title}](${origin}/docs/${item.slug})`).join("\n")}`);
