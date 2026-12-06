@@ -17,9 +17,10 @@
 
 ## YouTube
 
-- Every audit checks embedded YouTube video IDs (up to 50) with the Data API `videos.list` (`status.embeddable`,
-  `privacyStatus`, `uploadStatus`) when `YOUTUBE_API_KEY` is set, otherwise with oEmbed. Timeouts are "unknown".
-  Results are in `report.youtubeEmbeds` and as findings.
+- Broken embeds are found by the audit's oEmbed probe ("Embedded YouTube videos no longer play"). When
+  `YOUTUBE_API_KEY` is set, embedded video IDs (up to 50) are also read with the Data API `videos.list`
+  (`status.embeddable`, `privacyStatus`, `uploadStatus`) into `report.youtubeEmbeds` for the YouTube panel. It adds
+  no second finding.
 - "Add YouTube" on the Google connection asks only for `youtube.readonly` and `yt-analytics.readonly`, with
   `include_granted_scopes`, so existing connections are untouched until the owner opts in. The report panel lists
   uploads embedded nowhere, embedded videos whose description doesn't link to the site, and the top YouTube search

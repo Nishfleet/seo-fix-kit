@@ -98,12 +98,7 @@ import { isPrivateSignInPage, navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import { cloakProbeTargets, cloakView, seoSpamFindings } from "./seo-spam-rules.js";
 import { pinterestClaimFindings, pinterestFacts } from "./pinterest.js";
-import {
-  checkYouTubeVideos,
-  youtubeEmbedFindings,
-  youtubeEmbedSummary,
-  youtubeEmbedsByVideo
-} from "./youtube-embeds.js";
+import { checkYouTubeVideos, youtubeEmbedSummary, youtubeEmbedsByVideo } from "./youtube-embeds.js";
 import { assetSummary, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
@@ -604,7 +599,6 @@ export function createAuditEngine({
         now: clock.now()
       }),
       ...pinterestClaimFindings({ home: pages[0], emailDns: siteProbes.emailDns }),
-      ...youtubeEmbedFindings(siteProbes.youtubeEmbeds),
       ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
@@ -1265,7 +1259,7 @@ export function createAuditEngine({
           ])
         )
       ),
-      youtubeEmbedIds.size && !allowLocalAudits
+      youtubeEmbedIds.size && youtubeApiKey && !allowLocalAudits
         ? checkYouTubeVideos(fetchImpl, [...youtubeEmbedIds.keys()], { apiKey: youtubeApiKey }).catch(() => null)
         : null
     ]);
