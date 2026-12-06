@@ -167,15 +167,18 @@ test("links Google can't follow, malformed hrefs and retired schema are found wi
     ]
   }).map((item) => item.title);
   assert.ok(retiredTitles.includes("Structured data for rich results Google has retired"));
-  const { faqRichResultLimited } = await import("../shared/hygiene-rules.js");
-  assert.equal(faqRichResultLimited("https://shop.example/faq"), true);
-  assert.equal(faqRichResultLimited("https://www.cdc.gov/faq"), false);
-  assert.equal(faqRichResultLimited("https://www.nhs.uk/conditions/"), false);
-  const faqNote = hygieneFindings({
-    pages: [{ ...page("/faq", {}), static: { hygiene: {}, schemaTypes: ["FAQPage"] } }]
-  }).find((item) => item.title.startsWith("FAQ markup"));
-  assert.equal(faqNote.severity, "good");
-  assert.equal(faqNote.type, "guard");
+  for (const url of ["https://shop.example/faq", "https://www.cdc.gov/faq"]) {
+    const faqNote = hygieneFindings({
+      pages: [{ ...page("/faq", {}), url, finalUrl: url, static: { hygiene: {}, schemaTypes: ["FAQPage"] } }]
+    }).find((item) => item.title.startsWith("FAQ markup"));
+    assert.equal(faqNote.severity, "good", "FAQ rich results ended for every site in May 2026, government sites too");
+    assert.equal(faqNote.type, "guard");
+  }
+  assert.deepEqual(
+    structuredDataProblems(markup({ "@type": "FAQPage", mainEntity: [{ "@type": "Question", name: "Q" }] })),
+    [],
+    "FAQ markup no longer has rich-result fields to miss"
+  );
   assert.equal(
     retiredMarkup(markup({ "@type": "Book", name: "B", workExample: { potentialAction: { "@type": "ReadAction" } } }))
       .size,
