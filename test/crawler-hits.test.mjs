@@ -85,6 +85,11 @@ test("a Bing AI Performance export is read whatever its column names", () => {
   assert.deepEqual(analysis.pages, [{ key: "https://example.com/crm", citations: 1015 }]);
   assert.equal(analyzeBingAiPerformance("Name,Value\na,b\n").status, "unrecognized");
   assert.equal(analysis.portfolio, null);
+  const shareFirst = analyzeBingAiPerformance(
+    "Query,Citation share,Citation rate %,Citations\nbest crm,45%,0.45,9\ncrm pricing,10%,0.1,2\n"
+  );
+  assert.equal(shareFirst.totalCitations, 11);
+  assert.deepEqual(shareFirst.queries[0], { key: "best crm", citations: 9 });
 
   const portfolio = analyzeBingAiPerformance(
     'Topic,Query,Citations,Other sites cited\nCRM,best crm,4,\nCRM,crm for agencies,0,"hubspot.com, https://www.pipedrive.com/en"\nCRM,crm pricing,0,\nEmail,cold email tips,0,lemlist.com\n'

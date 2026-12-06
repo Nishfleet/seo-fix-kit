@@ -66,6 +66,10 @@ Each answer stores where the site and each competitor first appear in its list o
 
 When a full check starts, it reads the products with an offer from the owner's latest audit of the site (Product structured data, up to 100, `shared/ai-product-mentions.js`) into the run's plan. Each answer is searched for each product's name, with or without the brand words, and for the first price stated just after it on the same line or list item ($, €, £, ¥, ₹ or a currency code). The matches are stored with the sample (`analysis_json.products`). Each full check's summary adds `products`: how many tracked products were named, in how many answers, and per product the engines that named it, the price the answers gave most often, the page's price, and how many answers gave a price more than 2% (and 50 cents) off. A wrong price adds a "What to do next" item. A price in another currency is not compared. The site card shows a "Your products in AI answers" table. Sites without Product markup get no table. No extra engine calls.
 
+## Claim the business in ChatGPT
+
+OpenAI's Business Hub (beta since 10 Nov 2026, https://chatgpt.com/business-hub) lets a business claim its ChatGPT profile, verify it (phone, business email, domain or Shopify, then an identity check), edit its details and connect a product feed. When ChatGPT named the brand in fewer than half of at least 3 answers in a check, "What to do next" links there. The local citation checklist lists "ChatGPT (Business Hub)" as a tier 1 listing to claim by hand, and the ChatGPT product feed note says to connect the feed in Business Hub. No calls, since Business Hub has no API or export yet.
+
 ## Local mode
 
 For businesses that serve places (Edit, "Local business"). The owner gives what they are (for example "emergency plumber"), the business name on their listings if it differs from the brand, and up to 9 areas (`shared/ai-visibility-local.js`, `ai_visibility_sites.local_json`, migration 0199).
