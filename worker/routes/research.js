@@ -20,6 +20,7 @@ import {
   backlinkDepth,
   backlinkReport,
   bulkDomains,
+  contentExplorer,
   competitorDomains,
   keywordGapResearch,
   keywordLibrary,
@@ -61,6 +62,15 @@ async function runKeywords(env, who, report, input, options) {
       const seed = cleanSeed(input?.seed);
       if (seed.length < 2) return jsonNoStore({ error: "Enter at least 2 letters to search the library." }, 400);
       return jsonNoStore({ ok: true, research: await keywordLibrary(env, who, { seed, market }, options) });
+    }
+    if (mode === "content") {
+      const seed = cleanSeed(input?.seed);
+      if (seed.length < 2) return jsonNoStore({ error: "Enter a topic, like standing desks." }, 400);
+      const linkingDomains = (report?.backlinks?.links || []).map((link) => link?.source).filter(Boolean);
+      return jsonNoStore({
+        ok: true,
+        research: await contentExplorer(env, who, { seed, own, linkingDomains }, options)
+      });
     }
     if (SEED_MODES.includes(mode)) {
       const seed = cleanSeed(input?.seed);

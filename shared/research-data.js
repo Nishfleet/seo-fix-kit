@@ -35,7 +35,9 @@ const byVolume = (a, b) => (b.monthly ?? -1) - (a.monthly ?? -1) || a.keyword.lo
 
 export const SEED_MODES = ["related", "suggestions", "questions", "ideas"];
 export const DOMAIN_MODES = ["ranked", "top_pages", "overview"];
-export const KEYWORD_MODES = [...SEED_MODES, ...DOMAIN_MODES, "library"];
+export const KEYWORD_MODES = [...SEED_MODES, ...DOMAIN_MODES, "library", "content"];
+export const CONTENT_ROWS = 100;
+export const CONTENT_SEARCH_COST_USD = Number((0.02 + 0.0001 * CONTENT_ROWS).toFixed(4));
 const QUESTION_WORDS = "how|what|why|when|where|who|which|whose|can|could|does|do|did|is|are|was|should|will|would";
 export const QUESTION_REGEX = `^(${QUESTION_WORDS}) `;
 export const isQuestion = (keyword) => new RegExp(`^(${QUESTION_WORDS})\\b`, "i").test(String(keyword).trim());
@@ -392,4 +394,41 @@ export function parseDomainIntersection(payload, rivals) {
       };
     })
     .filter((row) => row.domain);
+}
+
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+  } catch {
+    return "";
+  }
+};
+
+export function parseContentPages(payload) {
+  const seen = new Set();
+  const rows = [];
+  for (const item of items(payload)) {
+    const url = text(item?.url, 500);
+    if (!/^https?:\/\//i.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    const info = item?.content_info || {};
+    rows.push({
+      url,
+      domain: text(item?.main_domain || item?.domain, 200).toLowerCase() || hostOf(url),
+      title: text(info.main_title || info.title, 200),
+      snippet: text(info.snippet, 300),
+      published: day(info.date_published),
+      domainRank: num(item?.domain_rank),
+      pageRank: num(item?.url_rank),
+      spamScore: num(item?.spam_score)
+    });
+  }
+  return rows;
+}
+
+export function markContentPages(rows, { own = "", linkingDomains = [] } = {}) {
+  const linking = new Set(linkingDomains.map(registrableDomain).filter(Boolean));
+  return rows
+    .filter((row) => !own || registrableDomain(row.domain) !== own)
+    .map((row) => ({ ...row, linksToYou: linking.has(registrableDomain(row.domain)) }));
 }
