@@ -46,8 +46,13 @@ export function analyzeBingAiPerformance(text = "", { host = "" } = {}) {
   const dateAt = findColumn(header, [/^date$/, /day/]);
   const intentAt = findColumn(header, [/intent/]);
   const topicAt = findColumn(header, [/topic/]);
-  if (citationsAt === -1 || (queryAt === -1 && pageAt === -1 && dateAt === -1))
+  const gapAt = findColumn(header, GAP_COLUMNS);
+  const youAt = findColumn(header, YOU_COLUMNS);
+  const sitesAt = findColumn(header, SITE_COLUMNS);
+  const portfolio = topicAt !== -1 && queryAt !== -1 && (citationsAt !== -1 || gapAt !== -1 || youAt !== -1);
+  if (!portfolio && (citationsAt === -1 || (queryAt === -1 && pageAt === -1 && dateAt === -1)))
     return { status: "unrecognized", header };
+  const gaps = portfolio ? topicGaps(rows.slice(1), { topicAt, queryAt, citationsAt, gapAt, youAt, sitesAt }) : null;
   const queries = new Map();
   const pages = new Map();
   const days = new Map();
@@ -55,7 +60,7 @@ export function analyzeBingAiPerformance(text = "", { host = "" } = {}) {
   const topics = new Map();
   let total = 0;
   const add = (map, key, citations) => key && map.set(key, (map.get(key) || 0) + citations);
-  for (const cells of rows.slice(1)) {
+  for (const cells of citationsAt === -1 ? [] : rows.slice(1)) {
     const citations = number(cells[citationsAt]);
     if (!citations) continue;
     total += citations;
@@ -83,7 +88,7 @@ export function analyzeBingAiPerformance(text = "", { host = "" } = {}) {
       }).length
     : 0;
   return {
-    status: total ? "ready" : "empty",
+    status: total || gaps?.queryCount ? "ready" : "empty",
     source: "bing-webmaster-ai-performance",
     totalCitations: total,
     rows: rows.length - 1,
@@ -94,6 +99,79 @@ export function analyzeBingAiPerformance(text = "", { host = "" } = {}) {
     daily: [...days.entries()].map(([day, citations]) => ({ day, citations })).slice(-120),
     intents: top(intents, 10),
     topics: top(topics, 10),
-    offSitePages: offSite
+    offSitePages: offSite,
+    portfolio: gaps
+  };
+}
+
+const GAP_COLUMNS = [/opportunit/, /not cited/, /missing/, /\bgap/];
+const YOU_COLUMNS = [/cited.*\byou\b/, /^you(r site)?$/, /your (site|domain).*cited/];
+const SITE_COLUMNS = [/(other|competing|competitor|cited) (sites?|domains?|sources?)/, /^competitors?$/, /^sites?$/];
+const NO = /^(no|false|n|0|-|—|none|n\/a)$/i;
+
+const flagged = (value) => {
+  const text = String(value || "").trim();
+  return Boolean(text) && !NO.test(text);
+};
+
+const siteList = (value) =>
+  [
+    ...new Set(
+      String(value || "")
+        .split(/[|;,\s]+/)
+        .map((item) =>
+          item
+            .trim()
+            .toLowerCase()
+            .replace(/^https?:\/\//, "")
+            .replace(/^www\./, "")
+            .replace(/\/.*$/, "")
+        )
+        .filter((item) => item.includes("."))
+    )
+  ].slice(0, 5);
+
+function topicGaps(rows, { topicAt, queryAt, citationsAt, gapAt, youAt, sitesAt }) {
+  const topics = new Map();
+  const gaps = [];
+  for (const cells of rows) {
+    const topic = String(cells[topicAt] || "").trim() || "Other";
+    const query = String(cells[queryAt] || "")
+      .trim()
+      .toLowerCase();
+    if (!query) continue;
+    const citations = citationsAt === -1 ? 0 : number(cells[citationsAt]);
+    const rivals = sitesAt === -1 ? [] : siteList(cells[sitesAt]);
+    const gap =
+      gapAt !== -1
+        ? flagged(cells[gapAt])
+        : youAt !== -1
+          ? !flagged(cells[youAt])
+          : citationsAt !== -1 && citations === 0 && rivals.length > 0;
+    const entry = topics.get(topic) || { topic, cited: 0, citedQueries: 0, gapQueries: 0, rivals: new Map() };
+    if (citations > 0 && !gap) {
+      entry.cited += citations;
+      entry.citedQueries += 1;
+    }
+    if (gap) {
+      entry.gapQueries += 1;
+      for (const rival of rivals) entry.rivals.set(rival, (entry.rivals.get(rival) || 0) + 1);
+      gaps.push({ query, topic, rivals });
+    }
+    topics.set(topic, entry);
+  }
+  return {
+    queryCount: gaps.length,
+    topics: [...topics.values()]
+      .map(({ rivals, ...entry }) => ({
+        ...entry,
+        rivals: [...rivals.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([site]) => site)
+      }))
+      .sort((a, b) => b.gapQueries - a.gapQueries || b.cited - a.cited)
+      .slice(0, 20),
+    gaps: gaps.slice(0, 50)
   };
 }
