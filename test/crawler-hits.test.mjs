@@ -635,3 +635,46 @@ test("the editor's AI card reads the latest full check over the API without call
   const view = await (await get({ site: "acme.com", keyword: "deck saw", url: "https://acme.com/deck" })).json();
   assert.deepEqual([view.tracked, view.checked, view.page.citations], [true, true, 1]);
 });
+
+test("AI search history shows the AI share of Search Console impressions and clicks and the AI click rate", async () => {
+  const { aiSearchShare } = await import("../shared/ai-search-performance.js");
+  const { aiSearchHistory } = await import("../worker/routes/ai-search-performance.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  assert.equal(aiSearchShare([{ day: "2026-11-01", impressions: 5 }], []), null);
+  const db = createTestD1();
+  const at = "2026-12-01T00:00:00.000Z";
+  for (const [day, impressions, clicks] of [
+    ["2026-11-01", 1000, 50],
+    ["2026-11-02", 1000, 50]
+  ])
+    db.insert("search_history", {
+      owner_email: "o@acme.com",
+      site: "sc-domain:acme.com",
+      day,
+      impressions,
+      clicks,
+      updated_at: at
+    });
+  for (const [day, impressions, clicks] of [
+    ["2026-11-01", 100, 1],
+    ["2026-11-02", 150, 2],
+    ["2026-11-03", 90, 1]
+  ])
+    db.insert("gsc_ai_history", {
+      owner_email: "o@acme.com",
+      target_host: "acme.com",
+      source: "google",
+      day,
+      impressions,
+      clicks,
+      citations: 0,
+      imported_at: at
+    });
+  const history = await aiSearchHistory({ WAITLIST_DB: db }, "o@acme.com", "acme.com");
+  assert.deepEqual(
+    [history.google.share.days, history.google.share.impressionShare, history.google.share.clickShare],
+    [2, 12.5, 3]
+  );
+  assert.deepEqual([history.google.share.aiCtr, history.google.share.searchCtr], [1.2, 5]);
+  assert.equal(history.bing.share, null);
+});

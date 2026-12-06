@@ -2,6 +2,7 @@ import { siteKey } from "../../shared/chart-notes.js";
 import {
   AI_SEARCH_SOURCES,
   MAX_AI_EXPORT_BYTES,
+  aiSearchShare,
   analyzeGscAiPerformance,
   isoDay,
   monthlyTotals
@@ -63,6 +64,23 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
   return { days: days.length };
 }
 
+async function searchConsoleDays(env, ownerEmail, host) {
+  const sites = await env.WAITLIST_DB.prepare(
+    `SELECT DISTINCT site FROM search_history WHERE owner_email = ? AND site LIKE ? LIMIT 20`
+  )
+    .bind(ownerEmail, `%${host}%`)
+    .all()
+    .catch(() => ({ results: [] }));
+  const site = (sites.results || []).map((row) => row.site).find((value) => siteKey(value) === host);
+  if (!site) return [];
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT day, clicks, impressions FROM search_history WHERE owner_email = ? AND site = ? ORDER BY day DESC LIMIT ?`
+  )
+    .bind(ownerEmail, site, HISTORY_DAYS_LIMIT)
+    .all();
+  return rows.results || [];
+}
+
 export async function aiSearchHistory(env, ownerEmail, host) {
   const [days, imports] = await Promise.all([
     env.WAITLIST_DB.prepare(
@@ -78,6 +96,7 @@ export async function aiSearchHistory(env, ownerEmail, host) {
       .all()
   ]);
   const rows = (days.results || []).reverse();
+  const searchDays = await searchConsoleDays(env, ownerEmail, host);
   return Object.fromEntries(
     AI_SEARCH_SOURCES.map((source) => {
       const own = rows.filter((row) => row.source === source);
@@ -92,7 +111,8 @@ export async function aiSearchHistory(env, ownerEmail, host) {
             .slice(-120)
             .map(({ day, impressions, clicks, citations }) => ({ day, impressions, clicks, citations })),
           monthly: monthlyTotals(own),
-          latest: latest ? { importedAt: latest.imported_at, ...parseJson(latest.summary_json, {}) } : null
+          latest: latest ? { importedAt: latest.imported_at, ...parseJson(latest.summary_json, {}) } : null,
+          share: source === "google" ? aiSearchShare(own, searchDays) : null
         }
       ];
     })
