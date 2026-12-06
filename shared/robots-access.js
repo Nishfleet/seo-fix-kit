@@ -11,6 +11,21 @@ export const GOOGLE_PRODUCT_CRAWLERS = [
   { agent: "Google-CloudVertexBot", product: "Vertex AI Search" }
 ];
 
+export const REGIONAL_SEARCH_CRAWLERS = [
+  { agent: "Applebot", product: "Apple Spotlight, Siri and Safari suggestions", languages: [] },
+  { agent: "YandexBot", product: "Yandex", languages: ["ru", "kk", "be", "uz"] },
+  { agent: "Baiduspider", product: "Baidu", languages: ["zh"] },
+  { agent: "Yeti", product: "Naver", languages: ["ko"] },
+  { agent: "SeznamBot", product: "Seznam", languages: ["cs"] }
+];
+
+export function regionalCrawlersFor(lang = "") {
+  const primary = String(lang || "")
+    .toLowerCase()
+    .split(/[-_]/)[0];
+  return REGIONAL_SEARCH_CRAWLERS.filter((bot) => !bot.languages.length || bot.languages.includes(primary));
+}
+
 export const AI_CRAWLERS = [
   { agent: "OAI-SearchBot", product: "ChatGPT search", purpose: "answers" },
   { agent: "ChatGPT-User", product: "ChatGPT", purpose: "answers" },
@@ -50,6 +65,8 @@ export function robotsAccess(robots, pageUrl) {
   const search = SEARCH_CRAWLERS.map(check);
   const ai = AI_CRAWLERS.map(check);
   const google = GOOGLE_PRODUCT_CRAWLERS.map(check);
+  const searchBlocked = search.some((bot) => !bot.allowed);
+  const regional = REGIONAL_SEARCH_CRAWLERS.map(check);
   return {
     path: `${target.pathname}${target.search}`,
     sitemaps: parser.getSitemaps(),
@@ -59,6 +76,7 @@ export function robotsAccess(robots, pageUrl) {
     blockedGoogleProducts: search.some((bot) => bot.agent === "Googlebot" && !bot.allowed)
       ? []
       : google.filter((bot) => !bot.allowed),
+    blockedRegionalSearch: searchBlocked ? [] : regional.filter((bot) => !bot.allowed),
     blockedAnswerBots: ai.filter((bot) => bot.purpose === "answers" && !bot.allowed),
     blockedTrainingBots: ai.filter((bot) => bot.purpose === "training" && !bot.allowed)
   };
