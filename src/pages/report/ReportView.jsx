@@ -72,6 +72,7 @@ const VisualSearchPanel = lazy(() => import("./VisualSearchPanel.jsx"));
 const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
 const ConsentGapPanel = lazy(() => import("./ConsentGapPanel.jsx"));
 const LinkProfilePanel = lazy(() => import("./LinkProfilePanel.jsx"));
+const ResearchPanel = lazy(() => import("./ResearchPanel.jsx"));
 const BingOrganicPanel = lazy(() => import("./BingOrganicPanel.jsx"));
 const SearchOpportunitiesPanel = lazy(() => import("./SearchOpportunitiesPanel.jsx"));
 const RankTrackingPanel = lazy(() => import("./RankTrackingPanel.jsx"));
@@ -296,6 +297,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     linkProfile?.status === "ready" && (
       <Suspense key="links" fallback={null}>
         <LinkProfilePanel profile={linkProfile} />
+      </Suspense>
+    ),
+    report.id && !report.teaser && (
+      <Suspense key="research" fallback={null}>
+        <ResearchPanel reportId={report.id} />
       </Suspense>
     ),
     report.id && (linkProfile?.status === "ready" || rankTracking?.status === "ready") && (
