@@ -220,3 +220,58 @@ export function PromptIdeas({ id, onAdd, chosen }) {
     </ul>
   );
 }
+
+const dayState = (day) => (!day ? "none" : day.cited ? "cited" : day.named ? "named" : "missed");
+const dayLabel = (day, at) =>
+  `${formatDate(at)}: ${
+    !day
+      ? "not checked"
+      : day.named
+        ? `named by ${day.named} of ${day.engines} engines${day.cited ? ", your site cited" : ""}`
+        : "not named"
+  }`;
+
+export function DailyTop({ daily, host }) {
+  if (!daily) return null;
+  const today = daily.days.at(-1);
+  return (
+    <section className="aiv-daily" aria-label="Top questions checked daily">
+      <h3>Top questions, checked daily</h3>
+      <p className="app-card-subtle">
+        {`Last checked ${formatDate(daily.lastAt)}. Named in ${today.mentionRate}% of answers, your site cited in ${today.citationRate}%.`}
+      </p>
+      <ul>
+        {daily.questions.map((row) => (
+          <li key={row.prompt}>
+            <span>{row.prompt}</span>
+            <span
+              className="aiv-days"
+              role="img"
+              aria-label={row.days.map((day, index) => dayLabel(day, daily.days[index].at)).join("; ")}
+            >
+              {row.days.map((day, index) => (
+                <span
+                  className="aiv-day"
+                  data-state={dayState(day)}
+                  key={daily.days[index].at}
+                  title={dayLabel(day, daily.days[index].at)}
+                />
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {daily.lost.length > 0 && (
+        <ul aria-label="Citations lost since the last check">
+          {daily.lost.slice(0, 5).map((row) => (
+            <li key={`${row.source}-${row.prompt}`}>
+              <span>
+                <Badge tone="bad">Lost</Badge> {engineName(row.source)} stopped citing {host} for “{row.prompt}”
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

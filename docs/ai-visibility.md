@@ -22,6 +22,10 @@ Weekly check of how answer engines answer your buyers' questions: whether they n
 - **Lost citations.** When a run finishes, a question-engine pair that cited the site last run and does not now, and a Google AI Overview that cited the site in a keyword's previous stored result and not in the latest (`serp_snapshots.ai_sources_json`), are listed. One alert goes out per run: the `ai_visibility.citation_lost` webhook (and Slack, Teams or Discord channels) and an email unless the owner stopped audit emails.
 - **Prompt ideas.** `GET /api/ai-visibility/sites/:id/ideas` suggests questions from Search Console questions in the latest audit, the AI follow-up searches (fan-out) for the report and the People Also Ask questions in stored Google results (`serp_snapshots.features_json`). No paid calls.
 
+## Daily checks of top questions
+
+Opt-in per site (Edit, "Check your top questions every day"). The first 1 to 3 tracked questions (Pro) or 1 to 5 (Agency) are asked of every engine once a day between weekly checks, inside a daily answer cap (`DAILY_ANSWER_CAP`: Pro 12, Agency 20). A daily check is skipped within 18 hours after a full check and 6 hours before one, so the weekly check covers its own day. Daily runs (`ai_visibility_runs.kind = 'daily'`) skip list fetches and recommendations; they feed the "Top questions, checked daily" strip (one dot per day for the last 7) and the lost-citation alert. Losses are measured against the newest answer for each question and engine, so a citation lost on a daily check is alerted once, not again on the next weekly check. Extra cost with the four original engines: about $9 per Pro site and $15 per Agency site a month at the cap.
+
 ## Switching it on
 
 Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed until a key is set, and only sites of owners with an active paid plan are ever sampled (Pro: 3 sites, Agency: 25; 25 questions per site; weekly; one manual re-check a day). Google AI Overviews come from rank tracking (DataForSEO, see docs/rank-tracking.md); lost AI Overview citations are read from its stored results. Each engine turns on independently:

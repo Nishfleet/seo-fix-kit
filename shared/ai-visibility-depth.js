@@ -12,6 +12,7 @@ export const DEPTH_LIMITS = Object.freeze({
   wrongFacts: 3,
   claimLength: 200,
   repeats: 3,
+  dailyTop: 5,
   listPages: 10,
   platformUrls: 5,
   ideas: 30
@@ -656,4 +657,62 @@ export function contentFormats(samples, hostOf, { ownHost, matches }) {
   return [...tally.values()]
     .map((entry) => ({ ...entry, share: Math.round((entry.count * 100) / total) }))
     .sort((a, b) => b.count - a.count || a.format.localeCompare(b.format));
+}
+
+export const DAILY_TOP_LIMIT = Object.freeze({ proof_monitoring: 3, agency_workspace: 5, founder: 5 });
+export const DAILY_ANSWER_CAP = Object.freeze({ proof_monitoring: 12, agency_workspace: 20, founder: 30 });
+export const DAILY_QUIET_HOURS = Object.freeze({ afterFull: 18, beforeFull: 6 });
+
+export function dailyTopLimit(plan) {
+  return DAILY_TOP_LIMIT[plan] || 0;
+}
+
+export function dailyTopFor(requested, plan, prompts) {
+  return Math.max(0, Math.min(Math.floor(Number(requested)) || 0, dailyTopLimit(plan), prompts));
+}
+
+export function latestSamples(runsNewestFirst) {
+  const key = (sample) => `${sample.provider}\u0000${sample.prompt}`;
+  const claimed = new Set();
+  const out = [];
+  for (const samples of runsNewestFirst) {
+    const keys = new Set();
+    for (const sample of samples) {
+      if (claimed.has(key(sample))) continue;
+      keys.add(key(sample));
+      out.push(sample);
+    }
+    for (const pair of keys) claimed.add(pair);
+  }
+  return out;
+}
+
+export function dailyView(runsNewestFirst, days = 7) {
+  const done = runsNewestFirst.filter((run) => run.summary).slice(0, days);
+  if (!done.length) return null;
+  const oldestFirst = [...done].reverse();
+  const prompts = done[0].summary.prompts || [];
+  return {
+    lastAt: done[0].finishedAt || done[0].startedAt,
+    days: oldestFirst.map((run) => ({
+      at: run.finishedAt || run.startedAt,
+      mentionRate: run.summary.mentionRate ?? 0,
+      citationRate: run.summary.citationRate ?? 0
+    })),
+    questions: prompts.map((row) => ({
+      prompt: row.prompt,
+      days: oldestFirst.map((run) => {
+        const match = (run.summary.prompts || []).find((entry) => entry.prompt === row.prompt);
+        if (!match) return null;
+        const cells = Object.values(match.providers).filter((cell) => !cell.error);
+        if (!cells.length) return null;
+        return {
+          named: cells.filter((cell) => cell.mentioned).length,
+          cited: cells.some((cell) => cell.cited),
+          engines: cells.length
+        };
+      })
+    })),
+    lost: done[0].summary.lostCitations || []
+  };
 }
