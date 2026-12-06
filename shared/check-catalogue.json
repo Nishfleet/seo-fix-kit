@@ -1001,6 +1001,13 @@
     "issue": "accessibility"
   },
   {
+    "title": "Embedded YouTube videos no longer play",
+    "severity": "warning",
+    "area": "content",
+    "source": "media-app-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Heading hierarchy needs cleanup",
     "severity": "warning",
     "area": "content",
@@ -1064,6 +1071,13 @@
     "issue": "noindex"
   },
   {
+    "title": "Pages say \"not found\" or \"no results\" but return 200",
+    "severity": "warning",
+    "area": "content",
+    "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Prices may leave out mandatory fees",
     "severity": "warning",
     "area": "content",
@@ -1085,10 +1099,31 @@
     "issue": "multiple-h1"
   },
   {
+    "title": "The BIMI logo record has no effect without an enforcing DMARC policy",
+    "severity": "warning",
+    "area": "content",
+    "source": "media-app-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "The platform's default address still serves a copy of the site",
+    "severity": "warning",
+    "area": "content",
+    "source": "platform-rules.js",
+    "issue": ""
+  },
+  {
     "title": "The same URL changes language by browser setting",
     "severity": "warning",
     "area": "content",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "The site points to an App Store app that doesn't exist",
+    "severity": "warning",
+    "area": "content",
+    "source": "media-app-rules.js",
     "issue": ""
   },
   {
@@ -1135,13 +1170,6 @@
   },
   {
     "title": "Docs site is cut off from the main site",
-    "severity": "notice",
-    "area": "content",
-    "source": "site-signal-rules.js",
-    "issue": ""
-  },
-  {
-    "title": "Each page view has a high carbon footprint",
     "severity": "notice",
     "area": "content",
     "source": "site-signal-rules.js",
@@ -1204,10 +1232,24 @@
     "issue": "page-weight"
   },
   {
+    "title": "Pages rate … for carbon, about … g CO2e per view",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Plain requests can't read this page",
     "severity": "notice",
     "area": "content",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Podcast episodes have no transcripts or chapters in the feed",
+    "severity": "notice",
+    "area": "content",
+    "source": "media-app-rules.js",
     "issue": ""
   },
   {
@@ -1232,10 +1274,24 @@
     "issue": ""
   },
   {
+    "title": "The newsletter archive lives on another domain",
+    "severity": "notice",
+    "area": "content",
+    "source": "platform-rules.js",
+    "issue": ""
+  },
+  {
     "title": "The reviews shown look more positive than the overall rating",
     "severity": "notice",
     "area": "content",
     "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Your brand logo could show next to your emails",
+    "severity": "notice",
+    "area": "content",
+    "source": "media-app-rules.js",
     "issue": ""
   },
   {
@@ -1286,6 +1342,13 @@
     "area": "indexing",
     "source": "audit-engine.js",
     "issue": "missing-canonical"
+  },
+  {
+    "title": "Canonical points at a preview, staging or http address",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "framework-rules.js",
+    "issue": ""
   },
   {
     "title": "Noindex found",
@@ -1344,6 +1407,13 @@
     "issue": "ai-crawlers-blocked"
   },
   {
+    "title": "AI crawlers get the title and meta tags outside the head",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "platform-rules.js",
+    "issue": "ai-crawlers-blocked"
+  },
+  {
     "title": "AMP versions are broken or point their canonical elsewhere",
     "severity": "warning",
     "area": "indexing",
@@ -1362,6 +1432,13 @@
     "severity": "warning",
     "area": "indexing",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Cart, checkout, account or thank-you pages can be indexed",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "framework-rules.js",
     "issue": ""
   },
   {
@@ -1477,6 +1554,13 @@
     "issue": "near-duplicate-content"
   },
   {
+    "title": "Pages use #/ URLs that Google can't index",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Paginated pages point their canonical at page 1",
     "severity": "warning",
     "area": "indexing",
@@ -1496,6 +1580,13 @@
     "area": "indexing",
     "source": "rendered-crawl-scale.js",
     "issue": ""
+  },
+  {
+    "title": "Robots.txt blocks a search engine your visitors use",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": "robots-txt"
   },
   {
     "title": "Robots.txt could not be loaded",
@@ -1575,6 +1666,13 @@
     "issue": "missing-canonical"
   },
   {
+    "title": "Canonical points at a different domain",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "framework-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Canonical URL redirects",
     "severity": "notice",
     "area": "indexing",
@@ -1594,6 +1692,13 @@
     "area": "indexing",
     "source": "log-file-analysis.js",
     "issue": ""
+  },
+  {
+    "title": "Googlebot spends crawls on Next.js _rsc and dpl variants",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": "search-console-signals"
   },
   {
     "title": "Googlebot spends crawls on parameter URLs",
@@ -2112,6 +2217,13 @@
     "area": "links",
     "source": "hygiene-rules.js",
     "issue": "broken-links"
+  },
+  {
+    "title": "Links use Firebase Dynamic Links, which no longer work",
+    "severity": "warning",
+    "area": "links",
+    "source": "platform-rules.js",
+    "issue": ""
   },
   {
     "title": "Malformed link URLs",
@@ -2646,6 +2758,13 @@
     "issue": ""
   },
   {
+    "title": "The BIMI record's logo isn't an HTTPS SVG",
+    "severity": "warning",
+    "area": "security",
+    "source": "media-app-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Basic security headers missing",
     "severity": "notice",
     "area": "security",
@@ -2805,6 +2924,13 @@
     "area": "speed",
     "source": "speed-rules.js",
     "issue": "site-hygiene"
+  },
+  {
+    "title": "Pages don't preload on hover",
+    "severity": "notice",
+    "area": "speed",
+    "source": "framework-rules.js",
+    "issue": ""
   },
   {
     "title": "Site is served over HTTP/1.1",
