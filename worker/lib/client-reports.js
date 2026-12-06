@@ -11,6 +11,7 @@ import { BROKEN_CONNECTIONS } from "./connection-alerts.js";
 
 export const CLIENT_RECIPIENT_LIMIT = 5;
 const SHARE_DAYS = 30;
+export const SUMMARY_MODES = ["off", "review", "publish"];
 
 export function parseClientEmails(input) {
   const list = (Array.isArray(input) ? input : String(input ?? "").split(/[\s,;]+/))
@@ -50,7 +51,8 @@ export function scheduleClientResponse(row = {}) {
   return {
     clientEmails: all.filter((item) => !item.unsubscribedAt).map((item) => item.email),
     unsubscribedEmails: all.filter((item) => item.unsubscribedAt).map((item) => item.email),
-    clientName: row.client_name || ""
+    clientName: row.client_name || "",
+    clientSummaryMode: SUMMARY_MODES.includes(row.client_summary_mode) ? row.client_summary_mode : "off"
   };
 }
 
@@ -74,7 +76,8 @@ export function buildClientReportEmail({
   unsubscribeUrl,
   missingData = [],
   language = "en",
-  intervalDays = 7
+  intervalDays = 7,
+  summary = null
 }) {
   const t = clientTranslator(language);
   const host = safeHostname(report.url || "") || "your site";
@@ -96,14 +99,17 @@ export function buildClientReportEmail({
     missingData.length ? t("missingData", { missing: missingData.join(", "), agency }) : ""
   ].filter(Boolean);
   const sentBy = t("sentBy", { agency });
+  const summaryParts = summaryEmailParts(summary);
   const html = [
     ...lines.map((line) => `<p style="margin:0 0 14px">${escapeHtml(line)}</p>`),
+    summaryParts.html,
     emailButton(shareUrl, t("openTheReport")),
     `<p style="margin:0 0 14px"><a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadThePdf"))}</a></p>`,
     `<p style="color:#6b6f6c;font-size:12px;margin:24px 0 0">${escapeHtml(sentBy)} <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c">${escapeHtml(t("stopReports"))}</a>.</p>`
   ].join("");
   const text = [
     ...lines,
+    ...summaryParts.text,
     "",
     `${t("openTheReport")}: ${shareUrl}`,
     `PDF: ${pdfUrl}`,
@@ -111,6 +117,51 @@ export function buildClientReportEmail({
     `${sentBy} ${t("stopReports")}: ${unsubscribeUrl}`
   ].join("\n");
   return { subject, html, text, preheader: lines[1], tag: "client-report", language: t.language };
+}
+
+function summaryEmailParts(summary) {
+  if (!summary?.headline) return { html: "", text: [] };
+  const labels = summary.labels || {};
+  const groups = [
+    [labels.wins, summary.wins],
+    [labels.nextSteps, summary.nextSteps]
+  ].filter(([, items]) => Array.isArray(items) && items.length);
+  const html = [
+    `<div style="border-left:3px solid #1f6f50;margin:0 0 18px;padding:2px 0 2px 14px">`,
+    `<p style="font-weight:600;margin:0 0 10px">${escapeHtml(summary.headline)}</p>`,
+    ...groups.map(
+      ([label, items]) =>
+        `<p style="color:#6b6f6c;font-size:13px;margin:0 0 4px">${escapeHtml(label || "")}</p><ul style="margin:0 0 10px;padding-left:18px">${items
+          .map((item) => `<li style="margin:0 0 4px">${escapeHtml(item)}</li>`)
+          .join("")}</ul>`
+    ),
+    summary.note ? `<p style="margin:0 0 4px;white-space:pre-line">${escapeHtml(summary.note)}</p>` : "",
+    `</div>`
+  ].join("");
+  const text = [
+    "",
+    summary.headline,
+    ...groups.flatMap(([label, items]) => ["", label || "", ...items.map((item) => `- ${item}`)]),
+    ...(summary.note ? ["", summary.note] : [])
+  ];
+  return { html, text };
+}
+
+export function summaryReviewMessage({ clientName, host, headline, reviewUrl }) {
+  const who = clientName || host;
+  const subject = `Review the client summary for ${who}`;
+  const lead = `This week’s report for ${who} is in, and we drafted a plain-language summary for your client: “${headline}”.`;
+  const next = "Read it, edit anything you want, and publish it. Your client only sees it once you publish.";
+  const html = [
+    emailEyebrow("Summary ready to review", "good"),
+    emailHeading(subject),
+    emailText(lead),
+    emailText(next),
+    emailButton(reviewUrl, "Review the summary"),
+    emailFootnote("You get this because client summaries on this schedule wait for your review.")
+  ].join("");
+  const text = [subject, "", lead, "", next, "", `Review: ${reviewUrl}`].join("\n");
+  return { subject, html, text, preheader: lead, tag: "client-summary-review" };
 }
 
 async function createScheduledShare(env, { reportId, ownerEmail, clientName, now }) {
@@ -146,7 +197,7 @@ export async function brokenFeedsFor(env, ownerEmail) {
 
 export async function sendClientReports(
   env,
-  { schedule, report, appOrigin, now = new Date().toISOString(), branding, shareOrigin = "" }
+  { schedule, report, appOrigin, now = new Date().toISOString(), branding, shareOrigin = "", summary = null }
 ) {
   const active = activeRecipients(schedule);
   const suppressed = await suppressedClientEmails(
@@ -186,7 +237,8 @@ export async function sendClientReports(
       unsubscribeUrl,
       missingData,
       language: locale.language,
-      intervalDays: Number(schedule.interval_days || 7)
+      intervalDays: Number(schedule.interval_days || 7),
+      summary
     });
     try {
       await sendWorkerEmailWithRetry(env, {

@@ -435,7 +435,7 @@ export function summaryPrompt(languageName, facts) {
   ].join("\n");
 }
 
-export function cleanSummary(value) {
+export function cleanSummary(value, { maxItems = 3 } = {}) {
   const text = (item, max = 300) =>
     String(item || "")
       .replace(/\s+/g, " ")
@@ -446,7 +446,7 @@ export function cleanSummary(value) {
       ? items
           .map((item) => text(item))
           .filter(Boolean)
-          .slice(0, 3)
+          .slice(0, maxItems)
       : [];
   if (!value || typeof value !== "object" || !text(value.headline)) return null;
   const labels = value.labels || {};

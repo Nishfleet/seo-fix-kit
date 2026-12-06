@@ -11,8 +11,11 @@ import {
   prospectNeed,
   templateSummary
 } from "../shared/agency-kit.js";
+import { buildClientReportEmail, summaryReviewMessage } from "../worker/lib/client-reports.js";
+import { publishedClientSummary } from "../worker/lib/client-summary.js";
 import {
   clientSummaryHandler,
+  draftScheduledSummary,
   processProspect,
   startProspectsHandler,
   sweepStuckProspects
@@ -425,10 +428,97 @@ test("client summaries are written in the chosen language and shown on the clien
   assert.match(prompts[0], /"score":62/);
   const stored = await (await call("GET", "/api/reports/client-report-0001/client-summary?language=es")).json();
   assert.equal(stored.summary.labels.nextSteps, "Próximos pasos");
+  assert.equal(stored.published, false);
   const share = await (await call("POST", "/api/reports/client-report-0001/share", { clientName: "Client Co" })).json();
+  const draftPage = await (await call("GET", `/r/${share.share.id}`)).text();
+  assert.ok(!draftPage.includes("Buenas noticias"), "a draft summary stays off the client link");
+  env.WAITLIST_DB.insert("agency_work_log", {
+    owner_email: OWNER,
+    host: "client.example",
+    kind: "note",
+    note: "Rewrote the homepage title",
+    created_at: now()
+  });
+  const edit = await call("PUT", "/api/reports/client-report-0001/client-summary", {
+    language: "es",
+    headline: "Muy buenas noticias",
+    wins: ["Rápido", "Rewrote the homepage title"],
+    note: "Hablamos el lunes.\nSaludos",
+    published: true
+  });
+  assert.equal(edit.status, 200);
+  const edited = await edit.json();
+  assert.equal(edited.published, true);
+  assert.deepEqual(edited.summary.problems, ["Falta el título"]);
+  assert.equal(edited.recentWork[0].text, "Rewrote the homepage title");
   const page = await (await call("GET", `/r/${share.share.id}`)).text();
-  assert.ok(page.includes("Buenas noticias"));
+  assert.ok(page.includes("Muy buenas noticias"));
   assert.ok(page.includes("Próximos pasos"));
+  assert.ok(page.includes("Hablamos el lunes.<br>Saludos"));
+  await run("es");
+  const again = await (await call("GET", "/api/reports/client-report-0001/client-summary?language=es")).json();
+  assert.equal(again.published, false, "writing it again goes back to a draft");
+  assert.ok(!(await (await call("GET", `/r/${share.share.id}`)).text()).includes("Buenas noticias"));
+  const blank = await call("PUT", "/api/reports/client-report-0001/client-summary", { language: "es", headline: " " });
+  assert.equal(blank.status, 400);
+});
+
+test("scheduled reports draft a summary for review, or send it in the client email", async () => {
+  const { db, env, sent } = world();
+  const fetcher = async () =>
+    Response.json({
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({
+            headline: "Your site got faster",
+            wins: ["Pages load in half the time"],
+            problems: ["One page has no title"],
+            nextSteps: ["Add the title"],
+            labels: { eyebrow: "Summary", wins: "Wins", problems: "Problems", nextSteps: "Next steps" }
+          })
+        }
+      ]
+    });
+  const schedule = { id: "sched-1", owner_email: OWNER, target_host: "client.example", client_summary_mode: "review" };
+  const report = { ...REPORT, id: "client-report-0001" };
+  assert.equal(
+    await draftScheduledSummary(env, { schedule: { ...schedule, client_summary_mode: "off" }, report, fetcher }),
+    null
+  );
+  const review = await draftScheduledSummary(env, { schedule, report, fetcher });
+  assert.equal(review.published, false);
+  assert.equal(await publishedClientSummary(env, report.id, "en"), null);
+  const message = summaryReviewMessage({
+    clientName: "Client Co",
+    host: "client.example",
+    headline: review.summary.headline,
+    reviewUrl: `${ORIGIN}/beta/reports/${report.id}#client-summary`
+  });
+  assert.match(message.subject, /Client Co/);
+  assert.match(message.text, /Your site got faster/);
+  const auto = await draftScheduledSummary(env, {
+    schedule: { ...schedule, client_summary_mode: "publish" },
+    report,
+    fetcher
+  });
+  assert.equal(auto.published, true);
+  const published = await publishedClientSummary(env, report.id, "en");
+  assert.equal(published.headline, "Your site got faster");
+  const email = buildClientReportEmail({
+    report,
+    branding: { agencyName: "Acme SEO" },
+    clientName: "Client Co",
+    shareUrl: `${ORIGIN}/r/x`,
+    pdfUrl: `${ORIGIN}/r/x.pdf`,
+    unsubscribeUrl: `${ORIGIN}/u`,
+    summary: published
+  });
+  assert.match(email.html, /Your site got faster/);
+  assert.match(email.text, /- Pages load in half the time/);
+  assert.ok(!email.text.includes("One page has no title"), "the email keeps to wins and next steps");
+  assert.equal(sent.length, 0);
+  assert.equal(db.rows("SELECT * FROM report_client_summaries").length, 1);
 });
 
 test("a Fix Pack bought before 5 December keeps branding and the widget, but not the newer Agency Workspace tools", async () => {
