@@ -1561,6 +1561,13 @@
     "issue": ""
   },
   {
+    "title": "Links go to old pages that redirect to the homepage",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
     "title": "Long redirect chain before rendering",
     "severity": "warning",
     "area": "indexing",
