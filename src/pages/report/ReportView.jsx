@@ -305,7 +305,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <PostStackPanel reportId={report.id} />
       </Suspense>
     ),
-    backlinkAudit?.status === "ready" && <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} />,
+    backlinkAudit?.status === "ready" && (
+      <BacklinkAuditPanel key="backlinks" audit={backlinkAudit} history={report.importHistory?.backlinks} />
+    ),
     localSeoAudit?.status === "ready" && <LocalSeoAuditPanel key="local" audit={localSeoAudit} />,
     cruxHistory?.status === "ready" && (
       <Suspense key="crux-history" fallback={null}>
@@ -337,7 +339,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <LocationsPanel audit={multiLocation} />
       </Suspense>
     ),
-    keywordRankAudit?.status === "ready" && <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} />,
+    keywordRankAudit?.status === "ready" && (
+      <KeywordRankAuditPanel key="keywords" audit={keywordRankAudit} history={report.importHistory?.keywords} />
+    ),
     keywordVolumes?.status === "ready" && (
       <Suspense key="volumes" fallback={null}>
         <KeywordVolumePanel volumes={keywordVolumes} />

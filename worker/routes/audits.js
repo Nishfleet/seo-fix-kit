@@ -67,6 +67,7 @@ import { addPaidBacklinks } from "../lib/backlinks.js";
 import { webRiskForAudit } from "../lib/web-risk.js";
 import { localCitationsForAudit } from "../lib/local-citations.js";
 import { cruxHistoryForAudit } from "../lib/crux-history.js";
+import { importHistoryForAudit } from "../lib/import-history.js";
 import { localDepthForAudit } from "../lib/local-depth.js";
 import { localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
@@ -923,7 +924,8 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     localCitations,
     adsAccount,
     microsoftAdsAccount,
-    cruxHistory
+    cruxHistory,
+    importHistory
   ] = await Promise.all([
     keywordVolumesForAudit(env, row, keywordInput),
     keywordIdeasForAudit(env, row, keywordInput),
@@ -932,7 +934,11 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     localCitationsForAudit(env, row, { localSeo }),
     googleAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null),
     microsoftAdsAccountForAudit(env, row, { keywordRows: adsKeywordRows }).catch(() => null),
-    cruxHistoryForAudit(env, row, { competitorUrls }).catch(() => null)
+    cruxHistoryForAudit(env, row, { competitorUrls }).catch(() => null),
+    importHistoryForAudit(env, row, {
+      backlinks: importedBacklinkRows.length > 0,
+      keywords: importedKeywordRows.length > 0
+    })
   ]);
   const localDepth = await localDepthForAudit(env, row, { localSeo, localRankGrid, googleListings }).catch(() => null);
   return {
@@ -949,6 +955,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     adsAccount,
     microsoftAdsAccount,
     cruxHistory,
+    importHistory,
     webRisk,
     googleListings,
     previousVerticalPages: previous.verticalPages,
@@ -981,6 +988,7 @@ function auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKey
     adsAccount: inputs.adsAccount || null,
     microsoftAdsAccount: inputs.microsoftAdsAccount || null,
     cruxHistory: inputs.cruxHistory || null,
+    importHistory: inputs.importHistory || null,
     discoverNews: searchData.discoverNews || null,
     visualSearch: searchData.visualSearch || null,
     previousVerticalPages: inputs.previousVerticalPages || [],
