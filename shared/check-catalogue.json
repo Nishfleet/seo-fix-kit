@@ -1001,6 +1001,27 @@
     "issue": "accessibility"
   },
   {
+    "title": "Embedded YouTube video can’t play here",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
+    "title": "Embedded YouTube video is gone",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
+    "title": "Embedded YouTube video is private",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
     "title": "Embedded YouTube videos no longer play",
     "severity": "warning",
     "area": "content",
@@ -1281,6 +1302,13 @@
     "issue": "page-weight"
   },
   {
+    "title": "Some YouTube embeds couldn’t be checked",
+    "severity": "notice",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
     "title": "The AI chat widget may not say it's AI",
     "severity": "notice",
     "area": "content",
@@ -1306,6 +1334,13 @@
     "severity": "notice",
     "area": "content",
     "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Website not claimed on Pinterest",
+    "severity": "notice",
+    "area": "content",
+    "source": "pinterest.js",
     "issue": ""
   },
   {
