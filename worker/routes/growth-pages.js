@@ -1,9 +1,9 @@
-import { COMPARISONS } from "../../shared/acquisition-pages.js";
+import { articleFor, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { escapeHtml } from "../../shared/audit-engine.js";
 import { GLOSSARY, GLOSSARY_BY_SLUG, GLOSSARY_CATEGORIES } from "../../shared/glossary.js";
 import { INTEGRATIONS, INTEGRATION_CATEGORIES } from "../../shared/integrations-catalog.js";
 import { TEMPLATES, TEMPLATE_TYPES } from "../../shared/templates.js";
-import { publicProductPageHtml } from "./pages.js";
+import { fitTitle, publicProductPageHtml } from "./pages.js";
 
 const esc = escapeHtml;
 
@@ -89,10 +89,10 @@ export function integrationsIndexHtml(origin) {
   return publicProductPageHtml({
     origin,
     path: "/integrations",
-    title: "Integrations: Search Console, GA4, GitHub, WordPress, Shopify and more",
-    description: `${live} SEO Fix Kit integrations: rank fixes with Search Console and GA4, ship them to GitHub, WordPress, Shopify or Webflow, and send alerts to Slack, Teams, Jira or Linear.`,
+    title: "Integrations: Search Console, GitHub, WordPress",
+    description: `${live} SEO Fix Kit integrations: rank fixes with Search Console and GA4, ship them to GitHub, WordPress or Shopify, and alert Slack or Jira.`,
     eyebrow: "Integrations",
-    heading: "Connect the tools you already use.",
+    heading: "Integrations for the tools you already use.",
     lead: "Bring in your own search data to rank fixes by traffic, ship fixes straight to your site, and send problems to the place your team already works.",
     body: sections,
     structuredData: [
@@ -181,7 +181,7 @@ export function glossaryIndexHtml(origin) {
   return publicProductPageHtml({
     origin,
     path: "/glossary",
-    title: "SEO glossary: plain definitions of technical SEO and AI search terms",
+    title: "SEO glossary: technical SEO and AI search terms",
     description: `${GLOSSARY.length} SEO terms explained in plain words, from canonical tags and hreflang to Core Web Vitals, AI Overviews and llms.txt, with how to check and fix each one.`,
     eyebrow: "Glossary",
     heading: "SEO terms, explained plainly.",
@@ -221,7 +221,12 @@ export function glossaryTermHtml(origin, slug) {
   return publicProductPageHtml({
     origin,
     path: `/glossary/${entry.slug}`,
-    title: `${entry.term}: what it is and how to fix it`,
+    title: fitTitle(
+      `${entry.term}: what it is and how to fix it`,
+      `${entry.term}: meaning and fixes`,
+      `${entry.term} explained`,
+      entry.term
+    ),
     description: metaDescription(`${entry.definition} ${entry.why}`),
     eyebrow: "SEO glossary",
     heading: entry.term,
@@ -268,13 +273,14 @@ export function templatesIndexHtml(origin) {
   return publicProductPageHtml({
     origin,
     path: "/templates",
-    title: "Free SEO templates: audit report, client report, checklist, robots.txt",
+    title: "Free SEO templates: audit report, checklists",
     description: `${TEMPLATES.length} free SEO templates: an audit report, a client report, a technical checklist, robots.txt for AI crawlers, an llms.txt starter and more.`,
     eyebrow: "Free templates",
     heading: "Free SEO templates, ready to fill in.",
     lead: "Plain Markdown, CSV and text files that open in any editor, Google Docs or Sheets. No sign-up, no email gate.",
     body: `
-      <section class="growth-section" aria-label="Templates">
+      <section class="growth-section">
+        <h2>All templates</h2>
         <div class="growth-grid">
           ${TEMPLATES.map((item) => card(origin, `/templates/${item.slug}`, item.title, item.summary, item.format)).join("\n          ")}
         </div>
@@ -313,7 +319,7 @@ export function templateHtml(origin, slug) {
   return publicProductPageHtml({
     origin,
     path: `/templates/${item.slug}`,
-    title: `${item.title} (free download)`,
+    title: fitTitle(`${item.title} (free download)`, item.title),
     description: metaDescription(`${item.summary} Free ${item.format} download, no sign-up.`),
     eyebrow: `Free template · ${item.format}`,
     heading: item.title,
@@ -360,9 +366,22 @@ export function comparisonsIndexHtml(origin) {
     description: `Honest comparisons of SEO Fix Kit with ${COMPARISONS.length} other SEO tools, from Ahrefs and Semrush to Screaming Frog and Sitebulb: what each does better and which to pick.`,
     eyebrow: "Compare",
     heading: "How SEO Fix Kit compares.",
-    lead: "Each comparison says plainly where the other tool is stronger, where we are, and who should pick which.",
+    lead: `SEO Fix Kit is an SEO audit that fixes what it finds and proves each fix with a rerun. Here it is next to ${COMPARISONS.length} other tools, including Ahrefs, Semrush and Screaming Frog, with where each one is stronger.`,
     body: `
-      <section class="growth-section" aria-label="Comparisons">
+      <section class="growth-section">
+        <h2>At a glance</h2>
+        <div class="table-scroll">
+          <table class="view-compare">
+            <caption>Where each tool is stronger than SEO Fix Kit, and where SEO Fix Kit is stronger.</caption>
+            <thead><tr><th scope="col">Tool</th><th scope="col">Stronger at</th><th scope="col">SEO Fix Kit is stronger at</th></tr></thead>
+            <tbody>
+              ${COMPARISONS.map((item) => `<tr><th scope="row"><a href="${origin}/vs/${item.slug}">${esc(item.rival)}</a></th><td>${esc(item.theyWin[0])}</td><td>${esc(item.weWin[0])}</td></tr>`).join("\n              ")}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="growth-section">
+        <h2>Every comparison</h2>
         <div class="growth-grid">
           ${COMPARISONS.map((item) => card(origin, `/vs/${item.slug}`, `vs ${item.rival}`, item.bestFor)).join("\n          ")}
         </div>
@@ -393,17 +412,21 @@ export function alternativesHtml(origin, slug) {
   return publicProductPageHtml({
     origin,
     path: `/alternatives/${page.slug}`,
-    title: `${page.rival} alternative for SEO audits that fix themselves`,
+    title: fitTitle(
+      `${page.rival} alternative for SEO audits that fix themselves`,
+      `${page.rival} alternative that fixes what it finds`,
+      `${page.rival} alternative`
+    ),
     description: metaDescription(
-      `Looking for a ${page.rival} alternative? Why teams switch, what SEO Fix Kit does differently, and what you keep with ${page.rival}.`
+      `Looking for ${articleFor(page.rival)} ${page.rival} alternative? Why teams switch, what SEO Fix Kit does differently, and what you keep with ${page.rival}.`
     ),
     eyebrow: "Alternatives",
-    heading: `A ${page.rival} alternative that fixes what it finds.`,
+    heading: `${articleFor(page.rival, true)} ${page.rival} alternative that fixes what it finds.`,
     lead: `${page.rival} is a good tool, and for some teams it stays the right one. These are the reasons people look elsewhere, and what SEO Fix Kit does instead.`,
     body: `
       ${crumbs(origin, trail)}
       <section class="growth-section">
-        <h2>Why teams look for a ${esc(page.rival)} alternative</h2>
+        <h2>Why teams look for ${articleFor(page.rival)} ${esc(page.rival)} alternative</h2>
         <ul class="check-list">${list(page.whySwitch)}</ul>
       </section>
       <section class="growth-section">

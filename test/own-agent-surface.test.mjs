@@ -4,6 +4,11 @@ import { agentFormFacts, formKind } from "../shared/agent-jobs.js";
 import { siteKind } from "../shared/agent-readiness.js";
 import { nlwebAnswer } from "../shared/agent-readiness.js";
 import { serviceDescUrl } from "../shared/agent-tool-quality.js";
+import { articleMeta, schemaNodes } from "../shared/aeo-signals.js";
+import { OFFER_KEYS } from "../shared/offers.js";
+import { agenciesHtml, listedPriceLabel } from "../worker/routes/company-pages.js";
+import { brandedTitle, fitDescription, fitTitle } from "../worker/routes/pages.js";
+import { pageTypeOf } from "../shared/content-refresh.js";
 import { app } from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -104,4 +109,39 @@ test("agent checks still see schema facts after the raw JSON-LD is dropped from 
   assert.equal(facts("signup"), true);
   assert.equal(jobs.find((row) => row.job === "signup").steps.find((step) => step.key === "linked").passed, true);
   assert.equal(deskIndex({ pages: [page] }).facts.email, "hi@acme.example");
+});
+
+test("articles listed inside a collection page do not make the page an article", () => {
+  const collection = JSON.stringify({
+    "@type": "CollectionPage",
+    hasPart: [{ "@type": "TechArticle", headline: "Verify a site" }]
+  });
+  assert.equal(articleMeta(schemaNodes([collection])).isArticle, false);
+  const article = JSON.stringify({ "@type": "TechArticle", headline: "Verify a site", author: { name: "Support" } });
+  assert.deepEqual(articleMeta(schemaNodes([article])), { isArticle: true, author: true, newestDate: null });
+});
+
+test("the agencies page shows the price the checkout charges", () => {
+  assert.equal(listedPriceLabel({ price: "$149.99", cadence: "Per month" }), "$149.99/mo");
+  assert.equal(listedPriceLabel({ price: "$99", cadence: "One-time" }), "$99");
+  assert.equal(listedPriceLabel(null), "");
+  const html = agenciesHtml("https://seofixkit.com", {}, { [OFFER_KEYS.AGENCY_WORKSPACE]: "$149.99/mo" });
+  assert.match(html, /Agency Workspace is \$149\.99\/mo/);
+  assert.doesNotMatch(html, /\$249\/mo/);
+});
+
+test("public page titles and descriptions fit search results", () => {
+  assert.equal(brandedTitle("Pricing"), "Pricing - SEO Fix Kit");
+  assert.equal(brandedTitle("x".repeat(60)), `${"x".repeat(60)} - SEO Fix Kit`);
+  assert.equal(fitTitle("x".repeat(70), "Short one", "y"), "Short one");
+  const long = "First sentence names the subject clearly for a reader and a crawler. ".repeat(4);
+  const fitted = fitDescription(long);
+  assert.ok(fitted.length <= 165 && fitted.length >= 70 && fitted.endsWith("."));
+  assert.equal(fitDescription("Short."), "Short.");
+});
+
+test("a blog index or collection page is not an article", () => {
+  assert.equal(pageTypeOf("https://x.com/blog", []), "category");
+  assert.equal(pageTypeOf("https://x.com/blog/a-post", []), "article");
+  assert.equal(pageTypeOf("https://x.com/docs", ["CollectionPage", "TechArticle"]), "category");
 });

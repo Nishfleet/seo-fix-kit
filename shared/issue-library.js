@@ -32,7 +32,7 @@ export const ISSUE_LIBRARY = [
     slug: "long-title",
     area: "content",
     name: "Long title",
-    why: "Search results cut off long titles, so the end of yours won't show.",
+    why: "Search results cut off long titles, so the end of yours won't show and searchers miss it.",
     fix: ["Cut the title to about 60 characters.", "Keep the main topic in the first few words."],
     example: "Title is 94 characters on /blog/guide",
     source: `${GOOGLE}/appearance/title-link`

@@ -14,12 +14,14 @@ const TYPE_RULES = [
   ["docs", /\/(docs?|documentation|help|support|faq|kb|knowledge-?base|guides?|api)(\/|$)/i],
   ["product", /\/(products?|item|p|shop\/[^/]+\/[^/]+|dp)\/[^/]+/i],
   ["category", /\/(collections?|categor(y|ies)|c|shop|store|tags?)(\/|$)/i],
+  ["category", /^\/(blog|news|articles|posts|insights|stories)\/?$/i],
   ["article", /\/(blog|news|articles?|posts?|insights|resources|learn|stories|\d{4}\/\d{2})(\/|$)/i],
   ["tool", /\/(tools?|calculator|generator|checker|converter|templates?)(\/|$|-)/i],
   ["location", /\/(locations?|stores?|areas?|cities|near-me)(\/|$)/i]
 ];
 const SCHEMA_TYPES = [
   ["product", ["Product", "ProductGroup"]],
+  ["category", ["CollectionPage", "SearchResultsPage"]],
   ["article", ["Article", "BlogPosting", "NewsArticle", "TechArticle"]],
   ["category", ["CollectionPage", "ItemList"]],
   ["docs", ["FAQPage", "QAPage"]],

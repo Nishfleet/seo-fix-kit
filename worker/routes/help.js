@@ -117,15 +117,15 @@ export function helpIndexHtml(origin, query = "") {
     path: "/docs",
     title: "Help center and API docs",
     description:
-      "Search the SEO Fix Kit help center: run an audit, verify a site, ship fixes by pull request or CMS, connect Google, Bing and GitHub, agency white label, billing, the API, webhooks and MCP.",
+      "Search the SEO Fix Kit help center: run an audit, verify a site, ship fixes by pull request or CMS, connect Google and GitHub, billing, the API and MCP.",
     eyebrow: "Help center",
     heading: "How can we help?",
     lead: `${HELP_ARTICLES.length} short articles, from your first audit to proven fixes. Every article is also plain Markdown for AI assistants.`,
     extraStyle: HELP_STYLE,
     body: `
-      <form class="help-search" role="search" action="${origin}/docs" method="get">
+      <form class="help-search" role="search" action="${origin}/docs" method="get" toolname="search_help_center" tooldescription="Search the SEO Fix Kit help center articles. Use it when someone asks how to do something in SEO Fix Kit, such as verifying a site or getting a refund. Returns matching help articles. Example: verify">
         <label for="help-q">Search the help center</label>
-        <input id="help-q" name="q" type="search" value="${escapeHtml(q)}" placeholder="Try “verify”, “refund” or “webhook”" autocomplete="off" />
+        <input id="help-q" name="q" type="search" value="${escapeHtml(q)}" placeholder="Try “verify”, “refund” or “webhook”" autocomplete="off" toolparamdescription="Words to search for, like verify, refund or webhook" />
         <p class="help-count" id="help-count" aria-live="polite">${q ? (shown.length ? `${shown.length} ${shown.length === 1 ? "article" : "articles"}` : "No articles match. Try fewer words, or email support@seofixkit.com.") : ""}</p>
       </form>
       ${categories}
@@ -208,7 +208,7 @@ export function helpArticleHtml(origin, slug, installs = {}) {
   return publicProductPageHtml({
     origin,
     path: `/docs/${article.slug}`,
-    title: article.title,
+    title: article.seoTitle || article.title,
     description: article.summary,
     eyebrow: category ? category.title : "Help center",
     heading: article.title,

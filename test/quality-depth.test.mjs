@@ -246,6 +246,7 @@ test(
       <p>Run payroll for up to 50 people in ten minutes a month.</p><a class="btn btn-primary" href="/start">Start free</a>
       <div style="height:2000px"></div>
       <form><input name="a"><input name="b"><input name="c"><input type="hidden" name="d"><button>Send</button></form>
+      <form toolname="convert_units" tooldescription="Convert units"><input name="from"><input name="to"><input name="value"><input name="unit"><button>Convert</button></form>
       <section class="testimonials"><blockquote>Great.</blockquote></section></main></body></html>`);
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));

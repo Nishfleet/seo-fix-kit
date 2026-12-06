@@ -23,6 +23,7 @@ const BYLINE = /\b(?:Written by|Reviewed by|Author:?|By)\s+[A-Z][\p{L}'-]+(?:\s+
 
 const PLAN_PRICE = /([$€£])\s?(\d[\d,]*(?:\.\d{1,2})?)\s*(?:\/\s*|per\s+)(mo|month|yr|year|user|seat)\b/gi;
 
+const LIST_TYPES = new Set(["collectionpage", "itemlist", "listitem", "searchresultspage", "breadcrumblist"]);
 const ARTICLE_TYPES = new Set(["article", "blogposting", "newsarticle", "techarticle", "report", "scholarlyarticle"]);
 const ARTICLE_PATH = /^\/(blog|news|guides?|articles?|posts?|insights|resources|learn|journal|stories)\/[^/]+/i;
 const ENTITY_TYPES = new Set([
@@ -111,16 +112,17 @@ export function planPrices(text) {
 
 export function schemaNodes(jsonTexts = []) {
   const nodes = [];
-  const visit = (value, depth) => {
+  const visit = (value, depth, listed = false) => {
     if (!value || typeof value !== "object" || depth > 6 || nodes.length > 200) return;
     if (Array.isArray(value)) {
-      for (const item of value) visit(item, depth + 1);
+      for (const item of value) visit(item, depth + 1, listed);
       return;
     }
     const raw = value["@type"];
     const types = (Array.isArray(raw) ? raw : raw ? [raw] : []).map((type) => String(type).toLowerCase());
-    if (types.length) nodes.push({ types, node: value });
-    for (const child of Object.values(value)) if (child && typeof child === "object") visit(child, depth + 1);
+    if (types.length) nodes.push({ types, node: value, ...(listed ? { listed } : {}) });
+    const lists = listed || types.some((type) => LIST_TYPES.has(type));
+    for (const child of Object.values(value)) if (child && typeof child === "object") visit(child, depth + 1, lists);
   };
   for (const text of jsonTexts || []) {
     visit(parseJson(text), 0);
@@ -137,7 +139,7 @@ function parseJson(text) {
 }
 
 export function articleMeta(nodes = []) {
-  const articles = nodes.filter((item) => item.types.some((type) => ARTICLE_TYPES.has(type)));
+  const articles = nodes.filter((item) => !item.listed && item.types.some((type) => ARTICLE_TYPES.has(type)));
   const dates = articles
     .flatMap((item) => [item.node.dateModified, item.node.datePublished])
     .map((value) => Date.parse(String(value || "")))

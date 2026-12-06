@@ -396,7 +396,7 @@ export function statusHtml(origin, status, history = null, upstream = []) {
     path: "/status",
     title: "Service status and uptime",
     description:
-      "Live status of SEO Fix Kit: page checks, site audits, saved reports, sign-in emails, Fix Pack checkout and each integration (Google, Bing, GitHub, CMSs, AI engines, webhooks), checked when you load the page.",
+      "Live status of SEO Fix Kit: page checks, site audits, reports, sign-in emails, checkout and each integration, checked when you load the page.",
     eyebrow: "Status",
     heading: status.ok ? "Service status: all systems working." : "Service status: some things aren’t working.",
     lead: status.ok

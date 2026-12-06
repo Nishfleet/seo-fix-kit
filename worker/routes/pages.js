@@ -5,7 +5,7 @@ import { escapeHtml } from "../../shared/audit-engine.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
 import { DEMO_PROOF, DEMO_FIXTURE_PATH, demoProofSnippet } from "./demo-proof.js";
 import { publicPlans } from "../lib/plan-pricing.js";
-import { CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
+import { articleFor, CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { GLOSSARY } from "../../shared/glossary.js";
 import { VAT_INVOICE_LINE } from "../../shared/pricing-flags.js";
 import { BLOG_POSTS } from "../../shared/blog-posts.js";
@@ -1268,9 +1268,9 @@ function publicProductPageHtml({
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(title)} - SEO Fix Kit</title>
-    <meta name="description" content="${escapeHtml(description)}" />
-${pageSocialHead({ origin, title: `${title} - SEO Fix Kit`, description, path })}
+    <title>${escapeHtml(brandedTitle(title))}</title>
+    <meta name="description" content="${escapeHtml(fitDescription(description))}" />
+${pageSocialHead({ origin, title: brandedTitle(title), description: fitDescription(description), path })}
 ${extraLd.join("\n")}
     <style>
       * { box-sizing: border-box; }
@@ -1717,7 +1717,7 @@ const comparisonHtml = (origin, slug) => {
         <p>Other comparisons: ${COMPARISONS.filter((item) => item.slug !== page.slug)
           .map((item) => `<a href="${origin}/vs/${item.slug}">vs ${escapeHtml(item.rival)}</a>`)
           .join(" · ")}.</p>
-        <p>Thinking of switching? <a href="${origin}/alternatives/${page.slug}">Why teams look for a ${escapeHtml(page.rival)} alternative</a>, or see <a href="${origin}/vs">every comparison</a>.</p>
+        <p>Thinking of switching? <a href="${origin}/alternatives/${page.slug}">Why teams look for ${articleFor(page.rival)} ${escapeHtml(page.rival)} alternative</a>, or see <a href="${origin}/vs">every comparison</a>.</p>
       </section>`
   });
 };
@@ -1899,14 +1899,38 @@ const termsHtml = (origin) =>
     `
   });
 
+const TITLE_WIDTH = 65;
+const DESCRIPTION_MAX = 165;
+
+export function brandedTitle(title) {
+  return `${title} - SEO Fix Kit`;
+}
+
+export function fitTitle(...candidates) {
+  return candidates.find((candidate) => brandedTitle(candidate).length <= TITLE_WIDTH) || candidates.at(-1);
+}
+
+export function fitDescription(description) {
+  const text = String(description || "");
+  if (text.length <= DESCRIPTION_MAX) return text;
+  const sentences = text.match(/[^.!?]+[.!?]+(?:\s+|$)/g) || [];
+  let kept = "";
+  for (const sentence of sentences) {
+    if ((kept + sentence).trim().length > DESCRIPTION_MAX) break;
+    kept += sentence;
+  }
+  if (kept.trim().length >= 70) return kept.trim();
+  return `${text.slice(0, DESCRIPTION_MAX - 1).replace(/[\s,;:]+\S*$/, "")}…`;
+}
+
 const policyPageHtml = ({ origin, title, description, body, path = "/" }) => `<!doctype html>
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(title)} - SEO Fix Kit</title>
-    <meta name="description" content="${escapeHtml(description)}" />
-${pageSocialHead({ origin, title: `${title} - SEO Fix Kit`, description, path })}
+    <title>${escapeHtml(brandedTitle(title))}</title>
+    <meta name="description" content="${escapeHtml(fitDescription(description))}" />
+${pageSocialHead({ origin, title: brandedTitle(title), description: fitDescription(description), path })}
     <style>
       body { margin: 0; min-width: 0; }
       main { margin: 0 auto; max-width: 760px; padding: clamp(40px, 6vw, 72px) 22px 24px; min-width: 0; }

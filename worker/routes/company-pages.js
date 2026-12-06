@@ -3,7 +3,14 @@ import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { publicProductPageHtml } from "./pages.js";
 import { invoiceBillingEmail } from "../../shared/pricing-flags.js";
 
-const priceOf = (key) => OFFER_CATALOG.find((offer) => offer.key === key)?.priceRange || "";
+const priceOf = (key, prices = {}) =>
+  key in prices ? prices[key] : OFFER_CATALOG.find((offer) => offer.key === key)?.priceRange || "";
+
+export function listedPriceLabel(listed) {
+  if (!listed?.price) return "";
+  const unit = /^Per (month|year)$/i.exec(listed.cadence || "")?.[1];
+  return unit ? `${listed.price}/${unit.toLowerCase() === "month" ? "mo" : "yr"}` : listed.price;
+}
 const agencyLimits = () => OFFER_CATALOG.find((offer) => offer.key === OFFER_KEYS.AGENCY_WORKSPACE)?.limits || {};
 
 const REPO = "https://github.com/Nishfleet/seo-fix-kit";
@@ -208,10 +215,10 @@ function accessibilityHtml(origin) {
   });
 }
 
-function agenciesHtml(origin, env = {}) {
+function agenciesHtml(origin, env = {}, prices = {}) {
   const limits = agencyLimits();
   const invoiceEmail = invoiceBillingEmail(env);
-  const price = priceOf(OFFER_KEYS.AGENCY_WORKSPACE);
+  const price = priceOf(OFFER_KEYS.AGENCY_WORKSPACE, prices);
   return publicProductPageHtml({
     origin,
     path: "/agencies",
@@ -259,7 +266,7 @@ function agenciesHtml(origin, env = {}) {
   });
 }
 
-function pressHtml(origin) {
+function pressHtml(origin, prices = {}) {
   return publicProductPageHtml({
     origin,
     path: "/press",
@@ -274,7 +281,7 @@ function pressHtml(origin) {
         <ul class="check-list">
           <li>Launched in December 2026, operated from India, sold worldwide.</li>
           <li>Free one-page check with no account; site audits of up to 1,000 pages for verified sites.</li>
-          <li>Pricing: a one-time Fix Pack per report, Pro at ${priceOf(OFFER_KEYS.MONITORING)} and Agency Workspace at ${priceOf(OFFER_KEYS.AGENCY_WORKSPACE)}. Current prices are on the <a href="${origin}/pricing">pricing page</a>.</li>
+          <li>Pricing: a one-time Fix Pack per report, Pro at ${priceOf(OFFER_KEYS.MONITORING, prices)} and Agency Workspace at ${priceOf(OFFER_KEYS.AGENCY_WORKSPACE, prices)}. Current prices are on the <a href="${origin}/pricing">pricing page</a>.</li>
           <li>Built on Cloudflare. Payments by Dodo Payments as merchant of record.</li>
         </ul>
       </section>
