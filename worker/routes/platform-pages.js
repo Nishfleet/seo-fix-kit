@@ -66,7 +66,7 @@ function wordpressSeoAuditHtml(origin, env = {}) {
       }
       <section class="band">
         <h2>What this page does not claim</h2>
-        <p>The audit reads public pages only. It doesn't log in to wp-admin, read private settings, or guarantee rankings, traffic or AI citations.</p>
+        <p>The page does not claim access to your admin: the audit reads public pages only. It doesn't log in to wp-admin, read private settings, or guarantee rankings, traffic or AI citations.</p>
       </section>`,
     faq: wordpressFaq(live)
   });
@@ -115,7 +115,7 @@ function webflowSeoAuditHtml(origin, env = {}) {
       }
       <section class="band">
         <h2>What this page does not claim</h2>
-        <p>The audit reads published pages only and doesn't guarantee rankings, traffic or AI citations.</p>
+        <p>The page does not claim access beyond what is public: the audit reads published pages only and doesn't guarantee rankings, traffic or AI citations.</p>
       </section>`,
     faq: [
       {

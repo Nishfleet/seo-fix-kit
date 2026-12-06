@@ -9,6 +9,8 @@ import { OFFER_KEYS } from "../shared/offers.js";
 import { agenciesHtml, listedPriceLabel } from "../worker/routes/company-pages.js";
 import { brandedTitle, fitDescription, fitTitle } from "../worker/routes/pages.js";
 import { pageTypeOf } from "../shared/content-refresh.js";
+import { CITABILITY_LIMITS, passageCitability, staticContentSignals } from "../shared/content-signals.js";
+import { readability } from "../shared/readability.js";
 import { app } from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -144,4 +146,43 @@ test("a blog index or collection page is not an article", () => {
   assert.equal(pageTypeOf("https://x.com/blog", []), "category");
   assert.equal(pageTypeOf("https://x.com/blog/a-post", []), "article");
   assert.equal(pageTypeOf("https://x.com/docs", ["CollectionPage", "TechArticle"]), "category");
+});
+
+test("link cards and link lists are not quotable sections", () => {
+  const markup = `<main><h2>Why canonical tags matter</h2><p>Canonical tags matter because duplicates split signals.</p>
+    <h2>Related</h2><ul><li><a href="/a">Noindex</a></li><li><a href="/b">Robots.txt</a></li></ul>
+    <div><a href="/c"><h3>Sitemaps</h3><p>A list of URLs.</p></a></div></main>`;
+  assert.deepEqual(
+    staticContentSignals(markup).passages.map((passage) => passage.heading),
+    ["Why canonical tags matter"]
+  );
+});
+
+test("our glossary, issue and integration pages answer each heading first", async () => {
+  const env = { DB: createTestD1() };
+  const scores = [];
+  for (const path of [
+    "/glossary/lcp",
+    "/glossary/backlinks",
+    "/issues/noindex",
+    "/integrations/slack",
+    "/tools/meta-tags"
+  ]) {
+    const html = await (await app.fetch(new Request(`https://seofixkit.com${path}`), env, ctx)).text();
+    const main = html.match(/<main\b[\s\S]*?<\/main>/i)[0];
+    for (const passage of staticContentSignals(main).passages) scores.push(passageCitability(passage).score);
+  }
+  const weak = scores.filter((score) => score < CITABILITY_LIMITS.weakScore).length;
+  assert.ok(weak / scores.length < 0.4, `${weak} of ${scores.length} sections are weak`);
+});
+
+test("the glossary index reads plainly", async () => {
+  const html = await (
+    await app.fetch(new Request("https://seofixkit.com/glossary"), { DB: createTestD1() }, ctx)
+  ).text();
+  const text = html
+    .match(/<main\b[\s\S]*?<\/main>/i)[0]
+    .replace(/<\/(li|p|h\d)>/g, "\n")
+    .replace(/<[^>]+>/g, " ");
+  assert.equal(readability(text, "en").hard, false);
 });

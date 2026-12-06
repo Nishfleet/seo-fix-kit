@@ -341,3 +341,24 @@ export function articleFor(word, capital = false) {
   const article = /^[aeiou]/i.test(String(word || "")) ? "an" : "a";
   return capital ? article[0].toUpperCase() + article.slice(1) : article;
 }
+
+const PROPER_NOUNS = new Set(
+  "Google Bing Chrome Safari Firefox Lighthouse Shopify WordPress Webflow Wix Squarespace Slack GitHub GitLab Microsoft Apple Yandex Baidu Discord ChatGPT OpenAI Claude Anthropic Gemini Perplexity Copilot IndexNow PageSpeed Ahrefs Semrush Moz Majestic Cloudflare Jira Linear Asana Trello Notion HubSpot ClickUp Zapier Teams Looker Vercel Netlify Plausible Matomo Fathom PostHog Umami Magento BigCommerce Ghost Drupal Joomla Facebook LinkedIn Instagram YouTube Reddit Dodo Stripe Make Common SEO".split(
+    " "
+  )
+);
+
+export function lowerFirst(text) {
+  const value = String(text || "");
+  const word = value.match(/^[\p{L}\p{N}'’.-]+/u)?.[0] || "";
+  if (/^(Search Console|Core Web Vitals|Business Profile)\b/.test(value)) return value;
+  if (!word || PROPER_NOUNS.has(word.replace(/[’'.]s?$/, "")) || word.slice(1) !== word.slice(1).toLowerCase())
+    return value;
+  return value.charAt(0).toLowerCase() + value.slice(1);
+}
+
+export function shortTerm(term) {
+  return String(term || "")
+    .replace(/\s*\([^)]*\)\s*/g, " ")
+    .trim();
+}

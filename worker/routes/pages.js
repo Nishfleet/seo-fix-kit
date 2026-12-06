@@ -256,7 +256,7 @@ const siteCtaBand = (
   origin,
   {
     title = "See what’s wrong with your site.",
-    text = "Check one page free with no account, or audit the whole site and fix what it finds.",
+    text = "SEO Fix Kit shows what’s wrong with your site and how to fix it. Check one page free with no account, or audit the whole site and fix what it finds.",
     primary = { href: "/check", label: "Check a page" },
     secondary = { href: "/#get-started", label: "Create an account" }
   } = {}
@@ -412,7 +412,7 @@ ${DEMO_PROOF.repairPlan.map((item) => `          <li><strong>${escapeHtml(item.s
       </section>
       <section>
         <h2>What this sample does not claim</h2>
-        <p>This is a sample, not an audit of your site. The output above is for our test page only. Anonymous one-page checks are live at ${origin}/check: paste a public URL to see the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, no email, nothing stored. Full site audits need an email sign-in, and deeper crawls need site verification. Neither the sample nor the check promises rankings, traffic, indexing, revenue, AI citations or visibility in AI answers.</p>
+        <p>The sample does not claim anything about your site: the output above is for our test page only. Anonymous one-page checks are live at ${origin}/check: paste a public URL to see the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, no email, nothing stored. Full site audits need an email sign-in, and deeper crawls need site verification. Neither the sample nor the check promises rankings, traffic, indexing, revenue, AI citations or visibility in AI answers.</p>
       </section>
       ${siteCtaBand(origin)}
     </main>
@@ -843,7 +843,7 @@ const smallBusinessSeoAuditHtml = (origin) =>
       </section>
       <section class="band">
         <h2>What this page does not claim</h2>
-        <p>This page describes the product; it is not an audit of your site. The free check covers one public page at one moment. Full site audits need an account. SEO Fix Kit does not replace Ahrefs or Semrush, and never guarantees rankings, traffic, indexing or revenue.</p>
+        <p>The page does not claim to audit your site: it describes the product. The free check covers one public page at one moment. Full site audits need an account. SEO Fix Kit does not replace Ahrefs or Semrush, and never guarantees rankings, traffic, indexing or revenue.</p>
       </section>
       <section class="band">
         <h2>Start with one page</h2>
@@ -936,7 +936,7 @@ const renderedVsStaticAuditHtml = (origin) =>
       </section>
       <section class="band">
         <h2>What this page does not claim</h2>
-        <p>The one-page check covers a single public URL, not a full site audit. Full site audits need an account. “What AI crawlers can read” here means what a fetcher that does not run JavaScript gets from your raw HTML, based on public reporting about those crawlers. It is not live sampling of ChatGPT, Perplexity or any other answer engine; that is AI visibility tracking, on Pro and Agency Workspace. SEO Fix Kit never guarantees rankings, traffic, indexing, revenue or AI citations.</p>
+        <p>The page does not claim a full site audit: the one-page check covers a single public URL. Full site audits need an account. “What AI crawlers can read” here means what a fetcher that does not run JavaScript gets from your raw HTML, based on public reporting about those crawlers. It is not live sampling of ChatGPT, Perplexity or any other answer engine; that is AI visibility tracking, on Pro and Agency Workspace. SEO Fix Kit never guarantees rankings, traffic, indexing, revenue or AI citations.</p>
       </section>
       <section class="band">
         <h2>Start with one page</h2>
@@ -1048,7 +1048,7 @@ const aiAnswerReadinessHtml = (origin) =>
       </section>
       <section class="band">
         <h2>What this page does not claim</h2>
-        <p>This page describes the check; it is not a readiness report for your site. SEO Fix Kit does not guarantee rankings, traffic, AI citations or revenue.</p>
+        <p>The page does not claim to be a readiness report for your site: it describes the check. SEO Fix Kit does not guarantee rankings, traffic, AI citations or revenue.</p>
       </section>
       <section class="band">
         <h2>Start with one page</h2>
@@ -1152,7 +1152,7 @@ function shopifySeoAuditHtml(origin) {
       </section>
       <section class="band">
         <h2>What this page does not claim</h2>
-        <p>The counts come from ${s.completed} public Shopify stores at one moment (${s.auditDate}), ${s.pagesAudited} pages in total. They are not a prediction for any particular store: a store that audited cleanly on most checks can still fail a check not in this list, and a store with none of these problems still isn’t guaranteed anything. The sample is small, and every store is treated anonymously. The audit reads public pages and files only: it does not log into Shopify admin, does not change themes, apps or settings, and does not guarantee rankings, traffic, indexing or revenue. Results are evidence at the time of the audit.</p>
+        <p>The page does not claim to predict your store: the counts come from ${s.completed} public Shopify stores at one moment (${s.auditDate}), ${s.pagesAudited} pages in total. They are not a prediction for any particular store: a store that audited cleanly on most checks can still fail a check not in this list, and a store with none of these problems still isn’t guaranteed anything. The sample is small, and every store is treated anonymously. The audit reads public pages and files only: it does not log into Shopify admin, does not change themes, apps or settings, and does not guarantee rankings, traffic, indexing or revenue. Results are evidence at the time of the audit.</p>
       </section>
       <section class="band">
         <h2>Start with one page</h2>
@@ -1476,6 +1476,7 @@ ${PROOF_CASE.changes.map((change) => `          <li><strong>${escapeHtml(change.
       </section>
       <section class="boundary">
         <h2>What this case study does not claim</h2>
+        <p>The case study does not claim more than one site, one audit and one set of fixes can show.</p>
         <ul>
           <li>No ranking, traffic, indexing, citation, or revenue promise is made for ${escapeHtml(PROOF_CASE.site)} or any other site.</li>
           <li>SEO Fix Kit did not publish CMS changes, open GitHub pull requests, merge code, or call provider admin APIs. The owner applied and merged both PRs.</li>

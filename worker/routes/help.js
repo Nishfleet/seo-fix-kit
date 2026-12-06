@@ -229,7 +229,8 @@ export function helpArticleHtml(origin, slug, installs = {}) {
         related.length
           ? `
       <section class="band">
-        <h2>Related</h2>
+        <h2>Related help articles</h2>
+        <p>${escapeHtml(`Related help articles pick up where “${article.title}” leaves off.`)}</p>
         <ul class="help-cards">${related.map((item) => articleCard(item, origin)).join("")}
         </ul>
       </section>`

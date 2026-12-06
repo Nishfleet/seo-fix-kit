@@ -1,4 +1,4 @@
-import { articleFor, COMPARISONS } from "../../shared/acquisition-pages.js";
+import { articleFor, COMPARISONS, lowerFirst, shortTerm } from "../../shared/acquisition-pages.js";
 import { escapeHtml } from "../../shared/audit-engine.js";
 import { GLOSSARY, GLOSSARY_BY_SLUG, GLOSSARY_CATEGORIES } from "../../shared/glossary.js";
 import { INTEGRATIONS, INTEGRATION_CATEGORIES } from "../../shared/integrations-catalog.js";
@@ -24,7 +24,8 @@ const GROWTH_STYLE = `
       .growth-crumbs { color: var(--ink-muted); font-size: 14px; margin: 0 0 16px; }
       .growth-crumbs a { color: inherit; }
       .growth-terms { columns: 3 220px; column-gap: 24px; list-style: none; margin: 0; padding: 0; }
-      .growth-terms li { break-inside: avoid; font-size: 15px; margin: 0 0 10px; }
+      .growth-terms li { break-inside: avoid; font-size: 15px; margin: 0 0 16px; }
+      .growth-terms li span { color: var(--ink-soft); display: block; font-size: 14px; line-height: 1.5; margin-top: 2px; }
       .growth-preview { max-height: 420px; overflow: auto; white-space: pre; }
       .growth-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 0; }
       @media (max-width: 860px) { .growth-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -60,6 +61,11 @@ const itemListLd = (origin, name, items) => ({
 
 const card = (origin, href, title, text, tag = "", tagClass = "") =>
   `<a class="card growth-card" href="${origin}${href}">${tag ? `<span class="growth-tag${tagClass}">${esc(tag)}</span>` : ""}<h3>${esc(title)}</h3><p>${esc(text)}</p></a>`;
+
+const matters = (term) => {
+  const words = shortTerm(term);
+  return / and /.test(words) || (/[a-z]s$/.test(words) && !/(ss|us|is)$/.test(words)) ? "matter" : "matters";
+};
 
 const list = (items) => items.map((item) => `<li>${esc(item)}</li>`).join("");
 
@@ -140,12 +146,14 @@ export function integrationHtml(origin, slug) {
     body: `
       ${crumbs(origin, trail)}
       <section class="growth-section">
-        <h2>What it does</h2>
+        <h2>What the ${esc(item.name)} integration does</h2>
+        <p>${esc(`The ${item.name} integration ${item.status === "soon" ? "will do" : "does"} ${item.does.length === 1 ? "one thing" : `${item.does.length} things`} for SEO Fix Kit users:`)}</p>
         <ul class="check-list">${list(item.does)}</ul>
         ${item.plan ? `<p class="growth-note">${esc(item.plan)}</p>` : ""}
       </section>
       <section class="growth-section">
-        <h2>${item.status === "soon" ? "Status" : "Set it up"}</h2>
+        <h2>${item.status === "soon" ? `When the ${esc(item.name)} integration ships` : `How to set up the ${esc(item.name)} integration`}</h2>
+        <p>${esc(item.status === "soon" ? `The ${item.name} integration is not live yet. Here is where it stands:` : `The ${item.name} integration takes ${item.steps.length === 1 ? "one step" : `${item.steps.length} steps`} to set up:`)}</p>
         <ol class="growth-steps">${list(item.steps)}</ol>
         ${item.docs ? `<p class="growth-note"><a class="link-arrow" href="${origin}${item.docs}">More detail</a></p>` : ""}
       </section>
@@ -165,6 +173,8 @@ export function integrationHtml(origin, slug) {
   });
 }
 
+const firstSentence = (text) => String(text).split(/(?<=[.!?])\s+/)[0];
+
 const glossaryLink = (origin, entry) => `<a href="${origin}/glossary/${entry.slug}">${esc(entry.term)}</a>`;
 
 export function glossaryIndexHtml(origin) {
@@ -175,7 +185,7 @@ export function glossaryIndexHtml(origin) {
     return `
       <section class="growth-section" aria-labelledby="g-${category.id}">
         <h2 id="g-${category.id}">${esc(category.label)}</h2>
-        <ul class="growth-terms">${terms.map((entry) => `<li>${glossaryLink(origin, entry)}</li>`).join("")}</ul>
+        <ul class="growth-terms">${terms.map((entry) => `<li>${glossaryLink(origin, entry)}<span>${esc(firstSentence(entry.definition))}</span></li>`).join("")}</ul>
       </section>`;
   }).join("");
   return publicProductPageHtml({
@@ -234,12 +244,12 @@ export function glossaryTermHtml(origin, slug) {
     body: `
       ${crumbs(origin, trail)}
       <section class="growth-section">
-        <h2>Why it matters</h2>
-        <p>${esc(entry.why)}</p>
+        <h2>Why ${esc(lowerFirst(shortTerm(entry.term)))} ${matters(entry.term)}</h2>
+        <p>${esc(`${shortTerm(entry.term)} ${matters(entry.term)} because ${lowerFirst(entry.why)}`)}</p>
       </section>
       <section class="growth-section">
-        <h2>How to check or fix it</h2>
-        <p>${esc(entry.fix)}</p>
+        <h2>How to get ${esc(lowerFirst(shortTerm(entry.term)))} right</h2>
+        <p>${esc(`To get ${lowerFirst(shortTerm(entry.term))} right, ${lowerFirst(entry.fix)}`)}</p>
         <p>The <a href="${origin}/check">free page check</a> loads a page in a real browser and flags this and every related problem, with the fix.</p>
         ${checks.length ? `<p>${checks.map(([href, label]) => `<a class="link-arrow" href="${origin}${href}">${esc(label)}</a>`).join(" · ")}</p>` : ""}
       </section>

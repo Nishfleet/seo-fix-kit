@@ -7,6 +7,7 @@ import {
   webmcpFormAttributes
 } from "../../shared/free-tools/render.js";
 import { publicProductPageHtml } from "./pages.js";
+import { lowerFirst } from "../../shared/acquisition-pages.js";
 
 const TOOLS_STYLE = `
       .tools-start { margin-bottom: 40px; }
@@ -222,7 +223,8 @@ function toolPageHtml(origin, tool) {
     body: `
       ${workspace}
       <section class="band" aria-labelledby="how-title">
-        <h2 id="how-title">How to use it</h2>
+        <h2 id="how-title">How to use the ${esc(lowerFirst(tool.name))}</h2>
+        <p>${esc(`The ${lowerFirst(tool.name)} is free, needs no account and takes ${tool.howTo.length} steps:`)}</p>
         <ol class="steps">${tool.howTo.map((step) => `<li>${esc(step)}</li>`).join("")}</ol>
       </section>
       <section class="band" aria-labelledby="related-title">

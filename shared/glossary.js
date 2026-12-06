@@ -172,7 +172,7 @@ export const GLOSSARY = [
     "meta-description",
     "Meta description",
     'A short summary in <meta name="description"> that search engines may show under the title.',
-    "It does not affect rankings directly, but a clear description wins clicks.",
+    "A clear description wins clicks from the results page, even though it does not affect rankings directly.",
     "Write a unique one- or two-sentence summary for each important page that answers why someone should click.",
     { category: "page", tool: "/tools/meta-tags", related: ["title-tag", "ctr"] }
   ),
@@ -244,7 +244,7 @@ export const GLOSSARY = [
     "e-e-a-t",
     "E-E-A-T",
     "Experience, Expertise, Authoritativeness and Trust: the qualities Google's search quality rater guidelines use to judge content.",
-    "It is not a single ranking factor, but it describes what Google's systems try to reward.",
+    "It describes what Google's systems try to reward, even though it is not a single ranking factor.",
     "Show who wrote the page and why they know, link to sources, and keep contact and policy pages easy to find.",
     { category: "page", related: ["helpful-content", "author-schema"] }
   ),
@@ -404,7 +404,7 @@ export const GLOSSARY = [
     "link-gap",
     "Link gap",
     "Sites that link to your competitors but not to you.",
-    "They are the most likely places to earn new links, because they already link to similar pages.",
+    "The sites in a link gap are the most likely places to earn new links, because they already link to similar pages.",
     "Compare referring domains with two or three competitors and contact the sites that fit.",
     { category: "links", related: ["referring-domains", "backlinks"] }
   ),
