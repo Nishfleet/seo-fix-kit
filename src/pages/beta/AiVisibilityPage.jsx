@@ -251,6 +251,13 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
           <ModelShifts trend={site.trend} />
           <DailyTop daily={site.daily} host={site.host} />
           <LocalAreas areas={summary.areas} directories={summary.directories} />
+          {summary.lookalikes?.length > 0 && (
+            <StatusMessage tone="info">
+              {`Look-alike sites cited in AI answers: ${summary.lookalikes
+                .map((row) => `${row.host} (${row.reason}, ${row.answers} answer${row.answers === 1 ? "" : "s"})`)
+                .join(", ")}. Check who owns them.`}
+            </StatusMessage>
+          )}
           <ShareOfVoice rows={summary.shareOfVoice} />
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />

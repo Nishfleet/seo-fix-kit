@@ -419,6 +419,14 @@ export function aiVisibilityRecommendations(summary, site) {
       detail: `Start with the basics answer engines read: an About page that says what ${brand} does and for whom, consistent name and description across directories, and pages that answer the questions above directly.`
     });
   }
+  const lookalike = (summary.lookalikes || [])[0];
+  if (lookalike) {
+    items.unshift({
+      kind: "lookalike_domain",
+      title: `AI answers cite ${lookalike.host}, which looks like ${site.brand.host}`,
+      detail: `${lookalike.answers} answer${lookalike.answers === 1 ? "" : "s"} cited ${lookalike.host} (${lookalike.reason}). If it isn't yours, check who owns it and what it says about ${brand}: report it to the engines and the registrar if it impersonates you, and make sure your own pages answer the same questions so answers cite you instead.`
+    });
+  }
   return items.slice(0, 12);
 }
 
