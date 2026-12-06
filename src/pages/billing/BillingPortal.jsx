@@ -124,8 +124,9 @@ function DeleteAccountCard({ ownerEmail, onDeleted }) {
             Delete account <HelpLink article="delete-account" label="Delete your account" />
           </h2>
           <p className="app-card-subtle">
-            Deletes your reports, sites, checks, alerts, API keys, settings and sign-in right away. Payment records we
-            must keep for accounting and tax stay, with your email, site and notes removed. This can’t be undone.
+            Cancels any paid plan at once, paused or not, so you’re never charged again. Then deletes your reports,
+            sites, checks, alerts, API keys, settings and sign-in right away. Payment records we must keep for
+            accounting and tax stay, with your email, site and notes removed. This can’t be undone.
           </p>
           <p className="app-card-subtle">
             <DownloadLink href="/api/account/export">Download my data</DownloadLink> first if you want a copy: one JSON
