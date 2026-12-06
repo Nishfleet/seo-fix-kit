@@ -48,18 +48,25 @@ export const AI_CRAWLERS = [
 export const KEY_SECTION_PATTERN =
   /^\/(blog|docs?|documentation|guides?|help|support|learn|resources|articles?|pricing|plans|compare|comparisons?|alternatives?|vs|features?|products?|solutions?)(\/|$)/i;
 
+const GOOGLEBOT_FALLBACK = new Set(["Googlebot-Image", "Applebot"]);
+
 export function robotsAccess(robots, pageUrl) {
   if (!robots?.ok || typeof robots.body !== "string") return null;
   const robotsUrl = robots.url || new URL("/robots.txt", pageUrl).href;
   const parser = robotsParser(robotsUrl, robots.body);
   const target = new URL(pageUrl);
   const probe = `${new URL(robotsUrl).origin}${target.pathname}${target.search}`;
+  const named = new Set(
+    [...robots.body.matchAll(/^\s*user-agent\s*:\s*([^\s#]+)/gim)].map((match) => match[1].toLowerCase())
+  );
   const check = ({ agent, ...rest }) => {
-    const line = parser.getMatchingLineNumber(probe, agent);
+    const ruleAgent =
+      GOOGLEBOT_FALLBACK.has(agent) && !named.has(agent.toLowerCase()) && named.has("googlebot") ? "Googlebot" : agent;
+    const line = parser.getMatchingLineNumber(probe, ruleAgent);
     return {
       agent,
       ...rest,
-      allowed: parser.isAllowed(probe, agent) !== false,
+      allowed: parser.isAllowed(probe, ruleAgent) !== false,
       rule: line > 0 ? robots.body.split(/\r?\n/)[line - 1].trim() : ""
     };
   };

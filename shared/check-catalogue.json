@@ -770,13 +770,6 @@
     "issue": "ai-crawlers-blocked"
   },
   {
-    "title": "AI Answer Readiness: CDN or firewall turns AI crawlers away",
-    "severity": "warning",
-    "area": "ai",
-    "source": "ai-answer-readiness.js",
-    "issue": "ai-crawlers-blocked"
-  },
-  {
     "title": "AI Answer Readiness: different prices on different pages",
     "severity": "warning",
     "area": "ai",
@@ -917,6 +910,13 @@
     "issue": "ai-answer-readiness"
   },
   {
+    "title": "AI Answer Readiness: CDN or firewall turns AI crawlers away",
+    "severity": "notice",
+    "area": "ai",
+    "source": "ai-answer-readiness.js",
+    "issue": "ai-crawlers-blocked"
+  },
+  {
     "title": "AI Answer Readiness: claims with no facts behind them",
     "severity": "notice",
     "area": "ai",
@@ -1034,20 +1034,6 @@
     "area": "content",
     "source": "audit-engine.js",
     "issue": "missing-h1"
-  },
-  {
-    "title": "Missing meta description",
-    "severity": "critical",
-    "area": "content",
-    "source": "audit-engine.js",
-    "issue": "missing-meta-description"
-  },
-  {
-    "title": "Missing or weak title",
-    "severity": "critical",
-    "area": "content",
-    "source": "audit-engine.js",
-    "issue": "missing-title"
   },
   {
     "title": "Pages carry injected pharma, casino or loan spam",
@@ -1190,18 +1176,11 @@
     "issue": "accessibility"
   },
   {
-    "title": "Meta description needs tightening",
+    "title": "Missing meta description",
     "severity": "warning",
     "area": "content",
     "source": "audit-engine.js",
     "issue": "missing-meta-description"
-  },
-  {
-    "title": "Multiple H1s",
-    "severity": "warning",
-    "area": "content",
-    "source": "audit-engine.js",
-    "issue": "multiple-h1"
   },
   {
     "title": "Pages block search snippets",
@@ -1414,11 +1393,25 @@
     "issue": ""
   },
   {
+    "title": "Meta description needs tightening",
+    "severity": "notice",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "missing-meta-description"
+  },
+  {
     "title": "Meta keywords tag is still in use",
     "severity": "notice",
     "area": "content",
     "source": "hygiene-rules.js",
     "issue": "site-hygiene"
+  },
+  {
+    "title": "Multiple H1s",
+    "severity": "notice",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "multiple-h1"
   },
   {
     "title": "No … verification tag found",

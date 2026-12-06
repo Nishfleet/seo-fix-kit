@@ -553,15 +553,26 @@ function sitemapDatesCheck(inventory = {}) {
   };
 }
 
+const COMPARISON_PATH =
+  /\/(?:[^/]*-)?(?:vs|versus|alternatives?|compare|comparison|competitors?)(?:-[^/]*)?(?:\/|$|\?)/i;
+
 function priceConsistencyCheck(pages = []) {
   const pricing = pages.filter(isPricingPage);
   const official = new Set(pricing.flatMap((page) => planPrices(page.bodyText)));
   if (!official.size) return { status: "skipped", conflicts: [] };
+  const equivalent = (price) => {
+    const match = price.match(/^(.*?)([\d.]+)\/(mo|yr)$/);
+    if (!match) return false;
+    const amount = Number(match[2]);
+    const other =
+      match[3] === "mo" ? `${match[1]}${amount * 12}/yr` : `${match[1]}${Math.round((amount / 12) * 100) / 100}/mo`;
+    return official.has(other);
+  };
   const conflicts = pages
-    .filter((page) => !isPricingPage(page))
+    .filter((page) => !isPricingPage(page) && !COMPARISON_PATH.test(pageSummary(page).url || page.url || ""))
     .map((page) => ({
       ...pageSummary(page),
-      prices: planPrices(page.bodyText).filter((price) => !official.has(price))
+      prices: planPrices(page.bodyText).filter((price) => !official.has(price) && !equivalent(price))
     }))
     .filter((row) => row.prices.length);
   return {
@@ -806,7 +817,7 @@ function addAeoRepairs(checks = {}, add) {
   if (access.firewall?.length) {
     add({
       issueId: "ai-answer-readiness-firewall",
-      severity: "warning",
+      severity: "notice",
       confidence: "needs-review",
       title: "AI Answer Readiness: CDN or firewall turns AI crawlers away",
       affectedPages: [{ url: access.firewall[0].url, label: "home" }],

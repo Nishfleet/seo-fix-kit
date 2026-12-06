@@ -156,9 +156,35 @@ export function htmlHygiene(html = "", markup = "", base = "", bodyText = "") {
   const longAlts = [...markup.matchAll(/<img\b[^>]*>/gi)]
     .map((match) => attr(match[0], "alt") || "")
     .filter((alt) => alt.length > LONG_ALT);
+  const resolved = (value) => {
+    try {
+      const url = new URL(value, base);
+      url.hash = "";
+      return url.href;
+    } catch {
+      return "";
+    }
+  };
+  const ownHost = (() => {
+    try {
+      return new URL(base).hostname.replace(/^www\./, "");
+    } catch {
+      return "";
+    }
+  })();
+  const linked = new Set(anchors.map((tag) => resolved(quotedAttr(tag, "href") || "")).filter(Boolean));
   const uncrawlable = [...markup.matchAll(/<(?:a|span|div|button|li|td|tr|p)\b[^>]*>/gi)]
     .map((match) => uncrawlableTarget(match[0]))
-    .filter(Boolean);
+    .filter(Boolean)
+    .filter((target) => {
+      const href = resolved(target);
+      if (!href || linked.has(href)) return false;
+      try {
+        return !ownHost || new URL(href).hostname.replace(/^www\./, "") === ownHost;
+      } catch {
+        return false;
+      }
+    });
   const malformed = anchors
     .map((tag) => quotedAttr(tag, "href"))
     .filter((href) => href !== null)
@@ -231,9 +257,16 @@ export function hygieneFindings({ pages = [] } = {}) {
   for (const { page, h1 } of h1s) {
     const key = h1.trim().toLowerCase();
     if (!key || page.indexability?.reasons?.some((reason) => reason.code === "noindex")) continue;
+    const url = page.finalUrl || page.url || "";
+    if (/[?&](?:page|p|pg|paged)=\d+|\/page\/\d+\/?(?:$|[?#])/i.test(url)) continue;
+    const canonical = page.rendered?.canonical || page.static?.canonical || "";
+    if (canonical && canonical.replace(/\/+$/, "") !== url.replace(/[?#].*$/, "").replace(/\/+$/, "")) continue;
     byH1.set(key, [...(byH1.get(key) || []), page]);
   }
-  const sharedH1 = [...byH1.entries()].filter(([, group]) => group.length > 1);
+  const sharedH1 = [...byH1.entries()].filter(
+    ([, group]) =>
+      group.length > 1 && !group.every((page) => (page.rendered?.hreflangs || page.static?.hreflangs || []).length)
+  );
   if (sharedH1.length)
     findings.push(
       finding(

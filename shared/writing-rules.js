@@ -33,7 +33,7 @@ const MISSPELLINGS = Object.fromEntries(
     .filter(Boolean)
     .map((pair) => pair.split(":"))
 );
-const AN_BEFORE = /\ba ([aeio][a-z]+)\b/gi;
+const AN_BEFORE = /(?<![\w-])a ([aeioAEIO][a-z]+)\b/g;
 const A_EXCEPTIONS = /^(one|once|eu|ufo|uni|use|usu|uti|ure)/i;
 
 const pathOf = (url) => {

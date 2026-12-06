@@ -28,7 +28,7 @@ const DOCS = {
 
 const SKIPPED_TYPES = new Set(["home", "legal", "contact", "pricing"]);
 const FIRST_HAND =
-  /\b(we|i) (tested|tried|measured|surveyed|interviewed|analy[sz]ed|benchmarked|compared|visited|used|bought|spent)\b|\bour (own )?(data|research|study|survey|tests?|testing|experiment|findings|analysis|benchmarks?)\b|\bin (our|my) experience\b|\bhands-on\b|\bfirst-hand\b/i;
+  /\b(wir haben|ich habe|nous avons|j'ai|hemos|he probado|abbiamo|ho provato|wij hebben|ik heb) (\w+ )?(getestet|ausprobiert|gemessen|testé|essayé|mesuré|probado|medido|testato|provato|misurato|getest|geprobeerd|gemeten)\b|\b(unsere[nr]? (eigenen? )?(daten|studie|umfrage|tests?|erfahrung)|nos (propres )?(données|tests|essais)|nuestr[oa]s? (datos|pruebas|experiencia)|i nostri (dati|test)|onze (eigen )?(data|tests|ervaring))\b|\b(we|i) (tested|tried|measured|surveyed|interviewed|analy[sz]ed|benchmarked|compared|visited|used|bought|spent)\b|\bour (own )?(data|research|study|survey|tests?|testing|experiment|findings|analysis|benchmarks?)\b|\bin (our|my) experience\b|\bhands-on\b|\bfirst-hand\b/i;
 const CLICKBAIT = [
   /\byou won'?t believe\b/i,
   /\bwhat happen(s|ed) next\b/i,
@@ -50,8 +50,10 @@ const STOCK_HOSTS =
 const STOCK_NAMES =
   /(^|[/_-])(shutterstock|istock|istockphoto|gettyimages|adobestock|depositphotos|dreamstime|pexels-photo|pexels|unsplash|pixabay|freepik|123rf|bigstock|stock-photo|stockphoto)[-_.\d]/i;
 const TRUST_PATHS = {
-  about: /\/(about(-us)?|our-story|company|who-we-are|team)(\/|$|\.)/i,
-  contact: /\/(contact(-us)?|support|help|get-in-touch)(\/|$|\.)/i,
+  about:
+    /\/(about(-us)?|our-story|company|who-we-are|team|ueber-uns|uber-uns|%C3%BCber-uns|über-uns|unternehmen|impressum|a-propos|qui-sommes-nous|sobre(-nosotros|-nos)?|quienes-somos|chi-siamo|over-ons|wie-zijn-wij|om-oss|om-os|o-nas|hakkimizda|会社概要|关于我们)(\/|$|\.)/i,
+  contact:
+    /\/(contact(-us)?|support|help|get-in-touch|kontakt|contacto|contactez-nous|contatti|contato|contacten|yhteystiedot|iletisim|お問い合わせ|联系我们)(\/|$|\.)/i,
   editorial:
     /\/(editorial|editorial-(policy|guidelines|standards)|review-(process|policy|methodology)|how-we-(test|review|rate)|methodology|fact-check(ing)?|ethics|corrections)(\/|$|\.)/i,
   authors: /\/(authors?|team|people|writers?|contributors?|experts?)\//i

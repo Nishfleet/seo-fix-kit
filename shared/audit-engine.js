@@ -2382,7 +2382,11 @@ async function extractRenderedFacts(browser, url, options = {}) {
       const text = (node) => (node?.textContent || "").trim().replace(/\s+/g, " ");
       const headings = [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].map((node) => ({
         level: node.tagName.toLowerCase(),
-        text: text(node)
+        text: text(node),
+        ...(node.getClientRects().length && !node.closest("[hidden], [aria-hidden=true]") ? {} : { hidden: true }),
+        ...(node.closest("footer, aside, nav, dialog, [role=contentinfo], [role=complementary], [role=dialog]")
+          ? { chrome: true }
+          : {})
       }));
       const links = [...document.querySelectorAll("a[href]")]
         .map((node) => ({
@@ -2568,6 +2572,12 @@ async function extractRenderedFacts(browser, url, options = {}) {
         for (let current = node; current; current = current.parentElement) {
           const style = getComputedStyle(current);
           if (style.backgroundImage && style.backgroundImage !== "none") return null;
+          const media =
+            current !== node &&
+            current.querySelector(
+              ":scope > img, :scope > video, :scope > picture, :scope > canvas, :scope > * > img, :scope > * > video, :scope > * > picture"
+            );
+          if (media && !media.contains(node)) return null;
           const color = parseColor(style.backgroundColor);
           if (color && color.a === 1) return color;
           if (color && color.a > 0) return null;
@@ -2627,6 +2637,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         for (const rule of rules)
           if (
             /:focus(?!-visible|-within)/.test(rule.selectorText || "") &&
+            !/:not\(\s*:focus-visible\s*\)/.test(rule.selectorText || "") &&
             /^(none|0(px)?)$/.test(
               rule.style?.getPropertyValue?.("outline-style") || rule.style?.getPropertyValue?.("outline") || ""
             ) &&
@@ -3619,7 +3630,11 @@ function buildFindings({
     const brokenExternalLinks = linkChecks.filter((check) => check.kind === "external" && isBrokenResource(check));
     const redirectedInternalLinks = linkChecks.filter(
       (check) =>
-        check.kind === "internal" && !isBrokenResource(check) && !isThrottledResource(check) && check.redirected
+        check.kind === "internal" &&
+        !isBrokenResource(check) &&
+        !isThrottledResource(check) &&
+        check.redirected &&
+        !isSessionPath(check.url)
     );
     const brokenImages = imageChecks.filter(
       (check) =>
@@ -3628,7 +3643,12 @@ function buildFindings({
     const oversizedImages = imageChecks.filter(
       (check) => !isBrokenResource(check) && check.contentLength > RESOURCE_LIMITS.largeImageBytes
     );
-    const nonHttpsResources = [...(rendered.links || []), ...(rendered.images || [])].filter(
+    const nonHttpsResources = [
+      ...(rendered.links || []).filter((link) =>
+        sameOriginUrl(String(link.href || "").replace(/^http:/, "https:"), finalUrlObject.origin)
+      ),
+      ...(rendered.images || [])
+    ].filter(
       (resource) => finalUrlObject.protocol === "https:" && (resource.href || resource.src || "").startsWith("http:")
     );
     const issue = (severity, title, why, evidence, fix, extra) =>
@@ -3928,7 +3948,11 @@ function buildFindings({
         { confidence: "needs-review" }
       );
 
-    if (rendered.canonical && (rendered.robots || "").toLowerCase().includes("noindex"))
+    if (
+      rendered.canonical &&
+      (rendered.robots || "").toLowerCase().includes("noindex") &&
+      crawlKey(rendered.canonical) !== crawlKey(rendered.finalUrl || page.finalUrl || page.url)
+    )
       issue(
         "critical",
         "Canonical conflicts with noindex",
@@ -3969,7 +3993,7 @@ function buildFindings({
     const titleWidth = displayWidth(rendered.title || "");
     if (!rendered.title || titleWidth < 12) {
       issue(
-        "critical",
+        rendered.title ? "warning" : "critical",
         "Missing or weak title",
         "The title is the clickable headline in search results and the text on the browser tab.",
         rendered.title ? `Current title: "${rendered.title}"` : "No title found.",
@@ -3997,7 +4021,7 @@ function buildFindings({
 
     if (!rendered.description) {
       issue(
-        "critical",
+        "warning",
         "Missing meta description",
         "Search engines often use the meta description as the text under your link in results.",
         "No meta description found in the rendered page.",
@@ -4009,7 +4033,7 @@ function buildFindings({
       );
     } else if (displayWidth(rendered.description) < 70 || displayWidth(rendered.description) > 165) {
       issue(
-        "warning",
+        "notice",
         "Meta description needs tightening",
         "Search engines may rewrite your description, but they start from yours when it's clear.",
         `${rendered.description.length} characters: "${rendered.description}"`,
@@ -4032,7 +4056,7 @@ function buildFindings({
       );
     } else if (rendered.h1s.length > 1) {
       issue(
-        "warning",
+        "notice",
         "Multiple H1s",
         "More than one H1 makes it less clear which heading is the page's main topic.",
         `${rendered.h1s.length} rendered H1s: ${rendered.h1s.join(" | ")}`,
@@ -4359,7 +4383,7 @@ function buildFindings({
       snippet: `Sitemap: ${new URL("/sitemap.xml", startUrl).href}`
     });
 
-  if (!sitemap.ok)
+  if (!sitemap.ok && !access?.sitemaps?.length)
     add({
       type: "issue",
       severity: "warning",
@@ -5216,6 +5240,17 @@ export function isTransientCanonicalProbeFailure(check) {
   return Boolean(!check.status && !check.guarded && check.error);
 }
 
+const SESSION_PATH =
+  /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:log-?out|sign-?out|log-?in|sign-?in|account|my-account|cart|checkout|wp-admin|admin|wp-login\.php|register|sign-?up)(?:\/|$|\.|\?)/i;
+
+export function isSessionPath(value = "") {
+  try {
+    return SESSION_PATH.test(new URL(value).pathname);
+  } catch {
+    return false;
+  }
+}
+
 export function redirectsToHomepage(from, to) {
   try {
     const source = new URL(from);
@@ -5531,7 +5566,9 @@ export function projectedScore(plan = [], findings = [], score = scoreFindings(f
 }
 
 function headingHierarchyIssue(headings = []) {
-  const levels = headings.map((heading) => Number(String(heading.level).replace("h", "")));
+  const levels = headings
+    .filter((heading) => !heading.hidden && !heading.chrome)
+    .map((heading) => Number(String(heading.level).replace("h", "")));
   if (levels.length && levels[0] !== 1) return `First rendered heading is H${levels[0]} instead of H1.`;
   const jump = levels.findIndex((level, index) => index > 0 && level - levels[index - 1] > 1);
   return jump > 0 ? `Heading jumps from H${levels[jump - 1]} to H${levels[jump]}.` : "";
