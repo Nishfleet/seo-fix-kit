@@ -199,3 +199,16 @@ file at `<origin>/<key>.txt`:
   map. Verify reads the line back from robots.txt.
 - Both the plugin and the edge worker now send `Link: <page>; rel="alternate"; type="text/markdown"` on HTML pages, so
   agents can find the Markdown version they already serve for `Accept: text/markdown`.
+
+## WordPress dashboard widget and Google Analytics tag (plugin 1.10.0)
+
+- "Show Google search clicks, top searches and top pages on the WordPress dashboard" in the WordPress tools panel sends
+  the plugin a site key (an HMAC of the connection id) and `https://seofixkit.com/api/wordpress/dashboard`. The
+  plugin only accepts a seofixkit.com address. Its dashboard widget calls that route with the key at most every 6 hours
+  and shows 28-day clicks, impressions, click rate and position against the 28 days before, plus the top 5 searches
+  and pages.
+- `GET /api/wordpress/dashboard` (`worker/lib/wordpress-dashboard.js`) checks the key, that the connection still
+  exists, a paid plan, and the owner's Google connection and Search Console property for the site, then runs four
+  Search Analytics queries. Turning the widget off removes the key from the plugin.
+- An optional GA4 measurement ID (`G-…`) makes the plugin print Google's tag in `wp_head`. It stays off when Site Kit,
+  MonsterInsights or ExactMetrics is active, and the panel says so.

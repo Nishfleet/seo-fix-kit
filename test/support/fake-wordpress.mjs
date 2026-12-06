@@ -109,6 +109,11 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
         if ("autoRedirects" in body) site.autoRedirects = Boolean(body.autoRedirects);
         if ("indexNowKey" in body) site.indexNowKey = body.indexNowKey || "";
         if ("contentSignal" in body) site.contentSignal = body.contentSignal || "";
+        if ("dashboardUrl" in body)
+          site.dashboard = body.dashboardUrl
+            ? { url: body.dashboardUrl, token: body.dashboardToken, connection: body.dashboardConnection }
+            : null;
+        if ("ga4Id" in body) site.ga4Id = body.ga4Id || "";
       }
       return Response.json({
         robotsTxt: site.robotsTxt || "",
@@ -116,7 +121,10 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
         physicalRobots: Boolean(site.physicalRobots),
         autoRedirects: site.autoRedirects !== false,
         indexNowKey: site.indexNowKey || "",
-        contentSignal: site.contentSignal || ""
+        contentSignal: site.contentSignal || "",
+        dashboard: Boolean(site.dashboard),
+        ga4Id: site.ga4Id || "",
+        ga4Elsewhere: false
       });
     }
     if (parsed.pathname === "/wp-json/seofixkit/v1/site-schema") {

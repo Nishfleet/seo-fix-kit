@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.9.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.10.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -34,11 +34,15 @@ final class SEOFixKit_Connector {
 	const AUTO_REDIRECTS = 'seofixkit_auto_redirects';
 	const INDEXNOW_KEY = 'seofixkit_indexnow_key';
 	const CONTENT_SIGNAL = 'seofixkit_content_signal';
+	const DASHBOARD = 'seofixkit_dashboard';
+	const GA4_ID = 'seofixkit_ga4_id';
 	private static $old_links = array();
 
 	public static function boot() {
 		add_action('rest_api_init', array(__CLASS__, 'routes'));
 		add_action('admin_menu', array(__CLASS__, 'menu'));
+		add_action('wp_dashboard_setup', array(__CLASS__, 'dashboard_setup'));
+		add_action('wp_head', array(__CLASS__, 'ga4_tag'), 5);
 		add_action('admin_post_seofixkit_check', array(__CLASS__, 'run_check'));
 		add_filter('plugin_action_links_' . plugin_basename(__FILE__), array(__CLASS__, 'action_links'));
 		add_action('wp_head', array(__CLASS__, 'head'), 1);
@@ -202,6 +206,9 @@ final class SEOFixKit_Connector {
 			'autoRedirects' => 'off' !== get_option(self::AUTO_REDIRECTS, 'on'),
 			'indexNowKey' => (string) get_option(self::INDEXNOW_KEY, ''),
 			'contentSignal' => self::content_signal(),
+			'dashboard' => '' !== self::dashboard_setting('url'),
+			'ga4Id' => self::ga4_id(),
+			'ga4Elsewhere' => self::ga4_elsewhere(),
 			'physicalRobots' => file_exists(ABSPATH . 'robots.txt'),
 		);
 	}
@@ -215,6 +222,25 @@ final class SEOFixKit_Connector {
 				delete_option(self::ROBOTS_TXT);
 			} else {
 				update_option(self::ROBOTS_TXT, $text, false);
+			}
+		}
+		if (is_array($params) && array_key_exists('dashboardUrl', $params)) {
+			$url = is_string($params['dashboardUrl']) ? esc_url_raw($params['dashboardUrl']) : '';
+			$token = isset($params['dashboardToken']) && is_string($params['dashboardToken']) ? $params['dashboardToken'] : '';
+			$connection = isset($params['dashboardConnection']) && is_string($params['dashboardConnection']) ? $params['dashboardConnection'] : '';
+			if (0 === strpos($url, 'https://seofixkit.com/') && preg_match('/^[a-f0-9]{40,64}$/', $token) && preg_match('/^[A-Za-z0-9-]{8,64}$/', $connection)) {
+				update_option(self::DASHBOARD, array('url' => $url, 'token' => $token, 'connection' => $connection), false);
+			} else {
+				delete_option(self::DASHBOARD);
+			}
+			delete_transient('seofixkit_dashboard_data');
+		}
+		if (is_array($params) && array_key_exists('ga4Id', $params)) {
+			$id = is_string($params['ga4Id']) ? strtoupper(trim($params['ga4Id'])) : '';
+			if (preg_match('/^G-[A-Z0-9]{4,15}$/', $id)) {
+				update_option(self::GA4_ID, $id);
+			} else {
+				delete_option(self::GA4_ID);
 			}
 		}
 		if (is_array($params) && array_key_exists('contentSignal', $params)) {
@@ -269,6 +295,117 @@ final class SEOFixKit_Connector {
 		$text = (string) get_option(self::ROBOTS_TXT, '');
 		$text = ('' !== trim($text) && $public) ? $text : $output;
 		return $public ? self::with_signal($text) : $text;
+	}
+
+	private static function dashboard_setting($key) {
+		$saved = get_option(self::DASHBOARD, array());
+		return is_array($saved) && isset($saved[$key]) ? (string) $saved[$key] : '';
+	}
+
+	private static function ga4_id() {
+		$id = (string) get_option(self::GA4_ID, '');
+		return preg_match('/^G-[A-Z0-9]{4,15}$/', $id) ? $id : '';
+	}
+
+	// Another plugin that already adds Google Analytics, so the tag is not added twice.
+	private static function ga4_elsewhere() {
+		return defined('GOOGLESITEKIT_VERSION') || defined('MONSTERINSIGHTS_VERSION') || defined('EXACTMETRICS_VERSION') || function_exists('ga_google_analytics_init');
+	}
+
+	// Adds the Google Analytics 4 tag the owner chose in SEO Fix Kit, unless another plugin already adds one.
+	public static function ga4_tag() {
+		$id = self::ga4_id();
+		if ('' === $id || is_admin() || self::ga4_elsewhere()) {
+			return;
+		}
+		$src = 'https://www.googletagmanager.com/gtag/js?id=' . rawurlencode($id);
+		$inline = "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config'," . wp_json_encode($id) . ");";
+		if (function_exists('wp_print_script_tag')) {
+			wp_print_script_tag(array('async' => true, 'src' => $src));
+			wp_print_inline_script_tag($inline);
+			return;
+		}
+		echo '<script async src="' . esc_url($src) . '"></script><script>' . $inline . '</script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript,WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress before 5.7; the ID is checked against G-[A-Z0-9] above.
+	}
+
+	public static function dashboard_setup() {
+		if ('' === self::dashboard_setting('url') || !current_user_can('edit_posts')) {
+			return;
+		}
+		wp_add_dashboard_widget('seofixkit_search', esc_html__('Google search, last 28 days (SEO Fix Kit)', 'seo-fix-kit-connector'), array(__CLASS__, 'dashboard_widget'));
+	}
+
+	private static function dashboard_data() {
+		$cached = get_transient('seofixkit_dashboard_data');
+		if (is_array($cached)) {
+			return $cached;
+		}
+		$response = wp_remote_get(add_query_arg('connection', rawurlencode(self::dashboard_setting('connection')), self::dashboard_setting('url')), array(
+			'timeout' => 8,
+			'headers' => array('Authorization' => 'Bearer ' . self::dashboard_setting('token'), 'Accept' => 'application/json'),
+		));
+		if (is_wp_error($response)) {
+			return array('error' => __('SEO Fix Kit did not answer. Try again later.', 'seo-fix-kit-connector'));
+		}
+		$data = json_decode((string) wp_remote_retrieve_body($response), true);
+		if (200 !== (int) wp_remote_retrieve_response_code($response) || !is_array($data)) {
+			$message = is_array($data) && isset($data['error']) ? (string) $data['error'] : __('Search data is not available right now.', 'seo-fix-kit-connector');
+			return array('error' => $message);
+		}
+		set_transient('seofixkit_dashboard_data', $data, 6 * HOUR_IN_SECONDS);
+		return $data;
+	}
+
+	private static function change_label($now, $before, $lower_is_better = false) {
+		if (!is_numeric($now) || !is_numeric($before) || 0.0 === (float) $before) {
+			return '';
+		}
+		$change = ((float) $now - (float) $before) / (float) $before * 100;
+		$good = $lower_is_better ? $change < 0 : $change > 0;
+		return sprintf('<span style="color:%s">%s%s%%</span>', $good ? '#1a7f37' : '#b32d2e', $change > 0 ? '+' : '', esc_html(number_format_i18n($change, 0)));
+	}
+
+	public static function dashboard_widget() {
+		$data = self::dashboard_data();
+		if (isset($data['error'])) {
+			echo '<p>' . esc_html($data['error']) . '</p>';
+			return;
+		}
+		$now = isset($data['current']) && is_array($data['current']) ? $data['current'] : array();
+		$before = isset($data['previous']) && is_array($data['previous']) ? $data['previous'] : array();
+		$cells = array(
+			array(__('Clicks', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['clicks'] ?? 0)), self::change_label($now['clicks'] ?? null, $before['clicks'] ?? null)),
+			array(__('Impressions', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['impressions'] ?? 0)), self::change_label($now['impressions'] ?? null, $before['impressions'] ?? null)),
+			array(__('Click rate', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['ctr'] ?? 0) * 100, 1) . '%', self::change_label($now['ctr'] ?? null, $before['ctr'] ?? null)),
+			array(__('Average position', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['position'] ?? 0), 1), self::change_label($now['position'] ?? null, $before['position'] ?? null, true)),
+		);
+		echo '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px">';
+		foreach ($cells as $cell) {
+			echo '<div><div style="color:#646970">' . esc_html($cell[0]) . '</div><div style="font-size:20px;font-weight:600">' . esc_html($cell[1]) . '</div><div>' . wp_kses($cell[2], array('span' => array('style' => array()))) . '</div></div>';
+		}
+		echo '</div>';
+		foreach (array('queries' => __('Top searches', 'seo-fix-kit-connector'), 'pages' => __('Top pages', 'seo-fix-kit-connector')) as $key => $label) {
+			$rows = isset($data[$key]) && is_array($data[$key]) ? array_slice($data[$key], 0, 5) : array();
+			if (!$rows) {
+				continue;
+			}
+			echo '<h3>' . esc_html($label) . '</h3><ol>';
+			foreach ($rows as $row) {
+				$name = isset($row['key']) ? (string) $row['key'] : '';
+				if ('pages' === $key) {
+					$name = (string) wp_parse_url($name, PHP_URL_PATH);
+				}
+				echo '<li>' . esc_html($name) . ' <span style="color:#646970">' . esc_html(sprintf(
+					/* translators: %s: number of clicks */
+					_n('%s click', '%s clicks', (int) ($row['clicks'] ?? 0), 'seo-fix-kit-connector'),
+					number_format_i18n((float) ($row['clicks'] ?? 0))
+				)) . '</span></li>';
+			}
+			echo '</ol>';
+		}
+		if (!empty($data['reportUrl'])) {
+			echo '<p><a href="' . esc_url($data['reportUrl']) . '" target="_blank" rel="noopener">' . esc_html__('Open in SEO Fix Kit', 'seo-fix-kit-connector') . '</a></p>';
+		}
 	}
 
 	// Keeps only search, ai-input and ai-train set to yes or no, in that order.
@@ -1283,6 +1420,8 @@ This plugin connects to SEO Fix Kit (https://seofixkit.com), a site audit servic
 
 * Page check: only when an administrator presses "Check my home page" under Tools > SEO Fix Kit, the plugin sends your home page address to https://seofixkit.com/api/public-check. SEO Fix Kit loads that public page and returns a score and a list of problems. The result is stored in your WordPress options so you can see it later. No other data is sent, and nothing is sent before you press the button.
 * Applying fixes, redirects and site structured data: SEO Fix Kit calls this plugin's REST routes on your site, using a WordPress Application Password that you create and approve. You can revoke it at any time under Users > Profile > Application Passwords. The plugin itself makes no request for this.
+* Search Console widget: only after you switch it on in SEO Fix Kit, the plugin asks https://seofixkit.com/api/wordpress/dashboard for this site's Google search totals and top searches and pages (at most every 6 hours, when someone opens the WordPress dashboard). It sends a key that SEO Fix Kit gave this site and nothing else.
+* Google Analytics: only if you enter a measurement ID in SEO Fix Kit, the plugin adds Google's tag (https://www.googletagmanager.com/gtag/js) to your pages, which sends visit data to Google Analytics under Google's terms (https://marketingplatform.google.com/about/analytics/terms/us/) and privacy policy (https://policies.google.com/privacy). It is skipped when Site Kit, MonsterInsights or ExactMetrics is active.
 * 404 log: the plugin keeps the path, hit count and referring page of up to 500 addresses that returned 404, in your WordPress options. It stores no visitor IP address or identity. SEO Fix Kit reads the log only through the REST routes above.
 
 SEO Fix Kit terms: https://seofixkit.com/terms
@@ -1309,6 +1448,10 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.10.0 =
+* New: an optional dashboard widget with your Google Search Console clicks, impressions, click rate, position and top searches and pages for the last 28 days.
+* New: optional Google Analytics 4 tag, added only when no other analytics plugin adds one.
 
 = 1.9.0 =
 * New: optional content signals (search, AI answers, AI training) approved in SEO Fix Kit are sent as a Content-Signal header and added to robots.txt.

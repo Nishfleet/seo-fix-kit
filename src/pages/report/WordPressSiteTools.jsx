@@ -41,6 +41,47 @@ function NotFoundRow({ item, onSave, busy }) {
   );
 }
 
+function DashboardAndAnalytics({ data, busy, onSave }) {
+  const [ga4Id, setGa4Id] = useState(data.ga4Id || "");
+  return (
+    <>
+      <h3>WordPress dashboard and Google Analytics</h3>
+      <label className="cms-row-check">
+        <input
+          checked={data.dashboard}
+          disabled={busy}
+          onChange={(event) => onSave({ dashboard: event.target.checked })}
+          type="checkbox"
+        />
+        <span>Show Google search clicks, top searches and top pages on the WordPress dashboard</span>
+      </label>
+      {data.ga4Elsewhere ? (
+        <p className="cms-site-meta">Another plugin already adds Google Analytics, so we leave the tag to it.</p>
+      ) : (
+        <form
+          className="cms-site-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave({ ga4Id: ga4Id.trim() });
+          }}
+        >
+          <label htmlFor="wp-ga4-id">Google Analytics 4 measurement ID</label>
+          <input
+            id="wp-ga4-id"
+            maxLength={20}
+            onChange={(event) => setGa4Id(event.target.value)}
+            placeholder="G-ABC123XYZ"
+            value={ga4Id}
+          />
+          <button className="app-button-secondary" disabled={busy || ga4Id.trim() === (data.ga4Id || "")} type="submit">
+            {ga4Id.trim() ? "Add the tag" : "Remove the tag"}
+          </button>
+        </form>
+      )}
+    </>
+  );
+}
+
 export default function WordPressSiteTools({ reportId, connectionId }) {
   const queryClient = useQueryClient();
   const key = [...queryKeys.cmsFixes(reportId), "wordpress-site", connectionId];
@@ -65,15 +106,22 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
     onError: (caught) => setMessage({ tone: "error", text: caught.message })
   });
   const settings = useMutation({
-    mutationFn: (/** @type {boolean} */ autoRedirects) =>
-      wordpressSiteAction(reportId, "settings", { connectionId, autoRedirects }),
-    onSuccess: (result) => {
-      setMessage({
-        tone: "good",
-        text: result.autoRedirects
-          ? "Address changes now redirect automatically."
-          : "Address changes no longer redirect automatically."
-      });
+    mutationFn: (/** @type {{ autoRedirects?: boolean, dashboard?: boolean, ga4Id?: string }} */ change) =>
+      wordpressSiteAction(reportId, "settings", { connectionId, ...change }).then((result) => ({ result, change })),
+    onSuccess: ({ result, change }) => {
+      const text =
+        change.autoRedirects !== undefined
+          ? result.autoRedirects
+            ? "Address changes now redirect automatically."
+            : "Address changes no longer redirect automatically."
+          : change.dashboard !== undefined
+            ? result.dashboard
+              ? "Search data now shows on your WordPress dashboard."
+              : "Search data is off your WordPress dashboard."
+            : result.ga4Id
+              ? `Google Analytics tag ${result.ga4Id} is on every page.`
+              : "Google Analytics tag removed.";
+      setMessage({ tone: "good", text });
       refresh();
     },
     onError: (caught) => setMessage({ tone: "error", text: caught.message })
@@ -127,7 +175,7 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
           <input
             checked={data.autoRedirects}
             disabled={settings.isPending}
-            onChange={(event) => settings.mutate(event.target.checked)}
+            onChange={(event) => settings.mutate({ autoRedirects: event.target.checked })}
             type="checkbox"
           />
           <span>Redirect the old address when you change a published page’s address in WordPress</span>
@@ -155,6 +203,9 @@ export default function WordPressSiteTools({ reportId, connectionId }) {
             ))}
           </ul>
         </>
+      )}
+      {data.dashboard !== null && data.dashboard !== undefined && (
+        <DashboardAndAnalytics busy={settings.isPending} data={data} onSave={(change) => settings.mutate(change)} />
       )}
       <h3>Site-wide schema</h3>
       <p>
