@@ -15,6 +15,8 @@ import {
   apiPublishAdDraft,
   apiLinkProfile,
   apiListAudits,
+  apiCreateProject,
+  apiGetUsage,
   apiListProjects,
   apiPageCheck,
   apiAskAudit
@@ -39,7 +41,15 @@ import { apiRankImport } from "./rank-import.js";
 import { apiGetAiCrawlers, apiGetAiReferrals } from "./ai-traffic-api.js";
 import { apiGetAiSearchPerformance, apiPostAiSearchPerformance } from "./ai-search-performance.js";
 import { apiGetAgentDesk } from "./agent-desk.js";
-import { exploreAiVisibility, getAiVisibility, getAiVisibilitySite, getAiVisibilityTrend } from "./ai-visibility.js";
+import {
+  createAiVisibilitySite,
+  exploreAiVisibility,
+  getAiVisibility,
+  getAiVisibilitySite,
+  getAiVisibilityTrend,
+  updateAiVisibilitySite
+} from "./ai-visibility.js";
+import { apiVerifySite } from "./access.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { apiGetAiFixVerdicts } from "./ai-fix-verdict.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
@@ -92,8 +102,8 @@ Map every URL to its file in the codebase before editing, use exact numbers and 
 
 Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix. Without a paid plan results are a preview with an upgrade_url. ask_audit answers a question about one saved report; check_draft scores a draft before it is published.
 
-Sites: list_sites, get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
-AI answers: get_ai_visibility, get_ai_visibility_trend, ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
+Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
+AI answers: get_ai_visibility, get_ai_visibility_trend, track_ai_visibility and update_ai_visibility (set up what is tracked), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
 Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
@@ -1279,6 +1289,61 @@ function registerAiVisibilityTools(server, call) {
         ? call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}`, getAiVisibilitySite)
         : call("/v1/ai-visibility/sites", getAiVisibility)
   );
+  const aiSettings = {
+    brand: z.string().max(60).optional().describe("Brand name as people write it, like Acme"),
+    competitors: z.array(z.string().max(200)).max(5).optional().describe("Competitor domains or names, like rival.com"),
+    prompts: z
+      .array(z.string().max(200))
+      .max(25)
+      .optional()
+      .describe("Questions buyers ask, like best crm for small teams; suggested from the audit when left out"),
+    engines: z
+      .array(z.string().max(40))
+      .max(12)
+      .optional()
+      .describe("Engines to ask, like chatgpt or perplexity; every included engine when left out"),
+    facts: z.string().max(1200).optional().describe("Facts answers should get right, like prices and locations")
+  };
+  server.registerTool(
+    "track_ai_visibility",
+    {
+      title: "Start tracking a site in AI answers",
+      annotations: {
+        title: "Start tracking a site in AI answers",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false
+      },
+      description: `Adds a site to AI visibility tracking with its brand, competitors, buyer questions and engines; questions come from the site's latest audit when left out. The first check runs within a day, then weekly, inside the plan's site limit. No engine calls now. Returns the tracked site with its id. Example: url 'example.com', competitors ['rival.com'].${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ url: z.string().max(200).describe("The site, like example.com"), ...aiSettings })
+    },
+    (input) => call("/v1/ai-visibility/sites", createAiVisibilitySite, { method: "POST", body: input })
+  );
+  server.registerTool(
+    "update_ai_visibility",
+    {
+      title: "Change what AI visibility tracks for a site",
+      annotations: {
+        title: "Change what AI visibility tracks for a site",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description: `Changes a tracked site's brand, competitors, questions, engines or facts, or pauses and resumes it. Fields left out keep their value; at least one question must stay. Returns the updated site. Example: site_id from get_ai_visibility, prompts ['best crm for startups'].${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({
+        site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility"),
+        ...aiSettings,
+        status: z.enum(["active", "paused"]).optional().describe("paused stops checks until set back to active")
+      })
+    },
+    ({ site_id, ...input }) =>
+      call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}`, updateAiVisibilitySite, {
+        method: "PATCH",
+        body: input
+      })
+  );
   server.registerTool(
     "get_ai_visibility_trend",
     {
@@ -1685,6 +1750,55 @@ function registerSearchConsoleTools(server, call, env = {}) {
       inputSchema: z.object({})
     },
     () => call("/v1/projects", apiListProjects)
+  );
+
+  server.registerTool(
+    "add_site",
+    {
+      title: "Add a site to the account",
+      annotations: {
+        title: "Add a site to the account",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Adds a site to the account (within the plan's site limit) and returns its id and how to verify it: a DNS TXT record, a meta tag or a file. Give the owner those instructions, or add the meta tag or file yourself when you work in the site's code, then call verify_site. Adding a site that is already there returns it unchanged. Returns the site. Example: host 'example.com'.",
+      inputSchema: z.object({ host: z.string().max(500).describe("The site's domain or URL, like example.com") })
+    },
+    ({ host }) => call("/v1/projects", apiCreateProject, { method: "POST", body: { host } })
+  );
+
+  server.registerTool(
+    "verify_site",
+    {
+      title: "Check a site's verification now",
+      annotations: {
+        title: "Check a site's verification now",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Looks for the site's DNS record, meta tag and file right now. Returns verified true and the site once one is found, or verified false with what is still missing. Audits, weekly checks and Search Console tools need a verified site. Use it after add_site and after the record or tag is live. Example: site_id from add_site or list_sites.",
+      inputSchema: z.object({ site_id: z.string().uuid().describe("The site id from add_site or list_sites") })
+    },
+    ({ site_id }) =>
+      call(`/v1/projects/${encodeURIComponent(site_id)}/verify`, apiVerifySite, { method: "POST", body: {} })
+  );
+
+  server.registerTool(
+    "get_usage",
+    {
+      title: "API usage and data allowance",
+      annotations: { title: "API usage and data allowance", ...READ_ONLY },
+      description:
+        "How many API units this key used this month, its monthly cap and what is left, and how much of the plan's monthly data allowance for paid lookups (keywords, backlinks, AI answers) is spent, in US dollars. Use it before a long batch of paid lookups, or when a tool says a limit was reached. Returns key and data_allowance. Example: call with no inputs.",
+      inputSchema: z.object({})
+    },
+    () => call("/v1/usage", apiGetUsage)
   );
 
   server.registerTool(
