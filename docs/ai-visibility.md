@@ -36,6 +36,14 @@ Each answer scores how strongly it recommends the brand and each competitor (`sh
 
 The score is stored with each sample (`analysis_json.strength`). Each check's summary adds `recommendation`: per brand, top-pick and recommended rates and the average strength when named. The site card shows them as a table. When a competitor is the top pick in at least 15 points more answers than the brand, "What to do next" says so and what to change. It is read from the answer text, so it makes no extra calls.
 
+## AI shopping agents that browse like Chrome
+
+Agents such as ChatGPT agent, Perplexity Comet and Claude for Chrome load pages in a real Chrome browser, so they look like people. The log upload (`shared/agent-browsers.js`, called from `analyzeLogs`) picks them out in two ways:
+- a Chrome user agent with a Web Bot Auth `Signature-Agent` header, named by its host (chatgpt.com, perplexity.ai, anthropic.com, google.com, amazon.com and others; other hosts are shown as they are);
+- an agent token in the user agent, such as Comet or ChatGPT Atlas.
+
+Plain Chrome visits count as people. For each agent the panel shows requests, product, cart and checkout requests, how many were refused (401, 403 or 429) and its top paths (`analysis.agentBrowsers`). A finding explains what to allow, and it is a warning when any request was refused. It reads the uploaded log only.
+
 ## Local mode
 
 For businesses that serve places (Edit, "Local business"). The owner gives what they are (for example "emergency plumber"), the business name on their listings if it differs from the brand, and up to 9 areas (`shared/ai-visibility-local.js`, `ai_visibility_sites.local_json`, migration 0199).
