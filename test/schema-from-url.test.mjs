@@ -51,12 +51,20 @@ test("Start from a URL: picks the richest block, keeps only the target site's fa
   );
   assert.equal(ok.ok, true);
   assert.deepEqual(ok.leftOut, ["offers.price"]);
-  assert.ok(ok.problems.some((problem) => /^Product is missing/.test(problem)), JSON.stringify(ok.problems));
+  assert.ok(
+    ok.problems.some((problem) => /^Product is missing/.test(problem)),
+    JSON.stringify(ok.problems)
+  );
 });
 
 test("Start from a URL: paid only, fetches the page, stores a schema draft, refuses a page outside the report", async (t) => {
   const calls = [];
-  let reply = { "@context": "https://schema.org", "@type": "Product", name: "Steel Widget", url: `${SITE}/steel-widget` };
+  let reply = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: "Steel Widget",
+    url: `${SITE}/steel-widget`
+  };
   const original = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -80,7 +88,12 @@ test("Start from a URL: paid only, fetches the page, stores a schema draft, refu
     finalUrl: `${SITE}/steel-widget`,
     ok: true,
     status: 200,
-    static: { title: "Steel Widget | Acme", description: "A sturdy steel widget.", h1s: ["Steel Widget"], schemaTypes: [] }
+    static: {
+      title: "Steel Widget | Acme",
+      description: "A sturdy steel widget.",
+      h1s: ["Steel Widget"],
+      schemaTypes: []
+    }
   };
   db.insert("audit_reports", {
     id: REPORT,
