@@ -184,9 +184,14 @@ test("overlays, PDFs and page carbon", async () => {
 
   const tagged =
     "%PDF-1.7\n1 0 obj << /Type /Catalog /MarkInfo << /Marked true >> /StructTreeRoot 2 0 R >> endobj\n3 0 obj << /Title (Price list 2026) >> endobj";
-  assert.deepEqual(pdfFacts(tagged, tagged.length), { title: "Price list 2026", tagged: true, certain: true });
+  assert.deepEqual(pdfFacts(tagged, tagged.length), {
+    title: "Price list 2026",
+    tagged: true,
+    lang: "",
+    certain: true
+  });
   const bare = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj";
-  assert.deepEqual(pdfFacts(bare, bare.length), { title: "", tagged: false, certain: true });
+  assert.deepEqual(pdfFacts(bare, bare.length), { title: "", tagged: false, lang: "", certain: true });
   assert.equal(pdfFacts(`${bare} 5 0 obj << /Type /ObjStm /N 3 >>`, 200).certain, false);
   assert.deepEqual(
     pdfProbeTargets([

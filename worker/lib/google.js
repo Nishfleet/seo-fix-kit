@@ -37,9 +37,11 @@ export const GOOGLE_SCOPES = {
   business: "https://www.googleapis.com/auth/business.manage",
   merchant: "https://www.googleapis.com/auth/content",
   ads: "https://www.googleapis.com/auth/adwords",
-  indexing: "https://www.googleapis.com/auth/indexing"
+  indexing: "https://www.googleapis.com/auth/indexing",
+  youtube: "https://www.googleapis.com/auth/youtube.readonly",
+  youtubeAnalytics: "https://www.googleapis.com/auth/yt-analytics.readonly"
 };
-export const OPTIONAL_GOOGLE_SCOPES = ["business", "merchant", "ads", "indexing"];
+export const OPTIONAL_GOOGLE_SCOPES = ["business", "merchant", "ads", "indexing", "youtube", "youtubeAnalytics"];
 export const GOOGLE_CALLBACK_PATH = "/api/google/callback";
 export const GOOGLE_STATE_COOKIE = "sfk_google_oauth";
 export const GOOGLE_STATE_TTL_SECONDS = 600;
@@ -605,6 +607,7 @@ async function merchantProducts(accessToken) {
               link: String(product?.productAttributes?.link || ""),
               title: String(product?.productAttributes?.title || "").slice(0, 150),
               availability: String(product?.productAttributes?.availability || ""),
+              adult: product?.productAttributes?.adult === true,
               price: {
                 amountMicros: product?.productAttributes?.price?.amountMicros ?? null,
                 currencyCode: String(product?.productAttributes?.price?.currencyCode || "")

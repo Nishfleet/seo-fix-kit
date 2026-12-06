@@ -104,6 +104,7 @@ export function buildPlatformSeoAudit(report = {}) {
     categoryContent: categoryContentCheck(categoryPages),
     outOfStock: outOfStockCheck(productPages),
     wordpressArchives: wordpressArchiveCheck(evidenceRows),
+    wordpressCrawlCleanup: wordpressDetected ? wordpressCrawlCleanupCheck(evidenceRows) : { status: "skipped" },
     wordpressPlugins: wordpressPluginCheck(pluginResources),
     wordpressSeoPlugin: wordpressSeoPluginCheck(wordpressDetected, seoPlugins, evidenceRows)
   };
@@ -119,6 +120,10 @@ export function buildPlatformSeoAudit(report = {}) {
     breadcrumbSchemaPages: checks.breadcrumbSchema.pagesWithSchema,
     facetedLinks: checks.facetedNavigation.links.length,
     wordpressArchiveLinks: checks.wordpressArchives.links.length,
+    wordpressCrawlWaste:
+      (checks.wordpressCrawlCleanup.attachments || []).length +
+      (checks.wordpressCrawlCleanup.feeds || []).length +
+      (checks.wordpressCrawlCleanup.replytocom || []).length,
     wordpressPlugins: pluginResources.plugins.length,
     wordpressPluginResources: pluginResources.resources.length,
     seoPluginsDetected: seoPlugins.map((plugin) => plugin.name),
@@ -360,6 +365,41 @@ function wordpressArchiveCheck(evidenceRows = []) {
   return { status: links.length ? "needs_review" : "passed", links: dedupeBy(links, (link) => link.href).slice(0, 20) };
 }
 
+const CRAWL_WASTE = {
+  attachments: (url) => /\/attachment\/|[?&]attachment_id=/i.test(url.pathname + url.search),
+  feeds: (url) =>
+    /[?&]feed=/i.test(url.search) || (/\/feed\/?$/i.test(url.pathname) && !/^\/feed\/?$/i.test(url.pathname)),
+  replytocom: (url) => /[?&]replytocom=/i.test(url.search)
+};
+
+function wordpressCrawlCleanupCheck(evidenceRows = []) {
+  const found = { attachments: [], feeds: [], replytocom: [] };
+  const seen = new Set();
+  const hrefs = evidenceRows.flatMap((row) => [row.url, ...(row.links || []).map((link) => link.href || "")]);
+  const host = (() => {
+    try {
+      return new URL(evidenceRows[0]?.url || "").host;
+    } catch {
+      return "";
+    }
+  })();
+  for (const href of hrefs) {
+    let url;
+    try {
+      url = new URL(href);
+    } catch {
+      continue;
+    }
+    if (url.host !== host || seen.has(url.href)) continue;
+    seen.add(url.href);
+    for (const [kind, test] of Object.entries(CRAWL_WASTE)) {
+      if (test(url) && found[kind].length < 10) found[kind].push(url.href);
+    }
+  }
+  const total = found.attachments.length + found.feeds.length + found.replytocom.length;
+  return { status: total ? "needs_review" : "passed", ...found };
+}
+
 function wordpressPluginCheck(pluginResources) {
   const blockingUrls = new Set(
     pluginResources.resources.filter((resource) => resource.renderBlocking).map((resource) => resource.url)
@@ -456,6 +496,25 @@ function platformRepairOpportunities({ checks, wordpressDetected, ecommerceDetec
       proof: `${checks.wordpressArchives.links.length} category, tag, author, or date archive URL${checks.wordpressArchives.links.length === 1 ? "" : "s"} appeared in rendered links, including ${checks.wordpressArchives.links[0].href}.`,
       fix: "Noindex thin tag, date and author archives. Add unique text to archives you want in search, and keep important categories in your navigation.",
       estimatedEffort: "30-90 min"
+    });
+  }
+
+  if (wordpressDetected && checks.wordpressCrawlCleanup?.status === "needs_review") {
+    const cleanup = checks.wordpressCrawlCleanup;
+    const parts = [
+      cleanup.attachments.length &&
+        `${cleanup.attachments.length} attachment page${cleanup.attachments.length === 1 ? "" : "s"}`,
+      cleanup.feeds.length && `${cleanup.feeds.length} post or comment feed${cleanup.feeds.length === 1 ? "" : "s"}`,
+      cleanup.replytocom.length &&
+        `${cleanup.replytocom.length} ?replytocom link${cleanup.replytocom.length === 1 ? "" : "s"}`
+    ].filter(Boolean);
+    const sample = cleanup.attachments[0] || cleanup.feeds[0] || cleanup.replytocom[0];
+    add({
+      severity: "notice",
+      title: "WordPress crawl waste: attachment pages, feeds or reply links",
+      proof: `Crawlers can reach ${parts.join(", ")}, including ${sample}.`,
+      fix: "Redirect attachment pages to the post they belong to, mark post and comment feeds noindex, and drop ?replytocom from reply links. The SEO Fix Kit Connector plugin does all three in one switch, with undo.",
+      estimatedEffort: "5 min"
     });
   }
 

@@ -22,6 +22,8 @@ import { normalizeRenderedCrawlTarget } from "../../shared/rendered-crawl-scale.
 import { teaseReport, teaserSummary } from "../../shared/report-teaser.js";
 import { PAID_ADS_TITLES, paidAdsTeaser } from "../../shared/paid-ads.js";
 import { AdCopyError, writeAdCopy } from "../lib/ad-copy.js";
+import { AiFixError } from "../lib/ai-page-fixes.js";
+import { askReport } from "../lib/report-assistant.js";
 import { AdsChangeError, applyAdsChanges, listAppliedChanges, publishAdDraft } from "../lib/ads-changes.js";
 import {
   apiAccessResponse,
@@ -87,6 +89,14 @@ const DeveloperWebhookBody = body({ url: z.string().nullish(), events: z.array(z
 const ApiAdCopyBody = body({
   landing_url: z.string().max(2000).nullish(),
   keywords: z.array(z.string().max(80)).max(30).optional()
+});
+
+const ApiAskBody = body({
+  question: z.string().trim().min(3).max(500),
+  history: z
+    .array(z.object({ question: z.string().max(500), answer: z.string().max(4000) }))
+    .max(6)
+    .optional()
 });
 
 const ApiAdsChangesBody = body({
@@ -701,6 +711,33 @@ async function apiWriteAdCopy(request, env) {
   }
 }
 
+async function apiAskAudit(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const parsed = await parseJsonBody(request, ApiAskBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/ask");
+  const resolved = await resolveApiAuditReport(env, access, id);
+  if (!resolved.ok)
+    return jsonNoStore(
+      { ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error },
+      resolved.status || 404
+    );
+  try {
+    const answer = await askReport(env, {
+      ownerEmail: access.ownerEmail,
+      accessMode: access.accessMode,
+      report: resolved.report,
+      question: parsed.data.question,
+      history: parsed.data.history || []
+    });
+    return jsonNoStore({ ok: true, reportId: resolved.report.id, ...answer });
+  } catch (error) {
+    if (error instanceof AiFixError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
+    return jsonNoStore({ error: "The assistant didn't answer. Try again." }, 502);
+  }
+}
+
 async function apiApplyAdsChanges(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -1137,6 +1174,7 @@ export {
   apiGetAuditReport,
   apiGetPaidAds,
   apiWriteAdCopy,
+  apiAskAudit,
   apiApplyAdsChanges,
   apiPublishAdDraft,
   apiGetRepairActionImplementationPack,

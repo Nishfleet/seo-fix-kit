@@ -1,4 +1,16 @@
-export const FIELD_KEYS = ["title", "description", "canonical", "og:title", "og:description", "og:image", "jsonLd"];
+export const FIELD_KEYS = [
+  "title",
+  "description",
+  "canonical",
+  "og:title",
+  "og:description",
+  "og:image",
+  "jsonLd",
+  "robots",
+  "redirect",
+  "robotsTxt",
+  "crawlCleanup"
+];
 
 const FIELD_LIMITS = {
   title: 300,
@@ -7,14 +19,48 @@ const FIELD_LIMITS = {
   "og:title": 300,
   "og:description": 1000,
   "og:image": 2048,
-  jsonLd: 16000
+  jsonLd: 16000,
+  robots: 40,
+  redirect: 2048,
+  robotsTxt: 32000,
+  crawlCleanup: 60
 };
+
+export const SITE_KEYS = ["robotsTxt", "crawlCleanup"];
+export const CRAWL_CLEANUP_FLAGS = ["attachments", "feeds", "replytocom"];
+export const siteSettingsUrl = (pageUrl = "") => new URL("/robots.txt", pageUrl).href;
 
 export const ALT_PREFIX = "alt:";
 export const ALT_KEYS = "alt:*";
 export const isAltKey = (key = "") => String(key).startsWith(ALT_PREFIX);
 export const altSource = (key = "") => (isAltKey(key) ? String(key).slice(ALT_PREFIX.length) : "");
 const ALT_LIMIT = 250;
+export const LINK_PREFIX = "link:";
+export const LINK_KEYS = "link:*";
+export const isLinkKey = (key = "") => String(key).startsWith(LINK_PREFIX);
+export const linkTarget = (key = "") => (isLinkKey(key) ? String(key).slice(LINK_PREFIX.length) : "");
+const LINK_TEXT_LIMIT = 120;
+
+export function linkHrefKey(href = "", base = "") {
+  try {
+    const url = new URL(decodeEntities(String(href).trim()), base || undefined);
+    if (!/^https?:$/.test(url.protocol)) return "";
+    url.hash = "";
+    return normalizePageUrl(url.href);
+  } catch {
+    return "";
+  }
+}
+
+export function readLinks(html = "", pageUrl = "") {
+  const links = {};
+  const source = String(html || "").replace(/<!--[\s\S]*?(-->|$)/g, "");
+  for (const match of source.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+    const href = linkHrefKey(attributes(`<a ${match[1]}>`).href || "", pageUrl);
+    if (href && links[href] === undefined) links[href] = cleanValue(decodeEntities(stripTags(match[2])));
+  }
+  return links;
+}
 
 export function imageSrcKey(src = "", base = "") {
   try {
@@ -38,8 +84,8 @@ export function readImageAlts(html = "", pageUrl = "") {
   return alts;
 }
 
-const URL_FIELDS = new Set(["canonical", "og:image"]);
-const META_NAME_FIELDS = { description: "description" };
+const URL_FIELDS = new Set(["canonical", "og:image", "redirect"]);
+const META_NAME_FIELDS = { description: "description", robots: "robots" };
 const META_PROPERTY_FIELDS = { "og:title": "og:title", "og:description": "og:description", "og:image": "og:image" };
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -54,7 +100,7 @@ export function decodeEntities(value = "") {
   });
 }
 
-function attributes(tag = "") {
+export function attributes(tag = "") {
   const attrs = {};
   for (const match of tag.matchAll(/([a-zA-Z:-]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) {
     attrs[match[1].toLowerCase()] = decodeEntities(match[3] ?? match[4] ?? "");
@@ -81,6 +127,63 @@ const cleanValue = (value = "") =>
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+
+export function normalizeRobotsTxt(value = "") {
+  const text = String(value ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/\s+$/, ""))
+    .join("\n")
+    .trim();
+  return text ? `${text}\n` : "";
+}
+
+export function blocksGooglebotRoot(text = "") {
+  const groups = [];
+  let current = null;
+  for (const raw of String(text).split("\n")) {
+    const line = raw.replace(/#.*$/, "").trim();
+    const match = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
+    if (!match) continue;
+    const field = match[1].toLowerCase();
+    const value = match[2].trim();
+    if (field === "user-agent") {
+      if (!current || current.rules.length) groups.push((current = { agents: [], rules: [] }));
+      current.agents.push(value.toLowerCase());
+    } else if (current && (field === "allow" || field === "disallow")) current.rules.push({ field, value });
+  }
+  const named = groups.filter((group) => group.agents.some((agent) => agent === "googlebot"));
+  const rules = (named.length ? named : groups.filter((group) => group.agents.includes("*"))).flatMap(
+    (group) => group.rules
+  );
+  const root = (value) => value === "/" || value === "/*" || value === "/*$";
+  return (
+    rules.some((rule) => rule.field === "disallow" && root(rule.value)) &&
+    !rules.some((rule) => rule.field === "allow" && root(rule.value))
+  );
+}
+
+export function normalizeCrawlCleanup(value = "") {
+  const tokens = String(value ?? "")
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter(Boolean);
+  if (tokens.some((token) => !CRAWL_CLEANUP_FLAGS.includes(token))) return "";
+  return CRAWL_CLEANUP_FLAGS.filter((flag) => tokens.includes(flag)).join(", ");
+}
+
+export function normalizeRobots(value = "") {
+  const tokens = new Set(
+    String(value)
+      .toLowerCase()
+      .split(/[\s,]+/)
+      .filter(Boolean)
+  );
+  if ([...tokens].some((token) => !["index", "noindex", "follow", "nofollow", "all", "none"].includes(token)))
+    return "";
+  if (tokens.has("none")) return "noindex, nofollow";
+  return `${tokens.has("noindex") ? "noindex" : "index"}, ${tokens.has("nofollow") ? "nofollow" : "follow"}`;
+}
 
 export function readHeadFields(html = "", pageUrl = "") {
   const source = String(html || "").replace(/<!--[\s\S]*?(-->|$)/g, "");
@@ -112,8 +215,15 @@ export function readHeadFields(html = "", pageUrl = "") {
     const parsed = parseJsonLd(match[1]);
     if (parsed !== null) jsonLd.push(parsed);
   }
+  for (const tag of source.match(/<script\b[^>]*\bdata-sfk-jsonld\s*=[^>]*>/gi) || []) {
+    const parsed = parseJsonLd(attributes(tag)["data-sfk-jsonld"] || "");
+    if (parsed !== null) jsonLd.push(parsed);
+  }
   if (jsonLd.length) fields.jsonLdBlocks = jsonLd;
-  if (pageUrl) fields.imageAlts = readImageAlts(source, pageUrl);
+  if (pageUrl) {
+    fields.imageAlts = readImageAlts(source, pageUrl);
+    fields.links = readLinks(source, pageUrl);
+  }
   return fields;
 }
 
@@ -196,7 +306,8 @@ export function comparableHost(value = "") {
 
 export function validateOp(op = {}, siteHost = "") {
   let key = String(op.key || "");
-  if (!FIELD_KEYS.includes(key) && !isAltKey(key)) return { ok: false, error: `Unknown field "${key}".` };
+  if (!FIELD_KEYS.includes(key) && !isAltKey(key) && !isLinkKey(key))
+    return { ok: false, error: `Unknown field "${key}".` };
   const pageUrl = normalizePageUrl(op.pageUrl);
   if (!pageUrl || !/^https?:$/.test(new URL(pageUrl).protocol)) return { ok: false, error: "Page URL is not valid." };
   if (siteHost && comparableHost(pageUrl) !== comparableHost(siteHost)) {
@@ -211,7 +322,39 @@ export function validateOp(op = {}, siteHost = "") {
     if (alt.length > ALT_LIMIT) return { ok: false, error: `The new alt text is longer than ${ALT_LIMIT} characters.` };
     return { ok: true, op: { ...op, key, pageUrl, value: alt } };
   }
+  if (isLinkKey(key)) {
+    const target = linkHrefKey(linkTarget(key), pageUrl);
+    if (!target || comparableHost(target) !== comparableHost(pageUrl))
+      return { ok: false, error: "An internal link must point to a page on the same site." };
+    if (target === pageUrl) return { ok: false, error: "A page cannot link to itself." };
+    key = `${LINK_PREFIX}${target}`;
+    if (op.value === null) return { ok: true, op: { ...op, key, pageUrl, value: null } };
+    const anchor = cleanValue(stripTags(op.value ?? ""));
+    if (!anchor) return { ok: false, error: "The link text is empty." };
+    if (anchor.length > LINK_TEXT_LIMIT)
+      return { ok: false, error: `The link text is longer than ${LINK_TEXT_LIMIT} characters.` };
+    return { ok: true, op: { ...op, key, pageUrl, value: anchor } };
+  }
+  if (SITE_KEYS.includes(key) && new URL(pageUrl).pathname !== "/robots.txt")
+    return { ok: false, error: "Site settings are set on the site's /robots.txt address." };
   if (op.value === null) return { ok: true, op: { ...op, key, pageUrl, value: null } };
+  if (key === "robotsTxt") {
+    const text = normalizeRobotsTxt(op.value);
+    if (!text) return { ok: false, error: "The new robots.txt is empty." };
+    if (text.length > FIELD_LIMITS.robotsTxt)
+      return { ok: false, error: `The new robots.txt is longer than ${FIELD_LIMITS.robotsTxt} characters.` };
+    if (blocksGooglebotRoot(text))
+      return {
+        ok: false,
+        error: "This robots.txt would stop Google from crawling the whole site, so it was not applied."
+      };
+    return { ok: true, op: { ...op, key, pageUrl, value: text } };
+  }
+  if (key === "crawlCleanup") {
+    const flags = normalizeCrawlCleanup(op.value);
+    if (!flags) return { ok: false, error: "Crawl cleanup takes attachments, feeds and replytocom." };
+    return { ok: true, op: { ...op, key, pageUrl, value: flags } };
+  }
   let value = key === "jsonLd" ? String(op.value ?? "").trim() : cleanValue(stripTags(op.value ?? ""));
   if (!value) return { ok: false, error: `The new ${fieldLabel(key)} is empty.` };
   if (value.length > FIELD_LIMITS[key]) {
@@ -234,11 +377,27 @@ export function validateOp(op = {}, siteHost = "") {
     value = canonicalJsonLd(value);
     if (!value) return { ok: false, error: "The structured data is not valid JSON." };
   }
+  if (key === "robots") {
+    value = normalizeRobots(value);
+    if (!value) return { ok: false, error: "Robots must be made of index or noindex, and follow or nofollow." };
+  }
+  if (key === "redirect") {
+    if (comparableHost(value) !== comparableHost(pageUrl))
+      return { ok: false, error: "A redirect must point to a page on the same site." };
+    if (normalizePageUrl(value) === pageUrl) return { ok: false, error: "A page cannot redirect to itself." };
+  }
   return { ok: true, op: { ...op, key, pageUrl, value } };
 }
 
 export function fieldLabel(key = "") {
   if (isAltKey(key)) return "image alt text";
+  if (isLinkKey(key)) {
+    try {
+      return `link to ${new URL(linkTarget(key)).pathname}`;
+    } catch {
+      return "internal link";
+    }
+  }
   return (
     {
       title: "title",
@@ -247,7 +406,11 @@ export function fieldLabel(key = "") {
       "og:title": "social share title",
       "og:description": "social share description",
       "og:image": "social share image",
-      jsonLd: "structured data"
+      jsonLd: "structured data",
+      robots: "robots (index and follow)",
+      redirect: "redirect",
+      robotsTxt: "robots.txt",
+      crawlCleanup: "WordPress crawl cleanup"
     }[key] || key
   );
 }
@@ -257,6 +420,8 @@ export function sameFieldValue(key, a, b) {
   const right = b ?? null;
   if (left === null || right === null) return left === right;
   if (key === "jsonLd") return canonicalJsonLd(left) === canonicalJsonLd(right);
+  if (key === "robotsTxt") return normalizeRobotsTxt(left) === normalizeRobotsTxt(right);
+  if (key === "crawlCleanup") return normalizeCrawlCleanup(left) === normalizeCrawlCleanup(right);
   return cleanValue(left) === cleanValue(right);
 }
 
@@ -266,9 +431,31 @@ export function liveFieldMatches(key, expected, liveFields = {}) {
     if (live === undefined) return false;
     return expected === null ? live === null : cleanValue(live ?? "") === cleanValue(expected);
   }
+  if (isLinkKey(key)) {
+    const live = liveFields.links?.[linkTarget(key)];
+    return expected === null ? live === undefined : live !== undefined;
+  }
   if (key === "jsonLd") {
     const want = canonicalJsonLd(expected);
     return (liveFields.jsonLdBlocks || []).some((block) => canonicalJsonLd(block) === want);
+  }
+  if (key === "redirect") {
+    if (liveFields.redirect === undefined) return false;
+    return expected === null
+      ? !liveFields.redirect
+      : normalizePageUrl(liveFields.redirect) === normalizePageUrl(expected);
+  }
+  if (key === "robotsTxt") {
+    if (liveFields.robotsTxt === undefined) return false;
+    return expected === null || normalizeRobotsTxt(liveFields.robotsTxt) === normalizeRobotsTxt(expected);
+  }
+  if (key === "crawlCleanup") return true;
+  if (key === "robots") {
+    const live = normalizeRobots(liveFields.robots || "index, follow");
+    return (
+      live === (expected === null ? "index, follow" : normalizeRobots(expected)) ||
+      (expected === null && !liveFields.robots)
+    );
   }
   if (expected === null) return liveFields[key] === undefined || liveFields[key] === "";
   if (key === "canonical" || key === "og:image") {
