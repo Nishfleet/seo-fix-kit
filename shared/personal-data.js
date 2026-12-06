@@ -233,7 +233,7 @@ async function inflate(bytes, format) {
 
 function pdfStrings(content) {
   const parts = [];
-  for (const match of content.matchAll(/\[((?:\\.|[^\]])*)\]\s*TJ|\(((?:\\.|[^\\)])*)\)\s*(?:Tj|'|")/g)) {
+  for (const match of content.matchAll(/\[((?:\\.|[^\]\\])*)\]\s*TJ|\(((?:\\.|[^\\)])*)\)\s*(?:Tj|'|")/g)) {
     const chunk =
       match[1] !== undefined ? [...match[1].matchAll(/\(((?:\\.|[^\\)])*)\)/g)].map((m) => m[1]).join("") : match[2];
     parts.push(chunk.replace(/\\([()\\])/g, "$1").replace(/\\n/g, " "));
