@@ -133,3 +133,48 @@ export function monthlyTotals(days = []) {
   }
   return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
+
+const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null);
+
+export function aiSearchShare(aiDays = [], searchDays = []) {
+  const totals = new Map(searchDays.map((row) => [row.day, row]));
+  const months = new Map();
+  let ai = { impressions: 0, clicks: 0 };
+  let all = { impressions: 0, clicks: 0 };
+  let days = 0;
+  for (const row of aiDays) {
+    const total = totals.get(row.day);
+    if (!total) continue;
+    days += 1;
+    const aiImpressions = Number(row.impressions) || 0;
+    const aiClicks = Number(row.clicks) || 0;
+    const allImpressions = Number(total.impressions) || 0;
+    const allClicks = Number(total.clicks) || 0;
+    ai = { impressions: ai.impressions + aiImpressions, clicks: ai.clicks + aiClicks };
+    all = { impressions: all.impressions + allImpressions, clicks: all.clicks + allClicks };
+    const month = String(row.day).slice(0, 7);
+    const entry = months.get(month) || { month, aiImpressions: 0, aiClicks: 0, impressions: 0, clicks: 0 };
+    entry.aiImpressions += aiImpressions;
+    entry.aiClicks += aiClicks;
+    entry.impressions += allImpressions;
+    entry.clicks += allClicks;
+    months.set(month, entry);
+  }
+  if (!days) return null;
+  return {
+    days,
+    impressionShare: pct(ai.impressions, all.impressions),
+    clickShare: pct(ai.clicks, all.clicks),
+    aiCtr: pct(ai.clicks, ai.impressions),
+    searchCtr: pct(all.clicks, all.impressions),
+    monthly: [...months.values()]
+      .sort((a, b) => a.month.localeCompare(b.month))
+      .map((entry) => ({
+        month: entry.month,
+        impressionShare: pct(entry.aiImpressions, entry.impressions),
+        clickShare: pct(entry.aiClicks, entry.clicks),
+        aiCtr: pct(entry.aiClicks, entry.aiImpressions),
+        searchCtr: pct(entry.clicks, entry.impressions)
+      }))
+  };
+}

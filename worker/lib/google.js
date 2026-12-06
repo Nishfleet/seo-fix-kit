@@ -18,6 +18,12 @@ import {
 } from "../../shared/search-opportunities.js";
 import { pickListing } from "../../shared/google-listing-rules.js";
 import { siteLocations } from "../../shared/multi-location.js";
+import {
+  keywordQuery,
+  performanceQuery,
+  performanceRanges,
+  summarizePerformance
+} from "../../shared/gbp-performance.js";
 import { searchQualityPages } from "../../shared/quality-audit.js";
 import {
   buildSearchPulse,
@@ -71,6 +77,7 @@ const BUSINESS_READ_MASK =
   "name,title,phoneNumbers,storefrontAddress,websiteUri,regularHours,categories,profile,metadata,serviceItems,serviceArea";
 const BUSINESS_REVIEWS_API = "https://mybusiness.googleapis.com/v4";
 const MERCHANT_API = "https://merchantapi.googleapis.com";
+const BUSINESS_PERFORMANCE_API = "https://businessprofileperformance.googleapis.com/v1";
 const MAX_LISTING_ACCOUNTS = 5;
 const MERCHANT_PAGE_SIZE = 1000;
 const URL_INSPECTION_API = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
@@ -609,6 +616,22 @@ const listingPathOk = (listing) =>
 
 const MAX_LOCATION_REVIEWS = 25;
 
+async function businessPerformance(accessToken, listing, now = Date.now()) {
+  if (!/^locations\/\d+$/.test(listing?.name || "")) return null;
+  const ranges = performanceRanges(now);
+  const [series, keywords] = await Promise.all([
+    googleApi(
+      accessToken,
+      `${BUSINESS_PERFORMANCE_API}/${listing.name}:fetchMultiDailyMetricsTimeSeries?${performanceQuery(ranges)}`
+    ).catch(() => null),
+    googleApi(
+      accessToken,
+      `${BUSINESS_PERFORMANCE_API}/${listing.name}/searchkeywords/impressions/monthly?${keywordQuery(ranges)}`
+    ).catch(() => null)
+  ]);
+  return summarizePerformance(series, keywords, ranges);
+}
+
 async function businessReviews(accessToken, listing, withText = false) {
   if (!listingPathOk(listing)) return null;
   const payload = await googleApi(
@@ -709,6 +732,23 @@ export async function replyToBusinessReview(env, ownerEmail, host, reviewId, com
   return { ok: true };
 }
 
+export async function publishBusinessPost(env, ownerEmail, host, body) {
+  const found = await businessListingFor(env, ownerEmail, host);
+  if (found.error) return { ok: false, error: found.error };
+  const response = await googleFetch(
+    `${BUSINESS_REVIEWS_API}/${found.listing.account}/${found.listing.name}/localPosts`,
+    {
+      method: "POST",
+      headers: { authorization: `Bearer ${found.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify(body)
+    }
+  );
+  if (!response.ok)
+    return { ok: false, error: (await googleError(response)).message || "Google didn't take the post." };
+  const payload = await response.json().catch(() => ({}));
+  return { ok: true, name: String(payload?.name || ""), url: String(payload?.searchUrl || "") };
+}
+
 async function merchantProducts(accessToken) {
   const accounts = await googleApi(accessToken, `${MERCHANT_API}/accounts/v1/accounts?pageSize=50`);
   const names = (accounts?.accounts || [])
@@ -794,11 +834,12 @@ export async function googleListingsForAudit(env, job) {
     ]);
     const { listing } = pickListing(business?.locations || [], safeHostname(job.target_url));
     if (listing) {
-      const [reviews, extras] = await Promise.all([
+      const [reviews, extras, performance] = await Promise.all([
         businessReviews(accessToken, listing).catch(() => null),
-        listingPathOk(listing) ? listingExtras(accessToken, listing).catch(() => null) : null
+        listingPathOk(listing) ? listingExtras(accessToken, listing).catch(() => null) : null,
+        businessPerformance(accessToken, listing).catch(() => null)
       ]);
-      Object.assign(listing, { reviews }, extras || {});
+      Object.assign(listing, { reviews, performance }, extras || {});
     }
     const others = siteLocations(business?.locations || [], safeHostname(job.target_url))
       .filter((location) => location !== listing)

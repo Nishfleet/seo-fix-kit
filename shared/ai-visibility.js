@@ -1,4 +1,5 @@
 import { cleanLocal } from "./ai-visibility-local.js";
+import { recommendationStrength, recommendationSummary } from "./ai-recommendation.js";
 import { cleanText } from "./text.js";
 import { parseUrl } from "./url.js";
 import { HOSTING_SUFFIXES } from "./link-graph.js";
@@ -35,6 +36,7 @@ export const PROVIDER_UNIT_COST_USD = Object.freeze({
   perplexity: 0.008,
   gemini: 0.04,
   xai: 0.03,
+  meta: 0.006,
   brave: 0.005,
   google_ai_mode: 0.004
 });
@@ -47,6 +49,7 @@ export const PROVIDER_LABELS = Object.freeze({
   perplexity: "Perplexity",
   gemini: "Gemini",
   xai: "Grok",
+  meta: "Meta AI",
   brave: "Brave top 10",
   google_ai_mode: "Google AI Mode"
 });
@@ -143,15 +146,57 @@ export function analyzeAnswer(answer, site) {
     .sort((a, b) => a.at - b.at)
     .map((row) => row.entity.key);
   const brand = seen[0];
+  const strength = (row) => recommendationStrength(text, row.at, order.indexOf(row.entity.key) + 1);
+  const sourceRank = (entity) => {
+    if (!entity.host) return null;
+    const index = citedHosts.findIndex((host) => hostMatches(host, entity.host));
+    return index >= 0 ? index + 1 : null;
+  };
   return {
     mentioned: brand.at >= 0,
     cited: brand.cited,
     position: brand.at >= 0 ? order.indexOf("brand") + 1 : null,
-    competitors: seen
-      .slice(1)
-      .map((row) => ({ name: row.entity.name, host: row.entity.host || "", mentioned: row.at >= 0, cited: row.cited })),
+    strength: strength(brand),
+    sourceRank: sourceRank(brand.entity),
+    sources: citedHosts.length,
+    competitors: seen.slice(1).map((row) => ({
+      name: row.entity.name,
+      host: row.entity.host || "",
+      mentioned: row.at >= 0,
+      cited: row.cited,
+      strength: strength(row),
+      sourceRank: sourceRank(row.entity)
+    })),
     citedHosts
   };
+}
+
+export function sourcePositionSummary(answered = [], site = {}) {
+  const ranked = answered.filter((sample) => sample.sources !== undefined && sample.sources !== null);
+  if (!ranked.length) return [];
+  const entities = [
+    { name: site.brand?.name || "", isBrand: true, rank: (sample) => sample.sourceRank },
+    ...(site.competitors || [])
+      .filter((entity) => entity.host)
+      .map((entity) => ({
+        name: entity.name,
+        isBrand: false,
+        rank: (sample) => (sample.competitors || []).find((row) => row.name === entity.name)?.sourceRank
+      }))
+  ];
+  return entities.map((entity) => {
+    const ranks = ranked.map(entity.rank).filter((value) => Number(value) > 0);
+    return {
+      name: entity.name,
+      isBrand: entity.isBrand,
+      cited: ranks.length,
+      averageRank: ranks.length
+        ? Math.round((ranks.reduce((sum, value) => sum + value, 0) / ranks.length) * 10) / 10
+        : null,
+      firstSource: rate(ranks.filter((value) => value === 1).length, ranked.length),
+      topThree: rate(ranks.filter((value) => value <= 3).length, ranked.length)
+    };
+  });
 }
 
 export function percentShares(counts) {
@@ -205,6 +250,9 @@ export function summarizeRun(samples, site) {
       share: shares[index + 1]
     }))
   ];
+
+  const recommendation = recommendationSummary(answered, site);
+  const sourcePosition = sourcePositionSummary(answered, site);
 
   const byProvider = {};
   for (const sample of samples) {
@@ -267,6 +315,8 @@ export function summarizeRun(samples, site) {
       ? Math.round((positions.reduce((sum, value) => sum + value, 0) / positions.length) * 10) / 10
       : null,
     shareOfVoice,
+    recommendation,
+    sourcePosition,
     byProvider,
     prompts: [...promptMap.values()],
     topSources,
@@ -288,6 +338,27 @@ export function aiVisibilityRecommendations(summary, site) {
   if (!summary?.answers) return [];
   const items = [];
   const brand = site.brand.name;
+
+  const ownStrength = (summary.recommendation || []).find((row) => row.isBrand);
+  const strongerRival = (summary.recommendation || []).find(
+    (row) => !row.isBrand && ownStrength && row.topPick - ownStrength.topPick >= 15
+  );
+  if (strongerRival) {
+    items.push({
+      kind: "recommendation_strength",
+      title: `Answers pick ${strongerRival.name} first more often than ${brand}`,
+      detail: `${strongerRival.name} is the top pick in ${strongerRival.topPick}% of answers, ${brand} in ${ownStrength.topPick}%. Answers lead with the option whose pages say plainly who it is best for, back it with numbers and reviews, and appear in the best-of lists the answers cite. Add a short “best for” summary and proof to your key pages and pitch the lists that rank ${strongerRival.name} first.`
+    });
+  }
+
+  const mispriced = (summary.products?.rows || []).find((row) => row.wrongPrice > 0);
+  if (mispriced) {
+    items.push({
+      kind: "product_price",
+      title: `AI answers quote the wrong price for ${mispriced.name}`,
+      detail: `${mispriced.wrongPrice} answer${mispriced.wrongPrice === 1 ? "" : "s"} gave ${mispriced.statedPrice}${mispriced.statedCurrency && mispriced.statedCurrency !== "$" ? ` ${mispriced.statedCurrency}` : ""}, but your page says ${mispriced.yourPrice} ${mispriced.currency}. Keep the price in your Product structured data and your shopping feed in step with the page, remove old prices from cached copies and comparison pages you control, and resubmit the feed so the engines pick up the new price.`
+    });
+  }
 
   for (const fact of (summary.wrongFacts || []).slice(0, 2)) {
     items.push({
@@ -417,6 +488,14 @@ export function aiVisibilityRecommendations(summary, site) {
       kind: "invisible",
       title: `No AI answer named ${brand} yet`,
       detail: `Start with the basics answer engines read: an About page that says what ${brand} does and for whom, consistent name and description across directories, and pages that answer the questions above directly.`
+    });
+  }
+  const lookalike = (summary.lookalikes || [])[0];
+  if (lookalike) {
+    items.unshift({
+      kind: "lookalike_domain",
+      title: `AI answers cite ${lookalike.host}, which looks like ${site.brand.host}`,
+      detail: `${lookalike.answers} answer${lookalike.answers === 1 ? "" : "s"} cited ${lookalike.host} (${lookalike.reason}). If it isn't yours, check who owns it and what it says about ${brand}: report it to the engines and the registrar if it impersonates you, and make sure your own pages answer the same questions so answers cite you instead.`
     });
   }
   return items.slice(0, 12);

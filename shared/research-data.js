@@ -35,7 +35,9 @@ const byVolume = (a, b) => (b.monthly ?? -1) - (a.monthly ?? -1) || a.keyword.lo
 
 export const SEED_MODES = ["related", "suggestions", "questions", "ideas"];
 export const DOMAIN_MODES = ["ranked", "top_pages", "overview"];
-export const KEYWORD_MODES = [...SEED_MODES, ...DOMAIN_MODES, "library"];
+export const KEYWORD_MODES = [...SEED_MODES, ...DOMAIN_MODES, "library", "content"];
+export const CONTENT_ROWS = 100;
+export const CONTENT_SEARCH_COST_USD = Number((0.02 + 0.0001 * CONTENT_ROWS).toFixed(4));
 const QUESTION_WORDS = "how|what|why|when|where|who|which|whose|can|could|does|do|did|is|are|was|should|will|would";
 export const QUESTION_REGEX = `^(${QUESTION_WORDS}) `;
 export const isQuestion = (keyword) => new RegExp(`^(${QUESTION_WORDS})\\b`, "i").test(String(keyword).trim());
@@ -281,8 +283,45 @@ export function multiKeywordGap(ownRows, rivals, { ownDomain = "", limit = RESEA
 
 export const BACKLINK_LIST_ROWS = 100;
 export const BACKLINK_LIST_COST_USD = Number((0.02 + 0.00003 * BACKLINK_LIST_ROWS).toFixed(4));
-export const BACKLINK_REPORTS = Object.freeze(["backlinks", "referring_domains", "anchors", "new_lost", "intersect"]);
+export const BACKLINK_REPORTS = Object.freeze([
+  "backlinks",
+  "referring_domains",
+  "anchors",
+  "new_lost",
+  "intersect",
+  "bulk"
+]);
 export const INTERSECT_MAX_RIVALS = 3;
+export const BULK_MAX_TARGETS = 200;
+export const BULK_LINKS_COST_USD = (count) => Number((0.02 + 0.00003 * count).toFixed(4));
+export const BULK_TRAFFIC_COST_USD = (count) => Number((0.01 + 0.0001 * count).toFixed(4));
+export const bulkCostUsd = (count) =>
+  Number((2 * BULK_LINKS_COST_USD(count) + BULK_TRAFFIC_COST_USD(count)).toFixed(4));
+
+export function parseBulkDomains(targets, { ranks = null, referring = null, traffic = null } = {}) {
+  const byTarget = (payload) => {
+    const found = new Map();
+    for (const item of items(payload)) {
+      const key = text(item?.target, 200).toLowerCase();
+      if (key) found.set(key, item);
+    }
+    return found;
+  };
+  const [rankRows, referringRows, trafficRows] = [ranks, referring, traffic].map(byTarget);
+  return targets.map((target) => {
+    const rank = rankRows.get(target);
+    const refs = referringRows.get(target);
+    const organic = trafficRows.get(target)?.metrics?.organic;
+    return {
+      domain: target,
+      rank: num(rank?.rank),
+      referringDomains: num(refs?.referring_domains),
+      referringMainDomains: num(refs?.referring_main_domains),
+      organicTraffic: num(organic?.etv) === null ? null : Math.round(num(organic.etv)),
+      organicKeywords: num(organic?.count)
+    };
+  });
+}
 
 const items = (payload) => {
   const list = firstResult(payload)?.items;
@@ -355,4 +394,41 @@ export function parseDomainIntersection(payload, rivals) {
       };
     })
     .filter((row) => row.domain);
+}
+
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+  } catch {
+    return "";
+  }
+};
+
+export function parseContentPages(payload) {
+  const seen = new Set();
+  const rows = [];
+  for (const item of items(payload)) {
+    const url = text(item?.url, 500);
+    if (!/^https?:\/\//i.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    const info = item?.content_info || {};
+    rows.push({
+      url,
+      domain: text(item?.main_domain || item?.domain, 200).toLowerCase() || hostOf(url),
+      title: text(info.main_title || info.title, 200),
+      snippet: text(info.snippet, 300),
+      published: day(info.date_published),
+      domainRank: num(item?.domain_rank),
+      pageRank: num(item?.url_rank),
+      spamScore: num(item?.spam_score)
+    });
+  }
+  return rows;
+}
+
+export function markContentPages(rows, { own = "", linkingDomains = [] } = {}) {
+  const linking = new Set(linkingDomains.map(registrableDomain).filter(Boolean));
+  return rows
+    .filter((row) => !own || registrableDomain(row.domain) !== own)
+    .map((row) => ({ ...row, linksToYou: linking.has(registrableDomain(row.domain)) }));
 }

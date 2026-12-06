@@ -26,6 +26,42 @@ Weekly check of how answer engines answer your buyers' questions: whether they n
 
 Opt-in per site (Edit, "Check your top questions every day"). The first 1 to 3 tracked questions (Pro) or 1 to 5 (Agency) are asked of every engine once a day between weekly checks, inside a daily answer cap (`DAILY_ANSWER_CAP`: Pro 12, Agency 20). A daily check is skipped within 18 hours after a full check and 6 hours before one, so the weekly check covers its own day. Daily runs (`ai_visibility_runs.kind = 'daily'`) skip list fetches and recommendations; they feed the "Top questions, checked daily" strip (one dot per day for the last 7) and the lost-citation alert. Losses are measured against the newest answer for each question and engine, so a citation lost on a daily check is alerted once, not again on the next weekly check. Each lost citation names the page of the site that was cited before and the pages cited instead. For up to 3 losses per run (`WIN_BACK_LIMIT`), the judge model drafts a win-back: a heading and a 40 to 80 word answer built only from the site's facts, up to 3 follow-up questions, up to 3 concrete edits, and a ready `FAQPage` JSON-LD block (`faqSchema`), copyable from the card and sent with the webhook. About $0.002 a draft. Extra cost with the four original engines: about $9 per Pro site and $15 per Agency site a month at the cap.
 
+## Look-alike domains in AI answers
+
+Each full check lists cited domains that look like the brand's own (`shared/ai-lookalikes.js`, `summary.lookalikes`, up to 10):
+- the same name with another ending (`acme.co`);
+- look-alike characters (`acrne.com`, `acme1.com` read as `acmel`);
+- one or two letters off (two only for names of 8 letters or more);
+- the name plus a word such as reviews, login, support, coupon or official.
+
+Subdomains of the brand's own domain and the tracked competitors are skipped, and names shorter than 4 letters aren't checked. The first look-alike goes to the top of "What to do next", and the site card warns with the list. It reads stored citations only, so it makes no extra calls.
+
+## Recommendation strength
+
+Each answer scores how strongly it recommends the brand and each competitor (`shared/ai-recommendation.js`):
+- 3, top pick: named first and called the best or recommended, or first in a numbered list.
+- 2, recommended: praised or listed as an option.
+- 1, mentioned: named only, or named with drawbacks.
+- 0: not named.
+
+The score is stored with each sample (`analysis_json.strength`). Each check's summary adds `recommendation`: per brand, top-pick and recommended rates and the average strength when named. The site card shows them as a table. When a competitor is the top pick in at least 15 points more answers than the brand, "What to do next" says so and what to change. It is read from the answer text, so it makes no extra calls.
+
+## AI shopping agents that browse like Chrome
+
+Agents such as ChatGPT agent, Perplexity Comet and Claude for Chrome load pages in a real Chrome browser, so they look like people. The log upload (`shared/agent-browsers.js`, called from `analyzeLogs`) picks them out in two ways:
+- a Chrome user agent with a Web Bot Auth `Signature-Agent` header, named by its host (chatgpt.com, perplexity.ai, anthropic.com, google.com, amazon.com and others; other hosts are shown as they are);
+- an agent token in the user agent, such as Comet or ChatGPT Atlas.
+
+Plain Chrome visits count as people. For each agent the panel shows requests, product, cart and checkout requests, how many were refused (401, 403 or 429) and its top paths (`analysis.agentBrowsers`). A finding explains what to allow, and it is a warning when any request was refused. It reads the uploaded log only.
+
+## Place in the source list
+
+Each answer stores where the site and each competitor first appear in its list of cited sites (`sourceRank`, 1 = first, with `sources` = how many distinct sites it cited; in `analysis_json`). Each check's summary adds `sourcePosition`: per site, how often it is the first source, how often it is in the top 3, and its average place when cited. The site card shows this as a table. No extra calls.
+
+## Products and prices in AI shopping answers
+
+When a full check starts, it reads the products with an offer from the owner's latest audit of the site (Product structured data, up to 100, `shared/ai-product-mentions.js`) into the run's plan. Each answer is searched for each product's name, with or without the brand words, and for the first price stated just after it on the same line or list item ($, €, £, ¥, ₹ or a currency code). The matches are stored with the sample (`analysis_json.products`). Each full check's summary adds `products`: how many tracked products were named, in how many answers, and per product the engines that named it, the price the answers gave most often, the page's price, and how many answers gave a price more than 2% (and 50 cents) off. A wrong price adds a "What to do next" item. A price in another currency is not compared. The site card shows a "Your products in AI answers" table. Sites without Product markup get no table. No extra engine calls.
+
 ## Local mode
 
 For businesses that serve places (Edit, "Local business"). The owner gives what they are (for example "emergency plumber"), the business name on their listings if it differs from the brand, and up to 9 areas (`shared/ai-visibility-local.js`, `ai_visibility_sites.local_json`, migration 0199).
@@ -85,6 +121,7 @@ Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed unt
 | Perplexity | `AI_VISIBILITY_PERPLEXITY_API_KEY` | `perplexity/sonar` on the Agent API, `/v1/agent`, with web search forced (`AI_VISIBILITY_PERPLEXITY_MODEL`; a bare `sonar` is read as `perplexity/sonar`) |
 | Gemini | `AI_VISIBILITY_GEMINI_API_KEY` | `gemini-2.5-flash` (`AI_VISIBILITY_GEMINI_MODEL`) |
 | Grok | `AI_VISIBILITY_XAI_API_KEY` | `grok-4.7` on the xAI Responses API with `web_search` (`AI_VISIBILITY_XAI_MODEL`) |
+| Meta AI | `AI_VISIBILITY_META_API_KEY` | `muse-spark-1.3` on Meta's Model API (`https://api.meta.ai/v1/responses`) with the `web_search` tool (`AI_VISIBILITY_META_MODEL`). About $1.25 / $4.25 per million tokens plus $2.50 per 1,000 searches, so roughly $0.006 an answer. The answer is read the way the OpenAI Responses API is read (message text, `url_citation` notes, or `output_text`). Check it against one live answer when the key is first set. |
 | Brave top 10 | `BRAVE_SEARCH_API_KEY` | Brave Web Search, top 10 results read as the answer (`BRAVE_SEARCH_COUNTRY`, two letters, optional). Brave's index feeds several AI engines' web search. |
 | Google AI Mode (opt in per site) | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | DataForSEO's live AI Mode results, asked from the site's local areas. Never asked unless a site picks it. |
 
@@ -107,7 +144,7 @@ npx cf secret put AI_VISIBILITY_OPENAI_API_KEY
 | Grok | ~$0.03 | ~$2.57 |
 | Brave top 10 | ~$0.005 ($5 per 1,000 searches) | ~$0.43 |
 
-All four original LLM engines: about **$10 per site per month**; Grok and Brave add about $3. Judge reads add at most about $0.70 (one per named answer). Repeat asks are capped per run by plan. The page shows the live estimate for the engines that are on.
+All four original LLM engines: about **$10 per site per month**; Grok and Brave add about $3, and Meta AI about $0.50. Judge reads add at most about $0.70 (one per named answer). Repeat asks are capped per run by plan. The page shows the live estimate for the engines that are on.
 
 ## AI follow-up searches (fan-out) on a report
 
@@ -187,5 +224,6 @@ Search Console's generative AI report (Performance, Generative AI; rolled out wo
 - **Formats.** Google: the CSV, the Excel file or the zip of CSVs (`shared/zip-read.js` reads zips and .xlsx). Bing: the CSV.
 - **How columns are read.** Tables are recognised by meaning: a date, page, country, device, query or appearance column, plus impressions and, if present, clicks. When the chart has one impressions column per surface (for example AI Overviews and AI Mode), each is kept and they are summed. "~" and "-" read as 0, as Google's help page says. Google's export column names aren't documented, so check against a real export.
 - **Storage.** Daily numbers go to `gsc_ai_history` (impressions, clicks, citations per site, source and day; migration 0198) and are kept after Google's 16-month cutoff. The latest import's top pages, countries, devices and queries go to `gsc_ai_imports`. Importing the same days again replaces them.
+- **AI share of Search Console.** For Google imports, the card and API (`share`) compare the AI days with the site's stored Search Console totals for the same days (`search_history`): AI share of impressions and clicks, AI click rate against the overall click rate, and the same by month (`aiSearchShare`). It needs the site's Google connection to have stored daily totals.
 - **Bing uploads.** Uploads from the report's AI crawler panel are now stored the same way (source `bing`).
 - **API and MCP.** `GET` and `POST /v1/sites/{host}/ai-search-performance` (raw body, or JSON with `csv` or `base64`; `?source=google|bing`). MCP tools: `gsc_ai_performance` (read) and `import_ai_performance`. Paid plans.

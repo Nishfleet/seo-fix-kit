@@ -39,3 +39,18 @@ Findings: listings that link to the homepage, listings that link to a broken pag
 ## Store locators
 
 A page that loads a store-locator widget (StoreRocket, Stockist, Storemapper, Yext, Bullseye and others, or Google Maps with locator wording) is flagged when its raw HTML links to fewer than two store pages and the sitemap lists fewer than two. The fix is a page per store plus a plain `/locations/` index.
+
+## Business Profile performance
+
+For the listing that matches the audited site, the audit reads the Business Profile Performance API (`businessprofileperformance.googleapis.com`). It uses the `business.manage` scope the Google connection already asks for, and each audit makes two calls:
+
+- daily views (Maps and Search, mobile and desktop), calls, website clicks, direction requests, messages and bookings for the last 56 days, ending 3 days ago because Google's data lags. The report compares the last 28 days with the 28 before.
+- monthly search terms that showed the profile over the last three full months. Small counts come back from Google as "fewer than N".
+
+A warning fires when calls, clicks, directions, messages and bookings together fall 30% or more from at least 20. The Business Profile Performance API must be enabled in the Google Cloud project that owns the OAuth client.
+
+## Google posts
+
+On paid plans, the Local depth panel can publish an update to the connected Business Profile listing, either straight away or at a chosen time. Each update has text up to 1,500 characters, an optional button (Learn more, Book, Order online, Buy, Sign up or Call now) and an optional photo URL. The API is `accounts/*/locations/*/localPosts` (Business Profile API v4).
+
+Google has no scheduling of its own, so scheduled posts wait in D1 table `gbp_posts` (migration 0201). The messaging cron lane publishes due posts every 15 minutes and tries each one up to 3 times. A post stuck in "publishing" goes back to the queue after 15 minutes. Text containing a phone number is refused up front, because Google rejects it. Use the Call now button instead.

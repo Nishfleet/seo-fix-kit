@@ -922,3 +922,145 @@ test("approved pauses, budget moves and paused ads go to the right Google Ads an
     globalThis.fetch = realFetch;
   }
 });
+
+test("property: ChatGPT ads proposals only pause campaigns that spent with no clicks, and totals add up", async () => {
+  const { auditOpenaiAdsAccount } = await import("../shared/openai-ads-audit.js");
+  const campaign = fc.record({
+    id: fc.stringMatching(/^cmp_[a-z0-9]{1,6}$/),
+    name: fc.constantFrom("A", "B", "C"),
+    impressions: fc.integer({ min: 0, max: 50_000 }),
+    clicks: fc.integer({ min: 0, max: 500 }),
+    spend: fc.integer({ min: 0, max: 5000 }),
+    conversions: fc.constant(null)
+  });
+  fc.assert(
+    fc.property(fc.uniqueArray(campaign, { selector: (row) => row.id, maxLength: 10 }), (campaigns) => {
+      const audit = auditOpenaiAdsAccount({ account: { id: "acct_1", currency: "usd" }, campaigns });
+      assert.equal(audit.currency, "USD");
+      assert.equal(
+        audit.totals.clicks,
+        campaigns.reduce((sum, row) => sum + row.clicks, 0)
+      );
+      assert.ok(Math.abs(audit.totals.spend - campaigns.reduce((sum, row) => sum + row.spend, 0)) < 0.01);
+      for (const change of audit.changes) {
+        const source = campaigns.find((row) => row.id === change.campaignId);
+        assert.equal(change.type, "pause_campaign");
+        assert.equal(source.clicks, 0);
+        assert.ok(source.spend >= 5);
+      }
+      assert.equal(new Set(audit.changes.map((change) => change.id)).size, audit.changes.length);
+    })
+  );
+});
+
+test("ChatGPT ads: a pasted key is checked, the audit reads campaign insights, and approved pauses hit OpenAI", async () => {
+  const { randomBytes } = await import("node:crypto");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const { parseCampaignInsights } = await import("../shared/openai-ads-audit.js");
+  const { fetchOpenaiAdAccount, openaiAdsAccountForAudit, openaiAdsClient, saveOpenaiAdsConnection } =
+    await import("../worker/lib/openai-ads.js");
+  const { applyAdsChanges } = await import("../worker/lib/ads-changes.js");
+
+  assert.deepEqual(
+    parseCampaignInsights({
+      data: [
+        { campaign_id: "cmp_1", "campaign.impressions": 10, "campaign.clicks": 0, "campaign.spend": 12.5 },
+        { campaign: { id: "cmp_2", name: "Two" }, metrics: { impressions: 5, clicks: 1, spend_micros: 2_500_000 } },
+        { campaign_id: "../bad", impressions: 1 }
+      ]
+    }).map(({ id, spend, clicks }) => [id, spend, clicks]),
+    [
+      ["cmp_1", 12.5, 0],
+      ["cmp_2", 2.5, 1]
+    ]
+  );
+
+  const env = {
+    WAITLIST_DB: createTestD1(),
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
+    OPENAI_ADS_ENABLED: "true"
+  };
+  const sent = [];
+  const fetcher = async (url, init = {}) => {
+    const parsed = new URL(url);
+    assert.equal(parsed.hostname, "api.ads.openai.com");
+    sent.push({
+      path: parsed.pathname,
+      method: init.method,
+      params: parsed.searchParams,
+      auth: init.headers.authorization
+    });
+    if (init.headers.authorization !== "Bearer sk-ads-good-key-1234567890") return Response.json({}, { status: 401 });
+    if (parsed.pathname === "/v1/ad_account")
+      return Response.json({ id: "acct_9", name: "Acme", currency: "usd", timezone: "America/Chicago" });
+    if (parsed.pathname === "/v1/campaigns")
+      return Response.json({
+        data: [
+          { id: "cmp_1", name: "Boilers", status: "active" },
+          { id: "cmp_2", name: "Brand", status: "active" },
+          { id: "cmp_3", name: "Idle", status: "active" }
+        ],
+        has_more: false
+      });
+    if (parsed.pathname === "/v1/ad_account/insights")
+      return Response.json({
+        data: [
+          { campaign_id: "cmp_1", impressions: 900, clicks: 0, spend: 40 },
+          { campaign_id: "cmp_2", impressions: 4000, clicks: 80, spend: 60 }
+        ]
+      });
+    if (parsed.pathname === "/v1/campaigns/cmp_1/pause" && init.method === "POST")
+      return Response.json({ id: "cmp_1" });
+    return Response.json({}, { status: 404 });
+  };
+
+  const owner = "owner@acme.example";
+  await assert.rejects(fetchOpenaiAdAccount(openaiAdsClient("sk-ads-wrong-key-1234567890", fetcher)), /answered 401/);
+  const account = await fetchOpenaiAdAccount(openaiAdsClient("sk-ads-good-key-1234567890", fetcher));
+  assert.deepEqual([account.id, account.currency, account.timezone], ["acct_9", "USD", "America/Chicago"]);
+  await saveOpenaiAdsConnection(env, owner, "sk-ads-good-key-1234567890", account);
+  const stored = await env.WAITLIST_DB.prepare("SELECT api_key_enc, key_hint FROM openai_ads_connections").first();
+  assert.ok(!stored.api_key_enc.includes("good-key"), "the key is stored sealed");
+  assert.equal(stored.key_hint, "…7890");
+
+  const audit = await openaiAdsAccountForAudit(
+    env,
+    { owner_email: owner, access_mode: "founder-override" },
+    { fetcher, now: Date.parse("2026-12-06T12:00:00Z") }
+  );
+  assert.equal(audit.status, "ready", JSON.stringify(audit));
+  const insights = sent.find((call) => call.path === "/v1/ad_account/insights");
+  assert.deepEqual(JSON.parse(insights.params.get("time_ranges[]")), {
+    type: "date_range",
+    since: "2026-11-06",
+    until: "2026-12-06",
+    timezone: "America/Chicago"
+  });
+  assert.deepEqual(insights.params.getAll("fields[]"), ["impressions", "clicks", "spend"]);
+  assert.equal(insights.params.get("aggregation_level"), "campaign");
+  assert.deepEqual(
+    audit.problems.map((item) => item.key),
+    ["openaiNoClicks", "openaiNoDelivery"]
+  );
+  assert.deepEqual(
+    audit.changes.map((change) => change.id),
+    ["pause_campaign:cmp_1"]
+  );
+  assert.equal(audit.totals.spend, 100);
+
+  const args = {
+    ownerEmail: owner,
+    accessMode: "founder-override",
+    reportId: "r1",
+    report: { url: "https://acme.example/", paidAds: { openaiAccount: audit } },
+    changeIds: ["pause_campaign:cmp_1"],
+    platform: "openai"
+  };
+  const applied = await applyAdsChanges(env, args, { fetcher });
+  assert.deepEqual([applied.applied, applied.failed], [1, 0]);
+  assert.ok(sent.some((call) => call.path === "/v1/campaigns/cmp_1/pause" && call.method === "POST"));
+  const again = await applyAdsChanges(env, args, { fetcher });
+  assert.equal(again.skippedAlreadyApplied, 1, "an applied pause is never sent twice");
+  const row = await env.WAITLIST_DB.prepare("SELECT customer_id FROM ads_changes").first();
+  assert.equal(row.customer_id, "oa:acct_9");
+});

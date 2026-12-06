@@ -64,10 +64,19 @@ class SeoFixKit:
         """List AI visibility sites. GET /v1/ai-visibility/sites"""
         return self.request("GET", f"/v1/ai-visibility/sites", body=None, query=None)
 
+    def create_ai_visibility_site(self, body=None):
+        """Start tracking a site in AI answers. POST /v1/ai-visibility/sites"""
+        return self.request("POST", f"/v1/ai-visibility/sites", body=body, query=None)
+
     def get_ai_visibility_site(self, params=None):
         """Get one AI visibility site. GET /v1/ai-visibility/sites/{id}"""
         params = params or {}
         return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}", body=None, query=None)
+
+    def update_ai_visibility_site(self, params=None, body=None):
+        """Change a tracked site's AI visibility settings. PATCH /v1/ai-visibility/sites/{id}"""
+        params = params or {}
+        return self.request("PATCH", f"/v1/ai-visibility/sites/{_need(params, 'id')}", body=body, query=None)
 
     def get_ai_visibility_trend(self, params=None):
         """AI visibility trend. GET /v1/ai-visibility/sites/{id}/trend"""
@@ -155,6 +164,31 @@ class SeoFixKit:
         """Update a repair action. PATCH /v1/audits/{audit_id}/repair-actions/{action_id}"""
         params = params or {}
         return self.request("PATCH", f"/v1/audits/{_need(params, 'audit_id')}/repair-actions/{_need(params, 'action_id')}", body=body, query=None)
+
+    def get_cms_fixes(self, params=None):
+        """List CMS fixes and connections. GET /v1/audits/{audit_id}/cms-fixes"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes", body=None, query=None)
+
+    def preview_cms_fixes(self, params=None, body=None):
+        """Preview CMS fixes. POST /v1/audits/{audit_id}/cms-fixes/preview"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes/preview", body=body, query=None)
+
+    def apply_cms_fixes(self, params=None, body=None):
+        """Apply CMS fixes. POST /v1/audits/{audit_id}/cms-fixes/apply"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes/apply", body=body, query=None)
+
+    def rollback_cms_fix(self, params=None):
+        """Roll back an applied CMS change. POST /v1/audits/{audit_id}/cms-fixes/{application_id}/rollback"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes/{_need(params, 'application_id')}/rollback", body=None, query=None)
+
+    def verify_cms_fix(self, params=None):
+        """Verify an applied CMS change. POST /v1/audits/{audit_id}/cms-fixes/{application_id}/verify"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes/{_need(params, 'application_id')}/verify", body=None, query=None)
 
     def get_repair_action_implementation_pack(self, params=None):
         """Download an action's implementation pack. GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md"""
@@ -317,6 +351,10 @@ class SeoFixKit:
         """Check a draft before it is published. POST /v1/draft-check"""
         return self.request("POST", f"/v1/draft-check", body=body, query=None)
 
+    def get_usage(self):
+        """This key's usage and your data allowance. GET /v1/usage"""
+        return self.request("GET", f"/v1/usage", body=None, query=None)
+
     def list_projects(self):
         """List sites. GET /v1/projects"""
         return self.request("GET", f"/v1/projects", body=None, query=None)
@@ -324,6 +362,11 @@ class SeoFixKit:
     def create_project(self, body=None):
         """Add a site. POST /v1/projects"""
         return self.request("POST", f"/v1/projects", body=body, query=None)
+
+    def verify_project(self, params=None):
+        """Check a site's verification. POST /v1/projects/{project_id}/verify"""
+        params = params or {}
+        return self.request("POST", f"/v1/projects/{_need(params, 'project_id')}/verify", body=None, query=None)
 
     def create_projects_bulk(self, body=None):
         """Add many sites. POST /v1/projects/bulk"""

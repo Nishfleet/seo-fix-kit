@@ -251,7 +251,17 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
           <ModelShifts trend={site.trend} />
           <DailyTop daily={site.daily} host={site.host} />
           <LocalAreas areas={summary.areas} directories={summary.directories} />
+          {summary.lookalikes?.length > 0 && (
+            <StatusMessage tone="info">
+              {`Look-alike sites cited in AI answers: ${summary.lookalikes
+                .map((row) => `${row.host} (${row.reason}, ${row.answers} answer${row.answers === 1 ? "" : "s"})`)
+                .join(", ")}. Check who owns them.`}
+            </StatusMessage>
+          )}
           <ShareOfVoice rows={summary.shareOfVoice} />
+          <RecommendationStrength rows={summary.recommendation} />
+          <SourcePosition rows={summary.sourcePosition} />
+          <ProductMentions products={summary.products} />
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />
           <TopicCompare id={site.id} />
@@ -366,6 +376,110 @@ const ShareOfVoice = ({ rows }) => (
     </ul>
   </>
 );
+
+function RecommendationStrength({ rows }) {
+  if (!rows?.length) return null;
+  return (
+    <div className="aiv-local">
+      <h3>How strongly answers recommend each brand</h3>
+      <table className="app-table">
+        <thead>
+          <tr>
+            <th scope="col">Brand</th>
+            <th scope="col">Top pick</th>
+            <th scope="col">Recommended</th>
+            <th scope="col">Strength when named (of 3)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.name} data-brand={row.isBrand || undefined}>
+              <th scope="row">{row.isBrand ? <strong>{row.name}</strong> : row.name}</th>
+              <td>{row.topPick}%</td>
+              <td>{row.recommended}%</td>
+              <td>{row.strengthWhenNamed || "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="app-card-subtle">
+        Top pick: named first and called the best or recommended. Recommended: praised or listed as an option.
+      </p>
+    </div>
+  );
+}
+
+function SourcePosition({ rows }) {
+  if (!rows?.some((row) => row.cited)) return null;
+  return (
+    <div className="aiv-local">
+      <h3>Where each site sits in the answers’ source lists</h3>
+      <table className="app-table">
+        <thead>
+          <tr>
+            <th scope="col">Site</th>
+            <th scope="col">First source</th>
+            <th scope="col">In the top 3</th>
+            <th scope="col">Average place when cited</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.name}>
+              <th scope="row">{row.isBrand ? <strong>{row.name}</strong> : row.name}</th>
+              <td>{row.firstSource}%</td>
+              <td>{row.topThree}%</td>
+              <td>{row.averageRank ? `#${row.averageRank}` : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ProductMentions({ products }) {
+  if (!products?.tracked) return null;
+  const money = (amount, currency) =>
+    amount == null ? "—" : currency === "$" ? `$${amount}` : `${amount}${currency ? ` ${currency}` : ""}`;
+  return (
+    <div className="aiv-local">
+      <h3>Your products in AI answers</h3>
+      <p className="quiet-note">
+        {products.named} of {products.tracked} products from your last audit were named
+        {products.wrongPrices ? `, ${products.wrongPrices} with a different price than your page` : ""}.
+      </p>
+      {products.rows.length > 0 && (
+        <table className="app-table">
+          <thead>
+            <tr>
+              <th scope="col">Product</th>
+              <th scope="col">Answers</th>
+              <th scope="col">Engines</th>
+              <th scope="col">Price in answers</th>
+              <th scope="col">Your price</th>
+            </tr>
+          </thead>
+          <tbody>
+            {products.rows.map((row) => (
+              <tr key={row.name}>
+                <th scope="row">{row.name}</th>
+                <td>{row.answers}</td>
+                <td>{row.engines.map((key) => PROVIDER_LABELS[key] || key).join(", ")}</td>
+                <td>
+                  {money(row.statedPrice, row.statedCurrency)}
+                  {row.wrongPrice > 0 && " "}
+                  {row.wrongPrice > 0 && <Badge tone="warn">Wrong price</Badge>}
+                </td>
+                <td>{money(row.yourPrice, row.currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
 
 function Recommendations({ items }) {
   if (!items.length) return null;

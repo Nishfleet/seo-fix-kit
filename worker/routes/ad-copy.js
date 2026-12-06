@@ -49,7 +49,7 @@ export async function runReportAdsChanges(request, env) {
       reportId,
       report: reportWithAuditRow(parsed, row, reportId),
       changeIds,
-      platform: body?.platform === "microsoft" ? "microsoft" : "google"
+      platform: ["microsoft", "openai"].includes(body?.platform) ? body.platform : "google"
     });
     return jsonNoStore({ ok: true, ...result });
   } catch (error) {

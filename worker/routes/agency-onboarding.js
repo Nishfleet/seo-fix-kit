@@ -11,6 +11,7 @@ import {
   senderDomain,
   validSenderEmail
 } from "../../shared/agency-kit.js";
+import { emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { hostImplementation, reportPeerBenchmark } from "../lib/agency-insights.js";
 import { senderSettingsFromRow, senderSettingsRow } from "../lib/agency-sender.js";
@@ -195,7 +196,7 @@ export async function intakePage(request, env, params, origin, ctx) {
       preheader: `Answers for ${cleaned.answers.site} are ready.`,
       tag: "intake-received",
       text: `${cleaned.answers.businessName} (${cleaned.answers.site}) sent their answers. Open Clients in SEO Fix Kit to start the first audit with them.`,
-      html: `<p><strong>${escapeHtml(cleaned.answers.businessName)}</strong> (${escapeHtml(cleaned.answers.site)}) sent their answers.</p><p>Open Clients in SEO Fix Kit to start the first audit with them.</p>`
+      html: `${emailText(`<strong>${escapeHtml(cleaned.answers.businessName)}</strong> (${escapeHtml(cleaned.answers.site)}) sent their answers.`, { html: true })}${emailText("Open Clients in SEO Fix Kit to start the first audit with them.")}`
     }).catch(() => {});
     if (ctx?.waitUntil) ctx.waitUntil(sending);
   }

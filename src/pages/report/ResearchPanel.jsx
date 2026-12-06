@@ -52,8 +52,14 @@ const LINK_REPORTS = [
   { id: "referring_domains", label: "Referring domains" },
   { id: "anchors", label: "Anchor text" },
   { id: "new_lost", label: "New and lost, last 30 days" },
-  { id: "intersect", label: "Sites that link to rivals, not you" }
+  { id: "intersect", label: "Sites that link to rivals, not you" },
+  { id: "bulk", label: "Compare up to 200 domains" }
 ];
+
+const LINK_TARGET_LABELS = {
+  intersect: "Rivals, up to 3, separated by commas",
+  bulk: "Domains, one per line or separated by commas"
+};
 
 function LinkRows({ links }) {
   if (!links.rows.length) return <p className="field-note">Nothing came back for that.</p>;
@@ -75,6 +81,15 @@ function LinkRows({ links }) {
               <th scope="col">Anchor text</th>
               <th scope="col">Referring domains</th>
               <th scope="col">Backlinks</th>
+            </tr>
+          )}
+          {report === "bulk" && (
+            <tr>
+              <th scope="col">Domain</th>
+              <th scope="col">Rank</th>
+              <th scope="col">Referring domains</th>
+              <th scope="col">Organic visits a month</th>
+              <th scope="col">Keywords</th>
             </tr>
           )}
           {report === "intersect" && (
@@ -115,6 +130,16 @@ function LinkRows({ links }) {
                   <th scope="row">{row.anchor || "(no text)"}</th>
                   <td>{count(row.referringDomains)}</td>
                   <td>{count(row.backlinks)}</td>
+                </tr>
+              );
+            if (report === "bulk")
+              return (
+                <tr key={row.domain}>
+                  <th scope="row">{row.domain}</th>
+                  <td>{dash(row.rank)}</td>
+                  <td>{count(row.referringDomains)}</td>
+                  <td>{count(row.organicTraffic)}</td>
+                  <td>{count(row.organicKeywords)}</td>
                 </tr>
               );
             if (report === "intersect")
@@ -159,7 +184,7 @@ function LinkRows({ links }) {
   );
 }
 
-const SEED_MODES = ["related", "suggestions", "questions", "ideas", "library"];
+const SEED_MODES = ["related", "suggestions", "questions", "ideas", "library", "content"];
 const KEYWORD_LOOKUPS = [
   ["ranked", "Keywords a site ranks for"],
   ["top_pages", "A site’s top pages"],
@@ -168,7 +193,8 @@ const KEYWORD_LOOKUPS = [
   ["questions", "Questions people ask"],
   ["related", "Keywords related to a seed"],
   ["ideas", "Keyword ideas on a topic"],
-  ["library", "Our keyword library (free)"]
+  ["library", "Our keyword library (free)"],
+  ["content", "Pages on a topic (content explorer)"]
 ];
 const SEED_HEADINGS = {
   related: "Related to",
@@ -177,6 +203,46 @@ const SEED_HEADINGS = {
   ideas: "Ideas around",
   library: "In our library:"
 };
+
+function ContentTable({ rows }) {
+  if (!rows.length) return <p className="field-note">No pages came back for that.</p>;
+  const outreach = rows.filter((row) => !row.linksToYou).length;
+  return (
+    <>
+      <p className="field-note">
+        {formatCount(outreach)} of {formatCount(rows.length)} pages are on sites that don’t link to you yet. Strongest
+        sites first.
+      </p>
+      <div className="search-performance-scroll">
+        <table className="search-performance-table">
+          <thead>
+            <tr>
+              <th scope="col">Page</th>
+              <th scope="col">Site rank</th>
+              <th scope="col">Published</th>
+              <th scope="col">Links to you</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.url}>
+                <th scope="row">
+                  <a href={row.url} rel="noreferrer nofollow" target="_blank">
+                    {row.title || row.url.replace(/^https?:\/\//, "")}
+                  </a>
+                  <small>{row.domain}</small>
+                </th>
+                <td>{dash(row.domainRank)}</td>
+                <td>{dash(row.published)}</td>
+                <td>{row.linksToYou ? "Yes" : "Not yet"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
 
 function PageTable({ rows }) {
   if (!rows.length) return <p className="field-note">No pages came back for that.</p>;
@@ -294,7 +360,7 @@ export default function ResearchPanel({ reportId }) {
         </label>
         {SEED_MODES.includes(keywordForm.mode) ? (
           <label>
-            Seed keyword
+            {keywordForm.mode === "content" ? "Topic" : "Seed keyword"}
             <input
               maxLength={80}
               onChange={(event) => setKeywordForm({ ...keywordForm, seed: event.target.value })}
@@ -325,7 +391,13 @@ export default function ResearchPanel({ reportId }) {
               <KeywordTable gap ranked rows={research.gap} />
             </>
           )}
-          {SEED_MODES.includes(research.mode) && (
+          {research.mode === "content" && (
+            <>
+              <h3>Pages about “{research.seed}”</h3>
+              <ContentTable rows={research.pages} />
+            </>
+          )}
+          {SEED_MODES.includes(research.mode) && research.mode !== "content" && (
             <>
               <h3>
                 {SEED_HEADINGS[research.mode]} “{research.seed}”
@@ -358,6 +430,7 @@ export default function ResearchPanel({ reportId }) {
         onSubmit={(event) => {
           event.preventDefault();
           if (linkReport === "intersect") links.run({ report: linkReport, rivals: linkTarget });
+          else if (linkReport === "bulk") links.run({ report: linkReport, targets: linkTarget });
           else links.run({ report: linkReport, ...(linkTarget ? { target: linkTarget } : {}) });
         }}
       >
@@ -372,14 +445,22 @@ export default function ResearchPanel({ reportId }) {
           </select>
         </label>
         <label>
-          {linkReport === "intersect"
-            ? "Rivals, up to 3, separated by commas"
-            : "Backlinks for (leave empty for your site)"}
-          <input
-            onChange={(event) => setLinkTarget(event.target.value)}
-            placeholder={linkReport === "intersect" ? "rival.com, other.com" : "rival.com"}
-            value={linkTarget}
-          />
+          {LINK_TARGET_LABELS[linkReport] || "Backlinks for (leave empty for your site)"}
+          {linkReport === "bulk" ? (
+            <textarea
+              onChange={(event) => setLinkTarget(event.target.value)}
+              placeholder={"rival.com\nnews.com"}
+              required
+              rows={4}
+              value={linkTarget}
+            />
+          ) : (
+            <input
+              onChange={(event) => setLinkTarget(event.target.value)}
+              placeholder={linkReport === "intersect" ? "rival.com, other.com" : "rival.com"}
+              value={linkTarget}
+            />
+          )}
         </label>
         <button className="app-button-secondary" disabled={links.status === "loading"} type="submit">
           {links.status === "loading" ? "Looking up…" : "Check backlinks"}
@@ -388,9 +469,12 @@ export default function ResearchPanel({ reportId }) {
       {links.status === "error" && <StatusMessage tone="error">{links.error}</StatusMessage>}
       {linkRows && (
         <div aria-live="polite">
-          <h3>{linkRows.target || linkRows.rivals.join(", ")}</h3>
+          <h3>{linkRows.report === "bulk" ? "Domains compared" : linkRows.target || linkRows.rivals.join(", ")}</h3>
+          {linkRows.missing?.length > 0 && (
+            <StatusMessage>Some figures didn’t come back. Try again in a minute to fill them in.</StatusMessage>
+          )}
           <p className="field-note">
-            Up to 100 rows, refreshed weekly.{" "}
+            {linkRows.report === "bulk" ? "Refreshed weekly." : "Up to 100 rows, refreshed weekly."}{" "}
             {linkRows.cached ? "From this week’s lookup, at no cost." : "One paid lookup."}
           </p>
           <LinkRows links={linkRows} />

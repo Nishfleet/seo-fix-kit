@@ -17,13 +17,14 @@ const OWNER_ONLY = [
   /^\/api\/beta\/[a-z-]*checkout$/,
   /^\/api\/beta\/fix-request$/,
   /^\/api\/shopify\/billing(\/|$)/,
-  /^\/oauth\/authorize(\/|$)/
+  /^\/oauth\/authorize(\/|$)/,
+  /^\/api\/sso(\/|$)/
 ];
 
 const ADMIN_WRITES = [
   /^\/api\/team(\/|$)/,
   /^\/api\/report-domains(\/|$)/,
-  /^\/api\/(google|github|microsoft-ads|bing-webmaster|callrail|trackers|shopify|webhooks)(\/|$)/,
+  /^\/api\/(google|github|microsoft-ads|openai-ads|bing-webmaster|callrail|trackers|shopify|webhooks)(\/|$)/,
   /^\/api\/fix-connections(\/|$)/,
   /^\/api\/sites\/(?!(?:claim|claim-bulk|verify)$)[^/]+$/,
   /^\/api\/agency\/(clients\/[^/]+\/)?portal-users(\/|$)/

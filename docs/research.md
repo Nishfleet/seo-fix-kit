@@ -2,7 +2,7 @@
 
 The report's "Keyword and link research" panel, `POST /v1/audits/{id}/keyword-research`,
 `POST /v1/audits/{id}/backlink-depth` and the MCP tools `keyword_research`,
-`backlink_report` and `backlink_history` look up data on demand from DataForSEO, paid per call from the
+`backlink_report`, `bulk_domains` and `backlink_history` look up data on demand from DataForSEO, paid per call from the
 plan's monthly data allowance (`shared/spend-budget.js`) and inside the daily
 ceiling. There is no subscription and no bulk purchase. We still don't try to
 match Ahrefs or Semrush on whole-web size (`docs/market.md`): these lookups narrow
@@ -18,6 +18,7 @@ the gap for the keywords and domains a customer actually asks about.
 | A domain's top pages (100) | `dataforseo_labs/google/relevant_pages/live` | $0.024 | 14 days per market and domain |
 | A domain's traffic overview and history | `domain_rank_overview/live` + `historical_rank_overview/live` | $0.0213 | 14 days per market and domain |
 | Keyword metrics (up to 100) | `dataforseo_labs/google/keyword_overview/live` | $0.01 + $0.0001 a keyword | 30 days per market and list |
+| Pages on a topic (`mode: content`, 100) | `content_analysis/search/live`, strongest sites first; own site removed and sites already linking to you marked on read | $0.03 | 7 days per topic |
 | Competitor domains (20) | `dataforseo_labs/google/competitors_domain/live` | $0.012 | 14 days per market and domain |
 | Google page one | `serp/google/organic/live/advanced` (or Serper) | the results call's cost | 6 days per market and term |
 | Backlink summary | `backlinks/summary/live` | $0.025 | 7 days per domain |
@@ -25,6 +26,7 @@ the gap for the keywords and domains a customer actually asks about.
 | Backlinks report (`report`: backlinks, new_lost) | `backlinks/backlinks/live`, 100 rows, one per domain | $0.023 | 7 days per domain |
 | Referring domains / anchors | `backlinks/referring_domains/live`, `backlinks/anchors/live`, 100 rows | $0.023 | 7 days per domain |
 | Link intersect (`report: intersect`, up to 3 rivals) | `backlinks/domain_intersection/live`, excluding the audited site | $0.023 | 7 days per rival set |
+| Compare up to 200 domains (`report: bulk`, `targets`) | `backlinks/bulk_ranks/live` + `backlinks/bulk_referring_domains/live` + `dataforseo_labs/google/bulk_traffic_estimation/live` | $0.02 + $0.00003 a domain (each links call), $0.01 + $0.0001 a domain (traffic); about $0.08 for 200 | 7 days per market and list; a call that fails is refunded and the list is fetched again next time |
 
 ## Keyword library (free)
 

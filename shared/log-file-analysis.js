@@ -1,3 +1,4 @@
+import { createAgentBrowserTally } from "./agent-browsers.js";
 import { registrableDomain } from "./link-graph.js";
 import { aiReferrerName } from "./link-opportunities.js";
 
@@ -439,6 +440,7 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
   const googlePaths = new Map();
   const aiPaths = new Map();
   const signedAgents = new Map();
+  const agentBrowsers = createAgentBrowserTally();
   const referrers = new Map();
   const aiReferrals = new Map();
   const site = registrableDomain(report.url || report.origin || "");
@@ -474,6 +476,7 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
       if (host) signedAgents.set(host, (signedAgents.get(host) || 0) + 1);
     }
     const crawler = classifyCrawler(entry.userAgent);
+    if (!crawler && agentBrowsers.add(entry)) continue;
     if (!crawler) {
       countReferer(entry, site, referrers, aiReferrals);
       continue;
@@ -576,6 +579,7 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
         return { crawler, path, hits };
       })
     ),
+    agentBrowsers: agentBrowsers.rows(),
     findings: logFindings({
       google,
       errorPaths,
@@ -585,7 +589,8 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
       notCrawled,
       windowDays,
       bots,
-      signedAgents
+      signedAgents,
+      agentBrowsers: agentBrowsers.rows()
     }),
     links: {
       referrers: [...referrers.values()]
@@ -643,9 +648,37 @@ function logFindings({
   notCrawled,
   windowDays,
   bots,
-  signedAgents = new Map()
+  signedAgents = new Map(),
+  agentBrowsers = []
 }) {
   const findings = [];
+  if (agentBrowsers.length) {
+    const blocked = agentBrowsers.reduce((sum, row) => sum + row.blocked, 0);
+    const steps = agentBrowsers.reduce(
+      (sum, row) => ({
+        product: sum.product + row.steps.product,
+        cart: sum.cart + row.steps.cart,
+        checkout: sum.checkout + row.steps.checkout
+      }),
+      { product: 0, cart: 0, checkout: 0 }
+    );
+    findings.push({
+      type: "issue",
+      severity: blocked ? "warning" : "notice",
+      title: blocked
+        ? "Your site blocks AI shopping agents that browse like Chrome"
+        : "AI shopping agents browse your site like Chrome",
+      why: "Agents such as ChatGPT agent, Perplexity Comet and Claude for Chrome load pages in a real Chrome browser for a person who asked them to research or buy. They look like ordinary visitors in analytics, so they are only seen by their Web Bot Auth signature or their agent token. When a firewall, bot rule or CAPTCHA stops them, the purchase they were sent to make goes elsewhere.",
+      evidence: `${list(agentBrowsers.map((row) => `${row.agent} (${row.hits})`))}: ${steps.product} product page, ${steps.cart} cart and ${steps.checkout} checkout request${steps.checkout === 1 ? "" : "s"}${blocked ? `; ${blocked} were refused with 401, 403 or 429` : ""}.`,
+      fix: blocked
+        ? "Allow signed agents (Web Bot Auth, for example Cloudflare's Signed Agents) through your bot rules and CAPTCHA on product, cart and checkout pages, and keep prices, stock and shipping in plain HTML and Product structured data."
+        : "Keep product, cart and checkout pages working without CAPTCHAs for signed agents, and keep prices, stock and shipping in plain HTML and Product structured data so agents read them right.",
+      source: "https://developers.cloudflare.com/bots/concepts/bot/signed-agents/",
+      confidence: "verified",
+      effort: "15-60 min",
+      workType: "config"
+    });
+  }
   if (signedAgents.size) {
     const rows = [...signedAgents.entries()].sort((a, b) => b[1] - a[1]);
     findings.push({

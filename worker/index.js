@@ -14,6 +14,7 @@ import * as support from "./routes/support.js";
 import * as roadmap from "./routes/roadmap.js";
 import * as bingWebmaster from "./routes/bing-webmaster.js";
 import * as microsoftAds from "./routes/microsoft-ads.js";
+import * as openaiAds from "./routes/openai-ads.js";
 import * as github from "./routes/github.js";
 import * as gitlab from "./routes/gitlab.js";
 import * as channels from "./routes/channels.js";
@@ -35,6 +36,7 @@ import * as onboarding from "./routes/agency-onboarding.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { getDeepHealth } from "./routes/health.js";
 import { isSafeUuid } from "./lib/text.js";
+import { apiRateLimits, rateLimitHeaders } from "./lib/api-key-caps.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { dodoCountryFromRequest } from "../shared/dodo.js";
@@ -121,6 +123,7 @@ import * as highLevel from "./routes/gohighlevel.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as outreachMail from "./routes/outreach-mail.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
+import * as gbpPosts from "./routes/gbp-posts.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as keywordTrends from "./routes/keyword-trends.js";
 import * as serpInsights from "./routes/serp-insights.js";
@@ -340,6 +343,17 @@ for (const lang of LOCALES) {
 
 const JSON_BODY_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+app.use("/v1/*", async (c, next) => {
+  await next();
+  const spent = apiRateLimits.get(c.req.raw);
+  if (!spent?.limit || c.res.status === 101) return;
+  const headers = new Headers(c.res.headers);
+  for (const [name, value] of Object.entries(rateLimitHeaders(spent))) headers.set(name, value);
+  const limited = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
+  c.res = undefined;
+  c.res = limited;
+});
+
 app.use("/api/*", async (c, next) => {
   await next();
   const pattern = routePath(c, -1);
@@ -448,6 +462,9 @@ app.get("/api/microsoft-ads", route(microsoftAds.getMicrosoftAdsStatus));
 app.post("/api/microsoft-ads/connect", route(microsoftAds.startMicrosoftAdsConnect));
 app.get("/api/microsoft-ads/callback", route(microsoftAds.finishMicrosoftAdsConnect));
 app.delete("/api/microsoft-ads", route(microsoftAds.deleteMicrosoftAdsConnection));
+app.get("/api/openai-ads", route(openaiAds.getOpenaiAdsStatus));
+app.put("/api/openai-ads", route(openaiAds.saveOpenaiAdsKey));
+app.delete("/api/openai-ads", route(openaiAds.deleteOpenaiAdsKey));
 app.get("/api/outreach/mailbox", route(outreachMail.getMailbox));
 app.post("/api/outreach/mailbox/connect", route(outreachMail.startMailboxConnect));
 app.get("/api/outreach/mailbox/callback", route(outreachMail.finishMailboxConnect));
@@ -534,6 +551,8 @@ app.delete("/api/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibility
 app.get("/v1/ai-visibility/sites", route(aiVisibility.getAiVisibility));
 app.get("/v1/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
 app.get("/v1/ai-visibility/sites/:id/trend", route(aiVisibility.getAiVisibilityTrend));
+app.post("/v1/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));
+app.patch("/v1/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
 app.post("/v1/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
 app.post("/v1/ai-visibility/explore", route(aiVisibility.exploreAiVisibility));
 
@@ -588,6 +607,8 @@ for (const path of [
   "/api/reports/:id/reviews",
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/reviews/*",
+  "/api/reports/:id/gbp-posts",
+  "/api/reports/:id/gbp-posts/*",
   "/api/reports/:id/serp-insights",
   "/api/reports/:id/rank-depth",
   "/api/reports/:id/rank-devices",
@@ -726,6 +747,9 @@ app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutrea
 app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
+app.get("/api/reports/:id/gbp-posts", route(gbpPosts.getReportGbpPosts));
+app.post("/api/reports/:id/gbp-posts", route(gbpPosts.createReportGbpPost));
+app.delete("/api/reports/:id/gbp-posts/:postId", route(gbpPosts.cancelReportGbpPost));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
 app.get("/api/reports/:id/rank-devices", route(reportRankDevices));
 app.put("/api/reports/:id/rank-devices", route(reportRankDevices));
@@ -824,6 +848,7 @@ app.post("/v1/content-briefs", route(apiCreateContentBrief));
 app.get("/v1/content-briefs/:id", route(apiGetContentBrief));
 app.post("/v1/content-briefs/:id/score", route(apiScoreContentDraft));
 app.post("/v1/draft-check", route(apiDraftCheck));
+app.get("/v1/usage", route(developerApi.apiGetUsage));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.get("/v1/sites/:host/notes", route(siteNotes.apiGetSiteNotes));
@@ -843,6 +868,7 @@ app.get("/v1/sites/:host/settings", route(siteSettings.apiGetSiteSettings));
 app.patch("/v1/sites/:host/settings", route(siteSettings.apiUpdateSiteSettings));
 app.post("/v1/projects", route(developerApi.apiCreateProject));
 app.post("/v1/projects/bulk", route(developerApi.apiCreateProjectsBulk));
+app.post("/v1/projects/:id/verify", route(access.apiVerifySite));
 app.get("/v1/audits", route(developerApi.apiListAudits));
 app.get("/v1/looker/audits", route(developerApi.apiLookerAudits));
 app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
@@ -1039,6 +1065,11 @@ app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFix
 app.post("/api/reports/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
 app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
 app.post("/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
+app.get("/v1/audits/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
+app.post("/v1/audits/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
+app.post("/v1/audits/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
+app.post("/v1/audits/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
+app.post("/v1/audits/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
 app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(badges.serveBadgeSvg));
 app.get("/score/:id/card.png", badgeRoute(badges.serveScoreCard));
 app.get("/score/:id", badgeRoute(badges.showScorePage));

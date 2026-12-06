@@ -3,6 +3,7 @@ import { registrableDomain } from "../../shared/link-graph.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   BACKLINK_REPORTS,
+  BULK_MAX_TARGETS,
   GAP_MAX_COMPETITORS,
   INTERSECT_MAX_RIVALS,
   KEYWORD_MODES,
@@ -18,6 +19,8 @@ import {
   ResearchError,
   backlinkDepth,
   backlinkReport,
+  bulkDomains,
+  contentExplorer,
   competitorDomains,
   keywordGapResearch,
   keywordLibrary,
@@ -59,6 +62,15 @@ async function runKeywords(env, who, report, input, options) {
       const seed = cleanSeed(input?.seed);
       if (seed.length < 2) return jsonNoStore({ error: "Enter at least 2 letters to search the library." }, 400);
       return jsonNoStore({ ok: true, research: await keywordLibrary(env, who, { seed, market }, options) });
+    }
+    if (mode === "content") {
+      const seed = cleanSeed(input?.seed);
+      if (seed.length < 2) return jsonNoStore({ error: "Enter a topic, like standing desks." }, 400);
+      const linkingDomains = (report?.backlinks?.links || []).map((link) => link?.source).filter(Boolean);
+      return jsonNoStore({
+        ok: true,
+        research: await contentExplorer(env, who, { seed, own, linkingDomains }, options)
+      });
     }
     if (SEED_MODES.includes(mode)) {
       const seed = cleanSeed(input?.seed);
@@ -153,6 +165,19 @@ async function runSerp(env, who, report, input, options) {
 async function runBacklinks(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
   const kind = BACKLINK_REPORTS.includes(input?.report) ? input.report : "summary";
+  if (kind === "bulk") {
+    const listed = Array.isArray(input?.targets) ? input.targets : String(input?.targets || "").split(/[\s,]+/);
+    const targets = [...new Set(listed.map(domainFrom).filter(Boolean))];
+    if (!targets.length) return jsonNoStore({ error: "Enter at least one domain, like rival.com." }, 400);
+    if (targets.length > BULK_MAX_TARGETS)
+      return jsonNoStore({ error: `Compare up to ${BULK_MAX_TARGETS} domains at a time.` }, 400);
+    try {
+      const market = marketOf(env, own, input);
+      return jsonNoStore({ ok: true, links: await bulkDomains(env, who, { targets, market }, options) });
+    } catch (error) {
+      return failure(error);
+    }
+  }
   if (kind === "intersect") {
     const listed = Array.isArray(input?.rivals) ? input.rivals : String(input?.rivals || "").split(",");
     const rivals = [...new Set(listed.map(domainFrom).filter((domain) => domain && domain !== own))];

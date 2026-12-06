@@ -1,7 +1,8 @@
+import { getPath } from "hono/utils/url";
 import { MCP_TOOL_HEADER, recordProductEvent } from "./product-events.js";
 import { serialize as serializeCookie } from "cookie";
 import { cookieValue, json, jsonNoStore } from "./http.js";
-import { spendApiKeyUnit } from "./api-key-caps.js";
+import { apiRateLimits, spendApiKeyUnit } from "./api-key-caps.js";
 import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex } from "./security.js";
 import { siteClaimInstructions, siteClaimResponse } from "./serializers.js";
 import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, safeHostname } from "./text.js";
@@ -220,8 +221,7 @@ async function betaAccessStatus(request, env) {
     ...(blockedWorkspace ? { blockedWorkspace } : {})
   };
   if (!member) return own;
-  const url = new URL(request.url);
-  const decision = teamAccessDecision({ path: url.pathname, method: request.method, role: member.role });
+  const decision = teamAccessDecision({ path: getPath(request), method: request.method, role: member.role });
   if (!decision.ok) return { ok: false, status: 403, code: "TEAM_ROLE", error: decision.error };
   const hosts = await memberHostsFor(env, String(row.workspace_owner), row.owner_email);
   const allowedHosts = hosts.length ? hosts : null;
@@ -317,7 +317,7 @@ async function apiAccessStatus(request, env) {
     };
   const ip = await ipAccessStatus(request, env, row.owner_email);
   if (!ip.ok) return ip;
-  const pathname = new URL(request.url).pathname;
+  const pathname = getPath(request);
   if (extensionOnlyKey(row.scopes_json) && !pathname.startsWith(EXTENSION_API_PREFIX))
     return {
       ok: false,
@@ -330,15 +330,22 @@ async function apiAccessStatus(request, env) {
       .run();
   if (pathname !== "/mcp") {
     const spent = await spendApiKeyUnit(env, row);
+    apiRateLimits.set(request, spent);
     if (!spent.ok)
-      return { ok: false, status: 429, code: "API_KEY_MONTHLY_LIMIT", error: spent.error, resetAt: spent.resetAt };
+      return {
+        ok: false,
+        status: 429,
+        code: "API_KEY_MONTHLY_LIMIT",
+        error: spent.error,
+        resetAt: spent.resetAt.toISOString()
+      };
     await recordProductEvent(env, row.owner_email, request.headers.has(MCP_TOOL_HEADER) ? "mcp_call" : "api_call");
   }
   return { ok: true, ownerEmail: row.owner_email, accessMode: "api", sessionHash: row.token_hash, apiTokenId: row.id };
 }
 
-const apiAccessResponse = (access) =>
-  jsonNoStore(
+function apiAccessResponse(access) {
+  const response = jsonNoStore(
     {
       error: access.error,
       ...(access.code ? { code: access.code } : {}),
@@ -346,6 +353,10 @@ const apiAccessResponse = (access) =>
     },
     access.status
   );
+  const wait = access.resetAt ? Math.ceil((Date.parse(access.resetAt) - Date.now()) / 1000) : NaN;
+  if (access.status === 429 && wait > 0) response.headers.set("retry-after", String(wait));
+  return response;
+}
 
 async function adminFailureQuotaStatus(request, env) {
   const hour = hourWindow(new Date());

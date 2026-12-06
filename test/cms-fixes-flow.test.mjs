@@ -301,6 +301,117 @@ test("WordPress: locked until paid, then connect, preview, apply, verify by live
   );
 });
 
+function seedKey(db, email) {
+  const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
+  db.insert("api_tokens", {
+    id: crypto.randomUUID(),
+    owner_email: email,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "agent",
+    scopes_json: "[]",
+    status: "active",
+    created_at: iso(0),
+    updated_at: iso(0)
+  });
+  return secret;
+}
+
+test("an agent with an API key can list, preview, apply, verify and undo CMS fixes by audit id", async (t) => {
+  const wp = fakeWordPress();
+  t.after(installFetch(wp));
+  const { db, env, call } = world();
+  const JOB = crypto.randomUUID();
+  db.insert("audit_jobs", {
+    id: JOB,
+    owner_email: OWNER,
+    target_url: `${SITE}/`,
+    target_host: "acme-widgets.example",
+    status: "completed",
+    report_id: REPORT,
+    created_at: iso(1),
+    updated_at: iso(1)
+  });
+  const key = seedKey(db, OWNER);
+  const api = (path, { method = "GET", body, bearer = key } = {}) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${bearer}`,
+          ...(body ? { "content-type": "application/json" } : {})
+        },
+        body: body ? JSON.stringify(body) : undefined
+      }),
+      env,
+      ctx
+    );
+
+  assert.equal((await api(`/v1/audits/${JOB}/cms-fixes`, { bearer: "" })).status, 401);
+  const locked = await (await api(`/v1/audits/${JOB}/cms-fixes`)).json();
+  assert.equal(locked.unlocked, false);
+  assert.equal(
+    (await api(`/v1/audits/${JOB}/cms-fixes/preview`, { method: "POST", body: { connectionId: "x" } })).status,
+    402
+  );
+
+  db.insert("fix_requests", {
+    id: "fr-1",
+    report_id: REPORT,
+    owner_email: OWNER,
+    target_url: `${SITE}/`,
+    target_host: "acme-widgets.example",
+    status: "paid",
+    created_at: iso(0),
+    updated_at: iso(0)
+  });
+  const start = await call("/api/fix-connections/wordpress/start", {
+    method: "POST",
+    body: { reportId: REPORT, siteUrl: SITE }
+  });
+  const success = new URL(new URL((await start.json()).authorizeUrl).searchParams.get("success_url"));
+  success.searchParams.set("site_url", SITE);
+  success.searchParams.set("user_login", "editor");
+  success.searchParams.set("password", "abcd efgh ijkl");
+  await call(success.pathname + success.search, { sessionToken: "", cookie: stateCookie(start) });
+
+  const overview = await (await api(`/v1/audits/${JOB}/cms-fixes`)).json();
+  assert.equal(overview.unlocked, true);
+  assert.ok(overview.candidates.length >= 2);
+  const connectionId = overview.connections[0].id;
+  const preview = await (
+    await api(`/v1/audits/${JOB}/cms-fixes/preview`, { method: "POST", body: { connectionId } })
+  ).json();
+  const rows = preview.rows.filter((row) => row.key === "description");
+  assert.equal(rows.length, 2);
+  const ops = rows.map((row) => ({ pageUrl: row.pageUrl, key: row.key, value: row.after, issueIds: row.issueIds }));
+  const expectedBefore = Object.fromEntries(rows.map((row) => [`${row.pageUrl}\u0000${row.key}`, row.before]));
+  const stranger = seedKey(db, "stranger@example.com");
+  assert.equal(
+    (await api(`/v1/audits/${JOB}/cms-fixes/apply`, { method: "POST", body: { connectionId, ops }, bearer: stranger }))
+      .status,
+    404
+  );
+  const applied = await api(`/v1/audits/${JOB}/cms-fixes/apply`, {
+    method: "POST",
+    body: { connectionId, ops, expectedBefore }
+  });
+  assert.equal(applied.status, 201);
+  const { application } = await applied.json();
+  assert.equal(wp.posts[12].fields.description, rows.find((row) => row.pageUrl === `${SITE}/about`).after);
+  const verified = await (
+    await api(`/v1/audits/${JOB}/cms-fixes/${application.id}/verify`, { method: "POST", body: {} })
+  ).json();
+  assert.equal(verified.application.verify.ok, true);
+  const rolled = await (
+    await api(`/v1/audits/${REPORT}/cms-fixes/${application.id}/rollback`, { method: "POST", body: {} })
+  ).json();
+  assert.equal(rolled.application.status, "rolled_back");
+  assert.equal(wp.posts[12].fields.description, "Old about text");
+  const listed = await (await api(`/v1/audits/${JOB}/cms-fixes`)).json();
+  assert.equal(listed.applications[0].status, "rolled_back");
+});
+
 test("the WordPress plugin zip meets the WordPress.org readme and header rules", async () => {
   const response = await app.fetch(
     new Request("https://seofixkit.com/downloads/seo-fix-kit-connector.zip"),

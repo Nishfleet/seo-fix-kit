@@ -309,7 +309,7 @@
 }
 
 .checkout-message.error {
-  color: #ffb6a6;
+  color: var(--error);
 }
 
 .fix-status-panel {
@@ -1036,7 +1036,7 @@
 .team-seat-tag {
   border: 1px solid rgba(255, 196, 92, 0.4);
   border-radius: 999px;
-  color: #ffc45c;
+  color: var(--warning);
   font-size: 11px;
   font-style: normal;
   font-weight: 600;
@@ -3556,12 +3556,12 @@
 
 .score-badge.ok {
   background: rgba(214, 177, 95, 0.14);
-  color: #e7c77d;
+  color: var(--gold);
 }
 
 .score-badge.bad {
   background: rgba(255, 140, 120, 0.14);
-  color: #ffb4a9;
+  color: var(--error);
 }
 
 .app-breadcrumb {
@@ -3967,18 +3967,18 @@
 }
 
 .app-badge.info {
-  background: rgba(140, 180, 255, 0.13);
-  color: #b9cfff;
+  background: var(--info-surface);
+  color: var(--info);
 }
 
 .app-badge.warn {
   background: rgba(214, 177, 95, 0.15);
-  color: #e7c77d;
+  color: var(--gold);
 }
 
 .app-badge.bad {
   background: rgba(255, 140, 120, 0.14);
-  color: #ffb4a9;
+  color: var(--error);
 }
 
 .app-page-header {
@@ -4116,11 +4116,11 @@
 }
 
 .danger-text {
-  color: #ffb4a9;
+  color: var(--error);
 }
 
 .app-page .audit-row button.danger-button {
-  background: #ffb4a9;
+  background: var(--error);
   box-shadow: none;
   color: #2b0b06;
 }
@@ -4504,13 +4504,13 @@
 .score-ring.ok {
   background:
     radial-gradient(circle at center, #0a0d0b 57%, transparent 58%),
-    conic-gradient(#e7c77d calc(var(--score, 80) * 1%), rgba(251, 248, 239, 0.14) 0);
+    conic-gradient(var(--gold) calc(var(--score, 80) * 1%), rgba(251, 248, 239, 0.14) 0);
 }
 
 .score-ring.bad {
   background:
     radial-gradient(circle at center, #0a0d0b 57%, transparent 58%),
-    conic-gradient(#ffb4a9 calc(var(--score, 80) * 1%), rgba(251, 248, 239, 0.14) 0);
+    conic-gradient(var(--error) calc(var(--score, 80) * 1%), rgba(251, 248, 239, 0.14) 0);
 }
 
 .report-tabs {
@@ -5609,7 +5609,7 @@
 }
 
 .cms-error {
-  color: var(--critical, #ff8a7a);
+  color: var(--error);
 }
 
 .cms-connect {
@@ -5701,7 +5701,7 @@
 }
 
 .cms-diff-remove {
-  color: var(--critical, #ff8a7a);
+  color: var(--error);
 }
 
 .cms-after {
@@ -6336,6 +6336,12 @@
 }
 
 .content-editor,
+.research-panel .search-performance-table th small {
+  color: var(--ink-muted);
+  display: block;
+  font-weight: normal;
+}
+
 .research-links-form {
   border-top: 1px solid var(--line);
   margin-top: 1.5rem;
@@ -7616,4 +7622,39 @@
 
 .fix-queue-card[aria-current="true"] {
   border-color: var(--accent);
+}
+
+/* Final pass 3: last drift found on the full screen sweep (desktop and phone). */
+.app-main .quiet-note,
+.client-report-locked p {
+  font-size: 14px;
+}
+
+.page-summary-card dt {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.log-bots tbody td:first-child {
+  text-align: start;
+}
+
+.report-layout :is(section, div, form) > :is(.app-button, .app-button-secondary) {
+  justify-self: start;
+}
+
+.invite-form > button {
+  align-self: end;
+  justify-self: start;
+}
+
+@media (max-width: 860px) {
+  .app-account .ui-language select {
+    max-width: 8.5rem;
+  }
+
+  .app-sidebar nav {
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
 }

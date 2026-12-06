@@ -383,6 +383,23 @@ export const INTEGRATIONS = [
     plan: DATA_PLAN
   },
   {
+    slug: "openai-ads",
+    name: "OpenAI Ads (ChatGPT ads)",
+    category: "ads",
+    status: "soon",
+    summary: "See ChatGPT ad spend, clicks and click rate next to how often ChatGPT names you for free.",
+    does: [
+      "Reads the last 30 days of campaigns, spend, impressions and clicks with your own API key.",
+      "Flags campaigns spending with no clicks and pauses them only when you approve."
+    ],
+    steps: [
+      "Create an API key in OpenAI Ads Manager, Settings.",
+      "Sign in, open Sites and paste it on the ChatGPT ads card.",
+      "Open the Paid ads panel in a report."
+    ],
+    plan: DATA_PLAN
+  },
+  {
     slug: "mcp",
     name: "Claude, Cursor and Codex (MCP)",
     category: "developers",
@@ -396,7 +413,7 @@ export const INTEGRATIONS = [
     steps: [
       "Run: claude mcp add --transport http seofixkit https://seofixkit.com/mcp (or add that URL in Cursor, Codex or Windsurf).",
       "Sign in in the browser window that opens.",
-      "Optional: npx skills add seofixkit.com installs 15 skills, from audit and fix to AI answers, content briefs and deploy checks."
+      "Optional: npx skills add seofixkit.com installs 16 skills, from audit and fix (in code or straight in your CMS) to AI answers, content briefs and deploy checks."
     ],
     plan: "The page check works on any account. Full results and Search Console tools need a paid plan.",
     docs: "/docs#api"

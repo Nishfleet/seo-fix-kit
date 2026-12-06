@@ -436,7 +436,7 @@ export function schemaMarkup(values) {
       for (const { q, a } of faq) if (!a) notes.push(error(`"${q}" has no answer.`));
       notes.push(
         info(
-          "Since 2023 Google shows FAQ rich results only for well-known government and health sites. The markup still helps other engines read your answers."
+          "Google stopped showing FAQ rich results on 7 May 2026. The markup still helps Google, Bing and AI answer engines read your questions and answers."
         )
       );
       break;

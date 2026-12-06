@@ -963,3 +963,151 @@ test("a fix's before-and-after verdict compares the same questions with a 95% in
   assert.match(faq.sentence, /^AI answers moved toward acme\.com/);
   assert.equal((await get("/v1/sites/acme.com/ai-fix-verdicts?day=nope")).status, 400);
 });
+
+test("look-alike domains cited in AI answers are found and lead the next steps", async () => {
+  const { lookalikeDomains, lookalikeReason } = await import("../shared/ai-lookalikes.js");
+  const { aiVisibilityRecommendations } = await import("../shared/ai-visibility.js");
+  assert.equal(lookalikeReason("www.acme.com", "acrne.com"), "look-alike characters");
+  assert.equal(lookalikeReason("acme.com", "acme.co"), "same name, other ending");
+  assert.equal(lookalikeReason("acme.com", "acme-reviews.com"), "your name plus another word");
+  assert.equal(lookalikeReason("acme.com", "acmee.com"), "one or two letters off");
+  assert.equal(lookalikeReason("acme.com", "docs.acme.com"), null, "own subdomains are not look-alikes");
+  assert.equal(lookalikeReason("acme.com", "rival.com"), null);
+  const found = lookalikeDomains(
+    "acme.com",
+    [
+      { provider: "openai", citedHosts: ["acrne.com", "rival.com", "acme.com"] },
+      { provider: "gemini", citedHosts: ["www.acrne.com", "acmee.com"] },
+      { provider: "perplexity", error: "x", citedHosts: ["acme.co"] }
+    ],
+    ["acmee.com"]
+  );
+  assert.deepEqual(found, [
+    { host: "acrne.com", reason: "look-alike characters", answers: 2, engines: ["gemini", "openai"] }
+  ]);
+  const items = aiVisibilityRecommendations(
+    { answers: 4, mentionRate: 50, citationRate: 25, lookalikes: found, byProvider: {}, prompts: [], topSources: [] },
+    { brand: { name: "Acme", host: "acme.com", aliases: [] }, competitors: [] }
+  );
+  assert.equal(items[0].kind, "lookalike_domain");
+});
+
+test("recommendation strength separates the top pick from a passing mention and flags a rival picked first", async () => {
+  const { recommendationStrength } = await import("../shared/ai-recommendation.js");
+  const { analyzeAnswer, summarizeRun, aiVisibilityRecommendations } = await import("../shared/ai-visibility.js");
+  const text = "The best deck saw is Rival, thanks to its fence. Acme has drawbacks.";
+  assert.equal(recommendationStrength(text, text.indexOf("Rival"), 1), 3);
+  assert.equal(recommendationStrength(text, text.indexOf("Acme"), 2), 1);
+  assert.equal(recommendationStrength(text, -1, null), 0);
+  const list = "Good options:\n1. Acme - fast\n2. Rival - cheap\n";
+  assert.equal(recommendationStrength(list, list.indexOf("Acme"), 1), 3);
+  assert.equal(recommendationStrength(list, list.indexOf("Rival"), 2), 2);
+  const site = {
+    brand: { name: "Acme", aliases: [], host: "acme.com" },
+    competitors: [{ name: "Rival", host: "rival.com" }]
+  };
+  const scored = analyzeAnswer({ text, citations: [] }, site);
+  assert.equal(scored.strength, 1);
+  assert.equal(scored.competitors[0].strength, 3);
+  const samples = Array.from({ length: 4 }, (_, index) => ({
+    provider: "openai",
+    prompt: `q${index}`,
+    ...analyzeAnswer({ text: index ? text : list, citations: [] }, site)
+  }));
+  const summary = summarizeRun(samples, site);
+  assert.deepEqual(
+    summary.recommendation.map((row) => [row.name, row.topPick, row.recommended]),
+    [
+      ["Rival", 75, 100],
+      ["Acme", 25, 25]
+    ]
+  );
+  assert.ok(aiVisibilityRecommendations(summary, site).some((item) => item.kind === "recommendation_strength"));
+});
+
+test("the position of each site in an answer's source list is recorded and summarized", async () => {
+  const { analyzeAnswer, summarizeRun } = await import("../shared/ai-visibility.js");
+  const site = {
+    brand: { name: "Acme", aliases: [], host: "acme.com" },
+    competitors: [{ name: "Rival", host: "rival.com" }]
+  };
+  const answer = (urls) => analyzeAnswer({ text: "Acme and Rival.", citations: urls.map((url) => ({ url })) }, site);
+  const first = answer(["https://www.rival.com/a", "https://wiki.org/x", "https://acme.com/b", "https://rival.com/c"]);
+  assert.deepEqual([first.sourceRank, first.sources, first.competitors[0].sourceRank], [3, 3, 1]);
+  const samples = [
+    first,
+    answer(["https://acme.com/a"]),
+    answer(["https://x.org", "https://y.org", "https://z.org", "https://acme.com"]),
+    answer([])
+  ].map((row, index) => ({ provider: "openai", prompt: `q${index}`, ...row }));
+  const summary = summarizeRun(samples, site);
+  assert.deepEqual(summary.sourcePosition, [
+    { name: "Acme", isBrand: true, cited: 3, averageRank: 2.7, firstSource: 25, topThree: 50 },
+    { name: "Rival", isBrand: false, cited: 1, averageRank: 1, firstSource: 25, topThree: 25 }
+  ]);
+});
+
+test("products named in AI shopping answers, the price each answer gives, and wrong prices", async () => {
+  const { productList, productMentions, productSummary, statedPrice } =
+    await import("../shared/ai-product-mentions.js");
+  const { storeProducts } = await import("../shared/store-markup.js");
+  const report = {
+    pages: [
+      {
+        url: "https://acme.com/p/tee",
+        storeFacts: {
+          org: {},
+          products: [
+            { name: "Acme Organic Cotton Tee", brand: "Acme", price: "25.00", currency: "USD", hasOffer: true },
+            { name: "Acme Trail Runner 2", brand: "Acme", price: "1299,00", currency: "EUR", hasOffer: true },
+            { name: "Gift Card", price: "", currency: "", hasOffer: false }
+          ]
+        }
+      }
+    ]
+  };
+  const products = productList(storeProducts(report));
+  assert.deepEqual(
+    products.map((item) => [item.name, item.price, item.currency]),
+    [
+      ["Acme Organic Cotton Tee", 25, "USD"],
+      ["Acme Trail Runner 2", 1299, "EUR"]
+    ]
+  );
+  assert.deepEqual(statedPrice("costs 1.299,00 € today"), { amount: 1299, currency: "EUR" });
+  assert.deepEqual(statedPrice("around USD 30"), { amount: 30, currency: "USD" });
+  const text =
+    "1. **Organic Cotton Tee** by Acme – $29, soft and light.\n2. Rival Tee – $20\n\nThe Acme Trail Runner 2 sells for €1,299.";
+  assert.deepEqual(productMentions(text, products), [
+    { name: "Acme Organic Cotton Tee", price: 29, currency: "$" },
+    { name: "Acme Trail Runner 2", price: 1299, currency: "EUR" }
+  ]);
+  assert.deepEqual(productMentions("Acme Organic Cotton Tee is nice.\n- Rival: $20", products), [
+    { name: "Acme Organic Cotton Tee", price: null, currency: "" }
+  ]);
+  const samples = [
+    { provider: "openai", products: productMentions(text, products) },
+    { provider: "perplexity", products: [{ name: "Acme Organic Cotton Tee", price: 25, currency: "$" }] },
+    { provider: "gemini", products: [] },
+    { provider: "claude", error: "x", products: null }
+  ];
+  const summary = productSummary(samples, products);
+  assert.deepEqual([summary.tracked, summary.named, summary.answers, summary.wrongPrices], [2, 2, 2, 1]);
+  assert.deepEqual(summary.rows[0], {
+    name: "Acme Organic Cotton Tee",
+    url: "https://acme.com/p/tee",
+    answers: 2,
+    engines: ["openai", "perplexity"],
+    yourPrice: 25,
+    currency: "USD",
+    statedPrice: 29,
+    statedCurrency: "$",
+    wrongPrice: 1
+  });
+  assert.equal(productSummary(samples, []), null);
+  const recs = aiVisibilityRecommendations(
+    { answers: 3, prompts: [], topSources: [], byProvider: {}, products: summary },
+    { brand: { name: "Acme", host: "acme.com" }, competitors: [] }
+  );
+  assert.ok(recs.some((item) => item.kind === "product_price" && /\$?29/.test(item.detail)));
+});

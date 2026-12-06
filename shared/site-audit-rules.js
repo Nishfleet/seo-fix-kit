@@ -241,8 +241,6 @@ export const RICH_RESULT_RULES = {
   },
   AggregateOffer: { doc: "product-snippet", required: ["lowPrice", "priceCurrency"] },
   BreadcrumbList: { doc: "breadcrumb", required: ["itemListElement"] },
-  FAQPage: { doc: "faqpage", required: ["mainEntity"] },
-  Question: { doc: "faqpage", required: ["name", "acceptedAnswer"], onlyUnder: ["FAQPage"] },
   Event: { doc: "event", required: ["name", "startDate", "location"] },
   Recipe: { doc: "recipe", required: ["name", "image"] },
   JobPosting: { doc: "job-posting", required: ["title", "description", "datePosted", "hiringOrganization"] },

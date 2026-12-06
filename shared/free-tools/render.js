@@ -20,7 +20,8 @@ function fieldControl(field, value, id) {
     .join(". ");
   const common = `id="${id}" name="${esc(field.name)}" toolparamdescription="${esc(about)}"${field.placeholder ? ` placeholder="${esc(field.placeholder)}"` : ""}${field.help ? ` aria-describedby="${id}-help"` : ""}`;
   if (field.type === "textarea") {
-    return `<textarea class="field tool-textarea" ${common} rows="${field.rows ?? 5}" spellcheck="false">${esc(value)}</textarea>`;
+    const prose = /^(description|text|faq)$/.test(field.name) ? " is-prose" : "";
+    return `<textarea class="field tool-textarea${prose}" ${common} rows="${field.rows ?? 5}" spellcheck="false">${esc(value)}</textarea>`;
   }
   if (field.type === "select") {
     const options = field.options
