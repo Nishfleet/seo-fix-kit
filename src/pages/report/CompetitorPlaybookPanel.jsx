@@ -68,7 +68,7 @@ function PatternTable({ entry }) {
               </th>
               <td>{formatCount(pattern.pages)}</td>
               {entry.hasTraffic && <td>{pattern.trafficShare ?? 0}%</td>}
-              <td>{pattern.zeroLinkShare === null ? "–" : `${pattern.zeroLinkShare}%`}</td>
+              <td>{pattern.zeroLinkShare === null ? "–" : <>{pattern.zeroLinkShare}%</>}</td>
               <td>{formatCount(pattern.publishedLast12Months)}</td>
             </tr>
           ))}
@@ -162,8 +162,9 @@ export default function CompetitorPlaybookPanel({ reportId, fromAudit }) {
           {playbook.upload && (
             <p className="quiet-note">
               From your export of {playbook.upload.domain}: {formatCount(playbook.upload.rows)} pages
-              {playbook.upload.assetRows > 0 &&
-                `, ${formatCount(playbook.upload.assetRows)} image, script and CDN URLs left out`}
+              {playbook.upload.assetRows > 0 && (
+                <>, {formatCount(playbook.upload.assetRows)} image, script and CDN URLs left out</>
+              )}
               {playbook.upload.hasTraffic ? "" : ". The export had no traffic column, so priorities are estimated"}.
             </p>
           )}

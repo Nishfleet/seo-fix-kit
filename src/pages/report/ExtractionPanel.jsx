@@ -19,7 +19,7 @@ export default function ExtractionPanel({ extraction }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Custom extraction</p>
         <h2 id="extraction-title">
-          What your {rules.length === 1 ? "rule" : `${rules.length} rules`} found on {formatCount(pages.length)}{" "}
+          What your {rules.length === 1 ? "rule" : <>{rules.length} rules</>} found on {formatCount(pages.length)}{" "}
           {pages.length === 1 ? "page" : "pages"}
         </h2>
         <p>Read from each page after it loaded in a browser. The CSV has every page and every match count.</p>

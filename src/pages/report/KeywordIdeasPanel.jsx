@@ -10,7 +10,7 @@ export default function KeywordIdeasPanel({ ideas }) {
         <h2 id="keyword-ideas-title">Keywords you don't target yet</h2>
         <p>
           From {ideas.source}, seeded with your site
-          {ideas.seeds.length ? ` and ${ideas.seeds.slice(0, 3).join(", ")}` : ""}. Busiest first; low competition is
+          {ideas.seeds.length ? <> and {ideas.seeds.slice(0, 3).join(", ")}</> : ""}. Busiest first; low competition is
           the quickest win.
         </p>
       </div>

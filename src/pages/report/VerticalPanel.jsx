@@ -67,7 +67,7 @@ function IndexingPing({ indexing, reportId }) {
       <h3>Tell Google about job and livestream changes</h3>
       <p>
         Google lets job and livestream sites ask for a recrawl within minutes through the Indexing API. Send {pages}
-        {indexing.expired ? `, including ${formatCount(indexing.expired)} expired jobs to drop` : ""}.
+        {indexing.expired ? <>, including {formatCount(indexing.expired)} expired jobs to drop</> : ""}.
       </p>
       <div className="app-card-actions">
         {state.needsScope ? (

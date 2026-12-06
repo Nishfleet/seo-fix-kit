@@ -288,7 +288,13 @@ function Preview({ reportId, connection, preview, onApplied }) {
           onClick={() => apply.mutate()}
           type="button"
         >
-          {apply.isPending ? "Applying…" : `Apply ${selected.size} change${selected.size === 1 ? "" : "s"}`}
+          {apply.isPending ? (
+            "Applying…"
+          ) : (
+            <>
+              Apply {selected.size} change{selected.size === 1 ? "" : "s"}
+            </>
+          )}
         </button>
       )}
     </div>
@@ -320,9 +326,13 @@ function Application({ reportId, application, onChange }) {
       {application.rerun && (
         <p className="cms-note">
           Re-audit:{" "}
-          {application.rerun.status === "completed"
-            ? `${fixed} of ${application.rerun.issues.length} problems fixed`
-            : application.rerun.status}
+          {application.rerun.status === "completed" ? (
+            <>
+              {fixed} of {application.rerun.issues.length} problems fixed
+            </>
+          ) : (
+            application.rerun.status
+          )}
           {application.rerun.reportId && (
             <>
               {" "}
@@ -447,9 +457,13 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
               onClick={() => loadPreview.mutate()}
               type="button"
             >
-              {loadPreview.isPending
-                ? "Reading your CMS…"
-                : `Preview ${data.candidateCount} fix${data.candidateCount === 1 ? "" : "es"}`}
+              {loadPreview.isPending ? (
+                "Reading your CMS…"
+              ) : (
+                <>
+                  Preview {data.candidateCount} fix{data.candidateCount === 1 ? "" : "es"}
+                </>
+              )}
             </button>
           )}
           {error && (

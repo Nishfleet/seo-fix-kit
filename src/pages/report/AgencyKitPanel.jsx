@@ -258,7 +258,7 @@ function PeerCard({ reportId }) {
             </p>
             <p className="app-card-subtle">
               Score {data.score} against a median of {peer.medianScore}.
-              {peer.issuesPercentile === null ? "" : ` Fewer issues than ${peer.issuesPercentile}% of them.`}
+              {peer.issuesPercentile === null ? "" : <> Fewer issues than {peer.issuesPercentile}% of them.</>}
             </p>
             <p className="agency-source">
               Source: anonymised SEO Fix Kit audits, last {peer.windowDays} days, as of {peer.day}

@@ -14,7 +14,7 @@ export default function SparkNotes({ notes, points }) {
 export function SparkNotesList({ notes }) {
   return (
     <details className="spark-notes-details">
-      <summary>{notes.length === 1 ? "1 note on this trend" : `${notes.length} notes on this trend`}</summary>
+      <summary>{notes.length === 1 ? "1 note on this trend" : <>{notes.length} notes on this trend</>}</summary>
       <NotesList notes={notes} title="What happened during this trend" />
     </details>
   );

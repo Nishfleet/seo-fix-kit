@@ -51,9 +51,15 @@ export default function GoldenPages({ reportId, busy, onWrite }) {
         <div>
           <h4 id="golden-pages-title">Pages that show up but don’t get clicked</h4>
           <p className="cms-note">
-            {golden.pages.length
-              ? `${golden.pages.length} page${golden.pages.length === 1 ? "" : "s"} get about ${number(missed)} fewer clicks than your own site gets at the same positions. Each one is indexed and has a clean canonical. We write the new title and description from the searches it already appears for.`
-              : "Every page in Google’s top 10 gets the clicks your site usually gets at that position."}
+            {golden.pages.length ? (
+              <>
+                {golden.pages.length} page{golden.pages.length === 1 ? "" : "s"} get about {number(missed)} fewer clicks
+                than your own site gets at the same positions. Each one is indexed and has a clean canonical. We write
+                the new title and description from the searches it already appears for.
+              </>
+            ) : (
+              "Every page in Google’s top 10 gets the clicks your site usually gets at that position."
+            )}
           </p>
         </div>
         {writable.length > 0 && (
@@ -63,7 +69,7 @@ export default function GoldenPages({ reportId, busy, onWrite }) {
             onClick={() => onWrite(writable.map((page) => page.pageUrl))}
             type="button"
           >
-            {busy ? "Writing…" : `Write ${writable.length} from top searches`}
+            {busy ? "Writing…" : <>Write {writable.length} from top searches</>}
           </button>
         )}
       </div>

@@ -12,9 +12,13 @@ export function CrawlInventoryPanel({ inventory }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Sitemap URLs</p>
         <h2>
-          {summary.urlsDiscovered
-            ? `${formatCount(summary.urlsDiscovered)} ${summary.urlsDiscovered === 1 ? "URL" : "URLs"} in your sitemaps`
-            : "No sitemap URLs found"}
+          {summary.urlsDiscovered ? (
+            <>
+              {formatCount(summary.urlsDiscovered)} {summary.urlsDiscovered === 1 ? "URL" : "URLs"} in your sitemaps
+            </>
+          ) : (
+            "No sitemap URLs found"
+          )}
         </h2>
         <p>
           Every URL your sitemaps list, up to 50,000. Problems come only from the pages this audit loaded in a browser.
@@ -111,9 +115,11 @@ export function RenderedCrawlScalePanel({ plan }) {
               </small>
             </div>
             <p>
-              {batch.sampleUrls?.length
-                ? batch.sampleUrls.slice(0, 3).join(", ")
-                : `${formatCount(batch.plannedUrlCount)} URLs planned.`}
+              {batch.sampleUrls?.length ? (
+                batch.sampleUrls.slice(0, 3).join(", ")
+              ) : (
+                <>{formatCount(batch.plannedUrlCount)} URLs planned.</>
+              )}
             </p>
           </article>
         ))}

@@ -242,18 +242,41 @@ export default function LinkProfilePanel({ profile }) {
       </div>
       {profile.backlinks && (
         <p>
-          {profile.backlinks.crawl &&
-            `${formatCount(profile.backlinks.total)} backlinks from ${formatCount(profile.backlinks.sourceDomains)} domains in Common Crawl's ${profile.backlinks.crawl} sample${
-              profile.backlinks.lostSourceDomains.length
+          {profile.backlinks.crawl && (
+            <>
+              {formatCount(profile.backlinks.total)} backlinks from {formatCount(profile.backlinks.sourceDomains)}{" "}
+              domains in Common Crawl's {profile.backlinks.crawl} sample
+              {profile.backlinks.lostSourceDomains.length
                 ? `; no longer seen from ${profile.backlinks.lostSourceDomains.slice(0, 5).join(", ")}`
-                : ""
-            }.`}
-          {profile.backlinks.vendor &&
-            ` DataForSEO counts ${formatCount(profile.backlinks.vendor.total)} live backlinks (checked ${day(profile.backlinks.vendor.checkedAt)}); the strongest link from each of ${formatCount(profile.backlinks.vendor.referringDomains)} sites is checked here, ${formatCount(profile.backlinks.vendor.newLast30)} of them first seen in the last 30 days.`}
-          {profile.backlinks.liveCounts &&
-            ` Our crawler re-checked them on ${day(profile.backlinks.checkedAt)}: ${formatCount(profile.backlinks.liveCounts.live)} still link, ${formatCount(profile.backlinks.liveCounts.removed + profile.backlinks.liveCounts["page-gone"])} were removed.`}
-          {profile.backlinks.assetLinksFiltered > 0 &&
-            ` ${formatCount(profile.backlinks.assetLinksFiltered)} links to images, scripts and CDN hosts are left out because they are embedded files, not backlinks.`}
+                : ""}
+              .
+            </>
+          )}
+          {profile.backlinks.vendor && (
+            <>
+              {" "}
+              DataForSEO counts {formatCount(profile.backlinks.vendor.total)} live backlinks (checked{" "}
+              {day(profile.backlinks.vendor.checkedAt)}); the strongest link from each of{" "}
+              {formatCount(profile.backlinks.vendor.referringDomains)} sites is checked here,{" "}
+              {formatCount(profile.backlinks.vendor.newLast30)} of them first seen in the last 30 days.
+            </>
+          )}
+          {profile.backlinks.liveCounts && (
+            <>
+              {" "}
+              Our crawler re-checked them on {day(profile.backlinks.checkedAt)}:{" "}
+              {formatCount(profile.backlinks.liveCounts.live)} still link,{" "}
+              {formatCount(profile.backlinks.liveCounts.removed + profile.backlinks.liveCounts["page-gone"])} were
+              removed.
+            </>
+          )}
+          {profile.backlinks.assetLinksFiltered > 0 && (
+            <>
+              {" "}
+              {formatCount(profile.backlinks.assetLinksFiltered)} links to images, scripts and CDN hosts are left out
+              because they are embedded files, not backlinks.
+            </>
+          )}
         </p>
       )}
     </section>

@@ -27,9 +27,8 @@ function FactCoverage({ coverage, overview }) {
     <>
       <h4>Fact coverage</h4>
       <p className="field-note">
-        {`You cover ${coverage.covered} of ${coverage.total} key facts ${
-          overview ? "from the AI Overview and the top pages" : "the top pages share"
-        }.`}
+        You cover {coverage.covered} of {coverage.total} key facts{" "}
+        {overview ? "from the AI Overview and the top pages" : "the top pages share"}.
       </p>
       <progress aria-label="Fact coverage" max={100} value={coverage.score} />
       {missing.length > 0 && (
@@ -56,8 +55,12 @@ function InclusiveLanguage({ findings }) {
         <ul className="content-editor-facts content-editor-wording">
           {findings.map((item) => (
             <li data-level={item.level} key={item.phrase}>
-              <span>{`“${item.phrase}”${item.count > 1 ? ` ×${item.count}` : ""}: try ${item.instead}`}</span>
-              <small>{`${INCLUSIVE_CATEGORIES[item.category]} · ${item.level === "avoid" ? "Avoid" : "Consider"}`}</small>
+              <span>
+                “{item.phrase}”{item.count > 1 ? <> ×{item.count}</> : ""}: try {item.instead}
+              </span>
+              <small>
+                {INCLUSIVE_CATEGORIES[item.category]} · {item.level === "avoid" ? "Avoid" : "Consider"}
+              </small>
             </li>
           ))}
         </ul>
@@ -127,7 +130,7 @@ function LiveScore({ score, benchmark }) {
           <ul>
             {score.headingGaps.slice(0, 6).map((gap) => (
               <li key={gap.heading}>
-                {gap.heading} <small>{`${gap.competitors} pages`}</small>
+                {gap.heading} <small>{gap.competitors} pages</small>
               </li>
             ))}
           </ul>
@@ -221,9 +224,9 @@ export default function ContentEditor({ reportId, serpAvailable }) {
               <textarea onChange={field("body")} rows={22} spellCheck value={draft.body} />
             </label>
             <small>
-              {`Compared with ${brief.benchmark.competitors.length} pages${
-                brief.source === "google-top-results" ? " from Google’s top results" : ""
-              }, read ${new Date(brief.checkedAt).toLocaleDateString()}.`}
+              Compared with {brief.benchmark.competitors.length} pages
+              {brief.source === "google-top-results" ? " from Google’s top results" : ""}, read{" "}
+              {new Date(brief.checkedAt).toLocaleDateString()}.
             </small>
           </div>
           <LiveScore benchmark={brief.benchmark} score={score} />

@@ -120,8 +120,15 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
         <h2 id="search-opportunities-title">Where your next clicks are hiding</h2>
         <p>
           From your own Search Console data
-          {report.range ? ` (${report.range.startDate} to ${report.range.endDate})` : ""}. Searches containing your
-          brand name are left out of click-rate and striking-distance checks.
+          {report.range ? (
+            <>
+              {" "}
+              ({report.range.startDate} to {report.range.endDate})
+            </>
+          ) : (
+            ""
+          )}
+          . Searches containing your brand name are left out of click-rate and striking-distance checks.
         </p>
       </div>
       <div className="keyword-rank-metrics" aria-label="Search opportunity summary">

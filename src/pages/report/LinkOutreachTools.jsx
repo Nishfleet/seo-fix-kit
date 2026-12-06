@@ -60,10 +60,10 @@ export function ProspectActions({ reportId, domain }) {
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {contacts && (
         <p className="quiet-note">
-          {contacts.emails.length ? `Email: ${contacts.emails.join(", ")}. ` : "No public email. "}
-          {contacts.pages.length > 0 && `Contact pages: ${contacts.pages.join(", ")}. `}
+          {contacts.emails.length ? <>Email: {contacts.emails.join(", ")}. </> : "No public email. "}
+          {contacts.pages.length > 0 && <>Contact pages: {contacts.pages.join(", ")}. </>}
           {contacts.writeForUs && "They take guest posts. "}
-          {contacts.socials.length > 0 && `Also on ${contacts.socials.join(", ")}.`}
+          {contacts.socials.length > 0 && <>Also on {contacts.socials.join(", ")}.</>}
         </p>
       )}
       {draft && (
@@ -81,9 +81,14 @@ export function PromisedLinkStatus({ row }) {
   if (!row.linkUrl) return null;
   return (
     <small>
-      {row.linkStatus
-        ? `Link on ${row.linkUrl}: ${LINK_STATUS[row.linkStatus] || row.linkStatus} (checked ${String(row.linkCheckedAt || "").slice(0, 10)})`
-        : `Promised on ${row.linkUrl}`}
+      {row.linkStatus ? (
+        <>
+          Link on {row.linkUrl}: {LINK_STATUS[row.linkStatus] || row.linkStatus} (checked{" "}
+          {String(row.linkCheckedAt || "").slice(0, 10)})
+        </>
+      ) : (
+        <>Promised on {row.linkUrl}</>
+      )}
     </small>
   );
 }
@@ -169,7 +174,7 @@ export function MentionsAndRequests({ reportId }) {
       {mentions.data && !mentions.data.mentions.length && (
         <StatusMessage>
           No unlinked mentions of “{mentions.data.brand}” in {mentions.data.searched || 0} recent stories
-          {mentions.data.linked ? `; ${mentions.data.linked} already link to you` : ""}.
+          {mentions.data.linked ? <>; {mentions.data.linked} already link to you</> : ""}.
         </StatusMessage>
       )}
       <TableExport

@@ -14,9 +14,13 @@ export function CompetitorBenchmarkPanel({ benchmark }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Competitor benchmark</p>
         <h2>
-          {summary.scoreGapToBest > 0
-            ? `${summary.bestCompetitorHost} scores ${summary.scoreGapToBest} points higher`
-            : "You match or beat every competitor checked"}
+          {summary.scoreGapToBest > 0 ? (
+            <>
+              {summary.bestCompetitorHost} scores {summary.scoreGapToBest} points higher
+            </>
+          ) : (
+            "You match or beat every competitor checked"
+          )}
         </h2>
         <p>Compares homepages, checked once. This is not backlink, search volume or rank-tracking data.</p>
       </div>
@@ -61,9 +65,11 @@ export function CompetitorBenchmarkPanel({ benchmark }) {
               <span>Competitor</span>
               <strong>{site.host || safeHostnameLabel(site.url)}</strong>
               <small>
-                {site.strengths?.length
-                  ? `Avoids: ${site.strengths.slice(0, 3).join(", ")}`
-                  : `${site.issueCount || 0} problems found`}
+                {site.strengths?.length ? (
+                  <>Avoids: {site.strengths.slice(0, 3).join(", ")}</>
+                ) : (
+                  <>{site.issueCount || 0} problems found</>
+                )}
               </small>
             </div>
             <b>{site.score || 0}/100</b>
@@ -115,9 +121,14 @@ function BacklinkImportChange({ history }) {
     <div className="import-change" aria-label="Change since your last import">
       <h3>Since your import on {importDay(history.previousImportedAt)}</h3>
       <p>
-        {history.newCount || history.lostCount
-          ? `${history.newCount} new linking ${history.newCount === 1 ? "site" : "sites"}, ${history.lostCount} no longer in your export (${history.previousDomains} to ${history.domains} sites).`
-          : `The same ${history.domains} linking sites as last time.`}
+        {history.newCount || history.lostCount ? (
+          <>
+            {history.newCount} new linking {history.newCount === 1 ? "site" : "sites"}, {history.lostCount} no longer in
+            your export ({history.previousDomains} to {history.domains} sites).
+          </>
+        ) : (
+          <>The same {history.domains} linking sites as last time.</>
+        )}
       </p>
       {history.newCount > 0 && <p className="field-note">New: {names(history.newDomains, history.newCount)}.</p>}
       {history.lostCount > 0 && <p className="field-note">Gone: {names(history.lostDomains, history.lostCount)}.</p>}
@@ -157,11 +168,16 @@ export function BacklinkAuditPanel({ audit, history = null }) {
           {fromBing ? "Backlinks from your Bing Webmaster Tools" : "Backlinks you imported"}
         </p>
         <h2>
-          {summary.repairOpportunityCount
-            ? `${summary.repairOpportunityCount} backlink ${summary.repairOpportunityCount === 1 ? "problem" : "problems"} to fix`
-            : fromBing
-              ? "No problems with your backlinks"
-              : "No problems with your imported backlinks"}
+          {summary.repairOpportunityCount ? (
+            <>
+              {summary.repairOpportunityCount} backlink {summary.repairOpportunityCount === 1 ? "problem" : "problems"}{" "}
+              to fix
+            </>
+          ) : fromBing ? (
+            "No problems with your backlinks"
+          ) : (
+            "No problems with your imported backlinks"
+          )}
         </h2>
         <p>
           {fromBing
@@ -245,9 +261,14 @@ export function LocalSeoAuditPanel({ audit }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Local SEO</p>
         <h2>
-          {summary.repairOpportunityCount
-            ? `${summary.repairOpportunityCount} local SEO ${summary.repairOpportunityCount === 1 ? "problem" : "problems"} to fix`
-            : "Local SEO checks passed for the details you entered"}
+          {summary.repairOpportunityCount ? (
+            <>
+              {summary.repairOpportunityCount} local SEO {summary.repairOpportunityCount === 1 ? "problem" : "problems"}{" "}
+              to fix
+            </>
+          ) : (
+            "Local SEO checks passed for the details you entered"
+          )}
         </h2>
         <p>
           Checks your business name, address and phone (NAP) on your site and listings, plus local schema, your Google
@@ -293,7 +314,7 @@ export function LocalSeoAuditPanel({ audit }) {
               <span>{row.ok ? "Consistent" : "Mismatch"}</span>
               <strong>{safeHostnameLabel(row.sourceUrl)}</strong>
               <small>
-                {row.mismatches?.length ? `Missing ${row.mismatches.join(", ")}` : "Name, address and phone match"}
+                {row.mismatches?.length ? <>Missing {row.mismatches.join(", ")}</> : "Name, address and phone match"}
               </small>
             </div>
             <p>{row.proof}</p>
@@ -327,9 +348,14 @@ export function KeywordRankAuditPanel({ audit, history = null }) {
       <div className="section-heading">
         <p className="beta-eyebrow">{live ? "Keywords from your Search Console" : "Keywords you imported"}</p>
         <h2>
-          {summary.repairOpportunityCount
-            ? `${summary.repairOpportunityCount} keyword ${summary.repairOpportunityCount === 1 ? "problem" : "problems"} to fix`
-            : "No problems with your imported keywords"}
+          {summary.repairOpportunityCount ? (
+            <>
+              {summary.repairOpportunityCount} keyword {summary.repairOpportunityCount === 1 ? "problem" : "problems"}{" "}
+              to fix
+            </>
+          ) : (
+            "No problems with your imported keywords"
+          )}
         </h2>
         <p>
           {live
@@ -556,7 +582,9 @@ function MovedPages({ pages }) {
         {rows.map((row) => (
           <li key={row.page} className={row.tone}>
             <span translate="no">{safePath(row.page)}</span>{" "}
-            <small>{`${formatCount(row.clicks)} clicks (was ${formatCount(row.previousClicks)})`}</small>
+            <small>
+              {formatCount(row.clicks)} clicks (was {formatCount(row.previousClicks)})
+            </small>
           </li>
         ))}
       </ul>
@@ -590,15 +618,25 @@ function SearchRanges({ ranges, pulse, site }) {
         ))}
       </div>
       <p className="quiet-note">
-        {range.key === "day" && pulse
-          ? `Through ${pulse.updatedThrough.replace("T", " ").slice(0, 16)} Pacific time; the newest hours are still filling in.`
-          : range.key === "all"
-            ? `Every day since ${ranges.firstDay}, through ${ranges.endDay}. Google keeps 16 months; we save each day, so this keeps growing past that.`
-            : `Through ${ranges.endDay} (Pacific).`}
-        {range.current.partial ? ` Only ${formatCount(range.current.days)} days of data so far.` : ""}
-        {previous?.partial
-          ? ` The period before is only ${formatCount(previous.days)} days, so the change compares clicks per day.`
-          : ""}
+        {range.key === "day" && pulse ? (
+          <>
+            Through {pulse.updatedThrough.replace("T", " ").slice(0, 16)} Pacific time; the newest hours are still
+            filling in.
+          </>
+        ) : range.key === "all" ? (
+          <>
+            Every day since {ranges.firstDay}, through {ranges.endDay}. Google keeps 16 months; we save each day, so
+            this keeps growing past that.
+          </>
+        ) : (
+          <>Through {ranges.endDay} (Pacific).</>
+        )}
+        {range.current.partial ? <> Only {formatCount(range.current.days)} days of data so far.</> : ""}
+        {previous?.partial ? (
+          <> The period before is only {formatCount(previous.days)} days, so the change compares clicks per day.</>
+        ) : (
+          ""
+        )}
       </p>
       <div className="keyword-rank-metrics">
         <Metric label={`Clicks, ${label.toLowerCase()}`} value={formatCount(range.current.clicks)} />
@@ -669,7 +707,9 @@ function SearchPulse({ pulse }) {
             {pages.map((row) => (
               <li key={row.page} className={row.tone}>
                 <span translate="no">{safePath(row.page)}</span>{" "}
-                <small>{`${formatCount(row.clicks)} clicks (was ${formatCount(row.previousClicks)})`}</small>
+                <small>
+                  {formatCount(row.clicks)} clicks (was {formatCount(row.previousClicks)})
+                </small>
               </li>
             ))}
           </ul>
@@ -687,7 +727,13 @@ function TrafficAlertNote({ alert }) {
       <p>
         <strong>Traffic drop alert:</strong> clicks fell {Math.round(alert.drop * 100)}% on {range} (
         {formatCount(alert.clicks)} against about {formatCount(alert.baselineClicks)} on the same weekdays).
-        {alert.active ? " Still below normal." : alert.recoveredDay ? ` Back to normal by ${alert.recoveredDay}.` : ""}
+        {alert.active ? (
+          " Still below normal."
+        ) : alert.recoveredDay ? (
+          <> Back to normal by {alert.recoveredDay}.</>
+        ) : (
+          ""
+        )}
       </p>
       {notes.length > 0 && (
         <ul>
@@ -751,9 +797,16 @@ function GoogleSearchPerformance({ performance, site, bing, onEngine }) {
         <h2 id="search-performance-title">The fixes are ordered by the traffic and conversions behind them</h2>
         <p>
           Last {performance.windowDays} days
-          {performance.range ? ` (${performance.range.startDate} to ${performance.range.endDate})` : ""}, from{" "}
-          {[gsc, analytics?.name].filter(Boolean).join(" and ")}. Within each severity, a fix on a page that converts
-          comes before a fix on a page nobody visits.{" "}
+          {performance.range ? (
+            <>
+              {" "}
+              ({performance.range.startDate} to {performance.range.endDate})
+            </>
+          ) : (
+            ""
+          )}
+          , from {[gsc, analytics?.name].filter(Boolean).join(" and ")}. Within each severity, a fix on a page that
+          converts comes before a fix on a page nobody visits.{" "}
           <a href="/docs/search-console-numbers" target="_blank" rel="noopener">
             Why these can differ from Search Console or GA4
           </a>
@@ -786,7 +839,7 @@ function GoogleSearchPerformance({ performance, site, bing, onEngine }) {
       {ai?.sessions > 0 && (
         <p className="search-performance-ai">
           AI assistants sent {formatCount(ai.sessions)} visit{ai.sessions === 1 ? "" : "s"}
-          {ai.previousSessions !== null ? ` (${formatCount(ai.previousSessions)} the period before)` : ""}:{" "}
+          {ai.previousSessions !== null ? <> ({formatCount(ai.previousSessions)} the period before)</> : ""}:{" "}
           {ai.sources.map((item) => `${item.source} ${formatCount(item.sessions)}`).join(", ")}. Top landing pages:{" "}
           {ai.pages
             .slice(0, 3)

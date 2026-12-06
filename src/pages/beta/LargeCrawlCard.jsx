@@ -63,8 +63,14 @@ export function LargeCrawlCard({ sites = [] }) {
       {list.isError && <LoadError message={list.error.message} onRetry={() => list.refetch()} />}
       {allowance?.included && (
         <p className="app-card-text">
-          {allowance.planLabel ? `${allowance.planLabel}: ` : ""}up to {number(allowance.pagesPerCrawl)} pages a crawl
-          {left !== null ? `, ${left} of ${allowance.crawlsPerMonth} crawls left this month.` : "."}
+          {allowance.planLabel ? <>{allowance.planLabel}: </> : ""}up to {number(allowance.pagesPerCrawl)} pages a crawl
+          {left !== null ? (
+            <>
+              , {left} of {allowance.crawlsPerMonth} crawls left this month.
+            </>
+          ) : (
+            "."
+          )}
         </p>
       )}
       {allowance?.included && verified.length > 0 && (

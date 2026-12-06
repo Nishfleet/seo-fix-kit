@@ -46,7 +46,7 @@ export function WorkspaceSwitcher() {
       </select>
       {data.blockedWorkspace && (
         <span className="field-note" role="status">
-          {`${data.blockedWorkspace} only allows approved networks, so you're in your own workspace for now.`}
+          {data.blockedWorkspace} only allows approved networks, so you're in your own workspace for now.
         </span>
       )}
     </label>

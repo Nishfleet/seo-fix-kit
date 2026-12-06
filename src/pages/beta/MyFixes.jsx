@@ -17,8 +17,8 @@ export default function MyFixes() {
       <div className="app-card-head">
         <h2 id="my-fixes-title">My fixes</h2>
         <span className="my-fixes-count">
-          {overdue ? `${overdue} overdue · ` : ""}
-          {fixes.length === 1 ? "1 assigned to you" : `${fixes.length} assigned to you`}
+          {overdue ? <>{overdue} overdue · </> : ""}
+          {fixes.length === 1 ? "1 assigned to you" : <>{fixes.length} assigned to you</>}
         </span>
       </div>
       <ul className="my-fixes-list">

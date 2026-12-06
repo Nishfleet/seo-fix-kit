@@ -58,9 +58,13 @@ export default function BingOrganicPanel({ bing, engineSwitch = null }) {
         <p className="beta-eyebrow">Bing Webmaster Tools</p>
         <h2 id="bing-organic-title">How your site does in Bing search</h2>
         <p>
-          {bing.range
-            ? `Last ${bing.windowDays} days (${bing.range.startDate} to ${bing.range.endDate}), from ${bing.siteUrl}.`
-            : `From ${bing.siteUrl}.`}{" "}
+          {bing.range ? (
+            <>
+              Last {bing.windowDays} days ({bing.range.startDate} to {bing.range.endDate}), from {bing.siteUrl}.
+            </>
+          ) : (
+            <>From {bing.siteUrl}.</>
+          )}{" "}
           Bing results also feed Copilot, DuckDuckGo and Yahoo.
         </p>
       </div>
@@ -78,7 +82,8 @@ export default function BingOrganicPanel({ bing, engineSwitch = null }) {
       </div>
       {history?.days > (bing.windowDays || 0) && (
         <p className="quiet-note">
-          {`${formatCount(history.clicks)} clicks and ${formatCount(history.impressions)} impressions since ${history.firstDay}. We save each day, so this keeps growing past what Bing keeps.`}
+          {formatCount(history.clicks)} clicks and {formatCount(history.impressions)} impressions since{" "}
+          {history.firstDay}. We save each day, so this keeps growing past what Bing keeps.
         </p>
       )}
       <KeyTable caption="Top searches" heading="Search" rows={bing.queries} label={(row) => row.query} />
@@ -99,7 +104,7 @@ export default function BingOrganicPanel({ bing, engineSwitch = null }) {
         <div className="search-performance-scroll">
           <table className="search-performance-table">
             <caption>
-              {`Bing found crawl problems on ${formatCount(issues.total)} ${issues.total === 1 ? "page" : "pages"}: `}
+              Bing found crawl problems on {formatCount(issues.total)} {issues.total === 1 ? "page" : "pages"}:{" "}
               {issues.byType.map((item) => `${item.label} ${formatCount(item.count)}`).join(", ")}
             </caption>
             <thead>

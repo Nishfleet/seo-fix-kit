@@ -105,7 +105,7 @@ export function SignIn({
             </p>
             <div className="signin-sent-actions">
               <button className="text-button accent-text" disabled={busy || waiting} onClick={resend} type="button">
-                {busy ? "Sending…" : waiting ? `Resend link in ${resendIn}s` : "Resend link"}
+                {busy ? "Sending…" : waiting ? <>Resend link in {resendIn}s</> : "Resend link"}
               </button>
               <button
                 className="text-button"

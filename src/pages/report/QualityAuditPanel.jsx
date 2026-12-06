@@ -45,7 +45,7 @@ export default function QualityAuditPanel({ audit }) {
     <section className="quality-audit-panel" aria-labelledby="quality-audit-title">
       <div className="section-heading">
         <p className="beta-eyebrow">Core update readiness</p>
-        <h2 id="quality-audit-title">{score === null ? "Content quality" : `Helpful content score ${score}/100`}</h2>
+        <h2 id="quality-audit-title">{score === null ? "Content quality" : <>Helpful content score {score}/100</>}</h2>
         <p>
           Google’s own self-assessment questions, answered from what we found on your pages, plus the pages most at risk
           in the next core update.
@@ -135,7 +135,7 @@ export default function QualityAuditPanel({ audit }) {
                   <th scope="row">{pathOf(item.url)}</th>
                   <td>
                     {ACTIONS[item.action]}
-                    {item.into ? ` into ${pathOf(item.into)}` : ""}
+                    {item.into ? <> into {pathOf(item.into)}</> : ""}
                   </td>
                   {audit.searchComplete && <td>{formatCount(item.clicks || 0)}</td>}
                   <td>{formatCount(item.words)}</td>

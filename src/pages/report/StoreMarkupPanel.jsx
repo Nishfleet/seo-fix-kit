@@ -22,8 +22,9 @@ export default function StoreMarkupPanel({ audit }) {
         </h2>
         <p>
           How well Google Shopping, ChatGPT and Perplexity can read the {audit.products} products on your pages.
-          {audit.feedProducts > 0 &&
-            ` Your Fix Pack includes ready ChatGPT and Perplexity product feeds for ${audit.feedProducts} products.`}
+          {audit.feedProducts > 0 && (
+            <> Your Fix Pack includes ready ChatGPT and Perplexity product feeds for {audit.feedProducts} products.</>
+          )}
           {!audit.merchantChecked && " Connect Merchant Center to check your feed against each page."}
         </p>
       </div>

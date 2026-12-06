@@ -166,7 +166,7 @@ function ClientCard({ client, workspace }) {
         <div>
           <h2>{client.name || client.host}</h2>
           <p className="app-card-subtle">
-            {client.name ? `${client.host} · ` : ""}
+            {client.name ? <>{client.host} · </> : ""}
             {client.reports} {client.reports === 1 ? "audit" : "audits"} · last {formatDate(client.lastAuditAt)}
           </p>
         </div>
@@ -250,7 +250,7 @@ function ClientCard({ client, workspace }) {
             <li key={user.id}>
               <span>{user.email}</span>
               <span className="app-card-subtle">
-                {user.lastLoginAt ? `Signed in ${formatDate(user.lastLoginAt)}` : "Not signed in yet"}
+                {user.lastLoginAt ? <>Signed in {formatDate(user.lastLoginAt)}</> : "Not signed in yet"}
               </span>
               <button className="text-button" onClick={() => removeUser.mutate(user.id)} type="button">
                 Remove
@@ -264,7 +264,13 @@ function ClientCard({ client, workspace }) {
           {showLog ? "Hide work log" : "Work log"}
         </button>
         <button className="text-button" onClick={() => setShowAccess((open) => !open)} type="button">
-          {showAccess ? "Hide access" : `Access ${accessDone}/${client.access.length}`}
+          {showAccess ? (
+            "Hide access"
+          ) : (
+            <>
+              Access {accessDone}/{client.access.length}
+            </>
+          )}
         </button>
         <IntakeLink host={client.host} url={client.intakeUrl} />
         <button
@@ -396,7 +402,7 @@ function ProspectsTab() {
         {start.data && (
           <StatusMessage tone="success">
             Checking {start.data.queued} {start.data.queued === 1 ? "site" : "sites"}.
-            {start.data.overLimit ? ` ${start.data.overLimit} over the limit were left out.` : ""}
+            {start.data.overLimit ? <> {start.data.overLimit} over the limit were left out.</> : ""}
           </StatusMessage>
         )}
       </section>
@@ -423,9 +429,13 @@ function ProspectsTab() {
                 <span>
                   <strong>{row.host}</strong>
                   <span className="app-card-subtle">
-                    {row.status === "done"
-                      ? `Score ${row.score}/100 · ${row.critical} critical · ${row.top[0]?.title || "No big problems"}`
-                      : row.error || "Waiting for a browser"}
+                    {row.status === "done" ? (
+                      <>
+                        Score {row.score}/100 · {row.critical} critical · {row.top[0]?.title || "No big problems"}
+                      </>
+                    ) : (
+                      row.error || "Waiting for a browser"
+                    )}
                   </span>
                 </span>
                 {row.reportId && (
@@ -475,7 +485,7 @@ function ProposalsTab() {
               </span>
             </span>
             <span className="app-card-subtle">
-              {row.firstViewedAt ? `Opened ${formatDate(row.firstViewedAt)}` : `Sent ${formatDate(row.createdAt)}`}
+              {row.firstViewedAt ? <>Opened {formatDate(row.firstViewedAt)}</> : <>Sent {formatDate(row.createdAt)}</>}
             </span>
             <span className="agency-actions">
               <CopyButton className="text-button" label="Copy link" value={row.url} />

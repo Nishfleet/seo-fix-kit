@@ -140,7 +140,10 @@ export function DepthSections({ summary, host }) {
             <ul>
               {objections.map((row) => (
                 <li key={row.text}>
-                  “{row.text}” <span>{`${times(row.count)} · ${engineList(row.engines)}`}</span>
+                  “{row.text}”{" "}
+                  <span>
+                    {times(row.count)} · {engineList(row.engines)}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -154,7 +157,10 @@ export function DepthSections({ summary, host }) {
               <li key={row.claim}>
                 <strong>“{row.claim}”</strong>
                 <p>
-                  Your site says: {row.fact} <span>{`${times(row.count)} · ${engineList(row.engines)}`}</span>
+                  Your site says: {row.fact}{" "}
+                  <span>
+                    {times(row.count)} · {engineList(row.engines)}
+                  </span>
                 </p>
               </li>
             ))}
@@ -179,7 +185,8 @@ export function DepthSections({ summary, host }) {
                   {page.title || page.host}
                 </a>{" "}
                 <span>
-                  {`${page.host} · cited ${times(page.count)}${page.rivals?.length ? ` · lists ${page.rivals.join(", ")}` : ""} · added to your link opportunities`}
+                  {page.host} · cited {times(page.count)}
+                  {page.rivals?.length ? <> · lists {page.rivals.join(", ")}</> : ""} · added to your link opportunities
                 </span>
               </li>
             ))}
@@ -192,7 +199,9 @@ export function DepthSections({ summary, host }) {
             {formats.slice(0, 6).map((row) => (
               <li key={row.format}>
                 {row.label}{" "}
-                <span>{`${row.share}% of citations · ${row.own ? `${row.own} of yours` : "none of yours"}`}</span>
+                <span>
+                  {row.share}% of citations · {row.own ? <>{row.own} of yours</> : "none of yours"}
+                </span>
               </li>
             ))}
           </ul>
@@ -203,7 +212,7 @@ export function DepthSections({ summary, host }) {
           <ul>
             {platforms.slice(0, 6).map((row) => (
               <li key={row.platform}>
-                <strong>{row.label}</strong> <span>{`cited ${times(row.count)}`}</span>
+                <strong>{row.label}</strong> <span>cited {times(row.count)}</span>
                 <p>
                   {row.urls.slice(0, 3).map((link, index) => (
                     <span key={link.url}>
@@ -222,7 +231,9 @@ export function DepthSections({ summary, host }) {
       {steady && (
         <Section title="How steady inclusion is">
           <p>
-            {`Across ${steady.pairs} questions asked more than once per engine, you were named in ${steady.inclusionRate}% of answers: every time for ${steady.always}, some of the time for ${steady.sometimes}, never for ${steady.never}.`}
+            Across {steady.pairs} questions asked more than once per engine, you were named in {steady.inclusionRate}%
+            of answers: every time for {steady.always}, some of the time for {steady.sometimes}, never for{" "}
+            {steady.never}.
           </p>
         </Section>
       )}
@@ -231,7 +242,10 @@ export function DepthSections({ summary, host }) {
           <ul>
             {[...variants.personas, ...variants.places].map((row) => (
               <li key={row.name}>
-                {row.name} <span>{`named in ${row.mentionRate}% of ${row.answers} answers`}</span>
+                {row.name}{" "}
+                <span>
+                  named in {row.mentionRate}% of {row.answers} answers
+                </span>
               </li>
             ))}
           </ul>
@@ -296,7 +310,8 @@ export function DailyTop({ daily, host }) {
     <section className="aiv-daily" aria-label="Top questions checked daily">
       <h3>Top questions, checked daily</h3>
       <p className="app-card-subtle">
-        {`Last checked ${formatDate(daily.lastAt)}. Named in ${today.mentionRate}% of answers, your site cited in ${today.citationRate}%.`}
+        Last checked {formatDate(daily.lastAt)}. Named in {today.mentionRate}% of answers, your site cited in{" "}
+        {today.citationRate}%.
       </p>
       <ul>
         {daily.questions.map((row) => (
@@ -389,13 +404,27 @@ export function TopicCompare({ id }) {
               <tr key={row.name}>
                 <th scope="row">{row.name}</th>
                 <td>
-                  {`${row.google.top10} of ${row.google.keywords}`}
-                  {row.google.averagePosition && <small>{` · avg #${row.google.averagePosition}`}</small>}
+                  {row.google.top10} of {row.google.keywords}
+                  {row.google.averagePosition && <small> · avg #{row.google.averagePosition}</small>}
                 </td>
-                <td>{row.google.overviews ? `${row.google.overviewCited} of ${row.google.overviews}` : "—"}</td>
+                <td>
+                  {row.google.overviews ? (
+                    <>
+                      {row.google.overviewCited} of {row.google.overviews}
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </td>
                 <td title={row.ai?.questions.join("\n")}>
-                  {row.ai ? `${row.ai.mentionRate}% of ${row.ai.answers}` : "—"}
-                  {row.ai && <small>{` · cited ${row.ai.citationRate}%`}</small>}
+                  {row.ai ? (
+                    <>
+                      {row.ai.mentionRate}% of {row.ai.answers}
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                  {row.ai && <small> · cited {row.ai.citationRate}%</small>}
                 </td>
                 <td>
                   <Badge tone={VERDICTS[row.verdict].tone}>{VERDICTS[row.verdict].label}</Badge>
@@ -406,7 +435,7 @@ export function TopicCompare({ id }) {
         </table>
       </div>
       {data.unmatched.length > 0 && (
-        <p className="app-card-subtle">{`${data.unmatched.length} tracked questions match no topic.`}</p>
+        <p className="app-card-subtle">{data.unmatched.length} tracked questions match no topic.</p>
       )}
     </section>
   );

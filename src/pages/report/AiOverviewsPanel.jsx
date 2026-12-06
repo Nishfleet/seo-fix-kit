@@ -19,8 +19,9 @@ export default function AiOverviewsPanel({ tracking }) {
         <p>
           Google showed an AI Overview for {summary.shown} of {summary.checked} keywords and cited you in{" "}
           {summary.cited}.
-          {summary.rivals.length > 0 &&
-            ` Competitors cited: ${summary.rivals.map((rival) => `${rival.domain} (${rival.count})`).join(", ")}.`}
+          {summary.rivals.length > 0 && (
+            <> Competitors cited: {summary.rivals.map((rival) => `${rival.domain} (${rival.count})`).join(", ")}.</>
+          )}
         </p>
         {summary.topSources.length > 0 && (
           <p className="quiet-note">
@@ -34,25 +35,42 @@ export default function AiOverviewsPanel({ tracking }) {
       {aiMode?.checked > 0 && (
         <p>
           In Google's AI Mode, {tracking.domain} is cited for {aiMode.cited} of {aiMode.shown} keywords checked
-          {aiMode.rivals.length > 0 &&
-            `; competitors cited: ${aiMode.rivals.map((rival) => `${rival.domain} (${rival.count})`).join(", ")}`}
-          {aiMode.topSources.length > 0 &&
-            `. AI Mode cites most: ${aiMode.topSources
-              .slice(0, 5)
-              .map((source) => `${source.domain} (${source.count})`)
-              .join(", ")}`}
+          {aiMode.rivals.length > 0 && (
+            <>; competitors cited: {aiMode.rivals.map((rival) => `${rival.domain} (${rival.count})`).join(", ")}</>
+          )}
+          {aiMode.topSources.length > 0 && (
+            <>
+              . AI Mode cites most:{" "}
+              {aiMode.topSources
+                .slice(0, 5)
+                .map((source) => `${source.domain} (${source.count})`)
+                .join(", ")}
+            </>
+          )}
           .
         </p>
       )}
       {brandCard && (
         <p>
-          {brandCard.owner === "you"
-            ? `Searching "${brandCard.query}" in AI Mode shows your site card (${brandCard.domain}).`
-            : brandCard.owner === "rival"
-              ? `Searching "${brandCard.query}" in AI Mode shows a competitor's site card (${brandCard.domain}) instead of yours.`
-              : brandCard.owner === "other"
-                ? `Searching "${brandCard.query}" in AI Mode shows a site card for ${brandCard.domain}, not you.`
-                : `Searching "${brandCard.query}" in AI Mode shows no site card. Clear Organization schema with your logo and sameAs links helps Google show one.`}
+          {brandCard.owner === "you" ? (
+            <>
+              Searching "{brandCard.query}" in AI Mode shows your site card ({brandCard.domain}).
+            </>
+          ) : brandCard.owner === "rival" ? (
+            <>
+              Searching "{brandCard.query}" in AI Mode shows a competitor's site card ({brandCard.domain}) instead of
+              yours.
+            </>
+          ) : brandCard.owner === "other" ? (
+            <>
+              Searching "{brandCard.query}" in AI Mode shows a site card for {brandCard.domain}, not you.
+            </>
+          ) : (
+            <>
+              Searching "{brandCard.query}" in AI Mode shows no site card. Clear Organization schema with your logo and
+              sameAs links helps Google show one.
+            </>
+          )}
         </p>
       )}
       <DataAge

@@ -159,7 +159,7 @@ export function PageProof({ page }) {
         <div>
           <dt>Status</dt>
           <dd>
-            {page.status || "unknown"} {page.redirected ? `· redirects to ${facts.finalUrl || page.finalUrl}` : ""}
+            {page.status || "unknown"} {page.redirected ? <>· redirects to {facts.finalUrl || page.finalUrl}</> : ""}
           </dd>
         </div>
         <div>

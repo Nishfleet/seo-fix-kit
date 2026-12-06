@@ -49,7 +49,7 @@ function Template({ id, label, value, onChange, rows }) {
         </p>
       ))}
       <button className="app-button-secondary" onClick={async () => setCopied(await copyText(value))} type="button">
-        {copied ? "Copied" : `Copy ${label.toLowerCase()}`}
+        {copied ? "Copied" : <>Copy {label.toLowerCase()}</>}
       </button>
     </div>
   );

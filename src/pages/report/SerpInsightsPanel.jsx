@@ -338,9 +338,11 @@ export default function SerpInsightsPanel({ reportId }) {
                   </span>
                   <strong>{row.keyword}</strong>
                   <small>
-                    {row.searchConsoleUrl
-                      ? `Search Console's top page: ${row.searchConsoleUrl}`
-                      : `${formatCount(row.impressions)} impressions`}
+                    {row.searchConsoleUrl ? (
+                      <>Search Console's top page: {row.searchConsoleUrl}</>
+                    ) : (
+                      <>{formatCount(row.impressions)} impressions</>
+                    )}
                   </small>
                 </div>
                 <p>{POSITION_NOTES[row.verdict]}</p>
@@ -445,7 +447,7 @@ export default function SerpInsightsPanel({ reportId }) {
         <p className="quiet-note">
           Google turbulence in {serp.market}: {turbulenceToday.score}/10 on {turbulenceToday.day} across{" "}
           {formatCount(turbulenceToday.keywords)} tracked keywords
-          {serp.turbulence.site ? `; your keywords moved ${serp.turbulence.site.score}/10 at their last check` : ""}.
+          {serp.turbulence.site ? <>; your keywords moved {serp.turbulence.site.score}/10 at their last check</> : ""}.
           High days usually mean a Google update, not something you changed.
         </p>
       )}

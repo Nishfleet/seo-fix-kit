@@ -49,7 +49,7 @@ export function BillingNotice() {
       <div className="billing-notice" role="status">
         <p>
           <strong>
-            {paused.name} is paused{paused.resumeAt ? ` until ${formatDate(paused.resumeAt)}` : ""}.
+            {paused.name} is paused{paused.resumeAt ? <> until {formatDate(paused.resumeAt)}</> : ""}.
           </strong>{" "}
           Reports you made on the plan stay readable.
         </p>

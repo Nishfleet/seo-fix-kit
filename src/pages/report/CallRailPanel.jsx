@@ -156,7 +156,7 @@ export default function CallRailPanel() {
             </button>
           </p>
           <small>
-            {connection.lastSyncAt ? `Last synced ${stamp(connection.lastSyncAt)}.` : "First sync is running."}
+            {connection.lastSyncAt ? <>Last synced {stamp(connection.lastSyncAt)}.</> : "First sync is running."}
           </small>
           {connection.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
         </>
@@ -179,9 +179,11 @@ export function CallRailProofPanel({ reportId }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Calls from CallRail</p>
         <h2 id="callrail-proof-heading">
-          {data.totals.organic === 1
-            ? "1 call from organic search"
-            : `${data.totals.organic.toLocaleString("en-US")} calls from organic search`}
+          {data.totals.organic === 1 ? (
+            "1 call from organic search"
+          ) : (
+            <>{data.totals.organic.toLocaleString("en-US")} calls from organic search</>
+          )}
         </h2>
         <p>Last {data.windowDays} days, by the page the caller landed on.</p>
       </div>
@@ -206,9 +208,13 @@ export function CallRailProofPanel({ reportId }) {
             {data.fixes.map((fix) => (
               <li key={fix.path}>
                 <b>{fix.path}</b>{" "}
-                {fix.days
-                  ? `${fix.before} in the ${fix.days} days before, ${fix.after} in the ${fix.days} days since`
-                  : "Fixed today. Check back in a week."}
+                {fix.days ? (
+                  <>
+                    {fix.before} in the {fix.days} days before, {fix.after} in the {fix.days} days since
+                  </>
+                ) : (
+                  "Fixed today. Check back in a week."
+                )}
               </li>
             ))}
           </ul>

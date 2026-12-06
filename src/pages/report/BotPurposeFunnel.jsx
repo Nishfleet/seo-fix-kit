@@ -37,9 +37,11 @@ export function SilentCrawlers({ silent }) {
   return (
     <div className="traffic-alert" data-tone="critical" role="note">
       <strong>
-        {silent.length === 1
-          ? `${silent[0].crawler} stopped visiting`
-          : `${formatCount(silent.length)} crawlers stopped visiting`}
+        {silent.length === 1 ? (
+          <>{silent[0].crawler} stopped visiting</>
+        ) : (
+          <>{formatCount(silent.length)} crawlers stopped visiting</>
+        )}
       </strong>
       <ul>
         {silent.map((row) => (

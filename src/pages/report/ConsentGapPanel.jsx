@@ -23,8 +23,14 @@ export default function ConsentGapPanel({ gap }) {
         </h2>
         <p>
           Google clicks from Search Console against GA4 organic sessions from google
-          {gap.range ? `, ${gap.range.startDate} to ${gap.range.endDate}` : ""}. Some gap is normal: ad blockers and
-          refused cookies keep visitors out of GA4.
+          {gap.range ? (
+            <>
+              , {gap.range.startDate} to {gap.range.endDate}
+            </>
+          ) : (
+            ""
+          )}
+          . Some gap is normal: ad blockers and refused cookies keep visitors out of GA4.
         </p>
       </div>
       <div className="keyword-rank-metrics" aria-label="Consent gap summary">

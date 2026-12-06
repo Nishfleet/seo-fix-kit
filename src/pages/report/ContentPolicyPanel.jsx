@@ -58,7 +58,13 @@ export default function ContentPolicyPanel({ reportId, lastRun }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Content policy</p>
         <h2 id="content-policy-title">
-          {lastRun?.broken ? `${lastRun.broken} of ${lastRun.rules} rules broken` : "Your own content rules"}
+          {lastRun?.broken ? (
+            <>
+              {lastRun.broken} of {lastRun.rules} rules broken
+            </>
+          ) : (
+            "Your own content rules"
+          )}
         </h2>
         <p>
           Ban wording, require disclaimers on a section, and catch your brand name written wrong. One rule per line,

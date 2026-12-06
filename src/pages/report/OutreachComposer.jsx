@@ -164,9 +164,11 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
       </datalist>
       {contacts.status === "ready" && (
         <p className="field-note">
-          {contacts.rows.length
-            ? `Found on their site: ${contacts.rows.join(", ")}.`
-            : `No public email on their site.${contacts.pages.length ? ` Try ${contacts.pages[0]}.` : ""}`}
+          {contacts.rows.length ? (
+            <>Found on their site: {contacts.rows.join(", ")}.</>
+          ) : (
+            <>No public email on their site.{contacts.pages.length ? ` Try ${contacts.pages[0]}.` : ""}</>
+          )}
         </p>
       )}
       <label htmlFor={`outreach-template-${opportunity.domain}`}>Template</label>
@@ -257,11 +259,13 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
       {state.message && <StatusMessage tone={state.tone || undefined}>{state.message}</StatusMessage>}
       <div className="link-engine-actions">
         <button className="app-button" disabled={!connected || state.busy || blanks.length > 0} type="submit">
-          {state.busy
-            ? "Sending…"
-            : connected
-              ? `Send from ${mailbox.mailbox.email || PROVIDER_LABELS[mailbox.mailbox.provider]}`
-              : "Connect a mailbox to send"}
+          {state.busy ? (
+            "Sending…"
+          ) : connected ? (
+            <>Send from {mailbox.mailbox.email || PROVIDER_LABELS[mailbox.mailbox.provider]}</>
+          ) : (
+            "Connect a mailbox to send"
+          )}
         </button>
         {templateName === null ? (
           <button className="app-button-secondary" onClick={() => setTemplateName("")} type="button">

@@ -106,7 +106,7 @@ export function NotesList({ notes, onDelete = null, deleting = "", title = "Note
       </ul>
       {newest.length > SHOWN && (
         <button className="chart-notes-more" onClick={() => setAll(!all)} type="button">
-          {all ? "Show fewer" : `Show all ${newest.length} notes`}
+          {all ? "Show fewer" : <>Show all {newest.length} notes</>}
         </button>
       )}
     </div>

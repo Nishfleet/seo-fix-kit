@@ -82,7 +82,7 @@ function ScoreCard({ score }) {
           <ul>
             {score.headingGaps.map((gap) => (
               <li key={gap.heading}>
-                {gap.heading} <small>{`${gap.competitors} pages`}</small>
+                {gap.heading} <small>{gap.competitors} pages</small>
               </li>
             ))}
           </ul>
@@ -93,12 +93,12 @@ function ScoreCard({ score }) {
         <ul>
           {score.benchmark.competitors.map((rival) => (
             <li key={rival.url}>
-              {rival.url} <small>{`${formatCount(rival.wordCount)} words`}</small>
+              {rival.url} <small>{formatCount(rival.wordCount)} words</small>
             </li>
           ))}
           {score.unreadable.map((rival) => (
             <li key={rival.url}>
-              {rival.url} <small>{`couldn’t be read (${rival.reason})`}</small>
+              {rival.url} <small>couldn’t be read ({rival.reason})</small>
             </li>
           ))}
         </ul>

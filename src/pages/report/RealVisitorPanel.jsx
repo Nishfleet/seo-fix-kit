@@ -133,7 +133,7 @@ function SlowPages({ pages }) {
             <li key={`${page.path}-${page.device}`}>
               <span translate="no">{page.path}</span>{" "}
               <small>
-                {`${DEVICE_LABEL[page.device]}, ${formatCount(page.views)} visits: ${parts.join(", ")}`}
+                {DEVICE_LABEL[page.device]}, {formatCount(page.views)} visits: {parts.join(", ")}
                 {page.lcpElement && (
                   <>
                     {" · largest element "}
@@ -154,7 +154,7 @@ function AiVisits({ visits }) {
   return (
     <details open>
       <summary>
-        {`${formatCount(visits.total)} visits from AI answers in ${visits.windowDays} days: `}
+        {formatCount(visits.total)} visits from AI answers in {visits.windowDays} days:{" "}
         {visits.engines.map((row) => `${row.engine} ${formatCount(row.views)}`).join(", ")}
       </summary>
       <TableExport
@@ -207,7 +207,7 @@ function MissingPages({ pages }) {
           <li key={page.path} className="is-lost">
             <span translate="no">{page.path}</span>{" "}
             <small>
-              {`${formatCount(page.views)} visits: `}
+              {formatCount(page.views)} visits:{" "}
               {page.sources
                 .map(
                   (source) =>
@@ -268,7 +268,7 @@ export default function RealVisitorPanel({ reportId }) {
       {data.data?.connected && <MissingPages pages={data.data.missingPages} />}
       {data.data?.connected && !ready && !setup && (
         <p className="quiet-note">
-          Connected. Waiting for at least 20 visits{summary?.views ? ` (${formatCount(summary.views)} so far)` : ""}.
+          Connected. Waiting for at least 20 visits{summary?.views ? <> ({formatCount(summary.views)} so far)</> : ""}.
         </p>
       )}
       {!setup && (

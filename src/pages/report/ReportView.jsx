@@ -616,7 +616,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
 
               <section className="findings-section" aria-labelledby="findings-title">
                 <div className="section-heading">
-                  <h2 id="findings-title">{issues.length ? `All problems (${issues.length})` : "No problems found"}</h2>
+                  <h2 id="findings-title">
+                    {issues.length ? <>All problems ({issues.length})</> : "No problems found"}
+                  </h2>
                   {showSeverityFilter && (
                     <div className="severity-filter" role="group" aria-label="Filter problems by severity">
                       {severityFilters

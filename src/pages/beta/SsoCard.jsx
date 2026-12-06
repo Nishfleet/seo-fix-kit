@@ -44,15 +44,20 @@ export function SsoCard() {
             )}
           </div>
           <p className="app-card-subtle">
-            {pendingDns
-              ? `Add this DNS record to prove you own ${data.domain}. Email links keep working until it’s verified.`
-              : ready
-                ? `Everyone with an @${data.domain} address signs in with Google Workspace or Microsoft instead of an email link.`
-                : !data.unlocked
-                  ? "Your team can sign in with Google Workspace or Microsoft. Included with Agency Workspace."
-                  : data.claimedByOther
-                    ? `Another account already manages sign-in for ${data.domain}.`
-                    : "Single sign-on needs a company email domain. You’re signed in with a personal address."}
+            {pendingDns ? (
+              <>Add this DNS record to prove you own {data.domain}. Email links keep working until it’s verified.</>
+            ) : ready ? (
+              <>
+                Everyone with an @{data.domain} address signs in with Google Workspace or Microsoft instead of an email
+                link.
+              </>
+            ) : !data.unlocked ? (
+              "Your team can sign in with Google Workspace or Microsoft. Included with Agency Workspace."
+            ) : data.claimedByOther ? (
+              <>Another account already manages sign-in for {data.domain}.</>
+            ) : (
+              "Single sign-on needs a company email domain. You’re signed in with a personal address."
+            )}
           </p>
         </div>
         {ready ? (
