@@ -1235,7 +1235,8 @@ function publicProductPageHtml({
   softwareDescription = null,
   extraStyle = "",
   structuredData = [],
-  scripts = ""
+  scripts = "",
+  breadcrumbs = ""
 }) {
   const extraLd = structuredData.map(ldBlock);
   if (softwareDescription) {
@@ -1317,6 +1318,7 @@ ${extraLd.join("\n")}
     ${siteHeader(origin)}
     <main class="hero-light" id="main">
       <section class="hero enter">
+        ${breadcrumbs}
         <p class="eyebrow">${escapeHtml(eyebrow)}</p>
         <h1>${escapeHtml(heading)}</h1>
         <p class="lead">${escapeHtml(lead)}</p>
@@ -1981,6 +1983,7 @@ function notFoundHtml(origin = "") {
       .result-body { display: grid; gap: 12px; padding: 20px; }
       .result-row { align-items: center; background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius); display: flex; gap: 12px; justify-content: space-between; min-width: 0; padding: 12px 14px; }
       .result-row code { color: var(--ink); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .result-row .chip { flex: none; white-space: nowrap; }
       .chip { border-radius: var(--radius-full); flex: none; font-size: 12px; font-weight: 600; padding: 3px 9px; }
       .chip-bad { background: var(--error-surface); color: var(--error); }
       .chip-ok { background: var(--success-surface); color: var(--success); }

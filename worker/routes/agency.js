@@ -25,6 +25,7 @@ import {
 } from "../../shared/agency-kit.js";
 import { cleanCommentBody, portalDiscussionHtml, withPortalDiscussion } from "../../shared/comments.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
+import { emailButton, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { REPORT_LANGUAGES } from "../../shared/report-language.js";
 import { buildWhiteLabelReportHtml } from "../../shared/white-label-report.js";
@@ -509,7 +510,7 @@ export async function addPortalUser(request, env, params) {
         preheader: t("invitePreheader", { host }),
         tag: "client-portal-invite",
         text: `${bodyLine}\n\n${t("inviteSignIn")} ${portalUrl}`,
-        html: `<p>${bodyHtml}</p><p><a href="${escapeHtml(portalUrl)}">${escapeHtml(t("inviteCta"))}</a>. ${escapeHtml(t("inviteSignIn"))}</p>`
+        html: `${emailText(bodyHtml, { html: true })}${emailButton(portalUrl, t("inviteCta"))}${emailText(t("inviteSignIn"), { size: 14, tone: "muted" })}`
       }).then(
         () => true,
         () => false
@@ -863,7 +864,10 @@ async function countProposalOpen(env, row, ctx) {
     preheader: `${row.title} was just opened.`,
     tag: "proposal-viewed",
     text: `${row.client_name || row.host} just opened "${row.title}". A good moment to follow up.`,
-    html: `<p><strong>${escapeHtml(row.client_name || row.host)}</strong> just opened "${escapeHtml(row.title)}". A good moment to follow up.</p>`
+    html: emailText(
+      `<strong>${escapeHtml(row.client_name || row.host)}</strong> just opened “${escapeHtml(row.title)}”. A good moment to follow up.`,
+      { html: true }
+    )
   }).catch(() => {});
   if (ctx?.waitUntil) ctx.waitUntil(sending);
 }
@@ -1167,7 +1171,7 @@ export async function clientPortal(request, env, _params, origin, ctx) {
         preheader: t("loginPreheader", { minutes: LOGIN_MINUTES }),
         tag: "client-portal-login",
         text: `${t("loginCta")}: ${link}\n\n${note}`,
-        html: `<p><a href="${escapeHtml(link)}">${escapeHtml(t("loginCta"))}</a></p><p>${escapeHtml(note)}</p>`
+        html: `${emailButton(link, t("loginCta"))}${emailText(note, { size: 14, tone: "muted" })}`
       }).catch((error) => console.error("Client portal sign-in email failed", owner, error?.message || error));
     }
     return htmlResponse(login({ sent: true }));
@@ -1374,7 +1378,7 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
     preheader: title,
     tag: "client-portal-decision",
     text: `${userEmail} ${verb} "${title}" on ${row.target_host}.${note ? `\n\nTheir note: ${note}` : ""}\n\nOpen the repair queue: ${link}`,
-    html: `<p>${escapeHtml(userEmail)} ${verb} <strong>${escapeHtml(title)}</strong> on ${escapeHtml(row.target_host)}.</p>${note ? `<p>Their note: ${escapeHtml(note)}</p>` : ""}<p><a href="${escapeHtml(link)}">Open the repair queue</a></p>`
+    html: `${emailText(`${escapeHtml(userEmail)} ${verb} <strong>${escapeHtml(title)}</strong> on ${escapeHtml(row.target_host)}.`, { html: true })}${note ? emailText(`Their note: ${note}`) : ""}${emailButton(link, "Open the repair queue")}`
   }).catch(() => {});
   return back(decision);
 }
