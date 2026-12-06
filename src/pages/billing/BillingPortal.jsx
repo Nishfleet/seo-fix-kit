@@ -133,7 +133,8 @@ function ReferralCard({ referral }) {
       </div>
       <p className="app-card-text">
         Share your link. Anyone who signs up with it gets {referral.percent}% off their first Fix Pack. When they pay,
-        your next Fix Pack is {referral.percent}% off too, applied at checkout with no code to enter.
+        your next Fix Pack or first month of Pro is {referral.percent}% off too, applied at checkout with no code to
+        enter.
       </p>
       <div className="referral-link">
         <code>{referral.url}</code>

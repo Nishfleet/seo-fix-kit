@@ -980,11 +980,46 @@
     "issue": ""
   },
   {
+    "title": "Ad pixels run on health treatment, condition or product pages",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": "tracking-tags"
+  },
+  {
+    "title": "Age-gated pages show search engines only the gate",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Duplicate IDs break labels for assistive tech",
     "severity": "warning",
     "area": "content",
     "source": "hygiene-rules.js",
     "issue": "accessibility"
+  },
+  {
+    "title": "Embedded YouTube video can’t play here",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
+    "title": "Embedded YouTube video is gone",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
+    "title": "Embedded YouTube video is private",
+    "severity": "warning",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
   },
   {
     "title": "Embedded YouTube videos no longer play",
@@ -1064,6 +1099,20 @@
     "issue": ""
   },
   {
+    "title": "Prices may leave out mandatory fees",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Right-to-left pages don\\",
+    "severity": "warning",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Several pages share the same H1",
     "severity": "warning",
     "area": "content",
@@ -1124,6 +1173,13 @@
     "severity": "warning",
     "area": "content",
     "source": "multi-location.js",
+    "issue": ""
+  },
+  {
+    "title": "Adult pages don't carry the adult rating tag",
+    "severity": "notice",
+    "area": "content",
+    "source": "compliance-rules.js",
     "issue": ""
   },
   {
@@ -1246,6 +1302,13 @@
     "issue": "page-weight"
   },
   {
+    "title": "Some YouTube embeds couldn’t be checked",
+    "severity": "notice",
+    "area": "content",
+    "source": "youtube-embeds.js",
+    "issue": ""
+  },
+  {
     "title": "The AI chat widget may not say it's AI",
     "severity": "notice",
     "area": "content",
@@ -1260,10 +1323,31 @@
     "issue": ""
   },
   {
+    "title": "The footer copyright year is out of date",
+    "severity": "notice",
+    "area": "content",
+    "source": "region-rules.js",
+    "issue": ""
+  },
+  {
     "title": "The newsletter archive lives on another domain",
     "severity": "notice",
     "area": "content",
     "source": "platform-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "The reviews shown look more positive than the overall rating",
+    "severity": "notice",
+    "area": "content",
+    "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Website not claimed on Pinterest",
+    "severity": "notice",
+    "area": "content",
+    "source": "pinterest.js",
     "issue": ""
   },
   {
@@ -1306,6 +1390,13 @@
     "severity": "notice",
     "area": "images",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "An age gate redirects every page to one address",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "compliance-rules.js",
     "issue": ""
   },
   {
@@ -1467,6 +1558,13 @@
     "severity": "warning",
     "area": "indexing",
     "source": "rendered-crawl-scale.js",
+    "issue": ""
+  },
+  {
+    "title": "Links go to old pages that redirect to the homepage",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
     "issue": ""
   },
   {
@@ -2835,6 +2933,13 @@
     "issue": ""
   },
   {
+    "title": "Pages for China load Google services that are blocked there",
+    "severity": "warning",
+    "area": "speed",
+    "source": "region-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Render-blocking resources",
     "severity": "warning",
     "area": "speed",
@@ -2952,6 +3057,13 @@
     "area": "stores",
     "source": "store-markup.js",
     "issue": "product-markup"
+  },
+  {
+    "title": "Adult products aren't labelled in markup",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "structured-data"
   },
   {
     "title": "Ecommerce product pages are missing Product schema",
@@ -3099,6 +3211,13 @@
     "area": "stores",
     "source": "platform-seo-audit.js",
     "issue": "parameter-urls"
+  },
+  {
+    "title": "WordPress crawl waste: attachment pages, feeds or reply links",
+    "severity": "notice",
+    "area": "stores",
+    "source": "platform-seo-audit.js",
+    "issue": ""
   },
   {
     "title": "WordPress SEO plugin configuration was not proven",

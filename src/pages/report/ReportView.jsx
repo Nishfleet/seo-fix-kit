@@ -7,6 +7,7 @@ import { languageDirection, translateReport } from "../../../shared/report-langu
 import { useUrlFilters } from "../../lib/use-url-filters.js";
 import { SavedViews } from "./SavedViews.jsx";
 import { distinctFixes, issuePatternKey } from "../../../shared/fix-patterns.js";
+import { ownerCanFix } from "../../../shared/platform-limits.js";
 import {
   ISSUE_CATEGORIES,
   ISSUE_SORTS,
@@ -46,6 +47,7 @@ const LogAnalysisPanel = lazy(() =>
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AgencyKitPanel = lazy(() => import("./AgencyKitPanel.jsx"));
+const ReportAssistant = lazy(() => import("./ReportAssistant.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
 const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
 const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
@@ -54,6 +56,7 @@ const CallRailProofPanel = lazy(() =>
   import("./CallRailPanel.jsx").then((module) => ({ default: module.CallRailProofPanel }))
 );
 const BigQueryPanel = lazy(() => import("./BigQueryPanel.jsx"));
+const ChannelsPanel = lazy(() => import("./ChannelsPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
@@ -193,9 +196,10 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const pageSummaries = report.pageSummaries || summarizePages(report.pages || [], report.findings || [], report.url);
   const shareUrl = report.reportUrl || `${window.location.origin}${report.reportPath || window.location.pathname}`;
   const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
-  const topThree = topFixes.length
-    ? distinctFixes(topFixes, 3)
-    : [...issues]
+  const fixableTopFixes = topFixes.filter(ownerCanFix);
+  const topThree = fixableTopFixes.length
+    ? distinctFixes(fixableTopFixes, 3)
+    : [...issues.filter(ownerCanFix)]
         .sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3))
         .slice(0, 3)
         .map((finding) => ({ title: finding.title, workType: finding.severity, estimatedEffort: finding.pageLabel }));
@@ -479,6 +483,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
           />
         </Suspense>
       )}
+      {report.fixRequest && (
+        <Suspense fallback={null}>
+          <ReportAssistant reportId={report.id} />
+        </Suspense>
+      )}
 
       <section className="app-stats report-stats" aria-label="Audit summary">
         <Metric label="Critical" tone="critical" value={report.summary?.critical || 0} />
@@ -723,6 +732,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                   <IntegrationsPanel reportId={report.id} />
                   <CallRailPanel />
                   <BigQueryPanel host={new URL(report.url).hostname} />
+                  <ChannelsPanel reportId={report.id} />
                 </Suspense>
               )}
               <section className="guard-section" aria-labelledby="guards-title">

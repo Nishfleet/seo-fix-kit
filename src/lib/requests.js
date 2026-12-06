@@ -505,6 +505,8 @@ export const startSplitTest = async (reportId, body) =>
   send("POST", `/api/reports/${enc(reportId)}/split-tests`, body, "The split test didn’t start. Try again.");
 export const endSplitTest = async (reportId, testId) =>
   send("POST", `/api/reports/${enc(reportId)}/split-tests/${enc(testId)}/end`, {}, "The test didn’t stop. Try again.");
+export const askReportAssistant = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/assistant`, body, "The assistant didn’t answer. Try again.");
 export const fetchAiVisibility = async () =>
   apiFetch("/api/ai-visibility", { fallbackError: "AI visibility didn’t load. Try again." });
 export const fetchAiVisibilitySite = async (id) =>
