@@ -1,4 +1,5 @@
 import { allowedSenderDomains, resolveSender } from "../../shared/agency-kit.js";
+import { hasAgencyWorkspace } from "./paid-features.js";
 
 export function senderSettingsFromRow(row) {
   return {
@@ -22,7 +23,9 @@ export async function senderSettingsRow(env, owner) {
 export async function clientEmailSender(env, owner, agencyName) {
   return resolveSender({
     fallback: String(env.SEOFIXKIT_EMAIL_FROM || ""),
-    settings: senderSettingsFromRow(await senderSettingsRow(env, owner)),
+    settings: senderSettingsFromRow(
+      (await hasAgencyWorkspace(env, owner)) ? await senderSettingsRow(env, owner) : null
+    ),
     agencyName,
     allowed: allowedSenderDomains(env.SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS)
   });
