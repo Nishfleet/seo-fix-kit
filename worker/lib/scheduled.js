@@ -36,6 +36,8 @@ import { recordedApply } from "../routes/cms-fixes.js";
 import { reportFixesUnlocked } from "../routes/fix-kit.js";
 import { sweepStuckProspects } from "../routes/agency.js";
 
+const appOriginFor = (env) => String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
+
 function scheduledTasks(env) {
   const tasks = [
     ["cleanupExpiredRows", cleanupExpiredRows],
@@ -43,7 +45,7 @@ function scheduledTasks(env) {
       "auditJobs",
       async (scheduledEnv) => {
         await failStaleRunningAuditJobs(scheduledEnv);
-        await resumeStaleQueuedAuditJobs(scheduledEnv, { appOrigin: "https://seofixkit.com" });
+        await resumeStaleQueuedAuditJobs(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) });
       }
     ],
     ["sweepStuckProspects", (scheduledEnv) => sweepStuckProspects(scheduledEnv)],
@@ -57,11 +59,17 @@ function scheduledTasks(env) {
     ["pollUpstreamStatus", (scheduledEnv) => pollUpstreamStatus(scheduledEnv)]
   ];
   tasks.push(
-    ["sendFirstAuditNudges", sendFirstAuditNudges],
+    [
+      "sendFirstAuditNudges",
+      (scheduledEnv) => sendFirstAuditNudges(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
+    ],
     ["resumeDuePauses", (scheduledEnv) => resumeDuePauses(scheduledEnv)],
     ["expireShopifyTestPlans", (scheduledEnv) => expireShopifyTestPlans(scheduledEnv)],
-    ["sendLifecycleEmails", sendLifecycleEmails],
-    ["sendFeedbackAsks", sendFeedbackAsks],
+    [
+      "sendLifecycleEmails",
+      (scheduledEnv) => sendLifecycleEmails(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
+    ],
+    ["sendFeedbackAsks", (scheduledEnv) => sendFeedbackAsks(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })],
     ["sendDailyOpsDigest", sendDailyOpsDigest],
     ["sendUrgentOpsAlerts", sendUrgentOpsAlerts]
   );

@@ -1367,7 +1367,7 @@
   "Get a new snippet (old one stops working)",
   "Get a new URL (the old one stops working)",
   "Get an alert on this device when something needs you: a critical change, a drop in clicks, a fix that comes back or a problem assigned to you.",
-  "Get an email when an audit finishes, after each weekly check, and on Mondays with only the top three fixes for your site.",
+  "Get an email when an audit finishes, after each weekly check, on Mondays with only the top three fixes for your site, and when a site goes down, a domain or certificate is about to expire, traffic drops or a connection breaks.",
   "Get every fix ready to ship, plus a guided repair pass",
   "Get intake form link",
   "Get my feed links (old links stop working)",
