@@ -530,6 +530,7 @@
   "better this week",
   "Beyond your site",
   "Big crawls run in batches in the background and can take days to weeks. The report shows how many pages are done so far.",
+  "BigQuery export",
   "BigQuery export comes with the Pro and Agency Workspace plans.",
   "BigQuery export is switching on soon.",
   "Billing",
@@ -2386,6 +2387,7 @@
   "Paid ads readiness",
   "Paid ads:",
   "Paid data",
+  "Paid data and add-ons",
   "Paid data this month",
   "Paid data this month:",
   "Paid data used this month",
@@ -3340,6 +3342,7 @@
   "The connection wasn’t removed. Try again.",
   "The domain wasn’t added. Check it and try again.",
   "The domain wasn’t removed. Try again.",
+  "The download didn’t start. Try again.",
   "The draft wasn’t created. Try again.",
   "The draft wasn’t updated. Try again.",
   "The email didn’t send. Try again.",
@@ -4037,5 +4040,6 @@
   "Your yearly",
   "Yours",
   "YouTube channel",
-  "YouTube, Pinterest and marketplace listings"
+  "YouTube, Pinterest and marketplace listings",
+  "YouTube, Pinterest and marketplaces"
 ]
