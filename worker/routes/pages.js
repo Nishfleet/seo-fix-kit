@@ -1013,11 +1013,11 @@ const aiAnswerReadinessHtml = (origin) =>
         <h2>Compared with free AI visibility checkers</h2>
         <p>These free tools check whether AI engines cite or mention your site. That is AI citation tracking. SEO Fix Kit's Pro and Agency Workspace plans include it, next to the readiness check below.</p>
         <ul class="check-list">
-          <li><a href="https://definiteseo.com/ai-visibility-checker" rel="nofollow noopener" target="_blank">DefiniteSEO</a> checks whether ChatGPT and Google AI Overviews cite your site.</li>
+          <li><a href="https://definiteseo.com/ai-visibility-checker/" rel="nofollow noopener" target="_blank">DefiniteSEO</a> checks whether ChatGPT and Google AI Overviews cite your site.</li>
           <li><a href="https://revsurgedigital.com/free-tools/geo-audit" rel="nofollow noopener" target="_blank">RevSurge Digital</a> checks whether AI answer engines can read, understand and cite your website.</li>
           <li><a href="https://answervisibilitylab.com/geo-audit-tool" rel="nofollow noopener" target="_blank">Answer Visibility Lab</a> checks brand mentions and citations of your URLs across ChatGPT, Perplexity, Gemini, Claude and Google AI Overviews.</li>
           <li><a href="https://websiteaeogeochecker.com" rel="nofollow noopener" target="_blank">Website AEO GEO Checker</a> shows how ChatGPT, Perplexity, Gemini, Claude AI and Bing AI read your site.</li>
-          <li><a href="https://www.veuno.com/ai-visibility-checker" rel="nofollow noopener" target="_blank">Veuno</a> scores how easily ChatGPT, Claude, Perplexity and Google AI Overviews can find, understand and cite your website.</li>
+          <li><a href="https://www.veuno.com/ai-visibility-checker/" rel="nofollow noopener" target="_blank">Veuno</a> scores how easily ChatGPT, Claude, Perplexity and Google AI Overviews can find, understand and cite your website.</li>
         </ul>
         <p>If you only need a visibility score, those tools are a fair choice. SEO Fix Kit checks your own pages, and only confirmed problems reach the repair queue, where a rerun confirms each fix.</p>
         <p>No ranking or citation guarantees.</p>
