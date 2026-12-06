@@ -654,6 +654,16 @@ export const fetchLargeCrawl = async (id) =>
 
 export const startLargeCrawl = async ({ url, targetPages }) =>
   send("POST", "/api/large-crawls", { url, targetPages }, "The large crawl didn’t start.");
+
+export const fetchKeywordTrends = async (reportId, { keywords = [], years = 0 } = {}) => {
+  const query = new URLSearchParams();
+  if (keywords.length) query.set("keywords", keywords.join(","));
+  if (years) query.set("years", String(years));
+  const suffix = query.size ? `?${query}` : "";
+  return apiFetch(`/api/reports/${enc(reportId)}/keyword-trends${suffix}`, {
+    fallbackError: "Keyword trends didn’t load."
+  });
+};
 export const loadMetaTemplates = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/meta-templates`, { fallbackError: "Your templates didn’t load. Try again." });
 export const saveMetaTemplates = async (reportId, body) =>

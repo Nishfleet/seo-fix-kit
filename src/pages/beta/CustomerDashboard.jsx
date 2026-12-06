@@ -863,8 +863,9 @@ function EmailUpdatesCard() {
             Email updates <HelpLink article="monitoring-and-alerts" label="Monitoring and alerts" />
           </h2>
           <p className="app-card-subtle">
-            Get an email when an audit finishes, after each weekly check, and on Mondays with only the top three fixes
-            for your site.
+            Get an email when an audit finishes, after each weekly check, on Mondays with only the top three fixes for
+            your site, and when a site goes down, a domain or certificate is about to expire, traffic drops or a
+            connection breaks.
           </p>
         </div>
         {preferences.isSuccess && (

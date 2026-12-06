@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "seofixkit": { "type": "http", "url": "https://seofixkit.com/mcp" }
+  }
+}

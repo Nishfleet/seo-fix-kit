@@ -3,7 +3,9 @@ import test from "node:test";
 import { extractStaticFacts } from "../shared/audit-engine.js";
 import { issueCategory } from "../shared/issue-list.js";
 import { schemaNodes } from "../shared/aeo-signals.js";
+import { readImageMetadata } from "../shared/vertical-rules.js";
 import {
+  authorImageTargets,
   buildQualityAudit,
   qualitySchemaFacts,
   qualityTextFacts,
@@ -279,4 +281,83 @@ test("the year-ago window is the same 28 days shifted back 52 weeks", () => {
     startDate: "2025-11-06",
     endDate: "2025-12-03"
   });
+});
+
+test("made-up authors: AI or stock headshots and names that lead nowhere are flagged for review", () => {
+  const facts = (author) => qualitySchemaFacts(schemaNodes([JSON.stringify({ "@type": "BlogPosting", author })]));
+  const ghost = facts({ "@type": "Person", name: "Jane Placeholder" });
+  const aiFace = facts({
+    "@type": "Person",
+    name: "Mark Synth",
+    image: "https://acme.example/img/mark.jpg",
+    url: "/authors/mark-synth"
+  });
+  const stockFace = facts({
+    "@type": "Person",
+    name: "Lisa Stock",
+    image: { "@type": "ImageObject", url: "https://media.istockphoto.com/id/1/photo/smiling-woman.jpg" },
+    sameAs: ["https://linkedin.com/in/lisa"]
+  });
+  const real = facts({
+    "@type": "Person",
+    name: "Ana Real",
+    image: "https://acme.example/img/ana.jpg",
+    sameAs: ["https://x.com/ana"]
+  });
+  const pages = [
+    page("/"),
+    page("/blog/ghost", { article: true, author: true, qualitySchema: ghost }),
+    page("/blog/ai", { article: true, author: true, qualitySchema: aiFace }),
+    page("/blog/stock", { article: true, author: true, qualitySchema: stockFace }),
+    page("/blog/real", { article: true, author: true, qualitySchema: real })
+  ];
+  assert.deepEqual(
+    authorImageTargets(pages).map((target) => [target.author, target.kind]),
+    [
+      ["Mark Synth", "author"],
+      ["Lisa Stock", "author"],
+      ["Ana Real", "author"]
+    ]
+  );
+  const xmp = (source) =>
+    new TextEncoder().encode(
+      `<x:xmpmeta><Iptc4xmpExt:DigitalSourceType>http://cv.iptc.org/newscodes/digitalsourcetype/${source}</Iptc4xmpExt:DigitalSourceType></x:xmpmeta>`
+    );
+  const imageProbes = [
+    {
+      url: "https://acme.example/img/mark.jpg",
+      kind: "author",
+      ok: true,
+      meta: readImageMetadata(xmp("trainedAlgorithmicMedia"))
+    },
+    {
+      url: "https://acme.example/img/ana.jpg",
+      kind: "author",
+      ok: true,
+      meta: readImageMetadata(xmp("digitalCapture"))
+    }
+  ];
+  const audit = buildQualityAudit({ pages, imageProbes });
+  const flagged = audit.findings.find((item) => item.title === "Author profiles may not be real people");
+  assert.equal(flagged.severity, "notice");
+  assert.equal(flagged.confidence, "needs-review");
+  assert.match(
+    flagged.evidence,
+    /Mark Synth's photo is marked as AI-made \(IPTC digitalSourceType trainedAlgorithmicMedia\)/
+  );
+  assert.match(flagged.evidence, /Lisa Stock's photo is from a stock library/);
+  assert.match(flagged.evidence, /Jane Placeholder has no profile page, no sameAs links and appears on no other page/);
+  assert.doesNotMatch(flagged.evidence, /Ana Real/);
+  assert.equal(
+    readImageMetadata(new TextEncoder().encode("<x:xmpmeta>photoshop:Credit Getty Images</x:xmpmeta>")).stock,
+    "Getty Images"
+  );
+
+  const named = buildQualityAudit({
+    pages: [
+      page("/", { links: ["/authors/jane-placeholder"] }),
+      page("/blog/ghost", { article: true, author: true, qualitySchema: ghost })
+    ]
+  });
+  assert.ok(!titles(named).includes("Author profiles may not be real people"), "an author page clears the name");
 });

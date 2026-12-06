@@ -63,7 +63,7 @@ import {
 import { pageContentFindings, softNotFoundFinding } from "./page-content-rules.js";
 import { countWords, displayWidth, hasWideCharacters } from "./word-count.js";
 import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
-import { buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
+import { authorImageTargets, buildQualityAudit, qualitySchemaFacts, qualityTextFacts } from "./quality-audit.js";
 import { aiManipulationFacts } from "./ai-manipulation.js";
 import {
   AI_PROBE_AGENTS,
@@ -580,7 +580,9 @@ export function createAuditEngine({
     const siteProbes = await siteProbesPending;
     const consentProbe = await consentPending;
     if (consentProbe) report.consent = consentProbe;
-    const imageProbes = skipSiteProbes ? [] : await probeImageMetadata(imageProbeTargets(pages));
+    const imageProbes = skipSiteProbes
+      ? []
+      : await probeImageMetadata([...imageProbeTargets(pages), ...authorImageTargets(pages)]);
     if (report.crawlerAccess && siteProbes.aiReach) {
       Object.assign(report.crawlerAccess, siteProbes.aiReach);
       delete report.crawlerAccess.aiHeads;
@@ -611,7 +613,7 @@ export function createAuditEngine({
     const contentPolicy = policyRules.length ? contentPolicyFindings(policyRules, pages) : null;
     for (const page of pages) delete page.policyHits;
     if (contentPolicy) report.contentPolicy = contentPolicy.summary;
-    const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin });
+    const qualityAudit = buildQualityAudit({ pages, search: options.searchQualityPages || null, origin, imageProbes });
     for (const page of pages) delete page.static?.qualityFacts;
     if (qualityAudit.status === "ready") {
       report.qualityAudit = { ...qualityAudit };
@@ -762,6 +764,7 @@ export function createAuditEngine({
     });
     if (reviewRequest) report.reviewRequest = reviewRequest;
     if (options.cruxHistory?.status === "ready") report.cruxHistory = options.cruxHistory;
+    if (options.importHistory?.status === "ready") report.importHistory = options.importHistory;
     const keywordInput = options.keywordRows || options.keywordRankRows || [];
     const opportunitiesReady = options.searchOpportunities?.status === "ready";
     const keywordRankAudit = buildKeywordRankAudit(report, keywordInput, {
@@ -5519,7 +5522,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-04T20:20:42Z",
   "/ai-prompts": "2026-12-05T21:02:22Z",
   "/docs": "2026-12-06T03:12:33Z",
-  "/docs/api": "2026-12-06T03:20:18Z",
+  "/docs/api": "2026-12-06T06:33:38Z",
   "/docs/first-audit": "2026-12-05T16:17:01Z",
   "/docs/verify-site": "2026-12-05T16:17:01Z",
   "/docs/add-sites-in-bulk": "2026-12-05T16:17:01Z",
@@ -5557,10 +5560,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/delete-account": "2026-12-06T03:00:53Z",
   "/docs/api-keys": "2026-12-06T02:41:43Z",
   "/docs/webhooks": "2026-12-06T03:20:18Z",
-  "/docs/mcp": "2026-12-05T16:17:01Z",
+  "/docs/mcp": "2026-12-06T06:33:38Z",
   "/changelog": "2026-12-05T11:23:17Z",
-  "/checks": "2026-12-06T03:00:53Z",
-  "/issues": "2026-12-06T03:00:53Z",
+  "/checks": "2026-12-06T06:33:38Z",
+  "/issues": "2026-12-06T06:33:38Z",
   "/issues/missing-title": "2026-12-05T16:19:20Z",
   "/issues/long-title": "2026-12-05T16:19:20Z",
   "/issues/duplicate-titles": "2026-12-05T16:19:20Z",
@@ -5652,7 +5655,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/integrations/asana": "2026-12-05T16:05:30Z",
   "/integrations/google-ads": "2026-12-05T16:05:30Z",
   "/integrations/microsoft-advertising": "2026-12-05T16:05:30Z",
-  "/integrations/mcp": "2026-12-05T16:05:30Z",
+  "/integrations/mcp": "2026-12-06T06:33:38Z",
   "/integrations/api-webhooks": "2026-12-05T16:05:30Z",
   "/integrations/zapier": "2026-12-05T16:05:30Z",
   "/glossary": "2026-12-05T11:23:17Z",
