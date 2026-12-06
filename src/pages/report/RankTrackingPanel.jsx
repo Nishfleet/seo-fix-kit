@@ -86,10 +86,15 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
         </h2>
         <p>
           Top 10 for {summary.top10} of {summary.tracked} keywords, top 3 for {summary.top3}.
-          {summary.averageDifficulty !== null && ` Average difficulty ${summary.averageDifficulty}/100.`} Checked{" "}
+          {summary.averageDifficulty !== null && <> Average difficulty {summary.averageDifficulty}/100.</>} Checked{" "}
           {new Date(tracking.checkedAt).toLocaleDateString()}; weekly with monitoring.
-          {tracking.mobileSummary &&
-            ` On mobile: top 10 for ${tracking.mobileSummary.top10} of ${tracking.mobileSummary.tracked}, top 3 for ${tracking.mobileSummary.top3}.`}
+          {tracking.mobileSummary && (
+            <>
+              {" "}
+              On mobile: top 10 for {tracking.mobileSummary.top10} of {tracking.mobileSummary.tracked}, top 3 for{" "}
+              {tracking.mobileSummary.top3}.
+            </>
+          )}
         </p>
       </div>
       {reportId && <RankDevices current={tracking.devices} reportId={reportId} />}

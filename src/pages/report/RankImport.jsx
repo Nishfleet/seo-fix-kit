@@ -43,10 +43,10 @@ export default function RankImport({ reportId }) {
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {result && (
         <StatusMessage tone="success">
-          {`Imported ${formatCount(result.saved)} positions for ${formatCount(result.keywords)} keywords, ${result.from} to ${result.to}.`}
-          {result.alreadyThere > 0 && ` ${formatCount(result.alreadyThere)} were already there.`}
-          {result.skipped > 0 && ` ${formatCount(result.skipped)} rows had no readable date or position.`} They show on
-          the charts after the next check.
+          Imported {formatCount(result.saved)} positions for {formatCount(result.keywords)} keywords, {result.from} to{" "}
+          {result.to}.{result.alreadyThere > 0 && <> {formatCount(result.alreadyThere)} were already there.</>}
+          {result.skipped > 0 && <> {formatCount(result.skipped)} rows had no readable date or position.</>} They show
+          on the charts after the next check.
         </StatusMessage>
       )}
     </div>

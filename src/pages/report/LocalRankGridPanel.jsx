@@ -78,7 +78,7 @@ export default function LocalRankGridPanel({ grid }) {
             <GridMap row={row} size={grid.size} />
             <p>
               Top 3 at {row.summary.top3} of {row.summary.points} points, listed at {row.summary.found}.
-              {row.summary.averageRank !== null && ` Average rank ${row.summary.averageRank}.`}
+              {row.summary.averageRank !== null && <> Average rank {row.summary.averageRank}.</>}
             </p>
             {row.rivals.length > 0 && (
               <p className="quiet-note">

@@ -63,9 +63,14 @@ export function BingWebmasterCard() {
       {connection?.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
       {savedSites && (
         <StatusMessage tone="success">
-          {savedSites.length
-            ? `Connected. Your next audit of ${savedSites.length === 1 ? "this site" : "these sites"} pulls backlinks: ${savedSites.join(", ")}`
-            : "Connected, but Bing lists no verified sites yet. Add and verify your site in Bing Webmaster Tools (you can import it from Search Console)."}
+          {savedSites.length ? (
+            <>
+              Connected. Your next audit of {savedSites.length === 1 ? "this site" : "these sites"} pulls backlinks:{" "}
+              {savedSites.join(", ")}
+            </>
+          ) : (
+            "Connected, but Bing lists no verified sites yet. Add and verify your site in Bing Webmaster Tools (you can import it from Search Console)."
+          )}
         </StatusMessage>
       )}
       {needsKey && (

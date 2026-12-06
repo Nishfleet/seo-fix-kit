@@ -112,9 +112,11 @@ function CancelPanel({ data, onClose, onDone }) {
     >
       <h3 id="plan-cancel-title">Cancel {plan.name}?</h3>
       <p>
-        {plan.status === "paused"
-          ? `Your paused plan ends now and won’t restart.`
-          : `You keep everything${until}, and you won’t be charged again.`}{" "}
+        {plan.status === "paused" ? (
+          `Your paused plan ends now and won’t restart.`
+        ) : (
+          <>You keep everything{until}, and you won’t be charged again.</>
+        )}{" "}
         After that, reports you made on the plan stay readable for {graceDays} days.
       </p>
       <fieldset>
@@ -162,7 +164,7 @@ function CancelPanel({ data, onClose, onDone }) {
       />
       <div className="plan-cancel-actions">
         <button className="danger-button" disabled={cancel.isPending} type="submit">
-          {cancel.isPending ? "Cancelling…" : `Cancel ${plan.name}`}
+          {cancel.isPending ? "Cancelling…" : <>Cancel {plan.name}</>}
         </button>
         <button className="app-button-secondary" onClick={onClose} type="button">
           Keep my plan
@@ -208,8 +210,8 @@ export function PlanLifecycle() {
       {plan.status === "paused" && (
         <p className="plan-lifecycle-line">
           <span>
-            {plan.name} is paused{data.paused?.resumeAt ? ` until ${formatDate(data.paused.resumeAt)}` : ""}. You’re not
-            being charged, and reports you made on the plan stay readable.
+            {plan.name} is paused{data.paused?.resumeAt ? <> until {formatDate(data.paused.resumeAt)}</> : ""}. You’re
+            not being charged, and reports you made on the plan stay readable.
           </span>
           {plan.resumable && (
             <button className="app-button" disabled={resume.isPending} onClick={() => resume.mutate()} type="button">
@@ -221,7 +223,8 @@ export function PlanLifecycle() {
       {plan.status === "active" && plan.cancelAtPeriodEnd && (
         <p className="plan-lifecycle-line">
           <span>
-            Cancelled. {plan.name} stays on{plan.renewsAt ? ` until ${formatDate(plan.renewsAt)}` : ""} and won’t renew.
+            Cancelled. {plan.name} stays on{plan.renewsAt ? <> until {formatDate(plan.renewsAt)}</> : ""} and won’t
+            renew.
           </span>
           <button className="app-button" disabled={keep.isPending} onClick={() => keep.mutate()} type="button">
             {keep.isPending ? "Saving…" : "Keep my plan"}
@@ -231,9 +234,15 @@ export function PlanLifecycle() {
       {plan.status === "active" && !plan.cancelAtPeriodEnd && !open && (
         <p className="plan-lifecycle-line">
           <span>
-            {plan.scheduledChange
-              ? `Moves to ${plan.scheduledChange.name}${plan.scheduledChange.interval === "year" ? " (yearly)" : ""} on ${formatDate(plan.scheduledChange.effectiveAt)}.`
-              : renewText}
+            {plan.scheduledChange ? (
+              <>
+                Moves to {plan.scheduledChange.name}
+                {plan.scheduledChange.interval === "year" ? " (yearly)" : ""} on{" "}
+                {formatDate(plan.scheduledChange.effectiveAt)}.
+              </>
+            ) : (
+              renewText
+            )}
           </span>
           {plan.cancellable && (
             <button className="text-button" onClick={() => setOpen(true)} type="button">

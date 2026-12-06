@@ -50,7 +50,7 @@ export function ClientReportRecipients({ schedule }) {
     <div className="client-recipients">
       {!open && (
         <p className="site-row-uptime">
-          {saved.length ? `Reports also go to ${saved.join(", ")}. ` : ""}
+          {saved.length ? <>Reports also go to {saved.join(", ")}. </> : ""}
           <button className="text-button accent-text" onClick={() => setOpen(true)} type="button">
             {saved.length ? "Change client emails" : "Email each report to a client"}
           </button>

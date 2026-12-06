@@ -25,12 +25,12 @@ function AdsAccountSection({ account, reportId, platform = "google" }) {
     <>
       <h3>
         {platform === "microsoft" ? "Microsoft Advertising" : "Google Ads"} account
-        {account.account?.name ? `: ${account.account.name}` : ""}
+        {account.account?.name ? <>: {account.account.name}</> : ""}
       </h3>
       <p>
         Last 30 days: {money(account.totals.cost)} spent, {formatCount(account.totals.conversions)} conversions
-        {account.totals.cpa ? `, ${money(account.totals.cpa)} each` : ""}. {money(account.wasted.cost)} went to searches
-        that never converted.
+        {account.totals.cpa ? <>, {money(account.totals.cpa)} each</> : ""}. {money(account.wasted.cost)} went to
+        searches that never converted.
       </p>
       <TableExport
         filename={`${platform}-ads-problems`}
@@ -146,13 +146,15 @@ function ApplyChanges({ account, reportId, platform }) {
       {state.status === "error" && <StatusMessage tone="error">{state.message}</StatusMessage>}
       {state.status === "ready" && (
         <StatusMessage tone={state.result.failed ? "error" : "success"}>
-          {`Made ${state.result.applied}` +
-            (state.result.skippedAlreadyApplied
-              ? `, ${state.result.skippedAlreadyApplied} were already in place`
-              : "") +
-            (state.result.failed
-              ? `. ${state.result.failed} failed: ${state.result.results.find((item) => item.error)?.error}`
-              : ".")}
+          Made {state.result.applied}
+          {state.result.skippedAlreadyApplied ? <>, {state.result.skippedAlreadyApplied} were already in place</> : ""}
+          {state.result.failed ? (
+            <>
+              . {state.result.failed} failed: {state.result.results.find((item) => item.error)?.error}
+            </>
+          ) : (
+            "."
+          )}
         </StatusMessage>
       )}
     </>
@@ -292,9 +294,11 @@ export default function PaidAdsPanel({ ads, reportId }) {
         <p className="beta-eyebrow">Paid ads</p>
         <h2 id="paid-ads-title">Paid ads readiness</h2>
         <p>
-          {ads.running
-            ? `Ad tags found: ${ads.platforms.join(", ")}.`
-            : "No ad tags found yet. Fix these before your first campaign so every click is tracked."}{" "}
+          {ads.running ? (
+            <>Ad tags found: {ads.platforms.join(", ")}.</>
+          ) : (
+            "No ad tags found yet. Fix these before your first campaign so every click is tracked."
+          )}{" "}
           {!ads.account &&
             !ads.microsoftAccount &&
             "Connect Google Ads or Microsoft Advertising on Sites to check spend, search terms and Quality Score too."}

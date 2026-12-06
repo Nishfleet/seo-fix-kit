@@ -113,7 +113,7 @@ export default function IssueComments({ reportId, issueId }) {
 
   return (
     <section aria-label="Comments" className="issue-comments">
-      <h4>Comments{comments.length ? ` · ${comments.length}` : ""}</h4>
+      <h4>Comments{comments.length ? <> · {comments.length}</> : ""}</h4>
       {thread.isError && <p className="issue-comments-error">{thread.error?.message}</p>}
       {comments.length > 0 && (
         <ol className="issue-comment-list">

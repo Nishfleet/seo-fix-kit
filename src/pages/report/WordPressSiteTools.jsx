@@ -12,12 +12,16 @@ function NotFoundRow({ item, onSave, busy }) {
       <div>
         <strong>{item.path}</strong>
         <span className="cms-site-meta">
-          {item.reason === "trashed"
-            ? "Moved to the trash in WordPress"
-            : item.reason === "unpublished"
-              ? "Unpublished in WordPress"
-              : `${item.hits} visit${item.hits === 1 ? "" : "s"}`}
-          {item.referrer ? `, linked from ${item.referrer}` : ""}
+          {item.reason === "trashed" ? (
+            "Moved to the trash in WordPress"
+          ) : item.reason === "unpublished" ? (
+            "Unpublished in WordPress"
+          ) : (
+            <>
+              {item.hits} visit{item.hits === 1 ? "" : "s"}
+            </>
+          )}
+          {item.referrer ? <>, linked from {item.referrer}</> : ""}
         </span>
       </div>
       <label className="visually-hidden" htmlFor={`redirect-${item.path}`}>

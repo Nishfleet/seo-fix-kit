@@ -85,8 +85,12 @@ export default function AutopilotSettings({ reportId, connectionId }) {
           {data.runs.map((run) => (
             <li key={run.id}>
               <strong>{when(run.createdAt)}</strong>: {RUN_LABELS[run.status] || run.status}
-              {run.applied > 0 && `. Kept ${run.kept} of ${run.applied}`}
-              {run.rolledBack > 0 && `, undid ${run.rolledBack} that didn’t show on the live page`}
+              {run.applied > 0 && (
+                <>
+                  . Kept {run.kept} of {run.applied}
+                </>
+              )}
+              {run.rolledBack > 0 && <>, undid {run.rolledBack} that didn’t show on the live page</>}
             </li>
           ))}
         </ul>

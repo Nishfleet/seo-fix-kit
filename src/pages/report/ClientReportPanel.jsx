@@ -393,8 +393,8 @@ export function ClientReportPanel({ report }) {
               <strong>{share.clientName || safeHostnameLabel(report.url)}</strong>
               <span>
                 {share.passwordProtected ? "Password protected" : "No password"}
-                {share.expiresAt ? ` · Expires ${formatDate(share.expiresAt)}` : ""}
-                {share.lastViewedAt ? ` · Viewed ${formatDate(share.lastViewedAt)}` : ""}
+                {share.expiresAt ? <> · Expires {formatDate(share.expiresAt)}</> : ""}
+                {share.lastViewedAt ? <> · Viewed {formatDate(share.lastViewedAt)}</> : ""}
               </span>
               <code>{share.shareUrl}</code>
             </div>

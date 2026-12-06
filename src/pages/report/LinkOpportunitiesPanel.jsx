@@ -207,17 +207,19 @@ export function LinkOpportunitiesPanel({ reportId }) {
             <article key={row.domain} className={`keyword-rank-row ${row.signals >= 2 ? "is-live" : ""}`}>
               <div>
                 <span>
-                  Score {row.score}/100{row.authority !== null ? ` · authority ${row.authority}` : ""}
+                  Score {row.score}/100{row.authority !== null ? <> · authority {row.authority}</> : ""}
                 </span>
                 <strong>{row.domain}</strong>
                 <small>{row.reasons.join(". ")}.</small>
               </div>
               <p>
-                {row.pitchUrl
-                  ? `Pitch ${row.pitchUrl}, your page that ranks for the same search.`
-                  : row.prompts.length
-                    ? `Pitch the page that answers "${row.prompts[0]}".`
-                    : "Pitch the page of yours that covers the same topic."}
+                {row.pitchUrl ? (
+                  <>Pitch {row.pitchUrl}, your page that ranks for the same search.</>
+                ) : row.prompts.length ? (
+                  <>Pitch the page that answers "{row.prompts[0]}".</>
+                ) : (
+                  "Pitch the page of yours that covers the same topic."
+                )}
               </p>
               <div className="link-engine-actions">
                 {mailbox && (
@@ -307,8 +309,13 @@ export function LinkOpportunitiesPanel({ reportId }) {
             .map((row) => `${row.path} (${row.hits})`)
             .join(", ")}
           .
-          {links.aiReferrals.length > 0 &&
-            ` AI answers sent ${links.aiReferrals.map((row) => `${formatCount(row.visits)} from ${row.engine}`).join(", ")}.`}
+          {links.aiReferrals.length > 0 && (
+            <>
+              {" "}
+              AI answers sent{" "}
+              {links.aiReferrals.map((row) => `${formatCount(row.visits)} from ${row.engine}`).join(", ")}.
+            </>
+          )}
         </p>
       )}
       {links.serpHistory.some((row) => row.points.length > 1) && (
@@ -334,7 +341,7 @@ export function LinkOpportunitiesPanel({ reportId }) {
               {links.serpHistory.slice(0, 15).map((row) => (
                 <tr key={row.keyword}>
                   <td>{row.keyword}</td>
-                  <td>{row.position ? `#${row.position}` : "not in top 10"}</td>
+                  <td>{row.position ? <>#{row.position}</> : "not in top 10"}</td>
                   <td>{movement(row)}</td>
                 </tr>
               ))}

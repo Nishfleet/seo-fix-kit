@@ -125,7 +125,7 @@ function TokenForm({ provider, reportId }) {
         </div>
       ))}
       <button className="app-button" disabled={connect.isPending} type="submit">
-        {connect.isPending ? "Checking…" : `Connect ${form.title}`}
+        {connect.isPending ? "Checking…" : <>Connect {form.title}</>}
       </button>
       {error && (
         <p className="cms-note cms-error" role="alert">

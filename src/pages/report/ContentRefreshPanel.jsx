@@ -21,9 +21,13 @@ export default function ContentRefreshPanel({ refresh, brandSplit }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Traffic by page type{brandSplit ? " and brand" : ""}</p>
         <h2 id="content-refresh-title">
-          {queue.length
-            ? `${refresh.refreshCount} page${refresh.refreshCount === 1 ? "" : "s"} to refresh first`
-            : "Where your search traffic lands"}
+          {queue.length ? (
+            <>
+              {refresh.refreshCount} page{refresh.refreshCount === 1 ? "" : "s"} to refresh first
+            </>
+          ) : (
+            "Where your search traffic lands"
+          )}
         </h2>
         <p>
           Pages are grouped by type from their URL and schema. The refresh list ranks pages that lost clicks against the
@@ -85,9 +89,9 @@ export default function ContentRefreshPanel({ refresh, brandSplit }) {
                   <th scope="row">{pathOf(item.url)}</th>
                   <td>
                     {formatCount(item.clicks)}
-                    {item.reason === "losing-clicks" ? ` (was ${formatCount(item.previousClicks)})` : ""}
+                    {item.reason === "losing-clicks" ? <> (was {formatCount(item.previousClicks)})</> : ""}
                   </td>
-                  <td>{item.reason === "losing-clicks" ? `${item.changePercent}%` : "steady"}</td>
+                  <td>{item.reason === "losing-clicks" ? <>{item.changePercent}%</> : "steady"}</td>
                   <td>{item.lastUpdated || "no date"}</td>
                 </tr>
               ))}

@@ -156,9 +156,13 @@ function TemplateForm({ reportId, connectionId, data, queryKey: key }) {
         {data.lastAutoResult && (
           <p className="cms-site-meta">
             Last weekly run:{" "}
-            {data.lastAutoResult.status === "applied"
-              ? `${data.lastAutoResult.changed} change${data.lastAutoResult.changed === 1 ? "" : "s"} applied`
-              : data.lastAutoResult.reason || data.lastAutoResult.error}
+            {data.lastAutoResult.status === "applied" ? (
+              <>
+                {data.lastAutoResult.changed} change{data.lastAutoResult.changed === 1 ? "" : "s"} applied
+              </>
+            ) : (
+              data.lastAutoResult.reason || data.lastAutoResult.error
+            )}
           </p>
         )}
         <button className="app-button" disabled={save.isPending} type="submit">

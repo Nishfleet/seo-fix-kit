@@ -219,7 +219,7 @@ function ListingRows({ listings, label }) {
         {listings.map((listing) => (
           <li key={listing.id || listing.sku}>
             <strong>{listing.title || listing.sku}</strong>
-            {listing.score !== undefined && ` · ${listing.score}/100`}
+            {listing.score !== undefined && <> · {listing.score}/100</>}
             <Findings findings={listing.findings} />
           </li>
         ))}
@@ -376,7 +376,7 @@ export default function ChannelsPanel({ reportId }) {
               {Object.entries(connected).map(([provider, info]) => (
                 <button className="action-link" key={provider} onClick={() => disconnect(provider)} type="button">
                   Disconnect{" "}
-                  {provider === "amazon" ? `Amazon (${info.label})` : provider === "etsy" ? "Etsy" : "Pinterest"}
+                  {provider === "amazon" ? <>Amazon ({info.label})</> : provider === "etsy" ? "Etsy" : "Pinterest"}
                 </button>
               ))}
             </p>

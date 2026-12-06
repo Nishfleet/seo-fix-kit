@@ -20,13 +20,15 @@ export function ReportDeltaPanel({ delta }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Since your last audit</p>
         <h2>
-          {firstRun
-            ? "First audit of this site"
-            : scoreDelta > 0
-              ? `Score up ${scoreDelta} points`
-              : scoreDelta < 0
-                ? `Score down ${Math.abs(scoreDelta)} points`
-                : "Score unchanged since the last audit"}
+          {firstRun ? (
+            "First audit of this site"
+          ) : scoreDelta > 0 ? (
+            <>Score up {scoreDelta} points</>
+          ) : scoreDelta < 0 ? (
+            <>Score down {Math.abs(scoreDelta)} points</>
+          ) : (
+            "Score unchanged since the last audit"
+          )}
         </h2>
         <p>
           {firstRun

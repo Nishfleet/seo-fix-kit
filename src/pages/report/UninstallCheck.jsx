@@ -46,8 +46,9 @@ export default function UninstallCheck({ connectionId, onReverted }) {
           {revert.data && (
             <p className="cms-note" role="status">
               Restored {revert.data.restored} field{revert.data.restored === 1 ? "" : "s"}.
-              {revert.data.changedSince > 0 &&
-                ` ${revert.data.changedSince} were edited in your CMS since, so we left them.`}
+              {revert.data.changedSince > 0 && (
+                <> {revert.data.changedSince} were edited in your CMS since, so we left them.</>
+              )}
             </p>
           )}
           {revert.error && (

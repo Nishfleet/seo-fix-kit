@@ -43,14 +43,21 @@ function PostCard({ post, busy, onRecord }) {
       <div>
         <span>
           {post.label}
-          {post.status === "skipped" ? " · skipped" : ` · ${NEXT_LABELS[post.next] || ""}`}
-          {post.google ? ` · #${post.google.position} for "${post.google.keyword}"` : ""}
+          {post.status === "skipped" ? " · skipped" : <> · {NEXT_LABELS[post.next] || ""}</>}
+          {post.google ? (
+            <>
+              {" "}
+              · #{post.google.position} for "{post.google.keyword}"
+            </>
+          ) : (
+            ""
+          )}
         </span>
         <strong>{post.title}</strong>
         {post.liveLabel && <small>{post.liveLabel}</small>}
       </div>
       <details>
-        <summary>Read the draft{post.fileName ? ` (${post.fileName})` : ""}</summary>
+        <summary>Read the draft{post.fileName ? <> ({post.fileName})</> : ""}</summary>
         <pre className="post-stack-body">{post.body}</pre>
         {post.linkInBio && <p>Put this link in your bio: {post.link}</p>}
       </details>
@@ -193,7 +200,7 @@ export function PostStackPanel({ reportId }) {
                 disabled={Boolean(state.busy) || data.weeklyLimitReached}
                 onClick={() => draft(row.keyword)}
               >
-                {row.keyword} {row.position ? `(#${row.position})` : "(not in top 10)"}
+                {row.keyword} {row.position ? <>(#{row.position})</> : "(not in top 10)"}
               </button>
             ))}
           </div>

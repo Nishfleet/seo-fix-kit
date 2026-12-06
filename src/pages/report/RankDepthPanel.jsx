@@ -54,12 +54,23 @@ export default function RankDepthPanel({ reportId }) {
         <p className="beta-eyebrow">Google rankings to 100</p>
         <h2 id="rank-depth-heading">Where every keyword sits, not just the top 10</h2>
         <p>
-          {data.plan.deep > 0
-            ? `After each audit we check up to ${formatCount(data.plan.deep)} keywords outside the top 10 down to position ${data.plan.deepDepth}.`
-            : "Positions past the top 10 come with Pro and Agency Workspace."}
-          {data.plan.daily > 0
-            ? ` Daily checks follow your ${formatCount(data.plan.daily)} busiest keywords to position ${data.plan.dailyDepth} every day.`
-            : " Daily checks come with Pro and Agency Workspace."}
+          {data.plan.deep > 0 ? (
+            <>
+              After each audit we check up to {formatCount(data.plan.deep)} keywords outside the top 10 down to position{" "}
+              {data.plan.deepDepth}.
+            </>
+          ) : (
+            "Positions past the top 10 come with Pro and Agency Workspace."
+          )}
+          {data.plan.daily > 0 ? (
+            <>
+              {" "}
+              Daily checks follow your {formatCount(data.plan.daily)} busiest keywords to position{" "}
+              {data.plan.dailyDepth} every day.
+            </>
+          ) : (
+            " Daily checks come with Pro and Agency Workspace."
+          )}
         </p>
       </div>
       <div className="rank-depth-metrics">
@@ -70,7 +81,7 @@ export default function RankDepthPanel({ reportId }) {
       {data.plan.daily > 0 && (
         <label className="rank-depth-toggle">
           <input checked={data.daily.enabled} disabled={state.status === "saving"} onChange={toggle} type="checkbox" />
-          {`Check my ${formatCount(Math.min(data.plan.daily, data.rows.length))} busiest keywords every day`}
+          Check my {formatCount(Math.min(data.plan.daily, data.rows.length))} busiest keywords every day
         </label>
       )}
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}

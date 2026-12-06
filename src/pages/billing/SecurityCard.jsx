@@ -137,7 +137,7 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
               <div className="app-table-row app-table-row-keys" role="row" key={session.id}>
                 <span role="cell" className="app-table-primary">
                   {session.device}
-                  {session.country ? `, ${countryName(session.country)}` : ""}
+                  {session.country ? <>, {countryName(session.country)}</> : ""}
                   {session.current ? " (this device)" : ""}
                 </span>
                 <span role="cell" className="app-table-muted">
@@ -176,9 +176,17 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
           <h3>Allowed networks</h3>
           <div className="app-card-head">
             <p className="app-card-subtle">
-              {security.data?.allowedNetworks
-                ? `On. Sign-ins and API keys only work from ${security.data.allowedNetworks === 1 ? "1 approved range" : `${security.data.allowedNetworks} approved ranges`}.`
-                : "Off. You, your teammates and your API keys can connect from any network."}
+              {security.data?.allowedNetworks ? (
+                <>
+                  On. Sign-ins and API keys only work from{" "}
+                  {security.data.allowedNetworks === 1
+                    ? "1 approved range"
+                    : `${security.data.allowedNetworks} approved ranges`}
+                  .
+                </>
+              ) : (
+                "Off. You, your teammates and your API keys can connect from any network."
+              )}
             </p>
             <button
               aria-controls="ip-allowlist-panel"

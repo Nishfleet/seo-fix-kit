@@ -34,7 +34,7 @@ function ForecastSection({ forecast }) {
         </h2>
         <p>
           {forecast.note}{" "}
-          {forecast.totals.withAiOverview > 0 && `${forecast.totals.withAiOverview} show an AI Overview.`} At #1: +
+          {forecast.totals.withAiOverview > 0 && <>{forecast.totals.withAiOverview} show an AI Overview.</>} At #1: +
           {formatCount(forecast.totals.gainAtTop1)} a month.
         </p>
       </div>

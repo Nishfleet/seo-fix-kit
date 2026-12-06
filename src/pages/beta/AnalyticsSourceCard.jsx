@@ -89,7 +89,7 @@ function SourceForm({ host, providers, onSaved, onCancel }) {
       <StatusMessage tone="error">{save.error?.message}</StatusMessage>
       <div className="google-data-actions">
         <button className="app-button" disabled={save.isPending} type="submit">
-          {save.isPending ? `Checking with ${providers[provider].label}…` : "Connect"}
+          {save.isPending ? <>Checking with {providers[provider].label}…</> : "Connect"}
         </button>
         <button className="text-button" onClick={onCancel} type="button">
           Cancel
@@ -117,7 +117,13 @@ function SourceRow({ host, source, providers, onChanged }) {
       </div>
       {!editing && (
         <p>
-          {source ? `Traffic from ${source.providerLabel} (${source.label})` : "Traffic from GA4, if it is linked"}{" "}
+          {source ? (
+            <>
+              Traffic from {source.providerLabel} ({source.label})
+            </>
+          ) : (
+            "Traffic from GA4, if it is linked"
+          )}{" "}
           <button className="text-button" onClick={() => setEditing(true)} type="button">
             {source ? "Change" : "Use Plausible, Fathom, Matomo, PostHog or Umami"}
           </button>
@@ -130,7 +136,8 @@ function SourceRow({ host, source, providers, onChanged }) {
       )}
       {saved && (
         <StatusMessage tone="success">
-          {`Connected. ${formatCount(saved.lastWeek?.sessions || 0)} visits came from search engines last week. Your next audit uses them.`}
+          Connected. {formatCount(saved.lastWeek?.sessions || 0)} visits came from search engines last week. Your next
+          audit uses them.
         </StatusMessage>
       )}
       <StatusMessage tone="error">{remove.error?.message}</StatusMessage>

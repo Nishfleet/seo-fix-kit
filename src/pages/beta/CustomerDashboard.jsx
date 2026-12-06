@@ -255,11 +255,15 @@ function ProgressCard({ sites }) {
                 <span className="progress-site">
                   <strong>{site.host}</strong>
                   <span>
-                    {site.checks > 1
-                      ? `${site.checks} checks since ${formatShortDate(site.since)}`
-                      : site.nextCheckAt
-                        ? `Next check ${formatShortDate(site.nextCheckAt)}`
-                        : `Checked ${formatShortDate(site.since)}`}
+                    {site.checks > 1 ? (
+                      <>
+                        {site.checks} checks since {formatShortDate(site.since)}
+                      </>
+                    ) : site.nextCheckAt ? (
+                      <>Next check {formatShortDate(site.nextCheckAt)}</>
+                    ) : (
+                      <>Checked {formatShortDate(site.since)}</>
+                    )}
                   </span>
                 </span>
                 {site.checks > 1 ? (
@@ -623,11 +627,17 @@ export function SitesPage({
                       )}
                     </div>
                     <p>
-                      {verified
-                        ? monitor
-                          ? `Checked ${monitor.cadenceLabel?.toLowerCase() || "weekly"}. ${auditScheduleDetail(monitor)}`
-                          : "Weekly checks are off."
-                        : "Add one of these to your site, then click Verify. Most people use the homepage tag."}
+                      {verified ? (
+                        monitor ? (
+                          <>
+                            Checked {monitor.cadenceLabel?.toLowerCase() || "weekly"}. {auditScheduleDetail(monitor)}
+                          </>
+                        ) : (
+                          "Weekly checks are off."
+                        )
+                      ) : (
+                        "Add one of these to your site, then click Verify. Most people use the homepage tag."
+                      )}
                     </p>
                     {verified && monitor && <p className="site-row-uptime">{uptimeDetail(monitor, uptimeIncluded)}</p>}
                     {verified && monitor && (
@@ -725,9 +735,11 @@ export function SitesPage({
                     {uptimeIncluded && schedule.uptime?.status === "down" && <Badge tone="bad">Down</Badge>}
                   </div>
                   <p>
-                    {schedule.maxPages > 1
-                      ? auditScheduleDetail(schedule)
-                      : `Checks ${schedule.targetUrl} every week. Add and verify the site above to check every page.`}
+                    {schedule.maxPages > 1 ? (
+                      auditScheduleDetail(schedule)
+                    ) : (
+                      <>Checks {schedule.targetUrl} every week. Add and verify the site above to check every page.</>
+                    )}
                   </p>
                   <p className="site-row-uptime">{uptimeDetail(schedule, uptimeIncluded)}</p>
                   <p className="site-row-uptime">{keyPageDetail(schedule, accountData?.keyPageWatch)}</p>
@@ -959,7 +971,13 @@ function KeyCapCell({ busy, onSave, token }) {
   return (
     <span className="key-cap">
       <span className={nearLimit ? "key-cap-usage is-near" : "key-cap-usage"}>
-        {capped ? `${used} of ${units(token.monthlyLimit)}` : `${used} units`}
+        {capped ? (
+          <>
+            {used} of {units(token.monthlyLimit)}
+          </>
+        ) : (
+          <>{used} units</>
+        )}
       </span>
       <button
         className="key-cap-link"
@@ -1065,7 +1083,7 @@ export function DeveloperApiPanel({
                   {token.label || "API key"}
                 </span>
                 <span role="cell">
-                  <code className="app-code">{token.tokenPrefix ? `${token.tokenPrefix}…` : "hidden"}</code>
+                  <code className="app-code">{token.tokenPrefix ? <>{token.tokenPrefix}…</> : "hidden"}</code>
                 </span>
                 <span role="cell" className="app-table-muted">
                   {token.lastUsedAt ? formatDate(token.lastUsedAt) : "Never"}
@@ -1136,7 +1154,7 @@ export function DeveloperApiPanel({
                 </span>
                 <span role="cell" className="app-table-muted">
                   {(webhook.events || []).join(", ")}
-                  {webhook.lastDeliveryStatus ? ` · last delivery: ${webhook.lastDeliveryStatus}` : ""}
+                  {webhook.lastDeliveryStatus ? <> · last delivery: {webhook.lastDeliveryStatus}</> : ""}
                 </span>
                 <span role="cell" className="app-table-action">
                   <ConfirmButton

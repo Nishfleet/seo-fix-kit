@@ -32,7 +32,10 @@ function Questions({ title, rows, filename }) {
       <ul>
         {rows.slice(0, 10).map((row) => (
           <li key={row.question}>
-            {row.question} <small>{`${formatCount(row.count)}×${row.agent ? ` · ${row.agent}` : ""}`}</small>
+            {row.question}{" "}
+            <small>
+              {formatCount(row.count)}×{row.agent ? <> · {row.agent}</> : ""}
+            </small>
           </li>
         ))}
       </ul>
@@ -85,7 +88,7 @@ export default function AgentDeskPanel({ reportId }) {
           </div>
           {summary?.agents?.length > 0 && (
             <p className="quiet-note">
-              {`Asked by ${summary.agents.map((row) => `${row.agent} (${formatCount(row.count)})`).join(", ")}.`}
+              Asked by {summary.agents.map((row) => `${row.agent} (${formatCount(row.count)})`).join(", ")}.
             </p>
           )}
           <Questions
@@ -108,10 +111,10 @@ export default function AgentDeskPanel({ reportId }) {
               ))}
             </div>
             <CodeBlock code={data[platform] || ""} />
-            <p className="quiet-note">{`Check it: ${data.check}`}</p>
+            <p className="quiet-note">Check it: {data.check}</p>
           </details>
           <p className="quiet-note">
-            {`Answers refresh with each audit${data.indexedAt ? `; last on ${data.indexedAt.slice(0, 10)}` : ""}.`}
+            Answers refresh with each audit{data.indexedAt ? <>; last on {data.indexedAt.slice(0, 10)}</> : ""}.
           </p>
           <button className="app-button-secondary" disabled={busy} onClick={() => change("DELETE")} type="button">
             Turn the desk off

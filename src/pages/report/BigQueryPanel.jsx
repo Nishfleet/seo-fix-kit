@@ -142,7 +142,7 @@ export default function BigQueryPanel({ host }) {
           </p>
           <p>
             Last export: {when(connection.lastExportAt)}
-            {connection.lastExportAt ? ` (${connection.lastRows} rows)` : ""}. Writes as{" "}
+            {connection.lastExportAt ? <> ({connection.lastRows} rows)</> : ""}. Writes as{" "}
             <code>{connection.serviceAccount}</code>.
           </p>
           <small>Tables: audits, issues, ranks and ai_visibility.</small>

@@ -106,11 +106,13 @@ function SitesPicker({ id, sites, value, onChange }) {
         </div>
       )}
       <small className="team-sites-hint" id={`${id}-hint`}>
-        {pickedAll
-          ? "Includes sites you add later."
-          : value.hosts.length
-            ? `Sees ${value.hosts.length === 1 ? "1 site" : `${value.hosts.length} sites`} only.`
-            : "Pick at least one site."}
+        {pickedAll ? (
+          "Includes sites you add later."
+        ) : value.hosts.length ? (
+          <>Sees {value.hosts.length === 1 ? "1 site" : `${value.hosts.length} sites`} only.</>
+        ) : (
+          "Pick at least one site."
+        )}
       </small>
     </fieldset>
   );
@@ -561,7 +563,13 @@ export function TeamRepairBoard({ report }) {
                   }}
                   type="checkbox"
                 />
-                {shownSelected ? `${shownSelected} of ${shownIssues.length} selected` : "Select all"}
+                {shownSelected ? (
+                  <>
+                    {shownSelected} of {shownIssues.length} selected
+                  </>
+                ) : (
+                  "Select all"
+                )}
               </label>
             )}
             {shownIssues.map((issue) => (
@@ -697,9 +705,15 @@ export function TeamRepairBoard({ report }) {
                       <div>
                         <strong>{issue.latestAction ? "Latest draft" : "No draft yet"}</strong>
                         <span>
-                          {issue.latestAction
-                            ? `${repairActionModeLabel(issue.latestAction.actionMode)} · ${repairApprovalLabel(issue.latestAction.approvalState)} · ${repairExecutionLabel(issue.latestAction.executionState)}`
-                            : "Drafts are saved for review. Nothing changes on your site."}
+                          {issue.latestAction ? (
+                            <>
+                              {repairActionModeLabel(issue.latestAction.actionMode)} ·{" "}
+                              {repairApprovalLabel(issue.latestAction.approvalState)} ·{" "}
+                              {repairExecutionLabel(issue.latestAction.executionState)}
+                            </>
+                          ) : (
+                            "Drafts are saved for review. Nothing changes on your site."
+                          )}
                         </span>
                         {issue.latestAction?.proposedChange && <p>{issue.latestAction.proposedChange}</p>}
                         {issue.latestAction?.clientDecision && (
@@ -829,7 +843,7 @@ export function TeamRepairBoard({ report }) {
                       {issue.updatedAt ? (
                         <p className="quiet-note">
                           Updated {formatDate(issue.updatedAt)}
-                          {issue.updatedByEmail ? ` by ${issue.updatedByEmail}` : ""}
+                          {issue.updatedByEmail ? <> by {issue.updatedByEmail}</> : ""}
                         </p>
                       ) : (
                         <span />

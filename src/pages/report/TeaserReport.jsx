@@ -47,9 +47,11 @@ export function TeaserReport({ report }) {
           <p className="report-header-meta">
             <span>
               {plural(report.summary?.pagesScanned || 0, "page")} checked
-              {report.summary?.pagesRendered < report.summary?.pagesScanned
-                ? `, ${report.summary.pagesRendered} in a real browser`
-                : " in a real browser"}
+              {report.summary?.pagesRendered < report.summary?.pagesScanned ? (
+                <>, {report.summary.pagesRendered} in a real browser</>
+              ) : (
+                " in a real browser"
+              )}
             </span>
           </p>
         </div>
@@ -81,9 +83,13 @@ export function TeaserReport({ report }) {
       <section className="app-card teaser-card" aria-labelledby="teaser-title">
         <div className="app-card-head">
           <h2 id="teaser-title">
-            {locked.total
-              ? `We found ${plural(locked.total, "problem")} on ${host}`
-              : `We found no problems on ${host}`}
+            {locked.total ? (
+              <>
+                We found {plural(locked.total, "problem")} on {host}
+              </>
+            ) : (
+              <>We found no problems on {host}</>
+            )}
           </h2>
         </div>
         {projected?.to > score && (
@@ -152,8 +158,10 @@ export function TeaserReport({ report }) {
         {report.cruxHistory && (
           <p className="teaser-gain">
             Chrome's real-visitor data rates <strong>{report.cruxHistory.poor}</strong> of your 3 speed measures poor
-            {report.cruxHistory.competitors > 0 && `, next to ${plural(report.cruxHistory.competitors, "competitor")}`}.
-            Unlock the 40-week history.
+            {report.cruxHistory.competitors > 0 && (
+              <>, next to {plural(report.cruxHistory.competitors, "competitor")}</>
+            )}
+            . Unlock the 40-week history.
           </p>
         )}
         {report.localRankGrid?.points > 0 && (
@@ -211,10 +219,18 @@ export function TeaserReport({ report }) {
           <p className="teaser-gain">
             Paid ads: <strong>{plural(report.paidAds.problems, "problem")}</strong> and{" "}
             {plural(report.paidAds.bidGaps, "keyword")} to bid on
-            {report.paidAds.account?.wastedCost > 0 &&
-              `. ${report.paidAds.account.wastedCost} ${report.paidAds.account.currency} of ad spend went to searches that never convert`}
-            {report.paidAds.microsoftAccount?.wastedCost > 0 &&
-              `. ${report.paidAds.microsoftAccount.wastedCost} ${report.paidAds.microsoftAccount.currency} of Microsoft Advertising spend went to searches that never convert`}
+            {report.paidAds.account?.wastedCost > 0 && (
+              <>
+                . {report.paidAds.account.wastedCost} {report.paidAds.account.currency} of ad spend went to searches
+                that never convert
+              </>
+            )}
+            {report.paidAds.microsoftAccount?.wastedCost > 0 && (
+              <>
+                . {report.paidAds.microsoftAccount.wastedCost} {report.paidAds.microsoftAccount.currency} of Microsoft
+                Advertising spend went to searches that never convert
+              </>
+            )}
             . Unlock the fixes.
           </p>
         )}
@@ -234,10 +250,12 @@ export function TeaserReport({ report }) {
           <p className="teaser-gain">
             Authority <strong>{report.linkProfile.authority}/100</strong> from{" "}
             {plural(report.linkProfile.referringDomains, "referring domain")}
-            {report.linkProfile.linkGapCount > 0 &&
-              `. ${plural(report.linkProfile.linkGapCount, "site")} link to your competitors but not to you`}
-            {report.linkProfile.backlinkCount > 0 &&
-              `. ${plural(report.linkProfile.backlinkCount, "backlink")} found with their anchor text`}
+            {report.linkProfile.linkGapCount > 0 && (
+              <>. {plural(report.linkProfile.linkGapCount, "site")} link to your competitors but not to you</>
+            )}
+            {report.linkProfile.backlinkCount > 0 && (
+              <>. {plural(report.linkProfile.backlinkCount, "backlink")} found with their anchor text</>
+            )}
             . Unlock to see which.
           </p>
         )}
@@ -245,8 +263,12 @@ export function TeaserReport({ report }) {
           <p className="teaser-gain">
             <strong>{formatCount(report.linkOpportunities.found)}</strong>{" "}
             {report.linkOpportunities.found === 1 ? "site is" : "sites are"} worth asking for a link
-            {report.linkOpportunities.multiSignal > 0 &&
-              `, ${formatCount(report.linkOpportunities.multiSignal)} of them backed by two signals (they link to your competitors, rank for your keywords or get cited by AI)`}
+            {report.linkOpportunities.multiSignal > 0 && (
+              <>
+                , {formatCount(report.linkOpportunities.multiSignal)} of them backed by two signals (they link to your
+                competitors, rank for your keywords or get cited by AI)
+              </>
+            )}
             . Unlock to see who, why, and the page to pitch.
           </p>
         )}
@@ -254,7 +276,7 @@ export function TeaserReport({ report }) {
           <p className="teaser-gain">
             <strong>{formatCount(report.postStacks.keywords)}</strong> tracked{" "}
             {report.postStacks.keywords === 1 ? "keyword isn’t" : "keywords aren’t"} in Google’s top 3 yet
-            {report.postStacks.nearPageOne > 0 && `, ${formatCount(report.postStacks.nearPageOne)} of them close`}.
+            {report.postStacks.nearPageOne > 0 && <>, {formatCount(report.postStacks.nearPageOne)} of them close</>}.
             Unlock a ready-to-post stack for each: original LinkedIn, Facebook, Google Doc, Gist, YouTube, Reddit and
             Instagram posts pointing at your page, with live and Google tracking.
           </p>
@@ -269,8 +291,8 @@ export function TeaserReport({ report }) {
             <EarlyBird offer={report.earlyBird} />
             <p>
               Unlock this report with a Fix Pack
-              {pricing.status === "available" ? ` (${pricing.displayPrice}, one-time)` : ""}, or get a plan that unlocks
-              every report and checks your site every week. We don’t guarantee rankings or traffic.
+              {pricing.status === "available" ? <> ({pricing.displayPrice}, one-time)</> : ""}, or get a plan that
+              unlocks every report and checks your site every week. We don’t guarantee rankings or traffic.
             </p>
           </div>
           <span className="checkout-action">

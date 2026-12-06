@@ -95,7 +95,7 @@ export function IgnoredIssuesList({ findings = [], reportId }) {
               <b>{finding.title}</b>
               <small>
                 {finding.ignoredEveryPage ? "On every page" : finding.pageLabel || "This page"}
-                {finding.ignoreNote ? ` · ${finding.ignoreNote}` : ""}
+                {finding.ignoreNote ? <> · {finding.ignoreNote}</> : ""}
               </small>
             </div>
             <button

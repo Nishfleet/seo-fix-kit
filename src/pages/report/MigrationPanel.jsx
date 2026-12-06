@@ -49,7 +49,7 @@ function ExportPicker({ redirects }) {
         onClick={() => downloadText(filename, redirectExport(redirects, format), type)}
         type="button"
       >
-        {`Download ${label.replace(/ \(CSV\)$/, "")}`}
+        Download {label.replace(/ \(CSV\)$/, "")}
       </button>
     </div>
   );
@@ -85,9 +85,13 @@ function ShopifyPush({ reportId, store, redirects }) {
   return (
     <div className="migration-push">
       <button className="app-button" disabled={state.status === "loading"} onClick={push} type="button">
-        {state.status === "loading"
-          ? "Sending to Shopify…"
-          : `Add ${formatCount(Math.min(rows.length, 500))} sure and likely redirects to ${store.label}`}
+        {state.status === "loading" ? (
+          "Sending to Shopify…"
+        ) : (
+          <>
+            Add {formatCount(Math.min(rows.length, 500))} sure and likely redirects to {store.label}
+          </>
+        )}
       </button>
       {state.message && (
         <StatusMessage tone={state.status === "error" ? "error" : "success"}>{state.message}</StatusMessage>
@@ -155,7 +159,7 @@ function RedirectTable({ redirects }) {
       </div>
       {redirects.rows.length > ROWS_SHOWN && (
         <button className="app-button-secondary" onClick={() => setAll(!all)} type="button">
-          {all ? "Show fewer" : `Show all ${formatCount(redirects.rows.length)}`}
+          {all ? "Show fewer" : <>Show all {formatCount(redirects.rows.length)}</>}
         </button>
       )}
     </>
@@ -170,7 +174,8 @@ function DiffList({ diff }) {
       {diff.missing.length > 0 && (
         <details open>
           <summary>
-            {`${formatCount(diff.missing.length)} live ${diff.missing.length === 1 ? "page is" : "pages are"} missing on the new site`}
+            {formatCount(diff.missing.length)} live {diff.missing.length === 1 ? "page is" : "pages are"} missing on the
+            new site
           </summary>
           <ul className="migration-paths" translate="no">
             {diff.missing.slice(0, ROWS_SHOWN).map((item) => (
@@ -183,11 +188,21 @@ function DiffList({ diff }) {
       )}
       {diff.pages.length > 0 && (
         <details open>
-          <summary>{`${formatCount(diff.pages.length)} ${diff.pages.length === 1 ? "page changed" : "pages changed"}`}</summary>
+          <summary>
+            {formatCount(diff.pages.length)} {diff.pages.length === 1 ? "page changed" : "pages changed"}
+          </summary>
           <ul className="migration-changes">
             {diff.pages.slice(0, ROWS_SHOWN).map((page) => (
               <li key={page.path}>
-                <strong translate="no">{page.from ? `${page.from} → ${page.path}` : page.path}</strong>
+                <strong translate="no">
+                  {page.from ? (
+                    <>
+                      {page.from} → {page.path}
+                    </>
+                  ) : (
+                    page.path
+                  )}
+                </strong>
                 <ul>
                   {page.changes.map((change) => (
                     <li className={`is-${change.severity}`} key={change.field}>
@@ -205,7 +220,9 @@ function DiffList({ diff }) {
       )}
       {diff.added.length > 0 && (
         <details>
-          <summary>{`${formatCount(diff.added.length)} new ${diff.added.length === 1 ? "page" : "pages"} only on the new site`}</summary>
+          <summary>
+            {formatCount(diff.added.length)} new {diff.added.length === 1 ? "page" : "pages"} only on the new site
+          </summary>
           <ul className="migration-paths" translate="no">
             {diff.added.slice(0, ROWS_SHOWN).map((path) => (
               <li key={path}>{path}</li>
@@ -239,9 +256,14 @@ function Result({ result }) {
 
       <h3>Redirect map</h3>
       <p className="quiet-note">
-        {redirects.sameSite
-          ? "Addresses that moved within the site, with the page each should point to."
-          : `Every old address and file on ${hostOf(result.oldSite.url)}, with the page on ${hostOf(result.newSite.url)} it should point to.`}{" "}
+        {redirects.sameSite ? (
+          "Addresses that moved within the site, with the page each should point to."
+        ) : (
+          <>
+            Every old address and file on {hostOf(result.oldSite.url)}, with the page on {hostOf(result.newSite.url)} it
+            should point to.
+          </>
+        )}{" "}
         Images and files are mapped one to one, as Google’s site-move guide asks. Pages with no match get no rule:
         rebuild them, or let them return 410. Sending them to the homepage counts as a soft 404 in Google.
       </p>
@@ -253,8 +275,8 @@ function Result({ result }) {
 
       <h3>Before and after, page by page</h3>
       <p className="quiet-note">
-        {`${formatCount(diff.matched)} of ${formatCount(diff.livePages)} indexable pages found on the new site`}
-        {diff.moved ? `, ${formatCount(diff.moved)} of them at a new address through the redirect map.` : "."}
+        {formatCount(diff.matched)} of {formatCount(diff.livePages)} indexable pages found on the new site
+        {diff.moved ? <>, {formatCount(diff.moved)} of them at a new address through the redirect map.</> : "."}
       </p>
       {diff.stagingBlocked && (
         <p className="migration-blocked" role="status">

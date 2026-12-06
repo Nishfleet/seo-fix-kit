@@ -19,29 +19,41 @@ export default function LocalSeoPackPanel({ pack, reviewTrend = null }) {
         <p className="beta-eyebrow">Local SEO pack</p>
         <h2 id="local-pack-title">What the businesses beating you on Maps have that you don't</h2>
         <p>
-          {citations.checked > 0 &&
-            `Listed on ${citations.listed.length} of ${citations.checked} directories we checked for ${pack.businessName}. `}
-          {reviews &&
-            `You have ${reviews.yours} Google reviews; the businesses that take the map pack most often have up to ${reviews.leaderMost}. `}
-          {reviews?.behind && `Target: ${reviews.target} reviews.`}
+          {citations.checked > 0 && (
+            <>
+              Listed on {citations.listed.length} of {citations.checked} directories we checked for {pack.businessName}
+              .{" "}
+            </>
+          )}
+          {reviews && (
+            <>
+              You have {reviews.yours} Google reviews; the businesses that take the map pack most often have up to{" "}
+              {reviews.leaderMost}.{" "}
+            </>
+          )}
+          {reviews?.behind && <>Target: {reviews.target} reviews.</>}
         </p>
         {reviewTrend && (
           <p className="quiet-note">
             New reviews over the last {reviewTrend.days} days: you about {reviewTrend.yours.perMonth ?? "?"} a month
-            {reviewTrend.rivals.length > 0 &&
-              `; ${reviewTrend.rivals
-                .slice(0, 3)
-                .map((rival) => `${rival.name} about ${rival.perMonth}`)
-                .join(", ")}`}
+            {reviewTrend.rivals.length > 0 && (
+              <>
+                ;{" "}
+                {reviewTrend.rivals
+                  .slice(0, 3)
+                  .map((rival) => `${rival.name} about ${rival.perMonth}`)
+                  .join(", ")}
+              </>
+            )}
             .
           </p>
         )}
         {(profile.listedName || profile.category) && (
           <p className="quiet-note">
             Your Maps listing: {profile.listedName || pack.businessName}
-            {profile.category && `, ${profile.category}`}
-            {profile.rating !== null && `, ${profile.rating} stars`}
-            {profile.leaderCategory && `. Local leaders mostly use "${profile.leaderCategory.category}"`}.
+            {profile.category && <>, {profile.category}</>}
+            {profile.rating !== null && <>, {profile.rating} stars</>}
+            {profile.leaderCategory && <>. Local leaders mostly use "{profile.leaderCategory.category}"</>}.
           </p>
         )}
       </div>

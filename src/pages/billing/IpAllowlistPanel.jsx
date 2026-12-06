@@ -73,7 +73,7 @@ export default function IpAllowlistPanel() {
       />
       <p className="field-note" id="ip-allowlist-note">
         Leave empty to allow any network. The list covers you, every teammate and every API key in this workspace.
-        {currentIp ? ` You're connecting from ${currentIp}.` : ""}
+        {currentIp ? <> You're connecting from {currentIp}.</> : ""}
         {showAddMine && (
           <>
             {" "}

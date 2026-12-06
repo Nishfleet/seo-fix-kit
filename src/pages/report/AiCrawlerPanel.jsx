@@ -26,7 +26,7 @@ async function readJson(path, init) {
 function TopicPortfolio({ portfolio }) {
   return (
     <div className="ai-crawler-portfolio">
-      <h4>{`Bing AI queries where others are cited and you aren’t: ${formatCount(portfolio.queryCount)}`}</h4>
+      <h4>Bing AI queries where others are cited and you aren’t: {formatCount(portfolio.queryCount)}</h4>
       <TableExport
         filename="bing-topic-gaps"
         label="Bing topic gaps"
@@ -43,7 +43,8 @@ function TopicPortfolio({ portfolio }) {
             <li key={topic.topic}>
               <strong>{topic.topic}</strong>{" "}
               <small>
-                {`${topic.gapQueries} missed · ${topic.citedQueries} cited${topic.rivals.length ? ` · cited instead: ${topic.rivals.join(", ")}` : ""}`}
+                {topic.gapQueries} missed · {topic.citedQueries} cited
+                {topic.rivals.length ? <> · cited instead: {topic.rivals.join(", ")}</> : ""}
               </small>
               <ul>
                 {portfolio.gaps
@@ -97,10 +98,15 @@ function CrawlToVisit({ data }) {
           <li key={row.engine}>
             <strong>{row.engine}</strong>{" "}
             <small>
-              {row.ratio === null
-                ? `${formatCount(row.crawls)} crawls, no visits sent back yet`
-                : `${formatCount(row.ratio)} crawls per visit (${formatCount(row.crawls)} crawls, ${formatCount(row.visits)} visits)`}
-              {DIRECTION_NOTES[row.direction] ? ` · ${DIRECTION_NOTES[row.direction]}` : ""}
+              {row.ratio === null ? (
+                <>{formatCount(row.crawls)} crawls, no visits sent back yet</>
+              ) : (
+                <>
+                  {formatCount(row.ratio)} crawls per visit ({formatCount(row.crawls)} crawls, {formatCount(row.visits)}{" "}
+                  visits)
+                </>
+              )}
+              {DIRECTION_NOTES[row.direction] ? <> · {DIRECTION_NOTES[row.direction]}</> : ""}
             </small>
           </li>
         ))}
@@ -115,9 +121,13 @@ function AccessPolicy({ policy }) {
   return (
     <details open>
       <summary>
-        {policy.changes.length
-          ? `Access policy: ${policy.changes.length} AI bot${policy.changes.length === 1 ? "" : "s"} to change`
-          : "Access policy: your robots.txt already matches what each AI bot is worth"}
+        {policy.changes.length ? (
+          <>
+            Access policy: {policy.changes.length} AI bot{policy.changes.length === 1 ? "" : "s"} to change
+          </>
+        ) : (
+          "Access policy: your robots.txt already matches what each AI bot is worth"
+        )}
       </summary>
       <p className="quiet-note">
         Each AI bot’s crawls weighed against the visits its engine sends back. Assistants fetching a page for a person
@@ -144,7 +154,10 @@ function AccessPolicy({ policy }) {
       <ul>
         {rows.map((row) => (
           <li key={row.agent}>
-            <strong>{row.agent}</strong> <small>{`${row.blockedNow ? "Blocked" : "Allowed"} now · ${row.label}`}</small>
+            <strong>{row.agent}</strong>{" "}
+            <small>
+              {row.blockedNow ? "Blocked" : "Allowed"} now · {row.label}
+            </small>
             <br />
             <small>{row.reason}</small>
           </li>
@@ -160,7 +173,8 @@ function AccessPolicy({ policy }) {
       <CodeBlock code={policy.contentSignal} />
       {policy.payPerCrawl.length > 0 && (
         <p className="quiet-note">
-          {`You’re on Cloudflare: in AI Crawl Control, set Charge for ${policy.payPerCrawl.join(", ")} instead of blocking them, so they pay per crawl or stay out.`}
+          You’re on Cloudflare: in AI Crawl Control, set Charge for {policy.payPerCrawl.join(", ")} instead of blocking
+          them, so they pay per crawl or stay out.
         </p>
       )}
     </details>
@@ -337,7 +351,10 @@ export default function AiCrawlerPanel({ reportId }) {
               <ul>
                 {summary.aiErrors.map((item) => (
                   <li key={`${item.crawler}-${item.status}-${item.path}`}>
-                    {item.path} <small>{`${item.crawler} got HTTP ${item.status} ${item.hits}×`}</small>
+                    {item.path}{" "}
+                    <small>
+                      {item.crawler} got HTTP {item.status} {item.hits}×
+                    </small>
                   </li>
                 ))}
               </ul>
@@ -346,7 +363,8 @@ export default function AiCrawlerPanel({ reportId }) {
           {summary.crawledNeverCited?.count > 0 && (
             <details>
               <summary>
-                {`Pages AI crawlers read but no AI answer cites (${formatCount(summary.crawledNeverCited.count)} of ${formatCount(summary.crawledNeverCited.readPages)})`}
+                Pages AI crawlers read but no AI answer cites ({formatCount(summary.crawledNeverCited.count)} of{" "}
+                {formatCount(summary.crawledNeverCited.readPages)})
               </summary>
               <p className="quiet-note">
                 Read by AI crawlers in the last {summary.windowDays} days and never cited in your tracked AI answers in
@@ -369,7 +387,9 @@ export default function AiCrawlerPanel({ reportId }) {
                 {summary.crawledNeverCited.pages.map((page) => (
                   <li key={page.path}>
                     {page.path}{" "}
-                    <span className="quiet-note">{`${formatCount(page.hits)} visits · ${page.crawlers.join(", ")}`}</span>
+                    <span className="quiet-note">
+                      {formatCount(page.hits)} visits · {page.crawlers.join(", ")}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -394,7 +414,7 @@ export default function AiCrawlerPanel({ reportId }) {
       )}
       {hits.data?.connected && summary?.status !== "ready" && !setup && (
         <p className="quiet-note">
-          Connected{hits.data.lastSeenAt ? `, last visit ${hits.data.lastSeenAt.slice(0, 10)}` : ""}. Waiting for the
+          Connected{hits.data.lastSeenAt ? <>, last visit {hits.data.lastSeenAt.slice(0, 10)}</> : ""}. Waiting for the
           first crawler visit.
         </p>
       )}

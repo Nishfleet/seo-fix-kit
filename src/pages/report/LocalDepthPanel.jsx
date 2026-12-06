@@ -22,7 +22,7 @@ function VoiceSection({ voice, compare }) {
       <p className="quiet-note">
         How often you make the Google Maps top 3 across the grid around your business, and who leads where you
         don&apos;t.
-        {compare && ` Compared with the run on ${compare.since.slice(0, 10)}.`}
+        {compare && <> Compared with the run on {compare.since.slice(0, 10)}.</>}
       </p>
       <TableExport
         filename="share-of-local-voice"
@@ -177,7 +177,7 @@ function ReviewReplies({ reportId, standalone = false }) {
             onClick={() => draft(state.reviews)}
             type="button"
           >
-            {busy === "draft" ? "Drafting…" : `Draft ${state.reviews.length} replies`}
+            {busy === "draft" ? "Drafting…" : <>Draft {state.reviews.length} replies</>}
           </button>
           <div className="keyword-rank-grid">
             {state.reviews.map((review) => (

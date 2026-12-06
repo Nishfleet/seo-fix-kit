@@ -168,15 +168,19 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit }) {
             {site.brand.name} <span className="aiv-host">{site.host}</span>
           </h2>
           <p className="app-card-subtle">
-            {site.running
-              ? `Checking now: ${site.running.progress.done} of ${site.running.progress.total} answers`
-              : site.dailyRunning
-                ? "Checking your top questions now"
-                : site.latest
-                  ? `Last checked ${formatDate(site.latest.finishedAt)}`
-                  : ready
-                    ? "First check starts within 15 minutes."
-                    : "Waiting for checks to be switched on."}
+            {site.running ? (
+              <>
+                Checking now: {site.running.progress.done} of {site.running.progress.total} answers
+              </>
+            ) : site.dailyRunning ? (
+              "Checking your top questions now"
+            ) : site.latest ? (
+              <>Last checked {formatDate(site.latest.finishedAt)}</>
+            ) : ready ? (
+              "First check starts within 15 minutes."
+            ) : (
+              "Waiting for checks to be switched on."
+            )}
             {site.status === "paused" && " · Paused"}
           </p>
         </div>
@@ -344,7 +348,7 @@ function Cell({ cell }) {
   return (
     <td>
       {cell.mentioned ? (
-        <Badge tone="good">{cell.cited ? "Named + cited" : `Named #${cell.position}`}</Badge>
+        <Badge tone="good">{cell.cited ? "Named + cited" : <>Named #{cell.position}</>}</Badge>
       ) : (
         <Badge tone="bad">Not named</Badge>
       )}
@@ -434,14 +438,14 @@ function SiteDetail({ id }) {
         <details className="aiv-answer" key={answer.index}>
           <summary>
             {PROVIDER_LABELS[answer.provider] || answer.provider}: {answer.prompt}
-            {answer.repeat > 0 && ` (ask ${answer.repeat + 1})`}
+            {answer.repeat > 0 && <> (ask {answer.repeat + 1})</>}
           </summary>
           <p className="app-card-subtle">
             {[answer.model, answer.persona, answer.place, answer.depth?.sentiment && `${answer.depth.sentiment} tone`]
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <p>{answer.error ? `No answer: ${answer.error}` : answer.excerpt}</p>
+          <p>{answer.error ? <>No answer: {answer.error}</> : answer.excerpt}</p>
         </details>
       ))}
     </div>

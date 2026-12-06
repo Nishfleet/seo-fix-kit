@@ -5,7 +5,7 @@ import { formatCount } from "../../lib/format.js";
 import { fetchKeywordTrends } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 
-const COLORS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"];
+const COLORS = [1, 2, 3, 4, 5].map((n) => `var(--series-${n})`);
 const WIDTH = 720;
 const HEIGHT = 260;
 const PAD = { top: 16, right: 120, bottom: 28, left: 40 };
@@ -121,7 +121,7 @@ function TrendChart({ trends, measure, slots }) {
           <g className="keyword-trends-grid" key={tick}>
             <line x1={PAD.left} x2={PAD.left + plotWidth} y1={y(tick)} y2={y(tick)} />
             <text x={PAD.left - 8} y={y(tick) + 4}>
-              {measure === "position" ? `#${tick}` : tick}
+              {measure === "position" ? <>#{tick}</> : tick}
             </text>
           </g>
         ))}
@@ -147,7 +147,7 @@ function TrendChart({ trends, measure, slots }) {
               <circle
                 cx={x(run[0])}
                 cy={y(row[measure][run[0]])}
-                fill={COLORS[slots.get(row.keyword)]}
+                style={{ fill: COLORS[slots.get(row.keyword)] }}
                 key={`${row.keyword}-${run[0]}`}
                 r="3"
               />
@@ -156,7 +156,7 @@ function TrendChart({ trends, measure, slots }) {
                 className="keyword-trends-line"
                 d={`M${run.map((index) => `${x(index)},${y(row[measure][index])}`).join("L")}`}
                 key={`${row.keyword}-${run[0]}`}
-                stroke={COLORS[slots.get(row.keyword)]}
+                style={{ stroke: COLORS[slots.get(row.keyword)] }}
               />
             )
           )
@@ -168,7 +168,7 @@ function TrendChart({ trends, measure, slots }) {
                 className="keyword-trends-dot"
                 cx={x(active)}
                 cy={y(row[measure][active])}
-                fill={COLORS[slots.get(row.keyword)]}
+                style={{ fill: COLORS[slots.get(row.keyword)] }}
                 key={row.keyword}
                 r="4"
               />
@@ -177,7 +177,7 @@ function TrendChart({ trends, measure, slots }) {
         {labelled &&
           ends.map((end) => (
             <text className="keyword-trends-label" key={end.row.keyword} x={x(end.index) + 8} y={end.y + 4}>
-              {end.row.keyword.length > 16 ? `${end.row.keyword.slice(0, 15)}…` : end.row.keyword}
+              {end.row.keyword.length > 16 ? <>{end.row.keyword.slice(0, 15)}…</> : end.row.keyword}
             </text>
           ))}
       </svg>
@@ -227,7 +227,7 @@ function TrendTable({ trends }) {
                   {trends.series.map((row) => (
                     <td key={row.keyword}>
                       {row.volume[index] === null ? "–" : formatCount(row.volume[index])}
-                      {row.position[index] !== null && ` · #${row.position[index]}`}
+                      {row.position[index] !== null && <> · #{row.position[index]}</>}
                     </td>
                   ))}
                 </tr>
@@ -357,7 +357,8 @@ export default function KeywordTrendsPanel({ reportId }) {
                 <strong>{row.keyword}</strong>
                 <span>
                   {change(row.yearOverYear)}
-                  {row.peakMonth ? `. Busiest in ${row.peakMonth}` : ""}. {formatCount(row.monthsOfData)} months stored.
+                  {row.peakMonth ? <>. Busiest in {row.peakMonth}</> : ""}. {formatCount(row.monthsOfData)} months
+                  stored.
                 </span>
               </li>
             ))}

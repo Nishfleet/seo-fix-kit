@@ -68,7 +68,7 @@ export default function CruxHistoryPanel({ history }) {
             {history.sites.map((site) => (
               <tr key={site.origin}>
                 <th scope="row" translate="no">
-                  {site.own ? `${site.domain} (you)` : site.domain}
+                  {site.own ? <>{site.domain} (you)</> : site.domain}
                 </th>
                 {metrics.map((spec) => {
                   const row = site.trend[spec.key] || {};

@@ -43,9 +43,13 @@ function DeltaSummary({ delta, reportId }) {
     <div>
       <p>
         <strong>Last deploy audit:</strong> {change}.{" "}
-        {delta.firstRun
-          ? "This was the first audit, so there is nothing to compare yet."
-          : `${delta.newCritical.length} new critical, ${delta.fixedCount || 0} fixed.`}{" "}
+        {delta.firstRun ? (
+          "This was the first audit, so there is nothing to compare yet."
+        ) : (
+          <>
+            {delta.newCritical.length} new critical, {delta.fixedCount || 0} fixed.
+          </>
+        )}{" "}
         {reportId && <a href={`/beta/reports/${encodeURIComponent(reportId)}`}>Open that report</a>}
       </p>
       {delta.newCritical.length > 0 && (
@@ -160,9 +164,14 @@ export default function DeployHooksPanel({ reportId }) {
           {hook && (
             <p>
               Last deploy received:{" "}
-              {hook.lastDeployAt
-                ? `${new Date(hook.lastDeployAt).toLocaleString()} from ${hook.lastDeployProvider === "netlify" ? "Netlify" : "Vercel"}. ${hook.lastDeployResult || ""}`
-                : "none yet."}{" "}
+              {hook.lastDeployAt ? (
+                <>
+                  {new Date(hook.lastDeployAt).toLocaleString()} from{" "}
+                  {hook.lastDeployProvider === "netlify" ? "Netlify" : "Vercel"}. {hook.lastDeployResult || ""}
+                </>
+              ) : (
+                "none yet."
+              )}{" "}
               <button className="action-link" onClick={remove} type="button">
                 Remove deploy hook
               </button>

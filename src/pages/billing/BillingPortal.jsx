@@ -383,7 +383,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                         </div>
                         <p>
                           {request.issueCount || 0} problems · score {request.score ?? "–"}
-                          {dates.length ? ` · ${dates.join(" · ")}` : ""}
+                          {dates.length ? <> · {dates.join(" · ")}</> : ""}
                         </p>
                         {readiness.status && (
                           <p className="site-row-note">
@@ -457,7 +457,11 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                         )}
                       </span>
                       <span role="cell">
-                        {payment.displayRefundAmount ? `−${payment.displayRefundAmount}` : payment.displayAmount || "–"}
+                        {payment.displayRefundAmount ? (
+                          <>−{payment.displayRefundAmount}</>
+                        ) : (
+                          payment.displayAmount || "–"
+                        )}
                       </span>
                       <span role="cell">
                         <Badge tone={PAYMENT_TONES[payment.type] || "neutral"}>{paymentTypeLabel(payment.type)}</Badge>

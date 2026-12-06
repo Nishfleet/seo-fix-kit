@@ -23,9 +23,14 @@ export function AiAnswerReadinessPanel({ audit }) {
       <div className="section-heading">
         <p className="beta-eyebrow">AI search readiness</p>
         <h2>
-          {summary.repairOpportunityCount
-            ? `${summary.repairOpportunityCount} ${summary.repairOpportunityCount === 1 ? "fix" : "fixes"} for AI search readiness`
-            : "No AI search readiness problems found"}
+          {summary.repairOpportunityCount ? (
+            <>
+              {summary.repairOpportunityCount} {summary.repairOpportunityCount === 1 ? "fix" : "fixes"} for AI search
+              readiness
+            </>
+          ) : (
+            "No AI search readiness problems found"
+          )}
         </h2>
         <p>
           Checks whether AI crawlers may read your site (robots.txt, key sections, subdomains and your CDN), and whether
@@ -254,9 +259,13 @@ export function GrowthOpportunitiesPanel({ growth }) {
       <div className="section-heading">
         <p className="beta-eyebrow">Content ideas (drafts)</p>
         <h2>
-          {summary.opportunityCount
-            ? `${summary.opportunityCount} content ${summary.opportunityCount === 1 ? "brief" : "briefs"} drafted`
-            : "No content briefs for this report"}
+          {summary.opportunityCount ? (
+            <>
+              {summary.opportunityCount} content {summary.opportunityCount === 1 ? "brief" : "briefs"} drafted
+            </>
+          ) : (
+            "No content briefs for this report"
+          )}
         </h2>
         <p>
           Drafted from gaps in your keywords, competitors, AI search readiness or crawl. Nothing is published or changed

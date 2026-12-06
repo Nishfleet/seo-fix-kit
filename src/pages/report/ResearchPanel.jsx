@@ -32,10 +32,10 @@ function KeywordTable({ rows, ranked = false, gap = false }) {
               <th scope="row">{row.keyword}</th>
               <td>{count(row.monthly)}</td>
               <td>{dash(row.difficulty)}</td>
-              <td>{row.cpc === null ? "—" : `$${row.cpc.toFixed(2)}`}</td>
+              <td>{row.cpc === null ? "—" : <>${row.cpc.toFixed(2)}</>}</td>
               <td>{dash(row.intent)}</td>
-              {ranked && <td>{row.position ? `#${row.position}` : "—"}</td>}
-              {gap && <td>{row.yourPosition ? `#${row.yourPosition}` : "Not ranking"}</td>}
+              {ranked && <td>{row.position ? <>#{row.position}</> : "—"}</td>}
+              {gap && <td>{row.yourPosition ? <>#{row.yourPosition}</> : "Not ranking"}</td>}
             </tr>
           ))}
         </tbody>
@@ -130,11 +130,13 @@ export default function ResearchPanel({ reportId }) {
         <div aria-live="polite">
           {research.gap && (
             <>
-              <h3>{`Keywords ${research.target} ranks for where you’re behind`}</h3>
+              <h3>Keywords {research.target} ranks for where you’re behind</h3>
               <KeywordTable gap ranked rows={research.gap} />
             </>
           )}
-          <h3>{research.mode === "related" ? `Related to “${research.seed}”` : `What ${research.target} ranks for`}</h3>
+          <h3>
+            {research.mode === "related" ? <>Related to “{research.seed}”</> : <>What {research.target} ranks for</>}
+          </h3>
           <KeywordTable ranked={research.mode === "ranked"} rows={research.keywords} />
         </div>
       )}
@@ -186,8 +188,8 @@ export default function ResearchPanel({ reportId }) {
                     <tr key={row.month}>
                       <th scope="row">{row.month}</th>
                       <td>{count(row.referringDomains)}</td>
-                      <td>{row.newReferringDomains === null ? "—" : `+${formatCount(row.newReferringDomains)}`}</td>
-                      <td>{row.lostReferringDomains === null ? "—" : `−${formatCount(row.lostReferringDomains)}`}</td>
+                      <td>{row.newReferringDomains === null ? "—" : <>+{formatCount(row.newReferringDomains)}</>}</td>
+                      <td>{row.lostReferringDomains === null ? "—" : <>−{formatCount(row.lostReferringDomains)}</>}</td>
                       <td>{count(row.backlinks)}</td>
                     </tr>
                   ))}

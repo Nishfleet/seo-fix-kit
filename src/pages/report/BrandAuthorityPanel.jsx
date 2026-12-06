@@ -18,7 +18,7 @@ export default function BrandAuthorityPanel({ authority }) {
     <section className="ai-readiness-panel" aria-labelledby="brand-authority-title">
       <div className="section-heading">
         <p className="beta-eyebrow">Brand authority</p>
-        <h2 id="brand-authority-title">{`Brand authority ${authority.score}/100`}</h2>
+        <h2 id="brand-authority-title">Brand authority {authority.score}/100</h2>
         <p>
           How easily search engines and AI assistants can confirm who you are: a Wikidata item, a Wikipedia article and
           its readers, official profiles you link, and your YouTube channel. These come from free public sources, never

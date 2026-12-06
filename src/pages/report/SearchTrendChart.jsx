@@ -64,7 +64,9 @@ export default function SearchTrendChart({ months, site }) {
             <li key={row.month} title={`${row.month}: ${formatCount(row.clicks)} clicks`}>
               <i style={{ height: `${Math.max(1, (row.clicks / top) * 100)}%` }} />
               <span aria-hidden="true">{monthLabel(row.month, index, months.length)}</span>
-              <small className="visually-hidden">{`${row.month}: ${formatCount(row.clicks)} clicks`}</small>
+              <small className="visually-hidden">
+                {row.month}: {formatCount(row.clicks)} clicks
+              </small>
             </li>
           ))}
         </ol>
