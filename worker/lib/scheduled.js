@@ -29,6 +29,9 @@ import { refreshGoogleUpdates } from "./site-notes.js";
 import { recordHeartbeats } from "./reliability.js";
 import { pollUpstreamStatus } from "./upstream-status.js";
 import { runOutreachMail } from "./outreach-mail.js";
+import { runMetaTemplates } from "./meta-templates.js";
+import { recordedApply } from "../routes/cms-fixes.js";
+import { reportFixesUnlocked } from "../routes/fix-kit.js";
 
 function scheduledTasks(env) {
   const tasks = [
@@ -65,6 +68,10 @@ function scheduledTasks(env) {
   tasks.push(["runTrafficAlerts", (scheduledEnv) => runTrafficAlerts(scheduledEnv)]);
   tasks.push(["runSilentCrawlerAlerts", (scheduledEnv) => runSilentCrawlerAlerts(scheduledEnv)]);
   tasks.push(["runConnectionAlerts", (scheduledEnv) => runConnectionAlerts(scheduledEnv)]);
+  tasks.push([
+    "runMetaTemplates",
+    (scheduledEnv) => runMetaTemplates(scheduledEnv, { unlocked: reportFixesUnlocked, apply: recordedApply })
+  ]);
   tasks.push(["runOutreachMail", (scheduledEnv) => runOutreachMail(scheduledEnv)]);
   tasks.push(["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)]);
   tasks.push(["runBigQueryExports", runBigQueryExports]);
