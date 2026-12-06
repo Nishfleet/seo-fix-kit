@@ -497,18 +497,18 @@ test("a browser that dies and cannot be relaunched gives a partial report that s
   assert.match(warning.body, /stopped responding/);
 });
 
-test("a launch error that is not about capacity fails at once with a clear message", async () => {
-  const unreachable = "http://127.0.0.1:9/";
+test("a launch error that is not about capacity fails at once with a clear message, even on a site that answers", async () => {
+  const reachable = `${origin}/`;
   await assert.rejects(
     engineFor(async () => {
       throw new Error("BROWSER binding is not configured");
-    }).auditUrl(unreachable, crawlOptions),
+    }).auditUrl(reachable, crawlOptions),
     (error) => error.code === "BROWSER_LAUNCH_FAILED" && /could not start/.test(error.message)
   );
   await assert.rejects(
     engineFor(async () => {
       throw new Error("code: 429: Too many requests");
-    }).auditUrl(unreachable, crawlOptions),
+    }).auditUrl(reachable, crawlOptions),
     (error) => error.code === "BROWSER_BUSY"
   );
 });
