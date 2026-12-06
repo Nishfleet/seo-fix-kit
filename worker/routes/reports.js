@@ -8,11 +8,11 @@ import {
   betaAccessResponse,
   betaAccessStatus,
   betaSessionTokenFromRequest,
-  revokeOwnedRoute,
   setSessionWorkspace,
   workspacesFor
 } from "../lib/auth.js";
 import { sendTeamEmail, teamAssignedMessage, teamInviteMessage } from "../lib/team-emails.js";
+import { workspaceToday } from "../lib/workspace-settings.js";
 import { deliverPushToUser } from "../lib/web-push.js";
 import {
   cleanHostList,
@@ -22,7 +22,7 @@ import {
   visibleToMember,
   workspaceSiteHosts
 } from "../lib/team-sites.js";
-import { bareSiteHost, canSeeHost, cleanDueOn, sortByDueOn } from "../../shared/team-access.js";
+import { bareSiteHost, canManageMember, canSeeHost, cleanDueOn, sortByDueOn } from "../../shared/team-access.js";
 import { sha256Hex } from "../lib/security.js";
 import { ipAccessStatus } from "../lib/ip-allowlist.js";
 import { json, jsonNoStore } from "../lib/http.js";
@@ -118,6 +118,8 @@ async function getTeamMembers(request, env) {
   });
 }
 
+const OTHER_SITES = "You can only manage teammates whose sites you can also see.";
+
 async function teamHostsFromInput(env, access, hosts) {
   const wanted = cleanHostList(hosts || []);
   if (!wanted.length) {
@@ -206,7 +208,8 @@ async function createTeamMember(request, env) {
   const invited = await sendTeamEmail(
     env,
     memberEmail,
-    teamInviteMessage({ ownerEmail: access.ownerEmail, role: row.role, appOrigin, hosts })
+    (t) => teamInviteMessage({ ownerEmail: access.ownerEmail, role: row.role, appOrigin, hosts, t }),
+    access.ownerEmail
   );
   return jsonNoStore({ ok: true, member: teamMemberResponse(row, hosts), invited });
 }
@@ -226,6 +229,8 @@ async function updateTeamMember(request, env) {
   if (!existing?.id) return json({ error: "Teammate not found." }, 404);
   if (access.memberEmail && existing.member_email === access.memberEmail)
     return jsonNoStore({ error: "Ask the workspace owner to change your own access." }, 403);
+  const currentHosts = (await memberHostsByEmail(env, access.ownerEmail)).get(existing.member_email) || [];
+  if (!canManageMember(access.allowedHosts, currentHosts)) return jsonNoStore({ error: OTHER_SITES }, 403);
   const keepHosts = parsed.data.hosts === undefined || parsed.data.hosts === null;
   const scope = keepHosts ? { ok: true, hosts: [] } : await teamHostsFromInput(env, access, parsed.data.hosts);
   if (!scope.ok) return jsonNoStore({ error: scope.error }, 400);
@@ -235,7 +240,7 @@ async function updateTeamMember(request, env) {
     .bind(role, now, id)
     .run();
   const hosts = keepHosts
-    ? (await memberHostsByEmail(env, access.ownerEmail)).get(existing.member_email) || []
+    ? currentHosts
     : await saveMemberHosts(env, access.ownerEmail, existing.member_email, scope.hosts);
   return jsonNoStore({ ok: true, member: teamMemberResponse({ ...existing, role, updated_at: now }, hosts) });
 }
@@ -255,6 +260,7 @@ async function listMyFixes(request, env) {
   const visible = filterVisible(access, rows.results || [], (row) => row.target_host || row.url);
   return jsonNoStore({
     ok: true,
+    today: await workspaceToday(env, access.ownerEmail),
     fixes: sortByDueOn(visible, (row) => row.due_on).map((row) => ({
       reportId: row.report_id,
       issueId: row.issue_id,
@@ -308,7 +314,31 @@ async function switchWorkspace(request, env) {
   return jsonNoStore({ ok: true, current: result.workspace });
 }
 
-const revokeTeamMember = revokeOwnedRoute("/api/team/members/", "team_members", "Teammate not found.");
+async function revokeTeamMember(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const id = decodeURIComponent(new URL(request.url).pathname.slice("/api/team/members/".length));
+  if (!isSafeUuid(id)) return json({ error: "Teammate not found." }, 404);
+  const existing = await env.WAITLIST_DB.prepare(
+    `SELECT id, member_email FROM team_members WHERE id = ? AND owner_email = ? AND status = 'active' LIMIT 1`
+  )
+    .bind(id, access.ownerEmail)
+    .first();
+  if (!existing?.id) return json({ error: "Teammate not found." }, 404);
+  const memberHosts = (await memberHostsByEmail(env, access.ownerEmail)).get(existing.member_email) || [];
+  if (!canManageMember(access.allowedHosts, memberHosts)) return jsonNoStore({ error: OTHER_SITES }, 403);
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(
+      `UPDATE team_members SET status = 'revoked', revoked_at = ?, updated_at = ? WHERE id = ? AND owner_email = ?`
+    ).bind(now, now, id, access.ownerEmail),
+    env.WAITLIST_DB.prepare(
+      `UPDATE issue_collaboration SET assignee_email = NULL, updated_at = ?, updated_by_email = ? WHERE owner_email = ?
+        AND assignee_email = ?`
+    ).bind(now, access.userEmail || access.ownerEmail, access.ownerEmail, existing.member_email)
+  ]);
+  return jsonNoStore({ ok: true, id, status: "revoked" });
+}
 
 async function getReportCollaboration(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -519,17 +549,19 @@ const teamMemberResponse = (row = {}, hosts = []) => ({
 const membersForHost = (members, host) => members.filter((member) => canSeeHost(member.hosts, host));
 
 async function reportCollaborationResponse(env, access, reportId, report) {
-  const [members, saved] = await Promise.all([
+  const [members, saved, today] = await Promise.all([
     teamMembersForOwner(env, access.ownerEmail),
     env.WAITLIST_DB.prepare(`SELECT * FROM issue_collaboration WHERE report_id = ? AND owner_email = ?`)
       .bind(reportId, access.ownerEmail)
-      .all()
+      .all(),
+    workspaceToday(env, access.ownerEmail)
   ]);
   const savedByIssue = new Map(saved.results.map((item) => [item.issue_id, item]));
   return {
     ok: true,
     members: membersForHost(members, report.url),
     viewerEmail: access.userEmail || access.ownerEmail,
+    today,
     issues: reportIssuesForCollaboration(report).map((finding) =>
       issueCollaborationResponse(finding, savedByIssue.get(finding.id))
     ),
@@ -626,7 +658,8 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
     await sendTeamEmail(
       env,
       assignee,
-      teamAssignedMessage({ assignerEmail: actor, items: assigned, reportId, appOrigin })
+      (t) => teamAssignedMessage({ assignerEmail: actor, items: assigned, reportId, appOrigin, t }),
+      access.ownerEmail
     );
     await deliverPushToUser(env, assignee, "issue.assigned", {
       title:

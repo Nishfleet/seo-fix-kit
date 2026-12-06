@@ -13,8 +13,7 @@ import { distinctFixes } from "../../shared/fix-patterns.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { ownerCanFix } from "../../shared/platform-limits.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
-import { collapse } from "../../shared/ui-language.js";
-import { readOverlay, readStatic } from "../routes/ui-translation.js";
+import { dictionaryFor, localizeEmail, same } from "./email-language.js";
 import { isNudgeableEmail } from "./activation-emails.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
@@ -40,7 +39,7 @@ import {
 import { dataAllowanceForOwner } from "./spend-budget.js";
 import { spendMonth } from "../../shared/spend-budget.js";
 import { teamDueMessage } from "./team-emails.js";
-import { canSeeHost, dueState, utcDay } from "../../shared/team-access.js";
+import { canSeeHost, dueState, utcDay, zonedDay } from "../../shared/team-access.js";
 import { workspaceSettingsFor } from "./workspace-settings.js";
 
 const HOUR = 3_600_000;
@@ -49,8 +48,6 @@ const REMIND_WITHIN_HOURS = 48;
 const WELCOME_WITHIN_DAYS = 3;
 const LAUNCH_BATCH = 40;
 const PLAN_NAMES = { [OFFER_KEYS.MONITORING]: "Pro", [OFFER_KEYS.AGENCY_WORKSPACE]: "Agency Workspace" };
-
-const same = (text) => text;
 
 function render({ eyebrow, headline, paragraphs, bullets = [], cta, why, unsubscribeUrl = "", t = same }) {
   const copy = {
@@ -81,19 +78,6 @@ function render({ eyebrow, headline, paragraphs, bullets = [], cta, why, unsubsc
     ...(unsubscribeUrl ? [`${copy.stop}: ${unsubscribeUrl}`] : [])
   ].join("\n");
   return { html, text };
-}
-
-async function localizeEmail(build, dictionary, language = "en") {
-  if (language === "en" || !dictionary || !Object.keys(dictionary).length) return build(same);
-  let missing = false;
-  const t = (text) => {
-    const key = collapse(text);
-    if (!key) return text;
-    if (!Object.hasOwn(dictionary, key)) missing = true;
-    return dictionary[key] || text;
-  };
-  const message = await build(t);
-  return missing ? build(same) : { ...message, language };
 }
 
 function buildCheckoutReminder({
@@ -686,19 +670,6 @@ async function dueDataAllowanceAlerts(env, now) {
   return due;
 }
 
-async function dictionaryFor(env, language, cache) {
-  if (!language || language === "en") return null;
-  if (!cache.has(language)) {
-    cache.set(
-      language,
-      Promise.all([readStatic(env, language), readOverlay(env, language)])
-        .then(([base, overlay]) => ({ ...base, ...overlay }))
-        .catch(() => ({}))
-    );
-  }
-  return cache.get(language);
-}
-
 async function claimAndSend(
   env,
   { ownerEmail, kind, now, build, appOrigin, marketing = true, settings = {}, dictionaries = new Map() }
@@ -1038,7 +1009,6 @@ async function dueRoadmapShipped(env, now) {
 }
 
 async function dueTeamFixes(env, now) {
-  const today = utcDay(now);
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT c.owner_email, c.assignee_email, c.report_id, c.issue_title, c.due_on, r.target_host, r.url,
       (SELECT group_concat(h.host, ' ') FROM team_member_hosts h WHERE h.owner_email = c.owner_email AND h.member_email
@@ -1047,8 +1017,12 @@ async function dueTeamFixes(env, now) {
       m.revoked_at = '') LEFT JOIN audit_reports r ON r.id = c.report_id WHERE c.due_on IS NOT NULL AND c.due_on <> ''
       AND c.due_on <= ? AND c.status NOT IN ('fixed', 'ignored') ORDER BY c.assignee_email, c.due_on LIMIT 1000`
   )
-    .bind(utcDay(now, 1))
+    .bind(utcDay(now, 2))
     .all();
+  const zones = await workspaceSettingsFor(
+    env,
+    results.map((row) => row.owner_email)
+  );
   const byMember = new Map();
   for (const row of results) {
     const allowed = String(row.allowed_hosts || "")
@@ -1056,7 +1030,8 @@ async function dueTeamFixes(env, now) {
       .filter(Boolean);
     const host = String(row.target_host || "").replace(/^www\./, "");
     if (!canSeeHost(allowed, row.target_host || row.url)) continue;
-    const state = dueState(row.due_on, today);
+    const state = dueState(row.due_on, zonedDay(now, zones.get(row.owner_email)?.timeZone || "UTC"));
+    if (state === "later") continue;
     const bucket = state === "overdue" ? "overdue" : state === "today" ? "today" : "tomorrow";
     const entry = byMember.get(row.assignee_email) || { overdue: [], today: [], tomorrow: [] };
     entry[bucket].push({ title: row.issue_title || "Assigned fix", host, dueOn: row.due_on, reportId: row.report_id });
@@ -1237,7 +1212,7 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         ownerEmail: row.memberEmail,
         kind: `team-due:${utcDay(now)}`,
         marketing: false,
-        build: () => teamDueMessage({ ...row, appOrigin })
+        build: (unsubscribeUrl, t) => teamDueMessage({ ...row, appOrigin, t })
       })),
     async () =>
       (await dueLaunchAnnouncements(env, now)).map((row) => ({
