@@ -105,7 +105,7 @@ export function AiAnswerReadinessPanel({ audit }) {
             state="lost"
             label="Readable text"
             title={page.label || page.url}
-            detail={`${page.wordCount || 0} words on the page`}
+            detail={<>{page.wordCount || 0} words on the page</>}
             proof="Add more visible text, such as examples, FAQs, comparisons and next steps."
           />
         ))}
@@ -133,15 +133,17 @@ export function AiAnswerReadinessPanel({ audit }) {
           <AiReadinessRow
             key={`agent-${step.level}`}
             state={step.passed ? "live" : "lost"}
-            label={`Agent level ${step.level}`}
+            label={<>Agent level {step.level}</>}
             title={step.label}
             detail={step.passed ? "Passed" : "Not yet"}
             proof={
-              step.level === 4 && checks.agentReadiness.tokenSavingsPercent
-                ? `Markdown would cut what agents read by about ${checks.agentReadiness.tokenSavingsPercent}%.`
-                : step.level === 5 && checks.agentReadiness.present?.length
-                  ? `Found: ${checks.agentReadiness.present.join(", ")}.`
-                  : ""
+              step.level === 4 && checks.agentReadiness.tokenSavingsPercent ? (
+                <>Markdown would cut what agents read by about {checks.agentReadiness.tokenSavingsPercent}%.</>
+              ) : step.level === 5 && checks.agentReadiness.present?.length ? (
+                <>Found: {checks.agentReadiness.present.join(", ")}.</>
+              ) : (
+                ""
+              )
             }
           />
         ))}
@@ -152,15 +154,27 @@ export function AiAnswerReadinessPanel({ audit }) {
             key={`job-${row.job}`}
             state={row.ready ? "live" : "lost"}
             label="Agent job"
-            title={row.ready ? `Agents can ${row.label.toLowerCase()}` : `Agents can't ${row.label.toLowerCase()} yet`}
-            detail={`${row.passed} of ${row.total} steps pass`}
+            title={
+              row.ready ? <>Agents can {row.label.toLowerCase()}</> : <>Agents can't {row.label.toLowerCase()} yet</>
+            }
+            detail={
+              <>
+                {row.passed} of {row.total} steps pass
+              </>
+            }
             proof={
-              row.ready
-                ? "An assistant can find the page, fill it in and read the terms."
-                : `Stuck at: ${row.steps
+              row.ready ? (
+                "An assistant can find the page, fill it in and read the terms."
+              ) : (
+                <>
+                  Stuck at:{" "}
+                  {row.steps
                     .filter((step) => !step.passed)
                     .map((step) => step.label.toLowerCase())
-                    .join(", ")}.`
+                    .join(", ")}
+                  .
+                </>
+              )
             }
           />
         ))}
@@ -193,18 +207,32 @@ function AgentToolRow({ quality }) {
       state={weak.length ? "lost" : "live"}
       label="Agent tools"
       title={
-        weak.length
-          ? `${weak.length} of ${quality.total} tools are hard for agents to use`
-          : `All ${quality.total} tools are clear to agents`
+        weak.length ? (
+          <>
+            {weak.length} of {quality.total} tools are hard for agents to use
+          </>
+        ) : (
+          <>All {quality.total} tools are clear to agents</>
+        )
       }
-      detail={`Average ${quality.average}/${quality.outOf} on what, when, inputs, output, limits and example`}
+      detail={
+        <>
+          Average {quality.average}/{quality.outOf} on what, when, inputs, output, limits and example
+        </>
+      }
       proof={
-        weak.length
-          ? `Weakest: ${weak
+        weak.length ? (
+          <>
+            Weakest:{" "}
+            {weak
               .slice(0, 3)
               .map((tool) => `${tool.name} (${tool.score}/${quality.outOf})`)
-              .join(", ")}.`
-          : "Agents can tell what each tool does, when to call it and what comes back."
+              .join(", ")}
+            .
+          </>
+        ) : (
+          "Agents can tell what each tool does, when to call it and what comes back."
+        )
       }
     />
   );
@@ -217,7 +245,11 @@ function NlwebRow({ nlweb }) {
         state="live"
         label="NLWeb"
         title="NLWeb /ask answers with schema.org"
-        detail={`${nlweb.results} result${nlweb.results === 1 ? "" : "s"}: ${nlweb.types.join(", ")}`}
+        detail={
+          <>
+            {nlweb.results} result{nlweb.results === 1 ? "" : "s"}: {nlweb.types.join(", ")}
+          </>
+        }
         proof="Agents can ask your site questions in plain language and get structured answers."
       />
     );

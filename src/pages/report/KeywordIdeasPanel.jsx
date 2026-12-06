@@ -26,10 +26,10 @@ export default function KeywordIdeasPanel({ ideas }) {
         {ideas.ideas.slice(0, 24).map((idea) => (
           <KeywordRankRow
             key={idea.keyword}
-            label={`${idea.competition} competition`}
+            label={<>{idea.competition} competition</>}
             title={idea.keyword}
-            detail={`~${formatCount(idea.monthly)} Google searches a month`}
-            proof={idea.topOfPageBid ? `Advertisers bid up to $${idea.topOfPageBid} a click.` : ""}
+            detail={<>~{formatCount(idea.monthly)} Google searches a month</>}
+            proof={idea.topOfPageBid ? <>Advertisers bid up to ${idea.topOfPageBid} a click.</> : ""}
             tone={idea.competition === "low" ? "is-live" : "is-lost"}
           />
         ))}

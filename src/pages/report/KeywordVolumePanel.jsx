@@ -36,11 +36,21 @@ export default function KeywordVolumePanel({ volumes }) {
         {(volumes.keywords || []).slice(0, 12).map((row) => (
           <KeywordRankRow
             key={`volume-${row.keyword}`}
-            label={`${row.confidence} confidence`}
+            label={<>{row.confidence} confidence</>}
             title={row.keyword}
-            detail={`~${formatCount(row.monthly)} a month (${formatCount(row.low)}-${formatCount(row.high)})`}
+            detail={
+              <>
+                ~{formatCount(row.monthly)} a month ({formatCount(row.low)}-{formatCount(row.high)})
+              </>
+            }
             proof={
-              row.seasonality ? `Peaks in ${row.seasonality.peakMonth}, lowest in ${row.seasonality.lowMonth}.` : ""
+              row.seasonality ? (
+                <>
+                  Peaks in {row.seasonality.peakMonth}, lowest in {row.seasonality.lowMonth}.
+                </>
+              ) : (
+                ""
+              )
             }
             tone="is-live"
           />

@@ -6,15 +6,29 @@ import { TableExport } from "../../components/TableExport.jsx";
 const SiteRow = ({ row, label }) => (
   <KeywordRankRow
     label={label}
-    title={`${row.domain}: authority ${row.authority}/100`}
-    detail={`${formatCount(row.referringDomains)} referring domains${row.rank ? ` · #${formatCount(row.rank)} on the web` : ""}`}
+    title={
+      <>
+        {row.domain}: authority {row.authority}/100
+      </>
+    }
+    detail={
+      <>
+        {formatCount(row.referringDomains)} referring domains{row.rank ? ` · #${formatCount(row.rank)} on the web` : ""}
+      </>
+    }
     proof={
-      row.topReferringDomains.length
-        ? `Strongest links: ${row.topReferringDomains
+      row.topReferringDomains.length ? (
+        <>
+          Strongest links:{" "}
+          {row.topReferringDomains
             .slice(0, 5)
             .map((ref) => `${ref.domain} (${ref.authority})`)
-            .join(", ")}.`
-        : "No referring domains found in this month's crawl."
+            .join(", ")}
+          .
+        </>
+      ) : (
+        "No referring domains found in this month's crawl."
+      )
     }
     tone="is-live"
   />
@@ -179,8 +193,12 @@ export default function LinkProfilePanel({ profile }) {
         {profile.siteActivity?.map((site) => (
           <KeywordRankRow
             key={`activity-${site.domain}`}
-            label={`New pages · ${formatCount(site.newLast7)} this week, ${formatCount(site.newLast30)} in 30 days`}
-            title={site.domain === profile.target.domain ? `${site.domain} (you)` : site.domain}
+            label={
+              <>
+                New pages · {formatCount(site.newLast7)} this week, {formatCount(site.newLast30)} in 30 days
+              </>
+            }
+            title={site.domain === profile.target.domain ? <>{site.domain} (you)</> : site.domain}
             detail={
               site.pages.length
                 ? site.pages
@@ -189,16 +207,21 @@ export default function LinkProfilePanel({ profile }) {
                     .join(" · ")
                 : "No new pages seen lately."
             }
-            proof={`Read daily from its sitemaps and feed, ${formatCount(site.urlCount)} pages known, last checked ${site.checkedAt}.`}
+            proof={
+              <>
+                Read daily from its sitemaps and feed, {formatCount(site.urlCount)} pages known, last checked{" "}
+                {site.checkedAt}.
+              </>
+            }
             tone={site.newLast30 > 0 && site.domain !== profile.target.domain ? "is-lost" : ""}
           />
         ))}
         {profile.linkGap.slice(0, 10).map((row) => (
           <KeywordRankRow
             key={`gap-${row.domain}`}
-            label={`Link gap · authority ${row.authority}`}
+            label={<>Link gap · authority {row.authority}</>}
             title={row.domain}
-            detail={`Links to ${row.linksTo.join(", ")}, not to you`}
+            detail={<>Links to {row.linksTo.join(", ")}, not to you</>}
             proof="Pitch them the page of yours that covers the same topic."
             tone="is-lost"
           />
@@ -206,24 +229,51 @@ export default function LinkProfilePanel({ profile }) {
         {profile.backlinks?.links.slice(0, 20).map((link) => (
           <KeywordRankRow
             key={`backlink-${link.source} ${link.target}`}
-            label={`Backlink${link.authority != null ? ` · authority ${link.authority}` : link.vendorRank != null ? ` · DataForSEO rank ${link.vendorRank}` : ""}${link.news ? ` · in the news ${day(link.seenAt)}` : link.isNew ? " · new" : ""}${link.nofollow ? " · nofollow" : ""}${link.verified === "live" ? ` · live ${day(link.verifiedAt)}` : ""}`}
+            label={
+              <>
+                Backlink
+                {link.authority != null
+                  ? ` · authority ${link.authority}`
+                  : link.vendorRank != null
+                    ? ` · DataForSEO rank ${link.vendorRank}`
+                    : ""}
+                {link.news ? ` · in the news ${day(link.seenAt)}` : link.isNew ? " · new" : ""}
+                {link.nofollow ? " · nofollow" : ""}
+                {link.verified === "live" ? ` · live ${day(link.verifiedAt)}` : ""}
+              </>
+            }
             title={link.source}
-            detail={`→ ${link.target}`}
-            proof={link.anchor ? `Anchor text: "${link.anchor}"` : "No anchor text (image or empty link)."}
+            detail={<>→ {link.target}</>}
+            proof={link.anchor ? <>Anchor text: "{link.anchor}"</> : "No anchor text (image or empty link)."}
             tone={link.isNew ? "is-live" : ""}
           />
         ))}
         {profile.backlinks?.brokenTargets?.map((target) => (
           <KeywordRankRow
             key={`broken-${target.url}`}
-            label={`Backlinked page answers ${target.status} · ${formatCount(target.sourceDomains.length)} linking site${target.sourceDomains.length === 1 ? "" : "s"}`}
+            label={
+              <>
+                Backlinked page answers {target.status} · {formatCount(target.sourceDomains.length)} linking site
+                {target.sourceDomains.length === 1 ? "" : "s"}
+              </>
+            }
             title={target.url}
             detail={
-              target.archivedAt
-                ? `Last archived ${target.archivedAt}${target.archivedTitle ? `: "${target.archivedTitle}"` : ""}`
-                : `Linked from ${target.sourceDomains.slice(0, 3).join(", ")}`
+              target.archivedAt ? (
+                <>
+                  Last archived {target.archivedAt}
+                  {target.archivedTitle ? `: "${target.archivedTitle}"` : ""}
+                </>
+              ) : (
+                <>Linked from {target.sourceDomains.slice(0, 3).join(", ")}</>
+              )
             }
-            proof={`Add a 301 redirect from this URL to the live page that covers the same topic${target.archiveUrl ? ` (old copy: ${target.archiveUrl})` : ""}, so the links count again.`}
+            proof={
+              <>
+                Add a 301 redirect from this URL to the live page that covers the same topic
+                {target.archiveUrl ? ` (old copy: ${target.archiveUrl})` : ""}, so the links count again.
+              </>
+            }
             tone="is-lost"
           />
         ))}
@@ -232,9 +282,17 @@ export default function LinkProfilePanel({ profile }) {
           .map((link) => (
             <KeywordRankRow
               key={`lost-${link.source} ${link.target}`}
-              label={`${LOST_LABEL[link.reason] || LOST_LABEL[link.status]} · checked ${day(link.checkedAt)}`}
+              label={
+                <>
+                  {LOST_LABEL[link.reason] || LOST_LABEL[link.status]} · checked {day(link.checkedAt)}
+                </>
+              }
               title={link.source}
-              detail={`${LOST_REASONS[link.reason] || ""} → ${link.target}`}
+              detail={
+                <>
+                  {LOST_REASONS[link.reason] || ""} → {link.target}
+                </>
+              }
               proof={LOST_FIX[link.reason] || LOST_FIX["link-removed"]}
               tone="is-lost"
             />

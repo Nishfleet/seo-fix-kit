@@ -166,7 +166,7 @@ export default function ResearchPanel({ reportId }) {
             <Metric label="Spam score" value={dash(backlinks.summary.spamScore)} />
             {backlinks.trend && (
               <Metric
-                label={`Referring domains since ${backlinks.trend.from}`}
+                label={<>Referring domains since {backlinks.trend.from}</>}
                 value={signed(backlinks.trend.referringDomains)}
               />
             )}

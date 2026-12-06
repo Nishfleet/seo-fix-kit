@@ -344,9 +344,9 @@ export default function PaidAdsPanel({ ads, reportId }) {
             {plan.alreadyWinning.slice(0, 12).map((row) => (
               <KeywordRankRow
                 key={row.query}
-                label={`Position ${row.position}`}
+                label={<>Position {row.position}</>}
                 title={row.query}
-                detail={`${formatCount(row.clicks)} organic clicks in 28 days`}
+                detail={<>{formatCount(row.clicks)} organic clicks in 28 days</>}
                 proof=""
                 tone="is-live"
               />
@@ -380,11 +380,15 @@ export default function PaidAdsPanel({ ads, reportId }) {
                 label={gap.intent === "commercial" ? "Buyer intent" : "Possible buyer"}
                 title={gap.keyword}
                 detail={
-                  gap.monthly
-                    ? `~${formatCount(gap.monthly)} Google searches a month`
-                    : `Position ${gap.position}, ${formatCount(gap.impressions)} impressions`
+                  gap.monthly ? (
+                    <>~{formatCount(gap.monthly)} Google searches a month</>
+                  ) : (
+                    <>
+                      Position {gap.position}, {formatCount(gap.impressions)} impressions
+                    </>
+                  )
                 }
-                proof={gap.topOfPageBid ? `Top-of-page bid up to $${gap.topOfPageBid}.` : ""}
+                proof={gap.topOfPageBid ? <>Top-of-page bid up to ${gap.topOfPageBid}.</> : ""}
                 tone="is-lost"
               />
             ))}

@@ -56,7 +56,7 @@ function ForecastSection({ forecast }) {
         {forecast.rows.slice(0, 8).map((row) => (
           <KeywordRankRow
             key={`${row.query}-${row.url}`}
-            label={`Now #${row.position}`}
+            label={<>Now #{row.position}</>}
             title={row.query}
             detail={row.targets.map((target) => `#${target.position}: +${formatCount(target.gain)}/mo`).join(" · ")}
             proof={row.aiOverview ? "AI Overview shown, so the forecast is lowered." : ""}
@@ -219,14 +219,25 @@ export default function ProofPanel({ reportId, forecast }) {
                 label={new Date(row.appliedAt).toLocaleDateString()}
                 title={row.label}
                 detail={
-                  row.status === "waiting"
-                    ? `Measuring until ${row.readyOn}`
-                    : `${formatCount(row.before.clicks)} → ${formatCount(row.after.clicks)} clicks (${signed(row.clicksChange)}) over ${row.daysAfter} days`
+                  row.status === "waiting" ? (
+                    <>Measuring until {row.readyOn}</>
+                  ) : (
+                    <>
+                      {formatCount(row.before.clicks)} → {formatCount(row.after.clicks)} clicks (
+                      {signed(row.clicksChange)}) over {row.daysAfter} days
+                    </>
+                  )
                 }
                 proof={
-                  row.status === "measured"
-                    ? `${VERDICTS[row.verdict][0]}.${data.hasAnalytics ? ` Leads and sales: ${row.before.keyEvents} → ${row.after.keyEvents}.` : ""}${row.calls ? ` Calls from CallRail (organic): ${row.calls.before} → ${row.calls.after}.` : ""}`
-                    : ""
+                  row.status === "measured" ? (
+                    <>
+                      {VERDICTS[row.verdict][0]}.
+                      {data.hasAnalytics ? ` Leads and sales: ${row.before.keyEvents} → ${row.after.keyEvents}.` : ""}
+                      {row.calls ? ` Calls from CallRail (organic): ${row.calls.before} → ${row.calls.after}.` : ""}
+                    </>
+                  ) : (
+                    ""
+                  )
                 }
                 tone={row.status === "measured" ? VERDICTS[row.verdict][1] : ""}
               />
@@ -241,10 +252,14 @@ export default function ProofPanel({ reportId, forecast }) {
             {data.goals.map((goal) => (
               <KeywordRankRow
                 key={goal.metric}
-                label={`${goal.percent}%`}
+                label={<>{goal.percent}%</>}
                 title={GOAL_LABELS[goal.metric]}
-                detail={`${formatCount(goal.current)} of ${formatCount(goal.target)} in the last 30 days`}
-                proof={goal.daysLeft != null ? `${goal.daysLeft} days left.` : ""}
+                detail={
+                  <>
+                    {formatCount(goal.current)} of {formatCount(goal.target)} in the last 30 days
+                  </>
+                }
+                proof={goal.daysLeft != null ? <>{goal.daysLeft} days left.</> : ""}
                 tone={goal.percent >= 100 ? "is-live" : ""}
               />
             ))}
@@ -254,12 +269,18 @@ export default function ProofPanel({ reportId, forecast }) {
           {data.splitTests.map((test) => (
             <KeywordRankRow
               key={test.id}
-              label={`${test.testPages} test · ${test.controlPages} control pages`}
+              label={
+                <>
+                  {test.testPages} test · {test.controlPages} control pages
+                </>
+              }
               title={test.name}
               detail={
-                test.status === "running"
-                  ? `Running, first result on ${test.readyOn}`
-                  : `Uplift ${signed(test.uplift)} against the control pages`
+                test.status === "running" ? (
+                  <>Running, first result on {test.readyOn}</>
+                ) : (
+                  <>Uplift {signed(test.uplift)} against the control pages</>
+                )
               }
               proof={
                 test.status === "measured" ? (

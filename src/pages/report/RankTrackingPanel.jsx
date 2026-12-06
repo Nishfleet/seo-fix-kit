@@ -154,15 +154,22 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
           return (
             <div className="rank-row-wrap" key={row.keyword}>
               <KeywordRankRow
-                label={row.difficulty === null ? "Difficulty unknown" : `Difficulty ${row.difficulty}/100`}
+                label={row.difficulty === null ? "Difficulty unknown" : <>Difficulty {row.difficulty}/100</>}
                 title={row.keyword}
-                detail={`You: ${row.position ? `#${row.position}` : "not in top 10"}${
-                  row.mobile
-                    ? ` on desktop, ${row.mobile.position ? `#${row.mobile.position}` : "not in top 10"} on mobile`
-                    : ""
-                }`}
+                detail={
+                  <>
+                    You: {row.position ? `#${row.position}` : "not in top 10"}
+                    {row.mobile
+                      ? ` on desktop, ${row.mobile.position ? `#${row.mobile.position}` : "not in top 10"} on mobile`
+                      : ""}
+                  </>
+                }
                 proof={
-                  rivals.length ? `Ahead of you: ${rivals.join(", ")}.` : `Top result: ${row.top[0]?.domain || "none"}.`
+                  rivals.length ? (
+                    <>Ahead of you: {rivals.join(", ")}.</>
+                  ) : (
+                    <>Top result: {row.top[0]?.domain || "none"}.</>
+                  )
                 }
                 tone={row.position && row.position <= 10 ? "is-live" : "is-lost"}
               />

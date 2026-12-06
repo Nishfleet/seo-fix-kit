@@ -166,7 +166,7 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
             key={`vanished-${page.url}`}
             label="Vanished"
             title={safePath(page.url)}
-            detail={`${formatCount(page.previousImpressions)} impressions before, none now`}
+            detail={<>{formatCount(page.previousImpressions)} impressions before, none now</>}
             proof="This page stopped showing in Google search in the last 28 days."
           />
         ))}
@@ -184,8 +184,17 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
             key={`leak-${leak.query}-${leak.url}`}
             label="CTR leak"
             title={leak.query}
-            detail={`${safePath(leak.url)} · ${formatPercent(leak.ctr)} at position ${formatPosition(leak.position)}, expected ${formatPercent(leak.expectedCtr)}`}
-            proof={`About ${formatCount(leak.missedClicks)} clicks missed from ${formatCount(leak.impressions)} impressions.`}
+            detail={
+              <>
+                {safePath(leak.url)} · {formatPercent(leak.ctr)} at position {formatPosition(leak.position)}, expected{" "}
+                {formatPercent(leak.expectedCtr)}
+              </>
+            }
+            proof={
+              <>
+                About {formatCount(leak.missedClicks)} clicks missed from {formatCount(leak.impressions)} impressions.
+              </>
+            }
           />
         ))}
         {(report.strikingDistance || []).slice(0, 4).map((page) => (
@@ -193,7 +202,7 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
             key={`striking-${page.url}`}
             label="Striking distance"
             title={safePath(page.url)}
-            detail={`${formatCount(page.impressions)} impressions at positions 5 to 20`}
+            detail={<>{formatCount(page.impressions)} impressions at positions 5 to 20</>}
             proof={page.queries.map((query) => `“${query.query}” #${formatPosition(query.position)}`).join(", ")}
             tone="is-live"
           />
@@ -203,7 +212,11 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
             key={`split-${group.query}`}
             label="Split search"
             title={group.query}
-            detail={`${group.pages.length} pages at average position ${formatPosition(group.position)}`}
+            detail={
+              <>
+                {group.pages.length} pages at average position {formatPosition(group.position)}
+              </>
+            }
             proof={group.pages.map((page) => `${safePath(page.url)} ${formatPercent(page.share)}`).join(", ")}
           />
         ))}
@@ -212,8 +225,12 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
             key={`breakout-${item.query}`}
             label={item.kind === "new" ? "New search" : "Tripled"}
             title={item.query}
-            detail={`${formatCount(item.previousImpressions)} to ${formatCount(item.impressions)} impressions`}
-            proof={`Lands on ${safePath(item.url)}.`}
+            detail={
+              <>
+                {formatCount(item.previousImpressions)} to {formatCount(item.impressions)} impressions
+              </>
+            }
+            proof={<>Lands on {safePath(item.url)}.</>}
             tone="is-live"
           />
         ))}
@@ -222,8 +239,8 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
             key={`fanout-${item.query}`}
             label="Long question"
             title={item.query}
-            detail={`${formatCount(item.impressions)} impressions`}
-            proof={`Lands on ${safePath(item.url)}.`}
+            detail={<>{formatCount(item.impressions)} impressions</>}
+            proof={<>Lands on {safePath(item.url)}.</>}
             tone="is-live"
           />
         ))}
@@ -232,11 +249,21 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
             key={`compare-${item.query}`}
             label={item.action === "create" ? "Needs a comparison page" : "Comparison"}
             title={item.query}
-            detail={`${formatCount(item.impressions)} impressions at position ${formatPosition(item.position)}, ${formatPercent(item.ctr)} clicked`}
+            detail={
+              <>
+                {formatCount(item.impressions)} impressions at position {formatPosition(item.position)},{" "}
+                {formatPercent(item.ctr)} clicked
+              </>
+            }
             proof={
-              item.action === "create"
-                ? `A general page ranks (${safePath(item.url)}). Publish ${item.suggestedPath} with a side-by-side table, pricing and pros and cons.`
-                : `Lands on ${safePath(item.url)}. Add a side-by-side table, pricing and honest pros and cons.`
+              item.action === "create" ? (
+                <>
+                  A general page ranks ({safePath(item.url)}). Publish {item.suggestedPath} with a side-by-side table,
+                  pricing and pros and cons.
+                </>
+              ) : (
+                <>Lands on {safePath(item.url)}. Add a side-by-side table, pricing and honest pros and cons.</>
+              )
             }
             tone="is-live"
           />
@@ -246,8 +273,12 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
             key={`question-${item.query}`}
             label="Unanswered question"
             title={item.heading}
-            detail={`${formatCount(item.impressions)} impressions, ${formatCount(item.clicks)} clicks`}
-            proof={`Add it as a heading on ${safePath(item.url)} with a direct answer underneath.`}
+            detail={
+              <>
+                {formatCount(item.impressions)} impressions, {formatCount(item.clicks)} clicks
+              </>
+            }
+            proof={<>Add it as a heading on {safePath(item.url)} with a direct answer underneath.</>}
             tone="is-live"
           />
         ))}
