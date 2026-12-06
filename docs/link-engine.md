@@ -80,6 +80,15 @@ draft, and up to two follow-ups 3 to 14 days apart.
   Replied and cancels its follow-ups. Due follow-ups then go out in the same
   thread, only while the prospect is still Contacted, so pressing Replied,
   Won or Not a fit also stops them.
+- Before the first email, a DNS-over-HTTPS lookup (Cloudflare, free) checks the
+  address's domain: no such domain, a null MX, or no MX and no A record blocks
+  the send, as does a throwaway mail domain. A failed lookup never blocks.
+- A message from mailer-daemon, postmaster or a mail delivery system in the
+  thread counts as a bounce, not a reply. The first email shows as bounced,
+  its follow-ups are cancelled, and the address goes on a per-account
+  suppression list (`outreach_bounces`, migration 0209) so it is never sent to
+  again. The prospect's contact is cleared, so another address at the same
+  site can be tried.
 - Routes: `GET/DELETE /api/outreach/mailbox`, `POST /api/outreach/mailbox/connect`,
   `GET /api/outreach/mailbox/callback`, `POST /api/outreach/templates`,
   `DELETE /api/outreach/templates/:id`, `POST /api/reports/:id/outreach/send`,

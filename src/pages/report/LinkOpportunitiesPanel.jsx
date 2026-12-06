@@ -29,6 +29,8 @@ const MAILBOX_OUTCOMES = {
 };
 
 function nextFollowUp(messages, domain) {
+  const bounced = messages.find((row) => row.domain === domain && row.status === "bounced");
+  if (bounced) return `The email to ${bounced.to} bounced, so the follow-ups were stopped. Find another contact.`;
   const next = messages
     .filter((row) => row.domain === domain && row.status === "scheduled")
     .sort((a, b) => (a.sendAt < b.sendAt ? -1 : 1))[0];

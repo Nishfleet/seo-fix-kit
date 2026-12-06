@@ -669,3 +669,108 @@ test("follow-ups are fair across mailboxes, check for a reply first, and a broke
   assert.match(message.text, /follow-ups wait/);
   assert.match(message.text, /https:\/\/seofixkit\.com\/beta\/reports/);
 });
+
+test("outreach checks the address's mail server first, and a bounce stops the follow-ups", async () => {
+  const { threadOutcome } = await import("../shared/outreach-mail.js");
+  const { mailDomainProblem } = await import("../worker/lib/outreach-mail.js");
+  assert.equal(
+    threadOutcome([{ from: "me@site.com" }, { from: "Mail Delivery <mailer-daemon@googlemail.com>" }], "me@site.com"),
+    "bounced"
+  );
+  assert.equal(
+    threadOutcome([{ from: "mailer-daemon@x.com" }, { from: "Ed <ed@blog.net>" }], "me@site.com"),
+    "replied"
+  );
+  assert.equal(threadOutcome([{ from: "me@site.com" }], "me@site.com"), "");
+
+  const dns = (answers) => async (url) => {
+    const params = new URL(String(url)).searchParams;
+    const answer = answers[`${params.get("name")} ${params.get("type")}`];
+    return answer ? Response.json(answer) : new Response("{}", { status: 500 });
+  };
+  const zones = {
+    "gone.example MX": { Status: 3 },
+    "nullmx.example MX": { Status: 0, Answer: [{ type: 15, data: "0 ." }] },
+    "nomail.example MX": { Status: 0 },
+    "nomail.example A": { Status: 0 },
+    "apex.example MX": { Status: 0 },
+    "apex.example A": { Status: 0, Answer: [{ type: 1, data: "192.0.2.1" }] },
+    "blog.net MX": { Status: 0, Answer: [{ type: 15, data: "10 mx.blog.net." }] }
+  };
+  assert.match(await mailDomainProblem("a@gone.example", dns(zones)), /doesn't exist/);
+  assert.match(await mailDomainProblem("a@nullmx.example", dns(zones)), /accepts no email/);
+  assert.match(await mailDomainProblem("a@nomail.example", dns(zones)), /no mail server/);
+  assert.match(await mailDomainProblem("a@mailinator.com", dns(zones)), /throwaway/);
+  assert.equal(await mailDomainProblem("a@apex.example", dns(zones)), "", "an A record can take mail");
+  assert.equal(await mailDomainProblem("a@blog.net", dns(zones)), "");
+  assert.equal(await mailDomainProblem("a@unknown.example", dns(zones)), "", "a failed lookup never blocks a send");
+
+  const db = createTestD1();
+  const env = {
+    WAITLIST_DB: db,
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
+    GOOGLE_OAUTH_CLIENT_ID: "id",
+    GOOGLE_OAUTH_CLIENT_SECRET: "secret"
+  };
+  let bounced = false;
+  let sends = 0;
+  const fetcher = async (url, init = {}) => {
+    const text = String(url);
+    if (text.startsWith("https://cloudflare-dns.com/")) return dns(zones)(url, init);
+    if (text.endsWith("/token")) return Response.json({ access_token: "token" });
+    if (text.endsWith("/messages/send")) {
+      sends += 1;
+      return Response.json({ id: `m${sends}`, threadId: `t${sends}` });
+    }
+    if (text.includes("/threads/t1")) {
+      return Response.json({
+        messages: [
+          { payload: { headers: [{ name: "From", value: "me@site.com" }] } },
+          ...(bounced
+            ? [{ payload: { headers: [{ name: "From", value: "MAILER-DAEMON <mailer-daemon@googlemail.com>" }] } }]
+            : [])
+        ]
+      });
+    }
+    return new Response("{}", { status: 404 });
+  };
+  await saveMailConnection(env, OWNER, "google", { refreshToken: "refresh", email: "me@site.com", canRead: true });
+  subscribe(db, OWNER);
+  const now = Date.parse("2026-12-01T10:00:00.000Z");
+  const input = (to) => ({
+    domain: "blog.net",
+    to,
+    subject: "Hi",
+    body: "Hello",
+    followUps: [{ days: 3, body: "Bump" }]
+  });
+  const dead = await sendOutreach(
+    env,
+    OWNER,
+    "site.com",
+    { ...input("ed@gone.example"), domain: "gone.example" },
+    { fetcher, now }
+  );
+  assert.equal(dead.code, "UNDELIVERABLE");
+  assert.equal(sends, 0);
+  assert.equal((await sendOutreach(env, OWNER, "site.com", input("ed@blog.net"), { fetcher, now })).ok, true);
+  bounced = true;
+  await runOutreachMail(env, { fetcher, now: now + DAY });
+  const rows = await db
+    .prepare(`SELECT step, status, error FROM outreach_messages WHERE prospect_domain = 'blog.net' ORDER BY step`)
+    .all();
+  assert.deepEqual(
+    rows.results.map((row) => row.status),
+    ["failed", "cancelled"]
+  );
+  assert.equal(rows.results[0].error, rows.results[1].error);
+  const { outreachMessagesFor } = await import("../worker/lib/outreach-mail.js");
+  assert.equal((await outreachMessagesFor(env, OWNER, "site.com")).find((row) => row.step === 0).status, "bounced");
+  assert.match(rows.results[1].error, /bounced/);
+  await runOutreachMail(env, { fetcher, now: now + 4 * DAY });
+  assert.equal(sends, 1, "no follow-up goes to a bounced address");
+  const again = await sendOutreach(env, OWNER, "site.com", input("ed@blog.net"), { fetcher, now: now + 4 * DAY });
+  assert.match(again.error, /bounced before/);
+  const other = await sendOutreach(env, OWNER, "site.com", input("editor@blog.net"), { fetcher, now: now + 4 * DAY });
+  assert.equal(other.ok, true, "another address at the same site can be tried");
+});
