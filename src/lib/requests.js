@@ -601,3 +601,7 @@ export const fetchLargeCrawl = async (id) =>
 
 export const startLargeCrawl = async ({ url, targetPages }) =>
   send("POST", "/api/large-crawls", { url, targetPages }, "The large crawl didn’t start.");
+export const loadMetaTemplates = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/meta-templates`, { fallbackError: "Your templates didn’t load. Try again." });
+export const saveMetaTemplates = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/meta-templates`, body, "Your templates weren’t saved. Try again.");
