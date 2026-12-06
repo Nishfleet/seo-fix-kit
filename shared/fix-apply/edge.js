@@ -87,6 +87,15 @@ export default {
       return new Response(request.method === "HEAD" ? null : fields.robotsTxt, {
         headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "max-age=300" }
       });
+    const indexNowKey = FIXES["/robots.txt"]?.indexNowKey;
+    if (
+      indexNowKey &&
+      new URL(request.url).pathname === "/" + indexNowKey + ".txt" &&
+      (request.method === "GET" || request.method === "HEAD")
+    )
+      return new Response(request.method === "HEAD" ? null : indexNowKey, {
+        headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" }
+      });
     const response = await fetch(request);
     const type = response.headers.get("content-type") || "";
     if (request.method !== "GET" || !type.includes("text/html")) return response;

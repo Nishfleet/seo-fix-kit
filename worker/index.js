@@ -919,6 +919,15 @@ for (const keyPath of indexNowKeyFilePaths()) {
     textResponse(indexNowKeyFileBody(), "text/plain; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
   );
 }
+app.get("/indexnow/:file", (c) => {
+  const match = /^([A-Za-z0-9-]{8,128})\.txt$/.exec(c.req.param("file"));
+  if (!match)
+    return new Response("Not found", {
+      status: 404,
+      headers: secureHeaders({ "content-type": "text/plain; charset=utf-8" })
+    });
+  return textResponse(match[1], "text/plain; charset=utf-8", { "x-robots-tag": "noindex, nofollow" });
+});
 app.get("/sitemap.xml", async (c) => {
   const origin = originOf(c);
   const localized = await localizedSitemapEntries(c.env, origin);

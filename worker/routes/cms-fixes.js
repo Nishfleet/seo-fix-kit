@@ -35,6 +35,7 @@ import { publicUrlStatus } from "../../shared/url-safety.js";
 import { zipFiles } from "../../shared/zip.js";
 import { loadAiDrafts } from "../lib/ai-page-fixes.js";
 import { templateOpsFor } from "../lib/meta-templates.js";
+import { indexNowOps, indexNowStatus, pingIndexNow } from "../lib/index-now-sites.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
   adapterFor,
@@ -160,6 +161,7 @@ const candidateOps = async (env, context) =>
       ...opsFromLinkSuggestions(context.report),
       ...(await robotsOps(context.report)),
       ...suggestedSiteOps(context.report),
+      ...(await indexNowOps(env, context.report, context.siteHost)),
       ...(await templateOpsFor(env, context.access.ownerEmail, context.siteHost, context.report))
     ])
   );
@@ -724,6 +726,8 @@ export async function getCmsFixes(request, env, params) {
   const applications = [];
   for (const row of rows.results) applications.push(await withRerun(env, context, publicApplication(row)));
   const candidates = unlocked ? await candidateOps(env, context) : [];
+  const origin = context.report.origin || context.report.url;
+  const indexNow = unlocked && origin ? await indexNowStatus(env, origin, context.siteHost) : null;
   return jsonNoStore({
     ok: true,
     unlocked,
@@ -733,6 +737,7 @@ export async function getCmsFixes(request, env, params) {
     connections,
     candidateCount: candidates.length,
     candidates,
+    indexNow: indexNow ? { state: indexNow.state, live: indexNow.live } : null,
     applications
   });
 }
@@ -895,8 +900,12 @@ export async function recordedApply(
     return { result, applicationId };
   }
   if (result.noop) return { result, applicationId };
+  const pageUrls = result.changes.map((change) => change.pageUrl);
+  const indexNow = pageUrls.length
+    ? await pingIndexNow(env, { origin: new URL(pageUrls[0]).origin, siteHost: connection.siteHost, urls: pageUrls })
+    : null;
   await finishApplication(env, applicationId, "applied", {
-    result: { afterApply: result.afterApply },
+    result: { afterApply: result.afterApply, indexNow },
     appliedAt: now,
     changes: result.changes
   });
