@@ -1085,6 +1085,13 @@
     "issue": ""
   },
   {
+    "title": "Calls, clicks and directions from your Google profile fell …%",
+    "severity": "warning",
+    "area": "content",
+    "source": "gbp-performance.js",
+    "issue": ""
+  },
+  {
     "title": "Duplicate IDs break labels for assistive tech",
     "severity": "warning",
     "area": "content",

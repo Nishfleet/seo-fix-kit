@@ -501,3 +501,81 @@ test("review velocity: new reviews a month against rivals from stored snapshots"
   });
   assert.ok(!even.findings.some((item) => /gaining Google reviews faster/.test(item.title)));
 });
+
+test("Business Profile performance: 28-day totals, search terms and a drop warning", async () => {
+  const { keywordQuery, performanceFindings, performanceQuery, performanceRanges, summarizePerformance } =
+    await import("../shared/gbp-performance.js");
+  const ranges = performanceRanges(Date.parse("2026-12-06T12:00:00Z"));
+  assert.deepEqual(ranges.end, { year: 2026, month: 12, day: 3 });
+  assert.deepEqual(ranges.start, { year: 2026, month: 10, day: 9 });
+  assert.deepEqual(
+    [ranges.monthStart, ranges.monthEnd],
+    [
+      { year: 2026, month: 9, day: 1 },
+      { year: 2026, month: 11, day: 30 }
+    ]
+  );
+  const query = new URLSearchParams(performanceQuery(ranges));
+  assert.ok(query.getAll("dailyMetrics").includes("CALL_CLICKS"));
+  assert.equal(query.get("dailyRange.startDate.day"), "9");
+  assert.equal(new URLSearchParams(keywordQuery(ranges)).get("monthlyRange.endMonth.month"), "11");
+
+  const day = (offset) => {
+    const date = new Date(Date.UTC(2026, 11, 3) - offset * 86_400_000);
+    return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+  };
+  const metric = (dailyMetric, recent, older) => ({
+    dailyMetric,
+    timeSeries: {
+      datedValues: [
+        { date: day(0), value: String(recent) },
+        { date: day(27), value: "0" },
+        { date: day(28), value: String(older) },
+        { date: day(60), value: "999" }
+      ]
+    }
+  });
+  const series = {
+    multiDailyMetricTimeSeries: [
+      {
+        dailyMetricTimeSeries: [
+          metric("BUSINESS_IMPRESSIONS_MOBILE_MAPS", 300, 500),
+          metric("BUSINESS_IMPRESSIONS_DESKTOP_SEARCH", 100, 100),
+          metric("CALL_CLICKS", 8, 30),
+          metric("WEBSITE_CLICKS", 10, 12),
+          metric("BUSINESS_DIRECTION_REQUESTS", 2, 10)
+        ]
+      }
+    ]
+  };
+  const keywords = {
+    searchKeywordsCounts: [
+      { searchKeyword: "plumber leeds", insightsValue: { threshold: "15" } },
+      { searchKeyword: "pipes r us", insightsValue: { value: "120" } }
+    ]
+  };
+  const summary = summarizePerformance(series, keywords, ranges);
+  assert.deepEqual(summary.current, {
+    views: 400,
+    calls: 8,
+    websiteClicks: 10,
+    directions: 2,
+    messages: 0,
+    bookings: 0,
+    actions: 20
+  });
+  assert.equal(summary.previous.actions, 52);
+  assert.equal(summary.change.calls, -73);
+  assert.deepEqual(
+    summary.searchTerms.map((row) => [row.term, row.count, row.below]),
+    [
+      ["pipes r us", 120, null],
+      ["plumber leeds", null, 15]
+    ]
+  );
+  const [drop] = performanceFindings(summary, "Pipes R Us");
+  assert.equal(drop.title, "Calls, clicks and directions from your Google profile fell 62%");
+  assert.match(drop.evidence, /calls 30 → 8, direction requests 10 → 2\. Profile views 600 → 400/);
+  assert.deepEqual(performanceFindings({ ...summary, previous: { ...summary.previous, actions: 10 } }), []);
+  assert.equal(summarizePerformance(null, null, ranges), null);
+});
