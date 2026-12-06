@@ -59,6 +59,25 @@ export const CRAWLERS = [
     ai: true,
     purpose: "user"
   },
+  {
+    name: "Google product crawlers",
+    pattern: /Googlebot-(?:Image|Video|News)|Storebot-Google|Google-InspectionTool|GoogleOther|Google-CloudVertexBot/i,
+    ranges: "googlebot",
+    purpose: "search"
+  },
+  {
+    name: "Google ads checkers",
+    pattern: /AdsBot-Google|Mediapartners-Google|Google-Adwords/i,
+    ranges: "google-special",
+    purpose: "ads"
+  },
+  {
+    name: "Google fetchers",
+    pattern:
+      /FeedFetcher-Google|Google-Read-Aloud|GoogleDocs|Google-Apps-Script|AppEngine-Google|pageburst|Google-Site-Verification|Google-Safety|APIs-Google|GoogleProducer|Google Favicon|Google-PageRenderer/i,
+    ranges: "google-user-fetchers",
+    purpose: "user"
+  },
   { name: "OAI-AdsBot", pattern: /OAI-?AdsBot/i, purpose: "ads" },
   { name: "MistralAI-User", pattern: /MistralAI-User/i, answers: true, ai: true, purpose: "user" },
   { name: "Meta-ExternalAgent", pattern: /meta-externalagent/i, ai: true, purpose: "training" },
@@ -80,6 +99,7 @@ export const CRAWLER_RANGE_SOURCES = {
   perplexitybot: "https://www.perplexity.ai/perplexitybot.json",
   "perplexity-user": "https://www.perplexity.ai/perplexity-user.json",
   anthropic: "https://claude.com/crawling/bots.json",
+  "google-special": "https://developers.google.com/static/search/apis/ipranges/special-crawlers.json",
   "google-user-fetchers": [
     "https://developers.google.com/static/search/apis/ipranges/user-triggered-fetchers.json",
     "https://developers.google.com/static/search/apis/ipranges/user-triggered-fetchers-google.json"
