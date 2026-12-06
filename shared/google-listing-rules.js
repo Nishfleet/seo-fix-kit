@@ -166,6 +166,21 @@ function businessFindings(business, host, now) {
       effort: "5 min"
     });
   }
+  const holiday = upcomingHoliday(now);
+  if (holiday && listing.regularHours?.periods?.length && !specialHoursAround(listing, now)) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: `Your Google Business Profile has no holiday hours for ${holiday.name}`,
+      why: 'Without holiday hours, Google Maps shows your regular hours on the day, and people turn up to a closed door or call when nobody answers. Google may also show "hours might differ".',
+      evidence: `${name} has no special hours set for the next 21 days, and ${holiday.name} is on ${holiday.date}.`,
+      fix: "Set the day's hours, or mark it closed, from Edit your Business Profile in the Local depth panel. You can set every location at once.",
+      acceptance: "The listing has special hours for the holiday.",
+      source: "https://support.google.com/business/answer/6303076",
+      workType: "listing",
+      effort: "5 min"
+    });
+  }
   if (!String(listing.profile?.description || "").trim()) {
     findings.push({
       type: "issue",
@@ -231,6 +246,33 @@ function merchantFindings(merchant, host) {
     });
   }
   return findings;
+}
+
+const HOLIDAYS = [
+  { month: 12, day: 25, name: "Christmas Day" },
+  { month: 1, day: 1, name: "New Year's Day" }
+];
+const HOLIDAY_WINDOW_DAYS = 21;
+
+function upcomingHoliday(now) {
+  const today = new Date(now);
+  for (const holiday of HOLIDAYS) {
+    for (const year of [today.getUTCFullYear(), today.getUTCFullYear() + 1]) {
+      const at = Date.UTC(year, holiday.month - 1, holiday.day);
+      const days = (at - now) / 86_400_000;
+      if (days >= 0 && days <= HOLIDAY_WINDOW_DAYS)
+        return { name: holiday.name, date: new Date(at).toISOString().slice(0, 10) };
+    }
+  }
+  return null;
+}
+
+function specialHoursAround(listing, now) {
+  const end = now + (HOLIDAY_WINDOW_DAYS + 1) * 86_400_000;
+  return (listing.specialHours?.specialHourPeriods || []).some((row) => {
+    const at = Date.UTC(row?.startDate?.year || 0, (row?.startDate?.month || 1) - 1, row?.startDate?.day || 1);
+    return at >= now - 86_400_000 && at <= end;
+  });
 }
 
 export function googleListingFindings({ googleListings = null, hostname = "", now = Date.now() } = {}) {

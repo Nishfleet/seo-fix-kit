@@ -3,6 +3,7 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
   GbpEditError,
   applyGbpEdit,
+  gbpAttributeOptions,
   gbpEditorState,
   previewGbpEdit,
   resolveGoogleUpdate,
@@ -74,4 +75,9 @@ export const undoReportGbpEdit = (request, env) =>
 export const searchReportGbpCategories = (request, env) =>
   run(request, env, async ({ ownerEmail, site }) => ({
     categories: await searchGbpCategories(env, ownerEmail, site, new URL(request.url).searchParams.get("q"))
+  }));
+
+export const getReportGbpAttributes = (request, env) =>
+  run(request, env, async ({ ownerEmail, site }) => ({
+    attributes: await gbpAttributeOptions(env, ownerEmail, site, new URL(request.url).searchParams.get("location"))
   }));

@@ -70,6 +70,18 @@ export class SeoFixKit {
     return this.request("PATCH", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}`, { body });
   }
 
+  deleteAiVisibilitySite(params = {}) {
+    return this.request("DELETE", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}`);
+  }
+
+  getAiVisibilityIdeas(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/ideas`);
+  }
+
+  getAiVisibilityTopics(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/topics`);
+  }
+
   getAiVisibilityTrend(params = {}) {
     return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/trend`);
   }

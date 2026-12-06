@@ -60,6 +60,15 @@ export async function verifyAccessToken(token, funnelKey) {
   });
 }
 
+export async function verifyAccessCode(email, code, funnelKey) {
+  return apiFetch("/api/access/verify-code", {
+    method: "POST",
+    headers: funnelKey ? { "x-seofixkit-funnel-key": funnelKey } : {},
+    body: { email, code, ...(funnelKey ? { funnelKey } : {}) },
+    fallbackError: "That code didn’t work. Check it, or send yourself a new one."
+  });
+}
+
 export const fetchAccountSummary = async () =>
   apiFetch("/api/account/summary", { fallbackError: "Your dashboard didn’t load. Try again." });
 
@@ -438,11 +447,11 @@ export const deleteSavedView = async (id) =>
   send("DELETE", `/api/saved-views/${enc(id)}`, undefined, "That view wasn’t deleted. Try again.");
 export const saveEmailPreferences = async (changes) =>
   send("POST", "/api/account/email-preferences", changes, "That setting didn’t save. Try again.");
-export const saveScheduleClients = async (scheduleId, clientEmails, clientName) =>
+export const saveScheduleClients = async (scheduleId, clientEmails, clientName, clientSummaryMode = undefined) =>
   send(
     "PUT",
     `/api/audit/schedules/${enc(scheduleId)}/clients`,
-    { clientEmails, clientName },
+    { clientEmails, clientName, clientSummaryMode },
     "The client addresses didn’t save. Try again."
   );
 export const loadScoreBadge = async (reportId) =>
@@ -664,6 +673,10 @@ export const fetchGbpEdits = async (reportId) =>
 export const searchGbpCategories = async (reportId, query) =>
   apiFetch(`/api/reports/${enc(reportId)}/gbp-edits/categories?q=${encodeURIComponent(query)}`, {
     fallbackError: "Google’s categories didn’t load."
+  });
+export const fetchGbpAttributes = async (reportId, location) =>
+  apiFetch(`/api/reports/${enc(reportId)}/gbp-edits/attributes?location=${encodeURIComponent(location)}`, {
+    fallbackError: "Google’s attributes didn’t load."
   });
 export const previewGbpEdit = async (reportId, body) =>
   send("POST", `/api/reports/${enc(reportId)}/gbp-edits/preview`, body, "The preview didn’t load. Try again.");

@@ -419,6 +419,7 @@ app.get("/support/csat/:token", route(support.showSupportCsat));
 app.post("/support/csat/:token", route(support.saveSupportCsat));
 app.post("/api/access/request", route(access.requestAccessLink));
 app.post("/api/access/verify", route(access.verifyAccessLink));
+app.post("/api/access/verify-code", route(access.verifyAccessCode));
 app.get("/api/sso/providers", route(sso.getSsoProviders));
 app.get("/api/sso/settings", route(sso.getSsoSettings));
 app.post("/api/sso/settings", route(sso.saveSsoSettings));
@@ -562,6 +563,9 @@ app.post("/v1/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));
 app.patch("/v1/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
 app.post("/v1/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
 app.post("/v1/ai-visibility/explore", route(aiVisibility.exploreAiVisibility));
+app.delete("/v1/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
+app.get("/v1/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
+app.get("/v1/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
 
 app.post("/api/audit", route(runPrivateAudit));
 app.get("/api/audit/jobs/:id", route(getAuditJob));
@@ -627,6 +631,9 @@ for (const path of [
   "/api/reports/:id/keyword-trends",
   "/api/reports/:id/research",
   "/api/reports/:id/keyword-research",
+  "/api/reports/:id/keyword-gap",
+  "/api/reports/:id/keyword-metrics",
+  "/api/reports/:id/serp-results",
   "/api/reports/:id/backlink-depth",
   "/api/reports/:id/rank-history",
   "/api/reports/:id/link-outreach/*",
@@ -767,6 +774,7 @@ app.post("/api/reports/:id/gbp-posts", route(gbpPosts.createReportGbpPost));
 app.delete("/api/reports/:id/gbp-posts/:postId", route(gbpPosts.cancelReportGbpPost));
 app.get("/api/reports/:id/gbp-edits", route(gbpEdits.getReportGbpEdits));
 app.get("/api/reports/:id/gbp-edits/categories", route(gbpEdits.searchReportGbpCategories));
+app.get("/api/reports/:id/gbp-edits/attributes", route(gbpEdits.getReportGbpAttributes));
 app.post("/api/reports/:id/gbp-edits/preview", route(gbpEdits.previewReportGbpEdit));
 app.post("/api/reports/:id/gbp-edits/apply", route(gbpEdits.applyReportGbpEdit));
 app.post("/api/reports/:id/gbp-edits/google-updates", route(gbpEdits.resolveReportGoogleUpdate));
@@ -781,6 +789,9 @@ app.get("/api/reports/:id/rank-depth", route(rankDepth.getReportRankDepth));
 app.put("/api/reports/:id/rank-depth", route(rankDepth.saveReportRankDepth));
 app.get("/api/reports/:id/research", route(research.getResearchStatus));
 app.post("/api/reports/:id/keyword-research", route(research.postKeywordResearch));
+app.post("/api/reports/:id/keyword-gap", route(research.postKeywordGap));
+app.post("/api/reports/:id/keyword-metrics", route(research.postKeywordMetrics));
+app.post("/api/reports/:id/serp-results", route(research.postSerpResults));
 app.post("/api/reports/:id/backlink-depth", route(research.postBacklinkDepth));
 app.post("/api/reports/:id/rank-history", route(postReportRankImport));
 app.get("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
@@ -1118,6 +1129,7 @@ app.put("/api/agency/widget", badgeRoute(agency.saveWidgetSettings));
 app.post("/api/reports/:id/proposals", badgeRoute(agency.createProposal));
 app.get("/api/reports/:id/client-summary", badgeRoute(agency.getClientSummary));
 app.post("/api/reports/:id/client-summary", badgeRoute(agency.runClientSummary));
+app.put("/api/reports/:id/client-summary", badgeRoute(agency.updateClientSummary));
 app.get("/p/:id", badgeRoute(agency.showProposal));
 app.all("/portal", badgeRoute(agency.clientPortal));
 app.all("/portal/*", badgeRoute(agency.clientPortal));

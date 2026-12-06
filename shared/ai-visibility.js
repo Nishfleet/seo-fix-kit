@@ -660,11 +660,39 @@ export function cleanSiteSettings(input) {
   };
 }
 
+const ENGINE_ALIASES = Object.freeze({
+  chatgpt: "openai",
+  gpt: "openai",
+  claude: "anthropic",
+  grok: "xai",
+  "meta-ai": "meta",
+  "ai-mode": "google_ai_mode",
+  "google-ai-mode": "google_ai_mode",
+  gemini: "gemini",
+  perplexity: "perplexity",
+  brave: "brave"
+});
+
+export const ENGINE_KEYS = Object.freeze(Object.keys(PROVIDER_LABELS));
+
+export function engineKey(value) {
+  const raw = String(value ?? "")
+    .toLowerCase()
+    .trim()
+    .replace(/[\s_]+/g, "-");
+  const key = ENGINE_ALIASES[raw] || raw.replace(/-/g, "_");
+  return ENGINE_KEYS.includes(key) ? key : "";
+}
+
+export function unknownEngines(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((value) => !engineKey(value))
+    .map((value) => String(value).slice(0, 40));
+}
+
 export function cleanEngines(list) {
   if (!Array.isArray(list)) return [];
-  return [
-    ...new Set(list.map((key) => String(key).toLowerCase().trim()).filter((key) => /^[a-z0-9_-]{2,20}$/.test(key)))
-  ].slice(0, 12);
+  return [...new Set(list.map(engineKey).filter(Boolean))].slice(0, 12);
 }
 
 export function enginesForSite(engines = [], chosen = []) {

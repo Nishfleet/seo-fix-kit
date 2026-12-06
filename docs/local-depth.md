@@ -53,6 +53,8 @@ A warning fires when calls, clicks, directions, messages and bookings together f
 
 On paid plans, the Local depth panel can publish an update to the connected Business Profile listing, either straight away or at a chosen time. Each update has text up to 1,500 characters, an optional button (Learn more, Book, Order online, Buy, Sign up or Call now) and an optional photo URL. The API is `accounts/*/locations/*/localPosts` (Business Profile API v4).
 
+A post can be an update, an offer or an event. Offers and events have a title (up to 58 characters) and a start and end, entered in the business's local time and sent as the post's `event.schedule`. An offer can add a coupon code, a link to redeem online and terms (`offer`), and takes no button. The end must be after the start and after the post goes live. The type and its details are stored in `gbp_posts.topic_json` (migration 0209).
+
 Google has no scheduling of its own, so scheduled posts wait in D1 table `gbp_posts` (migration 0201). The messaging cron lane publishes due posts every 15 minutes and tries each one up to 3 times. A post stuck in "publishing" goes back to the queue after 15 minutes. Text containing a phone number is refused up front, because Google rejects it. Use the Call now button instead.
 
 ## Review alerts and automatic replies
@@ -65,8 +67,10 @@ Settings live in D1 table `review_watch` (migration 0206), which also keeps the 
 
 ## Editing the Business Profile
 
-On paid plans, the Local depth panel edits the connected listing directly through the Business Information API (`locations.patch` with an `updateMask`): the description, the website, the opening hours, the primary category, the free-form services, and new photos (v4 `media`, from an https address). The current primary category moves to the additional categories. Structured services stay as they are.
+On paid plans, the Local depth panel edits the connected listing directly through the Business Information API (`locations.patch` with an `updateMask`): the description, the website, the opening hours, holiday hours (`specialHours`, merged by date so dates you leave out keep their hours), yes-or-no attributes (`locations.updateAttributes` with an `attributeMask`, offered from `attributes.list` for the location's category), the primary category, the free-form services, and new photos (v4 `media`, from an https address). The current primary category moves to the additional categories. Structured services stay as they are.
 
 Each change shows a before and after preview first. One change can go to every location on the account whose website is this site, up to 50 at a time. Every change is logged in D1 table `gbp_edits` (migration 0208) with the previous value, and Undo sends that value back (for a photo, it deletes the photo).
 
 The log shows each edit's state: sent, under Google's review (the field is in `getGoogleUpdated`'s `pendingMask`), live (the listing now shows the new value), or changed on Google (Google shows something else, which usually means it rejected or overrode the edit). When Google has changed a field itself (`metadata.hasGoogleUpdated`), the panel shows both versions with "Keep mine", which sends your value again, and "Take Google's", which saves Google's value as yours. Both are logged and can be undone.
+
+A listing with regular hours but no special hours within 21 days of Christmas Day or New Year's Day gets a notice that points to the editor.

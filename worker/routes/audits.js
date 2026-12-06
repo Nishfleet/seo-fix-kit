@@ -8,10 +8,15 @@ import {
   mergeRecipients,
   parseClientEmails,
   sendClientReports,
+  scheduleClientResponse,
+  SUMMARY_MODES,
+  summaryReviewMessage,
   suppressedClientEmails
 } from "../lib/client-reports.js";
+import { publishedClientSummary } from "../lib/client-summary.js";
 import { siteProfileFor } from "./site-profile.js";
-import { hasAgencyExtras } from "../lib/paid-features.js";
+import { hasAgencyExtras, hasAgencyWorkspace } from "../lib/paid-features.js";
+import { sendWorkerEmail } from "../lib/email.js";
 import { primaryVerifiedReportDomain, reportBrandingForOwner } from "./shares.js";
 import { friendlyCheckError } from "./public-check.js";
 import puppeteer from "@cloudflare/puppeteer";
@@ -500,7 +505,11 @@ async function deleteAuditSchedule(request, env) {
   return jsonNoStore({ ok: true, status: "paused", id });
 }
 
-const ScheduleClientsBody = body({ clientEmails: z.unknown(), clientName: text(120) });
+const ScheduleClientsBody = body({
+  clientEmails: z.unknown(),
+  clientName: text(120),
+  clientSummaryMode: z.enum(SUMMARY_MODES).nullish()
+});
 
 async function updateScheduleClients(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -525,6 +534,10 @@ async function updateScheduleClients(request, env) {
       402
     );
   }
+  const summaryMode = parsed.data.clientSummaryMode ?? scheduleClientResponse(schedule).clientSummaryMode;
+  if (summaryMode !== "off" && !(await hasAgencyWorkspace(env, access.ownerEmail, access))) {
+    return jsonNoStore({ error: "Client summaries come with Agency Workspace.", code: "AGENCY_REQUIRED" }, 402);
+  }
   const suppressed = await suppressedClientEmails(env, access.ownerEmail, emails.emails);
   const existing = clientRecipients(schedule);
   const merged = mergeRecipients(existing, emails.emails, suppressed);
@@ -535,8 +548,9 @@ async function updateScheduleClients(request, env) {
   const now = new Date().toISOString();
   await env.WAITLIST_DB.batch([
     env.WAITLIST_DB.prepare(
-      `UPDATE audit_schedules SET client_emails_json = ?, client_name = ?, updated_at = ? WHERE id = ?`
-    ).bind(JSON.stringify(recipients), parsed.data.clientName || "", now, id),
+      `UPDATE audit_schedules SET client_emails_json = ?, client_name = ?, client_summary_mode = ?, updated_at = ?
+        WHERE id = ?`
+    ).bind(JSON.stringify(recipients), parsed.data.clientName || "", summaryMode, now, id),
     ...clientTokenStatements(env, schedule, recipients, now)
   ]);
   return jsonNoStore({
@@ -544,7 +558,8 @@ async function updateScheduleClients(request, env) {
     schedule: auditScheduleResponse({
       ...schedule,
       client_emails_json: JSON.stringify(recipients),
-      client_name: parsed.data.clientName || ""
+      client_name: parsed.data.clientName || "",
+      client_summary_mode: summaryMode
     })
   });
 }
@@ -1445,6 +1460,27 @@ async function processAuditJob(env, jobId, context = {}) {
   }
 }
 
+async function draftClientSummaryStep(env, { schedule, report, appOrigin }) {
+  if (!["review", "publish"].includes(schedule.client_summary_mode)) return null;
+  const { draftScheduledSummary } = await import("./agency.js");
+  const drafted = await draftScheduledSummary(env, { schedule, report }).catch(async (error) => {
+    await logServerError(env, "post-audit:clientSummary", error);
+    return null;
+  });
+  if (drafted && !drafted.published) {
+    const message = summaryReviewMessage({
+      clientName: schedule.client_name || "",
+      host: schedule.target_host || safeHostname(report.url || ""),
+      headline: drafted.summary.headline,
+      reviewUrl: `${appOrigin}/beta/reports/${encodeURIComponent(report.id)}#client-summary`
+    });
+    await sendWorkerEmail(env, { to: schedule.owner_email, ...message }).catch((error) =>
+      logServerError(env, "post-audit:clientSummaryEmail", error)
+    );
+  }
+  return drafted;
+}
+
 async function runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTracking, context }) {
   const appOrigin = context.appOrigin || "https://seofixkit.com";
   let schedule = null;
@@ -1472,14 +1508,17 @@ async function runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTrac
       [
         "clientReports",
         async () => {
-          if (!schedule || !activeRecipients(schedule).length) return;
+          if (!schedule) return;
+          const drafted = await draftClientSummaryStep(env, { schedule, report: saved, appOrigin });
+          if (!activeRecipients(schedule).length) return;
           const domain = await primaryVerifiedReportDomain(env, row.owner_email);
           await sendClientReports(env, {
             schedule,
             report: saved,
             appOrigin,
             branding: await reportBrandingForOwner(env, row.owner_email),
-            shareOrigin: domain?.domain ? `https://${domain.domain}` : ""
+            shareOrigin: domain?.domain ? `https://${domain.domain}` : "",
+            summary: drafted?.published ? await publishedClientSummary(env, saved.id, drafted.language) : null
           });
         }
       ],
