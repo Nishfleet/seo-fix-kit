@@ -895,7 +895,6 @@ app.post("/api/agency/clients/:host/portal-users", badgeRoute(agency.addPortalUs
 app.delete("/api/agency/portal-users/:id", badgeRoute(agency.removePortalUser));
 app.get("/api/agency/prospects", badgeRoute(agency.listProspects));
 app.post("/api/agency/prospects", badgeRoute(agency.startProspects));
-app.get("/api/agency/prospects.csv", badgeRoute(agency.downloadProspectsCsv));
 app.get("/api/agency/proposals", badgeRoute(agency.listProposals));
 app.delete("/api/agency/proposals/:id", badgeRoute(agency.revokeProposal));
 app.get("/api/agency/widget", badgeRoute(agency.getWidgetSettings));

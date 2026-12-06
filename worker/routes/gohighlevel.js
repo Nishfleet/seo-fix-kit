@@ -16,7 +16,7 @@ import {
   verifyGhlSignature
 } from "../lib/gohighlevel.js";
 import { cookieValue, jsonNoStore, secureHeaders } from "../lib/http.js";
-import { PAID_FEATURE_MESSAGE, hasAgencyExtras } from "../lib/paid-features.js";
+import { AGENCY_WORKSPACE_MESSAGE, hasAgencyWorkspace } from "../lib/paid-features.js";
 import { constantTimeEqual, randomToken } from "../lib/security.js";
 import { signState, verifyState } from "../lib/secret-box.js";
 
@@ -48,8 +48,8 @@ async function agencyAccess(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   if (!ghlConfigured(env)) return { response: jsonNoStore({ error: OFF_MESSAGE, code: "GHL_NOT_CONFIGURED" }, 503) };
-  if (!(await hasAgencyExtras(env, access.ownerEmail, access)))
-    return { response: jsonNoStore({ error: PAID_FEATURE_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402) };
+  if (!(await hasAgencyWorkspace(env, access.ownerEmail, access)))
+    return { response: jsonNoStore({ error: AGENCY_WORKSPACE_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402) };
   return { access };
 }
 
@@ -70,7 +70,7 @@ export async function getHighLevel(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const configured = ghlConfigured(env);
-  const eligible = await hasAgencyExtras(env, access.ownerEmail, access);
+  const eligible = await hasAgencyWorkspace(env, access.ownerEmail, access);
   const rows =
     configured && eligible
       ? await env.WAITLIST_DB.prepare(
@@ -83,7 +83,7 @@ export async function getHighLevel(request, env) {
     ok: true,
     configured,
     eligible,
-    lockedMessage: PAID_FEATURE_MESSAGE,
+    lockedMessage: AGENCY_WORKSPACE_MESSAGE,
     locations: (rows.results || []).map(locationResponse)
   });
 }
@@ -127,7 +127,7 @@ export function highLevelCallbackHandler({ fetcher } = {}) {
     if (params.get("error")) return backToSettings(request, env, "denied");
     const code = params.get("code") || "";
     if (!code) return backToSettings(request, env, "expired");
-    if (!(await hasAgencyExtras(env, ownerEmail))) return backToSettings(request, env, "locked");
+    if (!(await hasAgencyWorkspace(env, ownerEmail))) return backToSettings(request, env, "locked");
     try {
       const record = await exchangeGhlCode(env, { code, redirectUri: redirectUri(request, env) }, fetcher);
       const saved = await saveGhlInstall(env, ownerEmail, record, fetcher);

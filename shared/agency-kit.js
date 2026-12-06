@@ -1,8 +1,6 @@
 import { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES } from "./agency-constants.js";
 import { clientTranslator, formatClientDate } from "./client-locale.js";
 import { escapeHtml } from "./html.js";
-import { prospectRows } from "./agency-prospects.js";
-import { csvCell } from "./table-csv.js";
 import { TEASER_AREAS, teaserArea } from "./report-teaser.js";
 import {
   brandHeader,
@@ -108,12 +106,6 @@ export function prospectNeed({ score = 0, critical = 0, warnings = 0, notices = 
   const gap = Math.min(100, clamp(100 - (Number(score) || 0)));
   const raw = gap * 0.6 + clamp(critical) * 8 + clamp(warnings) * 2 + clamp(notices) * 0.5;
   return Math.min(100, Math.round(raw));
-}
-
-export function prospectsCsv(rows = []) {
-  return `${prospectRows(rows)
-    .map((row) => row.map(csvCell).join(","))
-    .join("\n")}\n`;
 }
 
 export const PROPOSAL_BILLING = { once: "one-time", month: "per month" };

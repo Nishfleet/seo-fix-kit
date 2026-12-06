@@ -9,11 +9,12 @@ import {
   projectedScore,
   proposalHtml,
   prospectNeed,
-  prospectsCsv,
   templateSummary
 } from "../shared/agency-kit.js";
 import { clientSummaryHandler, processProspect, startProspectsHandler } from "../worker/routes/agency.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { prospectRows } from "../shared/agency-prospects.js";
+import { tableCsv } from "../shared/table-csv.js";
 
 const ORIGIN = "https://seofixkit.com";
 const OWNER = "agency@example.com";
@@ -127,19 +128,24 @@ test("need never drops when a site gets worse", () => {
 });
 
 test("prospect CSV puts the neediest first and defuses spreadsheet formulas", () => {
-  const csv = prospectsCsv([
-    { host: "=cmd.example", status: "done", need: 10, critical: 0, warnings: 1, notices: 0, top: [] },
-    {
-      host: "b.example",
-      status: "done",
-      need: 90,
-      critical: 3,
-      warnings: 1,
-      notices: 0,
-      top: [{ title: "Missing title" }]
-    }
-  ]);
-  const lines = csv.trim().split("\n");
+  const csv = tableCsv(
+    prospectRows([
+      { host: "=cmd.example", status: "done", need: 10, critical: 0, warnings: 1, notices: 0, top: [] },
+      {
+        host: "b.example",
+        status: "done",
+        need: 90,
+        critical: 3,
+        warnings: 1,
+        notices: 0,
+        top: [{ title: "Missing title" }]
+      }
+    ])
+  );
+  const lines = csv
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .split(/\r?\n/);
   assert.match(lines[1], /^1,b\.example,90/);
   assert.match(lines[2], /^2,'=cmd\.example/);
 });
@@ -339,8 +345,7 @@ test("bulk prospects run one-page checks and rank by need", async () => {
     clients.clients.map((client) => client.host),
     ["client.example"]
   );
-  const csv = await (await call("GET", "/api/agency/prospects.csv")).text();
-  assert.match(csv.split("\n")[1], /^1,b\.example/);
+  assert.equal((await call("GET", "/api/agency/prospects.csv")).status, 404);
 });
 
 test("client summaries are written in the chosen language and shown on the client link", async () => {
@@ -384,4 +389,26 @@ test("client summaries are written in the chosen language and shown on the clien
   const page = await (await call("GET", `/r/${share.share.id}`)).text();
   assert.ok(page.includes("Buenas noticias"));
   assert.ok(page.includes("Próximos pasos"));
+});
+
+test("a Fix Pack bought before 5 December keeps branding and the widget, but not the newer Agency Workspace tools", async () => {
+  const { db, call } = world({ agency: false });
+  db.insert("fix_requests", {
+    id: "fr-old",
+    report_id: "client-report-0001",
+    owner_email: OWNER,
+    target_url: REPORT.url,
+    target_host: "client.example",
+    status: "delivered",
+    paid_at: "2026-11-20T10:00:00Z",
+    created_at: "2026-11-20T10:00:00Z",
+    updated_at: "2026-11-20T10:00:00Z"
+  });
+  const branding = await (await call("GET", "/api/branding")).json();
+  assert.equal(branding.unlocked, true);
+  const clients = await (await call("GET", "/api/agency/clients")).json();
+  assert.equal(clients.unlocked, false);
+  const prospects = await call("GET", "/api/agency/prospects");
+  assert.equal(prospects.status, 402);
+  assert.match((await prospects.json()).error, /Agency Workspace/);
 });

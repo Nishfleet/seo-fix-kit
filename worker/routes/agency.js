@@ -19,7 +19,6 @@ import {
   proposalHtml,
   proposalItems,
   prospectNeed,
-  prospectsCsv,
   rankProspects,
   summaryFacts,
   summaryPrompt
@@ -36,7 +35,7 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { scheduleRepairActionWebhook, updateRepairActionRecord } from "../lib/repair-agent-actions.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
-import { hasAgencyExtras, paidFeatureLockedResponse } from "../lib/paid-features.js";
+import { agencyWorkspaceLockedResponse, hasAgencyWorkspace } from "../lib/paid-features.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { ownerReportRow, reportJsonForRow, saveAuditReportWithContext } from "../lib/report-data.js";
 import {
@@ -99,7 +98,7 @@ const summaryLanguages = () => ({ en: "English", ...REPORT_LANGUAGES });
 export async function agencyAccess(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
-  if (!(await hasAgencyExtras(env, access.ownerEmail, access))) return { response: paidFeatureLockedResponse() };
+  if (!(await hasAgencyWorkspace(env, access.ownerEmail, access))) return { response: agencyWorkspaceLockedResponse() };
   return { access, owner: access.ownerEmail };
 }
 
@@ -153,7 +152,7 @@ export async function listAgencyClients(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const owner = access.ownerEmail;
-  if (!(await hasAgencyExtras(env, owner, access))) {
+  if (!(await hasAgencyWorkspace(env, owner, access))) {
     return jsonNoStore({ ok: true, unlocked: false, clients: [], templates: AUDIT_TEMPLATES, areas: WIDGET_AREAS });
   }
   const [reports, saved, users, prospects, accessRows, intakeLinks, intake, implementation, workspace] =
@@ -547,19 +546,6 @@ export async function listProspects(request, env) {
   return jsonNoStore({ ok: true, ...(await latestBatch(env, gate.owner)) });
 }
 
-export async function downloadProspectsCsv(request, env) {
-  const gate = await agencyAccess(request, env);
-  if (gate.response) return gate.response;
-  const { prospects } = await latestBatch(env, gate.owner);
-  return new Response(prospectsCsv(prospects), {
-    headers: secureHeaders({
-      "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="prospects.csv"`,
-      "cache-control": "no-store"
-    })
-  });
-}
-
 export function startProspectsHandler({ process = processProspect } = {}) {
   return async (request, env, _params, origin, ctx) => {
     const gate = await agencyAccess(request, env);
@@ -632,7 +618,7 @@ export async function processProspect(
       .bind(cleanText(error, 200), nowIso(), id)
       .run();
   if (!row) return;
-  if (!(await hasAgencyExtras(env, row.owner_email))) return fail("Agency Workspace is no longer active.");
+  if (!(await hasAgencyWorkspace(env, row.owner_email))) return fail("Agency Workspace is no longer active.");
   if (await isPrivate(new URL(row.url).hostname)) return fail("This site points at a private address.");
   let report;
   try {
@@ -810,7 +796,7 @@ export async function showProposal(request, env, params, origin, ctx) {
     .bind(id)
     .first();
   const hostCheck = await clientReportHostAccess(env, request, row ? { owner_email: row.owner_email } : null);
-  if (!row || !hostCheck.ok || !(await hasAgencyExtras(env, row.owner_email))) return gone();
+  if (!row || !hostCheck.ok || !(await hasAgencyWorkspace(env, row.owner_email))) return gone();
   const branding = await reportBrandingForOwner(env, row.owner_email);
   const now = nowIso();
   await env.WAITLIST_DB.prepare(
@@ -872,7 +858,7 @@ export async function latestClientSummary(env, reportId, language = "") {
 export async function getClientSummary(request, env, params) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  const unlocked = await hasAgencyExtras(env, access.ownerEmail, access);
+  const unlocked = await hasAgencyWorkspace(env, access.ownerEmail, access);
   const language = new URL(request.url).searchParams.get("language") || "en";
   const row = await ownerReportRow(env, String(params.id || ""), access);
   if (!row) return json({ error: "Report not found." }, 404);
@@ -1053,7 +1039,7 @@ async function portalLoginQuota(request, env, userEmail) {
 
 export async function clientPortal(request, env, _params, origin, ctx) {
   const context = await portalContext(request, env);
-  if (!context || !(await hasAgencyExtras(env, context.owner))) {
+  if (!context || !(await hasAgencyWorkspace(env, context.owner))) {
     return htmlResponse(
       portalMessageHtml({ origin, title: "Portal not found", message: "Ask your agency for your portal link." }),
       404
