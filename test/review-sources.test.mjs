@@ -293,9 +293,9 @@ test("owners reply to Facebook and Trustpilot reviews; Tripadvisor is refused", 
       posted.push(["trustpilot", init.headers.authorization, JSON.parse(init.body).message]);
       return new Response(null, { status: 201 });
     }
-    if (text.includes("tripadvisor.com") && text.includes("/details"))
+    if (text.startsWith("https://api.content.tripadvisor.com/") && text.includes("/details"))
       return Response.json({ name: "Bean Cafe", rating: "4.5", num_reviews: "120" });
-    if (text.includes("tripadvisor.com") && text.includes("/reviews"))
+    if (text.startsWith("https://api.content.tripadvisor.com/") && text.includes("/reviews"))
       return Response.json({ data: [{ id: 7, rating: 2 }] });
     return new Response("{}", { status: 404 });
   };
