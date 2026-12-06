@@ -36,6 +36,10 @@ Each answer scores how strongly it recommends the brand and each competitor (`sh
 
 The score is stored with each sample (`analysis_json.strength`). Each check's summary adds `recommendation`: per brand, top-pick and recommended rates and the average strength when named. The site card shows them as a table. When a competitor is the top pick in at least 15 points more answers than the brand, "What to do next" says so and what to change. It is read from the answer text, so it makes no extra calls.
 
+## Place in the source list
+
+Each answer stores where the site and each competitor first appear in its list of cited sites (`sourceRank`, 1 = first, with `sources` = how many distinct sites it cited; in `analysis_json`). Each check's summary adds `sourcePosition`: per site, how often it is the first source, how often it is in the top 3, and its average place when cited. The site card shows this as a table. No extra calls.
+
 ## Local mode
 
 For businesses that serve places (Edit, "Local business"). The owner gives what they are (for example "emergency plumber"), the business name on their listings if it differs from the brand, and up to 9 areas (`shared/ai-visibility-local.js`, `ai_visibility_sites.local_json`, migration 0199).
