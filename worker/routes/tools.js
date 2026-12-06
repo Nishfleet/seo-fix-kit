@@ -34,6 +34,7 @@ const TOOLS_STYLE = `
       .tool-field label { color: var(--ink); font-size: 14px; font-weight: 500; }
       .tool-field .field { width: 100%; }
       .tool-textarea { font-family: var(--font-mono); font-size: 13px; line-height: 1.55; min-height: 0; padding: 12px 14px; resize: vertical; }
+      .tool-textarea.is-prose { font-family: inherit; font-size: 15px; }
       .tool-help { color: var(--ink-muted); font-size: 13px; line-height: 1.45; }
       .tool-status { align-items: center; color: var(--success); display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; margin: 0 0 14px; }
       .tool-status::before { background: currentColor; border-radius: 50%; content: ""; height: 7px; width: 7px; }
