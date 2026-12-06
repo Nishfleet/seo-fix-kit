@@ -121,6 +121,7 @@ import * as highLevel from "./routes/gohighlevel.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as outreachMail from "./routes/outreach-mail.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
+import * as gbpPosts from "./routes/gbp-posts.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as keywordTrends from "./routes/keyword-trends.js";
 import * as serpInsights from "./routes/serp-insights.js";
@@ -588,6 +589,8 @@ for (const path of [
   "/api/reports/:id/reviews",
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/reviews/*",
+  "/api/reports/:id/gbp-posts",
+  "/api/reports/:id/gbp-posts/*",
   "/api/reports/:id/serp-insights",
   "/api/reports/:id/rank-depth",
   "/api/reports/:id/rank-devices",
@@ -726,6 +729,9 @@ app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutrea
 app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
+app.get("/api/reports/:id/gbp-posts", route(gbpPosts.getReportGbpPosts));
+app.post("/api/reports/:id/gbp-posts", route(gbpPosts.createReportGbpPost));
+app.delete("/api/reports/:id/gbp-posts/:postId", route(gbpPosts.cancelReportGbpPost));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
 app.get("/api/reports/:id/rank-devices", route(reportRankDevices));
 app.put("/api/reports/:id/rank-devices", route(reportRankDevices));
