@@ -388,6 +388,7 @@ export const HELP_ARTICLES = [
     body: [
       "On paid plans, a report's **Insights** tab shows where you rank in Google's top 10 for your top keywords, next to your competitors, with keyword difficulty and how each position moved.",
       `Keywords tracked per audit: ${RANK_TRACKING_CAPS.fix_pack} with a Fix Pack, ${RANK_TRACKING_CAPS.proof_monitoring} with Pro, ${RANK_TRACKING_CAPS.agency_workspace} with Agency Workspace.`,
+      "Pick **Desktop**, **Mobile** or **Desktop and mobile** above the keyword list. Both checks half as many keywords on each device, so your plan's checks stay the same, and mobile positions keep their own history.",
       `Monthly search volumes come from Bing keyword data calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`
     ],
     related: ["google-search-console", "ai-visibility"]

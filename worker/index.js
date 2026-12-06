@@ -83,6 +83,7 @@ import * as outreachMail from "./routes/outreach-mail.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as serpInsights from "./routes/serp-insights.js";
+import { apiRankDevices, reportRankDevices } from "./routes/rank-devices.js";
 import { apiRankImport, postReportRankImport } from "./routes/rank-import.js";
 import { getReportFanOut, runReportFanOut } from "./routes/fan-out.js";
 import { getReportTranslation, runReportTranslation } from "./routes/report-translation.js";
@@ -494,6 +495,7 @@ for (const path of [
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/serp-insights",
+  "/api/reports/:id/rank-devices",
   "/api/reports/:id/rank-history",
   "/api/reports/:id/link-outreach/*",
   "/api/reports/:id/post-stacks",
@@ -549,6 +551,8 @@ app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
+app.get("/api/reports/:id/rank-devices", route(reportRankDevices));
+app.put("/api/reports/:id/rank-devices", route(reportRankDevices));
 app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
 app.post("/api/reports/:id/rank-history", route(postReportRankImport));
 app.get("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
@@ -651,6 +655,8 @@ app.post("/v1/audits/:id/post-stacks/check", route(apiPostStacks));
 app.put("/v1/audits/:id/post-stacks/:stack_id", route(apiPostStacks));
 app.post("/v1/audits/:id/post-stacks/:stack_id/index", route(apiPostStacks));
 app.get("/v1/audits/:id/serp-insights", route(serpInsights.apiGetSerpInsights));
+app.get("/v1/audits/:id/rank-devices", route(apiRankDevices));
+app.put("/v1/audits/:id/rank-devices", route(apiRankDevices));
 app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
 app.post("/v1/audits/:id/rank-history", route(apiRankImport));
 app.patch("/v1/audits/:id/repair-queue", route(developerApi.apiSaveRepairQueue));

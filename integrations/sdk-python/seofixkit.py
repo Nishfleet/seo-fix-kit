@@ -188,6 +188,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/serp-insights", body=body, query=None)
 
+    def get_rank_devices(self, params=None):
+        """Get the rank check device. GET /v1/audits/{audit_id}/rank-devices"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/rank-devices", body=None, query=None)
+
+    def set_rank_devices(self, params=None, body=None):
+        """Track on desktop, mobile or both. PUT /v1/audits/{audit_id}/rank-devices"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/rank-devices", body=body, query=None)
+
     def save_outreach(self, params=None, body=None):
         """Record outreach to a site. PUT /v1/audits/{audit_id}/outreach"""
         params = params or {}
