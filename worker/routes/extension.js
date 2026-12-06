@@ -21,7 +21,7 @@ import { resolveGscSite } from "./search-console-api.js";
 
 export const EXTENSION_CLICK_DAYS = 28;
 const CLOSED_STATUSES = new Set(["fixed", "ignored"]);
-const SEVERITY_ORDER = { error: 0, warning: 1, notice: 2 };
+const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
 const FIX_LABELS = {
   title: "Title",
   description: "Meta description",

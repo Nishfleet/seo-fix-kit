@@ -18,6 +18,7 @@ the gap for the keywords and domains a customer actually asks about.
 | A domain's top pages (100) | `dataforseo_labs/google/relevant_pages/live` | $0.024 | 14 days per market and domain |
 | A domain's traffic overview and history | `domain_rank_overview/live` + `historical_rank_overview/live` | $0.0213 | 14 days per market and domain |
 | Keyword metrics (up to 100) | `dataforseo_labs/google/keyword_overview/live` | $0.01 + $0.0001 a keyword | 30 days per market and list |
+| Pages on a topic (`mode: content`, 100) | `content_analysis/search/live`, strongest sites first; own site removed and sites already linking to you marked on read | $0.03 | 7 days per topic |
 | Competitor domains (20) | `dataforseo_labs/google/competitors_domain/live` | $0.012 | 14 days per market and domain |
 | Google page one | `serp/google/organic/live/advanced` (or Serper) | the results call's cost | 6 days per market and term |
 | Backlink summary | `backlinks/summary/live` | $0.025 | 7 days per domain |

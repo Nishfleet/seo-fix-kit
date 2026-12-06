@@ -60,6 +60,8 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
   const schedules = accountData?.schedules || [];
   const verifiedCount = metrics.verifiedSites || sites.filter((site) => site.status === "verified").length;
   const monitorCount = metrics.monitors || schedules.length;
+  const monitorLimit = metrics.monitorLimit ?? accountData?.monitoring?.limit ?? 5;
+  const monitorLocked = accountData?.monitoring?.status === "plan_required" || monitorLimit === 0;
   const steps = [
     {
       done: reports.length > 0,
@@ -85,9 +87,11 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
     {
       done: monitorCount > 0,
       title: "Turn on weekly checks",
-      detail: "We rerun the audit every week and show what’s fixed, still open or new.",
-      to: "/beta/sites",
-      cta: "Turn on"
+      detail: monitorLocked
+        ? "Weekly checks come with Pro and Agency Workspace. We rerun the audit every week and show what’s fixed, still open or new."
+        : "We rerun the audit every week and show what’s fixed, still open or new.",
+      to: monitorLocked ? "/beta/billing" : "/beta/sites",
+      cta: monitorLocked ? "See plans" : "Turn on"
     }
   ];
   const doneCount = steps.filter((step) => step.done).length;
@@ -174,10 +178,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
             <Metric label="Reports" value={metrics.reports || reports.length} />
             <Metric label="Open fixes" value={metrics.openRepairs || repairCounts.active || 0} />
             <Metric label="Verified sites" value={verifiedCount} />
-            <Metric
-              label="Weekly checks"
-              value={`${monitorCount}/${metrics.monitorLimit || accountData?.monitoring?.limit || 5}`}
-            />
+            <Metric label="Weekly checks" value={monitorLocked ? "With Pro" : `${monitorCount}/${monitorLimit}`} />
           </section>
           <ProgressCard sites={accountData?.progress || []} />
           <RepairAgentFeed items={repairItems} nextAction={primaryAction} />
@@ -524,6 +525,7 @@ export function SitesPage({
   const sites = accountData?.sites || [];
   const schedules = accountData?.schedules || [];
   const monitoring = accountData?.monitoring || {};
+  const monitoringLocked = monitoring.status === "plan_required" || monitoring.limit === 0;
   const uptimeIncluded = Boolean(accountData?.uptimeAlerts?.included);
   const agencyExtras = Boolean(accountData?.agencyExtras);
   const isFounder = accountData?.owner?.accessMode === "founder-override";
@@ -591,12 +593,12 @@ export function SitesPage({
       <section className="app-card" aria-labelledby="your-sites-title">
         <div className="app-card-head">
           <h2 id="your-sites-title">Your sites</h2>
-          {loaded && (
+          {loaded && !monitoringLocked && (
             <span className="app-progress-label">
-              {schedules.length} of {monitoring.limit || 5} weekly checks used
+              {schedules.length} of {monitoring.limit ?? 5} weekly checks used
             </span>
           )}
-          {unmonitored.length > 1 && (
+          {unmonitored.length > 1 && !monitoringLocked && (
             <button
               className="app-button-secondary"
               disabled={scheduleStatus === "loading"}
@@ -675,6 +677,10 @@ export function SitesPage({
                             Pause weekly checks
                           </button>
                         </>
+                      ) : monitoringLocked ? (
+                        <Link className="app-button-secondary" to="/beta/billing">
+                          Get weekly checks with Pro
+                        </Link>
                       ) : (
                         <button
                           className="app-button"
@@ -1098,7 +1104,13 @@ export function DeveloperApiPanel({
                   {token.label || "API key"}
                 </span>
                 <span role="cell">
-                  <code className="app-code">{token.tokenPrefix ? <>{token.tokenPrefix}…</> : "hidden"}</code>
+                  <code className="app-code">
+                    {token.tokenPrefix
+                      ? token.tokenPrefix.includes("...")
+                        ? token.tokenPrefix.replace("...", "…")
+                        : `${token.tokenPrefix}…`
+                      : "hidden"}
+                  </code>
                 </span>
                 <span role="cell" className="app-table-muted">
                   {token.lastUsedAt ? formatDate(token.lastUsedAt) : "Never"}

@@ -2,9 +2,25 @@ export const isZip = (bytes) =>
   bytes?.length > 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
 
 async function inflateRaw(data, maxBytes) {
-  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  const out = new Uint8Array(await new Response(stream).arrayBuffer());
-  if (out.length > maxBytes) throw new Error("too large");
+  const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  const chunks = [];
+  let length = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.byteLength;
+    if (length > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new Error("too large");
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
   return out;
 }
 
@@ -37,11 +53,12 @@ export async function readZipEntries(bytes, { maxBytes = 20_000_000, maxEntries 
     if (name.endsWith("/")) continue;
     if (local + 30 > bytes.length || view.getUint32(local, true) !== 0x04034b50) throw new Error("damaged zip");
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-    total += size;
-    if (total > maxBytes || start + compressedSize > bytes.length) throw new Error("too large");
+    if (total + size > maxBytes || start + compressedSize > bytes.length) throw new Error("too large");
     const data = bytes.subarray(start, start + compressedSize);
-    if (method === 0) entries.set(name, data);
-    else if (method === 8) entries.set(name, await inflateRaw(data, maxBytes));
+    const content = method === 0 ? data : method === 8 ? await inflateRaw(data, maxBytes - total) : null;
+    if (!content) continue;
+    total += content.byteLength;
+    entries.set(name, content);
   }
   return entries;
 }

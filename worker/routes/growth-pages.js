@@ -21,7 +21,7 @@ const GROWTH_STYLE = `
       .growth-section > h2 { margin-bottom: 20px; }
       .growth-steps { display: grid; gap: 10px; margin: 0; padding-left: 22px; }
       .growth-note { color: var(--ink-muted); font-size: 14px; margin: 16px 0 0; }
-      .growth-crumbs { color: var(--ink-muted); font-size: 14px; margin: 0 0 16px; }
+      .growth-crumbs { color: var(--ink-muted); font-size: 14px; margin: 0 0 24px; }
       .growth-crumbs a { color: inherit; }
       .growth-terms { columns: 3 220px; column-gap: 24px; list-style: none; margin: 0; padding: 0; }
       .growth-terms li { break-inside: avoid; font-size: 15px; margin: 0 0 16px; }
@@ -143,8 +143,8 @@ export function integrationHtml(origin, slug) {
     eyebrow: item.status === "soon" ? `${category.label} · Coming soon` : category.label,
     heading: `SEO Fix Kit + ${item.name}`,
     lead: `The ${item.name} integration ${item.status === "soon" ? "will let" : "lets"} you ${lowerFirst(item.summary)}`,
+    breadcrumbs: crumbs(origin, trail),
     body: `
-      ${crumbs(origin, trail)}
       <section class="growth-section">
         <h2>What the ${esc(item.name)} integration does</h2>
         <p>${esc(`The ${item.name} integration ${item.status === "soon" ? "will do" : "does"} ${item.does.length === 1 ? "one thing" : `${item.does.length} things`} for SEO Fix Kit users:`)}</p>
@@ -241,8 +241,8 @@ export function glossaryTermHtml(origin, slug) {
     eyebrow: "SEO glossary",
     heading: entry.term,
     lead: entry.lead,
+    breadcrumbs: crumbs(origin, trail),
     body: `
-      ${crumbs(origin, trail)}
       <section class="growth-section">
         <h2>Why ${esc(lowerFirst(shortTerm(entry.term)))} ${matters(entry.term)}</h2>
         <p>${esc(`${shortTerm(entry.term)} ${matters(entry.term)} because ${lowerFirst(entry.why)}`)}</p>
@@ -334,8 +334,8 @@ export function templateHtml(origin, slug) {
     eyebrow: `Free template · ${item.format}`,
     heading: item.title,
     lead: item.summary,
+    breadcrumbs: crumbs(origin, trail),
     body: `
-      ${crumbs(origin, trail)}
       <div class="growth-actions">
         <a class="btn btn-primary" href="${origin}${templateDownloadPath(item)}" download="${esc(item.filename)}">Download ${esc(item.filename)}</a>
         ${item.interactive ? `<a class="btn btn-secondary" href="${origin}${item.interactive}">Use the interactive version</a>` : ""}
@@ -433,8 +433,8 @@ export function alternativesHtml(origin, slug) {
     eyebrow: "Alternatives",
     heading: `${articleFor(page.rival, true)} ${page.rival} alternative that fixes what it finds.`,
     lead: `${page.rival} is a good tool, and for some teams it stays the right one. These are the reasons people look elsewhere, and what SEO Fix Kit does instead.`,
+    breadcrumbs: crumbs(origin, trail),
     body: `
-      ${crumbs(origin, trail)}
       <section class="growth-section">
         <h2>Why teams look for ${articleFor(page.rival)} ${esc(page.rival)} alternative</h2>
         <ul class="check-list">${list(page.whySwitch)}</ul>

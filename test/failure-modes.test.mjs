@@ -252,7 +252,7 @@ test("property: the fix-application sweeper fails only 'applying' rows older tha
         const after = db.rows("SELECT id, status, error, changes_json FROM fix_applications ORDER BY rowid");
         rows.forEach((row, index) => {
           const stuck = row.status === "applying" && row.age > 15;
-          assert.equal(after[index].status, stuck ? "failed" : row.status);
+          assert.equal(after[index].status, stuck ? "partially_applied" : row.status);
           if (stuck) assert.match(after[index].error, /interrupted/);
           assert.equal(after[index].changes_json, `[{"op":${index}}]`);
         });

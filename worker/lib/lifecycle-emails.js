@@ -310,6 +310,31 @@ function buildRenewalNotice({ appOrigin, offerKey, interval = "month", renewsAt 
   };
 }
 
+function buildTrialEnding({ appOrigin, endsAt = "", amount = "", interval = "month", t = same }) {
+  const on = dateLabel(endsAt);
+  const subject = `Your free Pro trial ends on ${on}`;
+  const price = amount
+    ? `${amount} a ${interval === "year" ? "year" : "month"} (plus any tax shown at checkout)`
+    : "the price shown under Billing";
+  const body = render({
+    t,
+    eyebrow: "Trial ending",
+    headline: subject,
+    paragraphs: [
+      `Your free Pro trial ends on ${on}. Pro then renews automatically for ${price}, charged to the card you added.`,
+      "Want to stop? Open Billing and choose Cancel plan before then, and you won't be charged. Keep going and nothing changes, except your data allowance and AI visibility sites grow to the full Pro amounts."
+    ],
+    cta: { href: `${appOrigin}/beta/billing`, label: "Review or cancel my trial" },
+    why: "You get this once, a couple of days before a free trial ends."
+  });
+  return {
+    subject: t(subject),
+    ...body,
+    preheader: t("Cancel before then and you pay nothing."),
+    tag: "trial-ending"
+  };
+}
+
 function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = false, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const until = dateLabel(endsAt);
@@ -899,6 +924,38 @@ async function duePauseEndings(env, now) {
   return results;
 }
 
+async function dueTrialEndings(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, owner_email, offer_key, product_id, subscription_id, trial_ends_at FROM offer_entitlements
+      WHERE offer_key = ? AND status = 'active' AND revoked_at IS NULL AND trial_ends_at > ? AND trial_ends_at <= ?
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlements.owner_email
+          AND l.kind = 'trial-ending:' || offer_entitlements.id)
+      ORDER BY trial_ends_at LIMIT 25`
+  )
+    .bind(OFFER_KEYS.MONITORING, now.toISOString(), new Date(now.getTime() + 3 * 24 * HOUR).toISOString())
+    .all()
+    .catch(() => ({ results: [] }));
+  const due = [];
+  for (const row of results) {
+    let live = null;
+    if (dodoRetentionReady(env) && row.subscription_id) {
+      try {
+        live = await fetchDodoSubscription(env, row.subscription_id);
+      } catch (error) {
+        console.error("Trial notice skipped: Dodo subscription lookup failed", error?.message);
+        continue;
+      }
+      if (live.cancelAtPeriodEnd || live.status !== "active") continue;
+    }
+    due.push({
+      ...row,
+      interval: intervalForProduct(env, row.offer_key, row.product_id),
+      amount: live?.amountMinor && live?.currency ? formatMinorCurrency(live.amountMinor, live.currency) : ""
+    });
+  }
+  return due;
+}
+
 async function dueRenewalNotices(env, now) {
   if (!dodoRetentionReady(env)) return [];
   const { results = [] } = await env.WAITLIST_DB.prepare(
@@ -1209,6 +1266,14 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
           buildPauseEnding({ appOrigin, offerKey: row.offer_key, resumeAt: row.resume_at, t })
       })),
     async () =>
+      (await dueTrialEndings(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `trial-ending:${row.id}`,
+        marketing: false,
+        build: (_unsubscribeUrl, t) =>
+          buildTrialEnding({ appOrigin, endsAt: row.trial_ends_at, amount: row.amount, interval: row.interval, t })
+      })),
+    async () =>
       (await dueRenewalNotices(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: row.kind,
@@ -1335,6 +1400,7 @@ export {
   buildPauseEnding,
   buildRecovered,
   buildRenewalNotice,
+  buildTrialEnding,
   claimAndSend,
   buildDataAllowanceAlert,
   buildInactiveNudge,

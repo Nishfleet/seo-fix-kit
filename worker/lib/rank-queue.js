@@ -1,6 +1,12 @@
 import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
-import { DAILY_DEPTH, SEARCH_CONSOLE_CHECKS_PER_DAY, SEARCH_CONSOLE_MOVE, queuedCost } from "../../shared/rank-plan.js";
+import {
+  DAILY_DEPTH,
+  QUEUED_PAGE_COST_USD,
+  SEARCH_CONSOLE_CHECKS_PER_DAY,
+  SEARCH_CONSOLE_MOVE
+} from "../../shared/rank-plan.js";
+import { ENGINE_LABELS, EXTRA_ENGINES, engineMarket, engineOfMarket, enginePages } from "../../shared/rank-engines.js";
 import { languageCode, positionOf } from "../../shared/rank-tracking.js";
 import { rankDrops } from "../../shared/serp-insights.js";
 import { cleanText } from "../../shared/text.js";
@@ -13,7 +19,9 @@ import { deliverApiWebhooks } from "./webhooks.js";
 import { sendRankDropEmail } from "./rank-drop-email.js";
 import { parseJson } from "./text.js";
 
-const API = "https://api.dataforseo.com/v3/serp/google/organic";
+const SERP_API = "https://api.dataforseo.com/v3/serp";
+const apiFor = (engine) => `${SERP_API}/${EXTRA_ENGINES.includes(engine) ? engine : "google"}/organic`;
+export const engineCost = (engine, depth) => Number((enginePages(engine, depth) * QUEUED_PAGE_COST_USD).toFixed(6));
 const POST_BATCH = 100;
 const COLLECT_LIMIT = 300;
 const COLLECT_CONCURRENCY = 6;
@@ -62,7 +70,7 @@ async function recentlyQueued(env, ownerEmail, domain, kind, now) {
 
 export async function queueRankChecks(
   env,
-  { ownerEmail, domain, market, keywords, depth, kind, allowance, device = "desktop" },
+  { ownerEmail, domain, market, keywords, depth, kind, allowance, device = "desktop", engine = "google" },
   { fetcher = vendorFetch, now = Date.now() } = {}
 ) {
   if (!rankQueueOn(env) || !env.WAITLIST_DB || !ownerEmail || !domain || !allowance) return { queued: 0 };
@@ -75,7 +83,9 @@ export async function queueRankChecks(
     skip.add(key);
     wanted.push(clean);
   }
-  const cost = queuedCost(depth);
+  const cost = engineCost(engine, depth);
+  const google = !EXTRA_ENGINES.includes(engine);
+  const storedMarket = engineMarket(market, google ? "google" : engine);
   const affordable = [];
   let budgetSpent = false;
   for (const keyword of wanted) {
@@ -91,7 +101,7 @@ export async function queueRankChecks(
   let queued = 0;
   for (let start = 0; start < affordable.length; start += POST_BATCH) {
     const batch = affordable.slice(start, start + POST_BATCH);
-    const response = await fetcher(`${API}/task_post`, {
+    const response = await fetcher(`${apiFor(engine)}/task_post`, {
       method: "POST",
       headers: { authorization: authHeader(env), "content-type": "application/json" },
       body: JSON.stringify(
@@ -99,8 +109,8 @@ export async function queueRankChecks(
           keyword,
           location_code: location,
           language_code: language,
-          device: device === "mobile" ? "mobile" : "desktop",
-          ...(device === "mobile" ? { os: "android" } : {}),
+          device: google && device === "mobile" ? "mobile" : "desktop",
+          ...(google && device === "mobile" ? { os: "android" } : {}),
           depth,
           tag: kind
         }))
@@ -116,7 +126,7 @@ export async function queueRankChecks(
         env.WAITLIST_DB.prepare(
           `INSERT OR IGNORE INTO rank_tasks (task_id, owner_email, site_domain, market, keyword, depth, kind, posted_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(String(task.id), ownerEmail, domain, market, batch[index], depth, kind, postedAt)
+        ).bind(String(task.id), ownerEmail, domain, storedMarket, batch[index], depth, kind, postedAt)
       );
     });
     if (inserts.length) await env.WAITLIST_DB.batch(inserts);
@@ -127,10 +137,13 @@ export async function queueRankChecks(
 }
 
 async function collectOne(env, row, fetcher, now) {
-  const response = await fetcher(`${API}/task_get/advanced/${encodeURIComponent(row.task_id)}`, {
-    headers: { authorization: authHeader(env) },
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  }).catch(() => null);
+  const response = await fetcher(
+    `${apiFor(engineOfMarket(row.market))}/task_get/advanced/${encodeURIComponent(row.task_id)}`,
+    {
+      headers: { authorization: authHeader(env) },
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    }
+  ).catch(() => null);
   const payload = response?.ok ? await response.json().catch(() => null) : null;
   const code = Number(payload?.tasks?.[0]?.status_code);
   if (code === 20000) {
@@ -167,6 +180,7 @@ async function alertDailyDrops(env, group, fresh, now) {
         site: group.domain,
         drops: drops.slice(0, 50),
         threshold,
+        engine: ENGINE_LABELS[engineOfMarket(group.market)],
         reportUrl: `${env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"}/beta`
       });
     if (drops.length)
@@ -174,6 +188,7 @@ async function alertDailyDrops(env, group, fresh, now) {
         url: `https://${group.domain}/`,
         site: group.domain,
         source: "daily",
+        engine: engineOfMarket(group.market),
         threshold,
         drops: drops.slice(0, 50)
       });
@@ -218,7 +233,7 @@ export async function collectRankTasks(env, { fetcher = vendorFetch, now = Date.
       daily: false,
       snapshots: []
     };
-    group.daily ||= row.kind === "daily" || row.kind === "search-console";
+    group.daily ||= row.kind === "daily" || row.kind === "search-console" || EXTRA_ENGINES.includes(row.kind);
     group.snapshots.push(outcome.snapshot);
     groups.set(key, group);
   });

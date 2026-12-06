@@ -122,7 +122,7 @@ Agent-readable acquisition and action surfaces:
 - Bearer-token API actions agents can use today: POST /v1/page-check, POST /v1/audits, GET /v1/audits/{audit_id}, GET /v1/audits/{audit_id}/issues, GET /v1/audits/{audit_id}/report, GET/PATCH /v1/audits/{audit_id}/repair-queue, POST /v1/audits/{audit_id}/repair-actions, PATCH /v1/audits/{audit_id}/repair-actions/{action_id}, GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md, GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md, GET/POST /v1/projects, POST /v1/projects/bulk, POST /v1/large-crawls, GET /v1/large-crawls/{large_crawl_id}, and POST/DELETE /v1/webhooks (subscribe a URL to any webhook event below; used by the Zapier and n8n apps). Every route is in the OpenAPI spec at ${origin}/openapi.json.
 - Webhook events agents can subscribe to today: ${WEBHOOK_EVENTS.join(", ")}. Alerts among them: traffic.dropped (search clicks fell well below normal), site.expiring (a monitored domain or SSL certificate is close to expiring), ai_visibility.citation_lost (an AI answer or Google AI Overview stopped citing a tracked site), ai_visibility.area_dropped (a weekly local check found AI answers name the business less in an area), crawlers.silent (Googlebot, Bingbot or an AI answer crawler stopped visiting), connection.broken (a Google, Bing or Microsoft Ads connection stopped working), comment.mentioned (a teammate was @mentioned in a comment) and lead.created (a new audit-widget lead).
 - Worker-only large-crawl batch claim/process/proof endpoints require x-seofixkit-worker-token and are not available to normal bearer API keys.
-- MCP server: ${origin}/mcp (streamable HTTP, OAuth sign-in in the browser or an API key as Authorization: Bearer). Tools: page_check, check_draft, ask_audit, start_audit, list_audits, get_audit, get_audit_issues, get_audit_report, list_sites, get_site_settings, update_site_settings, list_site_notes, add_site_note, delete_site_note, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, serp_results, backlink_history, backlink_report, bulk_domains, get_keyword_trends, get_rank_positions, set_daily_rank_checks, import_rank_history, set_rank_devices, get_content_inventory, content_brief, get_content_score, get_agent_desk, create_post_stack, list_post_stacks, record_post, check_posts, get_paid_ads_audit, write_ad_copy, apply_ads_changes, publish_ad_draft, domain_links, link_opportunities, record_outreach, serp_insights, serp_settings, and the Search Console tools gsc_list_properties, gsc_opportunities, gsc_comparison_queries, gsc_question_queries, gsc_query, gsc_inspect_url and gsc_list_sitemaps (read-only, the customer's own connected Search Console, paid plans), gsc_submit_sitemap, and bing_list_sites, bing_queries, bing_pages, bing_traffic, bing_crawl_issues, bing_inspect_url, bing_list_sitemaps, bing_ai_citations, bing_submit_urls and bing_submit_sitemap (the customer's own connected Bing Webmaster Tools, paid plans), and get_ai_visibility, get_ai_visibility_trend, get_ai_fix_verdict and ai_visibility_explore (AI answer engine visibility for tracked sites, before-and-after verdicts for fixes, and one-off questions with the cost shown first, Pro and Agency Workspace), gsc_ai_performance and import_ai_performance (imported Search Console generative AI and Bing AI Performance history, paid plans), and get_ai_crawlers and get_ai_referrals (AI crawler visits from the beacon, crawls per AI visit, and GA4 visits from AI assistants, paid plans). Install: claude mcp add --transport http seofixkit ${origin}/mcp. Skill: npx skills add seofixkit.com. Without a paid plan, checks and audit results are a teaser: score and problem counts by area and severity, without the evidence or fixes.
+- MCP server: ${origin}/mcp (streamable HTTP, OAuth sign-in in the browser or an API key as Authorization: Bearer). Tools: page_check, check_draft, ask_audit, start_audit, list_audits, get_audit, get_audit_issues, get_audit_report, list_sites, get_usage, add_site, verify_site, get_site_settings, update_site_settings, list_site_notes, add_site_note, delete_site_note, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, serp_results, backlink_history, backlink_report, bulk_domains, get_keyword_trends, get_rank_positions, set_daily_rank_checks, import_rank_history, set_rank_devices, set_rank_engines, get_content_inventory, content_brief, get_content_score, get_agent_desk, create_post_stack, list_post_stacks, record_post, check_posts, get_paid_ads_audit, write_ad_copy, apply_ads_changes, publish_ad_draft, get_cms_fixes, get_cms_fix_preview, apply_cms_fixes, verify_cms_fix, rollback_cms_fix, domain_links, link_opportunities, record_outreach, serp_insights, serp_settings, and the Search Console tools gsc_list_properties, gsc_opportunities, gsc_comparison_queries, gsc_question_queries, gsc_query, gsc_inspect_url and gsc_list_sitemaps (read-only, the customer's own connected Search Console, paid plans), gsc_submit_sitemap, and bing_list_sites, bing_queries, bing_pages, bing_traffic, bing_crawl_issues, bing_inspect_url, bing_list_sitemaps, bing_ai_citations, bing_submit_urls and bing_submit_sitemap (the customer's own connected Bing Webmaster Tools, paid plans), and get_ai_visibility, get_ai_visibility_trend, track_ai_visibility, update_ai_visibility, get_ai_fix_verdict and ai_visibility_explore (AI answer engine visibility for tracked sites, before-and-after verdicts for fixes, and one-off questions with the cost shown first, Pro and Agency Workspace), gsc_ai_performance and import_ai_performance (imported Search Console generative AI and Bing AI Performance history, paid plans), and get_ai_crawlers and get_ai_referrals (AI crawler visits from the beacon, crawls per AI visit, and GA4 visits from AI assistants, paid plans). Install: claude mcp add --transport http seofixkit ${origin}/mcp. Skill: npx skills add seofixkit.com. Without a paid plan, checks and audit results are a teaser: score and problem counts by area and severity, without the evidence or fixes.
 
 Current product boundary:
 - Public methodology and pricing pages describe the live proof loop, limits, and plans; they are not a public anonymous audit.
@@ -645,6 +645,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
           <p class="plan-price">${plan.price ? `<strong>${escapeHtml(plan.price)}</strong>` : ""}<span>${escapeHtml(plan.cadence)}</span></p>
           ${earlyBirdLine(plan.earlyBird)}
           ${plan.annual ? `<p class="plan-annual">Or ${escapeHtml(plan.annual.price)} a year${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.</p>` : ""}
+          ${plan.trialDays ? `<p class="plan-annual">First ${plan.trialDays} days free on your first plan. Card required. Cancel before then and you pay nothing.</p>` : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           ${planPackagingLines(plan.key, packaging)}
           <a class="btn ${plan.featured ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(plan.cta.label)}</a>
@@ -750,7 +751,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
         : []),
       {
         q: "Can I cancel or get a refund?",
-        a: "Yes. Pro and Agency Workspace renew monthly or yearly, whichever you chose, and you can cancel any time under Billing. When you cancel, you can choose to pause instead. Your first plan payment is refundable in full within 14 days, and so is a Fix Pack whose repair pass hasn’t started. The terms page has the details."
+        a: "Yes. Pro and Agency Workspace renew monthly or yearly, whichever you chose, and you can cancel any time under Billing. When you cancel, you can choose to pause instead. New Pro customers start with a free trial, and cancelling before it ends costs nothing. Your first plan payment is refundable in full within 14 days, and so is a Fix Pack whose repair pass hasn’t started. The terms page has the details."
       },
       {
         q: "Do you guarantee rankings or traffic?",
@@ -1235,7 +1236,8 @@ function publicProductPageHtml({
   softwareDescription = null,
   extraStyle = "",
   structuredData = [],
-  scripts = ""
+  scripts = "",
+  breadcrumbs = ""
 }) {
   const extraLd = structuredData.map(ldBlock);
   if (softwareDescription) {
@@ -1317,6 +1319,7 @@ ${extraLd.join("\n")}
     ${siteHeader(origin)}
     <main class="hero-light" id="main">
       <section class="hero enter">
+        ${breadcrumbs}
         <p class="eyebrow">${escapeHtml(eyebrow)}</p>
         <h1>${escapeHtml(heading)}</h1>
         <p class="lead">${escapeHtml(lead)}</p>
@@ -1873,6 +1876,7 @@ const termsHtml = (origin) =>
         <li>We email yearly subscribers 15 to 45 days before each yearly renewal with the date, the amount and how to cancel, and we email monthly subscribers a reminder of their renewal terms once a year.</li>
         <li>Cancel any time under Billing in your account, in one step, or by emailing support. Cancelling stops all future charges and your plan stays on until the end of the period you paid for. We email you to confirm the cancellation. Payments already made for a started month or year are not refunded, except as below or where the law requires.</li>
         <li>You can pause a monthly or yearly plan for 1 to 3 months instead of cancelling. You are not charged while paused, and the plan resumes automatically at the end of the pause.</li>
+        <li>When we offer a free Pro trial, checkout shows its length. You add a card, nothing is charged during the trial, and Pro then renews automatically at the price shown at checkout unless you cancel before the trial ends. We email you a couple of days before it ends. One trial per person. During a trial the paid-data allowance is $1 and AI visibility tracks one site.</li>
         <li>You may request a full refund of your first plan payment within 14 days of paying, monthly or yearly.</li>
         <li>We refund in full any charge made after you cancelled, and any duplicate charge.</li>
         <li>If a payment fails, we retry it and email you; the plan goes on hold until the card is updated.</li>
@@ -1981,6 +1985,7 @@ function notFoundHtml(origin = "") {
       .result-body { display: grid; gap: 12px; padding: 20px; }
       .result-row { align-items: center; background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius); display: flex; gap: 12px; justify-content: space-between; min-width: 0; padding: 12px 14px; }
       .result-row code { color: var(--ink); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .result-row .chip { flex: none; white-space: nowrap; }
       .chip { border-radius: var(--radius-full); flex: none; font-size: 12px; font-weight: 600; padding: 3px 9px; }
       .chip-bad { background: var(--error-surface); color: var(--error); }
       .chip-ok { background: var(--success-surface); color: var(--success); }

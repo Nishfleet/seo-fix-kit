@@ -110,3 +110,46 @@ test("Web Bot Auth directory, signed agents in logs, and sitemap hreflang vs HTM
   assert.match(mismatch.evidence, /de only in the HTML/);
   assert.match(mismatch.evidence, /fr only in the sitemap/);
 });
+
+test("AI shopping agents browsing like Chrome are found in logs, with the product, cart and checkout paths they hit", async () => {
+  const { agentBrowserName, shoppingStep } = await import("../shared/agent-browsers.js");
+  const chrome =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
+  assert.equal(agentBrowserName({ userAgent: chrome, signatureAgent: '"https://chatgpt.com"' }), "ChatGPT agent");
+  assert.equal(agentBrowserName({ userAgent: `${chrome} Comet/1.2` }), "Perplexity Comet");
+  assert.equal(agentBrowserName({ userAgent: chrome }), "", "a plain Chrome visit is a person");
+  assert.equal(shoppingStep("/products/deck-saw"), "product");
+  assert.equal(shoppingStep("/cart"), "cart");
+  assert.equal(shoppingStep("/checkout/shipping"), "checkout");
+  const line = (path, status, headers = {}) =>
+    JSON.stringify({
+      EdgeStartTimestamp: "2026-12-01T10:00:00Z",
+      ClientRequestURI: path,
+      EdgeResponseStatus: status,
+      ClientRequestUserAgent: chrome,
+      ClientIP: "203.0.113.9",
+      RequestHeaders: headers
+    });
+  const signed = { "signature-agent": '"https://chatgpt.com"' };
+  const analysis = analyzeLogs(
+    [
+      line("/products/deck-saw", 200, signed),
+      line("/cart", 200, signed),
+      line("/checkout", 403, signed),
+      line("/", 200)
+    ].join("\n"),
+    { report: { pages: [] }, ranges: {} }
+  );
+  assert.equal(analysis.agentBrowsers.length, 1);
+  assert.deepEqual(
+    [
+      analysis.agentBrowsers[0].agent,
+      analysis.agentBrowsers[0].hits,
+      analysis.agentBrowsers[0].blocked,
+      analysis.agentBrowsers[0].steps
+    ],
+    ["ChatGPT agent", 3, 1, { product: 1, cart: 1, checkout: 1, other: 0 }]
+  );
+  const finding = analysis.findings.find((item) => item.title.startsWith("Your site blocks AI shopping agents"));
+  assert.equal(finding.severity, "warning");
+});

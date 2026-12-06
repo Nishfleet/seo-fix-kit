@@ -1546,7 +1546,8 @@ async function largeCrawlQuotaStatus(request, env, access, targetUrl, billing = 
       limit: 1,
       windowStart: day.key,
       resetAt: day.resetAt,
-      error: "That site already has a large crawl queued today. Check its status instead of starting another."
+      error:
+        "That site already had a large crawl started today, from this account or another one that checks it. To protect the site, there is one a day. Try again tomorrow, or open its status below if it was yours."
     },
     ...(billing.crawlsPerMonth
       ? [

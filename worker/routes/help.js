@@ -56,8 +56,14 @@ const HELP_STYLE = `
       .help-count { color: var(--ink-muted); font-size: 14px; margin: 8px 0 0; min-height: 20px; }
       .help-cards { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
       .help-cards li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); display: grid; gap: 4px; padding: 16px 18px; }
+      .help-cards li { position: relative; }
       .help-cards li:hover { border-color: var(--line-accent); }
-      .help-cards span { color: var(--ink-soft); font-size: 15px; line-height: 1.5; }
+      .help-cards a { color: var(--ink); font-size: 16px; font-weight: 600; text-decoration: none; }
+      .help-cards strong { font-weight: inherit; }
+      .help-cards a::after { content: ""; inset: 0; position: absolute; }
+      .help-cards a:focus-visible { outline: none; }
+      .help-cards li:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .help-cards span { color: var(--ink-soft); font-size: 14px; line-height: 1.5; }
       .help-cards [hidden], .band[hidden] { display: none; }
       .help-category > p { margin-top: -8px; }
       @media (max-width: 760px) { .help-cards { grid-template-columns: 1fr; } }`;

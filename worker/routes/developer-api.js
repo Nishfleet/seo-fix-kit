@@ -37,7 +37,8 @@ import {
 import { json, jsonNoStore } from "../lib/http.js";
 import { deleteReportRowsWithBlobs, protectedFixRequestForReport, reportJsonForRow } from "../lib/report-data.js";
 import { sha256Hex } from "../lib/security.js";
-import { API_KEY_MONTHLY_LIMIT_MAX, apiKeyMonthlyLimit, apiKeyUsage } from "../lib/api-key-caps.js";
+import { API_KEY_MONTHLY_LIMIT_MAX, apiKeyMonthResetAt, apiKeyMonthlyLimit, apiKeyUsage } from "../lib/api-key-caps.js";
+import { dataAllowanceForOwner } from "../lib/spend-budget.js";
 import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
 import { apiAuditResponse, apiIssueResponse, apiProjectResponse, apiReportResponse } from "../lib/serializers.js";
 import {
@@ -193,6 +194,7 @@ async function getDeveloperApiSummary(request, env) {
         "set_daily_rank_checks",
         "set_rank_devices",
         "get_content_inventory",
+        "set_rank_engines",
         "get_keyword_trends",
         "keyword_research",
         "backlink_history",
@@ -203,7 +205,17 @@ async function getDeveloperApiSummary(request, env) {
         "keyword_metrics",
         "serp_results",
         "competitor_playbook",
-        "import_rank_history"
+        "import_rank_history",
+        "get_cms_fixes",
+        "get_cms_fix_preview",
+        "apply_cms_fixes",
+        "verify_cms_fix",
+        "rollback_cms_fix",
+        "add_site",
+        "verify_site",
+        "track_ai_visibility",
+        "update_ai_visibility",
+        "get_usage"
       ]
     },
     docs: {
@@ -368,6 +380,13 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
     }
   }
 
+  if (!chat && !env.SEOFIXKIT_API_WEBHOOK_SECRET) {
+    return jsonNoStore(
+      { error: "Signed webhooks aren't switched on here yet. Email support@seofixkit.com.", code: "WEBHOOKS_OFF" },
+      503
+    );
+  }
+  const signingSecret = chat ? "" : await apiWebhookSigningSecret(env, id);
   const now = new Date().toISOString();
   const row = {
     id,
@@ -411,7 +430,7 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
   return jsonNoStore({
     ok: true,
     webhook: apiWebhookResponse(row),
-    signingSecret: await apiWebhookSigningSecret(env, row.id),
+    signingSecret,
     message: "Copy this signing secret now. You will not be able to see it again."
   });
 }
@@ -419,6 +438,36 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
 const revokeDeveloperWebhook = revokeOwnedRoute("/api/developer/webhooks/", "api_webhooks", "Webhook not found.");
 const apiCreateWebhook = (request, env) => createDeveloperWebhook(request, env, { api: true });
 const apiRevokeWebhook = revokeOwnedRoute("/v1/webhooks/", "api_webhooks", "Webhook not found.", { api: true });
+
+async function apiGetUsage(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const row = await env.WAITLIST_DB.prepare(`SELECT id, label, monthly_limit FROM api_tokens WHERE id = ? LIMIT 1`)
+    .bind(access.apiTokenId)
+    .first();
+  const used = (await apiKeyUsage(env, [access.apiTokenId]))[access.apiTokenId] || 0;
+  const limit = apiKeyMonthlyLimit(row?.monthly_limit) || null;
+  const allowance = await dataAllowanceForOwner(env, access.ownerEmail, access.accessMode);
+  return jsonNoStore({
+    ok: true,
+    key: {
+      id: row?.id || access.apiTokenId,
+      label: row?.label || "",
+      monthly_limit: limit,
+      used,
+      remaining: limit === null ? null : Math.max(0, limit - used),
+      resets_at: apiKeyMonthResetAt().toISOString()
+    },
+    data_allowance: {
+      plan: allowance.plan || null,
+      month: allowance.month,
+      total_usd: allowance.totalUsd,
+      spent_usd: allowance.spentUsd,
+      left_usd: allowance.leftUsd,
+      percent: allowance.percent
+    }
+  });
+}
 
 async function apiListProjects(request, env) {
   const access = await apiAccessStatus(request, env);
@@ -609,11 +658,11 @@ async function apiLookerAudits(request, env) {
     `SELECT h.report_id, h.url, h.target_host, h.score, h.total_findings, h.created_at, r.summary_json FROM
       score_history h LEFT JOIN audit_reports r ON r.id = h.report_id AND r.owner_email = h.owner_email AND
       (r.expires_at IS NULL OR r.expires_at > ?) WHERE h.owner_email = ? AND (? = '' OR h.target_host = ?) AND
-      h.created_at >= ? AND h.created_at <= ? ORDER BY h.created_at ASC LIMIT 1000`
+      h.created_at >= ? AND h.created_at <= ? ORDER BY h.created_at DESC LIMIT 1000`
   )
     .bind(new Date().toISOString(), access.ownerEmail, site, site, from || "0000", to ? `${to}T23:59:59.999Z` : "9999")
     .all();
-  return jsonNoStore({ ok: true, rows: rows.results.map(lookerAuditRow) });
+  return jsonNoStore({ ok: true, rows: rows.results.reverse().map(lookerAuditRow) });
 }
 
 function lookerAuditRow(row) {
@@ -1215,6 +1264,7 @@ const teaserLock = (request) => ({
 const randomApiTokenSecret = () => `sfk_live_${randomHex(24)}`;
 
 export {
+  apiGetUsage,
   teaserLock,
   apiAuditIdFromPath,
   apiLinkProfile,

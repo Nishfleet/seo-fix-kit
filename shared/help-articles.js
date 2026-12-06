@@ -207,7 +207,8 @@ export const HELP_ARTICLES = [
           "Click **Check it worked** for a live check. A re-audit then shows how many problems are fixed.",
           "Changed your mind? Click **Undo**."
         ]
-      }
+      },
+      "AI assistants can do the same through the MCP tools `get_cms_fixes`, `get_cms_fix_preview`, `apply_cms_fixes`, `verify_cms_fix` and `rollback_cms_fix`, or the `/v1/audits/{id}/cms-fixes` API. They show you the preview and apply only what you approve."
     ],
     related: ["github-pull-requests", "repair-queue", "verify-site"]
   },
@@ -468,6 +469,7 @@ export const HELP_ARTICLES = [
       `Each audit checks your busiest ${rankPlan("proof_monitoring").live} keywords (${rankPlan("agency_workspace").live} on Agency Workspace) in Google straight away, and the rest within a few hours. Turn on **daily checks** in the "Google rankings" panel to check your busiest ${rankPlan("proof_monitoring").daily} (Pro) or ${rankPlan("agency_workspace").daily} (Agency Workspace) keywords every day, with drop alerts. Need more? The **${RANK_ADDON_DAILY} daily keywords** add-on under Billing, billed monthly, raises that to ${RANK_ADDON_DAILY}.`,
       `Google checks read the top ${DAILY_DEPTH}. Past that, positions come free from your Search Console, and with daily checks on, a keyword whose Search Console position moves by ${SEARCH_CONSOLE_MOVE} or more gets an extra Google check that day.`,
       "Pick **Desktop**, **Mobile** or **Desktop and mobile** above the keyword list. Both checks half as many keywords on each device, so your plan's checks stay the same, and mobile positions keep their own history.",
+      "Turn on **Also Bing** or **Also Yahoo** to check your tracked keywords' top 10 there too after each audit. Bing feeds Copilot and ChatGPT search. Each engine gets its own list, history and drop alerts, and the checks come from your plan's data allowance.",
       "A Fix Pack is one-time: its paid data (rankings, volumes, AI Overviews, the Maps grid) runs on audits of that site for the 30 days after you buy it, then stops. Pro and Agency Workspace cover every report.",
       `Monthly search volumes come from Bing keyword data or Google Ads Keyword Planner, calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`,
       "Moving from another rank tracker? Under the keyword list, click **Upload a CSV export** and pick an export from Semrush, SE Ranking, AccuRanker, AgencyAnalytics or Wincher. Its positions join your history, marked as imported, and use none of your plan's checks."
@@ -508,7 +510,7 @@ export const HELP_ARTICLES = [
     ],
     steps: [
       "Open a report and go to **Insights**, then **Find keywords and check any site's links**.",
-      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. **Our keyword library (free)** searches every keyword customers have looked up before, at no cost. Keyword rows show monthly volume, difficulty, cost per click and intent.",
+      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. **Our keyword library (free)** searches every keyword customers have looked up before, at no cost. **Pages on a topic (content explorer)** lists up to 100 pages on other sites about a topic, strongest sites first, and marks the ones whose site already links to you, so the rest are outreach targets. Keyword rows show monthly volume, difficulty, cost per click and intent.",
       "Pick a backlinks report, type a domain and click **Check backlinks**. **Overview and trend** shows referring domains and backlinks with 12 months of new and lost referring domains. **Best backlinks**, **Referring domains**, **Anchor text** and **New and lost, last 30 days** list up to 100 rows each. **Sites that link to rivals, not you** takes up to 3 rival domains and lists the sites that link to them but not to you. **Compare up to 200 domains** takes a list of domains, one per line, and shows each one's rank, referring domains, monthly organic visits and keyword count side by side, so you can sort a long prospect or competitor list by strength."
     ],
     body: [
@@ -641,7 +643,7 @@ export const HELP_ARTICLES = [
     category: "plans",
     title: "Plans and what they unlock",
     summary: "The free audit, a one-time Fix Pack for one report, and the Pro and Agency Workspace plans.",
-    keywords: ["pricing", "plan", "fix pack", "pro", "agency", "free", "upgrade", "teaser", "unlock"],
+    keywords: ["pricing", "plan", "fix pack", "pro", "agency", "free", "upgrade", "teaser", "unlock", "trial"],
     body: [
       {
         list: [
@@ -651,6 +653,7 @@ export const HELP_ARTICLES = [
           `**Agency Workspace** (monthly or yearly): everything in Pro for ${PAID_AGENCY_LIMITS.clientSites} client sites, plus white label, report domains, the audit widget and ${PAID_AGENCY_LIMITS.teamSeats} teammates.`
         ]
       },
+      "**Free Pro trial**: your first Pro plan starts with 7 free days. Add a card at checkout and nothing is charged until the trial ends. We email you two days before, and cancelling under Billing before then costs nothing. During the trial the paid-data allowance is $1 and AI visibility tracks one site. One trial per person.",
       "Current prices are on [Pricing](/pricing). Checkout is handled by Dodo Payments, which charges any sales tax or VAT due."
     ],
     related: ["billing", "refunds", "referrals"]
@@ -1055,7 +1058,7 @@ export const HELP_ARTICLES = [
       {
         list: [
           "**Fix Pack**: a full refund within 14 days if the repair pass hasn't started. After work starts, we review each request case by case.",
-          "**Plans**: your first plan payment is refundable within 14 days. Any charge after you cancelled, and any duplicate charge, is refunded in full.",
+          "**Plans**: your first plan payment is refundable within 14 days, including the first payment after a free trial. Any charge after you cancelled, and any duplicate charge, is refunded in full.",
           "Shopify App Store installs follow Shopify's billing."
         ]
       },
@@ -1112,7 +1115,7 @@ export const HELP_ARTICLES = [
       'Add sites with `POST /v1/projects` or `POST /v1/projects/bulk`. Then `GET /v1/sites/{host}/settings` shows verification, the weekly check, uptime and page segments, and `PATCH` the same path changes them, for example `{"weekly_check":{"enabled":true,"interval_days":7}}`. Every endpoint is listed at `/docs/api`.',
       { heading: "Limits" },
       "API audits share your account's audit limits. Page checks: 60 an hour and 500 a day per key. Search Console: 300 queries an hour, 500 URL inspections and 40 opportunity reports a day.",
-      "To keep a client or script within budget, choose Set cap next to a key under Alerts & API. Each API call and each MCP tool call uses one unit. Once a key reaches its monthly cap it gets a 429 with code `API_KEY_MONTHLY_LIMIT` until the 1st of next month (UTC). Your other keys keep working.",
+      "To keep a client or script within budget, choose Set cap next to a key under Alerts & API. Each API call and each MCP tool call uses one unit. Once a key reaches its monthly cap it gets a 429 with code `API_KEY_MONTHLY_LIMIT` until the 1st of next month (UTC), with a Retry-After header. Your other keys keep working. Capped keys also get `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers on every response, and `GET /v1/usage` (or the `get_usage` MCP tool) shows any key's units used this month and how much of your data allowance is left.",
       { heading: "Brand and country filters" },
       'Search Console queries can split branded from non-branded searches with the filter `{"dimension":"brandedClassification","expression":"NON_BRANDED"}`. Google accepts only `equals` here and won’t combine it with a query filter. To match several countries or devices in one call, use `filterLists`, for example `[{"dimension":"device","expressions":["MOBILE","TABLET"]}]`.',
       "Without a paid plan, results are a teaser with `teaser: true` and an `upgrade_url`."
@@ -1178,7 +1181,7 @@ export const HELP_ARTICLES = [
       { heading: "Tools" },
       "Audits (page_check, start_audit, get_audit_issues, get_audit_report and more), links, paid ads, and with Search Console connected the `gsc_` tools for striking-distance pages, CTR leaks, comparison and question searches and URL inspection. Tools that change anything outside your account ask you to confirm first.",
       { heading: "Skills" },
-      "`npx skills add seofixkit.com` installs 15 skills that tell your assistant how to use the tools: site audit and fix, Search Console, a weekly what-moved check-in, keyword gap and money pages, competitor strategy, link prospecting, ranking in AI answers, AI answer readiness, content briefs, pre-publish and deploy checks, backlink audits, Bing and Copilot, SEO vs paid search, and international SEO. Add `--skill seofixkit-weekly-check` for just one.",
+      "`npx skills add seofixkit.com` installs 16 skills that tell your assistant how to use the tools: site audit and fix, fixes applied straight in your CMS, Search Console, a weekly what-moved check-in, keyword gap and money pages, competitor strategy, link prospecting, ranking in AI answers, AI answer readiness, content briefs, pre-publish and deploy checks, backlink audits, Bing and Copilot, SEO vs paid search, and international SEO. Add `--skill seofixkit-weekly-check` for just one.",
       "In Claude Code you can also install them with the MCP server in one step: `/plugin marketplace add Nishfleet/seo-fix-kit`, then `/plugin install seofixkit@seofixkit`."
     ],
     related: ["api-keys", "google-search-console"]

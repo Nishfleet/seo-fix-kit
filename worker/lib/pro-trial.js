@@ -1,0 +1,88 @@
+import { OFFER_KEYS } from "../../shared/offers.js";
+import { sha256Hex } from "./security.js";
+
+export const PRO_TRIAL_DEFAULT_DAYS = 7;
+export const PRO_TRIAL_MAX_DAYS = 30;
+export const TRIAL_DATA_BUDGET_USD = 1;
+export const TRIAL_AI_VISIBILITY_SITES = 1;
+const DAY_MS = 86_400_000;
+
+export function proTrialDays(env) {
+  const raw = String(env?.SEOFIXKIT_PRO_TRIAL_DAYS ?? "").trim();
+  if (!raw) return PRO_TRIAL_DEFAULT_DAYS;
+  const days = Number(raw);
+  if (!Number.isInteger(days) || days <= 0) return 0;
+  return Math.min(days, PRO_TRIAL_MAX_DAYS);
+}
+
+const trialKey = (ownerEmail) =>
+  sha256Hex(
+    `pro-trial:${String(ownerEmail || "")
+      .trim()
+      .toLowerCase()}`
+  );
+
+export async function proTrialEligible(env, ownerEmail) {
+  if (!proTrialDays(env) || !ownerEmail || !env?.WAITLIST_DB) return false;
+  try {
+    const [used, planned] = await Promise.all([
+      env.WAITLIST_DB.prepare("SELECT 1 AS used FROM pro_trials WHERE email_hash = ? LIMIT 1")
+        .bind(await trialKey(ownerEmail))
+        .first(),
+      env.WAITLIST_DB.prepare(
+        `SELECT 1 AS had FROM offer_entitlements WHERE owner_email = ? AND offer_key IN (?, ?) LIMIT 1`
+      )
+        .bind(ownerEmail, OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE)
+        .first()
+    ]);
+    return !used && !planned;
+  } catch {
+    return false;
+  }
+}
+
+export function trialDaysFrom(subscription = {}) {
+  const days = Number(subscription.trialPeriodDays || subscription.metadataTrialDays || 0);
+  return Number.isInteger(days) && days > 0 ? Math.min(days, PRO_TRIAL_MAX_DAYS) : 0;
+}
+
+export function trialEndFor(subscription, startedAt) {
+  const days = trialDaysFrom(subscription);
+  if (!days) return "";
+  const started = Date.parse(startedAt);
+  const fallback = new Date(started + days * DAY_MS).toISOString();
+  const billing = Date.parse(subscription.nextBillingDate || "");
+  if (Number.isFinite(billing) && billing > started && billing <= started + (days + 1) * DAY_MS) {
+    return new Date(billing).toISOString();
+  }
+  return fallback;
+}
+
+export async function startProTrial(env, { ownerEmail, subscription, entitlementId, now }) {
+  const endsAt = trialEndFor(subscription, now);
+  if (!endsAt || !entitlementId || !subscription?.subscriptionId) return "";
+  const inserted = await env.WAITLIST_DB.prepare(
+    `INSERT OR IGNORE INTO pro_trials (email_hash, subscription_id, started_at, ends_at) VALUES (?, ?, ?, ?)`
+  )
+    .bind(await trialKey(ownerEmail), subscription.subscriptionId, now, endsAt)
+    .run();
+  if (Number(inserted?.meta?.changes || 0) !== 1) return "";
+  await env.WAITLIST_DB.prepare("UPDATE offer_entitlements SET trial_ends_at = ? WHERE id = ?")
+    .bind(endsAt, entitlementId)
+    .run();
+  return endsAt;
+}
+
+export async function proTrialEndsAt(env, ownerEmail, now = Date.now()) {
+  if (!ownerEmail || !env?.WAITLIST_DB) return "";
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT trial_ends_at FROM offer_entitlements WHERE owner_email = ? AND offer_key = ? AND status = 'active'
+      AND revoked_at IS NULL AND trial_ends_at > ? AND NOT EXISTS (SELECT 1 FROM offer_entitlements a WHERE
+      a.owner_email = offer_entitlements.owner_email AND a.offer_key = ? AND a.status = 'active' AND a.revoked_at IS
+      NULL) LIMIT 1`
+  )
+    .bind(ownerEmail, OFFER_KEYS.MONITORING, new Date(now).toISOString(), OFFER_KEYS.AGENCY_WORKSPACE)
+    .first()
+    .catch(() => null);
+  return String(row?.trial_ends_at || "");
+}

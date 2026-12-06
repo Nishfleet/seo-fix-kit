@@ -91,8 +91,12 @@ export async function agentDeskOwner(request, env) {
   const host = row.target_host.toLowerCase();
   const ownerEmail = row.owner_email || access.ownerEmail;
   const origin = new URL(request.url).origin;
-  const desk = await deskRow(env, host);
-  if (desk && desk.owner_email !== ownerEmail) return json({ error: "Another account runs this site's desk." }, 409);
+  let desk = await deskRow(env, host);
+  if (desk && desk.owner_email !== ownerEmail) {
+    const takeover = (await verifiedHost(env, ownerEmail, host)) && !(await verifiedHost(env, desk.owner_email, host));
+    if (!takeover) return json({ error: "Another account runs this site's desk.", code: "DESK_OWNED" }, 409);
+    desk = null;
+  }
   if (request.method === "GET") {
     const included = await hasSubscriptionPlan(env, ownerEmail, access);
     return jsonNoStore({
@@ -118,7 +122,8 @@ export async function agentDeskOwner(request, env) {
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO agent_desks (target_host, owner_email, enabled, index_json, indexed_at, created_at, updated_at)
-      VALUES (?, ?, 1, ?, ?, ?, ?) ON CONFLICT(target_host) DO UPDATE SET enabled = 1, index_json = excluded.index_json,
+      VALUES (?, ?, 1, ?, ?, ?, ?) ON CONFLICT(target_host) DO UPDATE SET owner_email = excluded.owner_email,
+      enabled = 1, index_json = excluded.index_json,
       indexed_at = excluded.indexed_at, updated_at = excluded.updated_at`
   )
     .bind(host, ownerEmail, JSON.stringify(deskIndex(parseJson(row.report_json, {}))), now, now, now)

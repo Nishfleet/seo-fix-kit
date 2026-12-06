@@ -23,6 +23,7 @@ import { keywordVolumeProviders } from "./keyword-volumes.js";
 import { localRankGridOn } from "./local-rank-grid.js";
 import { teaserReportsOn } from "./plan-access.js";
 import { dataForSeoOn, rankTrackingOn } from "./rank-tracking.js";
+import { proTrialDays } from "./pro-trial.js";
 
 const PRODUCT_CACHE_SECONDS = 3600;
 const ZERO_DECIMAL_CURRENCIES = new Set("BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF UGX VND VUV XAF XOF XPF".split(" "));
@@ -251,8 +252,10 @@ export function publicPlans(env = {}, { now = new Date(), products = {}, tiers =
         (plan.key === OFFER_KEYS.FIX_PACK ? fixPackScheduledPrice(env.SEOFIXKIT_LAUNCH_DATE, now, fixPackOffer) : null);
       const offer =
         plan.key === OFFER_KEYS.FIX_PACK ? earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE, now, fixPackOffer) : null;
+      const trialDays = plan.key === OFFER_KEYS.MONITORING ? proTrialDays(env) : 0;
       return {
         ...plan,
+        ...(trialDays ? { trialDays, cta: { ...plan.cta, label: `Try Pro free for ${trialDays} days` } } : {}),
         price: listed?.price || "",
         cadence: listed
           ? plan.key === OFFER_KEYS.FIX_PACK

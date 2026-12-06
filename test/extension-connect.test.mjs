@@ -16,10 +16,10 @@ const iso = (daysAgo) => new Date(Date.now() - daysAgo * 86_400_000).toISOString
 const ctx = { waitUntil() {}, passThroughOnException() {} };
 
 const FINDINGS = [
-  { id: "f-title", severity: "error", title: "Missing title", pageUrl: `${SITE}/shoes/` },
   { id: "f-alt", severity: "warning", title: "Images without alt text", pageUrl: `${SITE}/shoes` },
+  { id: "f-title", severity: "critical", title: "Missing title", pageUrl: `${SITE}/shoes/` },
   { id: "f-done", severity: "warning", title: "Thin content", pageUrl: `${SITE}/shoes` },
-  { id: "f-other", severity: "error", title: "Broken link", pageUrl: `${SITE}/about` },
+  { id: "f-other", severity: "critical", title: "Broken link", pageUrl: `${SITE}/about` },
   { id: "f-good", severity: "good", title: "Has canonical", pageUrl: `${SITE}/shoes` }
 ];
 
@@ -220,7 +220,7 @@ test("re-check audits just this page and marks what's gone as fixed", async () =
     return {
       findings: [
         { title: "Images without alt text", severity: "warning" },
-        { title: "No H1", severity: "error" }
+        { title: "No H1", severity: "critical" }
       ]
     };
   };

@@ -1,5 +1,7 @@
 import { isEmailConfigured } from "../../shared/fulfillment.js";
 import {
+  apiAccessResponse,
+  apiAccessStatus,
   betaAccessResponse,
   betaAccessStatus,
   betaSessionTokenFromRequest,
@@ -13,7 +15,7 @@ import { dnsRecordCheck } from "../lib/dns.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex } from "../lib/security.js";
-import { siteClaimResponse, siteVerificationText } from "../lib/serializers.js";
+import { apiProjectResponse, siteClaimResponse, siteVerificationText } from "../lib/serializers.js";
 import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
 import {
   claimHostFromInput,
@@ -23,7 +25,9 @@ import {
   hourWindow,
   isoSecondsFromNow,
   normalizeDnsTxt,
-  normalizeEmail
+  isSafeUuid,
+  normalizeEmail,
+  workerAppHost
 } from "../lib/text.js";
 import { recordAccessEvent, isFunnelStep } from "../lib/access-events.js";
 import { ssoRequiredForEmail } from "./sso.js";
@@ -186,7 +190,7 @@ async function requestAccessLink(request, env) {
     )
     .run();
 
-  const origin = new URL(request.url).origin;
+  const origin = signInOrigin(request, env);
   const returnTo = safeBetaReturnPath(body.returnTo);
   const accessUrl = `${origin}${returnTo}?access=${encodeURIComponent(token)}&email=${encodeURIComponent(ownerEmail)}`;
   try {
@@ -372,6 +376,12 @@ function externalReferrer(firstReferrer, request) {
   return "";
 }
 
+function signInOrigin(request, env) {
+  const url = new URL(request.url);
+  if (workerAppHost(url.host, env) || ["localhost", "127.0.0.1"].includes(url.hostname)) return url.origin;
+  return String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
+}
+
 async function betaLogin(request, env) {
   const parsed = await parseJsonBody(request, BetaLoginBody);
   if (parsed.error) return json(parsed.error, 400);
@@ -385,6 +395,12 @@ async function betaLogin(request, env) {
 
   const invite = await inviteAccessStatus(request, env, ownerEmail, rawInviteCode, inviteCodeHash);
   if (!invite.ok) return betaAccessResponse(invite);
+  if (invite.accessMode !== "founder-override" && (await ssoRequiredForEmail(env, ownerEmail))) {
+    return jsonNoStore(
+      { error: "Your team signs in with Google or Microsoft. Use one of the buttons above.", code: "SSO_REQUIRED" },
+      403
+    );
+  }
 
   const session = await createBetaSession(request, env, {
     ownerEmail,
@@ -564,6 +580,37 @@ async function verifySiteClaim(request, env) {
     site: siteClaimResponse(updated),
     message:
       "We couldn’t find the tag, DNS record or file yet. Leave it in place: we keep checking every 15 minutes for a week and verify the site as soon as it shows up."
+  });
+}
+
+async function apiVerifySite(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const id = decodeURIComponent(new URL(request.url).pathname.match(/^\/v1\/projects\/([^/]+)\/verify$/)?.[1] || "");
+  const row = isSafeUuid(id)
+    ? await env.WAITLIST_DB.prepare(
+        `SELECT * FROM site_claims WHERE id = ? AND owner_email = ? AND revoked_at IS NULL LIMIT 1`
+      )
+        .bind(id, access.ownerEmail)
+        .first()
+    : null;
+  if (!row?.id) return jsonNoStore({ error: "Site not found." }, 404);
+  const now = new Date().toISOString();
+  const verified = row.status === "verified" || (await checkSiteClaim(env, row, now));
+  if (!verified)
+    await env.WAITLIST_DB.prepare(`UPDATE site_claims SET last_checked_at = ?, updated_at = ? WHERE id = ?`)
+      .bind(now, now, row.id)
+      .run();
+  const updated = await env.WAITLIST_DB.prepare(`SELECT * FROM site_claims WHERE id = ? LIMIT 1`).bind(row.id).first();
+  return jsonNoStore({
+    ok: true,
+    verified,
+    project: apiProjectResponse(updated),
+    ...(verified
+      ? {}
+      : {
+          message: "Not verified yet. Add the DNS record, meta tag or file in project.verification, then check again."
+        })
   });
 }
 
@@ -861,6 +908,7 @@ async function accessBeaconQuotaStatus(request, env) {
 }
 
 export {
+  apiVerifySite,
   dnsRecordCheck,
   recheckPendingSiteClaims,
   ACCESS_LINK_TTL_SECONDS,

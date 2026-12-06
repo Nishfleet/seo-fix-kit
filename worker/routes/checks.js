@@ -9,6 +9,7 @@ const STYLE = `
       .check-totals strong { font-size: 28px; letter-spacing: -0.02em; }
       .check-totals span, .check-area summary span { color: var(--ink-soft); font-size: 14px; }
       .check-area { border-top: 1px solid var(--line); padding: 14px 0; }
+      .check-area:first-child { border-top: 0; padding-top: 0; }
       .check-area summary { align-items: baseline; cursor: pointer; display: flex; gap: 10px; justify-content: space-between; }
       .check-area summary h2 { font-size: 18px; margin: 0; }
       .check-list { display: grid; gap: 6px; list-style: none; margin: 12px 0 0; padding: 0; }

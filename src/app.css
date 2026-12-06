@@ -3996,6 +3996,12 @@
   margin: 4px 0 0;
 }
 
+.app-card-subtle a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .app-card-actions {
   align-items: center;
   display: flex;
@@ -6336,6 +6342,12 @@
 }
 
 .content-editor,
+.research-panel .search-performance-table th small {
+  color: var(--ink-muted);
+  display: block;
+  font-weight: normal;
+}
+
 .research-links-form {
   border-top: 1px solid var(--line);
   margin-top: 1.5rem;

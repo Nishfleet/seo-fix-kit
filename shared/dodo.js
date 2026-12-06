@@ -347,7 +347,7 @@ export function extractDodoPayment(payment = {}) {
 }
 
 /** @param {DodoWebhookObject} [subscription]
- * @returns {{ subscriptionId: string, customerEmail: string, metadataOfferKey: string, metadataOwnerEmail: string, metadataProductKey: string, metadataTargetHost: string, metadataSiteClaimId: string, metadataAuditScheduleId: string, businessId: string, brandId: string, productIds: string[], productItems: { productId: string, quantity: number }[], productQuantity: number, status: string, currentPeriodStart: string, currentPeriodEnd: string }}
+ * @returns {{ subscriptionId: string, customerEmail: string, metadataOfferKey: string, metadataOwnerEmail: string, metadataProductKey: string, metadataTargetHost: string, metadataSiteClaimId: string, metadataAuditScheduleId: string, businessId: string, brandId: string, productIds: string[], productItems: { productId: string, quantity: number }[], productQuantity: number, status: string, trialPeriodDays: number, metadataTrialDays: number, nextBillingDate: string, currentPeriodStart: string, currentPeriodEnd: string }}
  */
 export function extractDodoSubscription(subscription = {}) {
   const metadata = objectOrEmpty(subscription.metadata);
@@ -369,6 +369,9 @@ export function extractDodoSubscription(subscription = {}) {
     productItems,
     productQuantity: productItems.reduce((sum, item) => sum + item.quantity, 0) || (productItems.length ? 1 : 0),
     status: String(subscription.status || "").toLowerCase(),
+    trialPeriodDays: Number(subscription.trial_period_days ?? subscription.trialPeriodDays ?? 0) || 0,
+    metadataTrialDays: Number(metadata.trial_days ?? metadata.trialDays ?? 0) || 0,
+    nextBillingDate: firstText(subscription.next_billing_date, subscription.nextBillingDate),
     currentPeriodStart: firstText(subscription.current_period_start, subscription.currentPeriodStart, period.start),
     currentPeriodEnd: firstText(
       subscription.current_period_end,

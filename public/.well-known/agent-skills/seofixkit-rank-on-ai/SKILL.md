@@ -35,6 +35,8 @@ Which AI answers mention the brand, which cite the site, who wins instead, and w
 | `ai_visibility_explore` | Run one buyer prompt across chosen engines now. Shows the cost first |
 | `get_ai_visibility` | Tracked prompts: mention rate, citation rate, position, share of voice, sentiment, wrong facts, cited sources |
 | `get_ai_visibility_trend` | The same over time, per engine |
+| `track_ai_visibility` | Start tracking a site: brand, competitors, buyer questions, engines (Pro and Agency) |
+| `update_ai_visibility` | Change the questions, competitors or engines, or pause tracking |
 | `serp_insights` | Google AI Overviews on tracked keywords and whether the site is cited |
 | `get_audit_issues` | AI answer readiness and crawler access problems to fix |
 

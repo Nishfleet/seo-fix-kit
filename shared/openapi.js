@@ -17,6 +17,7 @@ export const OPENAPI = {
     { name: "Sites", description: "Sites you own (projects) and dated notes on their charts." },
     { name: "Links", description: "Link profiles, link opportunities and outreach tracking." },
     { name: "Repair queue", description: "Track, draft, approve and prove fixes for audit issues." },
+    { name: "CMS fixes", description: "Preview, apply, verify and roll back fixes in a connected CMS." },
     { name: "Paid ads", description: "Paid ads checks, AI ad copy and changes to connected ad accounts." },
     { name: "Webhooks", description: "Get events posted to your own URL, Slack or another chat app." },
     { name: "Large crawls", description: "Rendered crawls of up to 50,000 pages, run in batches." },
@@ -51,6 +52,53 @@ export const OPENAPI = {
           },
           401: { $ref: "#/components/responses/Unauthorized" }
         }
+      },
+      post: {
+        operationId: "createAiVisibilitySite",
+        summary: "Start tracking a site in AI answers",
+        description:
+          "Adds a site to AI visibility tracking (Pro and Agency Workspace, within the plan's site limit). Send url and optionally brand, competitors, questions (prompts) and engines; questions are suggested from the site's latest audit when left out. The first check runs within a day. No engine calls in this request.",
+        tags: ["AI visibility"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  brand: { type: "string", description: "Brand name as people write it" },
+                  aliases: { type: "array", items: { type: "string" } },
+                  competitors: { type: "array", items: { type: "string" }, description: "Competitor domains or names" },
+                  prompts: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Questions buyers ask; suggested from the audit when left out"
+                  },
+                  engines: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Engines to ask; all included engines when left out"
+                  },
+                  facts: { type: "string", description: "Facts about the brand that answers should get right" },
+                  personas: { type: "array", items: { type: "string" } },
+                  places: { type: "array", items: { type: "string" } },
+                  url: { type: "string", description: "The site, like example.com" }
+                }
+              },
+              example: { url: "example.com", competitors: ["rival.com"] }
+            }
+          }
+        },
+        responses: {
+          201: {
+            description: "The new tracked site.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
       }
     },
     "/v1/ai-visibility/sites/{id}": {
@@ -72,6 +120,53 @@ export const OPENAPI = {
         responses: {
           200: {
             description: "The site and its latest answers.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      patch: {
+        operationId: "updateAiVisibilitySite",
+        summary: "Change a tracked site's AI visibility settings",
+        description:
+          "Changes brand, competitors, questions (prompts), engines, facts, personas, places or status (active or paused). Fields left out keep their value. Keep at least one question.",
+        tags: ["AI visibility"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  brand: { type: "string", description: "Brand name as people write it" },
+                  aliases: { type: "array", items: { type: "string" } },
+                  competitors: { type: "array", items: { type: "string" }, description: "Competitor domains or names" },
+                  prompts: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Questions buyers ask; suggested from the audit when left out"
+                  },
+                  engines: {
+                    type: "array",
+                    items: { type: "string" },
+                    description: "Engines to ask; all included engines when left out"
+                  },
+                  facts: { type: "string", description: "Facts about the brand that answers should get right" },
+                  personas: { type: "array", items: { type: "string" } },
+                  places: { type: "array", items: { type: "string" } },
+                  status: { type: "string", enum: ["active", "paused"] }
+                }
+              },
+              example: { prompts: ["best crm for small teams"], status: "active" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The updated site.",
             content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
           },
           400: { $ref: "#/components/responses/BadRequest" },
@@ -857,6 +952,222 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/cms-fixes": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getCmsFixes",
+        summary: "List CMS fixes and connections",
+        description:
+          "The site's connected CMSs (WordPress, Shopify, Webflow, Ghost, Contentful, Sanity, Wix, HubSpot and others), the fixes that can be applied to them (candidates: pageUrl, key, value, issueIds) and the last 20 applied changes with their verify and rerun results. Candidates need a paid plan for this report.",
+        tags: ["CMS fixes"],
+        responses: {
+          200: {
+            description: "Connections, candidates and applications.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/cms-fixes/preview": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "previewCmsFixes",
+        summary: "Preview CMS fixes",
+        description:
+          "Reads the current value of every field a fix would change, without changing anything. Send connectionId and optionally ops (default: every candidate). Returns rows with the value before and after, plus fixes the CMS can't take. Pass each row's before value as expectedBefore when applying, so a field edited since is not overwritten.",
+        tags: ["CMS fixes"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["connectionId"],
+                properties: {
+                  connectionId: { type: "string" },
+                  ops: {
+                    type: "array",
+                    maxItems: 100,
+                    items: {
+                      type: "object",
+                      required: ["pageUrl", "key", "value"],
+                      properties: {
+                        pageUrl: { type: "string" },
+                        key: {
+                          type: "string",
+                          description: "The field to change, as listed in candidates, like title"
+                        },
+                        value: { type: ["string", "null"] },
+                        issueIds: { type: "array", items: { type: "string" } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Preview rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/cms-fixes/apply": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "applyCmsFixes",
+        summary: "Apply CMS fixes",
+        description:
+          "Writes up to 100 fixes to the connected CMS and saves the previous values so the change can be rolled back. Only call it after the site owner has approved the preview. expectedBefore (field key to previous value) refuses the apply with 409 if a field changed since the preview. publish also publishes draft-backed CMSs. Returns the application with its id.",
+        tags: ["CMS fixes"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["connectionId", "ops"],
+                properties: {
+                  connectionId: { type: "string" },
+                  ops: {
+                    type: "array",
+                    minItems: 1,
+                    maxItems: 100,
+                    items: {
+                      type: "object",
+                      required: ["pageUrl", "key", "value"],
+                      properties: {
+                        pageUrl: { type: "string" },
+                        key: {
+                          type: "string",
+                          description: "The field to change, as listed in candidates, like title"
+                        },
+                        value: { type: ["string", "null"] },
+                        issueIds: { type: "array", items: { type: "string" } }
+                      }
+                    }
+                  },
+                  expectedBefore: { type: "object", additionalProperties: { type: ["string", "null"] } },
+                  publish: { type: "boolean" },
+                  publishAll: { type: "boolean" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The applied change.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/cms-fixes/{application_id}/rollback": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ApplicationId" }],
+      post: {
+        operationId: "rollbackCmsFix",
+        summary: "Roll back an applied CMS change",
+        description:
+          "Restores the values saved before the change. Fields edited in the CMS since are left as they are and listed. The fixed issues go back to open in the repair queue.",
+        tags: ["CMS fixes"],
+        responses: {
+          200: {
+            description: "The change after rollback.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/cms-fixes/{application_id}/verify": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ApplicationId" }],
+      post: {
+        operationId: "verifyCmsFix",
+        summary: "Verify an applied CMS change",
+        description:
+          "Fetches the live pages to confirm each change is visible, and starts a rerun audit whose result shows which issues are fixed. Call getCmsFixes later to read the rerun result.",
+        tags: ["CMS fixes"],
+        responses: {
+          200: {
+            description: "The change with its live check and rerun.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ActionId" }],
       get: {
@@ -1018,7 +1329,7 @@ export const OPENAPI = {
         operationId: "keywordResearch",
         summary: "Keyword research",
         description:
-          "Seed modes (send seed), up to 100 keywords each: related (related searches), suggestions (phrases that contain the seed), questions (questions that contain the seed), ideas (keywords in the same topic). Domain modes (target, default the audited site): ranked (up to 100 keywords it ranks for; for another domain, gap lists their top-20 keywords where you rank lower or not at all), top_pages (up to 100 pages by estimated organic traffic, with ranking keyword counts), overview (estimated organic and paid traffic, keyword count, top-3 and top-10 counts, new and lost keywords, and monthly history). Keyword rows have search volume, difficulty, CPC, competition and intent. One paid call from your plan's monthly data allowance per new seed or domain; cached 14-30 days. mode library (send seed) is free: it searches the shared keyword library built from every earlier lookup and from Search Console queries that customers chose to share anonymously (a query appears once 3 sites report it), with searchConsole impressions and clicks. keyword-metrics also answers from the library first and only pays for keywords it hasn't seen in 30 days.",
+          "mode content (send seed as a topic): up to 100 pages on other sites about it, strongest first, with linksToYou showing which already link to you (one paid call, cached 7 days). Seed modes (send seed), up to 100 keywords each: related (related searches), suggestions (phrases that contain the seed), questions (questions that contain the seed), ideas (keywords in the same topic). Domain modes (target, default the audited site): ranked (up to 100 keywords it ranks for; for another domain, gap lists their top-20 keywords where you rank lower or not at all), top_pages (up to 100 pages by estimated organic traffic, with ranking keyword counts), overview (estimated organic and paid traffic, keyword count, top-3 and top-10 counts, new and lost keywords, and monthly history). Keyword rows have search volume, difficulty, CPC, competition and intent. One paid call from your plan's monthly data allowance per new seed or domain; cached 14-30 days. mode library (send seed) is free: it searches the shared keyword library built from every earlier lookup and from Search Console queries that customers chose to share anonymously (a query appears once 3 sites report it), with searchConsole impressions and clicks. keyword-metrics also answers from the library first and only pays for keywords it hasn't seen in 30 days.",
         tags: ["Links"],
         requestBody: {
           required: true,
@@ -1030,7 +1341,17 @@ export const OPENAPI = {
                 properties: {
                   mode: {
                     type: "string",
-                    enum: ["related", "suggestions", "questions", "ideas", "ranked", "top_pages", "overview", "library"]
+                    enum: [
+                      "related",
+                      "suggestions",
+                      "questions",
+                      "ideas",
+                      "ranked",
+                      "top_pages",
+                      "overview",
+                      "library",
+                      "content"
+                    ]
                   },
                   seed: { type: "string", maxLength: 80 },
                   target: { type: "string", description: "A domain, like rival.com." },
@@ -1744,7 +2065,7 @@ export const OPENAPI = {
         operationId: "getRankDevices",
         summary: "Get the rank check device",
         description:
-          "Which device the site's Google rank checks use: desktop, mobile or both, and whether mobile checks are available.",
+          "Which device the site's Google rank checks use (desktop, mobile or both), which other engines (Bing, Yahoo) are also checked, and whether each is available.",
         tags: ["Links"],
         responses: {
           200: {
@@ -1761,7 +2082,9 @@ export const OPENAPI = {
                       properties: {
                         site: { type: "string" },
                         devices: { type: "string", enum: ["desktop", "mobile", "both"] },
-                        mobileReady: { type: "boolean" }
+                        mobileReady: { type: "boolean" },
+                        engines: { type: "array", items: { type: "string", enum: ["bing", "yahoo"] } },
+                        enginesReady: { type: "boolean" }
                       }
                     }
                   }
@@ -1776,9 +2099,9 @@ export const OPENAPI = {
       },
       put: {
         operationId: "setRankDevices",
-        summary: "Track on desktop, mobile or both",
+        summary: "Choose rank check devices and engines",
         description:
-          "Sets the device for the site's Google rank checks from the next audit. Both checks half as many keywords on each device, so the plan's checks per audit stay the same. Mobile needs the DataForSEO results provider.",
+          "Sets the device for the site's Google rank checks from the next audit. Both checks half as many keywords on each device, so the plan's checks per audit stay the same. Engines adds Bing and Yahoo top-10 checks on the queue for the tracked keywords, paid from the plan's data allowance. Mobile and engines need the DataForSEO results provider.",
         tags: ["Links"],
         requestBody: {
           required: true,
@@ -1786,8 +2109,17 @@ export const OPENAPI = {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["devices"],
-                properties: { devices: { type: "string", enum: ["desktop", "mobile", "both"] } }
+                minProperties: 1,
+                properties: {
+                  devices: { type: "string", enum: ["desktop", "mobile", "both"] },
+                  engines: {
+                    type: "array",
+                    maxItems: 2,
+                    items: { type: "string", enum: ["bing", "yahoo"] },
+                    description:
+                      "Engines besides Google whose top-10 positions are also checked. An empty list stops them."
+                  }
+                }
               }
             }
           }
@@ -1807,7 +2139,9 @@ export const OPENAPI = {
                       properties: {
                         site: { type: "string" },
                         devices: { type: "string", enum: ["desktop", "mobile", "both"] },
-                        mobileReady: { type: "boolean" }
+                        mobileReady: { type: "boolean" },
+                        engines: { type: "array", items: { type: "string", enum: ["bing", "yahoo"] } },
+                        enginesReady: { type: "boolean" }
                       }
                     }
                   }
@@ -2400,6 +2734,54 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/usage": {
+      get: {
+        operationId: "getUsage",
+        summary: "This key's usage and your data allowance",
+        description:
+          "API units this key used this month, its monthly cap and what is left, plus the plan's monthly data allowance for paid lookups (keywords, backlinks, AI answers) in US dollars. Keys with a cap also get RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset (seconds) on every /v1 response, and Retry-After on a 429. Counts as one unit.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "Key usage and data allowance.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "key", "data_allowance"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    key: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string" },
+                        label: { type: "string" },
+                        monthly_limit: { type: ["integer", "null"] },
+                        used: { type: "integer" },
+                        remaining: { type: ["integer", "null"] },
+                        resets_at: { type: "string", format: "date-time" }
+                      }
+                    },
+                    data_allowance: {
+                      type: "object",
+                      properties: {
+                        plan: { type: ["string", "null"] },
+                        month: { type: "string" },
+                        total_usd: { type: ["number", "null"] },
+                        spent_usd: { type: "number" },
+                        left_usd: { type: ["number", "null"] },
+                        percent: { type: "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/projects": {
       get: {
         operationId: "listProjects",
@@ -2451,6 +2833,45 @@ export const OPENAPI = {
           201: { $ref: "#/components/responses/ProjectResponse" },
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/projects/{project_id}/verify": {
+      parameters: [
+        {
+          name: "project_id",
+          in: "path",
+          required: true,
+          description: "The site id from listProjects or createProject.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      post: {
+        operationId: "verifyProject",
+        summary: "Check a site's verification",
+        description:
+          "Checks the DNS record, meta tag and file in the site's verification instructions now. Returns verified true and the site once one of them is found, or verified false with what to add.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "Verification result and the site.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "verified", "project"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    verified: { type: "boolean" },
+                    project: { $ref: "#/components/schemas/Project" },
+                    message: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
         }
       }
     },
@@ -4229,6 +4650,13 @@ export const OPENAPI = {
         required: true,
         description: "The post stack id from createPostStack or listPostStacks.",
         schema: { type: "string" }
+      },
+      ApplicationId: {
+        name: "application_id",
+        in: "path",
+        required: true,
+        description: "The applied change id from applyCmsFixes or getCmsFixes.",
+        schema: { type: "string", format: "uuid" }
       },
       ActionId: {
         name: "action_id",

@@ -1,4 +1,5 @@
 import { jsonNoStore } from "../lib/http.js";
+import { ssoRequiredForEmail } from "./sso.js";
 import { loadAllowlist } from "../lib/ip-allowlist.js";
 import {
   betaAccessResponse,
@@ -290,6 +291,12 @@ async function passkeyLogin(request, env) {
     return jsonNoStore(
       { error: "This passkey isn't linked to an account. Sign in with an email link, then add it under Billing." },
       401
+    );
+  }
+  if (await ssoRequiredForEmail(env, credential.owner_email)) {
+    return jsonNoStore(
+      { error: "Your team signs in with Google or Microsoft. Use one of the buttons above.", code: "SSO_REQUIRED" },
+      403
     );
   }
   const rp = rpOf(request);

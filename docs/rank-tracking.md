@@ -88,6 +88,27 @@ the next audit.
   to desktop with a warning, and the panel disables the mobile buttons.
 - Mobile results are cached separately (`serp-cache/dataforseo/<gl>-<hl>-mobile/`).
 
+## Bing and Yahoo
+
+The same setting row holds `engines` (migration 0201 adds the column to
+`rank_device_sites`; empty by default). PUT `{ "engines": ["bing"] }` to the
+rank-devices routes or call MCP `set_rank_engines`; `[]` stops them.
+
+- After each audit, every tracked keyword is posted to
+  `serp/bing/organic/task_post` or `serp/yahoo/organic/task_post` on the standard
+  queue (top 10, desktop, `kind` = the engine) and collected by the same cron.
+- They are paid from the plan's monthly allowance (`engineCost`): a Bing top 10 is one
+  queued page, a Yahoo top 10 is counted as two because Yahoo pages hold fewer than
+  10 results.
+- Results are saved under the market `US:bing` / `US:yahoo` (the rank task row
+  carries that market, which also picks the endpoint for `task_get`), so they never
+  mix into Google history. Drops on them send the drop email ("fell on Bing") and
+  the `rank.dropped` webhook with `engine`.
+- The report gets `rankTracking.engines`: one block per engine with its latest
+  position per keyword, the previous one, a summary and how many are still waiting.
+- Needs DataForSEO and the queue (`RANK_QUEUE` not `false`); otherwise the panel
+  disables the buttons and no checks are posted.
+
 ## Switching it on
 
 ```sh
