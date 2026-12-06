@@ -414,6 +414,14 @@ export const patchAdminFixRequest = async (token, id, body) =>
 
 export const fetchEmailPreferences = async () =>
   apiFetch("/api/account/email-preferences", { fallbackError: "Your email settings didn’t load." });
+export const fetchPushSettings = async () =>
+  apiFetch("/api/push", { fallbackError: "Your push settings didn’t load. Try again." });
+export const savePushSubscription = async (subscription) =>
+  send("POST", "/api/push/subscriptions", subscription, "Push didn’t turn on. Try again.");
+export const deletePushSubscription = async (endpoint) =>
+  send("POST", "/api/push/subscriptions/delete", { endpoint }, "Push didn’t turn off. Try again.");
+export const sendTestPush = async (endpoint) =>
+  send("POST", "/api/push/test", { endpoint }, "The test didn’t send. Try again.");
 export const fetchSavedViews = async () =>
   apiFetch("/api/saved-views", { fallbackError: "Saved views didn’t load. Try again." });
 export const createSavedView = async (view) =>
