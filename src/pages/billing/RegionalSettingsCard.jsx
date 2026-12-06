@@ -1,0 +1,126 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { apiFetch } from "../../api.js";
+import StatusMessage from "../../StatusMessage.jsx";
+import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { TimeZoneSelect } from "../../components/TimeZoneSelect.jsx";
+import { UI_LANGUAGES } from "../../../shared/ui-language.js";
+import { DATE_LOCALES, browserLocale, browserTimeZone, localeName, sampleDate } from "../../lib/regional.js";
+
+const KEY = ["regional-settings"];
+
+function RegionalForm({ settings }) {
+  const queryClient = useQueryClient();
+  const detectedLocale = browserLocale();
+  const [draft, setDraft] = useState(() => ({
+    timeZone: settings.timeZone || browserTimeZone(),
+    locale: settings.locale || detectedLocale,
+    language: settings.language || "en"
+  }));
+  const [savedNote, setSavedNote] = useState(false);
+  const locales = [...new Set([...DATE_LOCALES, detectedLocale, draft.locale])];
+  const dirty =
+    !settings.saved ||
+    draft.timeZone !== settings.timeZone ||
+    draft.locale !== settings.locale ||
+    draft.language !== (settings.language || "en");
+  const save = useMutation({
+    mutationFn: () =>
+      apiFetch("/api/account/regional", {
+        method: "POST",
+        body: draft,
+        fallbackError: "Your settings didn’t save. Try again."
+      }),
+    onSuccess: (payload) => {
+      queryClient.setQueryData(KEY, payload);
+      setSavedNote(true);
+    }
+  });
+  const update = (field) => (value) => {
+    setSavedNote(false);
+    setDraft((current) => ({ ...current, [field]: value }));
+  };
+
+  return (
+    <form
+      className="regional-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate();
+      }}
+    >
+      <div className="regional-grid">
+        <div className="regional-field">
+          <label htmlFor="regional-zone">Time zone</label>
+          <TimeZoneSelect id="regional-zone" onChange={update("timeZone")} value={draft.timeZone} />
+        </div>
+        <div className="regional-field">
+          <label htmlFor="regional-locale">Date format</label>
+          <select id="regional-locale" onChange={(event) => update("locale")(event.target.value)} value={draft.locale}>
+            {locales.map((tag) => (
+              <option key={tag} lang={tag} value={tag}>
+                {localeName(tag)} · {tag}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="regional-field">
+          <label htmlFor="regional-language">Email and report language</label>
+          <select
+            id="regional-language"
+            onChange={(event) => update("language")(event.target.value)}
+            value={draft.language}
+          >
+            {Object.entries(UI_LANGUAGES).map(([code, name]) => (
+              <option key={code} lang={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <p className="regional-preview" aria-live="polite">
+        <span>Dates look like</span>
+        <strong translate="no">{sampleDate(draft.locale, draft.timeZone)}</strong>
+      </p>
+      <div className="regional-actions">
+        <button className="app-button" disabled={!dirty || save.isPending} type="submit">
+          {save.isPending ? "Saving…" : "Save"}
+        </button>
+        {!settings.saved && <span className="app-card-subtle">Filled in from this browser. Save to use it.</span>}
+      </div>
+      {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
+      {savedNote && !dirty && (
+        <StatusMessage tone="success">Saved. Scheduled emails now follow this time zone.</StatusMessage>
+      )}
+    </form>
+  );
+}
+
+export default function RegionalSettingsCard() {
+  const settings = useQuery({
+    queryKey: KEY,
+    queryFn: () => apiFetch("/api/account/regional", { fallbackError: "Your settings didn’t load. Try again." })
+  });
+  return (
+    <section className="app-card" aria-labelledby="regional-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="regional-title">Language and region</h2>
+          <p className="app-card-subtle">
+            Weekly checks, client reports and other scheduled emails go out at 8 AM in this time zone. Client reports,
+            the client portal and emails use this language unless a client has its own. Lifecycle emails use it where a
+            translation exists.
+          </p>
+        </div>
+      </div>
+      {settings.isPending ? (
+        <SkeletonRows rows={2} label="Loading language and region" />
+      ) : settings.isError ? (
+        <LoadError message={settings.error?.message} onRetry={() => settings.refetch()} />
+      ) : (
+        <RegionalForm settings={settings.data} />
+      )}
+    </section>
+  );
+}

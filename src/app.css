@@ -7198,3 +7198,94 @@
   gap: var(--space-8);
   margin: var(--space-8) 0 var(--space-16);
 }
+
+.regional-form {
+  display: grid;
+  gap: var(--space-16);
+}
+
+.regional-grid,
+.client-regional {
+  display: grid;
+  gap: var(--space-12) var(--space-16);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.client-regional {
+  margin-bottom: var(--space-16);
+}
+
+.regional-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.regional-field label {
+  color: var(--ink-muted);
+  font-size: var(--text-13);
+  font-weight: 600;
+}
+
+.regional-field select {
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%) calc(100% - 18px) 50% / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%) calc(100% - 13px) 50% / 5px 5px no-repeat,
+    var(--surface-field);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-size: var(--text-14);
+  min-height: 44px;
+  min-width: 0;
+  padding-block: 0;
+  padding-inline: 12px 36px;
+  text-overflow: ellipsis;
+  transition: border-color var(--duration-fast) var(--ease-out);
+  width: 100%;
+}
+
+.regional-field select:hover {
+  border-color: var(--line-accent);
+}
+
+.regional-field select:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--line-accent);
+  outline-offset: 1px;
+}
+
+.regional-preview {
+  align-items: baseline;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--text-14);
+  gap: var(--space-8);
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+}
+
+.regional-preview strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.regional-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+.regional-actions .app-button {
+  border-radius: var(--radius);
+  font-weight: 600;
+  min-height: 40px;
+  padding: 0 20px;
+}
