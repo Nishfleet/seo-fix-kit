@@ -116,6 +116,9 @@
         ]
       }
     </script>
+    <script type="speculationrules">
+      {"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/beta*","/api/*","/auth/*","/logout*"]}}]},"eagerness":"moderate"}]}
+    </script>
   </head>
   <body>
     <div id="root"></div>

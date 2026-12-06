@@ -38,7 +38,8 @@ import { isSafeUuid } from "./lib/text.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { dodoCountryFromRequest } from "../shared/dodo.js";
-import { loadPublicPlans } from "./lib/plan-pricing.js";
+import { listedPlanPrice, loadPublicPlans } from "./lib/plan-pricing.js";
+import { OFFER_KEYS } from "../shared/offers.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
 import { LOCALES, LOCALIZED_PATHS, localizedPath } from "../shared/localized-pages.js";
 import {
@@ -151,6 +152,7 @@ import { helpArticleHtml, helpIndexHtml, helpInstallLinks, helpMarkdown, llmsFul
 import {
   accessibilityHtml,
   agenciesHtml,
+  listedPriceLabel,
   pressHtml,
   securityHtml,
   securityQuestionnaireCsv
@@ -1211,8 +1213,18 @@ app.get("/security/questionnaire.csv", () =>
 );
 for (const path of ["/trust", "/trust-center"]) app.get(path, (c) => c.redirect("/security", 301));
 app.get("/accessibility", htmlPage(accessibilityHtml));
-app.get("/agencies", (c) => textResponse(agenciesHtml(originOf(c), c.env), "text/html; charset=utf-8"));
-app.get("/press", htmlPage(pressHtml));
+async function listedPrices(env) {
+  const keys = [OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE];
+  const listed = await Promise.all(keys.map((key) => listedPlanPrice(env, key).catch(() => null)));
+  return Object.fromEntries(
+    keys.map((key, index) => [key, listedPriceLabel(listed[index])]).filter(([, label]) => label)
+  );
+}
+
+app.get("/agencies", async (c) =>
+  textResponse(agenciesHtml(originOf(c), c.env, await listedPrices(c.env)), "text/html; charset=utf-8")
+);
+app.get("/press", async (c) => textResponse(pressHtml(originOf(c), await listedPrices(c.env)), "text/html; charset=utf-8"));
 app.get("/ai-prompts", htmlPage(aiPromptsHtml));
 app.get("/status", async (c) => {
   const [current, history, upstream] = await Promise.all([
