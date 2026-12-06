@@ -279,7 +279,17 @@ async function largeCrawlSiteSummary(env, jobId) {
 async function largeCrawlIssueCsv(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  const match = /\/api\/large-crawls\/([^/]+)\/issues\/([a-z0-9-]+)\.csv$/.exec(new URL(request.url).pathname);
+  return largeCrawlIssueCsvForAccess(request, env, access);
+}
+
+async function apiLargeCrawlIssueCsv(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  return largeCrawlIssueCsvForAccess(request, env, access);
+}
+
+async function largeCrawlIssueCsvForAccess(request, env, access) {
+  const match = /\/(?:api|v1)\/large-crawls\/([^/]+)\/issues\/([a-z0-9-]+)\.csv$/.exec(new URL(request.url).pathname);
   const issue = largeCrawlIssue(match?.[2] || "");
   if (!match || !issue) return jsonNoStore({ error: "Unknown issue." }, 404);
   const loaded = await loadLargeRenderedCrawl(env, access, decodeURIComponent(match[1]));
@@ -309,8 +319,24 @@ async function apiGetLargeRenderedCrawl(request, env) {
   if (!loaded.ok) return jsonNoStore({ error: loaded.error }, loaded.status || 404);
   return jsonNoStore({
     ok: true,
-    large_crawl: apiLargeRenderedCrawlResponse(await largeRenderedCrawlResponseForRow(env, loaded.row))
+    large_crawl: {
+      ...apiLargeRenderedCrawlResponse(await largeRenderedCrawlResponseForRow(env, loaded.row)),
+      site_summary: apiLargeCrawlSiteSummary(await largeCrawlSiteSummary(env, loaded.row.id), loaded.row.id)
+    }
   });
+}
+
+function apiLargeCrawlSiteSummary(summary, jobId) {
+  return {
+    pages_checked: summary.pagesChecked,
+    critical: summary.critical,
+    warning: summary.warning,
+    notice: summary.notice,
+    issues: summary.issues.map((issue) => ({
+      ...issue,
+      csv_url: `/v1/large-crawls/${encodeURIComponent(jobId)}/issues/${issue.id}.csv`
+    }))
+  };
 }
 
 async function retryLargeRenderedCrawl(request, env) {
@@ -841,7 +867,7 @@ async function saveLargeRenderedCrawlBatchProofForAccess(request, env, access, p
   await refreshLargeCrawlCounters(env, jobId, batchId);
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`).bind(jobId).first();
   const response = await largeRenderedCrawlResponseForRow(env, row);
-  if (response.status === "ready_to_merge") {
+  if (response.status === "completed" && loaded.row.status !== "completed") {
     await deliverApiWebhooks(env, access.ownerEmail, "large_crawl.ready_to_merge", {
       large_crawl: apiLargeRenderedCrawlResponse(response)
     }).catch(() => {});
@@ -943,7 +969,7 @@ async function markLargeRenderedCrawlReadyToMergeForAccess(request, env, access,
   if (!loaded.ok) return jsonNoStore({ error: loaded.error }, loaded.status || 404);
   const response = await largeRenderedCrawlResponseForRow(env, loaded.row);
   const readiness = response.mergeReadiness;
-  if (!readiness.ready) {
+  if (loaded.row.status !== "completed" && !readiness.ready) {
     return jsonNoStore(
       { error: "Large crawl cannot merge yet.", blockers: readiness.blockers, progress: readiness.progress },
       409
@@ -951,16 +977,23 @@ async function markLargeRenderedCrawlReadyToMergeForAccess(request, env, access,
   }
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
-    `UPDATE large_crawl_jobs SET status = 'ready_to_merge', merge_status = 'ready', updated_at = ? WHERE id = ?`
+    `UPDATE large_crawl_jobs SET status = 'completed', merge_status = 'merged', updated_at = ?, completed_at = COALESCE(completed_at, ?) WHERE id = ?`
   )
-    .bind(now, id)
+    .bind(now, now, id)
     .run();
   const row = await env.WAITLIST_DB.prepare(`SELECT * FROM large_crawl_jobs WHERE id = ? LIMIT 1`).bind(id).first();
   const updated = await largeRenderedCrawlResponseForRow(env, row);
   return jsonNoStore(
     options.api
-      ? { ok: true, status: "ready_to_merge", large_crawl: apiLargeRenderedCrawlResponse(updated) }
-      : { ok: true, status: "ready_to_merge", largeCrawl: updated }
+      ? {
+          ok: true,
+          status: "completed",
+          large_crawl: {
+            ...apiLargeRenderedCrawlResponse(updated),
+            site_summary: apiLargeCrawlSiteSummary(await largeCrawlSiteSummary(env, id), id)
+          }
+        }
+      : { ok: true, status: "completed", largeCrawl: { ...updated, siteSummary: await largeCrawlSiteSummary(env, id) } }
   );
 }
 
@@ -1346,7 +1379,7 @@ async function refreshLargeCrawlCounters(env, jobId, batchId) {
     completedCount === totalBatchCount &&
     failedCount === 0 &&
     failedBatchCount === 0;
-  const status = ready ? "ready_to_merge" : failedBatchCount || failedCount ? "retrying" : "running";
+  const status = ready ? "completed" : failedBatchCount || failedCount ? "retrying" : "running";
   await env.WAITLIST_DB.prepare(
     `UPDATE large_crawl_jobs
      SET status = ?, rendered_url_count = ?, failed_url_count = ?, completed_batch_count = ?, total_batch_count = ?, merge_status = ?, updated_at = ?, completed_at = ?
@@ -1358,7 +1391,7 @@ async function refreshLargeCrawlCounters(env, jobId, batchId) {
       failedCount,
       completedCount,
       totalBatchCount,
-      ready ? "ready" : "blocked",
+      ready ? "merged" : "blocked",
       now,
       ready ? now : null,
       jobId
@@ -1372,7 +1405,7 @@ async function activeLargeRenderedCrawlForTarget(env, access, targetUrl) {
      FROM large_crawl_jobs
      WHERE owner_email = ?
        AND target_url = ?
-       AND status IN ('queued', 'running', 'retrying', 'ready_to_merge')
+       AND status IN ('queued', 'running', 'retrying')
        AND (expires_at IS NULL OR expires_at > ?)
      ORDER BY created_at DESC
      LIMIT 1`
@@ -1506,7 +1539,6 @@ function largeCrawlJobFromRow(row = {}) {
     failedUrlCount: Number(row.failed_url_count || 0),
     completedBatchCount: Number(row.completed_batch_count || 0),
     totalBatchCount: Number(row.total_batch_count || 0),
-    reportId: row.report_id || "",
     error: row.error || "",
     createdAt: row.created_at || "",
     updatedAt: row.updated_at || "",
@@ -1595,7 +1627,6 @@ function apiLargeRenderedCrawlResponse(response = {}) {
     merge_status: response.mergeStatus || "blocked",
     merge_readiness: response.mergeReadiness || {},
     dead_letter_count: response.deadLetterCount || 0,
-    report_id: response.reportId || "",
     error: response.error || "",
     created_at: response.createdAt || "",
     updated_at: response.updatedAt || "",
@@ -1738,6 +1769,7 @@ export {
   apiClaimLargeRenderedCrawlBatch,
   apiCreateLargeRenderedCrawl,
   apiGetLargeRenderedCrawl,
+  apiLargeCrawlIssueCsv,
   apiLargeCrawlBatchResponse,
   apiLargeCrawlFrontierResponse,
   apiLargeRenderedCrawlResponse,

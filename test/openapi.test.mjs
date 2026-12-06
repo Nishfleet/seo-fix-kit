@@ -10,7 +10,7 @@ import { createTestD1 } from "./support/d1.mjs";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} };
 const get = (path) => app.fetch(new Request(`https://seofixkit.com${path}`), { WAITLIST_DB: createTestD1() }, ctx);
-const WORKER_ONLY = /\/batches\/|\/merge$/;
+const WORKER_ONLY = /\/batches\//;
 
 async function workerRoutes() {
   const source = await readFile(new URL("../worker/index.js", import.meta.url), "utf8");
