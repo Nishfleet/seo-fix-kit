@@ -724,6 +724,9 @@ export const HELP_ARTICLES = [
         ]
       },
       "**Free Pro trial**: your first Pro plan starts with 7 free days. Add a card at checkout and nothing is charged until the trial ends. We email you two days before, and cancelling under Billing before then costs nothing. During the trial the paid-data allowance is $1 and AI visibility tracks one site. One trial per person.",
+      { heading: "Upgrade from Pro to Agency" },
+      "On **Billing**, choose **Upgrade to Agency**. You see the exact amount due today before anything is charged: the difference for the rest of this billing period, on the same card and subscription. Confirm with **Pay and upgrade**. If the payment fails you stay on Pro and nothing changes.",
+      "Upgrading during the free trial costs nothing today. The trial carries on with Agency to its original end date, with the same trial limits and the same reminder email two days before. The first charge is the Agency price when the trial ends.",
       "Current prices are on [Pricing](/pricing). Checkout is handled by Dodo Payments, which charges any sales tax or VAT due."
     ],
     related: ["billing", "refunds", "referrals"]

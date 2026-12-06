@@ -351,7 +351,10 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const trialDays = Number(monitoring.trial?.days || 0);
   const trialEndsAt = monitoring.trial?.endsAt || "";
   const planText = agencyActive ? (
-    "Agency Workspace is on. Every report is unlocked, with client links and white-label reports."
+    <>
+      Agency Workspace is on. Every report is unlocked, with client links and white-label reports.
+      {trialEndsAt && <> Your free trial ends {formatDate(trialEndsAt)}. Cancel before then and you pay nothing.</>}
+    </>
   ) : monitoringActive ? (
     <>
       Pro is on. Every report is unlocked and your verified sites are rerun every week.
