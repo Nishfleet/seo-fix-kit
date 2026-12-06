@@ -35,12 +35,20 @@ export function parseCsv(text = "") {
 
 const number = (value) => Number(String(value || "").replace(/[^0-9.-]/g, "")) || 0;
 const findColumn = (header, patterns) => header.findIndex((name) => patterns.some((pattern) => pattern.test(name)));
+const NOT_A_COUNT =
+  /share|rate|ratio|%|percent|avg|average|position|rank|change|trend|not cited|without|opportunit|\bgap/;
+
+function countColumn(header) {
+  const counts = header.map((name) => (NOT_A_COUNT.test(name) ? "" : name));
+  const exact = findColumn(counts, [/^(total |number of )?citations?( count)?$/]);
+  return exact !== -1 ? exact : findColumn(counts, [/citation/, /^count$/, /mentions?/]);
+}
 
 export function analyzeBingAiPerformance(text = "", { host = "" } = {}) {
   const rows = parseCsv(text);
   if (rows.length < 2) return { status: "empty" };
   const header = rows[0].map((name) => name.trim().toLowerCase());
-  const citationsAt = findColumn(header, [/citation/, /^count$/, /mentions?/]);
+  const citationsAt = countColumn(header);
   const queryAt = findColumn(header, [/grounding/, /quer/, /prompt/]);
   const pageAt = findColumn(header, [/^url$/, /page/, /^link/]);
   const dateAt = findColumn(header, [/^date$/, /day/]);
