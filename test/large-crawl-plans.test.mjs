@@ -8,8 +8,10 @@ import { app } from "../worker/index.js";
 import {
   insertLargeRenderedCrawl,
   largeCrawlBillingStatus,
+  largeCrawlFrontierChunks,
   largeCrawlQuotaStatus,
-  runDueLargeRenderedCrawlWorkers
+  runDueLargeRenderedCrawlWorkers,
+  storeLargeCrawlFrontierChunk
 } from "../worker/routes/large-crawls.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -236,4 +238,43 @@ test("a Pro crawl started from one URL discovers the site by links, finishes, an
   const mergedBody = await merged.json();
   assert.equal(mergedBody.status, "completed");
   assert.equal(mergedBody.large_crawl.site_summary.pages_checked, 100);
+});
+
+test("a big frontier lands through the queue in chunks, batches stay unclaimable until every URL is stored", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const urls = Array.from({ length: 2500 }, (_, index) => `https://big.example/page-${index}-${"x".repeat(40)}`);
+  const created = createLargeRenderedCrawlJob({
+    ownerEmail: OWNER,
+    targetUrl: "https://big.example/",
+    targetPages: 2500,
+    inventoryUrls: urls
+  });
+  const firstBatch = created.batches[0];
+  const firstRows = created.frontierRows.filter((row) => row.batchId === firstBatch.id);
+  const laterRows = created.frontierRows.filter((row) => row.batchId !== firstBatch.id);
+  await insertLargeRenderedCrawl(env, {
+    ...created,
+    job: { ...created.job, frontierIngestionStatus: "ingesting", frontierStoredCount: firstRows.length },
+    batches: created.batches.map((batch, index) => (index ? { ...batch, status: "waiting" } : batch)),
+    frontierRows: firstRows
+  });
+  const chunks = largeCrawlFrontierChunks(laterRows);
+  assert.ok(chunks.length > 1, "rows are split into queue-sized messages");
+  for (const chunk of chunks) assert.ok(JSON.stringify(chunk).length < 100_000);
+  const message = (rows) => ({ kind: "large-crawl-frontier", jobId: created.job.id, rows, finalStatus: "complete" });
+  const state = () =>
+    db.sqlite.prepare("SELECT frontier_stored_count, frontier_ingestion_status FROM large_crawl_jobs").get();
+  const waiting = () =>
+    db.sqlite.prepare("SELECT COUNT(*) AS n FROM large_crawl_batches WHERE status = 'waiting'").get().n;
+
+  await storeLargeCrawlFrontierChunk(env, message(chunks[0]));
+  await storeLargeCrawlFrontierChunk(env, message(chunks[0]));
+  assert.equal(state().frontier_ingestion_status, "ingesting");
+  assert.equal(state().frontier_stored_count, firstRows.length + chunks[0].length, "a retried message counts once");
+  assert.ok(waiting() > 0);
+
+  for (const chunk of chunks.slice(1)) await storeLargeCrawlFrontierChunk(env, message(chunk));
+  assert.deepEqual({ ...state() }, { frontier_stored_count: 2500, frontier_ingestion_status: "complete" });
+  assert.equal(waiting(), 0, "batches open for rendering once the frontier is whole");
 });

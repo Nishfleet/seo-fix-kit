@@ -619,6 +619,29 @@ test("an owner connects the AI crawler beacon and sees crawler visits; a wrong t
 
   const seen = await (await call(world, `${path}/crawler-hits`, { session })).json();
   assert.equal(seen.summary.totals.ai, 2);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const insert = world.db.sqlite.prepare(
+    "INSERT INTO crawler_hits (owner_email, target_host, day, crawler, path, status, hits) VALUES (?, ?, ?, ?, ?, ?, 1)"
+  );
+  const [{ target_host: host }] = world.db.sqlite.prepare("SELECT target_host FROM crawler_beacons").all();
+  for (let index = 0; index < 2000; index += 1) insert.run(OWNER, host, today, "Googlebot", `/p${index}`, 200);
+  await call(world, "/api/crawler-hits", {
+    method: "POST",
+    bearer: setup.token,
+    body: {
+      hits: [
+        { ua: "GPTBot/1.1", path: "/", status: 200 },
+        { ua: "GPTBot/1.1", path: "/brand-new", status: 200 },
+        { ua: "GPTBot/1.1", path: "/another-new", status: 200 }
+      ]
+    }
+  });
+  const hitsFor = (pathName) =>
+    world.db.sqlite.prepare("SELECT hits FROM crawler_hits WHERE crawler = 'GPTBot' AND path = ?").get(pathName)?.hits;
+  assert.equal(hitsFor("/"), 3, "a path already stored today keeps counting");
+  assert.equal(hitsFor("/brand-new"), undefined, "a full day stores no new paths");
+  assert.equal(hitsFor("(other)"), 2, "new paths roll into (other)");
   const stranger = await call(world, `${path}/crawler-hits`, { session: signIn(world, OTHER) });
   assert.equal(stranger.status, 404);
 });
@@ -678,6 +701,26 @@ test("real-visitor speed: a key from the report, beacons from the site only, p75
   );
   const stranger = await call(world, `${path}/real-visitors`, { session: signIn(world, OTHER) });
   assert.equal(stranger.status, 404);
+
+  world.db.sqlite.prepare("UPDATE rum_days SET views = 5000").run();
+  await beacon("https://shop.example.com", { p: "/late", lcp: 900, r: "chatgpt.com" });
+  const late = world.db.sqlite
+    .prepare("SELECT path, views FROM rum_ai_visits WHERE path IN ('/late', '(other)')")
+    .all();
+  assert.deepEqual(
+    late.map((row) => [row.path, row.views]),
+    [["(other)", 1]],
+    "past the daily cap AI visits still count, under (other)"
+  );
+  world.db.sqlite.prepare("UPDATE rum_days SET views = 20000").run();
+  await beacon("https://shop.example.com", { p: "/", lcp: 900 });
+  const capped = world.db.sqlite.prepare("SELECT views FROM rum_days").get().views;
+  for (let index = 0; index < 5; index += 1) await beacon("https://shop.example.com", { p: "/", lcp: 900 });
+  assert.equal(
+    world.db.sqlite.prepare("SELECT views FROM rum_days").get().views,
+    capped,
+    "a full day writes nothing more"
+  );
 });
 
 test("an owner scores a page against pasted competing pages and the score is kept on the report", async () => {
