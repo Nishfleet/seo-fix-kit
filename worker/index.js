@@ -131,6 +131,7 @@ import * as gbpEdits from "./routes/gbp-edits.js";
 import * as reviewReplies from "./routes/review-replies.js";
 import * as localReport from "./routes/local-report.js";
 import * as reviewRequests from "./routes/review-requests.js";
+import * as reviewSources from "./routes/review-sources.js";
 import * as keywordTrends from "./routes/keyword-trends.js";
 import * as serpInsights from "./routes/serp-insights.js";
 import * as rankDepth from "./routes/rank-depth.js";
@@ -479,6 +480,9 @@ app.get("/api/outreach/mailbox/callback", route(outreachMail.finishMailboxConnec
 app.delete("/api/outreach/mailbox", route(outreachMail.disconnectMailbox));
 app.put("/api/review-requests/sms", route(reviewRequests.saveSmsSender));
 app.delete("/api/review-requests/sms", route(reviewRequests.removeSmsSender));
+app.post("/api/review-sources/facebook/connect", route(reviewSources.startFacebookConnect));
+app.get("/api/review-sources/facebook/callback", route(reviewSources.finishFacebookConnect));
+app.delete("/api/review-sources/facebook", route(reviewSources.removeFacebook));
 app.post("/api/outreach/templates", route(outreachMail.writeTemplate));
 app.delete("/api/outreach/templates/:id", route(outreachMail.removeTemplate));
 
@@ -628,6 +632,8 @@ for (const path of [
   "/api/reports/:id/review-requests/*",
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/review-watch",
+  "/api/reports/:id/review-sources",
+  "/api/reports/:id/review-sources/*",
   "/api/reports/:id/review-watch/*",
   "/api/reports/:id/reviews/*",
   "/api/reports/:id/gbp-posts",
@@ -780,6 +786,9 @@ app.post("/api/reports/:id/review-requests/cancel", route(reviewRequests.cancelR
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/review-watch", route(reviewReplies.getReportReviewWatch));
+app.get("/api/reports/:id/review-sources", route(reviewSources.getReportReviewSources));
+app.put("/api/reports/:id/review-sources", route(reviewSources.putReportReviewSource));
+app.delete("/api/reports/:id/review-sources/:source", route(reviewSources.deleteReportReviewSource));
 app.put("/api/reports/:id/review-watch", route(reviewReplies.putReportReviewWatch));
 app.delete("/api/reports/:id/review-watch/replies/:reviewId", route(reviewReplies.undoReportAutoReply));
 app.get("/api/reports/:id/gbp-posts", route(gbpPosts.getReportGbpPosts));

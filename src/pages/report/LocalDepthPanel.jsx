@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { draftReviewReplies, fetchReviews, postReviewReply } from "../../lib/requests.js";
@@ -8,6 +8,8 @@ import GooglePosts from "./GooglePosts.jsx";
 import ReviewWatch from "./ReviewWatch.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+
+const ReviewSources = lazy(() => import("./ReviewSources.jsx"));
 
 const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 
@@ -263,6 +265,9 @@ function ReviewReplies({ reportId, standalone = false }) {
         We draft a reply for each review. Nothing is posted until you read it, edit it if you like, and press Post.
       </p>
       {state.connected && <ReviewWatch reportId={reportId} />}
+      <Suspense fallback={null}>
+        <ReviewSources reportId={reportId} />
+      </Suspense>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {state.connected && !state.reviews.length && <StatusMessage>Every recent review has a reply.</StatusMessage>}
       {state.connected && state.reviews.length > 0 && (

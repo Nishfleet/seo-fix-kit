@@ -5,6 +5,7 @@ import {
   REVIEW_WATCH_MODES,
   autoReplyBudget,
   lowStarAlertText,
+  reviewSourceName,
   sortNewReviews,
   starsOf,
   watchInterval
@@ -13,6 +14,7 @@ import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { deleteBusinessReviewReply, replyToBusinessReview, unansweredBusinessReviews } from "./google.js";
 import { draftReviewReplies } from "./review-replies.js";
+import { checkReviewSources } from "./review-sources.js";
 import { paidPlanKey } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 import { deliverApiWebhooks } from "./webhooks.js";
@@ -99,7 +101,7 @@ export function buildLowStarEmail(site, reviews, { appOrigin, unsubscribeUrl }) 
   const link = `${appOrigin}/beta/sites`;
   const why = "You get this because review alerts are on for this site.";
   const html = [
-    `<p style="color:${BAD};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">Google reviews</p>`,
+    `<p style="color:${BAD};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">${escapeHtml(reviewSourceName(reviews[0]?.source))} reviews</p>`,
     `<p style="color:${INK};font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</p>`,
     `<p style="color:${INK};font-size:14px;line-height:21px;margin:0">${escapeHtml(intro)}</p>`,
     `<ul style="color:${INK};font-size:14px;line-height:21px;margin:16px 0 0;padding-left:18px">${lines
@@ -129,6 +131,7 @@ async function alertLowStars(env, ownerEmail, site, reviews) {
   const appOrigin = appOriginFor(env);
   await deliverApiWebhooks(env, ownerEmail, "review.low_star", {
     site: { host: site },
+    source: reviews[0]?.source || "google",
     reviews: reviews.slice(0, 10).map((review) => ({
       id: review.id,
       stars: starsOf(review),
@@ -218,7 +221,26 @@ export async function checkReviewWatch(env, watch, { now = Date.now(), plan } = 
   return { connected: true, low: sorted.low.length, posted };
 }
 
-export async function runReviewWatch(env, { now = Date.now() } = {}) {
+export async function checkOtherSources(env, watch, { now = Date.now(), fetcher } = {}) {
+  const low = await checkReviewSources(env, watch.owner_email, watch.site, {
+    now,
+    ...(fetcher ? { fetcher } : {})
+  }).catch((error) => {
+    console.error("Review sources failed", watch.site, error?.message || error);
+    return [];
+  });
+  for (const source of new Set(low.map((review) => review.source))) {
+    await alertLowStars(
+      env,
+      watch.owner_email,
+      watch.site,
+      low.filter((review) => review.source === source)
+    );
+  }
+  return low.length;
+}
+
+export async function runReviewWatch(env, { now = Date.now(), fetcher } = {}) {
   if (!env?.WAITLIST_DB) return { checked: 0 };
   const hourAgo = new Date(now - 60 * 60_000 + 60_000).toISOString();
   const rows = await env.WAITLIST_DB.prepare(
@@ -239,6 +261,7 @@ export async function runReviewWatch(env, { now = Date.now() } = {}) {
     } catch (error) {
       console.error("Review watch failed", watch.site, error?.message || error);
     }
+    await checkOtherSources(env, watch, { now, fetcher });
   }
   return { checked };
 }

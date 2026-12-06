@@ -348,6 +348,8 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM review_request_settings WHERE owner_email = ?`, e),
     run(`DELETE FROM review_request_optouts WHERE owner_email = ?`, e),
     run(`DELETE FROM sms_connections WHERE owner_email = ?`, e),
+    run(`DELETE FROM review_sources WHERE owner_email = ?`, e),
+    run(`DELETE FROM meta_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM post_stack_posts WHERE stack_id IN (SELECT id FROM post_stacks WHERE owner_email = ?)`, e),
     run(`DELETE FROM post_stacks WHERE owner_email = ?`, e),
     run(`DELETE FROM log_signals WHERE owner_email = ?`, e),
