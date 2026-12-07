@@ -19,6 +19,7 @@ import { HelpLink } from "../../components/HelpLink.jsx";
 import { PromptTags, QuestionTypes, SegmentedMetrics } from "./AiPromptSegments.jsx";
 import { savedTagChoices, withTagChoices } from "../../../shared/ai-prompt-tags.js";
 import { TableExport } from "../../components/TableExport.jsx";
+import { countryName } from "../../lib/countries.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -195,6 +196,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
               "Waiting for checks to be switched on."
             )}
             {site.status === "paused" && " · Paused"}
+            {site.market && ` · Asked from: ${countryName(site.market)}`}
           </p>
         </div>
         <div className="site-row-actions">

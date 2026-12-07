@@ -1240,29 +1240,42 @@ function createServer(request, env, ctx) {
   server.registerTool(
     "serp_settings",
     {
-      title: "Group keywords or set the rank drop alert",
+      title: "Group keywords or set rank alerts",
       annotations: {
-        title: "Group keywords or set the rank drop alert",
+        title: "Group keywords or set rank alerts",
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: true,
         openWorldHint: false
       },
       description:
-        "For the audited site: set the groups (tags) of one tracked keyword, replacing its old ones (pass keyword and tags, empty tags to clear), and/or set how many positions a keyword may fall before a rank.dropped alert goes to the user's webhooks and Slack, Teams or Discord (drop_by, 1-50, default 3). Use it when the user wants to group keywords or change when rank drops alert them. Returns the updated serp_insights. Needs an API key and a paid plan. Example: keyword 'crm for dentists', tags ['dental'], drop_by 5.",
+        "For the audited site: set the groups (tags) of one tracked keyword, replacing its old ones (pass keyword and tags, empty tags to clear), and/or set the site's rank alerts: how many positions a keyword may fall (or rise) before an alert (drop_by, 1-50, default 3), whether rises alert (notify_gains, rank.improved), which top-N positions alert when a keyword enters or leaves them (bands, default [3, 10]; entering sends rank.improved, leaving sends rank.dropped), and whether a switch of the ranking page alerts (notify_page_changes, rank.page_changed). Alerts go to the owner's email, webhooks and Slack, Teams or Discord. Use it when the user wants to group keywords or change when rank changes alert them. Returns the updated serp_insights. Needs an API key and a paid plan. Example: keyword 'crm for dentists', tags ['dental'], drop_by 5.",
       inputSchema: z.object({
         audit_id: auditId,
         keyword: z.string().max(200).optional().describe("A tracked keyword whose groups to replace"),
         tags: z.array(z.string().max(40)).max(5).optional().describe("Group names for that keyword; empty clears them"),
-        drop_by: z.number().int().min(1).max(50).optional().describe("Places a keyword may fall before an alert, 1-50")
+        drop_by: z.number().int().min(1).max(50).optional().describe("Places a keyword may fall before an alert, 1-50"),
+        notify_gains: z.boolean().optional().describe("Alert when a keyword rises by drop_by places or more"),
+        bands: z
+          .array(z.number().int().min(1).max(100))
+          .max(4)
+          .optional()
+          .describe("Top-N positions that alert on entering or leaving, like [3, 10]; empty turns them off"),
+        notify_page_changes: z
+          .boolean()
+          .optional()
+          .describe("Alert when a different page of the site ranks for a keyword")
       })
     },
-    ({ audit_id, keyword, tags, drop_by }) =>
+    ({ audit_id, keyword, tags, drop_by, notify_gains, bands, notify_page_changes }) =>
       call(`/v1/audits/${encodeURIComponent(audit_id)}/serp-insights`, apiSaveSerpSettings, {
         method: "PUT",
         body: {
           ...(keyword !== undefined ? { keyword, tags: tags || [] } : {}),
-          ...(drop_by !== undefined ? { dropBy: drop_by } : {})
+          ...(drop_by !== undefined ? { dropBy: drop_by } : {}),
+          ...(notify_gains !== undefined ? { notifyGains: notify_gains } : {}),
+          ...(bands !== undefined ? { bands } : {}),
+          ...(notify_page_changes !== undefined ? { notifyPageChanges: notify_page_changes } : {})
         }
       })
   );

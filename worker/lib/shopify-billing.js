@@ -48,19 +48,21 @@ export async function createShopifyOneTimeCharge(connection, { name, price, retu
   return chargeResult(data, "appPurchaseOneTimeCreate");
 }
 
-export async function createShopifySubscription(connection, { name, price, returnUrl }) {
+export async function createShopifySubscription(connection, { name, price, returnUrl, trialDays = 0 }) {
   const data = await shopifyGraphql(
     vendorRequest,
     connection,
-    `mutation($name: String!, $lineItems: [AppSubscriptionLineItemInput!]!, $returnUrl: URL!, $test: Boolean) {
+    `mutation($name: String!, $lineItems: [AppSubscriptionLineItemInput!]!, $returnUrl: URL!, $test: Boolean,
+      $trialDays: Int) {
       appSubscriptionCreate(name: $name, lineItems: $lineItems, returnUrl: $returnUrl, test: $test,
-        replacementBehavior: APPLY_IMMEDIATELY) {
+        trialDays: $trialDays, replacementBehavior: APPLY_IMMEDIATELY) {
         appSubscription { id } confirmationUrl userErrors { field message }
       }
     }`,
     {
       name,
       returnUrl,
+      trialDays: Math.max(0, Math.floor(Number(trialDays) || 0)),
       test: await isTestShop(connection),
       lineItems: [{ plan: { appRecurringPricingDetails: { price: money(price), interval: "EVERY_30_DAYS" } } }]
     }
@@ -74,7 +76,7 @@ export async function shopifyCharge(connection, id) {
     connection,
     `query($id: ID!) { node(id: $id) {
       ... on AppPurchaseOneTime { id name status test price { amount currencyCode } }
-      ... on AppSubscription { id name status test currentPeriodEnd createdAt }
+      ... on AppSubscription { id name status test currentPeriodEnd createdAt trialDays }
     } }`,
     { id }
   );
@@ -88,7 +90,12 @@ export async function shopifyCharge(connection, id) {
     amountMinor: node.price ? Math.round(Number(node.price.amount) * 100) : null,
     currency: node.price?.currencyCode || "",
     currentPeriodStart: node.createdAt || "",
-    currentPeriodEnd: node.currentPeriodEnd || ""
+    currentPeriodEnd: node.currentPeriodEnd || "",
+    trialDays: Math.max(0, Math.floor(Number(node.trialDays) || 0)),
+    trialEndsAt:
+      Number(node.trialDays) > 0 && node.createdAt
+        ? new Date(Date.parse(node.createdAt) + Number(node.trialDays) * 86_400_000).toISOString()
+        : ""
   };
 }
 

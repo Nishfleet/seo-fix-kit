@@ -905,7 +905,7 @@ async function requestMonitoringCheckout(request, env) {
     });
   }
 
-  const trialDays = !shopifyConnection && (await proTrialEligible(env, access.ownerEmail)) ? proTrialDays(env) : 0;
+  const trialDays = (await proTrialEligible(env, access.ownerEmail)) ? proTrialDays(env) : 0;
   const checkoutResponse = (checkoutUrl) =>
     jsonNoStore({
       ok: true,
@@ -913,7 +913,9 @@ async function requestMonitoringCheckout(request, env) {
       checkoutUrl,
       checkoutAvailable: true,
       message: shopifyConnection
-        ? "Approve the charge in Shopify. Pro starts as soon as you do."
+        ? trialDays
+          ? `Approve the charge in Shopify to start your ${trialDays}-day free trial. Shopify bills nothing unless you keep Pro past day ${trialDays}.`
+          : "Approve the charge in Shopify. Pro starts as soon as you do."
         : trialDays
           ? `Checkout opens on Dodo Payments. Add a card to start your ${trialDays}-day free trial. You pay nothing unless you keep Pro past day ${trialDays}.`
           : "Checkout opens on Dodo Payments. Pro starts once Dodo confirms your payment.",
@@ -949,7 +951,7 @@ async function requestMonitoringCheckout(request, env) {
   let checkout;
   try {
     checkout = shopifyConnection
-      ? await createShopifyPlanCharge(request, env, shopifyConnection, access, MONITORING_PLAN)
+      ? await createShopifyPlanCharge(request, env, shopifyConnection, access, MONITORING_PLAN, trialDays)
       : await createDodoMonitoringCheckout(request, env, access, context, interval, trialDays);
   } catch (error) {
     await releaseMonitoringCheckoutLock(env, access.ownerEmail);
@@ -1290,9 +1292,10 @@ export async function shopifyReturnUrl(request, env, payload) {
   return url.toString();
 }
 
-async function createShopifyPlanCharge(request, env, connection, access, plan) {
+async function createShopifyPlanCharge(request, env, connection, access, plan, trialDays = 0) {
   return createShopifySubscription(connection, {
     name: `SEO Fix Kit ${plan.offerKey === OFFER_KEYS.AGENCY_WORKSPACE ? "Agency Workspace" : "Pro"}`,
+    trialDays,
     price: await shopifyPlanPrice(env, plan.offerKey),
     returnUrl: await shopifyReturnUrl(request, env, { o: access.ownerEmail, k: plan.offerKey })
   });
@@ -1459,6 +1462,18 @@ async function finishShopifyCharge(request, env) {
     toStatus: result.toStatus || "active",
     detail: { provider: SHOPIFY_BILLING_PROVIDER, subscriptionId: charge.id, test: charge.test }
   });
+  if (!result.ignored && charge.trialDays && plan === MONITORING_PLAN) {
+    await startProTrial(env, {
+      ownerEmail,
+      subscription: {
+        subscriptionId: charge.id,
+        trialPeriodDays: charge.trialDays,
+        nextBillingDate: charge.trialEndsAt
+      },
+      entitlementId: result.entitlementId,
+      now
+    });
+  }
   if (!result.ignored) await startMonitoringAfterPurchase(env, ownerEmail, now);
   return redirectPage(`/beta/billing?checkout=${plan.offerKey}-return`);
 }
@@ -1689,10 +1704,13 @@ async function getBillingSummary(request, env) {
     checkoutReady: monitoringCheckoutReady
   };
   const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, activeMonitorCount);
-  const [trialEligible, trialEndsAt, upgradeFailedAt] = await Promise.all([
+  const [trialEligible, trialEndsAt, upgradeFailedAt, shopifyBilled] = await Promise.all([
     proTrialEligible(env, access.ownerEmail),
     proTrialEndsAt(env, access.ownerEmail),
-    lastUpgradeFailedAt(env, access.ownerEmail)
+    lastUpgradeFailedAt(env, access.ownerEmail),
+    shopifyBilledConnection(env, access.ownerEmail)
+      .then(Boolean)
+      .catch(() => false)
   ]);
   const pricing = await billingPricingState(request, env, access, dodoConfig);
   const offers = await offerCatalogForOwner(env, access.ownerEmail, {
@@ -1766,7 +1784,11 @@ async function getBillingSummary(request, env) {
       ...monitoring,
       ...monitoringEligibility,
       checkoutReady: monitoringCheckoutReady,
-      trial: { days: trialEligible ? proTrialDays(env) : 0, endsAt: trialEndsAt },
+      trial: {
+        days: trialEligible ? proTrialDays(env) : 0,
+        endsAt: trialEndsAt,
+        provider: shopifyBilled ? SHOPIFY_BILLING_PROVIDER : "dodo"
+      },
       upgradeFailedAt,
       checkoutMissing: [
         ...dodoConfigMissing(monitoringConfig),

@@ -813,7 +813,7 @@ export const OPENAPI = {
         operationId: "listLookerRankingRows",
         summary: "Keyword rankings for Looker Studio",
         description:
-          "Returns one flat row per tracked keyword check, oldest first, 5,000 per page, for Looker Studio, Sheets or any BI tool: the position (null when the site isn't in the results checked), the ranking URL, the country market, device and engine. Filter by site and by a from and to day. When more rows match, truncated is true and next_cursor fetches the next page; pass it back as cursor with the same filters.",
+          'Returns one flat row per tracked keyword check, oldest first, 5,000 per page, for Looker Studio, Sheets or any BI tool: the position (null when the site isn\'t in the results checked), the ranking URL, the country market, the location (a city or ZIP code the site tracks, or "Whole country"), device and engine. Filter by site and by a from and to day. When more rows match, truncated is true and next_cursor fetches the next page; pass it back as cursor with the same filters.',
         tags: ["Audits"],
         parameters: [
           {
@@ -866,6 +866,14 @@ export const OPENAPI = {
                           site: { type: "string" },
                           keyword: { type: "string" },
                           market: { type: "string" },
+                          location: {
+                            type: "string",
+                            description: 'The city or ZIP code the check ran from, or "Whole country".'
+                          },
+                          location_code: {
+                            type: ["integer", "null"],
+                            description: "The place's location code, or null for country-wide checks."
+                          },
                           device: { type: "string", enum: ["desktop", "mobile"] },
                           engine: { type: "string", enum: ["google", "bing", "yahoo"] },
                           position: { type: ["integer", "null"] },
@@ -2802,9 +2810,9 @@ export const OPENAPI = {
       },
       put: {
         operationId: "updateSerpSettings",
-        summary: "Group keywords or set the rank drop alert",
+        summary: "Group keywords or set rank alerts",
         description:
-          "Sets the groups (tags) of one tracked keyword, replacing its old ones, and/or how many positions a keyword may fall before a rank.dropped alert goes to your webhooks and chat apps. Returns the updated insights. Needs a paid plan.",
+          "Sets the groups (tags) of one tracked keyword, replacing its old ones, and/or the site's rank alerts: how many positions a keyword may fall or rise before an alert, whether rises alert (rank.improved), which top-N positions alert on entering (rank.improved) or leaving (rank.dropped), and whether a switch of the ranking page alerts (rank.page_changed). Alerts go to the owner's email, your webhooks and chat apps. Returns the updated insights, with the saved rules under serp.alerts. Needs a paid plan.",
         tags: ["Links"],
         requestBody: {
           required: true,
@@ -2824,11 +2832,26 @@ export const OPENAPI = {
                     type: "integer",
                     minimum: 1,
                     maximum: 50,
-                    description: "Positions a keyword may fall before a rank.dropped alert. Default 3."
+                    description: "Positions a keyword may fall (or rise, with notifyGains) before an alert. Default 3."
+                  },
+                  notifyGains: {
+                    type: "boolean",
+                    description: "Send rank.improved when a keyword rises by dropBy places or more. Default true."
+                  },
+                  bands: {
+                    type: "array",
+                    maxItems: 4,
+                    items: { type: "integer", minimum: 1, maximum: 100 },
+                    description:
+                      "Top-N positions that alert when a keyword enters (rank.improved) or leaves (rank.dropped) them. Default [3, 10]; an empty list turns them off."
+                  },
+                  notifyPageChanges: {
+                    type: "boolean",
+                    description: "Send rank.page_changed when a different page ranks for a keyword. Default true."
                   }
                 }
               },
-              example: { keyword: "seo audit tool", tags: ["core"], dropBy: 3 }
+              example: { keyword: "seo audit tool", tags: ["core"], dropBy: 3, notifyGains: true, bands: [3, 10] }
             }
           }
         },
@@ -4844,7 +4867,7 @@ export const OPENAPI = {
         operationId: "createWebhook",
         summary: "Add a webhook",
         description:
-          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.area_dropped, ai_visibility.sentiment_dropped, connection.broken, review.low_star, review.reply_rejected and link.lost. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
+          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, rank.improved, rank.page_changed, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.area_dropped, ai_visibility.sentiment_dropped, connection.broken, review.low_star, review.reply_rejected and link.lost. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,

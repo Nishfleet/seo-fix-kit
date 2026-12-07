@@ -16,12 +16,12 @@ import {
   parseSerperOverview
 } from "../../shared/ai-overviews.js";
 import { parseDataForSeoFeatures, parseSerperFeatures, serpFeatureRow } from "../../shared/serp-features.js";
-import { rankDrops, searchConsolePositions } from "../../shared/serp-insights.js";
+import { rankDrops, rankMoves, searchConsolePositions } from "../../shared/serp-insights.js";
 import { cleanText } from "../../shared/text.js";
 import { brandFromHost } from "../../shared/ai-visibility.js";
 import { runBounded } from "./bounded.js";
 import { lookupDomain } from "./link-graph.js";
-import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
+import { alertRules, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
 import { WEEKLY_DEPTH, rankPlan } from "../../shared/rank-plan.js";
@@ -635,13 +635,18 @@ async function rankHistoriesFor(env, ownerEmail, domain, market, rows, now) {
 
 async function rankDropsFor(env, ownerEmail, domain, market, snapshots, now) {
   try {
-    const [history, threshold] = await Promise.all([
+    const [history, rules] = await Promise.all([
       readSerpSnapshots(env, ownerEmail, domain, { days: 90, now, market }),
-      dropThreshold(env, ownerEmail, domain)
+      alertRules(env, ownerEmail, domain)
     ]);
     const seen = new Set(history.map((row) => `${row.keyword}\n${row.checkedAt}`));
     const fresh = snapshots.filter((row) => !seen.has(`${row.keyword}\n${row.checkedAt}`));
-    return { threshold, rows: rankDrops(previousFor(history, fresh), fresh, threshold) };
+    const previous = previousFor(history, fresh);
+    return {
+      threshold: rules.dropBy,
+      rows: rankDrops(previous, fresh, rules.dropBy),
+      moves: rankMoves(previous, fresh, rules)
+    };
   } catch (error) {
     console.error("Rank drops could not be read", error);
     return null;

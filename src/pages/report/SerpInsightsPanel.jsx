@@ -101,7 +101,16 @@ function Settings({ serp, busy, onSave }) {
   const [keyword, setKeyword] = useState(serp.tags[0]?.keyword || "");
   const current = serp.tags.find((row) => row.keyword === keyword);
   const [tags, setTags] = useState(current?.tags.join(", ") || "");
-  const [dropBy, setDropBy] = useState(String(serp.drops.threshold));
+  const alerts = serp.alerts || {
+    dropBy: serp.drops.threshold,
+    notifyGains: true,
+    bands: [3, 10],
+    notifyPageChanges: true
+  };
+  const [dropBy, setDropBy] = useState(String(alerts.dropBy));
+  const [bands, setBands] = useState(alerts.bands.join(", "));
+  const [notifyGains, setNotifyGains] = useState(alerts.notifyGains);
+  const [notifyPageChanges, setNotifyPageChanges] = useState(alerts.notifyPageChanges);
   return (
     <div className="cms-connect">
       <form
@@ -139,15 +148,45 @@ function Settings({ serp, busy, onSave }) {
         className="invite-form"
         onSubmit={(event) => {
           event.preventDefault();
-          onSave({ dropBy: Number(dropBy) });
+          onSave({
+            dropBy: Number(dropBy),
+            notifyGains,
+            notifyPageChanges,
+            bands: bands
+              .split(/[\s,]+/)
+              .filter(Boolean)
+              .map(Number)
+          });
         }}
       >
         <label>
-          Alert when a keyword falls this many places
+          Alert when a keyword falls or rises this many places
           <input type="number" min="1" max="50" value={dropBy} onChange={(event) => setDropBy(event.target.value)} />
         </label>
+        <label>
+          Alert when a keyword enters or leaves the top
+          <input
+            value={bands}
+            maxLength={20}
+            placeholder="3, 10"
+            inputMode="numeric"
+            onChange={(event) => setBands(event.target.value)}
+          />
+        </label>
+        <label>
+          <input type="checkbox" checked={notifyGains} onChange={(event) => setNotifyGains(event.target.checked)} />{" "}
+          Tell me when keywords rise
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={notifyPageChanges}
+            onChange={(event) => setNotifyPageChanges(event.target.checked)}
+          />{" "}
+          Tell me when a different page starts ranking
+        </label>
         <button type="submit" className="app-button-secondary" disabled={busy}>
-          Save alert
+          Save alerts
         </button>
       </form>
     </div>
@@ -181,6 +220,11 @@ export default function SerpInsightsPanel({ reportId }) {
   const { serp } = state;
   if (state.status !== "ready" || !serp?.site || !serp.keywords) return null;
   const own = serp.shareOfVoice.rows[0];
+  const entered = serp.drops.moves?.entered || [];
+  const moved = [
+    ...entered,
+    ...(serp.drops.moves?.gained || []).filter((row) => !entered.some((item) => item.keyword === row.keyword))
+  ];
   const trend = serp.shareOfVoice.trend;
   const turbulenceToday = serp.turbulence.market[serp.turbulence.market.length - 1];
   const labels = Object.fromEntries(serp.features.counts.map((row) => [row.code, row.label]));
@@ -225,6 +269,31 @@ export default function SerpInsightsPanel({ reportId }) {
                 <div>
                   <span>
                     {rank(row.from)} → {rank(row.to)}
+                  </span>
+                  <strong>{row.keyword}</strong>
+                  <small>{row.url}</small>
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+
+      {moved.length > 0 && (
+        <>
+          <h3>Moved up since the last check</h3>
+          <TableExport
+            filename="rank-gains"
+            label="rank gains"
+            rows={[["Keyword", "From", "To", "Page"], ...moved.map((row) => [row.keyword, row.from, row.to, row.url])]}
+          />
+          <div className="keyword-rank-grid">
+            {moved.slice(0, 10).map((row) => (
+              <article key={row.keyword} className="keyword-rank-row">
+                <div>
+                  <span>
+                    {rank(row.from)} → {rank(row.to)}
+                    {row.band ? <> · entered the top {row.band}</> : null}
                   </span>
                   <strong>{row.keyword}</strong>
                   <small>{row.url}</small>
@@ -455,7 +524,12 @@ export default function SerpInsightsPanel({ reportId }) {
       )}
 
       <h3>Group keywords and set alerts</h3>
-      <Settings key={serp.drops.threshold} serp={serp} busy={state.busy} onSave={onSave} />
+      <Settings
+        key={JSON.stringify(serp.alerts || serp.drops.threshold)}
+        serp={serp}
+        busy={state.busy}
+        onSave={onSave}
+      />
     </section>
   );
 }

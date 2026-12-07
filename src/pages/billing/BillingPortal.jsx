@@ -426,8 +426,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                 <StatusMessage tone={monitoringCheckoutStatus}>{monitoringCheckoutMessage}</StatusMessage>
                 {trialDays > 0 && (
                   <p className="app-footnote">
-                    Card required. You pay nothing for {trialDays} days, and we email you before the trial ends. Cancel
-                    under Billing any time before then.
+                    {monitoring.trial?.provider === "shopify"
+                      ? `Billed through Shopify. Shopify charges nothing for ${trialDays} days, and we email you before the trial ends. Cancel under Billing any time before then.`
+                      : `Card required. You pay nothing for ${trialDays} days, and we email you before the trial ends. Cancel under Billing any time before then.`}
                   </p>
                 )}
                 <p className="app-footnote">{monitoring.message || monitoringOffer.description}</p>

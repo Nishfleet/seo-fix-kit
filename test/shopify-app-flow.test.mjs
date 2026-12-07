@@ -220,7 +220,8 @@ function billingWorld(t, shopEmail) {
               test: charge.test,
               price: { amount: charge.price.amount, currencyCode: charge.price.currencyCode },
               currentPeriodEnd: "2027-01-03T00:00:00Z",
-              createdAt: "2026-12-04T00:00:00Z"
+              createdAt: new Date().toISOString(),
+              trialDays: charge.trialDays || 0
             }
           }
         });
@@ -578,4 +579,51 @@ test("the Shopify app config grants exactly the scopes the code asks for", () =>
     .filter(Boolean);
   assert.deepEqual([...declared].sort(), [...SHOPIFY_SCOPES].sort());
   assert.doesNotMatch(toml, /use_legacy_install_flow\s*=\s*true/);
+});
+
+test("a first Pro plan on Shopify gets the same free trial the billing page promises", async (t) => {
+  const { db, env, install, charges, get } = billingWorld(t, OWNER);
+  const installed = await install();
+  const session = installed.headers.get("set-cookie").match(/__Host-sfk_session=[^;]+/)[0];
+  const post = (path, body) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: session },
+        body: JSON.stringify(body)
+      }),
+      env,
+      ctx
+    );
+  env.DODO_SEOFIXKIT_PRODUCT_MONITORING_ID = "pdt_agency";
+  const now = new Date().toISOString();
+  db.insert("site_claims", {
+    id: "claim-1",
+    owner_email: OWNER,
+    host: "acme-widgets.example",
+    verification_token: "sfk-x",
+    status: "verified",
+    verification_method: "shopify",
+    created_at: now,
+    updated_at: now,
+    verified_at: now
+  });
+  const summary = await (await get("/api/billing/summary", session)).json();
+  assert.equal(summary.monitoring.trial.days, 7);
+  assert.equal(summary.monitoring.trial.provider, "shopify");
+
+  const checkout = await (await post("/api/beta/monitoring-checkout", { targetHost: "acme-widgets.example" })).json();
+  assert.equal(checkout.mode, "checkout", JSON.stringify(checkout));
+  assert.equal(checkout.trialDays, 7);
+  const [, subscription] = [...charges].at(-1);
+  assert.equal(subscription.trialDays, 7, "Shopify holds the first charge for the trial");
+  subscription.status = "ACTIVE";
+  const back = new URL(subscription.returnUrl);
+  await get(`${back.pathname}${back.search}`);
+  const [plan] = db.rows("SELECT trial_ends_at FROM offer_entitlements");
+  const days = (Date.parse(plan.trial_ends_at) - Date.now()) / 86_400_000;
+  assert.ok(days > 6.9 && days <= 7, `trial ends in 7 days, got ${days}`);
+  assert.equal(db.rows("SELECT * FROM pro_trials").length, 1, "one trial per person, even after a reinstall");
+  const after = await (await get("/api/billing/summary", session)).json();
+  assert.equal(after.monitoring.trial.days, 0);
 });
