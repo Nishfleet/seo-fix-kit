@@ -8,6 +8,8 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { COUNTRY_OPTIONS } from "../../lib/countries.js";
 import { scoreDraft } from "../../../shared/content-score.js";
 import { BriefPlan, LiveScore } from "./BriefScore.jsx";
+import BriefCustomise from "./BriefCustomise.jsx";
+import { useBriefCustomise } from "./useBriefCustomise.js";
 import { BRIEF_PLANNED_EVENT } from "./PlanBriefButton.jsx";
 
 const draftKey = (briefId) => `seofixkit:draft:${briefId}`;
@@ -260,6 +262,8 @@ export default function ContentEditor({ reportId, serpAvailable }) {
   const lastSaved = useRef("");
   const deferred = useDeferredValue(draft);
   const score = useMemo(() => (brief ? scoreDraft(brief.benchmark, deferred) : null), [brief, deferred]);
+  const customise = useBriefCustomise(base, brief || { id: "" }, (next) => setBrief(next));
+  const [rereading, setRereading] = useState(false);
 
   const queryClient = useQueryClient();
   const briefsKey = useMemo(() => ["content-briefs", reportId], [reportId]);
@@ -332,7 +336,7 @@ export default function ContentEditor({ reportId, serpAvailable }) {
     setSaved({ status: serverDraft ? "saved" : "idle", at: serverDraft?.updatedAt || "" });
   }
 
-  async function create(keyword, competitorUrls, country) {
+  async function create(keyword, competitorUrls, country, replaces = "") {
     setState({ status: "loading", error: "" });
     const { ok, payload } = await apiRequest(`/api/reports/${encodeURIComponent(reportId)}/content-brief`, {
       method: "POST",
@@ -340,6 +344,7 @@ export default function ContentEditor({ reportId, serpAvailable }) {
         keyword,
         competitorUrls: competitorUrls.split(/\s+/).filter(Boolean),
         ...(country ? { country } : {}),
+        ...(replaces ? { replaces, refresh: true } : {}),
         ...(plannedId.current ? { plannedId: plannedId.current } : {})
       }
     });
@@ -352,6 +357,12 @@ export default function ContentEditor({ reportId, serpAvailable }) {
     showBrief(payload.brief, payload.draft || null);
     setState({ status: "idle", error: "" });
     loadBriefs();
+  }
+
+  async function reread(urls) {
+    setRereading(true);
+    await create(brief.keyword, urls.join("\n"), brief.market, brief.id);
+    setRereading(false);
   }
 
   function start(event) {
@@ -469,7 +480,8 @@ export default function ContentEditor({ reportId, serpAvailable }) {
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {brief && score?.status === "ready" && (
         <>
-          <BriefPlan plan={brief.plan} />
+          <BriefPlan overrides={brief.overrides} plan={brief.plan} />
+          <BriefCustomise brief={brief} customise={customise} key={brief.id} onRivals={reread} rereading={rereading} />
           <div className="content-editor-grid">
             <div className="content-editor-draft">
               <label>
@@ -486,7 +498,11 @@ export default function ContentEditor({ reportId, serpAvailable }) {
                 {new Date(brief.checkedAt).toLocaleDateString()}.{saveNote ? ` ${saveNote}` : ""}
               </small>
             </div>
-            <LiveScore benchmark={brief.benchmark} score={score} />
+            <LiveScore
+              benchmark={brief.benchmark}
+              onExclude={(term) => customise.save({ excludedTerms: [...(brief.overrides?.excludedTerms || []), term] })}
+              score={score}
+            />
           </div>
         </>
       )}

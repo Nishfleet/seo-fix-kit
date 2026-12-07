@@ -12,10 +12,12 @@ import {
   resolveBriefShare,
   revokeBriefShare,
   saveBriefDraft,
+  saveBriefOverrides,
   setBriefStatus,
   shareBrief
 } from "../lib/content-briefs.js";
 import { briefMarket, indexBrief, readContentBrief, scoreBriefDraft } from "./content-score.js";
+import { BRIEF_OVERRIDE_FIELDS, pickOverrides } from "../../shared/brief-overrides.js";
 
 const SHARE_GONE = "This brief link was not found or was turned off. Ask the sender for a new link.";
 const SHARE_LAPSED = "This brief is not available right now. Ask the sender to check their SEO Fix Kit plan.";
@@ -106,10 +108,24 @@ export async function updateSiteBrief(request, env) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
   if (!(await ownedEntry(env, loaded))) return jsonNoStore({ error: "Brief not found." }, 404);
-  const input = await request.json().catch(() => ({}));
-  const set = await setBriefStatus(env, loaded.ownerEmail, loaded.briefId, String(input?.status || ""));
+  const input = (await request.json().catch(() => ({}))) || {};
+  const customising = BRIEF_OVERRIDE_FIELDS.some((name) => input[name] !== undefined);
+  if (input.status === undefined && !customising)
+    return jsonNoStore({ error: `Send status, or any of ${BRIEF_OVERRIDE_FIELDS.join(", ")}.` }, 400);
+  const changed = customising
+    ? await saveBriefOverrides(env, loaded.ownerEmail, loaded.briefId, pickOverrides(input))
+    : null;
+  if (changed?.error) return failed(changed);
+  const set =
+    input.status !== undefined
+      ? await setBriefStatus(env, loaded.ownerEmail, loaded.briefId, String(input.status || ""))
+      : { entry: await ownedEntry(env, loaded) };
   if (set.error) return failed(set);
-  return jsonNoStore({ ok: true, brief: appBriefEntry(set.entry, loaded.origin) });
+  return jsonNoStore({
+    ok: true,
+    brief: appBriefEntry(set.entry, loaded.origin),
+    ...(changed ? { content: changed.brief } : {})
+  });
 }
 
 export async function deleteSiteBrief(request, env) {
@@ -166,7 +182,9 @@ export async function getSharedBrief(request, env) {
       checkedAt: brief.checkedAt,
       source: brief.source,
       benchmark: brief.benchmark,
-      plan: brief.plan || null
+      plan: brief.plan || null,
+      notes: brief.overrides?.notes || "",
+      targetWords: brief.overrides?.targetWords || null
     },
     draft: draft ? { title: draft.title, body: draft.body, updatedAt: draft.updatedAt } : null
   });

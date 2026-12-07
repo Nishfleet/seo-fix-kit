@@ -1,3 +1,5 @@
+import { cleanBriefOverrides, customiseBrief } from "../../shared/brief-overrides.js";
+
 export const BRIEF_INDEX_KEEP = 100;
 export const BRIEF_STATUSES = ["planned", "writing", "done"];
 export const BRIEF_SHARE_MODES = ["edit", "view"];
@@ -113,6 +115,35 @@ export async function saveBriefDraft(env, ownerEmail, id, input, { by = "owner",
   if (score !== entry.score || status !== entry.status || entry.draftAt !== draft.updatedAt)
     await patchEntry(env, ownerEmail, clean, { score: score ?? null, status, draftAt: draft.updatedAt }, now);
   return { draft, score: score ?? null, status };
+}
+
+export async function saveBriefOverrides(env, ownerEmail, id, input, now = Date.now()) {
+  const clean = cleanBriefId(id);
+  const key = await contentBriefKey(ownerEmail, clean);
+  const brief = clean ? await readJson(env, key) : null;
+  if (!brief?.benchmark)
+    return { status: 404, error: "Open the brief once so it reads the top pages, then change it." };
+  const cleaned = cleanBriefOverrides(input, brief.overrides);
+  if (cleaned.error) return { status: 400, error: cleaned.error };
+  const saved = { ...brief, overrides: cleaned.overrides };
+  await putJson(env, key, saved);
+  await patchEntry(env, ownerEmail, clean, { customised: true }, now);
+  return { brief: customiseBrief(saved) };
+}
+
+export async function carryBriefDraft(env, ownerEmail, fromId, toId, now = Date.now()) {
+  const from = cleanBriefId(fromId);
+  const to = cleanBriefId(toId);
+  if (!from || !to || from === to) return;
+  const [old, current] = await Promise.all([
+    readBriefDraft(env, ownerEmail, from),
+    readBriefDraft(env, ownerEmail, to)
+  ]);
+  if (old && !current)
+    await putJson(env, await draftKey(ownerEmail, to), { ...old, updatedAt: new Date(now).toISOString() });
+  const entry = (await readBriefIndex(env, ownerEmail)).find((item) => item.id === from);
+  if (entry?.status === "done") await patchEntry(env, ownerEmail, to, { status: "done" }, now);
+  await removeBrief(env, ownerEmail, from);
 }
 
 export async function setBriefStatus(env, ownerEmail, id, status, now) {

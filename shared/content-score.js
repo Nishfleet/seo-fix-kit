@@ -191,9 +191,18 @@ export function scoreAgainstBenchmark(benchmark, page) {
   const actions = [];
   if (page.wordCount < targetWords * 0.8)
     actions.push(`Grow the page from ${page.wordCount} to about ${targetWords} words, covering the topics below.`);
-  if (missing.length)
+  const askedFor = missing.filter((entry) => entry.yoursOnly);
+  const shared = missing.filter((entry) => !entry.yoursOnly);
+  if (askedFor.length)
     actions.push(
-      `Cover these terms the competing pages all use: ${missing
+      `Use these terms the brief asks for: ${askedFor
+        .slice(0, 8)
+        .map((entry) => entry.term)
+        .join(", ")}.`
+    );
+  if (shared.length)
+    actions.push(
+      `Cover these terms the competing pages all use: ${shared
         .slice(0, 8)
         .map((entry) => entry.term)
         .join(", ")}.`
@@ -203,7 +212,9 @@ export function scoreAgainstBenchmark(benchmark, page) {
   if (keyword && !placement.intro) actions.push(`Mention "${keyword}" in the first 100 words.`);
   if (headingGaps.length)
     actions.push(
-      `Add sections like "${headingGaps[0].heading}", which ${headingGaps[0].competitors} competing pages have.`
+      headingGaps[0].competitors
+        ? `Add sections like "${headingGaps[0].heading}", which ${headingGaps[0].competitors} competing pages have.`
+        : `Add the "${headingGaps[0].heading}" section the brief asks for.`
     );
   if (benchmark.questions >= 2 && page.questions < 2)
     actions.push("Answer the common questions in question-style headings, as the competing pages do.");
@@ -241,7 +252,8 @@ export function scoreAgainstBenchmark(benchmark, page) {
         competitors: entry.competitors,
         typical: entry.typical,
         yours: entry.yours,
-        status: entry.yours === 0 ? "missing" : entry.yours * 3 < entry.typical ? "thin" : "covered"
+        status: entry.yours === 0 ? "missing" : entry.yours * 3 < entry.typical ? "thin" : "covered",
+        ...(entry.yoursOnly ? { fromBrief: true } : {})
       })),
     missingCount: missing.length,
     headingGaps,

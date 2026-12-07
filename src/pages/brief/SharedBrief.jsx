@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { scoreDraft } from "../../../shared/content-score.js";
-import { BriefPlan, LiveScore } from "../report/BriefScore.jsx";
+import { BriefNotes, BriefPlan, LiveScore } from "../report/BriefScore.jsx";
 import "../../app.css";
 
 const SAVE_DELAY_MS = 1500;
@@ -92,7 +92,8 @@ export default function SharedBrief({ pathname }) {
               {new Date(data.brief.checkedAt).toLocaleDateString()}.
             </p>
           </div>
-          <BriefPlan open plan={data.brief.plan} />
+          <BriefNotes notes={data.brief.notes} />
+          <BriefPlan open overrides={{ targetWords: data.brief.targetWords }} plan={data.brief.plan} />
           <div className="content-editor-grid">
             <div className="content-editor-draft">
               <label>

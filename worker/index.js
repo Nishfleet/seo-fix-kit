@@ -110,6 +110,7 @@ import { pingIndexingApi } from "./lib/verticals.js";
 import {
   apiCreateContentBrief,
   apiDraftCheck,
+  apiCustomiseContentBrief,
   apiGetContentBrief,
   apiListContentBriefs,
   apiScoreContentDraft,
@@ -947,6 +948,7 @@ app.get("/v1/content-ai-visibility", route(editorAiVisibility.apiGetEditorAiVisi
 app.get("/v1/content-briefs", route(apiListContentBriefs));
 app.post("/v1/content-briefs", route(apiCreateContentBrief));
 app.get("/v1/content-briefs/:id", route(apiGetContentBrief));
+app.patch("/v1/content-briefs/:id", route(apiCustomiseContentBrief));
 app.post("/v1/content-briefs/:id/score", route(apiScoreContentDraft));
 app.post("/v1/content-briefs/:id/draft", route(apiSaveContentDraft));
 app.post("/v1/draft-check", route(apiDraftCheck));

@@ -544,7 +544,8 @@ export const HELP_ARTICLES = [
       "Drafts save to your account a moment after you stop typing, so they follow you to another computer and to your team. This browser keeps a copy too, in case you lose your connection.",
       "**Plan a brief** sits on search opportunity rows, keyword research and keyword gap rows, and topic clusters. Planning costs nothing; the top pages are read when you first open the brief.",
       "**Share to write** makes a link a writer can open without an account: they see the brief, the outline and the live score, and their draft saves straight back to you. **Share to view** is read-only, for clients. A new link replaces the old one, and **Turn off** stops it at once.",
-      "Agents and the API can save drafts and statuses too: `POST /v1/content-briefs/{id}/draft`, or MCP `content_brief` with `save_draft`."
+      "**Customise this brief** adds notes for the writer, a word target, terms to add or drop, and your own sections and questions. The live score follows your changes, and writers see the notes on a shared link. Paste other competing pages and press **Re-read these pages** to rebuild the brief from them: notes, changes and the draft carry over, and you make a new share link.",
+      "Agents and the API can save drafts and statuses too: `POST /v1/content-briefs/{id}/draft`, or MCP `content_brief` with `save_draft`. `PATCH /v1/content-briefs/{id}` and the `content_brief` notes, exclude_terms, add_terms, add_headings, add_questions and target_words options change a brief."
     ],
     related: ["content-inventory", "rank-tracking"]
   },
