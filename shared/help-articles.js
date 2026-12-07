@@ -1181,7 +1181,7 @@ export const HELP_ARTICLES = [
     body: [
       "Connect your CMS in a report's **Apply the fixes in your CMS** panel. If your site doesn't have its IndexNow key file yet, or it has a different one, a fix called **IndexNow key file** appears in the preview. Apply it like any other fix.",
       "Once the key file is live, the panel says **IndexNow is on**. From then on, every change you apply, by hand or by the weekly template run, is announced through IndexNow, which shares it with Bing, Yandex, Seznam and Naver. You don't need a Bing connection for this.",
-      "It works with WordPress, the edge worker and Shopify. On Shopify, reconnect once and allow URL redirects so the key file can be added.",
+      "It works with WordPress, the edge worker and Shopify. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once, so the key file can be added.",
       "Google doesn't use IndexNow. Google picks up changes from your sitemap and its normal crawling.",
       "To stop, undo the key file fix. Without a matching key file, nothing is sent."
     ],

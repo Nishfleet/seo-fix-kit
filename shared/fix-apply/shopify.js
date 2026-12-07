@@ -35,14 +35,18 @@ const THEME_ROBOTS = `query { themes(first: 1, roles: [MAIN]) { nodes { id files
 
 const themeScopeHint = (error) => {
   if (/access|scope|denied|exemption/i.test(String(error?.message || "")))
-    throw new Error("Reconnect Shopify and allow theme access to change robots.txt.");
+    throw new Error(
+      "Approve SEO Fix Kit's updated permissions in your Shopify admin, then reconnect Shopify here, to change robots.txt."
+    );
   throw error;
 };
 export const SHOPIFY_INDEX_NOW_PREFIX = "https://seofixkit.com/indexnow/";
 const INDEX_NOW_REDIRECTS = `query($query: String!) { urlRedirects(first: 20, query: $query) { nodes { id path target } } }`;
 const navigationScopeHint = (error) => {
   if (/access|scope|denied/i.test(String(error?.message || "")))
-    throw new Error("Reconnect Shopify and allow URL redirects to add the IndexNow key file.");
+    throw new Error(
+      "Approve SEO Fix Kit's updated permissions in your Shopify admin, then reconnect Shopify here, to add the IndexNow key file."
+    );
   throw error;
 };
 export const SHOPIFY_EMBED_HANDLE = "json-ld";

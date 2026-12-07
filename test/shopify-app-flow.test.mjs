@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
-import { shopifyOAuthHmacMessage } from "../shared/fix-apply/shopify.js";
+import { readFileSync } from "node:fs";
+import { SHOPIFY_SCOPES, shopifyOAuthHmacMessage } from "../shared/fix-apply/shopify.js";
 import { app } from "../worker/index.js";
 import { loadConnection } from "../worker/lib/fix-connections.js";
 import { expireShopifyTestPlans } from "../worker/lib/shopify-billing.js";
@@ -420,4 +421,17 @@ test("a cancelled Shopify plan stays cancelled when an ACTIVE update arrives lat
   await shopifyUpdate("CANCELLED");
   await shopifyUpdate("ACTIVE");
   assert.equal(db.rows("SELECT status FROM offer_entitlements")[0].status, "cancelled");
+});
+
+test("the Shopify app config grants exactly the scopes the code asks for", () => {
+  const toml = readFileSync(new URL("../integrations/shopify/shopify.app.toml", import.meta.url), "utf8");
+  const section = toml.split("[access_scopes]")[1] || "";
+  const match = section.match(/^\s*scopes\s*=\s*"([^"]*)"/m);
+  assert.ok(match, "shopify.app.toml has an [access_scopes] scopes line");
+  const declared = match[1]
+    .split(",")
+    .map((scope) => scope.trim())
+    .filter(Boolean);
+  assert.deepEqual([...declared].sort(), [...SHOPIFY_SCOPES].sort());
+  assert.doesNotMatch(toml, /use_legacy_install_flow\s*=\s*true/);
 });
