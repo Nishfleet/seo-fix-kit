@@ -42,6 +42,9 @@ import { API_KEY_MONTHLY_LIMIT_MAX, apiKeyMonthResetAt, apiKeyMonthlyLimit, apiK
 import { dataAllowanceForOwner } from "../lib/spend-budget.js";
 import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
 import { apiAuditResponse, apiIssueResponse, apiProjectResponse, apiReportResponse } from "../lib/serializers.js";
+import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
+import { buildReportDelta } from "../../shared/report-delta.js";
+import { ignoreRulesFor } from "../lib/ignored-issues.js";
 import {
   claimHostFromInput,
   isSafeReportId,
@@ -264,10 +267,12 @@ async function getDeveloperApiSummary(request, env) {
       getRepairActionImplementationPack: "GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md",
       getRepairActionProofReceipt: "GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md",
       getReport: "GET /v1/audits/{audit_id}/report",
+      compareReports: "GET /v1/audits/{audit_id}/compare?with={other_audit_id}",
       startLargeCrawl: "POST /v1/large-crawls",
       getLargeCrawl: "GET /v1/large-crawls/{large_crawl_id}",
       projects: "GET /v1/projects",
       addProjects: "POST /v1/projects/bulk",
+      removeProject: "DELETE /v1/projects/{project_id}",
       createContentBrief: "POST /v1/content-briefs",
       scoreContentDraft: "POST /v1/content-briefs/{brief_id}/score",
       webhookEvents: WEBHOOK_EVENTS.join(", ")
@@ -1061,6 +1066,45 @@ async function apiGetAuditReport(request, env) {
   return jsonNoStore({ ok: true, report: apiReportResponse(resolved.report, { repairQueueItems: queue.items }) });
 }
 
+async function apiCompareAudits(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/compare");
+  const base = await resolveApiAuditReport(env, access, id);
+  if (!base.ok)
+    return jsonNoStore({ ...(base.lock ? teaserLock(request) : {}), error: base.error }, base.status || 404);
+  const host = base.report.targetHost || "";
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT id, created_at, score FROM audit_reports WHERE owner_email = ? AND target_host = ? AND id != ? AND
+      (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 100`
+  )
+    .bind(access.ownerEmail, host, base.report.id, new Date().toISOString())
+    .all();
+  const options = (rows.results || []).map((row) => ({
+    id: row.id,
+    createdAt: row.created_at,
+    score: row.score ?? null
+  }));
+  const withId = String(new URL(request.url).searchParams.get("with") || "");
+  if (!withId) return jsonNoStore({ ok: true, reportId: base.report.id, options });
+  const other = await resolveApiAuditReport(env, access, withId);
+  if (!other.ok || other.report.id === base.report.id || !options.some((option) => option.id === other.report.id))
+    return jsonNoStore({ error: "That report isn't kept any more, or it's for another site." }, 404);
+  const [newer, older] =
+    String(other.report.createdAt) > String(base.report.createdAt)
+      ? [other.report, base.report]
+      : [base.report, other.report];
+  const rules = await ignoreRulesFor(env, access.ownerEmail, host);
+  return jsonNoStore({
+    ok: true,
+    reportId: base.report.id,
+    options,
+    newer: { id: newer.id, createdAt: newer.createdAt },
+    older: { id: older.id, createdAt: older.createdAt },
+    delta: buildReportDelta(applyIgnoredIssues(newer, rules), applyIgnoredIssues(older, rules))
+  });
+}
+
 async function apiGetPaidAds(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -1597,6 +1641,7 @@ export {
   apiGetAudit,
   apiGetAuditIssues,
   apiGetAuditReport,
+  apiCompareAudits,
   apiGetPaidAds,
   apiWriteAdCopy,
   apiAskAudit,

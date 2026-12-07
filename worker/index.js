@@ -971,6 +971,7 @@ app.patch("/v1/sites/:host/settings", route(siteSettings.apiUpdateSiteSettings))
 app.post("/v1/projects", route(developerApi.apiCreateProject));
 app.post("/v1/projects/bulk", route(developerApi.apiCreateProjectsBulk));
 app.post("/v1/projects/:id/verify", route(access.apiVerifySite));
+app.delete("/v1/projects/:id", route(access.apiRemoveSite));
 app.get("/v1/audits", route(developerApi.apiListAudits));
 app.get("/v1/looker/audits", route(developerApi.apiLookerAudits));
 app.get("/v1/looker/ai-visibility", route(developerApi.apiLookerAiVisibility));
@@ -984,6 +985,7 @@ app.get("/v1/audits/:id", route(developerApi.apiGetAudit));
 app.delete("/v1/audits/:id", route(developerApi.apiDeleteAudit));
 app.get("/v1/audits/:id/issues", route(developerApi.apiGetAuditIssues));
 app.get("/v1/audits/:id/report", route(developerApi.apiGetAuditReport));
+app.get("/v1/audits/:id/compare", route(developerApi.apiCompareAudits));
 app.get("/v1/audits/:id/paid-ads", route(developerApi.apiGetPaidAds));
 app.post("/v1/audits/:id/ad-copy", route(developerApi.apiWriteAdCopy));
 app.post("/v1/audits/:id/ask", route(developerApi.apiAskAudit));
