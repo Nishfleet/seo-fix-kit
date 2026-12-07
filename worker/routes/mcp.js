@@ -2205,6 +2205,11 @@ function registerAiVisibilityTools(server, call) {
           .max(5)
           .optional()
           .describe("Up to 5 competitor brands or domains, like rival.com"),
+        country: z
+          .string()
+          .length(2)
+          .optional()
+          .describe("Country to ask from, like GB; default the host's search country, else no location"),
         confirm: z.literal(true).optional().describe("true only after the user saw the estimate")
       })
     },
