@@ -122,11 +122,13 @@ export function malformedHref(raw = "") {
 }
 
 export function baseTagFacts(markup = "", pageUrl = "") {
-  const tags = [
-    ...String(markup)
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .matchAll(/<base\b[^>]*>/gi)
-  ]
+  const text = String(markup);
+  const comments = [...text.matchAll(/<!--[\s\S]*?(?:-->|$)/g)].map((match) => [
+    match.index,
+    match.index + match[0].length
+  ]);
+  const tags = [...text.matchAll(/<base\b[^>]*>/gi)]
+    .filter((match) => !comments.some(([start, end]) => match.index >= start && match.index < end))
     .map((match) => quotedAttr(match[0], "href"))
     .filter((href) => href !== null);
   const facts = { count: tags.length, raw: tags.slice(0, 5), href: pageUrl, issues: [] };
