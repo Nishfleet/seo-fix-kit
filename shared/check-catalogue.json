@@ -1918,6 +1918,13 @@
     "issue": "robots-txt"
   },
   {
+    "title": "Share, print, search or user pages can be indexed",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "user-pages.js",
+    "issue": "indexable-user-pages"
+  },
+  {
     "title": "Shopify's auto-made tag and vendor pages are indexable",
     "severity": "warning",
     "area": "indexing",
@@ -2672,6 +2679,13 @@
     "area": "links",
     "source": "hygiene-rules.js",
     "issue": "internal-links"
+  },
+  {
+    "title": "Pages linked only from menus and footers",
+    "severity": "notice",
+    "area": "links",
+    "source": "site-audit-rules.js",
+    "issue": ""
   },
   {
     "title": "Pricing page is missing from the main menu",
