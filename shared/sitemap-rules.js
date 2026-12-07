@@ -61,6 +61,10 @@ export function robotsSyntaxProblems(body = "") {
         problems.push(`line ${index + 1} has a ${match[1]} rule before any User-agent line`);
       else if ((field === "allow" || field === "disallow") && match[2] && !/^[/*]/.test(match[2]))
         problems.push(`line ${index + 1} rule "${match[2].slice(0, 40)}" doesn't start with / or *`);
+      else if ((field === "allow" || field === "disallow") && /[^\x21-\x7e]/.test(match[2]))
+        problems.push(
+          `line ${index + 1} rule "${match[2].slice(0, 40)}" has spaces or non-ASCII characters; percent-encode them (${encodeURI(match[2]).slice(0, 60)})`
+        );
     });
   return problems;
 }

@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.10.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.10.1";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -303,6 +303,17 @@ final class SEOFixKit_Connector {
 			children.push(el('p', { key: 'w' }, score.page.wordCount + ' words, typical ' + score.benchmark.wordCount + '. ' + score.missingCount + ' terms missing.'));
 			if (score.factCoverage) children.push(el('p', { key: 'f' }, score.factCoverage.covered + ' of ' + score.factCoverage.total + ' key facts covered.'));
 			if (score.inclusiveLanguage && score.inclusiveLanguage.length) children.push(el('p', { key: 'i' }, 'Wording to review: ' + score.inclusiveLanguage.slice(0, 5).map(function (w) { return w.phrase + ' (try ' + w.instead + ')'; }).join(', ')));
+			var img = score.images;
+			if (img && img.images) {
+				var notes = [];
+				if (img.missing) notes.push(img.missing + ' of ' + img.images + ' images have no alt text.');
+				if (img.tooLong.length) notes.push(img.tooLong.length + ' alt texts run past 100 characters.');
+				if (img.fileNames.length) notes.push('Alt text that is a file name: ' + img.fileNames.join(', ') + '.');
+				if (img.stuffed.length) notes.push('Alt text that stuffs keywords: ' + img.stuffed.join(', ') + '.');
+				if (img.duplicates.length) notes.push('The same alt text on more than one image: ' + img.duplicates.join(', ') + '.');
+				if (img.keywordInAlt === false) notes.push('No image alt text mentions the search term.');
+				children.push(el('p', { key: 'img' }, notes.length ? notes.join(' ') : 'Every image has good alt text.'));
+			}
 			children.push(el('ol', { key: 'a' }, score.actions.slice(0, 5).map(function (a) { return el('li', { key: a }, a); })));
 			children.push(el('ul', { key: 't' }, score.terms.slice(0, 25).map(function (t) {
 				return el('li', { key: t.term, style: { opacity: t.status === 'covered' ? 0.6 : 1 } }, t.term + ' (' + t.yours + '/' + t.typical + ')');
@@ -1616,6 +1627,9 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.10.1 =
+* New: the content score sidebar checks image alt text: missing, too long, a file name, keyword stuffing, repeated on several images, and whether one mentions the search term.
 
 = 1.10.0 =
 * New: an optional dashboard widget with your Google Search Console clicks, impressions, click rate, position and top searches and pages for the last 28 days.

@@ -92,7 +92,7 @@ test("news pack: news sitemap rules, NewsArticle gaps, stale publishing, site na
     "News article markup is incomplete",
     "Site name or favicon isn't ready for Google News",
     "No RSS or Atom feed linked",
-    "No Preferred Sources button for Google"
+    "No Add to favorites button for Google"
   ])
     assert.ok(names.includes(expected), expected);
   const sitemapFinding = findings.find((item) => item.title === "Google News sitemap breaks the news rules");
@@ -113,7 +113,23 @@ test("news pack: news sitemap rules, NewsArticle gaps, stale publishing, site na
   });
   const quiet = titles(run([withFeed, article("/d"), article("/e")]));
   assert.ok(!quiet.includes("No RSS or Atom feed linked"));
-  assert.ok(!quiet.includes("No Preferred Sources button for Google"));
+  assert.ok(!quiet.includes("No Add to favorites button for Google"));
+  assert.equal(preferredSourceUrl("site.example"), "https://www.google.com/preferences/favorites?q=site.example");
+
+  const legacyLink = page("/", {
+    html: '<a href="https://www.google.com/preferences/source?q=site.example">Prefer us</a>',
+    schema: [{ "@type": "BlogPosting", headline: "x" }]
+  });
+  const legacy = titles(run([legacyLink, article("/d"), article("/e")]));
+  assert.ok(!legacy.includes("No Add to favorites button for Google"));
+
+  const bare = page("/", { schema: [{ "@type": "BlogPosting", headline: "x" }] });
+  assert.ok(titles(run([bare, article("/d"), article("/e")])).includes("No Add to favorites button for Google"));
+  const lookalike = page("/", {
+    html: '<a href="https://notgoogle.com/preferences/favorites?q=site.example">x</a>',
+    schema: [{ "@type": "BlogPosting", headline: "x" }]
+  });
+  assert.ok(titles(run([lookalike, article("/d"), article("/e")])).includes("No Add to favorites button for Google"));
 });
 
 test("paywall: missing hasPart, selector not in HTML, empty gate and unmarked walls", () => {

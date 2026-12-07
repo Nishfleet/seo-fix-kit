@@ -2740,6 +2740,122 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/rank-keywords": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getTrackedKeywords",
+        summary: "List the site's tracked keywords",
+        description:
+          "The audited site's saved keyword list. Saved keywords are checked on every audit, scheduled ones included, before the top Search Console queries fill the rest of the plan's cap.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "The saved list.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankKeywords"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankKeywords: {
+                      type: "object",
+                      properties: {
+                        site: { type: "string" },
+                        cap: { type: "integer", description: "Most keywords the plan tracks for this site." },
+                        searchConsoleFill: {
+                          type: "integer",
+                          description: "Slots left for the site's top Search Console queries."
+                        },
+                        keywords: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              keyword: { type: "string" },
+                              source: { type: "string", enum: ["manual", "audit"] },
+                              addedAt: { type: "string", format: "date-time" }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      put: {
+        operationId: "updateTrackedKeywords",
+        summary: "Add or remove tracked keywords",
+        description:
+          "Adds and/or removes keywords from the site's saved list. Keywords pasted when starting an audit are saved automatically. Refused with 422 past the plan's cap.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                minProperties: 1,
+                properties: {
+                  add: { type: "array", maxItems: 500, items: { type: "string", maxLength: 120 } },
+                  remove: { type: "array", maxItems: 500, items: { type: "string", maxLength: 120 } }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The updated list.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankKeywords"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankKeywords: {
+                      type: "object",
+                      properties: {
+                        site: { type: "string" },
+                        cap: { type: "integer", description: "Most keywords the plan tracks for this site." },
+                        searchConsoleFill: {
+                          type: "integer",
+                          description: "Slots left for the site's top Search Console queries."
+                        },
+                        keywords: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              keyword: { type: "string" },
+                              source: { type: "string", enum: ["manual", "audit"] },
+                              addedAt: { type: "string", format: "date-time" }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          422: { description: "Past the plan's keyword cap." }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/content-inventory": {
       parameters: [
         { $ref: "#/components/parameters/AuditId" },
@@ -3268,7 +3384,7 @@ export const OPENAPI = {
         operationId: "draftCheck",
         summary: "Check a draft before it is published",
         description:
-          "Checks draft HTML for length, headings, questions, title width and keyword placement. With competitor URLs it also scores the draft against those pages. Paid plans only.",
+          "Checks draft HTML for length, headings, questions, title width, keyword placement and image alt text (checks.images: images, decorative, missing, tooLong, fileNames, stuffed, duplicates, keywordInAlt, ok). With competitor URLs it also scores the draft against those pages. Paid plans only.",
         tags: ["Page check"],
         requestBody: {
           required: true,
