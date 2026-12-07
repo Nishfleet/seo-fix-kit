@@ -696,7 +696,11 @@ test("public legal pages match the product and security.txt never goes stale", a
       /never sent to an AI provider|send it to AI providers on our own/,
       `${name} keeps no false Google AI claim`
     );
-  assert.match(methodology, /only for the review replies, review themes and ad copy you turn on/);
+  assert.match(
+    methodology,
+    /only for the review reply drafts, .*title and description fixes .* you turn on or ask for/
+  );
+  assert.doesNotMatch(privacy, /Otherwise it reaches an AI only/);
   for (const { data } of AI_GOOGLE_DATA_USES) assert.ok(privacy.includes(data), `/privacy names ${data}`);
   for (const use of ["review themes", "answers to questions about your report", "schema copied from a page you name"])
     assert.ok(dpa.includes(use), `/dpa lists ${use}`);
@@ -939,4 +943,48 @@ test("a noindexed sign-in page is guarded, not reported as a critical noindex", 
   assert.equal(isPrivateSignInPage(page("https://acme.dev/login", "Acme")), true);
   assert.equal(isPrivateSignInPage(page("https://acme.dev/pricing", "Pricing - Acme")), false);
   assert.equal(isPrivateSignInPage(page("https://acme.dev/login", "Sign in", { reasons: [] })), false);
+});
+
+test("every prompt built from a report that carries Search Console data is listed as a Google-data AI use", async () => {
+  const { AI_GOOGLE_DATA_USES } = await import("../shared/subprocessors.js");
+  const disclosed = new Set(AI_GOOGLE_DATA_USES.flatMap((row) => row.modules));
+  const gsc = "gsc-only-query-7731";
+  const url = "https://acme.example/widgets";
+  const report = {
+    url: "https://acme.example/",
+    score: 70,
+    summary: { critical: 1, warnings: 0, notices: 0, pagesScanned: 1 },
+    pages: [{ url, finalUrl: url, ok: true, static: { title: "Widgets", description: "", h1s: ["Widgets"] } }],
+    searchOpportunities: { goldenPages: { pages: [{ pageUrl: url, queries: [{ query: gsc, clicks: 3 }] }] } },
+    findings: [
+      {
+        title: "Answer the top search query",
+        severity: "critical",
+        evidence: `The top search query "${gsc}" gets impressions but no answer block.`,
+        why: "People search for this.",
+        fix: "Add an answer."
+      }
+    ],
+    repairPlan: [{ title: "Answer the top search query", severity: "critical", scoreGain: 4 }],
+    paidAds: { keywordPlan: { bidGaps: [], alreadyWinning: [] } }
+  };
+  const { metaFacts } = await import("../shared/ai-page-fixes.js");
+  const { assistantPrompt } = await import("../shared/report-assistant.js");
+  const { translationStrings } = await import("../shared/report-language.js");
+  const { summaryFacts } = await import("../shared/agency-kit.js");
+  const { adCopyFacts } = await import("../shared/ad-copy.js");
+  const prompts = [
+    ["worker/lib/ai-page-fixes.js", metaFacts(report, [url])],
+    ["worker/lib/report-assistant.js", assistantPrompt(report, "What first?")],
+    ["worker/routes/report-translation.js", translationStrings(report)],
+    ["worker/routes/agency.js", summaryFacts(report)],
+    ["worker/lib/ad-copy.js", adCopyFacts(report, { landingUrl: url })]
+  ];
+  assert.ok(JSON.stringify(prompts[0][1]).includes(gsc), "the fixture really reaches an AI prompt");
+  for (const [module, prompt] of prompts)
+    if (JSON.stringify(prompt).includes(gsc))
+      assert.ok(
+        disclosed.has(module),
+        `${module} sends Search Console data to an AI provider, so AI_GOOGLE_DATA_USES must list it`
+      );
 });
