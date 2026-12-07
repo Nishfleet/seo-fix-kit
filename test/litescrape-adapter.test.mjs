@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { routeOrder } from "../shared/data-routes.js";
 import { accuracyReport, compareSerp } from "../shared/serp-accuracy.js";
 import { createAllowance } from "../shared/spend-budget.js";
-import { googleSerp, litescrapeOn, rankPlanFor, serpProviders } from "../worker/lib/rank-tracking.js";
+import { dataForSeoRouted, googleSerp, litescrapeOn, rankPlanFor, serpProviders } from "../worker/lib/rank-tracking.js";
+import { recordSpend } from "../worker/lib/spend-budget.js";
+import { createTestD1 } from "./support/d1.mjs";
 import { runAccuracy } from "../server/litescrape-accuracy.js";
 
 const lite = { LITESCRAPE_API_KEY: "key", LITESCRAPE_LIVE: "true" };
@@ -170,4 +172,51 @@ test("the accuracy run asks DataForSEO and Litescrape for every keyword", async 
   });
   assert.equal(calls.length, 4);
   assert.deepEqual([report.keywords, report.position, report.overview, report.passed], [2, 1, 1, false]);
+});
+
+test("mobile, other-engine and place checks stay on whatever order SERP_ROUTE gives", () => {
+  const dfs = { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p" };
+  assert.equal(dataForSeoRouted({ ...dfs, ...lite, SERP_ROUTE: "litescrape" }), true);
+  assert.equal(dataForSeoRouted({ ...dfs, SERPER_API_KEY: "s", SERP_ROUTE: "serper" }), true);
+  assert.equal(dataForSeoRouted({ SERPER_API_KEY: "s" }), false);
+});
+
+test("spend is filed under the provider that was charged", async () => {
+  const db = createTestD1();
+  const allowance = createAllowance(1, 0);
+  allowance.take(0.0003, "litescrape");
+  allowance.take(0.0006, "dataforseo");
+  allowance.take(0.0006, "dataforseo");
+  allowance.refund(0.0006, "dataforseo");
+  allowance.take(0.001);
+  assert.deepEqual(allowance.byVendor, [
+    { vendor: "litescrape", calls: 1, used: 0.0003 },
+    { vendor: "dataforseo", calls: 1, used: 0.0006 }
+  ]);
+  const now = Date.parse("2026-12-07T12:00:00Z");
+  await recordSpend({ WAITLIST_DB: db }, "o@x.dev", "serper", allowance, now);
+  const rows = db.rows(`SELECT owner_email, vendor, calls, usd FROM vendor_spend ORDER BY owner_email, vendor`);
+  assert.deepEqual(
+    rows
+      .filter((row) => row.owner_email === "o@x.dev")
+      .map((row) => [row.vendor, row.calls, Number(row.usd.toFixed(6))]),
+    [
+      ["dataforseo", 1, 0.0006],
+      ["litescrape", 1, 0.0003],
+      ["serper", 1, 0.001]
+    ]
+  );
+  const total = rows.filter((row) => row.owner_email !== "o@x.dev");
+  assert.deepEqual(
+    total.map((row) => [row.calls, Number(row.usd.toFixed(6))]),
+    [[3, 0.0019]]
+  );
+
+  const feature = createAllowance(1, 0);
+  feature.take(0.0003, "litescrape");
+  await recordSpend({ WAITLIST_DB: db }, "f@x.dev", "dataforseo-content-score", feature, now);
+  assert.deepEqual(
+    db.rows(`SELECT vendor FROM vendor_spend WHERE owner_email = 'f@x.dev'`).map((row) => row.vendor),
+    ["litescrape-content-score"]
+  );
 });
