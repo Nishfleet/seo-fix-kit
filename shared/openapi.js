@@ -3236,6 +3236,207 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/outreach/do-not-contact": {
+      get: {
+        operationId: "listDoNotContact",
+        summary: "Your do-not-contact list",
+        description:
+          "Every email address and domain your account never emails again, across all your sites and clients. Replies asking to be removed are added automatically. Needs a paid plan.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "The list, newest first.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "entries"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    limit: { type: "integer" },
+                    count: { type: "integer" },
+                    entries: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          entry: { type: "string", description: "An email address or a registrable domain." },
+                          kind: { type: "string", enum: ["email", "domain"] },
+                          reason: { type: "string", enum: ["opted_out", "refused", "manual", "imported"] },
+                          reasonLabel: { type: "string" },
+                          sourceSite: { type: "string", description: "Your site the refusal came from, if any." },
+                          note: { type: "string" },
+                          createdAt: { type: "string", format: "date-time" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
+        }
+      },
+      post: {
+        operationId: "addToDoNotContact",
+        summary: "Add addresses or domains to the do-not-contact list",
+        description:
+          "Adds one entry or imports many (a list, or text with one per line or comma separated). Sending to a listed address, or to any address at a listed domain, is refused with code DO_NOT_CONTACT, and scheduled follow-ups to them are cancelled. Gmail-style public mail domains can only be listed by full address.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["entries"],
+                properties: {
+                  entries: {
+                    oneOf: [{ type: "string" }, { type: "array", items: { type: "string" }, maxItems: 5000 }],
+                    description: "Emails or domains. entry (one value) is also accepted."
+                  },
+                  reason: { type: "string", enum: ["refused", "manual", "imported", "opted_out"] },
+                  site: { type: "string", description: "Your site the request came from." },
+                  note: { type: "string", maxLength: 200 }
+                }
+              },
+              example: { entries: ["editor@blog.com", "news-site.com"], reason: "refused", site: "client-a.com" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Added.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "added"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    added: { type: "integer" },
+                    alreadyListed: { type: "integer" },
+                    skipped: { type: "integer", description: "Values that weren't an email or a domain." },
+                    count: { type: "integer" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/outreach/do-not-contact/check": {
+      get: {
+        operationId: "checkDoNotContact",
+        summary: "Check an address before writing to it",
+        description:
+          "Says whether an address or domain is on the do-not-contact list, and whether another of your sites emailed it in the last 30 days.",
+        tags: ["Links"],
+        parameters: [
+          { name: "to", in: "query", required: false, description: "Email address.", schema: { type: "string" } },
+          { name: "domain", in: "query", required: false, description: "Prospect domain.", schema: { type: "string" } },
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            description: "Your site you'd write for, so it isn't counted as another site.",
+            schema: { type: "string" }
+          }
+        ],
+        responses: {
+          200: {
+            description: "Check result.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    blocked: {
+                      oneOf: [
+                        { type: "null" },
+                        {
+                          type: "object",
+                          properties: {
+                            entry: { type: "string", description: "An email address or a registrable domain." },
+                            kind: { type: "string", enum: ["email", "domain"] },
+                            reason: { type: "string", enum: ["opted_out", "refused", "manual", "imported"] },
+                            reasonLabel: { type: "string" },
+                            sourceSite: { type: "string", description: "Your site the refusal came from, if any." },
+                            note: { type: "string" },
+                            createdAt: { type: "string", format: "date-time" }
+                          }
+                        }
+                      ]
+                    },
+                    contactedElsewhere: {
+                      oneOf: [
+                        { type: "null" },
+                        {
+                          type: "object",
+                          properties: {
+                            site: { type: "string" },
+                            to: { type: "string" },
+                            domain: { type: "string" },
+                            sentAt: { type: "string", format: "date-time" }
+                          }
+                        }
+                      ]
+                    },
+                    warning: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
+        }
+      }
+    },
+    "/v1/outreach/do-not-contact/{entry}": {
+      parameters: [
+        {
+          name: "entry",
+          in: "path",
+          required: true,
+          description: "The email address or domain to take off the list.",
+          schema: { type: "string" }
+        }
+      ],
+      delete: {
+        operationId: "removeFromDoNotContact",
+        summary: "Take an address or domain off the do-not-contact list",
+        description: "Only do this when the person has agreed to hear from you again.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "Removed.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "removed"],
+                  properties: { ok: { type: "boolean", const: true }, removed: { type: "integer" } }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
+        }
+      }
+    },
     "/v1/content-ai-visibility": {
       get: {
         operationId: "getContentAiVisibility",
