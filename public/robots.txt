@@ -12,6 +12,8 @@ User-agent: DuckAssistBot
 User-agent: MistralAI-User
 User-agent: Google-Agent
 User-agent: meta-webindexer
+User-agent: Amzn-SearchBot
+User-agent: Amzn-User
 Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 

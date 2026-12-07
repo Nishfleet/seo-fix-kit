@@ -17,7 +17,7 @@ import {
   shopifyOAuthHmacMessage,
   shopifyShopInfo
 } from "../../shared/fix-apply/shopify.js";
-import { WEBFLOW_SCOPES, webflowJson, webflowSiteHosts } from "../../shared/fix-apply/webflow.js";
+import { WEBFLOW_SCOPES, webflowFieldNote, webflowJson, webflowSiteHosts } from "../../shared/fix-apply/webflow.js";
 import {
   WORDPRESS_APP_ID,
   restRootFromLinkHeader,
@@ -246,6 +246,7 @@ function publicApplication(row = {}) {
       after: change.after,
       requested: change.requested,
       issueIds: change.issueIds || [],
+      field: webflowFieldNote(change.target, change.key),
       target: { label: change.target?.label || "", adminUrl: change.target?.adminUrl || "" }
     })),
     result: parseJson(row.result_json, null),
@@ -817,7 +818,11 @@ export async function previewCmsFixes(request, env, params) {
   return jsonNoStore({
     ok: true,
     provider: resolved.connection.provider,
-    rows: preview.rows.map((row) => ({ ...row, target: { label: row.target.label, adminUrl: row.target.adminUrl } })),
+    rows: preview.rows.map((row) => ({
+      ...row,
+      field: webflowFieldNote(row.target, row.key),
+      target: { label: row.target.label, adminUrl: row.target.adminUrl }
+    })),
     unsupported: preview.unsupported,
     embedActivationUrl:
       resolved.connection.provider === "shopify" && env.SHOPIFY_API_KEY
