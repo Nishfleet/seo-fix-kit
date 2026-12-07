@@ -55,12 +55,24 @@ export const AI_GOOGLE_DATA_SENTENCE = `We send Google data to an AI provider, A
   AI_GOOGLE_DATA_USES.map((row) => `${row.data} for ${listJoin(row.uses)}`)
 )}. Reviewers' names are left out, we keep only the text it writes, and its API terms say it does not train models on API traffic.`;
 
+export const AI_VISIBILITY_GOOGLE_DATA = {
+  data: "Search Console queries you add as AI visibility questions",
+  modules: ["worker/routes/ai-visibility.js"]
+};
+
+export const AI_VISIBILITY_GOOGLE_DATA_SENTENCE = `AI visibility suggests questions from your Search Console queries. If you add one as a question, it is sent like any other tracked question to the AI answer engines you check: ${AI_ANSWER_PROVIDER_NAMES}. ChatGPT and Gemini can get it through their public apps via DataForSEO, under consumer terms that can let them use questions to improve their models, so it is sent only after you choose to add it.`;
+
 export const GOOGLE_DATA_VENDORS = [
   {
     vendor: "DataForSEO",
     hosts: ["api.dataforseo.com"],
-    uses: ["keyword volumes", "rank tracking"],
-    modules: ["worker/lib/keyword-volumes.js", "worker/lib/rank-tracking.js", "worker/lib/rank-queue.js"]
+    uses: ["keyword volumes", "rank tracking", "AI search volumes for suggested questions", "ads in ChatGPT answers"],
+    modules: [
+      "worker/lib/keyword-volumes.js",
+      "worker/lib/rank-tracking.js",
+      "worker/lib/rank-queue.js",
+      "worker/lib/paid-research.js"
+    ]
   },
   {
     vendor: "Serper",

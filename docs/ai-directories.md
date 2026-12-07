@@ -116,10 +116,12 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 - Storage and retention: reports expire after 30 days (12 months on Pro and Agency, 30 days after the plan ends), and
   Fix Pack reports are kept. Error logs are kept 7 days. Account
   deletion removes reports, sites, keys and connections at once. See `/privacy`.
-- AI training: we don't train models on customer data, and no AI provider trains on what we send. Search Console
-  queries go to Anthropic only for features the user turns on or asks for: title and description fixes, answers to
-  questions about a report, and report translations. Otherwise Search Console data reaches an assistant only when the
-  user asks that assistant for it. For rank checks and search volumes, the query text alone (with the search
+- AI training: we don't train models on customer data. Search Console queries go to Anthropic, through its API with
+  no training, only for features the user turns on or asks for: title and description fixes, answers to questions
+  about a report, and report translations. AI visibility suggests questions from Search Console queries; one the user
+  adds as a tracked question is sent to the AI answer engines they check, and ChatGPT and Gemini can get it through
+  their public apps via DataForSEO, whose consumer terms can allow training. Otherwise Search Console data reaches an
+  assistant only when the user asks that assistant for it. For rank checks and search volumes, the query text alone (with the search
   country) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts. The full list is
   under "Google user data" in `/privacy`.
 - Writes: `start_audit` (only on verified sites), notes and outreach status, and Google or Microsoft Ads changes that
