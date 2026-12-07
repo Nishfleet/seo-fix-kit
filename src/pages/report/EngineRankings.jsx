@@ -9,8 +9,8 @@ export default function EngineRankings({ engines, domain, queued = 0 }) {
   if (!engines?.length) return null;
   return (
     <div className="engine-rankings">
-      {engines.map(({ engine, label, summary, rows }) => (
-        <div className="engine-rankings-block" key={engine}>
+      {engines.map(({ engine, key, label, summary, rows }) => (
+        <div className="engine-rankings-block" key={key || engine}>
           <h3>{label}</h3>
           <p className="field-note">
             {rows.length
@@ -22,7 +22,7 @@ export default function EngineRankings({ engines, domain, queued = 0 }) {
           {rows.length > 0 && (
             <>
               <TableExport
-                filename={`${domain}-${engine}-rankings`}
+                filename={`${domain}-${key || engine}-rankings`}
                 label={`${label} rankings`}
                 rows={[
                   ["Keyword", "Position", "Previous position", "URL", "Checked"],
