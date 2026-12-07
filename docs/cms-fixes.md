@@ -115,12 +115,15 @@ redirects).
   indexable search, filter and deep pagination pages get `noindex, follow`. They are listed with the other fixes but
   start unticked, as do internal links.
 - Webflow structured data is written to the page's own schema markup (`PUT /beta/pages/{id}/schema-markup`, the
-  `pages:write` scope), so Webflow renders it into the served HTML and crawlers that don't run JavaScript see it. The
-  JSON-LD goes as an object, and clearing sends `null`. On the first such write, the older script copy below is taken off
-  that page. If the schema markup endpoint isn't available (any 4xx other than 401 and 429, or 501), the fix falls back
-  to one registered inline script (`SEOFixKitJsonLd`) in the page header with the JSON-LD in its `data-sfk-jsonld`
-  attribute, keeping the app's other page scripts. That fallback needs the `custom_code:read` and `custom_code:write`
-  scopes.
+  `pages:write` scope), so Webflow renders it into the served HTML and crawlers that don't run JavaScript see it. That
+  field is also the Schema markup field in Page settings, so the fix keeps the owner's schema: our nodes are tagged with
+  the JSON-LD keyword `"@index": "seofixkit"` and merged into one `@graph` with the owner's nodes. Reads, previews and
+  undo see only our tagged nodes, and clearing removes only them. When the owner's value is in a form that can't be
+  merged (several `<script>` blocks, which Webflow returns as `rawJsonLdSchema`), the fix uses the script path below
+  instead. On the first native write, the older script copy is taken off that page. If the schema markup endpoint
+  isn't available (any 4xx other than 401 and 429, or 501), the fix falls back to one registered inline script
+  (`SEOFixKitJsonLd`) in the page header with the JSON-LD in its `data-sfk-jsonld` attribute, keeping the app's other
+  page scripts. That fallback needs the `custom_code:read` and `custom_code:write` scopes.
 
 ## robots.txt and WordPress crawl cleanup
 

@@ -4,7 +4,15 @@ import { edgeSnippetScript, edgeWorkerScript } from "../shared/fix-apply/edge.js
 import { applyFixes, rollbackFixes, verifyLive } from "../shared/fix-apply/engine.js";
 import { readHeadFields, validateOp } from "../shared/fix-apply/ops.js";
 import { suggestedSiteOps } from "../shared/fix-apply/site-tools.js";
-import { WEBFLOW_JSONLD_ATTR, createWebflowAdapter, webflowFieldNote } from "../shared/fix-apply/webflow.js";
+import {
+  WEBFLOW_JSONLD_ATTR,
+  createWebflowAdapter,
+  mergeWebflowSchema,
+  ourWebflowSchema,
+  splitWebflowSchema,
+  webflowFieldNote
+} from "../shared/fix-apply/webflow.js";
+import { schemaVocabProblems } from "../shared/schema-vocab-rules.js";
 import { createWordPressAdapter } from "../shared/fix-apply/wordpress.js";
 import { fakeWordPress } from "./support/fake-wordpress.mjs";
 
@@ -138,9 +146,10 @@ test("Webflow: without the schema markup API, structured data goes onto the page
   assert.equal(state.calls.filter((call) => call.endsWith("/inline")).length, 1, "the script is registered once");
 });
 
-test("Webflow: structured data is written to the page's own schema markup, an earlier script copy is removed, and undo restores it", async () => {
+test("Webflow: structured data is merged into the page's own schema markup, keeps the owner's schema, and undo restores it", async () => {
+  const article = { "@type": "Article", headline: "Owner's article" };
   const state = {
-    schema: null,
+    schema: { "@context": "https://schema.org", ...article },
     puts: [],
     scripts: [
       { id: "other", location: "footer", version: "2.0.0" },
@@ -148,7 +157,7 @@ test("Webflow: structured data is written to the page's own schema markup, an ea
         id: "seofixkitjsonld",
         location: "header",
         version: "1.0.0",
-        attributes: { [WEBFLOW_JSONLD_ATTR]: '{"@type":"Thing"}' }
+        attributes: { [WEBFLOW_JSONLD_ATTR]: '{"@context":"https://schema.org","@type":"Thing"}' }
       }
     ],
     calls: []
@@ -160,9 +169,8 @@ test("Webflow: structured data is written to the page's own schema markup, an ea
       state.calls.push(`${method} ${pathname}`);
       if (pathname === "/beta/pages/p1/schema-markup") {
         if (method === "PUT") {
-          const body = JSON.parse(init.body);
-          state.puts.push(body.jsonLdSchema);
-          state.schema = body.jsonLdSchema;
+          state.schema = JSON.parse(init.body).jsonLdSchema;
+          state.puts.push(state.schema);
         }
         return Response.json({ id: "p1", jsonLdSchema: state.schema, rawJsonLdSchema: null, isInherited: false });
       }
@@ -181,26 +189,64 @@ test("Webflow: structured data is written to the page's own schema markup, an ea
   });
   const connection = { id: "c1", meta: { siteId: "site1" }, credentials: { accessToken: "t" } };
   const resolved = await adapter.resolve(connection, `${SITE}/about`);
-  assert.deepEqual(await adapter.read(connection, resolved.target, ["jsonLd"]), { jsonLd: '{"@type":"Thing"}' });
-  const op = valid({ pageUrl: `${SITE}/about`, key: "jsonLd", value: '{"@type":"AboutPage","name":"About"}' });
-  const result = await applyFixes(adapter, connection, [op]);
+  assert.deepEqual(
+    await adapter.read(connection, resolved.target, ["jsonLd"]),
+    { jsonLd: '{"@context":"https://schema.org","@type":"Thing"}' },
+    "the owner's schema is not read as ours; our earlier script copy is"
+  );
+  const value = '{"@context":"https://schema.org","@type":"BreadcrumbList","name":"Trail"}';
+  const result = await applyFixes(adapter, connection, [valid({ pageUrl: `${SITE}/about`, key: "jsonLd", value })]);
   assert.equal(result.ok, true, result.error);
-  assert.deepEqual(state.puts[0], { "@type": "AboutPage", name: "About" }, "sent as a JSON object, not a script");
+  assert.equal(result.changes[0].requested, undefined, "the stored value reads back exactly as written");
+  assert.deepEqual(state.schema, {
+    "@context": "https://schema.org",
+    "@graph": [article, { "@type": "BreadcrumbList", name: "Trail", "@index": "seofixkit" }]
+  });
   assert.deepEqual(
     state.scripts.map((item) => item.id),
     ["other"],
     "the earlier script copy is taken off the page"
   );
   assert.ok(!state.calls.some((call) => call.endsWith("/inline")), "no script is registered");
+  assert.deepEqual(await adapter.read(connection, resolved.target, ["jsonLd"]), { jsonLd: value });
+
   const back = await rollbackFixes(adapter, connection, result.changes);
   assert.equal(back.ok, true, back.error);
-  assert.deepEqual(state.schema, { "@type": "Thing" });
+  assert.deepEqual(state.schema["@graph"], [article, { "@type": "Thing", "@index": "seofixkit" }]);
+
+  await adapter.write(connection, resolved.target, { jsonLd: null });
+  assert.deepEqual(state.schema, { "@context": "https://schema.org", ...article }, "only the owner's schema is left");
+  const puts = state.puts.length;
+  await adapter.write(connection, resolved.target, { jsonLd: null });
+  assert.equal(state.puts.length, puts, "nothing of ours to clear, so the owner's value isn't rewritten");
 
   state.schema = null;
-  state.scripts = [];
-  await adapter.write(connection, resolved.target, { jsonLd: null });
-  assert.equal(state.puts.at(-1), null, "clearing sends null");
-  assert.deepEqual(await adapter.read(connection, resolved.target, ["jsonLd"]), { jsonLd: null });
+  await adapter.write(connection, resolved.target, { jsonLd: value });
+  assert.deepEqual(state.schema, {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    name: "Trail",
+    "@index": "seofixkit"
+  });
+  assert.deepEqual(await adapter.read(connection, resolved.target, ["jsonLd"]), { jsonLd: value });
+});
+
+test("Webflow: our graph keeps its own context when the owner's differs, and a multi-block raw value falls back to the script", async () => {
+  const split = splitWebflowSchema({
+    jsonLdSchema: { "@context": "http://schema.org/", "@type": "Product", name: "Mug" }
+  });
+  const ours = '{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"A"}]}';
+  const merged = mergeWebflowSchema(split, ours);
+  assert.equal(merged["@context"], "http://schema.org/");
+  assert.equal(merged["@graph"][1]["@context"], "https://schema.org");
+  assert.equal(ourWebflowSchema(splitWebflowSchema({ jsonLdSchema: merged })), ours);
+  assert.deepEqual(
+    schemaVocabProblems([JSON.stringify(merged)]),
+    [],
+    "the tag is a JSON-LD keyword, so schema checks ignore it"
+  );
+  const raw = splitWebflowSchema({ jsonLdSchema: null, rawJsonLdSchema: "<script>{}</script><script>{}</script>" });
+  assert.ok(raw.raw);
 });
 
 test("Webflow: a CMS item page is resolved by its template prefix, its SEO fields are written and published, and undo restores them", async () => {

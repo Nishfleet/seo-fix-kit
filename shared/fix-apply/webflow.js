@@ -125,20 +125,63 @@ const nullable = (value) => (value === undefined || value === null || value === 
 const nativeUnavailable = (error) =>
   error?.status === 501 || (error?.status >= 400 && error?.status < 500 && ![401, 429].includes(error.status));
 
-function nativeSchemaValue(data) {
-  if (data?.jsonLdSchema && typeof data.jsonLdSchema === "object") return JSON.stringify(data.jsonLdSchema);
-  return nullable(data?.rawJsonLdSchema);
+export const WEBFLOW_SCHEMA_TAG = "seofixkit";
+const GRAPH_TAG = `${WEBFLOW_SCHEMA_TAG}-graph`;
+const isNode = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const withoutKeys = (node, keys) => Object.fromEntries(Object.entries(node).filter(([key]) => !keys.includes(key)));
+
+function documentNodes(value) {
+  if (Array.isArray(value)) return value.filter(isNode).flatMap(documentNodes);
+  if (!isNode(value)) return [];
+  if (!Array.isArray(value["@graph"])) return [withoutKeys(value, ["@context"])];
+  const rest = withoutKeys(value, ["@context", "@graph"]);
+  return [...value["@graph"].filter(isNode), ...(Object.keys(rest).length ? [rest] : [])];
 }
 
-function nativeSchemaBody(value) {
-  if (value === null) return { jsonLdSchema: null };
+export function splitWebflowSchema(data) {
+  const schema = data?.jsonLdSchema;
+  if (!isNode(schema)) return { raw: nullable(data?.rawJsonLdSchema), context: undefined, owner: [], ours: [] };
+  const nodes = documentNodes(schema);
+  const tagged = (node) => node["@index"] === WEBFLOW_SCHEMA_TAG || node["@index"] === GRAPH_TAG;
+  return {
+    raw: null,
+    context: schema["@context"],
+    owner: nodes.filter((node) => !tagged(node)),
+    ours: nodes.filter(tagged)
+  };
+}
+
+export function ourWebflowSchema(split) {
+  if (!split.ours.length) return null;
+  const context = split.ours[0]["@context"] ?? split.context;
+  const nodes = split.ours.map((node) => withoutKeys(node, ["@index", "@context"]));
+  if (nodes.length === 1 && split.ours[0]["@index"] === WEBFLOW_SCHEMA_TAG)
+    return JSON.stringify({ ...(context === undefined ? {} : { "@context": context }), ...nodes[0] });
+  return JSON.stringify({ ...(context === undefined ? {} : { "@context": context }), "@graph": nodes });
+}
+
+export function mergeWebflowSchema(split, jsonLd) {
   let parsed;
   try {
-    parsed = JSON.parse(value);
+    parsed = jsonLd === null ? null : JSON.parse(jsonLd);
   } catch {
     parsed = null;
   }
-  return { jsonLdSchema: parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : value };
+  const ourContext = isNode(parsed) ? parsed["@context"] : undefined;
+  const single = isNode(parsed) && !Array.isArray(parsed["@graph"]);
+  const ownerContext = split.owner.length ? split.context : ourContext;
+  const ownContext =
+    split.owner.length && JSON.stringify(ourContext) !== JSON.stringify(split.context) && ourContext !== undefined;
+  const ours = documentNodes(parsed).map((node) => ({
+    ...(ownContext ? { "@context": ourContext } : {}),
+    ...node,
+    "@index": single ? WEBFLOW_SCHEMA_TAG : GRAPH_TAG
+  }));
+  const nodes = [...split.owner, ...ours];
+  if (!nodes.length) return null;
+  const context = ownerContext === undefined ? {} : { "@context": ownerContext };
+  if (nodes.length === 1) return { ...context, ...nodes[0] };
+  return { ...context, "@graph": nodes };
 }
 
 export function webflowSiteHosts(site = {}) {
@@ -355,28 +398,44 @@ export function createWebflowAdapter({ request }) {
     throw error;
   };
 
-  async function readJsonLd(connection, target) {
-    let data;
+  const legacyScriptId = (connection) => findJsonLdScriptId(connection).catch(() => null);
+
+  async function readNativeSchema(connection, target) {
     try {
-      data = await webflowJson(request, connection, "GET", schemaPath(target));
+      return splitWebflowSchema(await webflowJson(request, connection, "GET", schemaPath(target)));
     } catch (error) {
       if (!nativeUnavailable(error)) return pageHint(error);
-      return readScriptJsonLd(connection, target, await jsonLdScriptId(connection));
+      return null;
     }
-    const native = nativeSchemaValue(data);
-    if (native !== null) return native;
-    const legacy = await findJsonLdScriptId(connection).catch(() => null);
+  }
+
+  async function readJsonLd(connection, target) {
+    const split = await readNativeSchema(connection, target);
+    if (!split || split.raw !== null) return readScriptJsonLd(connection, target, await jsonLdScriptId(connection));
+    const ours = ourWebflowSchema(split);
+    if (ours !== null) return ours;
+    const legacy = await legacyScriptId(connection);
     return legacy ? readScriptJsonLd(connection, target, legacy).catch(() => null) : null;
   }
 
   async function writeJsonLd(connection, target, jsonLd) {
+    const split = await readNativeSchema(connection, target);
+    const viaScript = () => jsonLdScriptId(connection).then((id) => writeScriptJsonLd(connection, target, id, jsonLd));
+    if (!split || split.raw !== null) return viaScript();
+    if (jsonLd === null && !split.ours.length) {
+      const legacy = await legacyScriptId(connection);
+      if (legacy) await writeScriptJsonLd(connection, target, legacy, null);
+      return;
+    }
     try {
-      await webflowJson(request, connection, "PUT", schemaPath(target), nativeSchemaBody(jsonLd));
+      await webflowJson(request, connection, "PUT", schemaPath(target), {
+        jsonLdSchema: mergeWebflowSchema(split, jsonLd)
+      });
     } catch (error) {
       if (!nativeUnavailable(error)) return pageHint(error);
-      return writeScriptJsonLd(connection, target, await jsonLdScriptId(connection), jsonLd);
+      return viaScript();
     }
-    const legacy = await findJsonLdScriptId(connection).catch(() => null);
+    const legacy = await legacyScriptId(connection);
     if (legacy) await writeScriptJsonLd(connection, target, legacy, null).catch(() => null);
   }
 
