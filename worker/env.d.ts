@@ -51,6 +51,7 @@ interface EnvSecrets {
   SHOPIFY_API_KEY?: string;
   SHOPIFY_API_SECRET?: string;
   SHOPIFY_THEME_WRITES?: string;
+  SHOPIFY_TRANSLATION_WRITES?: string;
   WEBFLOW_CLIENT_ID?: string;
   WEBFLOW_CLIENT_SECRET?: string;
   WEBFLOW_EU_CLIENT_ID?: string;

@@ -25,10 +25,16 @@ checks the live page afterwards, re-audits, and can be undone.
   is switching on soon.
 - Alt text on WordPress needs the Connector plugin version that ships with this change (it answers `alts` on `GET /fields`). Shopify alt text needs the `read_files` and
   `write_files` scopes, so stores connected before this change reconnect once. Webflow alt text goes through the edge.
-- Translated pages: a Shopify or Wix page under a language folder (`/fr/products/...`, `/en-ca/pages/...`,
-  `/fr/product-page/...`) is never written through the API, because both platforms keep translated SEO apart from the
-  main product and the write would land on the main-language page. The preview lists it under "need a hand edit", with
-  the text to copy and, on Shopify, a link to Translate & Adapt (Wix: Multilingual's Translation Manager).
+- Translated pages: a page under a language folder (`/fr/products/...`, `/en-ca/pages/...`, `/fr/product-page/...`) is
+  never written to the main-language fields, because Shopify and Wix keep translated SEO apart from the main product.
+  With `SHOPIFY_TRANSLATION_WRITES=true` and a store that approved `read_translations` and `write_translations`, the SEO
+  title and description of a Shopify product, collection, page or article under a plain language folder (`/fr/`) are
+  written as that language's translation (`translationsRegister`, using the digest from `translatableResource`), and
+  undo removes it (`translationsRemove`). The main-language SEO title or description must exist first. Market folders
+  such as `/en-ca/` or `/fr-ca/`, schema and alt text on translated pages, Wix, and Shopify while the flag is off stay
+  under "need a hand edit", with the text to copy and, on Shopify, a link to Translate & Adapt (Wix: Multilingual's
+  Translation Manager). Wix's translation API keys content by per-site schema ids that its docs don't list for store
+  products, so Wix writes wait until those can be checked against a real site.
 
 ## More CMSs
 
