@@ -48,6 +48,8 @@ import { hydrateReportRow } from "./report-data.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { TRIAL_AI_VISIBILITY_SITES, proTrialEndsAt } from "./pro-trial.js";
 import { parseJson } from "./text.js";
+import { siteMarket } from "./site-market.js";
+import { askMarket, sameMarket } from "../../shared/ai-visibility-market.js";
 
 const AI_VISIBILITY_OFFERS = Object.freeze({ proof_monitoring: 3, agency_workspace: 25 });
 const FOUNDER_SITE_LIMIT = 25;
@@ -194,7 +196,8 @@ async function startDueRuns(env, engines, now) {
       cap: RUN_ANSWER_CAP[tier] || prompts.length * siteEngines.length
     });
     const products = await siteProducts(env, row);
-    const plan = runPlan(env, site, prompts, siteEngines, items, { tier, areas, products });
+    const market = await siteMarket(env, row.owner_email, row.target_host);
+    const plan = runPlan(env, site, prompts, siteEngines, items, { tier, areas, products, market });
     await db
       .prepare(
         `INSERT INTO ai_visibility_runs (id, site_id, owner_email, status, plan_json, total, cursor, started_at) VALUES
@@ -256,7 +259,13 @@ async function startDailyRuns(env, engines, now) {
         crypto.randomUUID(),
         row.id,
         row.owner_email,
-        JSON.stringify(runPlan(env, site, prompts, siteEngines, items, { tier, areas })),
+        JSON.stringify(
+          runPlan(env, site, prompts, siteEngines, items, {
+            tier,
+            areas,
+            market: await siteMarket(env, row.owner_email, row.target_host)
+          })
+        ),
         items.length,
         now
       )
@@ -287,14 +296,17 @@ async function judged(env, plan, text, fetcher) {
 
 const AI_MODE_COST_USD = 0.004;
 
+const askContext = (plan, promptIndex) => ({
+  location: plan.areas?.[promptIndex] || plan.variants?.[promptIndex]?.place || "",
+  market: askMarket(plan.market)
+});
+
 async function askAiMode(env, run, plan, promptIndex, prompt, fetcher) {
   const engine = (plan.engines || []).find((item) => item.key === AI_MODE_ENGINE) || { key: AI_MODE_ENGINE };
   const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "");
   if (!allowance.take(AI_MODE_COST_USD)) throw new Error("This month's Google data allowance is used up.");
   try {
-    return await askEngine(env, engine, prompt, fetcher, {
-      location: plan.areas?.[promptIndex] || plan.variants?.[promptIndex]?.place || ""
-    });
+    return await askEngine(env, engine, prompt, fetcher, askContext(plan, promptIndex));
   } finally {
     await recordSpend(env, run.owner_email, "dataforseo", allowance);
   }
@@ -309,7 +321,7 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
     answer =
       engine.key === AI_MODE_ENGINE
         ? await askAiMode(env, run, plan, promptIndex, askedPrompt(prompt, variant), fetcher)
-        : await askEngine(env, engine, askedPrompt(prompt, variant), fetcher);
+        : await askEngine(env, engine, askedPrompt(prompt, variant), fetcher, askContext(plan, promptIndex));
   } catch (caught) {
     error = cleanText(
       caught?.name === "TimeoutError"
@@ -326,7 +338,8 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
   await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO ai_visibility_samples (run_id, item_index, site_id, provider, model, prompt, answer_excerpt,
       citations_json, mentioned, cited, position, competitors_json, cited_hosts_json, error, created_at, repeat_index,
-      persona, place, sentiment, analysis_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      persona, place, sentiment, analysis_json, market) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+      ?)`
   )
     .bind(
       run.id,
@@ -354,7 +367,8 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
           : {}),
         ...(scored ? { strength: scored.strength, sourceRank: scored.sourceRank, sources: scored.sources } : {}),
         ...(answer && plan.products?.length ? { products: productMentions(answer.text, plan.products) } : {})
-      })
+      }),
+      plan.market || ""
     )
     .run();
   return error ? "error" : "ok";
@@ -432,8 +446,9 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     const summary = summarizeRun(samples, plan);
     summary.errors += Math.max(0, run.total - samples.length);
     summary.engines = (plan.engines || []).map((engine) => engine.key);
+    if (plan.market) summary.market = plan.market;
     const daily = run.kind === "daily";
-    const previous = daily ? {} : await previousSummary(env, run);
+    const previous = daily ? {} : await previousSummary(env, run, plan.market);
     if (Array.isArray(plan.areas)) {
       summary.areas = areaBreakdown(samples, plan);
       summary.directories = citedDirectories(samples);
@@ -507,14 +522,15 @@ async function googleAiSignal(env, run, plan, now) {
   }
 }
 
-async function previousSummary(env, run) {
+async function previousSummary(env, run, market = "") {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT summary_json FROM ai_visibility_runs WHERE site_id = ? AND status = 'done' AND COALESCE(kind, 'full') =
       'full' AND id != ? ORDER BY finished_at DESC LIMIT 1`
   )
     .bind(run.site_id, run.id)
     .first();
-  return parseJson(row?.summary_json, {}) || {};
+  const summary = parseJson(row?.summary_json, {}) || {};
+  return sameMarket(summary.market || "", market) ? summary : {};
 }
 
 async function findLostCitations(env, run, samples, plan) {
@@ -536,7 +552,8 @@ async function findLostCitations(env, run, samples, plan) {
       .all();
     const previous = earlier.results?.[0] || null;
     const baseline = [];
-    for (const row of earlier.results || []) baseline.push(await runSamples(env, row.id));
+    for (const row of earlier.results || [])
+      baseline.push((await runSamples(env, row.id)).filter((sample) => sameMarket(sample.market, plan.market || "")));
     const fromEngines = previous ? lostCitations(latestSamples(baseline), samples, plan.brand?.host || "") : [];
     const domain = registrableDomain(plan.brand?.host || "");
     let fromOverviews = [];
@@ -594,6 +611,7 @@ const sampleFromRow = (row) => ({
   repeat: row.repeat_index || 0,
   persona: row.persona || "",
   place: row.place || "",
+  market: row.market || "",
   strength: parseJson(row.analysis_json, {}).strength ?? null,
   sourceRank: parseJson(row.analysis_json, {}).sourceRank ?? null,
   sources: parseJson(row.analysis_json, {}).sources ?? null,

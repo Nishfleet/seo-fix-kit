@@ -504,6 +504,7 @@ export const HELP_ARTICLES = [
       "**Google rank and AI answers, by topic** compares your Google position with how often AI answers cite you, topic by topic. Where an answer stopped citing you, open **Draft to win it back** for text and schema to copy.",
       `Agents and the API can ask a question you don't track once, with \`ai_visibility_explore\`. It shows the cost first, and Pro gets ${EXPLORE_DAILY_ANSWERS.proof_monitoring} of these answers a day, Agency Workspace ${EXPLORE_DAILY_ANSWERS.agency_workspace}.`,
       "Pro and Agency Workspace each cover a set number of sites; the AI visibility page shows how many you have left.",
+      "Questions are asked from your site's **Search country**, the one you pick above the device buttons in rank tracking (it starts on your domain's country), so a UK site sees what answers show people in the United Kingdom. ChatGPT, Claude, Perplexity, Brave and Google AI Mode search from that country; a persona place or a local area still wins. The page shows **Asked from** next to the last check. After you change the country, the trend and alerts start fresh, so countries are never mixed.",
       "Reports separately score AI answer readiness for every audit: content an AI crawler can read without JavaScript, helpful schema, and clear structure."
     ],
     related: ["rank-tracking", "backlinks"]
