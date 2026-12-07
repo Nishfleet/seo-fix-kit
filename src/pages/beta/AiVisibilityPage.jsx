@@ -799,6 +799,12 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
               <input checked={picked.has(engine.key)} onChange={() => togglePicked(engine.key)} type="checkbox" />
               {PROVIDER_LABELS[engine.key] || engine.key}
               {engine.optIn && <span className="app-card-subtle"> · pay per check, from your data allowance</span>}
+              {engine.scraped && (
+                <span className="app-card-subtle">
+                  {" "}
+                  · from the app, about $0.001 an answer from your data allowance
+                </span>
+              )}
             </label>
           ))}
         </fieldset>

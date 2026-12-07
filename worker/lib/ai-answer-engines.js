@@ -1,5 +1,5 @@
 import { cleanText } from "../../shared/text.js";
-import { AI_VISIBILITY_LIMITS } from "../../shared/ai-visibility.js";
+import { AI_VISIBILITY_LIMITS, PROVIDER_UNIT_COST_USD } from "../../shared/ai-visibility.js";
 import { parseDataForSeoAiMode } from "../../shared/ai-overviews.js";
 import { AI_MODE_ENGINE } from "../../shared/ai-visibility-local.js";
 import { vendorCallBilled } from "../../shared/spend-budget.js";
@@ -554,6 +554,16 @@ export function engineStatus(env) {
     secrets: ENGINES[key].keys,
     model: cleanText(env[ENGINES[key].modelVar], 80) || ENGINES[key].defaultModel
   }));
+}
+
+export function answerUnitCosts(env, { queued = false } = {}) {
+  const costs = { ...PROVIDER_UNIT_COST_USD };
+  for (const key of Object.keys(SCRAPED_ENGINES)) {
+    if (!scrapedEngine(env, key)) continue;
+    if (queued) costs[key] = QUEUED_ANSWER_COST_USD;
+    else if (!filled(env, ENGINES[key].keys)) costs[key] = LIVE_SCRAPED_COST_USD;
+  }
+  return costs;
 }
 
 export function configuredEngines(env, { withOptIn = false } = {}) {
