@@ -1,0 +1,58 @@
+name: Schema.org vocabulary
+
+# Rebuilds shared/schema-vocab.json from the latest Schema.org release
+# (server/schema-vocab.js) and opens a pull request when the vocabulary changed,
+# so structured data checks follow each new release.
+
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: schema-vocab
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Rebuild the vocabulary
+        run: node server/schema-vocab.js
+      - name: Open a pull request when it changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          if git diff --quiet -- shared/schema-vocab.json; then
+            echo "Vocabulary unchanged."
+            exit 0
+          fi
+          release="$(node -p 'require("./shared/schema-vocab.json").release')"
+          branch="schema-vocab/$release"
+          if gh api "repos/$REPO/branches/$branch" --silent 2>/dev/null; then
+            echo "A pull request branch for Schema.org $release already exists."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "Update the Schema.org vocabulary to $release"
+          gh auth setup-git
+          git push "https://github.com/$REPO.git" "$branch"
+          gh api "repos/$REPO/pulls" -f title="Update the Schema.org vocabulary to $release" -f head="$branch" -f base="$BASE" \
+            -f body="Schema.org released $release. This rebuilds shared/schema-vocab.json with \`npm run schema-vocab\`, so structured data checks know the new and changed types and properties. Review the diff for removed names before merging."
