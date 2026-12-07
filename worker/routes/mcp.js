@@ -1381,7 +1381,7 @@ function createServer(request, env, ctx) {
       title: "Keyword research",
       annotations: { title: "Keyword research", ...PAID_CALL },
       description:
-        "Keyword ideas and domain research from Google data. Seed modes (send seed), up to 100 keywords each with search volume, difficulty, CPC, competition and intent: related (related searches), suggestions (phrases containing the seed), questions (questions containing the seed), ideas (keywords in the same topic). Domain modes (target, default the audited site): ranked (up to 100 keywords it ranks for, with position, URL and estimated traffic; for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all), paid (keywords it buys Google ads on, with CPC, ad text, landing page and estimated spend), top_pages (its pages by estimated organic traffic), overview (organic and paid traffic, keyword counts, new and lost keywords, monthly history). One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. mode library (send seed) is free: it searches the shared keyword library of earlier lookups and anonymously shared Search Console queries. mode content (seed is a topic): up to 100 pages on other sites about it, strongest first, with linksToYou marking sites that already link to you. Use it for new keywords, questions, a competitor's best pages or ads, or a traffic overview. Returns research with keywords, pages or overview; keyword rows have tracked (already on the tracked list). Needs an API key and a paid plan. Example: mode 'questions', seed 'standing desk'.",
+        "Keyword ideas and domain research from Google data. Seed modes (send seed), up to 100 keywords each with volume, difficulty, CPC, competition and intent: related, suggestions (phrases containing the seed), questions, ideas (same topic). Domain modes (target, default the audited site): ranked (up to 100 keywords it ranks for with position, URL and estimated traffic; for another domain, gap lists their top-20 keywords where the site ranks lower or not at all), paid (keywords it buys Google ads on: CPC, ad text, landing page, estimated spend), top_pages (pages by estimated organic traffic), overview (organic and paid traffic, keyword counts, new and lost keywords, history), traffic (labelled estimate of monthly Google visits with a low-high band, calibrated by the site's own Search Console clicks, plus Tranco and Cloudflare Radar ranks and measured AI assistant referrals). One paid call from the plan's data allowance per new seed or domain; cached 14-30 days. mode library (send seed) is free: the shared library of earlier lookups and anonymously shared Search Console queries. mode content (seed is a topic): up to 100 pages on other sites about it, with linksToYou marking sites that already link to you. Use it for new keywords, questions, a rival's pages or ads, or traffic. Returns research; keyword rows have tracked (already on the tracked list). Needs an API key and a paid plan. Example: mode 'questions', seed 'standing desk'.",
       inputSchema: z.object({
         audit_id: auditId,
         mode: z
@@ -1394,11 +1394,12 @@ function createServer(request, env, ctx) {
             "paid",
             "top_pages",
             "overview",
+            "traffic",
             "library",
             "content"
           ])
           .describe(
-            "A seed mode (related, suggestions, questions, ideas, library, content) or a domain mode (ranked, paid, top_pages, overview)"
+            "A seed mode (related, suggestions, questions, ideas, library, content) or a domain mode (ranked, paid, top_pages, overview, traffic)"
           ),
         seed: z.string().max(80).optional().describe("Seed keyword for a seed mode, like standing desk"),
         target: z.string().max(200).optional().describe("A domain, like rival.com"),
