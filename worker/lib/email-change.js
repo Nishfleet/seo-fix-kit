@@ -290,23 +290,49 @@ async function resealStatements(env, oldEmail, newEmail) {
   return { statements, failed };
 }
 
+function shareTokens(key, bytes) {
+  if (!key.endsWith(".entry.json") && !key.endsWith("/index.json")) return [];
+  let parsed;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return [];
+  }
+  const entries = Array.isArray(parsed?.briefs) ? parsed.briefs : [parsed];
+  return entries.map((entry) => String(entry?.share?.token || "")).filter((token) => /^[a-f0-9]{40}$/.test(token));
+}
+
+async function moveBriefShare(env, token, newEmail) {
+  const key = `content-briefs/shares/${await sha256Hex(token)}.json`;
+  const object = await env.REPORTS.get(key);
+  const record = object ? await object.json().catch(() => null) : null;
+  if (!record) return;
+  await env.REPORTS.put(key, JSON.stringify({ ...record, ownerEmail: newEmail }), {
+    httpMetadata: { contentType: "application/json" }
+  });
+}
+
 async function moveBriefs(env, oldEmail, newEmail) {
   if (!env.REPORTS?.list) return;
   const folder = async (email) => `content-briefs/${(await sha256Hex(email)).slice(0, 32)}/`;
   const [from, to] = await Promise.all([folder(oldEmail), folder(newEmail)]);
+  const tokens = new Set();
   let cursor;
   do {
     const page = await env.REPORTS.list({ prefix: from, cursor });
     for (const object of page.objects || []) {
       const body = await env.REPORTS.get(object.key);
       if (!body) continue;
-      await env.REPORTS.put(`${to}${object.key.slice(from.length)}`, await body.arrayBuffer(), {
+      const bytes = await body.arrayBuffer();
+      for (const token of shareTokens(object.key, bytes)) tokens.add(token);
+      await env.REPORTS.put(`${to}${object.key.slice(from.length)}`, bytes, {
         httpMetadata: { contentType: "application/json" }
       });
       await env.REPORTS.delete(object.key);
     }
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
+  for (const token of tokens) await moveBriefShare(env, token, newEmail);
 }
 
 export async function moveAccountEmail(env, oldEmail, newEmail, now = new Date()) {

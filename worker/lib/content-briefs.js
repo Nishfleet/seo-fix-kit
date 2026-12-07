@@ -1,4 +1,5 @@
 import { cleanBriefOverrides, customiseBrief } from "../../shared/brief-overrides.js";
+import { currentAccountEmail } from "./email-change.js";
 
 export const BRIEF_INDEX_KEEP = 1000;
 const ACTIVE_MS = 30 * 86400000;
@@ -254,9 +255,17 @@ export async function resolveBriefShare(env, token) {
   if (!clean) return null;
   const record = await readJson(env, await shareKey(clean));
   if (!record?.ownerEmail || !cleanBriefId(record.id)) return null;
-  const entry = await findBriefEntry(env, record.ownerEmail, record.id);
+  let ownerEmail = record.ownerEmail;
+  let entry = await findBriefEntry(env, ownerEmail, record.id);
+  if (!entry) {
+    const moved = await currentAccountEmail(env, ownerEmail);
+    if (moved && moved !== ownerEmail) {
+      ownerEmail = moved;
+      entry = await findBriefEntry(env, ownerEmail, record.id);
+    }
+  }
   if (!entry?.share?.token || entry.share.token !== clean) return null;
-  return { ...record, mode: entry.share.mode, entry };
+  return { ...record, ownerEmail, mode: entry.share.mode, entry };
 }
 
 export const appBriefEntry = (entry, origin) => ({

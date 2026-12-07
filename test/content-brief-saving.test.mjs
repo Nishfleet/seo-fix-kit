@@ -16,6 +16,8 @@ import {
 } from "../worker/lib/content-briefs.js";
 import { createContentBrief } from "../worker/routes/content-score.js";
 import { getSharedBrief, saveSharedBriefDraft } from "../worker/routes/content-briefs.js";
+import { moveAccountEmail } from "../worker/lib/email-change.js";
+import { createTestD1 } from "./support/d1.mjs";
 
 function memoryR2() {
   const store = new Map();
@@ -27,7 +29,7 @@ function memoryR2() {
       return { json: async () => JSON.parse(text), arrayBuffer: async () => new TextEncoder().encode(text).buffer };
     },
     async put(key, value) {
-      store.set(key, String(value));
+      store.set(key, value instanceof ArrayBuffer ? new TextDecoder().decode(value) : String(value));
     },
     async delete(keys) {
       for (const key of [].concat(keys)) store.delete(key);
@@ -208,4 +210,25 @@ test("account deletion clears briefs, drafts and every share record, listed or n
   const left = [...env.REPORTS.store.keys()];
   assert.equal(left.length, 2, `only the other owner's index and entry are left: ${left.join(", ")}`);
   assert.ok(left.every((key) => !key.includes("/shares/")));
+});
+
+test("share and writer links keep working after the owner changes their sign-in email", async () => {
+  const env = { REPORTS: memoryR2(), WAITLIST_DB: createTestD1() };
+  const brief = await madeBrief(env);
+  const { share } = await shareBrief(env, OWNER, brief.id, "edit");
+  await moveAccountEmail(env, "owner@example.com", "new@example.com");
+  const opened = await getSharedBrief(shareRequest(share.token), env);
+  assert.equal(opened.status, 200);
+  assert.equal((await opened.json()).brief.keyword, "trail running shoes");
+  assert.equal((await resolveBriefShare(env, share.token)).ownerEmail, "new@example.com");
+  assert.equal((await readBriefIndex(env, "new@example.com")).length, 1);
+
+  const recordKey = [...env.REPORTS.store.keys()].find((key) => key.startsWith("content-briefs/shares/"));
+  const record = JSON.parse(env.REPORTS.store.get(recordKey));
+  await env.REPORTS.put(recordKey, JSON.stringify({ ...record, ownerEmail: "owner@example.com" }));
+  assert.equal(
+    (await resolveBriefShare(env, share.token))?.ownerEmail,
+    "new@example.com",
+    "links moved before this fix still find the brief through the email move"
+  );
 });
