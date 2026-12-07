@@ -52,6 +52,7 @@ const FILE_AREAS = {
   "speed-rules.js": "speed",
   "resource-waterfall.js": "speed",
   "sitemap-rules.js": "indexing",
+  "user-pages.js": "indexing",
   "coverage-rules.js": "indexing",
   "crawl-intelligence.js": "indexing",
   "rendered-crawl-scale.js": "indexing",

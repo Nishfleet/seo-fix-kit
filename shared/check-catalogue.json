@@ -2016,6 +2016,13 @@
     "issue": "robots-txt"
   },
   {
+    "title": "Share, print, search or user pages can be indexed",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "user-pages.js",
+    "issue": "indexable-user-pages"
+  },
+  {
     "title": "Shopify's auto-made tag and vendor pages are indexable",
     "severity": "warning",
     "area": "indexing",
