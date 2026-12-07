@@ -4,7 +4,7 @@ import { serpInsightsTeaser } from "../../shared/serp-insights.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
-import { saveDropThreshold, saveTags, serpInsightsFor } from "../lib/serp-snapshots.js";
+import { saveAlertRules, saveTags, serpInsightsFor } from "../lib/serp-snapshots.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
@@ -25,8 +25,8 @@ async function writeSettings(request, env, ownerEmail, report) {
   const input = await request.json().catch(() => null);
   const site = registrableDomain(report.url || "");
   if (!input || typeof input !== "object" || !site) return jsonNoStore({ error: "Send a JSON body." }, 400);
-  if (input.dropBy !== undefined) {
-    const saved = await saveDropThreshold(env, ownerEmail, site, input.dropBy);
+  if (["dropBy", "notifyGains", "bands", "notifyPageChanges"].some((key) => input[key] !== undefined)) {
+    const saved = await saveAlertRules(env, ownerEmail, site, input);
     if (!saved.ok) return jsonNoStore({ error: saved.error }, 400);
   }
   if (input.keyword !== undefined) {

@@ -4,6 +4,8 @@ export const WEBHOOK_EVENTS = Object.freeze([
   "page.critical_change",
   "lead.created",
   "rank.dropped",
+  "rank.improved",
+  "rank.page_changed",
   "repair_action.drafted",
   "repair_action.approved",
   "repair_action.applied",
@@ -32,6 +34,8 @@ export const CHAT_DEFAULT_EVENTS = Object.freeze([
   "audit.completed",
   "audit.failed",
   "rank.dropped",
+  "rank.improved",
+  "rank.page_changed",
   "repair_action.fixed",
   "repair_action.regressed",
   "traffic.dropped",
@@ -60,7 +64,12 @@ export const WEBHOOK_EVENT_DETAILS = Object.freeze({
     "A page turned noindex, got blocked, started erroring, redirects or lost its title."
   ],
   "lead.created": ["New Lead", "Someone used your audit form."],
-  "rank.dropped": ["Ranking Dropped", "A tracked keyword fell more than its allowed positions."],
+  "rank.dropped": [
+    "Ranking Dropped",
+    "A tracked keyword fell more than its allowed positions, or left the top 3 or top 10."
+  ],
+  "rank.improved": ["Ranking Improved", "A tracked keyword rose, or entered the top 3 or top 10."],
+  "rank.page_changed": ["Ranking Page Changed", "A different page of your site now ranks for a tracked keyword."],
   "repair_action.drafted": ["Fix Drafted", "A fix was drafted."],
   "repair_action.approved": ["Fix Approved", "A fix was approved."],
   "repair_action.applied": ["Fix Applied", "A fix was applied to the site."],
@@ -132,8 +141,34 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     site: SITE.host,
     source: "daily",
     engine: "google",
+    place: "Leeds, England",
     threshold: 3,
-    drops: [{ keyword: "blue widgets", from: 4, to: 11, depth: 100, url: "https://example.com/widgets" }]
+    drops: [{ keyword: "blue widgets", from: 4, to: 11, depth: 100, url: "https://example.com/widgets" }],
+    left: [{ keyword: "red widgets", from: 3, to: 4, depth: 100, band: 3, url: "https://example.com/red" }]
+  },
+  "rank.improved": {
+    url: SITE.url,
+    site: SITE.host,
+    source: "daily",
+    engine: "google",
+    entered: [{ keyword: "blue widgets", from: 14, to: 8, depth: 100, band: 10, url: "https://example.com/widgets" }],
+    gained: [{ keyword: "blue widgets", from: 14, to: 8, depth: 100, url: "https://example.com/widgets" }]
+  },
+  "rank.page_changed": {
+    url: SITE.url,
+    site: SITE.host,
+    source: "daily",
+    engine: "google",
+    changes: [
+      {
+        keyword: "blue widgets",
+        from: 5,
+        to: 6,
+        depth: 100,
+        from_url: "https://example.com/widgets",
+        url: "https://example.com/blog/widgets-guide"
+      }
+    ]
   },
   ...Object.fromEntries(
     [

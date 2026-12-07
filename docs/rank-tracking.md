@@ -51,7 +51,9 @@ Every check reads the top 10 (`WEEKLY_DEPTH`, `DAILY_DEPTH`).
   report's "Google rankings" panel (or `PUT /v1/audits/{id}/rank-depth`
   `{"daily": true}`, MCP `set_daily_rank_checks`). Once a day the cron posts
   the busiest tracked keywords; each audit refreshes the list. Drops past the
-  site's alert threshold send `rank.dropped` (with `source: "daily"`).
+  site's alert threshold send `rank.dropped` (with `source: "daily"`), and gains,
+  top 3 / top 10 crossings and ranking-page switches send `rank.improved` and
+  `rank.page_changed` (see serp-insights.md).
 - **Search Console moves**: on the same daily run, the site's other tracked
   keywords are compared in Search Console (days 3-5 ago against days 6-12
   ago, free). Up to 10 a day whose position moved by 3 or more get an extra
@@ -139,7 +141,9 @@ routes, or pass `place` to MCP `set_rank_engines`; `""` stops it.
   allowance like any other queued page.
 - Results are saved under the market `US:near<code>`, so they never mix into the
   country-wide history. Drops send the drop email ("on Google near Leeds") and the
-  `rank.dropped` webhook with `place`.
+  `rank.dropped` webhook with `place`. Looker rows carry `location` (the place
+  name, or "Whole country") and `location_code`, so place and national rows
+  never average together.
 - The report shows the place as another block in `rankTracking.engines`
   (`engine` = `google`, `key` = `near<code>`, `place` = its name).
 - With no place saved and Google Business Profile connected, the settings carry

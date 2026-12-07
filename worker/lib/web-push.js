@@ -7,6 +7,8 @@ export const PUSH_KINDS = Object.freeze({
   "page.critical_change": "A critical change on a page",
   "traffic.dropped": "Search clicks drop",
   "rank.dropped": "Rankings drop",
+  "rank.improved": "Rankings rise or enter the top 3 or 10",
+  "rank.page_changed": "A different page ranks for a keyword",
   "content.grade_dropped": "A page falls behind its top results",
   "repair_action.regressed": "A fixed problem comes back",
   "connection.broken": "A connection stops working",

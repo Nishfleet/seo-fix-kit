@@ -52,6 +52,7 @@ import {
 import { aiVisibilityRows } from "../../shared/ai-visibility-report.js";
 import { aiVisibilityForReport, ownerAiVisibilityHosts } from "../lib/ai-visibility-report.js";
 import { EXTRA_ENGINES } from "../../shared/rank-engines.js";
+import { placeCodeOfMarket } from "../../shared/rank-places.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   RepairActionCreateBody,
@@ -802,6 +803,7 @@ async function apiLookerRankings(request, env) {
     )
     .all();
   const page = rows.results.slice(0, LOOKER_RANK_ROWS);
+  const placeNames = await lookerPlaceNames(env, access.ownerEmail, page);
   const last = page.at(-1);
   const nextCursor =
     rows.results.length > LOOKER_RANK_ROWS && last
@@ -809,20 +811,37 @@ async function apiLookerRankings(request, env) {
       : null;
   return jsonNoStore({
     ok: true,
-    rows: page.map(lookerRankRow),
+    rows: page.map((row) => lookerRankRow(row, placeNames)),
     next_cursor: nextCursor,
     truncated: Boolean(nextCursor)
   });
 }
 
-function lookerRankRow(row) {
+async function lookerPlaceNames(env, ownerEmail, rows) {
+  const codes = [...new Set(rows.map((row) => placeCodeOfMarket(row.market)).filter(Boolean))].slice(0, 90);
+  if (!codes.length) return new Map();
+  const found = await env.WAITLIST_DB.prepare(
+    `SELECT place_code, place_name FROM rank_device_sites WHERE owner_email = ? AND place_code IN (${codes.map(() => "?").join(", ")})`
+  )
+    .bind(ownerEmail, ...codes)
+    .all()
+    .catch(() => ({ results: [] }));
+  return new Map(
+    (found.results || []).filter((row) => row.place_name).map((row) => [Number(row.place_code), row.place_name])
+  );
+}
+
+export function lookerRankRow(row, placeNames = new Map()) {
   const [market, ...suffixes] = String(row.market || "").split(":");
   const position = Number(row.position) || 0;
+  const code = placeCodeOfMarket(row.market);
   return {
     date: String(row.checked_at || "").slice(0, 10),
     site: String(row.site_domain || "").replace(/^www\./, ""),
     keyword: row.keyword || "",
     market,
+    location: code ? placeNames.get(code) || `Place ${code}` : "Whole country",
+    location_code: code,
     device: suffixes.includes("mobile") ? "mobile" : "desktop",
     engine: suffixes.find((suffix) => EXTRA_ENGINES.includes(suffix)) || "google",
     position: position > 0 ? position : null,
