@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { edgeSnippetScript, edgeWorkerScript } from "../shared/fix-apply/edge.js";
 import { applyFixes, rollbackFixes, verifyLive } from "../shared/fix-apply/engine.js";
-import { readHeadFields, validateOp } from "../shared/fix-apply/ops.js";
+import { liveFieldMatches, readHeadFields, validateOp } from "../shared/fix-apply/ops.js";
 import { suggestedSiteOps } from "../shared/fix-apply/site-tools.js";
 import {
   WEBFLOW_JSONLD_ATTR,
@@ -326,4 +326,27 @@ test("Webflow: a CMS item page is resolved by its template prefix, its SEO field
   assert.equal(item.fieldData["seo-title"], "Old title");
   assert.equal(item.fieldData["main-image"].alt, "");
   assert.equal((await adapter.resolve(connection, `${SITE}/blog/no-such-post`)).ok, false);
+});
+
+test("a Webflow schema fix merged into the owner's graph and tagged counts as live", () => {
+  const ours = JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: "Acme", url: SITE });
+  const owner = { "@context": "https://schema.org", "@type": "WebSite", name: "Acme site" };
+  const merged = mergeWebflowSchema(splitWebflowSchema({ jsonLdSchema: owner }), ours);
+  const page = `<head><script type="application/ld+json">${JSON.stringify(merged)}</script></head>`;
+  const live = readHeadFields(page);
+  assert.equal(liveFieldMatches("jsonLd", ours, live), true);
+  const reordered = `<head><script type="application/ld+json">${JSON.stringify({
+    "@graph": [{ url: SITE, "@index": "seofixkit", name: "Acme", "@type": "Organization" }]
+  })}</script></head>`;
+  assert.equal(liveFieldMatches("jsonLd", ours, readHeadFields(reordered)), true, "key order and @index don't matter");
+  const stale = page.replace('"name":"Acme"', '"name":"Old Acme"');
+  assert.equal(liveFieldMatches("jsonLd", ours, readHeadFields(stale)), false, "a changed field still fails");
+  const graph = JSON.stringify({
+    "@graph": [
+      { "@type": "Organization", name: "A" },
+      { "@type": "WebPage", name: "B" }
+    ]
+  });
+  const half = `<head><script type="application/ld+json">${JSON.stringify({ "@type": "Organization", name: "A" })}</script></head>`;
+  assert.equal(liveFieldMatches("jsonLd", graph, readHeadFields(half)), false, "every node we wrote must be there");
 });
