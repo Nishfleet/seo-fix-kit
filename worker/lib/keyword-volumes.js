@@ -101,7 +101,11 @@ async function requestJson(fetcher, url, init) {
   try {
     response = await fetcher(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
-    throw new VolumeError(error?.name === "TimeoutError" ? "did not answer in 30 seconds" : "could not be reached");
+    const failed = new VolumeError(
+      error?.name === "TimeoutError" ? "did not answer in 30 seconds" : "could not be reached"
+    );
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") failed.name = error.name;
+    throw failed;
   }
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload) {
@@ -328,10 +332,20 @@ export function parseDataForSeoVolumes(payload) {
   return out;
 }
 
+const DATAFORSEO_BAD_CHARACTERS = /[!@%^()={};~`<>?\\|,*]/;
+
+export function dataForSeoKeywordOk(keyword) {
+  const text = String(keyword || "").trim();
+  return (
+    text.length > 0 && text.length <= 80 && text.split(/\s+/).length <= 10 && !DATAFORSEO_BAD_CHARACTERS.test(text)
+  );
+}
+
 async function fetchDataForSeo(env, market, keywords, fetcher, now, { charge } = {}) {
   const auth = btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`);
   const out = new Map();
-  for (let index = 0; index < keywords.length; index += DATAFORSEO_BATCH) {
+  const usable = keywords.filter(dataForSeoKeywordOk);
+  for (let index = 0; index < usable.length; index += DATAFORSEO_BATCH) {
     const refund = charge(DATAFORSEO_VOLUME_COST_USD);
     let payload;
     try {
@@ -340,17 +354,17 @@ async function fetchDataForSeo(env, market, keywords, fetcher, now, { charge } =
         headers: { authorization: `Basic ${auth}`, "content-type": "application/json" },
         body: JSON.stringify([
           {
-            keywords: keywords.slice(index, index + DATAFORSEO_BATCH),
+            keywords: usable.slice(index, index + DATAFORSEO_BATCH),
             location_code: KEYWORD_MARKETS[market].googleGeo || 2840,
             language_code: languageCode(KEYWORD_MARKETS[market].language)
           }
         ])
       });
+      const status = Number(payload?.tasks?.[0]?.status_code);
+      if (status !== 20000) throw new VolumeError(`answered ${status || "with no task"}`);
     } catch (error) {
       refund(error);
     }
-    const status = Number(payload?.tasks?.[0]?.status_code);
-    if (status !== 20000) throw new VolumeError(`answered ${status || "with no task"}`);
     for (const [key, months] of parseDataForSeoVolumes(payload)) out.set(key, months);
   }
   return out;
