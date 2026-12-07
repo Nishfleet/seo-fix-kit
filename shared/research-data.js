@@ -35,7 +35,7 @@ const byVolume = (a, b) => (b.monthly ?? -1) - (a.monthly ?? -1) || a.keyword.lo
 
 export const SEED_MODES = ["related", "suggestions", "questions", "ideas"];
 export const DOMAIN_MODES = ["ranked", "top_pages", "overview"];
-export const KEYWORD_MODES = [...SEED_MODES, ...DOMAIN_MODES, "library", "content"];
+export const KEYWORD_MODES = [...SEED_MODES, ...DOMAIN_MODES, "traffic", "library", "content"];
 export const CONTENT_ROWS = 100;
 export const CONTENT_SEARCH_COST_USD = Number((0.02 + 0.0001 * CONTENT_ROWS).toFixed(4));
 const QUESTION_WORDS = "how|what|why|when|where|who|which|whose|can|could|does|do|did|is|are|was|should|will|would";

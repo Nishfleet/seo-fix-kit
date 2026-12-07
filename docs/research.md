@@ -74,6 +74,32 @@ These API routes and MCP tools give an agent what competitor research needs:
 The ranked lookup also returns `size`, the domain's estimated organic traffic and
 keyword count.
 
+## Traffic estimate (`mode: "traffic"`)
+
+The panel's "A site's traffic estimate (all sources)" lookup, `mode: "traffic"` on
+`keyword-research`, and the MCP `keyword_research` tool join every traffic signal
+we can get without clickstream data. Every figure is labelled an estimate except
+the audited site's own Search Console and analytics numbers.
+
+| Source | What it gives | Cost | Switch |
+| --- | --- | --- | --- |
+| DataForSEO domain overview (above) | modelled Google visits a month, 12+ months of history, year-on-year change | the overview call, $0.0213, cached 14 days | `DATAFORSEO_LOGIN`/`PASSWORD` |
+| The audited site's Search Console | measured clicks a month, used to calibrate the model | free | Google connected |
+| The audited site's GA4 or privacy analytics | measured visits from AI assistants (ChatGPT, Perplexity, Gemini, Copilot, Claude) | free | analytics connected |
+| Tranco (`tranco-list.eu/api/ranks/domain`) | research top-sites rank and its 30-day move | free, cached 7 days | on; `TRAFFIC_TRANCO=false` turns it off |
+| Cloudflare Radar (`radar/ranking/domain`) | exact rank in the top 100, else a bucket (top 1,000 ... top 1M) | free, cached 7 days | `CLOUDFLARE_RADAR_TOKEN` (an API token with Radar read) |
+
+The model's number gets a x/÷2 band and "low" confidence. When the audited site
+has Search Console clicks, its measured clicks are compared with the model's figure
+for the same site (one more cached overview call). For a rival, the model's number
+is scaled by that ratio (clamped to 0.2x-5x), the band narrows to x/÷1.5 and the
+confidence rises to "medium". For the audited site itself the ratio is shown so
+the owner can read other sites' figures with it in mind. Each source reports
+`used`, `none`, `off`, `capped` (the monthly allowance is spent) or `failed`, and
+the free ranks still answer when the paid call is off or capped. Chrome UX Report
+popularity ranks live only in BigQuery, so they are not used.
+Code: `shared/traffic-estimate.js`, `worker/lib/traffic-estimate.js`.
+
 Unpaid owners get a 402. Without `DATAFORSEO_LOGIN`/`DATAFORSEO_PASSWORD` the panel
 stays hidden and the API answers 503. Set `PAID_RESEARCH=false` to turn it off.
 Code: `shared/research-data.js` (parsers), `worker/lib/paid-research.js`,
