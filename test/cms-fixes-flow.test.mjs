@@ -447,3 +447,79 @@ test("the WordPress plugin zip meets the WordPress.org readme and header rules",
   assert.ok(zip.includes("seo-fix-kit-connector/uninstall.php"));
   assert.ok(zip.includes("WP_UNINSTALL_PLUGIN"));
 });
+
+test("Webflow EU hosting: sign-in, token, API calls and revoke all use the EU hosts and the EU app", async (t) => {
+  const seen = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    if (url.host === "cloudflare-dns.com") return Response.json({ Answer: [{ type: 1, data: "93.184.215.14" }] });
+    if (url.host === "acme-widgets.example") return new Response("", { status: 404 });
+    seen.push(`${init.method || "GET"} ${url.host}${url.pathname}`);
+    if (url.host === "api.eu.webflow.com" && url.pathname === "/oauth/access_token") {
+      assert.equal(JSON.parse(init.body).client_id, "eu-client");
+      return Response.json({ access_token: "eu-token" });
+    }
+    if (url.host === "api.eu.webflow.com" && url.pathname === "/v2/sites") {
+      assert.equal(init.headers.authorization, "Bearer eu-token");
+      return Response.json({
+        sites: [
+          { id: "site-eu", shortName: "acme", displayName: "Acme EU", customDomains: [{ url: "acme-widgets.example" }] }
+        ]
+      });
+    }
+    if (url.host === "eu.webflow.com" && url.pathname === "/oauth/revoke_authorization") {
+      assert.equal(JSON.parse(init.body).client_id, "eu-client");
+      return Response.json({ did_revoke: true });
+    }
+    throw new Error(`Unexpected fetch to ${url.href}`);
+  };
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  const { db, env, call } = world();
+  db.insert("fix_requests", {
+    id: "fr-eu",
+    report_id: REPORT,
+    owner_email: OWNER,
+    target_url: `${SITE}/`,
+    target_host: "acme-widgets.example",
+    status: "paid",
+    created_at: iso(0),
+    updated_at: iso(0)
+  });
+
+  const off = await call("/api/fix-connections/webflow/start", { method: "POST", body: { reportId: REPORT } });
+  assert.equal(off.status, 503, "no Webflow app configured");
+  env.WEBFLOW_EU_CLIENT_ID = "eu-client";
+  env.WEBFLOW_EU_CLIENT_SECRET = "eu-secret";
+  const overview = await (await call(`/api/reports/${REPORT}/cms-fixes`)).json();
+  assert.equal(overview.providers.webflowEu, true);
+  const usOnly = await call("/api/fix-connections/webflow/start", { method: "POST", body: { reportId: REPORT } });
+  assert.equal(usOnly.status, 503, "the US app isn't set up, so only EU sites can connect");
+
+  const start = await call("/api/fix-connections/webflow/start", {
+    method: "POST",
+    body: { reportId: REPORT, region: "eu" }
+  });
+  assert.equal(start.status, 200);
+  const authorize = new URL((await start.json()).authorizeUrl);
+  assert.equal(authorize.origin + authorize.pathname, "https://eu.webflow.com/oauth/authorize");
+  assert.equal(authorize.searchParams.get("client_id"), "eu-client");
+  const done = await call(
+    `/api/fix-connections/webflow/callback?code=abc&state=${encodeURIComponent(authorize.searchParams.get("state"))}`,
+    { sessionToken: "", cookie: stateCookie(start) }
+  );
+  assert.equal(done.headers.get("location"), `/beta/reports/${REPORT}?cms=webflow`);
+  const [stored] = db.rows("SELECT * FROM fix_connections");
+  assert.deepEqual(JSON.parse(stored.meta_json), { siteId: "site-eu", shortName: "acme", region: "eu" });
+
+  const listed = await (await call("/api/fix-connections")).json();
+  const removed = await call(`/api/fix-connections/${listed.connections[0].id}`, { method: "DELETE" });
+  assert.equal(removed.status, 200);
+  assert.deepEqual(seen, [
+    "POST api.eu.webflow.com/oauth/access_token",
+    "GET api.eu.webflow.com/v2/sites",
+    "POST eu.webflow.com/oauth/revoke_authorization"
+  ]);
+});

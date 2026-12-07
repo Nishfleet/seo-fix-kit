@@ -53,6 +53,8 @@ interface EnvSecrets {
   SHOPIFY_THEME_WRITES?: string;
   WEBFLOW_CLIENT_ID?: string;
   WEBFLOW_CLIENT_SECRET?: string;
+  WEBFLOW_EU_CLIENT_ID?: string;
+  WEBFLOW_EU_CLIENT_SECRET?: string;
   DODO_SEOFIXKIT_WEBHOOK_KEY?: string;
   OPENAI_APPS_CHALLENGE?: string;
   GHL_CLIENT_ID?: string;
