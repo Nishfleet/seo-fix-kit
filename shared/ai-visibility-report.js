@@ -1,5 +1,6 @@
 import { PROVIDER_LABELS, aiVisibilityRecommendations } from "./ai-visibility.js";
 import { trendPoint } from "./ai-visibility-trend.js";
+import { currentMarketRuns } from "./ai-visibility-market.js";
 import { BRANDING_LABELS, INTENT_LABELS } from "./ai-prompt-tags.js";
 
 const RIVALS = 4;
@@ -58,7 +59,7 @@ function driverView(aspects) {
 }
 
 export function clientAiVisibility(site, runs = []) {
-  const done = runs.filter((run) => run?.status === "done" && run.summary?.answers > 0);
+  const done = currentMarketRuns(runs.filter((run) => run?.status === "done" && run.summary?.answers > 0));
   if (!site || !done.length) return null;
   const latest = done[0];
   const point = trendPoint(latest);

@@ -1,5 +1,6 @@
 import { siteMarket } from "../lib/site-market.js";
 import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
+import { markTrackedRows, trackedKeywordSet } from "../../shared/keyword-table.js";
 import { saveBrokenProspects } from "../lib/broken-backlinks.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
@@ -31,6 +32,7 @@ import {
   researchOn,
   serpResults
 } from "../lib/paid-research.js";
+import { savedRankKeywords } from "../lib/rank-keywords.js";
 import { readSerpSnapshots } from "../lib/serp-snapshots.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
@@ -55,6 +57,16 @@ function failure(error) {
   return jsonNoStore({ error: "The data provider didn't answer. Try again in a minute." }, 502);
 }
 
+async function withTracked(env, who, own, research) {
+  const lists = ["keywords", "gap"].filter((key) => Array.isArray(research?.[key]));
+  if (!own || !lists.length) return research;
+  const saved = await savedRankKeywords(env, who.ownerEmail, own).catch(() => []);
+  const tracked = trackedKeywordSet(saved);
+  const out = { ...research };
+  for (const key of lists) out[key] = markTrackedRows(research[key], tracked);
+  return out;
+}
+
 async function runKeywords(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
   const mode = KEYWORD_MODES.includes(input?.mode) ? input.mode : "ranked";
@@ -63,7 +75,8 @@ async function runKeywords(env, who, report, input, options) {
     if (mode === "library") {
       const seed = cleanSeed(input?.seed);
       if (seed.length < 2) return jsonNoStore({ error: "Enter at least 2 letters to search the library." }, 400);
-      return jsonNoStore({ ok: true, research: await keywordLibrary(env, who, { seed, market }, options) });
+      const research = await keywordLibrary(env, who, { seed, market }, options);
+      return jsonNoStore({ ok: true, research: await withTracked(env, who, own, research) });
     }
     if (mode === "content") {
       const seed = cleanSeed(input?.seed);
@@ -77,14 +90,17 @@ async function runKeywords(env, who, report, input, options) {
     if (SEED_MODES.includes(mode)) {
       const seed = cleanSeed(input?.seed);
       if (!seed) return jsonNoStore({ error: "Enter a seed keyword." }, 400);
-      return jsonNoStore({ ok: true, research: await keywordResearch(env, who, { mode, seed, market }, options) });
+      const research = await keywordResearch(env, who, { mode, seed, market }, options);
+      return jsonNoStore({ ok: true, research: await withTracked(env, who, own, research) });
     }
     const target = input?.target ? domainFrom(input.target) : own;
     if (!target) return jsonNoStore({ error: "Enter a domain, like rival.com." }, 400);
     const research = await keywordResearch(env, who, { mode, target, market }, options);
-    if (mode !== "ranked" || target === own || !own) return jsonNoStore({ ok: true, research });
+    if (mode !== "ranked" || target === own || !own)
+      return jsonNoStore({ ok: true, research: await withTracked(env, who, own, research) });
     const mine = await keywordResearch(env, who, { mode, target: own, market }, options);
-    return jsonNoStore({ ok: true, research: { ...research, gap: keywordGap(mine.keywords, research.keywords) } });
+    const withGap = { ...research, gap: keywordGap(mine.keywords, research.keywords) };
+    return jsonNoStore({ ok: true, research: await withTracked(env, who, own, withGap) });
   } catch (error) {
     return failure(error);
   }

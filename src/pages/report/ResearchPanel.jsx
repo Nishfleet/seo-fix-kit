@@ -1,11 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
+import { Badge } from "../../components/AppStates.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
-import { defaultDirection, filterKeywordRows, sortKeywordRows } from "../../../shared/keyword-table.js";
+import {
+  defaultDirection,
+  filterKeywordRows,
+  markTrackedRows,
+  planTrackSelection,
+  sortKeywordRows,
+  trackSelectionMessage,
+  trackedKeywordSet
+} from "../../../shared/keyword-table.js";
 import { COUNTRY_OPTIONS } from "../../lib/countries.js";
+import { useRankKeywords } from "./useRankKeywords.js";
 import { PlanBriefButton } from "./PlanBriefButton.jsx";
 
 const dash = (value) => (value === null || value === undefined ? "—" : value);
@@ -28,15 +38,74 @@ function SortHeader({ id, label, sort, onSort }) {
   );
 }
 
-function KeywordTable({ rows, ranked = false, gap = false, pooled = false, rivals = false, reportId = "" }) {
-  const [filters, setFilters] = useState({ include: "", exclude: "", minVolume: "", maxDifficulty: "", intent: "" });
+function KeywordTable({
+  rows,
+  ranked = false,
+  gap = false,
+  pooled = false,
+  rivals = false,
+  tracking = null,
+  reportId = ""
+}) {
+  const [filters, setFilters] = useState({
+    include: "",
+    exclude: "",
+    minVolume: "",
+    maxDifficulty: "",
+    intent: "",
+    hideTracked: false
+  });
   const [sort, setSort] = useState({ key: "", direction: "desc" });
   const [showAll, setShowAll] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [picked, setPicked] = useState(() => new Set());
+  const [trackState, setTrackState] = useState({ busy: false, tone: "", message: "" });
   if (!rows.length) return <p className="field-note">No keywords came back for that.</p>;
-  const shown = sortKeywordRows(filterKeywordRows(rows, filters), sort.key, sort.direction);
+  const list = tracking?.list;
+  const canTrack = Boolean(list?.cap);
+  const marked = canTrack ? markTrackedRows(rows, trackedKeywordSet(list.keywords)) : rows;
+  const shown = sortKeywordRows(filterKeywordRows(marked, filters), sort.key, sort.direction);
   const visible = showAll ? shown : shown.slice(0, PAGE_ROWS);
+  const pickable = shown.filter((row) => !row.tracked).map((row) => row.keyword);
+  const pickedShown = pickable.filter((keyword) => picked.has(keyword));
+  const allPicked = pickable.length > 0 && pickedShown.length === pickable.length;
   const set = (name) => (event) => setFilters((current) => ({ ...current, [name]: event.target.value }));
+  const toggle = (keyword) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(keyword)) next.delete(keyword);
+      else next.add(keyword);
+      return next;
+    });
+  const toggleAll = () =>
+    setPicked((current) => {
+      const next = new Set(current);
+      for (const keyword of pickable) {
+        if (allPicked) next.delete(keyword);
+        else next.add(keyword);
+      }
+      return next;
+    });
+  async function trackPicked() {
+    const plan = planTrackSelection(pickedShown, list.keywords, list.cap);
+    const counts = { skipped: plan.skipped.length, already: plan.already, cap: list.cap };
+    if (!plan.add.length) {
+      setTrackState({ busy: false, tone: "error", message: trackSelectionMessage(counts) });
+      return;
+    }
+    setTrackState({ busy: true, tone: "", message: "" });
+    const { ok, payload } = await tracking.save({ add: plan.add });
+    if (!ok) {
+      setTrackState({ busy: false, tone: "error", message: apiErrorMessage(payload, "That didn’t save. Try again.") });
+      return;
+    }
+    setPicked(new Set());
+    setTrackState({
+      busy: false,
+      tone: "success",
+      message: trackSelectionMessage({ ...counts, added: plan.add.length })
+    });
+  }
   const onSort = (key) =>
     setSort((current) =>
       current.key === key
@@ -88,6 +157,16 @@ function KeywordTable({ rows, ranked = false, gap = false, pooled = false, rival
             ))}
           </select>
         </label>
+        {canTrack && (
+          <label className="keyword-hide-tracked">
+            <input
+              checked={filters.hideTracked}
+              onChange={(event) => setFilters((current) => ({ ...current, hideTracked: event.target.checked }))}
+              type="checkbox"
+            />
+            Hide tracked
+          </label>
+        )}
       </div>
       <p className="field-note keyword-filter-count">
         {shown.length === rows.length
@@ -101,12 +180,46 @@ function KeywordTable({ rows, ranked = false, gap = false, pooled = false, rival
             </button>
           </>
         )}
+        {canTrack && (
+          <>
+            {" · "}
+            <button
+              className="text-button"
+              disabled={!pickedShown.length || trackState.busy}
+              onClick={trackPicked}
+              type="button"
+            >
+              {trackState.busy
+                ? "Saving…"
+                : pickedShown.length
+                  ? `Track ${formatCount(pickedShown.length)} selected`
+                  : "Track selected"}
+            </button>
+            {" · "}
+            {formatCount(list.keywords.length)} of {formatCount(list.cap)} tracked
+          </>
+        )}
       </p>
+      {trackState.message && <StatusMessage tone={trackState.tone}>{trackState.message}</StatusMessage>}
       {shown.length ? (
         <div className="search-performance-scroll">
           <table className="search-performance-table">
             <thead>
               <tr>
+                {canTrack && (
+                  <th className="keyword-pick" scope="col">
+                    <input
+                      aria-label={allPicked ? "Clear the selection" : "Select every matching keyword not yet tracked"}
+                      checked={allPicked}
+                      disabled={!pickable.length}
+                      onChange={toggleAll}
+                      ref={(input) => {
+                        if (input) input.indeterminate = pickedShown.length > 0 && !allPicked;
+                      }}
+                      type="checkbox"
+                    />
+                  </th>
+                )}
                 <SortHeader id="keyword" label="Keyword" onSort={onSort} sort={sort} />
                 <SortHeader id="monthly" label="Searches a month" onSort={onSort} sort={sort} />
                 <SortHeader id="difficulty" label="Difficulty" onSort={onSort} sort={sort} />
@@ -128,7 +241,26 @@ function KeywordTable({ rows, ranked = false, gap = false, pooled = false, rival
             <tbody>
               {visible.map((row) => (
                 <tr key={row.keyword}>
-                  <th scope="row">{row.keyword}</th>
+                  {canTrack && (
+                    <td className="keyword-pick">
+                      <input
+                        aria-label={row.tracked ? `${row.keyword} is tracked` : `Select ${row.keyword}`}
+                        checked={!row.tracked && picked.has(row.keyword)}
+                        disabled={row.tracked}
+                        onChange={() => toggle(row.keyword)}
+                        type="checkbox"
+                      />
+                    </td>
+                  )}
+                  <th scope="row">
+                    {row.keyword}
+                    {row.tracked && (
+                      <>
+                        {" "}
+                        <Badge>Tracked</Badge>
+                      </>
+                    )}
+                  </th>
                   <td>{count(row.monthly)}</td>
                   <td>{dash(row.difficulty)}</td>
                   <td>{row.cpc === null ? "—" : <>${row.cpc.toFixed(2)}</>}</td>
@@ -538,6 +670,7 @@ export default function ResearchPanel({ reportId }) {
   const gapAction = useAction(`${base}/keyword-gap`);
   const metricsAction = useAction(`${base}/keyword-metrics`);
   const serpAction = useAction(`${base}/serp-results`);
+  const tracking = useRankKeywords(reportId);
   if (!status.data?.available) return null;
   const country = keywordForm.country || status.data.country || "US";
   const mode = keywordForm.mode;
@@ -680,13 +813,13 @@ export default function ResearchPanel({ reportId }) {
           {gapResult.brandedRemoved > 0 && (
             <p className="field-note">{formatCount(gapResult.brandedRemoved)} brand searches left out.</p>
           )}
-          <KeywordTable reportId={reportId} gap rivals rows={gapResult.keywords} />
+          <KeywordTable reportId={reportId} gap rivals rows={gapResult.keywords} tracking={tracking} />
         </div>
       )}
       {metricsResult && (
         <div aria-live="polite">
           <h3>Your keywords</h3>
-          <KeywordTable reportId={reportId} rows={metricsResult.keywords} />
+          <KeywordTable reportId={reportId} rows={metricsResult.keywords} tracking={tracking} />
         </div>
       )}
       {serpResult && (
@@ -700,7 +833,7 @@ export default function ResearchPanel({ reportId }) {
           {research.gap && (
             <>
               <h3>Keywords {research.target} ranks for where you’re behind</h3>
-              <KeywordTable reportId={reportId} gap ranked rows={research.gap} />
+              <KeywordTable reportId={reportId} gap ranked rows={research.gap} tracking={tracking} />
             </>
           )}
           {research.mode === "content" && (
@@ -714,13 +847,18 @@ export default function ResearchPanel({ reportId }) {
               <h3>
                 {SEED_HEADINGS[research.mode]} “{research.seed}”
               </h3>
-              <KeywordTable reportId={reportId} pooled={research.mode === "library"} rows={research.keywords} />
+              <KeywordTable
+                reportId={reportId}
+                pooled={research.mode === "library"}
+                rows={research.keywords}
+                tracking={tracking}
+              />
             </>
           )}
           {research.mode === "ranked" && (
             <>
               <h3>What {research.target} ranks for</h3>
-              <KeywordTable reportId={reportId} ranked rows={research.keywords} />
+              <KeywordTable reportId={reportId} ranked rows={research.keywords} tracking={tracking} />
             </>
           )}
           {research.mode === "top_pages" && (
