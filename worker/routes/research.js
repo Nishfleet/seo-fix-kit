@@ -15,6 +15,7 @@ import {
   keywordGap
 } from "../../shared/research-data.js";
 import { discoveredCompetitors, latestByKeyword } from "../../shared/serp-insights.js";
+import { adCopyHistory, adLibraryLinks, adRivals } from "../../shared/competitor-ads.js";
 import { publicUrlStatus } from "../../shared/url-safety.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
@@ -24,6 +25,7 @@ import {
   backlinkReport,
   bulkDomains,
   contentExplorer,
+  competitorAds,
   competitorDomains,
   keywordGapResearch,
   keywordLibrary,
@@ -161,6 +163,47 @@ async function runCompetitors(env, who, report, input, options) {
   } catch (error) {
     return failure(error);
   }
+}
+
+async function runCompetitorAds(env, who, report, input, options) {
+  const own = registrableDomain(report?.url || "");
+  if (!own) return jsonNoStore({ error: "This audit has no site to compare." }, 400);
+  const now = options.now ?? Date.now();
+  const stored = await readSerpSnapshots(env, who.ownerEmail, own, { now });
+  const rivals = adRivals(stored, own).map((rival) => ({ ...rival, links: adLibraryLinks(rival.domain) }));
+  const competitor = domainFrom(input?.competitor);
+  const base = {
+    site: own,
+    keywordsChecked: latestByKeyword(stored).length,
+    rivals,
+    transparencyAvailable: researchOn(env)
+  };
+  if (!competitor) return jsonNoStore({ ok: true, competitorAds: base });
+  if (competitor === own) return jsonNoStore({ error: "Enter a competitor's domain, not your own." }, 400);
+  const detail = {
+    domain: competitor,
+    links: adLibraryLinks(competitor),
+    serpCopy: adCopyHistory(stored, competitor),
+    transparency: null,
+    transparencyNote: ""
+  };
+  if (researchOn(env)) {
+    try {
+      detail.transparency = await competitorAds(
+        env,
+        who,
+        { target: competitor, market: await marketOf(env, who, own, input) },
+        options
+      );
+    } catch (error) {
+      if (!(error instanceof ResearchError)) console.error("Ad library lookup failed", error);
+      detail.transparencyNote =
+        error instanceof ResearchError && error.status !== 502
+          ? error.message
+          : "Google's ad library didn't answer. Try again in a minute.";
+    }
+  } else detail.transparencyNote = "Google's ad library lookups need the data provider to be set up.";
+  return jsonNoStore({ ok: true, competitorAds: { ...base, competitor: detail } });
 }
 
 async function runMetrics(env, who, report, input, options) {
@@ -329,8 +372,10 @@ const ownedRunner = (run) =>
 export const postKeywordGap = ownedRunner(runGap);
 export const postKeywordMetrics = ownedRunner(runMetrics);
 export const postSerpResults = ownedRunner(runSerp);
+export const postCompetitorAds = ownedRunner(runCompetitorAds);
 
 export const apiKeywordGap = apiRunner("/keyword-gap", runGap);
 export const apiFindCompetitors = apiRunner("/competitors", runCompetitors);
 export const apiKeywordMetrics = apiRunner("/keyword-metrics", runMetrics);
 export const apiSerpResults = apiRunner("/serp-results", runSerp);
+export const apiCompetitorAds = apiRunner("/competitor-ads", runCompetitorAds);

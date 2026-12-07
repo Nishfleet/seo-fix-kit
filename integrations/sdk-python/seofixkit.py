@@ -515,6 +515,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/serp-results", body=body, query=None)
 
+    def competitor_ads(self, params=None, body=None):
+        """See competitors' ads. POST /v1/audits/{audit_id}/competitor-ads"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/competitor-ads", body=body, query=None)
+
     def get_competitor_playbook(self, params=None):
         """Get the competitor playbook. GET /v1/audits/{audit_id}/competitor-playbook"""
         params = params or {}
