@@ -108,6 +108,7 @@ export async function runMetaTemplates(env, { now = Date.now(), unlocked, apply 
     else if (outcome.status === "failed" || outcome.connectionGone)
       await markConnectionBroken(env, row.owner_email, "meta-templates", row.site_host, {
         label: row.site_host,
+        site: row.site_host,
         reason: outcome.error || outcome.reason || ""
       });
     outcomes.push({ siteHost: row.site_host, ...outcome });

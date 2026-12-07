@@ -126,9 +126,13 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
   }
 }
 
-function webhookCoversSite(row, site) {
+const SITE_SCOPED_ONLY_WHEN_NAMED = new Set(["connection.broken"]);
+
+function webhookCoversSite(row, site, eventType = "") {
   const sites = parseJson(row.sites_json, []);
-  return !Array.isArray(sites) || !sites.length || !site || sites.includes(site);
+  if (!Array.isArray(sites) || !sites.length) return true;
+  if (!site) return !SITE_SCOPED_ONLY_WHEN_NAMED.has(eventType);
+  return sites.includes(site);
 }
 
 async function webhookLimitFor(env, ownerEmail) {
@@ -155,7 +159,7 @@ async function deliverWebhookRows(env, ownerEmail, eventType, data, options) {
     (row) =>
       (parseJson(row.events_json, []).includes(eventType) ||
         (CHAT_ALWAYS_EVENTS.includes(eventType) && Boolean(chatWebhookKind(row.url)))) &&
-      webhookCoversSite(row, site)
+      webhookCoversSite(row, site, eventType)
   );
   for (const webhook of webhooks) {
     const now = new Date().toISOString();
