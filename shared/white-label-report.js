@@ -987,6 +987,44 @@ function aiTrendSvg(trend = []) {
       <p class="muted ai-trend-key"><span class="ai-key ai-key-named"></span>Named <span class="ai-key ai-key-cited"></span>Cited \u00b7 ${escapeHtml(String(trend.length))} checks</p>`;
 }
 
+const cell = (value) => `<td>${escapeHtml(String(value))}</td>`;
+
+function aiToneSection(ai) {
+  const sentiment = ai.sentiment;
+  if (!sentiment) return "";
+  const engines =
+    sentiment.engines?.length > 1
+      ? `<table>
+        <thead><tr><th>Engine</th><th>Positive</th><th>Negative or mixed</th><th>Answers</th></tr></thead>
+        <tbody>${sentiment.engines
+          .map(
+            (row) =>
+              `<tr>${cell(row.label)}${cell(`${row.positiveRate}%`)}${cell(`${row.negativeRate}%`)}${cell(row.answers)}</tr>`
+          )
+          .join("")}</tbody>
+      </table>`
+      : "";
+  const drivers = (ai.drivers || []).length
+    ? `<table>
+        <thead><tr><th>Topic</th><th>${escapeHtml(ai.brand)}</th><th>Best competitor</th><th>What answers say</th></tr></thead>
+        <tbody>${ai.drivers
+          .map(
+            (row) =>
+              `<tr>${cell(row.label)}${cell(`${row.negativeRate}% negative (${row.negative} of ${row.mentions})`)}${cell(
+                row.rival ? `${row.rival}, ${row.rivalNegativeRate}% negative` : "None compared"
+              )}${cell(row.example ? `\u201c${row.example}\u201d` : "")}</tr>`
+          )
+          .join("")}</tbody>
+      </table>`
+    : `<p class="muted">No topic drew a negative opinion of ${escapeHtml(ai.brand)} in this check.</p>`;
+  return `
+      <h3>How answers talk about ${escapeHtml(ai.brand)}</h3>
+      <p>Of the ${escapeHtml(String(sentiment.answers))} answers that name ${escapeHtml(ai.brand)}, ${escapeHtml(String(sentiment.positiveRate))}% are positive and ${escapeHtml(String(sentiment.negativeRate))}% are negative or mixed.</p>
+      ${engines}
+      <h3>What drives negative opinions</h3>
+      ${drivers}`;
+}
+
 function aiVisibilitySection(ai) {
   if (!ai) return "";
   const change = (key) => (ai.change ? ` (${signed(ai.change[key])})` : "");
@@ -1011,6 +1049,7 @@ function aiVisibilitySection(ai) {
         </tbody>
       </table>`
     : "";
+  const tone = aiToneSection(ai);
   const steps = ai.nextSteps.length
     ? `<h3>Next steps</h3>
       <ol class="repair-list">${ai.nextSteps
@@ -1034,6 +1073,7 @@ function aiVisibilitySection(ai) {
       ${aiTrendSvg(ai.trend)}
       ${engines}
       ${rivals}
+      ${tone}
       ${steps}
     </section>
   `;

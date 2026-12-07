@@ -117,6 +117,9 @@ function fieldsFor_(dataset) {
     metric_(fields, "mentionRate", "Named", types.PERCENT, agg.AVG);
     metric_(fields, "citationRate", "Cited", types.PERCENT, agg.AVG);
     metric_(fields, "shareOfVoice", "Share of voice", types.PERCENT, agg.AVG);
+    metric_(fields, "positiveRate", "Positive tone", types.PERCENT, agg.AVG);
+    metric_(fields, "negativeRate", "Negative tone", types.PERCENT, agg.AVG);
+    dimension_(fields, "topNegativeAspect", "Top negative topic", types.TEXT);
     fields.setDefaultDimension("date");
     fields.setDefaultMetric("mentionRate");
     return fields;
@@ -207,7 +210,10 @@ function aiRecords_(site, range) {
       engine: row.engine,
       mentionRate: fraction(row.mention_rate),
       citationRate: fraction(row.citation_rate),
-      shareOfVoice: fraction(row.share_of_voice)
+      shareOfVoice: fraction(row.share_of_voice),
+      positiveRate: fraction(row.positive_rate),
+      negativeRate: fraction(row.negative_rate),
+      topNegativeAspect: row.top_negative_aspect || null
     };
   });
 }

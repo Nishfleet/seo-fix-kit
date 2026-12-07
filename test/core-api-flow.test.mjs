@@ -1231,7 +1231,10 @@ test("an API key reads AI visibility rows for Looker Studio, per engine, filtere
     engine: "Claude",
     mention_rate: 50,
     citation_rate: 25,
-    share_of_voice: null
+    share_of_voice: null,
+    positive_rate: null,
+    negative_rate: null,
+    top_negative_aspect: null
   });
   const filtered = await (
     await call(world, "/v1/looker/ai-visibility?site=shop.example.com&from=2026-11-05", { bearer })
