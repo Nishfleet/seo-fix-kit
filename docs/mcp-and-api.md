@@ -57,6 +57,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `get_audit_report` | Returns a finished audit's report |
 | `compare_reports` | Lists a site's other kept reports, or what was fixed, what is new and how the score moved between two of them (`GET /v1/audits/{id}/compare?with=`) |
 | `get_paid_ads_audit` | Paid ads checks, keyword plan, negative keywords and an ad draft |
+| `competitor_ads` | Who runs Google ads on your keywords, a rival's ad copy over time and its Ads Transparency ads (Transparency lookup is pay per call, cached 7 days) |
 | `write_ad_copy` | AI-written responsive search ads from the landing page (paid, $0.15 from the allowance) |
 | `apply_ads_changes` | Make the changes the owner approved (negatives, paused keywords, budget moves) in Google Ads or Microsoft Advertising |
 | `publish_ad_draft` | Add an approved responsive search ad to an existing ad group, paused |

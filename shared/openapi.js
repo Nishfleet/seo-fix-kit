@@ -2656,6 +2656,50 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/competitor-ads": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "competitorAds",
+        summary: "See competitors' ads",
+        description:
+          "Without a competitor: the domains running Google ads on the site's tracked keywords, from rank checks already paid for, with how many keywords each bids on and links to their Meta and Google ad libraries. With a competitor: that domain's ad copy and when each version was seen, plus its ads in Google's Ads Transparency Center with format and first and last shown dates. The Transparency lookup is one paid call from your plan's monthly data allowance and is cached for 7 days.",
+        tags: ["Links"],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  competitor: { type: "string", maxLength: 253 },
+                  country: { type: "string", minLength: 2, maxLength: 2 }
+                }
+              },
+              example: { competitor: "rival.com" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Advertisers on your keywords, and one competitor's ads when asked.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/competitor-playbook": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: {

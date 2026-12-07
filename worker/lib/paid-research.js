@@ -44,6 +44,13 @@ import {
   parseTopPages,
   rankedSize
 } from "../../shared/research-data.js";
+import {
+  ADS_TRANSPARENCY_COST_USD,
+  ADS_TRANSPARENCY_ROWS,
+  creativeSummary,
+  parseAdsTransparency,
+  refreshActive
+} from "../../shared/competitor-ads.js";
 import { verifyBrokenTargets } from "./broken-backlinks.js";
 import { freshKeywordFacts, saveKeywordFacts, searchKeywordLibrary } from "./keyword-library.js";
 import { BudgetSpentError, dataForSeoOn, googleSerp, serpProvider } from "./rank-tracking.js";
@@ -59,7 +66,8 @@ const CACHE = {
   history: 30 * DAY_MS,
   overview: 30 * DAY_MS,
   competitors: 14 * DAY_MS,
-  links: 7 * DAY_MS
+  links: 7 * DAY_MS,
+  ads: 7 * DAY_MS
 };
 
 export const researchOn = (env) => dataForSeoOn(env) && String(env?.PAID_RESEARCH ?? "").trim() !== "false";
@@ -321,6 +329,25 @@ export async function competitorDomains(
       ).catch(refund);
       return { target, market, competitors: parseCompetitorDomains(payload, target) };
     });
+  });
+}
+
+export async function competitorAds(env, who, { target, market }, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  const tag = marketTag(market);
+  return withAllowance(env, who, "dataforseo-ads", now, async (charge) => {
+    const key = `research-cache/ads-transparency/${tag}/${target}.json`;
+    const loaded = await cached(env, key, CACHE.ads, now, async () => {
+      const refund = charge(ADS_TRANSPARENCY_COST_USD);
+      const payload = await ask(
+        env,
+        "/serp/google/ads_search/live/advanced",
+        { target, location_code: marketTask(market).location_code, platform: "all", depth: ADS_TRANSPARENCY_ROWS },
+        fetcher
+      ).catch(refund);
+      return { target, market, ...parseAdsTransparency(payload, now) };
+    });
+    const ads = refreshActive(loaded.ads, now);
+    return { ...loaded, ads, summary: creativeSummary(ads, now) };
   });
 }
 

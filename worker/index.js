@@ -686,6 +686,7 @@ for (const path of [
   "/api/reports/:id/keyword-gap",
   "/api/reports/:id/keyword-metrics",
   "/api/reports/:id/serp-results",
+  "/api/reports/:id/competitor-ads",
   "/api/reports/:id/backlink-depth",
   "/api/reports/:id/rank-history",
   "/api/reports/:id/link-outreach/*",
@@ -868,6 +869,7 @@ app.post("/api/reports/:id/keyword-research", route(research.postKeywordResearch
 app.post("/api/reports/:id/keyword-gap", route(research.postKeywordGap));
 app.post("/api/reports/:id/keyword-metrics", route(research.postKeywordMetrics));
 app.post("/api/reports/:id/serp-results", route(research.postSerpResults));
+app.post("/api/reports/:id/competitor-ads", route(research.postCompetitorAds));
 app.post("/api/reports/:id/backlink-depth", route(research.postBacklinkDepth));
 app.post("/api/reports/:id/rank-history", route(postReportRankImport));
 app.get("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
@@ -1030,6 +1032,7 @@ app.post("/v1/audits/:id/keyword-gap", route(research.apiKeywordGap));
 app.post("/v1/audits/:id/competitors", route(research.apiFindCompetitors));
 app.post("/v1/audits/:id/keyword-metrics", route(research.apiKeywordMetrics));
 app.post("/v1/audits/:id/serp-results", route(research.apiSerpResults));
+app.post("/v1/audits/:id/competitor-ads", route(research.apiCompetitorAds));
 app.get("/v1/audits/:id/competitor-playbook", route(apiGetCompetitorPlaybook));
 app.post("/v1/audits/:id/competitor-playbook", route(apiUploadCompetitorPlaybook));
 app.post("/v1/audits/:id/rank-history", route(apiRankImport));

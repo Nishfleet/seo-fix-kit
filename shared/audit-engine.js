@@ -6170,7 +6170,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
   "/docs": "2026-12-07T15:28:19Z",
-  "/docs/api": "2026-12-07T16:04:43Z",
+  "/docs/api": "2026-12-07T16:12:53Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",

@@ -217,6 +217,30 @@ the final URL must be on the audited site, and the same ad is never added to
 the same ad group twice. Google: `adGroupAds:mutate`; Microsoft: `POST Ads`
 (`ResponsiveSearch`, status `Paused`).
 
+## Competitors' ads (paid plans, report panel, API and MCP)
+
+The "Competitors' ads" card under Paid ads, `POST /v1/audits/{id}/competitor-ads`
+and MCP `competitor_ads`:
+
+- **Who advertises on your keywords** (free). Every DataForSEO rank check
+  already returns Google's paid results, so each snapshot keeps up to 6 ads
+  (domain, headline, description, URL) in `serp_snapshots.features_json`. The
+  card lists the domains seen, how many tracked keywords each bids on, its
+  share of checks and its latest ad, with links to its Meta Ad Library and
+  Google Ads Transparency pages. Serper results carry no ads, so this fills only
+  on DataForSEO.
+- **A rival's ad copy over time** (free). Each headline and description the
+  rival showed on your keywords, with the keywords, first and last seen dates
+  and how often it was seen. History grows with every rank check and stays
+  180 days.
+- **Ads Transparency** (one paid call, cached 7 days, from the plan's data
+  allowance). DataForSEO `serp/google/ads_search/live/advanced` with the rival's
+  domain as `target`: up to 40 ads with format, first and last shown dates,
+  days running, preview links and whether the ad ran in the last 7 days, plus
+  a summary (active, new in the last 30 days, by format, longest running).
+  Budgeted at $0.002 a call under the `dataforseo-ads` spend line. Off until
+  DataForSEO is set up, like the rest of paid research.
+
 ## Next phase
 
 Meta ads only if its API stays free; bid changes once conversion value data is

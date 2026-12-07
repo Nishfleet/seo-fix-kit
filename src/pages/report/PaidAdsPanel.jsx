@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { apiFetch } from "../../api.js";
 import { writeAdCopy } from "../../lib/requests.js";
@@ -6,6 +6,8 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+
+const CompetitorAdsPanel = lazy(() => import("./CompetitorAdsPanel.jsx"));
 
 function download(name, text) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
@@ -476,6 +478,11 @@ export default function PaidAdsPanel({ ads, reportId }) {
             { platform: "microsoft", account: ads.microsoftAccount }
           ].filter((item) => item.account?.adGroups?.length)}
         />
+      )}
+      {reportId && (
+        <Suspense fallback={null}>
+          <CompetitorAdsPanel reportId={reportId} />
+        </Suspense>
       )}
     </section>
   );

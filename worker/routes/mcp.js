@@ -52,6 +52,7 @@ import { apiGetKeywordTrends } from "./keyword-trends.js";
 import { apiGetSerpInsights, apiGetTagRules, apiSaveSerpSettings } from "./serp-insights.js";
 import {
   apiBacklinkDepth,
+  apiCompetitorAds,
   apiFindCompetitors,
   apiKeywordGap,
   apiKeywordMetrics,
@@ -137,7 +138,7 @@ AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas,
 Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities, record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
-Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
+Paid ads: get_paid_ads_audit, competitor_ads, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
 Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves; send emails it), send_client_report (confirm), find_leads, start_prospects, list_prospects, create_proposal, list_proposals, revoke_proposal, list_portal_users, invite_portal_user (confirm), remove_portal_user, create_intake_link and revoke_share.
 Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, get_review_topics, run_review_topics, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
 
@@ -1578,6 +1579,23 @@ function createServer(request, env, ctx) {
     },
     ({ audit_id, ...body }) =>
       call(`/v1/audits/${encodeURIComponent(audit_id)}/serp-results`, apiSerpResults, { method: "POST", body })
+  );
+
+  server.registerTool(
+    "competitor_ads",
+    {
+      title: "See competitors' ads",
+      annotations: { title: "See competitors' ads", ...PAID_CALL },
+      description:
+        "Competitors' Google ads. Without competitor: the domains running ads on the site's tracked keywords, from rank checks already paid for, with how many keywords each bids on and links to their Meta and Google ad libraries (no paid call). With competitor: that domain's ad copy and when each version was seen, plus its ads in Google's Ads Transparency Center with format and first and last shown dates, which uses one paid call from the plan's monthly data allowance and is cached for 7 days. Needs an API key and a paid plan. Use it when the user asks who advertises on their keywords or what a rival's ads say. Returns competitorAds with rivals, and competitor with serpCopy and transparency when one is named. Example: competitor 'rival.com'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        competitor: z.string().max(253).optional().describe("A competitor's domain, like rival.com"),
+        country: z.string().length(2).optional().describe("Two-letter country code for the ad market, like us or gb")
+      })
+    },
+    ({ audit_id, ...body }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/competitor-ads`, apiCompetitorAds, { method: "POST", body })
   );
 
   server.registerTool(

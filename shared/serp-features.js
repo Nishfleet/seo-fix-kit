@@ -1,4 +1,5 @@
 import { registrableDomain } from "./link-graph.js";
+import { serpAdsFromItems, unpackSerpAds } from "./competitor-ads.js";
 
 export const FEATURE_LABELS = Object.freeze({
   ai: "AI Overview",
@@ -108,7 +109,8 @@ export function parseDataForSeoFeatures(payload) {
     if (code === "video") features.videos.push(...list(item.items).map((row) => row?.url || row?.source));
     if (code === "local") features.local.push(...[item, ...list(item.items)].map((row) => text(row?.title, 120)));
   }
-  return finish(features);
+  const ads = serpAdsFromItems(items);
+  return { ...finish(features), ...(ads.length ? { ads } : {}) };
 }
 
 export function parseSerperFeatures(payload) {
@@ -183,7 +185,8 @@ export function unpackFeatures(value) {
       .map((row) => ({ q: String(row.q), domain: String(row.domain || "") })),
     videos: list(parsed.videos).map(String),
     local: list(parsed.local).map(String),
-    related: list(parsed.related).map(String)
+    related: list(parsed.related).map(String),
+    ...(Array.isArray(parsed.ads) && parsed.ads.length ? { ads: unpackSerpAds(parsed.ads) } : {})
   };
 }
 
