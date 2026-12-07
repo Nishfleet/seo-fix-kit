@@ -152,8 +152,23 @@ export const OPENAPI = {
                   competitors: { type: "array", items: { type: "string" }, description: "Competitor domains or names" },
                   prompts: {
                     type: "array",
-                    items: { type: "string" },
-                    description: "Questions buyers ask; suggested from the audit when left out"
+                    maxItems: 25,
+                    items: {
+                      oneOf: [
+                        { type: "string" },
+                        {
+                          type: "object",
+                          required: ["text"],
+                          properties: {
+                            text: { type: "string" },
+                            intent: { type: "string", enum: ["informational", "commercial", "transactional"] },
+                            branded: { type: "boolean" }
+                          }
+                        }
+                      ]
+                    },
+                    description:
+                      "Questions buyers ask; suggested from the audit when left out. Up to 25 per site: more is refused with a 400 and code PROMPT_LIMIT that gives room (how many more fit), never trimmed. Each question is tagged branded or not and by intent automatically; send an object with intent or branded to set them yourself. A plain string keeps the earlier choice for the same question."
                   },
                   engines: {
                     type: "array",
@@ -221,7 +236,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilitySite",
         summary: "Get one AI visibility site",
         description:
-          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, and the trend. No engine calls.",
+          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, and the trend. Each question in prompts carries branded, intent (informational, commercial or transactional) and auto (the tags worked out rather than set by the owner). latest.summary.segments.cells splits mention, citation and share of voice by branding and intent, keyed branding:intent, such as nonbranded:commercial or all:all. No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {
@@ -252,8 +267,23 @@ export const OPENAPI = {
                   competitors: { type: "array", items: { type: "string" }, description: "Competitor domains or names" },
                   prompts: {
                     type: "array",
-                    items: { type: "string" },
-                    description: "Questions buyers ask; suggested from the audit when left out"
+                    maxItems: 25,
+                    items: {
+                      oneOf: [
+                        { type: "string" },
+                        {
+                          type: "object",
+                          required: ["text"],
+                          properties: {
+                            text: { type: "string" },
+                            intent: { type: "string", enum: ["informational", "commercial", "transactional"] },
+                            branded: { type: "boolean" }
+                          }
+                        }
+                      ]
+                    },
+                    description:
+                      "Questions buyers ask; suggested from the audit when left out. Up to 25 per site: more is refused with a 400 and code PROMPT_LIMIT that gives room (how many more fit), never trimmed. Each question is tagged branded or not and by intent automatically; send an object with intent or branded to set them yourself. A plain string keeps the earlier choice for the same question."
                   },
                   engines: {
                     type: "array",
@@ -677,7 +707,11 @@ export const OPENAPI = {
                           engine: { type: "string" },
                           mention_rate: { type: "integer" },
                           citation_rate: { type: "integer" },
-                          share_of_voice: { type: ["integer", "null"] }
+                          share_of_voice: { type: ["integer", "null"] },
+                          non_branded_mention_rate: { type: ["integer", "null"] },
+                          non_branded_citation_rate: { type: ["integer", "null"] },
+                          non_branded_share_of_voice: { type: ["integer", "null"] },
+                          branded_mention_rate: { type: ["integer", "null"] }
                         }
                       }
                     }
