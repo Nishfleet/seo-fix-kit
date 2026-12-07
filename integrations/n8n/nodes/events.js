@@ -22,7 +22,17 @@ const EVENTS = [
   {
     name: "Ranking Dropped",
     value: "rank.dropped",
-    description: "A tracked keyword fell more than its allowed positions."
+    description: "A tracked keyword fell more than its allowed positions, or left the top 3 or top 10."
+  },
+  {
+    name: "Ranking Improved",
+    value: "rank.improved",
+    description: "A tracked keyword rose, or entered the top 3 or top 10."
+  },
+  {
+    name: "Ranking Page Changed",
+    value: "rank.page_changed",
+    description: "A different page of your site now ranks for a tracked keyword."
   },
   {
     name: "Fix Drafted",

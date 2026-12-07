@@ -290,6 +290,51 @@ export function rankDrops(previous, current, threshold = DEFAULT_DROP_THRESHOLD)
     .sort((a, b) => (b.to || 11) - b.from - ((a.to || 11) - a.from) || a.keyword.localeCompare(b.keyword));
 }
 
+export const DEFAULT_RANK_BANDS = Object.freeze([3, 10]);
+
+export function rankBands(value) {
+  const list = Array.isArray(value) ? value : String(value ?? "").split(/[\s,;]+/);
+  return [...new Set(list.map((item) => Math.round(Number(item))).filter((n) => n >= 1 && n <= 100))]
+    .sort((a, b) => a - b)
+    .slice(0, 4);
+}
+
+export function rankMoves(previous, current, rules = {}) {
+  const limit = Math.max(1, Math.min(50, Math.round(Number(rules.gainBy) || DEFAULT_DROP_THRESHOLD)));
+  const bands = rankBands(rules.bands ?? DEFAULT_RANK_BANDS);
+  const before = new Map(previous.map((row) => [row.keyword, row]));
+  const moves = { gained: [], entered: [], left: [], pageChanged: [] };
+  for (const row of current) {
+    const old = before.get(row.keyword);
+    if (!old) continue;
+    const from = old.position > 0 ? old.position : 0;
+    const to = row.position > 0 ? row.position : 0;
+    const oldDepth = Number(old.depth) || 10;
+    const depth = Number(row.depth) || 10;
+    const base = { keyword: row.keyword, from, to, depth, url: row.url || old.url || "" };
+    if (rules.gains !== false && to && (from ? from - to >= limit : true)) moves.gained.push(base);
+    const entered = bands.find((band) => to && to <= band && (from ? from > band : oldDepth >= band));
+    if (entered) moves.entered.push({ ...base, band: entered });
+    const left = [...bands].reverse().find((band) => from && from <= band && (to ? to > band : depth >= band));
+    if (left) moves.left.push({ ...base, band: left });
+    if (rules.pages !== false && from && to && old.url && row.url && urlKey(old.url) !== urlKey(row.url)) {
+      moves.pageChanged.push({ ...base, from_url: old.url, url: row.url });
+    }
+  }
+  const gain = (row) => (row.from || 101) - row.to;
+  moves.gained.sort((a, b) => gain(b) - gain(a) || a.keyword.localeCompare(b.keyword));
+  moves.entered.sort((a, b) => a.band - b.band || a.to - b.to || a.keyword.localeCompare(b.keyword));
+  moves.left.sort((a, b) => a.band - b.band || a.from - b.from || a.keyword.localeCompare(b.keyword));
+  moves.pageChanged.sort((a, b) => a.to - b.to || a.keyword.localeCompare(b.keyword));
+  return moves;
+}
+
+export function hasRankMoves(moves) {
+  return Boolean(
+    moves && (moves.gained?.length || moves.entered?.length || moves.left?.length || moves.pageChanged?.length)
+  );
+}
+
 export function pageSwitches(history) {
   const pages = new Map();
   for (const row of history) {

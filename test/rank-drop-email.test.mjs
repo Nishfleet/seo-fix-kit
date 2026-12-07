@@ -44,3 +44,47 @@ test("the owner gets one email, and none once they stop audit emails", async () 
   assert.equal(sent.length, 1);
   assert.equal(await sendRankDropEmail({ WAITLIST_DB: env.WAITLIST_DB }, "owner@site.com", alert), "skipped");
 });
+
+test("one rank email carries falls, top-N exits, rises and page switches; wins alone read as a win", () => {
+  const options = { unsubscribeUrl: "https://seofixkit.com/email/unsubscribe/t" };
+  const base = { site: "site.com", threshold: 3, reportUrl: "https://seofixkit.com/beta/reports/r1" };
+  const win = buildRankDropEmail(
+    {
+      ...base,
+      drops: [],
+      moves: {
+        gained: [{ keyword: "crm", from: 14, to: 8 }],
+        entered: [{ keyword: "crm", from: 14, to: 8, band: 10 }],
+        left: [],
+        pageChanged: []
+      }
+    },
+    options
+  );
+  assert.equal(win.subject, '"crm" entered the top 10 on Google for site.com');
+  assert.match(win.html, /Rank win/);
+  assert.equal((win.text.match(/"crm"/g) || []).length, 2, "an entry is not listed again as a rise");
+  assert.equal(win.tag, "rank-alert");
+  const mixed = buildRankDropEmail(
+    {
+      ...base,
+      drops: drops.slice(0, 1),
+      moves: {
+        gained: [],
+        entered: [],
+        left: [
+          { keyword: "best crm", from: 3, to: 9, band: 3 },
+          { keyword: "crm app", from: 2, to: 4, band: 3 }
+        ],
+        pageChanged: [{ keyword: "crm", from: 5, to: 5, from_url: "https://site.com/a", url: "https://site.com/b" }]
+      }
+    },
+    options
+  );
+  assert.equal(mixed.subject, "3 keyword changes on Google for site.com");
+  assert.match(mixed.text, /Moved down\n- "best crm": #3 to #9[^\n]*\n- "crm app" left the top 3: #2 to #4/);
+  assert.match(
+    mixed.text,
+    /Ranking page changed\n- "crm" \(#5\) now ranks https:\/\/site\.com\/b instead of https:\/\/site\.com\/a/
+  );
+});

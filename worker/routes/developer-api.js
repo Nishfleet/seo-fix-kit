@@ -52,6 +52,7 @@ import {
 import { aiVisibilityRows } from "../../shared/ai-visibility-report.js";
 import { aiVisibilityForReport, ownerAiVisibilityHosts } from "../lib/ai-visibility-report.js";
 import { EXTRA_ENGINES } from "../../shared/rank-engines.js";
+import { placeCodeOfMarket } from "../../shared/rank-places.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   RepairActionCreateBody,
@@ -835,6 +836,7 @@ async function apiLookerRankings(request, env) {
     )
     .all();
   const page = rows.results.slice(0, LOOKER_RANK_ROWS);
+  const placeNames = await lookerPlaceNames(env, access.ownerEmail, page);
   const last = page.at(-1);
   const nextCursor =
     rows.results.length > LOOKER_RANK_ROWS && last
@@ -842,20 +844,99 @@ async function apiLookerRankings(request, env) {
       : null;
   return jsonNoStore({
     ok: true,
-    rows: page.map(lookerRankRow),
+    rows: page.map((row) => lookerRankRow(row, placeNames)),
     next_cursor: nextCursor,
     truncated: Boolean(nextCursor)
   });
 }
 
-function lookerRankRow(row) {
+const LOOKER_LOCAL_SNAPSHOTS = 400;
+
+async function apiLookerLocal(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const params = new URL(request.url).searchParams;
+  const siteInput = String(params.get("site") || "").trim();
+  const site = siteInput ? claimHostFromInput(siteInput).replace(/^www\./, "") : "";
+  if (siteInput && !site) return jsonNoStore({ error: "Pass site as a domain, like example.com." }, 400);
+  const from = String(params.get("from") || "");
+  const to = String(params.get("to") || "");
+  if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
+    return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
+  const found = await env.WAITLIST_DB.prepare(
+    `SELECT site, checked_at, profile_json, grid_json FROM local_snapshots WHERE owner_email = ? AND (? = '' OR site
+      IN (?, ?)) AND checked_at >= ? AND checked_at <= ? ORDER BY checked_at, site LIMIT ?`
+  )
+    .bind(
+      access.ownerEmail,
+      site,
+      site,
+      `www.${site}`,
+      from || "0000",
+      to ? `${to}T23:59:59.999Z` : "9999",
+      LOOKER_LOCAL_SNAPSHOTS + 1
+    )
+    .all();
+  const snapshots = (found.results || []).slice(0, LOOKER_LOCAL_SNAPSHOTS);
+  return jsonNoStore({
+    ok: true,
+    rows: snapshots.flatMap(lookerLocalRows),
+    truncated: found.results.length > snapshots.length
+  });
+}
+
+function lookerLocalRows(row) {
+  const grid = parseJson(row.grid_json, null);
+  const profile = parseJson(row.profile_json, null);
+  const base = {
+    date: String(row.checked_at).slice(0, 10),
+    site: String(row.site || "").replace(/^www\./, ""),
+    reviews: Number.isFinite(profile?.reviews?.yours) ? profile.reviews.yours : null
+  };
+  const keywords = grid?.keywords || [];
+  if (!keywords.length)
+    return profile?.reviews
+      ? [{ ...base, keyword: "", points: 0, top_three: 0, top_three_share: null, average_rank: null }]
+      : [];
+  return keywords.map((item) => {
+    const points = Number(item.points) || 0;
+    const top = Number(item.top3) || 0;
+    return {
+      ...base,
+      keyword: String(item.keyword || ""),
+      points,
+      top_three: top,
+      top_three_share: points ? Math.round((top / points) * 1000) / 1000 : null,
+      average_rank: Number(item.averageRank) > 0 ? Number(item.averageRank) : null
+    };
+  });
+}
+
+async function lookerPlaceNames(env, ownerEmail, rows) {
+  const codes = [...new Set(rows.map((row) => placeCodeOfMarket(row.market)).filter(Boolean))].slice(0, 90);
+  if (!codes.length) return new Map();
+  const found = await env.WAITLIST_DB.prepare(
+    `SELECT place_code, place_name FROM rank_device_sites WHERE owner_email = ? AND place_code IN (${codes.map(() => "?").join(", ")})`
+  )
+    .bind(ownerEmail, ...codes)
+    .all()
+    .catch(() => ({ results: [] }));
+  return new Map(
+    (found.results || []).filter((row) => row.place_name).map((row) => [Number(row.place_code), row.place_name])
+  );
+}
+
+export function lookerRankRow(row, placeNames = new Map()) {
   const [market, ...suffixes] = String(row.market || "").split(":");
   const position = Number(row.position) || 0;
+  const code = placeCodeOfMarket(row.market);
   return {
     date: String(row.checked_at || "").slice(0, 10),
     site: String(row.site_domain || "").replace(/^www\./, ""),
     keyword: row.keyword || "",
     market,
+    location: code ? placeNames.get(code) || `Place ${code}` : "Whole country",
+    location_code: code,
     device: suffixes.includes("mobile") ? "mobile" : "desktop",
     engine: suffixes.find((suffix) => EXTRA_ENGINES.includes(suffix)) || "google",
     position: position > 0 ? position : null,
@@ -1493,6 +1574,7 @@ export {
   apiLookerAudits,
   apiLookerAiVisibility,
   apiLookerRankings,
+  apiLookerLocal,
   apiListProjects,
   apiTokenResponse,
   apiWebhookResponse,

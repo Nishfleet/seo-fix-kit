@@ -971,6 +971,7 @@ app.get("/v1/audits", route(developerApi.apiListAudits));
 app.get("/v1/looker/audits", route(developerApi.apiLookerAudits));
 app.get("/v1/looker/ai-visibility", route(developerApi.apiLookerAiVisibility));
 app.get("/v1/looker/rankings", route(developerApi.apiLookerRankings));
+app.get("/v1/looker/local", route(developerApi.apiLookerLocal));
 app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
 app.delete("/v1/webhooks/:id", route(developerApi.apiRevokeWebhook));
 app.post("/v1/audits", route(developerApi.apiCreateAudit));
