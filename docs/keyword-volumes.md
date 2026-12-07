@@ -136,7 +136,10 @@ Every monthly volume a provider returns is also kept in `keyword_volume_months`
 (provider, market, keyword, month), which is never pruned. We ask Google Ads for
 its last 47 complete months (falling back to its default 12 if it refuses the
 range) and Bing for 24, so over time we hold more history than either API still
-gives out. When both providers have a month, Google's number wins.
+gives out. Each keyword's line uses one provider only, so counts on different
+scales never mix in one series: the first of Google Ads, DataForSEO, Bing that
+holds at least 12 months, else the one with the most months. Each line says which
+source it came from (`series[].source`).
 
 The report's "How demand for your keywords moves" panel (and
 `GET /api/reports/:id/keyword-trends`, `GET /v1/audits/:id/keyword-trends`, MCP

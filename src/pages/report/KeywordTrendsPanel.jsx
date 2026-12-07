@@ -1,6 +1,6 @@
 import "./keyword-trends.css";
 import { useEffect, useRef, useState } from "react";
-import { monthLabel, TREND_MAX_KEYWORDS, TREND_RANGES } from "../../../shared/keyword-trends.js";
+import { monthLabel, TREND_MAX_KEYWORDS, TREND_RANGES, TREND_SOURCE_LABELS } from "../../../shared/keyword-trends.js";
 import { formatCount } from "../../lib/format.js";
 import { fetchKeywordTrends } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -358,7 +358,8 @@ export default function KeywordTrendsPanel({ reportId }) {
                 <span>
                   {change(row.yearOverYear)}
                   {row.peakMonth ? <>. Busiest in {row.peakMonth}</> : ""}. {formatCount(row.monthsOfData)} months
-                  stored.
+                  stored
+                  {row.source && TREND_SOURCE_LABELS[row.source] ? <>, from {TREND_SOURCE_LABELS[row.source]}</> : ""}.
                 </span>
               </li>
             ))}
