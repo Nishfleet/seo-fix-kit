@@ -207,7 +207,7 @@ function AskMapsSection({ askMaps }) {
 }
 
 function ReviewReplies({ reportId, standalone = false }) {
-  const [state, setState] = useState({ status: "loading", reviews: [], connected: false, error: "" });
+  const [state, setState] = useState({ status: "loading", reviews: [], connected: false, waiting: 0, error: "" });
   const [drafts, setDrafts] = useState({});
   const [posted, setPosted] = useState({});
   const [busy, setBusy] = useState("");
@@ -222,9 +222,10 @@ function ReviewReplies({ reportId, standalone = false }) {
           status: payload.locked ? "hidden" : "ready",
           reviews: payload.reviews || [],
           connected: Boolean(payload.connected),
+          waiting: Number(payload.waiting || 0),
           error: ""
         }),
-      () => live && setState({ status: "hidden", reviews: [], connected: false, error: "" })
+      () => live && setState({ status: "hidden", reviews: [], connected: false, waiting: 0, error: "" })
     );
     return () => {
       live = false;
@@ -274,7 +275,19 @@ function ReviewReplies({ reportId, standalone = false }) {
         <ReviewSources reportId={reportId} />
       </Suspense>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
-      {state.connected && !state.reviews.length && <StatusMessage>Every recent review has a reply.</StatusMessage>}
+      {state.connected && !state.reviews.length && (
+        <StatusMessage>
+          {state.waiting
+            ? `Every recent review has a reply. Google is still checking ${state.waiting === 1 ? "one of them" : `${state.waiting} of them`} before it shows.`
+            : "Every recent review has a reply."}
+        </StatusMessage>
+      )}
+      {state.connected && state.reviews.length > 0 && state.waiting > 0 && (
+        <p className="quiet-note">
+          Google is still checking {state.waiting === 1 ? "one reply" : `${state.waiting} replies`} before showing{" "}
+          {state.waiting === 1 ? "it" : "them"}.
+        </p>
+      )}
       {state.connected && state.reviews.length > 0 && (
         <>
           <button
@@ -293,6 +306,12 @@ function ReviewReplies({ reportId, standalone = false }) {
                     {STARS[review.starRating] || "?"} stars · {review.reviewer || "A customer"}
                   </span>
                   <small>{review.comment || "No text, rating only."}</small>
+                  {review.replyState === "rejected" && (
+                    <small className="review-policy-warning">
+                      Google rejected your reply{review.rejectedReason ? ` (${review.rejectedReason})` : ""}. Write a
+                      new one and post it again.
+                    </small>
+                  )}
                 </div>
                 {drafts[review.id] !== undefined && (
                   <div className="content-score-form">

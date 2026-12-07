@@ -317,7 +317,7 @@ const moreCreates = [
     noun: "Review Request",
     label: "Send Review Requests",
     description:
-      "Emails or texts customers a link to leave a Google review, with one reminder. Customers asked in the last 90 days are skipped. Pro and Agency plans.",
+      "Emails or texts customers a link to leave a review on Google, Facebook, Trustpilot or Tripadvisor, with one reminder. Customers asked in the last 90 days are skipped. Pro and Agency plans.",
     inputFields: [
       AUDIT_FIELD,
       {
@@ -327,11 +327,21 @@ const moreCreates = [
         list: true,
         helpText: "One customer per line: name, email, phone."
       },
-      { key: "channel", label: "Send by", choices: { email: "Email", sms: "Text message" }, default: "email" }
+      { key: "channel", label: "Send by", choices: { email: "Email", sms: "Text message" }, default: "email" },
+      {
+        key: "destination",
+        label: "Review site",
+        choices: { google: "Google", facebook: "Facebook", trustpilot: "Trustpilot", tripadvisor: "Tripadvisor" },
+        helpText: "Leave empty for Google. Other sites need to be linked in the app first."
+      }
     ],
     request: (bundle) => ({
       path: auditPath(bundle, "/review-requests"),
-      json: { customers: lines(bundle.inputData.customers).join("\n"), channel: bundle.inputData.channel || "email" }
+      json: {
+        customers: lines(bundle.inputData.customers).join("\n"),
+        channel: bundle.inputData.channel || "email",
+        ...(bundle.inputData.destination ? { destination: bundle.inputData.destination } : {})
+      }
     }),
     result: ({ queued, totals }) => ({
       ...queued,

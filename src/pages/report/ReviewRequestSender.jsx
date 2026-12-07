@@ -5,7 +5,6 @@ import {
   cancelReviewRequests,
   connectMailbox,
   fetchMailbox,
-  fetchReviewRequests,
   removeSmsSender,
   saveSmsSender,
   sendReviewRequests
@@ -131,35 +130,16 @@ function SmsLine({ sms, onChange }) {
   );
 }
 
-export default function ReviewRequestSender({ reportId, subject, email, sms }) {
-  const [state, setState] = useState({ status: "loading", data: null });
+export default function ReviewRequestSender({ reportId, subject, email, sms, destination, data, onData }) {
   const [channel, setChannel] = useState("email");
   const [customers, setCustomers] = useState("");
-  const [remindDays, setRemindDays] = useState(5);
+  const [remindDays, setRemindDays] = useState(data.settings?.remindDays ?? 5);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState({ tone: "", text: "" });
-
-  useEffect(() => {
-    let live = true;
-    fetchReviewRequests(reportId).then(
-      (payload) => {
-        if (!live) return;
-        if (payload.locked) return setState({ status: "hidden", data: null });
-        setState({ status: "ready", data: payload });
-        setRemindDays(payload.settings?.remindDays ?? 5);
-      },
-      () => live && setState({ status: "hidden", data: null })
-    );
-    return () => {
-      live = false;
-    };
-  }, [reportId]);
 
   const parsed = useMemo(() => parseCustomers(customers), [customers]);
   const reachable = parsed.customers.filter((row) => (channel === "email" ? row.email : row.phone)).length;
 
-  if (state.status !== "ready") return null;
-  const { data } = state;
   const ready = channel === "email" ? Boolean(data.mailbox) : Boolean(data.sms);
 
   async function submit() {
@@ -168,6 +148,7 @@ export default function ReviewRequestSender({ reportId, subject, email, sms }) {
     try {
       const payload = await sendReviewRequests(reportId, {
         channel,
+        destination,
         customers,
         subject,
         body: email,
@@ -184,7 +165,7 @@ export default function ReviewRequestSender({ reportId, subject, email, sms }) {
         text: `${formatCount(queued)} ${queued === 1 ? "request is" : "requests are"} on the way.${left.length ? ` Skipped: ${left.join(", ")}.` : ""}`
       });
       setCustomers("");
-      setState({ status: "ready", data: payload });
+      onData(payload);
     } catch (failure) {
       setNote({ tone: "error", text: failure.message });
     }
@@ -195,7 +176,7 @@ export default function ReviewRequestSender({ reportId, subject, email, sms }) {
     setBusy("stop");
     try {
       const payload = await cancelReviewRequests(reportId);
-      setState({ status: "ready", data: payload });
+      onData(payload);
       setNote({ tone: "", text: "" });
     } catch (failure) {
       setNote({ tone: "error", text: failure.message });
@@ -229,10 +210,7 @@ export default function ReviewRequestSender({ reportId, subject, email, sms }) {
       {channel === "email" ? (
         <MailboxLine mailbox={data.mailbox} />
       ) : (
-        <SmsLine
-          onChange={(next) => setState((current) => ({ ...current, data: { ...current.data, sms: next } }))}
-          sms={data.sms}
-        />
+        <SmsLine onChange={(next) => onData({ ...data, sms: next })} sms={data.sms} />
       )}
       {ready && (
         <>

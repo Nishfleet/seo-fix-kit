@@ -1,3 +1,4 @@
+import { HelpLink } from "../../components/HelpLink.jsx";
 import { useEffect, useState } from "react";
 import { formatCount } from "../../lib/format.js";
 import {
@@ -105,7 +106,7 @@ function SourceRow({ row, onRemove, busy }) {
   );
 }
 
-export default function ReviewSources({ reportId }) {
+export default function ReviewSources({ reportId, standalone = false }) {
   const [state, setState] = useState({ status: "loading", data: null });
   const [inputs, setInputs] = useState({ tripadvisor: "", trustpilot: "", facebook: "" });
   const [busy, setBusy] = useState("");
@@ -148,9 +149,9 @@ export default function ReviewSources({ reportId }) {
     });
   }
 
-  return (
+  const body = (
     <div className="review-sources">
-      <h4>Reviews on other sites</h4>
+      {!standalone && <h4>Reviews on other sites</h4>}
       <p className="quiet-note">
         We check these once a day, track the count and rating, and alert you to new 1 and 2 star reviews the same way as
         on Google.
@@ -272,5 +273,17 @@ export default function ReviewSources({ reportId }) {
         ))}
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </div>
+  );
+  if (!standalone) return body;
+  return (
+    <section className="keyword-rank-panel" aria-labelledby="review-sources-title">
+      <div className="section-heading">
+        <p className="beta-eyebrow">Reviews</p>
+        <h2 id="review-sources-title">
+          Reviews on other sites <HelpLink article="get-reviews" label="Reviews" />
+        </h2>
+      </div>
+      {body}
+    </section>
   );
 }

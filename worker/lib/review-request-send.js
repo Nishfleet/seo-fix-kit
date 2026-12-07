@@ -8,7 +8,12 @@ import {
   reviewEmail,
   reviewSms
 } from "../../shared/review-request-send.js";
-import { reviewRequestTemplates } from "../../shared/review-requests.js";
+import {
+  REVIEW_SITE_NAMES,
+  retargetText,
+  reviewRequestTemplates,
+  sourceReviewLink
+} from "../../shared/review-requests.js";
 import { cleanText } from "../../shared/text.js";
 import { openSecret, sealSecret, sealingConfigured } from "./google.js";
 import { MailError, loadMailConnection, mailDomainProblem, sendFromMailbox } from "./outreach-mail.js";
@@ -93,8 +98,29 @@ async function sendSms(env, connection, to, body, fetcher) {
   if (!response.ok) throw new Error(cleanText(payload?.message || `Twilio answered ${response.status}.`, 240));
 }
 
+export async function reviewDestinations(env, ownerEmail, site, kit) {
+  const list = kit?.link ? [{ id: "google", label: REVIEW_SITE_NAMES.google, link: kit.link }] : [];
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT source, external_id, url, label FROM review_sources WHERE owner_email = ? AND site = ? ORDER BY source`
+  )
+    .bind(ownerEmail, bare(site))
+    .all()
+    .catch(() => ({ results: [] }));
+  for (const row of rows.results || []) {
+    const link = sourceReviewLink(row.source, { externalId: row.external_id, url: row.url });
+    if (link) list.push({ id: row.source, label: REVIEW_SITE_NAMES[row.source], link });
+  }
+  return list;
+}
+
+function kitFor(destinations, kit, id) {
+  const chosen = destinations.find((row) => row.id === id) || (id ? null : destinations[0]);
+  if (!chosen) return null;
+  return { businessName: kit?.businessName || "", link: chosen.link, destination: chosen.id, site: chosen.label };
+}
+
 function defaultsFor(kit) {
-  const templates = reviewRequestTemplates(kit?.businessName || "", kit?.link || "");
+  const templates = reviewRequestTemplates(kit?.businessName || "", kit?.link || "", kit?.site || "Google");
   return { subject: templates.emailSubject, body: templates.emailBody, sms: templates.sms, remindDays: 5 };
 }
 
@@ -113,17 +139,28 @@ async function settingsFor(env, ownerEmail, site, kit) {
     : fallback;
 }
 
-export async function queueReviewRequests(env, ownerEmail, site, kit, input, { now = Date.now() } = {}) {
-  if (!kit?.link)
+export async function queueReviewRequests(env, ownerEmail, site, reportKit, input, { now = Date.now() } = {}) {
+  const destinations = await reviewDestinations(env, ownerEmail, site, reportKit);
+  const kit = kitFor(destinations, reportKit, input?.destination ? String(input.destination) : "");
+  if (!kit)
     throw new ReviewRequestError(
-      "We need the business's Google review link first. Run an audit with your Business Profile connected."
+      destinations.length
+        ? "That review site isn't linked for this site."
+        : "Add a review site first: connect your Business Profile, or link Facebook, Trustpilot or Tripadvisor under Reviews on other sites."
     );
   const channel = input?.channel === "sms" ? "sms" : "email";
   const saved = await settingsFor(env, ownerEmail, site, kit);
   const given = Object.fromEntries(
     ["subject", "body", "sms", "remindDays"].filter((key) => input?.[key] !== undefined).map((key) => [key, input[key]])
   );
-  const cleaned = cleanRequestSettings({ ...saved, ...given });
+  const links = destinations.map((row) => row.link);
+  const merged = Object.fromEntries(
+    Object.entries({ ...saved, ...given }).map(([key, value]) => [
+      key,
+      typeof value === "string" ? retargetText(value, links, kit.link, kit.site) : value
+    ])
+  );
+  const cleaned = cleanRequestSettings(merged);
   if (cleaned.error) throw new ReviewRequestError(cleaned.error);
   const { customers, skipped } = parseCustomers(input?.customers);
   if (customers.length > REVIEW_REQUEST_BATCH_MAX)
@@ -219,7 +256,9 @@ const rowView = (row) => ({
   error: row.error || ""
 });
 
-export async function reviewRequestState(env, ownerEmail, site, kit) {
+export async function reviewRequestState(env, ownerEmail, site, reportKit) {
+  const destinations = await reviewDestinations(env, ownerEmail, site, reportKit);
+  const kit = kitFor(destinations, reportKit, "");
   const [settings, mailbox, sms, totals, rows] = await Promise.all([
     settingsFor(env, ownerEmail, site, kit),
     loadMailConnection(env, ownerEmail),
@@ -239,6 +278,7 @@ export async function reviewRequestState(env, ownerEmail, site, kit) {
   ]);
   const number = (key) => Number(totals?.[key] || 0);
   return {
+    destinations,
     settings,
     mailbox: mailbox?.status === "active" ? { provider: mailbox.provider, email: mailbox.mail_email } : null,
     sms: sms ? { provider: sms.provider, from: sms.from_number } : null,

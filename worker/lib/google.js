@@ -632,6 +632,23 @@ async function businessPerformance(accessToken, listing, now = Date.now()) {
   return summarizePerformance(series, keywords, ranges);
 }
 
+export function reviewReplyStatus(reply) {
+  const state = String(reply?.reviewReplyState || reply?.state || "").toUpperCase();
+  const violation = reply?.policyViolation;
+  const reason = typeof violation === "string" ? violation : violation?.type || violation?.reason || "";
+  const rejected = Boolean(reply?.comment) && state === "REJECTED";
+  return {
+    replied: Boolean(reply?.comment) && !rejected,
+    ...(state === "PENDING" ? { replyState: "pending" } : {}),
+    ...(rejected
+      ? {
+          replyState: "rejected",
+          rejectedReason: cleanText(String(reason).replace(/_/g, " ").toLowerCase(), 120)
+        }
+      : {})
+  };
+}
+
 async function businessReviews(accessToken, listing, withText = false) {
   if (!listingPathOk(listing)) return null;
   const payload = await googleApi(
@@ -645,7 +662,7 @@ async function businessReviews(accessToken, listing, withText = false) {
       id: String(review?.reviewId || ""),
       starRating: String(review?.starRating || ""),
       createTime: String(review?.createTime || ""),
-      replied: Boolean(review?.reviewReply?.comment),
+      ...reviewReplyStatus(review?.reviewReply),
       ...(withText
         ? {
             reviewer: cleanText(review?.reviewer?.displayName || "", 80),
@@ -821,7 +838,8 @@ export async function unansweredBusinessReviews(env, ownerEmail, host) {
   return {
     connected: true,
     business: String(found.listing.title || ""),
-    reviews: (reviews?.reviews || []).filter((review) => !review.replied && review.id)
+    reviews: (reviews?.reviews || []).filter((review) => !review.replied && review.id),
+    waiting: (reviews?.reviews || []).filter((review) => review.replyState === "pending").length
   };
 }
 

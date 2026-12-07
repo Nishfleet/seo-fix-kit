@@ -97,7 +97,10 @@ test("requests send from the mailbox, remind once if the link wasn't opened, and
   const now = Date.parse("2026-12-06T10:00:00Z");
   const input = { channel: "email", customers: "Sam Lee, sam@x.example\nAda, ada@y.example", remindDays: 3 };
   await assert.rejects(queueReviewRequests(env, OWNER, "bean.example", kit, input, { now }), /Connect Gmail/);
-  await assert.rejects(queueReviewRequests(env, OWNER, "bean.example", null, input, { now }), /review link/);
+  await assert.rejects(
+    queueReviewRequests(env, OWNER, "bean.example", null, input, { now }),
+    /Add a review site first/
+  );
   await saveMailConnection(env, OWNER, "google", { refreshToken: "refresh", email: "me@bean.example" });
   const queued = await queueReviewRequests(env, OWNER, "www.bean.example", kit, input, { now });
   assert.deepEqual(queued, { queued: 2, optedOut: 0, recent: 0, skipped: 0 });
@@ -211,4 +214,73 @@ test("the tracked link redirects only to Google, and the opt-out page asks befor
   assert.equal((await go(`/email/review-unsubscribe/${token}`, "POST")).status, 200);
   assert.equal(db.rows("SELECT * FROM review_request_optouts").length, 1);
   assert.equal(db.rows("SELECT status FROM review_requests")[0].status, "opted_out");
+});
+
+test("review requests can send customers to a linked Facebook, Trustpilot or Tripadvisor page", async () => {
+  const { retargetText, reviewTarget, sourceReviewLink } = await import("../shared/review-requests.js");
+  assert.equal(
+    sourceReviewLink("trustpilot", { url: "https://www.trustpilot.com/review/bean.example" }),
+    "https://www.trustpilot.com/evaluate/bean.example"
+  );
+  assert.equal(sourceReviewLink("facebook", { externalId: "5512345" }), "https://www.facebook.com/5512345/reviews");
+  assert.equal(
+    sourceReviewLink("tripadvisor", { externalId: "1234567" }),
+    "https://www.tripadvisor.com/UserReviewEdit-d1234567"
+  );
+  assert.equal(sourceReviewLink("facebook", { externalId: "../evil" }), "");
+  assert.equal(
+    reviewTarget("https://www.trustpilot.com/evaluate/bean.example"),
+    "https://www.trustpilot.com/evaluate/bean.example"
+  );
+  assert.equal(reviewTarget(LINK), LINK);
+  assert.equal(reviewTarget("https://evil.example/www.trustpilot.com/evaluate/x.com"), "");
+  assert.equal(reviewTarget("https://www.facebook.com/5512345/reviews/../../login"), "");
+  assert.equal(
+    retargetText(`Review us on Google: ${LINK}`, [LINK], "https://t.example", "Trustpilot"),
+    "Review us on Trustpilot: https://t.example"
+  );
+
+  const db = createTestD1();
+  const env = {
+    WAITLIST_DB: db,
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
+    GOOGLE_OAUTH_CLIENT_ID: "id",
+    GOOGLE_OAUTH_CLIENT_SECRET: "secret"
+  };
+  const now = Date.parse("2026-12-06T10:00:00Z");
+  db.insert("review_sources", {
+    owner_email: OWNER,
+    site: "bean.example",
+    source: "trustpilot",
+    external_id: "bu-1",
+    url: "https://www.trustpilot.com/review/bean.example",
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-01T00:00:00Z"
+  });
+  const state = await reviewRequestState(env, OWNER, "bean.example", null);
+  assert.deepEqual(
+    state.destinations.map((row) => row.id),
+    ["trustpilot"]
+  );
+  assert.match(state.settings.body, /on Trustpilot\?/);
+  await saveMailConnection(env, OWNER, "google", { refreshToken: "refresh", email: "me@bean.example" });
+  const input = { channel: "email", customers: "Sam, sam@x.example", destination: "facebook" };
+  await assert.rejects(queueReviewRequests(env, OWNER, "bean.example", kit, input, { now }), /isn't linked/);
+  const queued = await queueReviewRequests(
+    env,
+    OWNER,
+    "bean.example",
+    kit,
+    { ...input, destination: "trustpilot", body: `Hi {first name}, review us on Google: ${LINK}` },
+    { now }
+  );
+  assert.equal(queued.queued, 1);
+  const [row] = db.rows("SELECT * FROM review_requests");
+  assert.equal(row.target, "https://www.trustpilot.com/evaluate/bean.example");
+  const [settings] = db.rows("SELECT * FROM review_request_settings");
+  assert.equal(
+    settings.body,
+    "Hi {first name}, review us on Trustpilot: https://www.trustpilot.com/evaluate/bean.example"
+  );
+  assert.equal(await recordReviewClick(env, row.token, now), row.target);
 });

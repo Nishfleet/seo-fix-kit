@@ -73,6 +73,12 @@ export default function ReviewWatch({ reportId }) {
           " We also reply to new 4 and 5 star reviews for you, up to 20 a day. Every reply is listed here and you can remove it."}
       </p>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {state.replies.some((row) => row.status === "rejected") && mode !== "auto_positive" && (
+        <StatusMessage>
+          Google rejected one of our automatic replies, so we paused them. Answer that review yourself below, then turn
+          automatic replies back on if you like.
+        </StatusMessage>
+      )}
       {state.replies.length > 0 && (
         <div className="keyword-rank-grid">
           {state.replies.map((row) => (
@@ -85,6 +91,8 @@ export default function ReviewWatch({ reportId }) {
               </div>
               {row.status === "removed" ? (
                 <small>Removed</small>
+              ) : row.status === "rejected" ? (
+                <small>Google didn’t publish it</small>
               ) : (
                 <button
                   className="app-button-secondary"

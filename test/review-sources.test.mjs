@@ -346,3 +346,78 @@ test("owners reply to Facebook and Trustpilot reviews; Tripadvisor is refused", 
   assert.equal(tokenCalls, 1);
   assert.equal(posted.shift()[1], "Bearer tp-b");
 });
+
+test("Google's held and rejected replies, and review checks that can't stall on lapsed sites", async () => {
+  const { reviewReplyStatus } = await import("../worker/lib/google.js");
+  assert.deepEqual(reviewReplyStatus({ comment: "Thanks" }), { replied: true });
+  assert.deepEqual(reviewReplyStatus({ comment: "Thanks", reviewReplyState: "PENDING" }), {
+    replied: true,
+    replyState: "pending"
+  });
+  assert.deepEqual(
+    reviewReplyStatus({ comment: "Thanks", reviewReplyState: "REJECTED", policyViolation: "OFF_TOPIC_CONTENT" }),
+    { replied: false, replyState: "rejected", rejectedReason: "off topic content" }
+  );
+  assert.deepEqual(reviewReplyStatus(undefined), { replied: false });
+
+  const { runReviewWatch } = await import("../worker/lib/review-watch.js");
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db, TRIPADVISOR_API_KEY: "ta-key" };
+  const stamp = "2026-12-01T00:00:00Z";
+  for (let index = 0; index < 35; index += 1) {
+    const owner = `lapsed${index}@x.example`;
+    db.insert("review_watch", {
+      owner_email: owner,
+      site: `s${index}.example`,
+      mode: "alerts",
+      created_at: stamp,
+      updated_at: stamp
+    });
+    db.insert("review_sources", {
+      owner_email: owner,
+      site: `s${index}.example`,
+      source: "tripadvisor",
+      external_id: "1234567",
+      created_at: stamp,
+      updated_at: stamp
+    });
+  }
+  db.insert("review_watch", {
+    owner_email: OWNER,
+    site: "bean.example",
+    mode: "alerts",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  db.insert("review_sources", {
+    owner_email: OWNER,
+    site: "bean.example",
+    source: "trustpilot",
+    external_id: "bu-1",
+    checked_at: "2026-12-05T00:00:00Z",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  const fetcher = async () => new Response("{}", { status: 404 });
+  const now = Date.parse("2026-12-06T09:00:00Z");
+  const runs = [];
+  for (let tick = 0; tick < 6; tick += 1) runs.push(await runReviewWatch(env, { now: now + tick * 60_000, fetcher }));
+  assert.ok(
+    runs.some((run) => run.checked === 1),
+    "the paying Google watch gets its turn"
+  );
+  assert.ok(
+    runs.some((run) => run.others === 1),
+    "the paying site's other review sites get their turn"
+  );
+  const [bean] = db.rows("SELECT checked_at FROM review_sources WHERE site = 'bean.example'");
+  assert.notEqual(bean.checked_at, "2026-12-05T00:00:00Z", "a source whose vendor is off is stamped, not retried");
+});

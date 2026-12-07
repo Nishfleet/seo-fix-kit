@@ -1618,7 +1618,7 @@ export const OPENAPI = {
       get: localOp(
         "getReviewRequests",
         "Review request status",
-        "The saved email and text templates, the connected mailbox and Twilio sender, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Pro and Agency Workspace; returns locked: true otherwise."
+        "The review sites customers can be sent to (destinations), the saved email and text templates, the connected mailbox and Twilio sender, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Pro and Agency Workspace; returns locked: true otherwise."
       ),
       post: localOp(
         "sendReviewRequests",
@@ -1628,6 +1628,12 @@ export const OPENAPI = {
           required: ["customers"],
           properties: {
             channel: { type: "string", enum: ["email", "sms"] },
+            destination: {
+              type: "string",
+              enum: ["google", "facebook", "trustpilot", "tripadvisor"],
+              description:
+                "Which review site the link opens. Facebook, Trustpilot and Tripadvisor need the source linked first."
+            },
             customers: {
               oneOf: [
                 { type: "string" },

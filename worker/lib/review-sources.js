@@ -319,7 +319,14 @@ export async function checkReviewSources(env, ownerEmail, site, { fetcher = vend
     .all();
   const low = [];
   for (const row of rows.results || []) {
-    if (!reviewSourcesOn(env)[row.source]) continue;
+    if (!reviewSourcesOn(env)[row.source]) {
+      await env.WAITLIST_DB.prepare(
+        `UPDATE review_sources SET checked_at = ? WHERE owner_email = ? AND site = ? AND source = ?`
+      )
+        .bind(new Date(now).toISOString(), row.owner_email, row.site, row.source)
+        .run();
+      continue;
+    }
     try {
       low.push(...(await storeRead(env, row, await readSource(env, row, fetcher, now), now)));
     } catch (error) {

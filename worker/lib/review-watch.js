@@ -43,7 +43,7 @@ export async function saveReviewWatch(env, ownerEmail, site, mode, now = Date.no
   const stamp = new Date(now).toISOString();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO review_watch (owner_email, site, mode, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(owner_email, site) DO UPDATE SET mode = excluded.mode, updated_at = excluded.updated_at`
+      ON CONFLICT(owner_email, site) DO UPDATE SET mode = excluded.mode, due_at = '', updated_at = excluded.updated_at`
   )
     .bind(ownerEmail, bareSite(site), mode, stamp, stamp)
     .run();
@@ -193,6 +193,23 @@ async function autoReply(env, watch, business, reviews, budget, now) {
   return posted;
 }
 
+async function pauseRejectedAutoReplies(env, watch, reviewIds, now) {
+  const marks = "?, ".repeat(reviewIds.length).slice(0, -2);
+  const result = await env.WAITLIST_DB.prepare(
+    `UPDATE review_auto_replies SET status = 'rejected' WHERE owner_email = ? AND site = ? AND status = 'posted' AND
+      review_id IN (${marks})`
+  )
+    .bind(watch.owner_email, watch.site, ...reviewIds)
+    .run();
+  if (!Number(result?.meta?.changes || 0) || watch.mode !== "auto_positive") return;
+  watch.mode = "alerts";
+  await env.WAITLIST_DB.prepare(
+    `UPDATE review_watch SET mode = 'alerts', updated_at = ? WHERE owner_email = ? AND site = ? AND mode = 'auto_positive'`
+  )
+    .bind(new Date(now).toISOString(), watch.owner_email, watch.site)
+    .run();
+}
+
 export async function checkReviewWatch(env, watch, { now = Date.now(), plan } = {}) {
   const day = new Date(now).toISOString().slice(0, 10);
   const stamp = new Date(now).toISOString();
@@ -203,6 +220,10 @@ export async function checkReviewWatch(env, watch, { now = Date.now(), plan } = 
       .run();
     return { connected: false, low: 0, posted: 0 };
   }
+  const rejected = (found.reviews || [])
+    .filter((review) => review.replyState === "rejected")
+    .map((review) => review.id);
+  if (rejected.length) await pauseRejectedAutoReplies(env, watch, rejected, now);
   const seen = parseJson(watch.seen_json, []);
   const sorted = sortNewReviews(found.reviews || [], seen, { first: !watch.checked_at || !seen.length });
   if (sorted.low.length) await alertLowStars(env, watch.owner_email, watch.site, sorted.low);
@@ -243,20 +264,32 @@ export async function checkOtherSources(env, watch, { now = Date.now(), fetcher,
 
 export async function runReviewWatch(env, { now = Date.now(), fetcher } = {}) {
   if (!env?.WAITLIST_DB) return { checked: 0, others: 0 };
-  const hourAgo = new Date(now - 60 * 60_000 + 60_000).toISOString();
+  const stamp = new Date(now).toISOString();
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM review_watch WHERE mode != 'off' AND checked_at < ? ORDER BY checked_at ASC LIMIT ?`
+    `SELECT * FROM review_watch WHERE mode != 'off' AND due_at <= ? ORDER BY due_at ASC LIMIT ?`
   )
-    .bind(hourAgo, SITES_PER_TICK * 3)
+    .bind(stamp, SITES_PER_TICK * 3)
     .all();
+  const setDue = (watch, wait) =>
+    env.WAITLIST_DB.prepare(`UPDATE review_watch SET due_at = ? WHERE owner_email = ? AND site = ?`)
+      .bind(new Date(now + wait).toISOString(), watch.owner_email, watch.site)
+      .run();
   let checked = 0;
   for (const watch of rows.results || []) {
     if (checked >= SITES_PER_TICK) break;
     const plan = await paidPlanKey(env, watch.owner_email, "", null).catch(() => "");
-    if (!WATCH_PLANS.has(plan)) continue;
+    if (!WATCH_PLANS.has(plan)) {
+      await setDue(watch, 3_600_000);
+      continue;
+    }
     const last = Date.parse(watch.checked_at || "") || 0;
-    if (now - last < watchInterval(plan) - 60_000) continue;
+    const wait = watchInterval(plan) - 60_000;
+    if (now - last < wait) {
+      await setDue(watch, wait - (now - last));
+      continue;
+    }
     checked += 1;
+    await setDue(watch, wait);
     try {
       await checkReviewWatch(env, watch, { now, plan });
     } catch (error) {
@@ -274,7 +307,12 @@ export async function runReviewWatch(env, { now = Date.now(), fetcher } = {}) {
   let others = 0;
   for (const row of sources.results || []) {
     const plan = await paidPlanKey(env, row.owner_email, "", null).catch(() => "");
-    if (!WATCH_PLANS.has(plan)) continue;
+    if (!WATCH_PLANS.has(plan)) {
+      await env.WAITLIST_DB.prepare(`UPDATE review_sources SET checked_at = ? WHERE owner_email = ? AND site = ?`)
+        .bind(stamp, row.owner_email, row.site)
+        .run();
+      continue;
+    }
     others += 1;
     await checkOtherSources(env, row, { now, fetcher, alert: row.mode !== "off" });
   }

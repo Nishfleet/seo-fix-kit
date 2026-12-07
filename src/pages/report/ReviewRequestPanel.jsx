@@ -1,7 +1,8 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import qrcode from "qrcode-generator";
-import { reviewPolicyProblems } from "../../../shared/review-requests.js";
+import { reviewPolicyProblems, reviewRequestTemplates } from "../../../shared/review-requests.js";
 import { copyText } from "../../lib/browser.js";
+import { fetchReviewRequests } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 
 const ReviewRequestSender = lazy(() => import("./ReviewRequestSender.jsx"));
@@ -58,29 +59,88 @@ function Template({ id, label, value, onChange, rows }) {
   );
 }
 
+function DestinationPicker({ destinations, value, onChange }) {
+  if (destinations.length < 2) return null;
+  return (
+    <div className="team-sites-toggle" role="radiogroup" aria-label="Ask for a review on">
+      {destinations.map((row) => (
+        <button
+          aria-checked={value === row.id}
+          className={value === row.id ? "active" : ""}
+          key={row.id}
+          onClick={() => onChange(row.id)}
+          role="radio"
+          type="button"
+        >
+          {row.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function ReviewRequestPanel({ kit, reportId = "" }) {
-  const qr = useMemo(() => qrMatrix(kit.link), [kit.link]);
-  const [email, setEmail] = useState(kit.templates.emailBody);
-  const [sms, setSms] = useState(kit.templates.sms);
+  const [state, setState] = useState({ status: reportId ? "loading" : "ready", data: null });
+  const [destination, setDestination] = useState(kit?.link ? "google" : "");
+
+  useEffect(() => {
+    if (!reportId) return undefined;
+    let live = true;
+    fetchReviewRequests(reportId).then(
+      (payload) =>
+        live && setState({ status: payload.locked ? "locked" : "ready", data: payload.locked ? null : payload }),
+      () => live && setState({ status: "locked", data: null })
+    );
+    return () => {
+      live = false;
+    };
+  }, [reportId]);
+
+  const kitLink = kit?.link || "";
+  const destinations = useMemo(
+    () =>
+      state.data?.destinations?.length
+        ? state.data.destinations
+        : kitLink
+          ? [{ id: "google", label: "Google", link: kitLink }]
+          : [],
+    [state.data, kitLink]
+  );
+  const chosen = destinations.find((row) => row.id === destination) || destinations[0] || null;
+  const name = kit?.businessName || "your business";
+  const link = chosen?.link || "";
+  const site = chosen?.label || "";
+  const templates = useMemo(
+    () => (link ? reviewRequestTemplates(kit?.businessName || "", link, site) : null),
+    [link, site, kit?.businessName]
+  );
+  const qr = useMemo(() => (link ? qrMatrix(link) : null), [link]);
+  const [edits, setEdits] = useState({});
   const [linkCopied, setLinkCopied] = useState(false);
-  const name = kit.businessName || "your business";
+  const email = edits[link]?.email ?? templates?.emailBody ?? "";
+  const sms = edits[link]?.sms ?? templates?.sms ?? "";
+  const edit = (key) => (value) => setEdits((current) => ({ ...current, [link]: { ...current[link], [key]: value } }));
+
+  if (state.status === "loading" && !kit?.link) return null;
+  if (!chosen || !qr || !templates) return null;
   return (
     <section className="keyword-rank-panel review-request-panel" aria-labelledby="review-request-title">
       <div className="section-heading">
         <p className="beta-eyebrow">Reviews</p>
         <h2 id="review-request-title">
-          Ask every customer for a Google review <HelpLink article="get-reviews" label="Reviews" />
+          Ask every customer for a review <HelpLink article="get-reviews" label="Reviews" />
         </h2>
         <p>
-          This link opens the review box for {name} on Google. Send it after every visit or order, the same way to
-          everyone. Review count and recency feed the local pack, and Google drops reviews that were filtered or
+          This link opens the review box for {name} on {site}. Send it after every visit or order, the same way to
+          everyone. Review count and recency help you get found, and review sites drop reviews that were filtered or
           rewarded.
         </p>
+        <DestinationPicker destinations={destinations} onChange={setDestination} value={chosen.id} />
       </div>
       <div className="review-request-body">
         <figure className="review-qr">
           <svg
-            aria-label={`QR code that opens the Google review form for ${name}`}
+            aria-label={`QR code that opens the ${site} review form for ${name}`}
             role="img"
             shapeRendering="crispEdges"
             viewBox={`0 0 ${qr.size} ${qr.size}`}
@@ -91,7 +151,7 @@ export default function ReviewRequestPanel({ kit, reportId = "" }) {
           <figcaption>Print it on receipts, at the counter or on the invoice.</figcaption>
           <button
             className="app-button-secondary"
-            onClick={() => downloadCard(svgMarkup(qr), kit.templates.card, name)}
+            onClick={() => downloadCard(svgMarkup(qr), templates.card, name)}
             type="button"
           >
             Download printable card
@@ -99,18 +159,26 @@ export default function ReviewRequestPanel({ kit, reportId = "" }) {
         </figure>
         <div className="review-request-copy">
           <div className="review-link-row">
-            <input aria-label="Google review link" readOnly translate="no" value={kit.link} />
-            <button className="app-button" onClick={async () => setLinkCopied(await copyText(kit.link))} type="button">
+            <input aria-label={`${site} review link`} readOnly translate="no" value={link} />
+            <button className="app-button" onClick={async () => setLinkCopied(await copyText(link))} type="button">
               {linkCopied ? "Copied" : "Copy link"}
             </button>
           </div>
-          <Template id="review-email" label="Email" onChange={setEmail} rows={8} value={email} />
-          <Template id="review-sms" label="Text message" onChange={setSms} rows={3} value={sms} />
+          <Template id="review-email" label="Email" onChange={edit("email")} rows={8} value={email} />
+          <Template id="review-sms" label="Text message" onChange={edit("sms")} rows={3} value={sms} />
         </div>
       </div>
-      {reportId && (
+      {reportId && state.data && (
         <Suspense fallback={null}>
-          <ReviewRequestSender email={email} reportId={reportId} sms={sms} subject={kit.templates.emailSubject} />
+          <ReviewRequestSender
+            data={state.data}
+            destination={chosen.id}
+            email={email}
+            onData={(data) => setState({ status: "ready", data })}
+            reportId={reportId}
+            sms={sms}
+            subject={templates.emailSubject}
+          />
         </Suspense>
       )}
     </section>
