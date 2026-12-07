@@ -90,9 +90,16 @@ function LostCitation({ row, host }) {
         )}{" "}
         for “{row.prompt}”
       </div>
-      {row.withinNoise && (
-        <p>It was cited in only some asks before, so this can be chance. No alert was sent for it.</p>
-      )}
+      {row.withinNoise &&
+        (row.methodChange ? (
+          <p>
+            This answer came from {row.methodChange.to === "app" ? "the app" : "the API"} instead of{" "}
+            {row.methodChange.from === "app" ? "the app" : "the API"} last time, so the change can come from that. No
+            alert was sent for it.
+          </p>
+        ) : (
+          <p>It was cited in only some asks before, so this can be chance. No alert was sent for it.</p>
+        ))}
       {instead.length > 0 && (
         <p>
           Cites instead:{" "}
