@@ -64,6 +64,7 @@ test("poppy.json problems that make personal agents refuse the file are listed",
     "protocol_version 2.3 isn't one personal agents support (1.0, 0.4 or 0.3)",
     "the file redirects away from /.well-known/poppy.json",
     "organization.domain acme.com doesn't match app.acme.com, the host serving the file",
+    "organization.name is missing",
     "organization.logo_uri isn't an https URL",
     "agent.protocols[0].endpoint isn't an https URL",
     "agent.protocols[0].description is missing (required from 1.0)",
@@ -72,13 +73,14 @@ test("poppy.json problems that make personal agents refuse the file are listed",
   const draft = poppyManifest(
     served({
       protocol_version: "0.3",
-      organization: { domain: "app.acme.com" },
+      organization: { domain: "app.acme.com", name: "Acme" },
+      supported_versions: { "1.0": "/.well-known/poppy-1.0.json" },
       agent: { protocols: [{ type: "poppy", endpoint: "https://app.acme.com/poppy" }] }
     })
   );
   assert.deepEqual(draft.problems, [], "a description is only required from 1.0");
   assert.deepEqual(
-    poppyManifest(served({ protocol_version: "1.0", organization: { domain: "app.acme.com" } })).problems,
+    poppyManifest(served({ protocol_version: "1.0", organization: { domain: "app.acme.com", name: "Acme" } })).problems,
     ["it lists none of agent, apis or web, so agents have nothing to use"]
   );
 });
@@ -116,4 +118,74 @@ test("a valid poppy.json counts as an action layer for a SaaS site, and a broken
   const clean = [];
   addAgentReadinessRepairs(ready, (item) => clean.push(item.issueId));
   assert.ok(!clean.includes("agent-readiness-poppy"));
+});
+
+test("poppy.json follows the 1.0 spec on versions, ports, endpoints and the issuer", () => {
+  const draft = poppyManifest(
+    served({
+      protocol_version: "0.4",
+      organization: { domain: "app.acme.com", name: "Acme" },
+      supported_versions: { 0.3: "http://app.acme.com/old.json", "1.0": "https://cdn.other.com/poppy.json" },
+      web: { browser_session_endpoint: "http://app.acme.com/session" },
+      tasks: { endpoint: "ftp://app.acme.com/tasks" }
+    })
+  );
+  assert.deepEqual(draft.problems, [
+    'protocol_version 0.4 is a pre-1.0 draft that 1.0 agents won\'t read; move to 1.0 or map "1.0" in supported_versions to a 1.0 file',
+    'supported_versions["0.3"] isn\'t an https URL on app.acme.com',
+    'supported_versions["1.0"] isn\'t an https URL on app.acme.com',
+    "web.browser_session_endpoint isn't an https URL",
+    "tasks.endpoint isn't an https URL"
+  ]);
+  const port = (domain) =>
+    poppyManifest(
+      served(
+        { ...good, organization: { ...good.organization, domain } },
+        "https://app.acme.com:8443/.well-known/poppy.json"
+      )
+    ).problems;
+  assert.deepEqual(port("app.acme.com"), [
+    "organization.domain app.acme.com doesn't match app.acme.com:8443, the host serving the file"
+  ]);
+  assert.deepEqual(port("app.acme.com:8443"), []);
+  const metadata = (body, status = 200) => ({ status, body: JSON.stringify(body) });
+  assert.deepEqual(
+    poppyManifest(
+      served(good),
+      metadata({ resource: "https://app.acme.com", authorization_servers: ["https://auth.acme.com"] })
+    ).problems,
+    []
+  );
+  assert.deepEqual(
+    poppyManifest(served(good), metadata({ resource: "https://app.acme.com/", authorization_servers: [] })).problems,
+    [
+      "/.well-known/oauth-protected-resource resource must be exactly https://app.acme.com",
+      "/.well-known/oauth-protected-resource authorization_servers doesn't list auth.issuer"
+    ]
+  );
+  assert.deepEqual(poppyManifest(served(good), metadata({}, 404)).problems, [
+    "auth.issuer is set, but /.well-known/oauth-protected-resource doesn't answer"
+  ]);
+  assert.deepEqual(
+    poppyManifest(
+      served({
+        ...good,
+        auth: { issuer: "https://auth.acme.com", disabled: true },
+        extensions: { "mediated-sign-in": [{ version: "1" }] }
+      })
+    ).problems,
+    [
+      "auth.disabled is true, but agent.protocols offers signed_in access",
+      "auth.disabled is true, but extensions offers mediated-sign-in"
+    ]
+  );
+  assert.deepEqual(
+    summariseAgentProbes({
+      files: {
+        poppy: served(good),
+        poppyResource: metadata({ resource: "https://app.acme.com", authorization_servers: [] })
+      }
+    }).poppy.problems,
+    ["/.well-known/oauth-protected-resource authorization_servers doesn't list auth.issuer"]
+  );
 });

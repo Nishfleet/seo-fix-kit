@@ -64,6 +64,22 @@ export function botSignatureDirectory(result = null) {
 
 export const POPPY_VERSIONS = ["1.0", "0.4", "0.3"];
 
+const sameHttpsHost = (value, served) => {
+  if (!served || typeof value !== "string" || !URL.canParse(value, served.href)) return false;
+  const url = new URL(value, served.href);
+  return url.protocol === "https:" && url.host.toLowerCase() === served.host.toLowerCase();
+};
+
+const jsonBody = (result) => {
+  if (!result || result.status !== 200) return null;
+  try {
+    const doc = JSON.parse(String(result.body || "").trim());
+    return doc && typeof doc === "object" && !Array.isArray(doc) ? doc : null;
+  } catch {
+    return null;
+  }
+};
+
 const httpsHref = (value) => {
   try {
     const url = new URL(String(value));
@@ -73,7 +89,7 @@ const httpsHref = (value) => {
   }
 };
 
-export function poppyManifest(result = null) {
+export function poppyManifest(result = null, resourceMetadata = null) {
   if (!result || result.status !== 200) return { present: false };
   let doc;
   try {
@@ -84,18 +100,32 @@ export function poppyManifest(result = null) {
   if (!doc || typeof doc !== "object" || Array.isArray(doc)) return { present: false };
   const problems = [];
   const version = typeof doc.protocol_version === "string" ? doc.protocol_version.slice(0, 12) : "";
+  const served = URL.canParse(result.url || "") ? new URL(result.url) : null;
+  const supported =
+    doc.supported_versions && typeof doc.supported_versions === "object" && !Array.isArray(doc.supported_versions)
+      ? doc.supported_versions
+      : {};
   if (!version) problems.push("protocol_version is missing");
   else if (!POPPY_VERSIONS.includes(version) && !/^1\.\d+$/.test(version))
     problems.push(`protocol_version ${version} isn't one personal agents support (1.0, 0.4 or 0.3)`);
-  const served = URL.canParse(result.url || "") ? new URL(result.url) : null;
+  else if (/^0\./.test(version) && !sameHttpsHost(supported["1.0"], served))
+    problems.push(
+      `protocol_version ${version} is a pre-1.0 draft that 1.0 agents won't read; move to 1.0 or map "1.0" in supported_versions to a 1.0 file`
+    );
+  Object.entries(supported).forEach(([listed, url]) => {
+    if (served && !sameHttpsHost(url, served))
+      problems.push(`supported_versions["${listed}"] isn't an https URL on ${served.host}`);
+  });
   if (served && (served.pathname !== "/.well-known/poppy.json" || served.search))
     problems.push("the file redirects away from /.well-known/poppy.json");
   const organization = doc.organization && typeof doc.organization === "object" ? doc.organization : null;
   const domain = typeof organization?.domain === "string" ? organization.domain.toLowerCase() : "";
   if (!organization) problems.push("organization is missing");
   else if (!domain) problems.push("organization.domain is missing");
-  else if (served && domain !== served.host.toLowerCase() && domain !== served.hostname.toLowerCase())
+  else if (served && domain !== served.host.toLowerCase())
     problems.push(`organization.domain ${domain} doesn't match ${served.host}, the host serving the file`);
+  if (organization && !(typeof organization.name === "string" && organization.name.trim()))
+    problems.push("organization.name is missing");
   if (organization?.logo_uri !== undefined && !httpsHref(organization.logo_uri))
     problems.push("organization.logo_uri isn't an https URL");
   if (doc.agent === undefined && doc.apis === undefined && doc.web === undefined)
@@ -115,6 +145,26 @@ export function poppyManifest(result = null) {
   apis.forEach((entry, index) => {
     if (!httpsHref(entry.url)) problems.push(`apis[${index}].url isn't an https URL`);
   });
+  if (doc.web?.browser_session_endpoint !== undefined && !httpsHref(doc.web.browser_session_endpoint))
+    problems.push("web.browser_session_endpoint isn't an https URL");
+  if (doc.tasks?.endpoint !== undefined && !httpsHref(doc.tasks.endpoint))
+    problems.push("tasks.endpoint isn't an https URL");
+  const issuer = typeof doc.auth?.issuer === "string" ? doc.auth.issuer : "";
+  if (issuer && resourceMetadata && domain) {
+    const metadata = jsonBody(resourceMetadata);
+    const servers = Array.isArray(metadata?.authorization_servers) ? metadata.authorization_servers : [];
+    if (!metadata) problems.push("auth.issuer is set, but /.well-known/oauth-protected-resource doesn't answer");
+    else if (metadata.resource !== `https://${domain}`)
+      problems.push(`/.well-known/oauth-protected-resource resource must be exactly https://${domain}`);
+    if (metadata && !servers.includes(issuer))
+      problems.push("/.well-known/oauth-protected-resource authorization_servers doesn't list auth.issuer");
+  }
+  if (doc.auth?.disabled === true) {
+    if (conversations.some((entry) => entry.access === "signed_in"))
+      problems.push("auth.disabled is true, but agent.protocols offers signed_in access");
+    if (doc.extensions?.["mediated-sign-in"] !== undefined)
+      problems.push("auth.disabled is true, but extensions offers mediated-sign-in");
+  }
   return {
     present: true,
     version,
@@ -124,7 +174,7 @@ export function poppyManifest(result = null) {
     mcp: apis.some((entry) => entry.type === "mcp"),
     openapi: apis.some((entry) => entry.type === "openapi"),
     web: Boolean(doc.web && typeof doc.web === "object"),
-    issuer: typeof doc.auth?.issuer === "string" ? doc.auth.issuer.slice(0, 200) : "",
+    issuer: issuer.slice(0, 200),
     problems: problems.slice(0, 8)
   };
 }
@@ -398,7 +448,10 @@ export function summariseAgentProbes({
     files: found,
     nlweb: nlwebAnswer(files.nlweb),
     botSignatures: botSignatureDirectory(Object.entries(files).find(([key]) => key === "botSignatures")?.[1]),
-    poppy: poppyManifest(Object.entries(files).find(([key]) => key === "poppy")?.[1]),
+    poppy: poppyManifest(
+      Object.entries(files).find(([key]) => key === "poppy")?.[1],
+      Object.entries(files).find(([key]) => key === "poppyResource")?.[1]
+    ),
     paymentRequired: Object.values(files).some((result) => result?.status === 402),
     tools: collectAgentTools({ files, openapi }),
     payment: paymentProbeFacts(productProbe)
@@ -640,7 +693,7 @@ export function addAgentReadinessRepairs(check = {}, add) {
       title: "Personal agents can't use your poppy.json",
       affectedPages: [],
       proof: `GET /.well-known/poppy.json${poppy.version ? ` (protocol ${poppy.version})` : ""}: ${poppy.problems.join("; ")}.`,
-      why: "Personal agents built on the Personal Agent Protocol (Sierra and Meta's Poppy) read this file to find your agent, APIs and sign-in. They refuse a file that fails these checks, so they fall back to scraping your pages or skip you.",
+      why: "Personal agents that use the open Personal Agent Protocol (Poppy) read this file to find your agent, APIs and sign-in. They refuse a file that fails these checks, so they fall back to scraping your pages or skip you.",
       fix: "Set protocol_version to 1.0, make organization.domain the exact host that serves the file, list at least one of agent, apis or web, use https URLs for every endpoint, and give each agent.protocols entry a description of what it helps with.",
       snippet: `{
   "protocol_version": "1.0",
