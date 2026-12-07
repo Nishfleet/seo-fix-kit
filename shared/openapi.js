@@ -52,6 +52,7 @@ const GBP_EDIT_BODY = {
             "specialHours",
             "attributes",
             "primaryCategory",
+            "additionalCategories",
             "services",
             "links",
             "bookingLink",
@@ -60,7 +61,7 @@ const GBP_EDIT_BODY = {
         },
         value: {
           description:
-            'description: text; websiteUri or photo: https URL; regularHours: { MONDAY: { open, close } or { closed: true } }; specialHours: [{ date, closed } or { date, open, close }]; attributes: { name: true, false or null }; primaryCategory: categories/gcid:...; services: list of names; links: { whatsapp, sms, menu } (phone numbers or menu URL, "" removes); bookingLink: { type: APPOINTMENT | ONLINE_APPOINTMENT | DINING_RESERVATION | FOOD_ORDERING | FOOD_DELIVERY | FOOD_TAKEOUT | SHOP_ONLINE, uri }'
+            'description: text; websiteUri or photo: https URL; regularHours: { MONDAY: { open, close } or { closed: true } }; specialHours: [{ date, closed } or { date, open, close }]; attributes: { name: true, false or null }; primaryCategory: categories/gcid:...; additionalCategories: full list of up to 9 categories/gcid:... names; services: list of names; links: { whatsapp, sms, menu } (phone numbers or menu URL, "" removes); bookingLink: { type: APPOINTMENT | ONLINE_APPOINTMENT | DINING_RESERVATION | FOOD_ORDERING | FOOD_DELIVERY | FOOD_TAKEOUT | SHOP_ONLINE, uri }'
         }
       }
     },

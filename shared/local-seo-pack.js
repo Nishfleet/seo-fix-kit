@@ -157,7 +157,7 @@ function listingFindings(pack, host) {
       title: `The local leaders use the category "${profile.leaderCategory.category}"`,
       why: "Your primary category is one of the biggest factors in which searches your listing shows for.",
       evidence: `Your listing's category is "${profile.category}". ${plural(profile.leaderCategory.count, "of the businesses")} that take the top 3 around you use "${profile.leaderCategory.category}".`,
-      fix: `If it describes your main service, make "${profile.leaderCategory.category}" your primary category in Google Business Profile and keep "${profile.category}" as an additional one.`,
+      fix: `If it describes your main service, make "${profile.leaderCategory.category}" your primary category in the report's Business Profile editor (Primary category keeps "${profile.category}" as an additional one). If it's only a side service, add it under Additional categories instead.`,
       acceptance: "Your primary category matches your main service.",
       source: "https://support.google.com/business/answer/7249669",
       workType: "listing",

@@ -660,7 +660,7 @@ export const HELP_ARTICLES = [
     steps: [
       "[Connect Google](/docs/google-search-console) and add Business Profile.",
       "Open the report's local section and find **Edit your Business Profile**.",
-      "Pick what to change, such as the description, website, opening hours, holiday hours, attributes, primary category, services, message and menu links, a Book or Order link, or a new photo. Click **Preview** to see the before and after, then apply it."
+      "Pick what to change, such as the description, website, opening hours, holiday hours, attributes, primary category, additional categories, services, message and menu links, a Book or Order link, or a new photo. Click **Preview** to see the before and after, then apply it."
     ],
     body: [
       "One change can go to every location on your account whose website is this site, up to 50 at a time.",

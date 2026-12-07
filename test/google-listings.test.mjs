@@ -1246,3 +1246,53 @@ test("Business Profile message, book, order and menu links: checks, findings, ed
   await undoGbpEdit(env, "o@example.com", "shop.example", patched.id, { google });
   assert.deepEqual(calls[3], ["patch", "locations/1/placeActionLinks/old", "https://shop.example/old", false]);
 });
+
+test("Business Profile additional categories: validation, plan keeps the primary, summary and undo", async () => {
+  const { cleanGbpEdit, gbpEditPlan, gbpEditSummary } = await import("../shared/gbp-edits.js");
+  const { applyGbpEdit, undoGbpEdit } = await import("../worker/lib/gbp-edits.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const cat = (id, displayName) => ({ name: `categories/gcid:${id}`, displayName });
+  assert.match(cleanGbpEdit({ field: "additionalCategories", value: ["plumber"] }).error, /Google's list/);
+  const ten = Array.from({ length: 10 }, (_, index) => cat(`c${index}x`, `C${index}`));
+  assert.match(cleanGbpEdit({ field: "additionalCategories", value: ten }).error, /up to 9/);
+  const edit = cleanGbpEdit({
+    field: "additionalCategories",
+    value: [cat("plumber", "Plumber"), cat("drainage_service", "Drainage service"), cat("drainage_service", "")]
+  }).edit;
+  assert.equal(edit.value.length, 2, "duplicates are dropped");
+  const location = {
+    name: "locations/1",
+    title: "Pipes",
+    categories: {
+      primaryCategory: cat("plumber", "Plumber"),
+      additionalCategories: [cat("water_heater_installation_service", "Water heater installation")]
+    }
+  };
+  const plan = gbpEditPlan(edit, location);
+  assert.equal(plan.mask, "categories");
+  assert.deepEqual(plan.after.categories.primaryCategory, { name: "categories/gcid:plumber" });
+  assert.deepEqual(
+    plan.after.categories.additionalCategories.map((row) => row.name),
+    ["categories/gcid:drainage_service"],
+    "the primary is never also listed as additional"
+  );
+  assert.equal(gbpEditSummary("additionalCategories", plan.before), "Water heater installation");
+  assert.equal(gbpEditSummary("additionalCategories", plan.after), "Drainage service");
+
+  const calls = [];
+  const google = {
+    businessSiteListings: async () => ({ accessToken: "t", listings: [location] }),
+    patchBusinessLocation: async (token, name, body, mask) => calls.push([name, mask, body])
+  };
+  const env = { WAITLIST_DB: createTestD1() };
+  const [applied] = await applyGbpEdit(
+    env,
+    "o@example.com",
+    "pipes.example",
+    { edit: { field: "additionalCategories", value: edit.value }, locations: ["locations/1"] },
+    { google }
+  );
+  assert.equal(applied.status, "applied");
+  await undoGbpEdit(env, "o@example.com", "pipes.example", applied.id, { google });
+  assert.deepEqual(calls[1], ["locations/1", "categories", { categories: location.categories }]);
+});
