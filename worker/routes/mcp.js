@@ -1403,6 +1403,11 @@ function createServer(request, env, ctx) {
           ),
         seed: z.string().max(80).optional().describe("Seed keyword for a seed mode, like standing desk"),
         target: z.string().max(200).optional().describe("A domain, like rival.com"),
+        compare: z
+          .array(z.string().max(200))
+          .max(20)
+          .optional()
+          .describe("traffic mode only: up to 20 more domains to estimate side by side in one paid call"),
         country: z
           .string()
           .length(2)

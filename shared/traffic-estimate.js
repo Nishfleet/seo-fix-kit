@@ -42,6 +42,48 @@ export function parseRadarRank(payload) {
   };
 }
 
+export const TRAFFIC_COMPARE_MAX = 20;
+
+export function parseBulkTraffic(targets, payload) {
+  const rows = new Map();
+  for (const item of payload?.tasks?.[0]?.result?.[0]?.items || []) {
+    const key = String(item?.target || "").toLowerCase();
+    if (key) rows.set(key, item?.metrics || {});
+  }
+  return targets.map((domain) => {
+    const metrics = rows.get(domain) || {};
+    const organic = num(metrics.organic?.etv);
+    const paid = num(metrics.paid?.etv);
+    return {
+      domain,
+      organic: organic === null ? null : Math.round(organic),
+      organicKeywords: num(metrics.organic?.count),
+      paid: paid === null ? null : Math.round(paid)
+    };
+  });
+}
+
+export function compareRows(rows, own = "", calibration = null) {
+  const factor = calibration ? clamp(calibration, CALIBRATION_MIN, CALIBRATION_MAX) : null;
+  return rows.map((row) => {
+    if (row.organic === null) return { ...row, estimate: null };
+    const isOwn = row.domain === own;
+    const monthly = factor && !isOwn ? Math.round(row.organic * factor) : row.organic;
+    const spread = factor && !isOwn ? 1.5 : 2;
+    return {
+      ...row,
+      isOwn,
+      estimate: {
+        monthly,
+        low: Math.round(monthly / spread),
+        high: Math.round(monthly * spread),
+        confidence: factor && !isOwn ? "medium" : "low",
+        basis: factor && !isOwn ? "calibrated" : "model"
+      }
+    };
+  });
+}
+
 export function measuredTraffic(searchPerformance) {
   const totals = searchPerformance?.totals;
   const days = num(searchPerformance?.windowDays) || 28;
@@ -94,7 +136,17 @@ function organicEstimate(modelled, { isOwn, measured, ownModelled }) {
   };
 }
 
-export function buildTrafficEstimate({ target, own, overview, ownOverview, tranco, radar, measured, sources = {} }) {
+export function buildTrafficEstimate({
+  target,
+  own,
+  overview,
+  ownOverview,
+  tranco,
+  radar,
+  compare,
+  measured,
+  sources = {}
+}) {
   const isOwn = Boolean(own) && target === own;
   const modelled = num(overview?.organic?.traffic);
   const history = (overview?.history || []).map((row) => ({ month: row.month, traffic: num(row.traffic) }));
@@ -113,11 +165,24 @@ export function buildTrafficEstimate({ target, own, overview, ownOverview, tranc
     history,
     yearChange: yearChange(history),
     ranks: { tranco: tranco || null, radar: radar || null },
+    compare: compare?.length
+      ? compareRows(
+          compare,
+          own,
+          calibrationFrom(siteMeasured?.searchClicks, isOwn ? modelled : num(ownOverview?.organic?.traffic))
+        )
+      : [],
     measured: isOwn ? siteMeasured : null,
     sources: Object.keys(TRAFFIC_SOURCES).map((id) => ({
       id,
       label: TRAFFIC_SOURCES[id],
-      status: sourceStatus(id, { sources, estimate, tranco, radar, measured: isOwn ? siteMeasured : null })
+      status: sourceStatus(id, {
+        sources,
+        estimate: estimate || compare?.some((row) => row.organic !== null),
+        tranco,
+        radar,
+        measured: isOwn ? siteMeasured : null
+      })
     }))
   };
 }

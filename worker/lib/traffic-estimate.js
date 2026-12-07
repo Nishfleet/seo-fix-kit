@@ -1,5 +1,5 @@
 import { buildTrafficEstimate, parseRadarRank, parseTrancoRanks } from "../../shared/traffic-estimate.js";
-import { ResearchError, keywordResearch, researchOn } from "./paid-research.js";
+import { ResearchError, bulkTraffic, keywordResearch, researchOn } from "./paid-research.js";
 import { paidPlanKey } from "./spend-budget.js";
 
 const DAY_MS = 86_400_000;
@@ -7,7 +7,6 @@ const RANK_CACHE_MS = 7 * DAY_MS;
 const TIMEOUT_MS = 15_000;
 const TRANCO_API = "https://tranco-list.eu/api/ranks/domain/";
 const RADAR_API = "https://api.cloudflare.com/client/v4/radar/ranking/domain/";
-
 function rankFetch(input, init) {
   // eslint-disable-next-line no-restricted-globals -- fixed ranking API hosts above, the domain is validated by the caller
   return fetch(input, init);
@@ -65,7 +64,7 @@ async function settle(on, run) {
 export async function trafficEstimate(
   env,
   who,
-  { target, own, market, measured },
+  { target, own, market, measured, compare = [] },
   { fetcher, rankFetcher = rankFetch, now = Date.now() } = {}
 ) {
   const plan = await paidPlanKey(env, who.ownerEmail, who.accessMode, who.scope || null);
@@ -76,11 +75,17 @@ export async function trafficEstimate(
       (result) => result.overview
     );
   const calibrate = paid && own && target !== own && measured?.searchClicks > 0;
-  const [overview, ownOverview, tranco, radar] = await Promise.all([
+  const rivals = compare.filter((domain) => domain !== target);
+  const [overview, ownOverview, tranco, radar, compared] = await Promise.all([
     settle(paid, () => overviewOf(target)),
     settle(calibrate, () => overviewOf(own)),
     settle(trancoOn(env), () => trancoRank(env, target, rankFetcher, now)),
-    settle(radarOn(env), () => radarRank(env, target, rankFetcher, now))
+    settle(radarOn(env), () => radarRank(env, target, rankFetcher, now)),
+    settle(paid && rivals.length > 0, () =>
+      bulkTraffic(env, who, { targets: [target, ...rivals], market }, { fetcher, now }).then((result) =>
+        [target, ...rivals].map((domain) => result.rows.find((row) => row.domain === domain))
+      )
+    )
   ]);
   return {
     mode: "traffic",
@@ -93,6 +98,7 @@ export async function trafficEstimate(
       ownOverview: ownOverview.value,
       tranco: tranco.value,
       radar: radar.value,
+      compare: compared.value || [],
       measured,
       sources: {
         dataforseo: overview.status === "used" ? undefined : overview.status,

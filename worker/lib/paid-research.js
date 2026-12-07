@@ -54,6 +54,7 @@ import {
   refreshActive
 } from "../../shared/competitor-ads.js";
 import { CHATGPT_ADS_COST_USD, chatgptAdRollup, parseChatgptAds } from "../../shared/ad-libraries.js";
+import { parseBulkTraffic } from "../../shared/traffic-estimate.js";
 import { verifyBrokenTargets } from "./broken-backlinks.js";
 import { freshKeywordFacts, saveKeywordFacts, searchKeywordLibrary } from "./keyword-library.js";
 import { BudgetSpentError, dataForSeoOn, googleSerp, serpProvider } from "./rank-tracking.js";
@@ -559,6 +560,23 @@ export async function backlinkReport(
       checkedAt: loaded.checkedAt,
       cached: loaded.cached
     };
+  });
+}
+
+export async function bulkTraffic(env, who, { targets, market }, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  const list = [...new Set(targets)].sort();
+  return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
+    const key = `research-cache/labs-bulk-traffic/${marketTag(market)}/${await sha256(list.join(","))}.json`;
+    return cached(env, key, CACHE.ranked, now, async () => {
+      const refund = charge(BULK_TRAFFIC_COST_USD(list.length));
+      const payload = await ask(
+        env,
+        "/dataforseo_labs/google/bulk_traffic_estimation/live",
+        { targets: list, ...marketTask(market), item_types: ["organic", "paid"] },
+        fetcher
+      ).catch(refund);
+      return { rows: parseBulkTraffic(list, payload) };
+    });
   });
 }
 

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   buildTrafficEstimate,
   measuredTraffic,
+  parseBulkTraffic,
   parseRadarRank,
   parseTrancoRanks,
   trafficEstimateLines
@@ -176,4 +177,55 @@ test("with keys set it buys the overview once, calibrates with the own site, and
     trafficEstimate(proEnv(), { ownerEmail: "free@x.co", accessMode: "" }, { target: "a.com", market: "US" }, { now }),
     (error) => error.status === 402
   );
+});
+
+test("bulk rows follow the asked order", () => {
+  assert.deepEqual(
+    parseBulkTraffic(["b.com", "a.com"], payload([{ target: "a.com", metrics: { organic: { etv: 10.6, count: 3 } } }])),
+    [
+      { domain: "b.com", organic: null, organicKeywords: null, paid: null },
+      { domain: "a.com", organic: 11, organicKeywords: 3, paid: null }
+    ]
+  );
+});
+
+test("compare buys one bulk call for every domain and calibrates rivals but not the site itself", async () => {
+  const env = proEnv({ DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p", TRAFFIC_TRANCO: "false" });
+  const bulk = [];
+  const fetcher = async (url, init) => {
+    const [task] = JSON.parse(String(init.body));
+    if (String(url).includes("bulk_traffic_estimation")) {
+      bulk.push(task.targets);
+      return Response.json(
+        payload(
+          task.targets.map((target) => ({ target, metrics: { organic: { etv: target === "mine.com" ? 1000 : 4000 } } }))
+        )
+      );
+    }
+    if (String(url).includes("domain_rank_overview"))
+      return Response.json(payload([{ metrics: { organic: { etv: 1000 } } }]));
+    return Response.json(payload([]));
+  };
+  const result = await trafficEstimate(
+    env,
+    who,
+    {
+      target: "mine.com",
+      own: "mine.com",
+      market: "US",
+      measured: { searchClicks: 2000, aiSessions: 0, windowDays: 28 },
+      compare: ["rival.com", "mine.com", "other.com"]
+    },
+    { fetcher, now }
+  );
+  assert.deepEqual(bulk, [["mine.com", "other.com", "rival.com"]]);
+  assert.deepEqual(
+    result.compare.map((row) => [row.domain, row.estimate.monthly, row.estimate.confidence]),
+    [
+      ["mine.com", 1000, "low"],
+      ["rival.com", 8000, "medium"],
+      ["other.com", 8000, "medium"]
+    ]
+  );
+  assert.equal(result.sources.find((source) => source.id === "tranco").status, "off");
 });

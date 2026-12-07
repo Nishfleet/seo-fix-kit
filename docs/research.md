@@ -88,6 +88,7 @@ the audited site's own Search Console and analytics numbers.
 | The audited site's GA4 or privacy analytics | measured visits from AI assistants (ChatGPT, Perplexity, Gemini, Copilot, Claude) | free | analytics connected |
 | Tranco (`tranco-list.eu/api/ranks/domain`) | research top-sites rank and its 30-day move | free, cached 7 days | on; `TRAFFIC_TRANCO=false` turns it off |
 | Cloudflare Radar (`radar/ranking/domain`) | exact rank in the top 100, else a bucket (top 1,000 ... top 1M) | free, cached 7 days | `CLOUDFLARE_RADAR_TOKEN` (an API token with Radar read) |
+| DataForSEO bulk traffic (`compare`, up to 20 domains) | the same model for every domain in one call, side by side; rivals are calibrated like the main figure | $0.01 + $0.0001 a domain, cached 14 days per list | `DATAFORSEO_LOGIN`/`PASSWORD` |
 
 The model's number gets a x/÷2 band and "low" confidence. When the audited site
 has Search Console clicks, its measured clicks are compared with the model's figure

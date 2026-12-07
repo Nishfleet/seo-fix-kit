@@ -762,6 +762,7 @@ export default function ResearchPanel({ reportId }) {
     rivals: "",
     keywords: "",
     keyword: "",
+    compare: "",
     country: ""
   });
   const [shown, setShown] = useState("");
@@ -793,7 +794,8 @@ export default function ResearchPanel({ reportId }) {
           ? { seed: keywordForm.seed }
           : keywordForm.target
             ? { target: keywordForm.target }
-            : {})
+            : {}),
+        ...(mode === "traffic" && keywordForm.compare ? { compare: splitList(keywordForm.compare) } : {})
       });
   }
   const research = shown === "keywords" ? keywords.data?.research : null;
@@ -852,6 +854,17 @@ export default function ResearchPanel({ reportId }) {
               required
               rows={4}
               value={keywordForm.keywords}
+            />
+          </label>
+        )}
+        {mode === "traffic" && (
+          <label>
+            Compare with (optional, up to 20 domains)
+            <textarea
+              onChange={(event) => setKeywordForm({ ...keywordForm, compare: event.target.value })}
+              placeholder={"rival.com\nother.com"}
+              rows={3}
+              value={keywordForm.compare}
             />
           </label>
         )}

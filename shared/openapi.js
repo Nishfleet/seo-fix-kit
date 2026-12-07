@@ -2457,6 +2457,12 @@ export const OPENAPI = {
                   },
                   seed: { type: "string", maxLength: 80 },
                   target: { type: "string", description: "A domain, like rival.com." },
+                  compare: {
+                    type: "array",
+                    maxItems: 20,
+                    items: { type: "string" },
+                    description: "mode traffic only: up to 20 more domains estimated side by side in one paid call."
+                  },
                   country: { type: "string", minLength: 2, maxLength: 2 }
                 }
               },
