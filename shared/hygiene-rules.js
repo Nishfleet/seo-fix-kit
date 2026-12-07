@@ -7,6 +7,7 @@ import { spamFacts } from "./seo-spam-rules.js";
 import { technicalFacts } from "./technical-rules.js";
 import { complianceFacts } from "./compliance-rules.js";
 import { aiActFacts } from "./ai-act-rules.js";
+import { isFlashcardQuiz } from "./site-audit-rules.js";
 
 const LIST = 4;
 const LONG_H1 = 70;
@@ -37,7 +38,6 @@ export const RETIRED_RICH_RESULT_TYPES = new Map([
   ["SpecialAnnouncement", "Special announcement results (removed 2025)"],
   ["EstimatedSalary", "Estimated salary results (removed 2025)"],
   ["OccupationAggregationByEmployer", "Estimated salary results (removed 2025)"],
-  ["Quiz", "Practice problem results (removed 2026)"],
   ["Dataset", "Not a Google Search result; only Google Dataset Search reads it"],
   ["CourseInstance", "Course info results (removed 2025)"]
 ]);
@@ -53,6 +53,7 @@ const RETIRED_BY_SHAPE = [
       ["learningResourceType", "educationalLevel", "educationalAlignment"].some((key) => node[key] !== undefined),
     "Learning video results (removed 2025)"
   ],
+  ["Quiz", (node) => !isFlashcardQuiz(node), "Practice problem results (removed 2026)"],
   ["Car", (node) => node.offers !== undefined, "Vehicle listing results (removed 2025)"],
   ["Vehicle", (node) => node.offers !== undefined, "Vehicle listing results (removed 2025)"]
 ];
@@ -118,6 +119,40 @@ export function malformedHref(raw = "") {
   if (/%(?![0-9a-f]{2})/i.test(value)) return "broken percent-encoding";
   if (/[<>"]/.test(value)) return "markup inside the URL";
   return "";
+}
+
+export function baseTagFacts(markup = "", pageUrl = "") {
+  const text = String(markup);
+  const comments = [...text.matchAll(/<!--[\s\S]*?(?:-->|$)/g)].map((match) => [
+    match.index,
+    match.index + match[0].length
+  ]);
+  const tags = [...text.matchAll(/<base\b[^>]*>/gi)]
+    .filter((match) => !comments.some(([start, end]) => match.index >= start && match.index < end))
+    .map((match) => quotedAttr(match[0], "href"))
+    .filter((href) => href !== null);
+  const facts = { count: tags.length, raw: tags.slice(0, 5), href: pageUrl, issues: [] };
+  if (!tags.length) return facts;
+  const first = tags[0].trim();
+  const page = URL.canParse(pageUrl) ? new URL(pageUrl) : null;
+  if (!first) facts.issues.push("empty");
+  else if (malformedHref(first) || /^(?:#|mailto:|tel:|javascript:|data:)/i.test(first)) facts.issues.push("malformed");
+  else {
+    try {
+      const resolved = new URL(first, pageUrl || undefined);
+      if (!/^https?:$/.test(resolved.protocol)) facts.issues.push("malformed");
+      else {
+        facts.href = resolved.href;
+        if (page && resolved.hostname.replace(/^www\./, "") !== page.hostname.replace(/^www\./, ""))
+          facts.issues.push("other-host");
+      }
+    } catch {
+      facts.issues.push("malformed");
+    }
+  }
+  if (tags.length > 1)
+    facts.issues.push(new Set(tags.map((href) => href.trim())).size > 1 ? "multiple-mismatched" : "multiple");
+  return facts;
 }
 
 export function htmlHygiene(html = "", markup = "", base = "", bodyText = "") {
@@ -443,6 +478,37 @@ export function hygieneFindings({ pages = [] } = {}) {
         `${[...labels].map(([type, label]) => `${type}: ${label}`).join("; ")}. Found on ${where(retired.map((item) => item.page))}.`,
         "Stop adding this markup to new pages. Keep it only if another consumer (an AI engine, Dataset Search, a partner feed) still reads it, and put the effort into supported types such as Product, Article, Organization and BreadcrumbList.",
         { effort: "5-15 min", source: RETIRED_DOC }
+      )
+    );
+  }
+
+  const baseIssues = html.filter((page) => page.static?.baseTag?.issues?.length);
+  if (baseIssues.length) {
+    const reason = {
+      empty: "empty href",
+      malformed: "malformed href",
+      "other-host": "points to another site",
+      multiple: "more than one <base> tag",
+      "multiple-mismatched": "several <base> tags with different URLs"
+    };
+    findings.push(
+      finding(
+        "warning",
+        "The <base> tag is broken, duplicated or points elsewhere",
+        "Every relative link, canonical, hreflang and image URL on the page resolves against the <base> tag. A malformed base, a base on another host or several conflicting base tags send crawlers and visitors to the wrong URLs, and browsers and Google only use the first one.",
+        `${listed(
+          baseIssues.map(
+            (page) =>
+              `${label(page)} (${page.static.baseTag.issues.map((issue) => reason[issue]).join(", ")}: ${page.static.baseTag.raw
+                .map((href) => `"${href.slice(0, 60)}"`)
+                .join(", ")})`
+          )
+        )}.`,
+        'Keep one <base href="https://your-site.com/"> in the <head> with a full URL on your own site, or remove it and write links as root-relative paths (/page).',
+        {
+          effort: "5-15 min",
+          source: "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base"
+        }
       )
     );
   }
