@@ -93,13 +93,14 @@ test("suggested fixes: broken internal links get a redirect to the closest page,
   );
 });
 
-test("Webflow: structured data goes onto the page as a registered script and keeps the app's other scripts", async () => {
+test("Webflow: without the schema markup API, structured data goes onto the page as a registered script and keeps the app's other scripts", async () => {
   const state = { registered: [], scripts: [{ id: "other", location: "footer", version: "2.0.0" }], calls: [] };
   const adapter = createWebflowAdapter({
     request: async (url, init = {}) => {
       const { pathname } = new URL(url);
       const method = init.method || "GET";
       state.calls.push(`${method} ${pathname}`);
+      if (pathname === "/beta/pages/p1/schema-markup") return Response.json({ message: "Not found" }, { status: 404 });
       if (pathname === "/v2/sites/site1/pages")
         return Response.json({ pages: [{ id: "p1", publishedPath: "/about", title: "About" }] });
       if (pathname === "/v2/sites/site1/registered_scripts")
@@ -135,6 +136,71 @@ test("Webflow: structured data goes onto the page as a registered script and kee
     ["other"]
   );
   assert.equal(state.calls.filter((call) => call.endsWith("/inline")).length, 1, "the script is registered once");
+});
+
+test("Webflow: structured data is written to the page's own schema markup, an earlier script copy is removed, and undo restores it", async () => {
+  const state = {
+    schema: null,
+    puts: [],
+    scripts: [
+      { id: "other", location: "footer", version: "2.0.0" },
+      {
+        id: "seofixkitjsonld",
+        location: "header",
+        version: "1.0.0",
+        attributes: { [WEBFLOW_JSONLD_ATTR]: '{"@type":"Thing"}' }
+      }
+    ],
+    calls: []
+  };
+  const adapter = createWebflowAdapter({
+    request: async (url, init = {}) => {
+      const { pathname } = new URL(url);
+      const method = init.method || "GET";
+      state.calls.push(`${method} ${pathname}`);
+      if (pathname === "/beta/pages/p1/schema-markup") {
+        if (method === "PUT") {
+          const body = JSON.parse(init.body);
+          state.puts.push(body.jsonLdSchema);
+          state.schema = body.jsonLdSchema;
+        }
+        return Response.json({ id: "p1", jsonLdSchema: state.schema, rawJsonLdSchema: null, isInherited: false });
+      }
+      if (pathname === "/v2/sites/site1/pages")
+        return Response.json({ pages: [{ id: "p1", publishedPath: "/about", title: "About" }] });
+      if (pathname === "/v2/sites/site1/registered_scripts")
+        return Response.json({
+          registeredScripts: [{ id: "seofixkitjsonld", displayName: "SEOFixKitJsonLd", version: "1.0.0" }]
+        });
+      if (pathname === "/v2/pages/p1/custom_code") {
+        if (method === "PUT") state.scripts = JSON.parse(init.body).scripts;
+        return Response.json({ scripts: state.scripts });
+      }
+      return Response.json({ seo: {}, openGraph: {} });
+    }
+  });
+  const connection = { id: "c1", meta: { siteId: "site1" }, credentials: { accessToken: "t" } };
+  const resolved = await adapter.resolve(connection, `${SITE}/about`);
+  assert.deepEqual(await adapter.read(connection, resolved.target, ["jsonLd"]), { jsonLd: '{"@type":"Thing"}' });
+  const op = valid({ pageUrl: `${SITE}/about`, key: "jsonLd", value: '{"@type":"AboutPage","name":"About"}' });
+  const result = await applyFixes(adapter, connection, [op]);
+  assert.equal(result.ok, true, result.error);
+  assert.deepEqual(state.puts[0], { "@type": "AboutPage", name: "About" }, "sent as a JSON object, not a script");
+  assert.deepEqual(
+    state.scripts.map((item) => item.id),
+    ["other"],
+    "the earlier script copy is taken off the page"
+  );
+  assert.ok(!state.calls.some((call) => call.endsWith("/inline")), "no script is registered");
+  const back = await rollbackFixes(adapter, connection, result.changes);
+  assert.equal(back.ok, true, back.error);
+  assert.deepEqual(state.schema, { "@type": "Thing" });
+
+  state.schema = null;
+  state.scripts = [];
+  await adapter.write(connection, resolved.target, { jsonLd: null });
+  assert.equal(state.puts.at(-1), null, "clearing sends null");
+  assert.deepEqual(await adapter.read(connection, resolved.target, ["jsonLd"]), { jsonLd: null });
 });
 
 test("Webflow: a CMS item page is resolved by its template prefix, its SEO fields are written and published, and undo restores them", async () => {
