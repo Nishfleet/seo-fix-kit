@@ -1,28 +1,17 @@
-import { useEffect, useState } from "react";
-import { apiErrorMessage, apiRequest } from "../../api.js";
+import { useState } from "react";
+import { apiErrorMessage } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useRankKeywords } from "./useRankKeywords.js";
 
 export default function TrackedKeywords({ reportId }) {
-  const path = `/api/reports/${encodeURIComponent(reportId)}/rank-keywords`;
-  const [list, setList] = useState(null);
+  const { list, save } = useRankKeywords(reportId);
   const [draft, setDraft] = useState("");
   const [state, setState] = useState({ busy: false, error: "", saved: false });
 
-  useEffect(() => {
-    let live = true;
-    apiRequest(path).then(({ ok, payload }) => {
-      if (live && ok && payload.ok) setList(payload.rankKeywords);
-    });
-    return () => {
-      live = false;
-    };
-  }, [path]);
-
   async function change(body) {
     setState({ busy: true, error: "", saved: false });
-    const { ok, payload } = await apiRequest(path, { method: "PUT", body });
-    if (ok && payload.ok) {
-      setList(payload.rankKeywords);
+    const { ok, payload } = await save(body);
+    if (ok) {
       setState({ busy: false, error: "", saved: true });
       return true;
     }
