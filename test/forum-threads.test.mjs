@@ -80,3 +80,32 @@ test("one forum thread or page cited under different URL forms is one row", asyn
   );
   assert.notEqual(citationKey("https://example.com/a?page=2"), citationKey("https://example.com/a?page=3"));
 });
+
+test("a Quora question and a Reddit thread group across their answer, share and short links", async () => {
+  const { forumThreads } = await import("../shared/ai-visibility-depth.js");
+  const hostOf = (citation) => new URL(citation.url).hostname.replace(/^www\./, "");
+  const forms = [
+    "https://www.quora.com/What-is-the-best-pull-saw",
+    "https://www.quora.com/What-is-the-best-pull-saw/answer/Jane-Doe",
+    "https://www.quora.com/What-is-the-best-pull-saw/answers/123456",
+    "https://www.quora.com/What-is-the-best-pull-saw?share=1",
+    "https://www.reddit.com/r/woodworking/comments/abc123/best_pull_saw/",
+    "https://www.reddit.com/comments/abc123",
+    "https://redd.it/abc123"
+  ];
+  const samples = forms.map((url, index) => ({
+    prompt: `q${index}`,
+    provider: "openai",
+    mentioned: index === 1,
+    citations: [{ url }]
+  }));
+  const threads = forumThreads(samples, hostOf);
+  const quora = threads.find((thread) => thread.forum === "Quora");
+  assert.equal(quora.count, 4);
+  assert.equal(quora.brandNamed, 1);
+  assert.equal(quora.url, "https://www.quora.com/What-is-the-best-pull-saw");
+  const reddit = threads.filter((thread) => thread.forum === "Reddit");
+  assert.equal(reddit.length, 1);
+  assert.equal(reddit[0].count, 3);
+  assert.match(reddit[0].url, /\/r\/woodworking\//);
+});
