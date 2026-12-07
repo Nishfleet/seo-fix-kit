@@ -816,3 +816,7 @@ export const loadMetaTemplates = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/meta-templates`, { fallbackError: "Your templates didn’t load. Try again." });
 export const saveMetaTemplates = async (reportId, body) =>
   send("POST", `/api/reports/${enc(reportId)}/meta-templates`, body, "Your templates weren’t saved. Try again.");
+export const fetchAiPromptVolumes = async (id) =>
+  send("POST", `/api/ai-visibility/sites/${enc(id)}/prompt-volumes`, {}, "AI search volumes didn’t load. Try again.");
+export const lookupAiMentions = async (body) =>
+  send("POST", "/api/ai-visibility/mentions", body, "The mentions lookup didn’t finish. Try again.");

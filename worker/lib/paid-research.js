@@ -2,6 +2,13 @@ import { vendorCallBilled } from "../../shared/spend-budget.js";
 import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
 import { languageCode } from "../../shared/rank-tracking.js";
 import {
+  LLM_MENTION_CALL_USD,
+  aiVolumeCostUsd,
+  mentionMarket,
+  parseAiVolumes,
+  parseLlmMentions
+} from "../../shared/ai-prompt-demand.js";
+import {
   BACKLINKS_HISTORY_COST_USD,
   BACKLINK_LIST_COST_USD,
   BACKLINK_LIST_ROWS,
@@ -575,4 +582,73 @@ export async function contentExplorer(
       cached: loaded.cached
     };
   });
+}
+
+export async function aiSearchVolumes(
+  env,
+  who,
+  { keywords, market },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  const list = [...new Set(keywords.map((keyword) => keyword.toLowerCase().replace(/\s+/g, " ").trim()))]
+    .filter(Boolean)
+    .sort();
+  return withAllowance(env, who, "dataforseo-ai", now, async (charge) =>
+    cached(
+      env,
+      `research-cache/ai-volume/${marketTag(market)}/${await sha256(list.join("\n"))}.json`,
+      CACHE.overview,
+      now,
+      async () => {
+        const refund = charge(aiVolumeCostUsd(list.length));
+        const payload = await ask(
+          env,
+          "/ai_optimization/ai_keyword_data/keywords_search_volume/live",
+          { keywords: list, ...marketTask(market) },
+          fetcher
+        ).catch(refund);
+        return { market, costUsd: aiVolumeCostUsd(list.length), keywords: parseAiVolumes(payload) };
+      }
+    )
+  );
+}
+
+export async function llmMentions(
+  env,
+  who,
+  { target, platform, market },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  const asked = mentionMarket(platform, market);
+  const base = { target: [target.element], platform, ...marketTask(asked) };
+  const from = new Date(now - 180 * DAY_MS).toISOString().slice(0, 10);
+  return withAllowance(env, who, "dataforseo-ai", now, async (charge) =>
+    cached(
+      env,
+      `research-cache/llm-mentions/${marketTag(asked)}/${platform}/${await sha256(`${target.kind}:${target.value}`)}.json`,
+      CACHE.summary,
+      now,
+      async () => {
+        const call = (path, extra) => {
+          const refund = charge(LLM_MENTION_CALL_USD);
+          return ask(env, path, { ...base, ...extra }, fetcher).catch(refund);
+        };
+        const metrics = await call("/ai_optimization/llm_mentions/target_metrics/live", { internal_list_limit: 10 });
+        const [pages, newLost] = await Promise.all([
+          call("/ai_optimization/llm_mentions/top_mentioned_pages/live", { limit: 10 }).catch(() => null),
+          call("/ai_optimization/llm_mentions/timeseries_new_lost/live", {
+            date_from: from,
+            group_range: "month"
+          }).catch(() => null)
+        ]);
+        return {
+          target: target.value,
+          kind: target.kind,
+          platform,
+          market: asked,
+          ...parseLlmMentions({ metrics, pages, newLost })
+        };
+      }
+    )
+  );
 }
