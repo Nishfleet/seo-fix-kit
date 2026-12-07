@@ -3966,7 +3966,36 @@ export const OPENAPI = {
                     type: "boolean",
                     description: "Also save html as the brief's draft, shown in the app and on its share link."
                   },
-                  status: { type: "string", enum: ["planned", "writing", "done"] }
+                  status: { type: "string", enum: ["planned", "writing", "done"] },
+                  notes: {
+                    type: "string",
+                    maxLength: 2000,
+                    description: "Notes for the writer: angle, audience, call to action, links to include, deadline."
+                  },
+                  excludedTerms: {
+                    type: "array",
+                    maxItems: 50,
+                    items: { type: "string" },
+                    description: "Terms to drop from the brief and its score, like a rival's brand name."
+                  },
+                  extraTerms: {
+                    type: "array",
+                    maxItems: 30,
+                    items: {
+                      type: "object",
+                      required: ["term"],
+                      properties: { term: { type: "string" }, target: { type: "integer", minimum: 1, maximum: 50 } }
+                    },
+                    description: "Terms to add to the brief, each with how many times to use it."
+                  },
+                  extraHeadings: { type: "array", maxItems: 20, items: { type: "string" } },
+                  extraQuestions: { type: "array", maxItems: 20, items: { type: "string" } },
+                  targetWords: {
+                    type: ["integer", "null"],
+                    minimum: 100,
+                    maximum: 20000,
+                    description: "Your word target in place of the typical competing page's length; null clears it."
+                  }
                 }
               },
               example: { keyword: "trail running shoes", site: "example.com" }
@@ -4017,6 +4046,73 @@ export const OPENAPI = {
               }
             }
           },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      patch: {
+        operationId: "customiseContentBrief",
+        summary: "Customise a content brief",
+        description:
+          "Adds notes for the writer, drops or adds terms, adds headings and questions to the outline, and sets a word target. Send only the fields you change. The brief, its score everywhere (the app, the share link, the Docs and WordPress sidebars, MCP and this API) and its plan use them from then on, and they survive a refresh. No data calls.",
+        tags: ["Content"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  notes: {
+                    type: "string",
+                    maxLength: 2000,
+                    description: "Notes for the writer: angle, audience, call to action, links to include, deadline."
+                  },
+                  excludedTerms: {
+                    type: "array",
+                    maxItems: 50,
+                    items: { type: "string" },
+                    description: "Terms to drop from the brief and its score, like a rival's brand name."
+                  },
+                  extraTerms: {
+                    type: "array",
+                    maxItems: 30,
+                    items: {
+                      type: "object",
+                      required: ["term"],
+                      properties: { term: { type: "string" }, target: { type: "integer", minimum: 1, maximum: 50 } }
+                    },
+                    description: "Terms to add to the brief, each with how many times to use it."
+                  },
+                  extraHeadings: { type: "array", maxItems: 20, items: { type: "string" } },
+                  extraQuestions: { type: "array", maxItems: 20, items: { type: "string" } },
+                  targetWords: {
+                    type: ["integer", "null"],
+                    minimum: 100,
+                    maximum: 20000,
+                    description: "Your word target in place of the typical competing page's length; null clears it."
+                  }
+                }
+              },
+              example: { notes: "For first-time buyers. Link the sizing guide.", excludedTerms: ["acme"] }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The customised brief.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
           404: { $ref: "#/components/responses/NotFound" }
         }

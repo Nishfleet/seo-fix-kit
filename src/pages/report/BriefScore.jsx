@@ -55,7 +55,7 @@ function InclusiveLanguage({ findings }) {
   );
 }
 
-export function LiveScore({ score, benchmark }) {
+export function LiveScore({ score, benchmark, onExclude = null }) {
   const placement = score.page.placement;
   const spots = [
     ["Title", placement.title],
@@ -105,8 +105,19 @@ export function LiveScore({ score, benchmark }) {
           <li data-status={term.status} key={term.term}>
             <span>{term.term}</span>
             <small>
-              {term.yours}/{term.typical} · {TERM_LABELS[term.status]}
+              {term.yours}/{term.typical} · {term.fromBrief ? "From the brief · " : ""}
+              {TERM_LABELS[term.status]}
             </small>
+            {onExclude && (
+              <button
+                aria-label={`Drop “${term.term}” from this brief`}
+                className="text-button content-term-drop"
+                onClick={() => onExclude(term.term)}
+                type="button"
+              >
+                ×
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -116,7 +127,7 @@ export function LiveScore({ score, benchmark }) {
           <ul>
             {score.headingGaps.slice(0, 6).map((gap) => (
               <li key={gap.heading}>
-                {gap.heading} <small>{gap.competitors} pages</small>
+                {gap.heading} <small>{gap.competitors ? `${gap.competitors} pages` : "From the brief"}</small>
               </li>
             ))}
           </ul>
@@ -127,17 +138,31 @@ export function LiveScore({ score, benchmark }) {
   );
 }
 
-export function BriefPlan({ plan, open = false }) {
+export function BriefNotes({ notes }) {
+  if (!notes) return null;
+  return (
+    <div className="content-brief-notes">
+      <h4>Notes for the writer</h4>
+      <p>{notes}</p>
+    </div>
+  );
+}
+
+export function BriefPlan({ plan, open = false, overrides = null }) {
   if (!plan) return null;
   const secondary = (plan.secondary || []).filter((row) => row.keyword);
   return (
     <details className="content-brief-plan" open={open}>
       <summary>The brief</summary>
+      <BriefNotes notes={overrides?.notes} />
       <dl>
         {plan.targetWords ? (
           <>
             <dt>Length</dt>
-            <dd>About {formatCount(plan.targetWords)} words, the typical ranking page</dd>
+            <dd>
+              About {formatCount(plan.targetWords)} words
+              {overrides?.targetWords ? ", the target set for this brief" : ", the typical ranking page"}
+            </dd>
           </>
         ) : null}
         {plan.title && (
@@ -171,6 +196,7 @@ export function BriefPlan({ plan, open = false }) {
               <li key={section.h2}>
                 {section.h2}
                 {section.competitors > 0 && <small> {section.competitors} pages</small>}
+                {section.yours && <small> From the brief</small>}
                 {section.h3?.length > 0 && (
                   <ul>
                     {section.h3.map((heading) => (

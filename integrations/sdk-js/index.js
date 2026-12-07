@@ -600,6 +600,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/content-briefs/${encodeURIComponent(need(params, "brief_id"))}`);
   }
 
+  customiseContentBrief(params = {}, body) {
+    return this.request("PATCH", `/v1/content-briefs/${encodeURIComponent(need(params, "brief_id"))}`, { body });
+  }
+
   saveContentDraft(params = {}, body) {
     return this.request("POST", `/v1/content-briefs/${encodeURIComponent(need(params, "brief_id"))}/draft`, { body });
   }

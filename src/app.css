@@ -6720,6 +6720,56 @@
   padding: 0.75rem 1rem;
 }
 
+.content-brief-notes {
+  border-left: 2px solid var(--accent);
+  margin: 0.75rem 0;
+  padding-left: 0.75rem;
+}
+
+.content-brief-notes h4 {
+  margin: 0 0 0.25rem;
+}
+
+.content-brief-notes p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.content-brief-notes-form,
+.content-brief-add {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0.5rem 0;
+}
+
+.content-brief-add {
+  align-items: end;
+  grid-template-columns: 1fr auto;
+}
+
+.content-brief-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  list-style: none;
+  margin: 0.25rem 0 0.5rem;
+  padding: 0;
+}
+
+.content-brief-chips li {
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  display: inline-flex;
+  gap: 0.35rem;
+  padding: 0.1rem 0.25rem 0.1rem 0.65rem;
+}
+
+.content-term-drop {
+  color: var(--ink-muted);
+  padding: 0 0.25rem;
+}
+
 .content-brief-plan summary {
   cursor: pointer;
   font-weight: 600;

@@ -1,4 +1,5 @@
 import { siteMarket } from "../lib/site-market.js";
+import { BRIEF_OVERRIDE_FIELDS, customiseBrief, pickOverrides } from "../../shared/brief-overrides.js";
 import { draftAltChecks } from "../../shared/draft-alt-checks.js";
 import { readTextLimited } from "../../shared/audit-engine.js";
 import { AI_FIX_LIMITS, titlePixels } from "../../shared/ai-page-fixes.js";
@@ -25,6 +26,7 @@ import { monthlyAllowance, paidPlanKey, recordSpend } from "../lib/spend-budget.
 import {
   apiBriefEntry,
   briefIdFor,
+  carryBriefDraft,
   cleanBriefId,
   cleanKeyword,
   contentBriefKey,
@@ -34,6 +36,7 @@ import {
   readJson,
   removeBrief,
   saveBriefDraft,
+  saveBriefOverrides,
   setBriefStatus,
   upsertBriefEntry
 } from "../lib/content-briefs.js";
@@ -253,7 +256,15 @@ export async function createContentBrief(
   if (cached?.benchmark && now - Date.parse(cached.checkedAt) < BRIEF_CACHE_MS) {
     await indexBrief(env, ownerEmail, cached, reportId, now);
     await dropPlannedStandIn(env, ownerEmail, input?.plannedId, id);
-    return { brief: { ...cached, cached: true } };
+    const replacing = await replacedBrief(env, ownerEmail, input?.replaces, id);
+    if (replacing) {
+      if (!cached.overrides && replacing.overrides) {
+        cached.overrides = replacing.overrides;
+        await putJson(env, key, cached);
+      }
+      await carryBriefDraft(env, ownerEmail, replacing.id, id, now);
+    }
+    return { brief: { ...customiseBrief(cached), cached: true } };
   }
   let source = "pasted";
   let questions = [];
@@ -304,6 +315,9 @@ export async function createContentBrief(
     pages,
     exclude: input?.pageUrl || ""
   });
+  const previous = cached || (await readJson(env, key));
+  const replaced = await replacedBrief(env, ownerEmail, input?.replaces, id);
+  const overrides = previous?.overrides || replaced?.overrides;
   const brief = {
     id,
     keyword,
@@ -313,12 +327,20 @@ export async function createContentBrief(
     checkedAt: new Date(now).toISOString(),
     plan,
     benchmark,
-    unreadable: rivals.filter((facts) => facts.failed).map((facts) => ({ url: facts.url, reason: facts.failed }))
+    unreadable: rivals.filter((facts) => facts.failed).map((facts) => ({ url: facts.url, reason: facts.failed })),
+    ...(overrides ? { overrides } : {})
   };
   await putJson(env, key, brief);
   await indexBrief(env, ownerEmail, brief, reportId, now);
   await dropPlannedStandIn(env, ownerEmail, input?.plannedId, id);
-  return { brief: { ...brief, cached: false } };
+  if (replaced) await carryBriefDraft(env, ownerEmail, replaced.id, id, now);
+  return { brief: { ...customiseBrief(brief), cached: false } };
+}
+
+async function replacedBrief(env, ownerEmail, replaces, id) {
+  const old = cleanBriefId(replaces);
+  if (!old || old === id) return null;
+  return readJson(env, await contentBriefKey(ownerEmail, old));
 }
 
 async function dropPlannedStandIn(env, ownerEmail, plannedId, id) {
@@ -350,7 +372,7 @@ export async function readContentBrief(env, ownerEmail, id) {
   const clean = cleanBriefId(id);
   if (!clean || !ownerEmail) return null;
   const brief = await readJson(env, await contentBriefKey(ownerEmail, clean));
-  return brief?.benchmark ? brief : null;
+  return brief?.benchmark ? customiseBrief(brief) : null;
 }
 
 const DRAFT_HTML_MAX = 400_000;
@@ -404,7 +426,9 @@ const briefSummary = (brief) => ({
   sections: brief.benchmark.sections.slice(0, 20),
   overview: Boolean(brief.benchmark.overview),
   facts: (brief.benchmark.facts || []).map(({ text, competitors, overview }) => ({ text, competitors, overview })),
-  unreadable: brief.unreadable || []
+  unreadable: brief.unreadable || [],
+  notes: brief.overrides?.notes || "",
+  customised: brief.overrides || null
 });
 
 export async function apiCreateContentBrief(request, env, options = {}) {
@@ -417,7 +441,13 @@ export async function apiCreateContentBrief(request, env, options = {}) {
     options
   );
   if (made.error) return jsonNoStore({ error: made.error }, made.status);
-  const brief = made.brief;
+  let brief = made.brief;
+  const customise = pickOverrides(input);
+  if (Object.keys(customise).length) {
+    const changed = await saveBriefOverrides(env, access.ownerEmail, brief.id, customise);
+    if (changed.error) return jsonNoStore({ error: changed.error }, changed.status);
+    brief = { ...changed.brief, cached: brief.cached };
+  }
   const draft = input?.html ?? input?.text;
   const score = draft !== undefined ? scoreBriefDraft(brief, input) : null;
   if (score && input?.saveDraft === true)
@@ -488,6 +518,18 @@ export async function apiSaveContentDraft(request, env) {
     return jsonNoStore({ error: "Send html (the draft) or status (planned, writing or done)." }, 400);
   const entry = (await readBriefIndex(env, access.ownerEmail)).find((item) => item.id === id);
   return jsonNoStore({ ok: true, brief: entry ? apiBriefEntry(entry) : null, ...(score ? { score } : {}) });
+}
+
+export async function apiCustomiseContentBrief(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const id = briefIdFrom(request);
+  const input = pickOverrides(await request.json().catch(() => ({})));
+  if (!Object.keys(input).length)
+    return jsonNoStore({ error: `Send any of ${BRIEF_OVERRIDE_FIELDS.join(", ")}.` }, 400);
+  const changed = await saveBriefOverrides(env, access.ownerEmail, id, input);
+  if (changed.error) return jsonNoStore({ error: changed.error }, changed.status);
+  return jsonNoStore({ ok: true, brief: { ...briefSummary(changed.brief), plan: changed.brief.plan || null } });
 }
 
 export async function apiScoreContentDraft(request, env) {
