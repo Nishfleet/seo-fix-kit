@@ -179,6 +179,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/topics`);
   }
 
+  getAiVisibilitySentiment(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/sentiment`);
+  }
+
   getAiVisibilityTrend(params = {}) {
     return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/trend`);
   }
@@ -508,6 +512,14 @@ export class SeoFixKit {
 
   setRankDevices(params = {}, body) {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-devices`, { body });
+  }
+
+  getTrackedKeywords(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-keywords`);
+  }
+
+  updateTrackedKeywords(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-keywords`, { body });
   }
 
   getContentInventory(params = {}) {

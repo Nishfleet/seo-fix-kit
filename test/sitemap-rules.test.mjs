@@ -48,6 +48,11 @@ test("the sitemap parser keeps hreflang, image and video entries and spots URLs 
 test("robots.txt syntax, blocked assets, pagination, the 404 page and trailing slashes", () => {
   assert.deepEqual(robotsSyntaxProblems("User-agent: *\nDisallow: /admin\nSitemap: https://x/s.xml\n# ok"), []);
   assert.equal(robotsSyntaxProblems("Disallow: /a\nUser-agnet: *\nfoo\nUser-agent: *\nDisallow: admin").length, 4);
+  const encoded = robotsSyntaxProblems(
+    "User-agent: *\nDisallow: /café/\nDisallow: /my page\nDisallow: /caf%C3%A9/\nAllow: /a$"
+  );
+  assert.equal(encoded.length, 2);
+  assert.match(encoded[0], /caf%C3%A9/);
 
   const robots = { ok: true, url: `${SITE}/robots.txt`, body: "User-agent: *\nDisallow: /assets/\n" };
   const titles = sitemapFindings({

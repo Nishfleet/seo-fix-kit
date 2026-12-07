@@ -73,6 +73,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `set_rank_devices` | Track Google positions on desktop, mobile or both (half the keywords on each when both) |
 | `get_content_inventory` | Monthly 0-100 content grades for the site's busiest Search Console pages, with last month's grade and drops |
 | `set_rank_engines` | Also track Bing and/or Yahoo top-10 positions for the tracked keywords (queued after each audit, from the data allowance) |
+| `set_tracked_keywords` | Add or remove keywords on the site's saved tracked list (checked on every audit, scheduled ones included) |
 | `keyword_research` | Related keywords for a seed, or what any domain ranks for with the gap to yours (pay per call, cached) |
 | `backlink_history` | Backlink summary and 12 months of new and lost referring domains for any domain (pay per call, cached) |
 | `keyword_gap` | Merged top-20 keyword gap against up to 5 competitors, branded terms removed, grouped by intent (pay per call, cached) |
@@ -106,6 +107,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `get_ai_visibility_trend` | Mention, citation and share-of-voice trend per check, with model changes and the daily top-question strip |
 | `get_ai_visibility_ideas` | Buyer questions the site isn't tracking yet, from Search Console, People also ask and fan-out |
 | `get_ai_visibility_topics` | Per topic, Google rankings next to how often AI answers name the site |
+| `get_ai_sentiment` | Tone per engine, opinions by aspect for the brand and each rival, and what drives negative opinions (`GET /v1/ai-visibility/sites/{id}/sentiment`) |
 | `untrack_ai_visibility` | Stops tracking a site and deletes its AI answer history (needs `confirm: true`) |
 | `get_ai_fix_verdict` | Before-and-after verdict for recent fixes, fix PRs and notes (or one day): named and cited change with a 95% interval, and other changes in the window |
 | `ai_visibility_explore` | Ask chosen AI engines one question; returns the cost estimate first and answers once called with `confirm: true` (Pro 20, Agency 60 answers a day) |

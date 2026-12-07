@@ -83,7 +83,8 @@ test("tone, objections and judge replies are read from the brand's own sentences
     {
       sentiment: "negative",
       objections: ["Pricey"],
-      wrongFacts: [{ claim: "No free trial", fact: "14-day free trial" }]
+      wrongFacts: [{ claim: "No free trial", fact: "14-day free trial" }],
+      aspects: []
     }
   );
   assert.equal(parseJudgeReply("no json here"), null);
@@ -1321,4 +1322,82 @@ test("a site that ranks under AI Overviews but is never their source may be excl
   assert.equal(recs[0].kind, "google_ai_excluded");
   assert.match(recs[0].detail, /0 AI impressions over 30 days/);
   assert.match(recs[0].detail, /Google-Extended/);
+});
+
+test("sentiment by aspect: one judge pass rates the brand and each rival, rolled up by aspect, engine and brand", async () => {
+  const { aspectSummary, judgePrompt } = await import("../shared/ai-visibility-depth.js");
+  const prompt = judgePrompt({ brand: { name: "Acme" }, facts: "", answer: "x", rivals: ["Rival", "Other"] });
+  assert.match(prompt.user, /Competitors: Rival, Other/);
+  assert.match(prompt.system, /ease_of_use/);
+  assert.doesNotMatch(judgePrompt({ brand: { name: "Acme" }, answer: "x" }).user, /Competitors/);
+
+  const reply = JSON.stringify({
+    sentiment: "mixed",
+    aspects: [
+      { brand: "acme", aspect: "price", polarity: "negative", note: "Costs more than most" },
+      { brand: "Acme", aspect: "price", polarity: "negative", note: "duplicate" },
+      { brand: "RIVAL", aspect: "price", polarity: "positive", note: "Cheap" },
+      { brand: "Stranger", aspect: "price", polarity: "negative" },
+      { brand: "Acme", aspect: "vibes", polarity: "negative" },
+      { brand: "Acme", aspect: "support", polarity: "furious" }
+    ]
+  });
+  assert.deepEqual(parseJudgeReply(reply, { brand: "Acme", rivals: ["Rival"] }).aspects, [
+    { who: "", aspect: "price", polarity: "negative", note: "Costs more than most" },
+    { who: "Rival", aspect: "price", polarity: "positive", note: "Cheap" }
+  ]);
+  assert.deepEqual(parseJudgeReply(reply).aspects, [], "without names nothing is trusted");
+
+  const sample = (provider, sentiment, aspects) => ({ provider, mentioned: true, depth: { sentiment, aspects } });
+  const own = (aspect, polarity, note = "") => ({ who: "", aspect, polarity, note });
+  const rival = (aspect, polarity) => ({ who: "Rival", aspect, polarity, note: "" });
+  const samples = [
+    sample("openai", "negative", [own("price", "negative", "Too expensive"), rival("price", "positive")]),
+    sample("openai", "mixed", [own("price", "negative", "Pricey for teams"), own("support", "positive")]),
+    sample("gemini", "positive", [own("price", "positive"), rival("price", "negative"), rival("support", "negative")]),
+    sample("gemini", "positive", [own("support", "negative", "Slow replies"), rival("price", "positive")]),
+    { provider: "openai", error: "boom", depth: { aspects: [own("price", "negative")] } }
+  ];
+  const summary = aspectSummary(samples, { brand: "Acme", rivals: ["Rival", "Nobody"] });
+  assert.deepEqual(summary.brands, ["Acme", "Rival"], "rivals with no opinions are left out");
+  const price = summary.rows.find((row) => row.aspect === "price");
+  assert.deepEqual(
+    [price.byBrand.Acme.negative, price.byBrand.Acme.mentions, price.byBrand.Acme.negativeRate],
+    [2, 3, 67]
+  );
+  assert.deepEqual(price.byBrand.Acme.byEngine.openai, { positive: 0, neutral: 0, negative: 2 });
+  assert.equal(price.byBrand.Rival.negativeRate, 33);
+  assert.deepEqual(
+    summary.drivers.map((row) => [row.aspect, row.negative, row.rival, row.rivalNegativeRate, row.gap]),
+    [
+      ["price", 2, "Rival", 33, 34],
+      ["support", 1, "Rival", 100, -50]
+    ]
+  );
+  assert.deepEqual(summary.drivers[0].examples, ["Too expensive", "Pricey for teams"]);
+  assert.deepEqual(summary.drivers[0].engines, ["openai"]);
+  assert.equal(aspectSummary([sample("openai", "positive", [])], {}), null);
+
+  const run = summarizeRun(samples, {
+    brand: { name: "Acme", host: "acme.com" },
+    competitors: [{ name: "Rival", host: "rival.com" }],
+    prompts: []
+  });
+  assert.deepEqual(run.sentiment.byEngine.openai, {
+    positive: 0,
+    neutral: 0,
+    mixed: 1,
+    negative: 1,
+    scored: 2,
+    positiveRate: 0,
+    negativeRate: 100
+  });
+  assert.equal(run.aspects.drivers[0].aspect, "price");
+  const recs = aiVisibilityRecommendations(
+    { ...run, answers: 4, mentionRate: 100, citationRate: 100 },
+    { brand: { name: "Acme", host: "acme.com" }, competitors: [] }
+  );
+  const fix = recs.find((item) => item.kind === "negative_aspect");
+  assert.equal(fix.title, "Fix how answers judge your price");
+  assert.match(fix.detail, /67% of AI opinions on Acme's price are negative, against 33% for Rival/);
 });

@@ -11,6 +11,7 @@ User-agent: Claude-User
 User-agent: DuckAssistBot
 User-agent: MistralAI-User
 User-agent: Google-Agent
+User-agent: meta-webindexer
 Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 

@@ -6213,7 +6213,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/templates/seo-audit-report": "2026-12-06T16:42:04Z",
   "/templates/client-seo-report": "2026-12-06T16:42:04Z",
   "/templates/technical-seo-checklist": "2026-12-06T16:42:04Z",
-  "/templates/robots-txt-ai-crawlers": "2026-12-06T16:42:04Z",
+  "/templates/robots-txt-ai-crawlers": "2026-12-07T06:44:57Z",
   "/templates/llms-txt-starter": "2026-12-06T16:42:04Z",
   "/templates/site-migration-redirect-map": "2026-12-06T16:42:04Z",
   "/templates/seo-fix-tracker": "2026-12-06T16:42:04Z",

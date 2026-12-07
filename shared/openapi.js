@@ -376,6 +376,72 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/ai-visibility/sites/{id}/sentiment": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilitySentiment",
+        summary: "AI answer sentiment by engine, aspect and competitor",
+        description:
+          "From the latest full check: the tone of answers that name the brand (overall and per engine in sentiment.byEngine), the objections they raise, and aspects: opinions by aspect (price, quality, features, ease_of_use, support, reliability, speed, integrations, trust, other) for the brand and each tracked competitor, with per-engine counts, and drivers, the aspects with the most negative opinions of the brand next to the competitor rated best on that aspect. Competitor opinions come from the same judge pass, so they cover answers that also name the brand. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Sentiment, objections and aspects.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "sentiment", "objections", "aspects"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "object", additionalProperties: true },
+                    checkedAt: { type: ["string", "null"] },
+                    sentiment: { type: ["object", "null"], additionalProperties: true },
+                    objections: { type: "array", items: { type: "object", additionalProperties: true } },
+                    aspects: {
+                      type: ["object", "null"],
+                      properties: {
+                        brands: { type: "array", items: { type: "string" } },
+                        rows: { type: "array", items: { type: "object", additionalProperties: true } },
+                        drivers: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              aspect: { type: "string" },
+                              label: { type: "string" },
+                              negative: { type: "integer" },
+                              mentions: { type: "integer" },
+                              negativeRate: { type: "integer" },
+                              engines: { type: "array", items: { type: "string" } },
+                              rival: { type: ["string", "null"] },
+                              rivalNegativeRate: { type: ["integer", "null"] },
+                              gap: { type: ["integer", "null"] },
+                              examples: { type: "array", items: { type: "string" } }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/ai-visibility/sites/{id}/trend": {
       parameters: [
         {
@@ -2737,6 +2803,122 @@ export const OPENAPI = {
           401: { $ref: "#/components/responses/Unauthorized" },
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/rank-keywords": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getTrackedKeywords",
+        summary: "List the site's tracked keywords",
+        description:
+          "The audited site's saved keyword list. Saved keywords are checked on every audit, scheduled ones included, before the top Search Console queries fill the rest of the plan's cap.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "The saved list.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankKeywords"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankKeywords: {
+                      type: "object",
+                      properties: {
+                        site: { type: "string" },
+                        cap: { type: "integer", description: "Most keywords the plan tracks for this site." },
+                        searchConsoleFill: {
+                          type: "integer",
+                          description: "Slots left for the site's top Search Console queries."
+                        },
+                        keywords: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              keyword: { type: "string" },
+                              source: { type: "string", enum: ["manual", "audit"] },
+                              addedAt: { type: "string", format: "date-time" }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      put: {
+        operationId: "updateTrackedKeywords",
+        summary: "Add or remove tracked keywords",
+        description:
+          "Adds and/or removes keywords from the site's saved list. Keywords pasted when starting an audit are saved automatically. Refused with 422 past the plan's cap.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                minProperties: 1,
+                properties: {
+                  add: { type: "array", maxItems: 500, items: { type: "string", maxLength: 120 } },
+                  remove: { type: "array", maxItems: 500, items: { type: "string", maxLength: 120 } }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The updated list.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rankKeywords"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rankKeywords: {
+                      type: "object",
+                      properties: {
+                        site: { type: "string" },
+                        cap: { type: "integer", description: "Most keywords the plan tracks for this site." },
+                        searchConsoleFill: {
+                          type: "integer",
+                          description: "Slots left for the site's top Search Console queries."
+                        },
+                        keywords: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              keyword: { type: "string" },
+                              source: { type: "string", enum: ["manual", "audit"] },
+                              addedAt: { type: "string", format: "date-time" }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          422: { description: "Past the plan's keyword cap." }
         }
       }
     },
