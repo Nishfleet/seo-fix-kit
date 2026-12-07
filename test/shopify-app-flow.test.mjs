@@ -165,6 +165,9 @@ function billingWorld(t, shopEmail) {
         }
       });
     }
+    if (url.hostname === "test.dodopayments.com" && url.pathname === "/products/pdt_credits10") {
+      return Response.json({ price: { type: "one_time_price", price: 1000, currency: "USD" } });
+    }
     if (url.hostname === SHOP && url.pathname.endsWith("/graphql.json")) {
       const { query, variables } = JSON.parse(init.body);
       if (query.includes("partnerDevelopment"))
@@ -525,4 +528,40 @@ test("a Shopify-billed plan can be cancelled in the app, without a pause or disc
     1,
     "Shopify's own cancel webhook doesn't log a second ending"
   );
+});
+
+test("a Shopify-billed store buys add-ons on its Shopify bill and never sees a Dodo checkout", async (t) => {
+  const { env, db, post, get, session, charges } = await shopifyAgencyPlan(t, OWNER);
+  env.DODO_SEOFIXKIT_PRODUCT_DATA_CREDITS_10_ID = "pdt_credits10";
+  env.SEOFIXKIT_NONPROFIT_DISCOUNT_CODE = "NONPROFIT";
+
+  const extras = await (await get("/api/billing/extras", session)).json();
+  assert.equal(extras.shopifyBilled, true);
+  assert.ok(extras.addons.some((addon) => addon.key === "data_credits_10"));
+  assert.equal(extras.nonprofit.available, false, "the nonprofit discount can't reach a Shopify bill");
+  const nonprofit = await post("/api/billing/nonprofit-request", { organisation: "Acme", note: "x".repeat(30) });
+  assert.equal(nonprofit.status, 409);
+
+  const checkout = await (await post("/api/billing/addon-checkout", { addon: "data_credits_10" })).json();
+  assert.equal(new URL(checkout.checkoutUrl).hostname, SHOP, JSON.stringify(checkout));
+  const [chargeId, charge] = [...charges].at(-1);
+  assert.match(chargeId, /AppPurchaseOneTime/);
+  assert.deepEqual(charge.price, { amount: "10.00", currencyCode: "USD" });
+  const back = new URL(charge.returnUrl);
+  const numericId = chargeId.split("/").at(-1);
+
+  await get(`${back.pathname}${back.search}&charge_id=${numericId}`);
+  assert.equal(db.rows("SELECT * FROM addon_purchases").length, 0, "nothing is granted before the merchant approves");
+
+  charge.status = "ACTIVE";
+  await get(`${back.pathname}${back.search}&charge_id=${numericId}`);
+  await get(`${back.pathname}${back.search}&charge_id=${numericId}`);
+  const purchases = db.rows("SELECT payment_id, addon_key, credit_usd, amount, currency FROM addon_purchases");
+  assert.deepEqual(purchases, [
+    { payment_id: chargeId, addon_key: "data_credits_10", credit_usd: 10, amount: 1000, currency: "USD" }
+  ]);
+
+  const sprint = await post("/api/beta/repair-sprint-checkout", { reportId: "any-report" });
+  assert.equal(sprint.status, 409);
+  assert.equal((await sprint.json()).code, "REPAIR_SPRINT_SHOPIFY_UNAVAILABLE");
 });

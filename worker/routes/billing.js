@@ -3,6 +3,7 @@ import {
   addonPurchaseByPayment,
   addonRestoreEvent,
   addonRevokeEvent,
+  finishShopifyAddon,
   processAddonPayment,
   restoreAddonPurchase,
   revokeAddonPurchase
@@ -611,6 +612,16 @@ async function requestRepairSprintCheckout(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const sprintLimited = await checkoutQuotaResponse(env, access, "repair-sprint");
   if (sprintLimited) return sprintLimited;
+  if (await shopifyBilledConnection(env, access.ownerEmail).catch(() => null)) {
+    return json(
+      {
+        error:
+          "The Repair Sprint can’t be paid through Shopify yet. Email support@seofixkit.com and we’ll set it up on your Shopify bill.",
+        code: "REPAIR_SPRINT_SHOPIFY_UNAVAILABLE"
+      },
+      409
+    );
+  }
 
   const parsed = await parseJsonBody(request, ReportCheckoutBody);
   if (parsed.error) return json(parsed.error, 400);
@@ -1272,7 +1283,7 @@ async function shopifyPlanPrice(env, key) {
   return price;
 }
 
-async function shopifyReturnUrl(request, env, payload) {
+export async function shopifyReturnUrl(request, env, payload) {
   const url = new URL("/api/shopify/billing/return", request.url);
   url.searchParams.set("state", await signState(env, { p: "shopify-charge", ...payload }, SHOPIFY_RETURN_TTL_SECONDS));
   return url.toString();
@@ -1363,6 +1374,12 @@ async function finishShopifyCharge(request, env) {
   const connection = await shopifyBilledConnection(env, ownerEmail).catch(() => null);
   if (!connection) return redirectPage("/beta/billing?checkout=expired");
   const now = new Date().toISOString();
+
+  if (state.k === "addon") {
+    const chargeId = new URL(request.url).searchParams.get("charge_id") || "";
+    const result = await finishShopifyAddon(env, connection, { ownerEmail, state, chargeId });
+    return redirectPage(`/beta/billing?checkout=${result.granted || result.duplicate ? "addon-return" : "cancelled"}`);
+  }
 
   if (state.k === OFFER_KEYS.FIX_PACK) {
     const fixRequest = await fixRequestById(env, String(state.fr || ""));

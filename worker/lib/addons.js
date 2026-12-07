@@ -1,3 +1,6 @@
+import { configuredAddons } from "../../shared/pricing-flags.js";
+import { shopifyCharge } from "./shopify-billing.js";
+
 /** @param {Env} env
  * @param {string} ownerEmail
  * @param {string} month
@@ -191,4 +194,38 @@ export async function processAddonPayment(
     duplicate: result.duplicate,
     reason: result.duplicate ? "addon_already_granted" : "addon_granted"
   };
+}
+
+/** @param {string} chargeId */
+function shopifyOneTimeChargeGid(chargeId) {
+  const id = String(chargeId || "").trim();
+  if (/^gid:\/\/shopify\/AppPurchaseOneTime\/\d+$/.test(id)) return id;
+  return /^\d{1,20}$/.test(id) ? `gid://shopify/AppPurchaseOneTime/${id}` : "";
+}
+
+export const shopifyAddonChargeName = (addon) => `SEO Fix Kit ${addon.name}`;
+
+/** @param {Env} env
+ * @param {object} connection
+ * @param {{ ownerEmail: string, state: Record<string, unknown>, chargeId: string, now?: Date }} input
+ */
+export async function finishShopifyAddon(env, connection, { ownerEmail, state, chargeId, now = new Date() }) {
+  const addon = configuredAddons(env).find((item) => item.key === state.a);
+  const gid = shopifyOneTimeChargeGid(chargeId);
+  if (!addon || !gid) return { granted: false, duplicate: false };
+  const charge = await shopifyCharge(connection, gid).catch(() => null);
+  if (
+    charge?.status !== "ACTIVE" ||
+    charge.name !== shopifyAddonChargeName(addon) ||
+    charge.amountMinor !== Number(state.m) ||
+    charge.currency !== "USD"
+  ) {
+    return { granted: false, duplicate: false };
+  }
+  return grantAddonPurchase(env, {
+    ownerEmail,
+    addon,
+    payment: { paymentId: charge.id, amount: charge.amountMinor, currency: charge.currency },
+    now
+  });
 }
