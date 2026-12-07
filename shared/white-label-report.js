@@ -219,6 +219,8 @@ export function buildWhiteLabelReportHtml({
 
         ${crawled(keywordRankAuditSection(keywordRankAudit), "Keyword import")}
 
+        ${withSource(rankingsSection(report.rankTracking || report.rank_tracking), "Rank checks", dayLabel((report.rankTracking || report.rank_tracking)?.checkedAt || ""))}
+
         ${withSource(bingOrganicSection(report.bingOrganic || report.bing_organic), "Bing Webmaster Tools")}
 
         ${crawled(platformSeoAuditSection(platformSeoAudit))}
@@ -837,6 +839,46 @@ function keywordRankAuditSection(audit = {}) {
 const percent = (value) => `${Math.round(Number(value || 0) * 1000) / 10}%`;
 const position = (value) => (Number(value) > 0 ? String(Math.round(Number(value) * 10) / 10) : "n/a");
 const count = (value) => Number(value || 0).toLocaleString("en-US");
+
+const RANKING_ROWS = 15;
+
+const rankCell = (row) => {
+  if (!row) return "Waiting";
+  return Number(row.position) > 0 ? `#${Math.round(Number(row.position))}` : "Not in top 10";
+};
+
+export function rankingsSection(rank = {}) {
+  if (rank?.status !== "ready") return "";
+  const keywords = (rank.keywords || []).filter((row) => row?.keyword).slice(0, RANKING_ROWS);
+  if (!keywords.length) return "";
+  const columns = (rank.engines || [])
+    .filter((block) => block?.label)
+    .map((block) => ({
+      label: block.label,
+      rows: new Map((block.rows || []).map((row) => [String(row.keyword).toLowerCase(), row]))
+    }));
+  const summary = rank.summary || {};
+  const top10 = Number(summary.top10 || 0);
+  return `
+    <section class="section">
+      <div class="section-title">
+        <p class="eyebrow">Rankings</p>
+        <h2>${escapeHtml(`${top10} of ${count(summary.tracked || keywords.length)} tracked keywords in Google's top 10`)}</h2>
+      </div>
+      <table>
+        <thead><tr><th>Keyword</th><th>Google</th>${columns.map((column) => `<th>${escapeHtml(column.label)}</th>`).join("")}</tr></thead>
+        <tbody>${keywords
+          .map(
+            (row) =>
+              `<tr><td>${escapeHtml(row.keyword)}</td><td>${escapeHtml(rankCell(row))}</td>${columns
+                .map((column) => `<td>${escapeHtml(rankCell(column.rows.get(String(row.keyword).toLowerCase())))}</td>`)
+                .join("")}</tr>`
+          )
+          .join("")}</tbody>
+      </table>
+    </section>
+  `;
+}
 
 function bingOrganicSection(bing = {}) {
   if (bing?.status !== "ready") return "";

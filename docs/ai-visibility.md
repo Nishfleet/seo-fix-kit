@@ -36,6 +36,12 @@ Each full check lists cited domains that look like the brand's own (`shared/ai-l
 
 Subdomains of the brand's own domain and the tracked competitors are skipped, and names shorter than 4 letters aren't checked. The first look-alike goes to the top of "What to do next", and the site card warns with the list. It reads stored citations only, so it makes no extra calls.
 
+## Sentiment by aspect, engine and competitor
+
+The judge that already reads each answer naming the brand now also lists every opinion in it, for the brand and for each tracked competitor, as an aspect (price, quality, features, ease of use, support, reliability, speed, integrations, trust and safety, other) and a polarity (positive, neutral, negative) with a short note. It is the same call, so there is no extra cost. Brands the judge names that are not the brand or a tracked competitor are dropped, as are unknown aspects. Competitor opinions only come from answers that also name the brand.
+
+Each full check rolls this up by aspect, engine and brand (`summary.aspects`): `rows` per aspect with counts and negative rate per brand and per engine, and `drivers`, the aspects with the most negative opinions of the brand, each next to the competitor rated best on that aspect, with the engines and two example notes. Tone also gets a per-engine split (`summary.sentiment.byEngine`). The page shows a "What drives negative opinions" card (lazy-loaded) with the drivers, tone by engine and the full aspect grid. When the brand trails the best competitor on an aspect by 20 points or more with at least two negative opinions, a "Fix how answers judge your …" step joins the recommendations. API: `GET /v1/ai-visibility/sites/{id}/sentiment`; MCP: `get_ai_sentiment`.
+
 ## Recommendation strength
 
 Each answer scores how strongly it recommends the brand and each competitor (`shared/ai-recommendation.js`):

@@ -10,6 +10,7 @@ import {
   FORMAT_LABELS,
   cleanList,
   contentFormats,
+  aspectSummary,
   depthSummary,
   inclusionConsistency,
   listPageCandidates,
@@ -323,6 +324,10 @@ export function summarizeRun(samples, site) {
     prompts: [...promptMap.values()],
     topSources,
     ...depthSummary(answered),
+    aspects: aspectSummary(answered, {
+      brand: site.brand?.name || "You",
+      rivals: competitors.map((entity) => entity.name).filter(Boolean)
+    }),
     consistency: inclusionConsistency(samples),
     variants: variantBreakdown(samples),
     models: servedModels(samples),
@@ -443,6 +448,15 @@ export function aiVisibilityRecommendations(summary, site) {
       kind: "objection",
       title: `Answer the objection: “${objection.text}”`,
       detail: `AI answers raised this about ${brand} ${objection.count} time${objection.count === 1 ? "" : "s"}. Address it head on, with proof, on your pricing, comparison or FAQ page, so the next answer can quote your side.`
+    });
+  }
+
+  const driver = (summary.aspects?.drivers || []).find((row) => row.negative >= 2 && row.rival && row.gap >= 20);
+  if (driver) {
+    items.push({
+      kind: "negative_aspect",
+      title: `Fix how answers judge your ${driver.label.toLowerCase()}`,
+      detail: `${driver.negativeRate}% of AI opinions on ${brand}'s ${driver.label.toLowerCase()} are negative, against ${driver.rivalNegativeRate}% for ${driver.rival}.${driver.examples.length ? ` They say: “${driver.examples[0]}”.` : ""} Publish clear proof on this point (a comparison, numbers, reviews) on the page that covers it, and on the sources the answers cite.`
     });
   }
 

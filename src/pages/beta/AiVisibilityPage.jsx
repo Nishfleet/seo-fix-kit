@@ -21,6 +21,7 @@ import { savedTagChoices, withTagChoices } from "../../../shared/ai-prompt-tags.
 import { TableExport } from "../../components/TableExport.jsx";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
+const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
 const AiFixVerdicts = lazy(() => import("./AiFixVerdicts.jsx").then((module) => ({ default: module.AiFixVerdicts })));
 
 const lines = (value) =>
@@ -259,6 +260,15 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
           <ProductMentions products={summary.products} />
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />
+          {(summary.aspects || Object.keys(summary.sentiment?.byEngine || {}).length > 1) && (
+            <Suspense fallback={<SkeletonRows rows={3} label="Loading" />}>
+              <AiSentimentAspects
+                aspects={summary.aspects}
+                brand={site.brand?.name || site.host}
+                sentiment={summary.sentiment}
+              />
+            </Suspense>
+          )}
           <TopicCompare id={site.id} />
           <button className="text-button" onClick={() => setVerdicts((value) => !value)} type="button">
             {verdicts ? "Hide before and after" : "Did a change move AI answers?"}

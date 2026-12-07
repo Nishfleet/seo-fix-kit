@@ -2674,6 +2674,13 @@
     "issue": "internal-links"
   },
   {
+    "title": "Pages linked only from menus and footers",
+    "severity": "notice",
+    "area": "links",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Pricing page is missing from the main menu",
     "severity": "notice",
     "area": "links",
