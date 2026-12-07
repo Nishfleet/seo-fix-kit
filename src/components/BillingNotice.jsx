@@ -30,16 +30,25 @@ export function BillingNotice() {
   const paused = notice.data?.paused;
   if (issue) {
     const onHold = issue.state !== "past_due";
+    const shopify = issue.provider === "shopify";
     return (
       <div className="billing-notice" role="alert">
         <p>
           <strong>Your {issue.name} payment didn’t go through.</strong>{" "}
-          {onHold
-            ? "Your plan is on hold. Update your card and it picks up where it left off."
-            : "We’ll retry the card. Update it now to keep your plan on."}
+          {shopify
+            ? "Shopify paused your plan because the store’s Shopify bill is unpaid. Pay it in Shopify and your plan picks up where it left off."
+            : onHold
+              ? "Your plan is on hold. Update your card and it picks up where it left off."
+              : "We’ll retry the card. Update it now to keep your plan on."}
         </p>
         <button className="app-button" disabled={portal.isPending} onClick={() => portal.mutate()} type="button">
-          {portal.isPending ? "Opening…" : portal.isError ? "Try again" : "Update card"}
+          {portal.isPending
+            ? "Opening…"
+            : portal.isError
+              ? "Try again"
+              : shopify
+                ? "Open Shopify billing"
+                : "Update card"}
         </button>
       </div>
     );

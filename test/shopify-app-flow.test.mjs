@@ -146,8 +146,8 @@ test("a store whose email already has an account must sign in by email link, not
   assert.equal(db.rows("SELECT * FROM fix_connections").length, 1);
 });
 
-function billingWorld(t) {
-  const base = world(t);
+function billingWorld(t, shopEmail) {
+  const base = world(t, shopEmail);
   const charges = new Map();
   const shopifyHandler = base.shopify.handler;
   base.env.DODO_SEOFIXKIT_ENVIRONMENT = "test";
@@ -199,6 +199,7 @@ function billingWorld(t) {
           });
         }
         charge.status = "CANCELLED";
+        charge.prorate = variables.prorate;
         return Response.json({
           data: {
             appSubscriptionCancel: { appSubscription: { id: variables.id, status: "CANCELLED" }, userErrors: [] }
@@ -359,8 +360,8 @@ test("deleting an account cancels its Shopify-billed plan, and stops if Shopify 
   assert.deepEqual(db.rows("SELECT status FROM offer_entitlements WHERE status = 'active'"), []);
 });
 
-async function shopifyAgencyPlan(t) {
-  const world = billingWorld(t);
+async function shopifyAgencyPlan(t, shopEmail) {
+  const world = billingWorld(t, shopEmail);
   const installed = await world.install();
   const session = installed.headers.get("set-cookie").match(/__Host-sfk_session=[^;]+/)[0];
   const post = (path, body) =>
@@ -398,7 +399,19 @@ async function shopifyAgencyPlan(t) {
     );
     assert.equal(response.status, 200);
   };
-  return { ...world, post, subscription, shopifyUpdate };
+  const lifecycle = async () => (await world.get("/api/billing/lifecycle", session)).json();
+  return { ...world, post, session, subscription, subscriptionId, shopifyUpdate, lifecycle };
+}
+
+const OWNER = "owner@acme-widgets.dev";
+const DAY = 86_400_000;
+
+function mailbox(env) {
+  const sent = [];
+  env.SEOFIXKIT_EMAIL_FROM = "hello@seofixkit.com";
+  env.EMAIL = { send: async (message) => sent.push(message) };
+  const tags = () => sent.map((message) => message.headers?.["X-SEOFIXKIT-Tag"]);
+  return { sent, tags };
 }
 
 test("a frozen Shopify plan goes on hold, comes back when the store pays, and is cancelled if the account is deleted", async (t) => {
@@ -421,6 +434,98 @@ test("a cancelled Shopify plan stays cancelled when an ACTIVE update arrives lat
   await shopifyUpdate("CANCELLED");
   await shopifyUpdate("ACTIVE");
   assert.equal(db.rows("SELECT status FROM offer_entitlements")[0].status, "cancelled");
+});
+
+test("a frozen Shopify plan that comes back clears the payment banner, stops the reminders and says it's back on", async (t) => {
+  const { env, shopifyUpdate, lifecycle } = await shopifyAgencyPlan(t, OWNER);
+  const { sendLifecycleEmails } = await import("../worker/lib/lifecycle-emails.js");
+  const mail = mailbox(env);
+
+  await shopifyUpdate("FROZEN");
+  const frozen = await lifecycle();
+  assert.equal(frozen.issue?.state, "on_hold");
+  assert.equal(frozen.issue?.provider, "shopify", "the banner tells the merchant to pay Shopify, not update a card");
+  await sendLifecycleEmails(env);
+  const failed = mail.sent.find((message) => message.headers?.["X-SEOFIXKIT-Tag"] === "payment-failed");
+  assert.ok(failed, mail.tags().join());
+  assert.match(failed.text || failed.html, /Shopify bill/);
+
+  await shopifyUpdate("ACTIVE");
+  assert.equal((await lifecycle()).issue, null, "the payment banner goes once Shopify unfreezes the plan");
+  await sendLifecycleEmails(env);
+  assert.ok(mail.tags().includes("payment-recovered"), mail.tags().join());
+  await sendLifecycleEmails(env, { now: new Date(Date.now() + 4 * DAY) });
+  await sendLifecycleEmails(env, { now: new Date(Date.now() + 8 * DAY) });
+  assert.deepEqual(
+    mail.tags().filter((tag) => /^dunning/.test(tag)),
+    [],
+    "no payment reminders after the plan is back"
+  );
+});
+
+test("a frozen Shopify plan that Shopify then cancels ends as cancelled and says so", async (t) => {
+  const { env, db, shopifyUpdate, lifecycle } = await shopifyAgencyPlan(t, OWNER);
+  const { sendLifecycleEmails } = await import("../worker/lib/lifecycle-emails.js");
+  const mail = mailbox(env);
+  await shopifyUpdate("FROZEN");
+  await shopifyUpdate("CANCELLED");
+  assert.equal(db.rows("SELECT status FROM offer_entitlements")[0].status, "cancelled");
+  const state = await lifecycle();
+  assert.equal(state.issue, null);
+  assert.equal(state.plan?.status, "cancelled");
+  await sendLifecycleEmails(env);
+  assert.ok(mail.tags().includes("plan-cancelled"), mail.tags().join());
+});
+
+test("a Shopify-billed plan can be cancelled in the app, without a pause or discount offer", async (t) => {
+  const { env, db, post, lifecycle, subscription, shopifyUpdate } = await shopifyAgencyPlan(t, OWNER);
+  const { sendLifecycleEmails } = await import("../worker/lib/lifecycle-emails.js");
+  const mail = mailbox(env);
+
+  const before = await lifecycle();
+  assert.equal(before.plan.provider, "shopify");
+  assert.equal(before.plan.cancellable, true);
+  assert.equal(before.plan.resumable, false);
+  assert.deepEqual(before.saveOffers, {});
+  assert.deepEqual(before.pauseMonths, []);
+
+  const save = await post("/api/billing/save", { offer: "pause", reason: "price", months: 1 });
+  assert.equal(save.status, 409);
+  assert.equal((await save.json()).code, "SHOPIFY_PLAN");
+
+  subscription.refuseCancel = true;
+  const refused = await post("/api/billing/cancel", { reason: "price" });
+  assert.equal(refused.status, 502);
+  assert.equal(
+    db.rows("SELECT status FROM offer_entitlements")[0].status,
+    "active",
+    "nothing changes if Shopify says no"
+  );
+
+  subscription.refuseCancel = false;
+  const cancelled = await post("/api/billing/cancel", { reason: "price" });
+  assert.equal(cancelled.status, 200, await cancelled.clone().text());
+  assert.equal((await cancelled.json()).endedNow, true);
+  assert.equal(subscription.status, "CANCELLED");
+  assert.equal(subscription.prorate, true, "Shopify credits the unused days");
+  assert.deepEqual(db.rows("SELECT status, revoked_at IS NOT NULL AS revoked FROM offer_entitlements")[0], {
+    status: "cancelled",
+    revoked: 1
+  });
+  assert.equal((await lifecycle()).plan.cancellable, false);
+
+  await shopifyUpdate("CANCELLED");
+  await sendLifecycleEmails(env);
+  assert.deepEqual(
+    mail.tags().filter((tag) => tag === "plan-cancelled"),
+    ["plan-cancelled"],
+    "one cancellation email, not one from the app and another from the webhook"
+  );
+  assert.equal(
+    db.rows("SELECT * FROM offer_entitlement_events WHERE event = 'subscription_inactive'").length,
+    1,
+    "Shopify's own cancel webhook doesn't log a second ending"
+  );
 });
 
 test("the Shopify app config grants exactly the scopes the code asks for", () => {

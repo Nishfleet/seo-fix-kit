@@ -8,9 +8,11 @@ import {
   estimateMonthlyCost,
   engineKey,
   normalizeHost,
+  promptCount,
   PROVIDER_UNIT_COST_USD,
   unknownEngines
 } from "../../shared/ai-visibility.js";
+import { keepSavedTags, tagPrompts } from "../../shared/ai-prompt-tags.js";
 import {
   DEPTH_LIMITS,
   dailyTopFor,
@@ -61,6 +63,27 @@ async function signedIn(request, env) {
 }
 
 const planLocked = () => json({ error: PLAN_MESSAGE, code: "PLAN_REQUIRED" }, 402);
+
+function promptLimitProblem(list, tracked = 0) {
+  if (list === undefined) return null;
+  const limit = AI_VISIBILITY_LIMITS.prompts;
+  const requested = promptCount(list);
+  if (requested <= limit) return null;
+  const room = Math.max(0, limit - tracked);
+  return json(
+    {
+      error: `A site can track up to ${limit} questions. This request has ${requested}, so ${requested - limit} would be left out. ${
+        room ? `There is room for ${room} more.` : "Remove a question before adding another."
+      }`,
+      code: "PROMPT_LIMIT",
+      field: "prompts",
+      limit,
+      requested,
+      room
+    },
+    400
+  );
+}
 
 function siteIdFrom(request) {
   const match = new URL(request.url).pathname.match(/^\/(?:api|v1)\/ai-visibility\/sites\/([^/]+)/);
@@ -118,6 +141,7 @@ async function siteView(env, row, { detail = false } = {}) {
   const dailyRunning = dailyRuns.find((run) => run.status === "running") || null;
   const view = {
     ...site,
+    prompts: tagPrompts(site.prompts, site.brand),
     running: running ? { startedAt: running.startedAt, progress: running.progress } : null,
     dailyRunning: Boolean(dailyRunning),
     daily: dailyView(
@@ -221,6 +245,8 @@ export async function createAiVisibilitySite(request, env) {
   const input = await readBody(request);
   const badEngines = engineProblem(env, input.engines);
   if (badEngines) return badEngines;
+  const tooMany = promptLimitProblem(input.prompts);
+  if (tooMany) return tooMany;
   const host = normalizeHost(input.url || input.host);
   if (!host || !host.includes("."))
     return json({ error: "Enter your site's address, like example.com.", field: "url" }, 400);
@@ -315,12 +341,14 @@ export async function updateAiVisibilitySite(request, env) {
   const input = await readBody(request);
   const badEngines = engineProblem(env, input.engines);
   if (badEngines) return badEngines;
+  const tooMany = promptLimitProblem(input.prompts, current.prompts.length);
+  if (tooMany) return tooMany;
   const settings = cleanSiteSettings({
     host: current.host,
     brand: input.brand ?? current.brand.name,
     aliases: input.aliases ?? current.brand.aliases,
     competitors: input.competitors ?? current.competitors,
-    prompts: input.prompts ?? current.prompts,
+    prompts: keepSavedTags(input.prompts, current.prompts) ?? current.prompts,
     personas: input.personas ?? current.personas,
     places: input.places ?? current.places,
     facts: input.facts ?? current.facts,
