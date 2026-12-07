@@ -64,13 +64,21 @@ export function lifecycleStateFromEvents(events = []) {
   for (const row of [...events].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))) {
     const kind = lifecycleEventKind(row);
     if (!kind) continue;
-    const mark = { id: row.id || "", offerKey: row.offer_key || "", since: row.created_at || "" };
+    const mark = {
+      id: row.id || "",
+      offerKey: row.offer_key || "",
+      since: row.created_at || "",
+      provider: parseDetail(row.detail_json).provider === "shopify" ? "shopify" : "dodo"
+    };
     if (kind === "active") {
       issue = null;
       paused = null;
       ended = null;
     } else if (kind === "past_due" || kind === "on_hold" || kind === "failed") {
-      issue = issue && issue.offerKey === mark.offerKey ? { ...issue, state: kind } : { ...mark, state: kind };
+      issue =
+        issue && issue.offerKey === mark.offerKey
+          ? { ...issue, state: kind, provider: mark.provider }
+          : { ...mark, state: kind };
       paused = null;
       ended = null;
     } else if (kind === "paused") {
@@ -353,7 +361,7 @@ export async function currentPlanRow(env, ownerEmail) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, offer_key, status, provider, product_id, subscription_id, current_period_end, created_at, revoked_at
        FROM offer_entitlements
-      WHERE owner_email = ? AND offer_key IN (?, ?) AND provider = 'dodo'
+      WHERE owner_email = ? AND offer_key IN (?, ?) AND provider IN ('dodo', 'shopify')
         AND subscription_id IS NOT NULL AND subscription_id != ''
       ORDER BY (revoked_at IS NULL) DESC, (status = 'active') DESC, updated_at DESC LIMIT 4`
   )
