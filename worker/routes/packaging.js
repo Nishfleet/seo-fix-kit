@@ -79,10 +79,9 @@ async function getBillingExtras(request, env) {
       refunded: Boolean(row.refunded_at)
     })),
     shopifyBilled: Boolean(shopify),
-    nonprofit:
-      nonprofitDiscountCode(env) && !shopify
-        ? { available: true, status: nonprofit?.used_at ? "used" : nonprofit?.status || "" }
-        : { available: false, status: "" },
+    nonprofit: nonprofitDiscountCode(env)
+      ? { available: true, status: nonprofit?.used_at ? "used" : nonprofit?.status || "" }
+      : { available: false, status: "" },
     invoiceEmail: invoiceBillingEmail(env),
     vatInvoices: vatInvoicesOn(env),
     proSeats: proSeats(env)
@@ -154,15 +153,6 @@ async function createNonprofitRequest(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   if (!nonprofitDiscountCode(env)) return jsonNoStore({ error: "This discount isn’t offered right now." }, 404);
-  if (await shopifyBilledConnection(env, access.ownerEmail).catch(() => null)) {
-    return jsonNoStore(
-      {
-        error: "The student and nonprofit discount doesn’t apply to plans billed through Shopify.",
-        code: "SHOPIFY_BILLED"
-      },
-      409
-    );
-  }
   const parsed = await parseJsonBody(request, NonprofitBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const { organisation, note } = parsed.data;
