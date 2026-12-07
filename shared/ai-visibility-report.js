@@ -1,11 +1,31 @@
 import { PROVIDER_LABELS, aiVisibilityRecommendations } from "./ai-visibility.js";
 import { trendPoint } from "./ai-visibility-trend.js";
+import { BRANDING_LABELS, INTENT_LABELS } from "./ai-prompt-tags.js";
 
 const RIVALS = 4;
 const STEPS = 3;
 const DRIVERS = 3;
 
 const pct = (value) => Math.round(Number(value) || 0);
+const maybe = (value) => (value === null || value === undefined ? null : pct(value));
+
+const SEGMENTS = [
+  ["nonbranded:all", BRANDING_LABELS.nonbranded],
+  ["branded:all", BRANDING_LABELS.branded],
+  ...Object.entries(INTENT_LABELS).map(([key, label]) => [`all:${key}`, label])
+];
+
+export function segmentRows(summary) {
+  const cells = summary?.segments?.cells || {};
+  return SEGMENTS.filter(([key]) => cells[key]?.answers > 0).map(([key, label]) => ({
+    key,
+    label,
+    prompts: cells[key].prompts,
+    mentionRate: maybe(cells[key].mentionRate),
+    citationRate: maybe(cells[key].citationRate),
+    share: maybe(cells[key].share)
+  }));
+}
 
 function sentimentView(sentiment) {
   if (!sentiment?.scored) return null;
@@ -54,6 +74,14 @@ export function clientAiVisibility(site, runs = []) {
       share: pct(row.share),
       sentiment: sentimentView(run.summary?.sentiment),
       topNegativeAspect: run.summary?.aspects?.drivers?.[0]?.label || null,
+      nonBranded: row.nonBranded
+        ? {
+            mentionRate: maybe(row.nonBranded.mentionRate),
+            citationRate: maybe(row.nonBranded.citationRate),
+            share: maybe(row.nonBranded.share)
+          }
+        : null,
+      brandedMentionRate: maybe(row.branded?.mentionRate),
       byEngine: Object.fromEntries(
         Object.entries(row.byEngine).map(([key, engine]) => [
           key,
@@ -89,6 +117,7 @@ export function clientAiVisibility(site, runs = []) {
       .map(([name, share]) => ({ name, share: pct(share) }))
       .sort((a, b) => b.share - a.share)
       .slice(0, RIVALS),
+    segments: segmentRows(summary),
     lostCitations: (summary.lostCitations || []).filter((row) => !row.withinNoise).length,
     sentiment: sentimentView(summary.sentiment),
     drivers: driverView(summary.aspects),
@@ -113,7 +142,15 @@ export function aiVisibilityRows(ai) {
         share_of_voice: row.share,
         positive_rate: row.sentiment?.positiveRate ?? null,
         negative_rate: row.sentiment?.negativeRate ?? null,
-        top_negative_aspect: row.topNegativeAspect || null
+        top_negative_aspect: row.topNegativeAspect || null,
+        ...(row.nonBranded
+          ? {
+              non_branded_mention_rate: row.nonBranded.mentionRate,
+              non_branded_citation_rate: row.nonBranded.citationRate,
+              non_branded_share_of_voice: row.nonBranded.share,
+              branded_mention_rate: row.brandedMentionRate
+            }
+          : {})
       },
       ...Object.entries(row.byEngine).map(([key, engine]) => ({
         ...base,

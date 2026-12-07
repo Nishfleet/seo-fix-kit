@@ -121,6 +121,10 @@ function fieldsFor_(dataset) {
     metric_(fields, "positiveRate", "Positive tone", types.PERCENT, agg.AVG);
     metric_(fields, "negativeRate", "Negative tone", types.PERCENT, agg.AVG);
     dimension_(fields, "topNegativeAspect", "Top negative topic", types.TEXT);
+    metric_(fields, "nonBrandedMentionRate", "Named, non-branded questions", types.PERCENT, agg.AVG);
+    metric_(fields, "nonBrandedCitationRate", "Cited, non-branded questions", types.PERCENT, agg.AVG);
+    metric_(fields, "nonBrandedShareOfVoice", "Share of voice, non-branded questions", types.PERCENT, agg.AVG);
+    metric_(fields, "brandedMentionRate", "Named, branded questions", types.PERCENT, agg.AVG);
     fields.setDefaultDimension("date");
     fields.setDefaultMetric("mentionRate");
     return fields;
@@ -226,7 +230,11 @@ function aiRecords_(site, range) {
       shareOfVoice: fraction(row.share_of_voice),
       positiveRate: fraction(row.positive_rate),
       negativeRate: fraction(row.negative_rate),
-      topNegativeAspect: row.top_negative_aspect || null
+      topNegativeAspect: row.top_negative_aspect || null,
+      nonBrandedMentionRate: fraction(row.non_branded_mention_rate),
+      nonBrandedCitationRate: fraction(row.non_branded_citation_rate),
+      nonBrandedShareOfVoice: fraction(row.non_branded_share_of_voice),
+      brandedMentionRate: fraction(row.branded_mention_rate)
     };
   });
 }
