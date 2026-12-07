@@ -104,3 +104,16 @@ export async function carryTrialToPlan(env, { subscriptionId, entitlementId, now
     .run();
   return trial.ends_at;
 }
+
+export function trialDaysLeft(endsAt, now = Date.now()) {
+  const left = Date.parse(endsAt || "") - new Date(now).getTime();
+  return Number.isFinite(left) && left > 0 ? Math.min(PRO_TRIAL_MAX_DAYS, Math.ceil(left / 86400000)) : 0;
+}
+
+export async function moveTrialToSubscription(env, { ownerEmail, subscriptionId, entitlementId, now }) {
+  if (!ownerEmail || !subscriptionId || !entitlementId) return "";
+  await env.WAITLIST_DB.prepare("UPDATE pro_trials SET subscription_id = ? WHERE email_hash = ? AND ends_at > ?")
+    .bind(subscriptionId, await trialKey(ownerEmail), now)
+    .run();
+  return carryTrialToPlan(env, { subscriptionId, entitlementId, now });
+}
