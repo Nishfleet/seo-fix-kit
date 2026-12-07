@@ -23,6 +23,7 @@ import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatu
 import { json, jsonNoStore } from "../lib/http.js";
 import {
   ResearchError,
+  engineKeywords,
   backlinkDepth,
   backlinkReport,
   bulkDomains,
@@ -39,6 +40,7 @@ import {
 } from "../lib/paid-research.js";
 import { savedRankKeywords } from "../lib/rank-keywords.js";
 import { trafficEstimate } from "../lib/traffic-estimate.js";
+import { APP_MODES, ENGINE_MODES, appIdFrom } from "../../shared/engine-keywords.js";
 import { TRAFFIC_COMPARE_MAX, measuredTraffic } from "../../shared/traffic-estimate.js";
 import { readSerpSnapshots } from "../lib/serp-snapshots.js";
 import { ownerReportRow } from "../lib/report-data.js";
@@ -92,6 +94,31 @@ async function runKeywords(env, who, report, input, options) {
       return jsonNoStore({
         ok: true,
         research: await contentExplorer(env, who, { seed, own, linkingDomains }, options)
+      });
+    }
+    if (ENGINE_MODES.includes(mode)) {
+      if (APP_MODES.includes(mode)) {
+        const appId = appIdFrom(mode, input?.app || input?.target || input?.seed);
+        if (!appId)
+          return jsonNoStore(
+            {
+              error:
+                mode === "app_store"
+                  ? "Enter the app's App Store link or its number, like 835599320."
+                  : "Enter the app's Google Play link or its id, like com.example.app."
+            },
+            400
+          );
+        return jsonNoStore({
+          ok: true,
+          research: await engineKeywords(env, who, { mode, query: appId, market }, options)
+        });
+      }
+      const seed = cleanSeed(input?.seed);
+      if (!seed) return jsonNoStore({ error: "Enter a seed keyword." }, 400);
+      return jsonNoStore({
+        ok: true,
+        research: await engineKeywords(env, who, { mode, query: seed, market }, options)
       });
     }
     if (SEED_MODES.includes(mode)) {
