@@ -219,6 +219,7 @@ async function runCompetitorAds(env, who, report, input, options) {
   } else detail.transparencyNote = "Google's ad library lookups need the data provider to be set up.";
   detail.libraries = await libraryAds(
     env,
+    who,
     { domain: competitor, market: await marketOf(env, who, own, input) },
     options
   );
