@@ -8,6 +8,7 @@ import { publicPlans } from "../lib/plan-pricing.js";
 import { articleFor, CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { GLOSSARY } from "../../shared/glossary.js";
 import { VAT_INVOICE_LINE } from "../../shared/pricing-flags.js";
+import { AI_ANSWER_PROVIDER_NAMES, AI_DRAFT_USES, AI_SUBPROCESSORS } from "../../shared/subprocessors.js";
 import { BLOG_POSTS } from "../../shared/blog-posts.js";
 import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { RUM_WINDOW_DAYS, ownRumTag } from "../../shared/real-visitors.js";
@@ -1558,7 +1559,8 @@ const privacyHtml = (origin) =>
         <li>Cookies and local browser storage: we set only essential, HttpOnly session cookies (sign-in, admin login, and report-unlock state), and the dashboard may keep your access email and dashboard state in sessionStorage on your device. For the length of a browser tab, sessionStorage also keeps the campaign tag (utm or ref) and the site that linked you here; if you sign in, we save that with your email so we know which channels bring customers. No advertising, analytics, or cross-site tracking cookies are set. We measure how fast our own pages load with the same cookieless speed script our customers use: it sends the page path, phone or desktop, the referring site and timing numbers, with no cookies or identifiers.</li>
         <li>Processors we use to run the service: Cloudflare (hosting, database, file storage, email delivery and browser rendering; data may be processed anywhere on Cloudflare's network) and Dodo Payments (checkout and payment webhooks as merchant of record). When you install from the Shopify App Store, Shopify bills you instead of Dodo. If you sign in with Google or Microsoft (including company single sign-on), we ask only for your email address and a verified sign-in token (<code>openid email</code>) and receive nothing else from your account. When the service hits an error, the request method, path (without its query string) and error message are written to Cloudflare's Workers logs and kept in our database for 7 days, so we can find and fix faults.</li>
         <li>AI assistants you connect: when you connect Claude, ChatGPT or another MCP client, signing in creates an API key for that assistant, which you can revoke under Developer API. We receive only the tool requests it sends (like a site address or an audit ID), never your conversation, and send the results back to that assistant only. That includes Search Console results when you ask for them, which then fall under that assistant's own privacy terms.</li>
-        <li>AI answer checks: on Pro and Agency Workspace, AI visibility sends the questions you track, plus your brand, site and competitor names, to OpenAI, Anthropic, Google (Gemini) and Perplexity through their APIs, and stores the answers they return. We send no email addresses or Google user data to them. Their API terms say they do not train models on API traffic.</li>
+        <li>AI answer checks: on Pro and Agency Workspace, AI visibility sends the questions you track, plus your brand, site and competitor names, to ${AI_ANSWER_PROVIDER_NAMES} through their APIs, and stores the answers they return. We send no personal data, email addresses or Google user data to them. Their API terms say they do not train models on API traffic.</li>
+        <li>AI drafts you ask for: when you ask for ${AI_DRAFT_USES}, we send the text that draft needs to Anthropic (Claude) through its API and keep only the draft it returns. That text can hold personal data you give us: a review's text (we leave out the reviewer's name), or the contact name you enter for an outreach email. We send nothing to Anthropic for a draft you don't ask for. Its API terms say it does not train models on API traffic.</li>
         <li>Public data we read: audits fetch the pages you ask us to check, Google PageSpeed Insights for speed data, public DNS records over Cloudflare DNS, Common Crawl's public web graph for backlinks, and Wikidata to see whether your site has an entity record. On paid plans, we send your home page address to Google Web Risk to check whether Google lists the site as unsafe. Keyword volumes come from our own Google Ads and Microsoft Advertising accounts; we send them keywords only.</li>
         <li>Accounts you connect: you choose each one, and nothing is connected by default.
           <ul>
@@ -1601,7 +1603,7 @@ const privacyHtml = (origin) =>
         <li>EU, UK and similar laws: you can ask for access, correction, deletion, a portable copy, or a restriction of processing, and object to processing based on our legitimate interests. You can also complain to your local data protection authority.</li>
         <li>India (Digital Personal Data Protection Act, 2023): you can ask for a summary of the personal data we hold and how we use it, have it corrected, completed, updated or erased, withdraw consent at any time (as easily as you gave it), and nominate someone to act for you if you die or become unable to. Send these requests and any grievance to <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. If we don't resolve a grievance, you can complain to the Data Protection Board of India.</li>
       </ul>
-      <p>Last updated: December 6, 2026.</p>`
+      <p>Last updated: December 7, 2026.</p>`
   });
 
 const supportHtml = (origin) =>
@@ -1670,10 +1672,10 @@ const dpaHtml = (origin) =>
       <ul>
         <li>Cloudflare, Inc.: hosting, database, storage, email delivery and browser rendering.</li>
         <li>Dodo Payments: checkout and billing as merchant of record (Shopify for stores that install from the Shopify App Store).</li>
-        <li>OpenAI, Anthropic, Google (Gemini) and Perplexity: answering the AI visibility questions you track. They receive questions and brand names, never personal data.</li>
+${AI_SUBPROCESSORS.map((row) => `        <li>${row.name}: ${row.purpose}</li>`).join("\n")}
       </ul>
       <p>Transfers outside your country rely on the Standard Contractual Clauses each subprocessor offers. SEO Fix Kit is operated from India.</p>
-      <p>Last updated: December 4, 2026.</p>
+      <p>Last updated: December 7, 2026.</p>
     `
   });
 
