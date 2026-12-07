@@ -68,6 +68,12 @@ function getConfig() {
   projectHosts_().forEach(function (host) {
     sites.addOption(config.newOptionBuilder().setLabel(host).setValue(host));
   });
+  config
+    .newTextInput()
+    .setId("tag")
+    .setName("Keyword group")
+    .setHelpText("Keyword rankings only: leave empty for every keyword, or type one group to chart just its keywords.")
+    .setAllowOverride(true);
   config.setDateRangeRequired(true);
   return config.build();
 }
@@ -87,7 +93,7 @@ function getData(request) {
   if (dataset === "issues") records = issueRecords_(site, range);
   else if (dataset === "search") records = searchRecords_(site, range);
   else if (dataset === "ai") records = aiRecords_(site, range);
-  else if (dataset === "rankings") records = rankRecords_(site, range);
+  else if (dataset === "rankings") records = rankRecords_(site, range, tagParam_(request));
   else if (dataset === "local") records = localRecords_(site, range);
   else if (dataset === "reviews") records = reviewThemeRecords_(site, range);
   else if (dataset === "profile") records = profileRecords_(site, range);
@@ -181,6 +187,7 @@ function fieldsFor_(dataset) {
     dimension_(fields, "location", "Location", types.TEXT);
     dimension_(fields, "device", "Device", types.TEXT);
     dimension_(fields, "engine", "Engine", types.TEXT);
+    dimension_(fields, "tags", "Keyword groups", types.TEXT);
     dimension_(fields, "rankingUrl", "Ranking page", types.URL);
     metric_(fields, "position", "Position", types.NUMBER, agg.AVG);
     metric_(fields, "bestPosition", "Best position", types.NUMBER, agg.MIN);
@@ -285,7 +292,7 @@ function aiRecords_(site, range) {
   });
 }
 
-function rankRecords_(site, range) {
+function rankRecords_(site, range, tag) {
   var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
   if (site) query += "&site=" + encodeURIComponent(site);
   var rows = [];
@@ -300,6 +307,16 @@ function rankRecords_(site, range) {
       "This date range has more than 100,000 keyword checks. Pick one site or a shorter range so no days are left out."
     );
   }
+  if (tag) {
+    rows = rows.filter(function (row) {
+      return (
+        String(row.tags || "")
+          .toLowerCase()
+          .split(", ")
+          .indexOf(tag) >= 0
+      );
+    });
+  }
   return rows.map(function (row) {
     var position = row.position === null || row.position === undefined ? null : row.position;
     return {
@@ -310,6 +327,7 @@ function rankRecords_(site, range) {
       location: row.location || "Whole country",
       device: row.device,
       engine: row.engine,
+      tags: row.tags || "",
       rankingUrl: row.url,
       position: position,
       bestPosition: position,
@@ -458,6 +476,13 @@ function dataset_(request) {
 function siteParam_(request) {
   var value = request && request.configParams && request.configParams.site;
   return value && value !== "all" ? value : "";
+}
+
+function tagParam_(request) {
+  var value = request && request.configParams && request.configParams.tag;
+  return String(value || "")
+    .trim()
+    .toLowerCase();
 }
 
 function compactDate_(value) {

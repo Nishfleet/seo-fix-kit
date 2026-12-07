@@ -1021,7 +1021,12 @@ export const OPENAPI = {
                           position: { type: ["integer", "null"] },
                           ranked: { type: "boolean" },
                           depth: { type: "integer" },
-                          url: { type: "string" }
+                          url: { type: "string" },
+                          tags: {
+                            type: "string",
+                            description:
+                              "The keyword's groups, comma-separated: its own tags plus the group rules it matches."
+                          }
                         }
                       }
                     }

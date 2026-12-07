@@ -1,5 +1,7 @@
 import "./rank-tracking.css";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { fetchSerpInsights } from "../../lib/requests.js";
 import { RANK_RANGES, positionChange, rangeComparison } from "../../../shared/rank-history.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
@@ -72,13 +74,30 @@ function PeriodStat({ label, now, before, betterWhen = "up" }) {
 export default function RankTrackingPanel({ tracking, reportId = "" }) {
   const { summary } = tracking;
   const [days, setDays] = useState(30);
+  const [group, setGroup] = useState("");
+  const serp = useQuery({
+    queryKey: ["serp-insights", reportId],
+    queryFn: async () => (await fetchSerpInsights(reportId)).serp,
+    enabled: Boolean(reportId),
+    retry: false
+  });
   const rows = [...tracking.keywords].sort(
     (a, b) => (a.position || 99) - (b.position || 99) || (a.difficulty ?? 101) - (b.difficulty ?? 101)
   );
+  const liveTags = new Map(
+    (serp.data?.tags || []).map((row) => [
+      String(row.keyword).toLowerCase(),
+      [...(row.tags || []), ...(row.autoTags || [])]
+    ])
+  );
+  const tagsOf = (row) => liveTags.get(row.keyword.toLowerCase()) || row.tags || [];
+  const groups = [...new Set(rows.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b));
+  const chosen = groups.includes(group) ? group : "";
+  const inGroup = chosen ? rows.filter((row) => tagsOf(row).includes(chosen)) : rows;
   const hasHistory = rows.some((row) => (row.history || []).length > 1);
   const checkedAt = Date.parse(tracking.checkedAt) || 0;
-  const comparison = hasHistory && checkedAt ? rangeComparison(rows, days, checkedAt) : null;
-  const trend = comparison ? trendWithin(rankTrend(rows), days, checkedAt) : [];
+  const comparison = hasHistory && checkedAt ? rangeComparison(inGroup, days, checkedAt) : null;
+  const trend = comparison ? trendWithin(rankTrend(inGroup), days, checkedAt) : [];
   return (
     <section className="keyword-rank-panel" aria-labelledby="rank-tracking-title">
       <div className="section-heading">
@@ -104,7 +123,7 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
       </div>
       {reportId && <RankDevices current={tracking.devices} reportId={reportId} />}
       <DataAllowanceMeter />
-      {comparison?.current && (
+      {hasHistory && checkedAt > 0 && (comparison?.current || chosen) && (
         <div className="rank-period">
           <div className="severity-filter" role="group" aria-label="Ranking period">
             {RANK_RANGES.map((range) => (
@@ -119,16 +138,29 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
               </button>
             ))}
           </div>
+          {groups.length > 0 && (
+            <label className="rank-market rank-group">
+              Keyword group
+              <select onChange={(event) => setGroup(event.target.value)} value={chosen}>
+                <option value="">All keywords</option>
+                {groups.map((name) => (
+                  <option key={name} value={name}>
+                    {name} ({rows.filter((row) => tagsOf(row).includes(name)).length})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <RankTrendChart points={trend} site={tracking.domain} />
           <div className="rank-period-stats">
             <PeriodStat
               betterWhen="down"
               before={comparison.previous?.average}
               label="Average position"
-              now={comparison.current.average}
+              now={comparison.current?.average}
             />
-            <PeriodStat before={comparison.previous?.top10} label="In the top 10" now={comparison.current.top10} />
-            <PeriodStat before={comparison.previous?.top3} label="In the top 3" now={comparison.current.top3} />
+            <PeriodStat before={comparison.previous?.top10} label="In the top 10" now={comparison.current?.top10} />
+            <PeriodStat before={comparison.previous?.top3} label="In the top 3" now={comparison.current?.top3} />
           </div>
           {!comparison.previous && (
             <p className="field-note">The comparison starts once there are checks from before this period.</p>

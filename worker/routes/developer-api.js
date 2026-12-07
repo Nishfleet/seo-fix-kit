@@ -58,6 +58,7 @@ import { aiVisibilityRows } from "../../shared/ai-visibility-report.js";
 import { aiVisibilityForReport, ownerAiVisibilityHosts } from "../lib/ai-visibility-report.js";
 import { placeName, splitRankMarket } from "../../shared/rank-market.js";
 import { rankPlaceNames } from "../lib/rank-place-names.js";
+import { rankTagIndex, rankTagsFor } from "../lib/rank-tag-index.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   RepairActionCreateBody,
@@ -846,6 +847,11 @@ async function apiLookerRankings(request, env) {
     .all();
   const page = rows.results.slice(0, LOOKER_RANK_ROWS);
   const placeNames = await rankPlaceNames(env, access.ownerEmail, page);
+  const tagIndex = await rankTagIndex(
+    env,
+    access.ownerEmail,
+    page.map((row) => row.site_domain)
+  );
   const last = page.at(-1);
   const nextCursor =
     rows.results.length > LOOKER_RANK_ROWS && last
@@ -853,7 +859,7 @@ async function apiLookerRankings(request, env) {
       : null;
   return jsonNoStore({
     ok: true,
-    rows: page.map((row) => lookerRankRow(row, placeNames)),
+    rows: page.map((row) => lookerRankRow(row, placeNames, tagIndex)),
     next_cursor: nextCursor,
     truncated: Boolean(nextCursor)
   });
@@ -969,7 +975,7 @@ function lookerReviewThemeRows(row) {
     }));
 }
 
-export function lookerRankRow(row, placeNames = new Map()) {
+export function lookerRankRow(row, placeNames = new Map(), tagIndex = new Map()) {
   const { market, device, engine, placeCode: code } = splitRankMarket(row.market);
   const position = Number(row.position) || 0;
   return {
@@ -984,7 +990,8 @@ export function lookerRankRow(row, placeNames = new Map()) {
     position: position > 0 ? position : null,
     ranked: position > 0,
     depth: Number(row.depth) || 10,
-    url: row.url || ""
+    url: row.url || "",
+    tags: rankTagsFor(tagIndex, row.site_domain, row).join(", ")
   };
 }
 

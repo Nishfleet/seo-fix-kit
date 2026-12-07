@@ -1338,7 +1338,8 @@ test("Looker Studio rankings are flat rows per keyword check, scoped to the key'
     position: 7,
     ranked: true,
     depth: 100,
-    url: "https://shop.example.com/widgets"
+    url: "https://shop.example.com/widgets",
+    tags: ""
   });
   assert.deepEqual(
     all.rows.map((row) => [row.engine, row.location, row.position, row.ranked]),

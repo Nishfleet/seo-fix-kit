@@ -9,7 +9,7 @@ ranking page, position, best position, ranked keywords, top 3 and top 10 counts,
 share, average Maps rank, points checked, Google reviews, from `GET /v1/looker/local`), and review topics by check (topic, your praise
 and complaint shares, the map-pack rivals' average, reviews mentioning it, from `GET /v1/looker/review-themes`), and Business Profile results by check (views, calls, website
 clicks, directions, messages and bookings over the 28 days before each check, from `GET /v1/looker/business-profile`). Pick
-one site or all sites. Auth: an SEO Fix Kit API key sent
+one site or all sites, and for keyword rankings optionally one keyword group (its manual tags plus the group rules it matches). Auth: an SEO Fix Kit API key sent
 as `Authorization: Bearer`. Full issue titles and Search Console need a paid plan; free keys get scores, counts and
 locked issue areas.
 
