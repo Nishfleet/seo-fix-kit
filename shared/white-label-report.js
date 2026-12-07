@@ -11,6 +11,7 @@ import { platformSeoSummaryCopy } from "./platform-seo-audit.js";
 import { publicUrlStatus } from "./url-safety.js";
 import { cleanText, signed } from "./text.js";
 import { bareHost } from "./url.js";
+import { rankTrend } from "./rank-trend.js";
 
 const DEFAULT_BRAND_COLOR = "#163f5f";
 const DEFAULT_ACCENT_COLOR = "#0f9f6e";
@@ -847,6 +848,28 @@ const rankCell = (row) => {
   return Number(row.position) > 0 ? `#${Math.round(Number(row.position))}` : "Not in top 10";
 };
 
+function rankTrendSvg(keywords = []) {
+  const points = rankTrend(keywords).slice(-90);
+  if (points.length < 2) return "";
+  const width = 560;
+  const height = 120;
+  const pad = 8;
+  const top = Math.min(100, Math.max(10, Math.ceil(Math.max(...points.map((point) => point.visibility)) / 10) * 10));
+  const x = (index) => pad + (index * (width - pad * 2)) / (points.length - 1);
+  const y = (value) => pad + (height - pad * 2) * (1 - value / top);
+  const line = points
+    .map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(point.visibility).toFixed(1)}`)
+    .join("");
+  const first = points[0];
+  const last = points.at(-1);
+  return `
+      <svg class="ai-trend" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(`Visibility ${first.visibility}% on ${first.day}, ${last.visibility}% on ${last.day}`)}">
+        <line x1="${pad}" x2="${width - pad}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" />
+        <path d="${line}" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linejoin="round" />
+      </svg>
+      <p class="muted">${escapeHtml(`Visibility ${first.visibility}% on ${first.day}, ${last.visibility}% on ${last.day}. Average position ${first.average} to ${last.average}; top 10 ${first.top10} to ${last.top10}.`)}</p>`;
+}
+
 export function rankingsSection(rank = {}) {
   if (rank?.status !== "ready") return "";
   const keywords = (rank.keywords || []).filter((row) => row?.keyword).slice(0, RANKING_ROWS);
@@ -865,6 +888,7 @@ export function rankingsSection(rank = {}) {
         <p class="eyebrow">Rankings</p>
         <h2>${escapeHtml(`${top10} of ${count(summary.tracked || keywords.length)} tracked keywords in Google's top 10`)}</h2>
       </div>
+      ${rankTrendSvg(rank.keywords || [])}
       <table>
         <thead><tr><th>Keyword</th><th>Google</th>${columns.map((column) => `<th>${escapeHtml(column.label)}</th>`).join("")}</tr></thead>
         <tbody>${keywords
