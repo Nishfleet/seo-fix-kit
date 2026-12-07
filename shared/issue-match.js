@@ -50,6 +50,7 @@ const MATCHERS = [
     "parameter-urls",
     /^Parameterized internal URLs|^Faceted or variant URLs|^URLs work with and without a trailing slash|^Internal URLs are hard to read|^Googlebot spends crawls on parameter URLs|^WordPress archive URLs are crawlable/i
   ],
+  ["indexable-user-pages", /^Share, print, search or user pages can be indexed/i],
   ["hreflang", /hreflang/i],
   ["social-preview", /^Social (share image|preview tags)|^social images exist after render/i],
   [
