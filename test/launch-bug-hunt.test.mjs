@@ -672,6 +672,34 @@ test("public legal pages match the product and security.txt never goes stale", a
     assert.ok(privacy.includes(name), `/privacy lists ${name}`);
   }
   assert.match(dpa, /writing the AI drafts you ask for/, "AI drafts are disclosed");
+  const { AI_GOOGLE_DATA_USES } = await import("../shared/subprocessors.js");
+  const disclosed = new Set(AI_GOOGLE_DATA_USES.flatMap((row) => row.modules));
+  const googleImport = /from "(?:\.\/|\.\.\/lib\/)google(?:-ads)?\.js"|import \* as googleApi/;
+  const aiCall = /callModel|api\.anthropic\.com|draftReviewReplies|writeAdCopy/;
+  for (const file of walk("worker")) {
+    const source = fs.readFileSync(file, "utf8");
+    if (googleImport.test(source) && aiCall.test(source))
+      assert.ok(
+        disclosed.has(file),
+        `${file} sends Google data to an AI provider, so AI_GOOGLE_DATA_USES must list it`
+      );
+  }
+  const methodology = await get("/methodology");
+  const security = await get("/security");
+  for (const [name, page] of [
+    ["/methodology", methodology],
+    ["/privacy", privacy],
+    ["/security", security]
+  ])
+    assert.doesNotMatch(
+      page,
+      /never sent to an AI provider|send it to AI providers on our own/,
+      `${name} keeps no false Google AI claim`
+    );
+  assert.match(methodology, /only for the review replies, review themes and ad copy you turn on/);
+  for (const { data } of AI_GOOGLE_DATA_USES) assert.ok(privacy.includes(data), `/privacy names ${data}`);
+  for (const use of ["review themes", "answers to questions about your report", "schema copied from a page you name"])
+    assert.ok(dpa.includes(use), `/dpa lists ${use}`);
   assert.match(privacy, /we leave out the reviewer/);
   const { reviewReplyPrompt } = await import("../worker/lib/review-replies.js");
   assert.doesNotMatch(

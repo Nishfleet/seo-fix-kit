@@ -1568,3 +1568,52 @@ test("an API key compares two kept reports of one site, and a free account gets 
   const locked = await call(world, "/v1/audits/shop-example-com-new/compare", { bearer });
   assert.equal(locked.status, 402);
 });
+
+test("Looker review topic rows: one per run and topic, shares from 0 to 1, scoped to the key's owner", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  const run = (owner, site, day, rivalsComplaints) =>
+    world.db.insert("review_themes", {
+      owner_email: owner,
+      site,
+      checked_at: `${day}T06:00:00.000Z`,
+      result_json: JSON.stringify({
+        checkedAt: `${day}T06:00:00.000Z`,
+        you: { reviews: 40 },
+        rows: [
+          {
+            theme: "speed",
+            label: "Speed and wait time",
+            you: { mentions: 10, praise: 5, complaints: 20 },
+            rivals: { praise: 10, complaints: rivalsComplaints }
+          }
+        ]
+      })
+    });
+  run(OWNER, "plumb.example.com", "2026-11-01", 5);
+  run(OWNER, "plumb.example.com", "2026-11-20", null);
+  run(OTHER, "rival.example.org", "2026-11-01", 1);
+  assert.equal((await call(world, "/v1/looker/review-themes")).status, 401);
+  const all = await (await call(world, "/v1/looker/review-themes", { bearer })).json();
+  assert.equal(all.truncated, false);
+  assert.deepEqual(all.rows[0], {
+    date: "2026-11-01",
+    site: "plumb.example.com",
+    theme: "Speed and wait time",
+    reviews: 40,
+    mentions: 10,
+    praise: 0.05,
+    complaints: 0.2,
+    rivals_praise: 0.1,
+    rivals_complaints: 0.05
+  });
+  assert.equal(all.rows.length, 2);
+  const ranged = await (
+    await call(world, "/v1/looker/review-themes?site=www.plumb.example.com&from=2026-11-05", { bearer })
+  ).json();
+  assert.deepEqual(
+    ranged.rows.map((row) => [row.date, row.rivals_complaints]),
+    [["2026-11-20", null]]
+  );
+  assert.equal((await call(world, "/v1/looker/review-themes?from=1/11/2026", { bearer })).status, 400);
+});
