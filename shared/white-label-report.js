@@ -218,6 +218,8 @@ export function buildWhiteLabelReportHtml({
 
         ${crawled(localSeoAuditSection(report.localSeoAudit), "Site crawl and the business details you entered")}
 
+        ${withSource(localResultsSection(report), "Google Maps checks and Business Profile", dayLabel(report.scannedAt || report.createdAt || ""))}
+
         ${crawled(keywordRankAuditSection(keywordRankAudit), "Keyword import")}
 
         ${withSource(rankingsSection(report.rankTracking || report.rank_tracking), "Rank checks", dayLabel((report.rankTracking || report.rank_tracking)?.checkedAt || ""))}
@@ -807,6 +809,109 @@ function localSeoAuditSection(audit = {}) {
         ${metric("Keywords", `${summary.localKeywordsCovered || 0}/${summary.localKeywordsChecked || 0}`)}
       </div>
       ${effortRepairs(repairs, "Local SEO repair", "30-90 min", "review", "Fix this, then rerun the audit.", "No local SEO problems found in the details you entered.")}
+    </section>
+  `;
+}
+
+const signedPct = (value) =>
+  value === null || value === undefined || !Number.isFinite(Number(value))
+    ? ""
+    : ` (${Number(value) > 0 ? "+" : ""}${Math.round(Number(value))}%)`;
+
+function gridHeatSvg(cells = []) {
+  if (!cells.length) return "";
+  const rows = Math.max(...cells.map((cell) => cell.row)) + 1;
+  const cols = Math.max(...cells.map((cell) => cell.col)) + 1;
+  const size = 18;
+  const fill = (rank) => (rank > 0 && rank <= 3 ? "#1f8a4c" : rank > 0 && rank <= 10 ? "#d9a21b" : "#c8413b");
+  const boxes = cells
+    .map(
+      (cell) =>
+        `<rect x="${cell.col * size + 1}" y="${cell.row * size + 1}" width="${size - 2}" height="${size - 2}" rx="3" fill="${fill(cell.rank)}"><title>${cell.rank > 0 ? `#${cell.rank}` : "Not in top 20"}</title></rect>`
+    )
+    .join("");
+  return `<svg role="img" aria-label="Map rank grid: green is top 3, amber is 4 to 10, red is lower" width="${cols * size}" height="${rows * size}" viewBox="0 0 ${cols * size} ${rows * size}">${boxes}</svg>`;
+}
+
+function localResultsSection(report = {}) {
+  const depth = report.localDepth?.status === "ready" ? report.localDepth : null;
+  const pack = report.localSeoPack?.status === "ready" ? report.localSeoPack : null;
+  const voice = depth?.voice || null;
+  const performance = depth?.performance && !depth.performance.metricsMissing ? depth.performance : null;
+  const reviews = pack?.reviews || null;
+  const velocity = depth?.reviewTrend || null;
+  if (!voice && !performance && !reviews && !velocity) return "";
+  const compare = new Map((depth?.compare?.keywords || []).map((row) => [row.keyword, row]));
+  const grid = voice
+    ? `<h3>Google Maps rankings</h3>
+      <p class="muted">We searched each keyword from points spread around the business and counted how often it shows in the top 3.</p>
+      <table>
+        <thead><tr><th>Keyword</th><th>Top 3 share</th><th>Since last check</th><th>Top rival</th></tr></thead>
+        <tbody>${voice.keywords
+          .map((row) => {
+            const was = compare.get(row.keyword);
+            const since = was ? `${was.shareBefore}% to ${was.shareNow}%` : "First check";
+            const rival = row.topCompetitor ? `${row.topCompetitor.name} (${row.topCompetitor.share}%)` : "None";
+            return `<tr><td>${escapeHtml(row.keyword)}</td><td>${escapeHtml(String(row.share))}%</td><td>${escapeHtml(since)}</td><td>${escapeHtml(rival)}</td></tr>`;
+          })
+          .join("")}</tbody>
+      </table>
+      ${voice.keywords[0]?.cells?.length ? `<p class="muted">${escapeHtml(voice.keywords[0].keyword)}</p>${gridHeatSvg(voice.keywords[0].cells)}` : ""}`
+    : "";
+  const profile = performance
+    ? `<h3>Business Profile, last ${escapeHtml(String(performance.days))} days</h3>
+      <div class="meta-grid">
+        ${metric(`Views${signedPct(performance.change?.views)}`, count(performance.current.views))}
+        ${metric(`Calls${signedPct(performance.change?.calls)}`, count(performance.current.calls))}
+        ${metric(`Website clicks${signedPct(performance.change?.websiteClicks)}`, count(performance.current.websiteClicks))}
+        ${metric(`Directions${signedPct(performance.change?.directions)}`, count(performance.current.directions))}
+        ${performance.current.messages ? metric(`Messages${signedPct(performance.change?.messages)}`, count(performance.current.messages)) : ""}
+        ${performance.current.bookings ? metric(`Bookings${signedPct(performance.change?.bookings)}`, count(performance.current.bookings)) : ""}
+      </div>
+      ${
+        performance.searchTerms?.length
+          ? `<p class="muted">Top searches that showed the profile: ${escapeHtml(
+              performance.searchTerms
+                .slice(0, 8)
+                .map((row) => row.term)
+                .join(", ")
+            )}.</p>`
+          : ""
+      }`
+    : "";
+  const reviewBlock =
+    reviews || velocity
+      ? `<h3>Reviews</h3>
+      <div class="meta-grid">
+        ${reviews?.yourRating !== null && reviews?.yourRating !== undefined ? metric("Rating", reviews.yourRating) : ""}
+        ${reviews ? metric("Reviews", count(reviews.yours)) : ""}
+        ${reviews ? metric("Most among top 3 rivals", count(reviews.leaderMost)) : ""}
+        ${velocity?.yours?.perMonth !== null && velocity?.yours?.perMonth !== undefined ? metric("New reviews a month", velocity.yours.perMonth) : ""}
+      </div>
+      ${
+        velocity?.rivals?.length
+          ? `<table>
+        <thead><tr><th>Rival</th><th>Reviews</th><th>New a month</th></tr></thead>
+        <tbody>${velocity.rivals
+          .slice(0, 5)
+          .map(
+            (row) =>
+              `<tr><td>${escapeHtml(row.name)}</td><td>${escapeHtml(count(row.count))}</td><td>${escapeHtml(String(row.perMonth))}</td></tr>`
+          )
+          .join("")}</tbody>
+      </table>`
+          : ""
+      }`
+      : "";
+  return `
+    <section class="section">
+      <div class="section-title">
+        <p class="eyebrow">Local results</p>
+        <h2>${voice ? `In the Google Maps top 3 at ${escapeHtml(String(voice.share))}% of points checked` : "How the business shows on Google"}</h2>
+      </div>
+      ${grid}
+      ${profile}
+      ${reviewBlock}
     </section>
   `;
 }

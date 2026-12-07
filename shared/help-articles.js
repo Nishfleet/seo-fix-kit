@@ -759,7 +759,8 @@ export const HELP_ARTICLES = [
     ],
     body: [
       `White label comes with Agency Workspace, along with ${PAID_AGENCY_LIMITS.clientSites} client sites, ${PAID_AGENCY_LIMITS.teamSeats} teammates, ${PAID_AGENCY_LIMITS.clientLinksPerReport} client links per report and ${PAID_AGENCY_LIMITS.reportDomains} report domains.`,
-      "Serve reports from your own domain too: see [Use your own report domain](/docs/report-domains)."
+      "Serve reports from your own domain too: see [Use your own report domain](/docs/report-domains).",
+      "For local clients, the report, PDF, client portal and scheduled email include a **Local results** section when the site has Maps rank checks or a connected Business Profile. It shows the Google Maps top 3 share per keyword with the top rival and the change since the last check, a rank grid map, Business Profile views, calls, website clicks and directions over 28 days, and reviews against the top rivals. Looker Studio has the same Maps data under **Google Maps local results by check**."
     ],
     related: ["report-domains", "audit-widget", "teammates"]
   },

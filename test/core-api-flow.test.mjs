@@ -1432,3 +1432,70 @@ test("an owner picks the search country: the page language suggests one, a chang
     globalThis.fetch = realFetch;
   }
 });
+
+test("Looker local rows: one per site, check day and Maps keyword, scoped to the key's owner", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  const snap = (owner, site, day, keywords, reviews) =>
+    world.db.insert("local_snapshots", {
+      owner_email: owner,
+      site,
+      checked_at: `${day}T06:00:00.000Z`,
+      profile_json: JSON.stringify({ reviews: { yours: reviews, rivals: [] } }),
+      grid_json: JSON.stringify({ keywords })
+    });
+  snap(
+    OWNER,
+    "plumb.example.com",
+    "2026-11-01",
+    [{ keyword: "plumber", top3: 12, points: 49, averageRank: 4.2, ranks: [] }],
+    80
+  );
+  snap(
+    OWNER,
+    "plumb.example.com",
+    "2026-11-08",
+    [{ keyword: "plumber", top3: 0, points: 0, averageRank: 0, ranks: [] }],
+    84
+  );
+  snap(
+    OTHER,
+    "rival.example.org",
+    "2026-11-01",
+    [{ keyword: "plumber", top3: 49, points: 49, averageRank: 1, ranks: [] }],
+    300
+  );
+  assert.equal((await call(world, "/v1/looker/local")).status, 401);
+  const all = await (await call(world, "/v1/looker/local", { bearer })).json();
+  assert.equal(all.truncated, false);
+  assert.deepEqual(all.rows, [
+    {
+      date: "2026-11-01",
+      site: "plumb.example.com",
+      reviews: 80,
+      keyword: "plumber",
+      points: 49,
+      top_three: 12,
+      top_three_share: 0.245,
+      average_rank: 4.2
+    },
+    {
+      date: "2026-11-08",
+      site: "plumb.example.com",
+      reviews: 84,
+      keyword: "plumber",
+      points: 0,
+      top_three: 0,
+      top_three_share: null,
+      average_rank: null
+    }
+  ]);
+  const ranged = await (
+    await call(world, "/v1/looker/local?site=www.plumb.example.com&from=2026-11-05", { bearer })
+  ).json();
+  assert.deepEqual(
+    ranged.rows.map((row) => row.date),
+    ["2026-11-08"]
+  );
+  assert.equal((await call(world, "/v1/looker/local?to=8/11/2026", { bearer })).status, 400);
+});

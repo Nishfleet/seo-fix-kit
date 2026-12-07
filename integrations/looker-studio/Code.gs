@@ -52,6 +52,7 @@ function getConfig() {
     .addOption(config.newOptionBuilder().setLabel("Search Console clicks and impressions by day").setValue("search"))
     .addOption(config.newOptionBuilder().setLabel("AI visibility by check and engine").setValue("ai"))
     .addOption(config.newOptionBuilder().setLabel("Keyword rankings by day").setValue("rankings"))
+    .addOption(config.newOptionBuilder().setLabel("Google Maps local results by check").setValue("local"))
     .setAllowOverride(true);
   var sites = config
     .newSelectSingle()
@@ -83,6 +84,7 @@ function getData(request) {
   else if (dataset === "search") records = searchRecords_(site, range);
   else if (dataset === "ai") records = aiRecords_(site, range);
   else if (dataset === "rankings") records = rankRecords_(site, range);
+  else if (dataset === "local") records = localRecords_(site, range);
   else records = auditRows_(site, range).map(auditRecord_);
   return {
     schema: fieldsFor_(dataset).forIds(names).build(),
@@ -127,6 +129,18 @@ function fieldsFor_(dataset) {
     metric_(fields, "brandedMentionRate", "Named, branded questions", types.PERCENT, agg.AVG);
     fields.setDefaultDimension("date");
     fields.setDefaultMetric("mentionRate");
+    return fields;
+  }
+  if (dataset === "local") {
+    fields.getFieldById("date").setName("Check date");
+    dimension_(fields, "keyword", "Maps keyword", types.TEXT);
+    metric_(fields, "topThreeShare", "Top 3 share", types.PERCENT, agg.AVG);
+    metric_(fields, "averageRank", "Average Maps rank", types.NUMBER, agg.AVG);
+    metric_(fields, "points", "Points checked", types.NUMBER, agg.SUM);
+    metric_(fields, "topThree", "Points in top 3", types.NUMBER, agg.SUM);
+    metric_(fields, "reviews", "Google reviews", types.NUMBER, agg.MAX);
+    fields.setDefaultDimension("date");
+    fields.setDefaultMetric("topThreeShare");
     return fields;
   }
   if (dataset === "rankings") {
@@ -276,6 +290,29 @@ function rankRecords_(site, range) {
   });
 }
 
+function localRecords_(site, range) {
+  var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
+  if (site) query += "&site=" + encodeURIComponent(site);
+  var body = apiJson_("/v1/looker/local" + query);
+  if (body.truncated) {
+    throwUserError_(
+      "This date range has more than 400 local checks. Pick one site or a shorter range so no days are left out."
+    );
+  }
+  return (body.rows || []).map(function (row) {
+    return {
+      date: compactDate_(row.date),
+      site: row.site,
+      keyword: row.keyword,
+      topThreeShare: row.top_three_share,
+      averageRank: row.average_rank,
+      points: row.points,
+      topThree: row.top_three,
+      reviews: row.reviews
+    };
+  });
+}
+
 function issueRecords_(site, range) {
   var latest = {};
   auditRows_(site, range).forEach(function (row) {
@@ -337,7 +374,7 @@ function projectHosts_() {
 
 function dataset_(request) {
   var value = request && request.configParams && request.configParams.dataset;
-  return ["issues", "search", "ai", "rankings"].indexOf(value) >= 0 ? value : "audits";
+  return ["issues", "search", "ai", "rankings", "local"].indexOf(value) >= 0 ? value : "audits";
 }
 
 function siteParam_(request) {
