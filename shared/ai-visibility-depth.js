@@ -349,6 +349,36 @@ function citationRows(samples, hostOf) {
   return rows;
 }
 
+const TRACKING_PARAM = /^(utm_[a-z]+|ref|ref_src|ref_url|fbclid|gclid|msclkid|share_id|si|context)$/i;
+
+export function citationKey(value = "") {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return String(value);
+  }
+  const host = url.hostname.toLowerCase().replace(/^(www|old|new|m|amp)\./, "");
+  const reddit = /(^|\.)reddit\.com$/.test(host) && url.pathname.match(/^\/r\/([^/]+)\/comments\/([a-z0-9]+)/i);
+  if (reddit) return `reddit.com/r/${reddit[1].toLowerCase()}/comments/${reddit[2].toLowerCase()}`;
+  const params = [...url.searchParams.entries()]
+    .filter(([name]) => !TRACKING_PARAM.test(name))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const query = params.length ? `?${new URLSearchParams(params).toString()}` : "";
+  return `${host}${url.pathname.replace(/\/+$/, "") || "/"}${query}`;
+}
+
+function cleanCitationUrl(value = "") {
+  try {
+    const url = new URL(value);
+    for (const name of [...url.searchParams.keys()]) if (TRACKING_PARAM.test(name)) url.searchParams.delete(name);
+    url.hash = "";
+    return url.href;
+  } catch {
+    return value;
+  }
+}
+
 export function platformSources(samples, hostOf) {
   const byPlatform = new Map();
   for (const row of citationRows(samples, hostOf)) {
@@ -356,15 +386,16 @@ export function platformSources(samples, hostOf) {
     if (!key) continue;
     const entry = byPlatform.get(key) || { platform: key, label: PLATFORM_LABELS[key], count: 0, urls: new Map() };
     entry.count += 1;
-    const link = entry.urls.get(row.url) || {
-      url: row.url,
+    const linkKey = citationKey(row.url);
+    const link = entry.urls.get(linkKey) || {
+      url: cleanCitationUrl(row.url),
       title: cleanText(row.title, 160),
       count: 0,
       prompts: new Set()
     };
     link.count += 1;
     link.prompts.add(row.sample.prompt);
-    entry.urls.set(row.url, link);
+    entry.urls.set(linkKey, link);
     byPlatform.set(key, entry);
   }
   return [...byPlatform.values()]
@@ -406,8 +437,9 @@ export function forumThreads(samples, hostOf) {
   for (const row of citationRows(samples, hostOf)) {
     const forum = forumOf(row.url, row.host);
     if (!forum) continue;
-    const entry = threads.get(row.url) || {
-      url: row.url,
+    const threadKey = citationKey(row.url);
+    const entry = threads.get(threadKey) || {
+      url: cleanCitationUrl(row.url),
       forum,
       title: cleanText(row.title, 160),
       count: 0,
@@ -419,7 +451,8 @@ export function forumThreads(samples, hostOf) {
     if (row.sample.mentioned) entry.named += 1;
     if (row.sample.prompt) entry.prompts.add(row.sample.prompt);
     if (row.sample.provider) entry.engines.add(row.sample.provider);
-    threads.set(row.url, entry);
+    if (!entry.title && row.title) entry.title = cleanText(row.title, 160);
+    threads.set(threadKey, entry);
   }
   return [...threads.values()]
     .sort((a, b) => b.count - a.count || a.named - b.named || a.url.localeCompare(b.url))
@@ -492,8 +525,9 @@ export function listPageCandidates(samples, hostOf, { ownHost, competitorHosts =
     if (matches(row.host, ownHost) || competitorHosts.some((host) => host && matches(row.host, host))) continue;
     if (sourcePlatform(row.host) && !["medium", "g2", "capterra"].includes(sourcePlatform(row.host))) continue;
     if (!looksLikeList(row)) continue;
-    const entry = pages.get(row.url) || {
-      url: row.url,
+    const pageKey = citationKey(row.url);
+    const entry = pages.get(pageKey) || {
+      url: cleanCitationUrl(row.url),
       host: row.host,
       title: cleanText(row.title, 160),
       count: 0,
@@ -503,7 +537,7 @@ export function listPageCandidates(samples, hostOf, { ownHost, competitorHosts =
     entry.count += 1;
     entry.prompts.add(row.sample.prompt);
     entry.engines.add(row.sample.provider);
-    pages.set(row.url, entry);
+    pages.set(pageKey, entry);
   }
   return [...pages.values()]
     .sort((a, b) => b.count - a.count || a.url.localeCompare(b.url))

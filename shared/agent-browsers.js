@@ -11,7 +11,8 @@ const AGENT_HOSTS = [
 const AGENT_TOKENS = [
   [/ChatGPT[- ]?(Agent|Atlas)|OAI-Operator|Operator\//i, "ChatGPT agent"],
   [/Comet/i, "Perplexity Comet"],
-  [/Claude[- ]?for[- ]?Chrome|Claude-Agent/i, "Claude for Chrome"],
+  [/Claude[- ]?for[- ]?Chrome/i, "Claude for Chrome"],
+  [/Claude-Agent/i, "Claude agent"],
   [/Project ?Mariner|Google-Agent/i, "Google agent"]
 ];
 
