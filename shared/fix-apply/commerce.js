@@ -64,28 +64,105 @@ const BC_KINDS = {
   }
 };
 
-export function createBigCommerceAdapter({ request }) {
+const ROUTE_QUERY = `query Route($path: String!) { site { route(path: $path) { node { __typename
+  ... on Product { entityId name } ... on Category { entityId name }
+  ... on NormalPage { entityId name } ... on RawWebPage { entityId name } ... on ContactPage { entityId name } } } } }`;
+const ROUTE_KINDS = {
+  Product: "product",
+  Category: "category",
+  NormalPage: "page",
+  RawWebPage: "page",
+  ContactPage: "page"
+};
+const TOKEN_LIFETIME_S = 3600;
+
+export const bigcommerceStorefrontHost = (storeHash) => `store-${storeHash}.mybigcommerce.com`;
+
+export function createBigCommerceAdapter({ request, now = () => Date.now() }) {
   const item = async (connection, target) =>
     (await bigcommerceJson(request, connection, "GET", `${BC_KINDS[target.kind].item}${target.id}`))?.data || {};
+  const tokens = new Map();
+  const indexes = new Map();
+
+  async function storefrontToken(connection) {
+    const hash = connection.meta.storeHash;
+    if (!tokens.has(hash))
+      tokens.set(
+        hash,
+        bigcommerceJson(request, connection, "POST", "/v3/storefront/api-token", {
+          channel_id: 1,
+          expires_at: Math.floor(now() / 1000) + TOKEN_LIFETIME_S,
+          allowed_cors_origins: []
+        })
+          .then((data) => String(data?.data?.token || ""))
+          .catch(() => "")
+      );
+    return tokens.get(hash);
+  }
+
+  async function routeTarget(connection, path) {
+    const token = await storefrontToken(connection);
+    if (!token) return undefined;
+    const response = await request(`https://${bigcommerceStorefrontHost(connection.meta.storeHash)}/graphql`, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ query: ROUTE_QUERY, variables: { path } })
+    }).catch(() => null);
+    const data = response?.ok ? await response.json().catch(() => null) : null;
+    if (!data?.data?.site) return undefined;
+    const node = data.data.site.route?.node;
+    const kind = ROUTE_KINDS[node?.__typename];
+    if (!kind || !node.entityId) return null;
+    return { id: String(node.entityId), kind, label: String(node.name || path).slice(0, 200), adminUrl: "" };
+  }
+
+  async function scanIndex(connection) {
+    const hash = connection.meta.storeHash;
+    if (!indexes.has(hash))
+      indexes.set(
+        hash,
+        (async () => {
+          const index = new Map();
+          for (const [kind, spec] of Object.entries(BC_KINDS))
+            for (let page = 1; ; page += 1) {
+              const data = await bigcommerceJson(request, connection, "GET", `${spec.list}&page=${page}`);
+              for (const row of data?.data || []) {
+                const key = pathOf(`https://x${spec.url(row) || ""}`);
+                if (key && !index.has(key))
+                  index.set(key, {
+                    id: String(row.id),
+                    kind,
+                    label: String(row.name || key).slice(0, 200),
+                    adminUrl: ""
+                  });
+              }
+              if (!(data?.data || []).length || Number(data?.meta?.pagination?.total_pages || 1) <= page) break;
+            }
+          return index;
+        })()
+      );
+    try {
+      return await indexes.get(hash);
+    } catch (error) {
+      indexes.delete(hash);
+      throw error;
+    }
+  }
+
   return {
     provider: "bigcommerce",
     label: "BigCommerce",
     supportedKeys: () => ["title", "description"],
     async resolve(connection, pageUrl) {
       const path = pathOf(pageUrl);
-      for (const [kind, spec] of Object.entries(BC_KINDS)) {
-        for (let page = 1; page <= 8; page += 1) {
-          const data = await bigcommerceJson(request, connection, "GET", `${spec.list}&page=${page}`);
-          const found = (data?.data || []).find((row) => pathOf(`https://x${spec.url(row) || ""}`) === path);
-          if (found)
-            return {
-              ok: true,
-              target: { id: String(found.id), kind, label: String(found.name || path).slice(0, 200), adminUrl: "" }
-            };
-          if (Number(data?.meta?.pagination?.total_pages || 1) <= page) break;
-        }
-      }
-      return { ok: false, reason: "BigCommerce has no product, category or page at this URL." };
+      const routed = path ? await routeTarget(connection, new URL(pageUrl).pathname) : undefined;
+      const target = routed || (path ? (await scanIndex(connection)).get(path) : undefined);
+      if (target) return { ok: true, target };
+      return {
+        ok: false,
+        reason:
+          "We couldn't match this URL to a BigCommerce product, category or web page, so it can't be changed here."
+      };
     },
     async read(connection, target, keys) {
       const row = await item(connection, target);

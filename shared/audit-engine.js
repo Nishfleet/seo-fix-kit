@@ -6343,7 +6343,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/integrations/ghost": "2026-12-07T15:28:19Z",
   "/integrations/contentful": "2026-12-07T15:28:19Z",
   "/integrations/sanity": "2026-12-07T15:28:19Z",
-  "/integrations/bigcommerce": "2026-12-07T15:28:19Z",
+  "/integrations/bigcommerce": "2026-12-07T19:15:20Z",
   "/integrations/magento": "2026-12-07T15:28:19Z",
   "/integrations/strapi": "2026-12-07T15:28:19Z",
   "/integrations/storyblok": "2026-12-07T15:28:19Z",

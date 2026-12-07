@@ -237,3 +237,73 @@ test("Payload and DatoCMS adapters write SEO fields, keep draft or publish state
   assert.ok(published.length >= 1, "a published record is published again after the edit");
   assert.equal(record.attributes.seo["en-GB"].image, null, "other SEO keys are kept");
 });
+
+test("BigCommerce finds products past the first 2,000, scans once per batch, and prefers the storefront route", async () => {
+  const products = Array.from({ length: 3000 }, (_, index) => ({
+    id: index + 1,
+    name: `Widget ${index + 1}`,
+    custom_url: { url: `/widget-${index + 1}/` },
+    page_title: "",
+    meta_description: ""
+  }));
+  const calls = [];
+  const store = (routes) =>
+    createBigCommerceAdapter({
+      request: async (url, init = {}) => {
+        const { hostname, pathname, searchParams } = new URL(url);
+        calls.push(`${init.method || "GET"} ${hostname}${pathname}`);
+        if (pathname.endsWith("/v3/storefront/api-token"))
+          return routes
+            ? Response.json({ data: { token: "sf-token" } })
+            : Response.json({ title: "Missing scope" }, { status: 403 });
+        if (hostname === "store-abc12.mybigcommerce.com") {
+          assert.equal(init.headers.authorization, "Bearer sf-token");
+          const { path } = body(init).variables;
+          const match = products.find((row) => row.custom_url.url === path);
+          return Response.json({
+            data: {
+              site: { route: { node: match ? { __typename: "Product", entityId: match.id, name: match.name } : null } }
+            }
+          });
+        }
+        if (pathname.endsWith("/catalog/products")) {
+          const page = Number(searchParams.get("page"));
+          return Response.json({
+            data: products.slice((page - 1) * 250, page * 250),
+            meta: { pagination: { total_pages: 12 } }
+          });
+        }
+        const one = pathname.match(/\/catalog\/products\/(\d+)$/);
+        if (one) {
+          const row = products[Number(one[1]) - 1];
+          if (init.method === "PUT") Object.assign(row, body(init));
+          return Response.json({ data: row });
+        }
+        return Response.json({ data: [], meta: { pagination: { total_pages: 1 } } });
+      }
+    });
+  const connection = { meta: { storeHash: "abc12" }, credentials: { token: "bc-token" } };
+  const ops = [2500, 2999].map((n) => ({ pageUrl: `${SITE}/widget-${n}/`, key: "title", value: `Widget ${n} | Acme` }));
+
+  const result = await applyFixes(store(false), connection, ops);
+  assert.equal(result.ok, true, result.error);
+  assert.equal(products[2499].page_title, "Widget 2500 | Acme");
+  assert.equal(products[2998].page_title, "Widget 2999 | Acme");
+  assert.equal(
+    calls.filter((call) => call.endsWith("/catalog/products")).length,
+    12,
+    "without the storefront scope the catalogue is listed once for the whole batch"
+  );
+
+  calls.length = 0;
+  const routed = await applyFixes(store(true), connection, [
+    { pageUrl: `${SITE}/widget-2750/`, key: "description", value: "Found by its route." }
+  ]);
+  assert.equal(routed.ok, true, routed.error);
+  assert.equal(products[2749].meta_description, "Found by its route.");
+  assert.equal(calls.filter((call) => call.endsWith("/catalog/products")).length, 0, "the route answers in one call");
+
+  const missing = await store(false).resolve(connection, `${SITE}/no-such-widget/`);
+  assert.equal(missing.ok, false);
+  assert.match(missing.reason, /couldn't match this URL/);
+});

@@ -1471,7 +1471,7 @@
   "Create a personal access token under Settings, CMA tokens. We find the slug and SEO fields on each entry, including a linked SEO entry.",
   "Create a personal or project access token with the api scope (Developer role or higher). The same connection opens fix merge requests.",
   "Create a Power-Up at trello.com/power-ups/admin to get an API key, then generate a token for it. Add .json to any card's URL in the list to find its idList.",
-  "Create a store-level API account with Products and Content modify access, then copy the store hash and access token.",
+  "Create a store-level API account with Products and Content modify access (add Storefront API Tokens so large catalogues match each page in one call), then copy the store hash and access token.",
   "Create a Wikidata item with your name, description, official website and social profiles, citing an independent source. It must meet Wikidata's notability rules.",
   "Create an API token at id.atlassian.com, Security. Issues are created as Tasks.",
   "Create an API token with read and write access under Project settings, API tokens. Models need a slug field and an SEO field.",
