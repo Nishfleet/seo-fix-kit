@@ -195,6 +195,33 @@ counts against the plan's spend cap. Set `SERP_ROUTE=serper,dataforseo` to put
 Serper first. Mobile checks only use DataForSEO. The stored answer records its
 `provider` and, after a fallback, `fellBackFrom`.
 
+### Litescrape (off until its accuracy check passes)
+
+Litescrape is a third Google results provider at about $0.15 per 1,000 calls
+(`$0.0003` is charged per lookup, which covers the extra call when an AI
+Overview loads separately). It reads `GET /api/google/search` with
+`resolve_all_links=false` and maps its SerpApi-style page onto the same ranks,
+AI Overview and page features as Serper. Its 402, 429 and 503 replies are not
+billed and fall through to the next provider.
+
+It stays off until both `LITESCRAPE_API_KEY` and `LITESCRAPE_LIVE=true` are
+set, and even then it comes last. Before switching it on, run the accuracy
+check against DataForSEO with at least 200 keywords:
+
+```sh
+DATAFORSEO_LOGIN=… DATAFORSEO_PASSWORD=… LITESCRAPE_API_KEY=… \
+  node --import ./test/cloudflare-workers-hooks.mjs server/litescrape-accuracy.js keywords.txt US report.json
+```
+
+It passes when at least 95% of DataForSEO's top-10 domains sit within one
+place of the same domain in Litescrape's results, and the two agree on whether
+an AI Overview shows for at least 90% of keywords (`shared/serp-accuracy.js`).
+The report lists up to 50 misses. Once it passes, set `LITESCRAPE_LIVE=true`
+and `SERP_ROUTE=litescrape,dataforseo` to answer live lookups from Litescrape
+with DataForSEO as the fallback. Queued daily and weekly checks stay on
+DataForSEO. Never call the `submit_feedback_for_this_response_here` link in
+its replies.
+
 ## Google AI Overviews
 
 Set DataForSEO credentials and every rank check also reads Google's AI

@@ -31,8 +31,8 @@ const quietly = async (fn) => {
 };
 
 test("route order puts an override first and ignores unknown names", () => {
-  assert.deepEqual(routeOrder("serp"), ["dataforseo", "serper"]);
-  assert.deepEqual(routeOrder("serp", " Serper, nope "), ["serper", "dataforseo"]);
+  assert.deepEqual(routeOrder("serp"), ["dataforseo", "serper", "litescrape"]);
+  assert.deepEqual(routeOrder("serp", " Serper, nope "), ["serper", "dataforseo", "litescrape"]);
   assert.deepEqual(routeOrder("unknown"), []);
   assert.deepEqual(serpProviders({ ...both, SERP_ROUTE: "serper" }), ["serper", "dataforseo"]);
   assert.equal(serpProvider({ SERPER_API_KEY: "k" }), "serper");
