@@ -170,7 +170,8 @@ import {
   agentToolFacts,
   estimateTokens,
   htmlToMarkdown,
-  summariseAgentProbes
+  summariseAgentProbes,
+  poppyManifest
 } from "./agent-readiness.js";
 import { agentHeadLinks, serviceDescUrl, webmcpPageTools } from "./agent-tool-quality.js";
 import { agentFormFacts, agentSchemaSignals } from "./agent-jobs.js";
@@ -1711,7 +1712,14 @@ export function createAuditEngine({
     ]);
     const files = Object.fromEntries(agentFiles);
     const specUrl = serviceDescUrl(files.apiCatalog, origin);
-    const openapi = specUrl ? await fetchText(specUrl, { headers: { accept: "application/json" } }) : null;
+    const poppyIssuer = poppyManifest(files.poppy).issuer;
+    const [openapi, poppyResource] = await Promise.all([
+      specUrl ? fetchText(specUrl, { headers: { accept: "application/json" } }) : null,
+      poppyIssuer
+        ? fetchText(`${origin}/.well-known/oauth-protected-resource`, { headers: { accept: "application/json" } })
+        : null
+    ]);
+    if (poppyResource) files.poppyResource = poppyResource;
     const agents = summariseAgentProbes({
       homeUrl,
       homeHeaders: home?.headers || {},
