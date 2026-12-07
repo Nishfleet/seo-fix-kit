@@ -63,6 +63,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `link_opportunities` | Ranked sites to ask for a link, joined from every link signal (see below) |
 | `list_post_stacks`, `create_post_stack`, `record_post`, `check_posts` | Per-keyword posts for your own channels, with live and Google tracking ([post-stack.md](post-stack.md)) |
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
+| `do_not_contact` | Lists, checks, adds to or removes from the account-wide outreach do-not-contact list |
 | `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |
 | `get_keyword_trends` | Month-by-month search interest (0-100), volume and your average position for up to 5 tracked keywords, with year-on-year change and busiest month, from stored monthly volumes |
 | `serp_settings` | Group a tracked keyword or set the rank drop alert threshold |

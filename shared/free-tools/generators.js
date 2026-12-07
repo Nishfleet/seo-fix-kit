@@ -548,7 +548,9 @@ export const AI_SEARCH_BOTS = [
   "Claude-User",
   "PerplexityBot",
   "Perplexity-User",
-  "meta-webindexer"
+  "meta-webindexer",
+  "Amzn-SearchBot",
+  "Amzn-User"
 ];
 export const AI_TRAINING_BOTS = [
   "GPTBot",
@@ -557,6 +559,7 @@ export const AI_TRAINING_BOTS = [
   "Applebot-Extended",
   "CCBot",
   "meta-externalagent",
+  "Amazonbot",
   "Bytespider"
 ];
 

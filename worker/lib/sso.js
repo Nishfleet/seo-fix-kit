@@ -1,26 +1,9 @@
+import { PUBLIC_EMAIL_DOMAINS } from "../../shared/do-not-contact.js";
 const MICROSOFT_CONSUMER_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CLOCK_SKEW_SECONDS = 120;
 const JWKS_TTL_MS = 60 * 60 * 1000;
 const SSO_TIMEOUT_MS = 10_000;
-
-const PUBLIC_EMAIL_DOMAINS = new Set([
-  "gmail.com",
-  "googlemail.com",
-  "outlook.com",
-  "hotmail.com",
-  "live.com",
-  "msn.com",
-  "yahoo.com",
-  "icloud.com",
-  "me.com",
-  "aol.com",
-  "proton.me",
-  "protonmail.com",
-  "gmx.com",
-  "yandex.com",
-  "zoho.com"
-]);
 
 const microsoftTenant = (env) => {
   const tenant = String(env.MICROSOFT_SSO_TENANT || "organizations").trim();

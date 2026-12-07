@@ -53,7 +53,7 @@ export function reviewReplyPrompt(business, reviews) {
     "Never invent facts about the business. Don't add links or keywords. Write in the language of the review.",
     'Return JSON {"replies":[{"id","reply"}]} with one reply per review id.',
     "",
-    JSON.stringify(reviews.map(({ id, stars, reviewer, comment }) => ({ id, stars, reviewer, comment })))
+    JSON.stringify(reviews.map(({ id, stars, comment }) => ({ id, stars, comment })))
   ].join("\n");
 }
 
