@@ -129,3 +129,18 @@ test("the package meets n8n's verified-node rules and publishes with provenance 
   assert.match(workflow, /inputs\.package == 'n8n' && 'n8n'/);
   assert.match(workflow, /npm publish --provenance/);
 });
+
+test("Add to Do-Not-Contact sends a CRM unsubscribe to the shared list, like the Zapier action", async () => {
+  const node = new SeoFixKit();
+  const operations = node.description.properties.find((property) => property.name === "operation").options;
+  assert.ok(operations.some((option) => option.value === "addToDoNotContact"));
+  const context = fakeContext({
+    params: { operation: "addToDoNotContact", entry: "editor@blog.example", reason: "opted_out", dncSite: "" },
+    answers: { "POST https://seofixkit.com/v1/outreach/do-not-contact": { ok: true, added: 1, count: 12 } }
+  });
+  const [[result]] = await node.execute.call(context);
+  assert.deepEqual(context.calls[0].body, { entries: "editor@blog.example", reason: "opted_out" });
+  assert.deepEqual(result.json, { added: 1, count: 12 });
+  const zapier = readFileSync(new URL("../integrations/zapier/app.js", import.meta.url), "utf8");
+  assert.match(zapier, /path: "\/v1\/outreach\/do-not-contact"/);
+});

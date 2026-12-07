@@ -7,7 +7,7 @@ Community nodes that connect SEO Fix Kit to n8n.
   removes it when the workflow is deactivated. Every delivery is checked against its signing secret.
   Set **Only for Site** to get events for one site only.
 - **SEO Fix Kit** starts, reads and finds audits and their issues, checks a page, adds a site, checks prospect sites,
-  sends review requests, creates a client report link, emails a report to the client, records outreach, adds a chart
+  sends review requests, creates a client report link, emails a report to the client, records outreach, adds an email or domain to the do-not-contact list, adds a chart
   note, submits URLs to Bing, answers questions about an audit, tracks questions asked of AI engines, runs an AI
   visibility check and reads a site's AI visibility. It also works as a tool for n8n AI agents.
 

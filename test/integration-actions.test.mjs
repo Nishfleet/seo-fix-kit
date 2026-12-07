@@ -64,7 +64,8 @@ test("Zapier and n8n offer the same actions beyond audits, each on a documented 
   ])
     assert.ok(zapKeys.includes(key), key);
   const operations = new SeoFixKit().description.properties[0].options.map((option) => option.value);
-  assert.equal(operations.length, 17);
+  assert.equal(operations.length, 18);
+  assert.ok(operations.includes("addToDoNotContact"));
 
   const paths = Object.keys(OPENAPI.paths).map((path) => path.replace(/\{[^}]+\}/g, "X"));
   const { calls } = await zapierRun("send_review_requests", {
