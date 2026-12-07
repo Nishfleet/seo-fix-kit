@@ -13,6 +13,7 @@ import { parseExtractionRules } from "../../shared/custom-extraction.js";
 import { parseKeywordRows } from "../../shared/keyword-rank-audit.js";
 import { parseLocalSeoInput } from "../../shared/local-seo-audit.js";
 import { localSnapshotRows } from "../../shared/local-depth.js";
+import { profilePerformanceRow } from "../../shared/gbp-performance.js";
 import { deriveRepairQueueItems, apiRepairQueueSummary } from "../../shared/repair-queue.js";
 import {
   buildRepairImplementationPack,
@@ -860,7 +861,7 @@ async function apiLookerRankings(request, env) {
 
 const LOOKER_LOCAL_SNAPSHOTS = 400;
 
-async function apiLookerLocal(request, env) {
+async function lookerLocalSnapshots(request, env, rowsOf) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const params = new URL(request.url).searchParams;
@@ -888,10 +889,24 @@ async function apiLookerLocal(request, env) {
   const snapshots = (found.results || []).slice(0, LOOKER_LOCAL_SNAPSHOTS);
   return jsonNoStore({
     ok: true,
-    rows: snapshots.flatMap(lookerLocalRows),
+    rows: snapshots.flatMap(rowsOf),
     truncated: found.results.length > snapshots.length
   });
 }
+
+const apiLookerLocal = (request, env) => lookerLocalSnapshots(request, env, lookerLocalRows);
+
+const apiLookerBusinessProfile = (request, env) =>
+  lookerLocalSnapshots(request, env, (row) => {
+    const found = profilePerformanceRow({
+      site: row.site,
+      checkedAt: row.checked_at,
+      profile: parseJson(row.profile_json, null)
+    });
+    if (!found) return [];
+    const { checked_at: checkedAt, ...rest } = found;
+    return [{ date: String(checkedAt).slice(0, 10), ...rest }];
+  });
 
 function lookerLocalRows(row) {
   return localSnapshotRows({
@@ -1642,6 +1657,7 @@ export {
   apiLookerAiVisibility,
   apiLookerRankings,
   apiLookerLocal,
+  apiLookerBusinessProfile,
   apiLookerReviewThemes,
   apiListProjects,
   apiTokenResponse,

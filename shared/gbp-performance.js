@@ -129,3 +129,31 @@ export function performanceFindings(performance, name = "Your listing") {
     }
   ];
 }
+
+export function performanceSnapshot(performance) {
+  if (!performance || performance.metricsMissing || !performance.current) return null;
+  const totals = Object.fromEntries(FIELDS.map((field) => [field, Number(performance.current[field]) || 0]));
+  return {
+    through: String(performance.through || ""),
+    days: Number(performance.days) || PERFORMANCE_WINDOW_DAYS,
+    ...totals
+  };
+}
+
+export function profilePerformanceRow({ site = "", checkedAt = "", profile = null } = {}) {
+  const stored = profile?.performance;
+  if (!stored || typeof stored !== "object") return null;
+  const count = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value)) : 0);
+  return {
+    checked_at: String(checkedAt),
+    site: String(site || "").replace(/^www\./, ""),
+    through: /^\d{4}-\d{2}-\d{2}$/.test(stored.through || "") ? stored.through : null,
+    days: count(stored.days) || PERFORMANCE_WINDOW_DAYS,
+    views: count(stored.views),
+    calls: count(stored.calls),
+    website_clicks: count(stored.websiteClicks),
+    directions: count(stored.directions),
+    messages: count(stored.messages),
+    bookings: count(stored.bookings)
+  };
+}

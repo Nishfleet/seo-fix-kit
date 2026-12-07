@@ -1,6 +1,7 @@
 import { promptKeyOf, tagPrompt, tagPrompts } from "../../shared/ai-prompt-tags.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { registrableDomain } from "../../shared/link-graph.js";
+import { profilePerformanceRow } from "../../shared/gbp-performance.js";
 import { localSnapshotRows } from "../../shared/local-depth.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { cleanText } from "../../shared/text.js";
@@ -85,6 +86,21 @@ export const BIGQUERY_TABLES = {
       field("top_three_share", "FLOAT"),
       field("average_rank", "FLOAT"),
       field("reviews", "INTEGER")
+    ]
+  },
+  business_profile: {
+    partitionBy: "checked_at",
+    fields: [
+      field("host", "STRING", "REQUIRED"),
+      field("checked_at", "TIMESTAMP", "REQUIRED"),
+      field("through", "DATE"),
+      field("days", "INTEGER"),
+      field("views", "INTEGER"),
+      field("calls", "INTEGER"),
+      field("website_clicks", "INTEGER"),
+      field("directions", "INTEGER"),
+      field("messages", "INTEGER"),
+      field("bookings", "INTEGER")
     ]
   },
   ai_visibility: {
@@ -351,6 +367,17 @@ export function localRows(row) {
   }).map(({ site, ...rest }) => ({ host: site, ...rest }));
 }
 
+export function businessProfileRows(row) {
+  const found = profilePerformanceRow({
+    site: row.site,
+    checkedAt: row.checked_at,
+    profile: parseJson(row.profile_json, null)
+  });
+  if (!found) return [];
+  const { site, ...rest } = found;
+  return [{ host: site, ...rest }];
+}
+
 export function aiVisibilityRow(row, tagger = siteTagger(row)) {
   const tags = tagger(row.prompt);
   const analysis = parseJson(row.analysis_json, {});
@@ -435,7 +462,8 @@ export async function collectRows(env, connection, cursors = {}) {
         if (!taggers.has(row.site_id)) taggers.set(row.site_id, siteTagger(row));
         return aiVisibilityRow(row, taggers.get(row.site_id));
       }),
-      local: localBatch.rows.flatMap(localRows)
+      local: localBatch.rows.flatMap(localRows),
+      business_profile: localBatch.rows.flatMap(businessProfileRows)
     },
     cursors: {
       audits: auditBatch.cursor || cursors.audits || "",
@@ -452,7 +480,8 @@ const INSERT_KEYS = {
   issues: ["report_id", "issue", "page"],
   ranks: ["host", "keyword", "location", "checked_at"],
   ai_visibility: ["host", "engine", "prompt", "checked_at"],
-  local: ["host", "keyword", "checked_at"]
+  local: ["host", "keyword", "checked_at"],
+  business_profile: ["host", "checked_at"]
 };
 
 export async function insertRequests(destination, tableId, rows) {
