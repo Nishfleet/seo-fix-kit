@@ -61,6 +61,7 @@ import {
   getAiVisibilityIdeas,
   getAiVisibilitySite,
   getAiVisibilityTopics,
+  getAiVisibilitySentiment,
   getAiVisibilityTrend,
   updateAiVisibilitySite
 } from "./ai-visibility.js";
@@ -120,7 +121,7 @@ Map every URL to its file in the codebase before editing, use exact numbers and 
 Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix. Without a paid plan results are a preview with an upgrade_url. ask_audit answers a question about one saved report; check_draft scores a draft before it is published.
 
 Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
-AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
+AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
 Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
@@ -1858,6 +1859,16 @@ function registerAiVisibilityTools(server, call) {
       inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
     },
     ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/topics`, getAiVisibilityTopics)
+  );
+  server.registerTool(
+    "get_ai_sentiment",
+    {
+      title: "What AI answers think of the brand and its rivals",
+      annotations: { title: "What AI answers think of the brand and its rivals", ...READ_ONLY },
+      description: `Tone of AI answers toward a tracked brand, overall and per engine, plus opinions by aspect (price, quality, features, ease of use, support, reliability, speed, integrations, trust) for the brand and each tracked competitor, and the aspects that drive negative opinions of the brand compared with the best competitor. From the latest full check; no engine calls. Use it when the user asks what ChatGPT or Gemini say about them, or why answers prefer a rival. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
+    },
+    ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/sentiment`, getAiVisibilitySentiment)
   );
   server.registerTool(
     "get_ai_visibility_trend",
