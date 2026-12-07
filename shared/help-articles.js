@@ -254,6 +254,7 @@ export const HELP_ARTICLES = [
           "Changed your mind? Click **Undo**."
         ]
       },
+      "Links on your site that return a 404 or 410 come with a suggested 301 redirect to the closest live page. Tick it in the preview to apply it. It works on WordPress, Shopify (as a URL redirect), HubSpot (as a URL redirect) and the edge worker, and **Undo** removes the redirect or puts back the one that was there before. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once.",
       "AI assistants can do the same through the MCP tools `get_cms_fixes`, `get_cms_fix_preview`, `apply_cms_fixes`, `verify_cms_fix` and `rollback_cms_fix`, or the `/v1/audits/{id}/cms-fixes` API. They show you the preview and apply only what you approve."
     ],
     related: ["github-pull-requests", "repair-queue", "verify-site"]
@@ -496,6 +497,7 @@ export const HELP_ARTICLES = [
     body: [
       "Open **AI visibility** in the app. Add the questions your buyers ask and the competitors you want to compare against.",
       "Every week we ask each engine and record whether your site is mentioned or cited, your share of voice against competitors, and the gaps to close. Your top questions are also checked daily, so a lost citation shows up the next day.",
+      "Each question is tagged as **Branded** (it names you, an alias or your domain) or **Non-branded**, and by intent: informational, commercial or transactional. Use the **Branded or not** switch and the intent filter to see how often you are named and cited in each group. Non-branded questions show whether answers find you when buyers don't already know you, so the client report leads with them. If a tag is wrong, open **Question types** and correct it; your choice is kept, and new questions are tagged automatically.",
       "**What drives negative opinions** shows how answers talk about you. Each answer that names you is read once for its tone and for every opinion it gives about you or a tracked competitor, by topic: price, quality, features, ease of use, support, reliability, speed, integrations, and trust and safety. The card lists the topics where answers judge you most harshly next to the competitor rated best on that topic, the tone by engine, and every topic for you and your competitors. Competitor opinions come only from answers that also name you.",
       "When you trail the best competitor by 20 points or more on a topic, **Fix how answers judge your …** joins your next steps. If the share of negative or mixed answers rises 15 points or more since the last full check, you get an email and the `ai_visibility.sentiment_dropped` webhook. Tone and the top negative topics also appear in the client report and the Looker Studio AI dataset. Agents read the same data with `get_ai_sentiment`, and the API with `GET /v1/ai-visibility/sites/{id}/sentiment`.",
       "**Google rank and AI answers, by topic** compares your Google position with how often AI answers cite you, topic by topic. Where an answer stopped citing you, open **Draft to win it back** for text and schema to copy.",
@@ -890,6 +892,7 @@ export const HELP_ARTICLES = [
   },
   {
     slug: "bigquery-export",
+    updated: "2026-12-07",
     category: "connect",
     title: "Send your data to BigQuery",
     summary:
@@ -903,7 +906,7 @@ export const HELP_ARTICLES = [
       "Click **Connect BigQuery**. We create the dataset and tables straight away, so a key that doesn't work is turned down at once."
     ],
     body: [
-      "We fill four tables, each partitioned by day: `audits`, `issues`, `ranks` and `ai_visibility`. Problems you chose to ignore are left out.",
+      "We fill four tables, each partitioned by day: `audits`, `issues`, `ranks` and `ai_visibility`. Problems you chose to ignore are left out. Each `ai_visibility` row also carries `branded` and `intent` for the question, the answer's `sentiment`, and the topics it judged negatively or positively (`negative_aspects`, `positive_aspects`). Tables made before these columns existed gain them on the next export.",
       "New rows go out once a day, with up to 1000 rank or AI answer rows and 10 audits per run. When more is waiting, the next run starts within minutes. Click **Export now** to send new rows straight away (once every 10 minutes).",
       "Streaming rows into BigQuery needs billing switched on in the Google Cloud project. Your key is encrypted when it's saved and never shown again.",
       { heading: "Disconnect" },
@@ -1198,7 +1201,7 @@ export const HELP_ARTICLES = [
     body: [
       "Connect your CMS in a report's **Apply the fixes in your CMS** panel. If your site doesn't have its IndexNow key file yet, or it has a different one, a fix called **IndexNow key file** appears in the preview. Apply it like any other fix.",
       "Once the key file is live, the panel says **IndexNow is on**. From then on, every change you apply, by hand or by the weekly template run, is announced through IndexNow, which shares it with Bing, Yandex, Seznam and Naver. You don't need a Bing connection for this.",
-      "It works with WordPress, the edge worker and Shopify. On Shopify, reconnect once and allow URL redirects so the key file can be added.",
+      "It works with WordPress, the edge worker and Shopify. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once, so the key file can be added.",
       "Google doesn't use IndexNow. Google picks up changes from your sitemap and its normal crawling.",
       "To stop, undo the key file fix. Without a matching key file, nothing is sent."
     ],

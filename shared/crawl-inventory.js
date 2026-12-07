@@ -27,7 +27,11 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
   const targetHost = normalizedHost(start.href);
   const fetcher = options.fetcher;
   const seeds = sitemapSeeds(start, options.robots, options.sitemap);
+  const robotsNamed = new Set(robotsSitemapSeeds(start, options.robots));
+
+  const origins = new Map(seeds.map((url) => [url, { source: robotsNamed.has(url) ? "robots" : "default" }]));
   const queue = [...seeds];
+  const ignoredByIndex = new Map();
   const seenSitemaps = new Set();
   const seenUrls = new Map();
   const duplicateUrls = [];
@@ -54,16 +58,27 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
       privateAddressResolver: options.privateAddressResolver
     });
     const parsed = parseSitemap(fetched.body || "", normalizedSitemap);
+    const origin = origins.get(sitemapUrl) || origins.get(normalizedSitemap) || { source: "default" };
+
+    const nestedIndex = origin.source === "index" && !origin.ignoredVia && parsed.type === "sitemapindex";
+    const ignoredVia = origin.ignoredVia || (nestedIndex ? normalizedSitemap : "");
+    const html = !parsed.urls.length && !parsed.sitemaps.length && looksLikeHtml(fetched);
     sitemaps.push({
       url: normalizedSitemap,
       ok: fetched.ok,
       status: fetched.status,
+      source: origin.source,
+      ...(origin.parent ? { parent: origin.parent } : {}),
+      ...(fetched.contentType ? { contentType: fetched.contentType } : {}),
+      ...(html ? { html: true } : {}),
+      ...(nestedIndex ? { nestedIndex: true } : {}),
+      ...(origin.ignoredVia ? { ignoredVia: origin.ignoredVia } : {}),
       type: parsed.type,
       urlCount: parsed.urls.length,
       oversized: parsed.urls.length > 50_000 || (fetched.body || "").length >= MAX_SITEMAP_BYTES,
       childSitemapCount: parsed.sitemaps.length,
       ...(parsed.urls.some((item) => item.news) ? { newsCount: parsed.urls.filter((item) => item.news).length } : {}),
-      error: fetched.error || parsed.error || ""
+      error: fetched.error || (html ? "Returned an HTML page, not a sitemap." : parsed.error) || ""
     });
     if (!fetched.ok) {
       warnings.push(`${normalizedSitemap} returned ${fetched.status || fetched.error || "no response"}.`);
@@ -75,11 +90,23 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
         truncated = true;
         break;
       }
-      if (sameHost(child.loc, start.href)) queue.push(child.loc);
-      else {
+      if (sameHost(child.loc, start.href)) {
+        queue.push(child.loc);
+        if (!origins.has(child.loc))
+          origins.set(child.loc, {
+            source: "index",
+            parent: normalizedSitemap,
+            ...(ignoredVia ? { ignoredVia } : {})
+          });
+      } else {
         offHostUrlsIgnored += 1;
         warnings.push(`Skipped off-host child sitemap ${child.loc}.`);
       }
+    }
+
+    if (ignoredVia) {
+      ignoredByIndex.set(ignoredVia, (ignoredByIndex.get(ignoredVia) || 0) + parsed.urls.length);
+      continue;
     }
 
     for (const item of parsed.urls) {
@@ -111,6 +138,7 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
   }
 
   if (queue.length || seenSitemaps.size >= maxSitemaps) truncated = true;
+  for (const entry of sitemaps) if (entry.nestedIndex) entry.ignoredUrlCount = ignoredByIndex.get(entry.url) || 0;
   const pages = (await options.pages) || [];
   const renderedUrls = new Set(pages.map((page) => stripHash(page.url || "")));
   const renderedInventoryUrls = urls.filter((item) => renderedUrls.has(stripHash(item.url))).length;
@@ -172,12 +200,16 @@ export function crawlInventoryBriefLines(inventory = {}) {
   return lines;
 }
 
+function robotsSitemapSeeds(start, robots = {}) {
+  return sitemapLocationsFromRobots(robots?.body || "")
+    .map((loc) => absoluteUrl(loc, start.origin))
+    .filter((absolute) => absolute && sameHost(absolute, start.href))
+    .map(normalizeHttpUrl)
+    .filter(Boolean);
+}
+
 function sitemapSeeds(start, robots = {}, sitemap = {}) {
-  const seeds = new Set();
-  for (const loc of sitemapLocationsFromRobots(robots.body || "")) {
-    const absolute = absoluteUrl(loc, start.origin);
-    if (sameHost(absolute, start.href)) seeds.add(normalizeHttpUrl(absolute));
-  }
+  const seeds = new Set(robotsSitemapSeeds(start, robots));
   if (sitemap?.url && sitemap.ok) seeds.add(normalizeHttpUrl(sitemap.url));
   seeds.add(new URL("/sitemap.xml", start.origin).href);
   return [...seeds].filter(Boolean);
@@ -201,7 +233,7 @@ async function fetchSitemap(url, fetcher, options = {}) {
       contentType.includes("xml") || contentType.includes("text") || contentType === ""
         ? (await response.text()).slice(0, MAX_SITEMAP_BYTES)
         : "";
-    return { ok: response.ok, status: response.status, body };
+    return { ok: response.ok, status: response.status, body, contentType };
   } catch (error) {
     return { ok: false, status: 0, body: "", error: error?.message || "Could not fetch sitemap." };
   } finally {
@@ -209,9 +241,23 @@ async function fetchSitemap(url, fetcher, options = {}) {
   }
 }
 
+const looksLikeHtml = ({ body = "", contentType = "" } = {}) =>
+  /text\/html|application\/xhtml/i.test(contentType) ||
+  /^\s*(?:<!doctype html|<html\b)/i.test(String(body).slice(0, 2000));
+
+const plainUrl = { images: 0, videos: 0, news: null, alternates: [], lastmod: "" };
+
 export function parseSitemap(xml = "", baseUrl = "") {
   const text = String(xml || "");
   if (!text.trim()) return { type: "empty", urls: [], sitemaps: [], error: "Sitemap body was empty." };
+  if (!text.includes("<")) {
+    const urls = text
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => /^https?:\/\/\S+$/i.test(line))
+      .map((loc) => ({ ...plainUrl, loc }));
+    return { type: "text", urls, sitemaps: [], error: urls.length ? "" : "No sitemap URLs were parsed." };
+  }
   const sitemaps = [...text.matchAll(/<sitemap\b[\s\S]*?<\/sitemap>/gi)]
     .map((block) => ({ loc: absoluteUrl(tagValue(block[0], "loc"), baseUrl), lastmod: tagValue(block[0], "lastmod") }))
     .filter((item) => item.loc);
