@@ -474,6 +474,7 @@ function LinkRows({ links }) {
 const SEED_MODES = ["related", "suggestions", "questions", "ideas", "library", "content"];
 const KEYWORD_LOOKUPS = [
   ["ranked", "Keywords a site ranks for"],
+  ["paid", "Keywords a site buys ads on"],
   ["top_pages", "A site’s top pages"],
   ["overview", "A site’s traffic overview"],
   ["suggestions", "Phrases that contain a seed"],
@@ -575,6 +576,48 @@ function ContentTable({ rows }) {
         </table>
       </div>
     </>
+  );
+}
+
+function PaidTable({ rows }) {
+  if (!rows.length) return <p className="field-note">No Google ads found for that site in this country.</p>;
+  return (
+    <div className="search-performance-scroll">
+      <table className="search-performance-table">
+        <thead>
+          <tr>
+            <th scope="col">Search term</th>
+            <th scope="col">Searches a month</th>
+            <th scope="col">CPC</th>
+            <th scope="col">Ad position</th>
+            <th scope="col">Ad</th>
+            <th scope="col">Spend a month (est.)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, 100).map((row) => (
+            <tr key={row.keyword}>
+              <th scope="row">{row.keyword}</th>
+              <td>{count(row.monthly)}</td>
+              <td>{row.cpc === null ? "—" : <>${row.cpc.toFixed(2)}</>}</td>
+              <td>{count(row.position)}</td>
+              <td>
+                <strong>{row.title || "—"}</strong>
+                {row.description ? <small className="research-ad-text">{row.description}</small> : null}
+                {row.url ? (
+                  <small className="research-ad-text">
+                    <a href={row.url} rel="noreferrer noopener" target="_blank">
+                      {row.url.replace(/^https?:\/\//, "")}
+                    </a>
+                  </small>
+                ) : null}
+              </td>
+              <td>{row.spend === null ? "—" : <>${formatCount(Math.round(row.spend))}</>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -859,6 +902,12 @@ export default function ResearchPanel({ reportId }) {
             <>
               <h3>What {research.target} ranks for</h3>
               <KeywordTable reportId={reportId} ranked rows={research.keywords} tracking={tracking} />
+            </>
+          )}
+          {research.mode === "paid" && (
+            <>
+              <h3>Google ads {research.target} runs</h3>
+              <PaidTable rows={research.keywords} />
             </>
           )}
           {research.mode === "top_pages" && (
