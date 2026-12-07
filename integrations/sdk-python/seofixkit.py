@@ -225,7 +225,7 @@ class SeoFixKit:
     def list_looker_ranking_rows(self, params=None):
         """Keyword rankings for Looker Studio. GET /v1/looker/rankings"""
         params = params or {}
-        return self.request("GET", f"/v1/looker/rankings", body=None, query=_pick(params, ['site','from','to']))
+        return self.request("GET", f"/v1/looker/rankings", body=None, query=_pick(params, ['site','from','to','cursor']))
 
     def list_audits(self):
         """List audits. GET /v1/audits"""

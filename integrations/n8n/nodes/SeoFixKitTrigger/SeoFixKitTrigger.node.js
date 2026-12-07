@@ -31,6 +31,14 @@ class SeoFixKitTrigger {
         required: true,
         default: ["audit.completed"],
         options: EVENTS
+      },
+      {
+        displayName: "Only for Site",
+        name: "site",
+        type: "string",
+        default: "",
+        placeholder: "example.com",
+        description: "Leave empty to run for every site"
       }
     ]
   };
@@ -41,9 +49,11 @@ class SeoFixKitTrigger {
         return Boolean(this.getWorkflowStaticData("node").webhookId);
       },
       async create() {
+        const site = String(this.getNodeParameter("site", "") || "").trim();
         const response = await call(this, "POST", "/v1/webhooks", {
           url: this.getNodeWebhookUrl("default"),
-          events: this.getNodeParameter("events")
+          events: this.getNodeParameter("events"),
+          ...(site ? { sites: [site] } : {})
         });
         const data = this.getWorkflowStaticData("node");
         data.webhookId = response.webhook?.id;

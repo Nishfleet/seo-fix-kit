@@ -70,7 +70,8 @@ import {
   deliverApiWebhook,
   apiWebhookSigningSecret,
   cleanWebhookEvents,
-  publicWebhookUrlStatus
+  publicWebhookUrlStatus,
+  webhookLimitFor
 } from "../lib/webhooks.js";
 import { CHAT_LABELS, chatConnectedMessage, chatWebhookKind } from "../lib/slack.js";
 import {
@@ -103,7 +104,11 @@ const DeveloperApiTokenCapBody = body({
   monthly_limit: z.number().int().min(0).max(API_KEY_MONTHLY_LIMIT_MAX).nullable()
 });
 
-const DeveloperWebhookBody = body({ url: z.string().nullish(), events: z.array(z.unknown()).optional() });
+const DeveloperWebhookBody = body({
+  url: z.string().nullish(),
+  events: z.array(z.unknown()).optional(),
+  sites: z.array(z.string().max(300)).max(50).optional()
+});
 
 const ApiAdCopyBody = body({
   landing_url: z.string().max(2000).nullish(),
@@ -387,13 +392,27 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
   const body = parsed.data;
   const urlCheck = publicWebhookUrlStatus(body.url || "");
   if (!urlCheck.ok) return jsonNoStore({ error: urlCheck.error }, 400);
-  const count = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS count FROM api_webhooks WHERE owner_email = ? AND status = 'active'`
-  )
-    .bind(access.ownerEmail)
-    .first();
-  if (Number(count?.count || 0) >= 5) {
-    return jsonNoStore({ error: "You already have 5 active webhooks. Revoke one before adding another." }, 429);
+  const sites = [];
+  for (const input of body.sites || []) {
+    const host = claimHostFromInput(input).replace(/^www\./, "");
+    if (!host) return jsonNoStore({ error: `“${input}” isn't a domain. Pass sites like example.com.` }, 400);
+    if (!sites.includes(host)) sites.push(host);
+  }
+  const [count, limit] = await Promise.all([
+    env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS count FROM api_webhooks WHERE owner_email = ? AND status = 'active'`)
+      .bind(access.ownerEmail)
+      .first(),
+    webhookLimitFor(env, access.ownerEmail)
+  ]);
+  if (Number(count?.count || 0) >= limit) {
+    return jsonNoStore(
+      {
+        error: `Your plan allows ${limit} active webhooks, and you have ${limit}. Turn off a Zap or workflow, or revoke a webhook under Developers, before adding another.`,
+        code: "WEBHOOK_LIMIT",
+        limit
+      },
+      429
+    );
   }
 
   const chat = chatWebhookKind(urlCheck.url);
@@ -430,6 +449,7 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
     owner_email: access.ownerEmail,
     url: urlCheck.url,
     events_json: JSON.stringify(events),
+    sites_json: JSON.stringify(sites),
     status: "active",
     created_at: now,
     updated_at: now,
@@ -439,14 +459,15 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
     revoked_at: ""
   };
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO api_webhooks (id, owner_email, url, events_json, status, created_at, updated_at, last_delivery_at,
-      last_delivery_status, last_error, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO api_webhooks (id, owner_email, url, events_json, sites_json, status, created_at, updated_at,
+      last_delivery_at, last_delivery_status, last_error, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       row.id,
       row.owner_email,
       row.url,
       row.events_json,
+      row.sites_json,
       row.status,
       row.created_at,
       row.updated_at,
@@ -728,6 +749,19 @@ async function apiLookerAiVisibility(request, env) {
 
 const LOOKER_RANK_ROWS = 5000;
 
+const encodeCursor = (parts) =>
+  btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(parts))))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
+const decodeCursor = (value) =>
+  JSON.parse(
+    new TextDecoder().decode(
+      Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0))
+    )
+  );
+
 async function apiLookerRankings(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -739,10 +773,20 @@ async function apiLookerRankings(request, env) {
   const to = String(params.get("to") || "");
   if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
     return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
+  let after = null;
+  if (params.get("cursor")) {
+    try {
+      after = decodeCursor(String(params.get("cursor")));
+    } catch {
+      after = null;
+    }
+    if (!Array.isArray(after) || after.length !== 4 || !after.every((part) => typeof part === "string"))
+      return jsonNoStore({ error: "That cursor isn't valid. Start again without it." }, 400);
+  }
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT site_domain, keyword, market, checked_at, position, url, depth FROM serp_snapshots WHERE owner_email = ?
-      AND (? = '' OR site_domain IN (?, ?)) AND checked_at >= ? AND checked_at <= ? ORDER BY checked_at DESC, site_domain DESC,
-      keyword DESC, market DESC LIMIT ?`
+      AND (? = '' OR site_domain IN (?, ?)) AND checked_at >= ? AND checked_at <= ? AND (? = 0 OR (checked_at,
+      site_domain, keyword, market) > (?, ?, ?, ?)) ORDER BY checked_at, site_domain, keyword, market LIMIT ?`
   )
     .bind(
       access.ownerEmail,
@@ -751,10 +795,23 @@ async function apiLookerRankings(request, env) {
       `www.${site}`,
       from || "0000",
       to ? `${to}T23:59:59.999Z` : "9999",
-      LOOKER_RANK_ROWS
+      after ? 1 : 0,
+      ...(after || ["", "", "", ""]),
+      LOOKER_RANK_ROWS + 1
     )
     .all();
-  return jsonNoStore({ ok: true, rows: rows.results.reverse().map(lookerRankRow) });
+  const page = rows.results.slice(0, LOOKER_RANK_ROWS);
+  const last = page.at(-1);
+  const nextCursor =
+    rows.results.length > LOOKER_RANK_ROWS && last
+      ? encodeCursor([last.checked_at, last.site_domain, last.keyword, last.market])
+      : null;
+  return jsonNoStore({
+    ok: true,
+    rows: page.map(lookerRankRow),
+    next_cursor: nextCursor,
+    truncated: Boolean(nextCursor)
+  });
 }
 
 function lookerRankRow(row) {
@@ -1216,6 +1273,7 @@ const apiWebhookResponse = (row = {}) => ({
   url: row.url || "",
   kind: chatWebhookKind(row.url) || "webhook",
   events: parseJson(row.events_json, []),
+  sites: parseJson(row.sites_json, []) || [],
   status: row.status || "active",
   createdAt: row.created_at || "",
   updatedAt: row.updated_at || "",

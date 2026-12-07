@@ -621,7 +621,7 @@ export const OPENAPI = {
         operationId: "listLookerRankingRows",
         summary: "Keyword rankings for Looker Studio",
         description:
-          "Returns one flat row per tracked keyword check, oldest first and at most 5,000, for Looker Studio, Sheets or any BI tool: the position (null when the site isn't in the results checked), the ranking URL, the country market, device and engine. Filter by site and by a from and to day.",
+          "Returns one flat row per tracked keyword check, oldest first, 5,000 per page, for Looker Studio, Sheets or any BI tool: the position (null when the site isn't in the results checked), the ranking URL, the country market, device and engine. Filter by site and by a from and to day. When more rows match, truncated is true and next_cursor fetches the next page; pass it back as cursor with the same filters.",
         tags: ["Audits"],
         parameters: [
           {
@@ -644,6 +644,13 @@ export const OPENAPI = {
             required: false,
             schema: { type: "string", format: "date" },
             description: "Last day, YYYY-MM-DD."
+          },
+          {
+            name: "cursor",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "next_cursor from the previous page."
           }
         ],
         responses: {
@@ -653,9 +660,11 @@ export const OPENAPI = {
               "application/json": {
                 schema: {
                   type: "object",
-                  required: ["ok", "rows"],
+                  required: ["ok", "rows", "next_cursor", "truncated"],
                   properties: {
                     ok: { type: "boolean", const: true },
+                    next_cursor: { type: ["string", "null"] },
+                    truncated: { type: "boolean", description: "True when more rows match than this page holds." },
                     rows: {
                       type: "array",
                       items: {
@@ -1618,7 +1627,7 @@ export const OPENAPI = {
       get: localOp(
         "getReviewRequests",
         "Review request status",
-        "The saved email and text templates, the connected mailbox and Twilio sender, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Pro and Agency Workspace; returns locked: true otherwise."
+        "The review sites customers can be sent to (destinations), the saved email and text templates, the connected mailbox and Twilio sender, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Pro and Agency Workspace; returns locked: true otherwise."
       ),
       post: localOp(
         "sendReviewRequests",
@@ -1628,6 +1637,12 @@ export const OPENAPI = {
           required: ["customers"],
           properties: {
             channel: { type: "string", enum: ["email", "sms"] },
+            destination: {
+              type: "string",
+              enum: ["google", "facebook", "trustpilot", "tripadvisor"],
+              description:
+                "Which review site the link opens. Facebook, Trustpilot and Tripadvisor need the source linked first."
+            },
             customers: {
               oneOf: [
                 { type: "string" },
@@ -4176,7 +4191,7 @@ export const OPENAPI = {
         operationId: "createWebhook",
         summary: "Add a webhook",
         description:
-          "Adds a public HTTPS URL that receives event posts, up to 5 per account. For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.area_dropped, connection.broken, review.low_star and link.lost. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
+          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site, like connection.broken, still arrive. For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.area_dropped, connection.broken, review.low_star and link.lost. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,
@@ -4191,6 +4206,12 @@ export const OPENAPI = {
                     type: "array",
                     items: { $ref: "#/components/schemas/WebhookEvent" },
                     description: "Unknown event names are dropped."
+                  },
+                  sites: {
+                    type: "array",
+                    maxItems: 50,
+                    items: { type: "string" },
+                    description: "Domains like example.com. Leave out for every site."
                   }
                 }
               },
@@ -5860,6 +5881,7 @@ export const OPENAPI = {
           url: { type: "string" },
           kind: { type: "string", description: "webhook, or the chat app the URL belongs to." },
           events: { type: "array", items: { $ref: "#/components/schemas/WebhookEvent" } },
+          sites: { type: "array", items: { type: "string" }, description: "Empty means every site." },
           status: { type: "string" },
           createdAt: { type: "string" },
           updatedAt: { type: "string" },

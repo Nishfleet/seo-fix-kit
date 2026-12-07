@@ -20,6 +20,26 @@ const lines = (value) =>
 const auditPath = (context, item, tail) =>
   `/v1/audits/${encodeURIComponent(context.getNodeParameter("auditId", item))}${tail}`;
 
+async function findAiSite(context, value) {
+  const wanted = siteHost(value);
+  const response = await call(context, "GET", "/v1/ai-visibility/sites");
+  return (response.sites || []).find((site) => site.id === value || siteHost(site.host) === wanted) || null;
+}
+
+async function requireAiSite(context, value) {
+  const site = await findAiSite(context, value);
+  if (!site) throw new Error(`${siteHost(value)} isn't tracked under AI visibility yet. Use Track AI Questions first.`);
+  return site;
+}
+
+const aiSiteRow = (site) => ({
+  id: site.id,
+  host: site.host,
+  questions_tracked: (site.prompts || []).length,
+  questions: (site.prompts || []).map((prompt) => prompt.text || prompt),
+  can_run_now: Boolean(site.canRunNow)
+});
+
 const operations = {
   async startAudit(context, item) {
     const response = await call(context, "POST", "/v1/audits", {
@@ -57,9 +77,11 @@ const operations = {
     return [await call(context, "POST", "/v1/agency/prospects", { urls })];
   },
   async sendReviewRequests(context, item) {
+    const destination = context.getNodeParameter("destination", item, "");
     const response = await call(context, "POST", auditPath(context, item, "/review-requests"), {
       customers: lines(context.getNodeParameter("customers", item)).join("\n"),
-      channel: context.getNodeParameter("channel", item, "email")
+      channel: context.getNodeParameter("channel", item, "email"),
+      ...(destination ? { destination } : {})
     });
     return [{ ...response.queued, totals: response.totals }];
   },
@@ -103,6 +125,51 @@ const operations = {
       question: context.getNodeParameter("question", item)
     });
     return [response];
+  },
+  async trackAiQuestions(context, item) {
+    const value = context.getNodeParameter("aiSite", item);
+    const questions = lines(context.getNodeParameter("questions", item));
+    const site = await findAiSite(context, value);
+    if (!site) {
+      const created = await call(context, "POST", "/v1/ai-visibility/sites", {
+        url: siteHost(value),
+        prompts: questions
+      });
+      return [{ ...aiSiteRow(created.site), questions_added: (created.site.prompts || []).length }];
+    }
+    const before = (site.prompts || []).length;
+    const updated = await call(context, "PATCH", `/v1/ai-visibility/sites/${encodeURIComponent(site.id)}`, {
+      prompts: [...(site.prompts || []), ...questions]
+    });
+    return [{ ...aiSiteRow(updated.site), questions_added: Math.max(0, (updated.site.prompts || []).length - before) }];
+  },
+  async runAiVisibilityCheck(context, item) {
+    const site = await requireAiSite(context, context.getNodeParameter("aiSite", item));
+    const response = await call(context, "POST", `/v1/ai-visibility/sites/${encodeURIComponent(site.id)}/run`, {});
+    return [{ id: site.id, host: site.host, queued: Boolean(response.queued) }];
+  },
+  async getAiVisibility(context, item) {
+    const found = await findAiSite(context, context.getNodeParameter("aiSite", item));
+    if (!found) return [];
+    const response = await call(context, "GET", `/v1/ai-visibility/sites/${encodeURIComponent(found.id)}`);
+    const site = response.site || found;
+    const summary = site.latest?.summary || {};
+    return [
+      {
+        ...aiSiteRow(site),
+        checked_at: site.latest?.finishedAt || null,
+        mention_rate: summary.mentionRate ?? null,
+        citation_rate: summary.citationRate ?? null,
+        share_of_voice: (summary.shareOfVoice || []).find((entry) => entry.isBrand)?.share ?? null,
+        engines: Object.entries(summary.byProvider || {}).map(([engine, row]) => ({
+          engine,
+          mention_rate: row.mentionRate,
+          citation_rate: row.citationRate,
+          answers: row.answers
+        })),
+        lost_citations: summary.lostCitations || []
+      }
+    ];
   }
 };
 
@@ -181,6 +248,24 @@ class SeoFixKit {
             value: "askAudit",
             action: "Ask a question about an audit",
             description: "Answered from its findings"
+          },
+          {
+            name: "Track AI Questions",
+            value: "trackAiQuestions",
+            action: "Track questions asked of AI engines",
+            description: "Starts tracking the site if needed"
+          },
+          {
+            name: "Run AI Visibility Check",
+            value: "runAiVisibilityCheck",
+            action: "Run an AI visibility check",
+            description: "Once per site per 24 hours"
+          },
+          {
+            name: "Get AI Visibility",
+            value: "getAiVisibility",
+            action: "Get a site's AI visibility",
+            description: "Mention, citation and lost citations"
           }
         ]
       },
@@ -266,6 +351,21 @@ class SeoFixKit {
         ],
         ...show("sendReviewRequests")
       },
+      {
+        displayName: "Review Site",
+        name: "destination",
+        type: "options",
+        default: "",
+        description:
+          "Where customers leave the review. Facebook, Trustpilot and Tripadvisor need the site linked first.",
+        options: [
+          { name: "Google (Default)", value: "" },
+          { name: "Facebook", value: "facebook" },
+          { name: "Trustpilot", value: "trustpilot" },
+          { name: "Tripadvisor", value: "tripadvisor" }
+        ],
+        ...show("sendReviewRequests")
+      },
       { displayName: "Client Name", name: "clientName", type: "string", default: "", ...show("createClientLink") },
       {
         displayName: "Expires After Days",
@@ -324,7 +424,27 @@ class SeoFixKit {
         description: "Up to 100, one per line",
         ...show("submitUrlsToBing")
       },
-      { displayName: "Question", name: "question", type: "string", required: true, default: "", ...show("askAudit") }
+      { displayName: "Question", name: "question", type: "string", required: true, default: "", ...show("askAudit") },
+      {
+        displayName: "Site",
+        name: "aiSite",
+        type: "string",
+        required: true,
+        default: "",
+        placeholder: "example.com",
+        description: "A site tracked under AI visibility",
+        ...show("trackAiQuestions", "runAiVisibilityCheck", "getAiVisibility")
+      },
+      {
+        displayName: "Questions",
+        name: "questions",
+        type: "string",
+        typeOptions: { rows: 4 },
+        required: true,
+        default: "",
+        description: "Questions buyers ask AI engines, one per line",
+        ...show("trackAiQuestions")
+      }
     ]
   };
 

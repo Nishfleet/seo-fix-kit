@@ -663,20 +663,25 @@ export const HELP_ARTICLES = [
       "facebook",
       "tripadvisor",
       "trustpilot",
-      "qr code"
+      "qr code",
+      "rejected reply",
+      "zapier",
+      "n8n"
     ],
     steps: [
-      "Open **Ask every customer for a Google review** on the report. Copy the review link or download the QR code to use on receipts, tables or invoices.",
+      "Open **Ask every customer for a review** on the report. Pick where customers leave it (Google, or a Facebook, Trustpilot or Tripadvisor page you've added), then copy the review link or download the QR code for receipts, tables or invoices.",
       "To have us send the asks, open **Send it for you**. Paste your customers (name plus email or mobile, or a CSV export), pick email or text message, and send.",
-      "Answer reviews under **Reply to reviews**: draft replies with AI, edit them, then post each one."
+      "Answer reviews under **Reply to reviews**: draft replies with AI, edit them, then post each one. Facebook and Trustpilot reviews have their own **Answer** list under **Reviews on other sites**."
     ],
     body: [
       "**Email** goes from your own Gmail or Outlook, the same mailbox you connect for link outreach. **Text messages** go through your own Twilio account: paste your Account SID, Auth Token and sending number. Twilio bills you per message, and we add nothing.",
       "We send up to 100 emails and 200 texts a day, plus one optional reminder 3, 5, 7 or 10 days later to anyone who didn't open the link. Every message has an opt-out, and nobody is asked twice for the same site within 90 days.",
       "Google doesn't allow review gating, which means asking only happy customers, offering a reward, or asking for 5 stars. Your message is checked for these before anything goes out, and the audit flags pages on your site that do any of them.",
       "**Review alerts:** on Pro, your Google profile is checked daily (hourly on Agency Workspace). A new 1 or 2 star review sends an email, a push alert and any Slack or chat alerts you set up. You can also turn on automatic replies to new 4 and 5 star reviews, up to 20 a day. Every automatic reply is listed so you can remove it. Low-star reviews are never answered automatically.",
-      "**Other review sites:** under **Reviews on other sites**, add your Facebook Page (sign in with Facebook), your Tripadvisor listing (paste its address) and your Trustpilot page. Their rating, review count and new low-star reviews are checked daily and alert the same way. Turning Google review alerts off stops the alerts, but the ratings keep updating.",
-      "Agents can read and answer reviews with the MCP tools `get_reviews`, `draft_review_replies` and `post_review_reply`."
+      "**When Google holds or rejects a reply:** Google checks replies before showing them. While it checks, the review counts as answered and we tell you how many are waiting. If Google rejects a reply, the review comes back to **Reply to reviews** with Google's reason, so you can write a new one. If Google rejects one of our automatic replies, we pause automatic replies for that site until you turn them back on.",
+      "**Other review sites:** under **Reviews on other sites**, add your Facebook Page (sign in with Facebook), your Tripadvisor listing (paste its address) and your Trustpilot page. Online stores see this section even without a Google listing, and Trustpilot finds your page from your domain. Ratings, review counts and new low-star reviews are checked daily and alert the same way. Turning Google review alerts off stops the alerts, but the ratings keep updating.",
+      "**Replying on other sites:** Facebook replies post as your Page. If you connected Facebook before replies existed, connect it again and allow replies once. Trustpilot replies need **Sign in with Trustpilot** with your Trustpilot Business account. Tripadvisor only takes owner replies on its own site, from your Management Center.",
+      "**Agents and automations:** the MCP tools `get_reviews`, `draft_review_replies` and `post_review_reply` (pass `source` for Facebook or Trustpilot) read and answer reviews. `get_review_requests`, `send_review_requests` and `set_review_source` ask customers and add review sites. The same actions are on the [API](/docs/api-keys), including `POST /v1/audits/{id}/review-sources/reply`. In Zapier and [n8n](/docs/n8n), **Send Review Requests** can ask a customer when a Shopify or Square order completes."
     ],
     related: ["business-profile", "maps-rankings", "monitoring-and-alerts"]
   },
@@ -1212,9 +1217,9 @@ export const HELP_ARTICLES = [
           "In n8n, add a **SEO Fix Kit API** credential and paste the key."
         ]
       },
-      "The **SEO Fix Kit** node can **Start Audit**, **Get Audit**, **Get Issues** (one item per problem) and **Find Latest Audit** for a site. AI agents in n8n can use it as a tool too.",
+      "The **SEO Fix Kit** node can **Start Audit**, **Get Audit**, **Get Issues** (one item per problem), **Find Latest Audit**, **Check a Page**, **Add a Site**, **Check Prospect Sites**, **Send Review Requests**, **Create Client Report Link**, **Email Report to Client**, **Record Outreach**, **Add a Chart Note**, **Submit URLs to Bing**, **Ask About an Audit**, **Track AI Questions**, **Run AI Visibility Check** and **Get AI Visibility**. AI agents in n8n can use it as a tool too.",
       "The **SEO Fix Kit Trigger** node starts a workflow when an event happens, such as an audit finishing, a page breaking, search clicks dropping or a fix being applied. Turning the workflow on creates the webhook for you, turning it off removes it, and every delivery is verified before the workflow runs.",
-      "You can have up to 5 API keys and 5 webhooks at a time."
+      "You can have up to 5 API keys at a time, and 5 active webhooks with a Fix Pack, 25 on Pro or 100 on Agency Workspace. Each switched-on Zap or n8n workflow uses one webhook. A webhook can be limited to chosen sites, so each client's alerts can go to their own channel."
     ],
     related: ["api-keys", "webhooks", "mcp"]
   },
@@ -1298,7 +1303,7 @@ export const HELP_ARTICLES = [
     body: [
       "On **Billing**, **Download my data** gives one JSON file with every record stored under your email. API keys and secrets are left out.",
       "**Delete account** asks you to type your email to confirm. It takes effect at once and removes reports, sites, checks, alerts, API keys, team, widget and settings. Payment records are kept, with personal details removed.",
-      "Deleting the account cancels any Pro or Agency plan at once, including a paused or on-hold one, so nothing renews. There is no refund for the rest of the period. Wait for any Fix Pack in progress or open refund to finish first. The [privacy policy](/privacy) lists every processor."
+      "Deleting the account cancels any Pro or Agency plan at once, including a paused or on-hold one, so nothing renews. A plan paid through Shopify is cancelled in Shopify too. There is no refund for the rest of the period. Wait for any Fix Pack in progress or open refund to finish first. The [privacy policy](/privacy) lists every processor."
     ],
     related: ["billing"]
   },

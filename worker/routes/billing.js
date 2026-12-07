@@ -1414,6 +1414,7 @@ async function finishShopifyCharge(request, env) {
 }
 
 const SHOPIFY_ENDED = new Set(["CANCELLED", "DECLINED", "EXPIRED", "FROZEN"]);
+const SHOPIFY_FROZEN_STATUSES = ["on_hold", "frozen"];
 
 async function endShopifyPlansForShop(env, shop) {
   const rows = await env.WAITLIST_DB.prepare(
@@ -1434,9 +1435,10 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
   const subscription = payload.app_subscription || {};
   const id = String(subscription.admin_graphql_api_id || "");
   const status = String(subscription.status || "").toUpperCase();
-  if (!id || !SHOPIFY_ENDED.has(status)) return { ignored: true };
+  if (!id || (!SHOPIFY_ENDED.has(status) && status !== "ACTIVE")) return { ignored: true };
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, offer_key FROM offer_entitlements WHERE subscription_id = ? AND provider = ? LIMIT 1`
+    `SELECT id, owner_email, offer_key, status, revoked_at FROM offer_entitlements WHERE subscription_id = ? AND
+      provider = ? ORDER BY updated_at DESC LIMIT 1`
   )
     .bind(id, SHOPIFY_BILLING_PROVIDER)
     .first();
@@ -1450,6 +1452,7 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
   if (!owned) return { ignored: true };
   const plan = SHOPIFY_PLANS[row.offer_key];
   if (!plan) return { ignored: true };
+  if (status === "ACTIVE") return restoreUnfrozenShopifyPlan(env, row, id);
   const active = await env.WAITLIST_DB.prepare(
     `SELECT 1 FROM offer_entitlements WHERE subscription_id = ? AND provider = ? AND status = 'active' AND revoked_at
       IS NULL LIMIT 1`
@@ -1462,7 +1465,7 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
     env,
     { subscriptionId: id },
     row.owner_email,
-    status.toLowerCase(),
+    status === "FROZEN" ? "on_hold" : status.toLowerCase(),
     now,
     plan
   );
@@ -1476,6 +1479,28 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
     detail: { provider: SHOPIFY_BILLING_PROVIDER, subscriptionId: id, shopifyStatus: status }
   });
   return { revoked: true };
+}
+
+async function restoreUnfrozenShopifyPlan(env, row, subscriptionId) {
+  if (!row.revoked_at || !SHOPIFY_FROZEN_STATUSES.includes(row.status)) return { ignored: true };
+  const now = new Date().toISOString();
+  const updated = await env.WAITLIST_DB.prepare(
+    `UPDATE offer_entitlements SET status = 'active', revoked_at = NULL, updated_at = ? WHERE id = ? AND status IN
+      ('on_hold', 'frozen')`
+  )
+    .bind(now, row.id)
+    .run();
+  if (!Number(updated?.meta?.changes || 0)) return { ignored: true };
+  await logOfferEntitlementEvent(env, {
+    offerKey: row.offer_key,
+    ownerEmail: row.owner_email,
+    entitlementId: row.id,
+    event: "subscription_reactivated",
+    fromStatus: row.status,
+    toStatus: "active",
+    detail: { provider: SHOPIFY_BILLING_PROVIDER, subscriptionId }
+  });
+  return { restored: true };
 }
 
 function freshMonitoringCheckoutUrl(row, targetHost, interval = "month") {

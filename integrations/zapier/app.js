@@ -30,10 +30,19 @@ const reportLink = (reportId) => (reportId ? `${API}/beta/reports/${reportId}` :
 
 const isPlain = (value) => value && typeof value === "object" && !Array.isArray(value);
 const isScalar = (value) => value === null || ["string", "number", "boolean"].includes(typeof value);
+function flatItem(item, prefix = "", out = {}) {
+  for (const [key, value] of Object.entries(item)) {
+    if (isScalar(value)) out[`${prefix}${key}`] = value;
+    else if (Array.isArray(value)) out[`${prefix}${key}`] = value.filter(isScalar).join(", ");
+    else if (isPlain(value) && !prefix) flatItem(value, `${key}_`, out);
+  }
+  return out;
+}
+
 const lineOf = (item) =>
-  Object.values(item)
-    .map((value) => (Array.isArray(value) ? value.filter(isScalar).join(", ") : value))
-    .filter((value) => isScalar(value) && value !== "" && value !== null)
+  Object.entries(item)
+    .filter(([key, value]) => key !== "id" && !key.endsWith("_id") && value !== "" && value !== null)
+    .map(([, value]) => value)
     .join(" · ");
 
 function flattenData(data, prefix = "", out = {}, depth = 0) {
@@ -41,8 +50,15 @@ function flattenData(data, prefix = "", out = {}, depth = 0) {
     const name = `${prefix}${key}`;
     if (isScalar(value)) out[name] = value;
     else if (Array.isArray(value)) {
-      out[name] = value.map((item) => (isPlain(item) ? lineOf(item) : item)).join("\n");
       out[`${name}_count`] = value.length;
+      if (!value.some(isPlain)) {
+        out[name] = value.filter(isScalar).join("\n");
+        continue;
+      }
+      const items = value.filter(isPlain).map((item) => flatItem(item));
+      out[name] = items;
+      out[`${name}_text`] = items.map(lineOf).join("\n");
+      for (const [field, fieldValue] of Object.entries(items[0] || {})) out[`${name}_first_${field}`] = fieldValue;
     } else if (isPlain(value) && depth < 2) flattenData(value, `${name}_`, out, depth + 1);
   }
   return out;
@@ -130,6 +146,14 @@ const sampleFromAudit = (audit) => ({
   error: audit.error || ""
 });
 
+const SITE_FILTER_FIELD = {
+  key: "site",
+  label: "Only for site",
+  required: false,
+  helpText:
+    "A domain like example.com. Leave empty to run for every site, for example when each client has their own Zap."
+};
+
 function hookTrigger(key, noun, label, description, event, sample) {
   return {
     key,
@@ -137,11 +161,13 @@ function hookTrigger(key, noun, label, description, event, sample) {
     display: { label, description },
     operation: {
       type: "hook",
+      inputFields: [SITE_FILTER_FIELD],
       performSubscribe: async (z, bundle) => {
+        const site = String(bundle.inputData?.site || "").trim();
         const response = await z.request({
           url: `${API}/v1/webhooks`,
           method: "POST",
-          json: { url: bundle.targetUrl, events: [event] }
+          json: { url: bundle.targetUrl, events: [event], ...(site ? { sites: [site] } : {}) }
         });
         return response.data.webhook;
       },
@@ -317,7 +343,7 @@ const moreCreates = [
     noun: "Review Request",
     label: "Send Review Requests",
     description:
-      "Emails or texts customers a link to leave a Google review, with one reminder. Customers asked in the last 90 days are skipped. Pro and Agency plans.",
+      "Emails or texts customers a link to leave a review on Google, Facebook, Trustpilot or Tripadvisor, with one reminder. Customers asked in the last 90 days are skipped. Pro and Agency plans.",
     inputFields: [
       AUDIT_FIELD,
       {
@@ -327,11 +353,21 @@ const moreCreates = [
         list: true,
         helpText: "One customer per line: name, email, phone."
       },
-      { key: "channel", label: "Send by", choices: { email: "Email", sms: "Text message" }, default: "email" }
+      { key: "channel", label: "Send by", choices: { email: "Email", sms: "Text message" }, default: "email" },
+      {
+        key: "destination",
+        label: "Review site",
+        choices: { google: "Google", facebook: "Facebook", trustpilot: "Trustpilot", tripadvisor: "Tripadvisor" },
+        helpText: "Leave empty for Google. Other sites need to be linked in the app first."
+      }
     ],
     request: (bundle) => ({
       path: auditPath(bundle, "/review-requests"),
-      json: { customers: lines(bundle.inputData.customers).join("\n"), channel: bundle.inputData.channel || "email" }
+      json: {
+        customers: lines(bundle.inputData.customers).join("\n"),
+        channel: bundle.inputData.channel || "email",
+        ...(bundle.inputData.destination ? { destination: bundle.inputData.destination } : {})
+      }
     }),
     result: ({ queued, totals }) => ({
       ...queued,
@@ -470,6 +506,181 @@ const getIssues = action({
   sample: { id: "missing-description", title: "Missing meta description", severity: "warning" }
 });
 
+const AI_SITE_FIELD = {
+  key: "site",
+  label: "Site",
+  required: true,
+  helpText: "A domain or URL tracked under AI visibility, like example.com."
+};
+
+const bareSite = (value) =>
+  String(value || "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .split(/[/?#]/, 1)[0]
+    .replace(/^www\./i, "")
+    .toLowerCase();
+
+async function findAiSite(z, value) {
+  const wanted = bareSite(value);
+  const response = await z.request({ url: `${API}/v1/ai-visibility/sites` });
+  return (response.data?.sites || []).find((site) => site.id === value || bareSite(site.host) === wanted) || null;
+}
+
+async function requireAiSite(z, value) {
+  const site = await findAiSite(z, value);
+  if (!site) throw new Error(`${bareSite(value)} isn't tracked under AI visibility yet. Use Track AI Questions first.`);
+  return site;
+}
+
+const pct = (value) => (typeof value === "number" ? value : null);
+
+function aiSiteResult(site, added) {
+  return {
+    id: site.id,
+    host: site.host,
+    questions_tracked: (site.prompts || []).length,
+    ...(added === undefined ? {} : { questions_added: added }),
+    questions: (site.prompts || []).map((prompt) => prompt.text || prompt).join("\n"),
+    can_run_now: Boolean(site.canRunNow)
+  };
+}
+
+const trackAiQuestions = {
+  key: "track_ai_questions",
+  noun: "AI Question",
+  display: {
+    label: "Track AI Questions",
+    description:
+      "Adds questions to ask ChatGPT, Gemini and other AI engines about a site, and starts tracking the site if it isn't yet. Pro and Agency plans."
+  },
+  operation: {
+    inputFields: [
+      AI_SITE_FIELD,
+      {
+        key: "questions",
+        label: "Questions",
+        required: true,
+        list: true,
+        helpText: "Questions buyers ask, one per line, like best plumber in Austin."
+      }
+    ],
+    perform: async (z, bundle) => {
+      const questions = lines(bundle.inputData.questions);
+      const site = await findAiSite(z, bundle.inputData.site);
+      if (!site) {
+        const created = await z.request({
+          url: `${API}/v1/ai-visibility/sites`,
+          method: "POST",
+          json: { url: bareSite(bundle.inputData.site), prompts: questions }
+        });
+        return aiSiteResult(created.data.site, created.data.site.prompts?.length ?? questions.length);
+      }
+      const before = (site.prompts || []).length;
+      const updated = await z.request({
+        url: `${API}/v1/ai-visibility/sites/${encodeURIComponent(site.id)}`,
+        method: "PATCH",
+        json: { prompts: [...(site.prompts || []), ...questions] }
+      });
+      return aiSiteResult(updated.data.site, Math.max(0, (updated.data.site.prompts || []).length - before));
+    },
+    sample: {
+      id: "5b0e6f3a-0000-4000-8000-000000000000",
+      host: "example.com",
+      questions_tracked: 12,
+      questions_added: 2,
+      questions: "best plumber in Austin\nemergency plumber near me",
+      can_run_now: true
+    }
+  }
+};
+
+const runAiVisibilityCheck = {
+  key: "run_ai_visibility_check",
+  noun: "AI Visibility Check",
+  display: {
+    label: "Run AI Visibility Check",
+    description:
+      "Asks every tracked question on every engine within 15 minutes. Once per site per 24 hours. Use Get AI Visibility for the results once it finishes."
+  },
+  operation: {
+    inputFields: [AI_SITE_FIELD],
+    perform: async (z, bundle) => {
+      const site = await requireAiSite(z, bundle.inputData.site);
+      const response = await z.request({
+        url: `${API}/v1/ai-visibility/sites/${encodeURIComponent(site.id)}/run`,
+        method: "POST",
+        json: {}
+      });
+      return { id: site.id, host: site.host, queued: Boolean(response.data?.queued) };
+    },
+    sample: { id: "5b0e6f3a-0000-4000-8000-000000000000", host: "example.com", queued: true }
+  }
+};
+
+const getAiVisibility = {
+  key: "get_ai_visibility",
+  noun: "AI Visibility",
+  display: {
+    label: "Get AI Visibility",
+    description: "Finds a site's latest AI visibility: how often AI engines name it, cite it and lose citations."
+  },
+  operation: {
+    inputFields: [AI_SITE_FIELD],
+    perform: async (z, bundle) => {
+      const found = await findAiSite(z, bundle.inputData.site);
+      if (!found) return [];
+      const response = await z.request({ url: `${API}/v1/ai-visibility/sites/${encodeURIComponent(found.id)}` });
+      const site = response.data?.site || found;
+      const summary = site.latest?.summary || {};
+      const engines = Object.entries(summary.byProvider || {});
+      const lost = summary.lostCitations || [];
+      return [
+        {
+          id: site.id,
+          host: site.host,
+          checked_at: site.latest?.finishedAt || null,
+          mention_rate: pct(summary.mentionRate),
+          citation_rate: pct(summary.citationRate),
+          share_of_voice: pct((summary.shareOfVoice || []).find((entry) => entry.isBrand)?.share),
+          lost_citations_count: lost.length,
+          lost_citations: lost
+            .map((row) => [row.source, row.prompt, (row.replacedBy || []).join(", ")].filter(Boolean).join(" · "))
+            .join("\n"),
+          engines: engines
+            .map(
+              ([engine, row]) => `${engine}: named ${pct(row.mentionRate) ?? 0}%, cited ${pct(row.citationRate) ?? 0}%`
+            )
+            .join("\n"),
+          ...Object.fromEntries(
+            engines.flatMap(([engine, row]) => [
+              [`${engine}_mention_rate`, pct(row.mentionRate)],
+              [`${engine}_citation_rate`, pct(row.citationRate)]
+            ])
+          ),
+          questions_tracked: (site.prompts || []).length,
+          can_run_now: Boolean(site.canRunNow)
+        }
+      ];
+    },
+    sample: {
+      id: "5b0e6f3a-0000-4000-8000-000000000000",
+      host: "example.com",
+      checked_at: "2026-12-06T09:00:00.000Z",
+      mention_rate: 42.5,
+      citation_rate: 18,
+      share_of_voice: 31.2,
+      lost_citations_count: 1,
+      lost_citations: "openai · best plumber in Austin · rival.com",
+      engines: "openai: named 50%, cited 20%",
+      openai_mention_rate: 50,
+      openai_citation_rate: 20,
+      questions_tracked: 12,
+      can_run_now: true
+    }
+  }
+};
+
 const TRIGGER_KEYS = {
   "page.critical_change": "critical_change",
   "repair_action.regressed": "fix_regressed"
@@ -529,6 +740,8 @@ export default {
   beforeRequest: [authorize],
   afterResponse: [checkStatus],
   triggers: Object.fromEntries(triggers.map((trigger) => [trigger.key, trigger])),
-  creates: Object.fromEntries([startAudit, ...moreCreates].map((create) => [create.key, create])),
-  searches: { [findAudit.key]: findAudit, [getIssues.key]: getIssues }
+  creates: Object.fromEntries(
+    [startAudit, ...moreCreates, trackAiQuestions, runAiVisibilityCheck].map((create) => [create.key, create])
+  ),
+  searches: { [findAudit.key]: findAudit, [getIssues.key]: getIssues, [getAiVisibility.key]: getAiVisibility }
 };

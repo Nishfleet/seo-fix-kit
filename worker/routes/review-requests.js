@@ -1,4 +1,4 @@
-import { reviewLink } from "../../shared/review-requests.js";
+import { reviewTarget } from "../../shared/review-requests.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { jsonNoStore, secureHeaders } from "../lib/http.js";
 import { hasSubscriptionPlan } from "../lib/paid-features.js";
@@ -90,7 +90,7 @@ export async function removeSmsSender(request, env) {
 
 export async function followReviewLink(request, env) {
   const token = new URL(request.url).pathname.split("/").pop();
-  const target = reviewLink({ newReviewUri: await recordReviewClick(env, token) });
+  const target = reviewTarget(await recordReviewClick(env, token));
   if (!target)
     return new Response("This review link has expired.", {
       status: 404,
