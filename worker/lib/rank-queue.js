@@ -91,7 +91,7 @@ export async function queueRankChecks(
   const affordable = [];
   let budgetSpent = false;
   for (const keyword of wanted) {
-    if (!allowance.take(cost)) {
+    if (!allowance.take(cost, "dataforseo")) {
       budgetSpent = true;
       break;
     }
@@ -133,7 +133,7 @@ export async function queueRankChecks(
     });
     if (inserts.length) await env.WAITLIST_DB.batch(inserts);
     queued += inserts.length;
-    for (let left = batch.length - inserts.length; left > 0; left -= 1) allowance.refund(cost);
+    for (let left = batch.length - inserts.length; left > 0; left -= 1) allowance.refund(cost, "dataforseo");
   }
   return { queued, budgetSpent };
 }

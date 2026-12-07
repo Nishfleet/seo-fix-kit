@@ -16,7 +16,7 @@ import {
   saveRankDevices,
   saveRankEngines,
   saveRankPlace,
-  serpProvider
+  dataForSeoRouted
 } from "../lib/rank-tracking.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
@@ -36,7 +36,7 @@ async function settings(env, ownerEmail, site, report) {
   return {
     site,
     devices: await rankDevicesFor(env, ownerEmail, site),
-    mobileReady: serpProvider(env) === "dataforseo",
+    mobileReady: dataForSeoRouted(env),
     engines: await rankEnginesFor(env, ownerEmail, site),
     enginesReady: rankQueueOn(env),
     place,

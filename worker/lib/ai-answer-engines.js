@@ -87,11 +87,12 @@ function scraperAuth(env) {
   return `Basic ${btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`)}`;
 }
 
-function scraperTask(prompt, context = {}) {
+function scraperTask(key, prompt, context = {}) {
   return {
     keyword: cleanText(prompt, 700),
     language_code: context.market?.languageCode || "en",
-    location_code: context.market?.locationCode || 2840
+    location_code: context.market?.locationCode || 2840,
+    ...(key === "openai" ? { force_web_search: true } : {})
   };
 }
 
@@ -108,7 +109,8 @@ export function parseLlmScraper(payload) {
   return {
     text,
     citations: uniqueCitations(sources.map((source) => citation(source?.url, source?.title))),
-    model: servedModel(result?.model)
+    model: servedModel(result?.model),
+    via: "app"
   };
 }
 
@@ -136,7 +138,7 @@ export async function scrapeAnswerLive(env, key, prompt, fetcher = vendorFetch, 
     const response = await fetcher(`${SCRAPER_API}/${SCRAPED_ENGINES[key]}/llm_scraper/live/advanced`, {
       method: "POST",
       headers: { authorization: scraperAuth(env), "content-type": "application/json" },
-      body: JSON.stringify([scraperTask(prompt, context)]),
+      body: JSON.stringify([scraperTask(key, prompt, context)]),
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
     payload = await response.json().catch(() => null);
@@ -157,7 +159,7 @@ export async function postAnswerTask(env, key, prompt, fetcher = vendorFetch, co
   const response = await fetcher(`${SCRAPER_API}/${SCRAPED_ENGINES[key]}/llm_scraper/task_post`, {
     method: "POST",
     headers: { authorization: scraperAuth(env), "content-type": "application/json" },
-    body: JSON.stringify([{ ...scraperTask(prompt, context), tag: "ai-visibility" }]),
+    body: JSON.stringify([{ ...scraperTask(key, prompt, context), tag: "ai-visibility" }]),
     signal: AbortSignal.timeout(TIMEOUT_MS)
   });
   const payload = await response.json().catch(() => null);
