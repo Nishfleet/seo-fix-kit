@@ -16,6 +16,7 @@ import {
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { DailyTop, DepthSections, ModelShifts, PromptIdeas, TopicCompare } from "./AiVisibilityDepth.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import { PromptTags, QuestionTypes, SegmentedMetrics } from "./AiPromptSegments.jsx";
 import { savedTagChoices, withTagChoices } from "../../../shared/ai-prompt-tags.js";
 import { TableExport } from "../../components/TableExport.jsx";
@@ -51,6 +52,7 @@ export function AiVisibilityPage() {
       {data && !data.plan.included && <LockedCard />}
       {data?.plan.included && (
         <>
+          <DataAllowanceMeter />
           {!data.ready && (
             <StatusMessage tone="info">
               Checks are not switched on yet. Add your sites now: the first check runs as soon as they are.

@@ -171,7 +171,7 @@ export async function scrapeAnswerLive(env, key, prompt, fetcher = vendorFetch, 
     if (!vendorCallBilled(caught)) allowance.refund(LIVE_SCRAPED_COST_USD);
     throw caught;
   } finally {
-    await recordSpend(env, owner, "dataforseo", allowance);
+    await recordSpend(env, owner, "dataforseo-ai-answers", allowance);
   }
   const answer = parseLlmScraper(payload);
   if (!answer.text) throw new EngineError("The answer came back empty.");

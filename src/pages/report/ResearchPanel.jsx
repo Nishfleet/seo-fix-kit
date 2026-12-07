@@ -5,6 +5,7 @@ import { Badge } from "../../components/AppStates.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import {
   defaultDirection,
   filterKeywordRows,
@@ -904,6 +905,7 @@ export default function ResearchPanel({ reportId }) {
           Each new keyword or domain uses one paid lookup from your plan’s monthly data allowance. Answers are kept for
           up to a month, so asking again is free.
         </p>
+        <DataAllowanceMeter />
       </div>
       <form
         className="content-score-form"

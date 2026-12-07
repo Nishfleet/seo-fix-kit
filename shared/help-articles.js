@@ -560,7 +560,7 @@ export const HELP_ARTICLES = [
       `Agents and the API can ask a question you don't track once, with \`ai_visibility_explore\`. It shows the cost first, and Pro gets ${EXPLORE_DAILY_ANSWERS.proof_monitoring} of these answers a day, Agency Workspace ${EXPLORE_DAILY_ANSWERS.agency_workspace}.`,
       "**How often people ask AI** shows the monthly AI search volume for each question you track, in your search country, so you can drop questions nobody asks and add the ones people do. Click **Show AI search volume** on the site card. It costs about a cent from your monthly data allowance, and the same list is free for 30 days.",
       "**Look up any brand in AI answers** shows how Google AI Overviews or ChatGPT mention any brand or domain, yours or a competitor's, even one you don't track: how many answers name it, the sites those answers cite most, its pages that get cited, brands named alongside it and mentions won and lost each month. Each lookup costs about $0.30 from your monthly data allowance, shown before you confirm, and repeats are free for 7 days. ChatGPT data covers the US in English only. Agents use `ai_prompt_volumes` and `ai_mentions_lookup`.",
-      "ChatGPT and Gemini answers come from the ChatGPT and Gemini apps themselves, asked with web search on, so you see what real users see. Each one takes about $0.001 from your monthly data allowance, the same allowance rank tracking uses, so a site with 20 questions and daily top questions uses well under $1 of it a month. The engine list marks these engines **from the app**. If your allowance runs out, the remaining app answers for that month show as errors instead of being asked, and they start again when the allowance resets or you add data credits.",
+      "ChatGPT and Gemini answers come from the ChatGPT and Gemini apps themselves (ChatGPT with web search on), so you see what real users see. Each one takes about $0.001 from your monthly data allowance, the same allowance rank tracking uses, so a site with 20 questions and daily top questions uses well under $1 of it a month. The engine list marks these engines **from the app**. If your allowance runs out, the remaining app answers for that month show as errors instead of being asked, and they start again when the allowance resets or you add data credits.",
       "Pro and Agency Workspace each cover a set number of sites; the AI visibility page shows how many you have left.",
       "Questions are asked from your site's **Search country**, the one you pick above the device buttons in rank tracking (it starts on your domain's country), so a UK site sees what answers show people in the United Kingdom. ChatGPT, Claude, Perplexity, Brave and Google AI Mode search from that country; a persona place or a local area still wins. The page shows **Asked from** next to the last check. After you change the country, the trend and alerts start fresh, so countries are never mixed. One-off questions asked through the API or an agent use the site's country too, or the `country` you send.",
       "Reports separately score AI answer readiness for every audit: content an AI crawler can read without JavaScript, helpful schema, and clear structure."
@@ -1395,11 +1395,15 @@ export const HELP_ARTICLES = [
       "annual",
       "yearly",
       "failed payment",
-      "renewal"
+      "renewal",
+      "data allowance",
+      "paid data"
     ],
     body: [
       "Open **Billing** in the app. It shows your plan, when it renews and your payment history. Click **Manage billing** to update your card, change your billing details or download invoices.",
       "Tick **Pay yearly** when you upgrade to be billed once a year. Plans renew automatically, and we email you before a yearly renewal.",
+      { heading: "Paid data" },
+      "Pro and Agency Workspace include a monthly paid data allowance. It covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from ChatGPT, Gemini and Google AI Mode, keyword, traffic and backlink research, content scores, local citation checks, competitor ads and AI drafts. The **Paid data** card on the Billing page shows how much is left and what used it this month, and the same meter sits on the rankings, AI visibility, research and competitor ads panels. When it runs out, those pause until the 1st, or until you add a top-up. Your audits, fixes and Search Console data keep working.",
       { heading: "Cancel your plan" },
       "Click **Cancel plan** next to your renewal date on the Billing page. You can tell us why, and depending on the reason you may see one offer before you confirm: a pause, a cheaper plan, yearly billing or a discount. Take it or click **Cancel** anyway: there is only ever one offer.",
       "Your plan stays on until the end of the period you paid for and doesn't renew. Changed your mind? Click **Keep my plan** any time before it ends. Afterwards, reports you made on the plan stay readable for 14 days and are kept for 30 days, then deleted. See [How long reports are kept](/docs/report-history).",
