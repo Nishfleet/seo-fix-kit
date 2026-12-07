@@ -200,7 +200,7 @@ export class SeoFixKit {
   }
 
   listLookerRankingRows(params = {}) {
-    return this.request("GET", `/v1/looker/rankings`, { query: pick(params, ["site", "from", "to"]) });
+    return this.request("GET", `/v1/looker/rankings`, { query: pick(params, ["site", "from", "to", "cursor"]) });
   }
 
   listAudits() {

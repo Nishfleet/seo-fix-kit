@@ -995,8 +995,9 @@ export const INTEGRATIONS = [
     summary:
       "Connect audits to thousands of apps: start an audit from a form, or post a fixed problem that came back to any tool.",
     does: [
-      "Triggers for every webhook event: audits, broken pages, ranking and traffic drops, fixes, reviews, lost links, client activity and more.",
-      "Actions: start an audit, check a page, add a site, send review requests, create or email a client report, record outreach, submit URLs to Bing and more."
+      "Triggers for every webhook event, for every site or just one: audits, broken pages, ranking and traffic drops, fixes, reviews, lost links, client activity and more.",
+      "Actions: start an audit, check a page, add a site, send review requests, create or email a client report, record outreach, submit URLs to Bing, track AI questions and run AI visibility checks.",
+      "Searches: latest audit, audit issues and a site's AI visibility, with mention and citation rates."
     ],
     steps: [
       "The app is built and waiting for Zapier's review. Until it is listed, the same events are available as webhooks."
@@ -1011,8 +1012,8 @@ export const INTEGRATIONS = [
     summary:
       "Run n8n workflows when an audit finishes or a page breaks, and start audits or read issues from any workflow or AI agent.",
     does: [
-      "Trigger: any SEO Fix Kit event, with each delivery's signature checked.",
-      "Actions: audits and issues, page checks, sites, prospects, review requests, client reports, outreach, chart notes, Bing submissions and questions about an audit."
+      "Trigger: any SEO Fix Kit event, for every site or just one, with each delivery's signature checked.",
+      "Actions: audits and issues, page checks, sites, prospects, review requests, client reports, outreach, chart notes, Bing submissions, questions about an audit, and AI visibility questions, checks and results."
     ],
     steps: [
       "The community node is built and waiting to be published. Until then, point an n8n Webhook node at the same events."
