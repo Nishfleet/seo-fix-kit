@@ -2443,6 +2443,13 @@
     "issue": ""
   },
   {
+    "title": "No Add to favorites button for Google",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
     "title": "No Google News sitemap",
     "severity": "notice",
     "area": "industry",
@@ -2451,13 +2458,6 @@
   },
   {
     "title": "No new articles in over a month",
-    "severity": "notice",
-    "area": "industry",
-    "source": "vertical-rules.js",
-    "issue": ""
-  },
-  {
-    "title": "No Preferred Sources button for Google",
     "severity": "notice",
     "area": "industry",
     "source": "vertical-rules.js",

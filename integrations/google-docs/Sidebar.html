@@ -151,6 +151,20 @@
           rows.push(mark(checks.placement.intro, "Search term in the first 100 words"));
           rows.push(mark(checks.placement.headings, "Search term in a section heading"));
         }
+        const images = checks.images;
+        if (images && images.images) {
+          rows.push(
+            mark(!images.missing, `${images.images - images.missing} of ${images.images} images have alt text`)
+          );
+          if (images.tooLong.length) rows.push(mark(false, `${images.tooLong.length} alt texts over 100 characters`));
+          if (images.fileNames.length)
+            rows.push(mark(false, `Alt text that is a file name: ${images.fileNames.join(", ")}`));
+          if (images.stuffed.length)
+            rows.push(mark(false, `Alt text that stuffs keywords: ${images.stuffed.join(", ")}`));
+          if (images.duplicates.length)
+            rows.push(mark(false, `Same alt text on several images: ${images.duplicates.join(", ")}`));
+          if (images.keywordInAlt !== null) rows.push(mark(images.keywordInAlt, "Search term in an image's alt text"));
+        }
         let html = `<ul>${rows.join("")}</ul>`;
         if (data.score) {
           html = `<div class="score">${data.score.score}</div><p>${text(data.score.grade)} against ${data.score.benchmark.competitors.length} competing pages</p>${html}`;
