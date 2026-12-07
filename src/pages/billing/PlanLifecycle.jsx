@@ -91,11 +91,17 @@ function CancelPanel({ data, onClose, onDone }) {
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
   const offer = reason ? saveOffers[reason] || null : null;
+  const shopify = plan.provider === "shopify";
   const cancel = useMutation({
     mutationFn: () => post("/api/billing/cancel", { reason: reason || null, comment, offerShown: offer?.kind || "" }),
     onSuccess: (result) =>
       onDone(
-        plan.status === "paused" ? (
+        shopify ? (
+          <>
+            Cancelled. {plan.name} has ended and Shopify won’t charge you again. The unused days come back as credit on
+            your next Shopify bill. We’ve emailed you a confirmation.
+          </>
+        ) : plan.status === "paused" ? (
           <>Cancelled. {plan.name} has ended and won’t restart. We’ve emailed you a confirmation.</>
         ) : (
           <>
@@ -118,7 +124,9 @@ function CancelPanel({ data, onClose, onDone }) {
     >
       <h3 id="plan-cancel-title">Cancel {plan.name}?</h3>
       <p>
-        {plan.status === "paused" ? (
+        {shopify ? (
+          `Shopify stops the charge now, so ${plan.name} ends straight away. Shopify credits the unused days to your next Shopify bill.`
+        ) : plan.status === "paused" ? (
           `Your paused plan ends now and won’t restart.`
         ) : (
           <>You keep everything{until}, and you won’t be charged again.</>
@@ -209,14 +217,19 @@ export function PlanLifecycle() {
   const plan = data?.plan;
   if (!plan) return null;
   const cadence = plan.interval === "year" ? "yearly" : "monthly";
-  const renewText = plan.renewsAt ? (
-    <>
-      Renews {cadence} on {formatDate(plan.renewsAt)}
-      {plan.amount ? <> for {plan.amount}</> : ""}.
-    </>
-  ) : (
-    <>Renews {cadence}.</>
-  );
+  const renewText =
+    plan.provider === "shopify" ? (
+      <>
+        Billed {cadence} on your Shopify bill{plan.renewsAt ? <>. Next charge {formatDate(plan.renewsAt)}</> : ""}.
+      </>
+    ) : plan.renewsAt ? (
+      <>
+        Renews {cadence} on {formatDate(plan.renewsAt)}
+        {plan.amount ? <> for {plan.amount}</> : ""}.
+      </>
+    ) : (
+      <>Renews {cadence}.</>
+    );
   const failed = keep.error || resume.error;
   return (
     <div className="plan-lifecycle">

@@ -1256,7 +1256,8 @@ export const HELP_ARTICLES = [
       "If price is the reason you cancel Agency Workspace, you can switch to Pro instead. Every report stays unlocked and weekly checks and AI answer tracking carry on, while client branding, report domains and the audit widget turn off. The switch happens at your next renewal, so nothing changes until then.",
       { heading: "If a payment fails" },
       "We email you straight away and retry the card. Your reports and settings stay safe. If it still fails we remind you on day 3 and day 7, and the reminders stop as soon as the card works. Update your card under **Billing** and the plan picks up where it left off. Banks sometimes block a first foreign charge, so a quick OK to your bank can also fix it.",
-      "Installed through the Shopify App Store? Billing, cancelling and pausing go through Shopify."
+      { heading: "Plans billed through Shopify" },
+      "Installed through the Shopify App Store? Your plan is billed on your Shopify bill. Click **Cancel plan** on the Billing page to cancel it here, with no need to uninstall the app or email us. Shopify stops the charge at once and credits the unused days to your next Shopify bill. Shopify has no pause for app plans, so pausing isn't offered. If Shopify freezes the plan because the store's bill is unpaid, pay that bill in Shopify admin and the plan comes back on its own."
     ],
     related: ["refunds", "plans", "delete-account"]
   },
