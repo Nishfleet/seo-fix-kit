@@ -2,6 +2,7 @@ var API_BASE = "https://seofixkit.com";
 var KEY_PROPERTY = "seofixkit.key";
 var MAX_SITES = 10;
 var MAX_RANK_ROWS = 100000;
+var MAX_AUDIT_ROWS = 100000;
 var cc = DataStudioApp.createCommunityConnector();
 
 function getAuthType() {
@@ -117,6 +118,10 @@ function fieldsFor_(dataset) {
     metric_(fields, "mentionRate", "Named", types.PERCENT, agg.AVG);
     metric_(fields, "citationRate", "Cited", types.PERCENT, agg.AVG);
     metric_(fields, "shareOfVoice", "Share of voice", types.PERCENT, agg.AVG);
+    metric_(fields, "nonBrandedMentionRate", "Named, non-branded questions", types.PERCENT, agg.AVG);
+    metric_(fields, "nonBrandedCitationRate", "Cited, non-branded questions", types.PERCENT, agg.AVG);
+    metric_(fields, "nonBrandedShareOfVoice", "Share of voice, non-branded questions", types.PERCENT, agg.AVG);
+    metric_(fields, "brandedMentionRate", "Named, branded questions", types.PERCENT, agg.AVG);
     fields.setDefaultDimension("date");
     fields.setDefaultMetric("mentionRate");
     return fields;
@@ -174,7 +179,19 @@ function metric_(fields, id, name, type, aggregation) {
 function auditRows_(site, range) {
   var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
   if (site) query += "&site=" + encodeURIComponent(site);
-  return apiJson_("/v1/looker/audits" + query).rows || [];
+  var rows = [];
+  var cursor = "";
+  do {
+    var body = apiJson_("/v1/looker/audits" + query + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""));
+    rows = rows.concat(body.rows || []);
+    cursor = body.next_cursor || "";
+  } while (cursor && rows.length < MAX_AUDIT_ROWS);
+  if (cursor) {
+    throwUserError_(
+      "This date range has more than 100,000 audits. Pick one site or a shorter range so no audits are left out."
+    );
+  }
+  return rows;
 }
 
 function auditRecord_(row) {
@@ -207,7 +224,11 @@ function aiRecords_(site, range) {
       engine: row.engine,
       mentionRate: fraction(row.mention_rate),
       citationRate: fraction(row.citation_rate),
-      shareOfVoice: fraction(row.share_of_voice)
+      shareOfVoice: fraction(row.share_of_voice),
+      nonBrandedMentionRate: fraction(row.non_branded_mention_rate),
+      nonBrandedCitationRate: fraction(row.non_branded_citation_rate),
+      nonBrandedShareOfVoice: fraction(row.non_branded_share_of_voice),
+      brandedMentionRate: fraction(row.branded_mention_rate)
     };
   });
 }

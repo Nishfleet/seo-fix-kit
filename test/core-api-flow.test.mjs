@@ -1006,7 +1006,25 @@ test("webhook limits follow the plan, and a webhook can be limited to chosen sit
   assert.equal(webhookCoversSite(row([shop]), shop), true);
   assert.equal(webhookCoversSite(row(["other.example"]), shop), false);
   const broken = webhookEventSite(WEBHOOK_EVENT_SAMPLES["connection.broken"]);
-  assert.equal(webhookCoversSite(row(["other.example"]), broken), true, "account-wide events still arrive");
+  assert.equal(broken, "", "the sample break is account-wide");
+  assert.equal(webhookCoversSite(row(), broken, "connection.broken"), true, "unfiltered hooks get every break");
+  assert.equal(
+    webhookCoversSite(row(["other.example"]), broken, "connection.broken"),
+    false,
+    "an account-wide break never reaches a client's site-scoped hook"
+  );
+  assert.equal(
+    webhookCoversSite(row(["other.example"]), "", "comment.mentioned"),
+    true,
+    "other siteless events arrive"
+  );
+  const clientB = webhookEventSite({ site: { host: "clientb.example" }, connection: { service: "CMS" } });
+  assert.equal(
+    webhookCoversSite(row(["clienta.example"]), clientB, "connection.broken"),
+    false,
+    "no cross-client leak"
+  );
+  assert.equal(webhookCoversSite(row(["clientb.example"]), clientB, "connection.broken"), true);
   assert.equal(webhookEventSite({ site: { host: "www.Cafe.example" } }), "cafe.example");
 });
 
@@ -1101,23 +1119,41 @@ test("webhooks refuse cleanly when signing is off, and nothing half-made is left
   assert.equal(world.db.rows("SELECT id FROM api_webhooks").length, 0);
 });
 
-test("the Looker feed keeps the newest 1,000 rows, oldest first", async () => {
+test("Looker audits page past 1,000 rows with a cursor, oldest first, so no audit is dropped", async () => {
   const world = createWorld();
   const bearer = seedApiKey(world, OWNER);
-  for (let day = 0; day < 1005; day += 1)
+  const stamps = Array.from({ length: 1005 }, (_, day) =>
+    new Date(Date.UTC(2024, 0, 1) + day * 86_400_000).toISOString()
+  );
+  stamps.splice(999, 0, stamps[999]);
+  stamps.forEach((createdAt, n) =>
     world.db.insert("score_history", {
       owner_email: OWNER,
-      report_id: `r-${day}`,
+      report_id: `r-${String(n).padStart(4, "0")}`,
       url: "https://shop.example.com/",
       target_host: "shop.example.com",
       score: 70,
       total_findings: 1,
-      created_at: new Date(Date.UTC(2024, 0, 1) + day * 86_400_000).toISOString()
-    });
-  const { rows } = await (await call(world, "/v1/looker/audits", { bearer })).json();
-  assert.equal(rows.length, 1000);
-  assert.equal(rows.at(-1).report_id, "r-1004");
-  assert.equal(rows[0].report_id, "r-5");
+      created_at: createdAt
+    })
+  );
+  const first = await (await call(world, "/v1/looker/audits", { bearer })).json();
+  assert.equal(first.rows.length, 1000);
+  assert.equal(first.rows[0].report_id, "r-0000");
+  assert.equal(first.truncated, true);
+  assert.ok(first.next_cursor);
+  const second = await (
+    await call(world, `/v1/looker/audits?cursor=${encodeURIComponent(first.next_cursor)}`, { bearer })
+  ).json();
+  assert.equal(second.rows.length, 6);
+  assert.equal(second.truncated, false);
+  assert.equal(second.next_cursor, null);
+  const ids = [...first.rows, ...second.rows].map((row) => row.report_id);
+  assert.equal(new Set(ids).size, 1006);
+  assert.deepEqual(ids, [...ids].sort());
+  assert.equal((await call(world, "/v1/looker/audits?cursor=nope", { bearer })).status, 400);
+  const short = await (await call(world, "/v1/looker/audits?from=2026-09-01", { bearer })).json();
+  assert.equal(short.truncated, false);
 });
 
 test("/mcp passes a key's real refusal through instead of calling every key invalid", async () => {
