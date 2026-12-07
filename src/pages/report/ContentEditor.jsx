@@ -305,6 +305,10 @@ export default function ContentEditor({ reportId, serpAvailable }) {
         return;
       }
       lastSaved.current = text;
+      if (payload.stored === false) {
+        setSaved({ status: "idle", at: "" });
+        return;
+      }
       setSaved({ status: "saved", at: payload.updatedAt });
       setBriefs((list) =>
         list.map((entry) =>
@@ -345,8 +349,7 @@ export default function ContentEditor({ reportId, serpAvailable }) {
     }
     plannedId.current = "";
     setOpenPlanned("");
-    const opened = await apiRequest(`${base}/${payload.brief.id}`);
-    showBrief(payload.brief, opened.ok ? opened.payload.draft : null);
+    showBrief(payload.brief, payload.draft || null);
     setState({ status: "idle", error: "" });
     loadBriefs();
   }

@@ -91,6 +91,7 @@ export async function getSiteBrief(request, env) {
 export async function saveSiteBriefDraft(request, env) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;
+  if (!env.REPORTS) return jsonNoStore({ ok: true, stored: false, updatedAt: null, score: null, status: "writing" });
   const brief = await readContentBrief(env, loaded.ownerEmail, loaded.briefId);
   if (!brief || brief.site !== loaded.host) return jsonNoStore({ error: "Brief not found." }, 404);
   if (!(await ownedEntry(env, loaded))) await indexBrief(env, loaded.ownerEmail, brief, loaded.reportId);

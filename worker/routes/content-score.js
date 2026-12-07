@@ -386,7 +386,8 @@ export async function postReportContentBrief(request, env, options = {}) {
     options
   );
   if (made.error) return jsonNoStore({ error: made.error }, made.status);
-  return jsonNoStore({ ok: true, brief: made.brief });
+  const draft = await readBriefDraft(env, row.owner_email || access.ownerEmail, made.brief.id);
+  return jsonNoStore({ ok: true, brief: made.brief, draft });
 }
 
 const briefSummary = (brief) => ({
