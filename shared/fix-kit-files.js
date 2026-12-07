@@ -22,6 +22,8 @@ function pageSlug(url, origin) {
   }
 }
 
+const userPageRows = (report = {}) => (report.findings || []).flatMap((finding) => finding.userPages || []);
+
 export function groupedFixes(report = {}) {
   const groups = new Map();
   for (const item of report.repairPlan || []) {
@@ -54,11 +56,13 @@ function indexablePages(report = {}) {
   const noindexed = new Set(
     (report.findings || []).filter((finding) => /noindex/i.test(finding.title || "")).map((finding) => finding.pageUrl)
   );
+  const userPages = new Set(userPageRows(report).map((row) => row.url));
   return (report.pageSummaries || [])
     .filter((page) => page.indexable !== false)
     .filter((page) => page.status >= 200 && page.status < 300)
     .filter((page) => !page.finalUrl || page.finalUrl === page.url)
     .filter((page) => !noindexed.has(page.url))
+    .filter((page) => !userPages.has(page.url))
     .map((page) => page.url);
 }
 
@@ -256,6 +260,8 @@ function readme(report, files, groups) {
     "broken-links.csv": "Every broken link, the page it sits on, and the error. Fix the link or add a redirect.",
     "internal-links.csv":
       "Pages that already mention a weaker page without linking to it, with the words to turn into the link.",
+    "user-pages.csv":
+      "Search results, share links, print copies and thin user pages that search engines can index, with the exact noindex or canonical tag for each.",
     "pages.csv":
       "Every page the audit loaded: status, whether search engines can index it and why not, internal link score, inbound links, title, H1, words and problems.",
     "extraction.csv": "What your custom extraction rules found on each page, with the number of matches per rule.",
@@ -341,6 +347,15 @@ export function buildFixKitFiles(report = {}) {
       content: csv([
         ["Source page", "Link text", "Target page", "Target link score"],
         ...linkRows.map((row) => [row.source, row.anchor, row.target, row.targetLinkScore])
+      ])
+    });
+  const userRows = userPageRows(report);
+  if (userRows.length)
+    files.push({
+      path: "user-pages.csv",
+      content: csv([
+        ["Page", "Kind", "Words", "Fix", "Tag to add"],
+        ...userRows.map((row) => [row.url, row.kind, row.words ?? "", row.action, row.snippet])
       ])
     });
   const pageRows = pagesCsvRows(report);
