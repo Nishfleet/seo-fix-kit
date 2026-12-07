@@ -813,6 +813,75 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/business-profile": {
+      get: {
+        operationId: "listLookerBusinessProfileRows",
+        summary: "Business Profile results for Looker Studio",
+        description:
+          "Returns one row per site and local check that read the connected Google Business Profile, oldest first: profile views, calls, website clicks, direction requests, messages and bookings over the 28 days ending on through (Google's numbers lag about 3 days). Checks made before these numbers were stored have no row. Filter by site and by a from and to day. Up to 400 checks per call; truncated is true when more matched, so narrow the range.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "Business Profile rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows", "truncated"],
+                  properties: {
+                    ok: { type: "boolean" },
+                    truncated: { type: "boolean" },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string" },
+                          site: { type: "string" },
+                          through: { type: ["string", "null"], format: "date" },
+                          days: { type: "integer" },
+                          views: { type: "integer" },
+                          calls: { type: "integer" },
+                          website_clicks: { type: "integer" },
+                          directions: { type: "integer" },
+                          messages: { type: "integer" },
+                          bookings: { type: "integer" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/looker/review-themes": {
       get: {
         operationId: "listLookerReviewThemeRows",

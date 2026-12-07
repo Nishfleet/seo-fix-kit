@@ -207,6 +207,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/looker/local`, { query: pick(params, ["site", "from", "to"]) });
   }
 
+  listLookerBusinessProfileRows(params = {}) {
+    return this.request("GET", `/v1/looker/business-profile`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
   listLookerReviewThemeRows(params = {}) {
     return this.request("GET", `/v1/looker/review-themes`, { query: pick(params, ["site", "from", "to"]) });
   }

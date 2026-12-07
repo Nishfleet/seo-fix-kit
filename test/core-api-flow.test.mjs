@@ -1500,6 +1500,61 @@ test("Looker local rows: one per site, check day and Maps keyword, scoped to the
   assert.equal((await call(world, "/v1/looker/local?to=8/11/2026", { bearer })).status, 400);
 });
 
+test("Looker Business Profile rows: one per check that stored the 28-day numbers, scoped to the key's owner", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  const snap = (owner, site, day, performance) =>
+    world.db.insert("local_snapshots", {
+      owner_email: owner,
+      site,
+      checked_at: `${day}T06:00:00.000Z`,
+      profile_json: JSON.stringify({ name: "Plumb", ...(performance ? { performance } : {}) }),
+      grid_json: null
+    });
+  const numbers = (calls) => ({
+    through: "2026-10-29",
+    days: 28,
+    views: 500,
+    calls,
+    websiteClicks: 20,
+    directions: 4,
+    messages: 0,
+    bookings: 0
+  });
+  snap(OWNER, "plumb.example.com", "2026-10-25", null);
+  snap(OWNER, "plumb.example.com", "2026-11-01", numbers(12));
+  snap(OWNER, "plumb.example.com", "2026-11-08", { ...numbers(9), through: "2026-11-05" });
+  snap(OTHER, "rival.example.org", "2026-11-01", numbers(99));
+  assert.equal((await call(world, "/v1/looker/business-profile")).status, 401);
+  const all = await (await call(world, "/v1/looker/business-profile", { bearer })).json();
+  assert.equal(all.truncated, false);
+  assert.deepEqual(all.rows[0], {
+    date: "2026-11-01",
+    site: "plumb.example.com",
+    through: "2026-10-29",
+    days: 28,
+    views: 500,
+    calls: 12,
+    website_clicks: 20,
+    directions: 4,
+    messages: 0,
+    bookings: 0
+  });
+  assert.deepEqual(
+    all.rows.map((row) => row.calls),
+    [12, 9],
+    "checks without stored numbers have no row"
+  );
+  const ranged = await (
+    await call(world, "/v1/looker/business-profile?site=plumb.example.com&from=2026-11-05", { bearer })
+  ).json();
+  assert.deepEqual(
+    ranged.rows.map((row) => row.through),
+    ["2026-11-05"]
+  );
+  assert.equal((await call(world, "/v1/looker/business-profile?site=%20/", { bearer })).status, 400);
+});
+
 test("Looker review topic rows: one per run and topic, shares from 0 to 1, scoped to the key's owner", async () => {
   const world = createWorld();
   const bearer = seedApiKey(world, OWNER);
