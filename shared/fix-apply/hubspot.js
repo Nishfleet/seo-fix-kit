@@ -29,6 +29,34 @@ export async function hubspotJson(request, connection, method, path, body = unde
   return data;
 }
 
+const REDIRECTS = "/cms/v3/url-redirects";
+const SITE_KIND = "site";
+const REDIRECT_PAGES = 20;
+
+const routeOf = (value = "") => {
+  const text = String(value || "").trim();
+  const path = text.startsWith("/") ? text : text.includes("/") ? text.slice(text.indexOf("/")) : `/${text}`;
+  return (path.split(/[?#]/)[0].replace(/\/+$/, "") || "/").toLowerCase();
+};
+
+export async function hubspotRedirectFor(request, connection, pageUrl) {
+  const route = routeOf(new URL(pageUrl).pathname);
+  let after = "";
+  for (let page = 0; page < REDIRECT_PAGES; page += 1) {
+    const data = await hubspotJson(
+      request,
+      connection,
+      "GET",
+      `${REDIRECTS}?limit=100${after ? `&after=${encodeURIComponent(after)}` : ""}`
+    );
+    const found = (data?.results || []).find((item) => routeOf(item?.routePrefix) === route);
+    if (found) return found;
+    after = String(data?.paging?.next?.after || "");
+    if (!after) return null;
+  }
+  return null;
+}
+
 const pathOf = (url = "") => {
   try {
     return new URL(url).pathname.replace(/\/+$/, "") || "/";
@@ -41,7 +69,8 @@ export function createHubSpotAdapter({ request }) {
   return {
     provider: "hubspot",
     label: "HubSpot",
-    supportedKeys: () => [...Object.keys(FIELDS), "jsonLd"],
+    supportedKeys: (connection, target) =>
+      target?.kind === SITE_KIND ? ["redirect"] : [...Object.keys(FIELDS), "jsonLd"],
     async resolve(connection, pageUrl) {
       const host = comparableHost(pageUrl);
       const path = pathOf(pageUrl);
@@ -62,9 +91,23 @@ export function createHubSpotAdapter({ request }) {
             }
           };
       }
-      return { ok: false, reason: "HubSpot has no page or blog post at this URL." };
+      return {
+        ok: true,
+        target: {
+          id: "site",
+          kind: SITE_KIND,
+          label: path,
+          adminUrl: `https://app.hubspot.com/content-settings/${connection.meta.portalId}/redirects`,
+          pageUrl
+        }
+      };
     },
     async read(connection, target, keys) {
+      if (target.kind === SITE_KIND) {
+        if (!keys.includes("redirect")) return {};
+        const found = await hubspotRedirectFor(request, connection, target.pageUrl);
+        return { redirect: found?.destination ? new URL(found.destination, target.pageUrl).href : null };
+      }
       const item = await hubspotJson(
         request,
         connection,
@@ -76,6 +119,28 @@ export function createHubSpotAdapter({ request }) {
       );
     },
     async write(connection, target, values) {
+      if (target.kind === SITE_KIND) {
+        for (const key of Object.keys(values)) if (key !== "redirect") throw new Error(`HubSpot cannot set ${key}.`);
+        if (!("redirect" in values)) return;
+        const found = await hubspotRedirectFor(request, connection, target.pageUrl);
+        if (!values.redirect) {
+          if (found?.id)
+            await hubspotJson(request, connection, "DELETE", `${REDIRECTS}/${encodeURIComponent(found.id)}`);
+          return;
+        }
+        if (found?.id)
+          await hubspotJson(request, connection, "PATCH", `${REDIRECTS}/${encodeURIComponent(found.id)}`, {
+            destination: values.redirect,
+            redirectStyle: 301
+          });
+        else
+          await hubspotJson(request, connection, "POST", REDIRECTS, {
+            routePrefix: pathOf(target.pageUrl),
+            destination: values.redirect,
+            redirectStyle: 301
+          });
+        return;
+      }
       const update = {};
       if ("jsonLd" in values) {
         const item = await hubspotJson(

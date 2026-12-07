@@ -27,6 +27,9 @@ import { statusAlertText } from "../../shared/gbp-status.js";
  *   critical_count?: number,
  *   reviews?: Array<{ stars?: number, reviewer?: string, comment?: string }>,
  *   source?: string,
+ *   review_ids?: string[],
+ *   mode?: string,
+ *   dashboard_url?: string,
  *   links?: Array<{ domain?: string, page?: string, reason?: string, contact?: string }>,
  *   locations?: Array<{ name?: string, title?: string, state?: string, previous?: string }>,
  *   deploy?: SlackDeploy,
@@ -637,6 +640,22 @@ function listingStatusChanged(data, origin) {
  * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
  */
+function reviewReplyRejected(data, origin) {
+  const site = data.site?.host || "your site";
+  const header = `Automatic review replies paused for ${site}`;
+  const body = `Google rejected an automatic reply on ${esc(site)}, so we paused automatic replies. Rewrite it and turn them back on.`;
+  return {
+    text: header,
+    header,
+    body,
+    action: { url: data.dashboard_url || `${origin}/beta/sites`, label: "Rewrite the reply" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
 function linkLost(data, origin) {
   const links = data.links || [];
   const site = data.site?.host || "your site";
@@ -683,6 +702,7 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);
   if (eventType === "review.low_star") return reviewLowStar(data, base);
+  if (eventType === "review.reply_rejected") return reviewReplyRejected(data, base);
   if (eventType === "link.lost") return linkLost(data, base);
   if (eventType === "listing.status_changed") return listingStatusChanged(data, base);
   if (eventType === "comment.mentioned") return commentMentioned(data, base);

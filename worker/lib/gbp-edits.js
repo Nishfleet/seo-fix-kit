@@ -12,6 +12,7 @@ import {
 import * as googleApi from "./google.js";
 import { cleanText, parseJson } from "./text.js";
 import { upcomingHolidays } from "../../shared/public-holidays.js";
+import { linkAttributeValues } from "../../shared/profile-actions.js";
 
 const MAX_LOCATIONS_PER_EDIT = 50;
 const STATUS_LOOKUPS = 10;
@@ -175,13 +176,28 @@ function editView(row, context = {}) {
 }
 
 async function withAttributes(google, accessToken, listings, edit) {
-  if (edit.field !== "attributes") return listings;
+  if (edit.field === "bookingLink")
+    return Promise.all(
+      listings.map(async (listing) => ({
+        ...listing,
+        placeActions: await google.listPlaceActionLinks(accessToken, listing.name)
+      }))
+    );
+  if (!["attributes", "links"].includes(edit.field)) return listings;
   return Promise.all(
     listings.map(async (listing) => ({
       ...listing,
       attributes: await google.readBusinessAttributes(accessToken, listing.name)
     }))
   );
+}
+
+async function sendPlaceAction(google, accessToken, listing, plan) {
+  const link = plan.after.placeAction;
+  if (link.name) return google.patchPlaceActionLink(accessToken, link.name, link);
+  const created = await google.createPlaceActionLink(accessToken, listing.name, link);
+  if (created?.name) link.name = created.name;
+  return created;
 }
 
 export async function previewGbpEdit(env, ownerEmail, site, body, { google = googleApi, now = Date.now() } = {}) {
@@ -221,8 +237,9 @@ async function sendPlan(env, google, accessToken, listing, field, edit, plan, co
   };
   try {
     if (field === "photo") row.media_name = await google.addBusinessPhoto(accessToken, listing, edit.value);
-    else if (field === "attributes")
+    else if (field === "attributes" || field === "links")
       await google.updateBusinessAttributes(accessToken, listing.name, plan.after.attributes, plan.mask);
+    else if (field === "bookingLink") await sendPlaceAction(google, accessToken, listing, plan);
     else await google.patchBusinessLocation(accessToken, listing.name, plan.after, plan.mask);
   } catch (error) {
     row.status = "failed";
@@ -276,7 +293,11 @@ export async function applyGbpEdit(env, ownerEmail, site, body, { google = googl
 export async function resolveGoogleUpdate(env, ownerEmail, site, body, { google = googleApi, now = Date.now() } = {}) {
   const field = String(body?.field || "");
   const choice = body?.choice === "google" ? "google" : body?.choice === "mine" ? "mine" : "";
-  if (!choice || !Object.hasOwn(GBP_EDIT_FIELDS, field) || ["photo", "attributes"].includes(field))
+  if (
+    !choice ||
+    !Object.hasOwn(GBP_EDIT_FIELDS, field) ||
+    ["photo", "attributes", "links", "bookingLink"].includes(field)
+  )
     throw new GbpEditError("Pick keep mine or take Google's.");
   const found = await listingsFor(env, ownerEmail, site, google);
   const [listing] = pickLocations(found.listings, [body?.location]);
@@ -301,7 +322,12 @@ export async function undoGbpEdit(env, ownerEmail, site, id, { google = googleAp
   if (!listing) throw new GbpEditError("That location is no longer on this Google account.", 409);
   try {
     if (row.field === "photo") await google.deleteBusinessPhoto(found.accessToken, row.media_name);
-    else if (row.field === "attributes")
+    else if (row.field === "bookingLink") {
+      const before = parseJson(row.before_json, {}).placeAction;
+      const after = parseJson(row.after_json, {}).placeAction;
+      if (before?.name) await google.patchPlaceActionLink(found.accessToken, before.name, before);
+      else if (after?.name) await google.deletePlaceActionLink(found.accessToken, after.name);
+    } else if (row.field === "attributes" || row.field === "links")
       await google.updateBusinessAttributes(
         found.accessToken,
         row.location,
@@ -338,4 +364,14 @@ export async function gbpAttributeOptions(env, ownerEmail, site, location, { goo
     ...row,
     value: typeof values.get(row.name) === "boolean" ? values.get(row.name) : null
   }));
+}
+
+export async function gbpProfileLinks(env, ownerEmail, site, location, { google = googleApi } = {}) {
+  const found = await listingsFor(env, ownerEmail, site, google);
+  const [listing] = pickLocations(found.listings, [location]);
+  const [attributes, placeActions] = await Promise.all([
+    google.readBusinessAttributes(found.accessToken, listing.name),
+    google.listPlaceActionLinks(found.accessToken, listing.name).catch(() => null)
+  ]);
+  return { links: linkAttributeValues(attributes), placeActions };
 }

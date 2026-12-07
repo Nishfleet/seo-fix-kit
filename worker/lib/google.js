@@ -1,3 +1,4 @@
+import { cleanPlaceActions, linkAttributeValues } from "../../shared/profile-actions.js";
 import { AI_ASSISTANT_SOURCES } from "../../shared/ai-assistants.js";
 import {
   buildSearchPerformance,
@@ -80,6 +81,7 @@ const BUSINESS_REVIEWS_API = "https://mybusiness.googleapis.com/v4";
 const MERCHANT_API = "https://merchantapi.googleapis.com";
 const BUSINESS_PERFORMANCE_API = "https://businessprofileperformance.googleapis.com/v1";
 const BUSINESS_VERIFICATIONS_API = "https://mybusinessverifications.googleapis.com/v1";
+const PLACE_ACTIONS_API = "https://mybusinessplaceactions.googleapis.com/v1";
 const MAX_LISTING_ACCOUNTS = 5;
 const MERCHANT_PAGE_SIZE = 1000;
 const URL_INSPECTION_API = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
@@ -706,7 +708,7 @@ const newest = (items, field) =>
 
 async function listingExtras(accessToken, listing) {
   const base = `${BUSINESS_REVIEWS_API}/${listing.account}/${listing.name}`;
-  const [attributes, media, posts, updated] = await Promise.all([
+  const [attributes, media, posts, updated, placeActions] = await Promise.all([
     googleApi(accessToken, `${BUSINESS_INFO_API}/${listing.name}/attributes`).catch(() => null),
     googleApi(accessToken, `${base}/media?pageSize=100`).catch(() => null),
     googleApi(accessToken, `${base}/localPosts?pageSize=10`).catch(() => null),
@@ -715,10 +717,13 @@ async function listingExtras(accessToken, listing) {
           accessToken,
           `${BUSINESS_INFO_API}/${listing.name}:getGoogleUpdated?readMask=${encodeURIComponent("title,phoneNumbers,storefrontAddress,websiteUri,regularHours,categories")}`
         ).catch(() => null)
-      : null
+      : null,
+    listPlaceActionLinks(accessToken, listing.name).catch(() => null)
   ]);
   return {
     attributeCount: attributes ? (attributes.attributes || []).length : null,
+    links: attributes ? linkAttributeValues(attributes.attributes || []) : null,
+    placeActions,
     media: media
       ? {
           count: Number(media.totalMediaItemCount || (media.mediaItems || []).length),
@@ -811,6 +816,53 @@ export async function updateBusinessAttributes(accessToken, name, attributes, at
   );
   if (!response.ok) throw await googleError(response);
   return response.json();
+}
+
+export async function listPlaceActionLinks(accessToken, name) {
+  if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
+  const rows = [];
+  let pageToken = "";
+  for (let page = 0; page < 3; page += 1) {
+    const params = new URLSearchParams({ pageSize: "50", ...(pageToken ? { pageToken } : {}) });
+    const payload = await googleApi(accessToken, `${PLACE_ACTIONS_API}/${name}/placeActionLinks?${params}`);
+    rows.push(...(payload?.placeActionLinks || []));
+    pageToken = String(payload?.nextPageToken || "");
+    if (!pageToken) break;
+  }
+  return cleanPlaceActions(rows);
+}
+
+const placeActionPathOk = (name) => /^locations\/\d+\/placeActionLinks\/[A-Za-z0-9_-]{1,200}$/.test(String(name || ""));
+
+export async function createPlaceActionLink(accessToken, name, link) {
+  if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
+  const payload = await googleApi(accessToken, `${PLACE_ACTIONS_API}/${name}/placeActionLinks`, {
+    uri: link.uri,
+    placeActionType: link.type,
+    isPreferred: Boolean(link.preferred)
+  });
+  return cleanPlaceActions([payload])[0] || null;
+}
+
+export async function patchPlaceActionLink(accessToken, linkName, link) {
+  if (!placeActionPathOk(linkName)) throw new GoogleApiError("Unknown link.", { status: 400 });
+  const response = await googleFetch(`${PLACE_ACTIONS_API}/${linkName}?updateMask=uri,isPreferred`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ uri: link.uri, isPreferred: Boolean(link.preferred) })
+  });
+  if (!response.ok) throw await googleError(response);
+  return cleanPlaceActions([await response.json()])[0] || null;
+}
+
+export async function deletePlaceActionLink(accessToken, linkName) {
+  if (!placeActionPathOk(linkName)) throw new GoogleApiError("Unknown link.", { status: 400 });
+  const response = await googleFetch(`${PLACE_ACTIONS_API}/${linkName}`, {
+    method: "DELETE",
+    headers: { authorization: `Bearer ${accessToken}` }
+  });
+  if (!response.ok && response.status !== 404) throw await googleError(response);
+  return true;
 }
 
 export async function businessAttributeOptions(accessToken, name) {

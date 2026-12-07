@@ -7,7 +7,14 @@ Built in `shared/local-depth.js` (pure rules), `worker/lib/local-depth.js` (snap
 
 - **Ask Maps readiness**: scores the Business Profile on what Gemini in Maps answers from: description length,
   extra categories, services, hours, attributes, recent photos, an Update in the last 30 days, and answered
-  reviews. Needs the Business Profile connection (reads attributes, media and localPosts).
+  reviews, plus the Message button (WhatsApp `url_whatsapp` or text `url_text_messaging` attribute) and, for
+  categories that take bookings or orders, Book and Order links. Needs the Business Profile connection (reads
+  attributes, media, localPosts and Place Actions `placeActionLinks`).
+- **Profile action links** (`shared/profile-actions.js`): findings for no Message button, a message link that isn't
+  wa.me or sms:, no Book/Order link of the owner's own (category-based), a preferred link Google added
+  (`providerType` AGGREGATOR_3P), and no menu link for food businesses. The editor's "Message and menu links" field
+  PATCHes URL attributes; "Book or order link" creates or patches a preferred MERCHANT place action link, and undo
+  deletes or restores it. Owner step: enable the My Business Place Actions API in the OAuth client's GCP project.
 - **Share of local voice**: from the Maps rank grid, how often you are top 3, the top competitor per keyword and
   who leads at each point. Compared with the previous run (table `local_snapshots`, last 12 kept per site).
 - **Same address**: other Maps listings on the same street address (one extra Maps places lookup, $0.003,
@@ -17,7 +24,8 @@ Built in `shared/local-depth.js` (pure rules), `worker/lib/local-depth.js` (snap
 - **Profile edit watch**: compares the profile's name, phone, website, address, category and hours with the last
   run, and reads Google's own pending updates (`getGoogleUpdated`) when the profile is connected.
 - **Review gating**: every audit scans page text for review requests aimed only at happy customers, rewards for
-  reviews, and asks for 5-star reviews (Google policy, FTC 16 CFR 465).
+  reviews, asks for 5-star reviews (Google policy, FTC 16 CFR 465), and asks that tell reviewers to name staff or
+  mention keywords, services or places (Google Maps rating-manipulation rule, April 2026; `DIRECTION` patterns).
 - **Review replies**: unreplied reviews load live from the Business Profile; the owner drafts replies with AI
   ($0.05 per batch from the plan allowance, `AI_VISIBILITY_ANTHROPIC_API_KEY`), edits, and posts each one.
   Without a connection, a pasted review gets a draft to copy.
@@ -67,7 +75,7 @@ Each audit calls the Verifications API (`locations/*:getVoiceOfMerchantState`) f
 
 On Pro and Agency Workspace, a connected Business Profile listing is watched for new reviews: once an hour on Agency Workspace and once a day on Pro. Watching starts when the reviews section first loads, set to alerts only. The first check only records the reviews already there, so old reviews never trigger an alert.
 
-Each 1 or 2 star review that comes in sends an audit email (unless the owner stopped audit emails), a push alert and the `review.low_star` webhook, which chat URLs get by default. The owner can switch the watch off, or opt in to automatic replies to new 4 and 5 star reviews. Replies are written by the same review reply writer and count against the plan's monthly AI allowance. At most 20 are posted per site per day. Every automatic reply is logged in D1 table `review_auto_replies` and listed under the setting, where Remove reply deletes it from Google. Low-star reviews are never answered automatically.
+Each 1 or 2 star review that comes in sends an audit email (unless the owner stopped audit emails), a push alert and the `review.low_star` webhook, which chat URLs get by default. The owner can switch the watch off, or opt in to automatic replies to new 4 and 5 star reviews. Replies are written by the same review reply writer and count against the plan's monthly AI allowance. At most 20 are posted per site per day. Every automatic reply is logged in D1 table `review_auto_replies` and listed under the setting, where Remove reply deletes it from Google. Low-star reviews are never answered automatically. If Google rejects an automatic reply, the watch switches back to alerts and the owner gets an audit email, a push alert and the `review.reply_rejected` webhook (chat URLs get it by default), linking to the report's reviews section so they can rewrite it and turn automatic replies back on.
 
 Settings live in D1 table `review_watch` (migration 0206), which also keeps the last 300 review ids seen. The monitoring cron lane runs `runReviewWatch` every 15 minutes and checks up to 10 due sites per run.
 
@@ -103,7 +111,7 @@ Pro and Agency Workspace owners can add their Facebook Page, Tripadvisor listing
 
 Neither queue can stall on skipped sites. The Google watch orders by `review_watch.due_at` (migration 0216): a check sets it to the next interval for the owner's plan, a site whose owner has no Pro or Agency plan is pushed a day out, and a site not due yet is pushed to its due time. The other-sites pass stamps `checked_at` on lapsed owners' sites and on sources whose vendor key isn't set.
 
-Google moderates replies (`reviewReply.reviewReplyState`: PENDING, APPROVED, REJECTED, with `policyViolation` on rejected ones). A rejected reply counts as unanswered again and shows Google's reason; pending replies count as answered and are reported as `waiting`. When an automatic reply comes back rejected, its log row is marked `rejected` and the site's mode drops from `auto_positive` to `alerts`.
+Google moderates replies (`reviewReply.reviewReplyState`: PENDING, APPROVED, REJECTED, with `policyViolation` on rejected ones). A rejected reply counts as unanswered again and shows Google's reason; pending replies count as answered and are reported as `waiting`. When an automatic reply comes back rejected, its log row is marked `rejected` and the site's mode drops from `auto_positive` to `alerts`, and the owner is alerted once (`review.reply_rejected`) when the mode actually changes.
 
 - **Facebook:** the owner signs in with Facebook (`pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_manage_engagement`) and picks a Page they manage. Page tokens are sealed. Negative recommendations count as 1 star, positive as 5. Needs `META_APP_ID` and `META_APP_SECRET`, and Meta app review for `pages_read_user_content` and `pages_manage_engagement` (an owner step).
 - **Tripadvisor:** the owner pastes the listing address; we read the location id from `-d12345-`. Uses the Content API with `TRIPADVISOR_API_KEY` (5,000 free calls a month), two calls per site a day, capped by `TRIPADVISOR_DAILY_CALLS` (default 150).
