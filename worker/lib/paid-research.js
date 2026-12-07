@@ -55,6 +55,13 @@ import {
 } from "../../shared/competitor-ads.js";
 import { CHATGPT_ADS_COST_USD, chatgptAdRollup, parseChatgptAds } from "../../shared/ad-libraries.js";
 import { parseBulkTraffic } from "../../shared/traffic-estimate.js";
+import {
+  APP_MODES,
+  engineCost,
+  parseAmazonKeywords,
+  parseAppKeywords,
+  parseYoutubeSuggestions
+} from "../../shared/engine-keywords.js";
 import { verifyBrokenTargets } from "./broken-backlinks.js";
 import { freshKeywordFacts, saveKeywordFacts, searchKeywordLibrary } from "./keyword-library.js";
 import { BudgetSpentError, dataForSeoOn, googleSerp, serpProvider } from "./rank-tracking.js";
@@ -213,6 +220,55 @@ function paidFor(env, charge, { target, market, tag }, fetcher, now) {
     const keywords = parsePaidKeywords(payload);
     await saveKeywordFacts(env, market, keywords, now);
     return { mode: "paid", target, market, size: paidSize(payload), keywords };
+  });
+}
+
+const ENGINE_TASKS = {
+  amazon: (seed, market) => [
+    "/dataforseo_labs/amazon/related_keywords/live",
+    { keyword: seed.toLowerCase(), depth: 1, include_seed_keyword: true, limit: RESEARCH_ROWS, ...marketTask(market) }
+  ],
+  youtube: (seed, market) => [
+    "/serp/google/autocomplete/live/advanced",
+    { keyword: seed, client: "youtube", ...marketTask(market) }
+  ],
+  app_store: (appId, market) => [
+    "/dataforseo_labs/apple/keywords_for_app/live",
+    {
+      app_id: appId,
+      limit: RESEARCH_ROWS,
+      order_by: ["keyword_data.keyword_info.search_volume,desc"],
+      ...marketTask(market)
+    }
+  ],
+  google_play: (appId, market) => [
+    "/dataforseo_labs/google/keywords_for_app/live",
+    {
+      app_id: appId,
+      limit: RESEARCH_ROWS,
+      order_by: ["keyword_data.keyword_info.search_volume,desc"],
+      ...marketTask(market)
+    }
+  ]
+};
+
+export async function engineKeywords(
+  env,
+  who,
+  { mode, query, market },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  const isApp = APP_MODES.includes(mode);
+  return withAllowance(env, who, mode === "youtube" ? "dataforseo-serp" : "dataforseo-labs", now, async (charge) => {
+    const key = `research-cache/engine-${mode}/${marketTag(market)}/${await sha256(isApp ? query : query.toLowerCase())}.json`;
+    return cached(env, key, isApp ? CACHE.ranked : CACHE.related, now, async () => {
+      const refund = charge(engineCost(mode));
+      const [path, task] = ENGINE_TASKS[mode](query, market);
+      const payload = await ask(env, path, task, fetcher).catch(refund);
+      if (mode === "youtube") return { mode, seed: query, market, keywords: parseYoutubeSuggestions(payload, query) };
+      if (mode === "amazon") return { mode, seed: query, market, keywords: parseAmazonKeywords(payload) };
+      return { mode, app: query, market, keywords: parseAppKeywords(payload) };
+    });
   });
 }
 

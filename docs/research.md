@@ -17,6 +17,10 @@ the gap for the keywords and domains a customer actually asks about.
 | Keywords a domain ranks for (100) | `dataforseo_labs/google/ranked_keywords/live` | $0.024 | 14 days per market and domain |
 | A domain's top pages (100) | `dataforseo_labs/google/relevant_pages/live` | $0.024 | 14 days per market and domain |
 | A domain's traffic overview and history | `domain_rank_overview/live` + `historical_rank_overview/live` | $0.0213 | 14 days per market and domain |
+| Amazon searches for a seed (`mode: amazon`, 100) | `dataforseo_labs/amazon/related_keywords/live`, monthly Amazon search volume | $0.024 | 30 days per market and seed |
+| YouTube suggestions for a seed (`mode: youtube`) | `serp/google/autocomplete/live/advanced` with `client: youtube`; YouTube publishes no search counts, so rows keep its order | $0.002 | 30 days per market and seed |
+| Keywords an App Store app ranks for (`mode: app_store`, 100) | `dataforseo_labs/apple/keywords_for_app/live`, store search volume and the app's position | $0.024 | 14 days per market and app |
+| Keywords a Google Play app ranks for (`mode: google_play`, 100) | `dataforseo_labs/google/keywords_for_app/live` | $0.024 | 14 days per market and app |
 | Keyword metrics (up to 100) | `dataforseo_labs/google/keyword_overview/live` | $0.01 + $0.0001 a keyword | 30 days per market and list |
 | Pages on a topic (`mode: content`, 100) | `content_analysis/search/live`, strongest sites first; own site removed and sites already linking to you marked on read | $0.03 | 7 days per topic |
 | Competitor domains (20) | `dataforseo_labs/google/competitors_domain/live` | $0.012 | 14 days per market and domain |
