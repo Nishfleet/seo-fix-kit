@@ -8,7 +8,8 @@ import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
-const PROVIDER_RANK = { google_ads: 2, bing: 1 };
+const PROVIDER_RANK = { google_ads: 3, dataforseo: 2, bing: 1 };
+const FULL_YEAR = 12;
 const CHOICES = 40;
 const BATCH = 50;
 
@@ -36,8 +37,17 @@ async function siteKeywords(env, ownerEmail, site, market) {
   return results.map((row) => String(row.keyword).toLowerCase());
 }
 
+function chooseProvider(byProvider) {
+  return [...byProvider.entries()].sort(
+    ([a, left], [b, right]) =>
+      Number(right.length >= FULL_YEAR) - Number(left.length >= FULL_YEAR) ||
+      (PROVIDER_RANK[b] || 0) - (PROVIDER_RANK[a] || 0) ||
+      right.length - left.length
+  )[0];
+}
+
 async function storedVolumes(env, market, keywords) {
-  const best = new Map();
+  const grouped = new Map();
   for (let start = 0; start < keywords.length; start += BATCH) {
     const batch = keywords.slice(start, start + BATCH);
     const { results = [] } = await env.WAITLIST_DB.prepare(
@@ -47,14 +57,20 @@ async function storedVolumes(env, market, keywords) {
       .bind(market, ...batch)
       .all();
     for (const row of results) {
-      const key = `${row.keyword}\u0000${row.month}`;
-      const rank = PROVIDER_RANK[row.provider] || 0;
-      if (!best.has(key) || rank > best.get(key).rank) best.set(key, { ...row, rank });
+      if (!grouped.has(row.keyword)) grouped.set(row.keyword, new Map());
+      const byProvider = grouped.get(row.keyword);
+      if (!byProvider.has(row.provider)) byProvider.set(row.provider, []);
+      byProvider.get(row.provider).push({ month: row.month, volume: Number(row.volume) });
     }
   }
   const volumes = {};
-  for (const row of best.values()) (volumes[row.keyword] ||= []).push({ month: row.month, volume: Number(row.volume) });
-  return volumes;
+  const sources = {};
+  for (const [keyword, byProvider] of grouped) {
+    const [provider, months] = chooseProvider(byProvider);
+    volumes[keyword] = months;
+    sources[keyword] = provider;
+  }
+  return { volumes, sources };
 }
 
 async function monthlyPositions(env, ownerEmail, site, market, keywords) {
@@ -75,7 +91,7 @@ export async function keywordTrendsFor(env, ownerEmail, report, options = {}, no
   if (!site) return { status: "empty", site: "", market: "", choices: [], keywords: [], months: [], series: [] };
   const market = await siteMarket(env, ownerEmail, site);
   const tracked = [...new Set(await siteKeywords(env, ownerEmail, site, market))];
-  const volumes = await storedVolumes(env, market, tracked.slice(0, CHOICES * 3));
+  const { volumes, sources } = await storedVolumes(env, market, tracked.slice(0, CHOICES * 3));
   const choices = tracked
     .map((keyword) => ({ keyword, months: volumes[keyword]?.length || 0 }))
     .sort((a, b) => b.months - a.months)
@@ -83,9 +99,13 @@ export async function keywordTrendsFor(env, ownerEmail, report, options = {}, no
     .map((row) => row.keyword);
   const picked = (options.keywords?.length ? options.keywords : choices).slice(0, TREND_MAX_KEYWORDS);
   const missing = picked.filter((keyword) => !(keyword in volumes));
-  if (missing.length) Object.assign(volumes, await storedVolumes(env, market, missing));
+  if (missing.length) {
+    const more = await storedVolumes(env, market, missing);
+    Object.assign(volumes, more.volumes);
+    Object.assign(sources, more.sources);
+  }
   const positions = await monthlyPositions(env, ownerEmail, site, market, picked);
-  const trends = buildKeywordTrends({ keywords: picked, volumes, positions, years: options.years || 0, now });
+  const trends = buildKeywordTrends({ keywords: picked, volumes, sources, positions, years: options.years || 0, now });
   return { ...trends, site, market, years: options.years || 0, choices };
 }
 
