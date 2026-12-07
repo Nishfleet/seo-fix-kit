@@ -1,5 +1,7 @@
 var API_ORIGIN = "https://seofixkit.com";
 var KEY_PROPERTY = "SEOFIXKIT_API_KEY";
+var SITE_PROPERTY = "SEOFIXKIT_SITE";
+var COUNTRY_PROPERTY = "SEOFIXKIT_COUNTRY";
 
 function onOpen() {
   DocumentApp.getUi().createAddonMenu().addItem("Check this draft", "showSidebar").addToUi();
@@ -16,8 +18,23 @@ function showSidebar() {
 function sidebarState() {
   return {
     connected: Boolean(PropertiesService.getUserProperties().getProperty(KEY_PROPERTY)),
-    title: DocumentApp.getActiveDocument().getName()
+    title: DocumentApp.getActiveDocument().getName(),
+    site: savedSetting(SITE_PROPERTY),
+    country: savedSetting(COUNTRY_PROPERTY)
   };
+}
+
+function savedSetting(name) {
+  var own = PropertiesService.getDocumentProperties().getProperty(name);
+  if (own !== null) return own;
+  return PropertiesService.getUserProperties().getProperty(name) || "";
+}
+
+function rememberSetting(name, value) {
+  var clean = String(value || "").trim();
+  PropertiesService.getDocumentProperties().setProperty(name, clean);
+  if (clean) PropertiesService.getUserProperties().setProperty(name, clean);
+  return clean;
 }
 
 function saveApiKey(key) {
@@ -139,11 +156,16 @@ function callApi(path, body) {
 }
 
 function startBrief(form) {
-  return callApi("/v1/content-briefs", {
+  var site = rememberSetting(SITE_PROPERTY, String(form.site || "").slice(0, 200));
+  var country = rememberSetting(COUNTRY_PROPERTY, /^[A-Z]{2}$/.test(form.country || "") ? form.country : "");
+  var body = {
     keyword: String(form.keyword || "").slice(0, 120),
     title: String(form.title || "").slice(0, 300),
     html: draftHtml()
-  });
+  };
+  if (site) body.site = site;
+  if (country) body.country = country;
+  return callApi("/v1/content-briefs", body);
 }
 
 function scoreDocument(form) {
