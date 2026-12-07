@@ -637,7 +637,6 @@ const SOURCE_STATUS = {
   none: "no figures",
   off: "not switched on",
   capped: "monthly allowance used",
-  spare: "not needed",
   failed: "didn’t answer"
 };
 

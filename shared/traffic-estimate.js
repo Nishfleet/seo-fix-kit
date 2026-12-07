@@ -2,7 +2,6 @@ export const TRAFFIC_SOURCES = {
   dataforseo: "DataForSEO organic estimate",
   tranco: "Tranco top-sites rank",
   radar: "Cloudflare Radar rank",
-  similarweb: "Similarweb all-channel visits (via OpenWeb Ninja)",
   searchConsole: "Your Search Console clicks",
   aiReferrals: "Your AI assistant referrals"
 };
@@ -44,38 +43,6 @@ export function parseRadarRank(payload) {
 }
 
 export const TRAFFIC_COMPARE_MAX = 20;
-
-const pick = (object, paths) => {
-  for (const path of paths) {
-    const value = path.split(".").reduce((node, key) => node?.[key], object);
-    if (num(value) !== null) return num(value);
-  }
-  return null;
-};
-
-export function parseSimilarwebProfile(payload) {
-  const data = payload?.data && typeof payload.data === "object" ? payload.data : payload;
-  const visits = pick(data, [
-    "traffic.monthly_visits",
-    "traffic.visits",
-    "traffic.total_visits",
-    "monthly_visits",
-    "monthlyVisits",
-    "total_visits",
-    "visits"
-  ]);
-  if (!(visits > 0)) return null;
-  return {
-    visits: Math.round(visits),
-    globalRank: pick(data, ["ranks.global_rank", "ranks.global", "global_rank", "globalRank", "rank.global"]),
-    searchShare: pick(data, [
-      "traffic_sources.search",
-      "traffic_sources.organic_search",
-      "traffic.sources.search",
-      "trafficSources.search"
-    ])
-  };
-}
 
 export function parseBulkTraffic(targets, payload) {
   const rows = new Map();
@@ -176,7 +143,6 @@ export function buildTrafficEstimate({
   ownOverview,
   tranco,
   radar,
-  similarweb,
   compare,
   measured,
   sources = {}
@@ -199,7 +165,6 @@ export function buildTrafficEstimate({
     history,
     yearChange: yearChange(history),
     ranks: { tranco: tranco || null, radar: radar || null },
-    allChannel: similarweb || null,
     compare: compare?.length
       ? compareRows(
           compare,
@@ -216,20 +181,18 @@ export function buildTrafficEstimate({
         estimate: estimate || compare?.some((row) => row.organic !== null),
         tranco,
         radar,
-        similarweb,
         measured: isOwn ? siteMeasured : null
       })
     }))
   };
 }
 
-function sourceStatus(id, { sources, estimate, tranco, radar, similarweb, measured }) {
+function sourceStatus(id, { sources, estimate, tranco, radar, measured }) {
   if (sources[id]) return sources[id];
   const present = {
     dataforseo: estimate,
     tranco,
     radar,
-    similarweb,
     searchConsole: measured?.searchClicks,
     aiReferrals: measured?.aiSessions
   }[id];
@@ -256,11 +219,6 @@ export function trafficEstimateLines(estimate) {
   if (estimate?.yearChange !== null && estimate?.yearChange !== undefined)
     lines.push(
       `Estimated ${estimate.yearChange >= 0 ? "growth" : "drop"} of ${Math.abs(estimate.yearChange)}% over the last year.`
-    );
-  const allChannel = estimate?.allChannel;
-  if (allChannel)
-    lines.push(
-      `Similarweb's all-channel estimate: about ${count(allChannel.visits)} visits a month${allChannel.searchShare !== null && allChannel.searchShare !== undefined ? `, ${Math.round(allChannel.searchShare * (allChannel.searchShare <= 1 ? 100 : 1))}% from search` : ""}.`
     );
   const { tranco, radar } = estimate?.ranks || {};
   if (tranco)

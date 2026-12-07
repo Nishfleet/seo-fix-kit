@@ -89,7 +89,6 @@ the audited site's own Search Console and analytics numbers.
 | Tranco (`tranco-list.eu/api/ranks/domain`) | research top-sites rank and its 30-day move | free, cached 7 days | on; `TRAFFIC_TRANCO=false` turns it off |
 | Cloudflare Radar (`radar/ranking/domain`) | exact rank in the top 100, else a bucket (top 1,000 ... top 1M) | free, cached 7 days | `CLOUDFLARE_RADAR_TOKEN` (an API token with Radar read) |
 | DataForSEO bulk traffic (`compare`, up to 20 domains) | the same model for every domain in one call, side by side; rivals are calibrated like the main figure | $0.01 + $0.0001 a domain, cached 14 days per list | `DATAFORSEO_LOGIN`/`PASSWORD` |
-| Similarweb via OpenWeb Ninja (`realtime-similarweb-data/website-traffic-profile`) | all-channel monthly visits, only when the DataForSEO model has no figure (off, capped, failed or empty) | $0.005 a domain from the plan allowance (vendor `openwebninja-traffic`), cached 30 days | `OPENWEBNINJA_API_KEY` |
 
 The model's number gets a x/÷2 band and "low" confidence. When the audited site
 has Search Console clicks, its measured clicks are compared with the model's figure
@@ -100,7 +99,6 @@ the owner can read other sites' figures with it in mind. Each source reports
 `used`, `none`, `off`, `capped` (the monthly allowance is spent) or `failed`, and
 the free ranks still answer when the paid call is off or capped. Chrome UX Report
 popularity ranks live only in BigQuery, so they are not used.
-The Similarweb parser accepts the field names OpenWeb Ninja documents (`monthly_visits`, `visits`, `monthlyVisits`); it has not yet been run against a live key, so check one lookup after setting it.
 Code: `shared/traffic-estimate.js`, `worker/lib/traffic-estimate.js`.
 
 Unpaid owners get a 402. Without `DATAFORSEO_LOGIN`/`DATAFORSEO_PASSWORD` the panel
