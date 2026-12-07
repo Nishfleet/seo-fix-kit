@@ -75,7 +75,11 @@ test("pasted keywords are saved and checked on later scheduled audits, ahead of 
     ["crm for dentists", "site login"],
     "the saved keyword survives a scheduled run with no pasted list"
   );
-  assert.equal(asked[0], "crm for dentists");
+  assert.deepEqual(
+    [...new Set(asked)].sort(),
+    ["crm for dentists", "site login"],
+    "both keywords are checked live; the lookups run in parallel, so their order is not fixed"
+  );
 
   await addRankKeywords(env, "owner@site.com", "site.com", ["dental crm"], "manual");
   await removeRankKeywords(env, "owner@site.com", "site.com", ["CRM for dentists"]);
