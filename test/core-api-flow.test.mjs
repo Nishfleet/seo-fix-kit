@@ -1006,7 +1006,25 @@ test("webhook limits follow the plan, and a webhook can be limited to chosen sit
   assert.equal(webhookCoversSite(row([shop]), shop), true);
   assert.equal(webhookCoversSite(row(["other.example"]), shop), false);
   const broken = webhookEventSite(WEBHOOK_EVENT_SAMPLES["connection.broken"]);
-  assert.equal(webhookCoversSite(row(["other.example"]), broken), true, "account-wide events still arrive");
+  assert.equal(broken, "", "the sample break is account-wide");
+  assert.equal(webhookCoversSite(row(), broken, "connection.broken"), true, "unfiltered hooks get every break");
+  assert.equal(
+    webhookCoversSite(row(["other.example"]), broken, "connection.broken"),
+    false,
+    "an account-wide break never reaches a client's site-scoped hook"
+  );
+  assert.equal(
+    webhookCoversSite(row(["other.example"]), "", "comment.mentioned"),
+    true,
+    "other siteless events arrive"
+  );
+  const clientB = webhookEventSite({ site: { host: "clientb.example" }, connection: { service: "CMS" } });
+  assert.equal(
+    webhookCoversSite(row(["clienta.example"]), clientB, "connection.broken"),
+    false,
+    "no cross-client leak"
+  );
+  assert.equal(webhookCoversSite(row(["clientb.example"]), clientB, "connection.broken"), true);
   assert.equal(webhookEventSite({ site: { host: "www.Cafe.example" } }), "cafe.example");
 });
 
