@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import {
+  addDoNotContact,
   disconnectMailbox,
   fetchLinkOpportunities,
   fetchMailbox,
@@ -18,6 +19,8 @@ import {
 } from "./LinkOutreachTools.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { OutreachComposer } from "./OutreachComposer.jsx";
+import { DoNotContactList } from "./DoNotContactList.jsx";
+import { recentContactNote } from "../../../shared/do-not-contact.js";
 
 const MAILBOX_OUTCOMES = {
   connected: "Mailbox connected. Outreach now sends from it.",
@@ -55,7 +58,7 @@ function movement(row) {
   return `${row.change > 0 ? "up" : "down"} ${Math.abs(row.change)} since ${dateOnly(row.since)}`;
 }
 
-function OutreachButtons({ domain, current = "", busy, onSave }) {
+function OutreachButtons({ domain, current = "", busy, onSave, onNever }) {
   return (
     <div className="link-engine-actions">
       {STEPS.filter(([status]) => status !== current).map(([status, label]) => (
@@ -69,6 +72,17 @@ function OutreachButtons({ domain, current = "", busy, onSave }) {
           {label}
         </button>
       ))}
+      {onNever && (
+        <button
+          className="app-button-secondary"
+          disabled={busy}
+          onClick={() => onNever(domain)}
+          title="Adds the site to your do-not-contact list, for every site and client"
+          type="button"
+        >
+          Never contact
+        </button>
+      )}
     </div>
   );
 }
@@ -131,6 +145,23 @@ export function LinkOpportunitiesPanel({ reportId }) {
   async function reload() {
     const payload = await fetchLinkOpportunities(reportId).catch(() => null);
     if (payload) setState((current) => ({ ...current, links: payload.links }));
+  }
+
+  const [listVersion, setListVersion] = useState(0);
+
+  async function onNever(domain) {
+    setState((current) => ({ ...current, busy: domain, error: "" }));
+    try {
+      await addDoNotContact({ entries: domain, reason: "refused", site: state.links?.site || "" });
+      const known = state.links?.outreach.some((row) => row.domain === domain);
+      if (known) await saveOutreach(reportId, { domain, status: "lost", note: "On the do-not-contact list." });
+      const payload = await fetchLinkOpportunities(reportId);
+      setState({ status: "ready", links: payload.links, error: "", busy: "" });
+      setListVersion((value) => value + 1);
+      if (writing === domain) setWriting("");
+    } catch (error) {
+      setState((current) => ({ ...current, busy: "", error: error.message }));
+    }
   }
 
   async function onSave(domain, status, linkUrl = "") {
@@ -213,6 +244,7 @@ export function LinkOpportunitiesPanel({ reportId }) {
                 </span>
                 <strong>{row.domain}</strong>
                 <small>{row.reasons.join(". ")}.</small>
+                {recentContactNote(row.contactedFor) && <small>{recentContactNote(row.contactedFor)}</small>}
               </div>
               <p>
                 {row.pitchUrl ? (
@@ -233,7 +265,12 @@ export function LinkOpportunitiesPanel({ reportId }) {
                     Write email
                   </button>
                 )}
-                <OutreachButtons domain={row.domain} busy={state.busy === row.domain} onSave={onSave} />
+                <OutreachButtons
+                  domain={row.domain}
+                  busy={state.busy === row.domain}
+                  onSave={onSave}
+                  onNever={mailbox ? onNever : undefined}
+                />
               </div>
               {!mailbox && <ProspectActions reportId={reportId} domain={row.domain} />}
               {mailbox && writing === row.domain && (
@@ -285,6 +322,7 @@ export function LinkOpportunitiesPanel({ reportId }) {
                   current={row.status}
                   busy={state.busy === row.domain}
                   onSave={onSave}
+                  onNever={mailbox ? onNever : undefined}
                 />
               </article>
             ))}
@@ -293,6 +331,13 @@ export function LinkOpportunitiesPanel({ reportId }) {
       )}
       {links.outreach.some((row) => row.linkUrl) && <CheckPromisedLinks reportId={reportId} onDone={reload} />}
       <MentionsAndRequests reportId={reportId} />
+      {summary?.doNotContact > 0 && (
+        <p className="quiet-note">
+          {formatCount(summary.doNotContact)} {summary.doNotContact === 1 ? "site is" : "sites are"} left out because
+          they’re on your do-not-contact list.
+        </p>
+      )}
+      {mailbox && <DoNotContactList onChange={reload} refreshKey={listVersion} site={links.site} />}
       {done.length > 0 && (
         <p className="quiet-note">
           Closed:{" "}

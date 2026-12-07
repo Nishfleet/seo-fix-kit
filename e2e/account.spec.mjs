@@ -681,6 +681,56 @@ test("a report owner sees who to ask for a link and tracks outreach", async ({ p
   await panel.screenshot({ path: testInfo.outputPath("link-opportunities.png") });
 });
 
+test("a paying owner never contacts a site again, from any of their sites", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "dnc");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const linkProfile = {
+    status: "ready",
+    builtAt: "2026-11-01T00:00:00Z",
+    source: "Common Crawl web graph",
+    target: { domain: "acme-widgets.example", authority: 21, referringDomains: 40, rank: 0, topReferringDomains: [] },
+    competitors: [
+      { domain: "rival-widgets.com", authority: 48, referringDomains: 300, rank: 0, topReferringDomains: [] }
+    ],
+    linkGap: [
+      { domain: "widget-reviews.net", authority: 62, linksTo: ["rival-widgets.com"] },
+      { domain: "makers-weekly.org", authority: 44, linksTo: ["rival-widgets.com"] }
+    ]
+  };
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, linkProfile } })).json();
+
+  await page.goto(`/beta/reports/${id}`);
+  await page.getByRole("tab", { name: "Insights" }).click();
+  const panel = page.getByRole("region", { name: "Who to ask for a link next" });
+  await panel
+    .getByRole("article")
+    .filter({ hasText: "makers-weekly.org" })
+    .getByRole("button", { name: "Never contact" })
+    .click();
+  await expect(panel.getByRole("article").filter({ hasText: "makers-weekly.org" })).toHaveCount(0);
+  await expect(panel.getByText("1 site is left out because they’re on your do-not-contact list.")).toBeVisible();
+
+  await panel.locator("summary", { hasText: "Do-not-contact list" }).click();
+  await panel.getByLabel("Add emails or domains").fill("editor@widget-reviews.net\nnope");
+  await panel.getByRole("button", { name: "Add to list" }).click();
+  await expect(panel.getByText(/Added 1\. 1 skipped/)).toBeVisible();
+  const list = panel.getByRole("list", { name: "Do-not-contact list" });
+  await expect(list.getByText("makers-weekly.org")).toBeVisible();
+  await expect(list.getByText("Said no")).toBeVisible();
+  await expect(list.getByText("editor@widget-reviews.net")).toBeVisible();
+  await expect(list.getByText("Added by you")).toBeVisible();
+  await panel.screenshot({ path: testInfo.outputPath("do-not-contact.png") });
+
+  await list.getByRole("button", { name: "Remove makers-weekly.org from the do-not-contact list" }).click();
+  await expect(panel.getByRole("article").filter({ hasText: "makers-weekly.org" })).toBeVisible();
+});
+
 const SEARCH_PERFORMANCE = {
   status: "ready",
   windowDays: 28,
