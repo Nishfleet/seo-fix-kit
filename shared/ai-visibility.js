@@ -1,3 +1,4 @@
+import { cleanPromptTags, promptSegments } from "./ai-prompt-tags.js";
 import { cleanLocal } from "./ai-visibility-local.js";
 import { recommendationStrength, recommendationSummary } from "./ai-recommendation.js";
 import { cleanText } from "./text.js";
@@ -315,6 +316,7 @@ export function summarizeRun(samples, site) {
       ? Math.round((positions.reduce((sum, value) => sum + value, 0) / positions.length) * 10) / 10
       : null,
     shareOfVoice,
+    segments: promptSegments(samples, site),
     recommendation,
     sourcePosition,
     byProvider,
@@ -711,8 +713,7 @@ export function enginesForSite(engines = [], chosen = []) {
   return picked.length ? picked : engines.filter((engine) => !engine.optIn);
 }
 
-function cleanPrompts(list) {
-  if (list === undefined) return undefined;
+function uniquePrompts(list) {
   const keys = new Set();
   const out = [];
   for (const prompt of Array.isArray(list) ? list : []) {
@@ -721,8 +722,16 @@ function cleanPrompts(list) {
     if (!key || keys.has(key)) continue;
     keys.add(key);
     const source = typeof prompt === "object" && prompt?.source ? cleanText(prompt.source, 20) : "owner";
-    out.push({ text, source });
-    if (out.length >= AI_VISIBILITY_LIMITS.prompts) break;
+    out.push({ text, source, ...cleanPromptTags(prompt) });
   }
   return out;
+}
+
+function cleanPrompts(list) {
+  if (list === undefined) return undefined;
+  return uniquePrompts(list).slice(0, AI_VISIBILITY_LIMITS.prompts);
+}
+
+export function promptCount(list) {
+  return uniquePrompts(list).length;
 }

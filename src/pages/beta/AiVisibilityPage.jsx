@@ -16,6 +16,8 @@ import {
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { DailyTop, DepthSections, ModelShifts, PromptIdeas, TopicCompare } from "./AiVisibilityDepth.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { PromptTags, QuestionTypes, SegmentedMetrics } from "./AiPromptSegments.jsx";
+import { savedTagChoices, withTagChoices } from "../../../shared/ai-prompt-tags.js";
 import { TableExport } from "../../components/TableExport.jsx";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
@@ -234,15 +236,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
       )}
       {summary ? (
         <>
-          <div className="aiv-metrics">
-            <Stat label="Answers that name you" value={`${summary.mentionRate}%`} />
-            <Stat label="Answers that cite your site" value={`${summary.citationRate}%`} />
-            <Stat label="Share of voice" value={`${brand?.share ?? 0}%`} />
-            <Stat
-              label="Average rank when named"
-              value={summary.averagePosition ? `#${summary.averagePosition}` : "—"}
-            />
-          </div>
+          <SegmentedMetrics brandShare={brand?.share} summary={summary} />
           {site.trend.length > 1 && (
             <Suspense fallback={<SkeletonRows rows={3} />}>
               <AiVisibilityTrendChart site={site} trend={site.trend} />
@@ -344,13 +338,6 @@ function Moves({ moves }) {
     </p>
   );
 }
-
-const Stat = ({ label, value }) => (
-  <div>
-    <strong>{value}</strong>
-    <span>{label}</span>
-  </div>
-);
 
 const ShareOfVoice = ({ rows }) => (
   <>
@@ -536,6 +523,7 @@ function SiteDetail({ id }) {
   const site = query.data.site;
   const summary = site.latest.summary;
   const engines = summary.engines || Object.keys(summary.byProvider);
+  const tags = summary.segments?.prompts || {};
   return (
     <div className="aiv-detail">
       <TableExport
@@ -544,11 +532,15 @@ function SiteDetail({ id }) {
         rows={[
           [
             "Question",
+            "Branded",
+            "Intent",
             ...engines.map((key) => PROVIDER_LABELS[key] || key),
             ...engines.map((key) => `${PROVIDER_LABELS[key] || key} competitors`)
           ],
           ...summary.prompts.map((row) => [
             row.prompt,
+            tags[row.prompt] ? (tags[row.prompt].branded ? "Yes" : "No") : "",
+            tags[row.prompt]?.intent || "",
             ...engines.map((key) => {
               const cell = row.providers[key];
               if (!cell) return "";
@@ -575,7 +567,10 @@ function SiteDetail({ id }) {
           <tbody>
             {summary.prompts.map((row) => (
               <tr key={row.prompt}>
-                <th scope="row">{row.prompt}</th>
+                <th scope="row">
+                  {row.prompt}
+                  <PromptTags tag={tags[row.prompt]} />
+                </th>
                 {engines.map((key) => (
                   <Cell cell={row.providers[key]} key={key} />
                 ))}
@@ -632,6 +627,7 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
     site.competitors.map((entity) => entity.host || entity.name).join("\n")
   );
   const [prompts, setPrompts] = useState(site.prompts.map((prompt) => prompt.text).join("\n"));
+  const [tagChoices, setTagChoices] = useState(() => savedTagChoices(site.prompts));
   const [personas, setPersonas] = useState((site.personas || []).join("\n"));
   const [places, setPlaces] = useState((site.places || []).join("\n"));
   const [facts, setFacts] = useState(site.facts || "");
@@ -661,7 +657,7 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
         brand,
         aliases: lines(aliases.replaceAll(",", "\n")),
         competitors: competitorsFromText(competitors),
-        prompts: lines(prompts),
+        prompts: withTagChoices(lines(prompts), tagChoices),
         personas: lines(personas),
         places: lines(places),
         facts,
@@ -705,6 +701,16 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
         chosen={chosen}
         id={site.id}
         onAdd={(text) => setPrompts((value) => `${value.trim()}\n${text}`.trim())}
+      />
+      {chosen.size > 25 && (
+        <StatusMessage tone="error">{`${chosen.size} questions: a site can track up to 25. Remove ${chosen.size - 25} to save.`}</StatusMessage>
+      )}
+      <QuestionTypes
+        brand={{ name: brand, aliases: lines(aliases.replaceAll(",", "\n")), host: site.host }}
+        choices={tagChoices}
+        id={site.id}
+        onChange={setTagChoices}
+        texts={[...new Map(lines(prompts).map((text) => [text.toLowerCase(), text])).values()].slice(0, 25)}
       />
       <label htmlFor={`aiv-personas-${site.id}`}>Ask as (one buyer type per line, up to 3, optional)</label>
       <textarea
@@ -805,7 +811,7 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
           </select>
         </>
       )}
-      <button className="app-button" disabled={save.isPending} type="submit">
+      <button className="app-button" disabled={save.isPending || chosen.size > 25} type="submit">
         {save.isPending ? "Saving…" : "Save"}
       </button>
       {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}

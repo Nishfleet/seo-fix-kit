@@ -117,6 +117,10 @@ function fieldsFor_(dataset) {
     metric_(fields, "mentionRate", "Named", types.PERCENT, agg.AVG);
     metric_(fields, "citationRate", "Cited", types.PERCENT, agg.AVG);
     metric_(fields, "shareOfVoice", "Share of voice", types.PERCENT, agg.AVG);
+    metric_(fields, "nonBrandedMentionRate", "Named, non-branded questions", types.PERCENT, agg.AVG);
+    metric_(fields, "nonBrandedCitationRate", "Cited, non-branded questions", types.PERCENT, agg.AVG);
+    metric_(fields, "nonBrandedShareOfVoice", "Share of voice, non-branded questions", types.PERCENT, agg.AVG);
+    metric_(fields, "brandedMentionRate", "Named, branded questions", types.PERCENT, agg.AVG);
     fields.setDefaultDimension("date");
     fields.setDefaultMetric("mentionRate");
     return fields;
@@ -207,7 +211,11 @@ function aiRecords_(site, range) {
       engine: row.engine,
       mentionRate: fraction(row.mention_rate),
       citationRate: fraction(row.citation_rate),
-      shareOfVoice: fraction(row.share_of_voice)
+      shareOfVoice: fraction(row.share_of_voice),
+      nonBrandedMentionRate: fraction(row.non_branded_mention_rate),
+      nonBrandedCitationRate: fraction(row.non_branded_citation_rate),
+      nonBrandedShareOfVoice: fraction(row.non_branded_share_of_voice),
+      brandedMentionRate: fraction(row.branded_mention_rate)
     };
   });
 }

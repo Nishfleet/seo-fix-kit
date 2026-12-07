@@ -1749,7 +1749,7 @@ function registerAiVisibilityTools(server, call) {
     {
       title: "AI visibility",
       annotations: { title: "AI visibility", ...READ_ONLY },
-      description: `How AI answer engines answer the user's tracked buyer questions. Without site_id: every tracked site with its latest mention rate, citation rate, share of voice and what to do next. With site_id: every question per engine, answer excerpts, cited sources, lost citations with win-back drafts. Reads saved checks only; no engine calls. Use it when the user asks whether ChatGPT, Perplexity or Gemini mention them. Example: no site_id to see every site first. Returns, per AI engine, how often the brand appears and which competitors are named instead.${AI_VISIBILITY_NOTE}`,
+      description: `How AI answer engines answer the user's tracked buyer questions. Without site_id: every tracked site with its latest mention rate, citation rate, share of voice and what to do next. With site_id: every question per engine, answer excerpts, cited sources, lost citations with win-back drafts. Reads saved checks only; no engine calls. Use it when the user asks whether ChatGPT, Perplexity or Gemini mention them. Example: no site_id to see every site first. Returns, per AI engine, how often the brand appears and which competitors are named instead, and the same rates split by branded vs non-branded questions and by intent (latest.summary.segments; nonbranded:all is the number to grow).${AI_VISIBILITY_NOTE}`,
       inputSchema: z.object({ site_id: siteId })
     },
     ({ site_id }) =>
@@ -1761,10 +1761,21 @@ function registerAiVisibilityTools(server, call) {
     brand: z.string().max(60).optional().describe("Brand name as people write it, like Acme"),
     competitors: z.array(z.string().max(200)).max(5).optional().describe("Competitor domains or names, like rival.com"),
     prompts: z
-      .array(z.string().max(200))
+      .array(
+        z.union([
+          z.string().max(200),
+          z.object({
+            text: z.string().max(200),
+            intent: z.enum(["informational", "commercial", "transactional"]).optional(),
+            branded: z.boolean().optional()
+          })
+        ])
+      )
       .max(25)
       .optional()
-      .describe("Questions buyers ask, like best crm for small teams; suggested from the audit when left out"),
+      .describe(
+        "Questions buyers ask, like best crm for small teams; suggested from the audit when left out. Up to 25. Branded and intent tags are worked out; pass { text, intent, branded } to set them"
+      ),
     engines: z
       .array(z.string().max(40))
       .max(12)

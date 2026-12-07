@@ -1,3 +1,4 @@
+import { promptTagOverrides } from "../../shared/ai-prompt-tags.js";
 import {
   AI_VISIBILITY_LIMITS,
   aiVisibilityRecommendations,
@@ -121,7 +122,8 @@ function runPlan(env, site, prompts, engines, items, extra = {}) {
     brand: site.local?.business
       ? { ...site.brand, aliases: [...new Set([...site.brand.aliases, site.local.business])] }
       : site.brand,
-    competitors: site.competitors
+    competitors: site.competitors,
+    promptTags: promptTagOverrides(site.prompts)
   };
 }
 
