@@ -135,7 +135,8 @@ function seedData(db, at = "2026-12-01T10:00:00.000Z") {
     id: "site-1",
     owner_email: OWNER,
     target_host: "shop.example.com",
-    brand_json: "{}",
+    brand_json: JSON.stringify({ name: "Trailco" }),
+    prompts_json: JSON.stringify([{ text: "Best trail shoes", intent: "informational" }]),
     next_run_at: at,
     created_at: at,
     updated_at: at
@@ -149,6 +150,14 @@ function seedData(db, at = "2026-12-01T10:00:00.000Z") {
     mentioned: 1,
     cited: 0,
     position: 2,
+    sentiment: "mixed",
+    analysis_json: JSON.stringify({
+      aspects: [
+        { who: "", aspect: "price", polarity: "negative", note: "" },
+        { who: "", aspect: "quality", polarity: "positive", note: "" },
+        { who: "Rival", aspect: "support", polarity: "negative", note: "" }
+      ]
+    }),
     created_at: at
   });
 }
@@ -214,7 +223,8 @@ test("connecting creates the dataset and four partitioned tables with fixed sche
     datasetId: "seo_fix_kit",
     location: "US"
   });
-  assert.equal(existing.calls.length, 5);
+  assert.equal(existing.calls.length, 6, "an existing ai_visibility table gets the new columns patched in");
+  assert.equal(existing.calls.at(-1).method, "PATCH");
 });
 
 test("paging the export never drops or repeats a row, however many share a timestamp", async () => {
@@ -308,7 +318,24 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
   });
   assert.equal(inserts[1].body.rows[0].json.issue, "Missing title on home");
   assert.equal(inserts[2].body.rows[0].json.location, "us");
-  assert.equal(inserts[3].body.rows[0].json.mentioned, true);
+  assert.deepEqual(inserts[3].body.rows[0].json, {
+    host: "shop.example.com",
+    checked_at: "2026-12-01T10:00:00.000Z",
+    engine: "openai",
+    model: null,
+    prompt: "best trail shoes",
+    mentioned: true,
+    cited: false,
+    position: 2,
+    branded: false,
+    intent: "informational",
+    sentiment: "mixed",
+    negative_aspects: ["price"],
+    positive_aspects: ["quality"]
+  });
+  const patch = sent.calls.find((call) => call.method === "PATCH");
+  assert.match(patch.url, /\/tables\/ai_visibility$/);
+  assert.ok(patch.body.schema.fields.some((field) => field.name === "intent"));
   assert.match(inserts[0].body.rows[0].insertId, /^[a-f0-9]{40}$/);
 
   const again = fakeGoogle({ datasetMissing: false });

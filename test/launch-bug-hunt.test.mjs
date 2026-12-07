@@ -652,7 +652,33 @@ test("public legal pages match the product and security.txt never goes stale", a
     assert.ok(privacy.includes(processor), processor);
   assert.match(await get("/terms"), /renew automatically/);
   assert.doesNotMatch(await get("/support"), /do not log in to your CMS/);
-  assert.match(await get("/dpa"), /Subprocessors/);
+  const dpa = await get("/dpa");
+  assert.match(dpa, /Subprocessors/);
+  const { AI_ANSWER_PROVIDERS } = await import("../shared/subprocessors.js");
+  const listed = new Set(AI_ANSWER_PROVIDERS.flatMap((row) => row.hosts));
+  const aiHost =
+    /api\.(?:openai\.com|anthropic\.com|perplexity\.ai|x\.ai|meta\.ai|search\.brave\.com|dataforseo\.com|mistral\.ai|cohere\.(?:ai|com)|deepseek\.com|groq\.com|together\.xyz)|generativelanguage\.googleapis\.com/g;
+  const walk = (dir) =>
+    fs
+      .readdirSync(dir, { withFileTypes: true })
+      .flatMap((entry) =>
+        entry.isDirectory() ? walk(`${dir}/${entry.name}`) : entry.name.endsWith(".js") ? [`${dir}/${entry.name}`] : []
+      );
+  for (const file of walk("worker"))
+    for (const host of fs.readFileSync(file, "utf8").match(aiHost) || [])
+      assert.ok(listed.has(host), `${file} calls ${host}, which /dpa doesn't list as a subprocessor`);
+  for (const { name } of AI_ANSWER_PROVIDERS) {
+    assert.ok(dpa.includes(name), `/dpa lists ${name}`);
+    assert.ok(privacy.includes(name), `/privacy lists ${name}`);
+  }
+  assert.match(dpa, /writing the AI drafts you ask for/, "AI drafts are disclosed");
+  assert.match(privacy, /we leave out the reviewer/);
+  const { reviewReplyPrompt } = await import("../worker/lib/review-replies.js");
+  assert.doesNotMatch(
+    reviewReplyPrompt("Acme", [{ id: "r1", stars: 5, reviewer: "Jane Q. Reviewer", comment: "Great" }]),
+    /Jane/,
+    "reviewers' names never reach the AI provider"
+  );
   assert.doesNotMatch(await get("/llms.txt"), /private-beta|checkout is not live/);
   const expires = Date.parse((await get("/.well-known/security.txt")).match(/Expires: (\S+)/)[1]);
   assert.ok(expires > Date.now() + 90 * DAY && expires < Date.now() + 366 * DAY);

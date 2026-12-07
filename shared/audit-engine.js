@@ -95,6 +95,7 @@ import {
   internalLinkScores,
   pageRuleFindings,
   robotsMetaNotes,
+  robotsAllows,
   robotsRules,
   hreflangProbeTargets,
   siteRuleFindings,
@@ -132,12 +133,13 @@ import {
   sourceMapCandidate
 } from "./js-secrets.js";
 import { consentFindings, gpcFileStatus, probeConsent } from "./consent-audit.js";
-import { assetSummary, speedFindings } from "./speed-rules.js";
+import { assetSummary, faviconProblem, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
 import {
   buildStoreMarkupAudit,
   leftoverAppCode,
+  APP_ASSET,
   storeLegalFacts,
   storeMarkupFacts,
   storeMarkupFindings
@@ -156,7 +158,9 @@ import { buildVisualSearch } from "./visual-search.js";
 import { lookupBrandAuthority } from "./brand-authority.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
-import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { baseTagFacts, htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { logoProbeTargets, siteNameFindings } from "./site-name-rules.js";
+import { schemaVocabFindings } from "./schema-vocab-rules.js";
 import { complianceFindings } from "./compliance-rules.js";
 import { aiActFindings } from "./ai-act-rules.js";
 import {
@@ -619,7 +623,11 @@ export function createAuditEngine({
     if (consentProbe) report.consent = consentProbe;
     const imageProbes = skipSiteProbes
       ? []
-      : await probeImageMetadata([...imageProbeTargets(pages), ...authorImageTargets(pages)]);
+      : await probeImageMetadata([
+          ...imageProbeTargets(pages),
+          ...authorImageTargets(pages),
+          ...logoProbeTargets(pages)
+        ]);
     if (report.crawlerAccess && siteProbes.aiReach) {
       Object.assign(report.crawlerAccess, siteProbes.aiReach);
       delete report.crawlerAccess.aiHeads;
@@ -647,6 +655,7 @@ export function createAuditEngine({
       previous: options.localDepth?.previous || null,
       history: options.localDepth?.history || [],
       aiAnswers: options.localDepth?.aiAnswers || null,
+      statuses: listingStatuses(options),
       host: new URL(startUrl).hostname,
       now: clock.now()
     });
@@ -703,7 +712,11 @@ export function createAuditEngine({
         now: clock.now()
       }),
       ...pinterestClaimFindings({ home: pages[0], emailDns: siteProbes.emailDns }),
-      ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
+      ...speedFindings({
+        pages,
+        hasFavicon: siteProbes.hasFavicon !== false,
+        faviconProblem: siteProbes.faviconProblem || ""
+      }),
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
       ...coverageFindings({ pages, businessSize: options.siteProfile?.businessSize || "" }),
@@ -725,6 +738,8 @@ export function createAuditEngine({
       }),
       ...discoverNewsFindings(summarizeDiscoverNews(options.discoverNews, pages)),
       ...hygieneFindings({ pages }),
+      ...siteNameFindings({ pages, imageProbes }),
+      ...schemaVocabFindings({ pages }),
       ...complianceFindings({ pages }),
       ...aiActFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
@@ -1255,6 +1270,7 @@ export function createAuditEngine({
     delete rendered.extraction;
     const assets = assetSummary(rendered, finalUrl);
     const leftoverCode = leftoverAppCode(rendered);
+    const brokenAssets = brokenPageAssets(rendered);
     const storeLegal = isHtml
       ? storeLegalFacts({
           html: staticFetch.body || "",
@@ -1278,6 +1294,7 @@ export function createAuditEngine({
       ...(pageCarousel?.lists.length || pageCarousel?.entities.length ? { carouselFacts: pageCarousel } : {}),
       ...(pageVerticalFacts ? { verticalFacts: pageVerticalFacts } : {}),
       ...(leftoverCode ? { leftoverCode } : {}),
+      ...(brokenAssets.length ? { brokenAssets } : {}),
       ...(storeLegal ? { storeLegal } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
@@ -1391,7 +1408,7 @@ export function createAuditEngine({
       allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
         ? null
         : lookupEmailDns(fetchImpl, hostname),
-      declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`),
+      !home ? null : fetchText(declaredFavicon || `${origin}/favicon.ico`),
       slashVariant ? fetchText(slashVariant) : null,
       Promise.all(
         paritySample(pages).map((url) =>
@@ -1447,6 +1464,13 @@ export function createAuditEngine({
     );
     const hasFavicon =
       Boolean(declaredFavicon) || !home || (faviconProbe?.status === 200 && !/html/i.test(faviconProbe.contentType));
+    const declaredFaviconProblem = declaredFavicon
+      ? faviconProblem({
+          url: declaredFavicon,
+          probe: faviconProbe,
+          allowed: robotsAllows(robotsRules(robots), declaredFavicon)
+        })
+      : "";
     const factsFor = (result, url) =>
       isHtmlResponse(result, url) ? extractStaticFacts(result.body, result.url, result) : {};
     const sitemapProbes = sitemapResults.map((result, position) => {
@@ -1614,6 +1638,7 @@ export function createAuditEngine({
       emailDns,
       youtubeEmbeds: youtubeCheck ? youtubeEmbedSummary(youtubeEmbedIds, youtubeCheck) : null,
       hasFavicon,
+      faviconProblem: declaredFaviconProblem,
       wikidata,
       slashProbe,
       parity,
@@ -2083,7 +2108,7 @@ export function createAuditEngine({
           );
           if (!response.ok || !/^image\//i.test(response.headers.get("content-type") || "")) {
             await response.body?.cancel().catch(() => {});
-            return null;
+            return target.kind === "logo" ? { ...target, ok: false } : null;
           }
           const reader = response.body?.getReader();
           const chunks = [];
@@ -2396,7 +2421,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
     const facts = await page.evaluate(() => {
       const absolute = (value) => {
         try {
-          return value ? new URL(value, location.href).href : null;
+          return value ? new URL(value, document.baseURI || location.href).href : null;
         } catch {
           return value || null;
         }
@@ -2405,7 +2430,20 @@ async function extractRenderedFacts(browser, url, options = {}) {
       const metaByProperty = (property) =>
         document.querySelector(`meta[property="${property}"]`)?.getAttribute("content") || null;
       const text = (node) => (node?.textContent || "").trim().replace(/\s+/g, " ");
-      const headings = [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].map((node) => ({
+      const shadowRoots = [];
+      const collectShadowRoots = (root) => {
+        for (const node of root.querySelectorAll("*")) {
+          if (!node.shadowRoot || shadowRoots.length >= 500) continue;
+          shadowRoots.push(node.shadowRoot);
+          collectShadowRoots(node.shadowRoot);
+        }
+      };
+      collectShadowRoots(document);
+      const deepQueryAll = (selector) => [
+        ...document.querySelectorAll(selector),
+        ...shadowRoots.flatMap((root) => [...root.querySelectorAll(selector)])
+      ];
+      const headings = deepQueryAll("h1,h2,h3,h4,h5,h6").map((node) => ({
         level: node.tagName.toLowerCase(),
         text: text(node),
         ...(node.getClientRects().length && !node.closest("[hidden], [aria-hidden=true]") ? {} : { hidden: true }),
@@ -2413,7 +2451,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
           ? { chrome: true }
           : {})
       }));
-      const links = [...document.querySelectorAll("a[href]")]
+      const links = deepQueryAll("a[href]")
         .map((node) => ({
           text: text(node),
           href: absolute(node.getAttribute("href")),
@@ -2431,7 +2469,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
                   : "content"
         }))
         .filter((link) => link.href && link.href.startsWith("http"));
-      const images = [...document.querySelectorAll("img")].map((node) => {
+      const images = deepQueryAll("img").map((node) => {
         const alt = node.getAttribute("alt");
         return {
           src: absolute(node.getAttribute("src")),
@@ -2486,7 +2524,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         else visit(value);
         return types;
       };
-      const schemaResults = [...document.querySelectorAll('script[type="application/ld+json"]')].map((node, index) => {
+      const schemaResults = deepQueryAll('script[type="application/ld+json"]').map((node, index) => {
         try {
           const parsed = JSON.parse(node.textContent || "{}");
           const values = Array.isArray(parsed) ? parsed : [parsed];
@@ -2522,7 +2560,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         ]
       };
       const metaRefresh = document.querySelector('meta[http-equiv="refresh" i]')?.getAttribute("content") || "";
-      const schemaJson = [...document.querySelectorAll('script[type="application/ld+json"]')]
+      const schemaJson = deepQueryAll('script[type="application/ld+json"]')
         .slice(0, 20)
         .map((node) => (node.textContent || "").slice(0, 50_000));
       const accessibleName = (node) =>
@@ -2815,10 +2853,16 @@ async function extractRenderedFacts(browser, url, options = {}) {
           )
         )
       };
-      const bodyText =
-        typeof document.body?.innerText === "string"
-          ? document.body.innerText.trim().replace(/\s+/g, " ")
-          : text(document.body);
+      const shadowText = shadowRoots
+        .flatMap((root) => [...root.children])
+        .filter((node) => !/^(?:SLOT|STYLE|SCRIPT|TEMPLATE)$/.test(node.tagName))
+        .map((node) => (typeof node.innerText === "string" ? node.innerText : text(node)))
+        .join(" ");
+      const bodyText = `${
+        typeof document.body?.innerText === "string" ? document.body.innerText : text(document.body)
+      } ${shadowText}`
+        .trim()
+        .replace(/\s+/g, " ");
       const leadText =
         [...(document.querySelector("main, article, [role=main]") || document.body).querySelectorAll("p")]
           .filter((node) => !node.closest("nav, header, footer, aside, [role=navigation]"))
@@ -2878,7 +2922,8 @@ async function extractRenderedFacts(browser, url, options = {}) {
         doctype: document.doctype ? document.doctype.name : null,
         hreflangs: [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((node) => ({
           hreflang: node.getAttribute("hreflang"),
-          href: absolute(node.getAttribute("href"))
+          href: absolute(node.getAttribute("href")),
+          rawHref: node.getAttribute("href")
         })),
         h1s: headings.filter((heading) => heading.level === "h1").map((h) => h.text),
         headings,
@@ -2891,6 +2936,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         stylesheets,
         openGraph: {
           title: metaByProperty("og:title"),
+          siteName: metaByProperty("og:site_name"),
           description: metaByProperty("og:description"),
           image: absolute(metaByProperty("og:image")),
           url: absolute(metaByProperty("og:url")),
@@ -3399,9 +3445,11 @@ function linkRegions(markup = "") {
 }
 
 export function extractStaticFacts(html, url, fetchResult = {}) {
-  const base = new URL(url);
+  const page = new URL(url);
   const head = html.match(/<head[\s\S]*?<\/head>/i)?.[0] || "";
   const staticMarkup = stripRawTextBlocks(html, ["script", "style"]);
+  const baseTag = baseTagFacts(staticMarkup, page.href);
+  const base = new URL(baseTag.href);
   const withoutScripts = stripRawTextBlocks(html);
   const body = withoutScripts.match(/<body[\s\S]*?<\/body>/i)?.[0] || withoutScripts;
   const bodyText = decodeEntities(stripTags(body)).replace(/\s+/g, " ").trim();
@@ -3552,19 +3600,21 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       )
     ].map((match) => ({
       hreflang: match[1],
-      href: absolute(match[2], base.href)
+      href: absolute(match[2], base.href),
+      rawHref: match[2]
     })),
     h1s: headings.filter((heading) => heading.level === "h1").map((h) => h.text),
     headings,
     links,
-    internalLinks: links.filter((link) => new URL(link.href).origin === base.origin),
-    externalLinks: links.filter((link) => new URL(link.href).origin !== base.origin),
+    internalLinks: links.filter((link) => new URL(link.href).origin === page.origin),
+    externalLinks: links.filter((link) => new URL(link.href).origin !== page.origin),
     images,
     imagesMissingAlt: images.filter((image) => !image.hasAlt),
     scripts,
     stylesheets,
     openGraph: {
       title: meta(head, "property", "og:title"),
+      siteName: meta(head, "property", "og:site_name"),
       description: meta(head, "property", "og:description"),
       image: absolute(meta(head, "property", "og:image"), base.href),
       url: absolute(meta(head, "property", "og:url"), base.href),
@@ -3591,7 +3641,8 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     bodySample: bodyText.slice(0, 280),
     leadText: leadText.slice(0, 600),
     tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
-    hygiene: htmlHygiene(html, staticMarkup, base.href, bodyText),
+    hygiene: htmlHygiene(html, staticMarkup, page.href, bodyText),
+    ...(baseTag.count ? { baseTag } : {}),
     agent: {
       htmlTokens: estimateTokens(html),
       markdownTokens: estimateTokens(htmlToMarkdown(html, base.href)),
@@ -3685,6 +3736,28 @@ function buildFindings({
       workType: "code"
     });
   const sitewideBrokenUrls = new Set(sitewideBroken.map(({ check }) => check.url));
+  const brokenAssets = brokenAssetGroups(pages, startUrl);
+  if (brokenAssets.length) {
+    const ownFile = brokenAssets.some((asset) => asset.sameSite);
+    add({
+      type: "issue",
+      severity: ownFile ? "critical" : "warning",
+      title: "JavaScript or CSS files fail to load",
+      why: "When a script or stylesheet returns an error, browsers and Google's renderer get a half-built page: missing styles, menus or content that the script was meant to add, and layout that jumps. A JavaScript error check doesn't catch it, because a file that never loads never throws.",
+      evidence: brokenAssets
+        .slice(0, 5)
+        .map(
+          (asset) =>
+            `${formatResourceUrl(asset.url)} (${asset.type === "stylesheet" ? "CSS" : "JavaScript"}) returned ${asset.status} on ${asset.pages} page${asset.pages === 1 ? "" : "s"}`
+        )
+        .join("; "),
+      fix: "Restore each file at its address, update the theme or template to point at the file's new name, or remove the tag if the file is no longer needed. Clear the CDN cache after a theme or build change.",
+      acceptance: "Every script and stylesheet the pages load returns 200 in the next audit.",
+      source: DOCS.javascript,
+      effort: "15-45 min",
+      workType: "code"
+    });
+  }
   for (const page of pages) {
     activePage = page;
     const rendered = page.rendered;
@@ -5311,6 +5384,24 @@ function validateHreflang(hreflangs = [], pageUrl = "") {
     seen.set(code, tag.href || "");
   }
 
+  const relative = hreflangs.filter((tag) => tag.rawHref != null && !/^\s*https?:\/\//i.test(tag.rawHref));
+  if (relative.length) {
+    issues.push({
+      severity: "warning",
+      title: "Hreflang uses relative URLs",
+      why: "Google requires every hreflang alternate URL to be fully qualified, including https://. Relative or protocol-relative URLs can make Google ignore the annotation, so the wrong language version ranks.",
+      evidence: relative
+        .slice(0, 4)
+        .map(
+          (tag) => `${tag.hreflang}: "${String(tag.rawHref).trim().slice(0, 80)}" should be ${tag.href || "a full URL"}`
+        )
+        .join("; ")
+        .concat(relative.length > 4 ? ` and ${relative.length - 4} more.` : "."),
+      fix: "Write each hreflang href as a full URL with the scheme and host, such as https://example.com/de/. In TYPO3 and similar CMSs, set the site's base domain so it prints absolute URLs.",
+      source: "https://developers.google.com/search/docs/specialty/international/localized-versions"
+    });
+  }
+
   const pageKey = canonicalKey(pageUrl);
   const hasSelfReference = hreflangs.some((tag) => canonicalKey(tag.href) === pageKey);
   if (!hasSelfReference) {
@@ -5383,6 +5474,33 @@ export function redirectsToHomepage(from, to) {
 
 const EXTERNAL_UNREACHABLE_MIN = 5;
 const EXTERNAL_UNREACHABLE_SHARE = 0.8;
+
+export function brokenPageAssets(rendered = {}) {
+  const seen = new Set();
+  return (rendered.assetHeaders || [])
+    .filter((asset) => ["script", "stylesheet"].includes(asset.type) && Number(asset.status) >= 400)
+    .filter((asset) => asset.url && !APP_ASSET.test(asset.url) && !seen.has(asset.url) && seen.add(asset.url))
+    .slice(0, 10)
+    .map(({ url, type, status }) => ({ url, type, status: Number(status) }));
+}
+
+export function brokenAssetGroups(pages = [], startUrl = "") {
+  const siteOrigin = safeOrigin(startUrl);
+  const groups = new Map();
+  for (const page of pages)
+    for (const asset of page.brokenAssets || []) {
+      const entry = groups.get(asset.url) || {
+        ...asset,
+        pages: 0,
+        sameSite: Boolean(siteOrigin) && isSameSiteOrigin(safeOrigin(asset.url), siteOrigin)
+      };
+      entry.pages += 1;
+      groups.set(asset.url, entry);
+    }
+  return [...groups.values()].sort(
+    (a, b) => Number(b.sameSite) - Number(a.sameSite) || b.pages - a.pages || a.url.localeCompare(b.url)
+  );
+}
 
 export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
   if (pages.length < 3) return [];
@@ -5935,6 +6053,12 @@ function listedBusiness(options, startUrl) {
   return pickListing(business.locations || [], new URL(startUrl).hostname).listing || null;
 }
 
+function listingStatuses(options) {
+  const business = options.googleListings?.business;
+  if (!business?.checked) return [];
+  return (business.locations || []).map((location) => location.profileStatus).filter(Boolean);
+}
+
 async function multiLocationFor(options, startUrl, pages, checkUrl, now) {
   const business = options.googleListings?.business;
   if (!business?.checked) return null;
@@ -6007,62 +6131,63 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/demo": "2026-12-06T09:28:08Z",
   "/check": "2026-12-06T10:56:36Z",
   "/methodology": "2026-12-06T16:42:04Z",
-  "/pricing": "2026-12-07T07:44:22Z",
+  "/pricing": "2026-12-07T08:40:52Z",
   "/small-business-seo-audit": "2026-12-06T16:42:04Z",
   "/rendered-vs-static-seo-audit": "2026-12-06T16:42:04Z",
   "/ai-answer-readiness": "2026-12-06T16:42:04Z",
   "/shopify-seo-audit": "2026-12-06T16:42:04Z",
   "/wordpress-seo-audit": "2026-12-06T16:42:04Z",
   "/webflow-seo-audit": "2026-12-06T16:42:04Z",
-  "/privacy": "2026-12-07T07:44:22Z",
+  "/privacy": "2026-12-07T08:40:52Z",
   "/proof": "2026-12-06T09:28:08Z",
   "/support": "2026-12-06T02:02:22Z",
-  "/terms": "2026-12-07T07:44:22Z",
-  "/dpa": "2026-12-04T19:47:40Z",
+  "/terms": "2026-12-07T08:40:52Z",
+  "/dpa": "2026-12-07T08:00:11Z",
   "/about": "2026-12-06T16:42:04Z",
   "/agencies": "2026-12-06T16:42:04Z",
-  "/security": "2026-12-07T07:44:22Z",
+  "/security": "2026-12-07T08:40:52Z",
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-07T07:44:22Z",
-  "/docs/api": "2026-12-07T07:32:43Z",
+  "/docs": "2026-12-07T08:40:52Z",
+  "/docs/api": "2026-12-07T08:40:52Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
   "/docs/add-sites-in-bulk": "2026-12-06T16:42:04Z",
-  "/docs/read-report": "2026-12-07T07:44:22Z",
-  "/docs/report-history": "2026-12-07T07:44:22Z",
+  "/docs/read-report": "2026-12-07T08:40:52Z",
+  "/docs/report-history": "2026-12-07T08:40:52Z",
   "/docs/share-report": "2026-12-06T16:42:04Z",
   "/docs/fix-files": "2026-12-06T16:42:04Z",
   "/docs/github-pull-requests": "2026-12-06T16:42:04Z",
-  "/docs/cms-fixes": "2026-12-06T16:42:04Z",
+  "/docs/cms-fixes": "2026-12-07T08:00:11Z",
   "/docs/repair-queue": "2026-12-06T16:42:04Z",
   "/docs/keyboard-shortcuts": "2026-12-06T16:42:04Z",
   "/docs/google-search-console": "2026-12-06T16:42:04Z",
   "/docs/search-console-numbers": "2026-12-06T16:42:04Z",
-  "/docs/bing-webmaster-tools": "2026-12-06T16:42:04Z",
+  "/docs/bing-webmaster-tools": "2026-12-07T08:00:11Z",
   "/docs/ads-accounts": "2026-12-06T16:42:04Z",
-  "/docs/monitoring-and-alerts": "2026-12-06T16:42:04Z",
+  "/docs/monitoring-and-alerts": "2026-12-07T08:40:52Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
-  "/docs/ai-visibility": "2026-12-07T07:32:43Z",
+  "/docs/ai-visibility": "2026-12-07T08:18:55Z",
+  "/docs/content-briefs": "2026-12-07T08:00:11Z",
   "/docs/content-inventory": "2026-12-06T18:01:48Z",
-  "/docs/rank-tracking": "2026-12-07T07:32:43Z",
-  "/docs/backlinks": "2026-12-07T07:32:43Z",
-  "/docs/keyword-research": "2026-12-07T00:10:29Z",
-  "/docs/post-stack": "2026-12-06T16:42:04Z",
-  "/docs/maps-rankings": "2026-12-07T06:39:31Z",
-  "/docs/business-profile": "2026-12-07T06:39:31Z",
-  "/docs/get-reviews": "2026-12-07T06:39:31Z",
-  "/docs/agency-white-label": "2026-12-06T16:42:04Z",
+  "/docs/rank-tracking": "2026-12-07T08:40:52Z",
+  "/docs/backlinks": "2026-12-07T08:00:11Z",
+  "/docs/keyword-research": "2026-12-07T08:40:52Z",
+  "/docs/post-stack": "2026-12-07T08:00:11Z",
+  "/docs/maps-rankings": "2026-12-07T08:40:52Z",
+  "/docs/business-profile": "2026-12-07T08:40:52Z",
+  "/docs/get-reviews": "2026-12-07T08:40:52Z",
+  "/docs/agency-white-label": "2026-12-07T08:18:55Z",
   "/docs/report-domains": "2026-12-06T16:42:04Z",
   "/docs/audit-widget": "2026-12-06T16:42:04Z",
   "/docs/client-reporting": "2026-12-06T22:11:57Z",
   "/docs/win-clients": "2026-12-06T22:11:57Z",
   "/docs/teammates": "2026-12-06T16:42:04Z",
   "/docs/install-app": "2026-12-06T16:42:04Z",
-  "/docs/plans": "2026-12-06T22:11:57Z",
-  "/docs/bigquery-export": "2026-12-06T17:00:33Z",
+  "/docs/plans": "2026-12-07T08:40:52Z",
+  "/docs/bigquery-export": "2026-12-07T07:41:17Z",
   "/docs/callrail": "2026-12-06T17:00:33Z",
   "/docs/privacy-analytics": "2026-12-06T16:42:04Z",
   "/docs/deploy-hooks": "2026-12-06T17:00:33Z",
@@ -6072,19 +6197,19 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ip-allowlist": "2026-12-06T16:42:04Z",
   "/docs/company-sso": "2026-12-06T16:42:04Z",
   "/docs/meta-templates": "2026-12-06T16:42:04Z",
-  "/docs/index-now": "2026-12-06T16:42:04Z",
+  "/docs/index-now": "2026-12-07T07:50:10Z",
   "/docs/excel-export": "2026-12-06T16:42:04Z",
   "/docs/n8n": "2026-12-07T06:39:31Z",
-  "/docs/billing": "2026-12-07T07:44:22Z",
+  "/docs/billing": "2026-12-07T08:40:52Z",
   "/docs/refunds": "2026-12-06T17:00:33Z",
   "/docs/referrals": "2026-12-06T17:00:33Z",
   "/docs/delete-account": "2026-12-07T00:10:29Z",
   "/docs/api-keys": "2026-12-06T18:01:48Z",
-  "/docs/webhooks": "2026-12-07T07:32:43Z",
+  "/docs/webhooks": "2026-12-07T08:40:52Z",
   "/docs/mcp": "2026-12-06T21:34:59Z",
   "/changelog": "2026-12-06T16:42:04Z",
-  "/checks": "2026-12-07T07:44:22Z",
-  "/issues": "2026-12-07T07:44:22Z",
+  "/checks": "2026-12-07T08:18:55Z",
+  "/issues": "2026-12-07T08:18:55Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",
@@ -6142,7 +6267,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/tools/serp-preview": "2026-12-06T16:42:04Z",
   "/tools/open-graph": "2026-12-06T16:42:04Z",
   "/tools/schema": "2026-12-06T16:42:04Z",
-  "/tools/robots-txt": "2026-12-06T16:42:04Z",
+  "/tools/robots-txt": "2026-12-07T07:13:00Z",
   "/tools/robots-txt-tester": "2026-12-06T16:42:04Z",
   "/tools/llms-txt": "2026-12-06T16:42:04Z",
   "/tools/hreflang": "2026-12-06T16:42:04Z",
@@ -6293,7 +6418,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/templates/seo-audit-report": "2026-12-06T16:42:04Z",
   "/templates/client-seo-report": "2026-12-06T16:42:04Z",
   "/templates/technical-seo-checklist": "2026-12-06T16:42:04Z",
-  "/templates/robots-txt-ai-crawlers": "2026-12-07T06:44:57Z",
+  "/templates/robots-txt-ai-crawlers": "2026-12-07T07:13:00Z",
   "/templates/llms-txt-starter": "2026-12-06T16:42:04Z",
   "/templates/site-migration-redirect-map": "2026-12-06T16:42:04Z",
   "/templates/seo-fix-tracker": "2026-12-06T16:42:04Z",
@@ -6316,7 +6441,8 @@ export const ROOT_UNDATED_PATHS = ["/status", "/roadmap"];
 
 export function rootSitemap(origin) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${ROOT_PUBLIC_PATHS.map(
-    (path) => `<url><loc>${origin}${path}</loc><lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod></url>`
+    (path) =>
+      `<url><loc>${origin}${path}</loc>${ROOT_PUBLIC_LASTMODS[path] ? `<lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod>` : ""}</url>`
   ).join("")}${ROOT_UNDATED_PATHS.map((path) => `<url><loc>${origin}${path}</loc></url>`).join("")}</urlset>`;
 }
 

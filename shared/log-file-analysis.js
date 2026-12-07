@@ -55,6 +55,14 @@ export const CRAWLERS = [
   {
     name: "Google-Agent",
     pattern: /Google-Agent/i,
+    ranges: "google-user-agents",
+    answers: true,
+    ai: true,
+    purpose: "user"
+  },
+  {
+    name: "Google-GeminiNotebook",
+    pattern: /Google-(?:GeminiNotebook|NotebookLM)/i,
     ranges: "google-user-fetchers",
     answers: true,
     ai: true,
@@ -88,6 +96,8 @@ export const CRAWLERS = [
   { name: "DuckDuckBot", pattern: /DuckDuckBot/i, purpose: "search" },
   { name: "YandexBot", pattern: /YandexBot/i, purpose: "search" },
   { name: "Baiduspider", pattern: /Baiduspider/i, purpose: "search" },
+  { name: "Amzn-SearchBot", pattern: /Amzn-SearchBot/i, answers: true, ai: true, purpose: "ai-search" },
+  { name: "Amzn-User", pattern: /Amzn-User/i, answers: true, ai: true, purpose: "user" },
   { name: "Amazonbot", pattern: /Amazonbot/i, ai: true, purpose: "training" },
   { name: "Bytespider", pattern: /Bytespider/i, ai: true, purpose: "training" },
   { name: "CCBot", pattern: /CCBot/i, ai: true, purpose: "training" }
@@ -106,6 +116,10 @@ export const CRAWLER_RANGE_SOURCES = {
   "google-user-fetchers": [
     "https://developers.google.com/static/search/apis/ipranges/user-triggered-fetchers.json",
     "https://developers.google.com/static/search/apis/ipranges/user-triggered-fetchers-google.json"
+  ],
+  "google-user-agents": [
+    "https://developers.google.com/static/crawling/ipranges/user-triggered-agents.json",
+    "https://developers.google.com/static/search/apis/ipranges/user-triggered-agents.json"
   ]
 };
 
@@ -433,6 +447,42 @@ function auditedPaths(report = {}) {
     .filter(Boolean);
 }
 
+const PAGE_PATH = /^\/(?:[^?#.]*|[^?#]*\.(?:html?|php|aspx?|jsp))$/i;
+
+function logOrphanPaths(report = {}, googlePaths = new Map()) {
+  const summaries = report.pageSummaries || [];
+  if (!summaries.length || report.summary?.crawlLimitHit !== false) return [];
+  let origin = "";
+  let scope = "/";
+  try {
+    const start = new URL(report.url || report.origin);
+    origin = start.origin;
+    scope = start.pathname.replace(/[^/]*$/, "") || "/";
+  } catch {
+    return [];
+  }
+  const known = new Set();
+  const addKnown = (value) => {
+    try {
+      const url = new URL(value);
+      if (url.origin === origin) known.add(url.pathname.replace(/\/+$/, "") || "/");
+    } catch {
+      return;
+    }
+  };
+  for (const page of summaries) {
+    addKnown(page.url);
+    addKnown(page.finalUrl);
+  }
+  return [...googlePaths.entries()]
+    .filter(([path, value]) => {
+      if (value.status < 200 || value.status >= 300 || !PAGE_PATH.test(path) || !path.startsWith(scope)) return false;
+      return !known.has(path.replace(/\/+$/, "") || "/");
+    })
+    .sort((a, b) => b[1].hits - a[1].hits || (a[0] < b[0] ? -1 : 1))
+    .map(([path, value]) => ({ path, hits: value.hits, lastSeen: value.lastSeen }));
+}
+
 const topEntries = (map, limit = TOP_LIMIT) =>
   [...map.entries()].sort((a, b) => b[1].hits - a[1].hits || (a[0] < b[0] ? -1 : 1)).slice(0, limit);
 
@@ -533,6 +583,7 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
   const google = bots.get("Googlebot");
   const audited = auditedPaths(report);
   const notCrawled = audited.filter((path) => !googlePaths.has(path));
+  const orphans = logOrphanPaths(report, googlePaths);
   const errorPaths = [...googlePaths.entries()].filter(([, value]) => value.status >= 400);
   const redirectPaths = [...googlePaths.entries()].filter(([, value]) => value.status >= 300 && value.status < 400);
   const paramHits = [...googlePaths.entries()]
@@ -573,7 +624,8 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
         .sort((a, b) => b[1].hits - a[1].hits)
         .slice(0, TOP_LIMIT)
         .map(([path, value]) => ({ path, ...value })),
-      notCrawled: notCrawled.slice(0, TOP_LIMIT)
+      notCrawled: notCrawled.slice(0, TOP_LIMIT),
+      orphans: orphans.slice(0, TOP_LIMIT)
     },
     purposes: purposeFunnel(
       [...purposeHits.entries()].map(([key, hits]) => {
@@ -589,6 +641,7 @@ export function analyzeLogs(text = "", { report = {}, ranges = {}, maxLines = MA
       paramHits,
       nextParamHits,
       notCrawled,
+      orphans,
       windowDays,
       bots,
       signedAgents,
@@ -648,12 +701,35 @@ function logFindings({
   paramHits,
   nextParamHits,
   notCrawled,
+  orphans = [],
   windowDays,
   bots,
   signedAgents = new Map(),
   agentBrowsers = []
 }) {
   const findings = [];
+  if (orphans.length) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: "Googlebot crawls pages your site doesn't link to",
+      why: "Google still knows and visits these pages, usually from an old sitemap, a past menu or links on other sites, but none of the pages in your last full audit links to them. With no internal links they get no authority from the rest of the site and slowly lose rankings, or they are leftovers that should redirect.",
+      evidence: `${orphans.length} page${orphans.length === 1 ? "" : "s"} Googlebot fetched with a 200 that no audited page links to: ${list(
+        orphans
+          .slice(0, 5)
+          .map(
+            (row) =>
+              `${row.path} (${row.hits} hit${row.hits === 1 ? "" : "s"}${row.lastSeen ? `, last ${row.lastSeen.slice(0, 10)}` : ""})`
+          )
+      )}.`,
+      fix: "Link to each page that still matters from two or three related pages. Redirect the ones that are out of date to their closest current page, or let them return 404 or 410.",
+      acceptance: "None of the listed pages shows up here after the next audit and log upload.",
+      source: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable",
+      confidence: "needs-review",
+      effort: "30-90 min",
+      workType: "content"
+    });
+  }
   if (agentBrowsers.length) {
     const blocked = agentBrowsers.reduce((sum, row) => sum + row.blocked, 0);
     const steps = agentBrowsers.reduce(

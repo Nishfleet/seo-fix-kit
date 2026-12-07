@@ -270,3 +270,69 @@ test("an unsubscribed client stays off even when the agency saves the address ag
     ["kim@client.example"]
   );
 });
+
+test("local clients see Maps share, Business Profile actions and reviews in the report and the email", async () => {
+  const { buildWhiteLabelReportHtml } = await import("../shared/white-label-report.js");
+  const local = {
+    ...report,
+    localDepth: {
+      status: "ready",
+      voice: {
+        share: 37,
+        keywords: [
+          {
+            keyword: "plumber leeds",
+            share: 37,
+            topCompetitor: { name: "Rapid Pipes", share: 51 },
+            cells: [
+              { row: 0, col: 0, rank: 2 },
+              { row: 0, col: 1, rank: 8 },
+              { row: 1, col: 0, rank: 0 }
+            ]
+          }
+        ]
+      },
+      compare: { keywords: [{ keyword: "plumber leeds", shareBefore: 29, shareNow: 37 }] },
+      performance: {
+        days: 28,
+        current: { views: 2100, calls: 41, websiteClicks: 66, directions: 12, messages: 0, bookings: 0 },
+        change: { views: 10, calls: -5, websiteClicks: 20, directions: null },
+        searchTerms: [{ term: "emergency plumber" }]
+      },
+      reviewTrend: { yours: { count: 84, perMonth: 3.5 }, rivals: [{ name: "Rapid Pipes", count: 140, perMonth: 6 }] }
+    },
+    localSeoPack: { status: "ready", reviews: { yours: 84, yourRating: 4.7, leaderMost: 140 } }
+  };
+  const html = buildWhiteLabelReportHtml({ report: local, branding, share: {}, origin: "https://seofixkit.com" });
+  assert.match(html, /Local results/);
+  assert.match(html, /In the Google Maps top 3 at 37% of points checked/);
+  assert.match(html, /29% to 37%/);
+  assert.match(html, /Rapid Pipes \(51%\)/);
+  assert.match(html, /<svg role="img" aria-label="Map rank grid/);
+  assert.match(html, /Calls \(-5%\)/);
+  assert.match(html, /emergency plumber/);
+  assert.doesNotMatch(
+    buildWhiteLabelReportHtml({ report, branding, share: {}, origin: "https://seofixkit.com" }),
+    /Local results/
+  );
+  const email = buildClientReportEmail({
+    report: local,
+    branding,
+    clientName: "Sam",
+    shareUrl: "https://r.example/s",
+    pdfUrl: "https://r.example/s.pdf",
+    unsubscribeUrl: "https://r.example/u"
+  });
+  assert.match(email.text, /Google Maps: in the top 3 at 37% of the points checked\./);
+  assert.match(email.text, /41 calls, 66 website clicks and 12 direction requests/);
+  const german = buildClientReportEmail({
+    report: local,
+    branding,
+    clientName: "Sam",
+    shareUrl: "https://r.example/s",
+    pdfUrl: "https://r.example/s.pdf",
+    unsubscribeUrl: "https://r.example/u",
+    language: "de"
+  });
+  assert.match(german.text, /Top 3 an 37 %/);
+});

@@ -7,7 +7,14 @@ Built in `shared/local-depth.js` (pure rules), `worker/lib/local-depth.js` (snap
 
 - **Ask Maps readiness**: scores the Business Profile on what Gemini in Maps answers from: description length,
   extra categories, services, hours, attributes, recent photos, an Update in the last 30 days, and answered
-  reviews. Needs the Business Profile connection (reads attributes, media and localPosts).
+  reviews, plus the Message button (WhatsApp `url_whatsapp` or text `url_text_messaging` attribute) and, for
+  categories that take bookings or orders, Book and Order links. Needs the Business Profile connection (reads
+  attributes, media, localPosts and Place Actions `placeActionLinks`).
+- **Profile action links** (`shared/profile-actions.js`): findings for no Message button, a message link that isn't
+  wa.me or sms:, no Book/Order link of the owner's own (category-based), a preferred link Google added
+  (`providerType` AGGREGATOR_3P), and no menu link for food businesses. The editor's "Message and menu links" field
+  PATCHes URL attributes; "Book or order link" creates or patches a preferred MERCHANT place action link, and undo
+  deletes or restores it. Owner step: enable the My Business Place Actions API in the OAuth client's GCP project.
 - **Share of local voice**: from the Maps rank grid, how often you are top 3, the top competitor per keyword and
   who leads at each point. Compared with the previous run (table `local_snapshots`, last 12 kept per site).
 - **Same address**: other Maps listings on the same street address (one extra Maps places lookup, $0.003,
@@ -17,7 +24,8 @@ Built in `shared/local-depth.js` (pure rules), `worker/lib/local-depth.js` (snap
 - **Profile edit watch**: compares the profile's name, phone, website, address, category and hours with the last
   run, and reads Google's own pending updates (`getGoogleUpdated`) when the profile is connected.
 - **Review gating**: every audit scans page text for review requests aimed only at happy customers, rewards for
-  reviews, and asks for 5-star reviews (Google policy, FTC 16 CFR 465).
+  reviews, asks for 5-star reviews (Google policy, FTC 16 CFR 465), and asks that tell reviewers to name staff or
+  mention keywords, services or places (Google Maps rating-manipulation rule, April 2026; `DIRECTION` patterns).
 - **Review replies**: unreplied reviews load live from the Business Profile; the owner drafts replies with AI
   ($0.05 per batch from the plan allowance, `AI_VISIBILITY_ANTHROPIC_API_KEY`), edits, and posts each one.
   Without a connection, a pasted review gets a draft to copy.
@@ -57,11 +65,17 @@ A post can be an update, an offer or an event. Offers and events have a title (u
 
 Google has no scheduling of its own, so scheduled posts wait in D1 table `gbp_posts` (migration 0201). The messaging cron lane publishes due posts every 15 minutes and tries each one up to 3 times. A post stuck in "publishing" goes back to the queue after 15 minutes. Text containing a phone number is refused up front, because Google rejects it. Use the Call now button instead.
 
+Repeating posts (`repeat` = `weekly` or `monthly`, optional `repeat_until` day; migration 0221) don't rely on Google's own recurrence: after each copy is posted or finally fails, `queueRepeat` inserts the next copy as a new scheduled row, with offer and event dates shifted by the same step (`nextRepeat` in `shared/gbp-posts.js`). Cancelling the queued copy stops the series. Monthly repeats keep the day of the month, clamped to the month's last day.
+
+## Profile status
+
+Each audit calls the Verifications API (`locations/*:getVoiceOfMerchantState`) for the site's listings (up to 25 plus the primary) and reads `metadata.duplicateLocation`. `shared/gbp-status.js` maps that to live, suspended (`BUSINESS_LOCATION_SUSPENDED`), disabled (`BUSINESS_LOCATION_DISABLED`), guidelines, duplicate (`resolveOwnershipConflict` or `duplicateLocation`), pending verification, waiting on Google or unverified, and adds findings (critical for suspended, disabled, guidelines and unverified). The review-watch cron (Pro daily, Agency hourly) stores the status in D1 `gbp_listing_status` and sends `listing.status_changed` (webhook, chat, push) plus an email when it changes; the first check alerts only on problems. While the primary listing is suspended or disabled, due posts move back a day and automatic review replies are skipped. Needs the My Business Verifications API enabled in the OAuth client's Google Cloud project.
+
 ## Review alerts and automatic replies
 
 On Pro and Agency Workspace, a connected Business Profile listing is watched for new reviews: once an hour on Agency Workspace and once a day on Pro. Watching starts when the reviews section first loads, set to alerts only. The first check only records the reviews already there, so old reviews never trigger an alert.
 
-Each 1 or 2 star review that comes in sends an audit email (unless the owner stopped audit emails), a push alert and the `review.low_star` webhook, which chat URLs get by default. The owner can switch the watch off, or opt in to automatic replies to new 4 and 5 star reviews. Replies are written by the same review reply writer and count against the plan's monthly AI allowance. At most 20 are posted per site per day. Every automatic reply is logged in D1 table `review_auto_replies` and listed under the setting, where Remove reply deletes it from Google. Low-star reviews are never answered automatically.
+Each 1 or 2 star review that comes in sends an audit email (unless the owner stopped audit emails), a push alert and the `review.low_star` webhook, which chat URLs get by default. The owner can switch the watch off, or opt in to automatic replies to new 4 and 5 star reviews. Replies are written by the same review reply writer and count against the plan's monthly AI allowance. At most 20 are posted per site per day. Every automatic reply is logged in D1 table `review_auto_replies` and listed under the setting, where Remove reply deletes it from Google. Low-star reviews are never answered automatically. If Google rejects an automatic reply, the watch switches back to alerts and the owner gets an audit email, a push alert and the `review.reply_rejected` webhook (chat URLs get it by default), linking to the report's reviews section so they can rewrite it and turn automatic replies back on.
 
 Settings live in D1 table `review_watch` (migration 0206), which also keeps the last 300 review ids seen. The monitoring cron lane runs `runReviewWatch` every 15 minutes and checks up to 10 due sites per run.
 
@@ -81,7 +95,7 @@ Help articles for owners: the Local businesses category in `shared/help-articles
 
 Every local action is also on `/v1` with an API key, under `/v1/audits/{audit_id}/`: `local-grid`, `gbp-performance`, `reviews`, `review-drafts`, `reviews/{review_id}/reply`, `review-watch`, `gbp-posts`, `gbp-edits` (with `preview`, `apply` and `{edit_id}/undo`), `review-requests` (with `cancel`) and `review-sources` (with `{source}` to remove). They share the `/api/reports/:id/...` handlers through `worker/routes/local-report.js`, which accepts either a session or an API key and resolves an audit id to its report.
 
-The MCP tools are `get_local_grid`, `get_reviews`, `draft_review_replies`, `post_review_reply`, `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit`, `undo_gbp_edit`, `get_review_requests`, `send_review_requests` and `set_review_source`; `get_reviews` also returns the other review sites. The Zapier app and n8n node have a Send Review Requests action (with an optional review site), so a finished sale or job can ask for a review. Posting, publishing and applying need `confirm: true`. `apply_gbp_edit` takes `expected_before` (location name to the preview's before text); a location that changed since comes back with status `changed` and nothing is sent. The `seofixkit-local-seo` skill tells agents the workflow.
+The MCP tools are `get_local_grid`, `get_reviews`, `draft_review_replies`, `get_review_topics`, `run_review_topics`, `post_review_reply`, `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit`, `undo_gbp_edit`, `get_review_requests`, `send_review_requests` and `set_review_source`; `get_reviews` also returns the other review sites. The Zapier app and n8n node have a Send Review Requests action (with an optional review site), so a finished sale or job can ask for a review. Posting, publishing and applying need `confirm: true`. `apply_gbp_edit` takes `expected_before` (location name to the preview's before text); a location that changed since comes back with status `changed` and nothing is sent. The `seofixkit-local-seo` skill tells agents the workflow.
 
 ## Sending review requests
 
@@ -97,7 +111,7 @@ Pro and Agency Workspace owners can add their Facebook Page, Tripadvisor listing
 
 Neither queue can stall on skipped sites. The Google watch orders by `review_watch.due_at` (migration 0216): a check sets it to the next interval for the owner's plan, a site whose owner has no Pro or Agency plan is pushed a day out, and a site not due yet is pushed to its due time. The other-sites pass stamps `checked_at` on lapsed owners' sites and on sources whose vendor key isn't set.
 
-Google moderates replies (`reviewReply.reviewReplyState`: PENDING, APPROVED, REJECTED, with `policyViolation` on rejected ones). A rejected reply counts as unanswered again and shows Google's reason; pending replies count as answered and are reported as `waiting`. When an automatic reply comes back rejected, its log row is marked `rejected` and the site's mode drops from `auto_positive` to `alerts`.
+Google moderates replies (`reviewReply.reviewReplyState`: PENDING, APPROVED, REJECTED, with `policyViolation` on rejected ones). A rejected reply counts as unanswered again and shows Google's reason; pending replies count as answered and are reported as `waiting`. When an automatic reply comes back rejected, its log row is marked `rejected` and the site's mode drops from `auto_positive` to `alerts`, and the owner is alerted once (`review.reply_rejected`) when the mode actually changes.
 
 - **Facebook:** the owner signs in with Facebook (`pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_manage_engagement`) and picks a Page they manage. Page tokens are sealed. Negative recommendations count as 1 star, positive as 5. Needs `META_APP_ID` and `META_APP_SECRET`, and Meta app review for `pages_read_user_content` and `pages_manage_engagement` (an owner step).
 - **Tripadvisor:** the owner pastes the listing address; we read the location id from `-d12345-`. Uses the Content API with `TRIPADVISOR_API_KEY` (5,000 free calls a month), two calls per site a day, capped by `TRIPADVISOR_DAILY_CALLS` (default 150).
@@ -113,3 +127,7 @@ Each source's latest reviews show under it with **Draft a reply** (the same AI d
 - **Facebook:** posts the Page's comment on the recommendation's story (`POST /{story-id}/comments` with the Page token). A permission error asks the owner to reconnect and allow replies.
 - **Trustpilot:** the owner signs in with Trustpilot once (business-user OAuth, `/api/review-sources/trustpilot/connect` and `/callback`); tokens are sealed in `trustpilot_connections` and refreshed when they run out. Replies go to `POST /v1/private/reviews/{id}/reply`. Owner step: set `TRUSTPILOT_API_SECRET` and add `https://seofixkit.com/api/review-sources/trustpilot/callback` as the app's redirect URL. Without the secret the sign-in button stays hidden.
 - **Tripadvisor** only takes owner replies on its own site (Management Center), so we link there instead.
+
+## Review themes
+
+`shared/review-themes.js` and `worker/lib/review-themes.js`: on demand (Run in the report's local section, `POST /api/reports/:id/review-themes`, `/v1/audits/:id/review-themes`, MCP `run_review_topics`; `get_review_topics` reads the last run). Reads up to 150 of the owner's Google reviews from the Business Profile API and up to 40 reviews for each of the top 3 rank-grid rivals from Serper's reviews endpoint (by `cid`, two pages at the Maps call price). One Claude call tags each review with themes and polarity (10 fixed themes). The result compares the share of reviews praising or complaining about each theme against the rivals' average, and flags at most 3 complaint themes at 8% or more of reviews and at least twice the rivals' rate. It costs `REVIEW_THEMES_COST_USD` from the monthly AI and data allowance, plus the rival review calls. Stored in `review_themes` (migration 0219); the latest run is shown, marked stale after 7 days. Fixes never suggest what customers should write (Google's April 2026 review rule).

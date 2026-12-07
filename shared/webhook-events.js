@@ -4,6 +4,8 @@ export const WEBHOOK_EVENTS = Object.freeze([
   "page.critical_change",
   "lead.created",
   "rank.dropped",
+  "rank.improved",
+  "rank.page_changed",
   "repair_action.drafted",
   "repair_action.approved",
   "repair_action.applied",
@@ -19,6 +21,8 @@ export const WEBHOOK_EVENTS = Object.freeze([
   "crawlers.silent",
   "connection.broken",
   "review.low_star",
+  "review.reply_rejected",
+  "listing.status_changed",
   "link.lost",
   "large_crawl.created",
   "large_crawl.ready_to_merge",
@@ -33,6 +37,8 @@ export const CHAT_DEFAULT_EVENTS = Object.freeze([
   "audit.completed",
   "audit.failed",
   "rank.dropped",
+  "rank.improved",
+  "rank.page_changed",
   "repair_action.fixed",
   "repair_action.regressed",
   "traffic.dropped",
@@ -44,6 +50,8 @@ export const CHAT_DEFAULT_EVENTS = Object.freeze([
   "connection.broken",
   "content.grade_dropped",
   "review.low_star",
+  "review.reply_rejected",
+  "listing.status_changed",
   "link.lost"
 ]);
 
@@ -62,7 +70,12 @@ export const WEBHOOK_EVENT_DETAILS = Object.freeze({
     "A page turned noindex, got blocked, started erroring, redirects or lost its title."
   ],
   "lead.created": ["New Lead", "Someone used your audit form."],
-  "rank.dropped": ["Ranking Dropped", "A tracked keyword fell more than its allowed positions."],
+  "rank.dropped": [
+    "Ranking Dropped",
+    "A tracked keyword fell more than its allowed positions, or left the top 3 or top 10."
+  ],
+  "rank.improved": ["Ranking Improved", "A tracked keyword rose, or entered the top 3 or top 10."],
+  "rank.page_changed": ["Ranking Page Changed", "A different page of your site now ranks for a tracked keyword."],
   "repair_action.drafted": ["Fix Drafted", "A fix was drafted."],
   "repair_action.approved": ["Fix Approved", "A fix was approved."],
   "repair_action.applied": ["Fix Applied", "A fix was applied to the site."],
@@ -89,6 +102,14 @@ export const WEBHOOK_EVENT_DETAILS = Object.freeze({
   "review.low_star": [
     "Low-Star Review",
     "A new 1 or 2 star review arrived on Google, Facebook, Tripadvisor or Trustpilot."
+  ],
+  "review.reply_rejected": [
+    "Review Reply Rejected",
+    "Google rejected an automatic review reply, so automatic replies were paused."
+  ],
+  "listing.status_changed": [
+    "Business Profile Status Changed",
+    "Google suspended, disabled, unverified or flagged a Business Profile as a duplicate, or restored it."
   ],
   "link.lost": ["Link Lost", "A link you won, or a strong link a scheduled audit found, was removed or made nofollow."],
   "large_crawl.created": ["Large Crawl Created", "A large crawl started."],
@@ -138,8 +159,34 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     site: SITE.host,
     source: "daily",
     engine: "google",
+    place: "Leeds, England",
     threshold: 3,
-    drops: [{ keyword: "blue widgets", from: 4, to: 11, depth: 100, url: "https://example.com/widgets" }]
+    drops: [{ keyword: "blue widgets", from: 4, to: 11, depth: 100, url: "https://example.com/widgets" }],
+    left: [{ keyword: "red widgets", from: 3, to: 4, depth: 100, band: 3, url: "https://example.com/red" }]
+  },
+  "rank.improved": {
+    url: SITE.url,
+    site: SITE.host,
+    source: "daily",
+    engine: "google",
+    entered: [{ keyword: "blue widgets", from: 14, to: 8, depth: 100, band: 10, url: "https://example.com/widgets" }],
+    gained: [{ keyword: "blue widgets", from: 14, to: 8, depth: 100, url: "https://example.com/widgets" }]
+  },
+  "rank.page_changed": {
+    url: SITE.url,
+    site: SITE.host,
+    source: "daily",
+    engine: "google",
+    changes: [
+      {
+        keyword: "blue widgets",
+        from: 5,
+        to: 6,
+        depth: 100,
+        from_url: "https://example.com/widgets",
+        url: "https://example.com/blog/widgets-guide"
+      }
+    ]
   },
   ...Object.fromEntries(
     [
@@ -227,6 +274,20 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     site: { host: SITE.host },
     source: "google",
     reviews: [{ id: "rev_1", stars: 1, reviewer: "Sam", comment: "Order arrived late.", created_at: "2026-12-05" }],
+    dashboard_url: "https://seofixkit.com/beta/sites"
+  },
+  "review.reply_rejected": {
+    site: { host: SITE.host },
+    source: "google",
+    review_ids: ["rev_2"],
+    mode: "alerts",
+    dashboard_url: `${REPORT}#insights`
+  },
+  "listing.status_changed": {
+    site: { host: SITE.host },
+    locations: [
+      { name: "locations/123", title: "Example Bakery", state: "suspended", previous: "live", duplicate_of: "" }
+    ],
     dashboard_url: "https://seofixkit.com/beta/sites"
   },
   "link.lost": {

@@ -1,3 +1,5 @@
+import { statusAlertText } from "../../shared/gbp-status.js";
+
 /** @typedef {{
  *   report?: SlackReport,
  *   audit?: { url?: string, error?: string },
@@ -8,6 +10,10 @@
  *   url?: string,
  *   report_id?: string,
  *   drops?: Array<{ keyword: string, from: number, to: number }>,
+ *   left?: Array<{ keyword: string, from: number, to: number, depth?: number, band?: number }>,
+ *   entered?: Array<{ keyword: string, from: number, to: number, band?: number }>,
+ *   gained?: Array<{ keyword: string, from: number, to: number }>,
+ *   changes?: Array<{ keyword: string, to: number, url: string, from_url: string }>,
  *   google_update?: { name?: string, start?: string, end?: string, url?: string } | null,
  *   traffic_drop?: SlackTrafficDrop,
  *   site?: { url?: string, host?: string },
@@ -25,7 +31,11 @@
  *   critical_count?: number,
  *   reviews?: Array<{ stars?: number, reviewer?: string, comment?: string }>,
  *   source?: string,
+ *   review_ids?: string[],
+ *   mode?: string,
+ *   dashboard_url?: string,
  *   links?: Array<{ domain?: string, page?: string, reason?: string, contact?: string }>,
+ *   locations?: Array<{ name?: string, title?: string, state?: string, previous?: string }>,
  *   deploy?: SlackDeploy,
  *   client_name?: string,
  *   title?: string,
@@ -289,7 +299,11 @@ function rankDropped(data, origin) {
   const site = host(data.url);
   /** @type {Array<{ keyword: string, from: number, to: number, depth?: number }>} */
   const drops = Array.isArray(data.drops) ? data.drops : [];
-  const header = `${plural(drops.length, "keyword")} dropped on Google for ${site}`;
+  /** @type {Array<{ keyword: string, from: number, to: number, depth?: number, band?: number }>} */
+  const left = (Array.isArray(data.left) ? data.left : []).filter(
+    (row) => !drops.some((drop) => drop.keyword === row.keyword)
+  );
+  const header = `${plural(drops.length + left.length, "keyword")} dropped on Google for ${site}`;
   return {
     text: header,
     header,
@@ -299,6 +313,12 @@ function rankDropped(data, origin) {
         .map(
           (row) =>
             `• ${esc(row.keyword)}: #${row.from} → ${row.to ? `#${row.to}` : `out of the top ${row.depth || 10}`}`
+        ),
+      ...left
+        .slice(0, 5)
+        .map(
+          (row) =>
+            `• ${esc(row.keyword)} left the top ${row.band}: #${row.from} → ${row.to ? `#${row.to}` : `out of the top ${row.depth || 10}`}`
         ),
       ...(data.google_update?.name
         ? [
@@ -610,6 +630,46 @@ function reviewLowStar(data, origin) {
  * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
  */
+function listingStatusChanged(data, origin) {
+  const site = data.site?.host || "your site";
+  const changes = (data.locations || []).map((row) => ({
+    name: String(row.name || ""),
+    title: String(row.title || ""),
+    state: String(row.state || "unknown"),
+    previous: String(row.previous || "")
+  }));
+  const { subject, lines } = statusAlertText(
+    site,
+    changes.length ? changes : [{ name: "", title: site, state: "unknown", previous: "" }]
+  );
+  return {
+    text: subject,
+    header: subject,
+    body: lines.map((/** @type {string} */ line) => `• ${esc(line)}`).join("\n"),
+    action: { url: `${origin}/beta/sites`, label: "See what to do" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function reviewReplyRejected(data, origin) {
+  const site = data.site?.host || "your site";
+  const header = `Automatic review replies paused for ${site}`;
+  const body = `Google rejected an automatic reply on ${esc(site)}, so we paused automatic replies. Rewrite it and turn them back on.`;
+  return {
+    text: header,
+    header,
+    body,
+    action: { url: data.dashboard_url || `${origin}/beta/sites`, label: "Rewrite the reply" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
 function linkLost(data, origin) {
   const links = data.links || [];
   const site = data.site?.host || "your site";
@@ -640,6 +700,59 @@ function linkLost(data, origin) {
   return { text: header, header, body, action: { url: `${origin}/beta/sites`, label: "See your links" } };
 }
 
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function rankImproved(data, origin) {
+  const site = host(data.url);
+  /** @type {Array<{ keyword: string, from: number, to: number, band?: number }>} */
+  const entered = Array.isArray(data.entered) ? data.entered : [];
+  /** @type {Array<{ keyword: string, from: number, to: number }>} */
+  const gained = (Array.isArray(data.gained) ? data.gained : []).filter(
+    (row) => !entered.some((item) => item.keyword === row.keyword)
+  );
+  const from = (/** @type {{ from: number }} */ row) => (row.from ? `#${row.from}` : "unranked");
+  const header = `${plural(entered.length + gained.length, "keyword")} moved up on Google for ${site}`;
+  return {
+    text: header,
+    header,
+    body: [
+      ...entered
+        .slice(0, 5)
+        .map((row) => `• ${esc(row.keyword)} entered the top ${row.band}: ${from(row)} → #${row.to}`),
+      ...gained.slice(0, 5).map((row) => `• ${esc(row.keyword)}: ${from(row)} → #${row.to}`)
+    ].join("\n"),
+    action: {
+      url: data.report_id ? `${origin}/beta/reports/${data.report_id}` : `${origin}/beta`,
+      label: "Open the report"
+    }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function rankPageChanged(data, origin) {
+  const site = host(data.url);
+  /** @type {Array<{ keyword: string, to: number, url: string, from_url: string }>} */
+  const changes = Array.isArray(data.changes) ? data.changes : [];
+  const header = `${plural(changes.length, "keyword")} now rank a different page for ${site}`;
+  return {
+    text: header,
+    header,
+    body: changes
+      .slice(0, 5)
+      .map((row) => `• ${esc(row.keyword)} (#${row.to}): ${esc(row.from_url)} → ${esc(row.url)}`)
+      .join("\n"),
+    action: {
+      url: data.report_id ? `${origin}/beta/reports/${data.report_id}` : `${origin}/beta`,
+      label: "Open the report"
+    }
+  };
+}
+
 /** @param {string} eventType
  * @param {SlackEventData} [data]
  * @param {string} [origin]
@@ -651,12 +764,16 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   if (eventType === "ai_visibility.area_dropped") return aiAreaDropped(data, base);
   if (eventType === "ai_visibility.sentiment_dropped") return aiSentimentDropped(data, base);
   if (eventType === "rank.dropped") return rankDropped(data, base);
+  if (eventType === "rank.improved") return rankImproved(data, base);
+  if (eventType === "rank.page_changed") return rankPageChanged(data, base);
   if (eventType === "content.grade_dropped") return contentGradeDropped(data, base);
   if (eventType === "traffic.dropped") return trafficDropped(data, base);
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);
   if (eventType === "review.low_star") return reviewLowStar(data, base);
+  if (eventType === "review.reply_rejected") return reviewReplyRejected(data, base);
   if (eventType === "link.lost") return linkLost(data, base);
+  if (eventType === "listing.status_changed") return listingStatusChanged(data, base);
   if (eventType === "comment.mentioned") return commentMentioned(data, base);
   if (eventType === "page.critical_change") return pageCriticalChange(data, base);
   if (["client_report.sent", "proposal.viewed", "portal.comment"].includes(eventType))

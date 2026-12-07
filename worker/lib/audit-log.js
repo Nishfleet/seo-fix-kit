@@ -54,6 +54,8 @@ const AUDIT_ACTIONS = Object.freeze({
   "issues.bulk_updated": "Problems updated in bulk",
   "comment.added": "Comment added",
   "comment.deleted": "Comment deleted",
+  "brief.shared": "Content brief shared",
+  "brief.share_revoked": "Content brief link turned off",
   "ip_allowlist.changed": "Allowed networks changed"
 });
 
@@ -80,6 +82,12 @@ const AUDITED_ROUTES = new Map(
     "DELETE /api/report-domains/:id": ["report_domain.removed"],
     "POST /api/reports/:id/share": ["report.shared"],
     "DELETE /api/report-shares/:id": ["report.share_revoked"],
+    "POST /api/reports/:id/content-briefs/:briefId/share": [
+      "brief.shared",
+      (json) =>
+        json?.brief ? `“${json.brief.keyword}”, ${json.brief.share?.mode === "view" ? "view only" : "can edit"}` : ""
+    ],
+    "DELETE /api/reports/:id/content-briefs/:briefId/share": ["brief.share_revoked"],
     "POST /api/sites/claim": ["site.added", (json) => json?.site?.host],
     "POST /api/sites/verify": ["site.verified", (json) => json?.site?.host],
     "POST /api/audit/schedules": ["monitoring.started", (json) => json?.schedule?.targetHost],

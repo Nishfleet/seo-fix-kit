@@ -361,6 +361,15 @@ function asList(value) {
   return value === undefined || value === null ? [] : [value];
 }
 
+export function isFlashcardQuiz(node) {
+  return asList(node?.hasPart).some(
+    (question) =>
+      question &&
+      typeof question === "object" &&
+      asList(question.eduQuestionType).some((value) => /^flashcard$/i.test(String(value).trim()))
+  );
+}
+
 const missingFields = (node, fields) => fields.filter((field) => !present(node[field]));
 
 const SOFTWARE_RULE = { doc: "software-app", required: ["name", "offers"], oneOf: [["aggregateRating", "review"]] };
@@ -404,6 +413,7 @@ export const RICH_RESULT_RULES = {
     required: ["itemReviewed", "ratingValue"],
     oneOf: [["ratingCount", "reviewCount"]]
   },
+  Quiz: { doc: "education-qa", required: ["hasPart"], onlyIf: isFlashcardQuiz },
   SpeakableSpecification: { doc: "speakable", required: [], oneOf: [["cssSelector", "xpath"]] },
   AggregateRating: {
     doc: "review-snippet",
@@ -427,6 +437,19 @@ function extraProblems(type, node) {
   if (type === "Question") {
     const answer = asList(node.acceptedAnswer)[0];
     return answer && !present(answer.text) ? ["acceptedAnswer.text"] : [];
+  }
+  if (type === "Quiz") {
+    return asList(node.hasPart).flatMap((question, position) => {
+      if (!question || typeof question !== "object") return [];
+      const answer = asList(question.acceptedAnswer)[0];
+      return [
+        ...(present(question.eduQuestionType) ? [] : [`hasPart[${position}].eduQuestionType`]),
+        ...(present(question.text) ? [] : [`hasPart[${position}].text`]),
+        ...(answer && typeof answer === "object" && present(answer.text)
+          ? []
+          : [`hasPart[${position}].acceptedAnswer.text`])
+      ];
+    });
   }
   if (type === "QAPage") {
     const question = asList(node.mainEntity)[0];
@@ -517,6 +540,7 @@ export function structuredDataProblems(jsonTexts = []) {
       const rule = RICH_RESULT_RULES[type];
       if (!rule) continue;
       if (rule.onlyUnder && !rule.onlyUnder.some((parent) => ancestors.includes(parent))) continue;
+      if (rule.onlyIf && !rule.onlyIf(node)) continue;
       const missing = [
         ...missingFields(node, rule.required || []),
         ...(rule.oneOf || [])
@@ -956,6 +980,7 @@ export function siteRuleFindings({
 
   findings.push(...userPageFindings(pages, (page) => indexabilityOf(page, rules)));
   findings.push(...hreflangFindings(pages, rules, hreflangProbes));
+  findings.push(...canonicalTargetFindings(pages, rules));
   findings.push(...contentLinkFindings(pages));
   const suggestions = internalLinkSuggestions(pages);
   if (suggestions.length) {
@@ -999,6 +1024,42 @@ export function hreflangProbeTargets(pages = [], limit = 10) {
       if (targets.length >= limit) return targets;
     }
   return targets;
+}
+
+export function canonicalTargetFindings(pages = [], rules = null) {
+  const byUrl = new Map();
+  for (const page of pages) for (const alias of pageAliases(page)) if (!byUrl.has(alias)) byUrl.set(alias, page);
+  const problems = [];
+  const seen = new Set();
+  for (const page of pages) {
+    const declared = page.rendered?.canonical || page.static?.canonical || "";
+    const target = comparableUrl(declared);
+    if (!target || pageAliases(page).includes(target) || seen.has(target)) continue;
+    const other = byUrl.get(target);
+    if (!other || other.redirected) continue;
+    const reasons = indexabilityOf(other, rules).reasons.filter((reason) =>
+      ["noindex", "canonicalised", "robots"].includes(reason.code)
+    );
+    if (!reasons.length) continue;
+    seen.add(target);
+    const self = comparableUrl(page.rendered?.finalUrl || page.finalUrl || page.url);
+    problems.push(`${self} → ${target} (${reasons[0].label})`);
+  }
+  if (!problems.length) return [];
+  return [
+    {
+      type: "issue",
+      severity: "warning",
+      title: "Canonical points to a page that cannot be indexed",
+      why: "A canonical tells Google which URL to index. If that URL is noindexed, blocked by robots.txt or names yet another canonical, Google ignores the hint and may index neither page.",
+      evidence: `${problems.length} canonical target${problems.length === 1 ? "" : "s"}: ${examples(problems, 3)}.`,
+      fix: "Point each canonical at the final, indexable URL: remove noindex or the robots.txt block from the target, or follow the chain to the page that names itself as canonical.",
+      acceptance: "Every canonical target returns 200, is indexable and names itself as canonical.",
+      source: "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls",
+      effort: "15-45 min",
+      workType: "technical"
+    }
+  ];
 }
 
 function hreflangFindings(pages = [], rules = null, probes = []) {

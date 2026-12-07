@@ -24,9 +24,11 @@ import {
 import { apiDraftCheck } from "./content-score.js";
 import {
   draftReportReviewReplies,
+  getReportReviewThemes,
   getReportReviewWatch,
   getReportReviews,
-  postReportReviewReply
+  postReportReviewReply,
+  runReportReviewThemes
 } from "./review-replies.js";
 import { createReportGbpPost } from "./gbp-posts.js";
 import { getReportReviewRequests, sendReportReviewRequests } from "./review-requests.js";
@@ -34,6 +36,12 @@ import { getReportReviewSources, putReportReviewSource, replyReportSourceReview 
 import { applyReportGbpEdit, getReportGbpEdits, previewReportGbpEdit, undoReportGbpEdit } from "./gbp-edits.js";
 import { getGbpPerformance, getLocalGrid } from "./local-report.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
+import {
+  apiAddToDoNotContact,
+  apiCheckDoNotContact,
+  apiGetDoNotContact,
+  apiRemoveFromDoNotContact
+} from "./do-not-contact.js";
 import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
 import { apiRankDevices } from "./rank-devices.js";
@@ -125,10 +133,10 @@ Sites: list_sites, get_usage (key units and data allowance left), add_site and v
 AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
 Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
-Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
+Links: domain_links, link_opportunities, record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
 Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
 Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves; send emails it), send_client_report (confirm), find_leads, start_prospects, list_prospects, create_proposal, list_proposals, revoke_proposal, list_portal_users, invite_portal_user (confirm), remove_portal_user, create_intake_link and revoke_share.
-Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
+Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, get_review_topics, run_review_topics, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
 
 const siteParam = z
   .string()
@@ -587,6 +595,36 @@ function createServer(request, env, ctx) {
   );
 
   server.registerTool(
+    "get_review_topics",
+    {
+      title: "What reviewers praise and complain about, against map-pack rivals",
+      annotations: { title: "What reviewers praise and complain about, against map-pack rivals", ...READ_ONLY_WEB },
+      description:
+        "Returns the last review-theme run for the site, or null: for each theme (staff, speed, price, quality, communication, reliability, expertise, cleanliness, booking, location) the share of your recent Google reviews that mention it, praise it or complain about it, an example quote, and the average praise and complaint share for up to 3 Google Maps rivals from the rank grid, plus findings for complaints that come up far more than at rivals. stale is true after 7 days; run_review_topics reads the reviews again. Needs an API key and a paid plan. Example: 'what do customers complain about compared with the competition?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(localPath(audit_id, "review-themes"), getReportReviewThemes, { method: "GET" })
+  );
+
+  server.registerTool(
+    "run_review_topics",
+    {
+      title: "Read the reviews again and sort them into themes",
+      annotations: {
+        title: "Read the reviews again and sort them into themes",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Reads up to 150 of the site's latest Google reviews and up to 40 for each of the top 3 Maps rivals, sorts them into themes and returns the same result as get_review_topics. Uses part of the plan's monthly AI and data allowance, so call it only when the owner asks or the last run is stale. Needs an API key, a connected Business Profile and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(localPath(audit_id, "review-themes"), runReportReviewThemes, { method: "POST", body: {} })
+  );
+
+  server.registerTool(
     "draft_review_replies",
     {
       title: "Draft replies to Google reviews",
@@ -667,7 +705,7 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Publishes an update, offer or event post on the site's Business Profile now, or at publish_at (up to a year ahead). Offers and events need a title, start_at and end_at as local times (YYYY-MM-DDTHH:MM); offers can carry a coupon code, a redeem link and terms. Google rejects phone numbers in the text. Before calling, show the owner the post and get their approval; then pass confirm: true. Returns the post with its status. Needs an API key and a paid plan. Example: 'post our Saturday open day as an event'.",
+        "Publishes an update, offer or event post on the site's Business Profile now, or at publish_at (up to a year ahead). Offers and events need a title, start_at and end_at as local times (YYYY-MM-DDTHH:MM); offers can carry a coupon code, a redeem link and terms. repeat (weekly or monthly) posts it again on that cadence until repeat_until or until the queued copy is cancelled; offer and event dates move with each copy. Google rejects phone numbers in the text. Before calling, show the owner the post and get their approval; then pass confirm: true. Returns the post with its status. Needs an API key and a paid plan. Example: 'post our Saturday open day as an event'.",
       inputSchema: z.object({
         audit_id: auditId,
         summary: z.string().min(1).max(1500).describe("The post text"),
@@ -682,10 +720,27 @@ function createServer(request, env, ctx) {
         action_url: z.string().max(2048).optional().describe("https:// page the button opens"),
         image_url: z.string().max(2048).optional().describe("https:// photo for the post"),
         publish_at: z.string().max(40).optional().describe("ISO time to publish; leave out to publish now"),
+        repeat: z.enum(["weekly", "monthly"]).optional().describe("Post it again every week or month"),
+        repeat_until: z
+          .string()
+          .max(10)
+          .optional()
+          .describe("Last day of the repeats, YYYY-MM-DD; leave out to repeat until cancelled"),
         confirm: z.literal(true).describe("true only after the owner approved this post")
       })
     },
-    ({ audit_id, start_at, end_at, coupon_code, redeem_url, action_url, image_url, publish_at, ...rest }) =>
+    ({
+      audit_id,
+      start_at,
+      end_at,
+      coupon_code,
+      redeem_url,
+      action_url,
+      image_url,
+      publish_at,
+      repeat_until,
+      ...rest
+    }) =>
       call(localPath(audit_id, "gbp-posts"), createReportGbpPost, {
         method: "POST",
         body: {
@@ -700,7 +755,9 @@ function createServer(request, env, ctx) {
           redeemUrl: redeem_url,
           actionUrl: action_url,
           imageUrl: image_url,
-          publishAt: publish_at
+          publishAt: publish_at,
+          repeat: rest.repeat,
+          repeatUntil: repeat_until
         }
       })
   );
@@ -796,12 +853,23 @@ function createServer(request, env, ctx) {
 
   const gbpEdit = z.object({
     field: z
-      .enum(["description", "websiteUri", "regularHours", "specialHours", "attributes", "primaryCategory", "services"])
+      .enum([
+        "description",
+        "websiteUri",
+        "regularHours",
+        "specialHours",
+        "attributes",
+        "primaryCategory",
+        "additionalCategories",
+        "services",
+        "links",
+        "bookingLink"
+      ])
       .describe("The profile field to change"),
     value: z
       .unknown()
       .describe(
-        'description: text up to 750 characters without links; websiteUri: full URL; regularHours: { MONDAY: { open: "09:00", close: "17:00" } or { closed: true }, one key per day }; specialHours: [{ date: YYYY-MM-DD, closed: true } or { date, open, close }]; attributes: { attributeName: true, false or null to clear }; primaryCategory: categories/gcid:plumber; services: list of service names'
+        'description: text up to 750 characters without links; websiteUri: full URL; regularHours: { MONDAY: { open: "09:00", close: "17:00" } or { closed: true }, one key per day }; specialHours: [{ date: YYYY-MM-DD, closed: true } or { date, open, close }]; attributes: { attributeName: true, false or null to clear }; primaryCategory: categories/gcid:plumber; additionalCategories: the full list of up to 9 categories/gcid:... names (replaces the current list; the primary stays); services: list of service names; links: { whatsapp: phone with country code, sms: phone, menu: URL } with "" to remove (WhatsApp or text adds the Maps Message button); bookingLink: { type: APPOINTMENT, ONLINE_APPOINTMENT, DINING_RESERVATION, FOOD_ORDERING, FOOD_DELIVERY, FOOD_TAKEOUT or SHOP_ONLINE, uri: https URL }, saved as the preferred link'
       )
   });
 
@@ -1017,6 +1085,56 @@ function createServer(request, env, ctx) {
   );
 
   server.registerTool(
+    "do_not_contact",
+    {
+      title: "Outreach do-not-contact list",
+      annotations: {
+        title: "Outreach do-not-contact list",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "The account-wide list of email addresses and domains that link outreach must never email again, across every site and client. Replies asking to be removed are added on their own. Use check before suggesting or drafting outreach to a prospect: it says if the address or domain is blocked and if another of the user's sites emailed it in the last 30 days. Use add when someone says no or asks to be removed, and remove only when they agreed to hear from the user again. Needs an API key and a paid plan. Example: action 'check', to 'editor@blog.com', site 'client-a.com'.",
+      inputSchema: z.object({
+        action: z.enum(["list", "check", "add", "remove"]).describe("list, check, add or remove"),
+        to: z.string().max(254).optional().describe("For check: the email address you'd write to"),
+        domain: z.string().max(253).optional().describe("For check: the prospect site's domain, like blog.com"),
+        site: z.string().max(253).optional().describe("The user's own site the outreach is for, like client-a.com"),
+        entries: z
+          .array(z.string().max(254))
+          .max(500)
+          .optional()
+          .describe("For add: emails or domains, like ['editor@blog.com', 'news.com']; for remove: the one entry"),
+        reason: z
+          .enum(["opted_out", "refused", "manual"])
+          .optional()
+          .describe("For add: opted_out (asked to be removed), refused (said no) or manual")
+      })
+    },
+    ({ action, to, domain, site, entries, reason }) => {
+      const base = "/v1/outreach/do-not-contact";
+      if (action === "check") {
+        const query = new URLSearchParams(Object.entries({ to, domain, site }).filter(([, value]) => value)).toString();
+        return call(`${base}/check?${query}`, apiCheckDoNotContact);
+      }
+      if (action === "add") {
+        return call(base, apiAddToDoNotContact, {
+          method: "POST",
+          body: { entries: entries || [], ...(reason ? { reason } : {}), ...(site ? { site } : {}) }
+        });
+      }
+      if (action === "remove") {
+        return call(`${base}/${encodeURIComponent(entries?.[0] || domain || to || "")}`, apiRemoveFromDoNotContact, {
+          method: "DELETE"
+        });
+      }
+      return call(base, apiGetDoNotContact);
+    }
+  );
+
+  server.registerTool(
     "list_post_stacks",
     {
       title: "Post stacks",
@@ -1122,29 +1240,42 @@ function createServer(request, env, ctx) {
   server.registerTool(
     "serp_settings",
     {
-      title: "Group keywords or set the rank drop alert",
+      title: "Group keywords or set rank alerts",
       annotations: {
-        title: "Group keywords or set the rank drop alert",
+        title: "Group keywords or set rank alerts",
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: true,
         openWorldHint: false
       },
       description:
-        "For the audited site: set the groups (tags) of one tracked keyword, replacing its old ones (pass keyword and tags, empty tags to clear), and/or set how many positions a keyword may fall before a rank.dropped alert goes to the user's webhooks and Slack, Teams or Discord (drop_by, 1-50, default 3). Use it when the user wants to group keywords or change when rank drops alert them. Returns the updated serp_insights. Needs an API key and a paid plan. Example: keyword 'crm for dentists', tags ['dental'], drop_by 5.",
+        "For the audited site: set the groups (tags) of one tracked keyword, replacing its old ones (pass keyword and tags, empty tags to clear), and/or set the site's rank alerts: how many positions a keyword may fall (or rise) before an alert (drop_by, 1-50, default 3), whether rises alert (notify_gains, rank.improved), which top-N positions alert when a keyword enters or leaves them (bands, default [3, 10]; entering sends rank.improved, leaving sends rank.dropped), and whether a switch of the ranking page alerts (notify_page_changes, rank.page_changed). Alerts go to the owner's email, webhooks and Slack, Teams or Discord. Use it when the user wants to group keywords or change when rank changes alert them. Returns the updated serp_insights. Needs an API key and a paid plan. Example: keyword 'crm for dentists', tags ['dental'], drop_by 5.",
       inputSchema: z.object({
         audit_id: auditId,
         keyword: z.string().max(200).optional().describe("A tracked keyword whose groups to replace"),
         tags: z.array(z.string().max(40)).max(5).optional().describe("Group names for that keyword; empty clears them"),
-        drop_by: z.number().int().min(1).max(50).optional().describe("Places a keyword may fall before an alert, 1-50")
+        drop_by: z.number().int().min(1).max(50).optional().describe("Places a keyword may fall before an alert, 1-50"),
+        notify_gains: z.boolean().optional().describe("Alert when a keyword rises by drop_by places or more"),
+        bands: z
+          .array(z.number().int().min(1).max(100))
+          .max(4)
+          .optional()
+          .describe("Top-N positions that alert on entering or leaving, like [3, 10]; empty turns them off"),
+        notify_page_changes: z
+          .boolean()
+          .optional()
+          .describe("Alert when a different page of the site ranks for a keyword")
       })
     },
-    ({ audit_id, keyword, tags, drop_by }) =>
+    ({ audit_id, keyword, tags, drop_by, notify_gains, bands, notify_page_changes }) =>
       call(`/v1/audits/${encodeURIComponent(audit_id)}/serp-insights`, apiSaveSerpSettings, {
         method: "PUT",
         body: {
           ...(keyword !== undefined ? { keyword, tags: tags || [] } : {}),
-          ...(drop_by !== undefined ? { dropBy: drop_by } : {})
+          ...(drop_by !== undefined ? { dropBy: drop_by } : {}),
+          ...(notify_gains !== undefined ? { notifyGains: notify_gains } : {}),
+          ...(bands !== undefined ? { bands } : {}),
+          ...(notify_page_changes !== undefined ? { notifyPageChanges: notify_page_changes } : {})
         }
       })
   );
@@ -1157,7 +1288,7 @@ function createServer(request, env, ctx) {
       title: "Keyword research",
       annotations: { title: "Keyword research", ...PAID_CALL },
       description:
-        "Keyword ideas and domain research from Google data. Seed modes (send seed), up to 100 keywords each with search volume, difficulty, CPC, competition and intent: related (related searches), suggestions (phrases containing the seed), questions (questions containing the seed), ideas (keywords in the same topic). Domain modes (target, default the audited site): ranked (up to 100 keywords it ranks for, with position, URL and estimated traffic; for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all), top_pages (its pages by estimated organic traffic), overview (estimated organic and paid traffic, keyword counts, top-3 and top-10 counts, new and lost keywords, monthly history). One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. mode library (send seed) is free: it searches the shared keyword library of earlier lookups and anonymously shared Search Console queries. mode content (seed is a topic): up to 100 pages on other sites about it, strongest first, with linksToYou marking sites that already link to you. Use it when the user wants new keywords, questions to answer, a competitor's best pages or a site's traffic overview. Returns research with keywords, pages or overview. Needs an API key and a paid plan. Example: mode 'questions', seed 'standing desk'.",
+        "Keyword ideas and domain research from Google data. Seed modes (send seed), up to 100 keywords each with search volume, difficulty, CPC, competition and intent: related (related searches), suggestions (phrases containing the seed), questions (questions containing the seed), ideas (keywords in the same topic). Domain modes (target, default the audited site): ranked (up to 100 keywords it ranks for, with position, URL and estimated traffic; for another domain it adds gap: their top-20 keywords where the audited site ranks lower or not at all), top_pages (its pages by estimated organic traffic), overview (estimated organic and paid traffic, keyword counts, top-3 and top-10 counts, new and lost keywords, monthly history). One paid call from the plan's monthly data allowance per new seed or domain; answers are cached 14-30 days and reused free. mode library (send seed) is free: it searches the shared keyword library of earlier lookups and anonymously shared Search Console queries. mode content (seed is a topic): up to 100 pages on other sites about it, strongest first, with linksToYou marking sites that already link to you. Use it when the user wants new keywords, questions to answer, a competitor's best pages or a site's traffic overview. Returns research with keywords, pages or overview; keyword rows have tracked (already on the tracked list). Needs an API key and a paid plan. Example: mode 'questions', seed 'standing desk'.",
       inputSchema: z.object({
         audit_id: auditId,
         mode: z
@@ -1613,7 +1744,7 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. plan is the one-shot brief: the target keyword and up to 8 secondary keywords with volume, CPC and difficulty, targetWords (the median length of the ranking pages), an H2/H3 outline built from the sections several ranking pages share plus the People also ask questions, a suggested title and meta description that fit Google's width, and with site, up to 5 of the site's own pages to link from. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call and one keyword volume call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key, and on a paid plan still use one keyword volume call for a new term. Use it before writing or refreshing a page for a search term. Example: keyword 'best crm for dentists'.",
+        "Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. plan is the one-shot brief: the target keyword and up to 8 secondary keywords with volume, CPC and difficulty, targetWords (the median length of the ranking pages), an H2/H3 outline built from the sections several ranking pages share plus the People also ask questions, a suggested title and meta description that fit Google's width, and with site, up to 5 of the site's own pages to link from. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once, with save_draft to keep it on the brief (the app's Your briefs list and the brief's share link show it), and status (planned, writing, done) to move it along. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call and one keyword volume call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key, and on a paid plan still use one keyword volume call for a new term. Use it before writing or refreshing a page for a search term. Example: keyword 'best crm for dentists'.",
       inputSchema: z.object({
         keyword: z.string().min(1).max(120).describe("The search term the page should rank for"),
         site: z.string().max(200).optional().describe("The site the page is for, so its own pages are left out"),
@@ -1624,10 +1755,15 @@ function createServer(request, env, ctx) {
           .optional()
           .describe("Up to 5 pages to compare against instead of Google's top results"),
         title: z.string().max(300).optional().describe("The draft's planned title tag"),
-        draft: z.string().max(400000).optional().describe("The draft as HTML or Markdown, to score it at once")
+        draft: z.string().max(400000).optional().describe("The draft as HTML or Markdown, to score it at once"),
+        save_draft: z
+          .boolean()
+          .optional()
+          .describe("Also save draft to the brief, so it shows in the app's Your briefs and on its share link"),
+        status: z.enum(["planned", "writing", "done"]).optional().describe("Set the brief's status in Your briefs")
       })
     },
-    ({ keyword, site, country, competitor_urls, title, draft }) =>
+    ({ keyword, site, country, competitor_urls, title, draft, save_draft, status }) =>
       call("/v1/content-briefs", apiCreateContentBrief, {
         method: "POST",
         body: {
@@ -1635,7 +1771,9 @@ function createServer(request, env, ctx) {
           ...(site ? { site } : {}),
           ...(country ? { country } : {}),
           ...(competitor_urls ? { competitorUrls: competitor_urls } : {}),
-          ...(draft !== undefined ? { title: title || "", html: draft } : {})
+          ...(draft !== undefined ? { title: title || "", html: draft } : {}),
+          ...(save_draft ? { saveDraft: true } : {}),
+          ...(status ? { status } : {})
         }
       })
   );

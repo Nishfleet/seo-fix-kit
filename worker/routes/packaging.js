@@ -24,7 +24,10 @@ import { jsonNoStore } from "../lib/http.js";
 import { offerEntitlementsForOwner } from "../lib/offers.js";
 import { dataAllowanceForOwner, paidPlanKey } from "../lib/spend-budget.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
-import { checkoutQuotaResponse, createDodoCheckout } from "./billing.js";
+import { checkoutQuotaResponse, createDodoCheckout, shopifyReturnUrl } from "./billing.js";
+import { dodoListedProductPrice } from "../lib/plan-pricing.js";
+import { createShopifyOneTimeCharge, shopifyBilledConnection } from "../lib/shopify-billing.js";
+import { shopifyAddonChargeName } from "../lib/addons.js";
 
 const AddonCheckoutBody = body({ addon: text(40) });
 const NonprofitBody = body({ organisation: text(160), note: text(1000) });
@@ -54,11 +57,12 @@ async function addonsForOwner(env, ownerEmail) {
 async function getBillingExtras(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  const [allowance, addons, purchases, nonprofit] = await Promise.all([
+  const [allowance, addons, purchases, nonprofit, shopify] = await Promise.all([
     dataAllowanceForOwner(env, access.ownerEmail, access.accessMode),
     addonsForOwner(env, access.ownerEmail),
     addonPurchasesForOwner(env, access.ownerEmail),
-    nonprofitDiscountCode(env) ? nonprofitRequestFor(env, access.ownerEmail) : null
+    nonprofitDiscountCode(env) ? nonprofitRequestFor(env, access.ownerEmail) : null,
+    shopifyBilledConnection(env, access.ownerEmail).catch(() => null)
   ]);
   return jsonNoStore({
     ok: true,
@@ -74,6 +78,7 @@ async function getBillingExtras(request, env) {
       createdAt: row.created_at,
       refunded: Boolean(row.refunded_at)
     })),
+    shopifyBilled: Boolean(shopify),
     nonprofit: nonprofitDiscountCode(env)
       ? { available: true, status: nonprofit?.used_at ? "used" : nonprofit?.status || "" }
       : { available: false, status: "" },
@@ -93,6 +98,8 @@ async function requestAddonCheckout(request, env) {
     return jsonNoStore({ error: "That add-on isn’t available on your plan.", code: "ADDON_UNAVAILABLE" }, 404);
   const limited = await checkoutQuotaResponse(env, access, "addon");
   if (limited) return limited;
+  const shopify = await shopifyBilledConnection(env, access.ownerEmail).catch(() => null);
+  if (shopify) return shopifyAddonCheckout(request, env, shopify, access, addon);
   try {
     const checkout = await createDodoCheckout(request, env, {
       productId: addon.productId,
@@ -107,6 +114,34 @@ async function requestAddonCheckout(request, env) {
     return jsonNoStore(
       {
         error: "Checkout didn’t open. You haven’t been charged. Try again.",
+        code: error?.code || "ADDON_CHECKOUT_FAILED"
+      },
+      502
+    );
+  }
+}
+
+async function shopifyAddonCheckout(request, env, connection, access, addon) {
+  try {
+    const price = await dodoListedProductPrice(env, addon.productId);
+    if (!price || price.currency !== "USD") {
+      throw Object.assign(new Error("Add-on price unavailable."), { code: "SHOPIFY_PRICE_UNAVAILABLE" });
+    }
+    const checkout = await createShopifyOneTimeCharge(connection, {
+      name: shopifyAddonChargeName(addon),
+      price,
+      returnUrl: await shopifyReturnUrl(request, env, {
+        o: access.ownerEmail,
+        k: "addon",
+        a: addon.key,
+        m: price.amountMinor
+      })
+    });
+    return jsonNoStore({ ok: true, mode: "checkout", checkoutUrl: checkout.checkoutUrl, provider: "shopify" });
+  } catch (error) {
+    return jsonNoStore(
+      {
+        error: "Shopify didn’t open the charge. You haven’t been charged. Try again.",
         code: error?.code || "ADDON_CHECKOUT_FAILED"
       },
       502

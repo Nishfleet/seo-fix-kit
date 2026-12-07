@@ -12,7 +12,14 @@ const ENGINES = {
   Amazonbot: "Amazon",
   DuckAssistBot: "DuckDuckGo"
 };
-const USER_FETCHERS = new Set(["ChatGPT-User", "Claude-User", "Perplexity-User", "MistralAI-User", "Google-Agent"]);
+const USER_FETCHERS = new Set([
+  "ChatGPT-User",
+  "Claude-User",
+  "Perplexity-User",
+  "MistralAI-User",
+  "Google-Agent",
+  "Amzn-User"
+]);
 
 const ACTIONS = {
   allow: "Allow",

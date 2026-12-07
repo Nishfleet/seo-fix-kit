@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
-import { shopifyOAuthHmacMessage } from "../shared/fix-apply/shopify.js";
+import { readFileSync } from "node:fs";
+import { SHOPIFY_SCOPES, shopifyOAuthHmacMessage } from "../shared/fix-apply/shopify.js";
 import { app } from "../worker/index.js";
 import { loadConnection } from "../worker/lib/fix-connections.js";
 import { expireShopifyTestPlans } from "../worker/lib/shopify-billing.js";
@@ -165,6 +166,15 @@ function billingWorld(t, shopEmail) {
         }
       });
     }
+    if (url.hostname === "test.dodopayments.com" && url.pathname === "/products/pdt_sprint") {
+      return Response.json({ price: { type: "one_time_price", price: 24900, currency: "USD" } });
+    }
+    if (url.hostname === "test.dodopayments.com" && url.pathname === "/discounts/code/NONPROFIT") {
+      return Response.json({ type: "percentage", amount: 5000, subscription_cycles: 12 });
+    }
+    if (url.hostname === "test.dodopayments.com" && url.pathname === "/products/pdt_credits10") {
+      return Response.json({ price: { type: "one_time_price", price: 1000, currency: "USD" } });
+    }
     if (url.hostname === SHOP && url.pathname.endsWith("/graphql.json")) {
       const { query, variables } = JSON.parse(init.body);
       if (query.includes("partnerDevelopment"))
@@ -216,7 +226,8 @@ function billingWorld(t, shopEmail) {
               test: charge.test,
               price: { amount: charge.price.amount, currencyCode: charge.price.currencyCode },
               currentPeriodEnd: "2027-01-03T00:00:00Z",
-              createdAt: "2026-12-04T00:00:00Z"
+              createdAt: new Date().toISOString(),
+              trialDays: charge.trialDays || 0
             }
           }
         });
@@ -525,4 +536,193 @@ test("a Shopify-billed plan can be cancelled in the app, without a pause or disc
     1,
     "Shopify's own cancel webhook doesn't log a second ending"
   );
+});
+
+test("a Shopify-billed store buys add-ons on its Shopify bill and never sees a Dodo checkout", async (t) => {
+  const { env, db, post, get, session, charges } = await shopifyAgencyPlan(t, OWNER);
+  env.DODO_SEOFIXKIT_PRODUCT_DATA_CREDITS_10_ID = "pdt_credits10";
+  env.SEOFIXKIT_NONPROFIT_DISCOUNT_CODE = "NONPROFIT";
+
+  const extras = await (await get("/api/billing/extras", session)).json();
+  assert.equal(extras.shopifyBilled, true);
+  assert.ok(extras.addons.some((addon) => addon.key === "data_credits_10"));
+  assert.equal(extras.nonprofit.available, true, "the nonprofit discount reaches a Shopify bill too");
+
+  const checkout = await (await post("/api/billing/addon-checkout", { addon: "data_credits_10" })).json();
+  assert.equal(new URL(checkout.checkoutUrl).hostname, SHOP, JSON.stringify(checkout));
+  const [chargeId, charge] = [...charges].at(-1);
+  assert.match(chargeId, /AppPurchaseOneTime/);
+  assert.deepEqual(charge.price, { amount: "10.00", currencyCode: "USD" });
+  const back = new URL(charge.returnUrl);
+  const numericId = chargeId.split("/").at(-1);
+
+  await get(`${back.pathname}${back.search}&charge_id=${numericId}`);
+  assert.equal(db.rows("SELECT * FROM addon_purchases").length, 0, "nothing is granted before the merchant approves");
+
+  charge.status = "ACTIVE";
+  await get(`${back.pathname}${back.search}&charge_id=${numericId}`);
+  await get(`${back.pathname}${back.search}&charge_id=${numericId}`);
+  const purchases = db.rows("SELECT payment_id, addon_key, credit_usd, amount, currency FROM addon_purchases");
+  assert.deepEqual(purchases, [
+    { payment_id: chargeId, addon_key: "data_credits_10", credit_usd: 10, amount: 1000, currency: "USD" }
+  ]);
+});
+
+test("the Shopify app config grants exactly the scopes the code asks for", () => {
+  const toml = readFileSync(new URL("../integrations/shopify/shopify.app.toml", import.meta.url), "utf8");
+  const section = toml.split("[access_scopes]")[1] || "";
+  const match = section.match(/^\s*scopes\s*=\s*"([^"]*)"/m);
+  assert.ok(match, "shopify.app.toml has an [access_scopes] scopes line");
+  const declared = match[1]
+    .split(",")
+    .map((scope) => scope.trim())
+    .filter(Boolean);
+  assert.deepEqual([...declared].sort(), [...SHOPIFY_SCOPES].sort());
+  assert.doesNotMatch(toml, /use_legacy_install_flow\s*=\s*true/);
+});
+
+test("a first Pro plan on Shopify gets the same free trial the billing page promises", async (t) => {
+  const { db, env, install, charges, get } = billingWorld(t, OWNER);
+  const installed = await install();
+  const session = installed.headers.get("set-cookie").match(/__Host-sfk_session=[^;]+/)[0];
+  const post = (path, body) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: session },
+        body: JSON.stringify(body)
+      }),
+      env,
+      ctx
+    );
+  env.DODO_SEOFIXKIT_PRODUCT_MONITORING_ID = "pdt_agency";
+  const now = new Date().toISOString();
+  db.insert("site_claims", {
+    id: "claim-1",
+    owner_email: OWNER,
+    host: "acme-widgets.example",
+    verification_token: "sfk-x",
+    status: "verified",
+    verification_method: "shopify",
+    created_at: now,
+    updated_at: now,
+    verified_at: now
+  });
+  const summary = await (await get("/api/billing/summary", session)).json();
+  assert.equal(summary.monitoring.trial.days, 7);
+  assert.equal(summary.monitoring.trial.provider, "shopify");
+
+  const checkout = await (await post("/api/beta/monitoring-checkout", { targetHost: "acme-widgets.example" })).json();
+  assert.equal(checkout.mode, "checkout", JSON.stringify(checkout));
+  assert.equal(checkout.trialDays, 7);
+  const [, subscription] = [...charges].at(-1);
+  assert.equal(subscription.trialDays, 7, "Shopify holds the first charge for the trial");
+  subscription.status = "ACTIVE";
+  const back = new URL(subscription.returnUrl);
+  await get(`${back.pathname}${back.search}`);
+  const [plan] = db.rows("SELECT trial_ends_at FROM offer_entitlements");
+  const days = (Date.parse(plan.trial_ends_at) - Date.now()) / 86_400_000;
+  assert.ok(days > 6.9 && days <= 7, `trial ends in 7 days, got ${days}`);
+  assert.equal(db.rows("SELECT * FROM pro_trials").length, 1, "one trial per person, even after a reinstall");
+  const after = await (await get("/api/billing/summary", session)).json();
+  assert.equal(after.monitoring.trial.days, 0);
+});
+
+test("a Shopify-billed store pays for a Repair Sprint on its Shopify bill", async (t) => {
+  const { env, db, post, get, charges } = await shopifyAgencyPlan(t, OWNER);
+  env.DODO_SEOFIXKIT_PRODUCT_REPAIR_SPRINT_ID = "pdt_sprint";
+  const now = new Date().toISOString();
+  db.insert("audit_reports", {
+    id: "sprint-report",
+    url: "https://acme-widgets.example/",
+    origin: "https://acme-widgets.example",
+    score: 70,
+    summary_json: "{}",
+    report_json: JSON.stringify({ url: "https://acme-widgets.example/", pages: [] }),
+    created_at: now,
+    updated_at: now,
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    target_host: "acme-widgets.example",
+    expires_at: new Date(Date.now() + 29 * DAY).toISOString()
+  });
+  db.insert("repair_proposals", {
+    id: "proposal-1",
+    report_id: "sprint-report",
+    owner_email: OWNER,
+    issue_id: "missing-title",
+    execution_mode: "manual_task",
+    approval_status: "approved",
+    delivery_status: "draft",
+    priority: 1,
+    created_at: now,
+    updated_at: now
+  });
+
+  const response = await post("/api/beta/repair-sprint-checkout", { reportId: "sprint-report" });
+  const checkout = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(checkout));
+  assert.equal(new URL(checkout.checkoutUrl).hostname, SHOP, "never a Dodo checkout for a Shopify store");
+  const [chargeId, charge] = [...charges].at(-1);
+  assert.match(chargeId, /AppPurchaseOneTime/);
+  assert.deepEqual(charge.price, { amount: "249.00", currencyCode: "USD" });
+  const back = new URL(charge.returnUrl);
+
+  await get(`${back.pathname}${back.search}`);
+  assert.equal(db.rows("SELECT paid_at FROM fix_requests")[0].paid_at, null, "unpaid until the merchant approves");
+  charge.status = "ACTIVE";
+  await get(`${back.pathname}${back.search}`);
+  const [paid] = db.rows("SELECT status, payment_id, payment_amount FROM fix_requests");
+  assert.deepEqual(paid, { status: "paid", payment_id: chargeId, payment_amount: 24900 });
+});
+
+test("an approved nonprofit discount lands on the Shopify Pro charge", async (t) => {
+  const { db, env, install, charges, get } = billingWorld(t, OWNER);
+  const installed = await install();
+  const session = installed.headers.get("set-cookie").match(/__Host-sfk_session=[^;]+/)[0];
+  const post = (path, body) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: session },
+        body: JSON.stringify(body)
+      }),
+      env,
+      ctx
+    );
+  env.DODO_SEOFIXKIT_PRODUCT_MONITORING_ID = "pdt_agency";
+  env.SEOFIXKIT_NONPROFIT_DISCOUNT_CODE = "NONPROFIT";
+  const now = new Date().toISOString();
+  db.insert("site_claims", {
+    id: "claim-np",
+    owner_email: OWNER,
+    host: "acme-widgets.example",
+    verification_token: "sfk-x",
+    status: "verified",
+    verification_method: "shopify",
+    created_at: now,
+    updated_at: now,
+    verified_at: now
+  });
+  db.insert("discount_requests", {
+    id: "np-1",
+    owner_email: OWNER,
+    kind: "nonprofit",
+    organisation: "Acme Trust",
+    note: "",
+    status: "approved",
+    created_at: now,
+    decided_at: now
+  });
+  const checkout = await (await post("/api/beta/monitoring-checkout", { targetHost: "acme-widgets.example" })).json();
+  assert.equal(checkout.mode, "checkout", JSON.stringify(checkout));
+  const [, subscription] = [...charges].at(-1);
+  assert.deepEqual(subscription.lineItems[0].plan.appRecurringPricingDetails.discount, {
+    value: { percentage: 0.5 },
+    durationLimitInIntervals: 12
+  });
+  subscription.status = "ACTIVE";
+  const back = new URL(subscription.returnUrl);
+  await get(`${back.pathname}${back.search}`);
+  assert.ok(db.rows("SELECT used_at FROM discount_requests")[0].used_at, "the discount is used once");
 });

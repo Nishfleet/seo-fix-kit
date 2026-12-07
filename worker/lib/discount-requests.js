@@ -24,7 +24,7 @@ export async function nonprofitCheckoutCodes(env, ownerEmail, now = new Date()) 
     if (!row || row.status !== "approved" || row.used_at) return [];
     const bought = await env.WAITLIST_DB.prepare(
       `SELECT 1 AS ok FROM offer_entitlements WHERE owner_email = ? AND offer_key = 'proof_monitoring'
-        AND provider = 'dodo' AND created_at >= ? LIMIT 1`
+        AND provider IN ('dodo', 'shopify') AND created_at >= ? LIMIT 1`
     )
       .bind(ownerEmail, row.attached_at || row.decided_at || row.created_at)
       .first();

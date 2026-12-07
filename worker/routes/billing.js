@@ -3,9 +3,11 @@ import {
   addonPurchaseByPayment,
   addonRestoreEvent,
   addonRevokeEvent,
+  grantAddonPurchase,
   processAddonPayment,
   restoreAddonPurchase,
-  revokeAddonPurchase
+  revokeAddonPurchase,
+  shopifyAddonChargeName
 } from "../lib/addons.js";
 import { nonprofitCheckoutCodes } from "../lib/discount-requests.js";
 import { addonForProductIds, configuredAddons, discountCodesOn } from "../../shared/pricing-flags.js";
@@ -73,7 +75,7 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { EMAIL_PROVIDER, sendWorkerEmail, shouldSkipOwnedInternalEmail } from "../lib/email.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
-import { formatMinorCurrency, listedPlanPrice, loadPublicPlans } from "../lib/plan-pricing.js";
+import { dodoListedProductPrice, formatMinorCurrency, listedPlanPrice, loadPublicPlans } from "../lib/plan-pricing.js";
 import { signState, verifyState } from "../lib/secret-box.js";
 import {
   SHOPIFY_BILLING_PROVIDER,
@@ -611,6 +613,7 @@ async function requestRepairSprintCheckout(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const sprintLimited = await checkoutQuotaResponse(env, access, "repair-sprint");
   if (sprintLimited) return sprintLimited;
+  const shopifyConnection = await shopifyBilledConnection(env, access.ownerEmail).catch(() => null);
 
   const parsed = await parseJsonBody(request, ReportCheckoutBody);
   if (parsed.error) return json(parsed.error, 400);
@@ -680,7 +683,12 @@ async function requestRepairSprintCheckout(request, env) {
     });
   }
   const proposalSummary = repairSprintProposalSummary(proposals);
-  const config = dodoRepairSprintCheckoutConfigStatus(env);
+  const config = shopifyConnection
+    ? {
+        ...dodoRepairSprintCheckoutConfigStatus(env),
+        checkoutReady: Boolean(dodoRepairSprintProductId(env) && dodoApiKey(env) && dodoBaseUrl(env))
+      }
+    : dodoRepairSprintCheckoutConfigStatus(env);
   const eligibility = repairSprintEligibilityFromProposals(proposals, existingFixRequest, {
     checkoutReady: config.checkoutReady
   });
@@ -758,7 +766,9 @@ async function requestRepairSprintCheckout(request, env) {
   }
   let checkout;
   try {
-    checkout = await createDodoRepairSprintCheckout(request, env, row, fixRequest, access, checkoutTarget);
+    checkout = shopifyConnection
+      ? await createShopifyRepairSprintCharge(request, env, shopifyConnection, row, fixRequest, access)
+      : await createDodoRepairSprintCheckout(request, env, row, fixRequest, access, checkoutTarget);
   } catch (error) {
     await releaseFixRequestCheckoutLock(env, fixRequest.id);
     return repairSprintCheckoutErrorResponse({
@@ -893,7 +903,7 @@ async function requestMonitoringCheckout(request, env) {
     });
   }
 
-  const trialDays = !shopifyConnection && (await proTrialEligible(env, access.ownerEmail)) ? proTrialDays(env) : 0;
+  const trialDays = (await proTrialEligible(env, access.ownerEmail)) ? proTrialDays(env) : 0;
   const checkoutResponse = (checkoutUrl) =>
     jsonNoStore({
       ok: true,
@@ -901,7 +911,9 @@ async function requestMonitoringCheckout(request, env) {
       checkoutUrl,
       checkoutAvailable: true,
       message: shopifyConnection
-        ? "Approve the charge in Shopify. Pro starts as soon as you do."
+        ? trialDays
+          ? `Approve the charge in Shopify to start your ${trialDays}-day free trial. Shopify bills nothing unless you keep Pro past day ${trialDays}.`
+          : "Approve the charge in Shopify. Pro starts as soon as you do."
         : trialDays
           ? `Checkout opens on Dodo Payments. Add a card to start your ${trialDays}-day free trial. You pay nothing unless you keep Pro past day ${trialDays}.`
           : "Checkout opens on Dodo Payments. Pro starts once Dodo confirms your payment.",
@@ -937,7 +949,9 @@ async function requestMonitoringCheckout(request, env) {
   let checkout;
   try {
     checkout = shopifyConnection
-      ? await createShopifyPlanCharge(request, env, shopifyConnection, access, MONITORING_PLAN)
+      ? await createShopifyPlanCharge(request, env, shopifyConnection, access, MONITORING_PLAN, trialDays, {
+          discount: await shopifyNonprofitDiscount(env, access.ownerEmail)
+        })
       : await createDodoMonitoringCheckout(request, env, access, context, interval, trialDays);
   } catch (error) {
     await releaseMonitoringCheckoutLock(env, access.ownerEmail);
@@ -1272,15 +1286,43 @@ async function shopifyPlanPrice(env, key) {
   return price;
 }
 
-async function shopifyReturnUrl(request, env, payload) {
+export async function shopifyReturnUrl(request, env, payload) {
   const url = new URL("/api/shopify/billing/return", request.url);
   url.searchParams.set("state", await signState(env, { p: "shopify-charge", ...payload }, SHOPIFY_RETURN_TTL_SECONDS));
   return url.toString();
 }
 
-async function createShopifyPlanCharge(request, env, connection, access, plan) {
+async function shopifyNonprofitDiscount(env, ownerEmail) {
+  const [code] = await nonprofitCheckoutCodes(env, ownerEmail);
+  if (!code) return null;
+  try {
+    const { response, payload } = await fetchDodoJson(
+      `${dodoBaseUrl(env)}/discounts/code/${encodeURIComponent(code)}`,
+      { headers: { authorization: `Bearer ${dodoApiKey(env)}` } }
+    );
+    const percent = Number(payload?.amount) / 10_000;
+    if (!response.ok || payload?.type !== "percentage" || !(percent > 0 && percent <= 1)) return null;
+    const cycles = Number(payload.subscription_cycles);
+    return { percentage: percent, intervals: Number.isInteger(cycles) && cycles > 0 ? cycles : 0 };
+  } catch (error) {
+    console.error("Nonprofit discount lookup failed", error?.message);
+    return null;
+  }
+}
+
+async function createShopifyPlanCharge(
+  request,
+  env,
+  connection,
+  access,
+  plan,
+  trialDays = 0,
+  { discount = null } = {}
+) {
   return createShopifySubscription(connection, {
+    discount,
     name: `SEO Fix Kit ${plan.offerKey === OFFER_KEYS.AGENCY_WORKSPACE ? "Agency Workspace" : "Pro"}`,
+    trialDays,
     price: await shopifyPlanPrice(env, plan.offerKey),
     returnUrl: await shopifyReturnUrl(request, env, { o: access.ownerEmail, k: plan.offerKey })
   });
@@ -1309,7 +1351,7 @@ function redirectPage(location) {
   );
 }
 
-async function fulfillShopifyFixPack(env, fixRequest, charge, ownerEmail, now) {
+async function fulfillShopifyFixPack(env, fixRequest, charge, ownerEmail, now, offerKey = OFFER_KEYS.FIX_PACK) {
   if (fixRequest.paid_at && fixRequest.payment_id === charge.id) return;
   const payment = {
     paymentId: charge.id,
@@ -1353,7 +1395,39 @@ async function fulfillShopifyFixPack(env, fixRequest, charge, ownerEmail, now) {
   const updated = (await fixRequestById(env, fixRequest.id)) || { ...fixRequest, status: "paid" };
   await seedRepairProposalsForPaidFixRequest(env, updated, now);
   await preserveFixRequestReports(env, updated);
-  await notifyPaymentSucceeded(env, updated, payment, { offerKey: OFFER_KEYS.FIX_PACK });
+  await notifyPaymentSucceeded(env, updated, payment, { offerKey });
+}
+
+/** @param {string} chargeId */
+function shopifyOneTimeChargeGid(chargeId) {
+  const id = String(chargeId || "").trim();
+  if (/^gid:\/\/shopify\/AppPurchaseOneTime\/\d+$/.test(id)) return id;
+  return /^\d{1,20}$/.test(id) ? `gid://shopify/AppPurchaseOneTime/${id}` : "";
+}
+
+/** @param {Env} env
+ * @param {object} connection
+ * @param {{ ownerEmail: string, state: Record<string, unknown>, chargeId: string, now?: Date }} input
+ */
+async function finishShopifyAddon(env, connection, { ownerEmail, state, chargeId, now = new Date() }) {
+  const addon = configuredAddons(env).find((item) => item.key === state.a);
+  const gid = shopifyOneTimeChargeGid(chargeId);
+  if (!addon || !gid) return { granted: false, duplicate: false };
+  const charge = await shopifyCharge(connection, gid).catch(() => null);
+  if (
+    charge?.status !== "ACTIVE" ||
+    charge.name !== shopifyAddonChargeName(addon) ||
+    charge.amountMinor !== Number(state.m) ||
+    charge.currency !== "USD"
+  ) {
+    return { granted: false, duplicate: false };
+  }
+  return grantAddonPurchase(env, {
+    ownerEmail,
+    addon,
+    payment: { paymentId: charge.id, amount: charge.amountMinor, currency: charge.currency },
+    now
+  });
 }
 
 async function finishShopifyCharge(request, env) {
@@ -1364,7 +1438,14 @@ async function finishShopifyCharge(request, env) {
   if (!connection) return redirectPage("/beta/billing?checkout=expired");
   const now = new Date().toISOString();
 
-  if (state.k === OFFER_KEYS.FIX_PACK) {
+  if (state.k === "addon") {
+    const chargeId = new URL(request.url).searchParams.get("charge_id") || "";
+    const result = await finishShopifyAddon(env, connection, { ownerEmail, state, chargeId });
+    return redirectPage(`/beta/billing?checkout=${result.granted || result.duplicate ? "addon-return" : "cancelled"}`);
+  }
+
+  if (state.k === OFFER_KEYS.FIX_PACK || state.k === OFFER_KEYS.REPAIR_SPRINT) {
+    const sprint = state.k === OFFER_KEYS.REPAIR_SPRINT;
     const fixRequest = await fixRequestById(env, String(state.fr || ""));
     if (!fixRequest || fixRequest.owner_email !== ownerEmail || !fixRequest.checkout_session_id) {
       return redirectPage("/beta/billing?checkout=expired");
@@ -1372,8 +1453,30 @@ async function finishShopifyCharge(request, env) {
     const back = `/beta/reports/${encodeURIComponent(fixRequest.report_id)}`;
     const charge = await shopifyCharge(connection, fixRequest.checkout_session_id).catch(() => null);
     if (charge?.status !== "ACTIVE") return redirectPage(`${back}?checkout=cancelled`);
-    await fulfillShopifyFixPack(env, fixRequest, charge, ownerEmail, now);
-    return redirectPage(`${back}?checkout=return`);
+    if (sprint) {
+      const target = checkoutRepairSprintTargetFromJson(fixRequest.checkout_repair_json || "");
+      const approved = target ? await checkoutRepairSprintFulfillmentState(env, fixRequest, target) : null;
+      if (fixRequest.product_id !== dodoRepairSprintProductId(env) || !approved?.ok) {
+        await notifyAdminBillingAlert(env, {
+          reason: approved?.reason || "repair_sprint_checkout_target_missing",
+          fixRequest,
+          ownerEmail,
+          detail: { provider: SHOPIFY_BILLING_PROVIDER, chargeId: charge.id },
+          eventType: "shopify.repair_sprint",
+          webhookId: ""
+        });
+        return redirectPage(`${back}?checkout=repair-sprint-return`);
+      }
+    }
+    await fulfillShopifyFixPack(
+      env,
+      fixRequest,
+      charge,
+      ownerEmail,
+      now,
+      sprint ? OFFER_KEYS.REPAIR_SPRINT : OFFER_KEYS.FIX_PACK
+    );
+    return redirectPage(`${back}?checkout=${sprint ? "repair-sprint-return" : "return"}`);
   }
 
   const plan = SHOPIFY_PLANS[state.k];
@@ -1409,6 +1512,19 @@ async function finishShopifyCharge(request, env) {
     toStatus: result.toStatus || "active",
     detail: { provider: SHOPIFY_BILLING_PROVIDER, subscriptionId: charge.id, test: charge.test }
   });
+  if (!result.ignored && charge.trialDays && plan === MONITORING_PLAN) {
+    await startProTrial(env, {
+      ownerEmail,
+      subscription: {
+        subscriptionId: charge.id,
+        trialPeriodDays: charge.trialDays,
+        nextBillingDate: charge.trialEndsAt
+      },
+      entitlementId: result.entitlementId,
+      now
+    });
+  }
+  if (!result.ignored && plan === MONITORING_PLAN) await nonprofitCheckoutCodes(env, ownerEmail, new Date(now));
   if (!result.ignored) await startMonitoringAfterPurchase(env, ownerEmail, now);
   return redirectPage(`/beta/billing?checkout=${plan.offerKey}-return`);
 }
@@ -1639,10 +1755,13 @@ async function getBillingSummary(request, env) {
     checkoutReady: monitoringCheckoutReady
   };
   const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, activeMonitorCount);
-  const [trialEligible, trialEndsAt, upgradeFailedAt] = await Promise.all([
+  const [trialEligible, trialEndsAt, upgradeFailedAt, shopifyBilled] = await Promise.all([
     proTrialEligible(env, access.ownerEmail),
     proTrialEndsAt(env, access.ownerEmail),
-    lastUpgradeFailedAt(env, access.ownerEmail)
+    lastUpgradeFailedAt(env, access.ownerEmail),
+    shopifyBilledConnection(env, access.ownerEmail)
+      .then(Boolean)
+      .catch(() => false)
   ]);
   const pricing = await billingPricingState(request, env, access, dodoConfig);
   const offers = await offerCatalogForOwner(env, access.ownerEmail, {
@@ -1716,7 +1835,11 @@ async function getBillingSummary(request, env) {
       ...monitoring,
       ...monitoringEligibility,
       checkoutReady: monitoringCheckoutReady,
-      trial: { days: trialEligible ? proTrialDays(env) : 0, endsAt: trialEndsAt },
+      trial: {
+        days: trialEligible ? proTrialDays(env) : 0,
+        endsAt: trialEndsAt,
+        provider: shopifyBilled ? SHOPIFY_BILLING_PROVIDER : "dodo"
+      },
       upgradeFailedAt,
       checkoutMissing: [
         ...dodoConfigMissing(monitoringConfig),
@@ -2635,6 +2758,24 @@ async function createDodoFixPackCheckout(request, env, reportRow, fixRequest, ac
       repair_title: cleanText(selectedRepair?.title || "", 120),
       repair_status: selectedRepair?.status || ""
     }
+  });
+}
+
+async function createShopifyRepairSprintCharge(request, env, connection, reportRow, fixRequest, access) {
+  const price = await dodoListedProductPrice(env, dodoRepairSprintProductId(env));
+  if (!price || price.currency !== "USD") {
+    throw Object.assign(new Error("The Repair Sprint price could not be loaded. Try again in a minute."), {
+      code: "SHOPIFY_PRICE_UNAVAILABLE"
+    });
+  }
+  return createShopifyOneTimeCharge(connection, {
+    name: `SEO Fix Kit Repair Sprint for ${reportRow.target_host || "your store"}`.slice(0, 255),
+    price,
+    returnUrl: await shopifyReturnUrl(request, env, {
+      o: access.ownerEmail,
+      k: OFFER_KEYS.REPAIR_SPRINT,
+      fr: fixRequest.id
+    })
   });
 }
 

@@ -51,7 +51,9 @@ Every check reads the top 10 (`WEEKLY_DEPTH`, `DAILY_DEPTH`).
   report's "Google rankings" panel (or `PUT /v1/audits/{id}/rank-depth`
   `{"daily": true}`, MCP `set_daily_rank_checks`). Once a day the cron posts
   the busiest tracked keywords; each audit refreshes the list. Drops past the
-  site's alert threshold send `rank.dropped` (with `source: "daily"`).
+  site's alert threshold send `rank.dropped` (with `source: "daily"`), and gains,
+  top 3 / top 10 crossings and ranking-page switches send `rank.improved` and
+  `rank.page_changed` (see serp-insights.md).
 - **Search Console moves**: on the same daily run, the site's other tracked
   keywords are compared in Search Console (days 3-5 ago against days 6-12
   ago, free). Up to 10 a day whose position moved by 3 or more get an extra
@@ -69,6 +71,15 @@ Every check reads the top 10 (`WEEKLY_DEPTH`, `DAILY_DEPTH`).
 At about $0.001 per call (serper.dev credits, pay as you go). Unpaid owners
 get no calls; their teaser shows only how many tracked keywords are in the
 top 10. Each report stores `rankTracking.cost` with the calls it paid for.
+
+## Ranking trend
+
+`shared/rank-trend.js` `rankTrend(keywords)` turns each keyword's `history` into one point per check day. Each keyword
+carries its latest position forward. A point holds visibility (the CTR-weighted share from `clickShare`, where #1 on
+every keyword is 100%), the average position (unranked counts as one past the deepest position seen, at least 11), and
+the counts in the top 3, 10 and 20. `trendWithin` cuts it to the 30/90/365-day range, starting at the range's left edge.
+`RankTrendChart.jsx` draws it at the top of the rankings panel with the site's notes and Google update markers, a
+hidden table and a CSV export. The client report's Rankings section draws the visibility line (`rankTrendSvg`).
 
 ## Saved keywords
 
@@ -132,7 +143,9 @@ the rank panel; `""` goes back to the domain's own. `siteMarket` reads it for ra
 checks, keyword volumes and ideas, research, briefs, the content score, content
 inventory, the Maps grid, citation directories, keyword trends and rank imports.
 Snapshots are stored per market, so a change starts a new history, and it clears
-the city or ZIP code, which belongs to the old country. When nothing is chosen
+the city or ZIP code, which belongs to the old country. Daily checks move with
+it: `saveSiteMarket` updates `rank_daily_sites.market` at once, and each daily
+run reads `siteMarket` again and fixes a stale row. When nothing is chosen
 and the page's `<html lang>` names a different supported country (`en-GB`), the
 settings carry `suggestedMarket` and the panel offers it as one click.
 
@@ -152,7 +165,9 @@ routes, or pass `place` to MCP `set_rank_engines`; `""` stops it.
   allowance like any other queued page.
 - Results are saved under the market `US:near<code>`, so they never mix into the
   country-wide history. Drops send the drop email ("on Google near Leeds") and the
-  `rank.dropped` webhook with `place`.
+  `rank.dropped` webhook with `place`. Looker rows carry `location` (the place
+  name, or "Whole country") and `location_code`, so place and national rows
+  never average together.
 - The report shows the place as another block in `rankTracking.engines`
   (`engine` = `google`, `key` = `near<code>`, `place` = its name).
 - With no place saved and Google Business Profile connected, the settings carry

@@ -243,7 +243,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     searchOpportunities?.status === "ready" && (
       <Suspense key="search-opportunities" fallback={null}>
-        <SearchOpportunitiesPanel opportunities={searchOpportunities} />
+        <SearchOpportunitiesPanel opportunities={searchOpportunities} reportId={report.id} />
       </Suspense>
     ),
     report.contentRefresh?.status === "ready" &&

@@ -9,6 +9,8 @@ import EngineRankings from "./EngineRankings.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import RankImport from "./RankImport.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
+import { rankTrend, trendWithin } from "../../../shared/rank-trend.js";
+import RankTrendChart from "./RankTrendChart.jsx";
 
 export function RankSpark({ history, keyword }) {
   if (!history || history.length < 2) return null;
@@ -76,6 +78,7 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
   const hasHistory = rows.some((row) => (row.history || []).length > 1);
   const checkedAt = Date.parse(tracking.checkedAt) || 0;
   const comparison = hasHistory && checkedAt ? rangeComparison(rows, days, checkedAt) : null;
+  const trend = comparison ? trendWithin(rankTrend(rows), days, checkedAt) : [];
   return (
     <section className="keyword-rank-panel" aria-labelledby="rank-tracking-title">
       <div className="section-heading">
@@ -116,6 +119,7 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
               </button>
             ))}
           </div>
+          <RankTrendChart points={trend} site={tracking.domain} />
           <div className="rank-period-stats">
             <PeriodStat
               betterWhen="down"

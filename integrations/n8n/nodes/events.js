@@ -22,7 +22,17 @@ const EVENTS = [
   {
     name: "Ranking Dropped",
     value: "rank.dropped",
-    description: "A tracked keyword fell more than its allowed positions."
+    description: "A tracked keyword fell more than its allowed positions, or left the top 3 or top 10."
+  },
+  {
+    name: "Ranking Improved",
+    value: "rank.improved",
+    description: "A tracked keyword rose, or entered the top 3 or top 10."
+  },
+  {
+    name: "Ranking Page Changed",
+    value: "rank.page_changed",
+    description: "A different page of your site now ranks for a tracked keyword."
   },
   {
     name: "Fix Drafted",
@@ -98,6 +108,16 @@ const EVENTS = [
     name: "Low-Star Review",
     value: "review.low_star",
     description: "A new 1 or 2 star review arrived on Google, Facebook, Tripadvisor or Trustpilot."
+  },
+  {
+    name: "Review Reply Rejected",
+    value: "review.reply_rejected",
+    description: "Google rejected an automatic review reply, so automatic replies were paused."
+  },
+  {
+    name: "Business Profile Status Changed",
+    value: "listing.status_changed",
+    description: "Google suspended, disabled, unverified or flagged a Business Profile as a duplicate, or restored it."
   },
   {
     name: "Link Lost",

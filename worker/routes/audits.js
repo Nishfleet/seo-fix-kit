@@ -67,7 +67,8 @@ import {
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { timedBrowser } from "../lib/spend-budget.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
-import { sendRankDropEmail } from "../lib/rank-drop-email.js";
+import { deliverRankAlerts } from "../lib/rank-alerts.js";
+import { hasRankMoves } from "../../shared/serp-insights.js";
 import { deployAuditFinished } from "../lib/deploy-hooks.js";
 import { autoEnableWeeklyCheck, insertAuditSchedule } from "../lib/audit-schedules.js";
 import { nextScheduledRun } from "../lib/workspace-settings.js";
@@ -1605,30 +1606,21 @@ async function runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTrac
       }
     ],
     [
-      "rankDropEmail",
+      "rankAlerts",
       async () => {
-        const rankDrops = rankTracking?.drops?.rows || [];
-        if (!fullAccess || !rankDrops.length) return;
-        await sendRankDropEmail(env, row.owner_email, {
-          site: rankTracking.domain || saved.url,
-          drops: rankDrops,
+        const drops = rankTracking?.drops?.rows || [];
+        const moves = rankTracking?.drops?.moves || null;
+        if (!fullAccess || (!drops.length && !hasRankMoves(moves))) return;
+        await deliverRankAlerts(env, row.owner_email, {
+          drops,
+          moves,
           threshold: rankTracking.drops.threshold,
-          reportUrl: `${context.appOrigin || env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"}/beta/reports/${encodeURIComponent(saved.id)}`
-        });
-      }
-    ],
-    [
-      "rankDroppedWebhook",
-      async () => {
-        const rankDrops = rankTracking?.drops?.rows || [];
-        if (!fullAccess || !rankDrops.length) return;
-        await deliverApiWebhooks(env, row.owner_email, "rank.dropped", {
-          audit: completedAudit,
-          report_id: saved.id,
-          url: saved.url,
-          threshold: rankTracking.drops.threshold,
-          drops: rankDrops.slice(0, 50),
-          google_update: await rankDropUpdate(env)
+          email: {
+            site: rankTracking.domain || saved.url,
+            reportUrl: `${context.appOrigin || env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"}/beta/reports/${encodeURIComponent(saved.id)}`
+          },
+          payload: { audit: completedAudit, report_id: saved.id, url: saved.url },
+          dropExtra: drops.length || moves?.left?.length ? { google_update: await rankDropUpdate(env) } : {}
         });
       }
     ],

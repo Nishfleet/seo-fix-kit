@@ -1305,15 +1305,34 @@ test("Looker Studio rankings are flat rows per keyword check, scoped to the key'
   snapshot(OWNER, "shop.example.com", "blue widgets", "US:bing", "2026-11-02", 0);
   snapshot(OWNER, "www.blog.example.com", "widget guide", "GB", "2026-11-03", 12, "https://www.blog.example.com/g");
   snapshot(OTHER, "rival.example.org", "blue widgets", "US", "2026-11-01", 1);
+  snapshot(
+    OWNER,
+    "shop.example.com",
+    "blue widgets",
+    "US:near1006886",
+    "2026-11-04",
+    2,
+    "https://shop.example.com/leeds"
+  );
+  world.db.insert("rank_device_sites", {
+    owner_email: OWNER,
+    site_domain: "shop.example.com",
+    devices: "desktop",
+    place_code: 1006886,
+    place_name: "Leeds,England,United Kingdom",
+    updated_at: "2026-11-04T00:00:00.000Z"
+  });
 
   assert.equal((await call(world, "/v1/looker/rankings")).status, 401);
   const all = await (await call(world, "/v1/looker/rankings", { bearer })).json();
-  assert.equal(all.rows.length, 4);
+  assert.equal(all.rows.length, 5);
   assert.deepEqual(all.rows[1], {
     date: "2026-11-01",
     site: "shop.example.com",
     keyword: "blue widgets",
     market: "US",
+    location: "Whole country",
+    location_code: null,
     device: "mobile",
     engine: "google",
     position: 7,
@@ -1322,14 +1341,17 @@ test("Looker Studio rankings are flat rows per keyword check, scoped to the key'
     url: "https://shop.example.com/widgets"
   });
   assert.deepEqual(
-    all.rows.map((row) => [row.engine, row.position, row.ranked]),
+    all.rows.map((row) => [row.engine, row.location, row.position, row.ranked]),
     [
-      ["google", 4, true],
-      ["google", 7, true],
-      ["bing", null, false],
-      ["google", 12, true]
+      ["google", "Whole country", 4, true],
+      ["google", "Whole country", 7, true],
+      ["bing", "Whole country", null, false],
+      ["google", "Whole country", 12, true],
+      ["google", "Leeds,England,United Kingdom", 2, true]
     ]
   );
+  assert.equal(all.rows[4].location_code, 1006886, "a city row never reads as a country-wide row");
+  assert.equal(all.rows[4].device, "desktop");
   const blog = await (await call(world, "/v1/looker/rankings?site=https://blog.example.com/", { bearer })).json();
   assert.deepEqual(
     blog.rows.map((row) => [row.site, row.keyword]),
@@ -1409,4 +1431,71 @@ test("an owner picks the search country: the page language suggests one, a chang
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test("Looker local rows: one per site, check day and Maps keyword, scoped to the key's owner", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  const snap = (owner, site, day, keywords, reviews) =>
+    world.db.insert("local_snapshots", {
+      owner_email: owner,
+      site,
+      checked_at: `${day}T06:00:00.000Z`,
+      profile_json: JSON.stringify({ reviews: { yours: reviews, rivals: [] } }),
+      grid_json: JSON.stringify({ keywords })
+    });
+  snap(
+    OWNER,
+    "plumb.example.com",
+    "2026-11-01",
+    [{ keyword: "plumber", top3: 12, points: 49, averageRank: 4.2, ranks: [] }],
+    80
+  );
+  snap(
+    OWNER,
+    "plumb.example.com",
+    "2026-11-08",
+    [{ keyword: "plumber", top3: 0, points: 0, averageRank: 0, ranks: [] }],
+    84
+  );
+  snap(
+    OTHER,
+    "rival.example.org",
+    "2026-11-01",
+    [{ keyword: "plumber", top3: 49, points: 49, averageRank: 1, ranks: [] }],
+    300
+  );
+  assert.equal((await call(world, "/v1/looker/local")).status, 401);
+  const all = await (await call(world, "/v1/looker/local", { bearer })).json();
+  assert.equal(all.truncated, false);
+  assert.deepEqual(all.rows, [
+    {
+      date: "2026-11-01",
+      site: "plumb.example.com",
+      reviews: 80,
+      keyword: "plumber",
+      points: 49,
+      top_three: 12,
+      top_three_share: 0.245,
+      average_rank: 4.2
+    },
+    {
+      date: "2026-11-08",
+      site: "plumb.example.com",
+      reviews: 84,
+      keyword: "plumber",
+      points: 0,
+      top_three: 0,
+      top_three_share: null,
+      average_rank: null
+    }
+  ]);
+  const ranged = await (
+    await call(world, "/v1/looker/local?site=www.plumb.example.com&from=2026-11-05", { bearer })
+  ).json();
+  assert.deepEqual(
+    ranged.rows.map((row) => row.date),
+    ["2026-11-08"]
+  );
+  assert.equal((await call(world, "/v1/looker/local?to=8/11/2026", { bearer })).status, 400);
 });

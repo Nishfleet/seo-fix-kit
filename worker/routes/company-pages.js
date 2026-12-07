@@ -1,3 +1,4 @@
+import { AI_ANSWER_PROVIDER_NAMES } from "../../shared/subprocessors.js";
 import { OFFER_CATALOG, OFFER_KEYS } from "../../shared/offers.js";
 import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { publicProductPageHtml } from "./pages.js";
@@ -69,7 +70,7 @@ const SECURITY_QUESTIONNAIRE = [
   {
     area: "Subprocessors",
     q: "Which subprocessors do you use?",
-    a: "Cloudflare (hosting), Dodo Payments (checkout, as merchant of record) and, for the AI features you turn on, OpenAI, Anthropic, Google and Perplexity, which receive questions and page text but no personal data. The data processing agreement keeps the full list."
+    a: `Cloudflare (hosting), Dodo Payments (checkout, as merchant of record) and, for the AI features you use, ${AI_ANSWER_PROVIDER_NAMES}. AI visibility sends them questions and brand names, never personal data. AI drafts you ask for, such as review replies and outreach emails, send Anthropic the text the draft needs, which can include a review's text or a contact's name. The data processing agreement keeps the full list.`
   },
   {
     area: "Data retention",

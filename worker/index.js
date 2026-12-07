@@ -113,6 +113,7 @@ import {
   apiGetContentBrief,
   apiListContentBriefs,
   apiScoreContentDraft,
+  apiSaveContentDraft,
   getContentScores,
   postReportContentBrief,
   scoreContent
@@ -126,6 +127,7 @@ import * as deployHooks from "./routes/deploy-hooks.js";
 import * as highLevel from "./routes/gohighlevel.js";
 import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as outreachMail from "./routes/outreach-mail.js";
+import * as doNotContact from "./routes/do-not-contact.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
 import * as gbpPosts from "./routes/gbp-posts.js";
 import * as gbpEdits from "./routes/gbp-edits.js";
@@ -159,6 +161,7 @@ import {
 } from "./routes/audits.js";
 import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
+import * as contentBriefs from "./routes/content-briefs.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
 import * as retention from "./routes/retention.js";
@@ -501,6 +504,10 @@ app.get("/api/review-sources/trustpilot/callback", route(reviewSources.finishTru
 app.delete("/api/review-sources/trustpilot", route(reviewSources.removeTrustpilot));
 app.post("/api/outreach/templates", route(outreachMail.writeTemplate));
 app.delete("/api/outreach/templates/:id", route(outreachMail.removeTemplate));
+app.get("/api/outreach/do-not-contact", route(doNotContact.getDoNotContact));
+app.get("/api/outreach/do-not-contact/check", route(doNotContact.checkDoNotContact));
+app.post("/api/outreach/do-not-contact", route(doNotContact.addToDoNotContact));
+app.delete("/api/outreach/do-not-contact/:entry", route(doNotContact.removeFromDoNotContact));
 
 app.post("/api/beta/fix-request", route(requestFixPack));
 app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));
@@ -635,6 +642,8 @@ for (const path of [
   "/api/reports/:id/indexing-ping",
   "/api/reports/:id/content-score",
   "/api/reports/:id/content-brief",
+  "/api/reports/:id/content-briefs",
+  "/api/reports/:id/content-briefs/*",
   "/api/reports/:id/content-ai-visibility",
   "/api/reports/:id/migration",
   "/api/reports/:id/migration/shopify",
@@ -793,6 +802,16 @@ app.post("/api/reports/:id/indexing-ping", route(pingIndexingApi));
 app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
 app.post("/api/reports/:id/content-brief", route(postReportContentBrief));
+app.get("/api/reports/:id/content-briefs", route(contentBriefs.listSiteBriefs));
+app.post("/api/reports/:id/content-briefs", route(contentBriefs.planSiteBrief));
+app.get("/api/reports/:id/content-briefs/:briefId", route(contentBriefs.getSiteBrief));
+app.patch("/api/reports/:id/content-briefs/:briefId", route(contentBriefs.updateSiteBrief));
+app.delete("/api/reports/:id/content-briefs/:briefId", route(contentBriefs.deleteSiteBrief));
+app.put("/api/reports/:id/content-briefs/:briefId/draft", route(contentBriefs.saveSiteBriefDraft));
+app.post("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs.shareSiteBrief));
+app.delete("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs.shareSiteBrief));
+app.get("/api/brief-shares/:token", route(contentBriefs.getSharedBrief));
+app.put("/api/brief-shares/:token/draft", route(contentBriefs.saveSharedBriefDraft));
 app.get("/api/reports/:id/content-ai-visibility", route(editorAiVisibility.getEditorAiVisibility));
 app.post("/api/reports/:id/migration", route(buildSiteMigration));
 app.post("/api/reports/:id/migration/shopify", route(pushShopifyRedirects));
@@ -805,6 +824,8 @@ app.get("/api/reports/:id/review-requests", route(reviewRequests.getReportReview
 app.post("/api/reports/:id/review-requests", route(reviewRequests.sendReportReviewRequests));
 app.post("/api/reports/:id/review-requests/cancel", route(reviewRequests.cancelReportReviewRequests));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
+app.get("/api/reports/:id/review-themes", route(reviewReplies.getReportReviewThemes));
+app.post("/api/reports/:id/review-themes", route(reviewReplies.runReportReviewThemes));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/review-watch", route(reviewReplies.getReportReviewWatch));
 app.get("/api/reports/:id/review-sources", route(reviewSources.getReportReviewSources));
@@ -819,6 +840,7 @@ app.delete("/api/reports/:id/gbp-posts/:postId", route(gbpPosts.cancelReportGbpP
 app.get("/api/reports/:id/gbp-edits", route(gbpEdits.getReportGbpEdits));
 app.get("/api/reports/:id/gbp-edits/categories", route(gbpEdits.searchReportGbpCategories));
 app.get("/api/reports/:id/gbp-edits/attributes", route(gbpEdits.getReportGbpAttributes));
+app.get("/api/reports/:id/gbp-edits/links", route(gbpEdits.getReportGbpLinks));
 app.post("/api/reports/:id/gbp-edits/preview", route(gbpEdits.previewReportGbpEdit));
 app.post("/api/reports/:id/gbp-edits/apply", route(gbpEdits.applyReportGbpEdit));
 app.post("/api/reports/:id/gbp-edits/google-updates", route(gbpEdits.resolveReportGoogleUpdate));
@@ -926,6 +948,7 @@ app.get("/v1/content-briefs", route(apiListContentBriefs));
 app.post("/v1/content-briefs", route(apiCreateContentBrief));
 app.get("/v1/content-briefs/:id", route(apiGetContentBrief));
 app.post("/v1/content-briefs/:id/score", route(apiScoreContentDraft));
+app.post("/v1/content-briefs/:id/draft", route(apiSaveContentDraft));
 app.post("/v1/draft-check", route(apiDraftCheck));
 app.get("/v1/usage", route(developerApi.apiGetUsage));
 app.get("/v1/projects", route(developerApi.apiListProjects));
@@ -952,6 +975,7 @@ app.get("/v1/audits", route(developerApi.apiListAudits));
 app.get("/v1/looker/audits", route(developerApi.apiLookerAudits));
 app.get("/v1/looker/ai-visibility", route(developerApi.apiLookerAiVisibility));
 app.get("/v1/looker/rankings", route(developerApi.apiLookerRankings));
+app.get("/v1/looker/local", route(developerApi.apiLookerLocal));
 app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
 app.delete("/v1/webhooks/:id", route(developerApi.apiRevokeWebhook));
 app.post("/v1/audits", route(developerApi.apiCreateAudit));
@@ -967,6 +991,10 @@ app.post("/v1/audits/:id/ad-drafts", route(developerApi.apiPublishAdDraft));
 app.get("/v1/audits/:id/repair-queue", route(developerApi.apiGetRepairQueue));
 app.get("/v1/audits/:id/link-opportunities", route(linkOpportunities.apiGetLinkOpportunities));
 app.put("/v1/audits/:id/outreach", route(linkOpportunities.apiSaveOutreach));
+app.get("/v1/outreach/do-not-contact", route(doNotContact.apiGetDoNotContact));
+app.get("/v1/outreach/do-not-contact/check", route(doNotContact.apiCheckDoNotContact));
+app.post("/v1/outreach/do-not-contact", route(doNotContact.apiAddToDoNotContact));
+app.delete("/v1/outreach/do-not-contact/:entry", route(doNotContact.apiRemoveFromDoNotContact));
 app.get("/v1/audits/:id/post-stacks", route(apiPostStacks));
 app.post("/v1/audits/:id/post-stacks", route(apiPostStacks));
 app.post("/v1/audits/:id/post-stacks/check", route(apiPostStacks));
@@ -1156,6 +1184,8 @@ app.post("/v1/audits/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes
 app.post("/v1/audits/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
 app.get("/v1/audits/:id/reviews", route(reviewReplies.getReportReviews));
 app.post("/v1/audits/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
+app.get("/v1/audits/:id/review-themes", route(reviewReplies.getReportReviewThemes));
+app.post("/v1/audits/:id/review-themes", route(reviewReplies.runReportReviewThemes));
 app.put("/v1/audits/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/v1/audits/:id/review-watch", route(reviewReplies.getReportReviewWatch));
 app.put("/v1/audits/:id/review-watch", route(reviewReplies.putReportReviewWatch));

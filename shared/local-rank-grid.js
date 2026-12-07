@@ -142,8 +142,9 @@ export function rivalProfiles(answers, business, limit = 5) {
   return [...rivals.values()]
     .sort((a, b) => b.points - a.points || (b.ratingCount || 0) - (a.ratingCount || 0))
     .slice(0, limit)
-    .map(({ title, rating, ratingCount, category, website, phone, address, points }) => ({
+    .map(({ title, cid, rating, ratingCount, category, website, phone, address, points }) => ({
       name: title,
+      cid,
       phone,
       address,
       rating,

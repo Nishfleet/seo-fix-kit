@@ -1,3 +1,4 @@
+import { promptKeyOf, tagPrompt, tagPrompts } from "../../shared/ai-prompt-tags.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
@@ -75,7 +76,12 @@ export const BIGQUERY_TABLES = {
       field("prompt", "STRING"),
       field("mentioned", "BOOLEAN"),
       field("cited", "BOOLEAN"),
-      field("position", "INTEGER")
+      field("position", "INTEGER"),
+      field("branded", "BOOLEAN"),
+      field("intent", "STRING"),
+      field("sentiment", "STRING"),
+      field("negative_aspects", "STRING", "REPEATED"),
+      field("positive_aspects", "STRING", "REPEATED")
     ]
   }
 };
@@ -222,8 +228,12 @@ export async function ensureSchema(call, destination) {
     if (made.status >= 300 && made.status !== 409) throw googleError("Creating the dataset", made);
   } else if (dataset.status >= 300) throw googleError("Opening the dataset", dataset);
   for (const tableId of Object.keys(BIGQUERY_TABLES)) {
-    const made = await call("POST", `${datasetPath(destination)}/tables`, tableResource(destination, tableId));
-    if (made.status >= 300 && made.status !== 409) throw googleError(`Creating the ${tableId} table`, made);
+    const resource = tableResource(destination, tableId);
+    const made = await call("POST", `${datasetPath(destination)}/tables`, resource);
+    if (made.status === 409 && tableId === "ai_visibility") {
+      const patched = await call("PATCH", `${datasetPath(destination)}/tables/${tableId}`, { schema: resource.schema });
+      if (patched.status >= 300) throw googleError(`Adding columns to the ${tableId} table`, patched);
+    } else if (made.status >= 300 && made.status !== 409) throw googleError(`Creating the ${tableId} table`, made);
   }
 }
 
@@ -287,7 +297,25 @@ export function rankRow(row) {
   };
 }
 
-export function aiVisibilityRow(row) {
+function siteTagger(row) {
+  const brand = { ...parseJson(row.brand_json, {}), host: row.target_host };
+  const tagged = new Map(
+    tagPrompts(parseJson(row.prompts_json, []), brand).map((prompt) => [promptKeyOf(prompt.text || ""), prompt])
+  );
+  return (text) => tagged.get(promptKeyOf(String(text || ""))) || tagPrompt(String(text || ""), brand);
+}
+
+const ownAspects = (aspects, polarity) => [
+  ...new Set(
+    (Array.isArray(aspects) ? aspects : [])
+      .filter((item) => !item?.who && item?.polarity === polarity && item.aspect)
+      .map((item) => item.aspect)
+  )
+];
+
+export function aiVisibilityRow(row, tagger = siteTagger(row)) {
+  const tags = tagger(row.prompt);
+  const analysis = parseJson(row.analysis_json, {});
   return {
     host: row.target_host,
     checked_at: row.created_at,
@@ -296,7 +324,12 @@ export function aiVisibilityRow(row) {
     prompt: row.prompt,
     mentioned: Boolean(row.mentioned),
     cited: Boolean(row.cited),
-    position: toInt(row.position)
+    position: toInt(row.position),
+    branded: typeof tags.branded === "boolean" ? tags.branded : null,
+    intent: tags.intent || null,
+    sentiment: row.sentiment || null,
+    negative_aspects: ownAspects(analysis.aspects, "negative"),
+    positive_aspects: ownAspects(analysis.aspects, "positive")
   };
 }
 
@@ -325,8 +358,8 @@ export async function collectRows(env, connection, cursors = {}) {
     .all();
   const answers = await db
     .prepare(
-      `SELECT x.rowid AS _rowid, s.target_host, x.provider, x.model, x.prompt, x.mentioned, x.cited, x.position,
-        x.created_at FROM ai_visibility_samples x JOIN ai_visibility_sites s ON s.id = x.site_id WHERE s.owner_email = ?
+      `SELECT x.rowid AS _rowid, s.id AS site_id, s.target_host, s.brand_json, s.prompts_json, x.provider, x.model,
+        x.prompt, x.mentioned, x.cited, x.position, x.sentiment, x.analysis_json, x.created_at FROM ai_visibility_samples x JOIN ai_visibility_sites s ON s.id = x.site_id WHERE s.owner_email = ?
         AND (x.created_at > ? OR (x.created_at = ? AND x.rowid > ?)) AND x.error IS NULL${hostSql("s.target_host")}
         ORDER BY x.created_at ASC, x.rowid ASC LIMIT ?`
     )
@@ -336,6 +369,7 @@ export async function collectRows(env, connection, cursors = {}) {
   const rankBatch = nextBatch(ranks.results || [], "checked_at", ROWS_PER_RUN);
   const aiBatch = nextBatch(answers.results || [], "created_at", ROWS_PER_RUN);
   const rulesByHost = new Map();
+  const taggers = new Map();
   const issues = [];
   for (const row of auditBatch.rows) {
     if (!rulesByHost.has(row.target_host))
@@ -349,7 +383,10 @@ export async function collectRows(env, connection, cursors = {}) {
       audits: auditBatch.rows.map(auditRow),
       issues,
       ranks: rankBatch.rows.map(rankRow),
-      ai_visibility: aiBatch.rows.map(aiVisibilityRow)
+      ai_visibility: aiBatch.rows.map((row) => {
+        if (!taggers.has(row.site_id)) taggers.set(row.site_id, siteTagger(row));
+        return aiVisibilityRow(row, taggers.get(row.site_id));
+      })
     },
     cursors: {
       audits: auditBatch.cursor || cursors.audits || "",

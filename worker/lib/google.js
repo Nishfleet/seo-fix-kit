@@ -1,3 +1,4 @@
+import { cleanPlaceActions, linkAttributeValues } from "../../shared/profile-actions.js";
 import { AI_ASSISTANT_SOURCES } from "../../shared/ai-assistants.js";
 import {
   buildSearchPerformance,
@@ -17,6 +18,7 @@ import {
   vanishedPages
 } from "../../shared/search-opportunities.js";
 import { pickListing } from "../../shared/google-listing-rules.js";
+import { listingStatus } from "../../shared/gbp-status.js";
 import { siteLocations } from "../../shared/multi-location.js";
 import {
   keywordQuery,
@@ -78,6 +80,8 @@ const BUSINESS_READ_MASK =
 const BUSINESS_REVIEWS_API = "https://mybusiness.googleapis.com/v4";
 const MERCHANT_API = "https://merchantapi.googleapis.com";
 const BUSINESS_PERFORMANCE_API = "https://businessprofileperformance.googleapis.com/v1";
+const BUSINESS_VERIFICATIONS_API = "https://mybusinessverifications.googleapis.com/v1";
+const PLACE_ACTIONS_API = "https://mybusinessplaceactions.googleapis.com/v1";
 const MAX_LISTING_ACCOUNTS = 5;
 const MERCHANT_PAGE_SIZE = 1000;
 const URL_INSPECTION_API = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
@@ -616,6 +620,28 @@ const listingPathOk = (listing) =>
 
 const MAX_LOCATION_REVIEWS = 25;
 
+async function locationStatus(accessToken, location) {
+  if (!/^locations\/\d+$/.test(location?.name || "")) return null;
+  const voice = await googleApi(
+    accessToken,
+    `${BUSINESS_VERIFICATIONS_API}/${location.name}:getVoiceOfMerchantState`
+  ).catch(() => null);
+  return {
+    name: location.name,
+    title: cleanText(location.title || "", 120),
+    ...listingStatus(voice, location.metadata)
+  };
+}
+
+export async function businessProfileStatuses(env, ownerEmail, host) {
+  const found = await businessSiteListings(env, ownerEmail, host).catch(() => ({ error: "unreadable" }));
+  if (found.error) return { connected: false, statuses: [] };
+  const statuses = await Promise.all(
+    found.listings.slice(0, MAX_LOCATION_REVIEWS).map((listing) => locationStatus(found.accessToken, listing))
+  );
+  return { connected: true, statuses: statuses.filter(Boolean) };
+}
+
 async function businessPerformance(accessToken, listing, now = Date.now()) {
   if (!/^locations\/\d+$/.test(listing?.name || "")) return null;
   const ranges = performanceRanges(now);
@@ -682,7 +708,7 @@ const newest = (items, field) =>
 
 async function listingExtras(accessToken, listing) {
   const base = `${BUSINESS_REVIEWS_API}/${listing.account}/${listing.name}`;
-  const [attributes, media, posts, updated] = await Promise.all([
+  const [attributes, media, posts, updated, placeActions] = await Promise.all([
     googleApi(accessToken, `${BUSINESS_INFO_API}/${listing.name}/attributes`).catch(() => null),
     googleApi(accessToken, `${base}/media?pageSize=100`).catch(() => null),
     googleApi(accessToken, `${base}/localPosts?pageSize=10`).catch(() => null),
@@ -691,10 +717,13 @@ async function listingExtras(accessToken, listing) {
           accessToken,
           `${BUSINESS_INFO_API}/${listing.name}:getGoogleUpdated?readMask=${encodeURIComponent("title,phoneNumbers,storefrontAddress,websiteUri,regularHours,categories")}`
         ).catch(() => null)
-      : null
+      : null,
+    listPlaceActionLinks(accessToken, listing.name).catch(() => null)
   ]);
   return {
     attributeCount: attributes ? (attributes.attributes || []).length : null,
+    links: attributes ? linkAttributeValues(attributes.attributes || []) : null,
+    placeActions,
     media: media
       ? {
           count: Number(media.totalMediaItemCount || (media.mediaItems || []).length),
@@ -789,6 +818,53 @@ export async function updateBusinessAttributes(accessToken, name, attributes, at
   return response.json();
 }
 
+export async function listPlaceActionLinks(accessToken, name) {
+  if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
+  const rows = [];
+  let pageToken = "";
+  for (let page = 0; page < 3; page += 1) {
+    const params = new URLSearchParams({ pageSize: "50", ...(pageToken ? { pageToken } : {}) });
+    const payload = await googleApi(accessToken, `${PLACE_ACTIONS_API}/${name}/placeActionLinks?${params}`);
+    rows.push(...(payload?.placeActionLinks || []));
+    pageToken = String(payload?.nextPageToken || "");
+    if (!pageToken) break;
+  }
+  return cleanPlaceActions(rows);
+}
+
+const placeActionPathOk = (name) => /^locations\/\d+\/placeActionLinks\/[A-Za-z0-9_-]{1,200}$/.test(String(name || ""));
+
+export async function createPlaceActionLink(accessToken, name, link) {
+  if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
+  const payload = await googleApi(accessToken, `${PLACE_ACTIONS_API}/${name}/placeActionLinks`, {
+    uri: link.uri,
+    placeActionType: link.type,
+    isPreferred: Boolean(link.preferred)
+  });
+  return cleanPlaceActions([payload])[0] || null;
+}
+
+export async function patchPlaceActionLink(accessToken, linkName, link) {
+  if (!placeActionPathOk(linkName)) throw new GoogleApiError("Unknown link.", { status: 400 });
+  const response = await googleFetch(`${PLACE_ACTIONS_API}/${linkName}?updateMask=uri,isPreferred`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ uri: link.uri, isPreferred: Boolean(link.preferred) })
+  });
+  if (!response.ok) throw await googleError(response);
+  return cleanPlaceActions([await response.json()])[0] || null;
+}
+
+export async function deletePlaceActionLink(accessToken, linkName) {
+  if (!placeActionPathOk(linkName)) throw new GoogleApiError("Unknown link.", { status: 400 });
+  const response = await googleFetch(`${PLACE_ACTIONS_API}/${linkName}`, {
+    method: "DELETE",
+    headers: { authorization: `Bearer ${accessToken}` }
+  });
+  if (!response.ok && response.status !== 404) throw await googleError(response);
+  return true;
+}
+
 export async function businessAttributeOptions(accessToken, name) {
   if (!locationPathOk(name)) throw new GoogleApiError("Unknown location.", { status: 400 });
   const params = new URLSearchParams({ parent: name, languageCode: "en", pageSize: "200" });
@@ -852,6 +928,33 @@ export async function unansweredBusinessReviews(env, ownerEmail, host) {
     reviews: (reviews?.reviews || []).filter((review) => !review.replied && review.id),
     waiting: (reviews?.reviews || []).filter((review) => review.replyState === "pending").length
   };
+}
+
+export async function businessReviewTexts(env, ownerEmail, host, limit = 150) {
+  const found = await businessListingFor(env, ownerEmail, host);
+  if (found.error) return { connected: false, reviews: [] };
+  const reviews = [];
+  let pageToken = "";
+  for (let page = 0; page < 4 && reviews.length < limit; page += 1) {
+    const params = new URLSearchParams({
+      pageSize: "50",
+      orderBy: "updateTime desc",
+      ...(pageToken ? { pageToken } : {})
+    });
+    const payload = await googleApi(
+      found.accessToken,
+      `${BUSINESS_REVIEWS_API}/${found.listing.account}/${found.listing.name}/reviews?${params}`
+    );
+    for (const review of payload?.reviews || [])
+      reviews.push({
+        id: String(review?.reviewId || ""),
+        stars: { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 }[review?.starRating] || 0,
+        text: cleanText(review?.comment || "", 2000)
+      });
+    pageToken = String(payload?.nextPageToken || "");
+    if (!pageToken) break;
+  }
+  return { connected: true, business: String(found.listing.title || ""), reviews: reviews.slice(0, limit) };
 }
 
 export async function deleteBusinessReviewReply(env, ownerEmail, host, reviewId) {
@@ -991,6 +1094,17 @@ export async function googleListingsForAudit(env, job) {
       ]);
       Object.assign(listing, { reviews, performance }, extras || {});
     }
+    const watched = siteLocations(business?.locations || [], safeHostname(job.target_url)).slice(
+      0,
+      MAX_LOCATION_REVIEWS
+    );
+    if (listing && !watched.includes(listing)) watched.unshift(listing);
+    await Promise.all(
+      watched.map(async (location) => {
+        const status = await locationStatus(accessToken, location).catch(() => null);
+        if (status) location.profileStatus = status;
+      })
+    );
     const others = siteLocations(business?.locations || [], safeHostname(job.target_url))
       .filter((location) => location !== listing)
       .slice(0, MAX_LOCATION_REVIEWS);

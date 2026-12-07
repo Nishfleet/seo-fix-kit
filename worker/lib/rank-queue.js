@@ -9,15 +9,15 @@ import {
 import { ENGINE_LABELS, EXTRA_ENGINES, engineMarket, engineOfMarket, enginePages } from "../../shared/rank-engines.js";
 import { PLACE_KIND, matchPlace, placeCodeOfMarket, placeLabel, placeMarket } from "../../shared/rank-places.js";
 import { languageCode, positionOf } from "../../shared/rank-tracking.js";
-import { rankDrops } from "../../shared/serp-insights.js";
+import { hasRankMoves, rankDrops, rankMoves } from "../../shared/serp-insights.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
+import { siteMarket } from "./site-market.js";
 import { dataForSeoOn, rankDevicesFor, rankPlaceFor, rankPlanFor } from "./rank-tracking.js";
 import { searchConsoleKeywordMoves } from "./google.js";
-import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
+import { alertRules, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
-import { deliverApiWebhooks } from "./webhooks.js";
-import { sendRankDropEmail } from "./rank-drop-email.js";
+import { deliverRankAlerts } from "./rank-alerts.js";
 import { parseJson } from "./text.js";
 
 const SERP_API = "https://api.dataforseo.com/v3/serp";
@@ -170,34 +170,36 @@ async function collectOne(env, row, fetcher, now) {
 
 async function alertDailyDrops(env, group, fresh, now) {
   try {
-    const [history, threshold] = await Promise.all([
+    const [history, rules] = await Promise.all([
       readSerpSnapshots(env, group.ownerEmail, group.domain, { days: 90, now, market: group.market }),
-      dropThreshold(env, group.ownerEmail, group.domain)
+      alertRules(env, group.ownerEmail, group.domain)
     ]);
     const seen = new Set(fresh.map((row) => `${row.keyword}\n${row.checkedAt}`));
     const older = history.filter((row) => !seen.has(`${row.keyword}\n${row.checkedAt}`));
-    const drops = rankDrops(previousFor(older, fresh), fresh, threshold);
+    const previous = previousFor(older, fresh);
+    const drops = rankDrops(previous, fresh, rules.dropBy);
+    const moves = rankMoves(previous, fresh, rules);
+    if (!drops.length && !hasRankMoves(moves)) return;
     const near = placeCodeOfMarket(group.market);
-    const place = near && drops.length ? await rankPlaceFor(env, group.ownerEmail, group.domain) : null;
+    const place = near ? await rankPlaceFor(env, group.ownerEmail, group.domain) : null;
     const label = place?.code === near ? placeLabel(place.name) : ENGINE_LABELS[engineOfMarket(group.market)];
-    if (drops.length)
-      await sendRankDropEmail(env, group.ownerEmail, {
+    await deliverRankAlerts(env, group.ownerEmail, {
+      drops,
+      moves,
+      threshold: rules.dropBy,
+      email: {
         site: group.domain,
-        drops: drops.slice(0, 50),
-        threshold,
         engine: label,
         reportUrl: `${env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"}/beta`
-      });
-    if (drops.length)
-      await deliverApiWebhooks(env, group.ownerEmail, "rank.dropped", {
+      },
+      payload: {
         url: `https://${group.domain}/`,
         site: group.domain,
         source: "daily",
         engine: engineOfMarket(group.market),
-        ...(place?.code === near ? { place: place.name } : {}),
-        threshold,
-        drops: drops.slice(0, 50)
-      });
+        ...(place?.code === near ? { place: place.name } : {})
+      }
+    });
   } catch (error) {
     console.error("Daily rank drops could not be checked", error);
   }
@@ -294,7 +296,9 @@ export async function queueDailyRankChecks(env, { fetcher = vendorFetch, now = D
     const allowance = await monthlyAllowance(env, site.owner_email, plan, now);
     const all = parseJson(site.keywords_json, []);
     const device = (await rankDevicesFor(env, site.owner_email, site.site_domain)) === "mobile" ? "mobile" : "desktop";
-    const base = { ownerEmail: site.owner_email, domain: site.site_domain, market: site.market, allowance, device };
+    const market = await siteMarket(env, site.owner_email, site.site_domain);
+    if (market !== site.market) await saveDailyMarket(env, site.owner_email, site.site_domain, market);
+    const base = { ownerEmail: site.owner_email, domain: site.site_domain, market, allowance, device };
     const result = await queueRankChecks(
       env,
       { ...base, keywords: all.slice(0, limit), depth: DAILY_DEPTH, kind: "daily" },
@@ -373,12 +377,20 @@ export async function saveDailyRankSettings(
     .run();
 }
 
-export async function refreshDailyKeywords(env, ownerEmail, domain, keywords) {
+export async function saveDailyMarket(env, ownerEmail, domain, market) {
+  if (!env?.WAITLIST_DB || !market) return;
+  await env.WAITLIST_DB.prepare(`UPDATE rank_daily_sites SET market = ? WHERE owner_email = ? AND site_domain = ?`)
+    .bind(market, ownerEmail, domain)
+    .run()
+    .catch(() => null);
+}
+
+export async function refreshDailyKeywords(env, ownerEmail, domain, keywords, market) {
   if (!env?.WAITLIST_DB || !keywords?.length) return;
   await env.WAITLIST_DB.prepare(
-    `UPDATE rank_daily_sites SET keywords_json = ? WHERE owner_email = ? AND site_domain = ? AND enabled = 1`
+    `UPDATE rank_daily_sites SET keywords_json = ?, market = COALESCE(?, market) WHERE owner_email = ? AND site_domain = ? AND enabled = 1`
   )
-    .bind(JSON.stringify(keywords.slice(0, 500)), ownerEmail, domain)
+    .bind(JSON.stringify(keywords.slice(0, 500)), market || null, ownerEmail, domain)
     .run()
     .catch(() => null);
 }

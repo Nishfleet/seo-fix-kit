@@ -73,12 +73,13 @@ export const EVENTS = [
   {
     name: "Ranking Dropped",
     value: "rank.dropped",
-    description: "A tracked keyword fell more than its allowed positions.",
+    description: "A tracked keyword fell more than its allowed positions, or left the top 3 or top 10.",
     sample: {
       url: "https://example.com/",
       site: "example.com",
       source: "daily",
       engine: "google",
+      place: "Leeds, England",
       threshold: 3,
       drops: [
         {
@@ -87,6 +88,67 @@ export const EVENTS = [
           to: 11,
           depth: 100,
           url: "https://example.com/widgets"
+        }
+      ],
+      left: [
+        {
+          keyword: "red widgets",
+          from: 3,
+          to: 4,
+          depth: 100,
+          band: 3,
+          url: "https://example.com/red"
+        }
+      ]
+    }
+  },
+  {
+    name: "Ranking Improved",
+    value: "rank.improved",
+    description: "A tracked keyword rose, or entered the top 3 or top 10.",
+    sample: {
+      url: "https://example.com/",
+      site: "example.com",
+      source: "daily",
+      engine: "google",
+      entered: [
+        {
+          keyword: "blue widgets",
+          from: 14,
+          to: 8,
+          depth: 100,
+          band: 10,
+          url: "https://example.com/widgets"
+        }
+      ],
+      gained: [
+        {
+          keyword: "blue widgets",
+          from: 14,
+          to: 8,
+          depth: 100,
+          url: "https://example.com/widgets"
+        }
+      ]
+    }
+  },
+  {
+    name: "Ranking Page Changed",
+    value: "rank.page_changed",
+    description: "A different page of your site now ranks for a tracked keyword.",
+    sample: {
+      url: "https://example.com/",
+      site: "example.com",
+      source: "daily",
+      engine: "google",
+      changes: [
+        {
+          keyword: "blue widgets",
+          from: 5,
+          to: 6,
+          depth: 100,
+          from_url: "https://example.com/widgets",
+          url: "https://example.com/blog/widgets-guide"
         }
       ]
     }
@@ -414,6 +476,40 @@ export const EVENTS = [
           reviewer: "Sam",
           comment: "Order arrived late.",
           created_at: "2026-12-05"
+        }
+      ],
+      dashboard_url: "https://seofixkit.com/beta/sites"
+    }
+  },
+  {
+    name: "Review Reply Rejected",
+    value: "review.reply_rejected",
+    description: "Google rejected an automatic review reply, so automatic replies were paused.",
+    sample: {
+      site: {
+        host: "example.com"
+      },
+      source: "google",
+      review_ids: ["rev_2"],
+      mode: "alerts",
+      dashboard_url: "https://seofixkit.com/beta/reports/example-com-abc123#insights"
+    }
+  },
+  {
+    name: "Business Profile Status Changed",
+    value: "listing.status_changed",
+    description: "Google suspended, disabled, unverified or flagged a Business Profile as a duplicate, or restored it.",
+    sample: {
+      site: {
+        host: "example.com"
+      },
+      locations: [
+        {
+          name: "locations/123",
+          title: "Example Bakery",
+          state: "suspended",
+          previous: "live",
+          duplicate_of: ""
         }
       ],
       dashboard_url: "https://seofixkit.com/beta/sites"
