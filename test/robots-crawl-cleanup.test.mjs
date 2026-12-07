@@ -5,6 +5,7 @@ import { applyFixes, previewFixes, rollbackFixes, verifyLive } from "../shared/f
 import { blocksGooglebotRoot, validateOp } from "../shared/fix-apply/ops.js";
 import {
   SHOPIFY_ROBOTS_FILE,
+  SHOPIFY_THEME_EDIT_BLOCKED,
   createShopifyAdapter,
   robotsFromLiquid,
   robotsLiquid
@@ -95,7 +96,8 @@ test("Shopify: robots.txt becomes the theme's robots.txt.liquid, and undo delete
       if (/themeFilesUpsert/.test(query)) files[variables.files[0].filename] = variables.files[0].body.value;
       if (/themeFilesDelete/.test(query)) delete files[variables.files[0]];
       return Response.json({ data: { result: { userErrors: [] } } });
-    }
+    },
+    themeWrites: true
   });
   const connection = { meta: { shop: "acme.myshopify.com" }, credentials: { accessToken: "t" } };
   const op = check({ pageUrl: ROBOTS_URL, key: "robotsTxt", value: NEW_ROBOTS }).op;
@@ -109,6 +111,41 @@ test("Shopify: robots.txt becomes the theme's robots.txt.liquid, and undo delete
   assert.equal(files[SHOPIFY_ROBOTS_FILE], undefined);
   assert.equal(robotsFromLiquid(robotsLiquid("a{% endraw %}b\n")), "ab\n");
   assert.ok(calls.some((query) => /themeFilesDelete/.test(query)));
+});
+
+test("Shopify: until theme writes are approved, robots.txt is a copy-paste edit and a refusal never says reconnect", async () => {
+  const calls = [];
+  const request = async (url, init) => {
+    const { query } = JSON.parse(init.body);
+    calls.push(query);
+    return Response.json({
+      errors: [
+        {
+          message: "Access denied for themeFilesUpsert field. Requires an approved exemption.",
+          extensions: { code: "ACCESS_DENIED" }
+        }
+      ]
+    });
+  };
+  const connection = { meta: { shop: "acme.myshopify.com" }, credentials: { accessToken: "t" } };
+  const op = check({ pageUrl: ROBOTS_URL, key: "robotsTxt", value: NEW_ROBOTS }).op;
+
+  const gated = createShopifyAdapter({ request });
+  const preview = await previewFixes(gated, connection, [op]);
+  assert.equal(preview.rows.length, 0);
+  const [hand] = preview.unsupported;
+  assert.equal(hand.reason, SHOPIFY_THEME_EDIT_BLOCKED);
+  assert.equal(robotsFromLiquid(hand.copyText), NEW_ROBOTS, "the merchant gets the exact file to paste");
+  assert.equal(hand.editUrl, "https://acme.myshopify.com/admin/themes/current/editor");
+  assert.ok(!calls.some((query) => /themeFiles/.test(query)), "nothing is written to the theme");
+
+  const approved = createShopifyAdapter({ request, themeWrites: true });
+  const message = await applyFixes(approved, connection, [op]).then(
+    (result) => JSON.stringify(result),
+    (error) => error.message
+  );
+  assert.match(message, /hasn't approved theme edits/);
+  assert.doesNotMatch(message, /reconnect/i, "reconnecting can't fix a missing exemption");
 });
 
 test("Edge worker serves an approved robots.txt and leaves crawl cleanup to the CMS", () => {

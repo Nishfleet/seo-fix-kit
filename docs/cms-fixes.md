@@ -139,7 +139,10 @@ Two site-wide fix types. Both are set on the site's `/robots.txt` address and st
   pages and links) and suggests the matching cleanup switches.
 - WordPress refuses to replace a physical `robots.txt` file in the site root: the preview says to remove or rename it.
 - Shopify needs the `read_themes` and `write_themes` scopes, so existing Shopify connections reconnect once. A public
-  Shopify app also needs Shopify's approval to write theme files.
+  Shopify app also needs Shopify's approval to write theme files (the `write_themes` exemption, see
+  `docs/shopify-app-store.md`). Theme writes are off until `SHOPIFY_THEME_WRITES=true`. Until then, the preview lists
+  robots.txt under "need a hand edit", with the text to copy and a link to the theme code editor. If Shopify refuses
+  a write, the message explains that reconnecting won't help.
 - Live check: robots.txt is fetched and compared. Crawl cleanup is confirmed by the next audit.
 
 ## Redirects when an address changes (WordPress plugin 1.7.0)

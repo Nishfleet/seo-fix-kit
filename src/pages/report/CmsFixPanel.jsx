@@ -250,6 +250,23 @@ function Preview({ reportId, connection, preview, onApplied }) {
             {preview.unsupported.map((item) => (
               <li key={`${item.pageUrl}${item.key}`}>
                 {pathOf(item.pageUrl)}: {item.reason}
+                {item.copyText && (
+                  <>
+                    <pre className="code-block">{item.copyText}</pre>
+                    <button
+                      className="action-link"
+                      onClick={() => navigator.clipboard?.writeText(item.copyText)}
+                      type="button"
+                    >
+                      Copy
+                    </button>
+                    {item.editUrl && (
+                      <a href={item.editUrl} rel="noreferrer" target="_blank">
+                        Open the theme code editor
+                      </a>
+                    )}
+                  </>
+                )}
               </li>
             ))}
           </ul>

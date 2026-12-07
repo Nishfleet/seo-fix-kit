@@ -50,6 +50,7 @@ interface EnvSecrets {
   FIX_APPLY_ENCRYPTION_KEY?: string;
   SHOPIFY_API_KEY?: string;
   SHOPIFY_API_SECRET?: string;
+  SHOPIFY_THEME_WRITES?: string;
   WEBFLOW_CLIENT_ID?: string;
   WEBFLOW_CLIENT_SECRET?: string;
   DODO_SEOFIXKIT_WEBHOOK_KEY?: string;
