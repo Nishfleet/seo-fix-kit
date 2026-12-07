@@ -42,6 +42,9 @@ import { API_KEY_MONTHLY_LIMIT_MAX, apiKeyMonthResetAt, apiKeyMonthlyLimit, apiK
 import { dataAllowanceForOwner } from "../lib/spend-budget.js";
 import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
 import { apiAuditResponse, apiIssueResponse, apiProjectResponse, apiReportResponse } from "../lib/serializers.js";
+import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
+import { buildReportDelta } from "../../shared/report-delta.js";
+import { ignoreRulesFor } from "../lib/ignored-issues.js";
 import {
   claimHostFromInput,
   isSafeReportId,
@@ -52,8 +55,8 @@ import {
 } from "../lib/text.js";
 import { aiVisibilityRows } from "../../shared/ai-visibility-report.js";
 import { aiVisibilityForReport, ownerAiVisibilityHosts } from "../lib/ai-visibility-report.js";
-import { EXTRA_ENGINES } from "../../shared/rank-engines.js";
-import { placeCodeOfMarket } from "../../shared/rank-places.js";
+import { placeName, splitRankMarket } from "../../shared/rank-market.js";
+import { rankPlaceNames } from "../lib/rank-place-names.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   RepairActionCreateBody,
@@ -264,10 +267,12 @@ async function getDeveloperApiSummary(request, env) {
       getRepairActionImplementationPack: "GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md",
       getRepairActionProofReceipt: "GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md",
       getReport: "GET /v1/audits/{audit_id}/report",
+      compareReports: "GET /v1/audits/{audit_id}/compare?with={other_audit_id}",
       startLargeCrawl: "POST /v1/large-crawls",
       getLargeCrawl: "GET /v1/large-crawls/{large_crawl_id}",
       projects: "GET /v1/projects",
       addProjects: "POST /v1/projects/bulk",
+      removeProject: "DELETE /v1/projects/{project_id}",
       createContentBrief: "POST /v1/content-briefs",
       scoreContentDraft: "POST /v1/content-briefs/{brief_id}/score",
       webhookEvents: WEBHOOK_EVENTS.join(", ")
@@ -839,7 +844,7 @@ async function apiLookerRankings(request, env) {
     )
     .all();
   const page = rows.results.slice(0, LOOKER_RANK_ROWS);
-  const placeNames = await lookerPlaceNames(env, access.ownerEmail, page);
+  const placeNames = await rankPlaceNames(env, access.ownerEmail, page);
   const last = page.at(-1);
   const nextCursor =
     rows.results.length > LOOKER_RANK_ROWS && last
@@ -949,33 +954,18 @@ function lookerReviewThemeRows(row) {
     }));
 }
 
-async function lookerPlaceNames(env, ownerEmail, rows) {
-  const codes = [...new Set(rows.map((row) => placeCodeOfMarket(row.market)).filter(Boolean))].slice(0, 90);
-  if (!codes.length) return new Map();
-  const found = await env.WAITLIST_DB.prepare(
-    `SELECT place_code, place_name FROM rank_device_sites WHERE owner_email = ? AND place_code IN (${codes.map(() => "?").join(", ")})`
-  )
-    .bind(ownerEmail, ...codes)
-    .all()
-    .catch(() => ({ results: [] }));
-  return new Map(
-    (found.results || []).filter((row) => row.place_name).map((row) => [Number(row.place_code), row.place_name])
-  );
-}
-
 export function lookerRankRow(row, placeNames = new Map()) {
-  const [market, ...suffixes] = String(row.market || "").split(":");
+  const { market, device, engine, placeCode: code } = splitRankMarket(row.market);
   const position = Number(row.position) || 0;
-  const code = placeCodeOfMarket(row.market);
   return {
     date: String(row.checked_at || "").slice(0, 10),
     site: String(row.site_domain || "").replace(/^www\./, ""),
     keyword: row.keyword || "",
     market,
-    location: code ? placeNames.get(code) || `Place ${code}` : "Whole country",
+    location: placeName(code, placeNames),
     location_code: code,
-    device: suffixes.includes("mobile") ? "mobile" : "desktop",
-    engine: suffixes.find((suffix) => EXTRA_ENGINES.includes(suffix)) || "google",
+    device,
+    engine,
     position: position > 0 ? position : null,
     ranked: position > 0,
     depth: Number(row.depth) || 10,
@@ -1059,6 +1049,45 @@ async function apiGetAuditReport(request, env) {
   if (resolved.locked) return jsonNoStore({ ok: true, ...teaserLock(request), report: teaseReport(resolved.report) });
   const queue = await apiRepairQueueOverlay(env, access, resolved.report.id, resolved.report);
   return jsonNoStore({ ok: true, report: apiReportResponse(resolved.report, { repairQueueItems: queue.items }) });
+}
+
+async function apiCompareAudits(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/compare");
+  const base = await resolveApiAuditReport(env, access, id);
+  if (!base.ok)
+    return jsonNoStore({ ...(base.lock ? teaserLock(request) : {}), error: base.error }, base.status || 404);
+  const host = base.report.targetHost || "";
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT id, created_at, score FROM audit_reports WHERE owner_email = ? AND target_host = ? AND id != ? AND
+      (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 100`
+  )
+    .bind(access.ownerEmail, host, base.report.id, new Date().toISOString())
+    .all();
+  const options = (rows.results || []).map((row) => ({
+    id: row.id,
+    createdAt: row.created_at,
+    score: row.score ?? null
+  }));
+  const withId = String(new URL(request.url).searchParams.get("with") || "");
+  if (!withId) return jsonNoStore({ ok: true, reportId: base.report.id, options });
+  const other = await resolveApiAuditReport(env, access, withId);
+  if (!other.ok || other.report.id === base.report.id || !options.some((option) => option.id === other.report.id))
+    return jsonNoStore({ error: "That report isn't kept any more, or it's for another site." }, 404);
+  const [newer, older] =
+    String(other.report.createdAt) > String(base.report.createdAt)
+      ? [other.report, base.report]
+      : [base.report, other.report];
+  const rules = await ignoreRulesFor(env, access.ownerEmail, host);
+  return jsonNoStore({
+    ok: true,
+    reportId: base.report.id,
+    options,
+    newer: { id: newer.id, createdAt: newer.createdAt },
+    older: { id: older.id, createdAt: older.createdAt },
+    delta: buildReportDelta(applyIgnoredIssues(newer, rules), applyIgnoredIssues(older, rules))
+  });
 }
 
 async function apiGetPaidAds(request, env) {
@@ -1597,6 +1626,7 @@ export {
   apiGetAudit,
   apiGetAuditIssues,
   apiGetAuditReport,
+  apiCompareAudits,
   apiGetPaidAds,
   apiWriteAdCopy,
   apiAskAudit,
