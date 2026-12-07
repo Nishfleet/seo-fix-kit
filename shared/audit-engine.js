@@ -504,6 +504,7 @@ export function createAuditEngine({
       page.indexability = indexabilityOf(page, crawlRobotsRules);
       page.linkScore = linkScores[position].score;
       page.inlinks = linkScores[position].inlinks;
+      page.contentInlinks = linkScores[position].contentInlinks;
     });
 
     const crawlInventory = await inventoryPending;
@@ -2423,7 +2424,16 @@ async function extractRenderedFacts(browser, url, options = {}) {
           href: absolute(node.getAttribute("href")),
           rawHref: node.getAttribute("href"),
           rel: node.getAttribute("rel") || "",
-          nav: Boolean(node.closest("nav, header, [role=navigation]"))
+          nav: Boolean(node.closest("nav, header, [role=navigation]")),
+          position: node.closest("nav, [role=navigation]")
+            ? "nav"
+            : node.closest("header, [role=banner]")
+              ? "header"
+              : node.closest("footer, [role=contentinfo]")
+                ? "footer"
+                : node.closest("aside, [role=complementary]")
+                  ? "sidebar"
+                  : "content"
         }))
         .filter((link) => link.href && link.href.startsWith("http"));
       const images = [...document.querySelectorAll("img")].map((node) => {
@@ -3383,6 +3393,16 @@ async function isAllowedRenderRequest(requestUrl = "", options = {}) {
   return status.ok && !(options.privateDnsGuard && (await options.privateDnsGuard(parsed.hostname)));
 }
 
+const REGION_TAGS = { nav: "nav", header: "header", footer: "footer", aside: "sidebar" };
+
+function linkRegions(markup = "") {
+  return [...markup.matchAll(/<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi)].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+    position: REGION_TAGS[match[1].toLowerCase()]
+  }));
+}
+
 export function extractStaticFacts(html, url, fetchResult = {}) {
   const base = new URL(url);
   const head = html.match(/<head[\s\S]*?<\/head>/i)?.[0] || "";
@@ -3398,12 +3418,14 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     [...contentMarkup.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
       .map((match) => decodeEntities(stripTags(match[1])).replace(/\s+/g, " ").trim())
       .find((value) => value.split(" ").length >= 8) || "";
+  const regions = linkRegions(staticMarkup);
   const links = [...staticMarkup.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
     .map((match) => ({
       href: absolute(match[1], base.href),
       rawHref: match[1],
       text: decodeEntities(stripTags(match[2])).replace(/\s+/g, " ").trim(),
-      rel: attr(match[0], "rel") || ""
+      rel: attr(match[0], "rel") || "",
+      position: regions.find((region) => match.index >= region.start && match.index < region.end)?.position || "content"
     }))
     .filter((link) => link.href?.startsWith("http"));
   const images = [...staticMarkup.matchAll(/<img\b[^>]*>/gi)].map((match) => {
@@ -5587,6 +5609,7 @@ function buildPageSummaries(pages, findings, startUrl) {
       indexabilityReasons: page.indexability?.reasons.map((reason) => reason.label) || [],
       linkScore: page.linkScore ?? null,
       inlinks: page.inlinks ?? null,
+      contentInlinks: page.contentInlinks ?? null,
       description: facts.description || "",
       images: [
         ...new Set((facts.images || []).map((image) => image.src).filter((src) => /^https?:/.test(src || "")))
@@ -6004,8 +6027,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-06T22:11:57Z",
   "/docs/mcp": "2026-12-06T21:34:59Z",
   "/changelog": "2026-12-06T16:42:04Z",
-  "/checks": "2026-12-07T06:47:16Z",
-  "/issues": "2026-12-07T06:47:16Z",
+  "/checks": "2026-12-07T06:49:23Z",
+  "/issues": "2026-12-07T06:49:23Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",
