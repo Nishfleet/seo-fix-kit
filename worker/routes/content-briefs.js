@@ -7,6 +7,7 @@ import {
   cleanBriefId,
   planBrief,
   readBriefDraft,
+  findBriefEntry,
   readBriefIndex,
   removeBrief,
   resolveBriefShare,
@@ -74,7 +75,7 @@ export async function planSiteBrief(request, env) {
 }
 
 async function ownedEntry(env, loaded) {
-  const entry = (await readBriefIndex(env, loaded.ownerEmail)).find((item) => item.id === loaded.briefId);
+  const entry = await findBriefEntry(env, loaded.ownerEmail, loaded.briefId);
   return entry && entry.site === loaded.host ? entry : null;
 }
 
