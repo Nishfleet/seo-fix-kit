@@ -13,6 +13,7 @@ import {
   brandNames,
   claimSentences,
   contentTokens,
+  entityNames,
   factCount,
   FAN_OUT_LIMITS,
   fanOutCoverage,
@@ -221,7 +222,9 @@ const pageEvidenceRows = (pages = []) =>
       staticSource: staticFacts.source || "",
       leadText: cleanText(rendered.leadText || staticFacts.leadText || "", 600),
       externalLinks: rendered.externalLinks || staticFacts.externalLinks || [],
-      article: page.schemaArticle || articleMeta(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []))
+      article: page.schemaArticle || articleMeta(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || [])),
+      entityNames:
+        page.schemaFacts?.entityNames || entityNames(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []))
     };
   });
 

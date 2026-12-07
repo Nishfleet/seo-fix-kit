@@ -633,9 +633,10 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/content-ai-visibility", body=None, query=_pick(params, ['site','keyword','url']))
 
-    def list_content_briefs(self):
+    def list_content_briefs(self, params=None):
         """List content briefs. GET /v1/content-briefs"""
-        return self.request("GET", f"/v1/content-briefs", body=None, query=None)
+        params = params or {}
+        return self.request("GET", f"/v1/content-briefs", body=None, query=_pick(params, ['site']))
 
     def create_content_brief(self, body=None):
         """Build a content brief. POST /v1/content-briefs"""

@@ -814,6 +814,7 @@ app.post("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs.s
 app.delete("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs.shareSiteBrief));
 app.get("/api/brief-shares/:token", route(contentBriefs.getSharedBrief));
 app.put("/api/brief-shares/:token/draft", route(contentBriefs.saveSharedBriefDraft));
+app.post("/api/brief-shares/:token/score", route(contentBriefs.scoreSharedBrief));
 app.get("/api/reports/:id/content-ai-visibility", route(editorAiVisibility.getEditorAiVisibility));
 app.post("/api/reports/:id/migration", route(buildSiteMigration));
 app.post("/api/reports/:id/migration/shopify", route(pushShopifyRedirects));

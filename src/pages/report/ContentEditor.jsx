@@ -170,6 +170,7 @@ function BriefShare({ entry, onShare, onRevoke, busy }) {
         <button className="text-button" disabled={busy} onClick={() => onShare(entry, "view")} type="button">
           Share to view
         </button>
+        <CopyButton className="text-button" label="Copy ID for Docs or WordPress" value={entry.id} />
       </span>
     );
   return (
@@ -179,6 +180,7 @@ function BriefShare({ entry, onShare, onRevoke, busy }) {
         label={entry.share.mode === "edit" ? "Copy writer link" : "Copy view link"}
         value={entry.share.url}
       />
+      <CopyButton className="text-button" label="Copy ID for Docs or WordPress" value={entry.id} />
       <ConfirmButton confirmLabel="Turn off link" disabled={busy} label="Turn off" onConfirm={() => onRevoke(entry)} />
     </span>
   );

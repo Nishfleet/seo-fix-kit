@@ -3,6 +3,7 @@ import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { profilePerformanceRow } from "../../shared/gbp-performance.js";
 import { localSnapshotRows } from "../../shared/local-depth.js";
+import { reviewThemeRows } from "../../shared/review-themes.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { cleanText } from "../../shared/text.js";
 import { placeName, splitRankMarket } from "../../shared/rank-market.js";
@@ -103,6 +104,20 @@ export const BIGQUERY_TABLES = {
       field("directions", "INTEGER"),
       field("messages", "INTEGER"),
       field("bookings", "INTEGER")
+    ]
+  },
+  review_themes: {
+    partitionBy: "checked_at",
+    fields: [
+      field("host", "STRING", "REQUIRED"),
+      field("checked_at", "TIMESTAMP", "REQUIRED"),
+      field("theme", "STRING", "REQUIRED"),
+      field("reviews", "INTEGER"),
+      field("mentions", "INTEGER"),
+      field("praise", "FLOAT"),
+      field("complaints", "FLOAT"),
+      field("rivals_praise", "FLOAT"),
+      field("rivals_complaints", "FLOAT")
     ]
   },
   ai_visibility: {
@@ -381,6 +396,14 @@ export function businessProfileRows(row) {
   return [{ host: site, ...rest }];
 }
 
+export function reviewThemeTableRows(row) {
+  return reviewThemeRows({
+    site: row.site,
+    checkedAt: row.checked_at,
+    result: parseJson(row.result_json, null)
+  }).map(({ site, ...rest }) => ({ host: site, ...rest }));
+}
+
 export function aiVisibilityRow(row, tagger = siteTagger(row)) {
   const tags = tagger(row.prompt);
   const analysis = parseJson(row.analysis_json, {});
@@ -444,7 +467,15 @@ export async function collectRows(env, connection, cursors = {}) {
   const auditBatch = nextBatch(audits.results || [], "created_at", REPORTS_PER_RUN);
   const rankBatch = nextBatch(ranks.results || [], "checked_at", ROWS_PER_RUN);
   const aiBatch = nextBatch(answers.results || [], "created_at", ROWS_PER_RUN);
+  const themes = await db
+    .prepare(
+      `SELECT rowid AS _rowid, site, checked_at, result_json FROM review_themes WHERE owner_email = ?
+        AND (checked_at > ? OR (checked_at = ? AND rowid > ?))${hostSql("site")} ORDER BY checked_at ASC, rowid ASC LIMIT ?`
+    )
+    .bind(owner, ...cursorParts(cursors.review_themes), ...hosts, LOCAL_PER_RUN)
+    .all();
   const localBatch = nextBatch(local.results || [], "checked_at", LOCAL_PER_RUN);
+  const themeBatch = nextBatch(themes.results || [], "checked_at", LOCAL_PER_RUN);
   const placeNames = await rankPlaceNames(env, owner, rankBatch.rows);
   const tagIndex = await rankTagIndex(
     env,
@@ -471,15 +502,17 @@ export async function collectRows(env, connection, cursors = {}) {
         return aiVisibilityRow(row, taggers.get(row.site_id));
       }),
       local: localBatch.rows.flatMap(localRows),
-      business_profile: localBatch.rows.flatMap(businessProfileRows)
+      business_profile: localBatch.rows.flatMap(businessProfileRows),
+      review_themes: themeBatch.rows.flatMap(reviewThemeTableRows)
     },
     cursors: {
       audits: auditBatch.cursor || cursors.audits || "",
       ranks: rankBatch.cursor || cursors.ranks || "",
       ai_visibility: aiBatch.cursor || cursors.ai_visibility || "",
-      local: localBatch.cursor || cursors.local || ""
+      local: localBatch.cursor || cursors.local || "",
+      review_themes: themeBatch.cursor || cursors.review_themes || ""
     },
-    more: auditBatch.more || rankBatch.more || aiBatch.more || localBatch.more
+    more: auditBatch.more || rankBatch.more || aiBatch.more || localBatch.more || themeBatch.more
   };
 }
 
@@ -489,7 +522,8 @@ const INSERT_KEYS = {
   ranks: ["host", "keyword", "location", "checked_at"],
   ai_visibility: ["host", "engine", "prompt", "checked_at"],
   local: ["host", "keyword", "checked_at"],
-  business_profile: ["host", "checked_at"]
+  business_profile: ["host", "checked_at"],
+  review_themes: ["host", "checked_at", "theme"]
 };
 
 export async function insertRequests(destination, tableId, rows) {
