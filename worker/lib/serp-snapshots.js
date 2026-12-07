@@ -168,13 +168,43 @@ export async function saveDropThreshold(env, ownerEmail, siteDomain, value, now 
   return saveAlertRules(env, ownerEmail, siteDomain, { dropBy: value }, now);
 }
 
+const TAG_PAGE = 2000;
+const TAG_PAGES_MAX = 25;
+
 export async function readTags(env, ownerEmail, siteDomain) {
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT keyword, tag FROM serp_keyword_tags WHERE owner_email = ? AND site_domain = ? ORDER BY tag, keyword LIMIT 2000`
-  )
-    .bind(ownerEmail, siteDomain)
-    .all();
-  return rows.results || [];
+  const out = [];
+  let after = { tag: "", keyword: "" };
+  for (let page = 0; page < TAG_PAGES_MAX; page += 1) {
+    const rows = await env.WAITLIST_DB.prepare(
+      `SELECT keyword, tag FROM serp_keyword_tags WHERE owner_email = ? AND site_domain = ?
+        AND (tag > ? OR (tag = ? AND keyword > ?)) ORDER BY tag, keyword LIMIT ${TAG_PAGE}`
+    )
+      .bind(ownerEmail, siteDomain, after.tag, after.tag, after.keyword)
+      .all();
+    const found = rows.results || [];
+    out.push(...found);
+    if (found.length < TAG_PAGE) break;
+    after = found.at(-1);
+  }
+  return out;
+}
+
+async function tagsForKeywords(env, ownerEmail, siteDomain, keywords) {
+  const existing = new Map();
+  for (let start = 0; start < keywords.length; start += 40) {
+    const chunk = keywords.slice(start, start + 40);
+    const marks = chunk.map(() => "?").join(", ");
+    const rows = await env.WAITLIST_DB.prepare(
+      `SELECT keyword, tag FROM serp_keyword_tags WHERE owner_email = ? AND site_domain = ? AND keyword IN (${marks})`
+    )
+      .bind(ownerEmail, siteDomain, ...chunk)
+      .all();
+    for (const row of rows.results || []) {
+      if (!existing.has(row.keyword)) existing.set(row.keyword, new Set());
+      existing.get(row.keyword).add(row.tag);
+    }
+  }
+  return existing;
 }
 
 const MAX_BULK_KEYWORDS = 1000;
@@ -205,11 +235,7 @@ export async function addKeywordTags(env, ownerEmail, siteDomain, pairs, now = n
     wanted.set(keyword, cleanTags([...(wanted.get(keyword) || []), ...tags]));
   }
   if (!wanted.size) return 0;
-  const existing = new Map();
-  for (const row of await readTags(env, ownerEmail, siteDomain)) {
-    if (!existing.has(row.keyword)) existing.set(row.keyword, new Set());
-    existing.get(row.keyword).add(row.tag);
-  }
+  const existing = await tagsForKeywords(env, ownerEmail, siteDomain, [...wanted.keys()]);
   const inserts = [];
   for (const [keyword, tags] of wanted) {
     const have = existing.get(keyword) || new Set();

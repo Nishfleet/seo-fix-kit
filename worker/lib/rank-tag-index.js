@@ -1,7 +1,8 @@
 import { TAG_RULES_MAX, tagRuleRows } from "../../shared/rank-tag-rules.js";
 
 const SITES_PER_QUERY = 40;
-const TAGS_PER_SITE = 2000;
+const TAG_PAGE = 2000;
+const TAG_PAGES_MAX = 25;
 const bare = (site) => String(site || "").replace(/^www\./, "");
 
 async function rowsFor(env, sql, ownerEmail, sites, limit) {
@@ -16,6 +17,30 @@ async function rowsFor(env, sql, ownerEmail, sites, limit) {
   return rows.results || [];
 }
 
+async function tagRowsFor(env, ownerEmail, sites) {
+  const marks = sites.map(() => "?").join(", ");
+  const out = [];
+  let after = { site_domain: "", tag: "", keyword: "" };
+  for (let page = 0; page < TAG_PAGES_MAX * sites.length; page += 1) {
+    const rows = await env.WAITLIST_DB.prepare(
+      `SELECT site_domain, keyword, tag FROM serp_keyword_tags WHERE owner_email = ? AND site_domain IN (${marks})
+        AND (site_domain > ? OR (site_domain = ? AND (tag > ? OR (tag = ? AND keyword > ?))))
+        ORDER BY site_domain, tag, keyword LIMIT ${TAG_PAGE}`
+    )
+      .bind(ownerEmail, ...sites, after.site_domain, after.site_domain, after.tag, after.tag, after.keyword)
+      .all()
+      .catch((error) => {
+        console.error("Keyword groups could not be read", error);
+        return { results: [] };
+      });
+    const found = rows.results || [];
+    out.push(...found);
+    if (found.length < TAG_PAGE) break;
+    after = found.at(-1);
+  }
+  return out;
+}
+
 function entryFor(index, site) {
   if (!index.has(site)) index.set(site, { manual: new Map(), rules: [] });
   return index.get(site);
@@ -28,14 +53,7 @@ export async function rankTagIndex(env, ownerEmail, sites) {
   for (let start = 0; start < unique.length; start += SITES_PER_QUERY) {
     const chunk = unique.slice(start, start + SITES_PER_QUERY);
     const [tags, rules] = await Promise.all([
-      rowsFor(
-        env,
-        `SELECT site_domain, keyword, tag FROM serp_keyword_tags WHERE owner_email = ? AND site_domain IN (%SITES%)
-          ORDER BY site_domain, tag, keyword LIMIT %LIMIT%`,
-        ownerEmail,
-        chunk,
-        TAGS_PER_SITE * chunk.length
-      ),
+      tagRowsFor(env, ownerEmail, chunk),
       rowsFor(
         env,
         `SELECT id, site_domain, tag, match_type, value, created_at FROM rank_tag_rules
