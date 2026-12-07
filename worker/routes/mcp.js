@@ -1507,7 +1507,7 @@ function createServer(request, env, ctx) {
         openWorldHint: false
       },
       description:
-        "Choose extra search engines whose top-10 positions are checked for the audited site's tracked keywords, beside Google: bing, yahoo, both, or none (an empty list). Checks run on the queue after each audit, paid from the plan's monthly data allowance, and drops alert like Google drops. Results arrive within minutes and show in the next report under engines. Needs the DataForSEO results provider; enginesReady says whether it is on. Leave engines out to read the current setting. Also sets one city or ZIP code (place) whose local Google top 10 is checked the same way, so a local business sees where it ranks from its own town; an ambiguous place returns suggestions to pick from, and an empty string stops it. Use it when the user asks about Bing, Yahoo or Copilot rankings, or rankings in a city or ZIP code. Needs an API key and a paid plan. Example: engines ['bing'], place 'Leeds'.",
+        "Choose extra search engines whose top-10 positions are checked for the audited site's tracked keywords, beside Google: bing, yahoo, both, or none (an empty list). Checks run on the queue after each audit, paid from the plan's monthly data allowance, and drops alert like Google drops. Results arrive within minutes and show in the next report under engines. Needs the DataForSEO results provider; enginesReady says whether it is on. Leave engines out to read the current setting. Also sets one city or ZIP code (place) whose local Google top 10 is checked the same way, so a local business sees where it ranks from its own town; an ambiguous place returns suggestions to pick from, and an empty string stops it. Also sets the site's search country (market), which rank checks, keyword volumes, research and briefs use instead of the one implied by the domain ending, so a UK business on a .com is tracked in UK Google. Use it when the user asks about Bing, Yahoo or Copilot rankings, rankings in a city or ZIP code, or tracking in another country. Needs an API key and a paid plan. Example: engines ['bing'], place 'Leeds'.",
       inputSchema: z.object({
         audit_id: auditId,
         engines: z
@@ -1519,15 +1519,29 @@ function createServer(request, env, ctx) {
           .string()
           .max(120)
           .optional()
-          .describe("City or ZIP code for local Google checks, a full name from suggestions, or '' to stop")
+          .describe("City or ZIP code for local Google checks, a full name from suggestions, or '' to stop"),
+        market: z
+          .string()
+          .max(2)
+          .optional()
+          .describe(
+            "Two-letter search country for rank checks, volumes, research and briefs, or '' for the domain's own"
+          )
       })
     },
-    ({ audit_id, engines, place }) =>
+    ({ audit_id, engines, place, market }) =>
       call(
         `/v1/audits/${encodeURIComponent(audit_id)}/rank-devices`,
         apiRankDevices,
-        engines || place !== undefined
-          ? { method: "PUT", body: { ...(engines ? { engines } : {}), ...(place !== undefined ? { place } : {}) } }
+        engines || place !== undefined || market !== undefined
+          ? {
+              method: "PUT",
+              body: {
+                ...(engines ? { engines } : {}),
+                ...(place !== undefined ? { place } : {}),
+                ...(market !== undefined ? { market } : {})
+              }
+            }
           : undefined
       )
   );

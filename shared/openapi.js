@@ -555,7 +555,7 @@ export const OPENAPI = {
         operationId: "listLookerAuditRows",
         summary: "Audit history for Looker Studio",
         description:
-          "Returns one flat row per finished audit, oldest first and at most 1,000, for Looker Studio, Sheets or any BI tool. Filter by site and by a from and to day.",
+          "Returns one flat row per finished audit, oldest first, 1,000 per page, for Looker Studio, Sheets or any BI tool. Filter by site and by a from and to day. When more rows match, truncated is true and next_cursor fetches the next page; pass it back as cursor with the same filters.",
         tags: ["Audits"],
         parameters: [
           {
@@ -578,6 +578,13 @@ export const OPENAPI = {
             required: false,
             schema: { type: "string", format: "date" },
             description: "Last day, YYYY-MM-DD."
+          },
+          {
+            name: "cursor",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "next_cursor from the previous page."
           }
         ],
         responses: {
@@ -587,9 +594,11 @@ export const OPENAPI = {
               "application/json": {
                 schema: {
                   type: "object",
-                  required: ["ok", "rows"],
+                  required: ["ok", "rows", "next_cursor", "truncated"],
                   properties: {
                     ok: { type: "boolean", const: true },
+                    next_cursor: { type: ["string", "null"] },
+                    truncated: { type: "boolean", description: "True when more rows match than this page holds." },
                     rows: {
                       type: "array",
                       items: {
@@ -2746,7 +2755,18 @@ export const OPENAPI = {
                           type: ["string", "null"],
                           description:
                             "With no place set, the connected Business Profile's town or postal code, to offer as the place. Nothing is checked until it is set."
-                        }
+                        },
+                        market: { type: "string", description: "The search country in use (two letters)." },
+                        marketChosen: {
+                          type: "boolean",
+                          description: "Whether the owner chose it, rather than the domain ending."
+                        },
+                        domainMarket: { type: "string", description: "The country the domain ending implies." },
+                        suggestedMarket: {
+                          type: ["string", "null"],
+                          description: "A country from the page's language tag, when it differs and none is chosen."
+                        },
+                        markets: { type: "array", items: { type: "string" } }
                       }
                     }
                   }
@@ -2780,6 +2800,12 @@ export const OPENAPI = {
                     items: { type: "string", enum: ["bing", "yahoo"] },
                     description:
                       "Engines besides Google whose top-10 positions are also checked. An empty list stops them."
+                  },
+                  market: {
+                    type: "string",
+                    maxLength: 2,
+                    description:
+                      "Two-letter search country for rank checks, volumes, research and briefs. An empty string goes back to the domain's own. Changing it clears the place."
                   },
                   place: {
                     type: "string",
@@ -2819,7 +2845,18 @@ export const OPENAPI = {
                           type: ["string", "null"],
                           description:
                             "With no place set, the connected Business Profile's town or postal code, to offer as the place. Nothing is checked until it is set."
-                        }
+                        },
+                        market: { type: "string", description: "The search country in use (two letters)." },
+                        marketChosen: {
+                          type: "boolean",
+                          description: "Whether the owner chose it, rather than the domain ending."
+                        },
+                        domainMarket: { type: "string", description: "The country the domain ending implies." },
+                        suggestedMarket: {
+                          type: ["string", "null"],
+                          description: "A country from the page's language tag, when it differs and none is chosen."
+                        },
+                        markets: { type: "array", items: { type: "string" } }
                       }
                     }
                   }
