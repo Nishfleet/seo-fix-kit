@@ -206,6 +206,18 @@ export function PageProof({ page }) {
   );
 }
 
+function inlinksLabel(page) {
+  if (page.inlinks == null) return "–";
+  return page.contentInlinks == null ? `${page.inlinks}` : `${page.inlinks} · ${page.contentInlinks} in text`;
+}
+
+function inlinksTitle(page) {
+  if (page.inlinks == null) return "";
+  return page.contentInlinks == null
+    ? `${page.inlinks} pages link here`
+    : `${page.inlinks} pages link here, ${page.contentInlinks} from their main text rather than menus or footers`;
+}
+
 function indexableLabel(page) {
   if (page.indexable === true) return "Yes";
   if (page.indexable === false) return `No: ${page.indexabilityReasons?.[0] || "blocked"}`;
@@ -231,6 +243,8 @@ export function PageSummaryTable({ pages }) {
             "Score",
             "Indexable",
             "Link score",
+            "Inlinks",
+            "Inlinks from page text",
             "Critical",
             "Warnings",
             "Notices",
@@ -248,6 +262,8 @@ export function PageSummaryTable({ pages }) {
             page.score,
             indexableLabel(page),
             page.linkScore,
+            page.inlinks ?? "",
+            page.contentInlinks ?? "",
             page.critical,
             page.warnings,
             page.notices,
@@ -268,6 +284,7 @@ export function PageSummaryTable({ pages }) {
           <span>Score</span>
           <span>Indexable</span>
           <span>Link score</span>
+          <span>Inlinks</span>
           <span>Issues</span>
           <span>H1</span>
           <span>Words</span>
@@ -282,6 +299,7 @@ export function PageSummaryTable({ pages }) {
             <strong>{page.score}</strong>
             <span className="page-indexable">{indexableLabel(page)}</span>
             <span>{page.linkScore ?? "–"}</span>
+            <span title={inlinksTitle(page)}>{inlinksLabel(page)}</span>
             <span>{page.critical + page.warnings + page.notices}</span>
             <span>{page.h1 || "missing"}</span>
             <span>{page.wordCount}</span>
@@ -307,6 +325,10 @@ export function PageSummaryTable({ pages }) {
               <div>
                 <dt>Link score</dt>
                 <dd>{page.linkScore ?? "–"}</dd>
+              </div>
+              <div>
+                <dt>Inlinks</dt>
+                <dd>{inlinksLabel(page)}</dd>
               </div>
               <div>
                 <dt>Issues</dt>
