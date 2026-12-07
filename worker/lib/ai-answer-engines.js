@@ -125,17 +125,33 @@ export function parseBrave(payload) {
   };
 }
 
+function askedCountry(context) {
+  const country = String(context?.market?.country || "").toUpperCase();
+  return !context?.location && /^[A-Z]{2}$/.test(country) ? country : "";
+}
+
+function locatedTool(tool, context) {
+  const country = askedCountry(context);
+  return country ? { ...tool, user_location: { type: "approximate", country } } : tool;
+}
+
 const ENGINES = {
   openai: {
     keys: ["AI_VISIBILITY_OPENAI_API_KEY"],
     modelVar: "AI_VISIBILITY_OPENAI_MODEL",
     defaultModel: "gpt-5-mini",
-    async ask(env, model, prompt, fetcher) {
+    async ask(env, model, prompt, fetcher, context = {}) {
       const payload = await postJson(
         fetcher,
         "https://api.openai.com/v1/responses",
         { authorization: `Bearer ${env.AI_VISIBILITY_OPENAI_API_KEY}` },
-        { model, instructions: SYSTEM_HINT, input: prompt, tools: [{ type: "web_search" }], store: false }
+        {
+          model,
+          instructions: SYSTEM_HINT,
+          input: prompt,
+          tools: [locatedTool({ type: "web_search" }, context)],
+          store: false
+        }
       );
       return parseOpenAi(payload);
     }
@@ -144,7 +160,7 @@ const ENGINES = {
     keys: ["AI_VISIBILITY_ANTHROPIC_API_KEY"],
     modelVar: "AI_VISIBILITY_ANTHROPIC_MODEL",
     defaultModel: "claude-opus-5-5",
-    async ask(env, model, prompt, fetcher) {
+    async ask(env, model, prompt, fetcher, context = {}) {
       const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
       const payload = await postJson(
         fetcher,
@@ -161,11 +177,14 @@ const ENGINES = {
           ...(/^claude-haiku-4/.test(model) ? {} : { output_config: { effort: "low" } }),
           ...(fallbacks ? { fallbacks: "default" } : {}),
           tools: [
-            {
-              type: /^claude-haiku/.test(model) ? "web_search_20250305" : "web_search_20260209",
-              name: "web_search",
-              max_uses: 3
-            }
+            locatedTool(
+              {
+                type: /^claude-haiku/.test(model) ? "web_search_20250305" : "web_search_20260209",
+                name: "web_search",
+                max_uses: 3
+              },
+              context
+            )
           ],
           messages: [{ role: "user", content: prompt }]
         }
@@ -178,7 +197,8 @@ const ENGINES = {
     keys: ["AI_VISIBILITY_PERPLEXITY_API_KEY"],
     modelVar: "AI_VISIBILITY_PERPLEXITY_MODEL",
     defaultModel: "perplexity/sonar",
-    async ask(env, model, prompt, fetcher) {
+    async ask(env, model, prompt, fetcher, context = {}) {
+      const country = askedCountry(context);
       const payload = await postJson(
         fetcher,
         "https://api.perplexity.ai/v1/agent",
@@ -187,7 +207,7 @@ const ENGINES = {
           model: perplexityModel(model),
           instructions: SYSTEM_HINT,
           input: prompt,
-          tools: [{ type: "web_search" }],
+          tools: [{ type: "web_search", ...(country ? { user_location: { country } } : {}) }],
           tool_choice: { type: "web_search" }
         }
       );
@@ -248,9 +268,9 @@ ENGINES.brave = {
   keys: ["BRAVE_SEARCH_API_KEY"],
   modelVar: "",
   defaultModel: "brave-web-search",
-  async ask(env, _model, prompt, fetcher) {
+  async ask(env, _model, prompt, fetcher, context = {}) {
     const params = new URLSearchParams({ q: cleanText(prompt, 400), count: "10", safesearch: "moderate" });
-    const country = cleanText(env.BRAVE_SEARCH_COUNTRY, 2).toUpperCase();
+    const country = askedCountry(context) || cleanText(env.BRAVE_SEARCH_COUNTRY, 2).toUpperCase();
     if (/^[A-Z]{2}$/.test(country)) params.set("country", country);
     const response = await fetcher(`https://api.search.brave.com/res/v1/web/search?${params}`, {
       headers: { accept: "application/json", "x-subscription-token": env.BRAVE_SEARCH_API_KEY },
@@ -328,15 +348,16 @@ ENGINES[AI_MODE_ENGINE] = {
   async ask(env, model, prompt, fetcher, context = {}) {
     const auth = btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`);
     const location = cleanText(context.location, 120);
+    const market = context.market || null;
     const response = await fetcher(AI_MODE_URL, {
       method: "POST",
       headers: { authorization: `Basic ${auth}`, "content-type": "application/json" },
       body: JSON.stringify([
         {
           keyword: cleanText(prompt, 700),
-          language_code: "en",
+          language_code: market?.languageCode || "en",
           device: "desktop",
-          ...(location ? { location_name: location } : { location_code: 2840 })
+          ...(location ? { location_name: location } : { location_code: market?.locationCode || 2840 })
         }
       ]),
       signal: AbortSignal.timeout(TIMEOUT_MS)

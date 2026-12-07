@@ -31,6 +31,8 @@ import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
 import { latestByKeyword, topicClusters } from "../../shared/serp-insights.js";
 import { trendPoint } from "../../shared/ai-visibility-trend.js";
+import { currentMarketRuns } from "../../shared/ai-visibility-market.js";
+import { siteMarket } from "../lib/site-market.js";
 import { topicComparison } from "../../shared/ai-visibility-topics.js";
 import { sitePrompts } from "../../shared/ai-visibility-local.js";
 import { readSerpSnapshots, readTags } from "../lib/serp-snapshots.js";
@@ -150,9 +152,9 @@ async function siteView(env, row, { detail = false } = {}) {
     ),
     canRunNow: !running && !dailyRunning && !recentlyStarted(runs[0]),
     latest: latest ? { id: latest.id, finishedAt: latest.finishedAt, summary: latest.summary } : null,
+    market: await siteMarket(env, row.owner_email, row.target_host),
     trend: modelShifts(
-      runs
-        .filter((run) => run.status === "done")
+      currentMarketRuns(runs.filter((run) => run.status === "done"))
         .reverse()
         .map(trendPoint)
     )
