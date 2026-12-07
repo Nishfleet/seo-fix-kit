@@ -18,6 +18,7 @@ import { isNudgeableEmail } from "./activation-emails.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
+import { parseJson } from "./text.js";
 import { hydrateReportRow } from "./report-data.js";
 import { formatMinorCurrency } from "./plan-pricing.js";
 import { dueReferralRewards, REFERRAL_PERCENT } from "./referrals.js";
@@ -183,7 +184,7 @@ function dateLabel(iso) {
     : "";
 }
 
-function buildPaymentFailed({ appOrigin, offerKey, stillActive = false, followUpDay = 0, t = same }) {
+function buildPaymentFailed({ appOrigin, offerKey, stillActive = false, followUpDay = 0, shopify = false, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const subject = followUpDay
     ? followUpDay >= 7
@@ -198,12 +199,18 @@ function buildPaymentFailed({ appOrigin, offerKey, stillActive = false, followUp
     eyebrow: followUpDay ? "Reminder" : "Action needed",
     headline: subject,
     paragraphs: [
-      followUpDay
-        ? `We tried your card again and the payment for ${name} still didn't go through. Your reports and settings are safe.`
-        : status,
-      "Update your card under Billing and the plan picks up where it left off. Banks sometimes block a first foreign charge, so a quick OK to your bank can also fix it."
+      shopify
+        ? `Shopify paused the ${name} charge because your store's Shopify bill is unpaid. Your reports and settings are safe.`
+        : followUpDay
+          ? `We tried your card again and the payment for ${name} still didn't go through. Your reports and settings are safe.`
+          : status,
+      shopify
+        ? "Pay your bill in Shopify admin under Settings, then Billing, and the plan picks up where it left off on its own."
+        : "Update your card under Billing and the plan picks up where it left off. Banks sometimes block a first foreign charge, so a quick OK to your bank can also fix it."
     ],
-    cta: { href: `${appOrigin}/beta/billing`, label: "Update payment details" },
+    cta: shopify
+      ? { href: `${appOrigin}/beta/billing`, label: "Open billing" }
+      : { href: `${appOrigin}/beta/billing`, label: "Update payment details" },
     why: followUpDay
       ? "You get at most two reminders after a failed payment. They stop as soon as the card works. Reply if you need help."
       : "You get this because a subscription payment failed. Reply if you need help."
@@ -211,7 +218,11 @@ function buildPaymentFailed({ appOrigin, offerKey, stillActive = false, followUp
   return {
     subject: t(subject),
     ...body,
-    preheader: t("Your reports are safe. Update your card to carry on."),
+    preheader: t(
+      shopify
+        ? "Your reports are safe. Pay your Shopify bill to carry on."
+        : "Your reports are safe. Update your card to carry on."
+    ),
     tag: followUpDay ? `dunning-day-${followUpDay}` : "payment-failed"
   };
 }
@@ -848,7 +859,8 @@ async function dueWelcomes(env, now) {
 async function dueSubscriptionEndings(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, event, from_status, to_status, detail_json FROM offer_entitlement_events
-     WHERE ((event = 'subscription_inactive' AND from_status = 'active') OR event = 'subscription_unchanged')
+     WHERE ((event = 'subscription_inactive' AND (from_status = 'active' OR (from_status IN ('on_hold', 'frozen')
+         AND to_status IN ('cancelled', 'expired')))) OR event = 'subscription_unchanged')
        AND offer_key IN (?, ?) AND created_at >= ?
        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlement_events.owner_email
          AND l.kind IN ('payment-failed:' || offer_entitlement_events.id, 'cancelled:' || offer_entitlement_events.id,
@@ -867,7 +879,8 @@ async function dueSubscriptionEndings(env, now) {
         .bind(row.owner_email, new Date(now.getTime() - 10 * 24 * HOUR).toISOString())
         .first();
       if (!recent) rows.push({ ...row, kind: "payment-failed", stillActive: true });
-    } else if (state === "on_hold" || state === "failed") rows.push({ ...row, kind: "payment-failed" });
+    } else if (state === "on_hold" || state === "failed")
+      rows.push({ ...row, kind: "payment-failed", provider: parseJson(row.detail_json, {})?.provider });
     else if (state === "cancelled" || state === "expired") rows.push({ ...row, kind: "cancelled" });
     else if (state === "paused") rows.push({ ...row, kind: "paused" });
   }
@@ -909,7 +922,8 @@ async function dueDunningFollowUps(env, now) {
         offer_key: issue.offerKey,
         issueId: issue.id,
         day,
-        stillActive: issue.state === "past_due"
+        stillActive: issue.state === "past_due",
+        provider: issue.provider
       });
   }
   return due.slice(0, 25);
@@ -1251,7 +1265,13 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         marketing: false,
         build: async (_unsubscribeUrl, t) =>
           row.kind === "payment-failed"
-            ? buildPaymentFailed({ appOrigin, offerKey: row.offer_key, stillActive: Boolean(row.stillActive), t })
+            ? buildPaymentFailed({
+                appOrigin,
+                offerKey: row.offer_key,
+                stillActive: Boolean(row.stillActive),
+                shopify: row.provider === "shopify",
+                t
+              })
             : row.kind === "paused"
               ? buildPaused({
                   appOrigin,
@@ -1284,6 +1304,7 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
             offerKey: row.offer_key,
             stillActive: row.stillActive,
             followUpDay: row.day,
+            shopify: row.provider === "shopify",
             t
           })
       })),

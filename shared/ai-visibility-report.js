@@ -1,10 +1,30 @@
 import { PROVIDER_LABELS, aiVisibilityRecommendations } from "./ai-visibility.js";
 import { trendPoint } from "./ai-visibility-trend.js";
+import { BRANDING_LABELS, INTENT_LABELS } from "./ai-prompt-tags.js";
 
 const RIVALS = 4;
 const STEPS = 3;
 
 const pct = (value) => Math.round(Number(value) || 0);
+const maybe = (value) => (value === null || value === undefined ? null : pct(value));
+
+const SEGMENTS = [
+  ["nonbranded:all", BRANDING_LABELS.nonbranded],
+  ["branded:all", BRANDING_LABELS.branded],
+  ...Object.entries(INTENT_LABELS).map(([key, label]) => [`all:${key}`, label])
+];
+
+export function segmentRows(summary) {
+  const cells = summary?.segments?.cells || {};
+  return SEGMENTS.filter(([key]) => cells[key]?.answers > 0).map(([key, label]) => ({
+    key,
+    label,
+    prompts: cells[key].prompts,
+    mentionRate: maybe(cells[key].mentionRate),
+    citationRate: maybe(cells[key].citationRate),
+    share: maybe(cells[key].share)
+  }));
+}
 
 export function clientAiVisibility(site, runs = []) {
   const done = runs.filter((run) => run?.status === "done" && run.summary?.answers > 0);
@@ -21,6 +41,14 @@ export function clientAiVisibility(site, runs = []) {
       mentionRate: pct(row.mentionRate),
       citationRate: pct(row.citationRate),
       share: pct(row.share),
+      nonBranded: row.nonBranded
+        ? {
+            mentionRate: maybe(row.nonBranded.mentionRate),
+            citationRate: maybe(row.nonBranded.citationRate),
+            share: maybe(row.nonBranded.share)
+          }
+        : null,
+      brandedMentionRate: maybe(row.branded?.mentionRate),
       byEngine: Object.fromEntries(
         Object.entries(row.byEngine).map(([key, engine]) => [
           key,
@@ -56,6 +84,7 @@ export function clientAiVisibility(site, runs = []) {
       .map(([name, share]) => ({ name, share: pct(share) }))
       .sort((a, b) => b.share - a.share)
       .slice(0, RIVALS),
+    segments: segmentRows(summary),
     lostCitations: (summary.lostCitations || []).filter((row) => !row.withinNoise).length,
     nextSteps: aiVisibilityRecommendations(summary, site)
       .slice(0, STEPS)
@@ -74,7 +103,15 @@ export function aiVisibilityRows(ai) {
         engine: "All engines",
         mention_rate: row.mentionRate,
         citation_rate: row.citationRate,
-        share_of_voice: row.share
+        share_of_voice: row.share,
+        ...(row.nonBranded
+          ? {
+              non_branded_mention_rate: row.nonBranded.mentionRate,
+              non_branded_citation_rate: row.nonBranded.citationRate,
+              non_branded_share_of_voice: row.nonBranded.share,
+              branded_mention_rate: row.brandedMentionRate
+            }
+          : {})
       },
       ...Object.entries(row.byEngine).map(([key, engine]) => ({
         ...base,
