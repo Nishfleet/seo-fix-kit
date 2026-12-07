@@ -114,9 +114,13 @@ redirects).
 - Suggested rows: every internal link that returns 404 or 410 gets a redirect to the closest crawled page, and
   indexable search, filter and deep pagination pages get `noindex, follow`. They are listed with the other fixes but
   start unticked, as do internal links.
-- Webflow structured data: one registered inline script (`SEOFixKitJsonLd`) is applied to the page in the header with
-  the JSON-LD in its `data-sfk-jsonld` attribute, keeping the app's other page scripts. Needs the `custom_code:read` and
-  `custom_code:write` scopes; existing Webflow connections reconnect once.
+- Webflow structured data is written to the page's own schema markup (`PUT /beta/pages/{id}/schema-markup`, the
+  `pages:write` scope), so Webflow renders it into the served HTML and crawlers that don't run JavaScript see it. The
+  JSON-LD goes as an object, and clearing sends `null`. On the first such write, the older script copy below is taken off
+  that page. If the schema markup endpoint isn't available (any 4xx other than 401 and 429, or 501), the fix falls back
+  to one registered inline script (`SEOFixKitJsonLd`) in the page header with the JSON-LD in its `data-sfk-jsonld`
+  attribute, keeping the app's other page scripts. That fallback needs the `custom_code:read` and `custom_code:write`
+  scopes.
 
 ## robots.txt and WordPress crawl cleanup
 

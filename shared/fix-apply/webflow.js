@@ -11,6 +11,7 @@ export const WEBFLOW_SCOPES = [
   "cms:write"
 ];
 const API = "https://api.webflow.com/v2";
+const BETA_API = "https://api.webflow.com/beta";
 const KEYS = ["title", "description", "og:title", "og:description", "jsonLd"];
 export const WEBFLOW_JSONLD_ATTR = "data-sfk-jsonld";
 const JSONLD_SCRIPT = {
@@ -20,7 +21,7 @@ const JSONLD_SCRIPT = {
 };
 
 export async function webflowJson(request, connection, method, path, body = undefined) {
-  const response = await request(`${API}${path}`, {
+  const response = await request(path.startsWith("https://") ? path : `${API}${path}`, {
     method,
     headers: {
       accept: "application/json",
@@ -120,6 +121,25 @@ export const webflowFieldNote = (target = {}, key = "") => {
 };
 
 const nullable = (value) => (value === undefined || value === null || value === "" ? null : String(value));
+
+const nativeUnavailable = (error) =>
+  error?.status === 501 || (error?.status >= 400 && error?.status < 500 && ![401, 429].includes(error.status));
+
+function nativeSchemaValue(data) {
+  if (data?.jsonLdSchema && typeof data.jsonLdSchema === "object") return JSON.stringify(data.jsonLdSchema);
+  return nullable(data?.rawJsonLdSchema);
+}
+
+function nativeSchemaBody(value) {
+  if (value === null) return { jsonLdSchema: null };
+  let parsed;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    parsed = null;
+  }
+  return { jsonLdSchema: parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : value };
+}
 
 export function webflowSiteHosts(site = {}) {
   const hosts = (site.customDomains || []).map((domain) => comparableHost(domain.url || ""));
@@ -273,13 +293,19 @@ export function createWebflowAdapter({ request }) {
     throw error;
   };
 
-  async function jsonLdScriptId(connection) {
-    const site = `/sites/${encodeURIComponent(connection.meta.siteId)}/registered_scripts`;
-    const listed = await webflowJson(request, connection, "GET", site).catch(scopeHint);
+  const scriptsPath = (connection) => `/sites/${encodeURIComponent(connection.meta.siteId)}/registered_scripts`;
+  async function findJsonLdScriptId(connection) {
+    const listed = await webflowJson(request, connection, "GET", scriptsPath(connection)).catch(scopeHint);
     const found = (listed?.registeredScripts || []).find(
       (item) => item.displayName === JSONLD_SCRIPT.displayName && item.version === JSONLD_SCRIPT.version
     );
-    if (found?.id) return found.id;
+    return found?.id || null;
+  }
+
+  async function jsonLdScriptId(connection) {
+    const site = scriptsPath(connection);
+    const found = await findJsonLdScriptId(connection);
+    if (found) return found;
     const made = await webflowJson(request, connection, "POST", `${site}/inline`, JSONLD_SCRIPT).catch(scopeHint);
     return made.id;
   }
@@ -292,6 +318,66 @@ export function createWebflowAdapter({ request }) {
       `/pages/${encodeURIComponent(target.id)}/custom_code`
     ).catch(scopeHint);
     return data?.scripts || [];
+  }
+
+  async function readScriptJsonLd(connection, target, id) {
+    const ours = (await pageScripts(connection, target)).find((item) => item.id === id);
+    return nullable(ours?.attributes?.[WEBFLOW_JSONLD_ATTR]);
+  }
+
+  async function writeScriptJsonLd(connection, target, id, jsonLd) {
+    const before = await pageScripts(connection, target);
+    if (jsonLd === null && !before.some((item) => item.id === id)) return;
+    const scripts = before
+      .filter((item) => item.id !== id)
+      .map(({ id: scriptId, location, version, attributes }) => ({
+        id: scriptId,
+        location,
+        version,
+        ...(attributes ? { attributes } : {})
+      }));
+    if (jsonLd !== null)
+      scripts.push({
+        id,
+        location: "header",
+        version: JSONLD_SCRIPT.version,
+        attributes: { [WEBFLOW_JSONLD_ATTR]: jsonLd }
+      });
+    await webflowJson(request, connection, "PUT", `/pages/${encodeURIComponent(target.id)}/custom_code`, {
+      scripts
+    }).catch(scopeHint);
+  }
+
+  const schemaPath = (target) => `${BETA_API}/pages/${encodeURIComponent(target.id)}/schema-markup`;
+  const pageHint = (error) => {
+    if (error?.status === 401)
+      error.message = "Reconnect Webflow and allow page access so structured data can be written to pages.";
+    throw error;
+  };
+
+  async function readJsonLd(connection, target) {
+    let data;
+    try {
+      data = await webflowJson(request, connection, "GET", schemaPath(target));
+    } catch (error) {
+      if (!nativeUnavailable(error)) return pageHint(error);
+      return readScriptJsonLd(connection, target, await jsonLdScriptId(connection));
+    }
+    const native = nativeSchemaValue(data);
+    if (native !== null) return native;
+    const legacy = await findJsonLdScriptId(connection).catch(() => null);
+    return legacy ? readScriptJsonLd(connection, target, legacy).catch(() => null) : null;
+  }
+
+  async function writeJsonLd(connection, target, jsonLd) {
+    try {
+      await webflowJson(request, connection, "PUT", schemaPath(target), nativeSchemaBody(jsonLd));
+    } catch (error) {
+      if (!nativeUnavailable(error)) return pageHint(error);
+      return writeScriptJsonLd(connection, target, await jsonLdScriptId(connection), jsonLd);
+    }
+    const legacy = await findJsonLdScriptId(connection).catch(() => null);
+    if (legacy) await writeScriptJsonLd(connection, target, legacy, null).catch(() => null);
   }
 
   return {
@@ -322,9 +408,7 @@ export function createWebflowAdapter({ request }) {
       if (target.kind === "cms-item") return readCmsItem(connection, target, keys);
       let jsonLd = null;
       if (keys.includes("jsonLd")) {
-        const id = await jsonLdScriptId(connection);
-        const ours = (await pageScripts(connection, target)).find((item) => item.id === id);
-        jsonLd = nullable(ours?.attributes?.[WEBFLOW_JSONLD_ATTR]);
+        jsonLd = await readJsonLd(connection, target);
         if (keys.length === 1) return { jsonLd };
       }
       const page = await readPage(connection, target);
@@ -340,25 +424,7 @@ export function createWebflowAdapter({ request }) {
     async write(connection, target, values) {
       if (target.kind === "cms-item") return writeCmsItem(connection, target, values);
       if ("jsonLd" in values) {
-        const id = await jsonLdScriptId(connection);
-        const scripts = (await pageScripts(connection, target))
-          .filter((item) => item.id !== id)
-          .map(({ id: scriptId, location, version, attributes }) => ({
-            id: scriptId,
-            location,
-            version,
-            ...(attributes ? { attributes } : {})
-          }));
-        if (values.jsonLd !== null)
-          scripts.push({
-            id,
-            location: "header",
-            version: JSONLD_SCRIPT.version,
-            attributes: { [WEBFLOW_JSONLD_ATTR]: values.jsonLd }
-          });
-        await webflowJson(request, connection, "PUT", `/pages/${encodeURIComponent(target.id)}/custom_code`, {
-          scripts
-        }).catch(scopeHint);
+        await writeJsonLd(connection, target, values.jsonLd);
         values = Object.fromEntries(Object.entries(values).filter(([key]) => key !== "jsonLd"));
         if (!Object.keys(values).length) return;
       }
