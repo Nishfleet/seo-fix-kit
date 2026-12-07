@@ -176,8 +176,22 @@ export function entityNames(nodes = []) {
   return [...new Set(names)];
 }
 
+export function entityAliases(nodes = []) {
+  const aliases = [];
+  for (const item of nodes || []) {
+    if (!item.top || item.listed || !item.types.some((type) => ENTITY_TYPES.has(type))) continue;
+    const raw = item.node.alternateName;
+    for (const value of Array.isArray(raw) ? raw : [raw]) {
+      const alias = typeof value === "string" ? value.trim() : "";
+      if (alias && alias.length <= 80) aliases.push(alias);
+    }
+  }
+  return [...new Set(aliases)];
+}
+
 export function brandNames(page = {}) {
   const schema = Array.isArray(page.entityNames) ? page.entityNames : entityNames(page.nodes);
+  const aliases = Array.isArray(page.entityAliases) ? page.entityAliases : entityAliases(page.nodes);
   const parts = String(page.title || "")
     .split(TITLE_SPLIT)
     .map((part) => part.trim())
@@ -193,7 +207,7 @@ export function brandNames(page = {}) {
     )
       suffix = last;
   }
-  return { schema: [...new Set(schema)], suffix };
+  return { schema: [...new Set(schema)], aliases, suffix };
 }
 
 export function brandKey(name) {

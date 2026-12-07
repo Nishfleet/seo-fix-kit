@@ -426,6 +426,8 @@ export function platformSources(samples, hostOf) {
     }));
 }
 
+const DOMAIN_TITLE = /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
+
 const FORUM_THREAD = [
   { forum: "Reddit", host: /(^|\.)reddit\.com$/, path: /^\/(r\/[^/]+\/)?comments\/[a-z0-9]+/i },
   { forum: "Reddit", host: /^redd\.it$/, path: /^\/[a-z0-9]+\/?$/i },
@@ -462,7 +464,9 @@ export function forumThreads(samples, hostOf) {
     if (row.sample.mentioned) entry.named += 1;
     if (row.sample.prompt) entry.prompts.add(row.sample.prompt);
     if (row.sample.provider) entry.engines.add(row.sample.provider);
-    if (!entry.title && row.title) entry.title = cleanText(row.title, 160);
+    if ((!entry.title || DOMAIN_TITLE.test(entry.title)) && row.title && !DOMAIN_TITLE.test(row.title)) {
+      entry.title = cleanText(row.title, 160);
+    }
     if (forum === "Reddit" && !/\/r\//.test(entry.url) && /\/r\//.test(row.url)) entry.url = cleanCitationUrl(row.url);
     threads.set(threadKey, entry);
   }
@@ -491,7 +495,7 @@ export function forumReplyPrompt({ brand, facts, thread }) {
     "(for example the subreddit's self-promotion rule or what earlier replies already said).";
   const user = [
     `Brand: ${brand.name}${brand.host ? ` (${brand.host})` : ""}`,
-    `Thread on ${thread.forum}: ${thread.title || thread.url}`,
+    `Thread on ${thread.forum}: ${thread.title ? `${thread.title} (${thread.url})` : thread.url}`,
     `Questions AI answers cite this thread for:\n${thread.prompts.map((prompt) => `- ${prompt}`).join("\n")}`,
     `Facts from the brand's own site:\n${facts || "None given."}`
   ].join("\n\n");

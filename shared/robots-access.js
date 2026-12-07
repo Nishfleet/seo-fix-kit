@@ -40,7 +40,7 @@ export const AI_CRAWLERS = [
   { agent: "Amzn-SearchBot", product: "Alexa and Alexa for Shopping answers", purpose: "answers" },
   { agent: "Amzn-User", product: "Alexa, fetching a page a user asked about", purpose: "answers" },
   { agent: "GPTBot", product: "OpenAI model training", purpose: "training" },
-  { agent: "ClaudeBot", product: "Anthropic model training", purpose: "training" },
+  { agent: "ClaudeBot", product: "Anthropic model training", purpose: "training", usageToken: true },
   { agent: "Google-Extended", product: "Gemini training and grounding", purpose: "training" },
   { agent: "Applebot-Extended", product: "Apple Intelligence training", purpose: "training" },
   { agent: "Meta-ExternalAgent", product: "Meta AI training", purpose: "training" },
@@ -52,6 +52,7 @@ export const KEY_SECTION_PATTERN =
   /^\/(blog|docs?|documentation|guides?|help|support|learn|resources|articles?|pricing|plans|compare|comparisons?|alternatives?|vs|features?|products?|solutions?)(\/|$)/i;
 
 const GOOGLEBOT_FALLBACK = new Set(["Googlebot-Image", "Applebot"]);
+export const TRAINING_USAGE_TOKEN = "__usage_ai-training";
 
 export function robotsAccess(robots, pageUrl) {
   if (!robots?.ok || typeof robots.body !== "string") return null;
@@ -62,15 +63,22 @@ export function robotsAccess(robots, pageUrl) {
   const named = new Set(
     [...robots.body.matchAll(/^\s*user-agent\s*:\s*([^\s#]+)/gim)].map((match) => match[1].toLowerCase())
   );
-  const check = ({ agent, ...rest }) => {
+  const lineText = (line) => (line > 0 ? robots.body.split(/\r?\n/)[line - 1].trim() : "");
+  const usageBlocked =
+    named.has(TRAINING_USAGE_TOKEN) && parser.isAllowed(probe, TRAINING_USAGE_TOKEN) === false
+      ? lineText(parser.getMatchingLineNumber(probe, TRAINING_USAGE_TOKEN))
+      : "";
+  const check = ({ agent, usageToken, ...rest }) => {
     const ruleAgent =
       GOOGLEBOT_FALLBACK.has(agent) && !named.has(agent.toLowerCase()) && named.has("googlebot") ? "Googlebot" : agent;
-    const line = parser.getMatchingLineNumber(probe, ruleAgent);
+    if (usageToken && usageBlocked && !named.has(agent.toLowerCase())) {
+      return { agent, ...rest, allowed: false, rule: `User-agent: ${TRAINING_USAGE_TOKEN} ${usageBlocked}` };
+    }
     return {
       agent,
       ...rest,
       allowed: parser.isAllowed(probe, ruleAgent) !== false,
-      rule: line > 0 ? robots.body.split(/\r?\n/)[line - 1].trim() : ""
+      rule: lineText(parser.getMatchingLineNumber(probe, ruleAgent))
     };
   };
   const search = SEARCH_CRAWLERS.map(check);
@@ -196,6 +204,12 @@ export function describeBlocked(bots = []) {
   return bots.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` by "${bot.rule}"` : ""}`).join("; ");
 }
 
+function usageTokenBlocksRoot(robots) {
+  if (!new RegExp(`^\\s*user-agent\\s*:\\s*${TRAINING_USAGE_TOKEN}\\b`, "im").test(robots.body)) return false;
+  const robotsUrl = robots.url || "https://example.invalid/robots.txt";
+  return robotsParser(robotsUrl, robots.body).isAllowed(new URL("/", robotsUrl).href, TRAINING_USAGE_TOKEN) === false;
+}
+
 export function contentUsageOf(robots, homeHeaders = {}) {
   const lines = [];
   if (robots?.ok && typeof robots.body === "string")
@@ -204,10 +218,13 @@ export function contentUsageOf(robots, homeHeaders = {}) {
   if (header) lines.push(String(header));
   const text = lines.join(", ").toLowerCase();
   const signals = contentSignalGroups(robots?.ok ? robots.body : "");
+  const usageToken = robots?.ok && typeof robots.body === "string" && usageTokenBlocksRoot(robots);
   return {
-    declared: lines.length > 0 || signals.some((group) => group.signal),
+    declared: lines.length > 0 || signals.some((group) => group.signal) || usageToken,
     lines,
-    noTraining: /\btrain-ai\s*=\s*n\b/.test(text) || signals.some((group) => group.signal?.["ai-train"] === false),
+    usageToken,
+    noTraining:
+      /\btrain-ai\s*=\s*n\b/.test(text) || signals.some((group) => group.signal?.["ai-train"] === false) || usageToken,
     signals
   };
 }
