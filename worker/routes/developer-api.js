@@ -14,6 +14,7 @@ import { parseKeywordRows } from "../../shared/keyword-rank-audit.js";
 import { parseLocalSeoInput } from "../../shared/local-seo-audit.js";
 import { localSnapshotRows } from "../../shared/local-depth.js";
 import { profilePerformanceRow } from "../../shared/gbp-performance.js";
+import { reviewThemeRows } from "../../shared/review-themes.js";
 import { deriveRepairQueueItems, apiRepairQueueSummary } from "../../shared/repair-queue.js";
 import {
   buildRepairImplementationPack,
@@ -956,23 +957,11 @@ async function apiLookerReviewThemes(request, env) {
 }
 
 function lookerReviewThemeRows(row) {
-  const result = parseJson(row.result_json, null);
-  if (!result?.you) return [];
-  return (result.rows || [])
-    .filter((item) => item.you)
-    .map((item) => ({
-      date: String(row.checked_at).slice(0, 10),
-      site: String(row.site || ""),
-      theme: String(item.label || item.theme || ""),
-      reviews: result.you.reviews,
-      mentions: item.you.mentions,
-      praise: item.you.praise / 100,
-      complaints: item.you.complaints / 100,
-      rivals_praise:
-        item.rivals?.praise === null || item.rivals?.praise === undefined ? null : item.rivals.praise / 100,
-      rivals_complaints:
-        item.rivals?.complaints === null || item.rivals?.complaints === undefined ? null : item.rivals.complaints / 100
-    }));
+  return reviewThemeRows({
+    site: row.site,
+    checkedAt: row.checked_at,
+    result: parseJson(row.result_json, null)
+  }).map(({ checked_at: checkedAt, ...rest }) => ({ date: String(checkedAt).slice(0, 10), ...rest }));
 }
 
 export function lookerRankRow(row, placeNames = new Map(), tagIndex = new Map()) {

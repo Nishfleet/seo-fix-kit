@@ -195,3 +195,22 @@ export function reviewThemesHeadline(themes) {
   const praise = top("praise");
   return praise ? { kind: "praise", theme: praise.theme, share: praise.you.praise } : null;
 }
+
+const fraction = (value) => (value === null || value === undefined ? null : Number(value) / 100);
+
+export function reviewThemeRows({ site = "", checkedAt = "", result = null } = {}) {
+  if (!result?.you) return [];
+  return (result.rows || [])
+    .filter((item) => item.you)
+    .map((item) => ({
+      checked_at: String(checkedAt),
+      site: String(site || "").replace(/^www\./, ""),
+      theme: String(item.label || item.theme || ""),
+      reviews: result.you.reviews,
+      mentions: item.you.mentions,
+      praise: fraction(item.you.praise),
+      complaints: fraction(item.you.complaints),
+      rivals_praise: fraction(item.rivals?.praise),
+      rivals_complaints: fraction(item.rivals?.complaints)
+    }));
+}
