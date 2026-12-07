@@ -139,6 +139,7 @@ import { searchForecast } from "./proof-forecast.js";
 import {
   buildStoreMarkupAudit,
   leftoverAppCode,
+  APP_ASSET,
   storeLegalFacts,
   storeMarkupFacts,
   storeMarkupFindings
@@ -1260,6 +1261,7 @@ export function createAuditEngine({
     delete rendered.extraction;
     const assets = assetSummary(rendered, finalUrl);
     const leftoverCode = leftoverAppCode(rendered);
+    const brokenAssets = brokenPageAssets(rendered);
     const storeLegal = isHtml
       ? storeLegalFacts({
           html: staticFetch.body || "",
@@ -1283,6 +1285,7 @@ export function createAuditEngine({
       ...(pageCarousel?.lists.length || pageCarousel?.entities.length ? { carouselFacts: pageCarousel } : {}),
       ...(pageVerticalFacts ? { verticalFacts: pageVerticalFacts } : {}),
       ...(leftoverCode ? { leftoverCode } : {}),
+      ...(brokenAssets.length ? { brokenAssets } : {}),
       ...(storeLegal ? { storeLegal } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
@@ -3698,6 +3701,28 @@ function buildFindings({
       workType: "code"
     });
   const sitewideBrokenUrls = new Set(sitewideBroken.map(({ check }) => check.url));
+  const brokenAssets = brokenAssetGroups(pages, startUrl);
+  if (brokenAssets.length) {
+    const ownFile = brokenAssets.some((asset) => asset.sameSite);
+    add({
+      type: "issue",
+      severity: ownFile ? "critical" : "warning",
+      title: "JavaScript or CSS files fail to load",
+      why: "When a script or stylesheet returns an error, browsers and Google's renderer get a half-built page: missing styles, menus or content that the script was meant to add, and layout that jumps. A JavaScript error check doesn't catch it, because a file that never loads never throws.",
+      evidence: brokenAssets
+        .slice(0, 5)
+        .map(
+          (asset) =>
+            `${formatResourceUrl(asset.url)} (${asset.type === "stylesheet" ? "CSS" : "JavaScript"}) returned ${asset.status} on ${asset.pages} page${asset.pages === 1 ? "" : "s"}`
+        )
+        .join("; "),
+      fix: "Restore each file at its address, update the theme or template to point at the file's new name, or remove the tag if the file is no longer needed. Clear the CDN cache after a theme or build change.",
+      acceptance: "Every script and stylesheet the pages load returns 200 in the next audit.",
+      source: DOCS.javascript,
+      effort: "15-45 min",
+      workType: "code"
+    });
+  }
   for (const page of pages) {
     activePage = page;
     const rendered = page.rendered;
@@ -5397,6 +5422,33 @@ export function redirectsToHomepage(from, to) {
 const EXTERNAL_UNREACHABLE_MIN = 5;
 const EXTERNAL_UNREACHABLE_SHARE = 0.8;
 
+export function brokenPageAssets(rendered = {}) {
+  const seen = new Set();
+  return (rendered.assetHeaders || [])
+    .filter((asset) => ["script", "stylesheet"].includes(asset.type) && Number(asset.status) >= 400)
+    .filter((asset) => asset.url && !APP_ASSET.test(asset.url) && !seen.has(asset.url) && seen.add(asset.url))
+    .slice(0, 10)
+    .map(({ url, type, status }) => ({ url, type, status: Number(status) }));
+}
+
+export function brokenAssetGroups(pages = [], startUrl = "") {
+  const siteOrigin = safeOrigin(startUrl);
+  const groups = new Map();
+  for (const page of pages)
+    for (const asset of page.brokenAssets || []) {
+      const entry = groups.get(asset.url) || {
+        ...asset,
+        pages: 0,
+        sameSite: Boolean(siteOrigin) && isSameSiteOrigin(safeOrigin(asset.url), siteOrigin)
+      };
+      entry.pages += 1;
+      groups.set(asset.url, entry);
+    }
+  return [...groups.values()].sort(
+    (a, b) => Number(b.sameSite) - Number(a.sameSite) || b.pages - a.pages || a.url.localeCompare(b.url)
+  );
+}
+
 export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
   if (pages.length < 3) return [];
   const seen = new Map();
@@ -6027,19 +6079,19 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/shopify-seo-audit": "2026-12-06T16:42:04Z",
   "/wordpress-seo-audit": "2026-12-06T16:42:04Z",
   "/webflow-seo-audit": "2026-12-06T16:42:04Z",
-  "/privacy": "2026-12-06T16:34:31Z",
+  "/privacy": "2026-12-07T08:00:11Z",
   "/proof": "2026-12-06T09:28:08Z",
   "/support": "2026-12-06T02:02:22Z",
   "/terms": "2026-12-06T17:00:33Z",
-  "/dpa": "2026-12-04T19:47:40Z",
+  "/dpa": "2026-12-07T08:00:11Z",
   "/about": "2026-12-06T16:42:04Z",
   "/agencies": "2026-12-06T16:42:04Z",
-  "/security": "2026-12-06T16:42:04Z",
+  "/security": "2026-12-07T08:00:11Z",
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-07T07:55:52Z",
-  "/docs/api": "2026-12-07T07:55:52Z",
+  "/docs": "2026-12-07T08:00:11Z",
+  "/docs/api": "2026-12-07T08:00:11Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
@@ -6048,25 +6100,25 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/share-report": "2026-12-06T16:42:04Z",
   "/docs/fix-files": "2026-12-06T16:42:04Z",
   "/docs/github-pull-requests": "2026-12-06T16:42:04Z",
-  "/docs/cms-fixes": "2026-12-07T07:55:52Z",
+  "/docs/cms-fixes": "2026-12-07T08:00:11Z",
   "/docs/repair-queue": "2026-12-06T16:42:04Z",
   "/docs/keyboard-shortcuts": "2026-12-06T16:42:04Z",
   "/docs/google-search-console": "2026-12-06T16:42:04Z",
   "/docs/search-console-numbers": "2026-12-06T16:42:04Z",
-  "/docs/bing-webmaster-tools": "2026-12-06T16:42:04Z",
+  "/docs/bing-webmaster-tools": "2026-12-07T08:00:11Z",
   "/docs/ads-accounts": "2026-12-06T16:42:04Z",
   "/docs/monitoring-and-alerts": "2026-12-06T16:42:04Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
-  "/docs/ai-visibility": "2026-12-07T07:41:17Z",
-  "/docs/content-briefs": "2026-12-07T07:55:52Z",
+  "/docs/ai-visibility": "2026-12-07T08:00:11Z",
+  "/docs/content-briefs": "2026-12-07T08:00:11Z",
   "/docs/content-inventory": "2026-12-06T18:01:48Z",
   "/docs/rank-tracking": "2026-12-07T07:32:43Z",
-  "/docs/backlinks": "2026-12-07T07:32:43Z",
-  "/docs/keyword-research": "2026-12-07T00:10:29Z",
-  "/docs/post-stack": "2026-12-06T16:42:04Z",
-  "/docs/maps-rankings": "2026-12-07T07:55:52Z",
-  "/docs/business-profile": "2026-12-07T07:55:52Z",
-  "/docs/get-reviews": "2026-12-07T07:55:52Z",
+  "/docs/backlinks": "2026-12-07T08:00:11Z",
+  "/docs/keyword-research": "2026-12-07T08:00:11Z",
+  "/docs/post-stack": "2026-12-07T08:00:11Z",
+  "/docs/maps-rankings": "2026-12-07T07:50:10Z",
+  "/docs/business-profile": "2026-12-07T07:50:10Z",
+  "/docs/get-reviews": "2026-12-07T07:50:10Z",
   "/docs/agency-white-label": "2026-12-06T16:42:04Z",
   "/docs/report-domains": "2026-12-06T16:42:04Z",
   "/docs/audit-widget": "2026-12-06T16:42:04Z",
@@ -6085,7 +6137,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ip-allowlist": "2026-12-06T16:42:04Z",
   "/docs/company-sso": "2026-12-06T16:42:04Z",
   "/docs/meta-templates": "2026-12-06T16:42:04Z",
-  "/docs/index-now": "2026-12-07T07:55:52Z",
+  "/docs/index-now": "2026-12-07T07:50:10Z",
   "/docs/excel-export": "2026-12-06T16:42:04Z",
   "/docs/n8n": "2026-12-07T06:39:31Z",
   "/docs/billing": "2026-12-07T07:36:19Z",
@@ -6093,11 +6145,11 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/referrals": "2026-12-06T17:00:33Z",
   "/docs/delete-account": "2026-12-07T00:10:29Z",
   "/docs/api-keys": "2026-12-06T18:01:48Z",
-  "/docs/webhooks": "2026-12-07T07:55:52Z",
+  "/docs/webhooks": "2026-12-07T07:50:10Z",
   "/docs/mcp": "2026-12-06T21:34:59Z",
   "/changelog": "2026-12-06T16:42:04Z",
-  "/checks": "2026-12-07T07:55:52Z",
-  "/issues": "2026-12-07T07:55:52Z",
+  "/checks": "2026-12-07T07:50:10Z",
+  "/issues": "2026-12-07T07:50:10Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",
@@ -6155,7 +6207,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/tools/serp-preview": "2026-12-06T16:42:04Z",
   "/tools/open-graph": "2026-12-06T16:42:04Z",
   "/tools/schema": "2026-12-06T16:42:04Z",
-  "/tools/robots-txt": "2026-12-06T16:42:04Z",
+  "/tools/robots-txt": "2026-12-07T07:13:00Z",
   "/tools/robots-txt-tester": "2026-12-06T16:42:04Z",
   "/tools/llms-txt": "2026-12-06T16:42:04Z",
   "/tools/hreflang": "2026-12-06T16:42:04Z",
@@ -6306,7 +6358,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/templates/seo-audit-report": "2026-12-06T16:42:04Z",
   "/templates/client-seo-report": "2026-12-06T16:42:04Z",
   "/templates/technical-seo-checklist": "2026-12-06T16:42:04Z",
-  "/templates/robots-txt-ai-crawlers": "2026-12-07T06:44:57Z",
+  "/templates/robots-txt-ai-crawlers": "2026-12-07T07:13:00Z",
   "/templates/llms-txt-starter": "2026-12-06T16:42:04Z",
   "/templates/site-migration-redirect-map": "2026-12-06T16:42:04Z",
   "/templates/seo-fix-tracker": "2026-12-06T16:42:04Z",

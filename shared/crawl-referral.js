@@ -14,7 +14,10 @@ export const CRAWLER_ENGINES = Object.freeze({
   "MistralAI-User": "Mistral",
   "Meta-ExternalAgent": "Meta AI",
   "Meta-WebIndexer": "Meta AI",
-  "Meta-ExternalFetcher": "Meta AI"
+  "Meta-ExternalFetcher": "Meta AI",
+  "Google-GeminiNotebook": "Gemini",
+  "Amzn-SearchBot": "Alexa",
+  "Amzn-User": "Alexa"
 });
 
 const ratioOf = (crawls, visits) => (visits > 0 ? Math.round((crawls / visits) * 10) / 10 : null);

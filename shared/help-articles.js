@@ -242,6 +242,7 @@ export const HELP_ARTICLES = [
           "**WordPress**: install the free SEO Fix Kit Connector plugin (Plugins, Add New, Upload, using the zip the panel links to), then click **Connect WordPress** and approve access on your site. It works with Yoast, Rank Math, SEOPress and AIOSEO, and needs Application Passwords turned on.",
           "**Shopify**: enter your-store.myshopify.com and click **Connect Shopify**.",
           "**Webflow**: click **Connect Webflow** and approve the site. You can choose to publish the site after applying.",
+          "**Webflow CMS items** (blog posts, case studies and other collection pages): we write the item's own SEO fields, such as **SEO Title**, **Meta Description** or **OG Image**, and image alt text, then publish just that item if you choose to publish. The preview names the CMS field each change goes to. Make sure your template binds its SEO settings to those fields. Already connected Webflow before 7 December 2026? Reconnect it once (Disconnect, then Connect Webflow) so we can reach your CMS items.",
           "**Ghost, Contentful, Sanity, BigCommerce, Magento, Strapi, Storyblok, Duda, Payload or DatoCMS**: fill in your CMS's form in the same panel (each form says where to find the details) and click **Connect**."
         ]
       },
@@ -564,10 +565,21 @@ export const HELP_ARTICLES = [
     category: "growth",
     title: "Backlinks and link opportunities",
     summary: "Your strongest linking pages, new and lost links, and a ranked list of sites worth asking for a link.",
-    keywords: ["backlinks", "links", "referring domains", "authority", "outreach", "link building", "anchor"],
+    keywords: [
+      "backlinks",
+      "links",
+      "referring domains",
+      "authority",
+      "outreach",
+      "link building",
+      "anchor",
+      "do not contact",
+      "unsubscribe"
+    ],
     body: [
       "Paid reports list the strongest pages linking to you, with anchor text and nofollow flags, plus links you gained or lost. Links are re-checked weekly.",
       "Link opportunities joins sites that link to your competitors but not to you, sites ranking for your keywords, and sites AI engines cite for your buyers' questions, into one ranked list. Mark each as contacted, replied, won or lost to track outreach.",
+      '**Do-not-contact list:** one list for your whole account, across every site and client. Outreach is never sent to an address on it, or to any address at a domain on it, and scheduled follow-ups to them are cancelled. A reply that asks to be removed ("unsubscribe", "remove me", "stop emailing me") adds the address on its own and closes the prospect. Press **Never contact** on a site to add its domain, or open **Do-not-contact list** under Link opportunities to add or import addresses and domains (paste them or upload a CSV) and to remove one when they\'ve agreed to hear from you. When you write to a site another of your sites emailed in the last 30 days, the composer says so. Agents use the MCP tool `do_not_contact`; the API is `/v1/outreach/do-not-contact`, and Zapier has **Add to Do-Not-Contact List**.',
       "Data comes from Common Crawl's public web graph, our own crawler's re-checks and news scans, DataForSEO on paid plans, your own Bing Webmaster Tools, and links you import. They are merged into one list, and each link says which sources found it (**found by**), so a link Bing knows about but Common Crawl missed still shows. To check any other domain's backlink totals and 12-month history, use [Keyword and link research](/docs/keyword-research)."
     ],
     related: ["bing-webmaster-tools", "ai-visibility", "keyword-research"]
@@ -593,7 +605,7 @@ export const HELP_ARTICLES = [
     ],
     steps: [
       "Open a report and go to **Insights**, then **Find keywords and check any site's links**.",
-      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. **Our keyword library (free)** searches every keyword customers have looked up before, at no cost. **Pages on a topic (content explorer)** lists up to 100 pages on other sites about a topic, strongest sites first, and marks the ones whose site already links to you, so the rest are outreach targets. **Keyword gap against up to 5 rivals** lists the keywords your rivals rank for and you don't, with each rival's position, brand searches left out. **Searches and difficulty for my list** takes up to 100 keywords, one per line. **Page one for a search term** shows the top 10 results, where you sit and which sites the AI Overview cites. Pick the **Country** to research a market other than your domain's (it starts on your domain's country). Keyword rows show monthly volume, difficulty, cost per click and intent, and you can filter and sort them.",
+      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. **Our keyword library (free)** searches every keyword customers have looked up before, at no cost. **Pages on a topic (content explorer)** lists up to 100 pages on other sites about a topic, strongest sites first, and marks the ones whose site already links to you, so the rest are outreach targets. **Keyword gap against up to 5 rivals** lists the keywords your rivals rank for and you don't, with each rival's position, brand searches left out. **Searches and difficulty for my list** takes up to 100 keywords, one per line. **Page one for a search term** shows the top 10 results, where you sit and which sites the AI Overview cites. Pick the **Country** to research another market. It starts on the site's search country, which you set in the rank panel; without one it uses your domain's ending. Keyword rows show monthly volume, difficulty, cost per click and intent, and you can filter and sort them.",
       "Pick a backlinks report, type a domain and click **Check backlinks**. **Overview and trend** shows referring domains and backlinks with 12 months of new and lost referring domains. **Best backlinks**, **Referring domains**, **Anchor text** and **New and lost, last 30 days** list up to 100 rows each. **Sites that link to rivals, not you** takes up to 3 rival domains and lists the sites that link to them but not to you. **Compare up to 200 domains** takes a list of domains, one per line, and shows each one's rank, referring domains, monthly organic visits and keyword count side by side, so you can sort a long prospect or competitor list by strength. **A rival's dead pages that still get links** takes a rival domain and lists pages on it that now return a 404 but are still linked from other sites, with each dead page's old title. Those linking sites join **Who to ask for a link next**, and their draft email names the dead link and offers your matching page as the replacement."
     ],
     body: [

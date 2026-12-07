@@ -39,6 +39,7 @@
         font-weight: 500;
       }
       input,
+      select,
       textarea {
         width: 100%;
         padding: 8px 10px;
@@ -47,6 +48,7 @@
         font: inherit;
       }
       input:focus,
+      select:focus,
       textarea:focus {
         outline: 2px solid var(--accent);
         outline-offset: 1px;
@@ -114,6 +116,12 @@
       <input id="keyword" placeholder="trail running shoes" />
       <label for="title">Title tag</label>
       <input id="title" />
+      <label for="site">Your site</label>
+      <input id="site" placeholder="example.co.uk" />
+      <label for="country">Country to score against</label>
+      <select id="country">
+        <option value="">The site's search country</option>
+      </select>
       <label for="competitors">Pages that rank today (optional, up to 5)</label>
       <textarea id="competitors" rows="3" placeholder="https://…"></textarea>
       <button id="run" type="button">Check draft</button>
@@ -136,7 +144,13 @@
         $("connect").hidden = state.connected;
         $("check").hidden = !state.connected;
         if (!$("title").value) $("title").value = state.title;
+        if (!$("site").value) $("site").value = state.site || "";
+        if (state.country) $("country").value = state.country;
       };
+      const regionName = new Intl.DisplayNames(["en"], { type: "region" });
+      for (const code of "US,GB,CA,AU,NZ,IE,IN,SG,DE,AT,CH,FR,BE,ES,MX,IT,NL,BR,PT,SE,DK,NO,FI".split(",")) {
+        $("country").add(new Option(regionName.of(code), code));
+      }
       const mark = (ok, label) => `<li class="${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${text(label)}</li>`;
       const render = (data) => {
         const checks = data.checks;
@@ -206,7 +220,12 @@
             renderScore(data.score);
           })
           .withFailureHandler(fail)
-          .startBrief({ keyword: $("keyword").value, title: $("title").value });
+          .startBrief({
+            keyword: $("keyword").value,
+            title: $("title").value,
+            site: $("site").value,
+            country: $("country").value
+          });
       };
       $("rescore").onclick = () => {
         if (!briefId) return;

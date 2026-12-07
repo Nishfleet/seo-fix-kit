@@ -168,7 +168,11 @@ export async function applyFixes(adapter, connection, ops = [], options = {}) {
   const changes = pages.flatMap((page) => page.changes);
   if (!changes.length) return { ok: true, changes: [], noop: true };
   if (adapter.precheck) {
-    const check = await adapter.precheck(connection, options);
+    const check = await adapter.precheck(
+      connection,
+      options,
+      pages.map((page) => page.target)
+    );
     if (!check.ok) return { ok: false, status: 409, code: check.code, error: check.error };
   }
   if (options.saveSnapshot) await options.saveSnapshot(changes);
