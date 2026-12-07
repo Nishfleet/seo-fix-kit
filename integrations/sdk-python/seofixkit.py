@@ -198,6 +198,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/topics", body=None, query=None)
 
+    def get_ai_visibility_sentiment(self, params=None):
+        """AI answer sentiment by engine, aspect and competitor. GET /v1/ai-visibility/sites/{id}/sentiment"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/sentiment", body=None, query=None)
+
     def get_ai_visibility_trend(self, params=None):
         """AI visibility trend. GET /v1/ai-visibility/sites/{id}/trend"""
         params = params or {}

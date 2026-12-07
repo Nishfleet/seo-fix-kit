@@ -504,6 +504,25 @@ export async function getAiVisibilityTopics(request, env) {
   return jsonNoStore({ ok: true, ranked: latest.length > 0, checked: Boolean(run), ...comparison });
 }
 
+export async function getAiVisibilitySentiment(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  const [latest] = (await recentRuns(env, row.id, TREND_RUNS)).filter((run) => run.status === "done");
+  const summary = latest?.summary;
+  const site = siteFromRow(row);
+  return jsonNoStore({
+    ok: true,
+    site: { id: site.id, host: site.host, brand: site.brand.name },
+    checkedAt: latest?.finishedAt || null,
+    sentiment: summary?.sentiment || null,
+    objections: summary?.objections || [],
+    aspects: summary?.aspects || null
+  });
+}
+
 export async function getAiVisibilityTrend(request, env) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;
