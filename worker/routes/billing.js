@@ -3,10 +3,11 @@ import {
   addonPurchaseByPayment,
   addonRestoreEvent,
   addonRevokeEvent,
-  finishShopifyAddon,
+  grantAddonPurchase,
   processAddonPayment,
   restoreAddonPurchase,
-  revokeAddonPurchase
+  revokeAddonPurchase,
+  shopifyAddonChargeName
 } from "../lib/addons.js";
 import { nonprofitCheckoutCodes } from "../lib/discount-requests.js";
 import { addonForProductIds, configuredAddons, discountCodesOn } from "../../shared/pricing-flags.js";
@@ -1365,6 +1366,38 @@ async function fulfillShopifyFixPack(env, fixRequest, charge, ownerEmail, now) {
   await seedRepairProposalsForPaidFixRequest(env, updated, now);
   await preserveFixRequestReports(env, updated);
   await notifyPaymentSucceeded(env, updated, payment, { offerKey: OFFER_KEYS.FIX_PACK });
+}
+
+/** @param {string} chargeId */
+function shopifyOneTimeChargeGid(chargeId) {
+  const id = String(chargeId || "").trim();
+  if (/^gid:\/\/shopify\/AppPurchaseOneTime\/\d+$/.test(id)) return id;
+  return /^\d{1,20}$/.test(id) ? `gid://shopify/AppPurchaseOneTime/${id}` : "";
+}
+
+/** @param {Env} env
+ * @param {object} connection
+ * @param {{ ownerEmail: string, state: Record<string, unknown>, chargeId: string, now?: Date }} input
+ */
+async function finishShopifyAddon(env, connection, { ownerEmail, state, chargeId, now = new Date() }) {
+  const addon = configuredAddons(env).find((item) => item.key === state.a);
+  const gid = shopifyOneTimeChargeGid(chargeId);
+  if (!addon || !gid) return { granted: false, duplicate: false };
+  const charge = await shopifyCharge(connection, gid).catch(() => null);
+  if (
+    charge?.status !== "ACTIVE" ||
+    charge.name !== shopifyAddonChargeName(addon) ||
+    charge.amountMinor !== Number(state.m) ||
+    charge.currency !== "USD"
+  ) {
+    return { granted: false, duplicate: false };
+  }
+  return grantAddonPurchase(env, {
+    ownerEmail,
+    addon,
+    payment: { paymentId: charge.id, amount: charge.amountMinor, currency: charge.currency },
+    now
+  });
 }
 
 async function finishShopifyCharge(request, env) {
