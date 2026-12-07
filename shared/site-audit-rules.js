@@ -1,4 +1,5 @@
 import robotsParser from "robots-parser";
+import { canonicalHeader } from "./site-signal-rules.js";
 import { userPageFindings } from "./user-pages.js";
 
 export const URL_LENGTH_LIMIT = 115;
@@ -579,20 +580,35 @@ export function renderChanges(staticFacts = {}, rendered = {}) {
   return changes;
 }
 
-export function headTagProblems(tags = {}) {
+export function headTagProblems(tags = {}, headerCanonicals = []) {
   const duplicates = [];
-  const canonicals = [...new Set((tags.canonicals || []).map(comparableUrl).filter(Boolean))];
-  if ((tags.canonicals || []).length > 1) {
+  const html = tags.canonicals || [];
+  const header = headerCanonicals || [];
+  const canonicals = [...new Set([...html, ...header].map(comparableUrl).filter(Boolean))];
+  if (html.length > 1) {
+    const htmlUrls = [...new Set(html.map(comparableUrl).filter(Boolean))];
     duplicates.push(
-      canonicals.length > 1
-        ? `${tags.canonicals.length} canonical tags with different URLs (${canonicals.join(", ")})`
-        : `${tags.canonicals.length} canonical tags`
+      htmlUrls.length > 1
+        ? `${html.length} canonical tags with different URLs (${htmlUrls.join(", ")})`
+        : `${html.length} canonical tags`
     );
   }
+  if (header.length && canonicals.length > 1 && (html.length || header.length > 1))
+    duplicates.push(
+      html.length
+        ? `a canonical in the HTTP Link header (${[...new Set(header)].join(", ")}) that differs from the HTML canonical tag (${[...new Set(html)].join(", ")})`
+        : `${header.length} canonicals with different URLs in the HTTP Link header (${canonicals.join(", ")})`
+    );
+  const headerAndHtmlAgree = Boolean(header.length && html.length && canonicals.length === 1);
   if ((tags.title || 0) > 1) duplicates.push(`${tags.title} title tags`);
   if ((tags.description || 0) > 1) duplicates.push(`${tags.description} meta descriptions`);
   if ((tags.robots || 0) > 1) duplicates.push(`${tags.robots} robots meta tags`);
-  return { duplicates, conflictingCanonicals: canonicals.length > 1, inBody: [...new Set(tags.inBody || [])] };
+  return {
+    duplicates,
+    conflictingCanonicals: canonicals.length > 1,
+    headerAndHtmlAgree,
+    inBody: [...new Set(tags.inBody || [])]
+  };
 }
 
 export function metaRefreshTarget(content = "", base = "") {
@@ -649,7 +665,10 @@ export function pageRuleFindings(page = {}, label = page.url) {
     }
   }
 
-  const tags = headTagProblems(rendered.headTags || staticFacts.headTags || {});
+  const tags = headTagProblems(
+    rendered.headTags || staticFacts.headTags || {},
+    canonicalHeader(headerValue(page.headers, "link"), finalUrl)
+  );
   if (tags.duplicates.length)
     add("issue", tags.conflictingCanonicals ? "critical" : "warning", "Duplicate head tags", {
       why: tags.conflictingCanonicals
@@ -661,6 +680,16 @@ export function pageRuleFindings(page = {}, label = page.url) {
         "The rendered page has exactly one title, one meta description, one robots meta and one canonical tag.",
       effort: "15-45 min",
       workType: "code"
+    });
+  if (tags.headerAndHtmlAgree)
+    add("issue", "notice", "Canonical set in both HTML and HTTP header", {
+      why: "Both name the same URL, so Google is fine today. But two places to maintain drift apart: the day a CMS, CDN or plugin changes one, the page has two different canonicals and Google ignores both.",
+      evidence: `HTML <link rel="canonical"> and the HTTP Link header both say ${canonicalHeader(headerValue(page.headers, "link"), finalUrl)[0]}.`,
+      fix: "Keep one. Use the HTML tag on web pages and the Link header only for PDFs and other non-HTML files.",
+      acceptance: "The page declares its canonical in exactly one place.",
+      effort: "15-45 min",
+      workType: "code",
+      source: "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls"
     });
   if (tags.inBody.length)
     add("issue", "warning", "Head tags placed in the body", {

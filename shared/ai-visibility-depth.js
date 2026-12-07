@@ -611,6 +611,36 @@ export function aspectSummary(samples, { brand = "You", rivals = [] } = {}) {
   return { brands, rows, drivers };
 }
 
+export const SENTIMENT_DROP = Object.freeze({ points: 15, minScored: 5, minEngineScored: 3 });
+
+export function sentimentDrop(previous, current) {
+  const before = previous?.sentiment;
+  const now = current?.sentiment;
+  if (!before || !now) return null;
+  if (before.scored < SENTIMENT_DROP.minScored || now.scored < SENTIMENT_DROP.minScored) return null;
+  const rise = now.negativeRate - before.negativeRate;
+  if (rise < SENTIMENT_DROP.points) return null;
+  const engines = Object.entries(now.byEngine || {})
+    .map(([engine, row]) => ({ engine, before: before.byEngine?.[engine], now: row }))
+    .filter(
+      (row) =>
+        row.before &&
+        row.before.scored >= SENTIMENT_DROP.minEngineScored &&
+        row.now.scored >= SENTIMENT_DROP.minEngineScored &&
+        row.now.negativeRate - row.before.negativeRate >= SENTIMENT_DROP.points
+    )
+    .map((row) => ({ engine: row.engine, before: row.before.negativeRate, now: row.now.negativeRate }))
+    .sort((a, b) => b.now - b.before - (a.now - a.before));
+  const driver = current.aspects?.drivers?.[0] || null;
+  return {
+    before: before.negativeRate,
+    now: now.negativeRate,
+    answers: now.scored,
+    engines,
+    topNegativeAspect: driver ? { aspect: driver.aspect, label: driver.label, negativeRate: driver.negativeRate } : null
+  };
+}
+
 export function variantBreakdown(samples) {
   const tally = (key) => {
     const rows = new Map();

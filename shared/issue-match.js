@@ -22,12 +22,16 @@ const MATCHERS = [
   ["noindex", /^Noindex found|can be indexed again|^Pages block search snippets|^Paginated pages are noindexed/i],
   [
     "missing-canonical",
+<<<<<<< HEAD
     /^Missing canonical URL|^Canonical tag|^Canonical and og:url disagree|^Canonical conflicts with noindex|^Canonical changed on|^canonical exists after render|^Paginated pages point their canonical|^Canonical points to a page that cannot/i
+=======
+    /^Missing canonical URL|^Canonical tag|^Canonical set in both|^Canonical and og:url disagree|^Canonical conflicts with noindex|^Canonical changed on|^canonical exists after render|^Paginated pages point their canonical/i
+>>>>>>> origin/main
   ],
   ["robots-txt", /^Robots\.txt|^robots\.txt (blocks|has lines|kept)|^Pages link to URLs that robots\.txt blocks/i],
   [
     "sitemap",
-    /^Sitemap (not found|lists|is over|URLs are not linked)|^Indexable pages are missing from the sitemap|^URLs are listed in more than one sitemap|^Search Console reports sitemap problems|^Videos are not in a video sitemap/i
+    /^Sitemap (not found|lists|is over|URLs are not linked|can't be read|index lists another)|^Indexable pages are missing from the sitemap|^URLs are listed in more than one sitemap|^Search Console reports sitemap problems|^Videos are not in a video sitemap/i
   ],
   ["soft-404", /soft 404|^The 404 page has no links/i],
   [

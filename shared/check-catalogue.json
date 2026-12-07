@@ -1183,6 +1183,20 @@
     "issue": ""
   },
   {
+    "title": "Generic title",
+    "severity": "warning",
+    "area": "content",
+    "source": "page-content-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Head tags placed in the body",
+    "severity": "warning",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Heading hierarchy needs cleanup",
     "severity": "warning",
     "area": "content",
@@ -1258,6 +1272,13 @@
     "area": "content",
     "source": "compliance-rules.js",
     "issue": ""
+  },
+  {
+    "title": "Pricing content needs JavaScript",
+    "severity": "warning",
+    "area": "content",
+    "source": "page-content-rules.js",
+    "issue": "javascript-content"
   },
   {
     "title": "Right-to-left pages don\\",
@@ -1358,6 +1379,13 @@
     "issue": ""
   },
   {
+    "title": "Boilerplate content reads as AI-written",
+    "severity": "notice",
+    "area": "content",
+    "source": "page-content-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Category pages aren't ready for Google's carousels in Europe",
     "severity": "notice",
     "area": "content",
@@ -1442,6 +1470,13 @@
     "issue": ""
   },
   {
+    "title": "Long page has too few section headings",
+    "severity": "notice",
+    "area": "content",
+    "source": "page-content-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Meta description needs tightening",
     "severity": "notice",
     "area": "content",
@@ -1474,6 +1509,20 @@
     "severity": "notice",
     "area": "content",
     "source": "site-signal-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Opening content delays the answer",
+    "severity": "notice",
+    "area": "content",
+    "source": "page-content-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Outdated year in title",
+    "severity": "notice",
+    "area": "content",
+    "source": "page-content-rules.js",
     "issue": ""
   },
   {
@@ -1561,10 +1610,31 @@
     "issue": ""
   },
   {
+    "title": "Title and H1 name different topics",
+    "severity": "notice",
+    "area": "content",
+    "source": "page-content-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Title changed by JavaScript",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Too few daily users for GA4 to model visitors who refuse consent",
     "severity": "notice",
     "area": "content",
     "source": "consent-gap.js",
+    "issue": ""
+  },
+  {
+    "title": "Vague section headings",
+    "severity": "notice",
+    "area": "content",
+    "source": "page-content-rules.js",
     "issue": ""
   },
   {
@@ -1610,6 +1680,20 @@
     "issue": "accessibility"
   },
   {
+    "title": "Image file names and alt text say nothing",
+    "severity": "notice",
+    "area": "images",
+    "source": "page-content-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Images without width and height risk layout shift",
+    "severity": "notice",
+    "area": "images",
+    "source": "page-content-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Large image files",
     "severity": "notice",
     "area": "images",
@@ -1643,6 +1727,13 @@
     "area": "indexing",
     "source": "audit-engine.js",
     "issue": "noindex"
+  },
+  {
+    "title": "Noindex in raw HTML",
+    "severity": "critical",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": ""
   },
   {
     "title": "robots.txt blocks CSS or JavaScript",
@@ -1715,11 +1806,19 @@
     "issue": "tracking-tags"
   },
   {
+<<<<<<< HEAD
     "title": "Canonical points to a page that cannot be indexed",
     "severity": "warning",
     "area": "indexing",
     "source": "site-audit-rules.js",
     "issue": "missing-canonical"
+=======
+    "title": "Canonical changed by JavaScript",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": ""
+>>>>>>> origin/main
   },
   {
     "title": "Canonical URL is not reachable",
@@ -1939,6 +2038,13 @@
     "issue": ""
   },
   {
+    "title": "Sitemap can't be read",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "sitemap"
+  },
+  {
     "title": "Sitemap hreflang annotations are incomplete",
     "severity": "warning",
     "area": "indexing",
@@ -1951,6 +2057,13 @@
     "area": "indexing",
     "source": "sitemap-rules.js",
     "issue": "hreflang"
+  },
+  {
+    "title": "Sitemap index lists another sitemap index",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "sitemap"
   },
   {
     "title": "Sitemap not found",
@@ -2000,6 +2113,13 @@
     "area": "indexing",
     "source": "framework-rules.js",
     "issue": ""
+  },
+  {
+    "title": "Canonical set in both HTML and HTTP header",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": "missing-canonical"
   },
   {
     "title": "Canonical URL redirects",
@@ -2688,6 +2808,13 @@
     "issue": "site-hygiene"
   },
   {
+    "title": "Nofollow on internal links",
+    "severity": "notice",
+    "area": "links",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Pages carry a very large number of links",
     "severity": "notice",
     "area": "links",
@@ -2720,6 +2847,13 @@
     "severity": "notice",
     "area": "links",
     "source": "backlink-audit.js",
+    "issue": ""
+  },
+  {
+    "title": "Vague link text",
+    "severity": "notice",
+    "area": "links",
+    "source": "page-content-rules.js",
     "issue": ""
   },
   {
@@ -3484,6 +3618,13 @@
     "area": "speed",
     "source": "hygiene-rules.js",
     "issue": "javascript-content"
+  },
+  {
+    "title": "Lazy-loaded hero image slows Largest Contentful Paint",
+    "severity": "warning",
+    "area": "speed",
+    "source": "page-content-rules.js",
+    "issue": "core-web-vitals"
   },
   {
     "title": "Lazy-loaded images have no real src",
