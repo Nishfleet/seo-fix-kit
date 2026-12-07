@@ -708,6 +708,19 @@ export const OPENAPI = {
                           mention_rate: { type: "integer" },
                           citation_rate: { type: "integer" },
                           share_of_voice: { type: ["integer", "null"] },
+                          positive_rate: {
+                            type: ["integer", "null"],
+                            description: "Share of answers naming the brand with a positive tone."
+                          },
+                          negative_rate: {
+                            type: ["integer", "null"],
+                            description: "Share of answers naming the brand with a negative or mixed tone."
+                          },
+                          top_negative_aspect: {
+                            type: ["string", "null"],
+                            description:
+                              "The topic with the most negative opinions of the brand (all-engine rows only)."
+                          },
                           non_branded_mention_rate: { type: ["integer", "null"] },
                           non_branded_citation_rate: { type: ["integer", "null"] },
                           non_branded_share_of_voice: { type: ["integer", "null"] },
@@ -4507,7 +4520,7 @@ export const OPENAPI = {
         operationId: "createWebhook",
         summary: "Add a webhook",
         description:
-          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, rank.improved, rank.page_changed, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.area_dropped, connection.broken, review.low_star and link.lost. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
+          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, rank.improved, rank.page_changed, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.area_dropped, ai_visibility.sentiment_dropped, connection.broken, review.low_star and link.lost. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,

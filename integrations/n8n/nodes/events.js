@@ -90,6 +90,11 @@ const EVENTS = [
     description: "AI answers name your site less often in a topic area than last week."
   },
   {
+    name: "AI Tone Turned Negative",
+    value: "ai_visibility.sentiment_dropped",
+    description: "AI answers about your brand turned more negative than at the last check."
+  },
+  {
     name: "Crawlers Went Silent",
     value: "crawlers.silent",
     description: "Search or AI crawlers stopped visiting."

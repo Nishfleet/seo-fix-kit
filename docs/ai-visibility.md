@@ -42,6 +42,8 @@ The judge that already reads each answer naming the brand now also lists every o
 
 Each full check rolls this up by aspect, engine and brand (`summary.aspects`): `rows` per aspect with counts and negative rate per brand and per engine, and `drivers`, the aspects with the most negative opinions of the brand, each next to the competitor rated best on that aspect, with the engines and two example notes. Tone also gets a per-engine split (`summary.sentiment.byEngine`). The page shows a "What drives negative opinions" card (lazy-loaded) with the drivers, tone by engine and the full aspect grid. When the brand trails the best competitor on an aspect by 20 points or more with at least two negative opinions, a "Fix how answers judge your …" step joins the recommendations. API: `GET /v1/ai-visibility/sites/{id}/sentiment`; MCP: `get_ai_sentiment`.
 
+Tone and the top three negative topics (with the best competitor and an example) also appear in the client report's AI answers section (link, PDFs, portal). The Looker Studio AI dataset gains Positive tone, Negative tone and Top negative topic (`positive_rate`, `negative_rate`, `top_negative_aspect` on `GET /v1/looker/ai-visibility`; per-engine rows carry that engine's tone). When the share of negative or mixed answers rises 15 points or more between two full checks (with at least 5 judged answers in each), `summary.sentimentDrop` is set and the `ai_visibility.sentiment_dropped` webhook (and chat channels) fires with the engines that rose 15+ points and the top negative topic, plus an email unless the owner stopped audit emails.
+
 ## Recommendation strength
 
 Each answer scores how strongly it recommends the brand and each competitor (`shared/ai-recommendation.js`):
