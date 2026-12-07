@@ -152,8 +152,23 @@ export const OPENAPI = {
                   competitors: { type: "array", items: { type: "string" }, description: "Competitor domains or names" },
                   prompts: {
                     type: "array",
-                    items: { type: "string" },
-                    description: "Questions buyers ask; suggested from the audit when left out"
+                    maxItems: 25,
+                    items: {
+                      oneOf: [
+                        { type: "string" },
+                        {
+                          type: "object",
+                          required: ["text"],
+                          properties: {
+                            text: { type: "string" },
+                            intent: { type: "string", enum: ["informational", "commercial", "transactional"] },
+                            branded: { type: "boolean" }
+                          }
+                        }
+                      ]
+                    },
+                    description:
+                      "Questions buyers ask; suggested from the audit when left out. Up to 25 per site: more is refused with a 400 and code PROMPT_LIMIT that gives room (how many more fit), never trimmed. Each question is tagged branded or not and by intent automatically; send an object with intent or branded to set them yourself. A plain string keeps the earlier choice for the same question."
                   },
                   engines: {
                     type: "array",
@@ -221,7 +236,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilitySite",
         summary: "Get one AI visibility site",
         description:
-          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, and the trend. No engine calls.",
+          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, and the trend. Each question in prompts carries branded, intent (informational, commercial or transactional) and auto (the tags worked out rather than set by the owner). latest.summary.segments.cells splits mention, citation and share of voice by branding and intent, keyed branding:intent, such as nonbranded:commercial or all:all. No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {
@@ -252,8 +267,23 @@ export const OPENAPI = {
                   competitors: { type: "array", items: { type: "string" }, description: "Competitor domains or names" },
                   prompts: {
                     type: "array",
-                    items: { type: "string" },
-                    description: "Questions buyers ask; suggested from the audit when left out"
+                    maxItems: 25,
+                    items: {
+                      oneOf: [
+                        { type: "string" },
+                        {
+                          type: "object",
+                          required: ["text"],
+                          properties: {
+                            text: { type: "string" },
+                            intent: { type: "string", enum: ["informational", "commercial", "transactional"] },
+                            branded: { type: "boolean" }
+                          }
+                        }
+                      ]
+                    },
+                    description:
+                      "Questions buyers ask; suggested from the audit when left out. Up to 25 per site: more is refused with a 400 and code PROMPT_LIMIT that gives room (how many more fit), never trimmed. Each question is tagged branded or not and by intent automatically; send an object with intent or branded to set them yourself. A plain string keeps the earlier choice for the same question."
                   },
                   engines: {
                     type: "array",
@@ -677,7 +707,11 @@ export const OPENAPI = {
                           engine: { type: "string" },
                           mention_rate: { type: "integer" },
                           citation_rate: { type: "integer" },
-                          share_of_voice: { type: ["integer", "null"] }
+                          share_of_voice: { type: ["integer", "null"] },
+                          non_branded_mention_rate: { type: ["integer", "null"] },
+                          non_branded_citation_rate: { type: ["integer", "null"] },
+                          non_branded_share_of_voice: { type: ["integer", "null"] },
+                          branded_mention_rate: { type: ["integer", "null"] }
                         }
                       }
                     }
@@ -4473,7 +4507,7 @@ export const OPENAPI = {
         operationId: "createWebhook",
         summary: "Add a webhook",
         description:
-          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site, like connection.broken, still arrive. For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, rank.improved, rank.page_changed, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.area_dropped, connection.broken, review.low_star and link.lost. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
+          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, rank.improved, rank.page_changed, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.area_dropped, connection.broken, review.low_star and link.lost. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,
