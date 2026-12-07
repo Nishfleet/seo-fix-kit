@@ -861,6 +861,13 @@
     "issue": "javascript-content"
   },
   {
+    "title": "Personal agents can't use your poppy.json",
+    "severity": "warning",
+    "area": "ai",
+    "source": "agent-readiness.js",
+    "issue": ""
+  },
+  {
     "title": "SEO/GEO entity clarity needs cleanup",
     "severity": "warning",
     "area": "ai",
