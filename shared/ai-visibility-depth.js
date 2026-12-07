@@ -9,6 +9,8 @@ export const DEPTH_LIMITS = Object.freeze({
   autoFacts: 1200,
   objections: 3,
   objectionLength: 160,
+  aspects: 12,
+  aspectNote: 120,
   wrongFacts: 3,
   claimLength: 200,
   repeats: 3,
@@ -89,22 +91,65 @@ export function findObjections(text, names) {
 
 export const SENTIMENTS = ["positive", "neutral", "mixed", "negative"];
 
-export function judgePrompt({ brand, facts, answer }) {
+export const ASPECTS = Object.freeze({
+  price: "Price",
+  quality: "Quality",
+  features: "Features",
+  ease_of_use: "Ease of use",
+  support: "Support",
+  reliability: "Reliability",
+  speed: "Speed",
+  integrations: "Integrations",
+  trust: "Trust and safety",
+  other: "Other"
+});
+
+export const POLARITIES = ["positive", "neutral", "negative"];
+
+export function judgePrompt({ brand, facts, answer, rivals = [] }) {
+  const names = rivals.filter(Boolean).slice(0, 10);
   const system =
     "You review what an AI answer says about one brand. Reply with one JSON object only, no prose, in this shape: " +
-    '{"sentiment":"positive|neutral|mixed|negative","objections":["..."],"wrongFacts":[{"claim":"...","fact":"..."}]}. ' +
+    '{"sentiment":"positive|neutral|mixed|negative","objections":["..."],"wrongFacts":[{"claim":"...","fact":"..."}],' +
+    '"aspects":[{"brand":"...","aspect":"...","polarity":"positive|neutral|negative","note":"..."}]}. ' +
     "sentiment is the answer's tone toward the brand. objections are concerns or drawbacks the answer raises about " +
     "the brand, each under 15 words. wrongFacts lists only statements about the brand that contradict the facts " +
-    "given; leave it empty when the facts do not cover a claim. Never invent facts.";
+    "given; leave it empty when the facts do not cover a claim. aspects lists each opinion the answer gives about " +
+    `the brand${names.length ? " or one of the listed competitors" : ""}: brand is the exact name given, aspect is one of ` +
+    `${Object.keys(ASPECTS).join(", ")}, note is under 12 words. Leave out brands the answer does not judge. ` +
+    "Never invent facts.";
   const user = [
     `Brand: ${brand.name}${brand.host ? ` (${brand.host})` : ""}`,
+    ...(names.length ? [`Competitors: ${names.join(", ")}`] : []),
     `Facts from the brand's own site:\n${facts ? facts : "None given."}`,
     `AI answer:\n${cleanText(answer, 6000)}`
   ].join("\n\n");
   return { system, user };
 }
 
-export function parseJudgeReply(text) {
+function cleanAspects(list, { brand = "", rivals = [] } = {}) {
+  const known = new Map();
+  for (const name of rivals) known.set(String(name).toLowerCase(), name);
+  if (brand) known.set(brand.toLowerCase(), "");
+  const seen = new Set();
+  const out = [];
+  for (const item of Array.isArray(list) ? list : []) {
+    const name = cleanText(item?.brand, 80).toLowerCase();
+    if (!name || !known.has(name)) continue;
+    const aspect = Object.hasOwn(ASPECTS, item?.aspect) ? item.aspect : null;
+    const polarity = POLARITIES.includes(item?.polarity) ? item.polarity : null;
+    if (!aspect || !polarity) continue;
+    const who = known.get(name);
+    const key = `${who}\0${aspect}\0${polarity}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ who, aspect, polarity, note: cleanText(item?.note, DEPTH_LIMITS.aspectNote) });
+    if (out.length >= DEPTH_LIMITS.aspects) break;
+  }
+  return out;
+}
+
+export function parseJudgeReply(text, names = {}) {
   const raw = String(text || "");
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
@@ -131,7 +176,7 @@ export function parseJudgeReply(text) {
     }))
     .filter((item) => item.claim && item.fact)
     .slice(0, DEPTH_LIMITS.wrongFacts);
-  return { sentiment, objections, wrongFacts };
+  return { sentiment, objections, wrongFacts, aspects: cleanAspects(parsed.aspects, names) };
 }
 
 export function answerDepth(text, names, judged = null) {
@@ -142,6 +187,7 @@ export function answerDepth(text, names, judged = null) {
       sentiment: judged.sentiment || fallbackSentiment,
       objections: judged.objections.length ? judged.objections : findObjections(text, names),
       wrongFacts: judged.wrongFacts,
+      aspects: judged.aspects || [],
       judged: true
     };
   }
@@ -427,9 +473,14 @@ export function depthSummary(samples) {
   const counts = Object.fromEntries(SENTIMENTS.map((key) => [key, 0]));
   const objections = new Map();
   const wrongFacts = new Map();
+  const byEngine = {};
   for (const sample of answered) {
     const depth = sample.depth || {};
-    if (depth.sentiment && counts[depth.sentiment] !== undefined) counts[depth.sentiment] += 1;
+    if (depth.sentiment && counts[depth.sentiment] !== undefined) {
+      counts[depth.sentiment] += 1;
+      byEngine[sample.provider] ||= Object.fromEntries(SENTIMENTS.map((key) => [key, 0]));
+      byEngine[sample.provider][depth.sentiment] += 1;
+    }
     for (const objection of depth.objections || []) {
       const key = objection.toLowerCase();
       const row = objections.get(key) || { text: objection, count: 0, engines: new Set(), prompts: new Set() };
@@ -459,12 +510,105 @@ export function depthSummary(samples) {
           ...counts,
           scored,
           positiveRate: Math.round((counts.positive * 100) / scored),
-          negativeRate: Math.round(((counts.negative + counts.mixed) * 100) / scored)
+          negativeRate: Math.round(((counts.negative + counts.mixed) * 100) / scored),
+          byEngine: Object.fromEntries(
+            Object.entries(byEngine).map(([engine, row]) => {
+              const total = SENTIMENTS.reduce((sum, key) => sum + row[key], 0);
+              return [
+                engine,
+                {
+                  ...row,
+                  scored: total,
+                  positiveRate: Math.round((row.positive * 100) / total),
+                  negativeRate: Math.round(((row.negative + row.mixed) * 100) / total)
+                }
+              ];
+            })
+          )
         }
       : null,
     objections: flatten(objections, 8),
     wrongFacts: flatten(wrongFacts, 8)
   };
+}
+
+const ASPECT_EXAMPLES = 2;
+const DRIVERS = 6;
+
+const rate = (part, whole) => (whole ? Math.round((part * 100) / whole) : 0);
+
+export function aspectSummary(samples, { brand = "You", rivals = [] } = {}) {
+  const cells = new Map();
+  const cell = (aspect, who) => {
+    const key = `${aspect}\0${who}`;
+    if (!cells.has(key)) cells.set(key, { aspect, who, positive: 0, neutral: 0, negative: 0, engines: {}, notes: [] });
+    return cells.get(key);
+  };
+  for (const sample of samples) {
+    if (sample.error) continue;
+    for (const item of sample.depth?.aspects || []) {
+      if (!Object.hasOwn(ASPECTS, item.aspect) || !POLARITIES.includes(item.polarity)) continue;
+      const row = cell(item.aspect, item.who || "");
+      row[item.polarity] += 1;
+      row.engines[sample.provider] ||= { positive: 0, neutral: 0, negative: 0 };
+      row.engines[sample.provider][item.polarity] += 1;
+      if (
+        item.polarity === "negative" &&
+        item.note &&
+        row.notes.length < ASPECT_EXAMPLES &&
+        !row.notes.includes(item.note)
+      )
+        row.notes.push(item.note);
+    }
+  }
+  if (!cells.size) return null;
+  const label = (who) => who || brand;
+  const brands = [brand, ...rivals.filter((name) => [...cells.values()].some((row) => row.who === name))];
+  const rows = Object.keys(ASPECTS)
+    .map((aspect) => {
+      const byBrand = {};
+      for (const row of cells.values()) {
+        if (row.aspect !== aspect) continue;
+        const mentions = row.positive + row.neutral + row.negative;
+        byBrand[label(row.who)] = {
+          positive: row.positive,
+          neutral: row.neutral,
+          negative: row.negative,
+          mentions,
+          negativeRate: rate(row.negative, mentions),
+          byEngine: row.engines,
+          notes: row.notes
+        };
+      }
+      return { aspect, label: ASPECTS[aspect], byBrand };
+    })
+    .filter((row) => Object.keys(row.byBrand).length);
+  const drivers = rows
+    .map((row) => {
+      const own = row.byBrand[brand];
+      if (!own?.negative) return null;
+      const rivalRows = Object.entries(row.byBrand).filter(([name, value]) => name !== brand && value.mentions);
+      const best = rivalRows.sort((a, b) => a[1].negativeRate - b[1].negativeRate)[0] || null;
+      return {
+        aspect: row.aspect,
+        label: row.label,
+        negative: own.negative,
+        mentions: own.mentions,
+        negativeRate: own.negativeRate,
+        engines: Object.entries(own.byEngine)
+          .filter(([, value]) => value.negative > 0)
+          .map(([engine]) => engine)
+          .sort(),
+        rival: best ? best[0] : null,
+        rivalNegativeRate: best ? best[1].negativeRate : null,
+        gap: best ? own.negativeRate - best[1].negativeRate : null,
+        examples: own.notes
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.negative - a.negative || (b.gap ?? -101) - (a.gap ?? -101) || a.label.localeCompare(b.label))
+    .slice(0, DRIVERS);
+  return { brands, rows, drivers };
 }
 
 export function variantBreakdown(samples) {

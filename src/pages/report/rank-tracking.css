@@ -105,6 +105,27 @@
   margin: 0 0 var(--space-4);
 }
 
+.rank-place {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: start;
+  width: 100%;
+}
+
+.rank-place label {
+  font-weight: 600;
+}
+
+.rank-place-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.rank-place-row input {
+  min-width: 14rem;
+}
+
 .tracked-keywords {
   border-top: 1px solid var(--line);
   display: grid;
