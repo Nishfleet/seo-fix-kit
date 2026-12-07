@@ -135,3 +135,50 @@ test("DataForSEO volumes are paid per call from the plan allowance, cached, and 
   assert.equal(calls.length, 1, "no plan, no paid call");
   assert.ok(unpaid === null || unpaid.status === "skipped");
 });
+
+test("a DataForSEO task error is refunded, a timeout is not, and over-long queries are never sent", async () => {
+  const { dataForSeoKeywordOk } = await import("../worker/lib/keyword-volumes.js");
+  assert.equal(dataForSeoKeywordOk("best crm for small business"), true);
+  assert.equal(dataForSeoKeywordOk("how do i choose the best crm for a small team of ten"), false, "11 words");
+  assert.equal(dataForSeoKeywordOk("x".repeat(81)), false, "over 80 characters");
+  assert.equal(dataForSeoKeywordOk("crm (free)"), false, "a symbol Google Ads rejects");
+
+  const job = { access_mode: "founder-override", owner_email: "owner@example.com", target_url: "https://example.com/" };
+  const spent = async (db) =>
+    Number(
+      (await db.prepare(`SELECT SUM(usd) AS usd FROM vendor_spend WHERE vendor = 'dataforseo-volume'`).first())?.usd ||
+        0
+    );
+
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db, DATAFORSEO_LOGIN: "login", DATAFORSEO_PASSWORD: "pass" };
+  const sent = [];
+  const invalid = async (url, init) => {
+    sent.push(...JSON.parse(init.body)[0].keywords);
+    return Response.json({ tasks: [{ status_code: 40501, status_message: "Invalid Field: 'keywords'." }] });
+  };
+  const long = "how do i choose the best crm for a small team of ten";
+  await keywordVolumesForAudit(env, job, {
+    keywordRows: [
+      { keyword: "best crm", impressions: 10 },
+      { keyword: long, impressions: 9 }
+    ],
+    searchConsoleRows: [],
+    fetcher: invalid,
+    now: NOW
+  });
+  assert.deepEqual(sent, ["best crm"], "the 11-word query is never sent");
+  assert.equal(await spent(db), 0, "a task error is refunded");
+
+  const slowDb = createTestD1();
+  const slow = async () => {
+    throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+  };
+  await keywordVolumesForAudit({ ...env, WAITLIST_DB: slowDb }, job, {
+    keywordRows: [{ keyword: "best crm", impressions: 10 }],
+    searchConsoleRows: [],
+    fetcher: slow,
+    now: NOW
+  });
+  assert.equal(await spent(slowDb), DATAFORSEO_VOLUME_COST_USD, "a timeout may already be billed, so it is kept");
+});
