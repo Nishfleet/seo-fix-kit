@@ -31,7 +31,7 @@ import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
 import { latestByKeyword, topicClusters } from "../../shared/serp-insights.js";
 import { trendPoint } from "../../shared/ai-visibility-trend.js";
-import { currentMarketRuns } from "../../shared/ai-visibility-market.js";
+import { askMarket, currentMarketRuns } from "../../shared/ai-visibility-market.js";
 import { siteMarket } from "../lib/site-market.js";
 import { topicComparison } from "../../shared/ai-visibility-topics.js";
 import { sitePrompts } from "../../shared/ai-visibility-local.js";
@@ -597,7 +597,10 @@ function exploreInput(input, on) {
     brand: input.brand || (host ? brandFromHost(host) : ""),
     competitors: Array.isArray(input.competitors) ? input.competitors : []
   });
-  return { prompt, engines, unknown: wanted.filter((key) => !on.some((e) => e.key === key)), settings, host };
+  const country = String(input.country || "")
+    .trim()
+    .toUpperCase();
+  return { prompt, engines, unknown: wanted.filter((key) => !on.some((e) => e.key === key)), settings, host, country };
 }
 
 export async function exploreAiVisibility(request, env) {
@@ -607,13 +610,16 @@ export async function exploreAiVisibility(request, env) {
   const on = configuredEngines(env);
   if (!on.length) return json({ error: "AI answer engines aren't switched on yet.", code: "ENGINES_OFF" }, 503);
   const input = await readBody(request);
-  const { prompt, engines, unknown, settings, host } = exploreInput(input, on);
+  const { prompt, engines, unknown, settings, host, country } = exploreInput(input, on);
   if (prompt.length < 3) return json({ error: "Send the question to ask as prompt.", field: "prompt" }, 400);
+  if (country && !askMarket(country))
+    return json({ error: "Send country as a two-letter code we cover, like GB or DE.", field: "country" }, 400);
   if (!engines.length)
     return json(
       { error: `None of those engines are on. On now: ${on.map((e) => e.key).join(", ")}.`, field: "engines" },
       400
     );
+  const market = askMarket(country || (host ? await siteMarket(env, access.ownerEmail, host) : ""));
   const tier = await paidPlanKey(env, access.ownerEmail, access.accessMode);
   const cap = EXPLORE_DAILY_ANSWERS[tier] || 0;
   const day = new Date().toISOString().slice(0, 10);
@@ -630,6 +636,7 @@ export async function exploreAiVisibility(request, env) {
       PROVIDER_UNIT_COST_USD
     ),
     engines: engines.map((engine) => engine.key),
+    askedFrom: market?.country || null,
     skipped: unknown,
     includedInPlan: true,
     dailyCap: cap,
@@ -661,7 +668,7 @@ export async function exploreAiVisibility(request, env) {
   const answers = await Promise.all(
     engines.map(async (engine) => {
       try {
-        const answer = await askEngine(env, engine, prompt);
+        const answer = await askEngine(env, engine, prompt, undefined, { market, location: "" });
         const scored = settings.brand.name || host ? analyzeAnswer(answer, settings) : null;
         return {
           engine: engine.key,

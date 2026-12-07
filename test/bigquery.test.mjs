@@ -151,6 +151,7 @@ function seedData(db, at = "2026-12-01T10:00:00.000Z") {
     cited: 0,
     position: 2,
     sentiment: "mixed",
+    market: "GB",
     analysis_json: JSON.stringify({
       aspects: [
         { who: "", aspect: "price", polarity: "negative", note: "" },
@@ -357,7 +358,8 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
     intent: "informational",
     sentiment: "mixed",
     negative_aspects: ["price"],
-    positive_aspects: ["quality"]
+    positive_aspects: ["quality"],
+    market: "GB"
   });
   const patch = sent.calls.find((call) => call.method === "PATCH");
   assert.match(patch.url, /\/tables\/ai_visibility$/);

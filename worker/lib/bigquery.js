@@ -96,7 +96,8 @@ export const BIGQUERY_TABLES = {
       field("intent", "STRING"),
       field("sentiment", "STRING"),
       field("negative_aspects", "STRING", "REPEATED"),
-      field("positive_aspects", "STRING", "REPEATED")
+      field("positive_aspects", "STRING", "REPEATED"),
+      field("market", "STRING")
     ]
   }
 };
@@ -353,7 +354,8 @@ export function aiVisibilityRow(row, tagger = siteTagger(row)) {
     intent: tags.intent || null,
     sentiment: row.sentiment || null,
     negative_aspects: ownAspects(analysis.aspects, "negative"),
-    positive_aspects: ownAspects(analysis.aspects, "positive")
+    positive_aspects: ownAspects(analysis.aspects, "positive"),
+    market: row.market || null
   };
 }
 
@@ -383,7 +385,7 @@ export async function collectRows(env, connection, cursors = {}) {
   const answers = await db
     .prepare(
       `SELECT x.rowid AS _rowid, s.id AS site_id, s.target_host, s.brand_json, s.prompts_json, x.provider, x.model,
-        x.prompt, x.mentioned, x.cited, x.position, x.sentiment, x.analysis_json, x.created_at FROM ai_visibility_samples x JOIN ai_visibility_sites s ON s.id = x.site_id WHERE s.owner_email = ?
+        x.prompt, x.mentioned, x.cited, x.position, x.sentiment, x.analysis_json, x.market, x.created_at FROM ai_visibility_samples x JOIN ai_visibility_sites s ON s.id = x.site_id WHERE s.owner_email = ?
         AND (x.created_at > ? OR (x.created_at = ? AND x.rowid > ?)) AND x.error IS NULL${hostSql("s.target_host")}
         ORDER BY x.created_at ASC, x.rowid ASC LIMIT ?`
     )
