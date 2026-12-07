@@ -12,6 +12,7 @@ import { parseBacklinkRows } from "../../shared/backlink-audit.js";
 import { parseExtractionRules } from "../../shared/custom-extraction.js";
 import { parseKeywordRows } from "../../shared/keyword-rank-audit.js";
 import { parseLocalSeoInput } from "../../shared/local-seo-audit.js";
+import { localSnapshotRows } from "../../shared/local-depth.js";
 import { deriveRepairQueueItems, apiRepairQueueSummary } from "../../shared/repair-queue.js";
 import {
   buildRepairImplementationPack,
@@ -888,30 +889,12 @@ async function apiLookerLocal(request, env) {
 }
 
 function lookerLocalRows(row) {
-  const grid = parseJson(row.grid_json, null);
-  const profile = parseJson(row.profile_json, null);
-  const base = {
-    date: String(row.checked_at).slice(0, 10),
-    site: String(row.site || "").replace(/^www\./, ""),
-    reviews: Number.isFinite(profile?.reviews?.yours) ? profile.reviews.yours : null
-  };
-  const keywords = grid?.keywords || [];
-  if (!keywords.length)
-    return profile?.reviews
-      ? [{ ...base, keyword: "", points: 0, top_three: 0, top_three_share: null, average_rank: null }]
-      : [];
-  return keywords.map((item) => {
-    const points = Number(item.points) || 0;
-    const top = Number(item.top3) || 0;
-    return {
-      ...base,
-      keyword: String(item.keyword || ""),
-      points,
-      top_three: top,
-      top_three_share: points ? Math.round((top / points) * 1000) / 1000 : null,
-      average_rank: Number(item.averageRank) > 0 ? Number(item.averageRank) : null
-    };
-  });
+  return localSnapshotRows({
+    site: row.site,
+    checkedAt: row.checked_at,
+    profile: parseJson(row.profile_json, null),
+    grid: parseJson(row.grid_json, null)
+  }).map(({ checked_at: checkedAt, ...rest }) => ({ date: String(checkedAt).slice(0, 10), ...rest }));
 }
 
 async function apiLookerReviewThemes(request, env) {
