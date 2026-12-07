@@ -540,6 +540,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/serp-insights", body=body, query=None)
 
+    def get_tag_rules(self, params=None):
+        """List automatic keyword group rules. GET /v1/audits/{audit_id}/tag-rules"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/tag-rules", body=None, query=None)
+
     def get_rank_devices(self, params=None):
         """Get the rank check device. GET /v1/audits/{audit_id}/rank-devices"""
         params = params or {}

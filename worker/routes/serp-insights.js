@@ -4,7 +4,7 @@ import { serpInsightsTeaser } from "../../shared/serp-insights.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
-import { saveDropThreshold, saveTags, serpInsightsFor } from "../lib/serp-snapshots.js";
+import { saveDropThreshold, saveTagRule, saveTags, serpInsightsFor } from "../lib/serp-snapshots.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
@@ -29,11 +29,20 @@ async function writeSettings(request, env, ownerEmail, report) {
     const saved = await saveDropThreshold(env, ownerEmail, site, input.dropBy);
     if (!saved.ok) return jsonNoStore({ error: saved.error }, 400);
   }
-  if (input.keyword !== undefined) {
+  let tagged;
+  if (input.keyword !== undefined || input.keywords !== undefined) {
+    if (input.keywords !== undefined && !Array.isArray(input.keywords)) {
+      return jsonNoStore({ error: "Send keywords as a list." }, 400);
+    }
     const saved = await saveTags(env, ownerEmail, site, input);
     if (!saved.ok) return jsonNoStore({ error: saved.error }, 400);
+    if (input.keywords) tagged = { keywords: saved.keywords, skipped: saved.skipped, added: saved.added };
   }
-  return jsonNoStore({ ok: true, serp: await serpInsightsFor(env, ownerEmail, report) });
+  if (input.addRule !== undefined || input.deleteRule !== undefined) {
+    const saved = await saveTagRule(env, ownerEmail, site, input);
+    if (!saved.ok) return jsonNoStore({ error: saved.error }, 400);
+  }
+  return jsonNoStore({ ok: true, ...(tagged ? { tagged } : {}), serp: await serpInsightsFor(env, ownerEmail, report) });
 }
 
 export async function getReportSerpInsights(request, env) {
@@ -70,4 +79,17 @@ export async function apiSaveSerpSettings(request, env) {
     return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
   }
   return writeSettings(request, env, access.ownerEmail, resolved.report);
+}
+
+
+export async function apiGetTagRules(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const id = apiAuditIdFromPath(request.url, "/v1/audits/", "/tag-rules");
+  const resolved = await resolveApiAuditReport(env, access, id);
+  if (!resolved.ok) {
+    return jsonNoStore({ ...(resolved.lock ? teaserLock(request) : {}), error: resolved.error }, resolved.status);
+  }
+  const serp = await serpInsightsFor(env, access.ownerEmail, resolved.report);
+  return jsonNoStore({ ok: true, site: serp.site || "", rules: serp.tagRules || [] });
 }

@@ -5,6 +5,7 @@ import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
+import { addKeywordTags } from "../lib/serp-snapshots.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
@@ -43,6 +44,7 @@ export async function importRankHistory(env, ownerEmail, report, csv, { now = Da
     );
     saved += results.reduce((sum, result) => sum + (Number(result?.meta?.changes) || 0), 0);
   }
+  const tagged = parsed.tags.length ? await addKeywordTags(env, ownerEmail, domain, parsed.tags) : 0;
   return {
     import: {
       site: domain,
@@ -53,6 +55,7 @@ export async function importRankHistory(env, ownerEmail, report, csv, { now = Da
       saved,
       alreadyThere: parsed.rows.length - saved,
       skipped: parsed.skipped,
+      tagged,
       from: parsed.from,
       to: parsed.to
     }

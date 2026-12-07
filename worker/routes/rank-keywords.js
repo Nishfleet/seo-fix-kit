@@ -1,3 +1,4 @@
+import { normalizeKeyword } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -5,6 +6,7 @@ import { json, jsonNoStore } from "../lib/http.js";
 import { addRankKeywords, cleanKeywordList, removeRankKeywords, savedRankKeywords } from "../lib/rank-keywords.js";
 import { rankPlanFor } from "../lib/rank-tracking.js";
 import { ownerReportRow } from "../lib/report-data.js";
+import { addKeywordTags } from "../lib/serp-snapshots.js";
 import { paidPlanKey } from "../lib/spend-budget.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
@@ -23,6 +25,15 @@ export function planKeywordChange(saved, add, remove, cap) {
     };
   }
   return { fresh };
+}
+
+
+export function taggedKeywords(add) {
+  if (!Array.isArray(add)) return [];
+  return add
+    .filter((item) => item && typeof item === "object" && Array.isArray(item.tags) && item.tags.length)
+    .map((item) => ({ keyword: normalizeKeyword(item.keyword), tags: item.tags }))
+    .filter((item) => item.keyword);
 }
 
 async function listFor(env, ownerEmail, site, cap) {
@@ -46,6 +57,8 @@ async function respond(request, env, ownerEmail, accessMode, report) {
     if (change.error) return jsonNoStore({ error: change.error }, 422);
     await removeRankKeywords(env, ownerEmail, site, remove);
     await addRankKeywords(env, ownerEmail, site, change.fresh, "manual");
+    const tagged = taggedKeywords(input?.add);
+    if (tagged.length) await addKeywordTags(env, ownerEmail, site, tagged);
   }
   return jsonNoStore({ ok: true, rankKeywords: await listFor(env, ownerEmail, site, cap) });
 }

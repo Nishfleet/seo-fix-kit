@@ -506,6 +506,10 @@ export class SeoFixKit {
     return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/serp-insights`, { body });
   }
 
+  getTagRules(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/tag-rules`);
+  }
+
   getRankDevices(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-devices`);
   }

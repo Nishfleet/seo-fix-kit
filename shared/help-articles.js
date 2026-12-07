@@ -508,7 +508,18 @@ export const HELP_ARTICLES = [
     category: "growth",
     title: "Track rankings and keyword volumes",
     summary: "Google positions for your top keywords against your competitors, with search volumes and difficulty.",
-    keywords: ["rank", "ranking", "position", "keywords", "serp", "volume", "difficulty", "competitors"],
+    keywords: [
+      "rank",
+      "ranking",
+      "position",
+      "keywords",
+      "serp",
+      "volume",
+      "difficulty",
+      "competitors",
+      "tags",
+      "groups"
+    ],
     body: [
       "On paid plans, a report's **Insights** tab shows where you rank in Google's top 10 for your top keywords, next to your competitors, with keyword difficulty and how each position moved.",
       `Keywords tracked per audit: ${RANK_TRACKING_CAPS.fix_pack} with a Fix Pack, ${RANK_TRACKING_CAPS.proof_monitoring} with Pro, ${RANK_TRACKING_CAPS.agency_workspace} with Agency Workspace.`,
@@ -521,7 +532,8 @@ export const HELP_ARTICLES = [
       "Type a city or ZIP code under **Also check from a city or ZIP code** to see where you rank in Google for searches made there. If more than one place has that name, pick the right one from the list. It has its own list, history and drop alerts, and uses your data allowance like other checks. With Business Profile connected, its town is offered as a one-click choice, and client reports show the place as its own column.",
       "A Fix Pack is one-time: its paid data (rankings, volumes, AI Overviews, the Maps grid) runs on audits of that site for the 30 days after you buy it, then stops. Pro and Agency Workspace cover every report.",
       `Monthly search volumes come from Bing keyword data or Google Ads Keyword Planner, calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`,
-      "Moving from another rank tracker? Under the keyword list, click **Upload a CSV export** and pick an export from Semrush, SE Ranking, AccuRanker, AgencyAnalytics or Wincher. Its positions join your history, marked as imported, and use none of your plan's checks."
+      "Moving from another rank tracker? Under the keyword list, click **Upload a CSV export** and pick an export from Semrush, SE Ranking, AccuRanker, AgencyAnalytics or Wincher. Its positions join your history, marked as imported, and use none of your plan's checks. If the file has a Tags, Group or Labels column, your keywords keep those groups.",
+      'Group keywords to see share of clicks, top 3 and average position per product line or client. Three ways: in the "Google rankings" table, tick keywords and click **Add to group** or **Remove from group**. In **Your keywords**, write a keyword, a comma, then its groups separated by semicolons, like `plumber leeds, local; emergency`. Or add a **rule** under "Group keywords and set alerts": keywords containing some words, matching a pattern, ranking with a page under a path like /blog/, in a position band like 1-3, or with at least some monthly searches. Rule groups update themselves as rankings change and are marked **auto**. Each keyword holds up to 5 groups you set, and a site can have 50 rules.'
     ],
     related: ["google-search-console", "ai-visibility", "keyword-research"]
   },

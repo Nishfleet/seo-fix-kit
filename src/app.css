@@ -6461,6 +6461,49 @@
   font-weight: normal;
 }
 
+.rank-depth-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.rank-depth-groups .status-pill {
+  font-size: 11px;
+  padding: 4px 8px;
+}
+
+.tag-rule-form {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.tag-rule-form label {
+  grid-column: auto;
+}
+
+.tag-rule-form label:not(:first-child) {
+  margin-top: 0;
+}
+
+.tag-rule-form > :is(.field-note, .tag-rule-list) {
+  grid-column: 1 / -1;
+}
+
+.tag-rule-list {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.tag-rule-list li {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .content-editor,
 .research-panel .search-performance-table th small {
   color: var(--ink-muted);

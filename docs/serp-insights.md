@@ -16,13 +16,13 @@ insight below from saved pages, so nothing here costs a data call.
 | Page switches | Google ranked two or more of your URLs for one keyword over the last 180 days |
 | Share of voice | Clicks you would get at each position (CTR curve x monthly searches, or equal weights without volumes) as a share of all top 10 clicks, against named competitors, weekly trend |
 | Competitors found in results | Other domains with the most click-weighted visibility on 2+ of your keywords; big platforms (Wikipedia, Reddit, YouTube...) left out |
-| Keyword groups | Your own tags (up to 5 a keyword) with keywords, top 3, top 10, average position, searches and share |
+| Keyword groups | Your own tags (up to 5 a keyword, set one at a time, in bulk, on add or from a Tags/Group/Labels import column) plus automatic rule groups (`rank_tag_rules`: contains, regex, ranking URL path, position band, volume at least; applied at read time in `keywordGroups`, marked `automatic`), with keywords, top 3, top 10, average position, searches and share |
 | Topic clusters | Keywords whose top 10 share 3+ URLs: Google treats them as one topic, so one page can rank for all |
 | Rank drop alerts | After each audit and each daily check, keywords that fell by the site's threshold (default 3) or left the top 10 email the owner (unless they stopped audit emails) and send `rank.dropped` to webhooks, Zapier and Slack/Teams/Discord |
 | Turbulence | Each day, for every keyword any customer re-checked, how far the top 10 URLs moved since its previous check (0 calm, 10 fully reshuffled), averaged per market; only shown for days with 5+ keywords |
 
 Routes: `GET/PUT /api/reports/:id/serp-insights` (signed-in app), `GET/PUT /v1/audits/:id/serp-insights`
-(API key), MCP tools `serp_insights` and `serp_settings`.
+(API key), `GET /v1/audits/:id/tag-rules`, MCP tools `serp_insights`, `serp_settings`, `tag_keywords`, `list_tag_rules` and `set_tag_rule`.
 
 Reuse: `worker/lib/serp-snapshots.js` `readSerpSnapshots(env, owner, site, { days, market })`
 returns `{ keyword, market, checkedAt, position, url, results, aiSources, features }` rows, and

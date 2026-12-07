@@ -66,6 +66,9 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |
 | `get_keyword_trends` | Month-by-month search interest (0-100), volume and your average position for up to 5 tracked keywords, with year-on-year change and busiest month, from stored monthly volumes |
 | `serp_settings` | Group a tracked keyword or set the rank drop alert threshold |
+| `tag_keywords` | Add or remove a group on many tracked keywords at once, keeping their other groups |
+| `list_tag_rules` | The site's automatic group rules (keyword contains, pattern, ranking page path, position band, monthly searches), with how many keywords each covers now |
+| `set_tag_rule` | Add or delete an automatic group rule; rules apply when groups are read, so they stay current |
 | `content_brief` | Reads the pages ranking for a search term and returns the terms, sections and length to match (one paid results call per new term, reused for 7 days) |
 | `get_content_score` | Scores a draft out of 100 against a brief, with no data calls |
 | `get_rank_positions` | Latest position to 100 per tracked keyword, depth checked, change and 14 checks of history |

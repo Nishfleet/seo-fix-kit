@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { parseKeywordLines } from "../../../shared/rank-tag-rules.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 
@@ -32,10 +33,7 @@ export default function TrackedKeywords({ reportId }) {
 
   async function add(event) {
     event.preventDefault();
-    const keywords = draft
-      .split(/[\n,]+/)
-      .map((value) => value.trim())
-      .filter(Boolean);
+    const keywords = parseKeywordLines(draft).map((row) => (row.tags.length ? row : row.keyword));
     if (keywords.length && (await change({ add: keywords }))) setDraft("");
   }
 
@@ -72,14 +70,18 @@ export default function TrackedKeywords({ reportId }) {
         <textarea
           id="tracked-keyword-input"
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="One per line, or separated by commas"
-          rows={2}
+          aria-describedby="tracked-keyword-hint"
+          placeholder={"One per line. Add groups after a comma:\nplumber leeds, local; emergency"}
+          rows={3}
           value={draft}
         />
         <button className="app-button-secondary" disabled={state.busy || !draft.trim()} type="submit">
           {state.busy ? "Saving…" : "Track"}
         </button>
       </form>
+      <p className="field-note" id="tracked-keyword-hint">
+        To put a keyword in groups, write it, a comma, then the groups separated by semicolons.
+      </p>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {state.saved && !state.error && (
         <StatusMessage tone="success">Saved. Checked from your next audit.</StatusMessage>

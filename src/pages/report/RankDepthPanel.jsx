@@ -4,6 +4,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
+import { fetchSerpInsights, saveSerpSettings } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { ChangeBadge, RankSpark } from "./RankTrackingPanel.jsx";
 
@@ -14,6 +15,100 @@ function pagePath(url) {
   } catch {
     return url;
   }
+}
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+function GroupBar({ reportId, selected, groups, onSaved, onClear }) {
+  const [group, setGroup] = useState("");
+  const [busy, setBusy] = useState("");
+  const keywords = [...selected];
+
+  async function save(action) {
+    const name = group.trim();
+    if (!name) return;
+    setBusy(action);
+    try {
+      const payload = await saveSerpSettings(reportId, { keywords, [action]: [name] });
+      const done = Number(payload.tagged?.keywords || 0);
+      const skipped = Number(payload.tagged?.skipped || 0);
+      const message =
+        action === "add"
+          ? `Added ${plural(done, "keyword")} to ${name}.`
+          : `Removed ${plural(done, "keyword")} from ${name}.`;
+      onSaved(
+        payload.serp,
+        skipped ? `${message} ${plural(skipped, "keyword")} haven’t been checked yet, so they were skipped.` : message
+      );
+    } catch (error) {
+      onSaved(null, "", error.message || "That didn’t save. Try again.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <div aria-label={`${plural(keywords.length, "keyword")} selected`} className="bulk-bar" role="toolbar">
+      <strong className="bulk-bar-count">{keywords.length} selected</strong>
+      <label className="bulk-bar-field">
+        <span>Group</span>
+        <input
+          list="rank-depth-groups"
+          maxLength={40}
+          onChange={(event) => setGroup(event.target.value)}
+          placeholder="e.g. pricing"
+          value={group}
+        />
+        <datalist id="rank-depth-groups">
+          {groups.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+      </label>
+      <div className="bulk-bar-actions">
+        <button
+          className="app-button-secondary"
+          disabled={Boolean(busy) || !group.trim()}
+          onClick={() => save("add")}
+          type="button"
+        >
+          {busy === "add" ? "Adding…" : "Add to group"}
+        </button>
+        <button
+          className="app-button-secondary"
+          disabled={Boolean(busy) || !group.trim()}
+          onClick={() => save("remove")}
+          type="button"
+        >
+          {busy === "remove" ? "Removing…" : "Remove from group"}
+        </button>
+        <button className="text-button" disabled={Boolean(busy)} onClick={onClear} type="button">
+          Clear
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function GroupPills({ tags }) {
+  if (!tags) return null;
+  const manual = tags.tags || [];
+  const automatic = (tags.autoTags || []).filter((tag) => !manual.includes(tag));
+  if (!manual.length && !automatic.length) return null;
+  return (
+    <span className="rank-depth-groups">
+      {manual.map((tag) => (
+        <span className="status-pill notice" key={tag}>
+          {tag}
+        </span>
+      ))}
+      {automatic.map((tag) => (
+        <span className="status-pill notice" key={`auto-${tag}`} title="Added by a group rule">
+          {tag} · auto
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function positionLabel(row) {
@@ -34,9 +129,20 @@ export default function RankDepthPanel({ reportId }) {
       return payload.rankDepth;
     }
   });
+  const serpKey = ["serp-insights", reportId];
+  const serp = useQuery({
+    queryKey: serpKey,
+    queryFn: async () => (await fetchSerpInsights(reportId)).serp,
+    retry: false
+  });
   const [state, setState] = useState({ status: "idle", error: "" });
+  const [selected, setSelected] = useState(() => new Set());
+  const [notice, setNotice] = useState("");
   const saving = useRef(false);
   const data = loaded.data;
+  const tagsByKeyword = new Map((serp.data?.tags || []).map((row) => [row.keyword, row]));
+  const groupNames = (serp.data?.groups || []).map((row) => row.tag);
+  const canGroup = Boolean(serp.data?.site);
   if (loaded.isError) return <PanelLoadError query={loaded} title="Google rankings" />;
   if (!data || !data.available || !data.rows.length) return null;
 
@@ -56,6 +162,27 @@ export default function RankDepthPanel({ reportId }) {
     setState({ status: "idle", error: "" });
   }
 
+  function pick(keyword) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(keyword)) next.delete(keyword);
+      else next.add(keyword);
+      return next;
+    });
+  }
+
+  function grouped(nextSerp, message, error) {
+    if (error) {
+      setState({ status: "error", error });
+      return;
+    }
+    queryClient.setQueryData(serpKey, nextSerp);
+    setState({ status: "idle", error: "" });
+    setNotice(message);
+    setSelected(new Set());
+  }
+
+  const allPicked = data.rows.length > 0 && data.rows.every((row) => selected.has(row.keyword));
   const beyond = data.rows.filter((row) => !(row.position > 0) && row.searchConsole > 10).length;
   const top10 = data.rows.filter((row) => row.position > 0 && row.position <= 10).length;
   return (
@@ -93,10 +220,30 @@ export default function RankDepthPanel({ reportId }) {
         </label>
       )}
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {notice && state.status !== "error" && <StatusMessage tone="success">{notice}</StatusMessage>}
+      {canGroup && selected.size > 0 && (
+        <GroupBar
+          groups={groupNames}
+          onClear={() => setSelected(new Set())}
+          onSaved={grouped}
+          reportId={reportId}
+          selected={selected}
+        />
+      )}
       <div className="search-performance-scroll">
         <table className="search-performance-table">
           <thead>
             <tr>
+              {canGroup && (
+                <th scope="col">
+                  <input
+                    aria-label="Select every keyword"
+                    checked={allPicked}
+                    onChange={() => setSelected(allPicked ? new Set() : new Set(data.rows.map((row) => row.keyword)))}
+                    type="checkbox"
+                  />
+                </th>
+              )}
               <th scope="col">Keyword</th>
               <th scope="col">Position</th>
               <th scope="col">Ranking page</th>
@@ -108,9 +255,20 @@ export default function RankDepthPanel({ reportId }) {
           <tbody>
             {data.rows.map((row) => (
               <tr key={row.keyword}>
+                {canGroup && (
+                  <td>
+                    <input
+                      aria-label={`Select ${row.keyword}`}
+                      checked={selected.has(row.keyword)}
+                      onChange={() => pick(row.keyword)}
+                      type="checkbox"
+                    />
+                  </td>
+                )}
                 <th scope="row">
                   {row.keyword}
                   {row.daily && <small className="rank-depth-daily"> · daily</small>}
+                  <GroupPills tags={tagsByKeyword.get(row.keyword)} />
                 </th>
                 <td>{positionLabel(row)}</td>
                 <td>
