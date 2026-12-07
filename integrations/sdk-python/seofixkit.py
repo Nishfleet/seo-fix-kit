@@ -217,6 +217,15 @@ class SeoFixKit:
         """Ask AI engines one question. POST /v1/ai-visibility/explore"""
         return self.request("POST", f"/v1/ai-visibility/explore", body=body, query=None)
 
+    def get_ai_prompt_volumes(self, params=None, body=None):
+        """AI search volume for a site's questions. POST /v1/ai-visibility/sites/{id}/prompt-volumes"""
+        params = params or {}
+        return self.request("POST", f"/v1/ai-visibility/sites/{_need(params, 'id')}/prompt-volumes", body=body, query=None)
+
+    def lookup_ai_mentions(self, body=None):
+        """How AI answers mention any brand or domain. POST /v1/ai-visibility/mentions"""
+        return self.request("POST", f"/v1/ai-visibility/mentions", body=body, query=None)
+
     def list_looker_audit_rows(self, params=None):
         """Audit history for Looker Studio. GET /v1/looker/audits"""
         params = params or {}

@@ -23,6 +23,7 @@ import { countryName } from "../../lib/countries.js";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
+const AiPromptDemand = lazy(() => import("./AiPromptDemand.jsx"));
 const AiFixVerdicts = lazy(() => import("./AiFixVerdicts.jsx").then((module) => ({ default: module.AiFixVerdicts })));
 
 const lines = (value) =>
@@ -69,6 +70,7 @@ export function AiVisibilityPage() {
             data.sites.map((site) => (
               <SiteCard
                 dailyTopLimit={data.plan.dailyTopLimit || 0}
+                demandOn={Boolean(data.demandOn)}
                 engines={engines}
                 key={site.id}
                 ready={data.ready}
@@ -159,11 +161,12 @@ function AddSiteCard({ full, limit }) {
   );
 }
 
-function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
+function SiteCard({ site, ready, repeatLimit, dailyTopLimit, demandOn = false, engines = [] }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [verdicts, setVerdicts] = useState(false);
+  const [demand, setDemand] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
   const run = useMutation({ mutationFn: () => runAiVisibilitySite(site.id), onSuccess: refresh });
   const toggle = useMutation({
@@ -278,6 +281,16 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, engines = [] }) {
           {verdicts && (
             <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
               <AiFixVerdicts host={site.host} />
+            </Suspense>
+          )}
+          {demandOn && (
+            <button className="text-button" onClick={() => setDemand((value) => !value)} type="button">
+              {demand ? "Hide AI search demand" : "AI search demand and any brand's mentions"}
+            </button>
+          )}
+          {demandOn && demand && (
+            <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
+              <AiPromptDemand site={site} />
             </Suspense>
           )}
           <button className="text-button" onClick={() => setOpen((value) => !value)} type="button">

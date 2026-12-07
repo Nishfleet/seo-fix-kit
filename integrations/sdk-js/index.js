@@ -195,6 +195,16 @@ export class SeoFixKit {
     return this.request("POST", `/v1/ai-visibility/explore`, { body });
   }
 
+  getAiPromptVolumes(params = {}, body) {
+    return this.request("POST", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/prompt-volumes`, {
+      body
+    });
+  }
+
+  lookupAiMentions(body) {
+    return this.request("POST", `/v1/ai-visibility/mentions`, { body });
+  }
+
   listLookerAuditRows(params = {}) {
     return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to", "cursor"]) });
   }
