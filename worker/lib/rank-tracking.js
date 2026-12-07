@@ -29,6 +29,8 @@ import { WEEKLY_DEPTH, rankPlan } from "../../shared/rank-plan.js";
 import { dailyRankSettings, queueRankChecks, rankQueueOn, refreshDailyKeywords } from "./rank-queue.js";
 import { rankDailyAddonActive } from "./addons.js";
 
+import { BudgetSpentError, routeCall, routeProviders } from "./provider-router.js";
+
 const SERPER_URL = "https://google.serper.dev/search";
 const DATAFORSEO_URL = "https://api.dataforseo.com/v3/serp/google/organic/live/advanced";
 const AI_MODE_URL = "https://api.dataforseo.com/v3/serp/google/ai_mode/live/advanced";
@@ -50,9 +52,17 @@ export function dataForSeoOn(env) {
   return Boolean(String(env?.DATAFORSEO_LOGIN || "").trim() && String(env?.DATAFORSEO_PASSWORD || "").trim());
 }
 
+const serpReady = (env) => (provider) =>
+  provider === "dataforseo"
+    ? dataForSeoOn(env)
+    : provider === "serper" && Boolean(String(env?.SERPER_API_KEY || "").trim());
+
+export function serpProviders(env) {
+  return routeProviders(env, "serp", serpReady(env));
+}
+
 export function serpProvider(env) {
-  if (dataForSeoOn(env)) return "dataforseo";
-  return String(env?.SERPER_API_KEY || "").trim() ? "serper" : "";
+  return serpProviders(env)[0] || "";
 }
 
 export async function rankPlanFor(env, ownerEmail, plan, now = Date.now()) {
@@ -68,7 +78,7 @@ export function serpCost(provider) {
   return provider === "dataforseo" ? DATAFORSEO_COST_USD : SERP_COST_USD;
 }
 
-export class BudgetSpentError extends Error {}
+export { BudgetSpentError };
 
 async function sha256(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -164,30 +174,41 @@ export async function googleSerp(
   allowance = null,
   device = "desktop"
 ) {
-  const provider = serpProvider(env);
-  const mobile = device === "mobile" && provider === "dataforseo";
+  const providers = serpProviders(env);
+  const wantsMobile = device === "mobile" && providers.includes("dataforseo");
   const gl = market.toLowerCase();
   const hl = languageCode(KEYWORD_MARKETS[market]?.language);
-  const folder = provider === "dataforseo" ? "serp-cache/dataforseo" : "serp-cache";
-  const key = `${folder}/${gl}-${hl}${mobile ? "-mobile" : ""}/${await sha256(keyword)}.json`;
-  const cached = await env.REPORTS?.get(key);
-  if (cached) {
+  const hash = await sha256(keyword);
+  const keyFor = (provider) =>
+    `${provider === "dataforseo" ? "serp-cache/dataforseo" : "serp-cache"}/${gl}-${hl}${provider === "dataforseo" && wantsMobile ? "-mobile" : ""}/${hash}.json`;
+  for (const provider of providers) {
+    if (wantsMobile && provider !== "dataforseo") continue;
+    const cached = await env.REPORTS?.get(keyFor(provider));
+    if (!cached) continue;
     const body = await cached.json().catch(() => null);
     if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
   }
-  if (allowance && !allowance.take(serpCost(provider))) throw new BudgetSpentError("budget");
-  const answer = await (
-    provider === "dataforseo"
-      ? askDataForSeo(env, keyword, market, hl, fetcher, mobile ? "mobile" : "desktop")
-      : askSerper(env, keyword, gl, hl, fetcher)
-  ).catch((error) => {
-    if (!vendorCallBilled(error)) allowance?.refund(serpCost(provider));
-    throw error;
+  const routed = await routeCall(env, "serp", {
+    available: serpReady(env),
+    supports: (provider) => !wantsMobile || provider === "dataforseo",
+    cost: serpCost,
+    allowance,
+    attempt: (provider) =>
+      provider === "dataforseo"
+        ? askDataForSeo(env, keyword, market, hl, fetcher, wantsMobile ? "mobile" : "desktop")
+        : askSerper(env, keyword, gl, hl, fetcher)
   });
-  const result = { ...answer, provider, device: mobile ? "mobile" : "desktop", checkedAt: new Date(now).toISOString() };
-  await env.REPORTS?.put(key, JSON.stringify(result), { httpMetadata: { contentType: "application/json" } }).catch(
-    () => null
-  );
+  const mobile = wantsMobile && routed.provider === "dataforseo";
+  const result = {
+    ...routed.answer,
+    provider: routed.provider,
+    device: mobile ? "mobile" : "desktop",
+    checkedAt: new Date(now).toISOString(),
+    ...(routed.fellBackFrom ? { fellBackFrom: routed.fellBackFrom } : {})
+  };
+  await env.REPORTS?.put(keyFor(routed.provider), JSON.stringify(result), {
+    httpMetadata: { contentType: "application/json" }
+  }).catch(() => null);
   return { ...result, cached: false };
 }
 

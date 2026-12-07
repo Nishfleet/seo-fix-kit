@@ -185,6 +185,16 @@ npx cf secret put SERPER_API_KEY
 Buy credits at serper.dev (prepaid, no monthly plan). Nothing runs until the
 key is set.
 
+### Provider order and fallback
+
+Google result lookups go through one router (`worker/lib/provider-router.js`,
+order in `shared/data-routes.js`). With both keys set, DataForSEO answers first
+and Serper takes over when DataForSEO errors or times out. A provider that
+failed without billing is refunded to the allowance, so only the answering call
+counts against the plan's spend cap. Set `SERP_ROUTE=serper,dataforseo` to put
+Serper first. Mobile checks only use DataForSEO. The stored answer records its
+`provider` and, after a fallback, `fellBackFrom`.
+
 ## Google AI Overviews
 
 Set DataForSEO credentials and every rank check also reads Google's AI
