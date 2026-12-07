@@ -80,6 +80,11 @@ const EVENTS = [
     description: "AI answers name your site less often in a topic area than last week."
   },
   {
+    name: "AI Tone Turned Negative",
+    value: "ai_visibility.sentiment_dropped",
+    description: "AI answers about your brand turned more negative than at the last check."
+  },
+  {
     name: "Crawlers Went Silent",
     value: "crawlers.silent",
     description: "Search or AI crawlers stopped visiting."
@@ -93,6 +98,11 @@ const EVENTS = [
     name: "Low-Star Review",
     value: "review.low_star",
     description: "A new 1 or 2 star review arrived on Google, Facebook, Tripadvisor or Trustpilot."
+  },
+  {
+    name: "Review Reply Rejected",
+    value: "review.reply_rejected",
+    description: "Google rejected an automatic review reply, so automatic replies were paused."
   },
   {
     name: "Link Lost",

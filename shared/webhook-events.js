@@ -15,9 +15,11 @@ export const WEBHOOK_EVENTS = Object.freeze([
   "site.expiring",
   "ai_visibility.citation_lost",
   "ai_visibility.area_dropped",
+  "ai_visibility.sentiment_dropped",
   "crawlers.silent",
   "connection.broken",
   "review.low_star",
+  "review.reply_rejected",
   "link.lost",
   "large_crawl.created",
   "large_crawl.ready_to_merge",
@@ -39,9 +41,11 @@ export const CHAT_DEFAULT_EVENTS = Object.freeze([
   "crawlers.silent",
   "ai_visibility.citation_lost",
   "ai_visibility.area_dropped",
+  "ai_visibility.sentiment_dropped",
   "connection.broken",
   "content.grade_dropped",
   "review.low_star",
+  "review.reply_rejected",
   "link.lost"
 ]);
 
@@ -78,11 +82,19 @@ export const WEBHOOK_EVENT_DETAILS = Object.freeze({
     "AI Visibility Dropped",
     "AI answers name your site less often in a topic area than last week."
   ],
+  "ai_visibility.sentiment_dropped": [
+    "AI Tone Turned Negative",
+    "AI answers about your brand turned more negative than at the last check."
+  ],
   "crawlers.silent": ["Crawlers Went Silent", "Search or AI crawlers stopped visiting."],
   "connection.broken": ["Connection Broke", "A connected account stopped working."],
   "review.low_star": [
     "Low-Star Review",
     "A new 1 or 2 star review arrived on Google, Facebook, Tripadvisor or Trustpilot."
+  ],
+  "review.reply_rejected": [
+    "Review Reply Rejected",
+    "Google rejected an automatic review reply, so automatic replies were paused."
   ],
   "link.lost": ["Link Lost", "A link you won, or a strong link a scheduled audit found, was removed or made nofollow."],
   "large_crawl.created": ["Large Crawl Created", "A large crawl started."],
@@ -194,6 +206,17 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     run_id: "run_1",
     areas: [{ area: "Pricing", before: 40, now: 15 }]
   },
+  "ai_visibility.sentiment_dropped": {
+    site: { host: SITE.host, id: "site_1" },
+    run_id: "run_1",
+    sentiment: {
+      before: 10,
+      now: 35,
+      answers: 20,
+      engines: [{ engine: "openai", label: "ChatGPT", before: 5, now: 40 }],
+      topNegativeAspect: { aspect: "price", label: "Price", negativeRate: 60 }
+    }
+  },
   "crawlers.silent": {
     site: { host: SITE.host },
     crawlers: [{ crawler: "GPTBot", daily_before: 42, last_day: "2026-12-02", snippet_still_sending: true }]
@@ -211,6 +234,13 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     source: "google",
     reviews: [{ id: "rev_1", stars: 1, reviewer: "Sam", comment: "Order arrived late.", created_at: "2026-12-05" }],
     dashboard_url: "https://seofixkit.com/beta/sites"
+  },
+  "review.reply_rejected": {
+    site: { host: SITE.host },
+    source: "google",
+    review_ids: ["rev_2"],
+    mode: "alerts",
+    dashboard_url: `${REPORT}#insights`
   },
   "link.lost": {
     site: { host: SITE.host },

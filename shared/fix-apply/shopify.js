@@ -45,11 +45,31 @@ const INDEX_NOW_REDIRECTS = `query($query: String!) { urlRedirects(first: 20, qu
 const navigationScopeHint = (error) => {
   if (/access|scope|denied/i.test(String(error?.message || "")))
     throw new Error(
-      "Approve SEO Fix Kit's updated permissions in your Shopify admin, then reconnect Shopify here, to add the IndexNow key file."
+      "Approve SEO Fix Kit's updated permissions in your Shopify admin, then reconnect Shopify here, to add URL redirects."
     );
   throw error;
 };
 export const SHOPIFY_EMBED_HANDLE = "json-ld";
+const PATH_REDIRECTS = `query($query: String!) { urlRedirects(first: 5, query: $query) { nodes { id path target } } }`;
+const SITE_KIND = "site";
+
+export function shopifyRedirectPath(pageUrl = "") {
+  const path = new URL(pageUrl).pathname;
+  return path.length > 1 ? path.replace(/\/+$/, "") : "/";
+}
+
+function shopifyRedirectTarget(value, pageUrl) {
+  const url = new URL(value, pageUrl);
+  return url.origin === new URL(pageUrl).origin ? `${url.pathname}${url.search}` : url.href;
+}
+
+const siteTarget = (connection, pageUrl) => ({
+  id: "site",
+  kind: SITE_KIND,
+  label: shopifyRedirectPath(pageUrl),
+  adminUrl: `https://${connection.meta.shop}/admin/online_store/redirects`,
+  pageUrl
+});
 
 const SHOP_DOMAIN = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
 
@@ -158,11 +178,13 @@ export function createShopifyAdapter({ request }) {
     supportedKeys: (connection, target) =>
       target?.kind === "theme"
         ? ["robotsTxt", "indexNowKey"]
-        : target?.kind === "home"
-          ? []
-          : target?.kind === "product"
-            ? [...Object.keys(METAFIELDS), ALT_KEYS]
-            : Object.keys(METAFIELDS),
+        : target?.kind === SITE_KIND
+          ? ["redirect"]
+          : target?.kind === "home"
+            ? []
+            : target?.kind === "product"
+              ? [...Object.keys(METAFIELDS), ALT_KEYS]
+              : Object.keys(METAFIELDS),
     async resolve(connection, pageUrl) {
       if (new URL(pageUrl).pathname === "/robots.txt")
         return {
@@ -175,7 +197,7 @@ export function createShopifyAdapter({ request }) {
           }
         };
       const parsed = shopifyPathTarget(pageUrl);
-      if (!parsed) return { ok: false, reason: "This URL is not a Shopify product, collection, page or blog post." };
+      if (!parsed) return { ok: true, target: siteTarget(connection, pageUrl) };
       if (parsed.kind === "home") {
         return {
           ok: true,
@@ -202,7 +224,7 @@ export function createShopifyAdapter({ request }) {
           nodes.find((item) => item.handle === parsed.handle && (!parsed.blog || item.blog?.handle === parsed.blog)) ||
           null;
       }
-      if (!node?.id) return { ok: false, reason: `Shopify has no ${parsed.kind} with the handle "${parsed.handle}".` };
+      if (!node?.id) return { ok: true, target: siteTarget(connection, pageUrl) };
       const numericId = String(node.id).split("/").pop();
       return {
         ok: true,
@@ -215,6 +237,11 @@ export function createShopifyAdapter({ request }) {
       };
     },
     async read(connection, target, keys) {
+      if (target.kind === SITE_KIND) {
+        if (!keys.includes("redirect")) return {};
+        const found = await this.pathRedirect(connection, target);
+        return { redirect: found ? new URL(found.target, target.pageUrl).href : null };
+      }
       if (target.kind === "theme") {
         const values = {};
         if (keys.includes("robotsTxt")) {
@@ -248,6 +275,47 @@ export function createShopifyAdapter({ request }) {
           String(node.target || "").startsWith(SHOPIFY_INDEX_NOW_PREFIX) &&
           /^\/[A-Za-z0-9-]{8,128}\.txt$/.test(node.path)
       );
+    },
+    async pathRedirect(connection, target) {
+      const path = shopifyRedirectPath(target.pageUrl);
+      const data = await shopifyGraphql(request, connection, PATH_REDIRECTS, {
+        query: `path:'${path.replace(/['\\]/g, "")}'`
+      }).catch(navigationScopeHint);
+      const nodes = data?.urlRedirects?.nodes || [];
+      return (
+        nodes.find((node) => node.path === path) ||
+        nodes.find((node) => String(node.path || "").toLowerCase() === path.toLowerCase()) ||
+        null
+      );
+    },
+    async writeRedirect(connection, target, value) {
+      const found = await this.pathRedirect(connection, target);
+      if (!value) {
+        if (!found) return;
+        const removed = await shopifyGraphql(
+          request,
+          connection,
+          `mutation($id: ID!) { result: urlRedirectDelete(id: $id) { userErrors { field message } } }`,
+          { id: found.id }
+        ).catch(navigationScopeHint);
+        throwUserErrors(removed?.result?.userErrors);
+        return;
+      }
+      const redirectTarget = shopifyRedirectTarget(value, target.pageUrl);
+      const data = found
+        ? await shopifyGraphql(
+            request,
+            connection,
+            `mutation($id: ID!, $urlRedirect: UrlRedirectInput!) { result: urlRedirectUpdate(id: $id, urlRedirect: $urlRedirect) { userErrors { field message } } }`,
+            { id: found.id, urlRedirect: { path: found.path, target: redirectTarget } }
+          ).catch(navigationScopeHint)
+        : await shopifyGraphql(
+            request,
+            connection,
+            `mutation($urlRedirect: UrlRedirectInput!) { result: urlRedirectCreate(urlRedirect: $urlRedirect) { userErrors { field message } } }`,
+            { urlRedirect: { path: shopifyRedirectPath(target.pageUrl), target: redirectTarget } }
+          ).catch(navigationScopeHint);
+      throwUserErrors(data?.result?.userErrors);
     },
     async mainTheme(connection) {
       const data = await shopifyGraphql(request, connection, THEME_ROBOTS).catch(themeScopeHint);
@@ -288,6 +356,11 @@ export function createShopifyAdapter({ request }) {
       return values;
     },
     async write(connection, target, values) {
+      if (target.kind === SITE_KIND) {
+        for (const key of Object.keys(values)) if (key !== "redirect") throw new Error(`Shopify cannot set ${key}.`);
+        if ("redirect" in values) await this.writeRedirect(connection, target, values.redirect);
+        return;
+      }
       if (target.kind === "theme" && "indexNowKey" in values) {
         for (const found of await this.indexNowRedirects(connection)) {
           const removed = await shopifyGraphql(

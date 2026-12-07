@@ -31,7 +31,7 @@ test("Claude, Perplexity-User, Google-Agent and OAI-AdsBot are recognised and ve
   );
   assert.equal(classifyCrawler("Claude-User/1.0").ranges, "anthropic");
   assert.equal(classifyCrawler("Perplexity-User/1.0").ranges, "perplexity-user");
-  assert.equal(classifyCrawler("Google-Agent").ranges, "google-user-fetchers");
+  assert.equal(classifyCrawler("Google-Agent").ranges, "google-user-agents");
   const anthropic = rangesFromPublishedJson({ prefixes: ["160.79.104.0/23", { ip_prefix: "34.1.2.3" }] });
   assert.ok(ipInRanges("160.79.105.7", anthropic));
   assert.ok(ipInRanges("34.1.2.3", anthropic));

@@ -338,6 +338,36 @@ export const EVENTS = [
     }
   },
   {
+    name: "AI Tone Turned Negative",
+    value: "ai_visibility.sentiment_dropped",
+    description: "AI answers about your brand turned more negative than at the last check.",
+    sample: {
+      site: {
+        host: "example.com",
+        id: "site_1"
+      },
+      run_id: "run_1",
+      sentiment: {
+        before: 10,
+        now: 35,
+        answers: 20,
+        engines: [
+          {
+            engine: "openai",
+            label: "ChatGPT",
+            before: 5,
+            now: 40
+          }
+        ],
+        topNegativeAspect: {
+          aspect: "price",
+          label: "Price",
+          negativeRate: 60
+        }
+      }
+    }
+  },
+  {
     name: "Crawlers Went Silent",
     value: "crawlers.silent",
     description: "Search or AI crawlers stopped visiting.",
@@ -387,6 +417,20 @@ export const EVENTS = [
         }
       ],
       dashboard_url: "https://seofixkit.com/beta/sites"
+    }
+  },
+  {
+    name: "Review Reply Rejected",
+    value: "review.reply_rejected",
+    description: "Google rejected an automatic review reply, so automatic replies were paused.",
+    sample: {
+      site: {
+        host: "example.com"
+      },
+      source: "google",
+      review_ids: ["rev_2"],
+      mode: "alerts",
+      dashboard_url: "https://seofixkit.com/beta/reports/example-com-abc123#insights"
     }
   },
   {
