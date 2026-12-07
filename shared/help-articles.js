@@ -549,10 +549,21 @@ export const HELP_ARTICLES = [
     category: "growth",
     title: "Backlinks and link opportunities",
     summary: "Your strongest linking pages, new and lost links, and a ranked list of sites worth asking for a link.",
-    keywords: ["backlinks", "links", "referring domains", "authority", "outreach", "link building", "anchor"],
+    keywords: [
+      "backlinks",
+      "links",
+      "referring domains",
+      "authority",
+      "outreach",
+      "link building",
+      "anchor",
+      "do not contact",
+      "unsubscribe"
+    ],
     body: [
       "Paid reports list the strongest pages linking to you, with anchor text and nofollow flags, plus links you gained or lost. Links are re-checked weekly.",
       "Link opportunities joins sites that link to your competitors but not to you, sites ranking for your keywords, and sites AI engines cite for your buyers' questions, into one ranked list. Mark each as contacted, replied, won or lost to track outreach.",
+      '**Do-not-contact list:** one list for your whole account, across every site and client. Outreach is never sent to an address on it, or to any address at a domain on it, and scheduled follow-ups to them are cancelled. A reply that asks to be removed ("unsubscribe", "remove me", "stop emailing me") adds the address on its own and closes the prospect. Press **Never contact** on a site to add its domain, or open **Do-not-contact list** under Link opportunities to add or import addresses and domains (paste them or upload a CSV) and to remove one when they\'ve agreed to hear from you. When you write to a site another of your sites emailed in the last 30 days, the composer says so. Agents use the MCP tool `do_not_contact`; the API is `/v1/outreach/do-not-contact`, and Zapier has **Add to Do-Not-Contact List**.',
       "Data comes from Common Crawl's public web graph, our own crawler's re-checks and news scans, DataForSEO on paid plans, your own Bing Webmaster Tools, and links you import. They are merged into one list, and each link says which sources found it (**found by**), so a link Bing knows about but Common Crawl missed still shows. To check any other domain's backlink totals and 12-month history, use [Keyword and link research](/docs/keyword-research)."
     ],
     related: ["bing-webmaster-tools", "ai-visibility", "keyword-research"]

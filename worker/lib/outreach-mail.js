@@ -12,6 +12,8 @@ import {
   unfilledFields
 } from "../../shared/outreach-mail.js";
 import { cleanText } from "../../shared/text.js";
+import { optOutReply } from "../../shared/do-not-contact.js";
+import { addDoNotContact, contactedElsewhere, doNotContactMatch, DO_NOT_CONTACT_STOP } from "./do-not-contact.js";
 import { openSecret, sealSecret, sealingConfigured } from "./google.js";
 import { saveOutreach } from "./link-opportunities.js";
 import { SUBSCRIPTION_OWNERS_SQL } from "./paid-features.js";
@@ -273,18 +275,26 @@ async function threadMessages(token, connection, threadId, fetcher) {
   if (connection.provider === "google") {
     const payload = await call(
       fetcher,
-      `${GMAIL_API}/threads/${encodeURIComponent(threadId)}?format=metadata&metadataHeaders=From`,
+      `${GMAIL_API}/threads/${encodeURIComponent(threadId)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`,
       { headers: bearer(token, false) }
     );
+    const header = (message, name) =>
+      (message.payload?.headers || []).find((row) => String(row.name).toLowerCase() === name)?.value || "";
     return (payload.messages || []).map((message) => ({
-      from: (message.payload?.headers || []).find((header) => /^from$/i.test(header.name))?.value || ""
+      from: header(message, "from"),
+      subject: header(message, "subject"),
+      snippet: String(message.snippet || "")
     }));
   }
   const filter = encodeURIComponent(`conversationId eq '${String(threadId).replace(/'/g, "''")}'`);
-  const payload = await call(fetcher, `${GRAPH}/messages?$filter=${filter}&$select=from&$top=25`, {
+  const payload = await call(fetcher, `${GRAPH}/messages?$filter=${filter}&$select=from,subject,bodyPreview&$top=25`, {
     headers: bearer(token, false)
   });
-  return (payload.value || []).map((message) => ({ from: message.from?.emailAddress?.address || "" }));
+  return (payload.value || []).map((message) => ({
+    from: message.from?.emailAddress?.address || "",
+    subject: String(message.subject || ""),
+    snippet: String(message.bodyPreview || "")
+  }));
 }
 
 async function sentToday(env, ownerEmail, now) {
@@ -340,6 +350,18 @@ export async function sendOutreach(env, ownerEmail, site, input, { fetcher = ven
     .first()
     .catch(() => null);
   if (bounced) return { ok: false, status: 400, error: `Email to ${to} bounced before. Find another address.` };
+  const blocked = await doNotContactMatch(env, ownerEmail, { to, domain: prospect });
+  if (blocked) {
+    return {
+      ok: false,
+      status: 409,
+      code: "DO_NOT_CONTACT",
+      error: `${blocked.entry} is on your do-not-contact list (${blocked.reasonLabel.toLowerCase()}${
+        blocked.sourceSite ? `, from ${blocked.sourceSite}` : ""
+      }). Take it off the list first if they've agreed to hear from you.`,
+      doNotContact: blocked
+    };
+  }
   const blanks = unfilledFields(`${subject}\n${body}`);
   if (blanks.length) {
     return { ok: false, status: 400, error: `Fill in or remove ${blanks.map((key) => `{${key}}`).join(", ")}.` };
@@ -375,6 +397,7 @@ export async function sendOutreach(env, ownerEmail, site, input, { fetcher = ven
     .bind(ownerEmail, site, prospect, stamp)
     .run();
   if (Number(claim?.meta?.changes || 0) !== 1) return already;
+  const elsewhere = await contactedElsewhere(env, ownerEmail, site, { to, domain: prospect }, now).catch(() => null);
   let sent;
   try {
     const token = await accessToken(env, connection, fetcher);
@@ -417,7 +440,15 @@ export async function sendOutreach(env, ownerEmail, site, input, { fetcher = ven
     .bind(to, ownerEmail, site, prospect)
     .run()
     .catch(() => null);
-  return { ok: true, sent: { to, threadId: sent.threadId, followUps: followUps.plan.length } };
+  return {
+    ok: true,
+    sent: {
+      to,
+      threadId: sent.threadId,
+      followUps: followUps.plan.length,
+      ...(elsewhere ? { contactedElsewhere: elsewhere } : {})
+    }
+  };
 }
 
 export async function outreachMessagesFor(env, ownerEmail, site) {
@@ -459,7 +490,27 @@ async function prospectStatus(env, ownerEmail, site, prospect) {
 
 async function threadReply(mailbox, threadId, fetcher) {
   const messages = await threadMessages(mailbox.token, mailbox.connection, threadId, fetcher);
-  return threadOutcome(messages, mailbox.connection.mail_email);
+  const outcome = threadOutcome(messages, mailbox.connection.mail_email);
+  if (outcome !== "replied") return outcome;
+  const optedOut = optOutReply(messages, mailbox.connection.mail_email);
+  return optedOut ? { optedOut } : outcome;
+}
+
+async function markOptedOut(env, row, address, stamp) {
+  await saveOutreach(
+    env,
+    row.owner_email,
+    row.site_domain,
+    { domain: row.prospect_domain, status: "lost", note: `${address} asked not to be contacted again.` },
+    stamp
+  );
+  await cancelFollowUps(env, row.owner_email, row.site_domain, row.prospect_domain, DO_NOT_CONTACT_STOP);
+  await addDoNotContact(env, row.owner_email, [...new Set([row.to_email, address].filter(Boolean))], {
+    reason: "opted_out",
+    site: row.site_domain,
+    note: "Their reply asked to be removed.",
+    now: stamp
+  });
 }
 
 async function markBounced(env, row, stamp) {
@@ -598,7 +649,7 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
 
   let replies = 0;
   const open = await env.WAITLIST_DB.prepare(
-    `SELECT m.id, m.owner_email, m.site_domain, m.prospect_domain, m.thread_id FROM outreach_messages m
+    `SELECT m.id, m.owner_email, m.site_domain, m.prospect_domain, m.to_email, m.thread_id FROM outreach_messages m
       JOIN outreach_prospects p ON p.owner_email = m.owner_email AND p.site_domain = m.site_domain AND
       p.prospect_domain = m.prospect_domain JOIN mail_connections c ON c.owner_email = m.owner_email AND
       c.can_read = 1 AND c.status = 'active' WHERE m.step = 0 AND m.status = 'sent' AND m.thread_id != '' AND
@@ -620,6 +671,11 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
       await markBounced(env, row, stamp);
       continue;
     }
+    if (replied?.optedOut) {
+      replies += 1;
+      await markOptedOut(env, row, replied.optedOut, stamp);
+      continue;
+    }
     if (replied !== "replied") continue;
     replies += 1;
     await markReplied(env, row, stamp);
@@ -639,6 +695,10 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
     const status = await prospectStatus(env, row.owner_email, row.site_domain, row.prospect_domain);
     if (status !== "contacted") {
       await cancelFollowUps(env, row.owner_email, row.site_domain, row.prospect_domain, "Prospect closed or replied.");
+      continue;
+    }
+    if (await doNotContactMatch(env, row.owner_email, { to: row.to_email, domain: row.prospect_domain })) {
+      await cancelFollowUps(env, row.owner_email, row.site_domain, row.prospect_domain, DO_NOT_CONTACT_STOP);
       continue;
     }
     const mailbox = await tokenFor(row.owner_email);
@@ -666,6 +726,11 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
       }
       if (replied === "bounced") {
         await markBounced(env, row, stamp);
+        continue;
+      }
+      if (replied?.optedOut) {
+        replies += 1;
+        await markOptedOut(env, row, replied.optedOut, stamp);
         continue;
       }
       if (replied === "replied") {

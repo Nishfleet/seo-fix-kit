@@ -108,6 +108,23 @@ draft, and up to two follow-ups 3 to 14 days apart.
   suppression list (`outreach_bounces`, migration 0210) so it is never sent to
   again. The prospect's contact is cleared, so another address at the same
   site can be tried.
+- Do-not-contact list (`outreach_do_not_contact`, migration 0220): one list per
+  account of email addresses and registrable domains. `sendOutreach` refuses
+  any address on it, any address at a listed domain, and a listed prospect
+  domain (409, code `DO_NOT_CONTACT`); due follow-ups to them are cancelled.
+  Adding an entry cancels scheduled follow-ups to it on every site. A reply whose
+  subject (when it isn't our own) or preview text asks to be removed
+  (`optOutReply` in `shared/do-not-contact.js`) adds the sent-to and replying
+  addresses as `opted_out`, marks the prospect Lost and stops its follow-ups.
+  Gmail returns only headers under `gmail.metadata`, so there it reads the
+  subject. Public mail domains (gmail.com and so on) can only be listed by
+  full address. Link opportunities leave listed domains out
+  (`summary.doNotContact`) and tag rows another site of the account emailed in
+  the last 30 days (`contactedFor`); the composer warns about that and blocks
+  listed addresses before sending. Routes: `GET/POST /api/outreach/do-not-contact`,
+  `GET /api/outreach/do-not-contact/check`, `DELETE /api/outreach/do-not-contact/:entry`,
+  the same under `/v1/outreach/do-not-contact`, MCP `do_not_contact` and the
+  Zapier action `add_to_do_not_contact`.
 - Routes: `GET/DELETE /api/outreach/mailbox`, `POST /api/outreach/mailbox/connect`,
   `GET /api/outreach/mailbox/callback`, `POST /api/outreach/templates`,
   `DELETE /api/outreach/templates/:id`, `POST /api/reports/:id/outreach/send`,
