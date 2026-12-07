@@ -254,6 +254,7 @@ export const HELP_ARTICLES = [
           "Changed your mind? Click **Undo**."
         ]
       },
+      "Links on your site that return a 404 or 410 come with a suggested 301 redirect to the closest live page. Tick it in the preview to apply it. It works on WordPress, Shopify (as a URL redirect), HubSpot (as a URL redirect) and the edge worker, and **Undo** removes the redirect or puts back the one that was there before. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once.",
       "AI assistants can do the same through the MCP tools `get_cms_fixes`, `get_cms_fix_preview`, `apply_cms_fixes`, `verify_cms_fix` and `rollback_cms_fix`, or the `/v1/audits/{id}/cms-fixes` API. They show you the preview and apply only what you approve."
     ],
     related: ["github-pull-requests", "repair-queue", "verify-site"]
@@ -1182,7 +1183,7 @@ export const HELP_ARTICLES = [
     body: [
       "Connect your CMS in a report's **Apply the fixes in your CMS** panel. If your site doesn't have its IndexNow key file yet, or it has a different one, a fix called **IndexNow key file** appears in the preview. Apply it like any other fix.",
       "Once the key file is live, the panel says **IndexNow is on**. From then on, every change you apply, by hand or by the weekly template run, is announced through IndexNow, which shares it with Bing, Yandex, Seznam and Naver. You don't need a Bing connection for this.",
-      "It works with WordPress, the edge worker and Shopify. On Shopify, reconnect once and allow URL redirects so the key file can be added.",
+      "It works with WordPress, the edge worker and Shopify. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once, so the key file can be added.",
       "Google doesn't use IndexNow. Google picks up changes from your sitemap and its normal crawling.",
       "To stop, undo the key file fix. Without a matching key file, nothing is sent."
     ],
