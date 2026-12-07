@@ -53,6 +53,7 @@ function getConfig() {
     .addOption(config.newOptionBuilder().setLabel("AI visibility by check and engine").setValue("ai"))
     .addOption(config.newOptionBuilder().setLabel("Keyword rankings by day").setValue("rankings"))
     .addOption(config.newOptionBuilder().setLabel("Google Maps local results by check").setValue("local"))
+    .addOption(config.newOptionBuilder().setLabel("Review topics by check").setValue("reviews"))
     .setAllowOverride(true);
   var sites = config
     .newSelectSingle()
@@ -91,6 +92,7 @@ function getData(request) {
   else if (dataset === "ai") records = aiRecords_(site, range);
   else if (dataset === "rankings") records = rankRecords_(site, range, tagParam_(request));
   else if (dataset === "local") records = localRecords_(site, range);
+  else if (dataset === "reviews") records = reviewThemeRecords_(site, range);
   else records = auditRows_(site, range).map(auditRecord_);
   return {
     schema: fieldsFor_(dataset).forIds(names).build(),
@@ -147,6 +149,19 @@ function fieldsFor_(dataset) {
     metric_(fields, "reviews", "Google reviews", types.NUMBER, agg.MAX);
     fields.setDefaultDimension("date");
     fields.setDefaultMetric("topThreeShare");
+    return fields;
+  }
+  if (dataset === "reviews") {
+    fields.getFieldById("date").setName("Check date");
+    dimension_(fields, "theme", "Review topic", types.TEXT);
+    metric_(fields, "praise", "Praise share", types.PERCENT, agg.AVG);
+    metric_(fields, "complaints", "Complaint share", types.PERCENT, agg.AVG);
+    metric_(fields, "rivalsPraise", "Rivals' praise share", types.PERCENT, agg.AVG);
+    metric_(fields, "rivalsComplaints", "Rivals' complaint share", types.PERCENT, agg.AVG);
+    metric_(fields, "mentions", "Reviews mentioning it", types.NUMBER, agg.SUM);
+    metric_(fields, "reviews", "Reviews read", types.NUMBER, agg.MAX);
+    fields.setDefaultDimension("theme");
+    fields.setDefaultMetric("complaints");
     return fields;
   }
   if (dataset === "rankings") {
@@ -331,6 +346,30 @@ function localRecords_(site, range) {
   });
 }
 
+function reviewThemeRecords_(site, range) {
+  var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
+  if (site) query += "&site=" + encodeURIComponent(site);
+  var body = apiJson_("/v1/looker/review-themes" + query);
+  if (body.truncated) {
+    throwUserError_(
+      "This date range has more than 400 review topic checks. Pick one site or a shorter range so no days are left out."
+    );
+  }
+  return (body.rows || []).map(function (row) {
+    return {
+      date: compactDate_(row.date),
+      site: row.site,
+      theme: row.theme,
+      praise: row.praise,
+      complaints: row.complaints,
+      rivalsPraise: row.rivals_praise,
+      rivalsComplaints: row.rivals_complaints,
+      mentions: row.mentions,
+      reviews: row.reviews
+    };
+  });
+}
+
 function issueRecords_(site, range) {
   var latest = {};
   auditRows_(site, range).forEach(function (row) {
@@ -392,7 +431,7 @@ function projectHosts_() {
 
 function dataset_(request) {
   var value = request && request.configParams && request.configParams.dataset;
-  return ["issues", "search", "ai", "rankings", "local"].indexOf(value) >= 0 ? value : "audits";
+  return ["issues", "search", "ai", "rankings", "local", "reviews"].indexOf(value) >= 0 ? value : "audits";
 }
 
 function siteParam_(request) {

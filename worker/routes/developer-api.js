@@ -51,8 +51,8 @@ import {
 } from "../lib/text.js";
 import { aiVisibilityRows } from "../../shared/ai-visibility-report.js";
 import { aiVisibilityForReport, ownerAiVisibilityHosts } from "../lib/ai-visibility-report.js";
-import { EXTRA_ENGINES } from "../../shared/rank-engines.js";
-import { placeCodeOfMarket } from "../../shared/rank-places.js";
+import { placeName, splitRankMarket } from "../../shared/rank-market.js";
+import { rankPlaceNames } from "../lib/rank-place-names.js";
 import { rankTagIndex, rankTagsFor } from "../lib/rank-tag-index.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
@@ -839,7 +839,7 @@ async function apiLookerRankings(request, env) {
     )
     .all();
   const page = rows.results.slice(0, LOOKER_RANK_ROWS);
-  const placeNames = await lookerPlaceNames(env, access.ownerEmail, page);
+  const placeNames = await rankPlaceNames(env, access.ownerEmail, page);
   const tagIndex = await rankTagIndex(
     env,
     access.ownerEmail,
@@ -920,33 +920,70 @@ function lookerLocalRows(row) {
   });
 }
 
-async function lookerPlaceNames(env, ownerEmail, rows) {
-  const codes = [...new Set(rows.map((row) => placeCodeOfMarket(row.market)).filter(Boolean))].slice(0, 90);
-  if (!codes.length) return new Map();
+async function apiLookerReviewThemes(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const params = new URL(request.url).searchParams;
+  const siteInput = String(params.get("site") || "").trim();
+  const site = siteInput ? claimHostFromInput(siteInput).replace(/^www\./, "") : "";
+  if (siteInput && !site) return jsonNoStore({ error: "Pass site as a domain, like example.com." }, 400);
+  const from = String(params.get("from") || "");
+  const to = String(params.get("to") || "");
+  if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
+    return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
   const found = await env.WAITLIST_DB.prepare(
-    `SELECT place_code, place_name FROM rank_device_sites WHERE owner_email = ? AND place_code IN (${codes.map(() => "?").join(", ")})`
+    `SELECT site, checked_at, result_json FROM review_themes WHERE owner_email = ? AND (? = '' OR site = ?)
+      AND checked_at >= ? AND checked_at <= ? ORDER BY checked_at, site LIMIT ?`
   )
-    .bind(ownerEmail, ...codes)
-    .all()
-    .catch(() => ({ results: [] }));
-  return new Map(
-    (found.results || []).filter((row) => row.place_name).map((row) => [Number(row.place_code), row.place_name])
-  );
+    .bind(
+      access.ownerEmail,
+      site,
+      site,
+      from || "0000",
+      to ? `${to}T23:59:59.999Z` : "9999",
+      LOOKER_LOCAL_SNAPSHOTS + 1
+    )
+    .all();
+  const runs = (found.results || []).slice(0, LOOKER_LOCAL_SNAPSHOTS);
+  return jsonNoStore({
+    ok: true,
+    rows: runs.flatMap(lookerReviewThemeRows),
+    truncated: found.results.length > runs.length
+  });
+}
+
+function lookerReviewThemeRows(row) {
+  const result = parseJson(row.result_json, null);
+  if (!result?.you) return [];
+  return (result.rows || [])
+    .filter((item) => item.you)
+    .map((item) => ({
+      date: String(row.checked_at).slice(0, 10),
+      site: String(row.site || ""),
+      theme: String(item.label || item.theme || ""),
+      reviews: result.you.reviews,
+      mentions: item.you.mentions,
+      praise: item.you.praise / 100,
+      complaints: item.you.complaints / 100,
+      rivals_praise:
+        item.rivals?.praise === null || item.rivals?.praise === undefined ? null : item.rivals.praise / 100,
+      rivals_complaints:
+        item.rivals?.complaints === null || item.rivals?.complaints === undefined ? null : item.rivals.complaints / 100
+    }));
 }
 
 export function lookerRankRow(row, placeNames = new Map(), tagIndex = new Map()) {
-  const [market, ...suffixes] = String(row.market || "").split(":");
+  const { market, device, engine, placeCode: code } = splitRankMarket(row.market);
   const position = Number(row.position) || 0;
-  const code = placeCodeOfMarket(row.market);
   return {
     date: String(row.checked_at || "").slice(0, 10),
     site: String(row.site_domain || "").replace(/^www\./, ""),
     keyword: row.keyword || "",
     market,
-    location: code ? placeNames.get(code) || `Place ${code}` : "Whole country",
+    location: placeName(code, placeNames),
     location_code: code,
-    device: suffixes.includes("mobile") ? "mobile" : "desktop",
-    engine: suffixes.find((suffix) => EXTRA_ENGINES.includes(suffix)) || "google",
+    device,
+    engine,
     position: position > 0 ? position : null,
     ranked: position > 0,
     depth: Number(row.depth) || 10,
@@ -1584,6 +1621,7 @@ export {
   apiLookerAiVisibility,
   apiLookerRankings,
   apiLookerLocal,
+  apiLookerReviewThemes,
   apiListProjects,
   apiTokenResponse,
   apiWebhookResponse,

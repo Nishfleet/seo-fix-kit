@@ -801,7 +801,7 @@ export const HELP_ARTICLES = [
     body: [
       `White label comes with Agency Workspace, along with ${PAID_AGENCY_LIMITS.clientSites} client sites, ${PAID_AGENCY_LIMITS.teamSeats} teammates, ${PAID_AGENCY_LIMITS.clientLinksPerReport} client links per report and ${PAID_AGENCY_LIMITS.reportDomains} report domains.`,
       "Serve reports from your own domain too: see [Use your own report domain](/docs/report-domains).",
-      "For local clients, the report, PDF, client portal and scheduled email include a **Local results** section when the site has Maps rank checks or a connected Business Profile. It shows the Google Maps top 3 share per keyword with the top rival and the change since the last check, a rank grid map, Business Profile views, calls, website clicks and directions over 28 days, and reviews against the top rivals. Looker Studio has the same Maps data under **Google Maps local results by check**."
+      "For local clients, the report, PDF, client portal and scheduled email include a **Local results** section when the site has Maps rank checks or a connected Business Profile. It shows the Google Maps top 3 share per keyword with the top rival and the change since the last check, a rank grid map, Business Profile views, calls, website clicks and directions over 28 days, and reviews against the top rivals. Looker Studio has the same Maps data under **Google Maps local results by check**. If you ran **What reviewers say** in the last 45 days, the section adds the top review topics with your praise and complaint shares against the map-pack rivals and one quote each, the email names the most common complaint, and Looker Studio has the topics under **Review topics by check**."
     ],
     related: ["report-domains", "audit-widget", "teammates"]
   },
@@ -988,7 +988,7 @@ export const HELP_ARTICLES = [
       "Click **Connect BigQuery**. We create the dataset and tables straight away, so a key that doesn't work is turned down at once."
     ],
     body: [
-      "We fill four tables, each partitioned by day: `audits`, `issues`, `ranks` and `ai_visibility`. Problems you chose to ignore are left out. Each `ai_visibility` row also carries `branded` and `intent` for the question, the answer's `sentiment`, and the topics it judged negatively or positively (`negative_aspects`, `positive_aspects`). Tables made before these columns existed gain them on the next export.",
+      'We fill four tables, each partitioned by day: `audits`, `issues`, `ranks` and `ai_visibility`. Problems you chose to ignore are left out. Each `ai_visibility` row also carries `branded` and `intent` for the question, the answer\'s `sentiment`, and the topics it judged negatively or positively (`negative_aspects`, `positive_aspects`). Each `ranks` row says which `engine` (google, bing or yahoo) and `device` (desktop or mobile) the check used, its country in `market`, and the city or ZIP in `place` and `place_code` ("Whole country" otherwise). `location` keeps the raw market key, such as `US:bing`, and `tags` lists the groups each keyword belongs to. Tables made before these columns existed gain them on the next export.',
       "New rows go out once a day, with up to 1000 rank or AI answer rows and 10 audits per run. When more is waiting, the next run starts within minutes. Click **Export now** to send new rows straight away (once every 10 minutes).",
       "Streaming rows into BigQuery needs billing switched on in the Google Cloud project. Your key is encrypted when it's saved and never shown again.",
       { heading: "Disconnect" },

@@ -12,6 +12,7 @@ import { publicUrlStatus } from "./url-safety.js";
 import { cleanText, signed } from "./text.js";
 import { bareHost } from "./url.js";
 import { rankTrend } from "./rank-trend.js";
+import { reportReviewThemes } from "./review-themes.js";
 
 const DEFAULT_BRAND_COLOR = "#163f5f";
 const DEFAULT_ACCENT_COLOR = "#0f9f6e";
@@ -80,6 +81,7 @@ export function buildWhiteLabelReportHtml({
   implementation = null,
   peerBenchmark = null,
   aiVisibility = null,
+  reviewThemes = null,
   extraSection = "",
   locale = share.locale || null
 } = {}) {
@@ -218,7 +220,7 @@ export function buildWhiteLabelReportHtml({
 
         ${crawled(localSeoAuditSection(report.localSeoAudit), "Site crawl and the business details you entered")}
 
-        ${withSource(localResultsSection(report), "Google Maps checks and Business Profile", dayLabel(report.scannedAt || report.createdAt || ""))}
+        ${withSource(localResultsSection(report, reportReviewThemes(reviewThemes)), "Google Maps checks and Business Profile", dayLabel(report.scannedAt || report.createdAt || ""))}
 
         ${crawled(keywordRankAuditSection(keywordRankAudit), "Keyword import")}
 
@@ -833,14 +835,51 @@ function gridHeatSvg(cells = []) {
   return `<svg role="img" aria-label="Map rank grid: green is top 3, amber is 4 to 10, red is lower" width="${cols * size}" height="${rows * size}" viewBox="0 0 ${cols * size} ${rows * size}">${boxes}</svg>`;
 }
 
-function localResultsSection(report = {}) {
+const sharePct = (value) => (value === null || value === undefined ? "No data" : `${value}%`);
+
+function reviewThemesBlock(themes) {
+  if (!themes) return "";
+  const rivals = themes.rivals > 0;
+  const quote = (row, field, label) =>
+    row.you[field]
+      ? `<li><strong>${escapeHtml(label)}, ${escapeHtml(row.label.toLowerCase())}:</strong> "${escapeHtml(row.you[field])}"</li>`
+      : "";
+  const complaint = [...themes.rows].sort((a, b) => b.you.complaints - a.you.complaints)[0];
+  const praise = [...themes.rows].sort((a, b) => b.you.praise - a.you.praise)[0];
+  const quotes = [
+    praise?.you.praise ? quote(praise, "praiseQuote", "Praise") : "",
+    complaint?.you.complaints ? quote(complaint, "complaintQuote", "Complaint") : ""
+  ].join("");
+  return `<h3>What reviewers say</h3>
+      <p class="muted">The topics in the last ${escapeHtml(String(themes.reviews))} Google reviews with text${
+        rivals
+          ? `, compared with the average for ${escapeHtml(String(themes.rivals))} map-pack ${themes.rivals === 1 ? "rival" : "rivals"}`
+          : ""
+      }. Read on ${escapeHtml(dayLabel(themes.checkedAt))}.</p>
+      <table>
+        <thead><tr><th>Topic</th><th>Praise</th><th>Complaints</th>${rivals ? "<th>Rivals' praise</th><th>Rivals' complaints</th>" : ""}</tr></thead>
+        <tbody>${themes.rows
+          .map(
+            (row) =>
+              `<tr><td>${escapeHtml(row.label)}</td><td>${escapeHtml(sharePct(row.you.praise))}</td><td>${escapeHtml(sharePct(row.you.complaints))}</td>${
+                rivals
+                  ? `<td>${escapeHtml(sharePct(row.rivals.praise))}</td><td>${escapeHtml(sharePct(row.rivals.complaints))}</td>`
+                  : ""
+              }</tr>`
+          )
+          .join("")}</tbody>
+      </table>
+      ${quotes ? `<ul class="url-list">${quotes}</ul>` : ""}`;
+}
+
+function localResultsSection(report = {}, themes = null) {
   const depth = report.localDepth?.status === "ready" ? report.localDepth : null;
   const pack = report.localSeoPack?.status === "ready" ? report.localSeoPack : null;
   const voice = depth?.voice || null;
   const performance = depth?.performance && !depth.performance.metricsMissing ? depth.performance : null;
   const reviews = pack?.reviews || null;
   const velocity = depth?.reviewTrend || null;
-  if (!voice && !performance && !reviews && !velocity) return "";
+  if (!voice && !performance && !reviews && !velocity && !themes) return "";
   const compare = new Map((depth?.compare?.keywords || []).map((row) => [row.keyword, row]));
   const grid = voice
     ? `<h3>Google Maps rankings</h3>
@@ -912,6 +951,7 @@ function localResultsSection(report = {}) {
       ${grid}
       ${profile}
       ${reviewBlock}
+      ${reviewThemesBlock(themes)}
     </section>
   `;
 }

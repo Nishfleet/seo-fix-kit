@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { rankRow } from "../worker/lib/bigquery.js";
 import { rankTagIndex, rankTagsFor } from "../worker/lib/rank-tag-index.js";
 import { addKeywordTags, saveTagRule } from "../worker/lib/serp-snapshots.js";
 import { lookerRankRow } from "../worker/routes/developer-api.js";
@@ -25,6 +26,8 @@ test("rank exports carry each keyword's own tags and the group rules it matches"
   };
   assert.equal(lookerRankRow(row, new Map(), index).tags, "CRM, Money");
   assert.equal(lookerRankRow(row).tags, "");
+  assert.equal(rankRow(row, new Map(), index).tags, "CRM, Money");
+  assert.equal(rankRow(row).tags, null);
 });
 
 test("the client report shows each keyword group's numbers under the trend", () => {

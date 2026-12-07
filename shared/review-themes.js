@@ -168,3 +168,30 @@ export function reviewThemeFindings(result) {
   }
   return findings.slice(0, 3);
 }
+
+export const REVIEW_THEMES_REPORT_DAYS = 45;
+
+export function reportReviewThemes(result, now = Date.now()) {
+  if (!result?.you || result.you.reviews < MIN_REVIEWS) return null;
+  const checked = Date.parse(result.checkedAt || "");
+  if (!Number.isFinite(checked) || now - checked > REVIEW_THEMES_REPORT_DAYS * 86_400_000) return null;
+  const rows = (result.rows || [])
+    .filter((row) => row.you && row.you.mentions > 0)
+    .sort((a, b) => b.you.mentions - a.you.mentions)
+    .slice(0, 6);
+  if (!rows.length) return null;
+  return { checkedAt: result.checkedAt, reviews: result.you.reviews, rivals: (result.rivals || []).length, rows };
+}
+
+export function reviewThemesHeadline(themes) {
+  const rows = themes?.rows || [];
+  const top = (field) =>
+    rows
+      .filter((row) => row.you[field] > 0)
+      .sort((a, b) => b.you[field] - a.you[field] || b.you.mentions - a.you.mentions)[0] || null;
+  const complaint = top("complaints");
+  if (complaint && complaint.you.complaints >= 5 && complaint.you.complaints * themes.reviews >= MIN_MENTIONS * 100)
+    return { kind: "complaint", theme: complaint.theme, share: complaint.you.complaints };
+  const praise = top("praise");
+  return praise ? { kind: "praise", theme: praise.theme, share: praise.you.praise } : null;
+}
