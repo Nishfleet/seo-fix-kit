@@ -28,7 +28,7 @@ import { ISSUE_PATHS } from "./issue-library.js";
 import { HELP_PATHS } from "./help-articles.js";
 import { GROWTH_PATHS } from "./growth-paths.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
-import { articleMeta, entityNames, schemaNodes } from "./aeo-signals.js";
+import { articleMeta, entityAliases, entityNames, schemaNodes } from "./aeo-signals.js";
 import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js";
 import { buildCompetitorBenchmark, competitorBenchmarkBriefLines } from "./competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
@@ -81,6 +81,7 @@ import {
   AI_PROBE_AGENTS,
   contentSubdomains,
   contentUsageOf,
+  TRAINING_USAGE_TOKEN,
   describeBlocked,
   firewallBlocked,
   regionalCrawlersFor,
@@ -1266,6 +1267,7 @@ export function createAuditEngine({
       ? {
           vocab: schemaVocabProblems(rawSchema),
           entityNames: entityNames(pageSchemaNodes),
+          entityAliases: entityAliases(pageSchemaNodes),
           brand: brandMarkupFacts(rawSchema, finalUrl),
           retired: [...retiredMarkup(staticFacts.schemaJson || rendered.schemaJson || [])]
         }
@@ -4513,13 +4515,22 @@ function buildFindings({
   const access = robotsAccess(robots, pages[0]?.url || startUrl);
   const usage = contentUsageOf(robots, pages[0]?.headers);
   const trainingAllowed = (access?.ai || []).filter((bot) => bot.purpose === "training" && bot.allowed);
+  const contentSignalNo = usage.signals.some((group) => group.signal?.["ai-train"] === false);
+  const tokenOnly = usage.usageToken && !usage.lines.length && !contentSignalNo;
+  const declaredAs = usage.lines.length
+    ? "Content-Usage: train-ai=n"
+    : contentSignalNo
+      ? "Content-Signal: ai-train=no"
+      : `a User-agent: ${TRAINING_USAGE_TOKEN} group`;
   if (usage.noTraining && trainingAllowed.length)
     add({
       type: "issue",
       severity: "notice",
       title: "Your no-AI-training signal is overridden by robots.txt",
-      why: `You declare ${usage.lines.length ? "Content-Usage: train-ai=n" : "Content-Signal: ai-train=no"}, but robots.txt still lets training crawlers in. Anthropic and others follow the more specific per-crawler robots.txt rule, so your content can still be used for training.`,
-      evidence: `${usage.lines.length ? `Content-Usage: ${usage.lines.join("; ")}` : "Content-Signal in robots.txt says ai-train=no"}. robots.txt allows ${trainingAllowed.map((bot) => bot.agent).join(", ")}.`,
+      why: tokenOnly
+        ? `You declare ${declaredAs} that blocks training, but so far only Anthropic honours it. Other training crawlers still read their own robots.txt group or the * group, which lets them in.`
+        : `You declare ${declaredAs}, but robots.txt still lets training crawlers in. Crawlers follow the more specific per-crawler robots.txt rule, so your content can still be used for training.`,
+      evidence: `${usage.lines.length ? `Content-Usage: ${usage.lines.join("; ")}` : contentSignalNo ? "Content-Signal in robots.txt says ai-train=no" : `robots.txt has User-agent: ${TRAINING_USAGE_TOKEN} with Disallow: /`}. robots.txt allows ${trainingAllowed.map((bot) => bot.agent).join(", ")}.`,
       fix: "If you don't want AI training, add Disallow: / groups for the training crawlers (GPTBot, ClaudeBot, Google-Extended, CCBot and others). Keep answer crawlers such as OAI-SearchBot and Claude-SearchBot allowed so you still appear in AI answers.",
       source: "https://datatracker.ietf.org/wg/aipref/about/"
     });

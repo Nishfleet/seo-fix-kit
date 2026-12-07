@@ -130,12 +130,21 @@ async function groundingTarget(url, fetcher) {
   }
 }
 
+function domainOnlyTitle(title, url) {
+  const bare = (value) =>
+    String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/^www\./, "");
+  return !bare(title) || /^[a-z0-9.-]+\.[a-z]{2,}$/.test(bare(title)) || bare(title) === bare(new URL(url).hostname);
+}
+
 export async function resolveGroundingLinks(citations, fetcher) {
   const resolved = await Promise.all(
     citations.map(async (item) => {
       if (!GROUNDING_REDIRECT.test(item.url)) return item;
       const target = await groundingTarget(item.url, fetcher);
-      return target ? citation(target, item.title) : item;
+      return target ? citation(target, domainOnlyTitle(item.title, target) ? "" : item.title) : item;
     })
   );
   return uniqueCitations(resolved);

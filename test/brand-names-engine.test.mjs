@@ -158,3 +158,30 @@ test("two title names without schema are a conflict", async () => {
   assert.equal(check.status, "needs_review");
   assert.deepEqual(check.conflicts.map((conflict) => conflict.name).sort(), ["Acme Tools", "Zenith Corp"]);
 });
+
+test("a declared alternateName used in titles is the site's own name", async () => {
+  const markup = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "Marks and Spencer",
+    alternateName: "M&S",
+    url: "/"
+  };
+  pages = {
+    "/": { title: "Marks and Spencer", json: [markup] },
+    "/a": { title: "Shirts | M&S", json: [] },
+    "/b": { title: "Shoes | M&S", json: [] },
+    "/c": { title: "Food | M&S", json: [] }
+  };
+  const check = await entityCheck();
+  assert.equal(check.status, "passed");
+  delete pages["/c"];
+  pages["/d"] = { title: "Wine | Zenith Corp", json: [] };
+  pages["/e"] = { title: "Beer | Zenith Corp", json: [] };
+  const mixed = await entityCheck();
+  assert.equal(mixed.status, "needs_review");
+  assert.deepEqual(
+    mixed.conflicts.map((conflict) => conflict.name),
+    ["Zenith Corp"]
+  );
+});

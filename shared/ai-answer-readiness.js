@@ -13,6 +13,7 @@ import {
   brandNames,
   claimSentences,
   contentTokens,
+  entityAliases,
   entityNames,
   factCount,
   FAN_OUT_LIMITS,
@@ -224,7 +225,10 @@ const pageEvidenceRows = (pages = []) =>
       externalLinks: rendered.externalLinks || staticFacts.externalLinks || [],
       article: page.schemaArticle || articleMeta(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || [])),
       entityNames:
-        page.schemaFacts?.entityNames || entityNames(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []))
+        page.schemaFacts?.entityNames || entityNames(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || [])),
+      entityAliases:
+        page.schemaFacts?.entityAliases ||
+        entityAliases(schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []))
     };
   });
 
@@ -465,21 +469,26 @@ function entityConsistencyCheck(pages = [], siteUrl = "") {
     2
   );
   const host = brandKey(hostLabel(siteUrl));
+  const aliasKeys = [...new Set(named.flatMap(({ names }) => names.aliases.map(brandKey)))].filter(Boolean);
+  const isAlias = (key) => aliasKeys.some((alias) => sameBrand(key, alias));
   const conflicts = [];
-  if (schemaGroups.length > 1) {
+  const ownSchemaGroups = schemaGroups.filter((group, index) => index === 0 || !isAlias(group.key));
+  if (ownSchemaGroups.length > 1) {
     conflicts.push(
-      ...schemaGroups.map((group) => ({ source: "schema", name: group.label, pages: group.pages.length }))
+      ...ownSchemaGroups.map((group) => ({ source: "schema", name: group.label, pages: group.pages.length }))
     );
   }
   const brand = schemaGroups[0]?.key || host;
   const nonHome = named.filter(({ page }) => pathOf(page.url) !== "/").length;
   const qualifies = (group) => group.pages.length >= 2 && group.pages.length * 4 >= nonHome;
   const offBrand = suffixGroups.filter(
-    (group) => !sameBrand(group.key, brand) && !sameBrand(group.key, host) && qualifies(group)
+    (group) => !sameBrand(group.key, brand) && !sameBrand(group.key, host) && !isAlias(group.key) && qualifies(group)
   );
   const ownName =
     schemaGroups.length > 0 ||
-    suffixGroups.some((group) => qualifies(group) && (sameBrand(group.key, brand) || sameBrand(group.key, host)));
+    suffixGroups.some(
+      (group) => qualifies(group) && (sameBrand(group.key, brand) || sameBrand(group.key, host) || isAlias(group.key))
+    );
   if (offBrand.length && brand && (ownName ? 1 : 0) + offBrand.length >= 2) {
     conflicts.push(...offBrand.map((group) => ({ source: "title", name: group.label, pages: group.pages.length })));
   }
