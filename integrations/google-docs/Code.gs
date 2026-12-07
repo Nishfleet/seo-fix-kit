@@ -62,18 +62,29 @@ function draftHtml() {
     if (type === DocumentApp.ElementType.PARAGRAPH) {
       var paragraph = child.asParagraph();
       var text = paragraph.getText();
-      if (!text.trim()) {
-        if (paragraph.findElement(DocumentApp.ElementType.INLINE_IMAGE)) out.push("<img>");
-        continue;
+      if (text.trim()) {
+        var tag = HEADING_TAGS[paragraph.getHeading()] || "p";
+        out.push("<" + tag + ">" + escapeHtml(text) + "</" + tag + ">");
       }
-      var tag = HEADING_TAGS[paragraph.getHeading()] || "p";
-      out.push("<" + tag + ">" + escapeHtml(text) + "</" + tag + ">");
+      out.push(imageTags(paragraph));
     } else if (type === DocumentApp.ElementType.TABLE) {
       out.push("<table><tr><td>" + escapeHtml(child.asTable().getText()) + "</td></tr></table>");
     }
   }
   if (inList) out.push("</ul>");
   return "<main>" + out.join("") + "</main>";
+}
+
+function imageTags(paragraph) {
+  var tags = [];
+  for (var index = 0; index < paragraph.getNumChildren(); index += 1) {
+    var part = paragraph.getChild(index);
+    if (part.getType() !== DocumentApp.ElementType.INLINE_IMAGE) continue;
+    var image = part.asInlineImage();
+    var alt = image.getAltDescription() || image.getAltTitle();
+    tags.push(alt ? '<img alt="' + escapeHtml(alt) + '">' : "<img>");
+  }
+  return tags.join("");
 }
 
 function checkDraft(form) {

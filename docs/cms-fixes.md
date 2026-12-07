@@ -85,6 +85,13 @@ allowance.
 `integrations/google-docs` is an editor add-on that sends the open document to `POST /v1/draft-check` with the user's
 API key. Publishing it needs a Google Cloud project and Marketplace review (steps in its README).
 
+Images go out as `<img alt="…">` from each image's alt description (or alt title), inline images included. The
+response's `checks.images` (`shared/draft-alt-checks.js`) counts images with no alt, and lists alt text over 100
+characters, alt text that is a file name (`IMG_2041.jpg`, `DSC 0042`), keyword stuffing (the search term twice, or four
+or more comma-separated terms) and alt text repeated on several images, plus whether any alt mentions the search term.
+`alt=""` counts as decorative, not missing. The brief score (`POST /v1/content-briefs/:id/score`, the WordPress
+sidebar since plugin 1.10.1) returns the same object as `score.images`.
+
 ## WordPress plugin 1.5.0: MCP abilities
 
 On WordPress 6.9+, the plugin registers four abilities in the `seofixkit` category, marked public for the WordPress MCP

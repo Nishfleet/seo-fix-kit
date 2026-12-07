@@ -3268,7 +3268,7 @@ export const OPENAPI = {
         operationId: "draftCheck",
         summary: "Check a draft before it is published",
         description:
-          "Checks draft HTML for length, headings, questions, title width and keyword placement. With competitor URLs it also scores the draft against those pages. Paid plans only.",
+          "Checks draft HTML for length, headings, questions, title width, keyword placement and image alt text (checks.images: images, decorative, missing, tooLong, fileNames, stuffed, duplicates, keywordInAlt, ok). With competitor URLs it also scores the draft against those pages. Paid plans only.",
         tags: ["Page check"],
         requestBody: {
           required: true,

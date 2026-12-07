@@ -1,3 +1,4 @@
+import { draftAltChecks } from "../../shared/draft-alt-checks.js";
 import { readTextLimited } from "../../shared/audit-engine.js";
 import { AI_FIX_LIMITS, titlePixels } from "../../shared/ai-page-fixes.js";
 import {
@@ -354,7 +355,10 @@ export function scoreBriefDraft(brief, input) {
     body: String(input?.html ?? input?.text ?? input?.body ?? "").slice(0, DRAFT_HTML_MAX),
     url: String(input?.url || "").slice(0, 500)
   };
-  return scoreDraft(brief.benchmark, draft);
+  const score = scoreDraft(brief.benchmark, draft);
+  return score?.status === "ready"
+    ? { ...score, images: draftAltChecks(draft.body, brief.keyword || brief.benchmark?.keyword || "") }
+    : score;
 }
 
 export async function postReportContentBrief(request, env, options = {}) {
@@ -468,7 +472,8 @@ export async function apiDraftCheck(request, env, options = {}) {
     headings: draft.headings.length,
     questions: draft.questions,
     title: { text: title, pixels, fits: Boolean(title) && pixels <= AI_FIX_LIMITS.titlePx },
-    placement: keyword ? keywordPlacement(draft, keyword) : null
+    placement: keyword ? keywordPlacement(draft, keyword) : null,
+    images: draftAltChecks(html, keyword)
   };
   const urls = cleanUrls(body?.competitor_urls, "");
   if (!urls.length) return jsonNoStore({ ok: true, keyword, checks, score: null });
