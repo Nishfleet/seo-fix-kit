@@ -752,7 +752,6 @@ async function apiLookerAudits(request, env) {
   });
 }
 
-// Reads ?cursor= as an array of strings: null when absent, false when it can't be read.
 function lookerCursor(params) {
   if (!params.get("cursor")) return null;
   let parts;

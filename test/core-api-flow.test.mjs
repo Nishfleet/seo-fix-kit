@@ -1104,7 +1104,6 @@ test("webhooks refuse cleanly when signing is off, and nothing half-made is left
 test("Looker audits page past 1,000 rows with a cursor, oldest first, so no audit is dropped", async () => {
   const world = createWorld();
   const bearer = seedApiKey(world, OWNER);
-  // 1,005 days plus two audits sharing one timestamp, so the cursor's report_id tie-break is exercised.
   const stamps = Array.from({ length: 1005 }, (_, day) =>
     new Date(Date.UTC(2024, 0, 1) + day * 86_400_000).toISOString()
   );
