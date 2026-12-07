@@ -81,7 +81,6 @@ export async function apiSaveSerpSettings(request, env) {
   return writeSettings(request, env, access.ownerEmail, resolved.report);
 }
 
-
 export async function apiGetTagRules(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);

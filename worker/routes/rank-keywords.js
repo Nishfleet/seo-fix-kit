@@ -27,7 +27,6 @@ export function planKeywordChange(saved, add, remove, cap) {
   return { fresh };
 }
 
-
 export function taggedKeywords(add) {
   if (!Array.isArray(add)) return [];
   return add
