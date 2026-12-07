@@ -174,7 +174,8 @@ export function schemaVocabFindings({ pages = [] } = {}) {
     .filter((page) => page.isHtml !== false)
     .map((page) => ({
       page,
-      problems: schemaVocabProblems(page.rendered?.schemaJson || page.static?.schemaJson || [])
+      problems:
+        page.schemaFacts?.vocab || schemaVocabProblems(page.rendered?.schemaJson || page.static?.schemaJson || [])
     }))
     .filter((row) => row.problems.length);
   if (!rows.length) return [];
