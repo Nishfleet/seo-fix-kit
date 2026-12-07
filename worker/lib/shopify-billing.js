@@ -92,12 +92,13 @@ export async function shopifyCharge(connection, id) {
   };
 }
 
-export async function cancelShopifySubscription(connection, id) {
+export async function cancelShopifySubscription(connection, id, { prorate = false } = {}) {
   const data = await shopifyGraphql(
     vendorRequest,
     connection,
-    `mutation($id: ID!) { appSubscriptionCancel(id: $id) { appSubscription { id status } userErrors { message } } }`,
-    { id }
+    `mutation($id: ID!, $prorate: Boolean) { appSubscriptionCancel(id: $id, prorate: $prorate) {
+      appSubscription { id status } userErrors { message } } }`,
+    { id, prorate }
   );
   const problem = data?.appSubscriptionCancel?.userErrors?.[0]?.message;
   if (problem) throw new Error(`Shopify did not cancel the plan: ${problem}`);
