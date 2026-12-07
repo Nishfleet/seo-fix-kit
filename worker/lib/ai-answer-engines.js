@@ -12,6 +12,11 @@ const ENGINE_KEYS = ["openai", "anthropic", "perplexity", "gemini", "xai", "meta
 const OPT_IN_ENGINES = new Set([AI_MODE_ENGINE]);
 const AI_MODE_URL = "https://api.dataforseo.com/v3/serp/google/ai_mode/live/advanced";
 const JUDGE_ORDER = ["openai", "gemini", "anthropic", "xai"];
+const SCRAPER_API = "https://api.dataforseo.com/v3/ai_optimization";
+const SCRAPER_PENDING = new Set([40601, 40602]);
+export const SCRAPED_ENGINES = Object.freeze({ openai: "chat_gpt", gemini: "gemini" });
+export const QUEUED_ANSWER_COST_USD = 0.0012;
+export const LIVE_SCRAPED_COST_USD = 0.004;
 
 class EngineError extends Error {
   constructor(message, status = 0) {
@@ -69,6 +74,93 @@ function parseOpenAi(payload) {
 }
 
 const servedModel = (value) => cleanText(value, 80);
+
+const filled = (env, keys) => keys.every((name) => String(env?.[name] || "").trim());
+
+export const answerScraperOn = (env) =>
+  filled(env, ["DATAFORSEO_LOGIN", "DATAFORSEO_PASSWORD"]) && String(env?.AI_ANSWER_SCRAPER ?? "").trim() !== "false";
+
+export const scrapedEngine = (env, key) => Boolean(SCRAPED_ENGINES[key]) && answerScraperOn(env);
+
+function scraperAuth(env) {
+  return `Basic ${btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`)}`;
+}
+
+function scraperTask(prompt, context = {}) {
+  return {
+    keyword: cleanText(prompt, 700),
+    language_code: context.market?.languageCode || "en",
+    location_code: context.market?.locationCode || 2840
+  };
+}
+
+export function parseLlmScraper(payload) {
+  const result = payload?.tasks?.[0]?.result?.[0];
+  const items = Array.isArray(result?.items) ? result.items : [];
+  const text =
+    String(result?.markdown || "").trim() ||
+    items
+      .filter((item) => /_text$/.test(String(item?.type || "")))
+      .map((item) => String(item.markdown || item.text || ""))
+      .join("\n");
+  const sources = Array.isArray(result?.sources) ? result.sources : [];
+  return {
+    text,
+    citations: uniqueCitations(sources.map((source) => citation(source?.url, source?.title))),
+    model: servedModel(result?.model)
+  };
+}
+
+function scraperFailure(task, response) {
+  return new EngineError(
+    cleanText(
+      `Answer scraper returned ${task?.status_code || response?.status || "no reply"} ${task?.status_message || ""}`,
+      160
+    ),
+    response?.status || 0
+  );
+}
+
+export async function scrapeAnswerLive(env, key, prompt, fetcher = vendorFetch, context = {}) {
+  const response = await fetcher(`${SCRAPER_API}/${SCRAPED_ENGINES[key]}/llm_scraper/live/advanced`, {
+    method: "POST",
+    headers: { authorization: scraperAuth(env), "content-type": "application/json" },
+    body: JSON.stringify([scraperTask(prompt, context)]),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  const payload = await response.json().catch(() => null);
+  const task = payload?.tasks?.[0];
+  if (!response.ok || Number(task?.status_code) !== 20000) throw scraperFailure(task, response);
+  const answer = parseLlmScraper(payload);
+  if (!answer.text) throw new EngineError("The answer came back empty.");
+  return answer;
+}
+
+export async function postAnswerTask(env, key, prompt, fetcher = vendorFetch, context = {}) {
+  const response = await fetcher(`${SCRAPER_API}/${SCRAPED_ENGINES[key]}/llm_scraper/task_post`, {
+    method: "POST",
+    headers: { authorization: scraperAuth(env), "content-type": "application/json" },
+    body: JSON.stringify([{ ...scraperTask(prompt, context), tag: "ai-visibility" }]),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  const payload = await response.json().catch(() => null);
+  const task = payload?.tasks?.[0];
+  if (!response.ok || Number(task?.status_code) !== 20100 || !task?.id) throw scraperFailure(task, response);
+  return String(task.id);
+}
+
+export async function collectAnswerTask(env, key, id, fetcher = vendorFetch) {
+  const response = await fetcher(
+    `${SCRAPER_API}/${SCRAPED_ENGINES[key]}/llm_scraper/task_get/advanced/${encodeURIComponent(id)}`,
+    { headers: { authorization: scraperAuth(env) }, signal: AbortSignal.timeout(TIMEOUT_MS) }
+  ).catch(() => null);
+  const payload = response?.ok ? await response.json().catch(() => null) : null;
+  const code = Number(payload?.tasks?.[0]?.status_code);
+  if (!payload || SCRAPER_PENDING.has(code)) return { status: "posted" };
+  if (code !== 20000) return { status: "failed", error: scraperFailure(payload.tasks?.[0], response).message };
+  const answer = parseLlmScraper(payload);
+  return answer.text ? { status: "done", answer } : { status: "failed", error: "The answer came back empty." };
+}
 
 function parseAnthropic(payload) {
   const parts = [];
@@ -179,6 +271,7 @@ const ENGINES = {
     modelVar: "AI_VISIBILITY_OPENAI_MODEL",
     defaultModel: "gpt-5-mini",
     async ask(env, model, prompt, fetcher, context = {}) {
+      if (!filled(env, this.keys)) return scrapeAnswerLive(env, "openai", prompt, fetcher, context);
       const payload = await postJson(
         fetcher,
         "https://api.openai.com/v1/responses",
@@ -256,7 +349,8 @@ const ENGINES = {
     keys: ["AI_VISIBILITY_GEMINI_API_KEY"],
     modelVar: "AI_VISIBILITY_GEMINI_MODEL",
     defaultModel: "gemini-3.5-flash-lite",
-    async ask(env, model, prompt, fetcher) {
+    async ask(env, model, prompt, fetcher, context = {}) {
+      if (!filled(env, this.keys)) return scrapeAnswerLive(env, "gemini", prompt, fetcher, context);
       const payload = await postJson(
         fetcher,
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -421,8 +515,7 @@ ENGINES[AI_MODE_ENGINE] = {
 };
 
 export function judgeEngine(env) {
-  const on = new Set(configuredEngines(env).map((engine) => engine.key));
-  const key = JUDGE_ORDER.find((name) => on.has(name));
+  const key = JUDGE_ORDER.find((name) => filled(env, ENGINES[name].keys));
   return key ? { key, model: cleanText(env[JUDGES[key].modelVar], 80) || JUDGES[key].defaultModel } : null;
 }
 
@@ -435,7 +528,8 @@ export function askJudge(env, judge, prompt, fetcher = vendorFetch) {
 export function engineStatus(env) {
   return ENGINE_KEYS.map((key) => ({
     key,
-    on: ENGINES[key].keys.every((name) => String(env[name] || "").trim()),
+    on: filled(env, ENGINES[key].keys) || scrapedEngine(env, key),
+    ...(scrapedEngine(env, key) ? { scraped: true } : {}),
     optIn: OPT_IN_ENGINES.has(key),
     secrets: ENGINES[key].keys,
     model: cleanText(env[ENGINES[key].modelVar], 80) || ENGINES[key].defaultModel

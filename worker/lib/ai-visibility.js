@@ -44,7 +44,16 @@ import { productList, productMentions, productSummary } from "../../shared/ai-pr
 import { storeProducts } from "../../shared/store-markup.js";
 import { googleAiExclusion } from "../../shared/google-ai-exclusion.js";
 import { cleanText } from "../../shared/text.js";
-import { askEngine, askJudge, configuredEngines, judgeEngine } from "./ai-answer-engines.js";
+import {
+  QUEUED_ANSWER_COST_USD,
+  askEngine,
+  askJudge,
+  collectAnswerTask,
+  configuredEngines,
+  judgeEngine,
+  postAnswerTask,
+  scrapedEngine
+} from "./ai-answer-engines.js";
 import { checkListPages, sendAreaAlerts, sendCitationAlerts, sendSentimentAlerts } from "./ai-visibility-alerts.js";
 import { runBounded } from "./bounded.js";
 import { hydrateReportRow } from "./report-data.js";
@@ -315,8 +324,45 @@ async function askAiMode(env, run, plan, promptIndex, prompt, fetcher) {
   }
 }
 
+const engineFailure = (caught) =>
+  cleanText(
+    caught?.name === "TimeoutError"
+      ? "The engine did not answer within 60 seconds."
+      : caught?.message || "The engine call failed.",
+    200
+  );
+
+async function queueAnswer(env, run, plan, index, fetcher, now) {
+  const { prompt, promptIndex, engine } = planItem(plan, index);
+  if (!scrapedEngine(env, engine.key)) return false;
+  const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
+  const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "");
+  if (!allowance.take(QUEUED_ANSWER_COST_USD)) return false;
+  try {
+    const taskId = await postAnswerTask(
+      env,
+      engine.key,
+      askedPrompt(prompt, variant),
+      fetcher,
+      askContext(plan, promptIndex)
+    );
+    await env.WAITLIST_DB.prepare(
+      `INSERT OR IGNORE INTO ai_answer_tasks (task_id, run_id, item_index, provider, posted_at) VALUES (?, ?, ?, ?, ?)`
+    )
+      .bind(taskId, run.id, index, engine.key, now)
+      .run();
+    return true;
+  } catch {
+    allowance.refund(QUEUED_ANSWER_COST_USD);
+    return false;
+  } finally {
+    await recordSpend(env, run.owner_email, "dataforseo", allowance);
+  }
+}
+
 async function sampleOne(env, run, plan, index, fetcher, now) {
-  const { prompt, promptIndex, engine, repeat } = planItem(plan, index);
+  if (await queueAnswer(env, run, plan, index, fetcher, now).catch(() => false)) return "queued";
+  const { prompt, promptIndex, engine } = planItem(plan, index);
   const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
   let answer = null;
   let error = null;
@@ -326,13 +372,14 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
         ? await askAiMode(env, run, plan, promptIndex, askedPrompt(prompt, variant), fetcher)
         : await askEngine(env, engine, askedPrompt(prompt, variant), fetcher, askContext(plan, promptIndex));
   } catch (caught) {
-    error = cleanText(
-      caught?.name === "TimeoutError"
-        ? "The engine did not answer within 60 seconds."
-        : caught?.message || "The engine call failed.",
-      200
-    );
+    error = engineFailure(caught);
   }
+  return recordSample(env, run, plan, index, { answer, error }, fetcher, now);
+}
+
+async function recordSample(env, run, plan, index, { answer, error }, fetcher, now) {
+  const { prompt, promptIndex, engine, repeat } = planItem(plan, index);
+  const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
   const scored = answer ? analyzeAnswer(answer, plan) : null;
   const depth =
     scored?.mentioned && engine.key !== "brave"
@@ -413,6 +460,53 @@ async function sampleRuns(env, fetcher, now) {
   return sampled;
 }
 
+const ANSWER_WAIT_MS = 60_000;
+const ANSWER_GIVE_UP_MS = 2 * 3_600_000;
+const ANSWER_COLLECT_LIMIT = 120;
+
+async function collectAnswers(env, fetcher, now) {
+  const db = env.WAITLIST_DB;
+  const rows =
+    (
+      await db
+        .prepare(
+          `SELECT t.task_id, t.run_id, t.item_index, t.provider, t.posted_at, r.owner_email, r.site_id, r.plan_json,
+            r.status AS run_status FROM ai_answer_tasks t LEFT JOIN ai_visibility_runs r ON r.id = t.run_id WHERE
+            t.status = 'posted' AND t.posted_at <= ? ORDER BY t.posted_at ASC LIMIT ?`
+        )
+        .bind(new Date(Date.parse(now) - ANSWER_WAIT_MS).toISOString(), ANSWER_COLLECT_LIMIT)
+        .all()
+    ).results || [];
+  let collected = 0;
+  await runBounded(rows, SAMPLE_CONCURRENCY, async (row) => {
+    const live = row.run_status === "running";
+    const outcome = live
+      ? await collectAnswerTask(env, row.provider, row.task_id, fetcher)
+      : { status: "failed", error: "" };
+    if (outcome.status === "posted" && Date.parse(now) - Date.parse(row.posted_at) <= ANSWER_GIVE_UP_MS) return;
+    const done = outcome.status === "done";
+    const claimed = await db
+      .prepare(`UPDATE ai_answer_tasks SET status = ?, done_at = ? WHERE task_id = ? AND status = 'posted'`)
+      .bind(done ? "done" : "failed", now, row.task_id)
+      .run();
+    if (!claimed.meta?.changes || !live) return;
+    await recordSample(
+      env,
+      { id: row.run_id, site_id: row.site_id, owner_email: row.owner_email },
+      parseJson(row.plan_json, {}),
+      Number(row.item_index),
+      done
+        ? { answer: outcome.answer, error: null }
+        : { answer: null, error: outcome.error || "The answer did not arrive within 2 hours." },
+      fetcher,
+      now
+    );
+    collected += 1;
+  });
+  await db.prepare(`DELETE FROM ai_answer_tasks WHERE status != 'posted' AND done_at < ?`).bind(addDays(now, -7)).run();
+  return collected;
+}
+
 async function draftWinBacks(env, plan, lost, fetcher) {
   if (!plan.judge || !lost.length) return lost;
   const drafted = await runBounded(lost.slice(0, WIN_BACK_LIMIT), 3, async (row) => {
@@ -458,7 +552,8 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
   const ready = await db
     .prepare(
       `SELECT r.*, (SELECT COUNT(*) FROM ai_visibility_samples x WHERE x.run_id = r.id) AS answered FROM
-        ai_visibility_runs r WHERE r.status = 'running' AND r.cursor >= r.total LIMIT 20`
+        ai_visibility_runs r WHERE r.status = 'running' AND r.cursor >= r.total AND NOT EXISTS (SELECT 1 FROM
+        ai_answer_tasks t WHERE t.run_id = r.id AND t.status = 'posted') LIMIT 20`
     )
     .all();
   let finished = 0;
@@ -649,6 +744,7 @@ export async function runAiVisibility(env, { fetcher, pageFetcher, webhookOption
   if (!engines.length) return { started: 0, sampled: 0, finished: 0 };
   const started = (await startDueRuns(env, engines, now)) + (await startDailyRuns(env, engines, now));
   const sampled = await sampleRuns(env, fetcher, now);
+  const collected = await collectAnswers(env, fetcher, now);
   const finished = await finishRuns(env, now, pageFetcher, webhookOptions, fetcher);
   await env.WAITLIST_DB.prepare(`DELETE FROM ai_visibility_samples WHERE created_at < ?`)
     .bind(addDays(now, -SAMPLE_RETENTION_DAYS))
@@ -659,5 +755,5 @@ export async function runAiVisibility(env, { fetcher, pageFetcher, webhookOption
   )
     .bind(addDays(now, -1))
     .run();
-  return { started, sampled, finished };
+  return { started, sampled, collected, finished };
 }

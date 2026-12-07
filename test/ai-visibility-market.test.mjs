@@ -109,7 +109,13 @@ test("a .co.uk site asks from the United Kingdom, then from Germany once the own
     if (body.tools) asked.push({ engine: "openai", country: body.tools[0].user_location?.country });
     return Response.json(openAiReply);
   };
-  const env = { WAITLIST_DB: db, AI_VISIBILITY_OPENAI_API_KEY: "k", DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p" };
+  const env = {
+    WAITLIST_DB: db,
+    AI_VISIBILITY_OPENAI_API_KEY: "k",
+    DATAFORSEO_LOGIN: "l",
+    DATAFORSEO_PASSWORD: "p",
+    AI_ANSWER_SCRAPER: "false"
+  };
   const options = { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } };
 
   await runAiVisibility(env, options);

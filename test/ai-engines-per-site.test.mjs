@@ -34,7 +34,12 @@ test("engine choices are cleaned and kept with the site settings", () => {
 
 test("Google AI Mode is opt in: a site gets it only when picked, and other features never ask it", async () => {
   const { configuredEngines } = await import("../worker/lib/ai-answer-engines.js");
-  const env = { AI_VISIBILITY_OPENAI_API_KEY: "k", DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p" };
+  const env = {
+    AI_VISIBILITY_OPENAI_API_KEY: "k",
+    DATAFORSEO_LOGIN: "l",
+    DATAFORSEO_PASSWORD: "p",
+    AI_ANSWER_SCRAPER: "false"
+  };
   assert.deepEqual(
     configuredEngines(env).map((engine) => engine.key),
     ["openai"]

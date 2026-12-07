@@ -152,6 +152,15 @@ Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed unt
 | Brave top 10 | `BRAVE_SEARCH_API_KEY` | Brave Web Search, top 10 results read as the answer (`BRAVE_SEARCH_COUNTRY`, two letters, optional). Brave's index feeds several AI engines' web search. |
 | Google AI Mode (opt in per site) | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | DataForSEO's live AI Mode results, asked from the site's local areas. Never asked unless a site picks it. |
 
+### ChatGPT and Gemini through the answer scraper
+
+With the DataForSEO login set, ChatGPT and Gemini are on even without their API keys, because DataForSEO's LLM Scraper reads the answer the consumer app shows, sources included. That is closer to what buyers see than an API answer, and cheaper:
+
+- Scheduled weekly and daily runs post each ChatGPT and Gemini question to the scraper's standard queue (about $0.0012 an answer, back within 45 minutes) and collect it on a later tick. The run finishes once every queued answer is in; one still missing after 2 hours counts as an error. Each queued answer is charged to the owner's monthly data allowance, and when that is used up, or the queue refuses the task, the question goes to the engine's API instead (or the live scraper when there is no key).
+- On-demand questions (explore, fan-out, local checks) need an answer straight away, so they use the engine's API when its key is set, and the scraper's live mode (about $0.004) when it isn't.
+- The judge that reads sentiment and wrong facts still needs a real OpenAI, Gemini, Claude or Grok key.
+- Set `AI_ANSWER_SCRAPER=false` to stop using the scraper; ChatGPT and Gemini then need their API keys again.
+
 Google stopped serving `gemini-2.5-flash` under its own name on 1 Dec 2026 (requests were rerouted to `gemini-3.5-flash-lite`), so both Gemini defaults name that model directly, at the same price. Set `AI_VISIBILITY_GEMINI_MODEL=gemini-3.8-flash` to sample the newer Flash model, at about 2.5 times the token cost.
 
 The judge models can be changed with `AI_VISIBILITY_JUDGE_OPENAI_MODEL` (default `gpt-5-mini`), `AI_VISIBILITY_JUDGE_GEMINI_MODEL` (`gemini-3.5-flash-lite`), `AI_VISIBILITY_JUDGE_ANTHROPIC_MODEL` (`claude-haiku-5-5`) and `AI_VISIBILITY_JUDGE_XAI_MODEL` (`grok-4.7`).
