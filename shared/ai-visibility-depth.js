@@ -861,7 +861,10 @@ export function lostCitations(previous, current, host = "") {
     if (lostPage) row.lostPage = lostPage;
     if (replacedPages.length) row.replacedPages = replacedPages;
     const tally = tallies.get(pair);
-    if (lossWithinNoise(tally.cited, tally.asks, now.asks)) row.withinNoise = true;
+    if ((before.via || "api") !== (now.sample.via || "api")) {
+      row.methodChange = { from: before.via || "api", to: now.sample.via || "api" };
+      row.withinNoise = true;
+    } else if (lossWithinNoise(tally.cited, tally.asks, now.asks)) row.withinNoise = true;
     out.push(row);
   }
   return out.sort((a, b) => Number(Boolean(a.withinNoise)) - Number(Boolean(b.withinNoise)));
