@@ -807,6 +807,20 @@ test("an owner scores a page against pasted competing pages and the score is kep
   assert.equal(checked.checks.title.fits, true);
   assert.equal(checked.checks.placement.title, true);
   assert.equal(checked.score.terms.find((term) => term.term === "heel drop").status, "missing");
+  assert.deepEqual(checked.checks.images.images, 0);
+
+  const pictured = await (
+    await draftCheck({
+      ...draft,
+      html: `${draft.html}<p>Grip test <img alt="IMG_2041.jpg"></p><img alt="Trail running shoes on a wet rock"><img>`,
+      keyword: "trail running shoes"
+    })
+  ).json();
+  assert.equal(pictured.checks.images.images, 3);
+  assert.equal(pictured.checks.images.missing, 1);
+  assert.deepEqual(pictured.checks.images.fileNames, ["IMG_2041.jpg"]);
+  assert.equal(pictured.checks.images.keywordInAlt, true);
+  assert.equal(pictured.checks.images.ok, false);
 });
 
 test("an API key builds a content brief once and scores drafts against it live, owner only", async () => {

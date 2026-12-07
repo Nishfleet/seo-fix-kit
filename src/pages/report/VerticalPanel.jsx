@@ -140,8 +140,11 @@ export default function VerticalPanel({ audit, reportId }) {
       {audit.indexing && reportId && <IndexingPing indexing={audit.indexing} reportId={reportId} />}
       {audit.preferredSource && (
         <div>
-          <h3>Preferred Sources button</h3>
-          <p>Readers who pick you as a preferred source see more of your stories in Google Top Stories.</p>
+          <h3>Google favorites button</h3>
+          <p>
+            Readers who add you to their Google favorites see more of your stories in Top Stories, AI features and
+            Discover.
+          </p>
           <div className="app-card-actions">
             <CopyButton label="Copy button code" value={audit.preferredSource.snippet} />
             <a className="action-link" href={audit.preferredSource.url} rel="noopener noreferrer" target="_blank">
