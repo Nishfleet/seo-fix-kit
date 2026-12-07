@@ -698,7 +698,7 @@ test("public legal pages match the product and security.txt never goes stale", a
     );
   assert.match(
     methodology,
-    /only for the review reply drafts, .*title and description fixes .* you turn on or ask for/
+    /only for the review reply drafts, .*title and description fixes.* and report translations you turn on or ask for/
   );
   assert.doesNotMatch(privacy, /Otherwise it reaches an AI only/);
   for (const { data } of AI_GOOGLE_DATA_USES) assert.ok(privacy.includes(data), `/privacy names ${data}`);
@@ -946,6 +946,7 @@ test("a noindexed sign-in page is guarded, not reported as a critical noindex", 
 });
 
 test("every prompt built from a report that carries Search Console data is listed as a Google-data AI use", async () => {
+  const { searchOpportunityRepairs } = await import("../shared/search-opportunities.js");
   const { AI_GOOGLE_DATA_USES } = await import("../shared/subprocessors.js");
   const disclosed = new Set(AI_GOOGLE_DATA_USES.flatMap((row) => row.modules));
   const gsc = "gsc-only-query-7731";
@@ -965,7 +966,23 @@ test("every prompt built from a report that carries Search Console data is liste
         fix: "Add an answer."
       }
     ],
-    repairPlan: [{ title: "Answer the top search query", severity: "critical", scoreGain: 4 }],
+    repairPlan: [
+      { title: "Answer the top search query", severity: "critical", scoreGain: 4 },
+      ...searchOpportunityRepairs({
+        status: "ready",
+        index: { notIndexed: [], inspected: 0 },
+        vanishedPages: [],
+        sitemaps: [],
+        ctrLeaks: [],
+        cannibalization: [],
+        strikingDistance: [],
+        breakouts: [],
+        fanOut: [],
+        questions: [],
+        unseenCrawledPages: [],
+        comparisons: [{ query: gsc, impressions: 900, position: 7, url, action: "create", suggestedPath: "/vs" }]
+      })
+    ],
     paidAds: { keywordPlan: { bidGaps: [], alreadyWinning: [] } }
   };
   const { metaFacts } = await import("../shared/ai-page-fixes.js");
@@ -981,6 +998,7 @@ test("every prompt built from a report that carries Search Console data is liste
     ["worker/lib/ad-copy.js", adCopyFacts(report, { landingUrl: url })]
   ];
   assert.ok(JSON.stringify(prompts[0][1]).includes(gsc), "the fixture really reaches an AI prompt");
+  assert.ok(JSON.stringify(prompts[2][1]).includes(gsc), "search-opportunity fix text reaches the translator");
   for (const [module, prompt] of prompts)
     if (JSON.stringify(prompt).includes(gsc))
       assert.ok(
