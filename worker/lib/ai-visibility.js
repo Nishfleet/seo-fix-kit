@@ -265,16 +265,18 @@ async function startDailyRuns(env, engines, now) {
 
 const brandNames = (brand) => [brand?.name, ...(brand?.aliases || []), brand?.host].filter(Boolean);
 
+const rivalNames = (plan) => (plan.competitors || []).map((entity) => entity.name).filter(Boolean);
+
 async function judged(env, plan, text, fetcher) {
   if (!plan.judge) return null;
   try {
     const reply = await askJudge(
       env,
       plan.judge,
-      judgePrompt({ brand: plan.brand, facts: plan.facts, answer: text }),
+      judgePrompt({ brand: plan.brand, facts: plan.facts, answer: text, rivals: rivalNames(plan) }),
       fetcher
     );
-    return parseJudgeReply(reply);
+    return parseJudgeReply(reply, { brand: plan.brand?.name || "", rivals: rivalNames(plan) });
   } catch {
     return null;
   }
@@ -344,7 +346,9 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
       variant.place || "",
       depth?.sentiment || null,
       JSON.stringify({
-        ...(depth ? { objections: depth.objections, wrongFacts: depth.wrongFacts, judged: depth.judged } : {}),
+        ...(depth
+          ? { objections: depth.objections, wrongFacts: depth.wrongFacts, aspects: depth.aspects, judged: depth.judged }
+          : {}),
         ...(scored ? { strength: scored.strength, sourceRank: scored.sourceRank, sources: scored.sources } : {}),
         ...(answer && plan.products?.length ? { products: productMentions(answer.text, plan.products) } : {})
       })
