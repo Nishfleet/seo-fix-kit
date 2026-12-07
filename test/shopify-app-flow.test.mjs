@@ -357,3 +357,67 @@ test("deleting an account cancels its Shopify-billed plan, and stops if Shopify 
   assert.equal(charges.get(subscriptionId).status, "CANCELLED");
   assert.deepEqual(db.rows("SELECT status FROM offer_entitlements WHERE status = 'active'"), []);
 });
+
+async function shopifyAgencyPlan(t) {
+  const world = billingWorld(t);
+  const installed = await world.install();
+  const session = installed.headers.get("set-cookie").match(/__Host-sfk_session=[^;]+/)[0];
+  const post = (path, body) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: session },
+        body: JSON.stringify(body)
+      }),
+      world.env,
+      ctx
+    );
+  await post("/api/beta/agency-checkout", {});
+  const [subscriptionId, subscription] = [...world.charges][0];
+  subscription.status = "ACTIVE";
+  const planReturn = new URL(subscription.returnUrl);
+  await world.get(`${planReturn.pathname}${planReturn.search}`);
+  const { createHmac } = await import("node:crypto");
+  const shopifyUpdate = async (status) => {
+    subscription.status = status;
+    const body = JSON.stringify({ app_subscription: { admin_graphql_api_id: subscriptionId, status } });
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/api/webhooks/shopify`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-shopify-topic": "app_subscriptions/update",
+          "x-shopify-shop-domain": SHOP,
+          "x-shopify-hmac-sha256": createHmac("sha256", SECRET).update(body).digest("base64")
+        },
+        body
+      }),
+      world.env,
+      ctx
+    );
+    assert.equal(response.status, 200);
+  };
+  return { ...world, post, subscription, shopifyUpdate };
+}
+
+test("a frozen Shopify plan goes on hold, comes back when the store pays, and is cancelled if the account is deleted", async (t) => {
+  const { db, post, subscription, shopifyUpdate } = await shopifyAgencyPlan(t);
+  const plan = () => db.rows("SELECT status, revoked_at IS NOT NULL AS revoked FROM offer_entitlements")[0];
+
+  await shopifyUpdate("FROZEN");
+  assert.deepEqual(plan(), { status: "on_hold", revoked: 1 });
+  await shopifyUpdate("ACTIVE");
+  assert.deepEqual(plan(), { status: "active", revoked: 0 }, "paying Shopify again restores the plan");
+
+  await shopifyUpdate("FROZEN");
+  const deleted = await post("/api/account/delete", { confirmEmail: "owner@acme.example" });
+  assert.equal(deleted.status, 200, await deleted.clone().text());
+  assert.equal(subscription.status, "CANCELLED", "the frozen charge is cancelled in Shopify, so it can't resume");
+});
+
+test("a cancelled Shopify plan stays cancelled when an ACTIVE update arrives late", async (t) => {
+  const { db, shopifyUpdate } = await shopifyAgencyPlan(t);
+  await shopifyUpdate("CANCELLED");
+  await shopifyUpdate("ACTIVE");
+  assert.equal(db.rows("SELECT status FROM offer_entitlements")[0].status, "cancelled");
+});

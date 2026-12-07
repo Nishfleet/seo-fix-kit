@@ -13,7 +13,7 @@ const LIVE_DODO_PLAN = `source = 'dodo_subscription' AND (revoked_at IS NULL OR 
   'failed'))`;
 
 const LIVE_SHOPIFY_PLAN = `provider = 'shopify' AND source IN ('shopify_billing', 'shopify_billing_test') AND
-  revoked_at IS NULL`;
+  (revoked_at IS NULL OR status IN ('on_hold', 'frozen'))`;
 
 const OPEN_FIX_REQUEST_STATUSES = ["paid", "in_progress", "refund_failed", "disputed"];
 
@@ -202,7 +202,13 @@ async function cancelShopifyPlansForDeletion(env, ownerEmail) {
     .bind(ownerEmail)
     .all();
   if (!results.length) return;
-  const connection = await shopifyBilledConnection(env, ownerEmail).catch(() => null);
+  let lookupFailed = false;
+  const connection = await shopifyBilledConnection(env, ownerEmail).catch((error) => {
+    lookupFailed = true;
+    console.error("Shopify connection lookup on account deletion failed", error?.message || "");
+    return null;
+  });
+  if (lookupFailed) return;
   for (const row of results) {
     const ended = connection
       ? Boolean(row.subscription_id) && (await shopifySubscriptionEnded(connection, row.subscription_id))
