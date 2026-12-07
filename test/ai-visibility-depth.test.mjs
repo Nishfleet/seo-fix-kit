@@ -1292,7 +1292,10 @@ test("client reports carry AI visibility: the PDF section, the email line and Lo
     engine: "All engines",
     mention_rate: 45,
     citation_rate: 20,
-    share_of_voice: 55
+    share_of_voice: 55,
+    positive_rate: null,
+    negative_rate: null,
+    top_negative_aspect: null
   });
   assert.equal(rows[4].share_of_voice, null);
 });
@@ -1400,4 +1403,127 @@ test("sentiment by aspect: one judge pass rates the brand and each rival, rolled
   const fix = recs.find((item) => item.kind === "negative_aspect");
   assert.equal(fix.title, "Fix how answers judge your price");
   assert.match(fix.detail, /67% of AI opinions on Acme's price are negative, against 33% for Rival/);
+});
+
+test("sentiment reaches clients and alerts: report tone, Looker tone columns and a drop alert", async () => {
+  const { sentimentDrop } = await import("../shared/ai-visibility-depth.js");
+  const { clientAiVisibility, aiVisibilityRows } = await import("../shared/ai-visibility-report.js");
+  const { buildWhiteLabelReportHtml } = await import("../shared/white-label-report.js");
+  const { sendSentimentAlerts, sentimentDropEmail } = await import("../worker/lib/ai-visibility-alerts.js");
+  const tone = (negativeRate, scored, byEngine = {}) => ({
+    negativeRate,
+    positiveRate: 100 - negativeRate,
+    scored,
+    byEngine
+  });
+  const engine = (negativeRate, scored) => ({ negativeRate, positiveRate: 100 - negativeRate, scored });
+  const driver = {
+    aspect: "price",
+    label: "Price",
+    negative: 3,
+    mentions: 4,
+    negativeRate: 75,
+    rival: "Rival",
+    rivalNegativeRate: 10,
+    examples: ["Too pricey"]
+  };
+
+  const before = { sentiment: tone(10, 10, { openai: engine(0, 5), gemini: engine(20, 5), anthropic: engine(0, 2) }) };
+  const after = {
+    sentiment: tone(30, 10, { openai: engine(40, 5), gemini: engine(20, 5), anthropic: engine(100, 2) }),
+    aspects: { drivers: [driver] }
+  };
+  assert.deepEqual(sentimentDrop(before, after), {
+    before: 10,
+    now: 30,
+    answers: 10,
+    engines: [{ engine: "openai", before: 0, now: 40 }],
+    topNegativeAspect: { aspect: "price", label: "Price", negativeRate: 75 }
+  });
+  assert.equal(sentimentDrop(before, { sentiment: tone(24, 10) }), null, "a 14-point rise is not alerted");
+  assert.equal(sentimentDrop({ sentiment: tone(0, 4) }, after), null, "too few answers before");
+  assert.equal(sentimentDrop({}, after), null);
+
+  const run = (at, summary) => ({
+    status: "done",
+    finishedAt: at,
+    summary: { answers: 10, mentionRate: 50, byProvider: {}, ...summary }
+  });
+  const ai = clientAiVisibility({ host: "acme.com", brand: { name: "Acme" }, competitors: [] }, [
+    run("2026-12-08T00:00:00Z", { ...after, prompts: [], topSources: [] }),
+    run("2026-12-01T00:00:00Z", { ...before, prompts: [], topSources: [] })
+  ]);
+  assert.deepEqual([ai.sentiment.positiveRate, ai.sentiment.negativeRate, ai.sentiment.answers], [70, 30, 10]);
+  assert.equal(ai.sentiment.engines[0].label, "Claude", "most negative engine first");
+  assert.deepEqual(ai.drivers[0], {
+    aspect: "price",
+    label: "Price",
+    negativeRate: 75,
+    negative: 3,
+    mentions: 4,
+    rival: "Rival",
+    rivalNegativeRate: 10,
+    example: "Too pricey"
+  });
+  const html = buildWhiteLabelReportHtml({
+    report: { url: "https://acme.com/", findings: [] },
+    branding: {},
+    aiVisibility: ai
+  });
+  assert.match(html, /How answers talk about Acme/);
+  assert.match(html, /70% are positive and 30% are negative or mixed/);
+  assert.match(html, /<td>Price<\/td><td>75% negative \(3 of 4\)<\/td><td>Rival, 10% negative<\/td>/);
+  const rows = aiVisibilityRows(ai);
+  const latest = rows.filter((row) => row.date === "2026-12-08");
+  assert.deepEqual(
+    latest.map((row) => [row.engine, row.negative_rate, row.top_negative_aspect]),
+    [["All engines", 30, "Price"]],
+    "byProvider is empty here, so only the all-engines row"
+  );
+  assert.equal(rows.find((row) => row.date === "2026-12-01").top_negative_aspect, null);
+
+  const db = createTestD1();
+  const at = "2026-12-01T00:00:00.000Z";
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: "pro@acme.dev",
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  db.insert("api_webhooks", {
+    id: "w1",
+    owner_email: "pro@acme.dev",
+    url: "https://hooks.example/seo",
+    events_json: JSON.stringify(["ai_visibility.sentiment_dropped"]),
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const hooks = [];
+  const fetcher = async (url, init) => {
+    hooks.push(JSON.parse(init.body));
+    return new Response("ok");
+  };
+  await sendSentimentAlerts(
+    { WAITLIST_DB: db, SEOFIXKIT_API_WEBHOOK_SECRET: "test-secret" },
+    { id: "r1", site_id: "s1", owner_email: "pro@acme.dev" },
+    { brand: { host: "acme.com" } },
+    sentimentDrop(before, after),
+    { fetcher, resolvesToPrivateAddress: async () => false }
+  );
+  assert.equal(hooks.length, 1);
+  assert.equal(hooks[0].event, "ai_visibility.sentiment_dropped");
+  assert.equal(hooks[0].data.sentiment.engines[0].label, "ChatGPT");
+  const email = sentimentDropEmail({
+    host: "acme.com",
+    drop: hooks[0].data.sentiment,
+    appOrigin: "https://x",
+    unsubscribeUrl: "https://x/u"
+  });
+  assert.match(email.text, /30% of answers that name you are negative or mixed, up from 10%/);
+  assert.match(email.text, /ChatGPT: 0% to 40% negative/);
+  assert.match(email.text, /Most negative topic: Price/);
 });
