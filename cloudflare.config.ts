@@ -27,8 +27,9 @@ export default defineConfig(({ isPreview }) => ({
         schedules: "0 0 * * *"
       }),
       // Every Shopify Admin API call leaves from this object, created with locationHint "enam", so the
-      // Shopify app IP allowlist can name AS13335 for the United States and Canada only.
-      ShopifyEgress: exports.durableObject({ storage: "sqlite" })
+      // Shopify app IP allowlist can name AS13335 for the United States and Canada only. Previews can't
+      // create Durable Object classes, so there Shopify calls go out directly.
+      ...(isPreview ? {} : { ShopifyEgress: exports.durableObject({ storage: "sqlite" }) })
     },
     triggers: isPreview
       ? []
@@ -72,7 +73,9 @@ export default defineConfig(({ isPreview }) => ({
         name: "seofixkit-audit-jobs"
       }),
       BROWSER: bindings.browser({}),
-      SHOPIFY_EGRESS: bindings.durableObject({ worker: "seo-fix-kit", exportName: "ShopifyEgress" }),
+      ...(isPreview
+        ? {}
+        : { SHOPIFY_EGRESS: bindings.durableObject({ worker: "seo-fix-kit", exportName: "ShopifyEgress" }) }),
       ASSETS: bindings.assets(),
       ACCOUNT_ID: bindings.text("f670a698e17bf160c8e4679823e68916"),
       DATABASE_ID: bindings.text("887316c4-ca9d-4068-a7fa-1f530b479437"),

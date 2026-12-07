@@ -1567,7 +1567,7 @@ function recordServerError(c, path, error) {
 
 export { app };
 export { D1BackupWorkflow } from "./d1-backup-workflow.js";
-export { ShopifyEgress } from "./lib/shopify-egress.js";
+export { ShopifyEgress } from "./shopify-egress-object.js";
 
 export default {
   async scheduled(event, env, ctx) {

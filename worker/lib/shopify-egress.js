@@ -1,5 +1,3 @@
-import { DurableObject } from "cloudflare:workers";
-
 export const SHOPIFY_EGRESS_REGION = "enam";
 export const SHOPIFY_HOST = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
 const TIMEOUT_MS = 20_000;
@@ -31,13 +29,11 @@ export function shopifyEgressFetch(url, init = {}) {
   ]);
 }
 
-export class ShopifyEgress extends DurableObject {
-  async fetch(request) {
-    if (!SHOPIFY_HOST.test(new URL(request.url).hostname)) return new Response("Refused", { status: 403 });
-    return directFetch(request.url, {
-      method: request.method,
-      headers: request.headers,
-      body: request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer()
-    });
-  }
+export async function relayShopifyRequest(request) {
+  if (!SHOPIFY_HOST.test(new URL(request.url).hostname)) return new Response("Refused", { status: 403 });
+  return directFetch(request.url, {
+    method: request.method,
+    headers: request.headers,
+    body: request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer()
+  });
 }

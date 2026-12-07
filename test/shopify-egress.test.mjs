@@ -2,12 +2,8 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { vendorRequest } from "../worker/lib/fix-connections.js";
-import {
-  SHOPIFY_EGRESS_REGION,
-  ShopifyEgress,
-  shopifyEgressFetch,
-  useShopifyEgress
-} from "../worker/lib/shopify-egress.js";
+import { SHOPIFY_EGRESS_REGION, shopifyEgressFetch, useShopifyEgress } from "../worker/lib/shopify-egress.js";
+import { ShopifyEgress } from "../worker/shopify-egress-object.js";
 
 function fakeNamespace() {
   const calls = [];
@@ -86,6 +82,10 @@ test("no worker or shared module calls Shopify with a raw fetch outside the egre
   const shopifyUrl = /myshopify\.com|\/admin\/(?:api|oauth\/access_token|api_permissions)/;
   const rawFetch = /(?<![.\w])fetch\(/;
   const allowed = new Set(["worker/lib/shopify-egress.js", "worker/lib/fix-connections.js"]);
+  assert.ok(
+    !(await readFile("worker/lib/shopify-egress.js", "utf8")).includes("cloudflare:workers"),
+    "the helper stays importable outside the Workers runtime"
+  );
   const offenders = [];
   for (const file of files) {
     const source = await readFile(file, "utf8");
