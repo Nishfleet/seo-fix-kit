@@ -215,7 +215,7 @@ class SeoFixKit:
     def list_looker_audit_rows(self, params=None):
         """Audit history for Looker Studio. GET /v1/looker/audits"""
         params = params or {}
-        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
+        return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to','cursor']))
 
     def list_looker_ai_visibility_rows(self, params=None):
         """AI visibility history for Looker Studio. GET /v1/looker/ai-visibility"""

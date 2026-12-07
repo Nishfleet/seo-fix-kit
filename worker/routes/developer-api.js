@@ -705,6 +705,8 @@ async function apiListAudits(request, env) {
 
 const LOOKER_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+const LOOKER_AUDIT_ROWS = 1000;
+
 async function apiLookerAudits(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
@@ -716,15 +718,50 @@ async function apiLookerAudits(request, env) {
   const to = String(params.get("to") || "");
   if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
     return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
+  const after = lookerCursor(params);
+  if (after === false || (after && after.length !== 2))
+    return jsonNoStore({ error: "That cursor isn't valid. Start again without it." }, 400);
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT h.report_id, h.url, h.target_host, h.score, h.total_findings, h.created_at, r.summary_json FROM
       score_history h LEFT JOIN audit_reports r ON r.id = h.report_id AND r.owner_email = h.owner_email AND
       (r.expires_at IS NULL OR r.expires_at > ?) WHERE h.owner_email = ? AND (? = '' OR h.target_host = ?) AND
-      h.created_at >= ? AND h.created_at <= ? ORDER BY h.created_at DESC LIMIT 1000`
+      h.created_at >= ? AND h.created_at <= ? AND (? = 0 OR (h.created_at, h.report_id) > (?, ?))
+      ORDER BY h.created_at, h.report_id LIMIT ?`
   )
-    .bind(new Date().toISOString(), access.ownerEmail, site, site, from || "0000", to ? `${to}T23:59:59.999Z` : "9999")
+    .bind(
+      new Date().toISOString(),
+      access.ownerEmail,
+      site,
+      site,
+      from || "0000",
+      to ? `${to}T23:59:59.999Z` : "9999",
+      after ? 1 : 0,
+      ...(after || ["", ""]),
+      LOOKER_AUDIT_ROWS + 1
+    )
     .all();
-  return jsonNoStore({ ok: true, rows: rows.results.reverse().map(lookerAuditRow) });
+  const page = rows.results.slice(0, LOOKER_AUDIT_ROWS);
+  const last = page.at(-1);
+  const nextCursor =
+    rows.results.length > LOOKER_AUDIT_ROWS && last ? encodeCursor([last.created_at, last.report_id]) : null;
+  return jsonNoStore({
+    ok: true,
+    rows: page.map(lookerAuditRow),
+    next_cursor: nextCursor,
+    truncated: Boolean(nextCursor)
+  });
+}
+
+// Reads ?cursor= as an array of strings: null when absent, false when it can't be read.
+function lookerCursor(params) {
+  if (!params.get("cursor")) return null;
+  let parts;
+  try {
+    parts = decodeCursor(String(params.get("cursor")));
+  } catch {
+    return false;
+  }
+  return Array.isArray(parts) && parts.every((part) => typeof part === "string") ? parts : false;
 }
 
 const LOOKER_AI_RUNS = 104;
@@ -774,16 +811,9 @@ async function apiLookerRankings(request, env) {
   const to = String(params.get("to") || "");
   if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
     return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
-  let after = null;
-  if (params.get("cursor")) {
-    try {
-      after = decodeCursor(String(params.get("cursor")));
-    } catch {
-      after = null;
-    }
-    if (!Array.isArray(after) || after.length !== 4 || !after.every((part) => typeof part === "string"))
-      return jsonNoStore({ error: "That cursor isn't valid. Start again without it." }, 400);
-  }
+  const after = lookerCursor(params);
+  if (after === false || (after && after.length !== 4))
+    return jsonNoStore({ error: "That cursor isn't valid. Start again without it." }, 400);
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT site_domain, keyword, market, checked_at, position, url, depth FROM serp_snapshots WHERE owner_email = ?
       AND (? = '' OR site_domain IN (?, ?)) AND checked_at >= ? AND checked_at <= ? AND (? = 0 OR (checked_at,

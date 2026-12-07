@@ -192,7 +192,7 @@ export class SeoFixKit {
   }
 
   listLookerAuditRows(params = {}) {
-    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
+    return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to", "cursor"]) });
   }
 
   listLookerAiVisibilityRows(params = {}) {
