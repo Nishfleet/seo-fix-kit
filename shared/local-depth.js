@@ -1,3 +1,4 @@
+import { profileActionChecks, profileActionFindings, profileActions } from "./profile-actions.js";
 import { performanceFindings } from "./gbp-performance.js";
 import { normalizeName, sameBusiness } from "./local-rank-grid.js";
 import { isLocalBusinessType } from "./local-business-types.js";
@@ -293,6 +294,7 @@ export function askMapsReadiness(listing, now = Date.now()) {
       detail: `${plural(total, "review")}, ${pct(replied, reviews.length)}% of the latest ${reviews.length} answered.`
     }
   ];
+  checks.push(...profileActionChecks(profileActions(listing)));
   const known = checks.filter((check) => check.ok !== null);
   return { score: pct(known.filter((check) => check.ok).length, known.length), checks };
 }
@@ -661,7 +663,8 @@ export function buildLocalDepth({
   depth.findings = [
     ...depthFindings(depth, host),
     ...velocityFindings(reviewTrend),
-    ...performanceFindings(performance, listing?.title || "Your listing")
+    ...performanceFindings(performance, listing?.title || "Your listing"),
+    ...profileActionFindings(profileActions(listing), { siteHost: host, title: listing?.title || "Your listing" })
   ];
   return depth;
 }

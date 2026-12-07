@@ -53,12 +53,14 @@ const GBP_EDIT_BODY = {
             "attributes",
             "primaryCategory",
             "services",
+            "links",
+            "bookingLink",
             "photo"
           ]
         },
         value: {
           description:
-            "description: text; websiteUri or photo: https URL; regularHours: { MONDAY: { open, close } or { closed: true } }; specialHours: [{ date, closed } or { date, open, close }]; attributes: { name: true, false or null }; primaryCategory: categories/gcid:...; services: list of names"
+            'description: text; websiteUri or photo: https URL; regularHours: { MONDAY: { open, close } or { closed: true } }; specialHours: [{ date, closed } or { date, open, close }]; attributes: { name: true, false or null }; primaryCategory: categories/gcid:...; services: list of names; links: { whatsapp, sms, menu } (phone numbers or menu URL, "" removes); bookingLink: { type: APPOINTMENT | ONLINE_APPOINTMENT | DINING_RESERVATION | FOOD_ORDERING | FOOD_DELIVERY | FOOD_TAKEOUT | SHOP_ONLINE, uri }'
         }
       }
     },

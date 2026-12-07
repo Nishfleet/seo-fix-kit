@@ -7,7 +7,14 @@ Built in `shared/local-depth.js` (pure rules), `worker/lib/local-depth.js` (snap
 
 - **Ask Maps readiness**: scores the Business Profile on what Gemini in Maps answers from: description length,
   extra categories, services, hours, attributes, recent photos, an Update in the last 30 days, and answered
-  reviews. Needs the Business Profile connection (reads attributes, media and localPosts).
+  reviews, plus the Message button (WhatsApp `url_whatsapp` or text `url_text_messaging` attribute) and, for
+  categories that take bookings or orders, Book and Order links. Needs the Business Profile connection (reads
+  attributes, media, localPosts and Place Actions `placeActionLinks`).
+- **Profile action links** (`shared/profile-actions.js`): findings for no Message button, a message link that isn't
+  wa.me or sms:, no Book/Order link of the owner's own (category-based), a preferred link Google added
+  (`providerType` AGGREGATOR_3P), and no menu link for food businesses. The editor's "Message and menu links" field
+  PATCHes URL attributes; "Book or order link" creates or patches a preferred MERCHANT place action link, and undo
+  deletes or restores it. Owner step: enable the My Business Place Actions API in the OAuth client's GCP project.
 - **Share of local voice**: from the Maps rank grid, how often you are top 3, the top competitor per keyword and
   who leads at each point. Compared with the previous run (table `local_snapshots`, last 12 kept per site).
 - **Same address**: other Maps listings on the same street address (one extra Maps places lookup, $0.003,

@@ -795,12 +795,22 @@ function createServer(request, env, ctx) {
 
   const gbpEdit = z.object({
     field: z
-      .enum(["description", "websiteUri", "regularHours", "specialHours", "attributes", "primaryCategory", "services"])
+      .enum([
+        "description",
+        "websiteUri",
+        "regularHours",
+        "specialHours",
+        "attributes",
+        "primaryCategory",
+        "services",
+        "links",
+        "bookingLink"
+      ])
       .describe("The profile field to change"),
     value: z
       .unknown()
       .describe(
-        'description: text up to 750 characters without links; websiteUri: full URL; regularHours: { MONDAY: { open: "09:00", close: "17:00" } or { closed: true }, one key per day }; specialHours: [{ date: YYYY-MM-DD, closed: true } or { date, open, close }]; attributes: { attributeName: true, false or null to clear }; primaryCategory: categories/gcid:plumber; services: list of service names'
+        'description: text up to 750 characters without links; websiteUri: full URL; regularHours: { MONDAY: { open: "09:00", close: "17:00" } or { closed: true }, one key per day }; specialHours: [{ date: YYYY-MM-DD, closed: true } or { date, open, close }]; attributes: { attributeName: true, false or null to clear }; primaryCategory: categories/gcid:plumber; services: list of service names; links: { whatsapp: phone with country code, sms: phone, menu: URL } with "" to remove (WhatsApp or text adds the Maps Message button); bookingLink: { type: APPOINTMENT, ONLINE_APPOINTMENT, DINING_RESERVATION, FOOD_ORDERING, FOOD_DELIVERY, FOOD_TAKEOUT or SHOP_ONLINE, uri: https URL }, saved as the preferred link'
       )
   });
 

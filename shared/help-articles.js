@@ -630,17 +630,23 @@ export const HELP_ARTICLES = [
       "offer",
       "event",
       "attributes",
-      "category"
+      "category",
+      "whatsapp",
+      "message button",
+      "booking link",
+      "order link",
+      "menu link"
     ],
     steps: [
       "[Connect Google](/docs/google-search-console) and add Business Profile.",
       "Open the report's local section and find **Edit your Business Profile**.",
-      "Pick what to change, such as the description, website, opening hours, holiday hours, attributes, primary category, services or a new photo. Click **Preview** to see the before and after, then apply it."
+      "Pick what to change, such as the description, website, opening hours, holiday hours, attributes, primary category, services, message and menu links, a Book or Order link, or a new photo. Click **Preview** to see the before and after, then apply it."
     ],
     body: [
       "One change can go to every location on your account whose website is this site, up to 50 at a time.",
       "Every change is logged with its previous value, and **Undo** puts it back. The log shows whether each edit was sent, is waiting for Google's review, is live, or was changed on Google's side. If Google changes a field itself, you see both versions and can keep yours or take Google's.",
       "**Holiday hours:** the audit warns you when a public holiday in your country is less than 3 weeks away and your listing has no special hours for it. We know the holidays for 15 countries, including the US, Canada, the UK, Ireland, Australia, New Zealand and India. Upcoming holidays appear in the editor, so you can add a day with one tap and mark it closed or set its hours.",
+      "**Message, Book and Order buttons:** a WhatsApp or text number adds a Message button next to Call on Google Maps. Add your own booking or ordering page as a Book or Order link and it's saved as the preferred one, so Maps opens it instead of a third-party site Google added. The audit flags a profile with no Message button, a message link that won't open a chat, a missing Book, Order or menu link for businesses that take them, and a button Google pointed at someone else's site.",
       "**Post to your Google profile** publishes an update, an offer or an event now, or at a time you pick. An offer can add a coupon code, a link to redeem it and terms. Google rejects posts with a phone number in the text, so use the Call now button instead.",
       "Agents can do the same with the MCP tools `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit` and `undo_gbp_edit`. Anything that changes your listing asks you to confirm first."
     ],

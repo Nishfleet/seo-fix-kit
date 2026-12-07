@@ -1134,3 +1134,115 @@ test("holiday hours reminder follows the listing's country", async () => {
     undefined
   );
 });
+
+test("Business Profile message, book, order and menu links: checks, findings, edits and undo", async () => {
+  const { askMapsReadiness } = await import("../shared/local-depth.js");
+  const { linkAttributeValues, cleanPlaceActions, profileActions, profileActionFindings } =
+    await import("../shared/profile-actions.js");
+  const { cleanGbpEdit, gbpEditPlan, gbpEditSummary } = await import("../shared/gbp-edits.js");
+  const { applyGbpEdit, undoGbpEdit } = await import("../worker/lib/gbp-edits.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const salon = { primaryCategory: { name: "categories/gcid:hair_salon", displayName: "Hair salon" } };
+  const pizza = { primaryCategory: { name: "categories/gcid:pizza_restaurant", displayName: "Pizza restaurant" } };
+  const titles = (listing) =>
+    profileActionFindings(profileActions(listing), { title: "Shop" }).map((finding) => finding.title);
+
+  assert.equal(profileActions({ categories: salon, links: null }), null, "unreadable attributes stay silent");
+  assert.deepEqual(titles({ categories: salon, links: {}, placeActions: [] }), [
+    "Your Business Profile has no Message button",
+    "Your Business Profile has no Book link of your own"
+  ]);
+  assert.deepEqual(titles({ categories: pizza, links: { sms: "call us" }, placeActions: [] }), [
+    "Your Business Profile's message link won't open a chat",
+    "Your Business Profile has no Book or Order link of your own",
+    "Your Business Profile has no menu link"
+  ]);
+  const googleAdded = cleanPlaceActions([
+    {
+      name: "locations/1/placeActionLinks/a",
+      placeActionType: "APPOINTMENT",
+      uri: "https://booker.example/x",
+      isPreferred: true,
+      providerType: "AGGREGATOR_3P",
+      isEditable: false
+    }
+  ]);
+  assert.deepEqual(
+    titles({
+      categories: salon,
+      links: linkAttributeValues([{ name: "attributes/url_whatsapp", uriValues: [{ uri: "https://wa.me/15550100" }] }]),
+      placeActions: googleAdded
+    }),
+    ["Google points your Book or Order button at a third-party site"]
+  );
+  const plumber = { primaryCategory: { displayName: "Plumber" } };
+  assert.deepEqual(titles({ categories: plumber, links: { whatsapp: "https://wa.me/1555" }, placeActions: null }), []);
+  const checks = askMapsReadiness({ categories: salon, links: {}, placeActions: [] }).checks;
+  assert.deepEqual(
+    checks.filter((check) => ["message", "actions"].includes(check.key)).map((check) => check.ok),
+    [false, false]
+  );
+  assert.ok(!askMapsReadiness({ categories: plumber }).checks.some((check) => check.key === "message"));
+
+  assert.match(cleanGbpEdit({ field: "links", value: { whatsapp: "12" } }).error, /country code/);
+  assert.match(cleanGbpEdit({ field: "bookingLink", value: { type: "X", uri: "https://a.example" } }).error, /kind/);
+  const links = cleanGbpEdit({
+    field: "links",
+    value: { whatsapp: "+44 7700 900123", sms: "", menu: "https://a.example/m" }
+  }).edit;
+  assert.deepEqual(links.value, { whatsapp: "https://wa.me/447700900123", sms: null, menu: "https://a.example/m" });
+  const linkPlan = gbpEditPlan(links, {
+    attributes: [{ name: "attributes/url_text_messaging", valueType: "URL", uriValues: [{ uri: "sms:+1555" }] }]
+  });
+  assert.equal(linkPlan.mask, "attributes/url_whatsapp,attributes/url_text_messaging,attributes/url_menu");
+  assert.equal(gbpEditSummary("links", linkPlan.before), "Text message: sms:+1555");
+  assert.equal(linkPlan.after.attributes.length, 2);
+
+  const calls = [];
+  let actions = googleAdded;
+  const google = {
+    businessSiteListings: async () => ({ accessToken: "t", listings: [{ name: "locations/1", title: "Shop" }] }),
+    listPlaceActionLinks: async () => actions,
+    createPlaceActionLink: async (token, name, link) => {
+      calls.push(["create", name, link.type, link.uri, link.preferred]);
+      return { name: "locations/1/placeActionLinks/mine", ...link };
+    },
+    patchPlaceActionLink: async (token, name, link) => calls.push(["patch", name, link.uri, link.preferred]),
+    deletePlaceActionLink: async (token, name) => calls.push(["delete", name])
+  };
+  const env = { WAITLIST_DB: createTestD1() };
+  const edit = { field: "bookingLink", value: { type: "APPOINTMENT", uri: "https://shop.example/book" } };
+  const [created] = await applyGbpEdit(
+    env,
+    "o@example.com",
+    "shop.example",
+    { edit, locations: ["locations/1"] },
+    { google }
+  );
+  assert.equal(created.status, "applied");
+  assert.deepEqual(calls[0], ["create", "locations/1", "APPOINTMENT", "https://shop.example/book", true]);
+  await undoGbpEdit(env, "o@example.com", "shop.example", created.id, { google });
+  assert.deepEqual(calls[1], ["delete", "locations/1/placeActionLinks/mine"]);
+
+  actions = [
+    ...googleAdded,
+    {
+      name: "locations/1/placeActionLinks/old",
+      type: "APPOINTMENT",
+      uri: "https://shop.example/old",
+      preferred: false,
+      fromGoogle: false,
+      editable: true
+    }
+  ];
+  const [patched] = await applyGbpEdit(
+    env,
+    "o@example.com",
+    "shop.example",
+    { edit, locations: ["locations/1"] },
+    { google }
+  );
+  assert.deepEqual(calls[2], ["patch", "locations/1/placeActionLinks/old", "https://shop.example/book", true]);
+  await undoGbpEdit(env, "o@example.com", "shop.example", patched.id, { google });
+  assert.deepEqual(calls[3], ["patch", "locations/1/placeActionLinks/old", "https://shop.example/old", false]);
+});

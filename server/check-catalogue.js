@@ -44,6 +44,7 @@ const FILE_AREAS = {
   "local-seo-audit.js": "local",
   "local-seo-pack.js": "local",
   "local-depth.js": "local",
+  "profile-actions.js": "local",
   "google-listing-rules.js": "local",
   "security-audit.js": "security",
   "js-secrets.js": "security",
