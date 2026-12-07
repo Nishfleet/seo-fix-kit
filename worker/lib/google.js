@@ -722,6 +722,17 @@ async function businessListingFor(env, ownerEmail, host) {
   return { accessToken, listing };
 }
 
+export async function businessProfileAddress(env, ownerEmail, host) {
+  const found = await businessListingFor(env, ownerEmail, host).catch(() => ({ error: "unreadable" }));
+  if (found.error) return null;
+  const address = found.listing.storefrontAddress || {};
+  const locality = String(address.locality || "").trim();
+  const postalCode = String(address.postalCode || "").trim();
+  return locality || postalCode
+    ? { locality, postalCode, regionCode: String(address.regionCode || "").toUpperCase() }
+    : null;
+}
+
 export async function businessSiteListings(env, ownerEmail, host) {
   const found = await businessListingFor(env, ownerEmail, host);
   if (found.error) return { error: found.error, listings: [] };

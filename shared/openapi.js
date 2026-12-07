@@ -2715,7 +2715,7 @@ export const OPENAPI = {
         operationId: "getRankDevices",
         summary: "Get the rank check device",
         description:
-          "Which device the site's Google rank checks use (desktop, mobile or both), which other engines (Bing, Yahoo) are also checked, and whether each is available.",
+          "Which device the site's Google rank checks use (desktop, mobile or both), which other engines (Bing, Yahoo) are also checked, the city or ZIP code checked locally, and whether each is available.",
         tags: ["Links"],
         responses: {
           200: {
@@ -2734,7 +2734,17 @@ export const OPENAPI = {
                         devices: { type: "string", enum: ["desktop", "mobile", "both"] },
                         mobileReady: { type: "boolean" },
                         engines: { type: "array", items: { type: "string", enum: ["bing", "yahoo"] } },
-                        enginesReady: { type: "boolean" }
+                        enginesReady: { type: "boolean" },
+                        place: {
+                          type: ["object", "null"],
+                          description: "The city or ZIP code whose local Google top 10 is also checked.",
+                          properties: { code: { type: "integer" }, name: { type: "string" } }
+                        },
+                        businessPlace: {
+                          type: ["string", "null"],
+                          description:
+                            "With no place set, the connected Business Profile's town or postal code, to offer as the place. Nothing is checked until it is set."
+                        }
                       }
                     }
                   }
@@ -2751,7 +2761,7 @@ export const OPENAPI = {
         operationId: "setRankDevices",
         summary: "Choose rank check devices and engines",
         description:
-          "Sets the device for the site's Google rank checks from the next audit. Both checks half as many keywords on each device, so the plan's checks per audit stay the same. Engines adds Bing and Yahoo top-10 checks on the queue for the tracked keywords, paid from the plan's data allowance. Mobile and engines need the DataForSEO results provider.",
+          "Sets the device for the site's Google rank checks from the next audit. Both checks half as many keywords on each device, so the plan's checks per audit stay the same. Engines adds Bing and Yahoo top-10 checks on the queue for the tracked keywords, paid from the plan's data allowance. Place adds local Google top-10 checks from one city or ZIP code in the site's country; an ambiguous name returns 422 with suggestions, and an empty string stops it. Mobile, engines and place need the DataForSEO results provider.",
         tags: ["Links"],
         requestBody: {
           required: true,
@@ -2768,6 +2778,12 @@ export const OPENAPI = {
                     items: { type: "string", enum: ["bing", "yahoo"] },
                     description:
                       "Engines besides Google whose top-10 positions are also checked. An empty list stops them."
+                  },
+                  place: {
+                    type: "string",
+                    maxLength: 120,
+                    description:
+                      "A city or ZIP code, or a full name from suggestions, for local Google checks. An empty string stops them."
                   }
                 }
               }
@@ -2791,7 +2807,17 @@ export const OPENAPI = {
                         devices: { type: "string", enum: ["desktop", "mobile", "both"] },
                         mobileReady: { type: "boolean" },
                         engines: { type: "array", items: { type: "string", enum: ["bing", "yahoo"] } },
-                        enginesReady: { type: "boolean" }
+                        enginesReady: { type: "boolean" },
+                        place: {
+                          type: ["object", "null"],
+                          description: "The city or ZIP code whose local Google top 10 is also checked.",
+                          properties: { code: { type: "integer" }, name: { type: "string" } }
+                        },
+                        businessPlace: {
+                          type: ["string", "null"],
+                          description:
+                            "With no place set, the connected Business Profile's town or postal code, to offer as the place. Nothing is checked until it is set."
+                        }
                       }
                     }
                   }
@@ -2802,7 +2828,21 @@ export const OPENAPI = {
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
           402: { $ref: "#/components/responses/PlanRequired" },
-          404: { $ref: "#/components/responses/NotFound" }
+          404: { $ref: "#/components/responses/NotFound" },
+          422: {
+            description: "No single city or ZIP code matches the place.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: { type: "string" },
+                    suggestions: { type: "array", items: { type: "string" } }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
