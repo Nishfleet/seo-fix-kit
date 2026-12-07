@@ -106,6 +106,31 @@ export function gridSnapshot(grid) {
   };
 }
 
+export function localSnapshotRows({ site = "", checkedAt = "", profile = null, grid = null } = {}) {
+  const base = {
+    checked_at: String(checkedAt),
+    site: String(site || "").replace(/^www\./, ""),
+    reviews: Number.isFinite(profile?.reviews?.yours) ? profile.reviews.yours : null
+  };
+  const keywords = grid?.keywords || [];
+  if (!keywords.length)
+    return profile?.reviews
+      ? [{ ...base, keyword: "", points: 0, top_three: 0, top_three_share: null, average_rank: null }]
+      : [];
+  return keywords.map((item) => {
+    const points = Number(item.points) || 0;
+    const top = Number(item.top3) || 0;
+    return {
+      ...base,
+      keyword: String(item.keyword || ""),
+      points,
+      top_three: top,
+      top_three_share: points ? Math.round((top / points) * 1000) / 1000 : null,
+      average_rank: Number(item.averageRank) > 0 ? Number(item.averageRank) : null
+    };
+  });
+}
+
 export function compareGridRuns(current, previous) {
   if (!current || !previous?.keywords?.length) return null;
   const before = new Map(previous.keywords.map((row) => [row.keyword, row]));

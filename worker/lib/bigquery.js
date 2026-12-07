@@ -1,6 +1,7 @@
 import { promptKeyOf, tagPrompt, tagPrompts } from "../../shared/ai-prompt-tags.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { registrableDomain } from "../../shared/link-graph.js";
+import { localSnapshotRows } from "../../shared/local-depth.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { cleanText } from "../../shared/text.js";
 import { placeName, splitRankMarket } from "../../shared/rank-market.js";
@@ -24,6 +25,7 @@ const RETRY_MS = 3 * 3_600_000;
 const EXPORTS_PER_TICK = 3;
 export const REPORTS_PER_RUN = 10;
 export const ROWS_PER_RUN = 1000;
+const LOCAL_PER_RUN = 100;
 const INSERT_CHUNK = 500;
 const ROLE_HINT = " Give the service account the BigQuery Data Editor and BigQuery Job User roles on this project.";
 
@@ -74,6 +76,19 @@ export const BIGQUERY_TABLES = {
       field("tags", "STRING")
     ]
   },
+  local: {
+    partitionBy: "checked_at",
+    fields: [
+      field("host", "STRING", "REQUIRED"),
+      field("checked_at", "TIMESTAMP", "REQUIRED"),
+      field("keyword", "STRING"),
+      field("points", "INTEGER"),
+      field("top_three", "INTEGER"),
+      field("top_three_share", "FLOAT"),
+      field("average_rank", "FLOAT"),
+      field("reviews", "INTEGER")
+    ]
+  },
   ai_visibility: {
     partitionBy: "checked_at",
     fields: [
@@ -89,7 +104,8 @@ export const BIGQUERY_TABLES = {
       field("intent", "STRING"),
       field("sentiment", "STRING"),
       field("negative_aspects", "STRING", "REPEATED"),
-      field("positive_aspects", "STRING", "REPEATED")
+      field("positive_aspects", "STRING", "REPEATED"),
+      field("market", "STRING")
     ]
   }
 };
@@ -329,6 +345,15 @@ const ownAspects = (aspects, polarity) => [
   )
 ];
 
+export function localRows(row) {
+  return localSnapshotRows({
+    site: row.site,
+    checkedAt: row.checked_at,
+    profile: parseJson(row.profile_json, null),
+    grid: parseJson(row.grid_json, null)
+  }).map(({ site, ...rest }) => ({ host: site, ...rest }));
+}
+
 export function aiVisibilityRow(row, tagger = siteTagger(row)) {
   const tags = tagger(row.prompt);
   const analysis = parseJson(row.analysis_json, {});
@@ -345,7 +370,8 @@ export function aiVisibilityRow(row, tagger = siteTagger(row)) {
     intent: tags.intent || null,
     sentiment: row.sentiment || null,
     negative_aspects: ownAspects(analysis.aspects, "negative"),
-    positive_aspects: ownAspects(analysis.aspects, "positive")
+    positive_aspects: ownAspects(analysis.aspects, "positive"),
+    market: row.market || null
   };
 }
 
@@ -375,15 +401,23 @@ export async function collectRows(env, connection, cursors = {}) {
   const answers = await db
     .prepare(
       `SELECT x.rowid AS _rowid, s.id AS site_id, s.target_host, s.brand_json, s.prompts_json, x.provider, x.model,
-        x.prompt, x.mentioned, x.cited, x.position, x.sentiment, x.analysis_json, x.created_at FROM ai_visibility_samples x JOIN ai_visibility_sites s ON s.id = x.site_id WHERE s.owner_email = ?
+        x.prompt, x.mentioned, x.cited, x.position, x.sentiment, x.analysis_json, x.market, x.created_at FROM ai_visibility_samples x JOIN ai_visibility_sites s ON s.id = x.site_id WHERE s.owner_email = ?
         AND (x.created_at > ? OR (x.created_at = ? AND x.rowid > ?)) AND x.error IS NULL${hostSql("s.target_host")}
         ORDER BY x.created_at ASC, x.rowid ASC LIMIT ?`
     )
     .bind(owner, ...cursorParts(cursors.ai_visibility), ...hosts, ROWS_PER_RUN)
     .all();
+  const local = await db
+    .prepare(
+      `SELECT rowid AS _rowid, site, checked_at, profile_json, grid_json FROM local_snapshots WHERE owner_email = ?
+        AND (checked_at > ? OR (checked_at = ? AND rowid > ?))${hostSql("site")} ORDER BY checked_at ASC, rowid ASC LIMIT ?`
+    )
+    .bind(owner, ...cursorParts(cursors.local), ...hosts, LOCAL_PER_RUN)
+    .all();
   const auditBatch = nextBatch(audits.results || [], "created_at", REPORTS_PER_RUN);
   const rankBatch = nextBatch(ranks.results || [], "checked_at", ROWS_PER_RUN);
   const aiBatch = nextBatch(answers.results || [], "created_at", ROWS_PER_RUN);
+  const localBatch = nextBatch(local.results || [], "checked_at", LOCAL_PER_RUN);
   const placeNames = await rankPlaceNames(env, owner, rankBatch.rows);
   const tagIndex = await rankTagIndex(
     env,
@@ -408,14 +442,16 @@ export async function collectRows(env, connection, cursors = {}) {
       ai_visibility: aiBatch.rows.map((row) => {
         if (!taggers.has(row.site_id)) taggers.set(row.site_id, siteTagger(row));
         return aiVisibilityRow(row, taggers.get(row.site_id));
-      })
+      }),
+      local: localBatch.rows.flatMap(localRows)
     },
     cursors: {
       audits: auditBatch.cursor || cursors.audits || "",
       ranks: rankBatch.cursor || cursors.ranks || "",
-      ai_visibility: aiBatch.cursor || cursors.ai_visibility || ""
+      ai_visibility: aiBatch.cursor || cursors.ai_visibility || "",
+      local: localBatch.cursor || cursors.local || ""
     },
-    more: auditBatch.more || rankBatch.more || aiBatch.more
+    more: auditBatch.more || rankBatch.more || aiBatch.more || localBatch.more
   };
 }
 
@@ -423,7 +459,8 @@ const INSERT_KEYS = {
   audits: ["report_id"],
   issues: ["report_id", "issue", "page"],
   ranks: ["host", "keyword", "location", "checked_at"],
-  ai_visibility: ["host", "engine", "prompt", "checked_at"]
+  ai_visibility: ["host", "engine", "prompt", "checked_at"],
+  local: ["host", "keyword", "checked_at"]
 };
 
 export async function insertRequests(destination, tableId, rows) {

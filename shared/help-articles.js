@@ -527,7 +527,7 @@ export const HELP_ARTICLES = [
       "**Google rank and AI answers, by topic** compares your Google position with how often AI answers cite you, topic by topic. Where an answer stopped citing you, open **Draft to win it back** for text and schema to copy.",
       `Agents and the API can ask a question you don't track once, with \`ai_visibility_explore\`. It shows the cost first, and Pro gets ${EXPLORE_DAILY_ANSWERS.proof_monitoring} of these answers a day, Agency Workspace ${EXPLORE_DAILY_ANSWERS.agency_workspace}.`,
       "Pro and Agency Workspace each cover a set number of sites; the AI visibility page shows how many you have left.",
-      "Questions are asked from your site's **Search country**, the one you pick above the device buttons in rank tracking (it starts on your domain's country), so a UK site sees what answers show people in the United Kingdom. ChatGPT, Claude, Perplexity, Brave and Google AI Mode search from that country; a persona place or a local area still wins. The page shows **Asked from** next to the last check. After you change the country, the trend and alerts start fresh, so countries are never mixed.",
+      "Questions are asked from your site's **Search country**, the one you pick above the device buttons in rank tracking (it starts on your domain's country), so a UK site sees what answers show people in the United Kingdom. ChatGPT, Claude, Perplexity, Brave and Google AI Mode search from that country; a persona place or a local area still wins. The page shows **Asked from** next to the last check. After you change the country, the trend and alerts start fresh, so countries are never mixed. One-off questions asked through the API or an agent use the site's country too, or the `country` you send.",
       "Reports separately score AI answer readiness for every audit: content an AI crawler can read without JavaScript, helpful schema, and clear structure."
     ],
     related: ["rank-tracking", "backlinks"]
@@ -967,7 +967,7 @@ export const HELP_ARTICLES = [
       "**Free Pro trial**: your first Pro plan starts with 7 free days. Add a card at checkout and nothing is charged until the trial ends. We email you two days before, and cancelling under Billing before then costs nothing. During the trial the paid-data allowance is $1 and AI visibility tracks one site. One trial per person. Installed from the Shopify App Store? The same trial runs on your Shopify bill: approve the charge in Shopify, with no card to add, and Shopify charges nothing until the trial ends.",
       { heading: "Upgrade from Pro to Agency" },
       "On **Billing**, choose **Upgrade to Agency**. You see the exact amount due today before anything is charged: the difference for the rest of this billing period, on the same card and subscription. Confirm with **Pay and upgrade**. If the payment fails you stay on Pro and nothing changes.",
-      "Upgrading during the free trial costs nothing today. The trial carries on with Agency to its original end date, with the same trial limits and the same reminder email two days before. The first charge is the Agency price when the trial ends.",
+      "Upgrading during the free trial costs nothing today. The trial carries on with Agency to its original end date, with the same trial limits and the same reminder email two days before. The first charge is the Agency price when the trial ends. On a Shopify bill it works the same way: approve the Agency charge in Shopify, and it shows the trial days you have left.",
       "Current prices are on [Pricing](/pricing). Checkout is handled by Dodo Payments, which charges any sales tax or VAT due."
     ],
     related: ["billing", "refunds", "referrals"]
@@ -978,18 +978,18 @@ export const HELP_ARTICLES = [
     category: "connect",
     title: "Send your data to BigQuery",
     summary:
-      "Export audits, problems, rankings and AI answers to your own BigQuery dataset every day. Pro and Agency Workspace.",
+      "Export audits, problems, rankings, Google Maps results and AI answers to your own BigQuery dataset every day. Pro and Agency Workspace.",
     keywords: ["bigquery", "data warehouse", "export", "google cloud", "looker studio", "sql", "service account"],
     steps: [
       "In Google Cloud, create a service account with the **BigQuery Data Editor** and **BigQuery Job User** roles.",
       "Open the service account, then **Keys**, **Add key**, **Create new key** and choose **JSON**.",
-      "Open a report, go to the **Pages** tab and find **Send audits, rankings and AI answers to BigQuery**.",
+      "Open a report, go to the **Pages** tab and find **Send audits, rankings, Maps results and AI answers to BigQuery**.",
       "Paste the JSON key. You can also set the project (it defaults to the key's own project), the dataset (`seo_fix_kit`) and the location (`US`), and choose **This site only** or **All my sites**.",
       "Click **Connect BigQuery**. We create the dataset and tables straight away, so a key that doesn't work is turned down at once."
     ],
     body: [
-      'We fill four tables, each partitioned by day: `audits`, `issues`, `ranks` and `ai_visibility`. Problems you chose to ignore are left out. Each `ai_visibility` row also carries `branded` and `intent` for the question, the answer\'s `sentiment`, and the topics it judged negatively or positively (`negative_aspects`, `positive_aspects`). Each `ranks` row says which `engine` (google, bing or yahoo) and `device` (desktop or mobile) the check used, its country in `market`, and the city or ZIP in `place` and `place_code` ("Whole country" otherwise). `location` keeps the raw market key, such as `US:bing`, and `tags` lists the groups each keyword belongs to. Tables made before these columns existed gain them on the next export.',
-      "New rows go out once a day, with up to 1000 rank or AI answer rows and 10 audits per run. When more is waiting, the next run starts within minutes. Click **Export now** to send new rows straight away (once every 10 minutes).",
+      "We fill five tables, each partitioned by day: `audits`, `issues`, `ranks`, `local` and `ai_visibility`. Problems you chose to ignore are left out. Each `local` row is one Google Maps keyword from a local check: points checked on the map grid, how many were in the top 3 (`top_three`, `top_three_share` from 0 to 1), the average Maps rank and that day's Google review count. A table that's missing, such as `local` for an export set up before it existed, is created on the next export. Each `ai_visibility` row also carries `branded` and `intent` for the question, the answer's `sentiment`, and the topics it judged negatively or positively (`negative_aspects`, `positive_aspects`), and the `market` (country) it was asked from. Each `ranks` row says which `engine` (google, bing or yahoo) and `device` (desktop or mobile) the check used, its country in `market`, and the city or ZIP in `place` and `place_code` (\"Whole country\" otherwise). `location` keeps the raw market key, such as `US:bing`, and `tags` lists the groups each keyword belongs to. Tables made before these columns existed gain them on the next export.",
+      "New rows go out once a day, with up to 1000 rank or AI answer rows, 100 local checks and 10 audits per run. When more is waiting, the next run starts within minutes. Click **Export now** to send new rows straight away (once every 10 minutes).",
       "Streaming rows into BigQuery needs billing switched on in the Google Cloud project. Your key is encrypted when it's saved and never shown again.",
       { heading: "Disconnect" },
       "Click **Disconnect** in the same panel. We delete the key. Data already in BigQuery stays there."

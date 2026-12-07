@@ -127,7 +127,7 @@ export const OPENAPI = {
         operationId: "listAiVisibilitySites",
         summary: "List AI visibility sites",
         description:
-          "Every tracked site with its latest check (mention rate, citation rate, share of voice, recommendations), weekly trend, daily top-question strip and the plan's caps. No engine calls.",
+          "Every tracked site with its latest check (mention rate, citation rate, share of voice, recommendations), weekly trend, daily top-question strip and the plan's caps. Each site's market is the two-letter country its questions are asked from; the trend only holds checks from that country. No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {
@@ -239,7 +239,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilitySite",
         summary: "Get one AI visibility site",
         description:
-          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, and the trend. Each question in prompts carries branded, intent (informational, commercial or transactional) and auto (the tags worked out rather than set by the owner). latest.summary.segments.cells splits mention, citation and share of voice by branding and intent, keyed branding:intent, such as nonbranded:commercial or all:all. No engine calls.",
+          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, and the trend. Each question in prompts carries branded, intent (informational, commercial or transactional) and auto (the tags worked out rather than set by the owner). latest.summary.segments.cells splits mention, citation and share of voice by branding and intent, keyed branding:intent, such as nonbranded:commercial or all:all. market is the two-letter country the questions are asked from (the site's search country). No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {
@@ -538,7 +538,7 @@ export const OPENAPI = {
         operationId: "exploreAiVisibility",
         summary: "Ask AI engines one question",
         description:
-          "Asks one question of the chosen engines (all that are on by default) with live web search, and returns each answer, its sources and, when brand or host is given, whether it names and cites the brand. Without confirm it only returns the estimate: answers, provider cost and how many of today's explore answers are left (Pro 20 a day, Agency 60). Send confirm: true to ask.",
+          "Asks one question of the chosen engines (all that are on by default) with live web search, and returns each answer, its sources and, when brand or host is given, whether it names and cites the brand. Without confirm it only returns the estimate: answers, provider cost and how many of today's explore answers are left (Pro 20 a day, Agency 60). Send confirm: true to ask. Engines that support a location (ChatGPT, Claude, Perplexity, Brave) search from country when given, else from the host's search country (the one picked for rank tracking, else the domain's country); estimate.askedFrom says which.",
         tags: ["AI visibility"],
         requestBody: {
           required: true,
@@ -559,6 +559,11 @@ export const OPENAPI = {
                   brand: { type: "string", maxLength: 60 },
                   host: { type: "string", maxLength: 300 },
                   competitors: { type: "array", maxItems: 5, items: { type: "string" } },
+                  country: {
+                    type: "string",
+                    pattern: "^[A-Za-z]{2}$",
+                    description: "Two-letter country to ask from, like GB. Defaults to the host's search country."
+                  },
                   confirm: { type: "boolean" }
                 }
               }
@@ -1172,6 +1177,68 @@ export const OPENAPI = {
             }
           },
           401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/compare": {
+      parameters: [
+        { $ref: "#/components/parameters/AuditId" },
+        {
+          name: "with",
+          in: "query",
+          required: false,
+          description:
+            "The audit or report id to compare against, from options. Leave it out to list the site's kept reports.",
+          schema: { type: "string" }
+        }
+      ],
+      get: {
+        operationId: "compareAudits",
+        summary: "Compare two kept reports of a site",
+        description:
+          "Without with, lists the site's other kept reports (newest first, up to 100) as options. With with, also returns delta: what was fixed, what is new and how the score moved between the older and the newer report, with ignored issues left out, as in the app's Compare. Needs a paid plan.",
+        tags: ["Audits"],
+        responses: {
+          200: {
+            description: "The kept reports to compare with, and the delta when with is given.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "reportId", "options"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    reportId: { type: "string" },
+                    options: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        required: ["id", "createdAt"],
+                        properties: {
+                          id: { type: "string" },
+                          createdAt: { type: "string", format: "date-time" },
+                          score: { type: ["number", "null"] }
+                        }
+                      }
+                    },
+                    newer: {
+                      type: "object",
+                      properties: { id: { type: "string" }, createdAt: { type: "string" } }
+                    },
+                    older: {
+                      type: "object",
+                      properties: { id: { type: "string" }, createdAt: { type: "string" } }
+                    },
+                    delta: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" },
           409: { $ref: "#/components/responses/AuditNotReady" }
         }
@@ -4283,6 +4350,55 @@ export const OPENAPI = {
           201: { $ref: "#/components/responses/ProjectResponse" },
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/projects/{project_id}": {
+      parameters: [
+        {
+          name: "project_id",
+          in: "path",
+          required: true,
+          description: "The site id from listProjects or createProject.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      delete: {
+        operationId: "deleteProject",
+        parameters: [
+          {
+            name: "confirm_host",
+            in: "query",
+            required: false,
+            description:
+              "The site's domain. When given, the site is removed only if it matches, so a wrong id can't remove another site.",
+            schema: { type: "string" }
+          }
+        ],
+        summary: "Remove a site",
+        description:
+          "Removes the site from the account, the same as Remove in the app. Its weekly checks, rank checks, AI visibility runs and other scheduled work for the site stop at once, and its place in the plan's site limit is freed. Kept reports stay readable. Add the site again with createProject to start over.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "The site was removed. stopped counts the scheduled work that was stopped, by kind.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "host", "stopped"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    host: { type: "string" },
+                    stopped: { type: "object", additionalProperties: { type: "integer" } }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { description: "confirm_host doesn't match the site." }
         }
       }
     },

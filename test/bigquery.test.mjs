@@ -152,6 +152,7 @@ function seedData(db, at = "2026-12-01T10:00:00.000Z") {
     cited: 0,
     position: 2,
     sentiment: "mixed",
+    market: "GB",
     analysis_json: JSON.stringify({
       aspects: [
         { who: "", aspect: "price", polarity: "negative", note: "" },
@@ -160,6 +161,22 @@ function seedData(db, at = "2026-12-01T10:00:00.000Z") {
       ]
     }),
     created_at: at
+  });
+  db.insert("local_snapshots", {
+    owner_email: OWNER,
+    site: "shop.example.com",
+    checked_at: at,
+    profile_json: JSON.stringify({ reviews: { yours: 84, rivals: [] } }),
+    grid_json: JSON.stringify({
+      keywords: [{ keyword: "shoe shop", top3: 12, points: 49, averageRank: 4.2, ranks: [] }]
+    })
+  });
+  db.insert("local_snapshots", {
+    owner_email: OWNER,
+    site: "other.example.org",
+    checked_at: at,
+    profile_json: null,
+    grid_json: JSON.stringify({ keywords: [{ keyword: "elsewhere", top3: 1, points: 9, averageRank: 3, ranks: [] }] })
   });
 }
 
@@ -190,7 +207,7 @@ test("only a real service account key is accepted", () => {
   assert.equal(parseServiceAccountKey(KEY_FILE).key.projectId, "acme-analytics");
 });
 
-test("connecting creates the dataset and four partitioned tables with fixed schemas", async () => {
+test("connecting creates the dataset and five partitioned tables with fixed schemas", async () => {
   const google = fakeGoogle();
   await ensureSchema(bigQueryClient("tok", google.fetcher), {
     projectId: "acme-analytics",
@@ -205,7 +222,7 @@ test("connecting creates the dataset and four partitioned tables with fixed sche
   });
   assert.deepEqual(
     tables.map((call) => call.body.tableReference.tableId),
-    ["audits", "issues", "ranks", "ai_visibility"]
+    ["audits", "issues", "ranks", "local", "ai_visibility"]
   );
   const audits = tables[0].body;
   assert.deepEqual(
@@ -224,7 +241,7 @@ test("connecting creates the dataset and four partitioned tables with fixed sche
     datasetId: "seo_fix_kit",
     location: "US"
   });
-  assert.equal(existing.calls.length, 7, "existing ranks and ai_visibility tables get the new columns patched in");
+  assert.equal(existing.calls.length, 8, "existing ranks and ai_visibility tables get the new columns patched in");
   assert.deepEqual(
     existing.calls.filter((call) => call.method === "PATCH").map((call) => call.url.split("/tables/")[1]),
     ["ranks", "ai_visibility"]
@@ -304,12 +321,22 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
   const sent = fakeGoogle({ datasetMissing: false });
   const exported = await (await exportBigQueryNow(request(token, {}), env, {}, { fetcher: sent.fetcher })).json();
   assert.equal(exported.ok, true);
-  assert.equal(exported.rows, 4);
+  assert.equal(exported.rows, 5, "local rows for other sites stay out");
   const inserts = sent.calls.filter((call) => call.url.endsWith("/insertAll"));
   assert.deepEqual(
     inserts.map((call) => call.url.split("/tables/")[1]),
-    ["audits/insertAll", "issues/insertAll", "ranks/insertAll", "ai_visibility/insertAll"]
+    ["audits/insertAll", "issues/insertAll", "ranks/insertAll", "ai_visibility/insertAll", "local/insertAll"]
   );
+  assert.deepEqual(inserts[4].body.rows[0].json, {
+    host: "shop.example.com",
+    checked_at: "2026-12-01T10:00:00.000Z",
+    reviews: 84,
+    keyword: "shoe shop",
+    points: 49,
+    top_three: 12,
+    top_three_share: 0.245,
+    average_rank: 4.2
+  });
   assert.deepEqual(inserts[0].body.rows[0].json, {
     report_id: "shop-example-com-1",
     host: "shop.example.com",
@@ -335,7 +362,8 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
     intent: "informational",
     sentiment: "mixed",
     negative_aspects: ["price"],
-    positive_aspects: ["quality"]
+    positive_aspects: ["quality"],
+    market: "GB"
   });
   const patches = sent.calls.filter((call) => call.method === "PATCH");
   assert.deepEqual(
@@ -353,6 +381,7 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
   const [after] = db.rows("SELECT last_rows, last_error, cursors_json FROM bigquery_exports");
   assert.equal(after.last_rows, 0);
   assert.equal(JSON.parse(after.cursors_json).audits.split("#")[0], "2026-12-01T10:00:00.000Z");
+  assert.equal(JSON.parse(after.cursors_json).local.split("#")[0], "2026-12-01T10:00:00.000Z");
 });
 
 test("a refused insert keeps the cursor, saves a readable error and retries later", async () => {
