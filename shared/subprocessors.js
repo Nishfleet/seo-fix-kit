@@ -55,6 +55,44 @@ export const AI_GOOGLE_DATA_SENTENCE = `We send Google data to an AI provider, A
   AI_GOOGLE_DATA_USES.map((row) => `${row.data} for ${listJoin(row.uses)}`)
 )}. Reviewers' names are left out, we keep only the text it writes, and its API terms say it does not train models on API traffic.`;
 
+export const GOOGLE_DATA_VENDORS = [
+  {
+    vendor: "DataForSEO",
+    hosts: ["api.dataforseo.com"],
+    uses: ["keyword volumes", "rank tracking"],
+    modules: ["worker/lib/keyword-volumes.js", "worker/lib/rank-tracking.js", "worker/lib/rank-queue.js"]
+  },
+  {
+    vendor: "Serper",
+    hosts: ["google.serper.dev"],
+    uses: ["rank tracking", "local map rank grids"],
+    modules: ["worker/lib/rank-tracking.js", "worker/lib/local-rank-grid.js"]
+  },
+  {
+    vendor: "our own Google Ads and Microsoft Advertising accounts",
+    hosts: ["googleads.googleapis.com", "adinsight.api.bingads.microsoft.com"],
+    uses: ["keyword volumes", "keyword ideas"],
+    modules: ["worker/lib/keyword-volumes.js"]
+  }
+];
+
+export const GOOGLE_DATA_VENDOR_SENTENCE = `To look up rankings and search volumes, we send the text of your Search Console queries, with the search country or place, to ${listJoin(
+  GOOGLE_DATA_VENDORS.map((row) => `${row.vendor} for ${listJoin(row.uses)}`)
+)}. They receive only the query text and the location, never your clicks, impressions, pages or account.`;
+
+export const SEARCH_DATA_SUBPROCESSORS = [
+  {
+    name: "DataForSEO",
+    purpose:
+      "Google results, keyword volumes, keyword and backlink research, and ad library lookups. It receives the keywords, domains and locations each lookup needs, which can include your Search Console queries, never personal data."
+  },
+  {
+    name: "Serper",
+    purpose:
+      "Google and Maps results for rank tracking, local rank grids and reviews. It receives keywords, places and locations, which can include your Search Console queries, never personal data."
+  }
+];
+
 export const AI_SUBPROCESSORS = [
   {
     name: AI_ANSWER_PROVIDER_NAMES,
