@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { isEmailConfigured } from "../shared/fulfillment.js";
 import { VERSION, rootSitemap } from "../shared/audit-engine.js";
 import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
@@ -292,6 +293,17 @@ app.use("*", async (c, next) => {
 
 app.use("*", async (c, next) => {
   await next();
+  if (!isOwnPrivatePath(new URL(c.req.url).pathname) || !c.res || c.res.status === 101) return;
+  if (/\bnoindex\b|\bnone\b/i.test(c.res.headers.get("x-robots-tag") || "")) return;
+  const headers = new Headers(c.res.headers);
+  headers.set("x-robots-tag", "noindex, nofollow");
+  const marked = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
+  c.res = undefined;
+  c.res = marked;
+});
+
+app.use("*", async (c, next) => {
+  await next();
   const nonced = await withScriptNonce(c.res);
   if (nonced === c.res) return;
   c.res = undefined;
@@ -569,6 +581,7 @@ app.post("/api/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite))
 app.get("/api/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
 app.get("/api/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
 app.get("/api/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
+app.get("/api/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
 app.patch("/api/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
 app.post("/api/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
 app.delete("/api/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
@@ -582,6 +595,7 @@ app.post("/v1/ai-visibility/explore", route(aiVisibility.exploreAiVisibility));
 app.delete("/v1/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
 app.get("/v1/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
 app.get("/v1/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
+app.get("/v1/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
 
 app.post("/api/audit", route(runPrivateAudit));
 app.get("/api/audit/jobs/:id", route(getAuditJob));

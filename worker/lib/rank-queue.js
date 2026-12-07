@@ -7,11 +7,12 @@ import {
   SEARCH_CONSOLE_MOVE
 } from "../../shared/rank-plan.js";
 import { ENGINE_LABELS, EXTRA_ENGINES, engineMarket, engineOfMarket, enginePages } from "../../shared/rank-engines.js";
+import { PLACE_KIND, matchPlace, placeCodeOfMarket, placeLabel, placeMarket } from "../../shared/rank-places.js";
 import { languageCode, positionOf } from "../../shared/rank-tracking.js";
 import { rankDrops } from "../../shared/serp-insights.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
-import { dataForSeoOn, rankDevicesFor, rankPlanFor } from "./rank-tracking.js";
+import { dataForSeoOn, rankDevicesFor, rankPlaceFor, rankPlanFor } from "./rank-tracking.js";
 import { searchConsoleKeywordMoves } from "./google.js";
 import { dropThreshold, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
@@ -70,7 +71,7 @@ async function recentlyQueued(env, ownerEmail, domain, kind, now) {
 
 export async function queueRankChecks(
   env,
-  { ownerEmail, domain, market, keywords, depth, kind, allowance, device = "desktop", engine = "google" },
+  { ownerEmail, domain, market, keywords, depth, kind, allowance, device = "desktop", engine = "google", place = null },
   { fetcher = vendorFetch, now = Date.now() } = {}
 ) {
   if (!rankQueueOn(env) || !env.WAITLIST_DB || !ownerEmail || !domain || !allowance) return { queued: 0 };
@@ -85,7 +86,8 @@ export async function queueRankChecks(
   }
   const cost = engineCost(engine, depth);
   const google = !EXTRA_ENGINES.includes(engine);
-  const storedMarket = engineMarket(market, google ? "google" : engine);
+  const near = google && place?.code ? Number(place.code) : 0;
+  const storedMarket = near ? placeMarket(market, near) : engineMarket(market, google ? "google" : engine);
   const affordable = [];
   let budgetSpent = false;
   for (const keyword of wanted) {
@@ -95,7 +97,7 @@ export async function queueRankChecks(
     }
     affordable.push(keyword);
   }
-  const location = KEYWORD_MARKETS[market]?.googleGeo || 2840;
+  const location = near || KEYWORD_MARKETS[market]?.googleGeo || 2840;
   const language = languageCode(KEYWORD_MARKETS[market]?.language);
   const postedAt = new Date(now).toISOString();
   let queued = 0;
@@ -109,8 +111,8 @@ export async function queueRankChecks(
           keyword,
           location_code: location,
           language_code: language,
-          device: google && device === "mobile" ? "mobile" : "desktop",
-          ...(google && device === "mobile" ? { os: "android" } : {}),
+          device: google && !near && device === "mobile" ? "mobile" : "desktop",
+          ...(google && !near && device === "mobile" ? { os: "android" } : {}),
           depth,
           tag: kind
         }))
@@ -175,12 +177,15 @@ async function alertDailyDrops(env, group, fresh, now) {
     const seen = new Set(fresh.map((row) => `${row.keyword}\n${row.checkedAt}`));
     const older = history.filter((row) => !seen.has(`${row.keyword}\n${row.checkedAt}`));
     const drops = rankDrops(previousFor(older, fresh), fresh, threshold);
+    const near = placeCodeOfMarket(group.market);
+    const place = near && drops.length ? await rankPlaceFor(env, group.ownerEmail, group.domain) : null;
+    const label = place?.code === near ? placeLabel(place.name) : ENGINE_LABELS[engineOfMarket(group.market)];
     if (drops.length)
       await sendRankDropEmail(env, group.ownerEmail, {
         site: group.domain,
         drops: drops.slice(0, 50),
         threshold,
-        engine: ENGINE_LABELS[engineOfMarket(group.market)],
+        engine: label,
         reportUrl: `${env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"}/beta`
       });
     if (drops.length)
@@ -189,12 +194,25 @@ async function alertDailyDrops(env, group, fresh, now) {
         site: group.domain,
         source: "daily",
         engine: engineOfMarket(group.market),
+        ...(place?.code === near ? { place: place.name } : {}),
         threshold,
         drops: drops.slice(0, 50)
       });
   } catch (error) {
     console.error("Daily rank drops could not be checked", error);
   }
+}
+
+export async function findPlace(env, market, query, { fetcher = vendorFetch } = {}) {
+  if (!dataForSeoOn(env) || !KEYWORD_MARKETS[market]) return { place: null, suggestions: [], unavailable: true };
+  const response = await fetcher(`${SERP_API}/google/locations/${market.toLowerCase()}`, {
+    headers: { authorization: authHeader(env) },
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  }).catch(() => null);
+  const payload = response?.ok ? await response.json().catch(() => null) : null;
+  const rows = payload?.tasks?.[0]?.result;
+  if (!Array.isArray(rows)) return { place: null, suggestions: [], unavailable: true };
+  return matchPlace(rows, query);
 }
 
 export async function collectRankTasks(env, { fetcher = vendorFetch, now = Date.now() } = {}) {
@@ -233,7 +251,11 @@ export async function collectRankTasks(env, { fetcher = vendorFetch, now = Date.
       daily: false,
       snapshots: []
     };
-    group.daily ||= row.kind === "daily" || row.kind === "search-console" || EXTRA_ENGINES.includes(row.kind);
+    group.daily ||=
+      row.kind === "daily" ||
+      row.kind === "search-console" ||
+      EXTRA_ENGINES.includes(row.kind) ||
+      row.kind === PLACE_KIND;
     group.snapshots.push(outcome.snapshot);
     groups.set(key, group);
   });
