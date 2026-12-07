@@ -635,13 +635,15 @@ export function buildBuyerPrompts({
   return out.slice(0, limit);
 }
 
-export function estimateMonthlyCost({ prompts, providers, cadenceDays = AI_VISIBILITY_CADENCE_DAYS }) {
+export function estimateMonthlyCost({
+  prompts,
+  providers,
+  cadenceDays = AI_VISIBILITY_CADENCE_DAYS,
+  unitCosts = PROVIDER_UNIT_COST_USD
+}) {
   const runs = 30 / Math.max(1, cadenceDays);
   const byProvider = Object.fromEntries(
-    providers.map((provider) => [
-      provider,
-      Math.round(prompts * runs * (PROVIDER_UNIT_COST_USD[provider] || 0) * 100) / 100
-    ])
+    providers.map((provider) => [provider, Math.round(prompts * runs * (unitCosts[provider] || 0) * 100) / 100])
   );
   const total = Math.round(Object.values(byProvider).reduce((sum, value) => sum + value, 0) * 100) / 100;
   return {

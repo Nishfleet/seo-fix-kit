@@ -194,3 +194,13 @@ test("a scraper that refuses the task falls back to the engine's API", async () 
   assert.equal(db.rows(`SELECT mentioned FROM ai_visibility_samples`)[0].mentioned, 1);
   assert.equal(db.rows(`SELECT COUNT(*) AS n FROM ai_answer_tasks`)[0].n, 0);
 });
+
+test("costs quote app answers at the scraper's price, and API-key engines at API prices", async () => {
+  const { answerUnitCosts } = await import("../worker/lib/ai-answer-engines.js");
+  assert.equal(answerUnitCosts(dfs).openai, 0.004);
+  assert.equal(answerUnitCosts(dfs, { queued: true }).gemini, 0.0012);
+  assert.equal(answerUnitCosts({ ...dfs, AI_VISIBILITY_OPENAI_API_KEY: "k" }).openai, 0.02);
+  assert.equal(answerUnitCosts({ ...dfs, AI_VISIBILITY_OPENAI_API_KEY: "k" }, { queued: true }).openai, 0.0012);
+  assert.equal(answerUnitCosts({}).openai, 0.02);
+  assert.equal(answerUnitCosts(dfs).anthropic, 0.05);
+});
