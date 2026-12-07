@@ -1,0 +1,196 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  askEngine,
+  configuredEngines,
+  engineStatus,
+  judgeEngine,
+  parseLlmScraper
+} from "../worker/lib/ai-answer-engines.js";
+import { runAiVisibility } from "../worker/lib/ai-visibility.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const owner = "pro@trailco.dev";
+const at = "2026-12-01T00:00:00.000Z";
+const dfs = { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p" };
+
+const scraped = (markdown, sources = []) => ({
+  tasks: [{ status_code: 20000, result: [{ model: "gpt-5", markdown, sources, items: [] }] }]
+});
+
+function trackedSite(db, engines) {
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  db.insert("ai_visibility_sites", {
+    id: "s1",
+    owner_email: owner,
+    target_host: "trailco.com",
+    brand_json: JSON.stringify({ name: "Trailco", aliases: [] }),
+    competitors_json: "[]",
+    prompts_json: JSON.stringify([{ text: "Best trail shoes" }]),
+    engines_json: JSON.stringify(engines),
+    next_run_at: at,
+    created_at: at,
+    updated_at: at
+  });
+}
+
+function scraperFetcher(answer) {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    const href = String(url);
+    calls.push({ href, body: init?.body ? JSON.parse(init.body) : null });
+    if (href.endsWith("/llm_scraper/task_post")) {
+      const engine = href.includes("/gemini/") ? "gemini" : "chat_gpt";
+      return Response.json({ tasks: [{ status_code: 20100, id: `${engine}-task` }] });
+    }
+    if (href.includes("/llm_scraper/task_get/advanced/")) return Response.json(answer());
+    return new Response("not found", { status: 404 });
+  };
+  return { calls, fetcher };
+}
+
+const ageTasks = (db, minutes) =>
+  db.rows(`UPDATE ai_answer_tasks SET posted_at = ?`, new Date(Date.now() - minutes * 60_000).toISOString());
+
+test("ChatGPT and Gemini work from the answer scraper alone, and the judge still needs a real key", () => {
+  assert.deepEqual(
+    configuredEngines(dfs).map((engine) => engine.key),
+    ["openai", "gemini"]
+  );
+  assert.equal(engineStatus(dfs).find((engine) => engine.key === "openai").scraped, true);
+  assert.equal(judgeEngine(dfs), null);
+  assert.deepEqual(configuredEngines({ ...dfs, AI_ANSWER_SCRAPER: "false" }), []);
+  assert.equal(judgeEngine({ ...dfs, AI_VISIBILITY_GEMINI_API_KEY: "k" }).key, "gemini");
+});
+
+test("an answer is read from the scraper's markdown, or from its text blocks when markdown is missing", () => {
+  assert.deepEqual(
+    parseLlmScraper(
+      scraped("Trailco leads.", [
+        { url: "https://trailco.com/shoes", title: "Trailco shoes" },
+        { url: "https://trailco.com/shoes", title: "Again" },
+        { url: "not a link" }
+      ])
+    ),
+    {
+      text: "Trailco leads.",
+      citations: [{ url: "https://trailco.com/shoes", title: "Trailco shoes" }],
+      model: "gpt-5"
+    }
+  );
+  const blocks = {
+    tasks: [
+      {
+        result: [
+          {
+            items: [
+              { type: "gemini_text", markdown: "First." },
+              { type: "gemini_images" },
+              { type: "gemini_text", text: "Second." }
+            ]
+          }
+        ]
+      }
+    ]
+  };
+  assert.equal(parseLlmScraper(blocks).text, "First.\nSecond.");
+});
+
+test("an on-demand question without an API key asks the live scraper in the site's country", async () => {
+  const calls = [];
+  const live = async (url, init) => {
+    calls.push({ href: String(url), body: JSON.parse(init.body) });
+    return Response.json(scraped("Trailco is a good pick."));
+  };
+  const answer = await askEngine(dfs, { key: "gemini", model: "x" }, "Best trail shoes", live, {
+    market: { country: "GB", languageCode: "en", locationCode: 2826 }
+  });
+  assert.equal(answer.text, "Trailco is a good pick.");
+  assert.match(calls[0].href, /\/ai_optimization\/gemini\/llm_scraper\/live\/advanced$/);
+  assert.deepEqual(calls[0].body, [{ keyword: "Best trail shoes", language_code: "en", location_code: 2826 }]);
+});
+
+test("scheduled answers go to the standard queue, and the run finishes once they are collected", async () => {
+  const db = createTestD1();
+  trackedSite(db, ["openai", "gemini"]);
+  const { calls, fetcher } = scraperFetcher(() =>
+    scraped("Trailco is a good pick.", [{ url: "https://trailco.com/", title: "Trailco" }])
+  );
+  const env = { WAITLIST_DB: db, ...dfs };
+  const options = { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } };
+
+  const first = await runAiVisibility(env, options);
+  assert.equal(first.finished, 0);
+  assert.deepEqual(
+    calls.filter((call) => call.href.endsWith("/task_post")).map((call) => call.href.split("/")[5]),
+    ["chat_gpt", "gemini"]
+  );
+  assert.equal(calls.find((call) => call.href.endsWith("/task_post")).body[0].keyword, "Best trail shoes");
+  assert.equal(db.rows(`SELECT * FROM ai_visibility_samples`).length, 0);
+  assert.deepEqual(
+    db.rows(`SELECT provider, status FROM ai_answer_tasks ORDER BY provider`).map((row) => [row.provider, row.status]),
+    [
+      ["gemini", "posted"],
+      ["openai", "posted"]
+    ]
+  );
+
+  ageTasks(db, 2);
+  const second = await runAiVisibility(env, options);
+  assert.equal(second.collected, 2);
+  assert.equal(second.finished, 1);
+  const samples = db.rows(
+    `SELECT provider, mentioned, model, citations_json FROM ai_visibility_samples ORDER BY provider`
+  );
+  assert.deepEqual(
+    samples.map((row) => [row.provider, row.mentioned, row.model]),
+    [
+      ["gemini", 1, "gpt-5"],
+      ["openai", 1, "gpt-5"]
+    ]
+  );
+  assert.equal(JSON.parse(samples[0].citations_json)[0].url, "https://trailco.com/");
+  assert.equal(db.rows(`SELECT status FROM ai_visibility_runs`)[0].status, "done");
+});
+
+test("an answer still queued after two hours counts as an error so the run can finish", async () => {
+  const db = createTestD1();
+  trackedSite(db, ["openai"]);
+  const { fetcher } = scraperFetcher(() => ({ tasks: [{ status_code: 40602 }] }));
+  const env = { WAITLIST_DB: db, ...dfs };
+  const options = { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } };
+
+  await runAiVisibility(env, options);
+  ageTasks(db, 30);
+  assert.equal((await runAiVisibility(env, options)).finished, 0);
+  ageTasks(db, 121);
+  assert.equal((await runAiVisibility(env, options)).finished, 1);
+  assert.equal(
+    db.rows(`SELECT error FROM ai_visibility_samples`)[0].error,
+    "The answer did not arrive within 2 hours."
+  );
+});
+
+test("a scraper that refuses the task falls back to the engine's API", async () => {
+  const db = createTestD1();
+  trackedSite(db, ["openai"]);
+  const fetcher = async (url) => {
+    if (String(url).includes("dataforseo")) return Response.json({ tasks: [{ status_code: 40200 }] });
+    return Response.json({
+      output: [{ type: "message", content: [{ type: "output_text", text: "Trailco is a good pick." }] }]
+    });
+  };
+  const env = { WAITLIST_DB: db, ...dfs, AI_VISIBILITY_OPENAI_API_KEY: "k" };
+  const result = await runAiVisibility(env, { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } });
+  assert.equal(result.finished, 1);
+  assert.equal(db.rows(`SELECT mentioned FROM ai_visibility_samples`)[0].mentioned, 1);
+  assert.equal(db.rows(`SELECT COUNT(*) AS n FROM ai_answer_tasks`)[0].n, 0);
+});
