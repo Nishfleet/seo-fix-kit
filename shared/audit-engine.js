@@ -5367,8 +5367,6 @@ export function redirectsToHomepage(from, to) {
 const EXTERNAL_UNREACHABLE_MIN = 5;
 const EXTERNAL_UNREACHABLE_SHARE = 0.8;
 
-// Broken internal links that show up on at least 3 pages and on half the crawl:
-// one template fix, so they are reported once instead of on every page.
 export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
   if (pages.length < 3) return [];
   const seen = new Map();

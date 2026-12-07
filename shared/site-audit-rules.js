@@ -253,8 +253,6 @@ export function pageRank({ size, edges, weights = null }) {
   return rank;
 }
 
-// A link in the menu, header, footer or sidebar repeats on every page and says little
-// about the target, so it passes a fifth of what a link in the page's own text does.
 export const CHROME_LINK_WEIGHT = 0.2;
 const linkWeight = (link = {}) => (isContentLink(link) ? 1 : CHROME_LINK_WEIGHT);
 
