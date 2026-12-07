@@ -6,6 +6,7 @@ import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.j
 import { getRevenueMetrics } from "./routes/admin-metrics.js";
 import * as admin from "./routes/admin.js";
 import * as packaging from "./routes/packaging.js";
+import * as shopifyRefunds from "./routes/shopify-refunds.js";
 import * as account from "./routes/account.js";
 import * as emailPreferences from "./routes/email-preferences.js";
 import * as emailChange from "./routes/email-change.js";
@@ -1093,6 +1094,8 @@ app.post("/roadmap/:id/vote", paramRoute(roadmap.voteRoadmap));
 app.get("/api/sso/:provider/start", paramRoute(sso.startSso));
 app.get("/api/sso/:provider/callback", paramRoute(sso.finishSso));
 app.get("/admin/discount-requests", route(packaging.listDiscountRequests));
+app.get("/admin/shopify-purchases", route(shopifyRefunds.listShopifyPurchases));
+app.post("/admin/shopify-refunds", route(shopifyRefunds.recordShopifyRefund));
 app.post("/admin/discount-requests/:id/approve", paramRoute(packaging.approveDiscountRequest));
 app.post("/admin/discount-requests/:id/decline", paramRoute(packaging.declineDiscountRequest));
 app.get("/api/fix-connections", route(cmsFixes.listFixConnections));

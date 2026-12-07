@@ -31,7 +31,7 @@ const parse = (text) => {
 
 export async function refundDisputeRates(env, now = Date.now()) {
   const since = iso(now - 30 * DAY_MS);
-  const [fixPacks, dodo] = await Promise.all([
+  const [fixPacks, dodo, shopify] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT COUNT(*) AS paid,
               SUM(CASE WHEN refunded_at IS NOT NULL THEN 1 ELSE 0 END) AS refunded,
@@ -47,7 +47,16 @@ export async function refundDisputeRates(env, now = Date.now()) {
          FROM dodo_webhook_events WHERE first_received_at >= ? AND payment_id != ''`
     )
       .bind(since)
+      .first(),
+    env.WAITLIST_DB.prepare(
+      `SELECT COUNT(*) AS paid, SUM(CASE WHEN refunded_at IS NOT NULL THEN 1 ELSE 0 END) AS refunded, 0 AS disputed
+         FROM (SELECT refunded_at FROM fix_requests WHERE payment_id LIKE 'gid://shopify/%' AND is_test = 0 AND paid_at >= ?
+               UNION ALL
+               SELECT refunded_at FROM addon_purchases WHERE payment_id LIKE 'gid://shopify/%' AND created_at >= ?)`
+    )
+      .bind(since, since)
       .first()
+      .catch(() => null)
   ]);
   const shape = (row) => {
     const paid = Number(row?.paid || 0);
@@ -55,7 +64,12 @@ export async function refundDisputeRates(env, now = Date.now()) {
     const disputed = Number(row?.disputed || 0);
     return { paid, refunded, disputed, refundPct: rate(refunded, paid), disputePct: rate(disputed, paid) };
   };
-  return { fixPacks: shape(fixPacks), allPayments: shape(dodo) };
+  const both = {
+    paid: Number(dodo?.paid || 0) + Number(shopify?.paid || 0),
+    refunded: Number(dodo?.refunded || 0) + Number(shopify?.refunded || 0),
+    disputed: Number(dodo?.disputed || 0)
+  };
+  return { fixPacks: shape(fixPacks), allPayments: shape(both), shopifyPayments: shape(shopify) };
 }
 
 async function cancellations(env, now) {
