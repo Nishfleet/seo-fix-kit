@@ -82,3 +82,15 @@ test("readPage resolves the canonical and counts only visible words", () => {
   assert.equal(page.title, "Shoes");
   assert.equal(page.rawWords, 3);
 });
+
+test("the AI crawler checker and robots tester read a __usage_ai-training group for ClaudeBot", async () => {
+  const { robotsAllows } = await import("../shared/free-tools/live.js");
+  const { robotsTest } = await import("../shared/free-tools/generators.js");
+  const robots = "User-agent: *\nAllow: /\n\nUser-agent: __usage_ai-training\nDisallow: /\n";
+  assert.equal(robotsAllows(robots, "ClaudeBot", "/").allowed, false);
+  assert.equal(robotsAllows(robots, "GPTBot", "/").allowed, true);
+  assert.equal(robotsAllows(robots, "Claude-SearchBot", "/").allowed, true);
+  assert.equal(robotsAllows(`${robots}\nUser-agent: ClaudeBot\nAllow: /\n`, "ClaudeBot", "/").allowed, true);
+  const tested = robotsTest({ robots, userAgent: "ClaudeBot", path: "/" });
+  assert.ok(tested.notes.some((note) => /__usage_ai-training/.test(note.text)));
+});

@@ -643,7 +643,13 @@ export const OPENAPI = {
                     type: "string",
                     pattern: "^[A-Za-z]{2}$",
                     description:
-                      "Two-letter country for AI Overviews. Defaults to the domain's search country, else US."
+                      "Two-letter country for AI Overviews. Defaults to the search country of host (or of the domain), else US."
+                  },
+                  host: {
+                    type: "string",
+                    maxLength: 253,
+                    description:
+                      "Your tracked site, like example.co.uk, so a brand name or untracked rival is asked from its country."
                   },
                   confirm: { type: "boolean" }
                 }

@@ -2340,7 +2340,12 @@ function registerAiVisibilityTools(server, call) {
           .string()
           .length(2)
           .optional()
-          .describe("Country for AI Overviews, like GB; default the domain's search country, else US"),
+          .describe("Country for AI Overviews, like GB; default the search country of host or the domain, else US"),
+        host: z
+          .string()
+          .max(253)
+          .optional()
+          .describe("The user's tracked site, like example.co.uk, so the lookup is asked from that site's country"),
         confirm: z.literal(true).optional().describe("true only after the user saw the estimate")
       })
     },

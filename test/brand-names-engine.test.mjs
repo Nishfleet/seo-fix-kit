@@ -185,3 +185,21 @@ test("a declared alternateName used in titles is the site's own name", async () 
     ["Zenith Corp"]
   );
 });
+
+test("an Organization named with the WebSite's declared short name is the same brand", async () => {
+  const graph = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "Organization", name: "M&S", url: "/" },
+      { "@type": "WebSite", name: "Marks and Spencer", alternateName: "M&S", url: "/" }
+    ]
+  };
+  pages = {
+    "/": { title: "Marks and Spencer", json: [graph] },
+    "/a": { title: "Shirts | Marks and Spencer", json: [graph] },
+    "/b": { title: "Shoes | Marks and Spencer", json: [graph] }
+  };
+  const check = await entityCheck();
+  assert.equal(check.status, "passed");
+  assert.equal(check.brand, "Marks and Spencer");
+});
