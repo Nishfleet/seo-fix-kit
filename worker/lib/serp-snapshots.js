@@ -1,8 +1,10 @@
 import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
+import { TAG_RULES_MAX, cleanTagRule, tagRuleRows } from "../../shared/rank-tag-rules.js";
 import {
   DEFAULT_DROP_THRESHOLD,
   DEFAULT_RANK_BANDS,
+  MAX_TAGS_PER_KEYWORD,
   cleanTags,
   dailyTurbulence,
   discoveredCompetitors,
@@ -175,7 +177,97 @@ export async function readTags(env, ownerEmail, siteDomain) {
   return rows.results || [];
 }
 
+const MAX_BULK_KEYWORDS = 1000;
+
+async function knownKeywords(env, ownerEmail, siteDomain, keywords) {
+  const known = new Set();
+  for (let start = 0; start < keywords.length; start += 40) {
+    const chunk = keywords.slice(start, start + 40);
+    const marks = chunk.map(() => "?").join(", ");
+    const rows = await env.WAITLIST_DB.prepare(
+      `SELECT keyword FROM rank_keywords WHERE owner_email = ? AND site_domain = ? AND keyword IN (${marks})
+        UNION SELECT DISTINCT keyword FROM serp_snapshots WHERE owner_email = ? AND site_domain = ? AND keyword IN (${marks})`
+    )
+      .bind(ownerEmail, siteDomain, ...chunk, ownerEmail, siteDomain, ...chunk)
+      .all();
+    for (const row of rows.results || []) known.add(row.keyword);
+  }
+  return known;
+}
+
+export async function addKeywordTags(env, ownerEmail, siteDomain, pairs, now = new Date().toISOString()) {
+  if (!env?.WAITLIST_DB || !ownerEmail || !siteDomain) return 0;
+  const wanted = new Map();
+  for (const pair of pairs || []) {
+    const keyword = cleanText(pair?.keyword, 200);
+    const tags = cleanTags(pair?.tags);
+    if (!keyword || !tags.length) continue;
+    wanted.set(keyword, cleanTags([...(wanted.get(keyword) || []), ...tags]));
+  }
+  if (!wanted.size) return 0;
+  const existing = new Map();
+  for (const row of await readTags(env, ownerEmail, siteDomain)) {
+    if (!existing.has(row.keyword)) existing.set(row.keyword, new Set());
+    existing.get(row.keyword).add(row.tag);
+  }
+  const inserts = [];
+  for (const [keyword, tags] of wanted) {
+    const have = existing.get(keyword) || new Set();
+    let room = MAX_TAGS_PER_KEYWORD - have.size;
+    for (const tag of tags) {
+      if (have.has(tag) || room <= 0) continue;
+      room -= 1;
+      inserts.push([keyword, tag]);
+    }
+  }
+  for (let start = 0; start < inserts.length; start += 400) {
+    await env.WAITLIST_DB.batch(
+      inserts
+        .slice(start, start + 400)
+        .map(([keyword, tag]) =>
+          env.WAITLIST_DB.prepare(
+            `INSERT OR IGNORE INTO serp_keyword_tags (owner_email, site_domain, keyword, tag, created_at) VALUES (?, ?, ?, ?, ?)`
+          ).bind(ownerEmail, siteDomain, keyword, tag, now)
+        )
+    );
+  }
+  return inserts.length;
+}
+
+async function saveBulkTags(env, ownerEmail, siteDomain, input, now) {
+  const keywords = [...new Set(input.keywords.map((value) => cleanText(value, 200)).filter(Boolean))];
+  if (!keywords.length) return { ok: false, error: "Pick at least one keyword." };
+  if (keywords.length > MAX_BULK_KEYWORDS) {
+    return { ok: false, error: `Change up to ${MAX_BULK_KEYWORDS} keywords at a time.` };
+  }
+  const add = cleanTags(input.add ?? []);
+  const remove = cleanTags(input.remove ?? []);
+  if (!add.length && !remove.length) return { ok: false, error: "Name a group to add or remove." };
+  const known = await knownKeywords(env, ownerEmail, siteDomain, keywords);
+  const picked = keywords.filter((keyword) => known.has(keyword));
+  if (!picked.length) return { ok: false, error: "None of those keywords are tracked for this site." };
+  const deletes = picked.flatMap((keyword) =>
+    remove.map((tag) =>
+      env.WAITLIST_DB.prepare(
+        `DELETE FROM serp_keyword_tags WHERE owner_email = ? AND site_domain = ? AND keyword = ? AND tag = ?`
+      ).bind(ownerEmail, siteDomain, keyword, tag)
+    )
+  );
+  for (let start = 0; start < deletes.length; start += 400) {
+    await env.WAITLIST_DB.batch(deletes.slice(start, start + 400));
+  }
+  const added = await addKeywordTags(
+    env,
+    ownerEmail,
+    siteDomain,
+    picked.map((keyword) => ({ keyword, tags: add })),
+    now
+  );
+  return { ok: true, keywords: picked.length, skipped: keywords.length - picked.length, added, removed: remove };
+}
+
 export async function saveTags(env, ownerEmail, siteDomain, input, now = new Date().toISOString()) {
+  if (Array.isArray(input?.keywords)) return saveBulkTags(env, ownerEmail, siteDomain, input, now);
   const keyword = cleanText(input?.keyword, 200);
   if (!keyword) return { ok: false, error: "Name the keyword to group." };
   const tags = cleanTags(input?.tags);
@@ -196,6 +288,56 @@ export async function saveTags(env, ownerEmail, siteDomain, input, now = new Dat
     )
   ]);
   return { ok: true, keyword, tags };
+}
+
+export async function readTagRules(env, ownerEmail, siteDomain) {
+  if (!env?.WAITLIST_DB || !ownerEmail || !siteDomain) return [];
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT id, tag, match_type, value, created_at FROM rank_tag_rules WHERE owner_email = ? AND site_domain = ?
+      ORDER BY tag, id LIMIT ${TAG_RULES_MAX}`
+  )
+    .bind(ownerEmail, siteDomain)
+    .all()
+    .catch((error) => {
+      console.error("Keyword group rules could not be read", error);
+      return { results: [] };
+    });
+  return (rows.results || []).map((row) => ({
+    id: Number(row.id),
+    tag: row.tag,
+    match: row.match_type,
+    value: row.value,
+    createdAt: row.created_at
+  }));
+}
+
+export async function saveTagRule(env, ownerEmail, siteDomain, input, now = new Date().toISOString()) {
+  if (input?.deleteRule !== undefined) {
+    const id = Math.round(Number(input.deleteRule));
+    if (!Number.isFinite(id) || id < 1) return { ok: false, error: "Name the rule to delete by its id." };
+    await env.WAITLIST_DB.prepare(`DELETE FROM rank_tag_rules WHERE id = ? AND owner_email = ? AND site_domain = ?`)
+      .bind(id, ownerEmail, siteDomain)
+      .run();
+    return { ok: true, deleted: id };
+  }
+  const checked = cleanTagRule(input?.addRule);
+  if (!checked.ok) return checked;
+  const rules = await readTagRules(env, ownerEmail, siteDomain);
+  const { tag, match, value } = checked.rule;
+  if (rules.some((rule) => rule.tag === tag && rule.match === match && rule.value === value)) {
+    return { ok: true, rule: checked.rule };
+  }
+  if (rules.length >= TAG_RULES_MAX) return { ok: false, error: `A site can have up to ${TAG_RULES_MAX} rules.` };
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO rank_tag_rules (owner_email, site_domain, tag, match_type, value, created_at) VALUES (?, ?, ?, ?, ?, ?)`
+  )
+    .bind(ownerEmail, siteDomain, tag, match, value, now)
+    .run();
+  return { ok: true, rule: checked.rule };
+}
+
+export function tagRulesWithCounts(rules, latest, volumes) {
+  return rules.map((rule) => ({ ...rule, keywords: tagRuleRows(latest, [rule], volumes).length }));
 }
 
 async function turbulenceDays(env, market, now) {
@@ -231,11 +373,12 @@ export async function serpInsightsFor(env, ownerEmail, report, now = Date.now())
   const site = registrableDomain(report?.url || tracking?.domain || "");
   if (!site || !tracking) return { site: "" };
   const market = tracking.market || "";
-  const [history, tagRows, rules, marketDays] = await Promise.all([
+  const [history, tagRows, alertSettings, marketDays, tagRuleList] = await Promise.all([
     readSerpSnapshots(env, ownerEmail, site, { now, market }),
     readTags(env, ownerEmail, site),
     alertRules(env, ownerEmail, site),
-    turbulenceDays(env, market, now)
+    turbulenceDays(env, market, now),
+    readTagRules(env, ownerEmail, site)
   ]);
   const since = new Date(now - LATEST_DAYS * DAY_MS).toISOString();
   const latest = latestByKeyword(history.filter((row) => row.checkedAt >= since));
@@ -245,6 +388,11 @@ export async function serpInsightsFor(env, ownerEmail, report, now = Date.now())
   for (const row of tagRows) {
     if (!tags.has(row.keyword)) tags.set(row.keyword, []);
     tags.get(row.keyword).push(row.tag);
+  }
+  const autoTags = new Map();
+  for (const row of tagRuleRows(latest, tagRuleList, volumes)) {
+    if (!autoTags.has(row.keyword)) autoTags.set(row.keyword, []);
+    if (!autoTags.get(row.keyword).includes(row.tag)) autoTags.get(row.keyword).push(row.tag);
   }
   const page = report.serpInsights || {};
   return {
@@ -258,16 +406,27 @@ export async function serpInsightsFor(env, ownerEmail, report, now = Date.now())
       trend: shareTrend(history, { domain: site, volumes })
     },
     competitors: discoveredCompetitors(latest, { domain: site, competitors, volumes }),
-    groups: keywordGroups(latest, tagRows, { domain: site, volumes }),
-    tags: latest.map((row) => ({ keyword: row.keyword, position: row.position, tags: tags.get(row.keyword) || [] })),
+    groups: keywordGroups(latest, tagRows, { domain: site, volumes, rules: tagRuleList }),
+    tags: latest.map((row) => ({
+      keyword: row.keyword,
+      position: row.position,
+      tags: tags.get(row.keyword) || [],
+      autoTags: autoTags.get(row.keyword) || []
+    })),
+    tagRules: tagRulesWithCounts(tagRuleList, latest, volumes),
     clusters: topicClusters(latest, { volumes }),
     drops: {
-      threshold: rules.dropBy,
+      threshold: alertSettings.dropBy,
       rows: tracking.drops?.rows || [],
       moves: tracking.drops?.moves || null,
       checkedAt: tracking.checkedAt
     },
-    alerts: { dropBy: rules.dropBy, notifyGains: rules.gains, bands: rules.bands, notifyPageChanges: rules.pages },
+    alerts: {
+      dropBy: alertSettings.dropBy,
+      notifyGains: alertSettings.gains,
+      bands: alertSettings.bands,
+      notifyPageChanges: alertSettings.pages
+    },
     switches: pageSwitches(history),
     positionCheck: positionChecks(tracking.keywords),
     questions: page.questions || [],

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { TAG_RULE_LABELS, TAG_RULE_MATCHES, TAG_RULE_REGEX_MAX } from "../../../shared/rank-tag-rules.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import { fetchSerpInsights, saveSerpSettings } from "../../lib/requests.js";
@@ -112,84 +113,167 @@ function Settings({ serp, busy, onSave }) {
   const [notifyGains, setNotifyGains] = useState(alerts.notifyGains);
   const [notifyPageChanges, setNotifyPageChanges] = useState(alerts.notifyPageChanges);
   return (
-    <div className="cms-connect">
-      <form
-        className="invite-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSave({ keyword, tags: tags.split(",") });
-        }}
-      >
-        <label>
-          Keyword
-          <select
-            value={keyword}
-            onChange={(event) => {
-              setKeyword(event.target.value);
-              setTags(serp.tags.find((row) => row.keyword === event.target.value)?.tags.join(", ") || "");
-            }}
-          >
-            {serp.tags.map((row) => (
-              <option key={row.keyword} value={row.keyword}>
-                {row.keyword}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Groups, comma separated
-          <input value={tags} maxLength={200} onChange={(event) => setTags(event.target.value)} />
-        </label>
-        <button type="submit" className="app-button-secondary" disabled={busy}>
-          Save groups
-        </button>
-      </form>
-      <form
-        className="invite-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSave({
-            dropBy: Number(dropBy),
-            notifyGains,
-            notifyPageChanges,
-            bands: bands
-              .split(/[\s,]+/)
-              .filter(Boolean)
-              .map(Number)
-          });
-        }}
-      >
-        <label>
-          Alert when a keyword falls or rises this many places
-          <input type="number" min="1" max="50" value={dropBy} onChange={(event) => setDropBy(event.target.value)} />
-        </label>
-        <label>
-          Alert when a keyword enters or leaves the top
-          <input
-            value={bands}
-            maxLength={20}
-            placeholder="3, 10"
-            inputMode="numeric"
-            onChange={(event) => setBands(event.target.value)}
-          />
-        </label>
-        <label>
-          <input type="checkbox" checked={notifyGains} onChange={(event) => setNotifyGains(event.target.checked)} />{" "}
-          Tell me when keywords rise
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={notifyPageChanges}
-            onChange={(event) => setNotifyPageChanges(event.target.checked)}
-          />{" "}
-          Tell me when a different page starts ranking
-        </label>
-        <button type="submit" className="app-button-secondary" disabled={busy}>
-          Save alerts
-        </button>
-      </form>
-    </div>
+    <>
+      <div className="cms-connect">
+        <form
+          className="invite-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave({ keyword, tags: tags.split(",") });
+          }}
+        >
+          <label>
+            Keyword
+            <select
+              value={keyword}
+              onChange={(event) => {
+                setKeyword(event.target.value);
+                setTags(serp.tags.find((row) => row.keyword === event.target.value)?.tags.join(", ") || "");
+              }}
+            >
+              {serp.tags.map((row) => (
+                <option key={row.keyword} value={row.keyword}>
+                  {row.keyword}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Groups, comma separated
+            <input value={tags} maxLength={200} onChange={(event) => setTags(event.target.value)} />
+          </label>
+          {current?.autoTags?.length > 0 && (
+            <p className="field-note">Also in, by rule: {current.autoTags.join(", ")}.</p>
+          )}
+          <button type="submit" className="app-button-secondary" disabled={busy}>
+            Save groups
+          </button>
+        </form>
+        <form
+          className="invite-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave({
+              dropBy: Number(dropBy),
+              notifyGains,
+              notifyPageChanges,
+              bands: bands
+                .split(/[\s,]+/)
+                .filter(Boolean)
+                .map(Number)
+            });
+          }}
+        >
+          <label>
+            Alert when a keyword falls or rises this many places
+            <input type="number" min="1" max="50" value={dropBy} onChange={(event) => setDropBy(event.target.value)} />
+          </label>
+          <label>
+            Alert when a keyword enters or leaves the top
+            <input
+              value={bands}
+              maxLength={20}
+              placeholder="3, 10"
+              inputMode="numeric"
+              onChange={(event) => setBands(event.target.value)}
+            />
+          </label>
+          <label>
+            <input type="checkbox" checked={notifyGains} onChange={(event) => setNotifyGains(event.target.checked)} />{" "}
+            Tell me when keywords rise
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={notifyPageChanges}
+              onChange={(event) => setNotifyPageChanges(event.target.checked)}
+            />{" "}
+            Tell me when a different page starts ranking
+          </label>
+          <button type="submit" className="app-button-secondary" disabled={busy}>
+            Save alerts
+          </button>
+        </form>
+      </div>
+      <h3>Groups by rule</h3>
+      <TagRules rules={serp.tagRules || []} busy={busy} onSave={onSave} />
+    </>
+  );
+}
+const RULE_HINTS = {
+  contains: "Words in the keyword, e.g. price",
+  regex: "A pattern, e.g. ^(buy|order) ",
+  url: "Part of the page path, e.g. /blog/",
+  position: "Positions, e.g. 1-3 or 11+",
+  volume: "Monthly searches, e.g. 1000"
+};
+
+function TagRules({ rules, busy, onSave }) {
+  const [tag, setTag] = useState("");
+  const [match, setMatch] = useState("contains");
+  const [value, setValue] = useState("");
+  return (
+    <form
+      className="invite-form tag-rule-form"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (await onSave({ addRule: { tag, match, value } })) {
+          setTag("");
+          setValue("");
+        }
+      }}
+    >
+      <p className="field-note">
+        Rules keep groups up to date on their own. A keyword joins the group while it matches, and leaves when it stops.
+      </p>
+      <label>
+        Group
+        <input value={tag} maxLength={40} required onChange={(event) => setTag(event.target.value)} />
+      </label>
+      <label>
+        Add keywords when
+        <select value={match} onChange={(event) => setMatch(event.target.value)}>
+          {TAG_RULE_MATCHES.map((key) => (
+            <option key={key} value={key}>
+              {TAG_RULE_LABELS[key]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Value
+        <input
+          value={value}
+          maxLength={TAG_RULE_REGEX_MAX}
+          placeholder={RULE_HINTS[match]}
+          required
+          onChange={(event) => setValue(event.target.value)}
+        />
+      </label>
+      <button type="submit" className="app-button-secondary" disabled={busy}>
+        Add rule
+      </button>
+      {rules.length > 0 && (
+        <ul className="tag-rule-list" aria-label="Group rules">
+          {rules.map((rule) => (
+            <li key={rule.id}>
+              <span>
+                <strong>{rule.tag}</strong>: {TAG_RULE_LABELS[rule.match] || rule.match} “{rule.value}” ·{" "}
+                {formatCount(rule.keywords)} {rule.keywords === 1 ? "keyword" : "keywords"} now
+              </span>
+              <button
+                className="text-button"
+                disabled={busy}
+                onClick={() => onSave({ deleteRule: rule.id })}
+                type="button"
+              >
+                Delete
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
   );
 }
 
@@ -212,8 +296,10 @@ export default function SerpInsightsPanel({ reportId }) {
     try {
       const payload = await saveSerpSettings(reportId, body);
       setState({ status: "ready", serp: payload.serp, error: "", busy: false });
+      return true;
     } catch (error) {
       setState((current) => ({ ...current, busy: false, error: error.message }));
+      return false;
     }
   }
 
@@ -463,7 +549,10 @@ export default function SerpInsightsPanel({ reportId }) {
             <tbody>
               {serp.groups.map((row) => (
                 <tr key={row.tag}>
-                  <th scope="row">{row.tag}</th>
+                  <th scope="row">
+                    {row.tag}
+                    {row.automatic && <small className="rank-depth-daily"> · by rule</small>}
+                  </th>
                   <td>{formatCount(row.keywords)}</td>
                   <td>{formatCount(row.top3)}</td>
                   <td>{formatCount(row.top10)}</td>

@@ -2724,7 +2724,7 @@ export const OPENAPI = {
         operationId: "importRankHistory",
         summary: "Import rank history from another tool",
         description:
-          "Adds past Google positions to the audited site's rank history from another rank tracker's CSV export: Semrush Position Tracking, SE Ranking, AccuRanker, AgencyAnalytics, Wincher, or any file with a Keyword column plus either Date and Position columns or one column per date. Up to 2,000 keywords and five years back. Rows are marked imported and never replace our own checks; sending the same file again adds nothing.",
+          "Adds past Google positions to the audited site's rank history from another rank tracker's CSV export: Semrush Position Tracking, SE Ranking, AccuRanker, AgencyAnalytics, Wincher, or any file with a Keyword column plus either Date and Position columns or one column per date. Up to 2,000 keywords and five years back. Rows are marked imported and never replace our own checks; sending the same file again adds nothing. A Tags, Group or Labels column (values split on commas, semicolons or |) puts each keyword in those groups, keeping its other groups, up to 5 a keyword.",
         tags: ["Audits"],
         requestBody: {
           required: true,
@@ -2758,6 +2758,7 @@ export const OPENAPI = {
                         saved: { type: "integer" },
                         alreadyThere: { type: "integer" },
                         skipped: { type: "integer" },
+                        tagged: { type: "integer", description: "Groups added to keywords from a Tags column." },
                         from: { type: "string", format: "date" },
                         to: { type: "string", format: "date" }
                       }
@@ -2812,7 +2813,7 @@ export const OPENAPI = {
         operationId: "updateSerpSettings",
         summary: "Group keywords or set rank alerts",
         description:
-          "Sets the groups (tags) of one tracked keyword, replacing its old ones, and/or the site's rank alerts: how many positions a keyword may fall or rise before an alert, whether rises alert (rank.improved), which top-N positions alert on entering (rank.improved) or leaving (rank.dropped), and whether a switch of the ranking page alerts (rank.page_changed). Alerts go to the owner's email, your webhooks and chat apps. Returns the updated insights, with the saved rules under serp.alerts. Needs a paid plan.",
+          "Sets the groups (tags) of one tracked keyword, replacing its old ones (keyword and tags); adds or removes groups on many keywords at once, keeping their other groups (keywords with add and/or remove); adds an automatic group rule (addRule) or deletes one (deleteRule); and/or the site's rank alerts: how many positions a keyword may fall or rise before an alert, whether rises alert (rank.improved), which top-N positions alert on entering (rank.improved) or leaving (rank.dropped), and whether a switch of the ranking page alerts (rank.page_changed). Alerts go to the owner's email, your webhooks and chat apps. Rules apply when groups are read, so they stay current with no backfill; serp.tags[].autoTags and serp.groups[].automatic show what rules added. Returns the updated insights, with the saved alert rules under serp.alerts. Needs a paid plan.",
         tags: ["Links"],
         requestBody: {
           required: true,
@@ -2828,6 +2829,26 @@ export const OPENAPI = {
                     items: { type: "string", maxLength: 40 },
                     description: "Groups for the keyword; an empty list clears them."
                   },
+                  keywords: {
+                    type: "array",
+                    maxItems: 1000,
+                    items: { type: "string", maxLength: 200 },
+                    description: "Tracked keywords to add groups to or remove groups from in one go."
+                  },
+                  add: {
+                    type: "array",
+                    maxItems: 5,
+                    items: { type: "string", maxLength: 40 },
+                    description: "With keywords: groups to add. Each keyword keeps up to 5 groups."
+                  },
+                  remove: {
+                    type: "array",
+                    maxItems: 5,
+                    items: { type: "string", maxLength: 40 },
+                    description: "With keywords: groups to remove."
+                  },
+                  addRule: { $ref: "#/components/schemas/TagRuleInput" },
+                  deleteRule: { type: "integer", minimum: 1, description: "Id of an automatic group rule to delete." },
                   dropBy: {
                     type: "integer",
                     minimum: 1,
@@ -2851,7 +2872,13 @@ export const OPENAPI = {
                   }
                 }
               },
-              example: { keyword: "seo audit tool", tags: ["core"], dropBy: 3, notifyGains: true, bands: [3, 10] }
+              example: {
+                keywords: ["seo audit tool", "site audit"],
+                add: ["core"],
+                dropBy: 3,
+                notifyGains: true,
+                bands: [3, 10]
+              }
             }
           }
         },
@@ -2865,6 +2892,15 @@ export const OPENAPI = {
                   required: ["ok", "serp"],
                   properties: {
                     ok: { type: "boolean", const: true },
+                    tagged: {
+                      type: "object",
+                      description: "Only when keywords was sent.",
+                      properties: {
+                        keywords: { type: "integer", description: "Keywords changed." },
+                        skipped: { type: "integer", description: "Keywords not tracked or checked yet." },
+                        added: { type: "integer", description: "Groups added in all." }
+                      }
+                    },
                     serp: { type: "object", additionalProperties: true }
                   }
                 }
@@ -2872,6 +2908,66 @@ export const OPENAPI = {
             }
           },
           400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/tag-rules": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getTagRules",
+        summary: "List automatic keyword group rules",
+        description:
+          "The site's rules that put tracked keywords in a group automatically, each with how many keywords it covers right now. Add or delete rules with PUT /v1/audits/{audit_id}/serp-insights (addRule, deleteRule). Needs a paid plan.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "The site's rules.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rules"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    rules: {
+                      type: "array",
+                      items: {
+                        allOf: [
+                          { $ref: "#/components/schemas/TagRuleInput" },
+                          {
+                            type: "object",
+                            properties: {
+                              id: { type: "integer" },
+                              keywords: { type: "integer", description: "Tracked keywords the rule covers now." },
+                              createdAt: { type: "string", format: "date-time" }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                example: {
+                  ok: true,
+                  site: "example.com",
+                  rules: [
+                    {
+                      id: 1,
+                      tag: "blog",
+                      match: "url",
+                      value: "/blog/",
+                      keywords: 12,
+                      createdAt: "2026-12-01T09:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
           401: { $ref: "#/components/responses/Unauthorized" },
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" }
@@ -3097,7 +3193,7 @@ export const OPENAPI = {
         operationId: "updateTrackedKeywords",
         summary: "Add or remove tracked keywords",
         description:
-          "Adds and/or removes keywords from the site's saved list. Keywords pasted when starting an audit are saved automatically. Refused with 422 past the plan's cap.",
+          "Adds and/or removes keywords from the site's saved list. Keywords pasted when starting an audit are saved automatically. An add item can be { keyword, tags } to put the keyword in groups too, keeping its other groups. Refused with 422 past the plan's cap.",
         tags: ["Links"],
         requestBody: {
           required: true,
@@ -3107,7 +3203,23 @@ export const OPENAPI = {
                 type: "object",
                 minProperties: 1,
                 properties: {
-                  add: { type: "array", maxItems: 500, items: { type: "string", maxLength: 120 } },
+                  add: {
+                    type: "array",
+                    maxItems: 500,
+                    items: {
+                      oneOf: [
+                        { type: "string", maxLength: 120 },
+                        {
+                          type: "object",
+                          required: ["keyword"],
+                          properties: {
+                            keyword: { type: "string", maxLength: 120 },
+                            tags: { type: "array", maxItems: 5, items: { type: "string", maxLength: 40 } }
+                          }
+                        }
+                      ]
+                    }
+                  },
                   remove: { type: "array", maxItems: 500, items: { type: "string", maxLength: 120 } }
                 }
               }
@@ -6256,6 +6368,23 @@ export const OPENAPI = {
       }
     },
     schemas: {
+      TagRuleInput: {
+        type: "object",
+        required: ["tag", "match", "value"],
+        description:
+          "A rule that keeps a keyword group up to date: a tracked keyword is in the group while it matches. Up to 50 rules a site.",
+        properties: {
+          tag: { type: "string", maxLength: 40, description: "Group the rule adds keywords to." },
+          match: {
+            type: "string",
+            enum: ["contains", "regex", "url", "position", "volume"],
+            description:
+              "contains: words in the keyword. regex: a case-insensitive pattern, up to 200 characters, with no nested repeats or back-references. url: part of the ranking page's path (a value starting with / matches the start). position: a band like 1-3, 4-10 or 11+. volume: at least this many monthly searches (known volumes only)."
+          },
+          value: { type: "string", maxLength: 200 }
+        },
+        example: { tag: "blog", match: "url", value: "/blog/" }
+      },
       PageSegment: {
         type: "object",
         required: ["name", "pattern"],

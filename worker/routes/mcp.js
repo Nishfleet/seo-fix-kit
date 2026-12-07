@@ -48,7 +48,7 @@ import { apiRankDevices } from "./rank-devices.js";
 import { apiRankKeywords } from "./rank-keywords.js";
 import { apiContentInventory } from "./content-inventory.js";
 import { apiGetKeywordTrends } from "./keyword-trends.js";
-import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
+import { apiGetSerpInsights, apiGetTagRules, apiSaveSerpSettings } from "./serp-insights.js";
 import {
   apiBacklinkDepth,
   apiFindCompetitors,
@@ -131,7 +131,7 @@ Audits: page_check for one URL; start_audit then get_audit until complete, then 
 
 Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
 AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
-Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
+Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities, record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
 Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
@@ -1280,6 +1280,73 @@ function createServer(request, env, ctx) {
       })
   );
 
+  server.registerTool(
+    "tag_keywords",
+    {
+      title: "Add or remove a keyword group in bulk",
+      annotations: {
+        title: "Add or remove a keyword group in bulk",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "For the audited site: add groups (tags) to many tracked keywords at once, and/or take groups off them, keeping their other groups (up to 5 groups a keyword). Keywords that aren't tracked or checked yet are skipped and counted in tagged.skipped. Use it when the user wants to group or ungroup a batch of keywords; use set_tag_rule instead when a rule describes the batch. Returns tagged (keywords changed, skipped, groups added) and the updated serp_insights. Needs an API key and a paid plan. Example: keywords ['crm pricing', 'crm cost'], add ['pricing'].",
+      inputSchema: z.object({
+        audit_id: auditId,
+        keywords: z.array(z.string().min(1).max(200)).min(1).max(1000).describe("Tracked keywords to change"),
+        add: z.array(z.string().max(40)).max(5).optional().describe("Groups to add to every keyword"),
+        remove: z.array(z.string().max(40)).max(5).optional().describe("Groups to take off every keyword")
+      })
+    },
+    ({ audit_id, keywords, add, remove }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/serp-insights`, apiSaveSerpSettings, {
+        method: "PUT",
+        body: { keywords, add: add || [], remove: remove || [] }
+      })
+  );
+
+  server.registerTool(
+    "list_tag_rules",
+    {
+      title: "List automatic keyword group rules",
+      annotations: { title: "List automatic keyword group rules", ...READ_ONLY },
+      description:
+        "The audited site's rules that put tracked keywords in a group automatically, each with id, tag, match (contains, regex, url, position, volume), value and how many keywords it covers right now. Rules apply when groups are read, so they stay current. No data calls. Needs an API key and a paid plan. Use it before adding or deleting a rule. Example: 'which group rules do I have?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/tag-rules`, apiGetTagRules)
+  );
+
+  server.registerTool(
+    "set_tag_rule",
+    {
+      title: "Add or delete an automatic keyword group rule",
+      annotations: {
+        title: "Add or delete an automatic keyword group rule",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "For the audited site: add a rule that keeps a keyword group up to date on its own, or delete one by id (from list_tag_rules). match is contains (words in the keyword), regex (a pattern, case-insensitive, up to 200 characters, no nested repeats), url (ranking page path; a value starting with / matches the start of the path), position (a band like 1-3, 4-10 or 11+) or volume (at least this many monthly searches, known volumes only). A keyword is in the group while it matches. Up to 50 rules a site. Returns the updated serp_insights with tagRules. Needs an API key and a paid plan. Example: tag 'blog', match 'url', value '/blog/'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        tag: z.string().max(40).optional().describe("Group the rule adds keywords to"),
+        match: z.enum(["contains", "regex", "url", "position", "volume"]).optional().describe("What the rule tests"),
+        value: z.string().max(200).optional().describe("Words, pattern, path, position band or least searches"),
+        delete_id: z.number().int().min(1).optional().describe("Id of a rule to delete instead")
+      })
+    },
+    ({ audit_id, tag, match, value, delete_id }) =>
+      call(`/v1/audits/${encodeURIComponent(audit_id)}/serp-insights`, apiSaveSerpSettings, {
+        method: "PUT",
+        body: delete_id !== undefined ? { deleteRule: delete_id } : { addRule: { tag, match, value } }
+      })
+  );
+
   const PAID_CALL = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 
   server.registerTool(
@@ -1679,18 +1746,27 @@ function createServer(request, env, ctx) {
         openWorldHint: false
       },
       description:
-        "Edit the audited site's saved list of tracked keywords. Saved keywords are checked on every audit, scheduled ones included, before any Search Console picks, so target keywords you don't rank for yet are tracked too. Keywords pasted when starting an audit are saved automatically. The plan caps the list (cap); searchConsoleFill says how many slots are left for the site's top Search Console queries. Leave add and remove out to read the list. Needs an API key and a paid plan to add. Use it when the user asks to track or stop tracking a keyword. Example: add ['crm for dentists'], remove ['old brand name'].",
+        "Edit the audited site's saved list of tracked keywords. Saved keywords are checked on every audit, scheduled ones included, before any Search Console picks, so target keywords you don't rank for yet are tracked too. Keywords pasted when starting an audit are saved automatically. The plan caps the list (cap); searchConsoleFill says how many slots are left for the site's top Search Console queries. Leave add and remove out to read the list. Needs an API key and a paid plan to add. Pass tags to put every added keyword in those groups. Use it when the user asks to track or stop tracking a keyword. Example: add ['crm for dentists'], tags ['dental'], remove ['old brand name'].",
       inputSchema: z.object({
         audit_id: auditId,
         add: z.array(z.string().min(1).max(120)).max(500).optional().describe("Keywords to start tracking"),
-        remove: z.array(z.string().min(1).max(120)).max(500).optional().describe("Keywords to stop tracking")
+        remove: z.array(z.string().min(1).max(120)).max(500).optional().describe("Keywords to stop tracking"),
+        tags: z.array(z.string().max(40)).max(5).optional().describe("Groups to put every added keyword in")
       })
     },
-    ({ audit_id, add, remove }) =>
+    ({ audit_id, add, remove, tags }) =>
       call(
         `/v1/audits/${encodeURIComponent(audit_id)}/rank-keywords`,
         apiRankKeywords,
-        add?.length || remove?.length ? { method: "PUT", body: { add: add || [], remove: remove || [] } } : undefined
+        add?.length || remove?.length
+          ? {
+              method: "PUT",
+              body: {
+                add: (add || []).map((keyword) => (tags?.length ? { keyword, tags } : keyword)),
+                remove: remove || []
+              }
+            }
+          : undefined
       )
   );
 

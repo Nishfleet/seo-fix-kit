@@ -1008,6 +1008,7 @@ app.put("/v1/audits/:id/rank-keywords", route(apiRankKeywords));
 app.get("/v1/audits/:id/content-inventory", route(apiContentInventory));
 app.get("/v1/audits/:id/keyword-trends", route(keywordTrends.apiGetKeywordTrends));
 app.put("/v1/audits/:id/serp-insights", route(serpInsights.apiSaveSerpSettings));
+app.get("/v1/audits/:id/tag-rules", route(serpInsights.apiGetTagRules));
 app.get("/v1/audits/:id/rank-depth", route(rankDepth.apiGetRankDepth));
 app.put("/v1/audits/:id/rank-depth", route(rankDepth.apiSaveRankDepth));
 app.post("/v1/audits/:id/keyword-research", route(research.apiKeywordResearch));

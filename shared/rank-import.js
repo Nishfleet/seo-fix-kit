@@ -1,4 +1,5 @@
 import { parseDelimited } from "./competitor-playbook.js";
+import { splitTagCell } from "./rank-tag-rules.js";
 import { cleanText } from "./text.js";
 
 export const RANK_IMPORT_MAX_BYTES = 8_000_000;
@@ -10,6 +11,8 @@ const KEYWORD_HEADERS = /^(keywords?|search terms?|search queries|query|queries|
 const DATE_HEADERS = /^(date|day|checked|check date|tracked on|date checked|ranking date|timestamp)$/;
 const RANK_HEADERS = /^(position|positions|rank|ranking|google rank|google position|pos|current position|rank google)$/;
 const URL_HEADERS = /^(url|urls|landing|landing page|ranking url|ranking page|page|found url|result url)$/;
+
+const TAG_HEADERS = /^(tags?|groups?|labels?|keyword tags?|keyword groups?|keyword labels?|folder|folders)$/;
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 
 const pad = (value) => String(value).padStart(2, "0");
@@ -92,6 +95,16 @@ export function parseRankHistoryCsv(text, { now = Date.now() } = {}) {
   const dateAt = header.findIndex((name) => DATE_HEADERS.test(name));
   const rankAt = header.findIndex((name) => RANK_HEADERS.test(name));
   const urlAt = header.findIndex((name) => URL_HEADERS.test(name));
+  const tagAt = header.findIndex((name) => TAG_HEADERS.test(name));
+  const tagsByKeyword = new Map();
+  const keepTags = (rawKeyword, rawTags) => {
+    if (tagAt < 0) return;
+    const keyword = cleanText(rawKeyword, 200).toLowerCase();
+    if (!keyword || !keywords.has(keyword)) return;
+    const tags = splitTagCell(rawTags);
+    if (!tags.length) return;
+    tagsByKeyword.set(keyword, [...new Set([...(tagsByKeyword.get(keyword) || []), ...tags])].slice(0, 5));
+  };
   const latest = new Date(now).toISOString().slice(0, 10);
   const earliest = new Date(now - RANK_IMPORT_MAX_YEARS * 366 * 86_400_000).toISOString().slice(0, 10);
   const seen = new Map();
@@ -118,7 +131,10 @@ export function parseRankHistoryCsv(text, { now = Date.now() } = {}) {
   };
   let format = "long";
   if (dateAt >= 0 && rankAt >= 0) {
-    for (const row of body) add(row[keywordAt], parseRankDate(row[dateAt]), row[rankAt], row[urlAt]);
+    for (const row of body) {
+      add(row[keywordAt], parseRankDate(row[dateAt]), row[rankAt], row[urlAt]);
+      keepTags(row[keywordAt], row[tagAt]);
+    }
   } else {
     const columns = wideColumns(rows[at]);
     if (!columns.length)
@@ -127,9 +143,11 @@ export function parseRankHistoryCsv(text, { now = Date.now() } = {}) {
         error: "Found a Keyword column but no dates: add a Date and Position column, or one column per date."
       };
     format = "wide";
-    for (const row of body)
+    for (const row of body) {
       for (const [date, entry] of columns)
         add(row[keywordAt], date, row[entry.rank], entry.url >= 0 ? row[entry.url] : "");
+      keepTags(row[keywordAt], row[tagAt]);
+    }
   }
   const parsed = [...seen.values()].sort((a, b) => a.keyword.localeCompare(b.keyword) || a.date.localeCompare(b.date));
   if (!parsed.length) return { ok: false, error: "No rows had a keyword, a date and a position we could read." };
@@ -141,6 +159,7 @@ export function parseRankHistoryCsv(text, { now = Date.now() } = {}) {
     keywords: keywords.size,
     from: dates[0],
     to: dates.at(-1),
-    skipped
+    skipped,
+    tags: [...tagsByKeyword.entries()].map(([keyword, tags]) => ({ keyword, tags }))
   };
 }

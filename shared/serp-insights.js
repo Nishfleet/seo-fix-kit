@@ -1,6 +1,7 @@
 import { normalizeKeyword } from "./keyword-volume.js";
 import { registrableDomain } from "./link-graph.js";
 import { FEATURE_LABELS, featureCodes, serpFeatureRow } from "./serp-features.js";
+import { tagRuleRows } from "./rank-tag-rules.js";
 
 export const CTR_BY_POSITION = Object.freeze([0.28, 0.15, 0.1, 0.07, 0.05, 0.04, 0.03, 0.025, 0.02, 0.018]);
 const TOTAL_CTR = CTR_BY_POSITION.reduce((sum, value) => sum + value, 0);
@@ -231,20 +232,23 @@ export function cleanTags(input) {
   ].slice(0, MAX_TAGS_PER_KEYWORD);
 }
 
-export function keywordGroups(latest, tagRows, { domain, volumes = [] }) {
+export function keywordGroups(latest, tagRows, { domain, volumes = [], rules = [] }) {
   const weights = volumeIndex(
     volumes,
     latest.map((row) => row.keyword)
   );
   const byTag = new Map();
   const byKeyword = new Map(latest.map((row) => [row.keyword, row]));
-  for (const { keyword, tag } of tagRows || []) {
+  const ruleRows = tagRuleRows(latest, rules, volumes);
+  const automatic = new Set(ruleRows.map((row) => row.tag));
+  for (const { keyword, tag } of [...(tagRows || []), ...ruleRows]) {
     if (!byKeyword.has(keyword)) continue;
-    if (!byTag.has(tag)) byTag.set(tag, []);
-    byTag.get(tag).push(byKeyword.get(keyword));
+    if (!byTag.has(tag)) byTag.set(tag, new Set());
+    byTag.get(tag).add(byKeyword.get(keyword));
   }
   return [...byTag.entries()]
-    .map(([tag, rows]) => {
+    .map(([tag, set]) => {
+      const rows = [...set];
       const ranked = rows.filter((row) => row.position > 0);
       const share = shareOfVoice(rows, { domain, volumes }).rows[0].share;
       return {
@@ -256,7 +260,8 @@ export function keywordGroups(latest, tagRows, { domain, volumes = [] }) {
           ? Math.round((ranked.reduce((sum, row) => sum + row.position, 0) / ranked.length) * 10) / 10
           : null,
         monthly: rows.reduce((sum, row) => sum + (weights.get(row.keyword) || 0), 0),
-        share
+        share,
+        automatic: automatic.has(tag)
       };
     })
     .sort((a, b) => b.keywords - a.keywords || a.tag.localeCompare(b.tag));

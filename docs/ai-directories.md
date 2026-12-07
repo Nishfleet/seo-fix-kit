@@ -67,6 +67,9 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 | `record_outreach`        | Record link outreach                                              | no        | no          | yes        | no         |
 | `serp_insights`          | Google results insights                                           | yes       | no          | yes        | no         |
 | `serp_settings`          | Group keywords or set the rank drop alert                         | no        | no          | yes        | no         |
+| `tag_keywords`           | Add or remove a keyword group in bulk                             | no        | no          | yes        | no         |
+| `list_tag_rules`         | List automatic keyword group rules                                | yes       | no          | yes        | no         |
+| `set_tag_rule`           | Add or delete an automatic keyword group rule                     | no        | no          | yes        | no         |
 | `set_rank_devices`       | Track Google positions on desktop, mobile or both                 | no        | no          | yes        | no         |
 | `get_content_inventory`      | Monthly content grades for the site's busiest pages               | yes       | no          | yes        | no         |
 | `set_rank_engines` | Track Bing and Yahoo positions too | no | no | yes | no |
