@@ -250,7 +250,10 @@ and MCP `competitor_ads`:
   site's search country, with body, headline, platforms, run dates and a link
   to the ad in the library. TikTok: `/v1/tiktok/ad-library/search` with
   `advertiser_name`, keeping only advertisers whose name contains the brand,
-  with first and last shown dates and estimated audience. Each call is
+  with first and last shown dates and estimated audience. TikTok's library
+  holds only ads shown in the EEA, Switzerland and the UK, so for a site whose
+  search country is elsewhere the TikTok lookup is skipped (no charge) and the
+  panel says why. Each call is
   budgeted at $0.002 from the plan's data allowance under the
   `scrapecreators` spend line, and each answer is cached 7 days.
   - TikTok's official Commercial Content API is not used: its terms limit the

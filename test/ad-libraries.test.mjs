@@ -11,7 +11,9 @@ import {
   parseScMetaAds,
   parseScTiktokAds,
   pickMetaPage,
-  SCRAPECREATORS_COST_USD
+  SCRAPECREATORS_COST_USD,
+  TIKTOK_OUTSIDE_LIBRARY,
+  tiktokRegion
 } from "../shared/ad-libraries.js";
 import { recordSerpSnapshots } from "../worker/lib/serp-snapshots.js";
 import { postCompetitorAds } from "../worker/routes/research.js";
@@ -265,21 +267,36 @@ async function world(extraEnv = {}) {
 
 test("with a ScrapeCreators key a rival lookup adds Meta and TikTok ads, charged and cached", async () => {
   const { db, calls, call } = await world({ SCRAPECREATORS_API_KEY: "sc" });
-  const body = (await (await call({ competitor: "rival.com", country: "US" })).json()).competitorAds;
+  const body = (await (await call({ competitor: "rival.com", country: "GB" })).json()).competitorAds;
   assert.deepEqual(body.libraries, { meta: true, tiktok: true });
   assert.equal(body.competitor.libraries.meta.source, "scrapecreators");
   assert.equal(body.competitor.libraries.meta.ads.length, 2);
   assert.equal(body.competitor.libraries.tiktok.ads[0].id, "t1");
   const scCalls = () => calls.filter((url) => new URL(url).hostname === "api.scrapecreators.com");
   assert.equal(scCalls().length, 3);
-  assert.equal(new URL(scCalls().find((url) => url.includes("company/ads"))).searchParams.get("country"), "US");
-  await call({ competitor: "rival.com", country: "US" });
+  assert.equal(new URL(scCalls().find((url) => url.includes("company/ads"))).searchParams.get("country"), "GB");
+  assert.equal(new URL(scCalls().find((url) => url.includes("/tiktok/"))).searchParams.get("region"), "GB");
+  await call({ competitor: "rival.com", country: "GB" });
   assert.equal(scCalls().length, 3, "a second lookup within a week is served from cache");
   const spend = await db
     .prepare("SELECT usd FROM vendor_spend WHERE owner_email = ? AND vendor = 'scrapecreators'")
     .bind(OWNER)
     .first();
   assert.ok(Math.abs(spend.usd - 3 * SCRAPECREATORS_COST_USD) < 1e-9);
+});
+
+test("a site outside Europe and the UK skips the TikTok library instead of paying for an empty answer", async () => {
+  assert.deepEqual(["UK", "ch", "de", "US", "", "br"].map(tiktokRegion), ["GB", "CH", "DE", "", "", ""]);
+  const { db, calls, call } = await world({ SCRAPECREATORS_API_KEY: "sc" });
+  const body = (await (await call({ competitor: "rival.com", country: "US" })).json()).competitorAds;
+  assert.equal(body.competitor.libraries.tiktok.note, TIKTOK_OUTSIDE_LIBRARY);
+  assert.deepEqual(body.competitor.libraries.tiktok.ads, []);
+  assert.ok(!calls.some((url) => new URL(url).pathname.includes("/tiktok/")));
+  const spend = await db
+    .prepare("SELECT usd FROM vendor_spend WHERE owner_email = ? AND vendor = 'scrapecreators'")
+    .bind(OWNER)
+    .first();
+  assert.ok(Math.abs(spend.usd - 2 * SCRAPECREATORS_COST_USD) < 1e-9, "only the two Meta calls are charged");
 });
 
 test("Meta's own API stays off without its switch, and the TikTok research API is never called", async () => {
