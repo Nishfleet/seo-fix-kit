@@ -160,6 +160,7 @@ import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { baseTagFacts, htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
 import { logoProbeTargets, siteNameFindings } from "./site-name-rules.js";
+import { schemaVocabFindings } from "./schema-vocab-rules.js";
 import { complianceFindings } from "./compliance-rules.js";
 import { aiActFindings } from "./ai-act-rules.js";
 import {
@@ -737,6 +738,7 @@ export function createAuditEngine({
       ...discoverNewsFindings(summarizeDiscoverNews(options.discoverNews, pages)),
       ...hygieneFindings({ pages }),
       ...siteNameFindings({ pages, imageProbes }),
+      ...schemaVocabFindings({ pages }),
       ...complianceFindings({ pages }),
       ...aiActFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
