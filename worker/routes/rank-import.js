@@ -1,4 +1,4 @@
-import { marketFor } from "../../shared/keyword-volume.js";
+import { siteMarket } from "../lib/site-market.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { RANK_IMPORT_MAX_BYTES, parseRankHistoryCsv } from "../../shared/rank-import.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
@@ -23,7 +23,7 @@ export async function importRankHistory(env, ownerEmail, report, csv, { now = Da
   if (text.length > RANK_IMPORT_MAX_BYTES) return { status: 413, error: "That file is over 8 MB. Split it by date." };
   const parsed = parseRankHistoryCsv(text, { now });
   if (!parsed.ok) return { status: 422, error: parsed.error };
-  const market = report.rankTracking?.market || marketFor(new URL(report.url).hostname, env.KEYWORD_VOLUME_COUNTRY);
+  const market = report.rankTracking?.market || (await siteMarket(env, ownerEmail, new URL(report.url).hostname));
   let saved = 0;
   for (let start = 0; start < parsed.rows.length; start += BATCH) {
     const results = await env.WAITLIST_DB.batch(
