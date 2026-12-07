@@ -336,3 +336,79 @@ test("local clients see Maps share, Business Profile actions and reviews in the 
   });
   assert.match(german.text, /Top 3 an 37 %/);
 });
+
+test("recent review topics reach the client report, the email and the report insights", async () => {
+  const { buildWhiteLabelReportHtml } = await import("../shared/white-label-report.js");
+  const { reportInsights } = await import("../worker/lib/agency-insights.js");
+  const topic = (theme, label, mentions, praise, complaints, rivals, quotes = {}) => ({
+    theme,
+    label,
+    you: { mentions, share: mentions * 5, praise, complaints, praiseQuote: "", complaintQuote: "", ...quotes },
+    rivals
+  });
+  const themes = {
+    checkedAt: new Date(Date.now() - 86_400_000).toISOString(),
+    you: { name: "Pipes", own: true, reviews: 20 },
+    rivals: [{ name: "Rapid Pipes", own: false, reviews: 30 }],
+    rows: [
+      topic(
+        "speed",
+        "Speed and wait time",
+        5,
+        5,
+        20,
+        { praise: 10, complaints: 5 },
+        { complaintQuote: "Waited <3> hours" }
+      ),
+      topic("staff", "Staff and friendliness", 8, 40, 0, { praise: 30, complaints: 2 }, { praiseQuote: "Lovely team" }),
+      topic("price", "Price and value", 0, 0, 0, { praise: 0, complaints: 0 })
+    ]
+  };
+  const html = buildWhiteLabelReportHtml({
+    report,
+    branding,
+    share: {},
+    origin: "https://seofixkit.com",
+    reviewThemes: themes
+  });
+  assert.match(html, /Local results/);
+  assert.match(html, /What reviewers say/);
+  assert.match(html, /last 20 Google reviews with text, compared with the average for 1 map-pack rival/);
+  assert.match(html, /<td>Staff and friendliness<\/td><td>40%<\/td><td>0%<\/td><td>30%<\/td><td>2%<\/td>/);
+  assert.doesNotMatch(html, /Price and value/, "topics nobody mentioned are left out");
+  assert.match(html, /Waited &lt;3&gt; hours/);
+  assert.match(html, /Lovely team/);
+  const old = { ...themes, checkedAt: new Date(Date.now() - 60 * 86_400_000).toISOString() };
+  assert.doesNotMatch(
+    buildWhiteLabelReportHtml({ report, branding, share: {}, origin: "https://seofixkit.com", reviewThemes: old }),
+    /What reviewers say/
+  );
+  const args = {
+    report,
+    branding,
+    clientName: "Sam",
+    shareUrl: "https://r.example/s",
+    pdfUrl: "https://r.example/s.pdf",
+    unsubscribeUrl: "https://r.example/u"
+  };
+  assert.match(
+    buildClientReportEmail({ ...args, reviewThemes: themes }).text,
+    /Reviews: the most common complaint is about speed and wait time, in 20% of recent reviews\./
+  );
+  const happy = { ...themes, rows: themes.rows.map((row) => ({ ...row, you: { ...row.you, complaints: 0 } })) };
+  assert.match(
+    buildClientReportEmail({ ...args, reviewThemes: happy, language: "de" }).text,
+    /Am häufigsten gelobt wird „Personal und Freundlichkeit“, in 40 % der neuesten Bewertungen\./
+  );
+  assert.doesNotMatch(buildClientReportEmail({ ...args, reviewThemes: old }).text, /Reviews:/);
+
+  const db = createTestD1();
+  db.insert("review_themes", {
+    owner_email: "agency@example.com",
+    site: "example.com",
+    checked_at: themes.checkedAt,
+    result_json: JSON.stringify(themes)
+  });
+  const insights = await reportInsights({ WAITLIST_DB: db }, "agency@example.com", { url: "https://www.example.com/" });
+  assert.equal(insights.reviewThemes.you.reviews, 20);
+});
