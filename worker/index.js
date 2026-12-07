@@ -569,6 +569,7 @@ app.post("/api/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite))
 app.get("/api/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
 app.get("/api/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
 app.get("/api/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
+app.get("/api/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
 app.patch("/api/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
 app.post("/api/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySiteNow));
 app.delete("/api/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
@@ -582,6 +583,7 @@ app.post("/v1/ai-visibility/explore", route(aiVisibility.exploreAiVisibility));
 app.delete("/v1/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
 app.get("/v1/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
 app.get("/v1/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
+app.get("/v1/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
 
 app.post("/api/audit", route(runPrivateAudit));
 app.get("/api/audit/jobs/:id", route(getAuditJob));

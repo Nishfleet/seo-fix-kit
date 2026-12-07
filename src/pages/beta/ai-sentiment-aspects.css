@@ -1,0 +1,6 @@
+.aiv-aspects .aiv-quotes {
+  color: var(--ink-soft);
+  min-width: 220px;
+  text-align: start;
+  white-space: normal;
+}

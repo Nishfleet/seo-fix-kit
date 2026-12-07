@@ -130,6 +130,25 @@ test("an agent on Pro starts AI visibility tracking for a site and changes its q
   assert.equal(JSON.parse(saved.local_json).category, "plumber");
   assert.equal((await call(`/v1/ai-visibility/sites/${site.id}/ideas`, key)).status, 200);
   assert.equal((await call(`/v1/ai-visibility/sites/${site.id}/topics`, key)).status, 200);
+  const empty = await (await call(`/v1/ai-visibility/sites/${site.id}/sentiment`, key)).json();
+  assert.deepEqual([empty.sentiment, empty.aspects, empty.objections], [null, null, []]);
+  const aspects = { brands: ["Acme", "Rival"], rows: [], drivers: [{ aspect: "price", negativeRate: 60 }] };
+  db.insert("ai_visibility_runs", {
+    id: "run-sentiment",
+    site_id: site.id,
+    owner_email: "pro@acme.dev",
+    status: "done",
+    plan_json: "{}",
+    total: 1,
+    cursor: 1,
+    summary_json: JSON.stringify({ answers: 3, sentiment: { positive: 1, byEngine: {} }, aspects, objections: [] }),
+    started_at: "2026-12-01T00:00:00.000Z",
+    finished_at: "2026-12-01T00:10:00.000Z"
+  });
+  const sentiment = await (await call(`/v1/ai-visibility/sites/${site.id}/sentiment`, key)).json();
+  assert.equal(sentiment.checkedAt, "2026-12-01T00:10:00.000Z");
+  assert.deepEqual(sentiment.aspects, aspects);
+  assert.equal((await call(`/v1/ai-visibility/sites/${site.id}/sentiment`, other)).status, 402);
   assert.equal((await call(`/v1/ai-visibility/sites/${site.id}`, other, { method: "DELETE" })).status, 404);
   assert.equal((await call(`/v1/ai-visibility/sites/${site.id}`, key, { method: "DELETE" })).status, 200);
   assert.equal(db.rows("SELECT COUNT(*) AS n FROM ai_visibility_sites")[0].n, 0);

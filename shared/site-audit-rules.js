@@ -199,7 +199,7 @@ const pageAliases = (page = {}) =>
 
 const isNofollow = (link = {}) => /\bnofollow\b/i.test(String(link.rel || ""));
 
-export function linkGraph(pages = []) {
+export function linkGraph(pages = [], include = () => true) {
   const index = new Map();
   pages.forEach((page, position) => {
     for (const alias of pageAliases(page)) if (!index.has(alias)) index.set(alias, position);
@@ -207,7 +207,7 @@ export function linkGraph(pages = []) {
   const edges = pages.map((page, source) => {
     const targets = new Set();
     for (const link of page.rendered?.internalLinks || []) {
-      if (isNofollow(link)) continue;
+      if (isNofollow(link) || !include(link)) continue;
       const target = index.get(comparableUrl(link.href));
       if (target !== undefined && target !== source) targets.add(target);
     }
@@ -249,11 +249,60 @@ export function internalLinkScores(pages = []) {
   const max = Math.max(0, ...rank);
   const inlinks = new Array(graph.size).fill(0);
   graph.edges.forEach((targets) => targets.forEach((target) => (inlinks[target] += 1)));
+  const contentInlinks = new Array(graph.size).fill(0);
+  linkGraph(pages, isContentLink).edges.forEach((targets) =>
+    targets.forEach((target) => (contentInlinks[target] += 1))
+  );
   return rank.map((value, position) => ({
     url: pages[position].url,
     score: max > 0 ? Math.round((100 * value) / max) : 0,
-    inlinks: inlinks[position]
+    inlinks: inlinks[position],
+    contentInlinks: contentInlinks[position]
   }));
+}
+
+const isContentLink = (link = {}) => !link.position || link.position === "content";
+
+const UTILITY_PATH =
+  /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:about|contact|privacy|terms|legal|cookies?|imprint|impressum|accessibility|careers|jobs|login|log-in|sign-?in|sign-?up|register|account|cart|basket|checkout|search|sitemap|faq|help|support|press|returns|shipping|refunds?|disclaimer|team|pricing)(?:[-/]|$)/i;
+
+export function contentLinkFindings(pages = []) {
+  const html = pages.filter((page) => page.isHtml !== false && page.rendered);
+  if (html.length < 5) return [];
+  const anyContent = html.some((page) => (page.rendered.internalLinks || []).some(isContentLink));
+  const anyChrome = html.some((page) => (page.rendered.internalLinks || []).some((link) => !isContentLink(link)));
+  if (!anyContent || !anyChrome) return [];
+  const scores = internalLinkScores(html);
+  const menuOnly = html
+    .map((page, position) => ({ page, ...scores[position] }))
+    .filter(({ page, inlinks, contentInlinks }, position) => {
+      if (position === 0 || inlinks === 0 || contentInlinks > 0) return false;
+      if (page.indexability && !page.indexability.indexable) return false;
+      const path = (() => {
+        try {
+          return new URL(page.finalUrl || page.url).pathname;
+        } catch {
+          return "/";
+        }
+      })();
+      return path !== "/" && !UTILITY_PATH.test(path);
+    })
+    .map(({ page }) => comparableUrl(page.finalUrl || page.url));
+  if (!menuOnly.length) return [];
+  return [
+    {
+      type: "issue",
+      severity: "notice",
+      title: "Pages linked only from menus and footers",
+      why: "Links inside your text tell search engines and AI crawlers what a page is about and that it matters. A page reached only through the menu or footer gets no such context, and in big menus its links carry little weight.",
+      evidence: `${menuOnly.length} page${menuOnly.length === 1 ? "" : "s"} with no link from page content: ${examples(menuOnly, 5)}.`,
+      fix: "Link to each of these pages from the body text of two or three related pages, with anchor text that says what the page is about.",
+      acceptance: "Each listed page has at least one internal link from the main content of another page.",
+      source: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable",
+      effort: "30-90 min",
+      workType: "content"
+    }
+  ];
 }
 
 export function urlHygieneProblems(value = "") {
@@ -892,6 +941,7 @@ export function siteRuleFindings({
   }
 
   findings.push(...hreflangFindings(pages, rules, hreflangProbes));
+  findings.push(...contentLinkFindings(pages));
   const suggestions = internalLinkSuggestions(pages);
   if (suggestions.length) {
     findings.push({
