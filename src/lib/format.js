@@ -35,6 +35,16 @@ export function hostKey(value) {
     .replace(/\/.*$/, "");
 }
 
+export function webhookSiteChoices(accountData) {
+  const hosts = [
+    ...(accountData?.sites || []).filter((site) => site.status === "verified").map((site) => site.host),
+    ...(accountData?.schedules || []).map((schedule) => schedule.targetHost || schedule.targetUrl)
+  ]
+    .map(hostKey)
+    .filter(Boolean);
+  return [...new Set(hosts)].sort();
+}
+
 export function beforeAfterText(summary) {
   if (!summary) return "";
   const beforeScore = Number(summary.beforeScore || 0);
