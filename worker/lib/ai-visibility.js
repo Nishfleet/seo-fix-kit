@@ -57,7 +57,7 @@ import {
 import { checkListPages, sendAreaAlerts, sendCitationAlerts, sendSentimentAlerts } from "./ai-visibility-alerts.js";
 import { runBounded } from "./bounded.js";
 import { hydrateReportRow } from "./report-data.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { monthlyAllowance, paidPlanKey, recordSpend, refundSpend } from "./spend-budget.js";
 import { TRIAL_AI_VISIBILITY_SITES, proTrialEndsAt } from "./pro-trial.js";
 import { parseJson } from "./text.js";
 import { siteMarket } from "./site-market.js";
@@ -308,9 +308,10 @@ async function judged(env, plan, text, fetcher) {
 
 const AI_MODE_COST_USD = 0.004;
 
-const askContext = (plan, promptIndex) => ({
+const askContext = (plan, promptIndex, run = null) => ({
   location: plan.areas?.[promptIndex] || plan.variants?.[promptIndex]?.place || "",
-  market: askMarket(plan.market)
+  market: askMarket(plan.market),
+  ...(run ? { owner: run.owner_email || "", plan: plan.tier || "" } : {})
 });
 
 async function askAiMode(env, run, plan, promptIndex, prompt, fetcher) {
@@ -370,7 +371,7 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
     answer =
       engine.key === AI_MODE_ENGINE
         ? await askAiMode(env, run, plan, promptIndex, askedPrompt(prompt, variant), fetcher)
-        : await askEngine(env, engine, askedPrompt(prompt, variant), fetcher, askContext(plan, promptIndex));
+        : await askEngine(env, engine, askedPrompt(prompt, variant), fetcher, askContext(plan, promptIndex, run));
   } catch (caught) {
     error = engineFailure(caught);
   }
@@ -490,6 +491,8 @@ async function collectAnswers(env, fetcher, now) {
       .prepare(`UPDATE ai_answer_tasks SET status = ?, done_at = ? WHERE task_id = ? AND status = 'posted'`)
       .bind(done ? "done" : "failed", now, row.task_id)
       .run();
+    if (claimed.meta?.changes && outcome.unbilled)
+      await refundSpend(env, row.owner_email || "", "dataforseo", QUEUED_ANSWER_COST_USD, Date.parse(row.posted_at));
     if (!claimed.meta?.changes || !live) return;
     await recordSample(
       env,

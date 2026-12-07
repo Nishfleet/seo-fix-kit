@@ -2,7 +2,8 @@ import { cleanText } from "../../shared/text.js";
 import { AI_VISIBILITY_LIMITS } from "../../shared/ai-visibility.js";
 import { parseDataForSeoAiMode } from "../../shared/ai-overviews.js";
 import { AI_MODE_ENGINE } from "../../shared/ai-visibility-local.js";
-import { meteredAiFetch } from "./spend-budget.js";
+import { vendorCallBilled } from "../../shared/spend-budget.js";
+import { meteredAiFetch, monthlyAllowance, recordSpend } from "./spend-budget.js";
 
 const TIMEOUT_MS = 60_000;
 const SYSTEM_HINT =
@@ -124,15 +125,31 @@ function scraperFailure(task, response) {
 }
 
 export async function scrapeAnswerLive(env, key, prompt, fetcher = vendorFetch, context = {}) {
-  const response = await fetcher(`${SCRAPER_API}/${SCRAPED_ENGINES[key]}/llm_scraper/live/advanced`, {
-    method: "POST",
-    headers: { authorization: scraperAuth(env), "content-type": "application/json" },
-    body: JSON.stringify([scraperTask(key, prompt, context)]),
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  });
-  const payload = await response.json().catch(() => null);
-  const task = payload?.tasks?.[0];
-  if (!response.ok || Number(task?.status_code) !== 20000) throw scraperFailure(task, response);
+  const owner = String(context.owner || "");
+  const allowance = await monthlyAllowance(env, owner, owner ? context.plan || "" : "founder");
+  if (!allowance.take(LIVE_SCRAPED_COST_USD))
+    throw new EngineError(
+      owner
+        ? "This month's data allowance is used up, so this answer wasn't asked."
+        : "Today's paid data ceiling is reached, so this answer wasn't asked. It resets at midnight UTC."
+    );
+  let payload;
+  try {
+    const response = await fetcher(`${SCRAPER_API}/${SCRAPED_ENGINES[key]}/llm_scraper/live/advanced`, {
+      method: "POST",
+      headers: { authorization: scraperAuth(env), "content-type": "application/json" },
+      body: JSON.stringify([scraperTask(key, prompt, context)]),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    payload = await response.json().catch(() => null);
+    const task = payload?.tasks?.[0];
+    if (!response.ok || Number(task?.status_code) !== 20000) throw scraperFailure(task, response);
+  } catch (caught) {
+    if (!vendorCallBilled(caught)) allowance.refund(LIVE_SCRAPED_COST_USD);
+    throw caught;
+  } finally {
+    await recordSpend(env, owner, "dataforseo", allowance);
+  }
   const answer = parseLlmScraper(payload);
   if (!answer.text) throw new EngineError("The answer came back empty.");
   return answer;
@@ -159,7 +176,8 @@ export async function collectAnswerTask(env, key, id, fetcher = vendorFetch) {
   const payload = response?.ok ? await response.json().catch(() => null) : null;
   const code = Number(payload?.tasks?.[0]?.status_code);
   if (!payload || SCRAPER_PENDING.has(code)) return { status: "posted" };
-  if (code !== 20000) return { status: "failed", error: scraperFailure(payload.tasks?.[0], response).message };
+  if (code !== 20000)
+    return { status: "failed", unbilled: true, error: scraperFailure(payload.tasks?.[0], response).message };
   const answer = parseLlmScraper(payload);
   return answer.text ? { status: "done", answer } : { status: "failed", error: "The answer came back empty." };
 }
