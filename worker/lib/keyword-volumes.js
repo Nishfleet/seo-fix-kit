@@ -1,9 +1,9 @@
+import { siteMarket } from "./site-market.js";
 import {
   KEYWORD_IDEA_CAPS,
   KEYWORD_MARKETS,
   KEYWORD_VOLUME_CAPS,
   buildKeywordVolumes,
-  marketFor,
   parseKeywordIdeas,
   pickVolumeKeywords,
   summarizeSeries
@@ -419,7 +419,7 @@ export async function keywordVolumesForAudit(
     );
     const keywords = pickVolumeKeywords(rows, cap);
     if (!keywords.length) return null;
-    const market = marketFor(host, env.KEYWORD_VOLUME_COUNTRY);
+    const market = await siteMarket(env, String(job.owner_email || ""), host);
     const nowIso = new Date(now).toISOString();
     const warnings = [];
     const results = {};
@@ -464,7 +464,7 @@ export async function keywordIdeasForAudit(env, job, { keywordRows, searchConsol
     return null;
   }
   if (!host) return null;
-  const market = marketFor(host, env.KEYWORD_VOLUME_COUNTRY);
+  const market = await siteMarket(env, String(job?.owner_email || ""), host);
   if (!KEYWORD_MARKETS[market].googleGeo) return null;
   try {
     const cap = await paidPlanCap(

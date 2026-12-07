@@ -204,3 +204,41 @@ test("a CMS that refuses the saved sign-in is flagged, so the connection can be 
   assert.equal(result.ok, false);
   assert.equal(result.signInRefused, true);
 });
+
+test("a client's site-scoped webhook never hears about another client's broken connection", async (t) => {
+  const { db, env } = paidWorld();
+  const owner = "agency@example.com";
+  t.mock.method(globalThis, "fetch", async () => new Response("ok", { status: 200 }));
+  const hook = (id, sites) =>
+    db.insert("api_webhooks", {
+      id,
+      owner_email: owner,
+      url: `https://hooks.example.com/${id}`,
+      events_json: JSON.stringify(["connection.broken"]),
+      status: "active",
+      sites_json: sites ? JSON.stringify(sites) : null,
+      created_at: AT,
+      updated_at: AT
+    });
+  hook("all");
+  hook("client-a", ["clienta.example"]);
+  hook("client-b", ["clientb.example"]);
+  await markConnectionBroken(env, owner, "cms", "conn_b", {
+    label: "WordPress · clientb.example",
+    site: "clientb.example"
+  });
+  await markConnectionBroken(env, owner, "gitlab", "gitlab", { label: "agency/site" });
+  await runConnectionAlerts(env, Date.parse(AT));
+  const got = (id) =>
+    db
+      .rows(`SELECT payload_json FROM api_webhook_events WHERE webhook_id = '${id}'`)
+      .map((row) => JSON.parse(row.payload_json).data.connection.service)
+      .sort();
+  assert.deepEqual(got("all"), ["CMS", "GitLab"], "an all-sites hook gets every break");
+  assert.deepEqual(got("client-a"), [], "client A hears nothing of client B or account-wide breaks");
+  assert.deepEqual(got("client-b"), ["CMS"], "client B hears only its own site's break");
+  const payload = JSON.parse(
+    db.rows(`SELECT payload_json FROM api_webhook_events WHERE webhook_id = 'client-b'`)[0].payload_json
+  );
+  assert.deepEqual(payload.data.site, { host: "clientb.example" });
+});
