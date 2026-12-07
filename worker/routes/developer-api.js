@@ -205,6 +205,7 @@ async function getDeveloperApiSummary(request, env) {
         "get_audit_issues",
         "get_audit_report",
         "get_paid_ads_audit",
+        "competitor_ads",
         "write_ad_copy",
         "apply_ads_changes",
         "publish_ad_draft",

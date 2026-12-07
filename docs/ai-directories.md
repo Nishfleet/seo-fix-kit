@@ -59,6 +59,7 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 | `get_audit_issues`       | Get audit issues                                                  | yes       | no          | yes        | no         |
 | `get_audit_report`       | Get audit report                                                  | yes       | no          | yes        | no         |
 | `get_paid_ads_audit`     | Get paid ads audit                                                | yes       | no          | yes        | no         |
+| `competitor_ads`         | See competitors' ads                                              | no        | no          | yes        | yes        |
 | `write_ad_copy`          | Write Google Ads copy                                             | no        | no          | no         | yes        |
 | `apply_ads_changes`      | Apply approved Google or Microsoft Ads changes                    | no        | yes         | yes        | yes        |
 | `publish_ad_draft`       | Add an approved ad to Google Ads or Microsoft Advertising, paused | no        | no          | no         | yes        |
