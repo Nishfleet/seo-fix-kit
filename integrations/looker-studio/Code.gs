@@ -54,6 +54,9 @@ function getConfig() {
     .addOption(config.newOptionBuilder().setLabel("Keyword rankings by day").setValue("rankings"))
     .addOption(config.newOptionBuilder().setLabel("Google Maps local results by check").setValue("local"))
     .addOption(config.newOptionBuilder().setLabel("Review topics by check").setValue("reviews"))
+    .addOption(
+      config.newOptionBuilder().setLabel("Business Profile calls, clicks and views by check").setValue("profile")
+    )
     .setAllowOverride(true);
   var sites = config
     .newSelectSingle()
@@ -93,6 +96,7 @@ function getData(request) {
   else if (dataset === "rankings") records = rankRecords_(site, range, tagParam_(request));
   else if (dataset === "local") records = localRecords_(site, range);
   else if (dataset === "reviews") records = reviewThemeRecords_(site, range);
+  else if (dataset === "profile") records = profileRecords_(site, range);
   else records = auditRows_(site, range).map(auditRecord_);
   return {
     schema: fieldsFor_(dataset).forIds(names).build(),
@@ -149,6 +153,18 @@ function fieldsFor_(dataset) {
     metric_(fields, "reviews", "Google reviews", types.NUMBER, agg.MAX);
     fields.setDefaultDimension("date");
     fields.setDefaultMetric("topThreeShare");
+    return fields;
+  }
+  if (dataset === "profile") {
+    fields.getFieldById("date").setName("Check date");
+    metric_(fields, "views", "Profile views, last 28 days", types.NUMBER, agg.MAX);
+    metric_(fields, "calls", "Calls, last 28 days", types.NUMBER, agg.MAX);
+    metric_(fields, "websiteClicks", "Website clicks, last 28 days", types.NUMBER, agg.MAX);
+    metric_(fields, "directions", "Direction requests, last 28 days", types.NUMBER, agg.MAX);
+    metric_(fields, "messages", "Messages, last 28 days", types.NUMBER, agg.MAX);
+    metric_(fields, "bookings", "Bookings, last 28 days", types.NUMBER, agg.MAX);
+    fields.setDefaultDimension("date");
+    fields.setDefaultMetric("calls");
     return fields;
   }
   if (dataset === "reviews") {
@@ -346,6 +362,29 @@ function localRecords_(site, range) {
   });
 }
 
+function profileRecords_(site, range) {
+  var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
+  if (site) query += "&site=" + encodeURIComponent(site);
+  var body = apiJson_("/v1/looker/business-profile" + query);
+  if (body.truncated) {
+    throwUserError_(
+      "This date range has more than 400 local checks. Pick one site or a shorter range so no days are left out."
+    );
+  }
+  return (body.rows || []).map(function (row) {
+    return {
+      date: compactDate_(row.date),
+      site: row.site,
+      views: row.views,
+      calls: row.calls,
+      websiteClicks: row.website_clicks,
+      directions: row.directions,
+      messages: row.messages,
+      bookings: row.bookings
+    };
+  });
+}
+
 function reviewThemeRecords_(site, range) {
   var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
   if (site) query += "&site=" + encodeURIComponent(site);
@@ -431,7 +470,7 @@ function projectHosts_() {
 
 function dataset_(request) {
   var value = request && request.configParams && request.configParams.dataset;
-  return ["issues", "search", "ai", "rankings", "local", "reviews"].indexOf(value) >= 0 ? value : "audits";
+  return ["issues", "search", "ai", "rankings", "local", "reviews", "profile"].indexOf(value) >= 0 ? value : "audits";
 }
 
 function siteParam_(request) {

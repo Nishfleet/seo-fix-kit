@@ -538,6 +538,17 @@ test("a Shopify-billed plan can be cancelled in the app, without a pause or disc
   );
 });
 
+const adminSend = (env, path, body) =>
+  app.fetch(
+    new Request(`${ORIGIN}${path}`, {
+      method: body ? "POST" : "GET",
+      headers: { authorization: "Bearer admin-token", "content-type": "application/json" },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    }),
+    env,
+    ctx
+  );
+
 test("a Shopify-billed store buys add-ons on its Shopify bill and never sees a Dodo checkout", async (t) => {
   const { env, db, post, get, session, charges } = await shopifyAgencyPlan(t, OWNER);
   env.DODO_SEOFIXKIT_PRODUCT_DATA_CREDITS_10_ID = "pdt_credits10";
@@ -566,6 +577,19 @@ test("a Shopify-billed store buys add-ons on its Shopify bill and never sees a D
   assert.deepEqual(purchases, [
     { payment_id: chargeId, addon_key: "data_credits_10", credit_usd: 10, amount: 1000, currency: "USD" }
   ]);
+
+  env.ADMIN_EXPORT_TOKEN = "admin-token";
+  const listed = await (await adminSend(env, "/admin/shopify-purchases")).json();
+  assert.equal(listed.purchases[0].chargeId, chargeId, JSON.stringify(listed));
+  const refund = await (await adminSend(env, "/admin/shopify-refunds", { chargeId: numericId })).json();
+  assert.deepEqual(refund.addon, { key: "data_credits_10", revoked: true, full: true }, JSON.stringify(refund));
+  const [row] = db.rows("SELECT refunded_at, revoked_by FROM addon_purchases");
+  assert.ok(row.refunded_at, "a refunded add-on's credit stops counting");
+  assert.equal(row.revoked_by, "shopify.refund");
+  assert.equal(
+    (await adminSend(env, "/admin/shopify-refunds", { chargeId: "gid://shopify/AppPurchaseOneTime/999" })).status,
+    404
+  );
 });
 
 test("the Shopify app config grants exactly the scopes the code asks for", () => {
@@ -727,6 +751,24 @@ test("a Shopify-billed store pays for a Repair Sprint on its Shopify bill", asyn
   await get(`${back.pathname}${back.search}`);
   const [paid] = db.rows("SELECT status, payment_id, payment_amount FROM fix_requests");
   assert.deepEqual(paid, { status: "paid", payment_id: chargeId, payment_amount: 24900 });
+
+  env.ADMIN_EXPORT_TOKEN = "admin-token";
+  const partial = await (await adminSend(env, "/admin/shopify-refunds", { chargeId, amount: 4900 })).json();
+  assert.equal(partial.fixRequest.full, false, JSON.stringify(partial));
+  assert.equal(db.rows("SELECT status FROM fix_requests")[0].status, "paid", "a partial refund keeps the sprint");
+  const rest = await (
+    await adminSend(env, "/admin/shopify-refunds", { chargeId, reason: "Queue couldn't start" })
+  ).json();
+  assert.equal(rest.fixRequest.full, true);
+  const [refunded] = db.rows("SELECT status, refund_amount, refunded_at FROM fix_requests");
+  assert.equal(refunded.status, "refunded");
+  assert.equal(refunded.refund_amount, 24900);
+  assert.ok(refunded.refunded_at);
+  const events = db.rows("SELECT event, actor_type FROM fix_request_events WHERE event LIKE '%refund%'");
+  assert.deepEqual(
+    events.map((row) => `${row.event}:${row.actor_type}`),
+    ["partial_refund_succeeded:shopify", "refund_succeeded:shopify"]
+  );
 });
 
 test("an approved nonprofit discount lands on the Shopify Pro charge", async (t) => {

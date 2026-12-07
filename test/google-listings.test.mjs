@@ -583,6 +583,63 @@ test("Business Profile performance: 28-day totals, search terms and a drop warni
   assert.equal(summarizePerformance(null, null, ranges), null);
 });
 
+test("Business Profile numbers are kept with each local check and come back as one history row per check", async () => {
+  const { performanceSnapshot, profilePerformanceRow } = await import("../shared/gbp-performance.js");
+  const { localDepthForAudit } = await import("../worker/lib/local-depth.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const performance = {
+    days: 28,
+    through: "2026-12-04",
+    current: { views: 400, calls: 8, websiteClicks: 10, directions: 2, messages: 1, bookings: 0, actions: 21 },
+    previous: { views: 600 },
+    change: {},
+    searchTerms: [{ term: "plumber leeds" }]
+  };
+  assert.deepEqual(performanceSnapshot(performance), {
+    through: "2026-12-04",
+    days: 28,
+    views: 400,
+    calls: 8,
+    websiteClicks: 10,
+    directions: 2,
+    messages: 1,
+    bookings: 0
+  });
+  assert.equal(performanceSnapshot({ ...performance, metricsMissing: true }), null);
+
+  const env = { WAITLIST_DB: createTestD1() };
+  const listing = {
+    name: "locations/1",
+    title: "Pipes R Us",
+    websiteUri: "https://www.pipes.example/",
+    storefrontAddress: { addressLines: ["1 Main St"], locality: "Leeds" },
+    categories: { primaryCategory: { displayName: "Plumber" } },
+    performance
+  };
+  await localDepthForAudit(
+    env,
+    { owner_email: "o@example.com", target_url: "https://www.pipes.example/", access_mode: "founder-override" },
+    { googleListings: { business: { checked: true, locations: [listing] } }, now: Date.parse("2026-12-07T09:00:00Z") }
+  );
+  const [saved] = env.WAITLIST_DB.rows("SELECT site, checked_at, profile_json FROM local_snapshots");
+  const profile = JSON.parse(saved.profile_json);
+  assert.equal(profile.performance.calls, 8);
+  assert.equal(profile.performance.searchTerms, undefined, "only the totals are kept");
+  assert.deepEqual(profilePerformanceRow({ site: saved.site, checkedAt: saved.checked_at, profile }), {
+    checked_at: "2026-12-07T09:00:00.000Z",
+    site: "pipes.example",
+    through: "2026-12-04",
+    days: 28,
+    views: 400,
+    calls: 8,
+    website_clicks: 10,
+    directions: 2,
+    messages: 1,
+    bookings: 0
+  });
+  assert.equal(profilePerformanceRow({ site: "pipes.example", checkedAt: "x", profile: { name: "old" } }), null);
+});
+
 test("Business Profile posts: validation, scheduling, cancelling and the publish loop", async () => {
   const { cleanPostInput, localPostBody } = await import("../shared/gbp-posts.js");
   const { cancelGbpPost, createGbpPost, listGbpPosts, publishDueGbpPosts } = await import("../worker/lib/gbp-posts.js");

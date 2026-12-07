@@ -166,7 +166,19 @@ function seedData(db, at = "2026-12-01T10:00:00.000Z") {
     owner_email: OWNER,
     site: "shop.example.com",
     checked_at: at,
-    profile_json: JSON.stringify({ reviews: { yours: 84, rivals: [] } }),
+    profile_json: JSON.stringify({
+      reviews: { yours: 84, rivals: [] },
+      performance: {
+        through: "2026-11-28",
+        days: 28,
+        views: 900,
+        calls: 14,
+        websiteClicks: 30,
+        directions: 6,
+        messages: 0,
+        bookings: 2
+      }
+    }),
     grid_json: JSON.stringify({
       keywords: [{ keyword: "shoe shop", top3: 12, points: 49, averageRank: 4.2, ranks: [] }]
     })
@@ -207,7 +219,7 @@ test("only a real service account key is accepted", () => {
   assert.equal(parseServiceAccountKey(KEY_FILE).key.projectId, "acme-analytics");
 });
 
-test("connecting creates the dataset and five partitioned tables with fixed schemas", async () => {
+test("connecting creates the dataset and six partitioned tables with fixed schemas", async () => {
   const google = fakeGoogle();
   await ensureSchema(bigQueryClient("tok", google.fetcher), {
     projectId: "acme-analytics",
@@ -222,7 +234,7 @@ test("connecting creates the dataset and five partitioned tables with fixed sche
   });
   assert.deepEqual(
     tables.map((call) => call.body.tableReference.tableId),
-    ["audits", "issues", "ranks", "local", "ai_visibility"]
+    ["audits", "issues", "ranks", "local", "business_profile", "ai_visibility"]
   );
   const audits = tables[0].body;
   assert.deepEqual(
@@ -241,7 +253,7 @@ test("connecting creates the dataset and five partitioned tables with fixed sche
     datasetId: "seo_fix_kit",
     location: "US"
   });
-  assert.equal(existing.calls.length, 8, "existing ranks and ai_visibility tables get the new columns patched in");
+  assert.equal(existing.calls.length, 9, "existing ranks and ai_visibility tables get the new columns patched in");
   assert.deepEqual(
     existing.calls.filter((call) => call.method === "PATCH").map((call) => call.url.split("/tables/")[1]),
     ["ranks", "ai_visibility"]
@@ -321,12 +333,31 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
   const sent = fakeGoogle({ datasetMissing: false });
   const exported = await (await exportBigQueryNow(request(token, {}), env, {}, { fetcher: sent.fetcher })).json();
   assert.equal(exported.ok, true);
-  assert.equal(exported.rows, 5, "local rows for other sites stay out");
+  assert.equal(exported.rows, 6, "local rows for other sites stay out");
   const inserts = sent.calls.filter((call) => call.url.endsWith("/insertAll"));
   assert.deepEqual(
     inserts.map((call) => call.url.split("/tables/")[1]),
-    ["audits/insertAll", "issues/insertAll", "ranks/insertAll", "ai_visibility/insertAll", "local/insertAll"]
+    [
+      "audits/insertAll",
+      "issues/insertAll",
+      "ranks/insertAll",
+      "ai_visibility/insertAll",
+      "local/insertAll",
+      "business_profile/insertAll"
+    ]
   );
+  assert.deepEqual(inserts[5].body.rows[0].json, {
+    host: "shop.example.com",
+    checked_at: "2026-12-01T10:00:00.000Z",
+    through: "2026-11-28",
+    days: 28,
+    views: 900,
+    calls: 14,
+    website_clicks: 30,
+    directions: 6,
+    messages: 0,
+    bookings: 2
+  });
   assert.deepEqual(inserts[4].body.rows[0].json, {
     host: "shop.example.com",
     checked_at: "2026-12-01T10:00:00.000Z",

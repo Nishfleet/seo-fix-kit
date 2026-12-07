@@ -218,6 +218,93 @@ function DiscountRequests() {
   );
 }
 
+const dollars = (cents, currency = "USD") =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency }).format((Number(cents) || 0) / 100);
+
+function ShopifyRefunds() {
+  const { data, error, load, setError } = useAdminList("/admin/shopify-purchases");
+  const [busy, setBusy] = useState("");
+  const [amounts, setAmounts] = useState({});
+  const [done, setDone] = useState("");
+  const purchases = data?.purchases || [];
+
+  async function record(item) {
+    const typed = amounts[item.chargeId];
+    const cents = typed ? Math.round(Number(typed) * 100) : 0;
+    if (typed && !(cents > 0))
+      return setError("Enter the refunded amount in dollars, or leave it empty for a full refund.");
+    setBusy(item.chargeId);
+    setDone("");
+    try {
+      await apiFetch("/admin/shopify-refunds", {
+        method: "POST",
+        body: { chargeId: item.chargeId, ...(cents ? { amount: cents } : {}) },
+        fallbackError: "Could not record the refund."
+      });
+      setDone(`Recorded the refund for ${item.ownerEmail}.`);
+      await load();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <section className="admin-panel fix-queue-panel" aria-labelledby="shopify-refunds-title" id="shopify-refunds">
+      <div className="section-heading queue-heading">
+        <div>
+          <p className="beta-eyebrow">Billing</p>
+          <h2 id="shopify-refunds-title">Shopify refunds</h2>
+        </div>
+      </div>
+      <p className="quiet-note">
+        Refund the charge in the Shopify Partner Dashboard first. Shopify doesn't tell us about it, so record it here to
+        turn off what it paid for.
+      </p>
+      <StatusMessage tone="error">{error}</StatusMessage>
+      <StatusMessage tone="success">{done}</StatusMessage>
+      <div className="fix-queue-list">
+        {purchases.map((item) => {
+          const left = item.amount - item.refunded;
+          return (
+            <article className="fix-queue-card" key={item.chargeId}>
+              <div className="fix-queue-main">
+                <div>
+                  <span className="status-pill">{item.status === "refunded" ? "Refunded" : "Paid"}</span>
+                  <h3>{item.kind}</h3>
+                  <p>
+                    {item.ownerEmail} · {dollars(item.amount, item.currency)} on {formatDate(item.paidAt)}
+                    {item.refunded ? ` · ${dollars(item.refunded, item.currency)} refunded` : ""}
+                  </p>
+                  <p className="quiet-note">{item.chargeId}</p>
+                </div>
+                {left > 0 && item.status !== "refunded" && (
+                  <div className="queue-links">
+                    <label>
+                      Amount refunded (empty for all of it)
+                      <input
+                        inputMode="decimal"
+                        onChange={(event) => setAmounts({ ...amounts, [item.chargeId]: event.target.value })}
+                        placeholder={(left / 100).toFixed(2)}
+                        value={amounts[item.chargeId] || ""}
+                      />
+                    </label>
+                    <button className="action-link" disabled={Boolean(busy)} onClick={() => record(item)} type="button">
+                      Record refund
+                    </button>
+                  </div>
+                )}
+              </div>
+            </article>
+          );
+        })}
+        {data && !purchases.length && <p className="quiet-note">No Shopify purchases yet.</p>}
+      </div>
+    </section>
+  );
+}
+
 function RoadmapManager() {
   const { data, error, load, setError } = useAdminList("/admin/roadmap");
   const [title, setTitle] = useState("");
@@ -329,6 +416,7 @@ export function SupportOps() {
     <>
       <SupportInbox />
       <DiscountRequests />
+      <ShopifyRefunds />
       <RoadmapManager />
     </>
   );
