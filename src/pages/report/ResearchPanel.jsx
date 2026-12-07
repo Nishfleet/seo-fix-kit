@@ -492,6 +492,7 @@ const KEYWORD_LOOKUPS = [
   ["google_play", "Keywords a Google Play app ranks for"],
   ["gap", "Keyword gap against up to 5 rivals"],
   ["metrics", "Searches and difficulty for my list"],
+  ["global", "Worldwide searches by country for my list"],
   ["serp", "Page one for a search term"]
 ];
 const splitList = (text) =>
@@ -566,6 +567,45 @@ function EngineTable({ research }) {
                 <th scope="row">{row.keyword}</th>
                 <td>{research.mode === "youtube" ? row.order : count(row.monthly)}</td>
                 {app && <td>{row.position ? `#${row.position}` : "—"}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function GlobalTable({ result }) {
+  return (
+    <>
+      <p className="field-note">
+        Estimated monthly searches across every country, from clickstream panels, with the biggest countries.{" "}
+        {result.cached ? "From recent lookups, at no cost." : "One paid lookup for the new keywords."}
+        {result.skipped?.length > 0 && <> Left out (under 3 letters): {result.skipped.join(", ")}.</>}
+      </p>
+      <div className="search-performance-scroll">
+        <table className="search-performance-table">
+          <thead>
+            <tr>
+              <th scope="col">Keyword</th>
+              <th scope="col">Worldwide a month</th>
+              <th scope="col">Top countries</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.keywords.map((row) => (
+              <tr key={row.keyword}>
+                <th scope="row">{row.keyword}</th>
+                <td>{count(row.global)}</td>
+                <td>
+                  {row.countries.length
+                    ? row.countries
+                        .slice(0, 5)
+                        .map((country) => `${country.country} ${formatCount(country.monthly)}`)
+                        .join(", ")
+                    : "—"}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -820,13 +860,22 @@ export default function ResearchPanel({ reportId }) {
   const country = keywordForm.country || status.data.country || "US";
   const mode = keywordForm.mode;
   const action =
-    mode === "gap" ? gapAction : mode === "metrics" ? metricsAction : mode === "serp" ? serpAction : keywords;
+    mode === "gap"
+      ? gapAction
+      : mode === "metrics" || mode === "global"
+        ? metricsAction
+        : mode === "serp"
+          ? serpAction
+          : keywords;
   const shownAction =
     shown === "gap" ? gapAction : shown === "metrics" ? metricsAction : shown === "serp" ? serpAction : keywords;
   function submitKeywords() {
-    setShown(mode === "gap" || mode === "metrics" || mode === "serp" ? mode : "keywords");
+    setShown(
+      mode === "gap" || mode === "metrics" || mode === "serp" ? mode : mode === "global" ? "metrics" : "keywords"
+    );
     if (mode === "gap") gapAction.run({ competitors: splitList(keywordForm.rivals), country });
     else if (mode === "metrics") metricsAction.run({ keywords: splitList(keywordForm.keywords), country });
+    else if (mode === "global") metricsAction.run({ keywords: splitList(keywordForm.keywords), global: true });
     else if (mode === "serp") serpAction.run({ keyword: keywordForm.keyword, country });
     else
       keywords.run({
@@ -887,7 +936,7 @@ export default function ResearchPanel({ reportId }) {
             />
           </label>
         )}
-        {mode === "metrics" && (
+        {(mode === "metrics" || mode === "global") && (
           <label>
             Keywords, one per line (up to {status.data.limits?.metricsKeywords || 100})
             <textarea
@@ -984,7 +1033,13 @@ export default function ResearchPanel({ reportId }) {
           <KeywordTable reportId={reportId} gap rivals rows={gapResult.keywords} tracking={tracking} />
         </div>
       )}
-      {metricsResult && (
+      {metricsResult?.mode === "global" && (
+        <div aria-live="polite">
+          <h3>Worldwide searches</h3>
+          <GlobalTable result={metricsResult} />
+        </div>
+      )}
+      {metricsResult && metricsResult.mode !== "global" && (
         <div aria-live="polite">
           <h3>Your keywords</h3>
           <KeywordTable reportId={reportId} rows={metricsResult.keywords} tracking={tracking} />

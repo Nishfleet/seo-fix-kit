@@ -1552,7 +1552,7 @@ function createServer(request, env, ctx) {
       title: "Keyword volume, CPC and difficulty",
       annotations: { title: "Keyword volume, CPC and difficulty", ...PAID_CALL },
       description:
-        'Google search volume, CPC, competition, difficulty and intent for up to 100 keywords, with clickValue (monthly volume times CPC, what that traffic would cost in ads). Use it to size pages like "X vs Y" or "X for Y" before writing them. One paid call from the plan\'s monthly data allowance per new list; cached 30 days. Needs an API key and a paid plan.',
+        'Google search volume, CPC, competition, difficulty and intent for up to 100 keywords, with clickValue (monthly volume times CPC, what that traffic would cost in ads). Use it to size pages like "X vs Y" or "X for Y" before writing them. One paid call from the plan\'s monthly data allowance per new list; cached 30 days. With global true it returns worldwide searches (all locations) and the top 10 countries for each keyword instead. Needs an API key and a paid plan.',
       inputSchema: z.object({
         audit_id: auditId,
         keywords: z
@@ -1560,6 +1560,7 @@ function createServer(request, env, ctx) {
           .min(1)
           .max(100)
           .describe("Up to 100 keywords, like seo audit tool"),
+        global: z.boolean().optional().describe("Worldwide volume with a per-country breakdown"),
         country: z
           .string()
           .length(2)

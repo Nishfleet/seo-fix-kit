@@ -495,3 +495,28 @@ export function markContentPages(rows, { own = "", linkingDomains = [] } = {}) {
     .filter((row) => !own || registrableDomain(row.domain) !== own)
     .map((row) => ({ ...row, linksToYou: linking.has(registrableDomain(row.domain)) }));
 }
+
+export const GLOBAL_VOLUME_COST_USD = 0.18;
+export const GLOBAL_COUNTRY_ROWS = 10;
+
+export function parseGlobalVolume(payload) {
+  const rows = [];
+  for (const item of firstResult(payload)?.items || []) {
+    const keyword = String(item?.keyword || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+    if (!keyword) continue;
+    const countries = (Array.isArray(item?.country_distribution) ? item.country_distribution : [])
+      .map((row) => ({
+        country: String(row?.country_iso_code || "").toUpperCase(),
+        monthly: num(row?.search_volume),
+        share: num(row?.percentage)
+      }))
+      .filter((row) => /^[A-Z]{2}$/.test(row.country) && row.monthly !== null)
+      .sort((a, b) => b.monthly - a.monthly)
+      .slice(0, GLOBAL_COUNTRY_ROWS);
+    rows.push({ keyword, global: num(item?.search_volume), countries });
+  }
+  return rows;
+}
