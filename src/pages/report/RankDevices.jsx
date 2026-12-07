@@ -7,6 +7,8 @@ import StatusMessage from "../../StatusMessage.jsx";
 export default function RankDevices({ reportId, current }) {
   const path = `/api/reports/${encodeURIComponent(reportId)}/rank-devices`;
   const [state, setState] = useState({ status: "loading", settings: null, error: "", saved: false });
+  const [placeText, setPlaceText] = useState("");
+  const [suggestions, setSuggestions] = useState([]);
 
   useEffect(() => {
     let live = true;
@@ -31,6 +33,13 @@ export default function RankDevices({ reportId, current }) {
         ? { status: "ready", settings: payload.rankDevices, error: "", saved: true }
         : { ...old, status: "ready", error: apiErrorMessage(payload, "That didn’t save. Try again.") }
     );
+    setSuggestions(ok && payload.ok ? [] : payload?.suggestions || []);
+    if (ok && payload.ok && body.place !== undefined) setPlaceText("");
+  }
+
+  function savePlace(event, place = placeText) {
+    event?.preventDefault();
+    if (state.status !== "saving" && place.trim()) save({ place });
   }
 
   function choose(devices) {
@@ -89,6 +98,67 @@ export default function RankDevices({ reportId, current }) {
           ? "Bing feeds Copilot and ChatGPT search. Extra engines check your tracked keywords’ top 10 after each audit, from your data allowance."
           : "Bing and Yahoo checks aren’t available yet."}
       </p>
+      <form className="rank-place" onSubmit={savePlace}>
+        <label htmlFor={`rank-place-${reportId}`}>Also check from a city or ZIP code</label>
+        {settings.place ? (
+          <p className="field-note">
+            Checking Google near <strong>{settings.place.name}</strong> after each audit.{" "}
+            <button
+              className="text-button"
+              disabled={state.status === "saving"}
+              onClick={() => save({ place: "" })}
+              type="button"
+            >
+              Stop
+            </button>
+          </p>
+        ) : (
+          <div className="rank-place-row">
+            <input
+              autoComplete="off"
+              disabled={!settings.enginesReady || state.status === "saving"}
+              id={`rank-place-${reportId}`}
+              onChange={(event) => setPlaceText(event.target.value)}
+              placeholder="Leeds or 10001"
+              type="text"
+              value={placeText}
+            />
+            <button
+              className="app-button-secondary"
+              disabled={!settings.enginesReady || state.status === "saving" || !placeText.trim()}
+              type="submit"
+            >
+              Add
+            </button>
+          </div>
+        )}
+        {!settings.place && settings.businessPlace && suggestions.length === 0 && (
+          <div className="severity-filter" role="group" aria-label="Place from your Business Profile">
+            <button
+              data-tone="all"
+              disabled={!settings.enginesReady || state.status === "saving"}
+              onClick={() => savePlace(null, settings.businessPlace)}
+              type="button"
+            >
+              Use {settings.businessPlace}, from your Business Profile
+            </button>
+          </div>
+        )}
+        {suggestions.length > 0 && (
+          <div className="severity-filter" role="group" aria-label="Places that match">
+            {suggestions.map((name) => (
+              <button data-tone="all" key={name} onClick={() => savePlace(null, name)} type="button">
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="field-note">
+          {settings.enginesReady
+            ? "Local searches rank differently. Your tracked keywords’ Google top 10 from that place, from your data allowance. With Business Profile connected, its town is offered here."
+            : "City and ZIP checks aren’t available yet."}
+        </p>
+      </form>
       {state.saved && !changed && <StatusMessage tone="success">Saved.</StatusMessage>}
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
     </div>

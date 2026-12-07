@@ -123,6 +123,31 @@ rank-devices routes or call MCP `set_rank_engines`; `[]` stops them.
 - Needs DataForSEO and the queue (`RANK_QUEUE` not `false`); otherwise the panel
   disables the buttons and no checks are posted.
 
+## City or ZIP code
+
+The setting row also holds one place (migration 0207 adds `place_code` and
+`place_name` to `rank_device_sites`). PUT `{ "place": "Leeds" }` (or a ZIP code,
+or a full name such as `Springfield,Illinois,United States`) to the rank-devices
+routes, or pass `place` to MCP `set_rank_engines`; `""` stops it.
+
+- The name is matched against DataForSEO's free
+  `serp/google/locations/{country}` list for the site's market. An exact city wins
+  over a postal code or district; a name that still matches more than one place
+  returns 422 with `suggestions`, and nothing is saved.
+- After each audit, every tracked keyword is posted to the Google organic queue
+  with that `location_code` (top 10, desktop, `kind` = `place`) and paid from the
+  allowance like any other queued page.
+- Results are saved under the market `US:near<code>`, so they never mix into the
+  country-wide history. Drops send the drop email ("on Google near Leeds") and the
+  `rank.dropped` webhook with `place`.
+- The report shows the place as another block in `rankTracking.engines`
+  (`engine` = `google`, `key` = `near<code>`, `place` = its name).
+- With no place saved and Google Business Profile connected, the settings carry
+  `businessPlace` (the listing's town, else its postal code) and the panel offers
+  it as a one-click choice. Nothing is checked or spent until the owner sets it.
+- White-label client reports and their PDF get a Rankings table: each tracked
+  keyword's Google position, then one column per extra engine and the place.
+
 ## Switching it on
 
 ```sh
