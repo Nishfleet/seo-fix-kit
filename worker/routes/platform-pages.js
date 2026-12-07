@@ -91,7 +91,7 @@ function webflowSeoAuditHtml(origin, env = {}) {
         <article class="panel"><strong>Audit the whole site</strong><p>Verify the site and audit up to 1,000 pages, including CMS collection pages.</p></article>
         <article class="panel"><strong>${live ? "Apply fixes to Webflow" : "Fixes you can paste"}</strong><p>${
           live
-            ? "Connect Webflow and approve a fix: SEO Fix Kit updates the page's SEO title, meta description and Open Graph fields, and publishes only if you ask it to."
+            ? "Connect Webflow and approve a fix: SEO Fix Kit updates SEO titles, meta descriptions and Open Graph fields on pages and CMS items, image alt text on CMS items, and structured data in the page's own schema markup. It publishes only if you ask it to."
             : "Every problem comes with the exact value to paste into the page's SEO settings in the Designer."
         }</p></article>
       </section>
@@ -100,7 +100,7 @@ function webflowSeoAuditHtml(origin, env = {}) {
         <ul class="check-list">
           <li><strong>Page SEO settings.</strong> Missing, duplicated or generic titles and meta descriptions, and Open Graph tags that don't match the page.</li>
           <li><strong>CMS collection pages.</strong> Thin item pages, titles duplicated across items, and orphan items nothing links to.</li>
-          <li><strong>Structured data.</strong> Whether the JSON-LD in custom code is valid and has the properties Google needs.</li>
+          <li><strong>Structured data.</strong> Whether the page's JSON-LD, from Page settings or custom code, is valid and has the properties Google needs.</li>
           <li><strong>Speed.</strong> Large images, render-blocking files and third-party scripts that slow the first view.</li>
           <li><strong>AI crawlers.</strong> Whether ChatGPT, Claude and Perplexity crawlers can read the content and aren't blocked by robots rules. <a href="${origin}/ai-answer-readiness">How that check works</a>.</li>
         </ul>
@@ -109,7 +109,7 @@ function webflowSeoAuditHtml(origin, env = {}) {
         live
           ? `<section class="band">
         <h2>Publishing safely</h2>
-        <p>If the site has other unpublished changes in the Designer, SEO Fix Kit tells you before publishing, so a fix never pushes someone else's half-finished work live. CMS item fields stay in the Webflow Editor; the fix tells you exactly what to change.</p>
+        <p>If the site has other unpublished changes in the Designer, SEO Fix Kit tells you before publishing, so a fix never pushes someone else's half-finished work live. CMS item fixes go into the item's own SEO fields and publish just that item.</p>
       </section>`
           : ""
       }
@@ -121,7 +121,7 @@ function webflowSeoAuditHtml(origin, env = {}) {
       {
         q: "Can SEO Fix Kit edit my Webflow site?",
         a: live
-          ? "Static pages, yes: connect Webflow and approve a fix to update the page's SEO and Open Graph fields. For CMS items it tells you the exact field and value to change in the Editor."
+          ? "Yes: connect Webflow and approve a fix. On static pages it updates the SEO and Open Graph fields and writes structured data to the page's schema markup, which crawlers read without running JavaScript. On CMS items it writes the item's own SEO fields and image alt text. You preview every change first and can undo it."
           : "No. It reads your published pages and gives you the exact value to change in the Designer or Editor."
       },
       {

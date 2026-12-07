@@ -1,6 +1,7 @@
 import { cleanBriefOverrides, customiseBrief } from "../../shared/brief-overrides.js";
 
-export const BRIEF_INDEX_KEEP = 100;
+export const BRIEF_INDEX_KEEP = 1000;
+const ACTIVE_MS = 30 * 86400000;
 export const BRIEF_STATUSES = ["planned", "writing", "done"];
 export const BRIEF_SHARE_MODES = ["edit", "view"];
 const DRAFT_TITLE_MAX = 300;
@@ -15,6 +16,7 @@ export const briefFolder = async (ownerEmail) =>
   `content-briefs/${(await sha256Hex(String(ownerEmail).toLowerCase())).slice(0, 32)}`;
 export const contentBriefKey = async (ownerEmail, id) => `${await briefFolder(ownerEmail)}/${id}.json`;
 const draftKey = async (ownerEmail, id) => `${await briefFolder(ownerEmail)}/${id}.draft.json`;
+const entryKey = async (ownerEmail, id) => `${await briefFolder(ownerEmail)}/${id}.entry.json`;
 export const briefIndexKey = async (ownerEmail) => `${await briefFolder(ownerEmail)}/index.json`;
 const shareKey = async (token) => `content-briefs/shares/${await sha256Hex(token)}.json`;
 export const cleanBriefId = (value) => (/^[a-f0-9]{20}$/.test(String(value || "")) ? String(value) : "");
@@ -42,25 +44,71 @@ export async function readBriefIndex(env, ownerEmail) {
   return Array.isArray(briefs) ? briefs : [];
 }
 
-const writeBriefIndex = async (env, ownerEmail, briefs) =>
-  putJson(env, await briefIndexKey(ownerEmail), { briefs: briefs.slice(0, BRIEF_INDEX_KEEP) });
+const kept = (entry, now) =>
+  Boolean(entry.share?.token) || now - Date.parse(entry.draftAt || entry.updatedAt || 0) < ACTIVE_MS;
+
+async function writeBriefIndex(env, ownerEmail, briefs, now = Date.now()) {
+  let list = briefs;
+  if (list.length > BRIEF_INDEX_KEEP) {
+    const spare = list.length - BRIEF_INDEX_KEEP;
+    const drop = new Set();
+    for (const spareable of [(entry) => !kept(entry, now), (entry) => !entry.share?.token, () => true])
+      for (let at = list.length - 1; at >= 0 && drop.size < spare; at -= 1) if (spareable(list[at])) drop.add(at);
+    list = list.filter((_, at) => !drop.has(at));
+  }
+  await putJson(env, await briefIndexKey(ownerEmail), { briefs: list });
+}
+
+const saveEntry = async (env, ownerEmail, entry) => putJson(env, await entryKey(ownerEmail, entry.id), entry);
 
 export async function upsertBriefEntry(env, ownerEmail, entry, now = Date.now()) {
   const index = await readBriefIndex(env, ownerEmail);
-  const before = index.find((item) => item.id === entry.id) || {};
+  const before =
+    index.find((item) => item.id === entry.id) || (await readJson(env, await entryKey(ownerEmail, entry.id))) || {};
   const merged = { ...before, ...entry, updatedAt: new Date(now).toISOString() };
   if (!BRIEF_STATUSES.includes(merged.status)) merged.status = "planned";
-  await writeBriefIndex(env, ownerEmail, [merged, ...index.filter((item) => item.id !== entry.id)]);
+  await writeBriefIndex(env, ownerEmail, [merged, ...index.filter((item) => item.id !== entry.id)], now);
+  await saveEntry(env, ownerEmail, merged);
   return merged;
 }
 
-async function patchEntry(env, ownerEmail, id, patch, now = Date.now()) {
+export async function findBriefEntry(env, ownerEmail, id) {
+  const clean = cleanBriefId(id);
+  if (!clean) return null;
   const index = await readBriefIndex(env, ownerEmail);
-  const at = index.findIndex((item) => item.id === id);
-  if (at < 0) return null;
-  const next = { ...index[at], ...patch, updatedAt: new Date(now).toISOString() };
-  index[at] = next;
-  await writeBriefIndex(env, ownerEmail, index);
+  const listed = index.find((item) => item.id === clean);
+  if (listed) return listed;
+  let entry = await readJson(env, await entryKey(ownerEmail, clean));
+  if (!entry) {
+    const brief = await readJson(env, await contentBriefKey(ownerEmail, clean));
+    if (!brief?.benchmark) return null;
+    entry = {
+      id: clean,
+      keyword: brief.keyword,
+      market: brief.market,
+      site: brief.site || null,
+      checkedAt: brief.checkedAt,
+      status: "writing",
+      score: null
+    };
+  }
+  await writeBriefIndex(env, ownerEmail, [entry, ...index]);
+  await saveEntry(env, ownerEmail, entry);
+  return entry;
+}
+
+async function patchEntry(env, ownerEmail, id, patch, now = Date.now()) {
+  const entry = await findBriefEntry(env, ownerEmail, id);
+  if (!entry) return null;
+  const index = await readBriefIndex(env, ownerEmail);
+  const next = { ...entry, ...patch, updatedAt: new Date(now).toISOString() };
+  await writeBriefIndex(
+    env,
+    ownerEmail,
+    index.map((item) => (item.id === next.id ? next : item)),
+    now
+  );
+  await saveEntry(env, ownerEmail, next);
   return next;
 }
 
@@ -68,7 +116,7 @@ export async function planBrief(env, ownerEmail, { keyword, market, site = null,
   const clean = cleanKeyword(keyword);
   if (!clean) return { status: 400, error: "Enter the search term to plan a brief for." };
   const id = await briefIdFor(ownerEmail, market, clean);
-  const existing = (await readBriefIndex(env, ownerEmail)).find((item) => item.id === id);
+  const existing = await findBriefEntry(env, ownerEmail, id);
   if (existing) return { entry: existing, existed: true };
   const entry = await upsertBriefEntry(
     env,
@@ -105,8 +153,7 @@ const cleanScore = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math
 
 export async function saveBriefDraft(env, ownerEmail, id, input, { by = "owner", now = Date.now() } = {}) {
   const clean = cleanBriefId(id);
-  const index = await readBriefIndex(env, ownerEmail);
-  const entry = index.find((item) => item.id === clean);
+  const entry = await findBriefEntry(env, ownerEmail, clean);
   if (!entry) return { status: 404, error: "Brief not found." };
   const draft = { ...cleanDraft(input), updatedAt: new Date(now).toISOString(), by };
   await putJson(env, await draftKey(ownerEmail, clean), draft);
@@ -141,7 +188,7 @@ export async function carryBriefDraft(env, ownerEmail, fromId, toId, now = Date.
   ]);
   if (old && !current)
     await putJson(env, await draftKey(ownerEmail, to), { ...old, updatedAt: new Date(now).toISOString() });
-  const entry = (await readBriefIndex(env, ownerEmail)).find((item) => item.id === from);
+  const entry = await findBriefEntry(env, ownerEmail, from);
   if (entry?.status === "done") await patchEntry(env, ownerEmail, to, { status: "done" }, now);
   await removeBrief(env, ownerEmail, from);
 }
@@ -154,15 +201,16 @@ export async function setBriefStatus(env, ownerEmail, id, status, now) {
 
 export async function removeBrief(env, ownerEmail, id) {
   const clean = cleanBriefId(id);
-  const index = await readBriefIndex(env, ownerEmail);
-  const entry = index.find((item) => item.id === clean);
+  const entry = await findBriefEntry(env, ownerEmail, clean);
   if (!entry) return { status: 404, error: "Brief not found." };
+  const index = await readBriefIndex(env, ownerEmail);
   await writeBriefIndex(
     env,
     ownerEmail,
     index.filter((item) => item.id !== clean)
   );
   await Promise.all([
+    env.REPORTS?.delete(await entryKey(ownerEmail, clean)),
     entry.share?.token ? env.REPORTS?.delete(await shareKey(entry.share.token)) : null,
     env.REPORTS?.delete(await draftKey(ownerEmail, clean)),
     env.REPORTS?.delete(await contentBriefKey(ownerEmail, clean))
@@ -176,7 +224,7 @@ const randomToken = () =>
 export async function shareBrief(env, ownerEmail, id, mode, { reportId = "", now = Date.now() } = {}) {
   if (!BRIEF_SHARE_MODES.includes(mode)) return { status: 400, error: "Share as edit or view." };
   const clean = cleanBriefId(id);
-  const entry = (await readBriefIndex(env, ownerEmail)).find((item) => item.id === clean);
+  const entry = await findBriefEntry(env, ownerEmail, clean);
   if (!entry) return { status: 404, error: "Brief not found." };
   if (!entry.checkedAt) return { status: 409, error: "Open the brief once so it reads the top pages, then share it." };
   if (entry.share?.token) await env.REPORTS?.delete(await shareKey(entry.share.token));
@@ -185,6 +233,7 @@ export async function shareBrief(env, ownerEmail, id, mode, { reportId = "", now
   await putJson(env, await shareKey(token), {
     ownerEmail: String(ownerEmail).toLowerCase(),
     id: clean,
+    mode,
     reportId: reportId || entry.reportId || ""
   });
   await patchEntry(env, ownerEmail, clean, { share }, now);
@@ -193,7 +242,7 @@ export async function shareBrief(env, ownerEmail, id, mode, { reportId = "", now
 
 export async function revokeBriefShare(env, ownerEmail, id, now) {
   const clean = cleanBriefId(id);
-  const entry = (await readBriefIndex(env, ownerEmail)).find((item) => item.id === clean);
+  const entry = await findBriefEntry(env, ownerEmail, clean);
   if (!entry) return { status: 404, error: "Brief not found." };
   if (entry.share?.token) await env.REPORTS?.delete(await shareKey(entry.share.token));
   await patchEntry(env, ownerEmail, clean, { share: null }, now);
@@ -205,7 +254,7 @@ export async function resolveBriefShare(env, token) {
   if (!clean) return null;
   const record = await readJson(env, await shareKey(clean));
   if (!record?.ownerEmail || !cleanBriefId(record.id)) return null;
-  const entry = (await readBriefIndex(env, record.ownerEmail)).find((item) => item.id === record.id);
+  const entry = await findBriefEntry(env, record.ownerEmail, record.id);
   if (!entry?.share?.token || entry.share.token !== clean) return null;
   return { ...record, mode: entry.share.mode, entry };
 }
@@ -239,7 +288,12 @@ export async function deleteOwnerBriefs(env, ownerEmail) {
   let cursor;
   do {
     const page = await env.REPORTS.list({ prefix, cursor });
-    keys.push(...(page.objects || []).map((object) => object.key));
+    for (const { key } of page.objects || []) {
+      keys.push(key);
+      if (!key.endsWith(".entry.json")) continue;
+      const token = (await readJson(env, key))?.share?.token;
+      if (token) keys.push(await shareKey(token));
+    }
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
   for (let at = 0; at < keys.length; at += 1000) await env.REPORTS.delete(keys.slice(at, at + 1000));

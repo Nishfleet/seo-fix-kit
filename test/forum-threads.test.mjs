@@ -109,3 +109,17 @@ test("a Quora question and a Reddit thread group across their answer, share and 
   assert.equal(reddit[0].count, 3);
   assert.match(reddit[0].url, /\/r\/woodworking\//);
 });
+
+test("a real thread title replaces a domain-only one, and the reply prompt carries the URL", async () => {
+  const { forumThreads, forumReplyPrompt } = await import("../shared/ai-visibility-depth.js");
+  const hostOf = (citation) => new URL(citation.url).hostname.replace(/^www\./, "");
+  const url = "https://www.reddit.com/r/woodworking/comments/abc123/best_pull_saw/";
+  const samples = [
+    { prompt: "a", provider: "gemini", citations: [{ url, title: "reddit.com" }] },
+    { prompt: "b", provider: "openai", citations: [{ url, title: "Best pull saw for beginners?" }] }
+  ];
+  const [thread] = forumThreads(samples, hostOf);
+  assert.equal(thread.title, "Best pull saw for beginners?");
+  const prompt = JSON.stringify(forumReplyPrompt({ brand: "Acme", facts: [], thread: { ...thread, title: "" } }));
+  assert.match(prompt, /comments\/abc123/);
+});

@@ -83,6 +83,7 @@ test("Gemini sources are followed from Google's redirect links to the cited page
     answer.citations.map((item) => item.url),
     ["https://www.reddit.com/r/woodworking/comments/abc123/best_pull_saw/", "https://example.com/saws", redirect("c")]
   );
-  assert.equal(answer.citations[0].title, "reddit.com");
+  assert.equal(answer.citations[0].title, "");
+  assert.equal(answer.citations[2].title, "broken.com");
   assert.ok(asked.filter((call) => call.url.startsWith(redirect(""))).every((call) => call.redirect === "manual"));
 });
