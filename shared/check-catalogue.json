@@ -2891,6 +2891,13 @@
     "issue": ""
   },
   {
+    "title": "Google points your Book or Order button at a third-party site",
+    "severity": "warning",
+    "area": "local",
+    "source": "profile-actions.js",
+    "issue": ""
+  },
+  {
     "title": "Google Shopping limits … of your products",
     "severity": "warning",
     "area": "local",
@@ -2931,6 +2938,27 @@
     "area": "local",
     "source": "local-seo-pack.js",
     "issue": "local-seo"
+  },
+  {
+    "title": "Your Business Profile has no … link of your own",
+    "severity": "warning",
+    "area": "local",
+    "source": "profile-actions.js",
+    "issue": ""
+  },
+  {
+    "title": "Your Business Profile has no Message button",
+    "severity": "warning",
+    "area": "local",
+    "source": "profile-actions.js",
+    "issue": ""
+  },
+  {
+    "title": "Your Business Profile's message link won't open a chat",
+    "severity": "warning",
+    "area": "local",
+    "source": "profile-actions.js",
+    "issue": ""
   },
   {
     "title": "Your Google Business Profile has no opening hours",
@@ -2975,6 +3003,13 @@
     "issue": ""
   },
   {
+    "title": "Your site tells customers what to write in reviews",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
     "title": "Google Business Profile is not linked from the site",
     "severity": "notice",
     "area": "local",
@@ -2994,6 +3029,13 @@
     "area": "local",
     "source": "local-seo-pack.js",
     "issue": "local-seo"
+  },
+  {
+    "title": "Your Business Profile has no menu link",
+    "severity": "notice",
+    "area": "local",
+    "source": "profile-actions.js",
+    "issue": ""
   },
   {
     "title": "Your Google Business Profile has no description",
