@@ -808,6 +808,74 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/review-themes": {
+      get: {
+        operationId: "listLookerReviewThemeRows",
+        summary: "Review topics for Looker Studio",
+        description:
+          "Returns one flat row per site, review topic run and topic from the saved review topic runs, oldest first: the share of your reviews that praise or complain about the topic (0 to 1), the average for the map-pack rivals read in the same run (null when no rival had enough reviews), how many of your reviews mention it, and how many were read. Filter by site and by a from and to day. Up to 400 runs per call; truncated is true when more matched, so narrow the range.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "Review topic rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows", "truncated"],
+                  properties: {
+                    ok: { type: "boolean" },
+                    truncated: { type: "boolean" },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string" },
+                          site: { type: "string" },
+                          theme: { type: "string" },
+                          reviews: { type: "integer" },
+                          mentions: { type: "integer" },
+                          praise: { type: "number" },
+                          complaints: { type: "number" },
+                          rivals_praise: { type: ["number", "null"] },
+                          rivals_complaints: { type: ["number", "null"] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/looker/rankings": {
       get: {
         operationId: "listLookerRankingRows",
