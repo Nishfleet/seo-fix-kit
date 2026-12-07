@@ -243,7 +243,8 @@ async function cancelShopifyPlan(request, env, ctx, { access, row, reason, comme
       JSON.stringify({
         provider: SHOPIFY_BILLING_PROVIDER,
         subscriptionId: row.subscription_id,
-        reason: "cancelled_in_app"
+        reason: "cancelled_in_app",
+        prorated: true
       }),
       at
     )

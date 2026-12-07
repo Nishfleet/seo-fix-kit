@@ -821,3 +821,63 @@ test("an approved nonprofit discount lands on the Shopify Pro charge", async (t)
   await get(`${back.pathname}${back.search}`);
   assert.ok(db.rows("SELECT used_at FROM discount_requests")[0].used_at, "the discount is used once");
 });
+
+test("a refunded Shopify plan ends at once and Shopify stops billing it, with no second prorated credit", async (t) => {
+  const { env, db, subscription, subscriptionId, shopifyUpdate } = await shopifyAgencyPlan(t, OWNER);
+  env.ADMIN_EXPORT_TOKEN = "admin-token";
+  const listed = await (await adminSend(env, "/admin/shopify-purchases")).json();
+  const plan = listed.purchases.find((item) => item.chargeId === subscriptionId);
+  assert.ok(plan?.plan, JSON.stringify(listed));
+  assert.equal(plan.proratedCredit, false);
+
+  const partial = await (
+    await adminSend(env, "/admin/shopify-refunds", { chargeId: subscriptionId, amount: 500 })
+  ).json();
+  assert.equal(partial.plan.full, false, JSON.stringify(partial));
+  assert.equal(db.rows("SELECT status FROM offer_entitlements")[0].status, "active", "a partial refund keeps the plan");
+  assert.notEqual(subscription.status, "CANCELLED");
+
+  const numericId = subscriptionId.split("/").at(-1);
+  const full = await (await adminSend(env, "/admin/shopify-refunds", { chargeId: numericId })).json();
+  assert.deepEqual(
+    full.plan,
+    { full: true, revoked: 1, cancelledAtShopify: true, prorated: false },
+    JSON.stringify(full)
+  );
+  assert.equal(subscription.status, "CANCELLED", "Shopify stops billing the refunded plan");
+  assert.equal(subscription.prorate, false, "no prorated credit on top of the refund");
+  const [row] = db.rows("SELECT status, revoked_at FROM offer_entitlements");
+  assert.equal(row.status, "refunded");
+  assert.ok(row.revoked_at);
+  await shopifyUpdate("CANCELLED");
+  assert.equal(
+    db.rows("SELECT status FROM offer_entitlements")[0].status,
+    "refunded",
+    "Shopify's webhook keeps it refunded"
+  );
+  const events = db.rows(
+    "SELECT event FROM offer_entitlement_events WHERE event IN ('payment_reversed', 'partial_refund_recorded')"
+  );
+  assert.deepEqual(
+    events.map((event) => event.event),
+    ["partial_refund_recorded", "payment_reversed"]
+  );
+});
+
+test("a Shopify plan cancelled in the app can't be refunded in full on top of Shopify's prorated credit", async (t) => {
+  const { env, db, post, subscriptionId } = await shopifyAgencyPlan(t, OWNER);
+  env.ADMIN_EXPORT_TOKEN = "admin-token";
+  assert.equal((await post("/api/billing/cancel", { reason: "price" })).status, 200);
+  const listed = await (await adminSend(env, "/admin/shopify-purchases")).json();
+  assert.equal(listed.purchases.find((item) => item.chargeId === subscriptionId).proratedCredit, true);
+
+  const full = await adminSend(env, "/admin/shopify-refunds", { chargeId: subscriptionId });
+  assert.equal(full.status, 409);
+  assert.equal((await full.json()).code, "PRORATED_CREDIT_GIVEN");
+  const used = await (
+    await adminSend(env, "/admin/shopify-refunds", { chargeId: subscriptionId, amount: 1200 })
+  ).json();
+  assert.equal(used.plan.full, false, JSON.stringify(used));
+  assert.equal(used.plan.prorated, true);
+  assert.equal(db.rows("SELECT status FROM offer_entitlements")[0].status, "cancelled");
+});

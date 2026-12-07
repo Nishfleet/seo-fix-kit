@@ -52,9 +52,12 @@ export async function refundDisputeRates(env, now = Date.now()) {
       `SELECT COUNT(*) AS paid, SUM(CASE WHEN refunded_at IS NOT NULL THEN 1 ELSE 0 END) AS refunded, 0 AS disputed
          FROM (SELECT refunded_at FROM fix_requests WHERE payment_id LIKE 'gid://shopify/%' AND is_test = 0 AND paid_at >= ?
                UNION ALL
-               SELECT refunded_at FROM addon_purchases WHERE payment_id LIKE 'gid://shopify/%' AND created_at >= ?)`
+               SELECT refunded_at FROM addon_purchases WHERE payment_id LIKE 'gid://shopify/%' AND created_at >= ?
+               UNION ALL
+               SELECT CASE WHEN status = 'refunded' THEN revoked_at END FROM offer_entitlements
+                WHERE provider = 'shopify' AND created_at >= ?)`
     )
-      .bind(since, since)
+      .bind(since, since, since)
       .first()
       .catch(() => null)
   ]);
