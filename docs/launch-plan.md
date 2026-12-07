@@ -11,7 +11,7 @@ hours, so the useful work happens on Monday afternoon and evening IST.
 | Now | Submit Google OAuth verification (consent screen, scopes, demo video). Takes up to 10 days. | Owner |
 | Now | Set production keys (GitHub App, Google, CMS apps, AI providers) from `/mnt/project-files/go-live/go-live-prompt.md` | Owner |
 | Now | Dodo: Pro $99/mo and renamed, Agency $249/mo. Buy one Fix Pack with a real card, then refund it. | Owner |
-| Now | Shopify: `shopify app deploy`, then submit for review. MCP registries: submit `server.json`. | Owner |
+| Now | Shopify: `shopify app deploy`, set the IP allowlist (AS13335, United States and Canada; see docs/shopify-app-store.md), then submit for review. MCP registries: submit `server.json`. | Owner |
 | Fri 11 Dec | Create the Product Hunt draft (copy below), schedule it for 14 Dec, line up a hunter or self-hunt | Owner |
 | Fri 11 Dec | Record the 60 to 90 second demo (shot list below); use it for Product Hunt, the homepage and Google verification | Owner |
 | Sat 12 Dec | Write personal messages to 30 to 50 people who'd genuinely use it (not "please upvote") | Owner |

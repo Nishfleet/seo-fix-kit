@@ -17,10 +17,10 @@ import { createWixAdapter } from "../../shared/fix-apply/wix.js";
 import { createWordPressAdapter } from "../../shared/fix-apply/wordpress.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
+import { SHOPIFY_HOST, shopifyEgressFetch } from "./shopify-egress.js";
 import { parseJson } from "./text.js";
 
 const REQUEST_TIMEOUT_MS = 20_000;
-const SHOPIFY_HOST = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
 const VENDOR_HOSTS = new Set([
   "api.webflow.com",
   "webflow.com",
@@ -60,10 +60,11 @@ export function providerAvailability(env) {
 
 export function vendorRequest(url, init = {}) {
   const host = new URL(url).hostname;
-  if (!VENDOR_HOSTS.has(host) && !SHOPIFY_HOST.test(host) && !SANITY_HOST.test(host)) {
+  if (SHOPIFY_HOST.test(host)) return shopifyEgressFetch(url, init);
+  if (!VENDOR_HOSTS.has(host) && !SANITY_HOST.test(host)) {
     return Promise.reject(new Error(`Refusing to call ${host}.`));
   }
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Webflow, Shopify, Contentful, Sanity, HubSpot, Wix, BigCommerce, Storyblok, Duda, DatoCMS), checked above
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Webflow, Contentful, Sanity, HubSpot, Wix, BigCommerce, Storyblok, Duda, DatoCMS), checked above
   return fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 }
 

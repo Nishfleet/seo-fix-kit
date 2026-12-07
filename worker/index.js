@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { useShopifyEgress } from "./lib/shopify-egress.js";
 import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { isEmailConfigured } from "../shared/fulfillment.js";
 import { VERSION, rootSitemap } from "../shared/audit-engine.js";
@@ -1566,9 +1567,11 @@ function recordServerError(c, path, error) {
 
 export { app };
 export { D1BackupWorkflow } from "./d1-backup-workflow.js";
+export { ShopifyEgress } from "./lib/shopify-egress.js";
 
 export default {
   async scheduled(event, env, ctx) {
+    useShopifyEgress(env);
     ctx.waitUntil(
       runScheduledTasks(
         env,
@@ -1587,6 +1590,7 @@ export default {
   },
 
   async queue(batch, rawEnv) {
+    useShopifyEgress(rawEnv);
     const env = withRetryingDb(rawEnv);
     for (const message of batch.messages) {
       const body = message.body || {};
@@ -1609,7 +1613,10 @@ export default {
     }
   },
 
-  fetch: (request, env, ctx) => app.fetch(request, withRetryingDb(env, trackDbTime(request)), ctx)
+  fetch: (request, env, ctx) => {
+    useShopifyEgress(env);
+    return app.fetch(request, withRetryingDb(env, trackDbTime(request)), ctx);
+  }
 };
 
 const withRetryingDb = (env, onTime) =>
