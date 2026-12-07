@@ -1,145 +1,15 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
-import { Metric } from "../../components/Metric.jsx";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { scoreDraft } from "../../../shared/content-score.js";
-import { INCLUSIVE_CATEGORIES } from "../../../shared/inclusive-language.js";
+import { BriefPlan, LiveScore } from "./BriefScore.jsx";
+import { BRIEF_PLANNED_EVENT } from "./PlanBriefButton.jsx";
 
-const GRADE_LABELS = { strong: "On par or ahead", close: "Close", behind: "Behind" };
-const TERM_LABELS = { missing: "Missing", thin: "Thin", covered: "Covered" };
 const draftKey = (briefId) => `seofixkit:draft:${briefId}`;
-
-function readDraft(briefId) {
-  try {
-    return JSON.parse(globalThis.localStorage?.getItem(draftKey(briefId)) || "null") || { title: "", body: "" };
-  } catch {
-    return { title: "", body: "" };
-  }
-}
-
-const factSource = (fact) =>
-  [fact.overview && "AI Overview", fact.competitors > 0 && `${fact.competitors} pages`].filter(Boolean).join(" · ");
-
-function FactCoverage({ coverage, overview }) {
-  const missing = coverage.facts.filter((fact) => !fact.covered);
-  return (
-    <>
-      <h4>Fact coverage</h4>
-      <p className="field-note">
-        You cover {coverage.covered} of {coverage.total} key facts{" "}
-        {overview ? "from the AI Overview and the top pages" : "the top pages share"}.
-      </p>
-      <progress aria-label="Fact coverage" max={100} value={coverage.score} />
-      {missing.length > 0 && (
-        <ul className="content-editor-facts">
-          {missing.slice(0, 8).map((fact) => (
-            <li key={fact.text}>
-              <span>{fact.text}</span>
-              <small>{factSource(fact)}</small>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
-}
-
-function InclusiveLanguage({ findings }) {
-  return (
-    <>
-      <h4>Inclusive language</h4>
-      {findings.length === 0 ? (
-        <p className="field-note">No wording to review.</p>
-      ) : (
-        <ul className="content-editor-facts content-editor-wording">
-          {findings.map((item) => (
-            <li data-level={item.level} key={item.phrase}>
-              <span>
-                “{item.phrase}”{item.count > 1 ? <> ×{item.count}</> : ""}: try {item.instead}
-              </span>
-              <small>
-                {INCLUSIVE_CATEGORIES[item.category]} · {item.level === "avoid" ? "Avoid" : "Consider"}
-              </small>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
-}
-
-function LiveScore({ score, benchmark }) {
-  const placement = score.page.placement;
-  const spots = [
-    ["Title", placement.title],
-    ["H1", placement.h1],
-    ["First 100 words", placement.intro],
-    ["A subheading", placement.headings]
-  ];
-  return (
-    <aside aria-label="Live content score" className="content-editor-score">
-      <div className="performance-grid">
-        <Metric
-          label="Content score"
-          value={`${score.score}/100`}
-          tone={score.grade === "strong" ? "good" : undefined}
-        />
-        <Metric label="Grade" value={GRADE_LABELS[score.grade]} />
-        <Metric
-          label="Words, yours vs typical"
-          value={`${formatCount(score.page.wordCount)} / ${formatCount(benchmark.wordCount)}`}
-        />
-        <Metric label="Terms missing" value={formatCount(score.missingCount)} />
-      </div>
-      <progress aria-label="Content score" max={100} value={score.score} />
-      <h4>Search term placement</h4>
-      <ul className="content-editor-spots">
-        {spots.map(([label, done]) => (
-          <li data-done={done ? "true" : "false"} key={label}>
-            {done ? "✓ " : "○ "}
-            {label}
-          </li>
-        ))}
-      </ul>
-      {score.factCoverage && <FactCoverage coverage={score.factCoverage} overview={benchmark.overview} />}
-      {score.actions.length > 0 && (
-        <>
-          <h4>Next</h4>
-          <ol className="content-score-actions">
-            {score.actions.slice(0, 5).map((action) => (
-              <li key={action}>{action}</li>
-            ))}
-          </ol>
-        </>
-      )}
-      <h4>Terms</h4>
-      <ul className="content-editor-terms">
-        {score.terms.map((term) => (
-          <li data-status={term.status} key={term.term}>
-            <span>{term.term}</span>
-            <small>
-              {term.yours}/{term.typical} · {TERM_LABELS[term.status]}
-            </small>
-          </li>
-        ))}
-      </ul>
-      {score.headingGaps.length > 0 && (
-        <>
-          <h4>Sections to consider</h4>
-          <ul>
-            {score.headingGaps.slice(0, 6).map((gap) => (
-              <li key={gap.heading}>
-                {gap.heading} <small>{gap.competitors} pages</small>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <InclusiveLanguage findings={score.inclusiveLanguage || []} />
-    </aside>
-  );
-}
 
 const ENGINE_NAMES = {
   openai: "ChatGPT",
@@ -265,51 +135,296 @@ function AiVisibilityCard({ reportId, keyword }) {
   );
 }
 
+const STATUS_LABELS = { planned: "Planned", writing: "Writing", done: "Done" };
+const SAVE_DELAY_MS = 1500;
+const EMPTY_DRAFT = { title: "", body: "" };
+
+function localDraft(briefId) {
+  try {
+    return JSON.parse(globalThis.localStorage?.getItem(draftKey(briefId)) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function pickDraft(briefId, server) {
+  const local = localDraft(briefId);
+  if (!server) return local ? { title: local.title || "", body: local.body || "" } : EMPTY_DRAFT;
+  if (local?.savedAt && local.savedAt > Date.parse(server.updatedAt || 0)) return local;
+  return { title: server.title || "", body: server.body || "" };
+}
+
+const shortDate = (value) => (value ? new Date(value).toLocaleDateString() : "—");
+
+function BriefShare({ entry, onShare, onRevoke, busy }) {
+  if (!entry.checkedAt) return <small>Share once it’s opened</small>;
+  if (!entry.share)
+    return (
+      <span className="content-brief-actions">
+        <button className="text-button" disabled={busy} onClick={() => onShare(entry, "edit")} type="button">
+          Share to write
+        </button>
+        <button className="text-button" disabled={busy} onClick={() => onShare(entry, "view")} type="button">
+          Share to view
+        </button>
+      </span>
+    );
+  return (
+    <span className="content-brief-actions">
+      <CopyButton
+        className="text-button"
+        label={entry.share.mode === "edit" ? "Copy writer link" : "Copy view link"}
+        value={entry.share.url}
+      />
+      <ConfirmButton confirmLabel="Turn off link" disabled={busy} label="Turn off" onConfirm={() => onRevoke(entry)} />
+    </span>
+  );
+}
+
+function YourBriefs({ briefs, openId, busy, onOpen, onStatus, onShare, onRevoke, onRemove }) {
+  if (!briefs.length)
+    return (
+      <p className="field-note">
+        Briefs you start or plan show up here, with their score and a link to hand to a writer.
+      </p>
+    );
+  return (
+    <div className="search-performance-scroll">
+      <table className="search-performance-table content-brief-list">
+        <thead>
+          <tr>
+            <th scope="col">Search term</th>
+            <th scope="col">Status</th>
+            <th scope="col">Score</th>
+            <th scope="col">Updated</th>
+            <th scope="col">Link</th>
+            <th scope="col">
+              <span className="visually-hidden">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {briefs.map((entry) => (
+            <tr data-open={entry.id === openId ? "true" : undefined} key={entry.id}>
+              <th scope="row">
+                <button className="text-button" disabled={busy} onClick={() => onOpen(entry)} type="button">
+                  {entry.keyword}
+                </button>
+              </th>
+              <td>
+                <select
+                  aria-label={`Status of ${entry.keyword}`}
+                  disabled={busy}
+                  onChange={(event) => onStatus(entry, event.target.value)}
+                  value={entry.status}
+                >
+                  {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td>{entry.score === null ? "—" : `${formatCount(entry.score)}/100`}</td>
+              <td>{shortDate(entry.updatedAt)}</td>
+              <td>
+                <BriefShare busy={busy} entry={entry} onRevoke={onRevoke} onShare={onShare} />
+              </td>
+              <td>
+                <ConfirmButton
+                  confirmLabel="Remove brief"
+                  disabled={busy}
+                  label="Remove"
+                  onConfirm={() => onRemove(entry)}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function ContentEditor({ reportId, serpAvailable }) {
+  const base = `/api/reports/${encodeURIComponent(reportId)}/content-briefs`;
   const [setup, setSetup] = useState({ keyword: "", competitorUrls: "" });
   const [brief, setBrief] = useState(null);
   const [state, setState] = useState({ status: "idle", error: "" });
-  const [draft, setDraft] = useState({ title: "", body: "" });
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const [listBusy, setListBusy] = useState(false);
+  const [saved, setSaved] = useState({ status: "idle", at: "" });
+  const plannedId = useRef("");
+  const [openPlanned, setOpenPlanned] = useState("");
+  const lastSaved = useRef("");
   const deferred = useDeferredValue(draft);
   const score = useMemo(() => (brief ? scoreDraft(brief.benchmark, deferred) : null), [brief, deferred]);
 
+  const queryClient = useQueryClient();
+  const briefsKey = useMemo(() => ["content-briefs", reportId], [reportId]);
+  const briefs =
+    useQuery({
+      queryKey: briefsKey,
+      queryFn: async () => {
+        const { ok, payload } = await apiRequest(base);
+        return ok && payload.ok ? payload.briefs : [];
+      }
+    }).data || [];
+  const loadBriefs = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: briefsKey }),
+    [queryClient, briefsKey]
+  );
+  const setBriefs = useCallback(
+    (update) => queryClient.setQueryData(briefsKey, (list) => update(list || [])),
+    [queryClient, briefsKey]
+  );
+
+  useEffect(() => {
+    window.addEventListener(BRIEF_PLANNED_EVENT, loadBriefs);
+    return () => window.removeEventListener(BRIEF_PLANNED_EVENT, loadBriefs);
+  }, [loadBriefs]);
+
   useEffect(() => {
     if (!brief) return undefined;
-    const timer = setTimeout(() => {
+    const text = JSON.stringify(draft);
+    const cache = setTimeout(() => {
       try {
-        globalThis.localStorage?.setItem(draftKey(brief.id), JSON.stringify(draft));
+        globalThis.localStorage?.setItem(draftKey(brief.id), JSON.stringify({ ...draft, savedAt: Date.now() }));
       } catch {
         return;
       }
     }, 400);
-    return () => clearTimeout(timer);
-  }, [brief, draft]);
+    const blank = !draft.title && !draft.body && !lastSaved.current;
+    if (text === lastSaved.current || blank) return () => clearTimeout(cache);
+    const save = setTimeout(async () => {
+      setSaved({ status: "saving", at: "" });
+      const { ok, payload } = await apiRequest(`${base}/${brief.id}/draft`, { method: "PUT", body: draft });
+      if (!ok || !payload.ok) {
+        setSaved({ status: "error", at: "" });
+        return;
+      }
+      lastSaved.current = text;
+      setSaved({ status: "saved", at: payload.updatedAt });
+      setBriefs((list) =>
+        list.map((entry) =>
+          entry.id === brief.id
+            ? { ...entry, score: payload.score, status: payload.status, updatedAt: payload.updatedAt }
+            : entry
+        )
+      );
+    }, SAVE_DELAY_MS);
+    return () => {
+      clearTimeout(cache);
+      clearTimeout(save);
+    };
+  }, [base, brief, draft, setBriefs]);
 
-  async function start(event) {
-    event.preventDefault();
+  function showBrief(next, serverDraft) {
+    const picked = pickDraft(next.id, serverDraft);
+    lastSaved.current = serverDraft ? JSON.stringify({ title: serverDraft.title, body: serverDraft.body }) : "";
+    setBrief(next);
+    setDraft({ title: picked.title || "", body: picked.body || "" });
+    setSaved({ status: serverDraft ? "saved" : "idle", at: serverDraft?.updatedAt || "" });
+  }
+
+  async function create(keyword, competitorUrls) {
     setState({ status: "loading", error: "" });
     const { ok, payload } = await apiRequest(`/api/reports/${encodeURIComponent(reportId)}/content-brief`, {
       method: "POST",
-      body: { keyword: setup.keyword, competitorUrls: setup.competitorUrls.split(/\s+/).filter(Boolean) }
+      body: {
+        keyword,
+        competitorUrls: competitorUrls.split(/\s+/).filter(Boolean),
+        ...(plannedId.current ? { plannedId: plannedId.current } : {})
+      }
     });
     if (!ok || !payload.ok) {
       setState({ status: "error", error: apiErrorMessage(payload, "That didn’t work. Try again.") });
       return;
     }
-    setBrief(payload.brief);
-    setDraft(readDraft(payload.brief.id));
+    plannedId.current = "";
+    setOpenPlanned("");
+    const opened = await apiRequest(`${base}/${payload.brief.id}`);
+    showBrief(payload.brief, opened.ok ? opened.payload.draft : null);
+    setState({ status: "idle", error: "" });
+    loadBriefs();
+  }
+
+  function start(event) {
+    event.preventDefault();
+    create(setup.keyword, setup.competitorUrls);
+  }
+
+  async function open(entry) {
+    setSetup({ keyword: entry.keyword, competitorUrls: "" });
+    if (!entry.checkedAt) {
+      plannedId.current = entry.id;
+      setOpenPlanned(entry.id);
+      setBrief(null);
+      if (serpAvailable) create(entry.keyword, "");
+      else setState({ status: "idle", error: "" });
+      return;
+    }
+    setState({ status: "loading", error: "" });
+    const { ok, payload } = await apiRequest(`${base}/${entry.id}`);
+    if (!ok || !payload.ok || !payload.brief) {
+      setState({ status: "error", error: apiErrorMessage(payload, "That brief didn’t open. Try again.") });
+      return;
+    }
+    showBrief(payload.brief, payload.draft);
     setState({ status: "idle", error: "" });
   }
 
+  async function change(path, init, fallback) {
+    setListBusy(true);
+    const { ok, payload } = await apiRequest(path, init);
+    setListBusy(false);
+    if (!ok || !payload.ok) {
+      setState({ status: "error", error: apiErrorMessage(payload, fallback) });
+      return;
+    }
+    loadBriefs();
+  }
+
+  const onStatus = (entry, status) =>
+    change(`${base}/${entry.id}`, { method: "PATCH", body: { status } }, "The status didn’t save. Try again.");
+  const onShare = (entry, mode) =>
+    change(`${base}/${entry.id}/share`, { method: "POST", body: { mode } }, "The link didn’t work. Try again.");
+  const onRevoke = (entry) =>
+    change(`${base}/${entry.id}/share`, { method: "DELETE" }, "The link is still on. Try again.");
+  const onRemove = async (entry) => {
+    await change(`${base}/${entry.id}`, { method: "DELETE" }, "That brief is still here. Try again.");
+    if (brief?.id === entry.id) setBrief(null);
+  };
+
   const field = (name) => (event) => setDraft({ ...draft, [name]: event.target.value });
+  const saveNote =
+    saved.status === "saving"
+      ? "Saving…"
+      : saved.status === "saved"
+        ? `Saved ${saved.at ? new Date(saved.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}`
+        : saved.status === "error"
+          ? "Not saved yet. Kept in this browser; we’ll retry when you type."
+          : "";
 
   return (
     <div className="content-editor">
       <h3>Write with a live score</h3>
       <p>
         Draft here, or paste an existing page. The score updates as you type against the pages that rank for your search
-        term, and your draft stays in this browser.
+        term. Drafts save to your account, so they follow you to any device, and you can share a brief with a writer or
+        client.
       </p>
+      <h4>Your briefs</h4>
+      <YourBriefs
+        briefs={briefs}
+        busy={listBusy || state.status === "loading"}
+        onOpen={open}
+        onRemove={onRemove}
+        onRevoke={onRevoke}
+        onShare={onShare}
+        onStatus={onStatus}
+        openId={brief?.id || openPlanned}
+      />
       <form className="content-score-form" onSubmit={start}>
         <label>
           Search term
@@ -337,24 +452,27 @@ export default function ContentEditor({ reportId, serpAvailable }) {
       </form>
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {brief && score?.status === "ready" && (
-        <div className="content-editor-grid">
-          <div className="content-editor-draft">
-            <label>
-              Title tag
-              <input maxLength={300} onChange={field("title")} value={draft.title} />
-            </label>
-            <label>
-              Draft (Markdown or HTML: # for the H1, ## for sections)
-              <textarea onChange={field("body")} rows={22} spellCheck value={draft.body} />
-            </label>
-            <small>
-              Compared with {brief.benchmark.competitors.length} pages
-              {brief.source === "google-top-results" ? " from Google’s top results" : ""}, read{" "}
-              {new Date(brief.checkedAt).toLocaleDateString()}.
-            </small>
+        <>
+          <BriefPlan plan={brief.plan} />
+          <div className="content-editor-grid">
+            <div className="content-editor-draft">
+              <label>
+                Title tag
+                <input maxLength={300} onChange={field("title")} value={draft.title} />
+              </label>
+              <label>
+                Draft (Markdown or HTML: # for the H1, ## for sections)
+                <textarea onChange={field("body")} rows={22} spellCheck value={draft.body} />
+              </label>
+              <small aria-live="polite">
+                Compared with {brief.benchmark.competitors.length} pages
+                {brief.source === "google-top-results" ? " from Google’s top results" : ""}, read{" "}
+                {new Date(brief.checkedAt).toLocaleDateString()}.{saveNote ? ` ${saveNote}` : ""}
+              </small>
+            </div>
+            <LiveScore benchmark={brief.benchmark} score={score} />
           </div>
-          <LiveScore benchmark={brief.benchmark} score={score} />
-        </div>
+        </>
       )}
       {brief && <AiVisibilityCard keyword={brief.keyword || setup.keyword} reportId={reportId} />}
     </div>

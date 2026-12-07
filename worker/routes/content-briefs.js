@@ -1,0 +1,190 @@
+import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { json, jsonNoStore } from "../lib/http.js";
+import { hasFullReportAccess } from "../lib/plan-access.js";
+import { ownerReportRow } from "../lib/report-data.js";
+import {
+  appBriefEntry,
+  cleanBriefId,
+  planBrief,
+  readBriefDraft,
+  readBriefIndex,
+  removeBrief,
+  resolveBriefShare,
+  revokeBriefShare,
+  saveBriefDraft,
+  setBriefStatus,
+  shareBrief
+} from "../lib/content-briefs.js";
+import { briefMarket, indexBrief, readContentBrief, scoreBriefDraft } from "./content-score.js";
+
+const SHARE_GONE = "This brief link was not found or was turned off. Ask the sender for a new link.";
+const SHARE_LAPSED = "This brief is not available right now. Ask the sender to check their SEO Fix Kit plan.";
+
+const pathParts = (request) => {
+  const match = new URL(request.url).pathname.match(
+    /^\/api\/reports\/([^/]+)\/content-briefs(?:\/([^/]+))?(?:\/(draft|share))?$/
+  );
+  return match ? { reportId: decodeURIComponent(match[1]), briefId: match[2] || "", tail: match[3] || "" } : null;
+};
+
+async function load(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return { response: betaAccessResponse(access) };
+  const parts = pathParts(request);
+  const row = parts ? await ownerReportRow(env, parts.reportId, access) : null;
+  if (!row?.target_host) return { response: json({ error: "Report not found." }, 404) };
+  const briefId = parts.briefId ? cleanBriefId(parts.briefId) : "";
+  if (parts.briefId && !briefId) return { response: jsonNoStore({ error: "Brief not found." }, 404) };
+  return {
+    ownerEmail: row.owner_email || access.ownerEmail,
+    host: row.target_host.toLowerCase(),
+    reportId: row.id,
+    briefId,
+    origin: new URL(request.url).origin
+  };
+}
+
+const failed = (result) => jsonNoStore({ error: result.error }, result.status || 400);
+
+export async function listSiteBriefs(request, env) {
+  const loaded = await load(request, env);
+  if (loaded.response) return loaded.response;
+  const index = await readBriefIndex(env, loaded.ownerEmail);
+  return jsonNoStore({
+    ok: true,
+    briefs: index.filter((entry) => entry.site === loaded.host).map((entry) => appBriefEntry(entry, loaded.origin))
+  });
+}
+
+export async function planSiteBrief(request, env) {
+  const loaded = await load(request, env);
+  if (loaded.response) return loaded.response;
+  const input = await request.json().catch(() => ({}));
+  const planned = await planBrief(env, loaded.ownerEmail, {
+    keyword: input?.keyword,
+    market: briefMarket(input, loaded.host, env),
+    site: loaded.host,
+    reportId: loaded.reportId,
+    from: input?.from
+  });
+  if (planned.error) return failed(planned);
+  return jsonNoStore({ ok: true, existed: planned.existed, brief: appBriefEntry(planned.entry, loaded.origin) });
+}
+
+async function ownedEntry(env, loaded) {
+  const entry = (await readBriefIndex(env, loaded.ownerEmail)).find((item) => item.id === loaded.briefId);
+  return entry && entry.site === loaded.host ? entry : null;
+}
+
+export async function getSiteBrief(request, env) {
+  const loaded = await load(request, env);
+  if (loaded.response) return loaded.response;
+  const entry = await ownedEntry(env, loaded);
+  if (!entry) return jsonNoStore({ error: "Brief not found." }, 404);
+  const [brief, draft] = await Promise.all([
+    entry.checkedAt ? readContentBrief(env, loaded.ownerEmail, loaded.briefId) : null,
+    readBriefDraft(env, loaded.ownerEmail, loaded.briefId)
+  ]);
+  return jsonNoStore({ ok: true, entry: appBriefEntry(entry, loaded.origin), brief, draft });
+}
+
+export async function saveSiteBriefDraft(request, env) {
+  const loaded = await load(request, env);
+  if (loaded.response) return loaded.response;
+  const brief = await readContentBrief(env, loaded.ownerEmail, loaded.briefId);
+  if (!brief || brief.site !== loaded.host) return jsonNoStore({ error: "Brief not found." }, 404);
+  if (!(await ownedEntry(env, loaded))) await indexBrief(env, loaded.ownerEmail, brief, loaded.reportId);
+  const input = await request.json().catch(() => ({}));
+  const score = scoreBriefDraft(brief, input);
+  const saved = await saveBriefDraft(env, loaded.ownerEmail, loaded.briefId, { ...input, score: score?.score });
+  if (saved.error) return failed(saved);
+  return jsonNoStore({ ok: true, updatedAt: saved.draft.updatedAt, score: saved.score, status: saved.status });
+}
+
+export async function updateSiteBrief(request, env) {
+  const loaded = await load(request, env);
+  if (loaded.response) return loaded.response;
+  if (!(await ownedEntry(env, loaded))) return jsonNoStore({ error: "Brief not found." }, 404);
+  const input = await request.json().catch(() => ({}));
+  const set = await setBriefStatus(env, loaded.ownerEmail, loaded.briefId, String(input?.status || ""));
+  if (set.error) return failed(set);
+  return jsonNoStore({ ok: true, brief: appBriefEntry(set.entry, loaded.origin) });
+}
+
+export async function deleteSiteBrief(request, env) {
+  const loaded = await load(request, env);
+  if (loaded.response) return loaded.response;
+  if (!(await ownedEntry(env, loaded))) return jsonNoStore({ error: "Brief not found." }, 404);
+  const removed = await removeBrief(env, loaded.ownerEmail, loaded.briefId);
+  return removed.error ? failed(removed) : jsonNoStore({ ok: true });
+}
+
+export async function shareSiteBrief(request, env) {
+  const loaded = await load(request, env);
+  if (loaded.response) return loaded.response;
+  if (!(await ownedEntry(env, loaded))) return jsonNoStore({ error: "Brief not found." }, 404);
+  if (request.method === "DELETE") {
+    const revoked = await revokeBriefShare(env, loaded.ownerEmail, loaded.briefId);
+    return revoked.error ? failed(revoked) : jsonNoStore({ ok: true, share: null });
+  }
+  const input = await request.json().catch(() => ({}));
+  const made = await shareBrief(env, loaded.ownerEmail, loaded.briefId, String(input?.mode || "edit"), {
+    reportId: loaded.reportId
+  });
+  if (made.error) return failed(made);
+  const entry = await ownedEntry(env, loaded);
+  return jsonNoStore({ ok: true, brief: appBriefEntry(entry, loaded.origin) });
+}
+
+const tokenFrom = (request) =>
+  new URL(request.url).pathname.match(/^\/api\/brief-shares\/([a-f0-9]{40})(?:\/draft)?$/)?.[1] || "";
+
+async function openShare(request, env) {
+  const share = await resolveBriefShare(env, tokenFrom(request));
+  if (!share) return { response: jsonNoStore({ error: SHARE_GONE }, 404) };
+  if (share.reportId && !(await hasFullReportAccess(env, { ownerEmail: share.ownerEmail }, share.reportId)))
+    return { response: jsonNoStore({ error: SHARE_LAPSED }, 402) };
+  const brief = await readContentBrief(env, share.ownerEmail, share.id);
+  if (!brief) return { response: jsonNoStore({ error: SHARE_GONE }, 404) };
+  return { share, brief };
+}
+
+export async function getSharedBrief(request, env) {
+  const opened = await openShare(request, env);
+  if (opened.response) return opened.response;
+  const { share, brief } = opened;
+  const draft = await readBriefDraft(env, share.ownerEmail, share.id);
+  return jsonNoStore({
+    ok: true,
+    mode: share.mode,
+    status: appBriefEntry(share.entry, "").status,
+    brief: {
+      keyword: brief.keyword,
+      market: brief.market,
+      site: brief.site,
+      checkedAt: brief.checkedAt,
+      source: brief.source,
+      benchmark: brief.benchmark,
+      plan: brief.plan || null
+    },
+    draft: draft ? { title: draft.title, body: draft.body, updatedAt: draft.updatedAt } : null
+  });
+}
+
+export async function saveSharedBriefDraft(request, env) {
+  const opened = await openShare(request, env);
+  if (opened.response) return opened.response;
+  const { share, brief } = opened;
+  if (share.mode !== "edit") return jsonNoStore({ error: "This link can view the brief but not edit it." }, 403);
+  const input = await request.json().catch(() => ({}));
+  const score = scoreBriefDraft(brief, input);
+  const saved = await saveBriefDraft(
+    env,
+    share.ownerEmail,
+    share.id,
+    { ...input, score: score?.score },
+    { by: "writer" }
+  );
+  if (saved.error) return failed(saved);
+  return jsonNoStore({ ok: true, updatedAt: saved.draft.updatedAt, score: saved.score });
+}

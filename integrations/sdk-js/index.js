@@ -554,6 +554,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/content-briefs/${encodeURIComponent(need(params, "brief_id"))}`);
   }
 
+  saveContentDraft(params = {}, body) {
+    return this.request("POST", `/v1/content-briefs/${encodeURIComponent(need(params, "brief_id"))}/draft`, { body });
+  }
+
   scoreContentDraft(params = {}, body) {
     return this.request("POST", `/v1/content-briefs/${encodeURIComponent(need(params, "brief_id"))}/score`, { body });
   }

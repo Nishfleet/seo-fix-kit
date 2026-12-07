@@ -3203,7 +3203,7 @@ export const OPENAPI = {
         operationId: "listContentBriefs",
         summary: "List content briefs",
         description:
-          "Your 30 most recent content briefs: id, search term, market, site and when the competing pages were read.",
+          "Your 100 most recent content briefs, newest first: id, keyword, market, site, checkedAt (when the competing pages were read; null for a brief planned from an opportunity row and not opened yet), status (planned, writing or done), score (the saved draft's score out of 100, or null), updatedAt, draftAt and shared (edit, view or null when there is no share link).",
         tags: ["Content"],
         responses: {
           200: {
@@ -3242,7 +3242,12 @@ export const OPENAPI = {
                   competitorUrls: { type: "array", maxItems: 5, items: { type: "string" } },
                   refresh: { type: "boolean", description: "Read the pages again even if a saved brief is fresh." },
                   title: { type: "string", maxLength: 300 },
-                  html: { type: "string", description: "A draft in HTML or Markdown to score at once." }
+                  html: { type: "string", description: "A draft in HTML or Markdown to score at once." },
+                  saveDraft: {
+                    type: "boolean",
+                    description: "Also save html as the brief's draft, shown in the app and on its share link."
+                  },
+                  status: { type: "string", enum: ["planned", "writing", "done"] }
                 }
               },
               example: { keyword: "trail running shoes", site: "example.com" }
@@ -3276,7 +3281,8 @@ export const OPENAPI = {
       get: {
         operationId: "getContentBrief",
         summary: "Get a content brief",
-        description: "One saved brief: competing pages, shared terms with typical counts and common sections.",
+        description:
+          "One saved brief: competing pages, shared terms with typical counts, common sections, plan, status and score, plus draft (title, body, updatedAt and by: owner, writer, or api) when one is saved.",
         tags: ["Content"],
         responses: {
           200: {
@@ -3292,6 +3298,56 @@ export const OPENAPI = {
               }
             }
           },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/content-briefs/{brief_id}/draft": {
+      parameters: [
+        { name: "brief_id", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{20}$" } }
+      ],
+      post: {
+        operationId: "saveContentDraft",
+        summary: "Save a draft or status on a brief",
+        description:
+          "Saves a draft on a brief, where the app's Your briefs list, the editor on any device and the brief's share link pick it up, and returns its score. Send status (planned, writing or done) to move the brief along, with or without a draft. No data calls.",
+        tags: ["Content"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  title: { type: "string", maxLength: 300 },
+                  html: { type: "string", description: "HTML or Markdown." },
+                  status: { type: "string", enum: ["planned", "writing", "done"] }
+                }
+              },
+              example: {
+                title: "Trail running shoes",
+                html: "# Trail running shoes\n## Heel drop\n...",
+                status: "writing"
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The brief's list entry, and the score when a draft was sent.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
           404: { $ref: "#/components/responses/NotFound" }
         }

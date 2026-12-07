@@ -113,6 +113,7 @@ import {
   apiGetContentBrief,
   apiListContentBriefs,
   apiScoreContentDraft,
+  apiSaveContentDraft,
   getContentScores,
   postReportContentBrief,
   scoreContent
@@ -159,6 +160,7 @@ import {
 } from "./routes/audits.js";
 import * as developerApi from "./routes/developer-api.js";
 import * as shares from "./routes/shares.js";
+import * as contentBriefs from "./routes/content-briefs.js";
 import { webflowSeoAuditHtml, wordpressSeoAuditHtml } from "./routes/platform-pages.js";
 import * as feedback from "./routes/feedback.js";
 import * as retention from "./routes/retention.js";
@@ -634,6 +636,8 @@ for (const path of [
   "/api/reports/:id/indexing-ping",
   "/api/reports/:id/content-score",
   "/api/reports/:id/content-brief",
+  "/api/reports/:id/content-briefs",
+  "/api/reports/:id/content-briefs/*",
   "/api/reports/:id/content-ai-visibility",
   "/api/reports/:id/migration",
   "/api/reports/:id/migration/shopify",
@@ -791,6 +795,16 @@ app.post("/api/reports/:id/indexing-ping", route(pingIndexingApi));
 app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
 app.post("/api/reports/:id/content-brief", route(postReportContentBrief));
+app.get("/api/reports/:id/content-briefs", route(contentBriefs.listSiteBriefs));
+app.post("/api/reports/:id/content-briefs", route(contentBriefs.planSiteBrief));
+app.get("/api/reports/:id/content-briefs/:briefId", route(contentBriefs.getSiteBrief));
+app.patch("/api/reports/:id/content-briefs/:briefId", route(contentBriefs.updateSiteBrief));
+app.delete("/api/reports/:id/content-briefs/:briefId", route(contentBriefs.deleteSiteBrief));
+app.put("/api/reports/:id/content-briefs/:briefId/draft", route(contentBriefs.saveSiteBriefDraft));
+app.post("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs.shareSiteBrief));
+app.delete("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs.shareSiteBrief));
+app.get("/api/brief-shares/:token", route(contentBriefs.getSharedBrief));
+app.put("/api/brief-shares/:token/draft", route(contentBriefs.saveSharedBriefDraft));
 app.get("/api/reports/:id/content-ai-visibility", route(editorAiVisibility.getEditorAiVisibility));
 app.post("/api/reports/:id/migration", route(buildSiteMigration));
 app.post("/api/reports/:id/migration/shopify", route(pushShopifyRedirects));
@@ -924,6 +938,7 @@ app.get("/v1/content-briefs", route(apiListContentBriefs));
 app.post("/v1/content-briefs", route(apiCreateContentBrief));
 app.get("/v1/content-briefs/:id", route(apiGetContentBrief));
 app.post("/v1/content-briefs/:id/score", route(apiScoreContentDraft));
+app.post("/v1/content-briefs/:id/draft", route(apiSaveContentDraft));
 app.post("/v1/draft-check", route(apiDraftCheck));
 app.get("/v1/usage", route(developerApi.apiGetUsage));
 app.get("/v1/projects", route(developerApi.apiListProjects));

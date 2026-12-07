@@ -196,7 +196,9 @@ the Sites page.
 Content briefs back the live content editor, the WordPress block editor sidebar and the
 Google Docs add-on: `POST /v1/content-briefs` (`{"keyword":"trail running shoes","site":"example.com"}`,
 optional `country`, `competitorUrls` (up to 5) and a draft as `title` + `html` or Markdown to
-score at once), `GET /v1/content-briefs`, `GET /v1/content-briefs/{brief_id}` and
+score at once), `GET /v1/content-briefs` (with `status`, `score` and `shared`),
+`GET /v1/content-briefs/{brief_id}` (with `draft`), `POST /v1/content-briefs/{brief_id}/draft`
+(save a draft and/or `status`: planned, writing, done) and
 `POST /v1/content-briefs/{brief_id}/score` (`{"title":"...","html":"..."}`). See
 [content-editor.md](content-editor.md).
 
