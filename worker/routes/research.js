@@ -39,7 +39,7 @@ import {
 } from "../lib/paid-research.js";
 import { savedRankKeywords } from "../lib/rank-keywords.js";
 import { trafficEstimate } from "../lib/traffic-estimate.js";
-import { measuredTraffic } from "../../shared/traffic-estimate.js";
+import { TRAFFIC_COMPARE_MAX, measuredTraffic } from "../../shared/traffic-estimate.js";
 import { readSerpSnapshots } from "../lib/serp-snapshots.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
@@ -104,9 +104,13 @@ async function runKeywords(env, who, report, input, options) {
     if (!target) return jsonNoStore({ error: "Enter a domain, like rival.com." }, 400);
     if (mode === "traffic") {
       const measured = measuredTraffic(report?.searchPerformance);
+      const listed = Array.isArray(input?.compare) ? input.compare : String(input?.compare || "").split(/[\s,]+/);
+      const compare = [...new Set(listed.map(domainFrom).filter(Boolean))];
+      if (compare.length > TRAFFIC_COMPARE_MAX)
+        return jsonNoStore({ error: `Compare up to ${TRAFFIC_COMPARE_MAX} domains at a time.` }, 400);
       return jsonNoStore({
         ok: true,
-        research: await trafficEstimate(env, who, { target, own, market, measured }, options)
+        research: await trafficEstimate(env, who, { target, own, market, measured, compare }, options)
       });
     }
     const research = await keywordResearch(env, who, { mode, target, market }, options);

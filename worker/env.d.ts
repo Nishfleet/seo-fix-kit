@@ -102,6 +102,7 @@ interface EnvSecrets {
   CRUX_API_KEY?: string;
   CLOUDFLARE_RADAR_TOKEN?: string;
   TRAFFIC_TRANCO?: string;
+  OPENWEBNINJA_API_KEY?: string;
   DATAFORSEO_LOGIN?: string;
   AI_MODE_TRACKING?: string;
   PAID_BACKLINKS?: string;

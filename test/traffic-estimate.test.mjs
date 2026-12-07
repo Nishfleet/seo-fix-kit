@@ -3,7 +3,9 @@ import { test } from "node:test";
 import {
   buildTrafficEstimate,
   measuredTraffic,
+  parseBulkTraffic,
   parseRadarRank,
+  parseSimilarwebProfile,
   parseTrancoRanks,
   trafficEstimateLines
 } from "../shared/traffic-estimate.js";
@@ -176,4 +178,107 @@ test("with keys set it buys the overview once, calibrates with the own site, and
     trafficEstimate(proEnv(), { ownerEmail: "free@x.co", accessMode: "" }, { target: "a.com", market: "US" }, { now }),
     (error) => error.status === 402
   );
+});
+
+test("Similarweb profiles parse from either field shape, and bulk rows follow the asked order", () => {
+  assert.deepEqual(
+    parseSimilarwebProfile({ data: { traffic: { monthly_visits: "12000.4" }, ranks: { global_rank: 900 } } }),
+    {
+      visits: 12000,
+      globalRank: 900,
+      searchShare: null
+    }
+  );
+  assert.equal(
+    parseSimilarwebProfile({ data: { monthlyVisits: 50, trafficSources: { search: 0.4 } } }).searchShare,
+    0.4
+  );
+  assert.equal(parseSimilarwebProfile({ data: {} }), null);
+  assert.deepEqual(
+    parseBulkTraffic(["b.com", "a.com"], payload([{ target: "a.com", metrics: { organic: { etv: 10.6, count: 3 } } }])),
+    [
+      { domain: "b.com", organic: null, organicKeywords: null, paid: null },
+      { domain: "a.com", organic: 11, organicKeywords: 3, paid: null }
+    ]
+  );
+});
+
+test("compare buys one bulk call for every domain and calibrates rivals but not the site itself", async () => {
+  const env = proEnv({ DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p", TRAFFIC_TRANCO: "false" });
+  const bulk = [];
+  const fetcher = async (url, init) => {
+    const [task] = JSON.parse(String(init.body));
+    if (String(url).includes("bulk_traffic_estimation")) {
+      bulk.push(task.targets);
+      return Response.json(
+        payload(
+          task.targets.map((target) => ({ target, metrics: { organic: { etv: target === "mine.com" ? 1000 : 4000 } } }))
+        )
+      );
+    }
+    if (String(url).includes("domain_rank_overview"))
+      return Response.json(payload([{ metrics: { organic: { etv: 1000 } } }]));
+    return Response.json(payload([]));
+  };
+  const result = await trafficEstimate(
+    env,
+    who,
+    {
+      target: "mine.com",
+      own: "mine.com",
+      market: "US",
+      measured: { searchClicks: 2000, aiSessions: 0, windowDays: 28 },
+      compare: ["rival.com", "mine.com", "other.com"]
+    },
+    { fetcher, now }
+  );
+  assert.deepEqual(bulk, [["mine.com", "other.com", "rival.com"]]);
+  assert.deepEqual(
+    result.compare.map((row) => [row.domain, row.estimate.monthly, row.estimate.confidence]),
+    [
+      ["mine.com", 1000, "low"],
+      ["rival.com", 8000, "medium"],
+      ["other.com", 8000, "medium"]
+    ]
+  );
+  assert.equal(result.sources.find((source) => source.id === "tranco").status, "off");
+});
+
+test("Similarweb only runs when the model has no figure, is charged once, and is cached for a month", async () => {
+  const env = proEnv({ OPENWEBNINJA_API_KEY: "k", TRAFFIC_TRANCO: "false" });
+  const calls = [];
+  const rankFetcher = async (url, init) => {
+    calls.push([String(url), init.headers["x-api-key"]]);
+    return Response.json({ data: { traffic: { visits: 30000 } } });
+  };
+  const run = () =>
+    trafficEstimate(env, who, { target: "rival.com", own: "mine.com", market: "US" }, { rankFetcher, now });
+  const first = await run();
+  assert.deepEqual(calls, [
+    ["https://api.openwebninja.com/realtime-similarweb-data/website-traffic-profile?domain=rival.com", "k"]
+  ]);
+  assert.equal(first.allChannel.visits, 30000);
+  assert.ok(trafficEstimateLines(first).some((line) => /all-channel estimate: about 30,000/.test(line)));
+  await run();
+  assert.equal(calls.length, 1);
+
+  const withModel = proEnv({
+    OPENWEBNINJA_API_KEY: "k",
+    DATAFORSEO_LOGIN: "l",
+    DATAFORSEO_PASSWORD: "p",
+    TRAFFIC_TRANCO: "false"
+  });
+  const fetcher = async (url) =>
+    Response.json(
+      payload(String(url).includes("domain_rank_overview") ? [{ metrics: { organic: { etv: 500 } } }] : [])
+    );
+  const modelled = await trafficEstimate(
+    withModel,
+    who,
+    { target: "rival.com", own: "mine.com", market: "US" },
+    { fetcher, rankFetcher, now }
+  );
+  assert.equal(modelled.allChannel, null);
+  assert.equal(modelled.sources.find((source) => source.id === "similarweb").status, "spare");
+  assert.equal(calls.length, 1);
 });
