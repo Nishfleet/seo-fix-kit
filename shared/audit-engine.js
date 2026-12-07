@@ -28,7 +28,7 @@ import { ISSUE_PATHS } from "./issue-library.js";
 import { HELP_PATHS } from "./help-articles.js";
 import { GROWTH_PATHS } from "./growth-paths.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
-import { articleMeta, schemaNodes } from "./aeo-signals.js";
+import { articleMeta, entityNames, schemaNodes } from "./aeo-signals.js";
 import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js";
 import { buildCompetitorBenchmark, competitorBenchmarkBriefLines } from "./competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
@@ -1265,6 +1265,7 @@ export function createAuditEngine({
     const schemaFacts = isHtml
       ? {
           vocab: schemaVocabProblems(rawSchema),
+          entityNames: entityNames(pageSchemaNodes),
           brand: brandMarkupFacts(rawSchema, finalUrl),
           retired: [...retiredMarkup(staticFacts.schemaJson || rendered.schemaJson || [])]
         }

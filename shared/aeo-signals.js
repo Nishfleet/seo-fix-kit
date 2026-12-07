@@ -164,13 +164,18 @@ const SECTION_WORDS = new Set(
   )
 );
 
-export function brandNames(page = {}) {
-  const schema = [];
-  for (const item of page.nodes || []) {
+export function entityNames(nodes = []) {
+  const names = [];
+  for (const item of nodes || []) {
     if (!item.types.some((type) => ENTITY_TYPES.has(type))) continue;
     const name = typeof item.node.name === "string" ? item.node.name.trim() : "";
-    if (name && name.length <= 80) schema.push(name);
+    if (name && name.length <= 80) names.push(name);
   }
+  return [...new Set(names)];
+}
+
+export function brandNames(page = {}) {
+  const schema = Array.isArray(page.entityNames) ? page.entityNames : entityNames(page.nodes);
   const parts = String(page.title || "")
     .split(TITLE_SPLIT)
     .map((part) => part.trim())
@@ -192,6 +197,7 @@ export function brandNames(page = {}) {
 export function brandKey(name) {
   return String(name ?? "")
     .toLowerCase()
+    .replace(/\s*&\s*|\s*\+\s*/g, " and ")
     .replace(LEGAL_SUFFIX, " ")
     .replace(/[^\p{L}\p{N}]+/gu, "")
     .trim();
