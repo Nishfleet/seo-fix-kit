@@ -2671,7 +2671,7 @@ export const OPENAPI = {
         operationId: "competitorAds",
         summary: "See competitors' ads",
         description:
-          "Without a competitor: the domains running Google ads on the site's tracked keywords, from rank checks already paid for, with how many keywords each bids on and links to their Meta and Google ad libraries. With a competitor: that domain's ad copy and when each version was seen, plus its ads in Google's Ads Transparency Center with format and first and last shown dates. The Transparency lookup is one paid call from your plan's monthly data allowance and is cached for 7 days. Where connected, the competitor's Meta and TikTok ads (shown in the EU) are added at no cost. With chatgpt true: the advertisers ChatGPT shows for up to 5 tracked keywords, one paid call per new keyword, cached for 7 days.",
+          "Without a competitor: the domains running Google ads on the site's tracked keywords, from rank checks already paid for, with how many keywords each bids on and links to their Meta and Google ad libraries. With a competitor: that domain's ad copy and when each version was seen, plus its ads in Google's Ads Transparency Center with format and first and last shown dates. The Transparency lookup is one paid call from your plan's monthly data allowance and is cached for 7 days. Where connected, the competitor's Meta and TikTok ads are added, one paid call each from the allowance, cached for 7 days. With chatgpt true: the advertisers ChatGPT shows for up to 5 tracked keywords, one paid call per new keyword, cached for 7 days.",
         tags: ["Links"],
         requestBody: {
           required: false,

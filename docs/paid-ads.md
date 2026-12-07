@@ -241,17 +241,29 @@ and MCP `competitor_ads`:
   Budgeted at $0.002 a call under the `dataforseo-ads` spend line. Off until
   DataForSEO is set up, like the rest of paid research.
 
-- **Meta and TikTok** (free, off until connected). With `META_AD_LIBRARY_TOKEN`,
-  the Graph API `ads_archive` is searched for the rival's brand name and only
-  ads whose page name or link caption matches its domain are kept, with body,
-  headline, platforms, run dates and the snapshot link. With
-  `TIKTOK_ADLIB_CLIENT_KEY` and `_SECRET`, the Commercial Content API
-  (`/v2/research/adlib/ad/query/`, client-credentials token) does the same by
-  advertiser name. Both libraries hold brand ads only where the EU's Digital
-  Services Act requires it, so sites outside the EU are searched in DE, FR, ES,
-  IT, NL and IE, and the card says so. Cached 7 days. Check one live call of
-  each at switch-on: their docs hosts are blocked from cloud sessions, so the
-  parsers follow the published field names and skip anything unexpected.
+- **Meta and TikTok** (paid, off until `SCRAPECREATORS_API_KEY` is set).
+  ScrapeCreators reads the public Meta Ad Library and TikTok Ads Library
+  pages; its terms (section 06) allow commercial use and resale, and its
+  credits never expire. Meta: `/v1/facebook/adLibrary/search/companies` finds
+  the rival's page (exact brand-name match first, then most Instagram
+  followers), then `/v1/facebook/adLibrary/company/ads` lists its ads in the
+  site's search country, with body, headline, platforms, run dates and a link
+  to the ad in the library. TikTok: `/v1/tiktok/ad-library/search` with
+  `advertiser_name`, keeping only advertisers whose name contains the brand,
+  with first and last shown dates and estimated audience. Each call is
+  budgeted at $0.002 from the plan's data allowance under the
+  `scrapecreators` spend line, and each answer is cached 7 days.
+  - TikTok's official Commercial Content API is not used: its terms limit the
+    data to research into ad risks, which showing rivals' ads to marketers is
+    not.
+  - Meta's official Ad Library API (`ads_archive`, EU and political ads only)
+    stays built but off. It runs only with `META_AD_LIBRARY_ENABLED=true` and
+    `META_AD_LIBRARY_TOKEN`, and wins over ScrapeCreators when on. Turn it on
+    only after reading the clause Meta shows when "Ad Library API" is added to
+    the app, because Meta's platform terms forbid reselling platform data.
+  - Check one live call of each at switch-on: the vendors' docs hosts are
+    blocked from cloud sessions, so the parsers follow published examples and
+    skip anything unexpected.
 - **Ads in ChatGPT answers** (paid). "Check ChatGPT ads" (or `chatgpt: true`)
   sends the top 5 tracked keywords to DataForSEO's ChatGPT scraper
   (`ai_optimization/chat_gpt/llm_scraper/live/advanced`) and keeps the

@@ -100,39 +100,96 @@ export function parseMetaAds(payload, domain, now = Date.now()) {
   return ads.sort((a, b) => b.started.localeCompare(a.started));
 }
 
-export function tiktokAdQuery(domain, countries, now = Date.now()) {
-  const max = new Date(now).toISOString().slice(0, 10).replaceAll("-", "");
-  const min = new Date(now - 365 * 86_400_000).toISOString().slice(0, 10).replaceAll("-", "");
-  return {
-    filters: { ad_published_date_range: { min, max }, country_code: countries[0] },
-    search_term: brandOf(domain),
-    max_count: AD_LIBRARY_ROWS
-  };
+export const SCRAPECREATORS_COST_USD = 0.002;
+export const SCRAPECREATORS_BASE = "https://api.scrapecreators.com";
+
+export const scMetaCompaniesUrl = (domain) =>
+  `${SCRAPECREATORS_BASE}/v1/facebook/adLibrary/search/companies?${new URLSearchParams({ query: brandOf(domain) })}`;
+
+export const scMetaAdsUrl = (pageId, country) =>
+  `${SCRAPECREATORS_BASE}/v1/facebook/adLibrary/company/ads?${new URLSearchParams({
+    pageId,
+    trim: "true",
+    ...(country ? { country } : {})
+  })}`;
+
+export const scTiktokAdsUrl = (domain, region) =>
+  `${SCRAPECREATORS_BASE}/v1/tiktok/ad-library/search?${new URLSearchParams({
+    advertiser_name: brandOf(domain),
+    ...(region ? { region } : {})
+  })}`;
+
+function epochDay(value) {
+  if (value === null || value === undefined || value === "") return "";
+  const number = Number(value);
+  if (Number.isFinite(number) && number > 0) {
+    const ms = number < 1e12 ? number * 1000 : number;
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+  return day(value);
 }
 
-export const TIKTOK_AD_FIELDS =
-  "ad.id,ad.first_shown_date,ad.last_shown_date,ad.status,ad.videos,ad.image_urls,ad.reach,advertiser.business_id,advertiser.business_name,advertiser.paid_for_by";
+export function pickMetaPage(payload, domain) {
+  const brand = squash(brandOf(domain));
+  const pages = list(payload?.searchResults)
+    .filter((row) => row?.page_id && !row.page_is_deleted)
+    .map((row) => {
+      const name = squash(row.name);
+      return { row, rank: name === brand ? 0 : brand && name.includes(brand) ? 1 : 2 };
+    })
+    .filter((entry) => entry.rank < 2)
+    .sort((a, b) => a.rank - b.rank || (Number(b.row.ig_followers) || 0) - (Number(a.row.ig_followers) || 0));
+  const best = pages[0]?.row;
+  return best ? { id: text(best.page_id, 40), name: text(best.name, 120) } : null;
+}
 
-export function parseTiktokAds(payload, domain) {
+export function parseScMetaAds(payload, page, now = Date.now()) {
+  const ads = [];
+  for (const row of list(payload?.results)) {
+    const id = text(row?.ad_archive_id, 40);
+    if (!id) continue;
+    const snapshot = row.snapshot || {};
+    const started = epochDay(row.start_date);
+    const stopped = epochDay(row.end_date);
+    ads.push({
+      id,
+      page: text(snapshot.page_name || page?.name, 120),
+      body: text(snapshot.body?.text, 400),
+      title: text(snapshot.title || list(snapshot.cards)[0]?.title, 120),
+      platforms: list(row.publisher_platform)
+        .map((value) => text(value, 30).toLowerCase())
+        .slice(0, 6),
+      started,
+      stopped,
+      active:
+        typeof row.is_active === "boolean"
+          ? row.is_active
+          : Boolean(started) && (!stopped || Date.parse(stopped) >= now - 86_400_000),
+      snapshotUrl: `https://www.facebook.com/ads/library/?id=${encodeURIComponent(id)}`
+    });
+  }
+  return ads.sort((a, b) => b.started.localeCompare(a.started)).slice(0, AD_LIBRARY_ROWS);
+}
+
+export function parseScTiktokAds(payload, domain, now = Date.now()) {
   const brand = squash(brandOf(domain));
   const ads = [];
-  for (const row of list(payload?.data?.ads)) {
-    const ad = row?.ad || {};
-    const advertiser = text(row?.advertiser?.business_name || row?.advertiser?.paid_for_by, 120);
-    const id = text(ad.id, 40);
+  for (const row of list(payload?.ads)) {
+    const id = text(row?.id, 40);
+    const advertiser = text(row?.name || row?.advertiser_name, 120);
     if (!id || !brand || !squash(advertiser).includes(brand)) continue;
+    const lastShown = epochDay(row.last_shown_date);
     ads.push({
       id,
       advertiser,
-      firstShown: day(ad.first_shown_date),
-      lastShown: day(ad.last_shown_date),
-      active: String(ad.status || "").toLowerCase() === "active",
-      reach: Number(ad.reach?.unique_users_seen) || null,
-      videoUrl: httpsUrl(list(ad.videos)[0]?.url),
-      imageUrl: httpsUrl(list(ad.image_urls)[0])
+      firstShown: epochDay(row.first_shown_date),
+      lastShown,
+      active: Boolean(lastShown) && now - Date.parse(lastShown) <= 7 * 86_400_000,
+      reach: text(row.estimated_audience, 40) || null,
+      videoUrl: httpsUrl(row.url)
     });
   }
-  return ads.sort((a, b) => b.lastShown.localeCompare(a.lastShown));
+  return ads.sort((a, b) => b.lastShown.localeCompare(a.lastShown)).slice(0, AD_LIBRARY_ROWS);
 }
 
 export function parseChatgptAds(payload) {

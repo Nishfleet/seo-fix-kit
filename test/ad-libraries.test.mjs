@@ -8,8 +8,10 @@ import {
   metaArchiveQuery,
   parseChatgptAds,
   parseMetaAds,
-  parseTiktokAds,
-  tiktokAdQuery
+  parseScMetaAds,
+  parseScTiktokAds,
+  pickMetaPage,
+  SCRAPECREATORS_COST_USD
 } from "../shared/ad-libraries.js";
 import { recordSerpSnapshots } from "../worker/lib/serp-snapshots.js";
 import { postCompetitorAds } from "../worker/routes/research.js";
@@ -48,24 +50,40 @@ const META = {
   ]
 };
 
-const TIKTOK = {
-  data: {
-    ads: [
-      {
-        ad: {
-          id: "t1",
-          first_shown_date: "20261101",
-          last_shown_date: "20261206",
-          status: "active",
-          reach: { unique_users_seen: "12000" },
-          videos: [{ url: "https://p16.tiktokcdn.com/v.mp4" }]
-        },
-        advertiser: { business_name: "Rival Ltd" }
-      },
-      { ad: { id: "t2" }, advertiser: { business_name: "Someone Else" } }
-    ]
-  },
-  error: { code: "ok" }
+const SC_COMPANIES = {
+  searchResults: [
+    { page_id: "p9", name: "Rival Pizza", ig_followers: 900000 },
+    { page_id: "p2", name: "Rival", ig_followers: 5000 },
+    { page_id: "p3", name: "rival", ig_followers: 100, page_is_deleted: true }
+  ]
+};
+
+const SC_META_ADS = {
+  results: [
+    {
+      ad_archive_id: "m1",
+      start_date: 1793491200,
+      is_active: true,
+      publisher_platform: ["FACEBOOK", "INSTAGRAM"],
+      snapshot: { page_name: "Rival", body: { text: "Desks that last." }, title: "Shop desks" }
+    },
+    { ad_archive_id: "m2", start_date: 1767225600, end_date: 1769904000, is_active: false, snapshot: {} },
+    { snapshot: { body: { text: "no id" } } }
+  ]
+};
+
+const SC_TIKTOK = {
+  ads: [
+    {
+      id: "t1",
+      name: "Rival Ltd",
+      first_shown_date: 1793491200000,
+      last_shown_date: 1796515200000,
+      estimated_audience: "10K-50K",
+      url: "https://library.tiktok.com/ads/detail/?ad_id=t1"
+    },
+    { id: "t2", name: "Someone Else", first_shown_date: 1793491200000 }
+  ]
 };
 
 const CHATGPT = {
@@ -93,21 +111,13 @@ const CHATGPT = {
   ]
 };
 
-test("EU sites search their own country; others search the EU, where brand ads are public", () => {
+test("Meta's own API searches the EU, where its brand ads are public", () => {
   assert.deepEqual(libraryCountries("DE"), { countries: ["DE"], euOnly: false });
   assert.equal(libraryCountries("US").euOnly, true);
   const url = new URL(metaArchiveQuery("rival.com", ["DE"], "tok"));
   assert.equal(url.hostname, "graph.facebook.com");
   assert.equal(url.searchParams.get("search_terms"), "rival");
   assert.equal(url.searchParams.get("ad_reached_countries"), '["DE"]');
-  const tiktok = tiktokAdQuery("rival.com", ["FR"], NOW);
-  assert.deepEqual(tiktok.filters, {
-    ad_published_date_range: { min: "20251207", max: "20261207" },
-    country_code: "FR"
-  });
-});
-
-test("Meta ads keep only the rival's own page or link, with dates and safe links", () => {
   const ads = parseMetaAds(META, "rival.com", NOW);
   assert.deepEqual(
     ads.map((ad) => [ad.id, ad.started, ad.active, ad.snapshotUrl !== ""]),
@@ -116,15 +126,29 @@ test("Meta ads keep only the rival's own page or link, with dates and safe links
       ["333", "2026-01-01", false, false]
     ]
   );
-  assert.deepEqual(ads[0].platforms, ["facebook", "instagram"]);
 });
 
-test("TikTok ads keep the rival's advertiser name and its reach", () => {
-  const ads = parseTiktokAds(TIKTOK, "rival.com");
+test("ScrapeCreators picks the rival's own Meta page and reads its ads", () => {
+  assert.deepEqual(pickMetaPage(SC_COMPANIES, "rival.com"), { id: "p2", name: "Rival" });
+  assert.equal(pickMetaPage({ searchResults: [{ page_id: "x", name: "Other" }] }, "rival.com"), null);
+  const ads = parseScMetaAds(SC_META_ADS, { id: "p2", name: "Rival" }, NOW);
+  assert.deepEqual(
+    ads.map((ad) => [ad.id, ad.started, ad.stopped, ad.active]),
+    [
+      ["m1", "2026-11-01", "", true],
+      ["m2", "2026-01-01", "2026-02-01", false]
+    ]
+  );
+  assert.deepEqual(ads[0].platforms, ["facebook", "instagram"]);
+  assert.equal(new URL(ads[0].snapshotUrl).searchParams.get("id"), "m1");
+});
+
+test("ScrapeCreators TikTok ads keep the rival's advertiser name and its audience", () => {
+  const ads = parseScTiktokAds(SC_TIKTOK, "rival.com", NOW);
   assert.equal(ads.length, 1);
   assert.deepEqual(
     [ads[0].firstShown, ads[0].lastShown, ads[0].active, ads[0].reach],
-    ["2026-11-01", "2026-12-06", true, 12000]
+    ["2026-11-01", "2026-12-06", true, "10K-50K"]
   );
 });
 
@@ -218,11 +242,11 @@ async function world(extraEnv = {}) {
     if (hostname === "api.dataforseo.com")
       return Response.json({ tasks: [{ status_code: 20000, result: [{ items: [] }] }] });
     if (hostname === "graph.facebook.com") return Response.json(META);
-    if (hostname === "open.tiktokapis.com" && pathname === "/v2/oauth/token/")
-      return Response.json({ access_token: "tt", expires_in: 7200 });
-    if (hostname === "open.tiktokapis.com" && pathname === "/v2/research/adlib/ad/query/") {
-      assert.equal(init.headers.authorization, "Bearer tt");
-      return Response.json(TIKTOK);
+    if (hostname === "api.scrapecreators.com") {
+      assert.equal(init.headers["x-api-key"], "sc");
+      if (pathname === "/v1/facebook/adLibrary/search/companies") return Response.json(SC_COMPANIES);
+      if (pathname === "/v1/facebook/adLibrary/company/ads") return Response.json(SC_META_ADS);
+      if (pathname === "/v1/tiktok/ad-library/search") return Response.json(SC_TIKTOK);
     }
     throw new Error(`unexpected ${href}`);
   };
@@ -239,27 +263,35 @@ async function world(extraEnv = {}) {
   return { db, calls, call };
 }
 
-test("a rival lookup adds Meta and TikTok ads when those libraries are connected", async () => {
-  const { calls, call } = await world({
-    META_AD_LIBRARY_TOKEN: "meta",
-    TIKTOK_ADLIB_CLIENT_KEY: "k",
-    TIKTOK_ADLIB_CLIENT_SECRET: "s"
-  });
-  const body = (await (await call({ competitor: "rival.com" })).json()).competitorAds;
+test("with a ScrapeCreators key a rival lookup adds Meta and TikTok ads, charged and cached", async () => {
+  const { db, calls, call } = await world({ SCRAPECREATORS_API_KEY: "sc" });
+  const body = (await (await call({ competitor: "rival.com", country: "US" })).json()).competitorAds;
   assert.deepEqual(body.libraries, { meta: true, tiktok: true });
+  assert.equal(body.competitor.libraries.meta.source, "scrapecreators");
   assert.equal(body.competitor.libraries.meta.ads.length, 2);
-  assert.equal(body.competitor.libraries.meta.euOnly, true);
   assert.equal(body.competitor.libraries.tiktok.ads[0].id, "t1");
-  const before = calls.length;
-  await call({ competitor: "rival.com" });
-  assert.equal(calls.length, before, "a second lookup within a week is served from cache");
+  const scCalls = () => calls.filter((url) => new URL(url).hostname === "api.scrapecreators.com");
+  assert.equal(scCalls().length, 3);
+  assert.equal(new URL(scCalls().find((url) => url.includes("company/ads"))).searchParams.get("country"), "US");
+  await call({ competitor: "rival.com", country: "US" });
+  assert.equal(scCalls().length, 3, "a second lookup within a week is served from cache");
+  const spend = await db
+    .prepare("SELECT usd FROM vendor_spend WHERE owner_email = ? AND vendor = 'scrapecreators'")
+    .bind(OWNER)
+    .first();
+  assert.ok(Math.abs(spend.usd - 3 * SCRAPECREATORS_COST_USD) < 1e-9);
 });
 
-test("without library keys the rival lookup has no Meta or TikTok calls", async () => {
-  const { calls, call } = await world();
+test("Meta's own API stays off without its switch, and the TikTok research API is never called", async () => {
+  const { calls, call } = await world({ META_AD_LIBRARY_TOKEN: "meta", TIKTOK_ADLIB_CLIENT_KEY: "k" });
   const body = (await (await call({ competitor: "rival.com" })).json()).competitorAds;
   assert.deepEqual(body.competitor.libraries, { meta: { on: false }, tiktok: { on: false } });
   assert.ok(!calls.some((url) => ["graph.facebook.com", "open.tiktokapis.com"].includes(new URL(url).hostname)));
+  const on = await world({ META_AD_LIBRARY_TOKEN: "meta", META_AD_LIBRARY_ENABLED: "true" });
+  const official = (await (await on.call({ competitor: "rival.com" })).json()).competitorAds.competitor.libraries;
+  assert.equal(official.meta.source, "meta");
+  assert.equal(official.meta.euOnly, true);
+  assert.deepEqual(official.tiktok, { on: false });
 });
 
 test("ChatGPT ad checks ask the tracked keywords once each and charge the allowance", async () => {
