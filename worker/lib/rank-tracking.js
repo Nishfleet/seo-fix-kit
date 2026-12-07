@@ -74,13 +74,17 @@ export function serpProviders(env) {
   return routeProviders(env, "serp", serpReady(env));
 }
 
+export function dataForSeoRouted(env) {
+  return serpProviders(env).includes("dataforseo");
+}
+
 export function serpProvider(env) {
   return serpProviders(env)[0] || "";
 }
 
 export async function rankPlanFor(env, ownerEmail, plan, now = Date.now()) {
   const dailyAddon = plan ? await rankDailyAddonActive(env, ownerEmail, now) : false;
-  const provider = serpProviders(env).includes("dataforseo") ? "dataforseo" : serpProvider(env);
+  const provider = dataForSeoRouted(env) ? "dataforseo" : serpProvider(env);
   return rankPlan(plan, { provider, dailyAddon });
 }
 
@@ -193,9 +197,9 @@ export async function googleAiMode(env, keyword, market, fetcher, now = Date.now
     const body = await cached.json().catch(() => null);
     if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
   }
-  if (allowance && !allowance.take(AI_MODE_COST_USD)) throw new BudgetSpentError("budget");
+  if (allowance && !allowance.take(AI_MODE_COST_USD, "dataforseo")) throw new BudgetSpentError("budget");
   const answer = await askAiMode(env, keyword, market, hl, fetcher).catch((error) => {
-    if (!vendorCallBilled(error)) allowance?.refund(AI_MODE_COST_USD);
+    if (!vendorCallBilled(error)) allowance?.refund(AI_MODE_COST_USD, "dataforseo");
     throw error;
   });
   const result = { ...answer, checkedAt: new Date(now).toISOString() };
@@ -297,7 +301,7 @@ export async function rankTrackingForAudit(
     const ownerEmail = String(job.owner_email || "");
     const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""), jobScope(job));
     const chosenDevices = await rankDevicesFor(env, ownerEmail, domain);
-    const mobileReady = serpProvider(env) === "dataforseo";
+    const mobileReady = dataForSeoRouted(env);
     const limits = await rankPlanFor(env, ownerEmail, plan, now);
     const devices = devicePlan(chosenDevices, limits.live, mobileReady);
     const cap = Math.max(limits.keywords, devices.keywords);

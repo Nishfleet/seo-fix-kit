@@ -158,16 +158,26 @@ const UPSERT_SPEND = `INSERT INTO vendor_spend (owner_email, month, vendor, call
   VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (owner_email, month, vendor) DO UPDATE SET
   calls = calls + excluded.calls, usd = usd + excluded.usd, updated_at = excluded.updated_at`;
 
+function ownerSpendRows(ownerEmail, month, vendor, allowance) {
+  const tagged = Array.isArray(allowance.byVendor) ? allowance.byVendor : [];
+  const feature = String(vendor || "").includes("-") ? String(vendor).slice(String(vendor).indexOf("-")) : "";
+  const rows = tagged.map((row) => [ownerEmail, month, `${row.vendor}${feature}`, row.calls, row.used]);
+  const calls = allowance.calls - tagged.reduce((sum, row) => sum + row.calls, 0);
+  const used = Number((allowance.used - tagged.reduce((sum, row) => sum + row.used, 0)).toFixed(6));
+  if (calls > 0 || used > 1e-9) rows.push([ownerEmail, month, vendor, Math.max(0, calls), Math.max(0, used)]);
+  return rows;
+}
+
 export async function recordSpend(env, ownerEmail, vendor, allowance, now = Date.now()) {
   if (!allowance?.calls || !env?.WAITLIST_DB) return;
   const stamp = new Date(now).toISOString();
   const day = spendDay(now);
-  const keys = [[GLOBAL_OWNER, day, GLOBAL_VENDOR]];
-  if (ownerEmail) keys.push([ownerEmail, spendMonth(now), vendor]);
+  const rows = [[GLOBAL_OWNER, day, GLOBAL_VENDOR, allowance.calls, allowance.used]];
+  if (ownerEmail) rows.push(...ownerSpendRows(ownerEmail, spendMonth(now), vendor, allowance));
   try {
-    for (const key of keys) {
+    for (const row of rows) {
       await env.WAITLIST_DB.prepare(UPSERT_SPEND)
-        .bind(...key, allowance.calls, allowance.used, stamp)
+        .bind(...row, stamp)
         .run();
     }
     const today = await spentUsd(env, GLOBAL_OWNER, day);
@@ -175,6 +185,23 @@ export async function recordSpend(env, ownerEmail, vendor, allowance, now = Date
     if (today >= ceiling && today - allowance.used < ceiling) await alertCeiling(env, today, ceiling, day);
   } catch {
     return;
+  }
+}
+
+export async function refundSpend(env, ownerEmail, vendor, usd, at = Date.now()) {
+  const cost = Math.max(0, Number(usd) || 0);
+  if (!cost || !env?.WAITLIST_DB) return;
+  const stamp = new Date().toISOString();
+  const keys = [[GLOBAL_OWNER, spendDay(at), GLOBAL_VENDOR]];
+  if (ownerEmail) keys.push([ownerEmail, spendMonth(at), vendor]);
+  for (const key of keys) {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE vendor_spend SET calls = MAX(0, calls - 1), usd = MAX(0, usd - ?), updated_at = ? WHERE owner_email = ?
+        AND month = ? AND vendor = ?`
+    )
+      .bind(cost, stamp, ...key)
+      .run()
+      .catch(() => null);
   }
 }
 

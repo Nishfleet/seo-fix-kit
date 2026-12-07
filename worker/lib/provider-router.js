@@ -21,7 +21,7 @@ export async function routeCall(env, type, { available, supports = () => true, c
   for (const provider of routeProviders(env, type, available)) {
     if (!supports(provider)) continue;
     const price = cost(provider);
-    if (allowance && !allowance.take(price)) throw new BudgetSpentError("budget");
+    if (allowance && !allowance.take(price, provider)) throw new BudgetSpentError("budget");
     try {
       const answer = await attempt(provider);
       return {
@@ -30,7 +30,7 @@ export async function routeCall(env, type, { available, supports = () => true, c
         ...(failures.length ? { fellBackFrom: failures.map((failure) => failure.provider) } : {})
       };
     } catch (error) {
-      if (!vendorCallBilled(error)) allowance?.refund(price);
+      if (!vendorCallBilled(error)) allowance?.refund(price, provider);
       failures.push({ provider, message: String(error?.message || error).slice(0, 200) });
       console.error(`${type} provider ${provider} failed, trying the next one`, error);
     }

@@ -83,7 +83,8 @@ test("an answer is read from the scraper's markdown, or from its text blocks whe
     {
       text: "Trailco leads.",
       citations: [{ url: "https://trailco.com/shoes", title: "Trailco shoes" }],
-      model: "gpt-5"
+      model: "gpt-5",
+      via: "app"
     }
   );
   const blocks = {
@@ -116,6 +117,9 @@ test("an on-demand question without an API key asks the live scraper in the site
   assert.equal(answer.text, "Trailco is a good pick.");
   assert.match(calls[0].href, /\/ai_optimization\/gemini\/llm_scraper\/live\/advanced$/);
   assert.deepEqual(calls[0].body, [{ keyword: "Best trail shoes", language_code: "en", location_code: 2826 }]);
+  await askEngine(dfs, { key: "openai", model: "x" }, "Best trail shoes", live);
+  assert.match(calls[1].href, /\/chat_gpt\/llm_scraper\/live\/advanced$/);
+  assert.equal(calls[1].body[0].force_web_search, true, "ChatGPT is made to search the web like the API path");
 });
 
 test("scheduled answers go to the standard queue, and the run finishes once they are collected", async () => {
@@ -133,7 +137,13 @@ test("scheduled answers go to the standard queue, and the run finishes once they
     calls.filter((call) => call.href.endsWith("/task_post")).map((call) => call.href.split("/")[5]),
     ["chat_gpt", "gemini"]
   );
-  assert.equal(calls.find((call) => call.href.endsWith("/task_post")).body[0].keyword, "Best trail shoes");
+  const posted = calls.filter((call) => call.href.endsWith("/task_post")).map((call) => call.body[0]);
+  assert.equal(posted[0].keyword, "Best trail shoes");
+  assert.deepEqual(
+    posted.map((body) => body.force_web_search),
+    [true, undefined],
+    "Gemini has no such field"
+  );
   assert.equal(db.rows(`SELECT * FROM ai_visibility_samples`).length, 0);
   assert.deepEqual(
     db.rows(`SELECT provider, status FROM ai_answer_tasks ORDER BY provider`).map((row) => [row.provider, row.status]),
@@ -193,6 +203,77 @@ test("a scraper that refuses the task falls back to the engine's API", async () 
   assert.equal(result.finished, 1);
   assert.equal(db.rows(`SELECT mentioned FROM ai_visibility_samples`)[0].mentioned, 1);
   assert.equal(db.rows(`SELECT COUNT(*) AS n FROM ai_answer_tasks`)[0].n, 0);
+});
+
+const spend = (db, who) =>
+  db.rows(`SELECT ROUND(SUM(usd), 4) AS usd, SUM(calls) AS calls FROM vendor_spend WHERE owner_email = ?`, who)[0];
+
+test("with the data allowance used up and no API key, an answer is an error and nothing is asked", async () => {
+  const db = createTestD1();
+  trackedSite(db, ["openai"]);
+  const month = new Date().toISOString().slice(0, 7);
+  db.insert("vendor_spend", { owner_email: owner, month, vendor: "dataforseo", calls: 1, usd: 999, updated_at: at });
+  const { calls, fetcher } = scraperFetcher(() => scraped("Trailco is a good pick."));
+  const env = { WAITLIST_DB: db, ...dfs };
+  const result = await runAiVisibility(env, { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } });
+  assert.equal(result.finished, 1);
+  assert.deepEqual(
+    calls.filter((call) => call.href.includes("dataforseo")),
+    []
+  );
+  assert.match(db.rows(`SELECT error FROM ai_visibility_samples`)[0].error, /data allowance is used up/);
+  assert.deepEqual(spend(db, owner), { usd: 999, calls: 1 });
+});
+
+test("a live scraper answer is charged to the daily data ceiling and stops once it is reached", async () => {
+  const db = createTestD1();
+  const live = async () => Response.json(scraped("Trailco is a good pick."));
+  const env = { WAITLIST_DB: db, ...dfs, DATA_SPEND_DAILY_USD: "0.005" };
+  await askEngine(env, { key: "openai", model: "x" }, "Best trail shoes", live);
+  assert.deepEqual(spend(db, "*"), { usd: 0.004, calls: 1 });
+  await assert.rejects(
+    askEngine(env, { key: "openai", model: "x" }, "Best trail shoes", live),
+    /paid data ceiling is reached/
+  );
+  const refused = async () => Response.json({ tasks: [{ status_code: 40501, status_message: "Invalid field" }] });
+  await assert.rejects(askEngine({ ...env, DATA_SPEND_DAILY_USD: "1" }, { key: "openai", model: "x" }, "Q", refused));
+  assert.deepEqual(spend(db, "*"), { usd: 0.004, calls: 1 }, "a refused task isn't billed, so it isn't charged");
+});
+
+test("a queued answer the scraper rejects gives its charge back", async () => {
+  const db = createTestD1();
+  trackedSite(db, ["openai"]);
+  const { fetcher } = scraperFetcher(() => ({ tasks: [{ status_code: 40501, status_message: "Invalid field" }] }));
+  const env = { WAITLIST_DB: db, ...dfs };
+  const options = { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } };
+  await runAiVisibility(env, options);
+  assert.deepEqual(spend(db, owner), { usd: 0.0012, calls: 1 });
+  ageTasks(db, 2);
+  assert.equal((await runAiVisibility(env, options)).finished, 1);
+  assert.deepEqual(spend(db, owner), { usd: 0, calls: 0 });
+  assert.deepEqual(spend(db, "*"), { usd: 0, calls: 0 });
+});
+
+test("a lost citation across a switch between the API and the app is a method change, not an alert", async () => {
+  const { lostCitations } = await import("../shared/ai-visibility-depth.js");
+  const before = { provider: "openai", prompt: "Best trail shoes", cited: true, citations: [] };
+  const now = { provider: "openai", prompt: "Best trail shoes", cited: false, citations: [], via: "app" };
+  const [switched] = lostCitations([before, before, before], [now]);
+  assert.deepEqual(switched.methodChange, { from: "api", to: "app" });
+  assert.equal(switched.withinNoise, true);
+  const [same] = lostCitations([before, before, before], [{ ...now, via: "api" }]);
+  assert.equal(same.methodChange, undefined);
+  assert.equal(same.withinNoise, undefined);
+});
+
+test("costs quote app answers at the scraper's price, and API-key engines at API prices", async () => {
+  const { answerUnitCosts } = await import("../worker/lib/ai-answer-engines.js");
+  assert.equal(answerUnitCosts(dfs).openai, 0.004);
+  assert.equal(answerUnitCosts(dfs, { queued: true }).gemini, 0.0012);
+  assert.equal(answerUnitCosts({ ...dfs, AI_VISIBILITY_OPENAI_API_KEY: "k" }).openai, 0.02);
+  assert.equal(answerUnitCosts({ ...dfs, AI_VISIBILITY_OPENAI_API_KEY: "k" }, { queued: true }).openai, 0.0012);
+  assert.equal(answerUnitCosts({}).openai, 0.02);
+  assert.equal(answerUnitCosts(dfs).anthropic, 0.05);
 });
 
 test("ChatGPT's real searches, pages it read but didn't cite and brands it named are kept and summarised", async () => {

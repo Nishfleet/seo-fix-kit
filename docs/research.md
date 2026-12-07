@@ -21,6 +21,7 @@ the gap for the keywords and domains a customer actually asks about.
 | YouTube suggestions for a seed (`mode: youtube`) | `serp/google/autocomplete/live/advanced` with `client: youtube`; YouTube publishes no search counts, so rows keep its order | $0.002 | 30 days per market and seed |
 | Keywords an App Store app ranks for (`mode: app_store`, 100) | `dataforseo_labs/apple/keywords_for_app/live`, store search volume and the app's position | $0.024 | 14 days per market and app |
 | Keywords a Google Play app ranks for (`mode: google_play`, 100) | `dataforseo_labs/google/keywords_for_app/live` | $0.024 | 14 days per market and app |
+| Worldwide volume by country (`keyword-metrics` with `global: true`, up to 100) | `keywords_data/clickstream_data/global_search_volume/live`: all-locations monthly searches and the top 10 countries with share | $0.18 a call, whatever the number of keywords; only keywords not seen in 30 days are bought | 30 days per keyword, shared |
 | Keyword metrics (up to 100) | `dataforseo_labs/google/keyword_overview/live` | $0.01 + $0.0001 a keyword | 30 days per market and list |
 | Pages on a topic (`mode: content`, 100) | `content_analysis/search/live`, strongest sites first; own site removed and sites already linking to you marked on read | $0.03 | 7 days per topic |
 | Competitor domains (20) | `dataforseo_labs/google/competitors_domain/live` | $0.012 | 14 days per market and domain |

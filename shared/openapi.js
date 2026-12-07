@@ -2591,7 +2591,7 @@ export const OPENAPI = {
         operationId: "keywordMetrics",
         summary: "Keyword metrics",
         description:
-          'Google search volume, CPC, competition, difficulty and intent for up to 100 keywords, plus click value (monthly volume times CPC), for sizing pages such as "X vs Y" or "X for Y". One paid call from your plan\'s monthly data allowance per new list; cached 30 days.',
+          'Google search volume, CPC, competition, difficulty and intent for up to 100 keywords, plus click value (monthly volume times CPC), for sizing pages such as "X vs Y" or "X for Y". One paid call from your plan\'s monthly data allowance per new list; cached 30 days. With global: true it returns instead each keyword\'s worldwide monthly searches (all locations, clickstream-based) and its top 10 countries with searches and share; one $0.18 call covers every keyword not looked up in the last 30 days (keywords need 3+ letters).',
         tags: ["Links"],
         requestBody: {
           required: true,
@@ -2602,7 +2602,11 @@ export const OPENAPI = {
                 required: ["keywords"],
                 properties: {
                   keywords: { type: "array", items: { type: "string", maxLength: 80 }, maxItems: 100 },
-                  country: { type: "string", minLength: 2, maxLength: 2 }
+                  country: { type: "string", minLength: 2, maxLength: 2 },
+                  global: {
+                    type: "boolean",
+                    description: "Worldwide volume with a per-country breakdown instead of one market."
+                  }
                 }
               },
               example: { keywords: ["crm for startups", "hubspot vs pipedrive"] }

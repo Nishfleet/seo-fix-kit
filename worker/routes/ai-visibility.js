@@ -9,7 +9,6 @@ import {
   engineKey,
   normalizeHost,
   promptCount,
-  PROVIDER_UNIT_COST_USD,
   unknownEngines
 } from "../../shared/ai-visibility.js";
 import { keepSavedTags, tagPrompts } from "../../shared/ai-prompt-tags.js";
@@ -26,7 +25,7 @@ import {
   siteFacts,
   trendMove
 } from "../../shared/ai-visibility-depth.js";
-import { askEngine, configuredEngines, engineStatus, judgeEngine } from "../lib/ai-answer-engines.js";
+import { answerUnitCosts, askEngine, configuredEngines, engineStatus, judgeEngine } from "../lib/ai-answer-engines.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
 import { latestByKeyword, topicClusters } from "../../shared/serp-insights.js";
@@ -199,7 +198,8 @@ export async function getAiVisibility(request, env) {
     costPerSite: estimateMonthlyCost({
       prompts: AI_VISIBILITY_LIMITS.defaultPrompts,
       providers: on,
-      cadenceDays: AI_VISIBILITY_CADENCE_DAYS
+      cadenceDays: AI_VISIBILITY_CADENCE_DAYS,
+      unitCosts: answerUnitCosts(env, { queued: true })
     })
   };
   if (!plan.included) return jsonNoStore({ ...base, sites: [] });
@@ -658,7 +658,7 @@ export async function exploreAiVisibility(request, env) {
   const estimate = {
     ...exploreEstimate(
       engines.map((engine) => engine.key),
-      PROVIDER_UNIT_COST_USD
+      answerUnitCosts(env)
     ),
     engines: engines.map((engine) => engine.key),
     askedFrom: market?.country || null,
