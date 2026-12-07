@@ -190,6 +190,8 @@ All four original LLM engines: about **$10 per site per month**; Grok and Brave 
 
 `POST /api/reports/:id/fan-out` (`worker/routes/fan-out.js`) asks one engine, the cheapest configured in the order Perplexity, Gemini, ChatGPT, Claude, which narrower searches it would run to answer each of up to 5 pages' seed question. The seed is the page's busiest Search Console query, or its H1 when no query rows exist. Each search is then scored against the page's own words (`shared/aeo-signals.js` `parseFanOut`, `fanOutCoverage`), and the result becomes an AI Answer Readiness repair card.
 
+With the DataForSEO login set (the answer scraper on), the route asks the ChatGPT app each page's seed question directly instead of the meta-prompt, and stores the searches it actually ran (`fan_out_queries`) as that page's follow-up searches. Each page row gets `onPage`: `cited` when ChatGPT cited the page, `read` when it retrieved the page but cited others, `not_found` otherwise. The result's `method` is `app`; the meta-prompt path stays as `suggested` for setups without the scraper. Each call is a $0.004 live scraper call against the global daily ceiling. Explore answers from the ChatGPT app also return `fanOut`, `retrieved` (with `own` when `host` is sent) and `brands`.
+
 - Paying owners only: an active Fix Pack (`paid_owners`) or a Pro or Agency Workspace entitlement. Unpaid owners see it locked and no engine is called.
 - Each run costs at most 5 engine calls (about $0.04 on Perplexity). A report runs at most once every 7 days. The `report_fan_outs` row is claimed with a conditional upsert, so two clicks at once pay once. A failed run can be retried right away.
 - The owner's email never goes to an engine. Account deletion removes the rows.

@@ -1349,6 +1349,7 @@ export function fanOutResult(report = {}, answers = [], meta = {}) {
       seed: answer.seed,
       source: answer.source,
       error: answer.error || "",
+      ...(answer.onPage ? { onPage: answer.onPage } : {}),
       questions,
       missing: questions.filter((question) => !question.covered).length
     };
@@ -1384,6 +1385,7 @@ export function fanOutResult(report = {}, answers = [], meta = {}) {
   return {
     status: asked.length ? "ready" : "empty",
     engine: meta.engine || "",
+    method: meta.method || "suggested",
     model: meta.model || "",
     generatedAt: meta.generatedAt || "",
     summary: { pagesAsked: asked.length, questions: totalQuestions, missing: totalMissing },

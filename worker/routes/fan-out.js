@@ -2,7 +2,7 @@ import { fanOutPrompt, parseFanOut } from "../../shared/aeo-signals.js";
 import { fanOutResult, fanOutSeeds } from "../../shared/ai-answer-readiness.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { cleanText } from "../../shared/text.js";
-import { askEngine, configuredEngines } from "../lib/ai-answer-engines.js";
+import { askEngine, configuredEngines, scrapeAnswerLive, scrapedEngine } from "../lib/ai-answer-engines.js";
 import { aiVisibilityPlan } from "../lib/ai-visibility.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { runBounded } from "../lib/bounded.js";
@@ -21,6 +21,23 @@ const LOCKED_MESSAGE =
 export function fanOutEngine(env) {
   const engines = configuredEngines(env);
   return FAN_OUT_ENGINE_ORDER.map((key) => engines.find((engine) => engine.key === key)).find(Boolean) || null;
+}
+
+function pageKey(url) {
+  try {
+    const parsed = new URL(String(url || ""));
+    return `${parsed.hostname.replace(/^www\./, "")}${parsed.pathname.replace(/\/+$/, "")}`.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+export function seedOnPage(url, answer) {
+  const key = pageKey(url);
+  if (!key) return "not_found";
+  if ((answer.citations || []).some((item) => pageKey(item.url) === key)) return "cited";
+  if ((answer.retrieved || []).some((item) => pageKey(item.url) === key)) return "read";
+  return "not_found";
 }
 
 function reportIdFromPath(rawUrl) {
@@ -107,8 +124,13 @@ export async function runReportFanOut(request, env, { fetcher, now = Date.now() 
     return jsonNoStore(view(row, { paid: true, enabled: true, now }), 409);
   }
 
+  const real = scrapedEngine(env, "openai");
   const answers = await runBounded(seeds, CONCURRENCY, async (seed) => {
     try {
+      if (real) {
+        const answer = await scrapeAnswerLive(env, "openai", seed.seed, fetcher);
+        return { ...seed, questions: answer.fanOut || [], onPage: seedOnPage(seed.url, answer) };
+      }
       const answer = await askEngine(env, engine, fanOutPrompt(seed.seed), fetcher);
       return { ...seed, questions: parseFanOut(answer.text) };
     } catch (error) {
@@ -116,8 +138,9 @@ export async function runReportFanOut(request, env, { fetcher, now = Date.now() 
     }
   });
   const result = fanOutResult(report, answers, {
-    engine: engine.key,
-    model: engine.model,
+    engine: real ? "openai" : engine.key,
+    method: real ? "app" : "suggested",
+    model: real ? "" : engine.model,
     generatedAt: new Date(now).toISOString()
   });
   const status = result.status === "ready" ? "ready" : "failed";
