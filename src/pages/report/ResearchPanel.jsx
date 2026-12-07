@@ -17,6 +17,7 @@ import {
 import { COUNTRY_OPTIONS } from "../../lib/countries.js";
 import { useRankKeywords } from "./useRankKeywords.js";
 import { PlanBriefButton } from "./PlanBriefButton.jsx";
+import { APP_MODES, ENGINE_LABELS } from "../../../shared/engine-keywords.js";
 import { trafficEstimateLines } from "../../../shared/traffic-estimate.js";
 
 const dash = (value) => (value === null || value === undefined ? "—" : value);
@@ -485,6 +486,10 @@ const KEYWORD_LOOKUPS = [
   ["ideas", "Keyword ideas on a topic"],
   ["library", "Our keyword library (free)"],
   ["content", "Pages on a topic (content explorer)"],
+  ["amazon", "Amazon searches for a seed"],
+  ["youtube", "YouTube suggestions for a seed"],
+  ["app_store", "Keywords an App Store app ranks for"],
+  ["google_play", "Keywords a Google Play app ranks for"],
   ["gap", "Keyword gap against up to 5 rivals"],
   ["metrics", "Searches and difficulty for my list"],
   ["serp", "Page one for a search term"]
@@ -533,6 +538,43 @@ function SerpTable({ serp }) {
     </>
   );
 }
+const ENGINE_SEED_MODES = ["amazon", "youtube"];
+
+function EngineTable({ research }) {
+  const app = APP_MODES.includes(research.mode);
+  if (!research.keywords.length) return <p className="field-note">Nothing came back for that.</p>;
+  return (
+    <>
+      <p className="field-note">
+        {research.mode === "youtube"
+          ? "YouTube’s own suggestions, in the order it shows them. YouTube publishes no search counts."
+          : `Monthly searches on ${ENGINE_LABELS[research.mode]}, estimated by DataForSEO.`}{" "}
+        {research.cached ? "From a recent lookup, at no cost." : "One paid lookup."}
+      </p>
+      <div className="search-performance-scroll">
+        <table className="search-performance-table">
+          <thead>
+            <tr>
+              <th scope="col">Keyword</th>
+              {research.mode === "youtube" ? <th scope="col">Order</th> : <th scope="col">Searches a month</th>}
+              {app && <th scope="col">App’s position</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {research.keywords.map((row) => (
+              <tr key={row.keyword}>
+                <th scope="row">{row.keyword}</th>
+                <td>{research.mode === "youtube" ? row.order : count(row.monthly)}</td>
+                {app && <td>{row.position ? `#${row.position}` : "—"}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 const SEED_HEADINGS = {
   related: "Related to",
   suggestions: "Phrases with",
@@ -790,7 +832,7 @@ export default function ResearchPanel({ reportId }) {
       keywords.run({
         mode,
         country,
-        ...(SEED_MODES.includes(mode)
+        ...(SEED_MODES.includes(mode) || ENGINE_SEED_MODES.includes(mode)
           ? { seed: keywordForm.seed }
           : keywordForm.target
             ? { target: keywordForm.target }
@@ -882,7 +924,7 @@ export default function ResearchPanel({ reportId }) {
         {mode !== "gap" &&
           mode !== "metrics" &&
           mode !== "serp" &&
-          (SEED_MODES.includes(keywordForm.mode) ? (
+          (SEED_MODES.includes(keywordForm.mode) || ENGINE_SEED_MODES.includes(keywordForm.mode) ? (
             <label>
               {keywordForm.mode === "content" ? "Topic" : "Seed keyword"}
               <input
@@ -894,10 +936,21 @@ export default function ResearchPanel({ reportId }) {
             </label>
           ) : (
             <label>
-              Domain (leave empty for your site)
+              {mode === "app_store"
+                ? "App Store link or app number"
+                : mode === "google_play"
+                  ? "Google Play link or app id"
+                  : "Domain (leave empty for your site)"}
               <input
                 onChange={(event) => setKeywordForm({ ...keywordForm, target: event.target.value })}
-                placeholder="rival.com"
+                placeholder={
+                  mode === "app_store"
+                    ? "https://apps.apple.com/us/app/id835599320"
+                    : mode === "google_play"
+                      ? "com.example.app"
+                      : "rival.com"
+                }
+                required={APP_MODES.includes(mode)}
                 value={keywordForm.target}
               />
             </label>
@@ -968,6 +1021,22 @@ export default function ResearchPanel({ reportId }) {
                 rows={research.keywords}
                 tracking={tracking}
               />
+            </>
+          )}
+          {ENGINE_SEED_MODES.includes(research.mode) && (
+            <>
+              <h3>
+                {ENGINE_LABELS[research.mode]}: “{research.seed}”
+              </h3>
+              <EngineTable research={research} />
+            </>
+          )}
+          {APP_MODES.includes(research.mode) && (
+            <>
+              <h3>
+                What app {research.app} ranks for on {ENGINE_LABELS[research.mode]}
+              </h3>
+              <EngineTable research={research} />
             </>
           )}
           {research.mode === "ranked" && (
