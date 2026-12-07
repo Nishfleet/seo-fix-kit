@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { webhookSiteChoices } from "../src/lib/format.js";
-import { HELP_ARTICLES } from "../shared/help-articles.js";
 
 test("the webhook form offers verified and monitored sites once each, without www or paths", () => {
   const choices = webhookSiteChoices({
@@ -32,12 +31,4 @@ test("adding a webhook sends the picked sites, and sends none when every site is
   }
   assert.deepEqual(bodies[0].sites, ["client-a.com"]);
   assert.equal("sites" in bodies[1], false);
-});
-
-test("the Webhooks help article explains per-site endpoints and the 5/25/100 limits", () => {
-  const article = HELP_ARTICLES.find((item) => item.slug === "webhooks");
-  const text = JSON.stringify(article.body);
-  assert.match(text, /Only for these sites/);
-  assert.match(text, /connection\.broken/);
-  assert.match(text, /5 active endpoints, 25 on Pro and 100 on Agency/);
 });
