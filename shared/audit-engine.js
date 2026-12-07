@@ -174,6 +174,7 @@ import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } f
 import {
   ampProbeTargets,
   docsProbeHosts,
+  canonicalHeader,
   carbonSummary,
   experienceFindings,
   pdfFacts,
@@ -1196,6 +1197,13 @@ export function createAuditEngine({
     const safeToRender = finalUrlCheck.ok && !renderPrivateDnsBlocked;
     const rendered = renderedFacts || staticFacts;
     const rawUnavailable = rawHtmlUnavailable(staticFetch, staticFacts, renderedFacts);
+
+    const headerCanonical = rawUnavailable
+      ? ""
+      : canonicalHeader(headerValue(staticFetch.headers, "link"), finalUrl)[0];
+    if (headerCanonical)
+      for (const facts of new Set([staticFacts, renderedFacts].filter(Boolean)))
+        if (!facts.canonical) Object.assign(facts, { canonical: headerCanonical, canonicalFromHeader: true });
     const pageStatic = rawUnavailable ? rawStandIn(renderedFacts) : staticFacts;
     const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
     const schemaProblems = structuredDataProblems([
@@ -3648,6 +3656,35 @@ function buildFindings({
   const externalUnreachable =
     externalNoAnswer >= EXTERNAL_UNREACHABLE_MIN &&
     externalNoAnswer >= externalChecks.length * EXTERNAL_UNREACHABLE_SHARE;
+  const isBrokenInternal = (check) =>
+    check.kind === "internal" &&
+    isBrokenResource(check) &&
+    !refusedByBotWall(check) &&
+    !isEmailProtectionUrl(check.url);
+  const sitewideBroken = sitewideBrokenLinks(
+    pages.filter((page) => !isPrivateSignInPage(page)),
+    isBrokenInternal
+  );
+  if (sitewideBroken.length)
+    add({
+      type: "issue",
+      severity: "critical",
+      title: "Broken link repeated across the site",
+      why: "The same dead link sits on most pages, which usually means it lives in the menu, header, footer or a shared sidebar. Every visitor can hit it, and crawlers meet it on every page. One change to the shared template fixes it everywhere.",
+      evidence: sitewideBroken
+        .slice(0, 5)
+        .map(
+          ({ check, pages: count, region }) =>
+            `${formatResourceUrl(check.url)} returned ${check.status || check.error || "no response"} on ${count} pages${region ? ` (in the ${region})` : ""}`
+        )
+        .join("; "),
+      fix: "Fix the link once in the shared menu, footer or sidebar template: point it at a page that loads, add a redirect, or remove it.",
+      acceptance: "None of the listed links appears broken on any page in the next audit.",
+      source: DOCS.linkBestPractices,
+      effort: "15-30 min",
+      workType: "code"
+    });
+  const sitewideBrokenUrls = new Set(sitewideBroken.map(({ check }) => check.url));
   for (const page of pages) {
     activePage = page;
     const rendered = page.rendered;
@@ -3669,11 +3706,7 @@ function buildFindings({
     const finalUrlObject = new URL(finalUrl);
     const { linkChecks, imageChecks } = page;
     const brokenInternalLinks = linkChecks.filter(
-      (check) =>
-        check.kind === "internal" &&
-        isBrokenResource(check) &&
-        !refusedByBotWall(check) &&
-        !isEmailProtectionUrl(check.url)
+      (check) => isBrokenInternal(check) && !sitewideBrokenUrls.has(check.url)
     );
     const brokenExternalLinks = linkChecks.filter(
       (check) => check.kind === "external" && isBrokenResource(check) && !(externalUnreachable && !check.status)
@@ -4173,7 +4206,7 @@ function buildFindings({
         "warning",
         "Missing canonical URL",
         "A canonical tag tells search engines which URL to show when the same page is reachable at more than one address.",
-        "No rendered rel=canonical tag found.",
+        "No rel=canonical in the rendered HTML or in an HTTP Link header.",
         "Add a canonical tag with this page's preferred URL.",
         { source: DOCS.javascript, snippet: `<link rel="canonical" href="${finalUrl}" />` }
       );
@@ -4445,7 +4478,14 @@ function buildFindings({
       snippet: `User-agent: *\nAllow: /\n\nSitemap: ${new URL("/sitemap.xml", startUrl).href}`,
       acceptance: "The robots.txt tester shows Googlebot and Bingbot allowed on your homepage."
     });
-  if (access && sitemap.ok && !access.sitemaps.length)
+
+  const sitemapIsHtml =
+    sitemap.ok &&
+    !/<(?:urlset|sitemapindex)\b/i.test(String(sitemap.body || "")) &&
+    (/text\/html|application\/xhtml/i.test(sitemap.contentType || "") ||
+      /^\s*(?:<!doctype html|<html\b)/i.test(String(sitemap.body || "").slice(0, 2000)));
+  const sitemapOk = sitemap.ok && !sitemapIsHtml;
+  if (access && sitemapOk && !access.sitemaps.length)
     add({
       type: "issue",
       severity: "notice",
@@ -4456,13 +4496,15 @@ function buildFindings({
       snippet: `Sitemap: ${new URL("/sitemap.xml", startUrl).href}`
     });
 
-  if (!sitemap.ok && !access?.sitemaps?.length)
+  if (!sitemapOk && !access?.sitemaps?.length)
     add({
       type: "issue",
       severity: "warning",
       title: "Sitemap not found",
       why: "A sitemap lists the pages you want search engines to find.",
-      evidence: `GET /sitemap.xml returned ${sitemap.status || "no response"}.`,
+      evidence: sitemapIsHtml
+        ? "GET /sitemap.xml returned 200 with an HTML page, not XML, and robots.txt names no other sitemap."
+        : `GET /sitemap.xml returned ${sitemap.status || "no response"}.`,
       fix: "Publish /sitemap.xml listing your public pages, and add its URL to robots.txt."
     });
 
@@ -5342,6 +5384,32 @@ export function redirectsToHomepage(from, to) {
 const EXTERNAL_UNREACHABLE_MIN = 5;
 const EXTERNAL_UNREACHABLE_SHARE = 0.8;
 
+export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
+  if (pages.length < 3) return [];
+  const seen = new Map();
+  for (const page of pages) {
+    const onPage = new Map();
+    for (const check of page.linkChecks || [])
+      if (isBroken(check) && !onPage.has(check.url)) onPage.set(check.url, check);
+    for (const [url, check] of onPage) {
+      const entry = seen.get(url) || { check, pages: 0, regions: new Map() };
+      entry.pages += 1;
+      const link = (page.rendered?.links || page.rendered?.internalLinks || []).find((item) => item.href === url);
+      const region = link?.position && link.position !== "content" ? link.position : "content";
+      entry.regions.set(region, (entry.regions.get(region) || 0) + 1);
+      seen.set(url, entry);
+    }
+  }
+  const names = { nav: "menu", header: "header", footer: "footer", sidebar: "sidebar" };
+  return [...seen.values()]
+    .filter((entry) => entry.pages >= 3 && entry.pages >= pages.length / 2)
+    .map(({ check, pages: count, regions }) => {
+      const [top] = [...regions].sort((a, b) => b[1] - a[1]);
+      return { check, pages: count, region: names[top[0]] || "" };
+    })
+    .sort((a, b) => b.pages - a.pages || a.check.url.localeCompare(b.check.url));
+}
+
 function isBrokenResource(check) {
   if (isThrottledResource(check)) return false;
   if (isSameOriginInfraFailure(check)) return false;
@@ -5957,8 +6025,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-07T06:39:31Z",
-  "/docs/api": "2026-12-07T07:03:18Z",
+  "/docs": "2026-12-07T07:32:43Z",
+  "/docs/api": "2026-12-07T07:32:43Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
@@ -5976,10 +6044,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ads-accounts": "2026-12-06T16:42:04Z",
   "/docs/monitoring-and-alerts": "2026-12-06T16:42:04Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
-  "/docs/ai-visibility": "2026-12-06T16:42:04Z",
+  "/docs/ai-visibility": "2026-12-07T07:32:43Z",
   "/docs/content-inventory": "2026-12-06T18:01:48Z",
-  "/docs/rank-tracking": "2026-12-07T07:03:18Z",
-  "/docs/backlinks": "2026-12-06T16:42:04Z",
+  "/docs/rank-tracking": "2026-12-07T07:32:43Z",
+  "/docs/backlinks": "2026-12-07T07:32:43Z",
   "/docs/keyword-research": "2026-12-07T00:10:29Z",
   "/docs/post-stack": "2026-12-06T16:42:04Z",
   "/docs/maps-rankings": "2026-12-07T06:39:31Z",
@@ -6006,16 +6074,16 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/index-now": "2026-12-06T16:42:04Z",
   "/docs/excel-export": "2026-12-06T16:42:04Z",
   "/docs/n8n": "2026-12-07T06:39:31Z",
-  "/docs/billing": "2026-12-06T17:00:33Z",
+  "/docs/billing": "2026-12-07T07:32:43Z",
   "/docs/refunds": "2026-12-06T17:00:33Z",
   "/docs/referrals": "2026-12-06T17:00:33Z",
   "/docs/delete-account": "2026-12-07T00:10:29Z",
   "/docs/api-keys": "2026-12-06T18:01:48Z",
-  "/docs/webhooks": "2026-12-06T22:11:57Z",
+  "/docs/webhooks": "2026-12-07T07:32:43Z",
   "/docs/mcp": "2026-12-06T21:34:59Z",
   "/changelog": "2026-12-06T16:42:04Z",
-  "/checks": "2026-12-07T07:03:18Z",
-  "/issues": "2026-12-07T07:03:18Z",
+  "/checks": "2026-12-07T07:22:35Z",
+  "/issues": "2026-12-07T07:22:35Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",

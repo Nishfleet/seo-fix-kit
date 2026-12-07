@@ -1050,8 +1050,11 @@ export function DeveloperApiPanel({
   onRetry,
   onWebhookCreate,
   onWebhookRevoke,
+  onWebhookSitesChange,
   onWebhookUrlChange,
   webhookSecret,
+  webhookSiteOptions = [],
+  webhookSites = [],
   webhookUrl
 }) {
   const tokens = developerData?.tokens || [];
@@ -1212,6 +1215,32 @@ export function DeveloperApiPanel({
               Add
             </button>
           </div>
+          {webhookSiteOptions.length > 1 && (
+            <fieldset className="webhook-sites">
+              <legend>Only for these sites</legend>
+              {webhookSiteOptions.map((host) => (
+                <label key={host}>
+                  <input
+                    checked={webhookSites.includes(host)}
+                    onChange={(event) =>
+                      onWebhookSitesChange(
+                        event.target.checked ? [...webhookSites, host] : webhookSites.filter((item) => item !== host)
+                      )
+                    }
+                    type="checkbox"
+                  />
+                  {host}
+                </label>
+              ))}
+              <p className="webhook-sites-hint">
+                {!webhookSites.length
+                  ? "Leave all off to get alerts for every site."
+                  : webhookSites.length === 1
+                    ? "Only alerts about this site go to this channel."
+                    : "Only alerts about these sites go to this channel."}
+              </p>
+            </fieldset>
+          )}
         </form>
         {webhookSecret && (
           <SecretBox title="Signing secret. Copy it now. You won’t be able to see it again." value={webhookSecret} />
@@ -1224,6 +1253,9 @@ export function DeveloperApiPanel({
               <div className="app-table-row app-table-row-hooks" role="row" key={webhook.id}>
                 <span role="cell" className="app-table-primary">
                   {CHAT_CHANNELS[webhook.kind] || webhook.url}
+                  <span className="webhook-row-sites">
+                    {webhook.sites?.length ? `Sites: ${webhook.sites.join(", ")}` : "All sites"}
+                  </span>
                 </span>
                 <span role="cell" className="app-table-muted">
                   {(webhook.events || []).join(", ")}

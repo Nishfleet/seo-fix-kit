@@ -1,3 +1,4 @@
+import { promptTagOverrides } from "../../shared/ai-prompt-tags.js";
 import {
   AI_VISIBILITY_LIMITS,
   aiVisibilityRecommendations,
@@ -17,6 +18,7 @@ import {
   judgePrompt,
   latestSamples,
   lostCitations,
+  sentimentDrop,
   lostOverviewCitations,
   parseJudgeReply,
   parseWinBack,
@@ -40,7 +42,7 @@ import { storeProducts } from "../../shared/store-markup.js";
 import { googleAiExclusion } from "../../shared/google-ai-exclusion.js";
 import { cleanText } from "../../shared/text.js";
 import { askEngine, askJudge, configuredEngines, judgeEngine } from "./ai-answer-engines.js";
-import { checkListPages, sendAreaAlerts, sendCitationAlerts } from "./ai-visibility-alerts.js";
+import { checkListPages, sendAreaAlerts, sendCitationAlerts, sendSentimentAlerts } from "./ai-visibility-alerts.js";
 import { runBounded } from "./bounded.js";
 import { hydrateReportRow } from "./report-data.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
@@ -121,7 +123,8 @@ function runPlan(env, site, prompts, engines, items, extra = {}) {
     brand: site.local?.business
       ? { ...site.brand, aliases: [...new Set([...site.brand.aliases, site.local.business])] }
       : site.brand,
-    competitors: site.competitors
+    competitors: site.competitors,
+    promptTags: promptTagOverrides(site.prompts)
   };
 }
 
@@ -430,11 +433,13 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     summary.errors += Math.max(0, run.total - samples.length);
     summary.engines = (plan.engines || []).map((engine) => engine.key);
     const daily = run.kind === "daily";
+    const previous = daily ? {} : await previousSummary(env, run);
     if (Array.isArray(plan.areas)) {
       summary.areas = areaBreakdown(samples, plan);
       summary.directories = citedDirectories(samples);
-      if (!daily) summary.areaDrops = areaDrops(await previousAreas(env, run), summary.areas);
+      if (!daily) summary.areaDrops = areaDrops(previous.areas || [], summary.areas);
     }
+    if (!daily) summary.sentimentDrop = sentimentDrop(previous, summary);
     if (daily) summary.kind = "daily";
     else if (plan.products?.length) summary.products = productSummary(samples, plan.products);
     summary.listPages = daily ? [] : await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
@@ -459,6 +464,8 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
       if (realLosses.length) await sendCitationAlerts(env, run, plan, realLosses, webhookOptions).catch(() => {});
       if (summary.areaDrops?.length)
         await sendAreaAlerts(env, run, plan, summary.areaDrops, webhookOptions).catch(() => {});
+      if (summary.sentimentDrop)
+        await sendSentimentAlerts(env, run, plan, summary.sentimentDrop, webhookOptions).catch(() => {});
     }
   }
   return finished;
@@ -500,14 +507,14 @@ async function googleAiSignal(env, run, plan, now) {
   }
 }
 
-async function previousAreas(env, run) {
+async function previousSummary(env, run) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT summary_json FROM ai_visibility_runs WHERE site_id = ? AND status = 'done' AND COALESCE(kind, 'full') =
       'full' AND id != ? ORDER BY finished_at DESC LIMIT 1`
   )
     .bind(run.site_id, run.id)
     .first();
-  return parseJson(row?.summary_json, {}).areas || [];
+  return parseJson(row?.summary_json, {}) || {};
 }
 
 async function findLostCitations(env, run, samples, plan) {

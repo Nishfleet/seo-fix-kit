@@ -2,7 +2,13 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
 import { jsonNoStore } from "../lib/http.js";
 import { CANCEL_REASONS as REASON_LABELS } from "./feedback.js";
-import { buildCancelScheduled, claimAndSend } from "../lib/lifecycle-emails.js";
+import { buildCancelled, buildCancelScheduled, claimAndSend } from "../lib/lifecycle-emails.js";
+import {
+  cancelShopifySubscription,
+  SHOPIFY_BILLING_PROVIDER,
+  shopifyBilledConnection,
+  shopifyCharge
+} from "../lib/shopify-billing.js";
 import { formatMinorCurrency } from "../lib/plan-pricing.js";
 import {
   addMonths,
@@ -112,6 +118,30 @@ async function billingLifecycle(request, env) {
       ? { offerKey: row.offer_key, name: planName(row.offer_key), resumeAt: pause?.resume_at || "" }
       : null;
   if (!row) return jsonNoStore({ ok: true, plan: null, issue, paused: null, graceDays: READ_ONLY_GRACE_DAYS });
+  if (row.provider === SHOPIFY_BILLING_PROVIDER) {
+    return jsonNoStore({
+      ok: true,
+      plan: {
+        offerKey: row.offer_key,
+        name: planName(row.offer_key),
+        provider: SHOPIFY_BILLING_PROVIDER,
+        status: row.status,
+        interval: "month",
+        renewsAt: row.current_period_end || "",
+        cancelAtPeriodEnd: false,
+        scheduledChange: null,
+        amount: "",
+        cancellable: row.status === "active",
+        resumable: false
+      },
+      issue,
+      paused: null,
+      saveOffers: {},
+      reasons: REASON_LABELS.map(([value, label]) => ({ value, label })),
+      pauseMonths: [],
+      graceDays: READ_ONLY_GRACE_DAYS
+    });
+  }
 
   const wantLive = new URL(request.url).searchParams.get("live") === "1";
   const live = wantLive && ["active", "paused"].includes(row.status) ? await liveSubscription(env, row) : null;
@@ -119,6 +149,7 @@ async function billingLifecycle(request, env) {
   const plan = {
     offerKey: row.offer_key,
     name: planName(row.offer_key),
+    provider: "dodo",
     status: row.status,
     interval: intervalForProduct(env, row.offer_key, row.product_id),
     renewsAt: live?.nextBillingDate || row.current_period_end || "",
@@ -140,10 +171,20 @@ async function billingLifecycle(request, env) {
   });
 }
 
-async function planForAction(request, env, statuses) {
+async function planForAction(request, env, statuses, { shopify = false } = {}) {
   const { access, denied } = await signedIn(request, env);
   if (denied) return { response: denied };
-  if (!dodoRetentionReady(env)) {
+  const row = await currentPlanRow(env, access.ownerEmail);
+  const onShopify = row?.provider === SHOPIFY_BILLING_PROVIDER;
+  if (onShopify && !shopify) {
+    return {
+      response: jsonNoStore(
+        { error: "Shopify can't do that for app plans. You can cancel the plan here instead.", code: "SHOPIFY_PLAN" },
+        409
+      )
+    };
+  }
+  if (!onShopify && !dodoRetentionReady(env)) {
     return {
       response: jsonNoStore(
         { error: "Plan changes aren't open here yet. Use Manage billing, or email support@seofixkit.com." },
@@ -151,11 +192,85 @@ async function planForAction(request, env, statuses) {
       )
     };
   }
-  const row = await currentPlanRow(env, access.ownerEmail);
   if (!row || !statuses.includes(row.status)) {
     return { response: jsonNoStore({ error: "There's no plan here to change.", code: "NO_PLAN" }, 404) };
   }
   return { access, row };
+}
+
+const SHOPIFY_ENDED = new Set(["CANCELLED", "DECLINED", "EXPIRED"]);
+
+async function endShopifySubscription(env, ownerEmail, subscriptionId) {
+  const connection = await shopifyBilledConnection(env, ownerEmail).catch(() => null);
+  if (!connection) return false;
+  try {
+    await cancelShopifySubscription(connection, subscriptionId, { prorate: true });
+    return true;
+  } catch (error) {
+    const current = await shopifyCharge(connection, subscriptionId).catch(() => null);
+    if (current && SHOPIFY_ENDED.has(current.status)) return true;
+    console.error("Shopify plan cancel failed", error?.message);
+    return false;
+  }
+}
+
+async function cancelShopifyPlan(request, env, ctx, { access, row, reason, comment, offerShown }) {
+  if (!(await endShopifySubscription(env, access.ownerEmail, row.subscription_id))) {
+    return jsonNoStore(
+      {
+        error:
+          "Shopify didn't cancel the plan. Nothing was changed. Open the app from Shopify admin and try again, or email support@seofixkit.com."
+      },
+      502
+    );
+  }
+  const now = new Date();
+  const at = now.toISOString();
+  const eventId = crypto.randomUUID();
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(
+      `UPDATE offer_entitlements SET status = 'cancelled', revoked_at = COALESCE(revoked_at, ?), updated_at = ?
+        WHERE id = ? AND status = 'active'`
+    ).bind(at, at, row.id),
+    env.WAITLIST_DB.prepare(
+      `INSERT INTO offer_entitlement_events (id, entitlement_id, owner_email, offer_key, event, from_status, to_status,
+        detail_json, created_at) VALUES (?, ?, ?, ?, 'subscription_inactive', 'active', 'cancelled', ?, ?)`
+    ).bind(
+      eventId,
+      row.id,
+      access.ownerEmail,
+      row.offer_key,
+      JSON.stringify({
+        provider: SHOPIFY_BILLING_PROVIDER,
+        subscriptionId: row.subscription_id,
+        reason: "cancelled_in_app"
+      }),
+      at
+    )
+  ]);
+  await recordRetentionAction(env, {
+    ownerEmail: access.ownerEmail,
+    offerKey: row.offer_key,
+    subscriptionId: row.subscription_id,
+    reason: reason || "",
+    comment,
+    offerShown,
+    outcome: "cancel_scheduled",
+    now: at
+  });
+  const appOrigin = new URL(request.url).origin;
+  const confirm = claimAndSend(env, {
+    ownerEmail: access.ownerEmail,
+    kind: `cancelled:${eventId}`,
+    now,
+    marketing: false,
+    appOrigin,
+    build: (_unsubscribeUrl, t) =>
+      buildCancelled({ appOrigin, offerKey: row.offer_key, eventId, reasonKnown: Boolean(reason), t })
+  });
+  if (ctx?.waitUntil) ctx.waitUntil(confirm);
+  else await confirm;
+  return jsonNoStore({ ok: true, endsAt: at, endedNow: true, graceDays: READ_ONLY_GRACE_DAYS });
 }
 
 function dodoFailed(error) {
@@ -167,11 +282,17 @@ function dodoFailed(error) {
 }
 
 async function cancelPlan(request, env, ctx) {
-  const { access, row, response } = await planForAction(request, env, ["active", "paused"]);
+  const { access, row, response } = await planForAction(request, env, ["active", "paused"], { shopify: true });
   if (response) return response;
   const parsed = await parseJsonBody(request, CancelBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const { reason = "", comment, offerShown } = parsed.data;
+  if (row.provider === SHOPIFY_BILLING_PROVIDER) {
+    if (row.status !== "active") {
+      return jsonNoStore({ error: "There's no plan here to change.", code: "NO_PLAN" }, 404);
+    }
+    return cancelShopifyPlan(request, env, ctx, { access, row, reason, comment, offerShown });
+  }
   const now = new Date();
   try {
     if (row.status === "paused") await cancelDodoNow(env, row.subscription_id, { reason: reason || "", comment });

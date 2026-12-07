@@ -474,14 +474,30 @@ export const HELP_ARTICLES = [
   },
   {
     slug: "ai-visibility",
+    updated: "2026-12-07",
     category: "growth",
     title: "Track your brand in AI answers",
     summary:
       "See each week whether ChatGPT, Claude, Perplexity and Gemini mention and cite your site, and who they pick instead.",
-    keywords: ["ai", "chatgpt", "claude", "perplexity", "gemini", "geo", "aeo", "citations", "share of voice", "llm"],
+    keywords: [
+      "ai",
+      "chatgpt",
+      "claude",
+      "perplexity",
+      "gemini",
+      "geo",
+      "aeo",
+      "citations",
+      "share of voice",
+      "llm",
+      "sentiment",
+      "tone"
+    ],
     body: [
       "Open **AI visibility** in the app. Add the questions your buyers ask and the competitors you want to compare against.",
       "Every week we ask each engine and record whether your site is mentioned or cited, your share of voice against competitors, and the gaps to close. Your top questions are also checked daily, so a lost citation shows up the next day.",
+      "**What drives negative opinions** shows how answers talk about you. Each answer that names you is read once for its tone and for every opinion it gives about you or a tracked competitor, by topic: price, quality, features, ease of use, support, reliability, speed, integrations, and trust and safety. The card lists the topics where answers judge you most harshly next to the competitor rated best on that topic, the tone by engine, and every topic for you and your competitors. Competitor opinions come only from answers that also name you.",
+      "When you trail the best competitor by 20 points or more on a topic, **Fix how answers judge your …** joins your next steps. If the share of negative or mixed answers rises 15 points or more since the last full check, you get an email and the `ai_visibility.sentiment_dropped` webhook. Tone and the top negative topics also appear in the client report and the Looker Studio AI dataset. Agents read the same data with `get_ai_sentiment`, and the API with `GET /v1/ai-visibility/sites/{id}/sentiment`.",
       "**Google rank and AI answers, by topic** compares your Google position with how often AI answers cite you, topic by topic. Where an answer stopped citing you, open **Draft to win it back** for text and schema to copy.",
       `Agents and the API can ask a question you don't track once, with \`ai_visibility_explore\`. It shows the cost first, and Pro gets ${EXPLORE_DAILY_ANSWERS.proof_monitoring} of these answers a day, Agency Workspace ${EXPLORE_DAILY_ANSWERS.agency_workspace}.`,
       "Pro and Agency Workspace each cover a set number of sites; the AI visibility page shows how many you have left.",
@@ -1270,7 +1286,8 @@ export const HELP_ARTICLES = [
       "If price is the reason you cancel Agency Workspace, you can switch to Pro instead. Every report stays unlocked and weekly checks and AI answer tracking carry on, while client branding, report domains and the audit widget turn off. The switch happens at your next renewal, so nothing changes until then.",
       { heading: "If a payment fails" },
       "We email you straight away and retry the card. Your reports and settings stay safe. If it still fails we remind you on day 3 and day 7, and the reminders stop as soon as the card works. Update your card under **Billing** and the plan picks up where it left off. Banks sometimes block a first foreign charge, so a quick OK to your bank can also fix it.",
-      "Installed through the Shopify App Store? Billing, cancelling and pausing go through Shopify."
+      { heading: "Plans billed through Shopify" },
+      "Installed through the Shopify App Store? Your plan is billed on your Shopify bill. Click **Cancel plan** on the Billing page to cancel it here, with no need to uninstall the app or email us. Shopify stops the charge at once and credits the unused days to your next Shopify bill. Shopify has no pause for app plans, so pausing isn't offered. If Shopify freezes the plan because the store's bill is unpaid, pay that bill in Shopify admin and the plan comes back on its own."
     ],
     related: ["refunds", "plans", "delete-account"]
   },
@@ -1357,9 +1374,13 @@ export const HELP_ARTICLES = [
     keywords: ["webhook", "events", "signature", "hmac", "zapier", "callback", "audit.completed"],
     body: [
       "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
+      { heading: "Only for some sites" },
+      "To send one client's alerts to their own channel, tick their sites under **Only for these sites** when you add the endpoint, or pass `sites` (like `[\"example.com\"]`) to `POST /v1/webhooks`. Each endpoint in the list shows its sites, or **All sites**. A site-limited endpoint only gets events about its sites, plus account-wide events that aren't about any one site. `connection.broken` reaches it only when the broken connection is about one of its sites; a broken Google or other account-wide connection goes only to endpoints with no site limit. The Zapier and n8n triggers have the same **Only for site** option.",
+      { heading: "Limits" },
+      "You can have 5 active endpoints, 25 on Pro and 100 on Agency. Zaps and n8n workflows count too, since each one adds an endpoint. Remove one to add another.",
       { heading: "Events" },
       "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge` (sent when every page is crawled and the site summary is ready), and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
-      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star review on Google, Facebook, Tripadvisor or Trustpilot, named in `source`), `link.lost` (a link you won, or a strong link a scheduled audit found, was removed or made nofollow; `source` is `profile` for the second), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
+      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `ai_visibility.sentiment_dropped` (the share of AI answers that are negative or mixed about the brand rose 15 or more points since the last full check), `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star review on Google, Facebook, Tripadvisor or Trustpilot, named in `source`), `link.lost` (a link you won, or a strong link a scheduled audit found, was removed or made nofollow; `source` is `profile` for the second), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
       { heading: "Verify the signature" },
       "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
       {

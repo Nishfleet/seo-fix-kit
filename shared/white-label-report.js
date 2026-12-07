@@ -987,6 +987,44 @@ function aiTrendSvg(trend = []) {
       <p class="muted ai-trend-key"><span class="ai-key ai-key-named"></span>Named <span class="ai-key ai-key-cited"></span>Cited \u00b7 ${escapeHtml(String(trend.length))} checks</p>`;
 }
 
+const cell = (value) => `<td>${escapeHtml(String(value))}</td>`;
+
+function aiToneSection(ai) {
+  const sentiment = ai.sentiment;
+  if (!sentiment) return "";
+  const engines =
+    sentiment.engines?.length > 1
+      ? `<table>
+        <thead><tr><th>Engine</th><th>Positive</th><th>Negative or mixed</th><th>Answers</th></tr></thead>
+        <tbody>${sentiment.engines
+          .map(
+            (row) =>
+              `<tr>${cell(row.label)}${cell(`${row.positiveRate}%`)}${cell(`${row.negativeRate}%`)}${cell(row.answers)}</tr>`
+          )
+          .join("")}</tbody>
+      </table>`
+      : "";
+  const drivers = (ai.drivers || []).length
+    ? `<table>
+        <thead><tr><th>Topic</th><th>${escapeHtml(ai.brand)}</th><th>Best competitor</th><th>What answers say</th></tr></thead>
+        <tbody>${ai.drivers
+          .map(
+            (row) =>
+              `<tr>${cell(row.label)}${cell(`${row.negativeRate}% negative (${row.negative} of ${row.mentions})`)}${cell(
+                row.rival ? `${row.rival}, ${row.rivalNegativeRate}% negative` : "None compared"
+              )}${cell(row.example ? `\u201c${row.example}\u201d` : "")}</tr>`
+          )
+          .join("")}</tbody>
+      </table>`
+    : `<p class="muted">No topic drew a negative opinion of ${escapeHtml(ai.brand)} in this check.</p>`;
+  return `
+      <h3>How answers talk about ${escapeHtml(ai.brand)}</h3>
+      <p>Of the ${escapeHtml(String(sentiment.answers))} answers that name ${escapeHtml(ai.brand)}, ${escapeHtml(String(sentiment.positiveRate))}% are positive and ${escapeHtml(String(sentiment.negativeRate))}% are negative or mixed.</p>
+      ${engines}
+      <h3>What drives negative opinions</h3>
+      ${drivers}`;
+}
+
 function aiVisibilitySection(ai) {
   if (!ai) return "";
   const change = (key) => (ai.change ? ` (${signed(ai.change[key])})` : "");
@@ -1001,6 +1039,21 @@ function aiVisibilitySection(ai) {
           .join("")}</tbody>
       </table>`
     : "";
+  const pctText = (value) => (value === null || value === undefined ? "\u2014" : `${value}%`);
+  const nonBranded = ai.segments?.find((row) => row.key === "nonbranded:all");
+  const segments = nonBranded
+    ? `<h3>Questions that don't name ${escapeHtml(ai.brand)}</h3>
+      <p class="muted">Questions that name the brand almost always get it named back, so they are counted apart.</p>
+      <table>
+        <thead><tr><th>Questions</th><th>Asked</th><th>Named</th><th>Cited</th><th>Share of voice</th></tr></thead>
+        <tbody>${ai.segments
+          .map(
+            (row) =>
+              `<tr><td>${row.key === "nonbranded:all" ? `<strong>${escapeHtml(row.label)}</strong>` : escapeHtml(row.label)}</td><td>${escapeHtml(String(row.prompts))}</td><td>${escapeHtml(pctText(row.mentionRate))}</td><td>${escapeHtml(pctText(row.citationRate))}</td><td>${escapeHtml(pctText(row.share))}</td></tr>`
+          )
+          .join("")}</tbody>
+      </table>`
+    : "";
   const rivals = ai.rivals.length
     ? `<h3>Share of voice</h3>
       <table>
@@ -1011,6 +1064,7 @@ function aiVisibilitySection(ai) {
         </tbody>
       </table>`
     : "";
+  const tone = aiToneSection(ai);
   const steps = ai.nextSteps.length
     ? `<h3>Next steps</h3>
       <ol class="repair-list">${ai.nextSteps
@@ -1025,6 +1079,7 @@ function aiVisibilitySection(ai) {
       </div>
       <p>We asked AI engines the questions your customers ask and read ${escapeHtml(String(ai.answers))} answers. This is how often they name ${escapeHtml(ai.brand)}, link to your site, and mention you instead of competitors.</p>
       <div class="meta-grid">
+        ${nonBranded ? metric("Named, non-branded", pctText(nonBranded.mentionRate)) : ""}
         ${metric(`Named${change("mentionRate")}`, `${ai.mentionRate}%`)}
         ${metric(`Cited${change("citationRate")}`, `${ai.citationRate}%`)}
         ${metric(`Share of voice${change("share")}`, `${ai.share}%`)}
@@ -1032,8 +1087,10 @@ function aiVisibilitySection(ai) {
         ${ai.lostCitations ? metric("Links lost", ai.lostCitations) : ""}
       </div>
       ${aiTrendSvg(ai.trend)}
+      ${segments}
       ${engines}
       ${rivals}
+      ${tone}
       ${steps}
     </section>
   `;
