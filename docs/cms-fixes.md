@@ -25,6 +25,10 @@ checks the live page afterwards, re-audits, and can be undone.
   is switching on soon.
 - Alt text on WordPress needs the Connector plugin version that ships with this change (it answers `alts` on `GET /fields`). Shopify alt text needs the `read_files` and
   `write_files` scopes, so stores connected before this change reconnect once. Webflow alt text goes through the edge.
+- Translated pages: a Shopify or Wix page under a language folder (`/fr/products/...`, `/en-ca/pages/...`,
+  `/fr/product-page/...`) is never written through the API, because both platforms keep translated SEO apart from the
+  main product and the write would land on the main-language page. The preview lists it under "need a hand edit", with
+  the text to copy and, on Shopify, a link to Translate & Adapt (Wix: Multilingual's Translation Manager).
 
 ## More CMSs
 

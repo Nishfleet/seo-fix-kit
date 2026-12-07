@@ -1,4 +1,5 @@
 import { lastPathSegment } from "./head-html.js";
+import { LOCALE_SEGMENT, translatedPageReason } from "./locale.js";
 
 const API = "https://www.wixapis.com";
 
@@ -76,6 +77,12 @@ export function createWixAdapter({ request }) {
     async resolve(connection, pageUrl) {
       const parts = pathParts(pageUrl);
       const slug = lastPathSegment(pageUrl);
+      const anchor = parts.findIndex((part) => part === "post" || part === "product-page");
+      if (anchor > 0 && LOCALE_SEGMENT.test(parts[anchor - 1]))
+        return {
+          ok: false,
+          reason: translatedPageReason("Wix", parts[anchor - 1].toLowerCase(), "Wix Multilingual's Translation Manager")
+        };
       if (parts.includes("post") && slug) {
         const data = await wixJson(
           request,

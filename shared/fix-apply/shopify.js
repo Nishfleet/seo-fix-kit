@@ -1,5 +1,6 @@
 export const SHOPIFY_API_VERSION = "2026-10";
 import { ALT_KEYS, altSource, isAltKey } from "./ops.js";
+import { LOCALE_SEGMENT, translatedPageReason } from "./locale.js";
 
 export const SHOPIFY_SCOPES = [
   "read_products",
@@ -57,6 +58,7 @@ const navigationScopeHint = (error) => {
 export const SHOPIFY_EMBED_HANDLE = "json-ld";
 const PATH_REDIRECTS = `query($query: String!) { urlRedirects(first: 5, query: $query) { nodes { id path target } } }`;
 const SITE_KIND = "site";
+const TRANSLATED_KIND = "translated";
 
 export function shopifyRedirectPath(pageUrl = "") {
   const path = new URL(pageUrl).pathname;
@@ -133,7 +135,12 @@ export function shopifyPathTarget(pageUrl = "") {
     return null;
   }
   const parts = path.split("/").filter(Boolean);
-  if (parts.length && /^[a-z]{2}(-[a-z]{2,4})?$/i.test(parts[0]) && parts.length > 1) parts.shift();
+  const locale = parts.length > 1 && LOCALE_SEGMENT.test(parts[0]) ? parts.shift().toLowerCase() : null;
+  const found = shopifyResource(parts);
+  return found && locale ? { ...found, locale } : found;
+}
+
+function shopifyResource(parts) {
   if (parts[0] === "collections" && parts[2] === "products" && parts[3]) return { kind: "product", handle: parts[3] };
   if (parts[0] === "products" && parts[1] && parts.length === 2) return { kind: "product", handle: parts[1] };
   if (parts[0] === "collections" && parts[1] && parts.length === 2) return { kind: "collection", handle: parts[1] };
@@ -181,21 +188,29 @@ export function createShopifyAdapter({ request, themeWrites = false }) {
     provider: "shopify",
     label: "Shopify",
     handEdit: (op, target) =>
-      target?.kind === "theme" && op.key === "robotsTxt" && typeof op.value === "string"
-        ? { reason: SHOPIFY_THEME_EDIT_BLOCKED, copyText: robotsLiquid(op.value), editUrl: target.adminUrl }
-        : null,
+      target?.kind === TRANSLATED_KIND
+        ? {
+            reason: translatedPageReason("Shopify", target.locale, "Translate & Adapt"),
+            ...(typeof op.value === "string" ? { copyText: op.value } : {}),
+            editUrl: target.adminUrl
+          }
+        : target?.kind === "theme" && op.key === "robotsTxt" && typeof op.value === "string"
+          ? { reason: SHOPIFY_THEME_EDIT_BLOCKED, copyText: robotsLiquid(op.value), editUrl: target.adminUrl }
+          : null,
     supportedKeys: (connection, target) =>
-      target?.kind === "theme"
-        ? themeWrites
-          ? ["robotsTxt", "indexNowKey"]
-          : ["indexNowKey"]
-        : target?.kind === SITE_KIND
-          ? ["redirect"]
-          : target?.kind === "home"
-            ? []
-            : target?.kind === "product"
-              ? [...Object.keys(METAFIELDS), ALT_KEYS]
-              : Object.keys(METAFIELDS),
+      target?.kind === TRANSLATED_KIND
+        ? []
+        : target?.kind === "theme"
+          ? themeWrites
+            ? ["robotsTxt", "indexNowKey"]
+            : ["indexNowKey"]
+          : target?.kind === SITE_KIND
+            ? ["redirect"]
+            : target?.kind === "home"
+              ? []
+              : target?.kind === "product"
+                ? [...Object.keys(METAFIELDS), ALT_KEYS]
+                : Object.keys(METAFIELDS),
     async resolve(connection, pageUrl) {
       if (new URL(pageUrl).pathname === "/robots.txt")
         return {
@@ -209,6 +224,18 @@ export function createShopifyAdapter({ request, themeWrites = false }) {
         };
       const parsed = shopifyPathTarget(pageUrl);
       if (!parsed) return { ok: true, target: siteTarget(connection, pageUrl) };
+      if (parsed.locale) {
+        return {
+          ok: true,
+          target: {
+            id: `${parsed.locale}:${parsed.kind}:${parsed.handle || ""}`,
+            kind: TRANSLATED_KIND,
+            locale: parsed.locale,
+            label: shopifyRedirectPath(pageUrl),
+            adminUrl: `https://${connection.meta.shop}/admin/apps/translate-and-adapt`
+          }
+        };
+      }
       if (parsed.kind === "home") {
         return {
           ok: true,
