@@ -17,7 +17,14 @@ import {
   shopifyOAuthHmacMessage,
   shopifyShopInfo
 } from "../../shared/fix-apply/shopify.js";
-import { WEBFLOW_SCOPES, webflowFieldNote, webflowJson, webflowSiteHosts } from "../../shared/fix-apply/webflow.js";
+import {
+  WEBFLOW_HOSTS,
+  WEBFLOW_SCOPES,
+  webflowFieldNote,
+  webflowHosts,
+  webflowJson,
+  webflowSiteHosts
+} from "../../shared/fix-apply/webflow.js";
 import {
   WORDPRESS_APP_ID,
   restRootFromLinkHeader,
@@ -47,6 +54,7 @@ import {
   listConnections,
   loadConnection,
   providerAvailability,
+  webflowClient,
   saveConnection,
   shopifyTokenCredentials,
   touchConnection,
@@ -99,7 +107,7 @@ const ApplyBody = body({
   publish: z.boolean().optional(),
   publishAll: z.boolean().optional()
 });
-const StartBody = body({ reportId: text(120), siteUrl: text(500), shop: text(200) });
+const StartBody = body({ reportId: text(120), siteUrl: text(500), shop: text(200), region: text(10) });
 
 export const appOrigin = (request) => new URL(request.url).origin;
 
@@ -418,12 +426,14 @@ async function revokeAccess(env, connection) {
       return response.ok;
     }
     if (connection.provider === "webflow") {
-      const response = await vendorRequest("https://webflow.com/oauth/revoke_authorization", {
+      const client = webflowClient(env, connection.meta?.region === "eu" ? "eu" : "us");
+      if (!client) return false;
+      const response = await vendorRequest(`${webflowHosts(connection).app}/oauth/revoke_authorization`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          client_id: env.WEBFLOW_CLIENT_ID,
-          client_secret: env.WEBFLOW_CLIENT_SECRET,
+          client_id: client.id,
+          client_secret: client.secret,
           access_token: connection.credentials.accessToken
         })
       });
@@ -635,12 +645,18 @@ export async function finishShopifyConnection(request, env) {
 export async function startWebflowConnection(request, env) {
   const context = await startContext(request, env, "webflow");
   if (context.response) return context.response;
+  const region = context.body.region === "eu" ? "eu" : "us";
+  const client = webflowClient(env, region);
+  if (!client) {
+    const which = region === "eu" ? "Webflow EU hosting" : "Webflow";
+    return jsonNoStore({ error: `${which} connections are not switched on yet.` }, 503);
+  }
   return connectStart(
     env,
-    { o: context.access.ownerEmail, p: "webflow", r: context.reportId, h: context.siteHost },
+    { o: context.access.ownerEmail, p: "webflow", r: context.reportId, h: context.siteHost, w: region },
     (state) => {
-      const authorize = new URL("https://webflow.com/oauth/authorize");
-      authorize.searchParams.set("client_id", env.WEBFLOW_CLIENT_ID);
+      const authorize = new URL(`${WEBFLOW_HOSTS[region].app}/oauth/authorize`);
+      authorize.searchParams.set("client_id", client.id);
       authorize.searchParams.set("response_type", "code");
       authorize.searchParams.set("scope", WEBFLOW_SCOPES.join(" "));
       authorize.searchParams.set("redirect_uri", `${appOrigin(request)}/api/fix-connections/webflow/callback`);
@@ -657,14 +673,17 @@ export async function finishWebflowConnection(request, env) {
   if (url.searchParams.get("error")) {
     return redirectTo(reportPath(state.r, { cms_error: "Webflow access was not approved." }));
   }
+  const region = state.w === "eu" ? "eu" : "us";
+  const client = webflowClient(env, region);
+  if (!client) return redirectTo(reportPath(state.r, { cms_error: "Webflow connections are not switched on yet." }));
   let token;
   try {
-    const response = await vendorRequest("https://api.webflow.com/oauth/access_token", {
+    const response = await vendorRequest(`${WEBFLOW_HOSTS[region].api}/oauth/access_token`, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({
-        client_id: env.WEBFLOW_CLIENT_ID,
-        client_secret: env.WEBFLOW_CLIENT_SECRET,
+        client_id: client.id,
+        client_secret: client.secret,
         code: url.searchParams.get("code") || "",
         grant_type: "authorization_code",
         redirect_uri: `${appOrigin(request)}/api/fix-connections/webflow/callback`
@@ -675,7 +694,7 @@ export async function finishWebflowConnection(request, env) {
   } catch {
     return redirectTo(reportPath(state.r, { cms_error: "Webflow did not issue an access token." }));
   }
-  const connection = { credentials: { accessToken: token.access_token } };
+  const connection = { meta: { region }, credentials: { accessToken: token.access_token } };
   let sites;
   try {
     sites = (await webflowJson(vendorRequest, connection, "GET", "/sites"))?.sites || [];
@@ -695,7 +714,7 @@ export async function finishWebflowConnection(request, env) {
     provider: "webflow",
     siteHost: state.h,
     accountLabel: site.displayName || site.shortName || state.h,
-    meta: { siteId: site.id, shortName: site.shortName || "" },
+    meta: { siteId: site.id, shortName: site.shortName || "", ...(region === "eu" ? { region } : {}) },
     credentials: { accessToken: token.access_token }
   });
   return redirectTo(reportPath(state.r, { cms: "webflow" }));

@@ -124,6 +124,16 @@ function ConnectForm({ reportId, siteHost, providers }) {
           >
             Connect Webflow
           </button>
+          {providers?.webflowEu && (
+            <button
+              className="app-button app-button-secondary"
+              disabled={start.isPending}
+              onClick={() => start.mutate({ provider: "webflow", body: { region: "eu" } })}
+              type="button"
+            >
+              Connect a site on Webflow EU hosting
+            </button>
+          )}
         </div>
       )}
       <Suspense fallback={null}>
