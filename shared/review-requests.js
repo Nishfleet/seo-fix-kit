@@ -1,4 +1,4 @@
-import { FIVE_STAR, GATING, INCENTIVE } from "./local-depth.js";
+import { DIRECTION, FIVE_STAR, GATING, INCENTIVE } from "./local-depth.js";
 import { cleanText } from "./text.js";
 
 const WRITE_REVIEW = "https://search.google.com/local/writereview?placeid=";
@@ -21,6 +21,12 @@ export const REVIEW_POLICY_RULES = Object.freeze([
     id: "stars",
     patterns: [FIVE_STAR, /\b(?:leave|give|write)(?: us)? an? (?:positive|good|great|glowing) review\b/i],
     message: "Ask for an honest review, not a 5-star or positive one."
+  },
+  {
+    id: "direction",
+    patterns: DIRECTION,
+    message:
+      "Don't tell customers what to write. Since April 2026 Google treats asking for staff names, keywords, services or places in a review as rating manipulation."
   }
 ]);
 

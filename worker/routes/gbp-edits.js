@@ -2,6 +2,7 @@ import {
   GbpEditError,
   applyGbpEdit,
   gbpAttributeOptions,
+  gbpProfileLinks,
   gbpEditorState,
   previewGbpEdit,
   resolveGoogleUpdate,
@@ -59,3 +60,8 @@ export const getReportGbpAttributes = (request, env) =>
   run(request, env, async ({ ownerEmail, site }) => ({
     attributes: await gbpAttributeOptions(env, ownerEmail, site, new URL(request.url).searchParams.get("location"))
   }));
+
+export const getReportGbpLinks = (request, env) =>
+  run(request, env, async ({ ownerEmail, site }) =>
+    gbpProfileLinks(env, ownerEmail, site, new URL(request.url).searchParams.get("location"))
+  );

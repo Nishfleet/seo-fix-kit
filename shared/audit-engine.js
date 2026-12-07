@@ -95,6 +95,7 @@ import {
   internalLinkScores,
   pageRuleFindings,
   robotsMetaNotes,
+  robotsAllows,
   robotsRules,
   hreflangProbeTargets,
   siteRuleFindings,
@@ -132,7 +133,7 @@ import {
   sourceMapCandidate
 } from "./js-secrets.js";
 import { consentFindings, gpcFileStatus, probeConsent } from "./consent-audit.js";
-import { assetSummary, speedFindings } from "./speed-rules.js";
+import { assetSummary, faviconProblem, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
 import {
@@ -704,7 +705,11 @@ export function createAuditEngine({
         now: clock.now()
       }),
       ...pinterestClaimFindings({ home: pages[0], emailDns: siteProbes.emailDns }),
-      ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
+      ...speedFindings({
+        pages,
+        hasFavicon: siteProbes.hasFavicon !== false,
+        faviconProblem: siteProbes.faviconProblem || ""
+      }),
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
       ...coverageFindings({ pages, businessSize: options.siteProfile?.businessSize || "" }),
@@ -1394,7 +1399,7 @@ export function createAuditEngine({
       allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
         ? null
         : lookupEmailDns(fetchImpl, hostname),
-      declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`),
+      !home ? null : fetchText(declaredFavicon || `${origin}/favicon.ico`),
       slashVariant ? fetchText(slashVariant) : null,
       Promise.all(
         paritySample(pages).map((url) =>
@@ -1450,6 +1455,13 @@ export function createAuditEngine({
     );
     const hasFavicon =
       Boolean(declaredFavicon) || !home || (faviconProbe?.status === 200 && !/html/i.test(faviconProbe.contentType));
+    const declaredFaviconProblem = declaredFavicon
+      ? faviconProblem({
+          url: declaredFavicon,
+          probe: faviconProbe,
+          allowed: robotsAllows(robotsRules(robots), declaredFavicon)
+        })
+      : "";
     const factsFor = (result, url) =>
       isHtmlResponse(result, url) ? extractStaticFacts(result.body, result.url, result) : {};
     const sitemapProbes = sitemapResults.map((result, position) => {
@@ -1617,6 +1629,7 @@ export function createAuditEngine({
       emailDns,
       youtubeEmbeds: youtubeCheck ? youtubeEmbedSummary(youtubeEmbedIds, youtubeCheck) : null,
       hasFavicon,
+      faviconProblem: declaredFaviconProblem,
       wikidata,
       slashProbe,
       parity,
@@ -6077,8 +6090,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-07T07:32:43Z",
-  "/docs/api": "2026-12-07T07:32:43Z",
+  "/docs": "2026-12-07T07:50:10Z",
+  "/docs/api": "2026-12-07T07:50:10Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
@@ -6087,7 +6100,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/share-report": "2026-12-06T16:42:04Z",
   "/docs/fix-files": "2026-12-06T16:42:04Z",
   "/docs/github-pull-requests": "2026-12-06T16:42:04Z",
-  "/docs/cms-fixes": "2026-12-06T16:42:04Z",
+  "/docs/cms-fixes": "2026-12-07T07:50:10Z",
   "/docs/repair-queue": "2026-12-06T16:42:04Z",
   "/docs/keyboard-shortcuts": "2026-12-06T16:42:04Z",
   "/docs/google-search-console": "2026-12-06T16:42:04Z",
@@ -6096,15 +6109,15 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ads-accounts": "2026-12-06T16:42:04Z",
   "/docs/monitoring-and-alerts": "2026-12-06T16:42:04Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
-  "/docs/ai-visibility": "2026-12-07T07:32:43Z",
+  "/docs/ai-visibility": "2026-12-07T07:41:17Z",
   "/docs/content-inventory": "2026-12-06T18:01:48Z",
   "/docs/rank-tracking": "2026-12-07T07:32:43Z",
   "/docs/backlinks": "2026-12-07T07:32:43Z",
   "/docs/keyword-research": "2026-12-07T00:10:29Z",
   "/docs/post-stack": "2026-12-06T16:42:04Z",
-  "/docs/maps-rankings": "2026-12-07T06:39:31Z",
-  "/docs/business-profile": "2026-12-07T06:39:31Z",
-  "/docs/get-reviews": "2026-12-07T06:39:31Z",
+  "/docs/maps-rankings": "2026-12-07T07:50:10Z",
+  "/docs/business-profile": "2026-12-07T07:50:10Z",
+  "/docs/get-reviews": "2026-12-07T07:50:10Z",
   "/docs/agency-white-label": "2026-12-06T16:42:04Z",
   "/docs/report-domains": "2026-12-06T16:42:04Z",
   "/docs/audit-widget": "2026-12-06T16:42:04Z",
@@ -6113,7 +6126,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/teammates": "2026-12-06T16:42:04Z",
   "/docs/install-app": "2026-12-06T16:42:04Z",
   "/docs/plans": "2026-12-06T22:11:57Z",
-  "/docs/bigquery-export": "2026-12-06T17:00:33Z",
+  "/docs/bigquery-export": "2026-12-07T07:41:17Z",
   "/docs/callrail": "2026-12-06T17:00:33Z",
   "/docs/privacy-analytics": "2026-12-06T16:42:04Z",
   "/docs/deploy-hooks": "2026-12-06T17:00:33Z",
@@ -6123,19 +6136,19 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ip-allowlist": "2026-12-06T16:42:04Z",
   "/docs/company-sso": "2026-12-06T16:42:04Z",
   "/docs/meta-templates": "2026-12-06T16:42:04Z",
-  "/docs/index-now": "2026-12-06T16:42:04Z",
+  "/docs/index-now": "2026-12-07T07:50:10Z",
   "/docs/excel-export": "2026-12-06T16:42:04Z",
   "/docs/n8n": "2026-12-07T06:39:31Z",
-  "/docs/billing": "2026-12-07T07:32:43Z",
+  "/docs/billing": "2026-12-07T07:36:19Z",
   "/docs/refunds": "2026-12-06T17:00:33Z",
   "/docs/referrals": "2026-12-06T17:00:33Z",
   "/docs/delete-account": "2026-12-07T00:10:29Z",
   "/docs/api-keys": "2026-12-06T18:01:48Z",
-  "/docs/webhooks": "2026-12-07T07:32:43Z",
+  "/docs/webhooks": "2026-12-07T07:50:10Z",
   "/docs/mcp": "2026-12-06T21:34:59Z",
   "/changelog": "2026-12-06T16:42:04Z",
-  "/checks": "2026-12-07T07:43:13Z",
-  "/issues": "2026-12-07T07:43:13Z",
+  "/checks": "2026-12-07T07:50:10Z",
+  "/issues": "2026-12-07T07:50:10Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",
@@ -6367,7 +6380,8 @@ export const ROOT_UNDATED_PATHS = ["/status", "/roadmap"];
 
 export function rootSitemap(origin) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${ROOT_PUBLIC_PATHS.map(
-    (path) => `<url><loc>${origin}${path}</loc><lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod></url>`
+    (path) =>
+      `<url><loc>${origin}${path}</loc>${ROOT_PUBLIC_LASTMODS[path] ? `<lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod>` : ""}</url>`
   ).join("")}${ROOT_UNDATED_PATHS.map((path) => `<url><loc>${origin}${path}</loc></url>`).join("")}</urlset>`;
 }
 
