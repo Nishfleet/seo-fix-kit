@@ -16,13 +16,36 @@ export const AI_DRAFT_USES_LIST = [
   "social posts",
   "ad copy",
   "report translations",
-  "client report summaries"
+  "client report summaries",
+  "review themes",
+  "answers to questions about your report",
+  "schema copied from a page you name"
+];
+
+export const AI_GOOGLE_DATA_USES = [
+  {
+    data: "Google Business Profile reviews",
+    uses: ["review reply drafts", "automatic review replies", "review themes"],
+    modules: ["worker/lib/review-watch.js", "worker/lib/review-themes.js", "worker/routes/review-replies.js"]
+  },
+  {
+    data: "Google Ads Keyword Planner keywords",
+    uses: ["ad copy"],
+    modules: ["worker/lib/ad-copy.js"]
+  }
 ];
 
 const listJoin = (items) => `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
 export const AI_ANSWER_PROVIDER_NAMES = listJoin(AI_ANSWER_PROVIDERS.map((row) => row.name));
 export const AI_DRAFT_USES = listJoin(AI_DRAFT_USES_LIST);
+
+export const AI_GOOGLE_DATA_SHORT =
+  "Google data you connect goes to an AI provider only for the review replies, review themes and ad copy you turn on";
+
+export const AI_GOOGLE_DATA_SENTENCE = `We send Google data to an AI provider, Anthropic (Claude), only to write things you turn on: ${listJoin(
+  AI_GOOGLE_DATA_USES.map((row) => `${row.data} for ${listJoin(row.uses)}`)
+)}. Reviewers' names are left out, we keep only the text it writes, and its API terms say it does not train models on API traffic.`;
 
 export const AI_SUBPROCESSORS = [
   {

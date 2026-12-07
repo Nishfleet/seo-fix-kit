@@ -8,7 +8,13 @@ import { publicPlans } from "../lib/plan-pricing.js";
 import { articleFor, CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { GLOSSARY } from "../../shared/glossary.js";
 import { VAT_INVOICE_LINE } from "../../shared/pricing-flags.js";
-import { AI_ANSWER_PROVIDER_NAMES, AI_DRAFT_USES, AI_SUBPROCESSORS } from "../../shared/subprocessors.js";
+import {
+  AI_ANSWER_PROVIDER_NAMES,
+  AI_DRAFT_USES,
+  AI_GOOGLE_DATA_SENTENCE,
+  AI_GOOGLE_DATA_SHORT,
+  AI_SUBPROCESSORS
+} from "../../shared/subprocessors.js";
 import { BLOG_POSTS } from "../../shared/blog-posts.js";
 import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { RUM_WINDOW_DAYS, ownRumTag } from "../../shared/real-visitors.js";
@@ -460,7 +466,7 @@ function methodologyHtml(origin) {
           <li><strong>Translation.</strong> Translated screens and reports are machine-translated, and say so. Evidence, URLs and code stay exactly as they are on your site.</li>
           <li><strong>AI answer tracking.</strong> AI visibility asks ChatGPT, Claude, Gemini and Perplexity your questions and shows their answers as they gave them, so you can see what they say about you.</li>
           <li><strong>People, not bots, answer support.</strong> The support chat is answered by a person.</li>
-          <li><strong>Your data stays yours.</strong> We never train AI on your data, and Google data you connect is never sent to an AI provider.</li>
+          <li><strong>Your data stays yours.</strong> We never train AI on your data. ${AI_GOOGLE_DATA_SHORT}, and never for training.</li>
         </ul>
       </section>
       <section class="band">
@@ -1573,7 +1579,7 @@ const privacyHtml = (origin) =>
         <li>Processors we use to run the service: Cloudflare (hosting, database, file storage, email delivery and browser rendering; data may be processed anywhere on Cloudflare's network) and Dodo Payments (checkout and payment webhooks as merchant of record). When you install from the Shopify App Store, Shopify bills you instead of Dodo. If you sign in with Google or Microsoft (including company single sign-on), we ask only for your email address and a verified sign-in token (<code>openid email</code>) and receive nothing else from your account. When the service hits an error, the request method, path (without its query string) and error message are written to Cloudflare's Workers logs and kept in our database for 7 days, so we can find and fix faults.</li>
         <li>AI assistants you connect: when you connect Claude, ChatGPT or another MCP client, signing in creates an API key for that assistant, which you can revoke under Developer API. We receive only the tool requests it sends (like a site address or an audit ID), never your conversation, and send the results back to that assistant only. That includes Search Console results when you ask for them, which then fall under that assistant's own privacy terms.</li>
         <li>AI answer checks: on Pro and Agency Workspace, AI visibility sends the questions you track, plus your brand, site and competitor names, to ${AI_ANSWER_PROVIDER_NAMES} through their APIs, and stores the answers they return. We send no personal data, email addresses or Google user data to them. Their API terms say they do not train models on API traffic.</li>
-        <li>AI drafts you ask for: when you ask for ${AI_DRAFT_USES}, we send the text that draft needs to Anthropic (Claude) through its API and keep only the draft it returns. That text can hold personal data you give us: a review's text (we leave out the reviewer's name), or the contact name you enter for an outreach email. We send nothing to Anthropic for a draft you don't ask for. Its API terms say it does not train models on API traffic.</li>
+        <li>AI drafts you ask for: when you ask for ${AI_DRAFT_USES}, we send the text that draft needs to Anthropic (Claude) through its API and keep only the draft it returns. That text can hold personal data you give us: a review's text (we leave out the reviewer's name), or the contact name you enter for an outreach email. We send nothing to Anthropic for a draft you don't ask for or turn on. Its API terms say it does not train models on API traffic.</li>
         <li>Public data we read: audits fetch the pages you ask us to check, Google PageSpeed Insights for speed data, public DNS records over Cloudflare DNS, Common Crawl's public web graph for backlinks, and Wikidata to see whether your site has an entity record. On paid plans, we send your home page address to Google Web Risk to check whether Google lists the site as unsafe. Keyword volumes come from our own Google Ads and Microsoft Advertising accounts; we send them keywords only.</li>
         <li>Accounts you connect: you choose each one, and nothing is connected by default.
           <ul>
@@ -1598,7 +1604,7 @@ const privacyHtml = (origin) =>
         <li>Gmail (<code>gmail.send</code>, and <code>gmail.metadata</code> where enabled): used only for the outreach emails you approve, as described above.</li>
         <li>BigQuery (<code>bigquery</code>): used through your own service-account key, only to write report data to your project.</li>
       </ul>
-      <p>We use Google data only to show your clicks, queries, indexing status, pages, organic traffic and ad performance inside your own reports, rank the problems we find by the traffic they affect, and track changes over time. We never sell it, use it for advertising, let people read it except with your consent, for security, to comply with law, or when it is aggregated and anonymized for internal operations, and we never use it to train AI or machine-learning models or send it to AI providers on our own. It reaches an AI assistant only when you connect one to SEO Fix Kit and ask it for your Search Console data.</p>
+      <p>We use Google data only to show your clicks, queries, indexing status, pages, organic traffic and ad performance inside your own reports, rank the problems we find by the traffic they affect, track changes over time, and write the review replies, review themes and ad copy you turn on. We never sell it, use it for advertising, let people read it except with your consent, for security, to comply with law, or when it is aggregated and anonymized for internal operations, and we never use it to train AI or machine-learning models. ${AI_GOOGLE_DATA_SENTENCE} Otherwise it reaches an AI only when you connect an AI assistant to SEO Fix Kit and ask it for your Search Console data.</p>
       <p>Only if you turn on Share search terms anonymously in your account, your sites' Search Console queries, with their impressions and clicks, are added to a shared keyword library other customers can search. We store them without your site or email (each is kept only as a one-way hash), leave out branded queries and queries with an email, link or long number, and show a query only once 3 different sites report it. Turning the setting off or deleting your account removes everything you shared, and shared queries expire after 90 days.</p>
       <p>SEO Fix Kit's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. Google data is kept with your reports and your keyword history so you can see change over time, and all of it is deleted when you delete your account. You can revoke access any time from your account or at <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</p>
       <h2 id="your-data">Retention, deletion and access</h2>

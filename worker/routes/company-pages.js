@@ -1,4 +1,4 @@
-import { AI_ANSWER_PROVIDER_NAMES } from "../../shared/subprocessors.js";
+import { AI_ANSWER_PROVIDER_NAMES, AI_GOOGLE_DATA_SHORT } from "../../shared/subprocessors.js";
 import { OFFER_CATALOG, OFFER_KEYS } from "../../shared/offers.js";
 import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { publicProductPageHtml } from "./pages.js";
@@ -85,7 +85,7 @@ const SECURITY_QUESTIONNAIRE = [
   {
     area: "AI",
     q: "Do you use customer data to train AI?",
-    a: "No. We never train models on your data, and Google data you connect is never sent to an AI provider. Content we write with AI is labelled as AI-generated so you review it before publishing."
+    a: `No. We never train models on your data. ${AI_GOOGLE_DATA_SHORT}, and never for training. Content we write with AI is labelled as AI-generated so you review it before publishing.`
   }
 ];
 
