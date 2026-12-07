@@ -264,7 +264,7 @@ export const HELP_ARTICLES = [
         list: [
           "**WordPress**: install the free SEO Fix Kit Connector plugin (Plugins, Add New, Upload, using the zip the panel links to), then click **Connect WordPress** and approve access on your site. It works with Yoast, Rank Math, SEOPress and AIOSEO, and needs Application Passwords turned on.",
           "**Shopify**: enter your-store.myshopify.com and click **Connect Shopify**.",
-          "**Webflow**: click **Connect Webflow** and approve the site. You can choose to publish the site after applying.",
+          "**Webflow**: click **Connect Webflow** and approve the site. You can choose to publish the site after applying. Structured data fixes go into the page's **Schema markup** (Page settings), so crawlers see them without running JavaScript; on a site whose plan doesn't include that field, we add the JSON-LD with a small site script instead.",
           "**Webflow CMS items** (blog posts, case studies and other collection pages): we write the item's own SEO fields, such as **SEO Title**, **Meta Description** or **OG Image**, and image alt text, then publish just that item if you choose to publish. The preview names the CMS field each change goes to. Make sure your template binds its SEO settings to those fields. Already connected Webflow before 7 December 2026? Reconnect it once (Disconnect, then Connect Webflow) so we can reach your CMS items.",
           "**Ghost, Contentful, Sanity, BigCommerce, Magento, Strapi, Storyblok, Duda, Payload or DatoCMS**: fill in your CMS's form in the same panel (each form says where to find the details) and click **Connect**."
         ]

@@ -152,10 +152,11 @@ export const INTEGRATIONS = [
     name: "Webflow",
     category: "fixes",
     status: "live",
-    summary: "Push SEO title, description and Open Graph fixes into Webflow pages, previewed and undoable.",
+    summary:
+      "Push SEO titles, descriptions, Open Graph, alt text and structured data into Webflow pages and CMS items, previewed and undoable.",
     does: [
       "Connects with Webflow's own sign-in, scoped to the sites you choose.",
-      "Updates static pages. CMS item fields are listed for you to paste in the Webflow Editor.",
+      "Updates static pages and CMS items, writing structured data to the page's schema markup and alt text to CMS images.",
       "Each change can be rolled back from the report."
     ],
     steps: [
