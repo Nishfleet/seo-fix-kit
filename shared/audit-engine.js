@@ -6047,6 +6047,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/issues/internal-links": "2026-12-06T16:42:04Z",
   "/issues/broken-links": "2026-12-06T16:42:04Z",
   "/issues/parameter-urls": "2026-12-06T16:42:04Z",
+  "/issues/indexable-user-pages": "2026-12-07T07:03:18Z",
   "/issues/hreflang": "2026-12-06T16:42:04Z",
   "/issues/social-preview": "2026-12-06T16:42:04Z",
   "/issues/core-web-vitals": "2026-12-06T16:42:04Z",
