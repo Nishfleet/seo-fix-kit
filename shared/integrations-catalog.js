@@ -814,15 +814,15 @@ export const INTEGRATIONS = [
     category: "data",
     status: "live",
     summary:
-      "Send audits, problems, rankings, Google Maps results and AI answers to your own BigQuery dataset every day.",
+      "Send audits, problems, rankings, Google Maps and Business Profile results, review topics and AI answers to your own BigQuery dataset every day.",
     does: [
-      "Fills four day-partitioned tables: audits, issues, ranks and ai_visibility.",
+      "Fills seven day-partitioned tables: audits, issues, ranks, local, business_profile, review_themes and ai_visibility.",
       "Exports daily, or on demand with Export now.",
       "Works for one site or all your sites."
     ],
     steps: [
       "In Google Cloud, create a service account with BigQuery Data Editor and Job User, and download a JSON key.",
-      "Open a report, go to the Pages tab and find Send audits, rankings, Maps results and AI answers to BigQuery.",
+      "Open a report, go to the Pages tab and find Send audits, rankings, local results and AI answers to BigQuery.",
       "Paste the key and click Connect BigQuery."
     ],
     plan: "Comes with Pro or Agency Workspace.",

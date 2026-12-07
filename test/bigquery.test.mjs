@@ -190,6 +190,26 @@ function seedData(db, at = "2026-12-01T10:00:00.000Z") {
     profile_json: null,
     grid_json: JSON.stringify({ keywords: [{ keyword: "elsewhere", top3: 1, points: 9, averageRank: 3, ranks: [] }] })
   });
+  const themeRun = (site) =>
+    db.insert("review_themes", {
+      owner_email: OWNER,
+      site,
+      checked_at: at,
+      result_json: JSON.stringify({
+        checkedAt: at,
+        you: { reviews: 40 },
+        rows: [
+          {
+            theme: "speed",
+            label: "Speed and wait time",
+            you: { mentions: 10, praise: 5, complaints: 20 },
+            rivals: { praise: 10, complaints: null }
+          }
+        ]
+      })
+    });
+  themeRun("shop.example.com");
+  themeRun("other.example.org");
 }
 
 test("the service account JWT is RS256-signed with the BigQuery scope and Google's token audience", async () => {
@@ -219,7 +239,7 @@ test("only a real service account key is accepted", () => {
   assert.equal(parseServiceAccountKey(KEY_FILE).key.projectId, "acme-analytics");
 });
 
-test("connecting creates the dataset and six partitioned tables with fixed schemas", async () => {
+test("connecting creates the dataset and seven partitioned tables with fixed schemas", async () => {
   const google = fakeGoogle();
   await ensureSchema(bigQueryClient("tok", google.fetcher), {
     projectId: "acme-analytics",
@@ -234,7 +254,7 @@ test("connecting creates the dataset and six partitioned tables with fixed schem
   });
   assert.deepEqual(
     tables.map((call) => call.body.tableReference.tableId),
-    ["audits", "issues", "ranks", "local", "business_profile", "ai_visibility"]
+    ["audits", "issues", "ranks", "local", "business_profile", "review_themes", "ai_visibility"]
   );
   const audits = tables[0].body;
   assert.deepEqual(
@@ -253,7 +273,7 @@ test("connecting creates the dataset and six partitioned tables with fixed schem
     datasetId: "seo_fix_kit",
     location: "US"
   });
-  assert.equal(existing.calls.length, 9, "existing ranks and ai_visibility tables get the new columns patched in");
+  assert.equal(existing.calls.length, 10, "existing ranks and ai_visibility tables get the new columns patched in");
   assert.deepEqual(
     existing.calls.filter((call) => call.method === "PATCH").map((call) => call.url.split("/tables/")[1]),
     ["ranks", "ai_visibility"]
@@ -333,7 +353,7 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
   const sent = fakeGoogle({ datasetMissing: false });
   const exported = await (await exportBigQueryNow(request(token, {}), env, {}, { fetcher: sent.fetcher })).json();
   assert.equal(exported.ok, true);
-  assert.equal(exported.rows, 6, "local rows for other sites stay out");
+  assert.equal(exported.rows, 7, "local rows and review topics for other sites stay out");
   const inserts = sent.calls.filter((call) => call.url.endsWith("/insertAll"));
   assert.deepEqual(
     inserts.map((call) => call.url.split("/tables/")[1]),
@@ -343,9 +363,21 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
       "ranks/insertAll",
       "ai_visibility/insertAll",
       "local/insertAll",
-      "business_profile/insertAll"
+      "business_profile/insertAll",
+      "review_themes/insertAll"
     ]
   );
+  assert.deepEqual(inserts[6].body.rows[0].json, {
+    host: "shop.example.com",
+    checked_at: "2026-12-01T10:00:00.000Z",
+    theme: "Speed and wait time",
+    reviews: 40,
+    mentions: 10,
+    praise: 0.05,
+    complaints: 0.2,
+    rivals_praise: 0.1,
+    rivals_complaints: null
+  });
   assert.deepEqual(inserts[5].body.rows[0].json, {
     host: "shop.example.com",
     checked_at: "2026-12-01T10:00:00.000Z",
@@ -413,6 +445,7 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
   assert.equal(after.last_rows, 0);
   assert.equal(JSON.parse(after.cursors_json).audits.split("#")[0], "2026-12-01T10:00:00.000Z");
   assert.equal(JSON.parse(after.cursors_json).local.split("#")[0], "2026-12-01T10:00:00.000Z");
+  assert.equal(JSON.parse(after.cursors_json).review_themes.split("#")[0], "2026-12-01T10:00:00.000Z");
 });
 
 test("a refused insert keeps the cursor, saves a readable error and retries later", async () => {

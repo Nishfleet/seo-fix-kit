@@ -119,10 +119,11 @@ export default function BigQueryPanel({ host }) {
     <section className="log-analysis-panel" aria-labelledby="bigquery-heading">
       <div className="section-heading">
         <p className="beta-eyebrow">Your data warehouse</p>
-        <h2 id="bigquery-heading">Send audits, rankings, Maps results and AI answers to BigQuery</h2>
+        <h2 id="bigquery-heading">Send audits, rankings, local results and AI answers to BigQuery</h2>
         <p>
-          Every day we add new audits, problems, Google positions and AI visibility answers to tables in your own Google
-          Cloud project. Query them, join them with your data, or chart them in Looker Studio.
+          Every day we add new audits, problems, Google positions, Maps results, Business Profile numbers, review topics
+          and AI visibility answers to tables in your own Google Cloud project. Query them, join them with your data, or
+          chart them in Looker Studio.
         </p>
       </div>
       {!available && <p>BigQuery export is switching on soon.</p>}
@@ -146,7 +147,7 @@ export default function BigQueryPanel({ host }) {
             {connection.lastExportAt ? <> ({connection.lastRows} rows)</> : ""}. Writes as{" "}
             <code>{connection.serviceAccount}</code>.
           </p>
-          <small>Tables: audits, issues, ranks and ai_visibility.</small>
+          <small>Tables: audits, issues, ranks, local, business_profile, review_themes and ai_visibility.</small>
           {connection.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
         </div>
       )}
