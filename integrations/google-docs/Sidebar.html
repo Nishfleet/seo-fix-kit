@@ -97,6 +97,20 @@
       .error {
         color: var(--bad);
       }
+      .brief-notes {
+        margin: 8px 0 12px;
+        padding: 10px 12px;
+        border-left: 3px solid var(--accent);
+        background: #f4f8f6;
+        color: var(--ink);
+        white-space: pre-wrap;
+      }
+      .tag {
+        margin-left: 6px;
+        color: var(--accent);
+        font-size: 11px;
+        font-weight: 600;
+      }
       [hidden] {
         display: none;
       }
@@ -109,6 +123,18 @@
       <label for="key">API key</label>
       <input id="key" autocomplete="off" placeholder="sfk_live_…" type="password" />
       <button id="save" type="button">Connect</button>
+      <label for="shareLink">Writing for someone? Paste the writer link they sent you</label>
+      <input id="shareLink" autocomplete="off" placeholder="https://seofixkit.com/beta/brief/…" />
+      <button id="openShare" type="button">Open the brief</button>
+    </section>
+    <section id="saved" hidden>
+      <p id="savedTitle"></p>
+      <div class="brief-notes" id="savedNotes" hidden></div>
+      <p id="savedTarget"></p>
+      <ul id="savedAdded"></ul>
+      <button id="scoreSaved" type="button">Score this document</button>
+      <button class="quiet" id="closeSaved" type="button">Stop using this brief</button>
+      <div id="savedResult" aria-live="polite"></div>
     </section>
     <section id="check" hidden>
       <p>Check this draft before it goes live: length, headings, title width and where your search term appears.</p>
@@ -124,6 +150,9 @@
       </select>
       <label for="competitors">Pages that rank today (optional, up to 5)</label>
       <textarea id="competitors" rows="3" placeholder="https://…"></textarea>
+      <label for="savedRef">Or use a saved brief (brief ID or writer link)</label>
+      <input id="savedRef" autocomplete="off" placeholder="Copy it from the brief in SEO Fix Kit" />
+      <button id="openSaved" type="button">Use this brief</button>
       <button id="run" type="button">Check draft</button>
       <button id="brief" type="button">Score against the top results</button>
       <button class="quiet" id="rescore" type="button" hidden>Rescore after edits</button>
@@ -146,6 +175,7 @@
         if (!$("title").value) $("title").value = state.title;
         if (!$("site").value) $("site").value = state.site || "";
         if (state.country) $("country").value = state.country;
+        if (state.savedBrief && !savedBrief) openBrief(state.savedBrief);
       };
       const regionName = new Intl.DisplayNames(["en"], { type: "region" });
       for (const code of "US,GB,CA,AU,NZ,IE,IN,SG,DE,AT,CH,FR,BE,ES,MX,IT,NL,BR,PT,SE,DK,NO,FI".split(",")) {
@@ -189,14 +219,35 @@
         $("run").disabled = false;
       };
       let briefId = "";
-      const renderScore = (score) => {
+      let savedBrief = null;
+      const showBrief = (summary) => {
+        savedBrief = summary;
+        $("error").textContent = "";
+        for (const button of document.querySelectorAll("button")) button.disabled = false;
+        $("saved").hidden = false;
+        $("connect").hidden = true;
+        $("check").hidden = true;
+        $("savedTitle").textContent =
+          `Brief for "${summary.keyword}".` +
+          (summary.mode === "edit" ? " Your draft saves back to the brief each time you score it." : "");
+        $("savedNotes").hidden = !summary.notes;
+        $("savedNotes").textContent = summary.notes || "";
+        $("savedTarget").textContent = summary.targetWords ? `Aim for about ${summary.targetWords} words.` : "";
+        $("savedAdded").innerHTML = summary.added
+          .map((heading) => `<li>${text(heading)}<span class="tag">From the brief</span></li>`)
+          .join("");
+        $("savedResult").innerHTML = "";
+      };
+      const openBrief = (value) =>
+        google.script.run.withSuccessHandler(showBrief).withFailureHandler(fail).openSavedBrief(value);
+      const renderScore = (score, target = "result") => {
         for (const button of document.querySelectorAll("button")) button.disabled = false;
         if (!score || score.status !== "ready") return;
         const actions = (score.actions || []).slice(0, 5).map((a) => `<li>${text(a)}</li>`);
         const terms = (score.terms || [])
           .slice(0, 30)
           .map((t) => `<li class="${text(t.status)}">${text(t.term)} (${t.yours}/${t.typical})</li>`);
-        $("result").innerHTML =
+        $(target).innerHTML =
           `<div class="score">${score.score}</div><p>${score.page.wordCount} words, typical ${score.benchmark.wordCount}. ${score.missingCount} terms missing.</p>` +
           (score.factCoverage
             ? `<p>${score.factCoverage.covered} of ${score.factCoverage.total} key facts covered.</p>`
@@ -234,6 +285,27 @@
           .withSuccessHandler(renderScore)
           .withFailureHandler(fail)
           .scoreDocument({ briefId, title: $("title").value });
+      };
+      $("openShare").onclick = () => {
+        $("openShare").disabled = true;
+        openBrief($("shareLink").value);
+      };
+      $("openSaved").onclick = () => {
+        $("openSaved").disabled = true;
+        openBrief($("savedRef").value);
+      };
+      $("scoreSaved").onclick = () => {
+        $("scoreSaved").disabled = true;
+        $("error").textContent = "";
+        google.script.run
+          .withSuccessHandler((score) => renderScore(score, "savedResult"))
+          .withFailureHandler(fail)
+          .scoreSavedBrief({ title: $("title").value, mode: savedBrief?.mode || "" });
+      };
+      $("closeSaved").onclick = () => {
+        savedBrief = null;
+        $("saved").hidden = true;
+        google.script.run.withSuccessHandler(show).withFailureHandler(fail).forgetSavedBrief();
       };
       $("save").onclick = () => {
         $("save").disabled = true;

@@ -154,7 +154,7 @@ export async function shareSiteBrief(request, env) {
 }
 
 const tokenFrom = (request) =>
-  new URL(request.url).pathname.match(/^\/api\/brief-shares\/([a-f0-9]{40})(?:\/draft)?$/)?.[1] || "";
+  new URL(request.url).pathname.match(/^\/api\/brief-shares\/([a-f0-9]{40})(?:\/draft|\/score)?$/)?.[1] || "";
 
 async function openShare(request, env) {
   const share = await resolveBriefShare(env, tokenFrom(request));
@@ -205,5 +205,12 @@ export async function saveSharedBriefDraft(request, env) {
     { by: "writer" }
   );
   if (saved.error) return failed(saved);
-  return jsonNoStore({ ok: true, updatedAt: saved.draft.updatedAt, score: saved.score });
+  return jsonNoStore({ ok: true, updatedAt: saved.draft.updatedAt, score: saved.score, details: score });
+}
+
+export async function scoreSharedBrief(request, env) {
+  const opened = await openShare(request, env);
+  if (opened.response) return opened.response;
+  const input = await request.json().catch(() => ({}));
+  return jsonNoStore({ ok: true, mode: opened.share.mode, score: scoreBriefDraft(opened.brief, input) });
 }

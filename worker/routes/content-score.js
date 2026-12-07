@@ -464,11 +464,21 @@ export async function apiCreateContentBrief(request, env, options = {}) {
   });
 }
 
+const bareHost = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/[/:].*$/, "")
+    .replace(/^www\./, "");
+
 export async function apiListContentBriefs(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
   const index = await readBriefIndex(env, access.ownerEmail);
-  return jsonNoStore({ ok: true, briefs: index.map(apiBriefEntry) });
+  const site = bareHost(new URL(request.url).searchParams.get("site"));
+  const listed = site ? index.filter((entry) => bareHost(entry.site) === site) : index;
+  return jsonNoStore({ ok: true, briefs: listed.map(apiBriefEntry) });
 }
 
 const briefIdFrom = (request) => new URL(request.url).pathname.match(/^\/v1\/content-briefs\/([^/]+)/)?.[1] || "";

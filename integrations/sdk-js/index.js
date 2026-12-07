@@ -588,8 +588,8 @@ export class SeoFixKit {
     return this.request("GET", `/v1/content-ai-visibility`, { query: pick(params, ["site", "keyword", "url"]) });
   }
 
-  listContentBriefs() {
-    return this.request("GET", `/v1/content-briefs`);
+  listContentBriefs(params = {}) {
+    return this.request("GET", `/v1/content-briefs`, { query: pick(params, ["site"]) });
   }
 
   createContentBrief(body) {

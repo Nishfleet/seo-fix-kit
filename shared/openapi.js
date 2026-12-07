@@ -3922,8 +3922,17 @@ export const OPENAPI = {
         operationId: "listContentBriefs",
         summary: "List content briefs",
         description:
-          "Your 100 most recent content briefs, newest first: id, keyword, market, site, checkedAt (when the competing pages were read; null for a brief planned from an opportunity row and not opened yet), status (planned, writing or done), score (the saved draft's score out of 100, or null), updatedAt, draftAt and shared (edit, view or null when there is no share link).",
+          "Your 100 most recent content briefs, newest first: id, keyword, market, site, checkedAt (when the competing pages were read; null for a brief planned from an opportunity row and not opened yet), status (planned, writing or done), score (the saved draft's score out of 100, or null), updatedAt, draftAt and shared (edit, view or null when there is no share link). Add site to list only one site's briefs, as the WordPress sidebar does.",
         tags: ["Content"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            description: "Only briefs for this site (host name; www. is ignored).",
+            schema: { type: "string" }
+          }
+        ],
         responses: {
           200: {
             description: "Your briefs.",
