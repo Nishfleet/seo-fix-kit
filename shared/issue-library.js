@@ -237,6 +237,20 @@ export const ISSUE_LIBRARY = [
     source: `${GOOGLE}/crawling-indexing/url-structure`
   },
   {
+    slug: "indexable-user-pages",
+    area: "indexing",
+    name: "Indexable share, print, search and user pages",
+    why: "Internal search results, share links, print copies and thin profile, comment or wishlist pages add nothing new to the index. Anyone can create them, so they fill up with spam and duplicates and compete with your real pages for crawling and ranking.",
+    fix: [
+      "Add a noindex robots tag (or X-Robots-Tag header) to search results, share links and thin user pages.",
+      "Point print and share copies of a page at the original with a canonical tag.",
+      "Keep them crawlable in robots.txt, so search engines can see the noindex.",
+      "Leave them out of your sitemap."
+    ],
+    example: "/search?q=shoes and /recipe/cake/print are both indexable",
+    source: `${GOOGLE}/crawling-indexing/block-indexing`
+  },
+  {
     slug: "hreflang",
     area: "international",
     name: "Hreflang problems",

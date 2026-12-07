@@ -3,6 +3,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { DEVICE_LABELS, RANK_DEVICES } from "../../../shared/rank-devices.js";
 import { ENGINE_LABELS, EXTRA_ENGINES } from "../../../shared/rank-engines.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { COUNTRY_OPTIONS, countryName } from "../../lib/countries.js";
 
 export default function RankDevices({ reportId, current }) {
   const path = `/api/reports/${encodeURIComponent(reportId)}/rank-devices`;
@@ -57,6 +58,40 @@ export default function RankDevices({ reportId, current }) {
   const changed = settings.devices !== (current || "desktop");
   return (
     <div className="rank-devices">
+      <label className="rank-market">
+        Search country
+        <select
+          disabled={state.status === "saving"}
+          onChange={(event) => {
+            setSuggestions([]);
+            save({ market: event.target.value === settings.domainMarket ? "" : event.target.value });
+          }}
+          value={settings.market}
+        >
+          {COUNTRY_OPTIONS.map(([code, name]) => (
+            <option key={code} value={code}>
+              {name}
+              {code === settings.domainMarket ? " (from the domain)" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      {settings.suggestedMarket && (
+        <div className="severity-filter" role="group" aria-label="Suggested search country">
+          <button
+            data-tone="all"
+            disabled={state.status === "saving"}
+            onClick={() => save({ market: settings.suggestedMarket })}
+            type="button"
+          >
+            Use {countryName(settings.suggestedMarket)}, from your page’s language
+          </button>
+        </div>
+      )}
+      <p className="field-note">
+        Rank checks, keyword volumes, research and briefs use Google in {countryName(settings.market)}. Changing it
+        starts a new history and clears the city or ZIP code.
+      </p>
       <div className="severity-filter" role="group" aria-label="Device for rank checks">
         {RANK_DEVICES.map((devices) => (
           <button
