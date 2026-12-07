@@ -18,7 +18,7 @@ SEO Fix Kit is a private-beta SEO audit and paid Fix Pack workflow.
 - Fix Pack service is one proof-backed repair pass plus one rerun after fixes.
 - Paid Repair Agent and Growth Add-On package copy is roadmap until the required integrations, billing, and proof gates are live.
 - Implementation packs are private handoff documents. SEO Fix Kit never merges code; GitHub fix pull requests and previewed CMS changes (WordPress, Shopify, Webflow) happen only when the owner asks.
-- Pro and Agency Workspace track AI visibility: share of voice, citations and gaps across ChatGPT, Claude, Perplexity and Gemini.
+- Pro and Agency Workspace track AI visibility: share of voice, citations and gaps across ChatGPT, Claude, Perplexity and Gemini. Questions are tagged branded or non-branded and by intent (informational, commercial, transactional); results split by both, and owners can correct tags.
 - Agency Workspace agents can list and compare clients, keep work logs, set client report emails, create white-label links, draft, edit and publish client summaries, find local leads, check prospects and make proposals through /v1/agency and the MCP agency tools.
 - SEO Fix Kit does not guarantee rankings, traffic, indexing, or revenue.
 - For support or security reports, email support@seofixkit.com.

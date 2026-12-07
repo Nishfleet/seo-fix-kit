@@ -496,6 +496,7 @@ export const HELP_ARTICLES = [
     body: [
       "Open **AI visibility** in the app. Add the questions your buyers ask and the competitors you want to compare against.",
       "Every week we ask each engine and record whether your site is mentioned or cited, your share of voice against competitors, and the gaps to close. Your top questions are also checked daily, so a lost citation shows up the next day.",
+      "Each question is tagged as **Branded** (it names you, an alias or your domain) or **Non-branded**, and by intent: informational, commercial or transactional. Use the **Branded or not** switch and the intent filter to see how often you are named and cited in each group. Non-branded questions show whether answers find you when buyers don't already know you, so the client report leads with them. If a tag is wrong, open **Question types** and correct it; your choice is kept, and new questions are tagged automatically.",
       "**What drives negative opinions** shows how answers talk about you. Each answer that names you is read once for its tone and for every opinion it gives about you or a tracked competitor, by topic: price, quality, features, ease of use, support, reliability, speed, integrations, and trust and safety. The card lists the topics where answers judge you most harshly next to the competitor rated best on that topic, the tone by engine, and every topic for you and your competitors. Competitor opinions come only from answers that also name you.",
       "When you trail the best competitor by 20 points or more on a topic, **Fix how answers judge your …** joins your next steps. If the share of negative or mixed answers rises 15 points or more since the last full check, you get an email and the `ai_visibility.sentiment_dropped` webhook. Tone and the top negative topics also appear in the client report and the Looker Studio AI dataset. Agents read the same data with `get_ai_sentiment`, and the API with `GET /v1/ai-visibility/sites/{id}/sentiment`.",
       "**Google rank and AI answers, by topic** compares your Google position with how often AI answers cite you, topic by topic. Where an answer stopped citing you, open **Draft to win it back** for text and schema to copy.",
@@ -890,6 +891,7 @@ export const HELP_ARTICLES = [
   },
   {
     slug: "bigquery-export",
+    updated: "2026-12-07",
     category: "connect",
     title: "Send your data to BigQuery",
     summary:
@@ -903,7 +905,7 @@ export const HELP_ARTICLES = [
       "Click **Connect BigQuery**. We create the dataset and tables straight away, so a key that doesn't work is turned down at once."
     ],
     body: [
-      "We fill four tables, each partitioned by day: `audits`, `issues`, `ranks` and `ai_visibility`. Problems you chose to ignore are left out.",
+      "We fill four tables, each partitioned by day: `audits`, `issues`, `ranks` and `ai_visibility`. Problems you chose to ignore are left out. Each `ai_visibility` row also carries `branded` and `intent` for the question, the answer's `sentiment`, and the topics it judged negatively or positively (`negative_aspects`, `positive_aspects`). Tables made before these columns existed gain them on the next export.",
       "New rows go out once a day, with up to 1000 rank or AI answer rows and 10 audits per run. When more is waiting, the next run starts within minutes. Click **Export now** to send new rows straight away (once every 10 minutes).",
       "Streaming rows into BigQuery needs billing switched on in the Google Cloud project. Your key is encrypted when it's saved and never shown again.",
       { heading: "Disconnect" },
