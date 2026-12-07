@@ -35,8 +35,8 @@ export const AI_GOOGLE_DATA_USES = [
   },
   {
     data: "Search Console queries",
-    uses: ["title and description fixes", "answers to questions about your report"],
-    modules: ["worker/lib/ai-page-fixes.js", "worker/lib/report-assistant.js"]
+    uses: ["title and description fixes", "answers to questions about your report", "report translations"],
+    modules: ["worker/lib/ai-page-fixes.js", "worker/lib/report-assistant.js", "worker/routes/report-translation.js"]
   }
 ];
 
