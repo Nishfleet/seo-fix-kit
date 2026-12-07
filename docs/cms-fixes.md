@@ -92,6 +92,10 @@ or more comma-separated terms) and alt text repeated on several images, plus whe
 `alt=""` counts as decorative, not missing. The brief score (`POST /v1/content-briefs/:id/score`, the WordPress
 sidebar since plugin 1.10.1) returns the same object as `score.images`.
 
+"Score against the top results" sends `site` and an optional `country` with the brief, as the WordPress plugin does, so
+the brief uses that site's search country (`siteMarket`) or the country picked. Both are remembered per document, and
+the last values are offered in new documents.
+
 ## WordPress plugin 1.5.0: MCP abilities
 
 On WordPress 6.9+, the plugin registers four abilities in the `seofixkit` category, marked public for the WordPress MCP
