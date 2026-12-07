@@ -2,6 +2,7 @@ var API_ORIGIN = "https://seofixkit.com";
 var KEY_PROPERTY = "SEOFIXKIT_API_KEY";
 var SITE_PROPERTY = "SEOFIXKIT_SITE";
 var COUNTRY_PROPERTY = "SEOFIXKIT_COUNTRY";
+var BRIEF_PROPERTY = "SEOFIXKIT_BRIEF";
 
 function onOpen() {
   DocumentApp.getUi().createAddonMenu().addItem("Check this draft", "showSidebar").addToUi();
@@ -20,7 +21,8 @@ function sidebarState() {
     connected: Boolean(PropertiesService.getUserProperties().getProperty(KEY_PROPERTY)),
     title: DocumentApp.getActiveDocument().getName(),
     site: savedSetting(SITE_PROPERTY),
-    country: savedSetting(COUNTRY_PROPERTY)
+    country: savedSetting(COUNTRY_PROPERTY),
+    savedBrief: PropertiesService.getDocumentProperties().getProperty(BRIEF_PROPERTY) || ""
   };
 }
 
@@ -171,4 +173,120 @@ function startBrief(form) {
 function scoreDocument(form) {
   var path = "/v1/content-briefs/" + encodeURIComponent(String(form.briefId || "")) + "/score";
   return callApi(path, { title: String(form.title || "").slice(0, 300), html: draftHtml() }).score;
+}
+
+function briefRef(value) {
+  var text = String(value || "").trim();
+  var share = text.match(/\/beta\/brief\/([a-f0-9]{40})/) || text.match(/^([a-f0-9]{40})$/);
+  if (share) return { token: share[1], ref: share[1] };
+  var id = text.match(/^([a-f0-9]{20})$/);
+  if (id) return { id: id[1], ref: id[1] };
+  return null;
+}
+
+function requestJson(method, path, body, withKey) {
+  var headers = {};
+  if (withKey) {
+    var key = PropertiesService.getUserProperties().getProperty(KEY_PROPERTY);
+    if (!key) throw new Error("Add your SEO Fix Kit API key first, or paste a writer link instead of a brief ID.");
+    headers.authorization = "Bearer " + key;
+  }
+  var options = { method: method, headers: headers, muteHttpExceptions: true };
+  if (body) {
+    options.contentType = "application/json";
+    options.payload = JSON.stringify(body);
+  }
+  var response = UrlFetchApp.fetch(API_ORIGIN + path, options);
+  var data = {};
+  try {
+    data = JSON.parse(response.getContentText());
+  } catch (error) {
+    data = {};
+  }
+  if (response.getResponseCode() >= 400) throw new Error(data.error || "SEO Fix Kit didn't answer. Try again.");
+  return data;
+}
+
+function briefExtras(plan) {
+  var added = [];
+  var outline = (plan && plan.outline) || [];
+  for (var index = 0; index < outline.length; index += 1) {
+    var item = outline[index];
+    if (!item.yours) continue;
+    if (item.h2 === "Questions to answer") added = added.concat(item.h3 || []);
+    else added.push(item.h2);
+  }
+  return added;
+}
+
+function openSavedBrief(value) {
+  var ref = briefRef(value);
+  if (!ref) throw new Error("Paste a writer link or a brief ID from SEO Fix Kit.");
+  var summary;
+  if (ref.token) {
+    var shared = requestJson("get", "/api/brief-shares/" + ref.token, null, false);
+    summary = {
+      keyword: shared.brief.keyword,
+      mode: shared.mode,
+      notes: shared.brief.notes || "",
+      targetWords: shared.brief.targetWords || (shared.brief.plan && shared.brief.plan.targetWords) || null,
+      added: briefExtras(shared.brief.plan)
+    };
+  } else {
+    var own = requestJson("get", "/v1/content-briefs/" + ref.id, null, true).brief;
+    summary = {
+      keyword: own.keyword,
+      mode: "owner",
+      notes: own.notes || "",
+      targetWords: (own.plan && own.plan.targetWords) || own.wordCount || null,
+      added: briefExtras(own.plan)
+    };
+  }
+  PropertiesService.getDocumentProperties().setProperty(BRIEF_PROPERTY, ref.ref);
+  summary.ref = ref.ref;
+  return summary;
+}
+
+function forgetSavedBrief() {
+  PropertiesService.getDocumentProperties().deleteProperty(BRIEF_PROPERTY);
+  return sidebarState();
+}
+
+function draftMarkdown() {
+  var body = DocumentApp.getActiveDocument().getBody();
+  var marks = {};
+  marks[DocumentApp.ParagraphHeading.TITLE] = "# ";
+  marks[DocumentApp.ParagraphHeading.HEADING1] = "# ";
+  marks[DocumentApp.ParagraphHeading.HEADING2] = "## ";
+  marks[DocumentApp.ParagraphHeading.HEADING3] = "### ";
+  marks[DocumentApp.ParagraphHeading.HEADING4] = "### ";
+  var lines = [];
+  for (var index = 0; index < body.getNumChildren(); index += 1) {
+    var child = body.getChild(index);
+    var type = child.getType();
+    if (type === DocumentApp.ElementType.LIST_ITEM) lines.push("- " + child.asListItem().getText());
+    else if (type === DocumentApp.ElementType.PARAGRAPH) {
+      var paragraph = child.asParagraph();
+      if (paragraph.getText().trim()) lines.push((marks[paragraph.getHeading()] || "") + paragraph.getText());
+    } else if (type === DocumentApp.ElementType.TABLE) lines.push(child.asTable().getText());
+  }
+  return lines.join("\n\n");
+}
+
+function scoreSavedBrief(form) {
+  var ref = briefRef(PropertiesService.getDocumentProperties().getProperty(BRIEF_PROPERTY));
+  if (!ref) throw new Error("Open a saved brief first.");
+  var title = String(form.title || "").slice(0, 300);
+  if (ref.id) return callApi("/v1/content-briefs/" + ref.id + "/score", { title: title, html: draftHtml() }).score;
+  if (form.mode === "edit") {
+    var saved = requestJson(
+      "put",
+      "/api/brief-shares/" + ref.token + "/draft",
+      { title: title, html: draftHtml(), body: draftMarkdown() },
+      false
+    );
+    return saved.details;
+  }
+  return requestJson("post", "/api/brief-shares/" + ref.token + "/score", { title: title, html: draftHtml() }, false)
+    .score;
 }

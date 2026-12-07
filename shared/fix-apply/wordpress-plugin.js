@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.10.1";
+export const WORDPRESS_PLUGIN_VERSION = "1.11.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -159,6 +159,17 @@ final class SEOFixKit_Connector {
 			'permission_callback' => array(__CLASS__, 'can_write'),
 			'args' => array('keyword' => array('required' => true, 'type' => 'string')),
 		));
+		register_rest_route(self::NS, '/editor/briefs', array(
+			'methods' => 'GET',
+			'callback' => array(__CLASS__, 'editor_briefs'),
+			'permission_callback' => array(__CLASS__, 'can_write'),
+		));
+		register_rest_route(self::NS, '/editor/open', array(
+			'methods' => 'POST',
+			'callback' => array(__CLASS__, 'editor_open'),
+			'permission_callback' => array(__CLASS__, 'can_write'),
+			'args' => array('brief' => array('required' => true, 'type' => 'string')),
+		));
 		register_rest_route(self::NS, '/editor/key', array(
 			'methods' => 'POST',
 			'callback' => array(__CLASS__, 'editor_key'),
@@ -197,16 +208,15 @@ final class SEOFixKit_Connector {
 		return current_user_can('edit_posts') || current_user_can('edit_pages');
 	}
 
-	private static function service($path, $body) {
+	private static function service($path, $body = null) {
 		$key = self::api_key();
 		if ('' === $key) {
 			return new WP_Error('seofixkit_no_key', __('Add your SEO Fix Kit API key in this sidebar first.', 'seo-fix-kit-connector'), array('status' => 400));
 		}
-		$response = wp_remote_post(self::SERVICE . $path, array(
-			'timeout' => 90,
-			'headers' => array('content-type' => 'application/json', 'authorization' => 'Bearer ' . $key),
-			'body' => wp_json_encode($body),
-		));
+		$headers = array('content-type' => 'application/json', 'authorization' => 'Bearer ' . $key);
+		$response = null === $body
+			? wp_remote_get(self::SERVICE . $path, array('timeout' => 30, 'headers' => $headers))
+			: wp_remote_post(self::SERVICE . $path, array('timeout' => 90, 'headers' => $headers, 'body' => wp_json_encode($body)));
 		if (is_wp_error($response)) {
 			return new WP_Error('seofixkit_unreachable', $response->get_error_message(), array('status' => 502));
 		}
@@ -224,6 +234,25 @@ final class SEOFixKit_Connector {
 			'keyword' => sanitize_text_field((string) $request['keyword']),
 			'site' => wp_parse_url(home_url('/'), PHP_URL_HOST),
 		));
+	}
+
+	public static function editor_briefs() {
+		$data = self::service('/v1/content-briefs?site=' . rawurlencode((string) wp_parse_url(home_url('/'), PHP_URL_HOST)));
+		if (is_wp_error($data)) {
+			return $data;
+		}
+		$briefs = array();
+		foreach ((array) ($data['briefs'] ?? array()) as $brief) {
+			if (!empty($brief['checkedAt'])) {
+				$briefs[] = array('id' => (string) $brief['id'], 'keyword' => (string) $brief['keyword'], 'status' => (string) $brief['status']);
+			}
+		}
+		return array('briefs' => $briefs);
+	}
+
+	public static function editor_open($request) {
+		$brief = preg_replace('/[^a-f0-9]/', '', (string) $request['brief']);
+		return self::service('/v1/content-briefs/' . $brief);
 	}
 
 	public static function editor_score($request) {
@@ -260,10 +289,29 @@ final class SEOFixKit_Connector {
 		var l = useState(false), busy = l[0], setBusy = l[1];
 		var h = useState(!!window.seofixkitHasKey), hasKey = h[0], setHasKey = h[1];
 		var k = useState(''), apiKey = k[0], setApiKey = k[1];
+		var sv = useState([]), saved = sv[0], setSaved = sv[1];
 		var post = wp.data.useSelect(function (select) {
 			var ed = select('core/editor');
-			return { title: ed.getEditedPostAttribute('title') || '', html: ed.getEditedPostContent() || '' };
+			return { id: ed.getCurrentPostId(), title: ed.getEditedPostAttribute('title') || '', html: ed.getEditedPostContent() || '' };
 		}, []);
+		var memory = 'seofixkit-brief-' + post.id;
+		function open(id) {
+			if (!id) return;
+			setBusy(true);
+			wp.apiFetch({ path: '/seofixkit/v1/editor/open', method: 'POST', data: { brief: id } })
+				.then(function (res) { setBrief(res.brief); setError(''); try { window.localStorage.setItem(memory, id); } catch (ignore) {} })
+				.catch(function (err) { setError(err.message || 'That brief could not be opened.'); })
+				.then(function () { setBusy(false); });
+		}
+		useEffect(function () {
+			if (!hasKey) return;
+			wp.apiFetch({ path: '/seofixkit/v1/editor/briefs' })
+				.then(function (res) { setSaved(res.briefs || []); })
+				.catch(function () { setSaved([]); });
+			var remembered = '';
+			try { remembered = window.localStorage.getItem(memory) || ''; } catch (ignore) {}
+			if (remembered) open(remembered);
+		}, [hasKey]);
 		useEffect(function () {
 			if (!brief) return undefined;
 			var timer = setTimeout(function () {
@@ -297,7 +345,26 @@ final class SEOFixKit_Connector {
 			el(C.TextControl, { key: 'k', label: 'Search term', value: keyword, onChange: setKeyword }),
 			el(C.Button, { key: 'b', variant: 'secondary', isBusy: busy, disabled: busy || !keyword, onClick: start }, brief ? 'Switch search term' : 'Score this post')
 		];
+		if (saved.length) {
+			children.push(el(C.SelectControl, {
+				key: 'sv',
+				label: 'Or use a saved brief',
+				value: brief && saved.some(function (x) { return x.id === brief.id; }) ? brief.id : '',
+				options: [{ label: 'Choose a brief', value: '' }].concat(saved.map(function (x) { return { label: x.keyword + ' (' + x.status + ')', value: x.id }; })),
+				onChange: open
+			}));
+		}
 		if (error) children.push(el(C.Notice, { key: 'e', status: 'error', isDismissible: false }, error));
+		if (brief && brief.notes) children.push(el('div', { key: 'n', style: { borderLeft: '3px solid #0f7a56', padding: '8px 12px', margin: '12px 0', whiteSpace: 'pre-wrap' } }, brief.notes));
+		var target = brief && brief.plan && brief.plan.targetWords;
+		if (target) children.push(el('p', { key: 'tw' }, 'Aim for about ' + target + ' words.'));
+		var added = [];
+		((brief && brief.plan && brief.plan.outline) || []).forEach(function (item) {
+			if (!item.yours) return;
+			if (item.h2 === 'Questions to answer') added = added.concat(item.h3 || []);
+			else added.push(item.h2);
+		});
+		if (added.length) children.push(el('ul', { key: 'ad' }, added.map(function (h) { return el('li', { key: h }, h + ' (from the brief)'); })));
 		if (score && score.status === 'ready') {
 			children.push(el('h2', { key: 's', style: { fontSize: '28px', margin: '16px 0 4px' } }, score.score + '/100'));
 			children.push(el('p', { key: 'w' }, score.page.wordCount + ' words, typical ' + score.benchmark.wordCount + '. ' + score.missingCount + ' terms missing.'));
@@ -1596,7 +1663,7 @@ The page check and fix apply need no account. The live content score needs an SE
 This plugin connects to SEO Fix Kit (https://seofixkit.com), a site audit service.
 
 * Page check: only when an administrator presses "Check my home page" under Tools > SEO Fix Kit, the plugin sends your home page address to https://seofixkit.com/api/public-check. SEO Fix Kit loads that public page and returns a score and a list of problems. The result is stored in your WordPress options so you can see it later. No other data is sent, and nothing is sent before you press the button.
-* Live content score: only after an editor saves their own API key in the block editor sidebar (or the site owner defines SEOFIXKIT_API_KEY in wp-config.php) and presses "Score this post", the plugin sends the search term, your site's host name, and then the post title and content to https://seofixkit.com/v1/content-briefs about once a second while you type. SEO Fix Kit reads the pages ranking for that term and returns a score. Each key is stored in that editor's own user settings, not shared with other users, and never sent back to the browser.
+* Live content score: only after an editor saves their own API key in the block editor sidebar (or the site owner defines SEOFIXKIT_API_KEY in wp-config.php), the sidebar lists that site's saved briefs (search term and status) from SEO Fix Kit. When they press "Score this post" or pick a saved brief, the plugin sends the search term, your site's host name, and then the post title and content to https://seofixkit.com/v1/content-briefs about once a second while you type. SEO Fix Kit reads the pages ranking for that term and returns a score. Each key is stored in that editor's own user settings, not shared with other users, and never sent back to the browser.
 * Applying fixes: SEO Fix Kit calls this plugin's REST routes on your site, using a WordPress Application Password that you create and approve. You can revoke it at any time under Users > Profile > Application Passwords. The plugin itself makes no request for this.
 * Applying fixes, redirects and site structured data: SEO Fix Kit calls this plugin's REST routes on your site, using a WordPress Application Password that you create and approve. You can revoke it at any time under Users > Profile > Application Passwords. The plugin itself makes no request for this.
 * Search Console widget: only after you switch it on in SEO Fix Kit, the plugin asks https://seofixkit.com/api/wordpress/dashboard for this site's Google search totals and top searches and pages (at most every 6 hours, when someone opens the WordPress dashboard). It sends a key that SEO Fix Kit gave this site and nothing else.
@@ -1627,6 +1694,9 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without o
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.11.0 =
+* New: the content score sidebar opens a brief you saved in SEO Fix Kit, with the owner's notes, word target and added sections, and scores against it.
 
 = 1.10.1 =
 * New: the content score sidebar checks image alt text: missing, too long, a file name, keyword stuffing, repeated on several images, and whether one mentions the search term.
