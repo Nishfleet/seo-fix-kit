@@ -167,19 +167,45 @@ test("share links open with no login, honour view-only, and die when revoked or 
   assert.equal((await getSharedBrief(shareRequest("nope"), env)).status, 404);
 });
 
-test("the list keeps the newest briefs and account deletion clears briefs, drafts and share records", async () => {
+test("a full list drops old idle briefs, never shared ones, and dropped briefs still open by id or link", async () => {
   const env = { REPORTS: memoryR2() };
+  const brief = await madeBrief(env);
+  const { share } = await shareBrief(env, OWNER, brief.id, "edit");
+  const idle = (await planBrief(env, OWNER, { keyword: "idle term", market: "US", site: "shop.example.com" })).entry;
+  const later = Date.parse("2027-03-01T00:00:00Z");
   for (let n = 0; n < BRIEF_INDEX_KEEP + 5; n += 1)
-    await planBrief(env, OWNER, { keyword: `term ${n}`, market: "US", site: "shop.example.com" });
+    await planBrief(env, OWNER, { keyword: `term ${n}`, market: "US", site: "shop.example.com" }, later);
   const index = await readBriefIndex(env, OWNER);
   assert.equal(index.length, BRIEF_INDEX_KEEP);
   assert.equal(index[0].keyword, `term ${BRIEF_INDEX_KEEP + 4}`);
+  assert.ok(
+    index.some((entry) => entry.id === brief.id),
+    "a shared brief is never dropped"
+  );
+  assert.ok(!index.some((entry) => entry.id === idle.id), "the oldest idle brief made room");
 
+  assert.equal((await getSharedBrief(shareRequest(share.token), env)).status, 200);
+  const saved = await saveSharedBriefDraft(
+    shareRequest(share.token, { method: "PUT", body: JSON.stringify({ title: "T", body: "Writer draft" }) }),
+    env
+  );
+  assert.equal(saved.status, 200);
+  const reopened = await planBrief(env, OWNER, { keyword: "idle term", market: "US", site: "shop.example.com" });
+  assert.equal(reopened.existed, true, "a dropped brief keeps its id and comes back to the list");
+  assert.ok((await readBriefIndex(env, OWNER)).some((entry) => entry.id === idle.id));
+});
+
+test("account deletion clears briefs, drafts and every share record, listed or not", async () => {
+  const env = { REPORTS: memoryR2() };
   const brief = await madeBrief(env);
   await saveBriefDraft(env, OWNER, brief.id, { body: "draft" });
-  await shareBrief(env, OWNER, brief.id, "edit");
+  const { share } = await shareBrief(env, OWNER, brief.id, "edit");
+  const indexKey = [...env.REPORTS.store.keys()].find((key) => key.endsWith("/index.json"));
+  await env.REPORTS.put(indexKey, JSON.stringify({ briefs: [] }));
   await planBrief(env, "other@example.com", { keyword: "kept", market: "US" });
   await deleteOwnerBriefs(env, OWNER);
+  assert.equal((await getSharedBrief(shareRequest(share.token), env)).status, 404);
   const left = [...env.REPORTS.store.keys()];
-  assert.equal(left.length, 1, `only the other owner's index is left: ${left.join(", ")}`);
+  assert.equal(left.length, 2, `only the other owner's index and entry are left: ${left.join(", ")}`);
+  assert.ok(left.every((key) => !key.includes("/shares/")));
 });
