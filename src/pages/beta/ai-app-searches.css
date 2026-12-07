@@ -1,0 +1,15 @@
+.aiv-app-searches h4 {
+  margin: var(--space-16) 0 var(--space-4);
+}
+
+.aiv-app-searches ul {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  padding-inline-start: var(--space-16);
+}
+
+.aiv-app-search-list p {
+  color: var(--ink-muted);
+  margin: var(--space-4) 0 0;
+}
