@@ -413,7 +413,7 @@ export const INTEGRATIONS = [
     steps: [
       "Run: claude mcp add --transport http seofixkit https://seofixkit.com/mcp (or add that URL in Cursor, Codex or Windsurf).",
       "Sign in in the browser window that opens.",
-      "Optional: npx skills add seofixkit.com installs 16 skills, from audit and fix (in code or straight in your CMS) to AI answers, content briefs and deploy checks."
+      "Optional: npx skills add seofixkit.com installs 18 skills, from audit and fix (in code or straight in your CMS) to AI answers, content briefs and deploy checks."
     ],
     plan: "The page check works on any account. Full results and Search Console tools need a paid plan.",
     docs: "/docs#api"
@@ -995,8 +995,9 @@ export const INTEGRATIONS = [
     summary:
       "Connect audits to thousands of apps: start an audit from a form, or post a fixed problem that came back to any tool.",
     does: [
-      "Triggers: audit finished, audit failed, page broke since the last audit, fixed problem came back.",
-      "Action: start an audit. Search: find the latest audit."
+      "Triggers for every webhook event, for every site or just one: audits, broken pages, ranking and traffic drops, fixes, reviews, lost links, client activity and more.",
+      "Actions: start an audit, check a page, add a site, send review requests, create or email a client report, record outreach, submit URLs to Bing, track AI questions and run AI visibility checks.",
+      "Searches: latest audit, audit issues and a site's AI visibility, with mention and citation rates."
     ],
     steps: [
       "The app is built and waiting for Zapier's review. Until it is listed, the same events are available as webhooks."
@@ -1011,8 +1012,8 @@ export const INTEGRATIONS = [
     summary:
       "Run n8n workflows when an audit finishes or a page breaks, and start audits or read issues from any workflow or AI agent.",
     does: [
-      "Trigger: any SEO Fix Kit event, with each delivery's signature checked.",
-      "Actions: start an audit, get an audit or its issues, find the latest audit of a site."
+      "Trigger: any SEO Fix Kit event, for every site or just one, with each delivery's signature checked.",
+      "Actions: audits and issues, page checks, sites, prospects, review requests, client reports, outreach, chart notes, Bing submissions, questions about an audit, and AI visibility questions, checks and results."
     ],
     steps: [
       "The community node is built and waiting to be published. Until then, point an n8n Webhook node at the same events."

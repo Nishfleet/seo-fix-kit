@@ -544,7 +544,7 @@ export async function fetchSourceTraffic(provider, config, range, options = {}) 
 export const analyticsPagesFromTraffic = (traffic) =>
   (traffic?.pages || []).map((page) => ({ path: page.path, sessions: page.sessions, keyEvents: 0, revenue: 0 }));
 
-const sealContext = (ownerEmail, host) => `analytics-source:${ownerEmail}:${host}`;
+export const sealContext = (ownerEmail, host) => `analytics-source:${ownerEmail}:${host}`;
 
 export async function listAnalyticsSources(env, ownerEmail) {
   const rows = await env.WAITLIST_DB.prepare(

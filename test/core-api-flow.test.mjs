@@ -10,6 +10,8 @@ import {
   scoreContent
 } from "../worker/routes/content-score.js";
 import { pushToTracker } from "../worker/routes/integrations.js";
+import { webhookCoversSite } from "../worker/lib/webhooks.js";
+import { WEBHOOK_EVENT_SAMPLES, webhookEventSite } from "../shared/webhook-events.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { VERSION } from "../shared/audit-engine.js";
 import serverJson from "../server.json" with { type: "json" };
@@ -377,7 +379,7 @@ test("the MCP directory listing matches the live server and its tools", async ()
     assert.ok(!(annotations.readOnlyHint && annotations.destructiveHint), tool.name);
     assert.equal(
       annotations.readOnlyHint,
-      /^(page_check|list_|get_|domain_links|link_opportunities|serp_insights|gsc_(?!submit)|bing_(?!submit))/.test(
+      /^(page_check|list_|get_|compare_clients|find_leads|domain_links|link_opportunities|serp_insights|gsc_(?!submit)|bing_(?!submit))/.test(
         tool.name
       ),
       tool.name
@@ -951,6 +953,49 @@ test("an API key subscribes a Zapier hook to critical changes and removes it", a
   assert.equal((await removed.json()).status, "revoked");
 });
 
+test("webhook limits follow the plan, and a webhook can be limited to chosen sites", async () => {
+  const world = createWorld();
+  world.env.SEOFIXKIT_API_WEBHOOK_SECRET = "test-webhook-seed";
+  const bearer = seedApiKey(world, OWNER);
+  const hook = (n, body = {}) =>
+    call(world, "/v1/webhooks", {
+      method: "POST",
+      bearer,
+      body: { url: `https://hooks.zapier.com/hooks/standard/1/h${n}/`, events: ["audit.completed"], ...body }
+    });
+  const site = await hook(0, { sites: ["https://www.Shop.example.com/pricing"] });
+  assert.equal(site.status, 200);
+  assert.deepEqual((await site.json()).webhook.sites, ["shop.example.com"]);
+  assert.equal((await hook(99, { sites: ["not a domain"] })).status, 400);
+  for (let n = 1; n < 5; n += 1) assert.equal((await hook(n)).status, 200);
+  const sixth = await hook(5);
+  assert.equal(sixth.status, 429);
+  const refusal = await sixth.json();
+  assert.equal(refusal.code, "WEBHOOK_LIMIT");
+  assert.equal(refusal.limit, 5);
+  const now = new Date().toISOString();
+  world.db.insert("offer_entitlements", {
+    id: "ent-pro-hooks",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    created_at: now,
+    updated_at: now
+  });
+  assert.equal((await hook(5)).status, 200, "Pro allows more than 5");
+
+  const row = (sites) => ({ sites_json: sites === undefined ? null : JSON.stringify(sites) });
+  const shop = webhookEventSite(WEBHOOK_EVENT_SAMPLES["audit.completed"]);
+  assert.ok(shop, "audit events name their site");
+  assert.equal(webhookCoversSite(row(), shop), true);
+  assert.equal(webhookCoversSite(row([shop]), shop), true);
+  assert.equal(webhookCoversSite(row(["other.example"]), shop), false);
+  const broken = webhookEventSite(WEBHOOK_EVENT_SAMPLES["connection.broken"]);
+  assert.equal(webhookCoversSite(row(["other.example"]), broken), true, "account-wide events still arrive");
+  assert.equal(webhookEventSite({ site: { host: "www.Cafe.example" } }), "cafe.example");
+});
+
 test("an API key reads flat audit score rows for Looker Studio, filtered by site and date", async () => {
   const world = createWorld();
   const bearer = seedApiKey(world, OWNER);
@@ -1121,4 +1166,151 @@ test("an owner sets a rank place by city: an ambiguous name offers choices, a fu
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test("an API key reads AI visibility rows for Looker Studio, per engine, filtered by site and date", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  const at = "2026-11-01T00:00:00.000Z";
+  for (const [id, owner, host] of [
+    ["s-own", OWNER, "shop.example.com"],
+    ["s-other", OTHER, "rival.example.org"]
+  ]) {
+    world.db.insert("ai_visibility_sites", {
+      id,
+      owner_email: owner,
+      target_host: host,
+      brand_json: JSON.stringify({ name: "Shop" }),
+      next_run_at: at,
+      created_at: at,
+      updated_at: at
+    });
+    for (const day of ["2026-11-01", "2026-11-08"])
+      world.db.insert("ai_visibility_runs", {
+        id: `${id}-${day}`,
+        site_id: id,
+        owner_email: owner,
+        status: "done",
+        plan_json: "{}",
+        total: 1,
+        cursor: 1,
+        summary_json: JSON.stringify({
+          answers: 4,
+          mentionRate: 50,
+          citationRate: 25,
+          shareOfVoice: [{ name: "Shop", isBrand: true, share: 60 }],
+          byProvider: { anthropic: { answers: 4, mentionRate: 50, citationRate: 25 } },
+          prompts: [],
+          topSources: []
+        }),
+        started_at: `${day}T00:00:00.000Z`,
+        finished_at: `${day}T00:05:00.000Z`
+      });
+  }
+  assert.equal((await call(world, "/v1/looker/ai-visibility")).status, 401);
+  const all = await (await call(world, "/v1/looker/ai-visibility", { bearer })).json();
+  assert.equal(all.rows.length, 4);
+  assert.ok(all.rows.every((row) => row.site === "shop.example.com"));
+  assert.deepEqual(all.rows[1], {
+    date: "2026-11-01",
+    site: "shop.example.com",
+    engine: "Claude",
+    mention_rate: 50,
+    citation_rate: 25,
+    share_of_voice: null
+  });
+  const filtered = await (
+    await call(world, "/v1/looker/ai-visibility?site=shop.example.com&from=2026-11-05", { bearer })
+  ).json();
+  assert.deepEqual(
+    filtered.rows.map((row) => [row.date, row.engine, row.share_of_voice]),
+    [
+      ["2026-11-08", "All engines", 60],
+      ["2026-11-08", "Claude", null]
+    ]
+  );
+  assert.equal((await call(world, "/v1/looker/ai-visibility?to=8/11/2026", { bearer })).status, 400);
+});
+
+test("Looker Studio rankings are flat rows per keyword check, scoped to the key's owner", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  const snapshot = (owner, site, keyword, market, day, position, url = "") =>
+    world.db.insert("serp_snapshots", {
+      owner_email: owner,
+      site_domain: site,
+      keyword,
+      market,
+      checked_at: `${day}T06:00:00.000Z`,
+      position,
+      url,
+      results_json: "[]",
+      depth: 100
+    });
+  snapshot(OWNER, "shop.example.com", "blue widgets", "US", "2026-11-01", 4, "https://shop.example.com/widgets");
+  snapshot(OWNER, "shop.example.com", "blue widgets", "US:mobile", "2026-11-01", 7, "https://shop.example.com/widgets");
+  snapshot(OWNER, "shop.example.com", "blue widgets", "US:bing", "2026-11-02", 0);
+  snapshot(OWNER, "www.blog.example.com", "widget guide", "GB", "2026-11-03", 12, "https://www.blog.example.com/g");
+  snapshot(OTHER, "rival.example.org", "blue widgets", "US", "2026-11-01", 1);
+
+  assert.equal((await call(world, "/v1/looker/rankings")).status, 401);
+  const all = await (await call(world, "/v1/looker/rankings", { bearer })).json();
+  assert.equal(all.rows.length, 4);
+  assert.deepEqual(all.rows[1], {
+    date: "2026-11-01",
+    site: "shop.example.com",
+    keyword: "blue widgets",
+    market: "US",
+    device: "mobile",
+    engine: "google",
+    position: 7,
+    ranked: true,
+    depth: 100,
+    url: "https://shop.example.com/widgets"
+  });
+  assert.deepEqual(
+    all.rows.map((row) => [row.engine, row.position, row.ranked]),
+    [
+      ["google", 4, true],
+      ["google", 7, true],
+      ["bing", null, false],
+      ["google", 12, true]
+    ]
+  );
+  const blog = await (await call(world, "/v1/looker/rankings?site=https://blog.example.com/", { bearer })).json();
+  assert.deepEqual(
+    blog.rows.map((row) => [row.site, row.keyword]),
+    [["blog.example.com", "widget guide"]]
+  );
+  const ranged = await (await call(world, "/v1/looker/rankings?from=2026-11-02&to=2026-11-02", { bearer })).json();
+  assert.deepEqual(
+    ranged.rows.map((row) => row.date),
+    ["2026-11-02"]
+  );
+  assert.equal((await call(world, "/v1/looker/rankings?from=2/11/2026", { bearer })).status, 400);
+  assert.equal(all.next_cursor, null);
+  assert.equal(all.truncated, false);
+});
+
+test("Looker rankings page past 5,000 rows with a cursor, so no check is dropped", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  const insert = world.db.sqlite.prepare(
+    `INSERT INTO serp_snapshots (owner_email, site_domain, keyword, market, checked_at, position, url, results_json,
+      depth) VALUES (?, 'shop.example.com', ?, 'US', ?, 3, '', '[]', 100)`
+  );
+  for (let n = 0; n < 5003; n += 1)
+    insert.run(OWNER, `café ${n}`, `2026-11-${String(1 + (n % 20)).padStart(2, "0")}T06:00:00.000Z`);
+  const first = await (await call(world, "/v1/looker/rankings", { bearer })).json();
+  assert.equal(first.rows.length, 5000);
+  assert.equal(first.truncated, true);
+  assert.ok(first.next_cursor);
+  const second = await (
+    await call(world, `/v1/looker/rankings?cursor=${encodeURIComponent(first.next_cursor)}`, { bearer })
+  ).json();
+  assert.equal(second.rows.length, 3);
+  assert.equal(second.next_cursor, null);
+  const seen = new Set([...first.rows, ...second.rows].map((row) => `${row.date} ${row.keyword}`));
+  assert.equal(seen.size, 5003);
+  assert.equal((await call(world, "/v1/looker/rankings?cursor=nope", { bearer })).status, 400);
 });

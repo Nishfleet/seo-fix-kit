@@ -1,4 +1,5 @@
 import { citationChecklistRows } from "./local-seo-pack.js";
+import { youtubeIdFromUrl } from "./youtube-embeds.js";
 import { issuePatternKey } from "./audit-engine.js";
 import { reportFixPrompt, reportPlatform } from "./ai-fix-prompt.js";
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
@@ -79,11 +80,13 @@ export function withMedia(sitemap = "", summaries = []) {
         images += 1;
         return `\n    <image:image><image:loc>${xml(src)}</image:loc></image:image>`;
       }),
-      ...(page.title && page.description ? page.videos || [] : []).map((src) => {
-        videos += 1;
-        const id = src.match(/\/embed\/([\w-]{6,})/)?.[1] || "";
-        return `\n    <video:video><video:thumbnail_loc>https://i.ytimg.com/vi/${xml(id)}/hqdefault.jpg</video:thumbnail_loc><video:title>${xml(page.title)}</video:title><video:description>${xml(page.description)}</video:description><video:player_loc>${xml(src)}</video:player_loc></video:video>`;
-      })
+      ...(page.title && page.description ? page.videos || [] : [])
+        .map((src) => ({ src, id: youtubeIdFromUrl(src) }))
+        .filter((video) => video.id)
+        .map(({ src, id }) => {
+          videos += 1;
+          return `\n    <video:video><video:thumbnail_loc>https://i.ytimg.com/vi/${xml(id)}/hqdefault.jpg</video:thumbnail_loc><video:title>${xml(page.title)}</video:title><video:description>${xml(page.description)}</video:description><video:player_loc>${xml(src)}</video:player_loc></video:video>`;
+        })
     ];
     return match + extra.join("");
   });

@@ -291,6 +291,9 @@ async function shot(page, name) {
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 for (const vp of VIEWPORTS) {
   const context = await browser.newContext({ ...vp.options, deviceScaleFactor: 1, reducedMotion: "reduce" });
+  if (process.env.APPEARANCE) {
+    await context.addInitScript((value) => localStorage.setItem("seofixkit-appearance", value), process.env.APPEARANCE);
+  }
   const page = await context.newPage();
   for (const route of PUBLIC) {
     await page.goto(`${BASE}${route}`, { waitUntil: "networkidle" }).catch(() => {});
@@ -334,6 +337,11 @@ for (const vp of VIEWPORTS) {
     .getByRole("button", { name: "Skip tour" })
     .click({ timeout: 3_000 })
     .catch(() => {});
+  if (process.env.PRINT) {
+    await page.emulateMedia({ media: "print" });
+    await page.screenshot({ path: `${OUT}/${vp.name}-report-print.png`, fullPage: true });
+    await page.emulateMedia({ media: "screen" });
+  }
   const tabs = await page.getByRole("tab").allTextContents();
   for (let i = 0; i < tabs.length; i += 1) {
     await page.getByRole("tab").nth(i).click();

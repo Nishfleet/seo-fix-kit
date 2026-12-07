@@ -6,8 +6,9 @@ import {
   followUpPlan,
   followUpSubject,
   isEmail,
+  disposableAddress,
   mimeMessage,
-  replyFromThread,
+  threadOutcome,
   unfilledFields
 } from "../../shared/outreach-mail.js";
 import { cleanText } from "../../shared/text.js";
@@ -43,6 +44,9 @@ export const PAUSED_REASON = "Waiting for you to reconnect your mailbox.";
 export const PLAN_REASON = "Follow-ups are paused until Pro or Agency Workspace is active again.";
 export const CAP_REASON = "Held back by the daily sending limit. It goes out when a slot frees up.";
 const STALE_REASON = "Too late to follow up, so it was not sent.";
+const BOUNCE_REASON = "The address bounced, so the follow-ups were stopped. Find another contact.";
+const DOH = "https://cloudflare-dns.com/dns-query";
+const DNS_TIMEOUT_MS = 5_000;
 
 export class MailError extends Error {
   constructor(message, code = "") {
@@ -65,7 +69,7 @@ export function mailProvidersOn(env) {
   };
 }
 
-const tokenContext = (ownerEmail) => `mail-refresh-token:${String(ownerEmail).toLowerCase()}`;
+export const tokenContext = (ownerEmail) => `mail-refresh-token:${String(ownerEmail).toLowerCase()}`;
 export const mailStateContext = () => "mail-oauth-state";
 
 export function mailAuthorizationUrl(env, provider, { redirectUri, state, challenge, loginHint = "" }) {
@@ -256,6 +260,15 @@ async function sendWithOutlook(token, connection, message, fetcher) {
   return { messageId: String(draft.id || ""), threadId: String(draft.conversationId || message.threadId || "") };
 }
 
+export async function sendFromMailbox(env, ownerEmail, message, fetcher = vendorFetch) {
+  const connection = await loadMailConnection(env, ownerEmail);
+  if (!connection || connection.status !== "active")
+    throw new MailError("Connect Gmail or Outlook first.", "needs_reconnect");
+  const token = await accessToken(env, connection, fetcher);
+  const send = connection.provider === "google" ? sendWithGmail : sendWithOutlook;
+  return send(token, connection, message, fetcher);
+}
+
 async function threadMessages(token, connection, threadId, fetcher) {
   if (connection.provider === "google") {
     const payload = await call(
@@ -320,11 +333,20 @@ export async function sendOutreach(env, ownerEmail, site, input, { fetcher = ven
   if (!prospect || prospect === site) return { ok: false, status: 400, error: "Pick the site you're writing to." };
   if (!isEmail(to)) return { ok: false, status: 400, error: "Enter the email address to write to." };
   if (!subject || !body) return { ok: false, status: 400, error: "Write a subject and a message." };
+  const bounced = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS hit FROM outreach_bounces WHERE owner_email = ? AND address = ?`
+  )
+    .bind(ownerEmail, to)
+    .first()
+    .catch(() => null);
+  if (bounced) return { ok: false, status: 400, error: `Email to ${to} bounced before. Find another address.` };
   const blanks = unfilledFields(`${subject}\n${body}`);
   if (blanks.length) {
     return { ok: false, status: 400, error: `Fill in or remove ${blanks.map((key) => `{${key}}`).join(", ")}.` };
   }
   const stamp = new Date(now).toISOString();
+  const domainProblem = await mailDomainProblem(to, fetcher);
+  if (domainProblem) return { ok: false, status: 400, error: domainProblem, code: "UNDELIVERABLE" };
   const followUps = followUpPlan(input?.followUps, stamp);
   if (!followUps.ok) return { ok: false, status: 400, error: followUps.error };
   const connection = await loadMailConnection(env, ownerEmail);
@@ -410,7 +432,7 @@ export async function outreachMessagesFor(env, ownerEmail, site) {
     to: row.to_email,
     subject: row.subject,
     step: Number(row.step),
-    status: row.status,
+    status: row.status === "failed" && row.error === BOUNCE_REASON ? "bounced" : row.status,
     sendAt: row.send_at,
     sentAt: row.sent_at,
     error: row.error || ""
@@ -437,7 +459,74 @@ async function prospectStatus(env, ownerEmail, site, prospect) {
 
 async function threadReply(mailbox, threadId, fetcher) {
   const messages = await threadMessages(mailbox.token, mailbox.connection, threadId, fetcher);
-  return Boolean(replyFromThread(messages, mailbox.connection.mail_email));
+  return threadOutcome(messages, mailbox.connection.mail_email);
+}
+
+async function markBounced(env, row, stamp) {
+  const first = await env.WAITLIST_DB.prepare(
+    `SELECT to_email FROM outreach_messages WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ? AND
+      step = 0 AND status = 'sent' LIMIT 1`
+  )
+    .bind(row.owner_email, row.site_domain, row.prospect_domain)
+    .first();
+  const to = String(first?.to_email || row.to_email || "");
+  await env.WAITLIST_DB.prepare(
+    `UPDATE outreach_messages SET status = 'failed', error = ? WHERE owner_email = ? AND site_domain = ? AND
+      prospect_domain = ? AND step = 0 AND status = 'sent'`
+  )
+    .bind(BOUNCE_REASON, row.owner_email, row.site_domain, row.prospect_domain)
+    .run();
+  await cancelFollowUps(env, row.owner_email, row.site_domain, row.prospect_domain, BOUNCE_REASON);
+  if (to) {
+    await env.WAITLIST_DB.prepare(
+      `INSERT OR IGNORE INTO outreach_bounces (owner_email, address, prospect_domain, created_at) VALUES (?, ?, ?, ?)`
+    )
+      .bind(row.owner_email, to, row.prospect_domain, stamp)
+      .run();
+  }
+  await env.WAITLIST_DB.prepare(
+    `DELETE FROM outreach_send_claims WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ?`
+  )
+    .bind(row.owner_email, row.site_domain, row.prospect_domain)
+    .run();
+  await env.WAITLIST_DB.prepare(
+    `UPDATE outreach_prospects SET contact_email = '' WHERE owner_email = ? AND site_domain = ? AND prospect_domain = ?`
+  )
+    .bind(row.owner_email, row.site_domain, row.prospect_domain)
+    .run()
+    .catch(() => null);
+}
+
+const dohAnswer = async (fetcher, name, type) => {
+  try {
+    const response = await fetcher(`${DOH}?name=${encodeURIComponent(name)}&type=${type}`, {
+      headers: { accept: "application/dns-json" },
+      signal: AbortSignal.timeout(DNS_TIMEOUT_MS)
+    });
+    if (!response.ok) return null;
+    const payload = await response.json();
+    return typeof payload?.Status === "number" ? payload : null;
+  } catch {
+    return null;
+  }
+};
+
+export async function mailDomainProblem(address, fetcher = vendorFetch) {
+  const domain = String(address).split("@")[1] || "";
+  if (disposableAddress(address)) return `${domain} is a throwaway mail service, so nobody reads mail sent there.`;
+  const mx = await dohAnswer(fetcher, domain, "MX");
+  if (!mx) return "";
+  const noDomain = `${domain} doesn't exist, so the email would bounce. Check the address.`;
+  if (mx.Status === 3) return noDomain;
+  if (mx.Status !== 0) return "";
+  const records = (mx.Answer || []).filter((row) => row?.type === 15).map((row) => String(row.data || ""));
+  if (records.length && records.every((data) => /^\d+\s+\.?$/.test(data.trim())))
+    return `${domain} says it accepts no email, so the message would bounce.`;
+  if (records.length) return "";
+  const a = await dohAnswer(fetcher, domain, "A");
+  if (a && a.Status === 0 && !(a.Answer || []).some((row) => row?.type === 1))
+    return `${domain} has no mail server, so the email would bounce. Check the address.`;
+  return "";
 }
 
 async function markReplied(env, row, stamp) {
@@ -527,7 +616,11 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
     await env.WAITLIST_DB.prepare(`UPDATE outreach_messages SET reply_checked_at = ? WHERE id = ?`)
       .bind(stamp, row.id)
       .run();
-    if (!replied) continue;
+    if (replied === "bounced") {
+      await markBounced(env, row, stamp);
+      continue;
+    }
+    if (replied !== "replied") continue;
     replies += 1;
     await markReplied(env, row, stamp);
   }
@@ -571,7 +664,11 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
         );
         continue;
       }
-      if (replied) {
+      if (replied === "bounced") {
+        await markBounced(env, row, stamp);
+        continue;
+      }
+      if (replied === "replied") {
         replies += 1;
         await markReplied(env, row, stamp);
         continue;

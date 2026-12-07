@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { inboxFor } from "../../lib/inbox.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
+import { verifyAccessCode } from "../../lib/requests.js";
 
 const SsoButtons = lazy(() => import("./SsoButtons.jsx").then((module) => ({ default: module.SsoButtons })));
 
@@ -19,11 +20,17 @@ export function SignIn({
   status
 }) {
   const [useCode, setUseCode] = useState(() => Boolean(inviteCode));
-  const [linkSent, setLinkSent] = useState(false);
+  const [linkSent, setLinkSent] = useState(
+    () =>
+      typeof window !== "undefined" && new URLSearchParams(window.location.search).get("code") === "1" && Boolean(email)
+  );
+  const [codeOnly, setCodeOnly] = useState(linkSent);
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [resent, setResent] = useState(false);
   const [passkey, setPasskey] = useState({ status: "idle", message: "" });
+  const [code, setCode] = useState("");
+  const [codeState, setCodeState] = useState({ status: "idle", message: "" });
   const busy = status === "submitting" || passkey.status === "working";
   const canUsePasskey = passkeysSupported();
   const inbox = inboxFor(email);
@@ -67,6 +74,18 @@ export function SignIn({
     }
   }
 
+  async function submitCode(event) {
+    event.preventDefault();
+    setCodeState({ status: "working", message: "" });
+    try {
+      const payload = await verifyAccessCode(email, code);
+      setCodeState({ status: "idle", message: "" });
+      onPasskeySignIn?.(payload.ownerEmail || email);
+    } catch (error) {
+      setCodeState({ status: "error", message: error.message });
+    }
+  }
+
   async function resend() {
     const sent = await onLinkRequest();
     if (sent) {
@@ -85,11 +104,46 @@ export function SignIn({
       <main className="signin-card" aria-labelledby="beta-title">
         {linkSent ? (
           <div className="signin-sent">
-            <h1 id="beta-title">Check your inbox</h1>
+            <h1 id="beta-title">{codeOnly ? "Enter your code" : "Check your inbox"}</h1>
             <p>
-              We sent a sign-in link to <strong>{email}</strong>.{returningToReport ? " It opens this report." : ""} The
-              link works once.
+              {codeOnly ? (
+                <>
+                  Enter the 6-digit code from the sign-in email we sent to <strong>{email}</strong>. Any code from the
+                  last 15 minutes works once.
+                </>
+              ) : (
+                <>
+                  We sent a sign-in link and a 6-digit code to <strong>{email}</strong>.
+                  {returningToReport ? " The link opens this report." : ""} Each works once.
+                </>
+              )}
             </p>
+            <form className="signin-form signin-code-form" onSubmit={submitCode}>
+              <label htmlFor="signin-code">{codeOnly ? "Code" : "Or enter the code"}</label>
+              <input
+                autoComplete="one-time-code"
+                id="signin-code"
+                inputMode="numeric"
+                maxLength={7}
+                onChange={(event) => setCode(event.target.value.replace(/[^\d]/g, "").slice(0, 6))}
+                pattern="[0-9]{6}"
+                placeholder="123456"
+                required
+                value={code}
+              />
+              <button
+                className="signin-submit"
+                disabled={codeState.status === "working" || code.length !== 6}
+                type="submit"
+              >
+                {codeState.status === "working" ? "Signing in…" : "Sign in with code"}
+              </button>
+              {codeState.status === "error" && (
+                <p className="form-message error" role="alert">
+                  {codeState.message}
+                </p>
+              )}
+            </form>
             {message && (
               <p className={`form-message ${status}`} role="status">
                 {message}
@@ -101,17 +155,32 @@ export function SignIn({
               </a>
             )}
             <p className="signin-hint" role="status">
-              {resent ? "We sent a new link." : "Not there? Check spam, or send it again."}
+              {resent
+                ? "We sent a new link and code."
+                : codeOnly
+                  ? "No email? Check spam, or send a new one."
+                  : "Not there? Check spam, or send it again."}
             </p>
             <div className="signin-sent-actions">
               <button className="text-button accent-text" disabled={busy || waiting} onClick={resend} type="button">
-                {busy ? "Sending…" : waiting ? <>Resend link in {resendIn}s</> : "Resend link"}
+                {busy ? (
+                  "Sending…"
+                ) : waiting ? (
+                  <>Resend link in {resendIn}s</>
+                ) : codeOnly ? (
+                  "Send a new code"
+                ) : (
+                  "Resend link"
+                )}
               </button>
               <button
                 className="text-button"
                 onClick={() => {
                   setLinkSent(false);
+                  setCodeOnly(false);
                   setResent(false);
+                  setCode("");
+                  setCodeState({ status: "idle", message: "" });
                 }}
                 type="button"
               >
@@ -155,8 +224,12 @@ export function SignIn({
               <button className="signin-submit" disabled={busy} type="submit">
                 {busy ? (useCode ? "Signing in…" : "Sending link…") : useCode ? "Sign in" : "Email me a sign-in link"}
               </button>
-              <p className={`form-message ${passkey.message ? "error" : status}`} aria-live="polite">
+              <p
+                className={`form-message ${passkey.message || codeState.status === "error" ? "error" : status}`}
+                aria-live="polite"
+              >
                 {passkey.message ||
+                  (codeState.status === "error" ? codeState.message : "") ||
                   message ||
                   (useCode ? "" : "No password needed. The link in the email signs you in.")}
               </p>
@@ -180,6 +253,24 @@ export function SignIn({
                   <span aria-hidden="true"> · </span>
                 </>
               )}
+              <button
+                className="text-button accent-text"
+                onClick={() => {
+                  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+                    setCodeState({ status: "error", message: "Enter your email first, then the code." });
+                    document.getElementById("beta-email")?.focus();
+                    return;
+                  }
+                  setCodeState({ status: "idle", message: "" });
+                  setUseCode(false);
+                  setCodeOnly(true);
+                  setLinkSent(true);
+                }}
+                type="button"
+              >
+                I have a code
+              </button>
+              <span aria-hidden="true"> · </span>
               <button className="text-button accent-text" onClick={() => setUseCode((value) => !value)} type="button">
                 {useCode ? "Email me a link instead" : "Use an invite code"}
               </button>

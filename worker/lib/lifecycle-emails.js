@@ -310,9 +310,9 @@ function buildRenewalNotice({ appOrigin, offerKey, interval = "month", renewsAt 
   };
 }
 
-function buildTrialEnding({ appOrigin, endsAt = "", amount = "", interval = "month", t = same }) {
+function buildTrialEnding({ appOrigin, endsAt = "", amount = "", interval = "month", plan = "Pro", t = same }) {
   const on = dateLabel(endsAt);
-  const subject = `Your free Pro trial ends on ${on}`;
+  const subject = `Your free ${plan} trial ends on ${on}`;
   const price = amount
     ? `${amount} a ${interval === "year" ? "year" : "month"} (plus any tax shown at checkout)`
     : "the price shown under Billing";
@@ -321,8 +321,8 @@ function buildTrialEnding({ appOrigin, endsAt = "", amount = "", interval = "mon
     eyebrow: "Trial ending",
     headline: subject,
     paragraphs: [
-      `Your free Pro trial ends on ${on}. Pro then renews automatically for ${price}, charged to the card you added.`,
-      "Want to stop? Open Billing and choose Cancel plan before then, and you won't be charged. Keep going and nothing changes, except your data allowance and AI visibility sites grow to the full Pro amounts."
+      `Your free ${plan} trial ends on ${on}. ${plan} then renews automatically for ${price}, charged to the card you added.`,
+      `Want to stop? Open Billing and choose Cancel plan before then, and you won't be charged. Keep going and nothing changes, except your data allowance and AI visibility sites grow to the full ${plan} amounts.`
     ],
     cta: { href: `${appOrigin}/beta/billing`, label: "Review or cancel my trial" },
     why: "You get this once, a couple of days before a free trial ends."
@@ -333,6 +333,23 @@ function buildTrialEnding({ appOrigin, endsAt = "", amount = "", interval = "mon
     preheader: t("Cancel before then and you pay nothing."),
     tag: "trial-ending"
   };
+}
+
+function buildApiKeyExpiring({ appOrigin, label = "API key", expiresAt = "", t = same }) {
+  const on = dateLabel(expiresAt);
+  const subject = `Your API key “${label}” expires on ${on}`;
+  const body = render({
+    t,
+    eyebrow: "API key",
+    headline: subject,
+    paragraphs: [
+      `Calls made with “${label}” stop working on ${on}. Scripts, agents and integrations that use it will get a 401 with code API_KEY_EXPIRED.`,
+      "Create a new key under Alerts & API, swap it into your code or agent, then revoke the old one."
+    ],
+    cta: { href: `${appOrigin}/beta/developers`, label: "Create a new key" },
+    why: "You get this once, a week before an API key you chose to expire stops working."
+  });
+  return { subject: t(subject), ...body, preheader: t("Swap in a new key before then."), tag: "api-key-expiring" };
 }
 
 function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = false, t = same }) {
@@ -927,12 +944,18 @@ async function duePauseEndings(env, now) {
 async function dueTrialEndings(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, product_id, subscription_id, trial_ends_at FROM offer_entitlements
-      WHERE offer_key = ? AND status = 'active' AND revoked_at IS NULL AND trial_ends_at > ? AND trial_ends_at <= ?
-        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlements.owner_email
-          AND l.kind = 'trial-ending:' || offer_entitlements.id)
+      WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL AND trial_ends_at > ?
+        AND trial_ends_at <= ? AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email =
+          offer_entitlements.owner_email AND (l.kind = 'trial-ending:' || offer_entitlements.id OR l.kind IN (SELECT
+          'trial-ending:' || o.id FROM offer_entitlements o WHERE o.subscription_id = offer_entitlements.subscription_id)))
       ORDER BY trial_ends_at LIMIT 25`
   )
-    .bind(OFFER_KEYS.MONITORING, now.toISOString(), new Date(now.getTime() + 3 * 24 * HOUR).toISOString())
+    .bind(
+      OFFER_KEYS.MONITORING,
+      OFFER_KEYS.AGENCY_WORKSPACE,
+      now.toISOString(),
+      new Date(now.getTime() + 3 * 24 * HOUR).toISOString()
+    )
     .all()
     .catch(() => ({ results: [] }));
   const due = [];
@@ -954,6 +977,20 @@ async function dueTrialEndings(env, now) {
     });
   }
   return due;
+}
+
+async function dueApiKeyExpiries(env, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, owner_email, label, expires_at FROM api_tokens
+      WHERE status = 'active' AND revoked_at IS NULL AND expires_at > ? AND expires_at <= ?
+        AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = api_tokens.owner_email
+          AND l.kind = 'api-key-expiring:' || api_tokens.id)
+      ORDER BY expires_at LIMIT 50`
+  )
+    .bind(now.toISOString(), new Date(now.getTime() + 7 * 24 * HOUR).toISOString())
+    .all()
+    .catch(() => ({ results: [] }));
+  return results;
 }
 
 async function dueRenewalNotices(env, now) {
@@ -1271,7 +1308,22 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         kind: `trial-ending:${row.id}`,
         marketing: false,
         build: (_unsubscribeUrl, t) =>
-          buildTrialEnding({ appOrigin, endsAt: row.trial_ends_at, amount: row.amount, interval: row.interval, t })
+          buildTrialEnding({
+            appOrigin,
+            endsAt: row.trial_ends_at,
+            amount: row.amount,
+            interval: row.interval,
+            plan: row.offer_key === OFFER_KEYS.AGENCY_WORKSPACE ? "Agency" : "Pro",
+            t
+          })
+      })),
+    async () =>
+      (await dueApiKeyExpiries(env, now)).map((row) => ({
+        ownerEmail: row.owner_email,
+        kind: `api-key-expiring:${row.id}`,
+        marketing: false,
+        build: (_unsubscribeUrl, t) =>
+          buildApiKeyExpiring({ appOrigin, label: row.label || "API key", expiresAt: row.expires_at, t })
       })),
     async () =>
       (await dueRenewalNotices(env, now)).map((row) => ({
@@ -1399,6 +1451,7 @@ export {
   buildPaused,
   buildPauseEnding,
   buildRecovered,
+  buildApiKeyExpiring,
   buildRenewalNotice,
   buildTrialEnding,
   claimAndSend,

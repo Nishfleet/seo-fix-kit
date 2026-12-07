@@ -176,7 +176,16 @@ function isAdminAuthorized(request, env) {
   return Boolean(expected) && constantTimeEqual(bearerToken(request), expected);
 }
 
+const grantedAccess = new WeakMap();
+
+function grantAccess(request, access) {
+  grantedAccess.set(request, access);
+  return request;
+}
+
 async function betaAccessStatus(request, env) {
+  const granted = grantedAccess.get(request);
+  if (granted) return granted;
   const token = betaSessionTokenFromRequest(request);
   if (!token) return { ok: false, status: 401, error: "Sign in to continue. This browser has no active session." };
 
@@ -304,7 +313,7 @@ async function apiAccessStatus(request, env) {
   const tokenHash = await sha256Hex(bearer);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit, last_used_at FROM api_tokens WHERE token_hash = ? AND status = 'active'
+    `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit, last_used_at, expires_at FROM api_tokens WHERE token_hash = ? AND status = 'active'
       AND revoked_at IS NULL LIMIT 1`
   )
     .bind(tokenHash)
@@ -314,6 +323,13 @@ async function apiAccessStatus(request, env) {
       ok: false,
       status: 401,
       error: "API key is invalid or revoked. Create a new key in your SEO Fix Kit account."
+    };
+  if (row.expires_at && row.expires_at <= now)
+    return {
+      ok: false,
+      status: 401,
+      code: "API_KEY_EXPIRED",
+      error: `This API key expired on ${row.expires_at.slice(0, 10)}. Create a new key in your SEO Fix Kit account.`
     };
   const ip = await ipAccessStatus(request, env, row.owner_email);
   if (!ip.ok) return ip;
@@ -533,6 +549,7 @@ const seenLongAgo = (seen, now) =>
   !seen || Date.parse(now) - Date.parse(seen) >= SEEN_WRITE_MS || !Number.isFinite(Date.parse(seen));
 
 export {
+  grantAccess,
   adminAccessStatus,
   adminDeniedJson,
   apiAccessResponse,

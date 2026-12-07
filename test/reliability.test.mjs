@@ -239,7 +239,11 @@ test("AI cost estimates are never negative and grow with tokens", () => {
   const cases = [
     ["anthropic", "claude-opus-5-5", (i, o) => ({ usage: { input_tokens: i, output_tokens: o } })],
     ["openai", "gpt-5-mini", (i, o) => ({ usage: { input_tokens: i, output_tokens: o }, output: [] })],
-    ["gemini", "gemini-2.5-flash", (i, o) => ({ usageMetadata: { promptTokenCount: i, candidatesTokenCount: o } })],
+    [
+      "gemini",
+      "gemini-3.5-flash-lite",
+      (i, o) => ({ usageMetadata: { promptTokenCount: i, candidatesTokenCount: o } })
+    ],
     ["perplexity", "perplexity/sonar", (i, o) => ({ usage: { input_tokens: i, output_tokens: o } })]
   ];
   for (let run = 0; run < 200; run += 1) {
@@ -252,6 +256,9 @@ test("AI cost estimates are never negative and grow with tokens", () => {
     }
   }
   assert.equal(estimateAiCostUsd("nobody", "x", {}), 0);
+  const million = { usageMetadata: { promptTokenCount: 1_000_000, candidatesTokenCount: 0 } };
+  assert.equal(estimateAiCostUsd("gemini", "gemini-3.5-flash-lite", million), 0.3);
+  assert.equal(estimateAiCostUsd("gemini", "gemini-3.8-flash", million), 0.75);
 });
 
 test("a timed browser records its open seconds once when it closes", async () => {

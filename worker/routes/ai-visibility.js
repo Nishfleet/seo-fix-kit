@@ -6,8 +6,10 @@ import {
   analyzeAnswer,
   cleanSiteSettings,
   estimateMonthlyCost,
+  engineKey,
   normalizeHost,
-  PROVIDER_UNIT_COST_USD
+  PROVIDER_UNIT_COST_USD,
+  unknownEngines
 } from "../../shared/ai-visibility.js";
 import {
   DEPTH_LIMITS,
@@ -26,6 +28,7 @@ import { askEngine, configuredEngines, engineStatus, judgeEngine } from "../lib/
 import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
 import { latestByKeyword, topicClusters } from "../../shared/serp-insights.js";
+import { trendPoint } from "../../shared/ai-visibility-trend.js";
 import { topicComparison } from "../../shared/ai-visibility-topics.js";
 import { sitePrompts } from "../../shared/ai-visibility-local.js";
 import { readSerpSnapshots, readTags } from "../lib/serp-snapshots.js";
@@ -105,19 +108,6 @@ async function recentRuns(env, siteId, limit, kind = "full") {
 
 const recentlyStarted = (run, now = Date.now()) =>
   Boolean(run) && now - Date.parse(run.startedAt) < RUN_NOW_COOLDOWN_HOURS * 3_600_000;
-
-function trendPoint(run) {
-  const brand = run.summary?.shareOfVoice?.find((row) => row.isBrand);
-  return {
-    at: run.finishedAt || run.startedAt,
-    mentionRate: run.summary?.mentionRate ?? 0,
-    citationRate: run.summary?.citationRate ?? 0,
-    share: brand?.share ?? 0,
-    answers: run.summary?.answers ?? 0,
-    positiveRate: run.summary?.sentiment?.positiveRate ?? null,
-    models: run.summary?.models || {}
-  };
-}
 
 async function siteView(env, row, { detail = false } = {}) {
   const site = siteFromRow(row);
@@ -200,12 +190,37 @@ async function readBody(request) {
   return input && typeof input === "object" && !Array.isArray(input) ? input : {};
 }
 
+function engineProblem(env, engines) {
+  if (!Array.isArray(engines) || !engines.length) return null;
+  const on = configuredEngines(env, { withOptIn: true }).map((engine) => engine.key);
+  const unknown = unknownEngines(engines);
+  const onNow = on.length ? on.join(", ") : "none yet";
+  if (unknown.length)
+    return json(
+      {
+        error: `Unknown engine${unknown.length === 1 ? "" : "s"}: ${unknown.join(", ")}. Use engine keys; on now: ${onNow}.`,
+        field: "engines",
+        code: "UNKNOWN_ENGINE",
+        engines: on
+      },
+      400
+    );
+  if (on.length && !engines.some((value) => on.includes(engineKey(value))))
+    return json(
+      { error: `None of those engines are on. On now: ${onNow}.`, field: "engines", code: "ENGINES_OFF", engines: on },
+      400
+    );
+  return null;
+}
+
 export async function createAiVisibilitySite(request, env) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;
   const plan = await aiVisibilityPlan(env, access);
   if (!plan.included) return planLocked();
   const input = await readBody(request);
+  const badEngines = engineProblem(env, input.engines);
+  if (badEngines) return badEngines;
   const host = normalizeHost(input.url || input.host);
   if (!host || !host.includes("."))
     return json({ error: "Enter your site's address, like example.com.", field: "url" }, 400);
@@ -298,6 +313,8 @@ export async function updateAiVisibilitySite(request, env) {
   if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const current = siteFromRow(row);
   const input = await readBody(request);
+  const badEngines = engineProblem(env, input.engines);
+  if (badEngines) return badEngines;
   const settings = cleanSiteSettings({
     host: current.host,
     brand: input.brand ?? current.brand.name,
@@ -521,7 +538,9 @@ function exploreInput(input, on) {
     .trim()
     .slice(0, EXPLORE_PROMPT_LENGTH);
   const wanted =
-    Array.isArray(input.engines) && input.engines.length ? input.engines.map(String) : on.map((e) => e.key);
+    Array.isArray(input.engines) && input.engines.length
+      ? input.engines.map((value) => engineKey(value) || String(value))
+      : on.map((e) => e.key);
   const engines = on.filter((engine) => wanted.includes(engine.key));
   const host = normalizeHost(input.host || "");
   const settings = cleanSiteSettings({

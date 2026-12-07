@@ -1,11 +1,16 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { draftReviewReplies, fetchReviews, postReviewReply } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import GbpEditor from "./GbpEditor.jsx";
 import GooglePosts from "./GooglePosts.jsx";
+import ReviewWatch from "./ReviewWatch.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { HelpLink } from "../../components/HelpLink.jsx";
+
+const ReviewSources = lazy(() => import("./ReviewSources.jsx"));
 
 const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 
@@ -19,7 +24,9 @@ function VoiceSection({ voice, compare }) {
   const previous = new Map((compare?.keywords || []).map((row) => [row.keyword, row]));
   return (
     <>
-      <h3>Share of local voice</h3>
+      <h3>
+        Share of local voice <HelpLink article="maps-rankings" label="Maps rankings" />
+      </h3>
       <p className="quiet-note">
         How often you make the Google Maps top 3 across the grid around your business, and who leads where you
         don&apos;t.
@@ -200,7 +207,7 @@ function AskMapsSection({ askMaps }) {
 }
 
 function ReviewReplies({ reportId, standalone = false }) {
-  const [state, setState] = useState({ status: "loading", reviews: [], connected: false, error: "" });
+  const [state, setState] = useState({ status: "loading", reviews: [], connected: false, waiting: 0, error: "" });
   const [drafts, setDrafts] = useState({});
   const [posted, setPosted] = useState({});
   const [busy, setBusy] = useState("");
@@ -215,9 +222,10 @@ function ReviewReplies({ reportId, standalone = false }) {
           status: payload.locked ? "hidden" : "ready",
           reviews: payload.reviews || [],
           connected: Boolean(payload.connected),
+          waiting: Number(payload.waiting || 0),
           error: ""
         }),
-      () => live && setState({ status: "hidden", reviews: [], connected: false, error: "" })
+      () => live && setState({ status: "hidden", reviews: [], connected: false, waiting: 0, error: "" })
     );
     return () => {
       live = false;
@@ -256,12 +264,30 @@ function ReviewReplies({ reportId, standalone = false }) {
   const Wrap = standalone ? StandaloneSection : Fragment;
   return (
     <Wrap>
-      <h3>Reply to reviews</h3>
+      <h3>
+        Reply to reviews <HelpLink article="get-reviews" label="Reviews" />
+      </h3>
       <p className="quiet-note">
         We draft a reply for each review. Nothing is posted until you read it, edit it if you like, and press Post.
       </p>
+      {state.connected && <ReviewWatch reportId={reportId} />}
+      <Suspense fallback={null}>
+        <ReviewSources reportId={reportId} />
+      </Suspense>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
-      {state.connected && !state.reviews.length && <StatusMessage>Every recent review has a reply.</StatusMessage>}
+      {state.connected && !state.reviews.length && (
+        <StatusMessage>
+          {state.waiting
+            ? `Every recent review has a reply. Google is still checking ${state.waiting === 1 ? "one of them" : `${state.waiting} of them`} before it shows.`
+            : "Every recent review has a reply."}
+        </StatusMessage>
+      )}
+      {state.connected && state.reviews.length > 0 && state.waiting > 0 && (
+        <p className="quiet-note">
+          Google is still checking {state.waiting === 1 ? "one reply" : `${state.waiting} replies`} before showing{" "}
+          {state.waiting === 1 ? "it" : "them"}.
+        </p>
+      )}
       {state.connected && state.reviews.length > 0 && (
         <>
           <button
@@ -280,6 +306,12 @@ function ReviewReplies({ reportId, standalone = false }) {
                     {STARS[review.starRating] || "?"} stars · {review.reviewer || "A customer"}
                   </span>
                   <small>{review.comment || "No text, rating only."}</small>
+                  {review.replyState === "rejected" && (
+                    <small className="review-policy-warning">
+                      Google rejected your reply{review.rejectedReason ? ` (${review.rejectedReason})` : ""}. Write a
+                      new one and post it again.
+                    </small>
+                  )}
                 </div>
                 {drafts[review.id] !== undefined && (
                   <div className="content-score-form">
@@ -452,6 +484,7 @@ export default function LocalDepthPanel({ depth, reportId }) {
         </p>
       )}
       {reportId && <ReviewReplies reportId={reportId} />}
+      {reportId && depth.askMaps && <GbpEditor reportId={reportId} />}
       {reportId && depth.askMaps && <GooglePosts reportId={reportId} />}
     </section>
   );

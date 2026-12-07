@@ -54,6 +54,103 @@ export class SeoFixKit {
     return parsed;
   }
 
+  listAgencyClients(params = {}) {
+    return this.request("GET", `/v1/agency/clients`, { query: pick(params, ["hosts", "archived"]) });
+  }
+
+  updateAgencyClient(params = {}, body) {
+    return this.request("PATCH", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}`, { body });
+  }
+
+  getAgencyWorkLog(params = {}) {
+    return this.request("GET", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/log`);
+  }
+
+  addAgencyWorkNote(params = {}, body) {
+    return this.request("POST", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/log`, { body });
+  }
+
+  setClientReport(params = {}, body) {
+    return this.request("PUT", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/report`, { body });
+  }
+
+  listPortalUsers(params = {}) {
+    return this.request("GET", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/portal-users`);
+  }
+
+  addPortalUser(params = {}, body) {
+    return this.request("POST", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/portal-users`, {
+      body
+    });
+  }
+
+  removePortalUser(params = {}) {
+    return this.request("DELETE", `/v1/agency/clients/${encodeURIComponent(need(params, "host"))}/portal-users`, {
+      query: pick(params, ["email"])
+    });
+  }
+
+  createIntakeLink(body) {
+    return this.request("POST", `/v1/agency/intake-links`, { body });
+  }
+
+  revokeProposal(params = {}) {
+    return this.request("DELETE", `/v1/agency/proposals/${encodeURIComponent(need(params, "proposal_id"))}`);
+  }
+
+  revokeClientLink(params = {}) {
+    return this.request(
+      "DELETE",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/shares/${encodeURIComponent(need(params, "share_id"))}`
+    );
+  }
+
+  listProspects() {
+    return this.request("GET", `/v1/agency/prospects`);
+  }
+
+  startProspects(body) {
+    return this.request("POST", `/v1/agency/prospects`, { body });
+  }
+
+  findLeads(body) {
+    return this.request("POST", `/v1/agency/leads`, { body });
+  }
+
+  listProposals() {
+    return this.request("GET", `/v1/agency/proposals`);
+  }
+
+  createProposal(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/proposals`, { body });
+  }
+
+  listClientLinks(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/shares`);
+  }
+
+  createClientLink(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/share`, { body });
+  }
+
+  getClientSummary(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/client-summary`, {
+      query: pick(params, ["language"])
+    });
+  }
+
+  draftClientSummary(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/client-summary`, { body });
+  }
+
+  editClientSummary(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/client-summary`, { body });
+  }
+
+  sendReportToClients(params = {}) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/send-to-clients`);
+  }
+
   listAiVisibilitySites() {
     return this.request("GET", `/v1/ai-visibility/sites`);
   }
@@ -70,6 +167,18 @@ export class SeoFixKit {
     return this.request("PATCH", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}`, { body });
   }
 
+  deleteAiVisibilitySite(params = {}) {
+    return this.request("DELETE", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}`);
+  }
+
+  getAiVisibilityIdeas(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/ideas`);
+  }
+
+  getAiVisibilityTopics(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/topics`);
+  }
+
   getAiVisibilityTrend(params = {}) {
     return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/trend`);
   }
@@ -84,6 +193,14 @@ export class SeoFixKit {
 
   listLookerAuditRows(params = {}) {
     return this.request("GET", `/v1/looker/audits`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
+  listLookerAiVisibilityRows(params = {}) {
+    return this.request("GET", `/v1/looker/ai-visibility`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
+  listLookerRankingRows(params = {}) {
+    return this.request("GET", `/v1/looker/rankings`, { query: pick(params, ["site", "from", "to", "cursor"]) });
   }
 
   listAudits() {
@@ -171,6 +288,114 @@ export class SeoFixKit {
     return this.request(
       "POST",
       `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/cms-fixes/${encodeURIComponent(need(params, "application_id"))}/verify`
+    );
+  }
+
+  getLocalGrid(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/local-grid`);
+  }
+
+  getGbpPerformance(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/gbp-performance`);
+  }
+
+  listReviews(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/reviews`);
+  }
+
+  draftReviewReplies(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-drafts`, { body });
+  }
+
+  postReviewReply(params = {}, body) {
+    return this.request(
+      "PUT",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/reviews/${encodeURIComponent(need(params, "review_id"))}/reply`,
+      { body }
+    );
+  }
+
+  getReviewWatch(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-watch`);
+  }
+
+  setReviewWatch(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-watch`, { body });
+  }
+
+  undoAutoReply(params = {}) {
+    return this.request(
+      "DELETE",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-watch/replies/${encodeURIComponent(need(params, "review_id"))}`
+    );
+  }
+
+  listGbpPosts(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/gbp-posts`);
+  }
+
+  createGbpPost(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/gbp-posts`, { body });
+  }
+
+  cancelGbpPost(params = {}) {
+    return this.request(
+      "DELETE",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/gbp-posts/${encodeURIComponent(need(params, "post_id"))}`
+    );
+  }
+
+  getReviewRequests(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-requests`);
+  }
+
+  sendReviewRequests(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-requests`, { body });
+  }
+
+  cancelReviewRequests(params = {}) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-requests/cancel`);
+  }
+
+  getReviewSources(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-sources`);
+  }
+
+  setReviewSource(params = {}, body) {
+    return this.request("PUT", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-sources`, { body });
+  }
+
+  replyToSourceReview(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-sources/reply`, {
+      body
+    });
+  }
+
+  removeReviewSource(params = {}) {
+    return this.request(
+      "DELETE",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-sources/${encodeURIComponent(need(params, "source"))}`
+    );
+  }
+
+  getGbpEdits(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/gbp-edits`);
+  }
+
+  previewGbpEdit(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/gbp-edits/preview`, {
+      body
+    });
+  }
+
+  applyGbpEdit(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/gbp-edits/apply`, { body });
+  }
+
+  undoGbpEdit(params = {}) {
+    return this.request(
+      "POST",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/gbp-edits/${encodeURIComponent(need(params, "edit_id"))}/undo`
     );
   }
 

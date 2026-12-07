@@ -1,6 +1,7 @@
 var API_BASE = "https://seofixkit.com";
 var KEY_PROPERTY = "seofixkit.key";
 var MAX_SITES = 10;
+var MAX_RANK_ROWS = 100000;
 var cc = DataStudioApp.createCommunityConnector();
 
 function getAuthType() {
@@ -39,7 +40,7 @@ function getConfig() {
     .newInfo()
     .setId("intro")
     .setText(
-      "Pick what to chart. Audit history and issues work on every plan; full issue titles and Search Console need a paid SEO Fix Kit plan."
+      "Pick what to chart. Audit history and issues work on every plan; full issue titles, Search Console and keyword rankings need a paid SEO Fix Kit plan."
     );
   config
     .newSelectSingle()
@@ -48,6 +49,8 @@ function getConfig() {
     .addOption(config.newOptionBuilder().setLabel("Audit score history").setValue("audits"))
     .addOption(config.newOptionBuilder().setLabel("Issues from the latest audit in the date range").setValue("issues"))
     .addOption(config.newOptionBuilder().setLabel("Search Console clicks and impressions by day").setValue("search"))
+    .addOption(config.newOptionBuilder().setLabel("AI visibility by check and engine").setValue("ai"))
+    .addOption(config.newOptionBuilder().setLabel("Keyword rankings by day").setValue("rankings"))
     .setAllowOverride(true);
   var sites = config
     .newSelectSingle()
@@ -77,6 +80,8 @@ function getData(request) {
   var records;
   if (dataset === "issues") records = issueRecords_(site, range);
   else if (dataset === "search") records = searchRecords_(site, range);
+  else if (dataset === "ai") records = aiRecords_(site, range);
+  else if (dataset === "rankings") records = rankRecords_(site, range);
   else records = auditRows_(site, range).map(auditRecord_);
   return {
     schema: fieldsFor_(dataset).forIds(names).build(),
@@ -104,6 +109,33 @@ function fieldsFor_(dataset) {
     metric_(fields, "position", "Average position", types.NUMBER, agg.AVG);
     fields.setDefaultDimension("date");
     fields.setDefaultMetric("clicks");
+    return fields;
+  }
+  if (dataset === "ai") {
+    fields.getFieldById("date").setName("Check date");
+    dimension_(fields, "engine", "Engine", types.TEXT);
+    metric_(fields, "mentionRate", "Named", types.PERCENT, agg.AVG);
+    metric_(fields, "citationRate", "Cited", types.PERCENT, agg.AVG);
+    metric_(fields, "shareOfVoice", "Share of voice", types.PERCENT, agg.AVG);
+    fields.setDefaultDimension("date");
+    fields.setDefaultMetric("mentionRate");
+    return fields;
+  }
+  if (dataset === "rankings") {
+    fields.getFieldById("date").setName("Check date");
+    dimension_(fields, "keyword", "Keyword", types.TEXT);
+    dimension_(fields, "market", "Market", types.TEXT);
+    dimension_(fields, "device", "Device", types.TEXT);
+    dimension_(fields, "engine", "Engine", types.TEXT);
+    dimension_(fields, "rankingUrl", "Ranking page", types.URL);
+    metric_(fields, "position", "Position", types.NUMBER, agg.AVG);
+    metric_(fields, "bestPosition", "Best position", types.NUMBER, agg.MIN);
+    metric_(fields, "rankedKeywords", "Ranked keywords", types.NUMBER, agg.SUM);
+    metric_(fields, "topThree", "In top 3", types.NUMBER, agg.SUM);
+    metric_(fields, "topTen", "In top 10", types.NUMBER, agg.SUM);
+    metric_(fields, "checks", "Checks", types.NUMBER, agg.SUM);
+    fields.setDefaultDimension("date");
+    fields.setDefaultMetric("position");
     return fields;
   }
   dimension_(fields, "reportId", "Report ID", types.TEXT);
@@ -160,6 +192,59 @@ function auditRecord_(row) {
     pagesCrawled: row.pages_crawled,
     audits: 1
   };
+}
+
+function aiRecords_(site, range) {
+  var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
+  if (site) query += "&site=" + encodeURIComponent(site);
+  var fraction = function (value) {
+    return value === null || value === undefined ? null : value / 100;
+  };
+  return (apiJson_("/v1/looker/ai-visibility" + query).rows || []).map(function (row) {
+    return {
+      date: compactDate_(row.date),
+      site: row.site,
+      engine: row.engine,
+      mentionRate: fraction(row.mention_rate),
+      citationRate: fraction(row.citation_rate),
+      shareOfVoice: fraction(row.share_of_voice)
+    };
+  });
+}
+
+function rankRecords_(site, range) {
+  var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
+  if (site) query += "&site=" + encodeURIComponent(site);
+  var rows = [];
+  var cursor = "";
+  do {
+    var body = apiJson_("/v1/looker/rankings" + query + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""));
+    rows = rows.concat(body.rows || []);
+    cursor = body.next_cursor || "";
+  } while (cursor && rows.length < MAX_RANK_ROWS);
+  if (cursor) {
+    throwUserError_(
+      "This date range has more than 100,000 keyword checks. Pick one site or a shorter range so no days are left out."
+    );
+  }
+  return rows.map(function (row) {
+    var position = row.position === null || row.position === undefined ? null : row.position;
+    return {
+      date: compactDate_(row.date),
+      site: row.site,
+      keyword: row.keyword,
+      market: row.market,
+      device: row.device,
+      engine: row.engine,
+      rankingUrl: row.url,
+      position: position,
+      bestPosition: position,
+      rankedKeywords: row.ranked ? 1 : 0,
+      topThree: position !== null && position <= 3 ? 1 : 0,
+      topTen: position !== null && position <= 10 ? 1 : 0,
+      checks: 1
+    };
+  });
 }
 
 function issueRecords_(site, range) {
@@ -223,7 +308,7 @@ function projectHosts_() {
 
 function dataset_(request) {
   var value = request && request.configParams && request.configParams.dataset;
-  return value === "issues" || value === "search" ? value : "audits";
+  return ["issues", "search", "ai", "rankings"].indexOf(value) >= 0 ? value : "audits";
 }
 
 function siteParam_(request) {

@@ -162,3 +162,62 @@ test("deleting a report removes its share links, translations, summaries, commen
   ])
     assert.ok(r2.deleted.includes(key), `${key} was not deleted`);
 });
+
+test("account deletion cancels paused, on-hold and ending Dodo plans, and stops if Dodo refuses", async () => {
+  const db = createTestD1();
+  const plan = (id, offerKey, status, subscriptionId, extra = {}) =>
+    db.seed("offer_entitlements", {
+      id,
+      owner_email: OWNER,
+      offer_key: offerKey,
+      status,
+      source: "dodo_subscription",
+      provider: "dodo",
+      subscription_id: subscriptionId,
+      created_at: "2026-11-01T00:00:00Z",
+      updated_at: "2026-11-01T00:00:00Z",
+      ...extra
+    });
+  plan("e-paused", "proof_monitoring", "paused", "sub_paused");
+  plan("e-hold", "agency_workspace", "on_hold", "sub_hold");
+  plan("e-ending", "rank_tracking_addon", "active", "sub_ending", { current_period_end: "2027-01-01T00:00:00Z" });
+  const env = {
+    WAITLIST_DB: db,
+    REPORTS: fakeR2(),
+    DODO_SEOFIXKIT_API_KEY: "key",
+    DODO_SEOFIXKIT_ENVIRONMENT: "test_mode"
+  };
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  let refuse = "sub_hold";
+  globalThis.fetch = async (url, init = {}) => {
+    const id = decodeURIComponent(String(url).split("/subscriptions/")[1] || "");
+    calls.push({ id, method: init.method || "GET", body: init.body ? JSON.parse(init.body) : null });
+    if (id === refuse) return new Response(JSON.stringify({ status: "on_hold" }), { status: init.method ? 500 : 200 });
+    return new Response("{}", { status: 200 });
+  };
+  try {
+    const refused = await deleteAccount(env, OWNER);
+    assert.deepEqual(refused, { ok: false, blockers: ["active_subscription"] });
+    assert.equal(db.rows(`SELECT 1 FROM offer_entitlements WHERE id = 'e-hold' AND revoked_at IS NULL`).length, 1);
+
+    refuse = "";
+    calls.length = 0;
+    const result = await deleteAccount(env, OWNER);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.deepEqual(
+      calls.filter((call) => call.method === "PATCH").map((call) => [call.id, call.body.status]),
+      [["sub_hold", "cancelled"]]
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.deepEqual(
+    db.rows(`SELECT subscription_id, status FROM offer_entitlements WHERE revoked_at IS NOT NULL ORDER BY id`),
+    [
+      { subscription_id: "sub_ending", status: "cancelled" },
+      { subscription_id: "sub_hold", status: "cancelled" },
+      { subscription_id: "sub_paused", status: "cancelled" }
+    ]
+  );
+});

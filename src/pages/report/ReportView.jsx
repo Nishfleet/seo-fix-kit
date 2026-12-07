@@ -87,6 +87,7 @@ const AiOverviewsPanel = lazy(() => import("./AiOverviewsPanel.jsx"));
 const LocalRankGridPanel = lazy(() => import("./LocalRankGridPanel.jsx"));
 const LocalDepthPanel = lazy(() => import("./LocalDepthPanel.jsx"));
 const ReviewRequestPanel = lazy(() => import("./ReviewRequestPanel.jsx"));
+const ReviewSources = lazy(() => import("./ReviewSources.jsx"));
 const LocationsPanel = lazy(() => import("./LocationsPanel.jsx"));
 const CruxHistoryPanel = lazy(() => import("./CruxHistoryPanel.jsx"));
 const LocalSeoPackPanel = lazy(() => import("./LocalSeoPackPanel.jsx"));
@@ -187,6 +188,8 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const paidAds = report.paidAds || report.paid_ads || null;
   const localSeoPack = report.localSeoPack || report.local_seo_pack || null;
   const localDepth = report.localDepth || report.local_depth || null;
+  const showLocalDepth =
+    localDepth?.status === "ready" || (report.id && !report.teaser && localSeoAudit?.status === "ready");
   const multiLocation = report.multiLocation || report.multi_location || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
   const bingOrganic =
@@ -353,9 +356,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <LocalRankGridPanel grid={localRankGrid} />
       </Suspense>
     ),
-    reviewRequest?.link && (
+    (reviewRequest?.link || (report.id && !report.teaser)) && (
       <Suspense key="review-request" fallback={null}>
-        <ReviewRequestPanel kit={reviewRequest} />
+        <ReviewRequestPanel kit={reviewRequest} reportId={report.teaser ? "" : report.id} />
       </Suspense>
     ),
     localSeoPack?.status === "ready" && (
@@ -363,9 +366,14 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <LocalSeoPackPanel pack={localSeoPack} reviewTrend={localDepth?.reviewTrend || null} />
       </Suspense>
     ),
-    (localDepth?.status === "ready" || (report.id && !report.teaser && localSeoAudit?.status === "ready")) && (
+    showLocalDepth && (
       <Suspense key="local-depth" fallback={null}>
         <LocalDepthPanel depth={localDepth} reportId={report.teaser ? "" : report.id} />
+      </Suspense>
+    ),
+    !showLocalDepth && report.id && !report.teaser && (
+      <Suspense key="review-sources" fallback={null}>
+        <ReviewSources reportId={report.id} standalone />
       </Suspense>
     ),
     multiLocation?.status === "ready" && (

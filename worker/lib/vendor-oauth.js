@@ -217,7 +217,7 @@ export function refreshVendorToken(env, provider, refreshToken, redirectUri = ""
   return tokenCall(env, provider, form, fetcher);
 }
 
-const sealContext = (ownerEmail, provider) => `vendor:${ownerEmail}:${provider}`;
+export const sealContext = (ownerEmail, provider) => `vendor:${ownerEmail}:${provider}`;
 
 export async function saveVendorConnection(env, ownerEmail, provider, config, label = "") {
   const now = new Date().toISOString();

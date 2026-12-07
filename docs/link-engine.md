@@ -53,6 +53,25 @@ robots.txt obeyed, private addresses refused.
 - **Did the promised link go live** (`POST check-links`): each prospect with a "page where they'll add your link"
   is fetched; the result (live, nofollow, noindexed page, not there yet, page gone) is saved on the outreach row
   (migration 0142) and a live link moves "Replied" to "Won".
+- **Won-link watch** (`worker/lib/won-link-watch.js`, monitoring cron lane): on Pro and Agency Workspace, every
+  site with won or replied links is re-checked once a week (up to 8 sites per run). A link that was live and is now
+  removed, nofollow, on a noindexed page or on a gone page sends an audit email, a push alert and the `link.lost`
+  webhook (a chat default), naming the page, the reason and the outreach contact. A page that doesn't load is not
+  counted as lost.
+  Each run takes the 30 stalest links not checked in the last week, so a site with more catches up on the
+  next run instead of refetching the same pages.
+- **Lost-link alerts for the whole profile** (`worker/lib/profile-lost-links.js`, after each scheduled audit): new
+  entries in the profile's lost and now-nofollow links with authority at or above the profile's median send
+  `link.lost` with `source: "profile"`, a push alert and an email. Up to 10 a week per site; the first audit only
+  records what's already lost. Owners can turn the email off with "Lost links" under Email updates
+  (`email_preferences.lost_link_emails`, migration `lost_link_alerts`).
+- **Broken link building** (`report: "broken"` on the backlink report, Research panel "A rival's dead pages that
+  still get links", `/v1/audits/:id/backlink-depth` and MCP `backlink_report`): one DataForSEO backlinks call per rival
+  filtered to `is_broken`, one row per linking domain, cached 7 days. Up to 25 dead pages are re-checked with the polite
+  fetcher (a page that loads again is dropped) and up to 10 get their old title from the Wayback Machine. The linking
+  sites for the last 5 rivals checked are saved per owner and site (`worker/lib/broken-backlinks.js`) and join the link
+  opportunities with the reason "Links to a dead page on rival.com", plus the own page whose title matches best as the
+  pitch URL for the draft.
 - **Outreach drafts** (`POST draft`): a short email per prospect from Claude, $0.03 from the plan allowance.
 - **Why a link was lost**: the live link checker (`server/crawl-links.js`) and the imported-backlink audit now
   say whether the linking page was deleted, redirects elsewhere, was noindexed, dropped the link, or made it
@@ -80,6 +99,15 @@ draft, and up to two follow-ups 3 to 14 days apart.
   Replied and cancels its follow-ups. Due follow-ups then go out in the same
   thread, only while the prospect is still Contacted, so pressing Replied,
   Won or Not a fit also stops them.
+- Before the first email, a DNS-over-HTTPS lookup (Cloudflare, free) checks the
+  address's domain: no such domain, a null MX, or no MX and no A record blocks
+  the send, as does a throwaway mail domain. A failed lookup never blocks.
+- A message from mailer-daemon, postmaster or a mail delivery system in the
+  thread counts as a bounce, not a reply. The first email shows as bounced,
+  its follow-ups are cancelled, and the address goes on a per-account
+  suppression list (`outreach_bounces`, migration 0210) so it is never sent to
+  again. The prospect's contact is cleared, so another address at the same
+  site can be tried.
 - Routes: `GET/DELETE /api/outreach/mailbox`, `POST /api/outreach/mailbox/connect`,
   `GET /api/outreach/mailbox/callback`, `POST /api/outreach/templates`,
   `DELETE /api/outreach/templates/:id`, `POST /api/reports/:id/outreach/send`,

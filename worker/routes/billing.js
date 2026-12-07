@@ -11,8 +11,16 @@ import { nonprofitCheckoutCodes } from "../lib/discount-requests.js";
 import { addonForProductIds, configuredAddons, discountCodesOn } from "../../shared/pricing-flags.js";
 import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
 import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
-import { cancelDodoNow, fetchDodoSubscription } from "../lib/retention.js";
-import { proTrialDays, proTrialEligible, proTrialEndsAt, startProTrial } from "../lib/pro-trial.js";
+import {
+  cancelDodoNow,
+  changeDodoPlan,
+  fetchDodoSubscription,
+  matchingProductId,
+  moneyLabel,
+  previewDodoPlanChange
+} from "../lib/retention.js";
+import { currentAccountEmail } from "../lib/email-change.js";
+import { carryTrialToPlan, proTrialDays, proTrialEligible, proTrialEndsAt, startProTrial } from "../lib/pro-trial.js";
 import {
   DODO_DISPUTE_EVENTS,
   DODO_DISPUTE_RESOLVED_EVENTS,
@@ -124,7 +132,8 @@ const MonitoringCheckoutBody = body({
 });
 
 const PlanCheckoutBody = body({
-  interval: z.enum(["month", "year"]).nullish()
+  interval: z.enum(["month", "year"]).nullish(),
+  confirm: z.boolean().nullish()
 });
 
 const FIX_PACK_OFFER = {
@@ -1006,6 +1015,10 @@ async function requestAgencyCheckout(request, env) {
       offer: AGENCY_OFFER
     });
   }
+  if (!shopifyConnection) {
+    const upgraded = await upgradeProToAgency(env, access.ownerEmail, interval, parsed.data?.confirm === true);
+    if (upgraded) return upgraded;
+  }
   const checkoutResponse = (checkoutUrl) =>
     jsonNoStore({
       ok: true,
@@ -1063,6 +1076,123 @@ async function requestAgencyCheckout(request, env) {
     )
     .run();
   return checkoutResponse(checkout.checkoutUrl);
+}
+
+async function upgradeProToAgency(env, ownerEmail, interval, confirm) {
+  const pro = await env.WAITLIST_DB.prepare(
+    `SELECT id, subscription_id, product_id, trial_ends_at FROM offer_entitlements
+      WHERE owner_email = ? AND offer_key = ? AND provider = 'dodo' AND status = 'active' AND revoked_at IS NULL
+        AND COALESCE(subscription_id, '') != '' LIMIT 1`
+  )
+    .bind(ownerEmail, OFFER_KEYS.MONITORING)
+    .first();
+  if (!pro) return null;
+  const productId = matchingProductId(env, OFFER_KEYS.AGENCY_WORKSPACE, interval, pro.product_id || "");
+  if (!productId) return null;
+  const trialEndsAt = pro.trial_ends_at && pro.trial_ends_at > new Date().toISOString() ? pro.trial_ends_at : "";
+  const change = {
+    productId,
+    effectiveAt: "immediately",
+    proration: trialEndsAt ? "do_not_bill" : "prorated_immediately",
+    onPaymentFailure: "prevent_change"
+  };
+  if (!confirm) return previewAgencyUpgrade(env, pro.subscription_id, change, trialEndsAt);
+  try {
+    await changeDodoPlan(env, pro.subscription_id, change);
+  } catch (error) {
+    console.error("Dodo Pro to Agency plan change failed", error?.message);
+    return jsonNoStore(
+      {
+        error:
+          "Dodo Payments didn't make the upgrade. You haven't been charged. Try again, or email support@seofixkit.com.",
+        code: "AGENCY_UPGRADE_FAILED",
+        offer: AGENCY_OFFER
+      },
+      502
+    );
+  }
+  await logOfferEntitlementEvent(env, {
+    offerKey: OFFER_KEYS.MONITORING,
+    ownerEmail,
+    entitlementId: pro.id,
+    event: "upgrade_requested",
+    fromStatus: "active",
+    toStatus: "active",
+    detail: { subscriptionId: pro.subscription_id, toOfferKey: OFFER_KEYS.AGENCY_WORKSPACE, productId }
+  });
+  return jsonNoStore({
+    ok: true,
+    mode: "upgraded",
+    checkoutAvailable: false,
+    message: trialEndsAt
+      ? "Upgraded. Agency Workspace starts as soon as Dodo confirms, usually within a minute. Your free trial carries on."
+      : "Upgraded. Agency Workspace starts as soon as Dodo confirms the payment, usually within a minute.",
+    offer: AGENCY_OFFER
+  });
+}
+
+async function previewAgencyUpgrade(env, subscriptionId, change, trialEndsAt) {
+  let preview;
+  try {
+    preview = await previewDodoPlanChange(env, subscriptionId, change);
+  } catch (error) {
+    console.error("Dodo Pro to Agency preview failed", error?.message);
+    return jsonNoStore(
+      {
+        error: "We couldn't price the upgrade with Dodo Payments. Nothing changed. Try again in a minute.",
+        code: "AGENCY_UPGRADE_PREVIEW_FAILED",
+        offer: AGENCY_OFFER
+      },
+      502
+    );
+  }
+  const today = moneyLabel(trialEndsAt ? 0 : preview.amountMinor, preview.currency);
+  return jsonNoStore({
+    ok: true,
+    mode: "upgrade_preview",
+    checkoutAvailable: false,
+    upgrade: {
+      trial: Boolean(trialEndsAt),
+      dueToday: today,
+      nextAmount: moneyLabel(preview.nextAmountMinor, preview.currency),
+      nextBillingDate: trialEndsAt || preview.nextBillingDate
+    },
+    offer: AGENCY_OFFER
+  });
+}
+
+async function recordFailedUpgrade(env, eventType, payment) {
+  if (!DODO_PAYMENT_FAILURE_EVENTS.has(eventType) || !payment.subscriptionId) return null;
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const requested = await env.WAITLIST_DB.prepare(
+    `SELECT entitlement_id, owner_email FROM offer_entitlement_events WHERE event = 'upgrade_requested' AND
+      created_at > ? AND json_extract(detail_json, '$.subscriptionId') = ? ORDER BY created_at DESC LIMIT 1`
+  )
+    .bind(since, payment.subscriptionId)
+    .first();
+  if (!requested) return null;
+  await logOfferEntitlementEvent(env, {
+    offerKey: OFFER_KEYS.MONITORING,
+    ownerEmail: requested.owner_email,
+    entitlementId: requested.entitlement_id,
+    event: "upgrade_failed",
+    fromStatus: "active",
+    toStatus: "active",
+    detail: { subscriptionId: payment.subscriptionId, paymentId: payment.paymentId }
+  });
+  return { ok: true, status: "upgrade_failed" };
+}
+
+async function lastUpgradeFailedAt(env, ownerEmail) {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT event, created_at FROM offer_entitlement_events WHERE owner_email = ? AND event IN ('upgrade_requested',
+      'upgrade_failed') AND created_at > ? ORDER BY created_at DESC LIMIT 1`
+  )
+    .bind(ownerEmail, since)
+    .first()
+    .catch(() => null);
+  return row?.event === "upgrade_failed" ? row.created_at : "";
 }
 
 async function claimPlanCheckout(env, ownerEmail, offerKey, interval = "month") {
@@ -1284,6 +1414,7 @@ async function finishShopifyCharge(request, env) {
 }
 
 const SHOPIFY_ENDED = new Set(["CANCELLED", "DECLINED", "EXPIRED", "FROZEN"]);
+const SHOPIFY_FROZEN_STATUSES = ["on_hold", "frozen"];
 
 async function endShopifyPlansForShop(env, shop) {
   const rows = await env.WAITLIST_DB.prepare(
@@ -1304,9 +1435,10 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
   const subscription = payload.app_subscription || {};
   const id = String(subscription.admin_graphql_api_id || "");
   const status = String(subscription.status || "").toUpperCase();
-  if (!id || !SHOPIFY_ENDED.has(status)) return { ignored: true };
+  if (!id || (!SHOPIFY_ENDED.has(status) && status !== "ACTIVE")) return { ignored: true };
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, offer_key FROM offer_entitlements WHERE subscription_id = ? AND provider = ? LIMIT 1`
+    `SELECT id, owner_email, offer_key, status, revoked_at FROM offer_entitlements WHERE subscription_id = ? AND
+      provider = ? ORDER BY updated_at DESC LIMIT 1`
   )
     .bind(id, SHOPIFY_BILLING_PROVIDER)
     .first();
@@ -1320,6 +1452,7 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
   if (!owned) return { ignored: true };
   const plan = SHOPIFY_PLANS[row.offer_key];
   if (!plan) return { ignored: true };
+  if (status === "ACTIVE") return restoreUnfrozenShopifyPlan(env, row, id);
   const active = await env.WAITLIST_DB.prepare(
     `SELECT 1 FROM offer_entitlements WHERE subscription_id = ? AND provider = ? AND status = 'active' AND revoked_at
       IS NULL LIMIT 1`
@@ -1332,7 +1465,7 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
     env,
     { subscriptionId: id },
     row.owner_email,
-    status.toLowerCase(),
+    status === "FROZEN" ? "on_hold" : status.toLowerCase(),
     now,
     plan
   );
@@ -1346,6 +1479,28 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
     detail: { provider: SHOPIFY_BILLING_PROVIDER, subscriptionId: id, shopifyStatus: status }
   });
   return { revoked: true };
+}
+
+async function restoreUnfrozenShopifyPlan(env, row, subscriptionId) {
+  if (!row.revoked_at || !SHOPIFY_FROZEN_STATUSES.includes(row.status)) return { ignored: true };
+  const now = new Date().toISOString();
+  const updated = await env.WAITLIST_DB.prepare(
+    `UPDATE offer_entitlements SET status = 'active', revoked_at = NULL, updated_at = ? WHERE id = ? AND status IN
+      ('on_hold', 'frozen')`
+  )
+    .bind(now, row.id)
+    .run();
+  if (!Number(updated?.meta?.changes || 0)) return { ignored: true };
+  await logOfferEntitlementEvent(env, {
+    offerKey: row.offer_key,
+    ownerEmail: row.owner_email,
+    entitlementId: row.id,
+    event: "subscription_reactivated",
+    fromStatus: row.status,
+    toStatus: "active",
+    detail: { provider: SHOPIFY_BILLING_PROVIDER, subscriptionId }
+  });
+  return { restored: true };
 }
 
 function freshMonitoringCheckoutUrl(row, targetHost, interval = "month") {
@@ -1460,9 +1615,10 @@ async function getBillingSummary(request, env) {
     checkoutReady: monitoringCheckoutReady
   };
   const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, activeMonitorCount);
-  const [trialEligible, trialEndsAt] = await Promise.all([
+  const [trialEligible, trialEndsAt, upgradeFailedAt] = await Promise.all([
     proTrialEligible(env, access.ownerEmail),
-    proTrialEndsAt(env, access.ownerEmail)
+    proTrialEndsAt(env, access.ownerEmail),
+    lastUpgradeFailedAt(env, access.ownerEmail)
   ]);
   const pricing = await billingPricingState(request, env, access, dodoConfig);
   const offers = await offerCatalogForOwner(env, access.ownerEmail, {
@@ -1537,6 +1693,7 @@ async function getBillingSummary(request, env) {
       ...monitoringEligibility,
       checkoutReady: monitoringCheckoutReady,
       trial: { days: trialEligible ? proTrialDays(env) : 0, endsAt: trialEndsAt },
+      upgradeFailedAt,
       checkoutMissing: [
         ...dodoConfigMissing(monitoringConfig),
         ...(monitoringEntitlementSchema.ok ? [] : ["entitlementSchema"])
@@ -2642,6 +2799,7 @@ async function handleDodoWebhook(request, env, ctx) {
   const isSubscriptionEvent = isDodoSubscriptionEvent(eventType);
   const payment = isSubscriptionEvent ? {} : extractDodoPayment(event?.data || {});
   const subscription = isSubscriptionEvent ? extractDodoSubscription(event?.data || {}) : null;
+  await followEmailMoves(env, isSubscriptionEvent ? subscription : payment);
   const webhookIdentity = isSubscriptionEvent
     ? { paymentId: subscription?.subscriptionId || "", metadataFixRequestId: "" }
     : payment;
@@ -2689,6 +2847,13 @@ async function handleDodoWebhook(request, env, ctx) {
       payment.metadataFixRequestId || ""
     );
     return jsonNoStore({ error: "Webhook processing failed." }, 500);
+  }
+}
+
+async function followEmailMoves(env, record) {
+  if (!record) return;
+  for (const field of ["metadataOwnerEmail", "customerEmail"]) {
+    if (record[field]) record[field] = await currentAccountEmail(env, record[field]);
   }
 }
 
@@ -2883,6 +3048,10 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
   if (!fixRequest?.id && moneyBackEvent) {
     const planResult = await processSubscriptionPaymentReversal(env, eventType, payment);
     if (planResult) return planResult;
+  }
+  if (!fixRequest?.id) {
+    const upgradeResult = await recordFailedUpgrade(env, eventType, payment);
+    if (upgradeResult) return upgradeResult;
   }
   if (!fixRequest?.id) {
     return {
@@ -3605,6 +3774,11 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
         now
       });
     }
+    await carryTrialToPlan(env, {
+      subscriptionId: subscription.subscriptionId,
+      entitlementId: result.entitlementId || "",
+      now
+    });
     await endOtherPlansOnSubscription(env, subscription.subscriptionId, plan.offerKey, now);
     if (plan.offerKey === OFFER_KEYS.AGENCY_WORKSPACE) {
       await endSupersededProPlans(env, identity.ownerEmail, subscription.subscriptionId, now);

@@ -54,6 +54,10 @@ Agents such as ChatGPT agent, Perplexity Comet and Claude for Chrome load pages 
 
 Plain Chrome visits count as people. For each agent the panel shows requests, product, cart and checkout requests, how many were refused (401, 403 or 429) and its top paths (`analysis.agentBrowsers`). A finding explains what to allow, and it is a warning when any request was refused. It reads the uploaded log only.
 
+## Over-time chart
+
+Each trend point (`trendPoint` in `worker/routes/ai-visibility.js`, the last 12 full checks) now also keeps `byEngine` (mention and citation rate per engine that answered) and `rivals` (each competitor's share of voice). The site card draws them as a line chart (`AiVisibilityTrendChart.jsx`, lazy loaded) with a toggle for Named, Cited and Share of voice. Named and Cited show one line per engine (up to 5). Share of voice shows the brand plus up to 4 competitors, in the order they were added. Hovering shows each value for that check. The site's chart notes (the same ones as the Search Console chart) appear as markers, and notes can be added and removed there. There's a table for screen readers and a CSV download. The same fields come back from `GET /v1/ai-visibility/sites/{id}/trend` and the MCP `get_ai_visibility_trend` tool. Checks finished before this change have no engine or competitor detail, so their points are gaps. No extra calls.
+
 ## Place in the source list
 
 Each answer stores where the site and each competitor first appear in its list of cited sites (`sourceRank`, 1 = first, with `sources` = how many distinct sites it cited; in `analysis_json`). Each check's summary adds `sourcePosition`: per site, how often it is the first source, how often it is in the top 3, and its average place when cited. The site card shows this as a table. No extra calls.
@@ -62,9 +66,17 @@ Each answer stores where the site and each competitor first appear in its list o
 
 When a full check starts, it reads the products with an offer from the owner's latest audit of the site (Product structured data, up to 100, `shared/ai-product-mentions.js`) into the run's plan. Each answer is searched for each product's name, with or without the brand words, and for the first price stated just after it on the same line or list item ($, €, £, ¥, ₹ or a currency code). The matches are stored with the sample (`analysis_json.products`). Each full check's summary adds `products`: how many tracked products were named, in how many answers, and per product the engines that named it, the price the answers gave most often, the page's price, and how many answers gave a price more than 2% (and 50 cents) off. A wrong price adds a "What to do next" item. A price in another currency is not compared. The site card shows a "Your products in AI answers" table. Sites without Product markup get no table. No extra engine calls.
 
+## Excluded from Google AI features?
+
+Since 31 Aug 2026, Search Console has a setting that keeps a site out of AI Overviews and AI Mode. A site with it on gets no Google AI citations however good its pages are. After each full check, `googleAiExclusion` (`shared/google-ai-exclusion.js`) looks at the last 35 days of the owner's stored Google results for the site and at the Search Console AI import. It flags a likely exclusion when the site ranks in the top 10 for searches that show an AI Overview but is never one of its sources, and either Search Console shows 0 Google AI impressions over 28 days or more with 5 such searches ("strong"), or there's no import and at least 10 such searches ("possible"). Any AI impressions or any citation clear it. The summary keeps `googleAiExclusion`, and "What to do next" leads with the step to check the setting, plus nosnippet and max-snippet. It also says that Google-Extended doesn't control AI Overviews. No extra calls.
+
 ## Claim the business in ChatGPT
 
 OpenAI's Business Hub (beta since 10 Nov 2026, https://chatgpt.com/business-hub) lets a business claim its ChatGPT profile, verify it (phone, business email, domain or Shopify, then an identity check), edit its details and connect a product feed. When ChatGPT named the brand in fewer than half of at least 3 answers in a check, "What to do next" links there. The local citation checklist lists "ChatGPT (Business Hub)" as a tier 1 listing to claim by hand, and the ChatGPT product feed note says to connect the feed in Business Hub. No calls, since Business Hub has no API or export yet.
+
+## In client reports, emails and Looker Studio
+
+When a site in a white-label report is also tracked here (same owner, with or without `www.`), the report shows an **AI answers** section built from the last 12 full checks (daily checks are left out): Named, Cited and Share of voice with the change since the previous check, a small Named and Cited line, a table by engine, the top four rivals by share, links lost (outside the noise band) and the top three next steps. The section appears in the client link, both PDFs and the agency portal. The AI Answer Readiness section then points to it instead of saying answers are not sampled. Scheduled client emails add one line, "AI answers: named in X%, cited in Y%, share of voice Z%", in all 16 client languages. Looker Studio has a fourth dataset, "AI visibility by check and engine", backed by `GET /v1/looker/ai-visibility` (one row per check for all engines together and one per engine; rates are whole percentages; filter by `site`, `from`, `to`).
 
 ## Local mode
 
@@ -114,6 +126,8 @@ The AI crawler panel joins the crawler beacon (`crawler_hits`) with visits from 
 
 API key, Pro or Agency Workspace: `GET /v1/ai-visibility/sites`, `GET /v1/ai-visibility/sites/{id}`, `GET /v1/ai-visibility/sites/{id}/trend` and `POST /v1/ai-visibility/sites/{id}/run` (the same 24-hour limit as Check now) serve the same data as the app. `POST /v1/ai-visibility/explore` asks one question of the chosen engines: without `confirm` it returns only the estimate (answers, provider cost, answers left today); with `confirm: true` it asks and returns each answer, its sources and, given `brand` or `host`, whether it names and cites the brand. Explore answers are capped per day (`EXPLORE_DAILY_ANSWERS`: Pro 20, Agency 60; table `ai_visibility_explores`). MCP tools: `get_ai_visibility`, `get_ai_visibility_trend` and `ai_visibility_explore`.
 
+Setting up over the API and MCP (`POST /v1/ai-visibility/sites`, `PATCH /v1/ai-visibility/sites/{id}`, MCP `track_ai_visibility` and `update_ai_visibility`) takes engine keys (`openai, anthropic, perplexity, gemini, xai, meta, brave, google_ai_mode`). `chatgpt`, `claude`, `grok`, `meta ai` and `ai mode` are accepted as aliases (`engineKey` in `shared/ai-visibility.js`). Any other name is refused with a 400 (`UNKNOWN_ENGINE`), and a list where none of the engines are on gets `ENGINES_OFF`. Both list the engines that are on, so a choice is never quietly swapped for the defaults. The same calls also take `personas`, `places`, `repeats`, `dailyTop` (daily top-question checks, 0 turns them off) and `local` (local mode, null turns it off). `DELETE /v1/ai-visibility/sites/{id}` (MCP `untrack_ai_visibility`, which needs `confirm: true`) stops tracking and deletes the history. `GET /v1/ai-visibility/sites/{id}/ideas` and `/topics` (MCP `get_ai_visibility_ideas` and `get_ai_visibility_topics`) serve the question ideas and the topic comparison.
+
 ## Switching it on
 
 Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed until a key is set, and only sites of owners with an active paid plan are ever sampled (Pro: 3 sites, Agency: 25; 25 questions per site; weekly; one manual re-check a day). Google AI Overviews come from rank tracking (DataForSEO, see docs/rank-tracking.md); lost AI Overview citations are read from its stored results. Each engine turns on independently:
@@ -123,13 +137,15 @@ Pay-per-call APIs only, no subscriptions. Nothing runs and nothing is billed unt
 | ChatGPT | `AI_VISIBILITY_OPENAI_API_KEY` | `gpt-5-mini` (`AI_VISIBILITY_OPENAI_MODEL`) |
 | Claude | `AI_VISIBILITY_ANTHROPIC_API_KEY` | `claude-opus-5-5` (`AI_VISIBILITY_ANTHROPIC_MODEL`; `claude-haiku-5-5` is about 5x cheaper) |
 | Perplexity | `AI_VISIBILITY_PERPLEXITY_API_KEY` | `perplexity/sonar` on the Agent API, `/v1/agent`, with web search forced (`AI_VISIBILITY_PERPLEXITY_MODEL`; a bare `sonar` is read as `perplexity/sonar`) |
-| Gemini | `AI_VISIBILITY_GEMINI_API_KEY` | `gemini-2.5-flash` (`AI_VISIBILITY_GEMINI_MODEL`) |
+| Gemini | `AI_VISIBILITY_GEMINI_API_KEY` | `gemini-3.5-flash-lite` (`AI_VISIBILITY_GEMINI_MODEL`) |
 | Grok | `AI_VISIBILITY_XAI_API_KEY` | `grok-4.7` on the xAI Responses API with `web_search` (`AI_VISIBILITY_XAI_MODEL`) |
 | Meta AI | `AI_VISIBILITY_META_API_KEY` | `muse-spark-1.3` on Meta's Model API (`https://api.meta.ai/v1/responses`) with the `web_search` tool (`AI_VISIBILITY_META_MODEL`). About $1.25 / $4.25 per million tokens plus $2.50 per 1,000 searches, so roughly $0.006 an answer. The answer is read the way the OpenAI Responses API is read (message text, `url_citation` notes, or `output_text`). Check it against one live answer when the key is first set. |
 | Brave top 10 | `BRAVE_SEARCH_API_KEY` | Brave Web Search, top 10 results read as the answer (`BRAVE_SEARCH_COUNTRY`, two letters, optional). Brave's index feeds several AI engines' web search. |
 | Google AI Mode (opt in per site) | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | DataForSEO's live AI Mode results, asked from the site's local areas. Never asked unless a site picks it. |
 
-The judge models can be changed with `AI_VISIBILITY_JUDGE_OPENAI_MODEL` (default `gpt-5-mini`), `AI_VISIBILITY_JUDGE_GEMINI_MODEL` (`gemini-2.5-flash`), `AI_VISIBILITY_JUDGE_ANTHROPIC_MODEL` (`claude-haiku-5-5`) and `AI_VISIBILITY_JUDGE_XAI_MODEL` (`grok-4.7`).
+Google stopped serving `gemini-2.5-flash` under its own name on 1 Dec 2026 (requests were rerouted to `gemini-3.5-flash-lite`), so both Gemini defaults name that model directly, at the same price. Set `AI_VISIBILITY_GEMINI_MODEL=gemini-3.8-flash` to sample the newer Flash model, at about 2.5 times the token cost.
+
+The judge models can be changed with `AI_VISIBILITY_JUDGE_OPENAI_MODEL` (default `gpt-5-mini`), `AI_VISIBILITY_JUDGE_GEMINI_MODEL` (`gemini-3.5-flash-lite`), `AI_VISIBILITY_JUDGE_ANTHROPIC_MODEL` (`claude-haiku-5-5`) and `AI_VISIBILITY_JUDGE_XAI_MODEL` (`grok-4.7`).
 
 ```sh
 npx cf secret put AI_VISIBILITY_OPENAI_API_KEY

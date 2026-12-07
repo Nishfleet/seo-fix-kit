@@ -60,6 +60,15 @@ export async function verifyAccessToken(token, funnelKey) {
   });
 }
 
+export async function verifyAccessCode(email, code, funnelKey) {
+  return apiFetch("/api/access/verify-code", {
+    method: "POST",
+    headers: funnelKey ? { "x-seofixkit-funnel-key": funnelKey } : {},
+    body: { email, code, ...(funnelKey ? { funnelKey } : {}) },
+    fallbackError: "That code didn’t work. Check it, or send yourself a new one."
+  });
+}
+
 export const fetchAccountSummary = async () =>
   apiFetch("/api/account/summary", { fallbackError: "Your dashboard didn’t load. Try again." });
 
@@ -87,8 +96,13 @@ export const postAuditSchedule = async (url) =>
   );
 export const pauseAuditSchedule = async (scheduleId) =>
   send("DELETE", `/api/audit/schedules/${enc(scheduleId)}`, undefined, "Weekly checks didn’t pause. Try again.");
-export const postDeveloperToken = async () =>
-  send("POST", "/api/developer/tokens", { label: "Default API key" }, "The API key wasn’t created. Try again.");
+export const postDeveloperToken = async (expiresInDays = null) =>
+  send(
+    "POST",
+    "/api/developer/tokens",
+    { label: "Default API key", expires_in_days: expiresInDays },
+    "The API key wasn’t created. Try again."
+  );
 export const patchDeveloperTokenCap = async (tokenId, monthlyLimit) =>
   send(
     "PATCH",
@@ -321,6 +335,9 @@ export const deleteOwnAccount = async (confirmEmail) =>
     "Your account could not be deleted. Try again, or email support@seofixkit.com."
   );
 
+export const requestEmailChange = async (newEmail) =>
+  send("POST", "/api/account/email", { newEmail }, "The confirmation email didn’t send. Try again.");
+
 export const fetchAuditLog = async (before = "") =>
   apiFetch(`/api/account/audit-log${before ? `?before=${encodeURIComponent(before)}` : ""}`, {
     fallbackError: "Account activity didn’t load. Try again."
@@ -430,11 +447,17 @@ export const deleteSavedView = async (id) =>
   send("DELETE", `/api/saved-views/${enc(id)}`, undefined, "That view wasn’t deleted. Try again.");
 export const saveEmailPreferences = async (changes) =>
   send("POST", "/api/account/email-preferences", changes, "That setting didn’t save. Try again.");
-export const saveScheduleClients = async (scheduleId, clientEmails, clientName) =>
+export const saveScheduleClients = async (
+  scheduleId,
+  clientEmails,
+  clientName,
+  clientSummaryMode = undefined,
+  clientSummaryFallback = undefined
+) =>
   send(
     "PUT",
     `/api/audit/schedules/${enc(scheduleId)}/clients`,
-    { clientEmails, clientName },
+    { clientEmails, clientName, clientSummaryMode, clientSummaryFallback },
     "The client addresses didn’t save. Try again."
   );
 export const loadScoreBadge = async (reportId) =>
@@ -640,6 +663,45 @@ export const fetchReviews = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/reviews`, { fallbackError: "Reviews didn’t load." });
 export const draftReviewReplies = async (reportId, reviews) =>
   send("POST", `/api/reports/${enc(reportId)}/review-drafts`, { reviews }, "The replies weren’t drafted. Try again.");
+export const fetchReviewWatch = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/review-watch`, { fallbackError: "Review alerts didn’t load." });
+export const saveReviewWatch = async (reportId, mode) =>
+  send("PUT", `/api/reports/${enc(reportId)}/review-watch`, { mode }, "That setting wasn’t saved. Try again.");
+export const undoAutoReply = async (reportId, reviewId) =>
+  send(
+    "DELETE",
+    `/api/reports/${enc(reportId)}/review-watch/replies/${enc(reviewId)}`,
+    undefined,
+    "Google didn’t remove that reply. Try again."
+  );
+export const fetchGbpEdits = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/gbp-edits`, { fallbackError: "Your Business Profile didn’t load." });
+export const searchGbpCategories = async (reportId, query) =>
+  apiFetch(`/api/reports/${enc(reportId)}/gbp-edits/categories?q=${encodeURIComponent(query)}`, {
+    fallbackError: "Google’s categories didn’t load."
+  });
+export const fetchGbpAttributes = async (reportId, location) =>
+  apiFetch(`/api/reports/${enc(reportId)}/gbp-edits/attributes?location=${encodeURIComponent(location)}`, {
+    fallbackError: "Google’s attributes didn’t load."
+  });
+export const previewGbpEdit = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/gbp-edits/preview`, body, "The preview didn’t load. Try again.");
+export const applyGbpEdit = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/gbp-edits/apply`, body, "Google didn’t take the change. Try again.");
+export const resolveGoogleUpdate = async (reportId, body) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/gbp-edits/google-updates`,
+    body,
+    "Google didn’t take the change. Try again."
+  );
+export const undoGbpEdit = async (reportId, editId) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/gbp-edits/${enc(editId)}/undo`,
+    {},
+    "Google didn’t take the undo. Try again."
+  );
 export const fetchGbpPosts = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/gbp-posts`, { fallbackError: "Your Google posts didn’t load." });
 export const createGbpPost = async (reportId, post) =>
@@ -666,6 +728,37 @@ export const runLinkOutreach = async (reportId, action, body = {}) =>
   send("POST", `/api/reports/${enc(reportId)}/link-outreach/${action}`, body, "That didn’t work. Try again.");
 export const saveOutreach = async (reportId, body) =>
   send("PUT", `/api/reports/${enc(reportId)}/outreach`, body, "That outreach step didn’t save. Try again.");
+export const fetchReviewRequests = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/review-requests`, { fallbackError: "Review requests didn’t load." });
+export const sendReviewRequests = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/review-requests`, body, "The requests didn’t send. Try again.");
+export const cancelReviewRequests = async (reportId) =>
+  send("POST", `/api/reports/${enc(reportId)}/review-requests/cancel`, {}, "Nothing was stopped. Try again.");
+export const saveSmsSender = async (body) =>
+  send("PUT", "/api/review-requests/sms", body, "Twilio wasn’t connected. Try again.");
+export const removeSmsSender = async () =>
+  send("DELETE", "/api/review-requests/sms", undefined, "Twilio wasn’t disconnected. Try again.");
+export const fetchReviewSources = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/review-sources`, { fallbackError: "Review sites didn’t load." });
+export const linkReviewSource = async (reportId, body) =>
+  send("PUT", `/api/reports/${enc(reportId)}/review-sources`, body, "That page wasn’t added. Try again.");
+export const unlinkReviewSource = async (reportId, source) =>
+  send(
+    "DELETE",
+    `/api/reports/${enc(reportId)}/review-sources/${enc(source)}`,
+    undefined,
+    "It wasn’t removed. Try again."
+  );
+export const replySourceReview = async (reportId, body) =>
+  send("POST", `/api/reports/${enc(reportId)}/review-sources/reply`, body, "The reply wasn’t posted. Try again.");
+export const connectTrustpilotReplies = async (back) =>
+  send("POST", "/api/review-sources/trustpilot/connect", { back }, "The Trustpilot sign-in didn’t start. Try again.");
+export const disconnectTrustpilotReplies = async () =>
+  send("DELETE", "/api/review-sources/trustpilot", undefined, "Trustpilot wasn’t disconnected. Try again.");
+export const connectFacebookReviews = async (back) =>
+  send("POST", "/api/review-sources/facebook/connect", { back }, "The Facebook sign-in didn’t start. Try again.");
+export const disconnectFacebookReviews = async () =>
+  send("DELETE", "/api/review-sources/facebook", undefined, "Facebook wasn’t disconnected. Try again.");
 export const fetchMailbox = async () =>
   apiFetch("/api/outreach/mailbox", { fallbackError: "Your mailbox didn’t load." });
 export const connectMailbox = async (provider, back) =>

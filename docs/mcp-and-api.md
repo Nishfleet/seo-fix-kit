@@ -104,6 +104,9 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `get_ai_referrals` | GA4 visits from AI assistants, key events per session against organic, and Google pages with no AI visits |
 | `get_ai_visibility` | Tracked sites' AI answer visibility, or one site's questions, answers, sources and lost citations with win-back drafts (no engine calls) |
 | `get_ai_visibility_trend` | Mention, citation and share-of-voice trend per check, with model changes and the daily top-question strip |
+| `get_ai_visibility_ideas` | Buyer questions the site isn't tracking yet, from Search Console, People also ask and fan-out |
+| `get_ai_visibility_topics` | Per topic, Google rankings next to how often AI answers name the site |
+| `untrack_ai_visibility` | Stops tracking a site and deletes its AI answer history (needs `confirm: true`) |
 | `get_ai_fix_verdict` | Before-and-after verdict for recent fixes, fix PRs and notes (or one day): named and cited change with a 95% interval, and other changes in the window |
 | `ai_visibility_explore` | Ask chosen AI engines one question; returns the cost estimate first and answers once called with `confirm: true` (Pro 20, Agency 60 answers a day) |
 | `list_site_notes` | Dated notes for a site: Google updates, audits, applied fixes, fix PRs, Fix Packs and your own notes |
@@ -285,6 +288,10 @@ The account owner can cap each API key's monthly API units under Alerts & API, o
 `PATCH /api/developer/tokens/{id}` and `{"monthly_limit": 5000}` (`null` removes the cap).
 Each `/v1` call counts as one unit, and so does each MCP tool call made with that key. A key over its
 cap gets `429` with code `API_KEY_MONTHLY_LIMIT` and `reset_at`, which is the first of the next month (UTC).
+
+A key can expire after 30, 90 or 365 days (`expires_in_days` when you create it; leave it out for a key that never
+expires). An expired key gets `401` with code `API_KEY_EXPIRED`, `GET /v1/usage` returns `key.expires_at`, and the
+owner gets an email a week before the date.
 
 ## Search Console filters
 

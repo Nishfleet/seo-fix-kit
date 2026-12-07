@@ -22,7 +22,18 @@
  *   comment?: { author?: string, mentioned?: string[], issue_title?: string, body?: string, url?: string },
  *   critical?: Array<{ title?: string, before?: string, after?: string, url?: string }>,
  *   critical_count?: number,
- *   deploy?: SlackDeploy
+ *   reviews?: Array<{ stars?: number, reviewer?: string, comment?: string }>,
+ *   source?: string,
+ *   links?: Array<{ domain?: string, page?: string, reason?: string, contact?: string }>,
+ *   deploy?: SlackDeploy,
+ *   client_name?: string,
+ *   title?: string,
+ *   client_email?: string,
+ *   issue_title?: string,
+ *   body?: string,
+ *   score?: number,
+ *   sent_to?: string[],
+ *   share_url?: string
  * }} SlackEventData
  */
 
@@ -333,6 +344,47 @@ function commentMentioned(data, origin) {
   };
 }
 
+/** @param {string} eventType
+ * @param {SlackEventData} data
+ * @param {string} origin
+ */
+function agencyEvent(eventType, data, origin) {
+  const host = data.site?.host || "a client";
+  const who = data.client_name || host;
+  if (eventType === "proposal.viewed") {
+    const header = `${who} opened your proposal`;
+    return {
+      text: `${header}: ${data.title || ""}`,
+      header,
+      body: `*${esc(data.title || "Proposal")}*\nA good moment to follow up.`,
+      action: { url: `${origin}/beta/agency`, label: "Open proposals" }
+    };
+  }
+  if (eventType === "portal.comment") {
+    const header = `${data.client_email || "Your client"} commented on ${host}`;
+    return {
+      text: `${header}: ${data.issue_title || ""}`,
+      header,
+      body: `*${esc(data.issue_title || "A problem")}*\n${esc(data.body || "")}`,
+      action: {
+        url: data.report_id ? `${origin}/beta/reports/${encodeURIComponent(data.report_id)}#repair` : `${origin}/beta`,
+        label: "Reply"
+      }
+    };
+  }
+  const header = `Report sent to ${who}`;
+  const sent = (data.sent_to || []).join(", ");
+  return {
+    text: `${header} (score ${data.score ?? "?"})`,
+    header,
+    body: `Score ${data.score ?? "?"}${sent ? ` · sent to ${esc(sent)}` : ""}`,
+    action: {
+      url: String(data.share_url || "").startsWith("https://") ? String(data.share_url) : `${origin}/beta/agency`,
+      label: "Open the report"
+    }
+  };
+}
+
 /** @param {SlackEventData} data
  * @param {string} origin
  */
@@ -504,6 +556,67 @@ function pageCriticalChange(data, origin) {
   };
 }
 
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function reviewLowStar(data, origin) {
+  const reviews = data.reviews || [];
+  const site = data.site?.host || "your site";
+  const where =
+    new Map([
+      ["facebook", "Facebook"],
+      ["tripadvisor", "Tripadvisor"],
+      ["trustpilot", "Trustpilot"]
+    ]).get(String(data.source || "")) || "Google";
+  const header =
+    reviews.length === 1
+      ? `A new low-star ${where} review for ${site}`
+      : `${reviews.length} new low-star ${where} reviews for ${site}`;
+  const body = reviews
+    .slice(0, 5)
+    .map((review) => {
+      const words = String(review.comment || "No text, rating only.").replace(/\s+/g, " ");
+      return `• ${review.stars ?? 0}★ ${esc(review.reviewer || "A customer")}: ${esc(words.length > 200 ? `${words.slice(0, 200)}…` : words)}`;
+    })
+    .join("\n");
+  return { text: header, header, body, action: { url: `${origin}/beta/sites`, label: "Draft a reply" } };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
+function linkLost(data, origin) {
+  const links = data.links || [];
+  const site = data.site?.host || "your site";
+  const profile = data.source === "profile";
+  const header = profile
+    ? links.length === 1
+      ? `${site} lost a strong link from ${links[0].domain || "a site"}`
+      : `${site} lost ${links.length} strong links`
+    : links.length === 1
+      ? `A link you won for ${site} is gone`
+      : `${links.length} links you won for ${site} are gone`;
+  const reasons = new Map([
+    ["missing", "link removed"],
+    ["page-gone", "page gone"],
+    ["nofollow", "now nofollow"],
+    ["noindex", "page noindexed"],
+    ["redirected", "page redirects elsewhere"],
+    ["link-removed", "link taken out"],
+    ["now-nofollow", "link made nofollow"]
+  ]);
+  const body = links
+    .slice(0, 8)
+    .map(
+      (row) =>
+        `• ${esc(row.domain || "")}: ${reasons.get(String(row.reason || "")) || esc(row.reason || "")} on ${esc(row.page || "")}${row.contact ? ` (contact ${esc(row.contact)})` : ""}`
+    )
+    .join("\n");
+  return { text: header, header, body, action: { url: `${origin}/beta/sites`, label: "See your links" } };
+}
+
 /** @param {string} eventType
  * @param {SlackEventData} [data]
  * @param {string} [origin]
@@ -518,8 +631,12 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   if (eventType === "traffic.dropped") return trafficDropped(data, base);
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);
+  if (eventType === "review.low_star") return reviewLowStar(data, base);
+  if (eventType === "link.lost") return linkLost(data, base);
   if (eventType === "comment.mentioned") return commentMentioned(data, base);
   if (eventType === "page.critical_change") return pageCriticalChange(data, base);
+  if (["client_report.sent", "proposal.viewed", "portal.comment"].includes(eventType))
+    return agencyEvent(eventType, data, base);
   return eventType.startsWith("repair_action.")
     ? repairAction(eventType, data, base)
     : eventType === "audit.completed"

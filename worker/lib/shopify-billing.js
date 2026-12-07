@@ -92,6 +92,18 @@ export async function shopifyCharge(connection, id) {
   };
 }
 
+export async function cancelShopifySubscription(connection, id) {
+  const data = await shopifyGraphql(
+    vendorRequest,
+    connection,
+    `mutation($id: ID!) { appSubscriptionCancel(id: $id) { appSubscription { id status } userErrors { message } } }`,
+    { id }
+  );
+  const problem = data?.appSubscriptionCancel?.userErrors?.[0]?.message;
+  if (problem) throw new Error(`Shopify did not cancel the plan: ${problem}`);
+  return String(data?.appSubscriptionCancel?.appSubscription?.status || "").toUpperCase();
+}
+
 export function shopifyBillingAdminUrl(shop) {
   return `https://admin.shopify.com/store/${encodeURIComponent(String(shop).replace(/\.myshopify\.com$/, ""))}/settings/billing/subscriptions`;
 }

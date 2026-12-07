@@ -37,6 +37,7 @@ import { lookalikeDomains } from "../../shared/ai-lookalikes.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { productList, productMentions, productSummary } from "../../shared/ai-product-mentions.js";
 import { storeProducts } from "../../shared/store-markup.js";
+import { googleAiExclusion } from "../../shared/google-ai-exclusion.js";
 import { cleanText } from "../../shared/text.js";
 import { askEngine, askJudge, configuredEngines, judgeEngine } from "./ai-answer-engines.js";
 import { checkListPages, sendAreaAlerts, sendCitationAlerts } from "./ai-visibility-alerts.js";
@@ -439,6 +440,7 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
       samples,
       (plan.competitors || []).map((entity) => entity.host).filter(Boolean)
     );
+    if (!daily) summary.googleAiExclusion = await googleAiSignal(env, run, plan, now);
     summary.recommendations = daily ? [] : aiVisibilityRecommendations(summary, plan);
     const done = await db
       .prepare(
@@ -456,6 +458,42 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     }
   }
   return finished;
+}
+
+async function googleAiSignal(env, run, plan, now) {
+  try {
+    const host = plan.brand?.host || "";
+    const domain = registrableDomain(host);
+    if (!domain) return null;
+    const since = new Date(Date.parse(now) - 35 * DAY_MS).toISOString();
+    const [snapshots, days] = await Promise.all([
+      env.WAITLIST_DB.prepare(
+        `SELECT keyword, market, checked_at, position, ai_sources_json FROM serp_snapshots WHERE owner_email = ? AND
+          site_domain = ? AND checked_at >= ? AND ai_sources_json IS NOT NULL ORDER BY checked_at DESC LIMIT 2000`
+      )
+        .bind(run.owner_email, domain, since)
+        .all(),
+      env.WAITLIST_DB.prepare(
+        `SELECT day, impressions FROM gsc_ai_history WHERE owner_email = ? AND target_host IN (?, ?) AND source =
+          'google' AND day >= ?`
+      )
+        .bind(run.owner_email, host, `www.${host}`, since.slice(0, 10))
+        .all()
+    ]);
+    return googleAiExclusion({
+      domain,
+      snapshots: (snapshots.results || []).map((row) => ({
+        keyword: row.keyword,
+        market: row.market,
+        checkedAt: row.checked_at,
+        position: row.position,
+        aiSources: parseJson(row.ai_sources_json, null)
+      })),
+      aiDays: days.results?.length ? days.results : null
+    });
+  } catch {
+    return null;
+  }
 }
 
 async function previousAreas(env, run) {

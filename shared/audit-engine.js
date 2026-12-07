@@ -1,4 +1,5 @@
 import { presenceFindings } from "./presence-rules.js";
+import { videoSourcesFromMarkup } from "./video-sources.js";
 import { skillpackFindings } from "./skillpack-rules.js";
 import {
   PAGESPEED_REASONS,
@@ -3582,6 +3583,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       .map((match) => absolute(attr(match[0], "src"), base.href))
       .filter(Boolean)
       .slice(0, 20),
+    videoSources: videoSourcesFromMarkup(staticMarkup, base.href),
     pinterest: pinterestFacts(html, head)
   };
 }
@@ -5910,7 +5912,7 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-06T16:42:04Z",
+  "/": "2026-12-06T22:11:57Z",
   "/demo": "2026-12-06T09:28:08Z",
   "/check": "2026-12-06T10:56:36Z",
   "/methodology": "2026-12-06T16:42:04Z",
@@ -5932,9 +5934,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-06T17:00:33Z",
-  "/docs/api": "2026-12-06T16:42:04Z",
-  "/docs/first-audit": "2026-12-06T17:00:33Z",
+  "/docs": "2026-12-07T00:10:29Z",
+  "/docs/api": "2026-12-07T00:10:29Z",
+  "/docs/first-audit": "2026-12-07T00:10:29Z",
+  "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
   "/docs/add-sites-in-bulk": "2026-12-06T16:42:04Z",
   "/docs/read-report": "2026-12-06T16:42:04Z",
@@ -5951,16 +5954,22 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/monitoring-and-alerts": "2026-12-06T16:42:04Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
   "/docs/ai-visibility": "2026-12-06T16:42:04Z",
-  "/docs/rank-tracking": "2026-12-06T16:42:04Z",
+  "/docs/content-inventory": "2026-12-06T18:01:48Z",
+  "/docs/rank-tracking": "2026-12-06T18:01:48Z",
   "/docs/backlinks": "2026-12-06T16:42:04Z",
-  "/docs/keyword-research": "2026-12-06T16:42:04Z",
+  "/docs/keyword-research": "2026-12-07T00:10:29Z",
   "/docs/post-stack": "2026-12-06T16:42:04Z",
+  "/docs/maps-rankings": "2026-12-07T00:10:29Z",
+  "/docs/business-profile": "2026-12-07T00:10:29Z",
+  "/docs/get-reviews": "2026-12-07T00:10:29Z",
   "/docs/agency-white-label": "2026-12-06T16:42:04Z",
   "/docs/report-domains": "2026-12-06T16:42:04Z",
   "/docs/audit-widget": "2026-12-06T16:42:04Z",
+  "/docs/client-reporting": "2026-12-06T22:11:57Z",
+  "/docs/win-clients": "2026-12-06T22:11:57Z",
   "/docs/teammates": "2026-12-06T16:42:04Z",
   "/docs/install-app": "2026-12-06T16:42:04Z",
-  "/docs/plans": "2026-12-06T17:00:33Z",
+  "/docs/plans": "2026-12-06T22:11:57Z",
   "/docs/bigquery-export": "2026-12-06T17:00:33Z",
   "/docs/callrail": "2026-12-06T17:00:33Z",
   "/docs/privacy-analytics": "2026-12-06T16:42:04Z",
@@ -5977,13 +5986,13 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/billing": "2026-12-06T17:00:33Z",
   "/docs/refunds": "2026-12-06T17:00:33Z",
   "/docs/referrals": "2026-12-06T17:00:33Z",
-  "/docs/delete-account": "2026-12-06T16:42:04Z",
-  "/docs/api-keys": "2026-12-06T16:42:04Z",
-  "/docs/webhooks": "2026-12-06T16:42:04Z",
-  "/docs/mcp": "2026-12-06T16:42:04Z",
+  "/docs/delete-account": "2026-12-07T00:10:29Z",
+  "/docs/api-keys": "2026-12-06T18:01:48Z",
+  "/docs/webhooks": "2026-12-06T22:11:57Z",
+  "/docs/mcp": "2026-12-06T21:34:59Z",
   "/changelog": "2026-12-06T16:42:04Z",
-  "/checks": "2026-12-06T16:42:04Z",
-  "/issues": "2026-12-06T16:42:04Z",
+  "/checks": "2026-12-06T18:43:03Z",
+  "/issues": "2026-12-06T18:43:03Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",
@@ -6082,7 +6091,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/integrations/google-ads": "2026-12-06T16:42:04Z",
   "/integrations/microsoft-advertising": "2026-12-06T16:42:04Z",
   "/integrations/openai-ads": "2026-12-06T16:42:04Z",
-  "/integrations/mcp": "2026-12-06T16:42:04Z",
+  "/integrations/mcp": "2026-12-06T21:34:59Z",
   "/integrations/api-webhooks": "2026-12-06T16:42:04Z",
   "/integrations/ghost": "2026-12-06T16:42:04Z",
   "/integrations/contentful": "2026-12-06T16:42:04Z",
@@ -6115,8 +6124,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/integrations/chrome-extension": "2026-12-06T16:42:04Z",
   "/integrations/github-action": "2026-12-06T16:42:04Z",
   "/integrations/gitlab-ci": "2026-12-06T16:42:04Z",
-  "/integrations/zapier": "2026-12-06T16:42:04Z",
-  "/integrations/n8n": "2026-12-06T16:42:04Z",
+  "/integrations/zapier": "2026-12-07T00:10:29Z",
+  "/integrations/n8n": "2026-12-07T00:10:29Z",
   "/glossary": "2026-12-06T16:42:04Z",
   "/glossary/canonical-tag": "2026-12-06T16:42:04Z",
   "/glossary/noindex": "2026-12-06T16:42:04Z",

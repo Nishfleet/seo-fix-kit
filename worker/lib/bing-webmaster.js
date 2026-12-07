@@ -25,7 +25,7 @@ export function bingConfigured(env) {
   return sealingConfigured(env);
 }
 
-const bingKeyContext = (ownerEmail) => `bing-webmaster-api-key:${ownerEmail.toLowerCase()}`;
+export const bingKeyContext = (ownerEmail) => `bing-webmaster-api-key:${ownerEmail.toLowerCase()}`;
 
 export function normalizeBingApiKey(value) {
   const key = String(value ?? "").trim();

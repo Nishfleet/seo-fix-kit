@@ -3,7 +3,10 @@
 A community connector for agency client dashboards. Data sets: Audit score history (date, site, score, critical,
 warnings, notices, total issues, pages crawled, from `GET /v1/looker/audits`), Issues from the latest audit in the date
 range (issue, area, severity, page, count, from `GET /v1/audits/:id/issues`), and Search Console clicks, impressions,
-CTR and position by day (`POST /v1/search-console/query`). Pick one site or all sites. Auth: an SEO Fix Kit API key sent
+CTR and position by day (`POST /v1/search-console/query`), and AI visibility by check and engine (named, cited and
+share of voice, from `GET /v1/looker/ai-visibility`), and keyword rankings by day (keyword, market, device, engine,
+ranking page, position, best position, ranked keywords, top 3 and top 10 counts, from `GET /v1/looker/rankings`). Pick
+one site or all sites. Auth: an SEO Fix Kit API key sent
 as `Authorization: Bearer`. Full issue titles and Search Console need a paid plan; free keys get scores, counts and
 locked issue areas.
 

@@ -34,12 +34,15 @@ import { implementationByHost, reportInsights } from "../lib/agency-insights.js"
 import { clientEmailBrand, clientEmailSender } from "../lib/agency-sender.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { sendWorkerEmail, sendWorkerEmailWithRetry } from "../lib/email.js";
+import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { scheduleRepairActionWebhook, updateRepairActionRecord } from "../lib/repair-agent-actions.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { agencyWorkspaceLockedResponse, hasAgencyWorkspace } from "../lib/paid-features.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { filterVisible } from "../lib/team-sites.js";
 import { resumeHostWork, stopHostWork } from "../lib/site-lifecycle.js";
+import { publishedClientSummary, SUMMARY_ITEMS } from "../lib/client-summary.js";
+import { clientEmailState, clientScheduleFor, sendReportToClients } from "../lib/client-send.js";
 import { ownerReportRow, reportJsonForRow, saveAuditReportWithContext } from "../lib/report-data.js";
 import {
   checkQuotaSet,
@@ -55,7 +58,7 @@ import { auditUrl } from "./audits.js";
 import { commentResponse, reportComments } from "./comments.js";
 import { clientCommentMessage, sendTeamEmail } from "../lib/team-emails.js";
 import { auditWhenBrowserFrees, friendlyCheckError } from "./public-check.js";
-import { cleanTimeZone, clientText } from "../../shared/client-locale.js";
+import { cleanTimeZone, clientText, clientTranslator } from "../../shared/client-locale.js";
 import { isUiLanguage } from "../../shared/ui-language.js";
 import { clientLocaleFor, realignSchedules, workspaceSettings } from "../lib/workspace-settings.js";
 import { translatorConfigured } from "./report-translation.js";
@@ -247,8 +250,19 @@ export async function listAgencyClients(request, env) {
     (client) => client.host
   );
   const listed = new Map(list.flatMap((client) => hostVariants(client.host).map((host) => [host, client])));
+  const held = await env.WAITLIST_DB.prepare(
+    `SELECT target_host, pending_client_report_id, pending_client_since FROM audit_schedules WHERE owner_email = ?
+      AND status = 'active' AND pending_client_report_id IS NOT NULL`
+  )
+    .bind(owner)
+    .all()
+    .catch(() => ({ results: [] }));
   for (const client of list) {
     client.access = accessChecklist(accessRows.results.filter((row) => row.host === client.host));
+    const hold = held.results.find((row) => hostVariants(client.host).includes(row.target_host));
+    client.awaitingApproval = hold
+      ? { reportId: hold.pending_client_report_id, since: hold.pending_client_since || "" }
+      : null;
   }
   const newIntake = [];
   for (const submission of submissions) {
@@ -857,7 +871,19 @@ async function countProposalOpen(env, row, ctx) {
   )
     .bind(now, row.id)
     .run();
-  if (!Number(first?.meta?.changes || 0) || !env.EMAIL) return;
+  if (!Number(first?.meta?.changes || 0)) return;
+  const hook = deliverApiWebhooks(env, row.owner_email, "proposal.viewed", {
+    site: { host: row.host },
+    proposal_id: row.id,
+    title: row.title,
+    client_name: row.client_name || "",
+    price: Number(row.price_cents || 0) / 100,
+    currency: row.currency,
+    viewed_at: now
+  }).catch(() => {});
+  if (ctx?.waitUntil) ctx.waitUntil(hook);
+  else await hook;
+  if (!env.EMAIL) return;
   const sending = sendWorkerEmail(env, {
     to: row.owner_email,
     subject: `${row.client_name || row.host} opened your proposal`,
@@ -919,21 +945,51 @@ export async function showProposal(request, env, params, origin, ctx) {
 
 async function storedSummary(env, reportId, language) {
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT language, status, result_json FROM report_client_summaries WHERE report_id = ? AND language = ?`
+    `SELECT status, result_json, note, published_at FROM report_client_summaries WHERE report_id = ? AND language = ?`
   )
     .bind(reportId, language)
     .first();
-  return row?.status === "ready" ? cleanSummary(parseJson(row.result_json, null)) : null;
+  const summary =
+    row?.status === "ready" ? cleanSummary(parseJson(row.result_json, null), { maxItems: SUMMARY_ITEMS }) : null;
+  return summary
+    ? { summary, note: row.note || "", published: Boolean(row.published_at), publishedAt: row.published_at || "" }
+    : { summary: null, note: "", published: false, publishedAt: "" };
 }
 
-export async function latestClientSummary(env, reportId, language = "") {
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT result_json FROM report_client_summaries WHERE report_id = ? AND status = 'ready'
-      ORDER BY language = ? DESC, updated_at DESC LIMIT 1`
-  )
-    .bind(reportId, language)
-    .first();
-  return row ? cleanSummary(parseJson(row.result_json, null)) : null;
+async function recentWork(env, owner, host) {
+  if (!host) return [];
+  const since = new Date(Date.now() - 35 * 86_400_000).toISOString();
+  const [first, second] = hostVariants(host);
+  const empty = { results: [] };
+  const [notes, fixes] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT note, created_at FROM agency_work_log WHERE owner_email = ? AND host IN (?, ?) AND created_at > ?
+        AND kind = 'note' ORDER BY created_at DESC LIMIT 10`
+    )
+      .bind(owner, first, second, since)
+      .all()
+      .catch(() => empty),
+    env.WAITLIST_DB.prepare(
+      `SELECT provider, changes_json, applied_at FROM fix_applications WHERE owner_email = ? AND site_host IN (?, ?)
+        AND applied_at > ? AND rolled_back_at IS NULL ORDER BY applied_at DESC LIMIT 10`
+    )
+      .bind(owner, first, second, since)
+      .all()
+      .catch(() => empty)
+  ]);
+  return [
+    ...notes.results.map((row) => ({ kind: "note", text: row.note, createdAt: row.created_at })),
+    ...fixes.results.map((row) => {
+      const count = parseJson(row.changes_json, []).length || 1;
+      return {
+        kind: "fix",
+        text: `Applied ${count} fix${count === 1 ? "" : "es"} on ${cleanText(row.provider, 40)}`,
+        createdAt: row.applied_at
+      };
+    })
+  ]
+    .sort((left, right) => String(right.createdAt).localeCompare(String(left.createdAt)))
+    .slice(0, 10);
 }
 
 export async function getClientSummary(request, env, params) {
@@ -943,14 +999,168 @@ export async function getClientSummary(request, env, params) {
   const language = new URL(request.url).searchParams.get("language") || "en";
   const row = await ownerReportRow(env, String(params.id || ""), access);
   if (!row) return json({ error: "Report not found." }, 404);
+  const stored = unlocked ? await storedSummary(env, row.id, language) : null;
   return jsonNoStore({
     ok: true,
     unlocked,
     enabled: translatorConfigured(env),
     languages: summaryLanguages(),
     language,
-    summary: unlocked ? await storedSummary(env, row.id, language) : null
+    summary: stored?.summary || null,
+    note: stored?.note || "",
+    published: Boolean(stored?.published),
+    publishedAt: stored?.publishedAt || "",
+    recentWork: unlocked ? await recentWork(env, access.ownerEmail, row.target_host) : [],
+    clientEmail: unlocked
+      ? clientEmailState(await clientScheduleFor(env, access.ownerEmail, row.target_host), row.id)
+      : clientEmailState(null)
   });
+}
+
+const SummaryEditBody = body({
+  language: text(4),
+  headline: z.string().max(300).nullish(),
+  wins: z.array(z.string().max(300)).max(SUMMARY_ITEMS).nullish(),
+  problems: z.array(z.string().max(300)).max(SUMMARY_ITEMS).nullish(),
+  nextSteps: z.array(z.string().max(300)).max(SUMMARY_ITEMS).nullish(),
+  note: z.string().max(4000).nullish(),
+  published: z.boolean().nullish(),
+  send: z.boolean().nullish()
+});
+
+const CLIENT_SENDS_PER_DAY = 20;
+
+async function clientSendQuota(env, owner) {
+  const day = dayWindow(new Date());
+  return checkQuotaSet(env, [
+    {
+      bucket: `client-send:${day.key}:${await sha256Hex(owner)}`,
+      limit: CLIENT_SENDS_PER_DAY,
+      windowStart: day.key,
+      resetAt: day.resetAt,
+      error: `You can email ${CLIENT_SENDS_PER_DAY} client reports by hand a day. Try again tomorrow.`
+    }
+  ]);
+}
+
+async function sendNow(env, { owner, row, origin }) {
+  const quota = await clientSendQuota(env, owner);
+  if (!quota.ok) return { error: jsonNoStore({ error: quota.error }, 429) };
+  const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || origin || "https://seofixkit.com").replace(/\/+$/, "");
+  const result = await sendReportToClients(env, { owner, row, appOrigin });
+  if (result.reason === "no-recipients")
+    return {
+      error: jsonNoStore(
+        { error: "Add client emails to this site’s scheduled check first.", code: "NO_CLIENT_EMAILS" },
+        409
+      )
+    };
+  if (!result.sent && result.reason)
+    return { error: jsonNoStore({ error: "The report email couldn’t be sent. Try again later." }, 503) };
+  if (result.sent && row.target_host)
+    await logWork(env, owner, row.target_host, "summary", `Report emailed to ${result.sent} client address(es)`);
+  return { sent: { count: result.sent, failed: result.failed || [], summaryIncluded: result.summaryIncluded } };
+}
+
+export async function sendReportToClientsNow(request, env, params, origin) {
+  const gate = await agencyAccess(request, env);
+  if (gate.response) return gate.response;
+  const row = await ownerReportRow(env, String(params.id || ""), gate.access);
+  if (!row) return json({ error: "Report not found." }, 404);
+  const done = await sendNow(env, { owner: gate.owner, row, origin });
+  if (done.error) return done.error;
+  return jsonNoStore({ ok: true, sent: done.sent, clientEmail: clientEmailState(null) });
+}
+
+export async function updateClientSummary(request, env, params, origin) {
+  const gate = await agencyAccess(request, env);
+  if (gate.response) return gate.response;
+  const parsed = await parseJsonBody(request, SummaryEditBody);
+  if (parsed.error) return json(parsed.error, 400);
+  const languages = summaryLanguages();
+  const language = parsed.data.language || "en";
+  if (!Object.hasOwn(languages, language)) return json({ error: "Pick a supported language." }, 400);
+  const row = await ownerReportRow(env, String(params.id || ""), gate.access);
+  if (!row) return json({ error: "Report not found." }, 404);
+  const current = await storedSummary(env, row.id, language);
+  const t = clientTranslator(language);
+  const labels = current.summary?.labels || {
+    eyebrow: t("summary"),
+    wins: t("wins"),
+    problems: t("problems"),
+    nextSteps: t("nextSteps")
+  };
+  const summary = cleanSummary(
+    {
+      headline: parsed.data.headline ?? current.summary?.headline,
+      wins: parsed.data.wins ?? current.summary?.wins,
+      problems: parsed.data.problems ?? current.summary?.problems,
+      nextSteps: parsed.data.nextSteps ?? current.summary?.nextSteps,
+      labels
+    },
+    { maxItems: SUMMARY_ITEMS }
+  );
+  if (!summary) return json({ error: "Write a headline first." }, 400);
+  const note = String(parsed.data.note ?? current.note ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, 2000);
+  const published = parsed.data.published ?? current.published;
+  const now = nowIso();
+  const publishedAt = published ? current.publishedAt || now : null;
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO report_client_summaries (report_id, language, owner_email, status, result_json, note, published_at,
+      created_at, updated_at) VALUES (?, ?, ?, 'ready', ?, ?, ?, ?, ?) ON CONFLICT(report_id, language) DO UPDATE SET
+      status = 'ready', result_json = excluded.result_json, note = excluded.note, published_at = excluded.published_at,
+      updated_at = excluded.updated_at`
+  )
+    .bind(row.id, language, gate.owner, JSON.stringify(summary), note || null, publishedAt, now, now)
+    .run();
+  if (published && !current.published && row.target_host)
+    await logWork(env, gate.owner, row.target_host, "summary", `Client summary published: ${summary.headline}`);
+  let sent = null;
+  if (parsed.data.send && publishedAt) {
+    const done = await sendNow(env, { owner: gate.owner, row, origin });
+    if (done.error) return done.error;
+    sent = done.sent;
+  }
+  return jsonNoStore({
+    sent,
+    clientEmail: clientEmailState(await clientScheduleFor(env, gate.owner, row.target_host), row.id),
+    ok: true,
+    unlocked: true,
+    enabled: translatorConfigured(env),
+    languages,
+    language,
+    summary,
+    note,
+    published: Boolean(publishedAt),
+    publishedAt: publishedAt || "",
+    recentWork: await recentWork(env, gate.owner, row.target_host)
+  });
+}
+
+export async function draftScheduledSummary(env, { schedule, report, fetcher = vendorFetch }) {
+  const mode = schedule?.client_summary_mode;
+  if (!["review", "publish"].includes(mode) || !report?.id || !translatorConfigured(env)) return null;
+  if (!(await hasAgencyWorkspace(env, schedule.owner_email))) return null;
+  const locale = await clientLocaleFor(env, schedule.owner_email, schedule.target_host || "");
+  const languages = summaryLanguages();
+  const language = Object.hasOwn(languages, locale.language) ? locale.language : "en";
+  const summary = await writeSummary(env, languages[language], summaryFacts(report), fetcher);
+  const now = nowIso();
+  const publishedAt = mode === "publish" ? now : null;
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO report_client_summaries (report_id, language, owner_email, status, result_json, published_at,
+      created_at, updated_at) VALUES (?, ?, ?, 'ready', ?, ?, ?, ?) ON CONFLICT(report_id, language) DO UPDATE SET
+      status = 'ready', result_json = excluded.result_json, published_at = excluded.published_at,
+      updated_at = excluded.updated_at`
+  )
+    .bind(report.id, language, schedule.owner_email, JSON.stringify(summary), publishedAt, now, now)
+    .run();
+  return { summary, language, published: Boolean(publishedAt) };
 }
 
 function vendorFetch(input, init) {
@@ -1021,11 +1231,20 @@ export function clientSummaryHandler({ fetcher = vendorFetch } = {}) {
     await env.WAITLIST_DB.prepare(
       `INSERT INTO report_client_summaries (report_id, language, owner_email, status, result_json, created_at,
         updated_at) VALUES (?, ?, ?, 'ready', ?, ?, ?) ON CONFLICT(report_id, language) DO UPDATE SET status = 'ready',
-        result_json = excluded.result_json, updated_at = excluded.updated_at`
+        result_json = excluded.result_json, published_at = NULL, updated_at = excluded.updated_at`
     )
       .bind(row.id, language, gate.owner, JSON.stringify(summary), now, now)
       .run();
-    return jsonNoStore({ ok: true, unlocked: true, enabled: true, languages, language, summary });
+    const saved = await storedSummary(env, row.id, language);
+    return jsonNoStore({
+      ok: true,
+      unlocked: true,
+      enabled: true,
+      languages,
+      language,
+      ...saved,
+      recentWork: await recentWork(env, gate.owner, row.target_host)
+    });
   };
 }
 
@@ -1421,7 +1640,7 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
   const [fixes, csrf, clientSummary, rawComments] = await Promise.all([
     pendingClientFixes(env, owner, row.target_host),
     portalCsrf(request),
-    latestClientSummary(env, row.id, locale.language),
+    publishedClientSummary(env, row.id, locale.language),
     reportComments(env, owner, row.id, { clientOnly: true })
   ]);
   const extraSection = portalFixesHtml({
@@ -1482,12 +1701,22 @@ async function portalComment(request, env, { owner, hosts, reportId, base, origi
     .first();
   if (Number(count?.total || 0) >= 1000)
     return jsonNoStore({ error: "This report has reached its comment limit." }, 409);
+  const commentId = crypto.randomUUID();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO issue_comments (id, owner_email, report_id, issue_id, author_email, author_kind, visibility, body,
       mentions_json, created_at) VALUES (?, ?, ?, ?, ?, 'client', 'client', ?, '[]', ?)`
   )
-    .bind(crypto.randomUUID(), owner, row.id, issue.id, userEmail, text, nowIso())
+    .bind(commentId, owner, row.id, issue.id, userEmail, text, nowIso())
     .run();
+  await deliverApiWebhooks(env, owner, "portal.comment", {
+    site: { host: row.target_host || "" },
+    comment_id: commentId,
+    report_id: row.id,
+    issue_id: issue.id,
+    issue_title: issue.title,
+    client_email: userEmail,
+    body: text
+  }).catch(() => {});
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || origin).replace(/\/+$/, "");
   await sendTeamEmail(
     env,

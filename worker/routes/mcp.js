@@ -22,6 +22,17 @@ import {
   apiAskAudit
 } from "./developer-api.js";
 import { apiDraftCheck } from "./content-score.js";
+import {
+  draftReportReviewReplies,
+  getReportReviewWatch,
+  getReportReviews,
+  postReportReviewReply
+} from "./review-replies.js";
+import { createReportGbpPost } from "./gbp-posts.js";
+import { getReportReviewRequests, sendReportReviewRequests } from "./review-requests.js";
+import { getReportReviewSources, putReportReviewSource, replyReportSourceReview } from "./review-sources.js";
+import { applyReportGbpEdit, getReportGbpEdits, previewReportGbpEdit, undoReportGbpEdit } from "./gbp-edits.js";
+import { getGbpPerformance, getLocalGrid } from "./local-report.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
@@ -44,9 +55,12 @@ import { apiGetAiSearchPerformance, apiPostAiSearchPerformance } from "./ai-sear
 import { apiGetAgentDesk } from "./agent-desk.js";
 import {
   createAiVisibilitySite,
+  deleteAiVisibilitySite,
   exploreAiVisibility,
   getAiVisibility,
+  getAiVisibilityIdeas,
   getAiVisibilitySite,
+  getAiVisibilityTopics,
   getAiVisibilityTrend,
   updateAiVisibilitySite
 } from "./ai-visibility.js";
@@ -56,9 +70,11 @@ import { apiGetAiFixVerdicts } from "./ai-fix-verdict.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
 import { applyCmsFixes, getCmsFixes, previewCmsFixes, rollbackCmsFix, verifyCmsFix } from "./cms-fixes.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
+import { ENGINE_KEYS } from "../../shared/ai-visibility.js";
 import { json } from "../lib/http.js";
 import { apiAccessResponse, apiAccessStatus } from "../lib/auth.js";
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
+import { registerAgencyTools } from "./mcp-agency.js";
 import { mcpUnauthorized } from "./mcp-oauth.js";
 import { sitemapScopeReady } from "../lib/google.js";
 import {
@@ -104,11 +120,13 @@ Map every URL to its file in the codebase before editing, use exact numbers and 
 Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix. Without a paid plan results are a preview with an upgrade_url. ask_audit answers a question about one saved report; check_draft scores a draft before it is published.
 
 Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
-AI answers: get_ai_visibility, get_ai_visibility_trend, track_ai_visibility and update_ai_visibility (set up what is tracked), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
+AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
 Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
-Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.`;
+Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
+Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves; send emails it), send_client_report (confirm), find_leads, start_prospects, list_prospects, create_proposal, list_proposals, revoke_proposal, list_portal_users, invite_portal_user (confirm), remove_portal_user, create_intake_link and revoke_share.
+Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
 
 const siteParam = z
   .string()
@@ -535,6 +553,369 @@ function createServer(request, env, ctx) {
       )
   );
 
+  const localPath = (auditId, rest) => `/v1/audits/${encodeURIComponent(auditId)}/${rest}`;
+
+  server.registerTool(
+    "get_reviews",
+    {
+      title: "Reviews waiting for a reply, and ratings on other sites",
+      annotations: { title: "Reviews waiting for a reply, and ratings on other sites", ...READ_ONLY_WEB },
+      description:
+        "Reads the unanswered Google reviews on the site's Business Profile (id, stars, reviewer, comment, date; replyState rejected with rejectedReason when Google turned down an earlier reply, and waiting: replies Google is still checking) and the review alert setting (watch: off, alerts, or auto_positive for alerts plus auto replies to 4 and 5 stars) with the auto replies sent so far, plus otherSites: the Facebook, Tripadvisor and Trustpilot pages added for the site with their rating, review count, reviews a month and latest low-star reviews. Use it before draft_review_replies. Returns connected, reviews, watch, otherSites and facebookPages (Pages the owner can add with set_review_source). Needs an API key, a connected Google account and a paid plan. Example: 'which reviews still need a reply?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    async ({ audit_id }) => {
+      const reviews = await call(localPath(audit_id, "reviews"), getReportReviews, { method: "GET" });
+      const google = JSON.parse(reviews.content[0].text);
+      if (reviews.isError && !google.ok) return reviews;
+      const watch = await call(localPath(audit_id, "review-watch"), getReportReviewWatch, { method: "GET" });
+      const others = await call(localPath(audit_id, "review-sources"), getReportReviewSources, { method: "GET" });
+      const merged = {
+        ...google,
+        watch: JSON.parse(watch.content[0].text),
+        ...(others.isError
+          ? {}
+          : {
+              otherSites: JSON.parse(others.content[0].text).sources || [],
+              facebookPages: JSON.parse(others.content[0].text).facebookPages || []
+            })
+      };
+      return { content: [{ type: "text", text: JSON.stringify(merged, null, 2) }], isError: false };
+    }
+  );
+
+  server.registerTool(
+    "draft_review_replies",
+    {
+      title: "Draft replies to Google reviews",
+      annotations: {
+        title: "Draft replies to Google reviews",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Writes a short, specific reply for each review from get_reviews, in the owner's voice, without posting anything. Send up to 10 reviews. Returns replies (id and text). Show them to the owner, and let them edit, before post_review_reply. Needs an API key and a paid plan. Example: 'draft replies to the new reviews'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        reviews: z
+          .array(
+            z.object({
+              id: z.string().max(200).describe("The review id from get_reviews"),
+              stars: z.number().int().min(1).max(5).optional(),
+              reviewer: z.string().max(120).optional(),
+              comment: z.string().max(4000).optional()
+            })
+          )
+          .min(1)
+          .max(10)
+          .describe("Reviews from get_reviews")
+      })
+    },
+    ({ audit_id, reviews }) =>
+      call(localPath(audit_id, "review-drafts"), draftReportReviewReplies, { method: "POST", body: { reviews } })
+  );
+
+  server.registerTool(
+    "post_review_reply",
+    {
+      title: "Post a reply to a Google, Facebook or Trustpilot review",
+      annotations: {
+        title: "Post a reply to a Google, Facebook or Trustpilot review",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Posts the owner's reply under one review, publicly. Google replies replace any reply already there; Facebook replies post as the Page's comment on the recommendation; Trustpilot replies need the owner to have signed in with Trustpilot in the app. Tripadvisor takes replies only on its own site. Before calling, show the owner the exact text and get their explicit approval; then pass confirm: true. Returns ok. Needs an API key and a paid plan (Pro or Agency Workspace for Facebook and Trustpilot). Example: 'post the reply to Sam's review'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        review_id: z.string().max(200).describe("The review id from get_reviews (or otherSites[].reviews[].id)"),
+        source: z
+          .enum(["google", "facebook", "trustpilot"])
+          .optional()
+          .describe("Where the review is; google if left out"),
+        comment: z.string().min(1).max(4000).describe("The reply the owner approved"),
+        confirm: z.literal(true).describe("true only after the owner approved this exact reply")
+      })
+    },
+    ({ audit_id, review_id, source, comment }) =>
+      source && source !== "google"
+        ? call(localPath(audit_id, "review-sources/reply"), replyReportSourceReview, {
+            method: "POST",
+            body: { source, reviewId: review_id, comment }
+          })
+        : call(localPath(audit_id, `reviews/${encodeURIComponent(review_id)}/reply`), postReportReviewReply, {
+            method: "PUT",
+            body: { comment }
+          })
+  );
+
+  server.registerTool(
+    "schedule_gbp_post",
+    {
+      title: "Publish or schedule a Google Business Profile post",
+      annotations: {
+        title: "Publish or schedule a Google Business Profile post",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Publishes an update, offer or event post on the site's Business Profile now, or at publish_at (up to a year ahead). Offers and events need a title, start_at and end_at as local times (YYYY-MM-DDTHH:MM); offers can carry a coupon code, a redeem link and terms. Google rejects phone numbers in the text. Before calling, show the owner the post and get their approval; then pass confirm: true. Returns the post with its status. Needs an API key and a paid plan. Example: 'post our Saturday open day as an event'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        summary: z.string().min(1).max(1500).describe("The post text"),
+        type: z.enum(["STANDARD", "OFFER", "EVENT"]).optional().describe("Update (default), offer or event"),
+        title: z.string().max(58).optional().describe("Offer or event title"),
+        start_at: z.string().max(16).optional().describe("Offer or event start, YYYY-MM-DDTHH:MM local time"),
+        end_at: z.string().max(16).optional().describe("Offer or event end, YYYY-MM-DDTHH:MM local time"),
+        coupon_code: z.string().max(58).optional(),
+        redeem_url: z.string().max(2048).optional(),
+        terms: z.string().max(5000).optional(),
+        action: z.enum(["LEARN_MORE", "BOOK", "ORDER", "SHOP", "SIGN_UP", "CALL"]).optional(),
+        action_url: z.string().max(2048).optional().describe("https:// page the button opens"),
+        image_url: z.string().max(2048).optional().describe("https:// photo for the post"),
+        publish_at: z.string().max(40).optional().describe("ISO time to publish; leave out to publish now"),
+        confirm: z.literal(true).describe("true only after the owner approved this post")
+      })
+    },
+    ({ audit_id, start_at, end_at, coupon_code, redeem_url, action_url, image_url, publish_at, ...rest }) =>
+      call(localPath(audit_id, "gbp-posts"), createReportGbpPost, {
+        method: "POST",
+        body: {
+          summary: rest.summary,
+          type: rest.type,
+          title: rest.title,
+          terms: rest.terms,
+          action: rest.action,
+          startAt: start_at,
+          endAt: end_at,
+          couponCode: coupon_code,
+          redeemUrl: redeem_url,
+          actionUrl: action_url,
+          imageUrl: image_url,
+          publishAt: publish_at
+        }
+      })
+  );
+
+  server.registerTool(
+    "get_review_requests",
+    {
+      title: "Review requests sent to customers",
+      annotations: { title: "Review requests sent to customers", ...READ_ONLY },
+      description:
+        "Shows the review request setup and results for the site: destinations (the review sites a request can open: Google, and any linked Facebook, Trustpilot or Tripadvisor page), the email and text templates, the connected Gmail or Outlook mailbox and Twilio number, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Use it before send_review_requests, to check a channel is connected. Needs an API key and Pro or Agency Workspace. Example: 'how many customers clicked our review link?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(localPath(audit_id, "review-requests"), getReportReviewRequests, { method: "GET" })
+  );
+
+  server.registerTool(
+    "send_review_requests",
+    {
+      title: "Ask customers for a review by email or text",
+      annotations: {
+        title: "Ask customers for a review by email or text",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Sends each customer a request to review the business on Google, or on a linked Facebook Page, Trustpilot or Tripadvisor listing (see get_review_requests destinations), by email from the owner's connected Gmail or Outlook or by text through the owner's own Twilio, with one optional reminder. People who opted out or were asked in the last 90 days are skipped; messages that gate reviews, offer rewards or ask for 5 stars are refused. Use it after a job or sale is finished. Before calling, tell the owner how many customers will get it and by which channel, and get their approval; then pass confirm: true. Returns queued counts and the new totals. Needs an API key and Pro or Agency Workspace. Example: 'text today's customers for a review'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        channel: z.enum(["email", "sms"]).describe("email from the owner's mailbox, or sms through their Twilio"),
+        destination: z
+          .enum(["google", "facebook", "trustpilot", "tripadvisor"])
+          .optional()
+          .describe("Which review site the link opens; the first of get_review_requests destinations if left out"),
+        customers: z
+          .array(
+            z.object({
+              name: z.string().max(120).optional(),
+              email: z.string().max(254).optional(),
+              phone: z.string().max(40).optional().describe("Mobile number with country code, like +14155550100")
+            })
+          )
+          .min(1)
+          .max(500)
+          .describe("Customers to ask, each with a name and an email or mobile number"),
+        remind_days: z
+          .union([z.literal(0), z.literal(3), z.literal(5), z.literal(7), z.literal(10)])
+          .optional()
+          .describe("Days before one reminder to anyone who didn't open the link; 0 for none"),
+        confirm: z.literal(true).describe("true only after the owner approved sending")
+      })
+    },
+    ({ audit_id, channel, destination, customers, remind_days }) =>
+      call(localPath(audit_id, "review-requests"), sendReportReviewRequests, {
+        method: "POST",
+        body: {
+          channel,
+          customers,
+          ...(destination ? { destination } : {}),
+          ...(remind_days === undefined ? {} : { remindDays: remind_days })
+        }
+      })
+  );
+
+  server.registerTool(
+    "set_review_source",
+    {
+      title: "Add a Facebook, Tripadvisor or Trustpilot review page",
+      annotations: {
+        title: "Add a Facebook, Tripadvisor or Trustpilot review page",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Adds a review page on another site so its rating and new low-star reviews are checked daily and alert like Google ones. Use it when the owner wants reviews from Tripadvisor (url: the listing address), Trustpilot (url: the Trustpilot page, or leave out for the site's domain) or Facebook (page_id, after the owner signed in with Facebook in the app). Returns the sources list. Needs an API key and Pro or Agency Workspace. Example: 'watch our Tripadvisor page too'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        source: z.enum(["facebook", "tripadvisor", "trustpilot"]).describe("Which review site"),
+        url: z.string().max(2048).optional().describe("The Tripadvisor listing or Trustpilot page address"),
+        page_id: z.string().max(40).optional().describe("For Facebook: a Page id from get_reviews facebookPages")
+      })
+    },
+    ({ audit_id, source, url, page_id }) =>
+      call(localPath(audit_id, "review-sources"), putReportReviewSource, {
+        method: "PUT",
+        body: { source, ...(url ? { url } : {}), ...(page_id ? { pageId: page_id } : {}) }
+      })
+  );
+
+  const gbpEdit = z.object({
+    field: z
+      .enum(["description", "websiteUri", "regularHours", "specialHours", "attributes", "primaryCategory", "services"])
+      .describe("The profile field to change"),
+    value: z
+      .unknown()
+      .describe(
+        'description: text up to 750 characters without links; websiteUri: full URL; regularHours: { MONDAY: { open: "09:00", close: "17:00" } or { closed: true }, one key per day }; specialHours: [{ date: YYYY-MM-DD, closed: true } or { date, open, close }]; attributes: { attributeName: true, false or null to clear }; primaryCategory: categories/gcid:plumber; services: list of service names'
+      )
+  });
+
+  server.registerTool(
+    "get_gbp_edit_preview",
+    {
+      title: "Preview a Business Profile edit",
+      annotations: {
+        title: "Preview a Business Profile edit",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Reads the site's Business Profile locations and shows, for each, the current value of the field and what it would become, without changing anything. Leave locations out for every location on the site. Returns listings, the recent edit log (with undo ids and Google's status) and rows (location, title, before, after, changed). Use it before apply_gbp_edit, and show the rows to the owner. Needs an API key and a paid plan. Example: 'set our Christmas hours to closed'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        edit: gbpEdit.describe("The field to change and its new value"),
+        locations: z.array(z.string().max(200)).max(200).optional().describe("Location names from the listings")
+      })
+    },
+    async ({ audit_id, edit, locations }) => {
+      const state = await call(localPath(audit_id, "gbp-edits"), getReportGbpEdits, { method: "GET" });
+      if (state.isError) return state;
+      const preview = await call(localPath(audit_id, "gbp-edits/preview"), previewReportGbpEdit, {
+        method: "POST",
+        body: { edit, ...(locations ? { locations } : {}) }
+      });
+      if (preview.isError) return preview;
+      const merged = { ...JSON.parse(state.content[0].text), ...JSON.parse(preview.content[0].text) };
+      return { content: [{ type: "text", text: JSON.stringify(merged, null, 2) }], isError: false };
+    }
+  );
+
+  server.registerTool(
+    "apply_gbp_edit",
+    {
+      title: "Apply an approved Business Profile edit",
+      annotations: {
+        title: "Apply an approved Business Profile edit",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Sends the edit to Google for each location and logs the old value so undo_gbp_edit can put it back. Before calling, show the owner the get_gbp_edit_preview rows and get their explicit approval; pass each row's before text in expected_before (location name to before) so a location edited since is skipped with status changed, and confirm: true. Google may review the change before it shows. Returns results with an id per location. Needs an API key and a paid plan. Example: 'apply the new hours to all three locations'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        edit: gbpEdit.describe("The field to change and its new value"),
+        locations: z.array(z.string().max(200)).max(200).optional().describe("The locations the owner approved"),
+        expected_before: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe("Location name to the before text seen in the preview"),
+        confirm: z.literal(true).describe("true only after the owner approved this exact edit")
+      })
+    },
+    ({ audit_id, edit, locations, expected_before }) =>
+      call(localPath(audit_id, "gbp-edits/apply"), applyReportGbpEdit, {
+        method: "POST",
+        body: {
+          edit,
+          ...(locations ? { locations } : {}),
+          ...(expected_before ? { expectedBefore: expected_before } : {})
+        }
+      })
+  );
+
+  server.registerTool(
+    "undo_gbp_edit",
+    {
+      title: "Undo a Business Profile edit",
+      annotations: {
+        title: "Undo a Business Profile edit",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Puts back the value saved before an applied Business Profile edit (a photo is deleted). Ask the owner first unless they asked for the undo. Returns undone. Needs an API key and a paid plan. Example: 'undo the description change'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        edit_id: z.string().max(64).describe("The id from apply_gbp_edit or the edit log")
+      })
+    },
+    ({ audit_id, edit_id }) =>
+      call(localPath(audit_id, `gbp-edits/${encodeURIComponent(edit_id)}/undo`), undoReportGbpEdit, {
+        method: "POST",
+        body: {}
+      })
+  );
+
+  server.registerTool(
+    "get_local_grid",
+    {
+      title: "Google Maps rank grid and Business Profile performance",
+      annotations: { title: "Google Maps rank grid and Business Profile performance", ...READ_ONLY },
+      description:
+        "From the audit: the Google Maps rank grid (per keyword, the rank at each point around the business, its summary and top rivals), share of local voice, the change since the last run, review velocity against rivals, and Business Profile performance (calls, direction requests, website clicks and views for 28 days against the 28 before, plus search terms). Returns grid, shareOfVoice, compare, reviewTrend and performance. Needs an API key and a paid plan. Example: 'where do we rank on the map?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    async ({ audit_id }) => {
+      const grid = await call(localPath(audit_id, "local-grid"), getLocalGrid, { method: "GET" });
+      if (grid.isError) return grid;
+      const performance = await call(localPath(audit_id, "gbp-performance"), getGbpPerformance, { method: "GET" });
+      const merged = {
+        ...JSON.parse(grid.content[0].text),
+        performance: JSON.parse(performance.content[0].text).performance || null
+      };
+      return { content: [{ type: "text", text: JSON.stringify(merged, null, 2) }], isError: false };
+    }
+  );
+
   server.registerTool(
     "publish_ad_draft",
     {
@@ -834,12 +1215,14 @@ function createServer(request, env, ctx) {
       title: "Backlinks, referring domains, anchors, new and lost, link intersect",
       annotations: { title: "Backlinks, referring domains, anchors, new and lost, link intersect", ...PAID_CALL },
       description:
-        "Up to 100 rows for a domain (default the audited site). report backlinks: the best live backlinks, one per linking domain, with anchor, follow and rank. referring_domains: linking domains by rank with backlink counts. anchors: anchor texts by referring domains. new_lost: links gained or lost in the last 30 days. intersect: sites that link to up to 3 rivals but not the audited site, with how many links each rival gets. One paid call from the plan's monthly data allowance per new lookup; cached 7 days. Returns the report name, the domain or rivals and up to 100 rows. Needs an API key and a paid plan. Use it when the user asks who links to a site, which links were lost, or where to get links rivals have. Example: report 'intersect', rivals ['rival.com'].",
+        "Up to 100 rows for a domain (default the audited site). report backlinks: the best live backlinks, one per linking domain, with anchor, follow and rank. referring_domains: linking domains by rank with backlink counts. anchors: anchor texts by referring domains. new_lost: links gained or lost in the last 30 days. intersect: sites that link to up to 3 rivals but not the audited site, with how many links each rival gets. broken: a rival's pages that now 404 but still get links, re-checked live, with the old page title from the Wayback Machine; the linking sites then join link_opportunities as broken-link prospects. One paid call from the plan's monthly data allowance per new lookup; cached 7 days. Returns the report name, the domain or rivals and up to 100 rows. Needs an API key and a paid plan. Use it when the user asks who links to a site, which links were lost, where to get links rivals have, or for broken link building. Example: report 'intersect', rivals ['rival.com'].",
       inputSchema: z.object({
         audit_id: auditId,
         report: z
-          .enum(["backlinks", "referring_domains", "anchors", "new_lost", "intersect"])
-          .describe("Which list to return, like intersect for links rivals have and you lack"),
+          .enum(["backlinks", "referring_domains", "anchors", "new_lost", "intersect", "broken"])
+          .describe(
+            "Which list to return, like intersect for links rivals have and you lack, or broken for a rival's dead pages"
+          ),
         target: z
           .string()
           .max(200)
@@ -1240,6 +1623,9 @@ function createServer(request, env, ctx) {
   registerSearchConsoleTools(server, call, env);
   registerBingTools(server, call);
   registerAiVisibilityTools(server, call);
+  registerAgencyTools(server, (path, handler, params, options) =>
+    handler(forwardedRequest(request, path, options), env, params, new URL(request.url).origin, ctx).then(toolResult)
+  );
   registerPrompts(server);
   return server;
 }
@@ -1362,8 +1748,43 @@ function registerAiVisibilityTools(server, call) {
       .array(z.string().max(40))
       .max(12)
       .optional()
-      .describe("Engines to ask, like chatgpt or perplexity; every included engine when left out"),
-    facts: z.string().max(1200).optional().describe("Facts answers should get right, like prices and locations")
+      .describe(
+        `Engine keys to ask: ${ENGINE_KEYS.join(", ")} (chatgpt, claude and grok also work). Every included engine when left out; unknown keys are refused with the list of engines that are on`
+      ),
+    facts: z.string().max(1200).optional().describe("Facts answers should get right, like prices and locations"),
+    personas: z
+      .array(z.string().max(60))
+      .max(3)
+      .optional()
+      .describe("Who is asking, rotated across questions at no extra cost, like a small agency owner"),
+    places: z
+      .array(z.string().max(60))
+      .max(3)
+      .optional()
+      .describe("Where the asker is, rotated across questions at no extra cost, like Austin, Texas"),
+    repeats: z
+      .number()
+      .int()
+      .min(1)
+      .max(3)
+      .optional()
+      .describe("Times each question is asked per check for steadier numbers, within the plan's answer cap"),
+    dailyTop: z
+      .number()
+      .int()
+      .min(0)
+      .max(5)
+      .optional()
+      .describe("Top questions also checked daily (0 turns daily checks off), within the plan's daily cap"),
+    local: z
+      .object({
+        category: z.string().max(80).describe("What the business is, like emergency plumber"),
+        areas: z.array(z.string().max(80)).min(1).max(9).describe("Areas served, like Austin,Texas,United States"),
+        business: z.string().max(80).optional().describe("The name on its listings, if it differs from the brand")
+      })
+      .nullable()
+      .optional()
+      .describe("Local mode: asks best-in-area questions per area; null turns it off")
   };
   server.registerTool(
     "track_ai_visibility",
@@ -1404,6 +1825,46 @@ function registerAiVisibilityTools(server, call) {
         method: "PATCH",
         body: input
       })
+  );
+  server.registerTool(
+    "untrack_ai_visibility",
+    {
+      title: "Stop tracking a site in AI answers",
+      annotations: {
+        title: "Stop tracking a site in AI answers",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description: `Stops AI visibility tracking for a site and deletes its saved answers and check history, freeing a place in the plan's site limit. It can't be undone: confirm with the owner first, and pass confirm: true. To stop checks but keep the history, use update_ai_visibility with status paused instead. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({
+        site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility"),
+        confirm: z.literal(true).describe("true once the owner agreed to delete the history")
+      })
+    },
+    ({ site_id }) =>
+      call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}`, deleteAiVisibilitySite, { method: "DELETE" })
+  );
+  server.registerTool(
+    "get_ai_visibility_ideas",
+    {
+      title: "Question ideas to track in AI answers",
+      annotations: { title: "Question ideas to track in AI answers", ...READ_ONLY },
+      description: `Suggests buyer questions a tracked site isn't tracking yet, from its Search Console queries, People also ask boxes and AI fan-out questions, with how many more fit. No engine calls. Add the ones the owner picks with update_ai_visibility. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
+    },
+    ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/ideas`, getAiVisibilityIdeas)
+  );
+  server.registerTool(
+    "get_ai_visibility_topics",
+    {
+      title: "AI answers compared with Google rankings by topic",
+      annotations: { title: "AI answers compared with Google rankings by topic", ...READ_ONLY },
+      description: `Compares, topic by topic, how a tracked site ranks in stored Google results with how often AI answers name it, so topics strong in one and weak in the other stand out. No engine calls. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
+    },
+    ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/topics`, getAiVisibilityTopics)
   );
   server.registerTool(
     "get_ai_visibility_trend",

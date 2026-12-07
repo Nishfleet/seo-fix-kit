@@ -121,7 +121,7 @@ export function adapterFor(provider) {
   return null;
 }
 
-const aad = (row) => `${row.id}:${row.owner_email}:${row.provider}`;
+export const aad = (row) => `${row.id}:${row.owner_email}:${row.provider}`;
 
 export async function saveConnection(env, { ownerEmail, provider, siteHost, accountLabel, meta, credentials }) {
   const now = new Date().toISOString();

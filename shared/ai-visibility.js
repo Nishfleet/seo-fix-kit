@@ -500,6 +500,17 @@ export function aiVisibilityRecommendations(summary, site) {
       detail: `Start with the basics answer engines read: an About page that says what ${brand} does and for whom, consistent name and description across directories, and pages that answer the questions above directly.`
     });
   }
+  const excluded = summary.googleAiExclusion;
+  if (excluded?.likely) {
+    const where = excluded.examples.map((row) => `“${row.keyword}” (#${row.position})`).join(", ");
+    items.unshift({
+      kind: "google_ai_excluded",
+      title: `${site.brand.host} may be excluded from Google AI features`,
+      detail: `${site.brand.host} ranks in Google's top 10 for ${excluded.rankedWithOverview} searches that show an AI Overview, such as ${where}, but is never one of its sources${excluded.confidence === "strong" ? `, and Search Console shows 0 AI impressions over ${excluded.gscDays} days` : ""}. In Search Console, open Settings and check the setting that excludes the site from Google AI features (AI Overviews and AI Mode); a past owner or agency may have turned it on. Also check pages for nosnippet or a small max-snippet, which keep pages out of AI Overviews. Google-Extended in robots.txt doesn't affect AI Overviews. Until this is fixed, content and schema changes can't win Google AI citations.`,
+      url: "https://search.google.com/search-console/settings"
+    });
+  }
+
   const lookalike = (summary.lookalikes || [])[0];
   if (lookalike) {
     items.unshift({
@@ -660,11 +671,39 @@ export function cleanSiteSettings(input) {
   };
 }
 
+const ENGINE_ALIASES = Object.freeze({
+  chatgpt: "openai",
+  gpt: "openai",
+  claude: "anthropic",
+  grok: "xai",
+  "meta-ai": "meta",
+  "ai-mode": "google_ai_mode",
+  "google-ai-mode": "google_ai_mode",
+  gemini: "gemini",
+  perplexity: "perplexity",
+  brave: "brave"
+});
+
+export const ENGINE_KEYS = Object.freeze(Object.keys(PROVIDER_LABELS));
+
+export function engineKey(value) {
+  const raw = String(value ?? "")
+    .toLowerCase()
+    .trim()
+    .replace(/[\s_]+/g, "-");
+  const key = ENGINE_ALIASES[raw] || raw.replace(/-/g, "_");
+  return ENGINE_KEYS.includes(key) ? key : "";
+}
+
+export function unknownEngines(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((value) => !engineKey(value))
+    .map((value) => String(value).slice(0, 40));
+}
+
 export function cleanEngines(list) {
   if (!Array.isArray(list)) return [];
-  return [
-    ...new Set(list.map((key) => String(key).toLowerCase().trim()).filter((key) => /^[a-z0-9_-]{2,20}$/.test(key)))
-  ].slice(0, 12);
+  return [...new Set(list.map(engineKey).filter(Boolean))].slice(0, 12);
 }
 
 export function enginesForSite(engines = [], chosen = []) {

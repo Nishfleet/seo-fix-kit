@@ -14,13 +14,14 @@ import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/App
 import { formatDate } from "../../lib/format.js";
 import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
-import { deleteOwnAccount, fetchBillingSummary } from "../../lib/requests.js";
+import { deleteOwnAccount, fetchBillingSummary, requestEmailChange } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
 const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
 const RegionalSettingsCard = lazy(() => import("./RegionalSettingsCard.jsx"));
+const AppearanceCard = lazy(() => import("./AppearanceCard.jsx"));
 const SearchTermSharingCard = lazy(() => import("./SearchTermSharingCard.jsx"));
 
 const PlanLifecycle = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanLifecycle })));
@@ -65,6 +66,51 @@ function ManageBillingButton() {
   );
 }
 
+function SignInEmailCard({ email }) {
+  const [newEmail, setNewEmail] = useState("");
+  const change = useMutation({ mutationFn: requestEmailChange });
+  const typed = newEmail.trim();
+  return (
+    <section className="app-card" aria-labelledby="sign-in-email-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="sign-in-email-title">Sign-in email</h2>
+          <p className="app-card-subtle">
+            You sign in as <strong>{email}</strong>. Change it and your reports, sites, plan, teammates and connections
+            move with you. We send a link to the new address, and nothing changes until you open it.
+          </p>
+        </div>
+      </div>
+      <form
+        className="developer-webhook-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (typed) change.mutate(typed);
+        }}
+      >
+        <label htmlFor="new-sign-in-email">New email</label>
+        <div className="audit-row">
+          <input
+            autoCapitalize="none"
+            autoComplete="email"
+            id="new-sign-in-email"
+            inputMode="email"
+            onChange={(event) => setNewEmail(event.target.value)}
+            spellCheck={false}
+            type="email"
+            value={newEmail}
+          />
+          <button className="app-button-secondary" disabled={!typed || change.isPending} type="submit">
+            {change.isPending ? "Sending…" : "Send confirmation link"}
+          </button>
+        </div>
+      </form>
+      {change.isError && <StatusMessage tone="error">{change.error.message}</StatusMessage>}
+      {change.isSuccess && <StatusMessage tone="success">{change.data?.message}</StatusMessage>}
+    </section>
+  );
+}
+
 function DeleteAccountCard({ ownerEmail, onDeleted }) {
   const [confirmEmail, setConfirmEmail] = useState("");
   const remove = useMutation({ mutationFn: deleteOwnAccount, onSuccess: onDeleted });
@@ -78,8 +124,9 @@ function DeleteAccountCard({ ownerEmail, onDeleted }) {
             Delete account <HelpLink article="delete-account" label="Delete your account" />
           </h2>
           <p className="app-card-subtle">
-            Deletes your reports, sites, checks, alerts, API keys, settings and sign-in right away. Payment records we
-            must keep for accounting and tax stay, with your email, site and notes removed. This can’t be undone.
+            Cancels any paid plan at once, paused or not, so you’re never charged again. Then deletes your reports,
+            sites, checks, alerts, API keys, settings and sign-in right away. Payment records we must keep for
+            accounting and tax stay, with your email, site and notes removed. This can’t be undone.
           </p>
           <p className="app-card-subtle">
             <DownloadLink href="/api/account/export">Download my data</DownloadLink> first if you want a copy: one JSON
@@ -152,8 +199,50 @@ function planStateOf(billing) {
   const agency = (billing?.offers || []).find((offer) => offer.key === "agency_workspace");
   return {
     monitoringActive: billing?.monitoring?.status === "active",
-    agencyActive: agency?.entitlementStatus === "active"
+    agencyActive: agency?.entitlementStatus === "active",
+    upgradeFailed: Boolean(billing?.monitoring?.upgradeFailedAt)
   };
+}
+
+function UpgradeConfirm({ upgrade, busy, onConfirm, onCancel }) {
+  const next = upgrade.nextAmount && upgrade.nextBillingDate;
+  return (
+    <div className="upgrade-confirm" role="group" aria-labelledby="upgrade-confirm-title">
+      <h3 id="upgrade-confirm-title">Upgrade Pro to Agency</h3>
+      {upgrade.trial ? (
+        <p className="app-card-text">
+          Your free trial carries on with Agency. You pay nothing today.
+          {next && (
+            <>
+              {" "}
+              The first charge is {upgrade.nextAmount} on {formatDate(upgrade.nextBillingDate)}, unless you cancel
+              before then.
+            </>
+          )}
+        </p>
+      ) : (
+        <p className="app-card-text">
+          You pay <strong>{upgrade.dueToday || "the prorated difference"}</strong> today for the rest of this billing
+          period, charged to the card on your Pro plan.
+          {next && (
+            <>
+              {" "}
+              Then {upgrade.nextAmount} from {formatDate(upgrade.nextBillingDate)}.
+            </>
+          )}
+        </p>
+      )}
+      <p className="app-footnote">If the payment fails you stay on Pro and nothing changes.</p>
+      <div className="upgrade-confirm-actions">
+        <button className="app-button" disabled={busy} onClick={onConfirm} type="button">
+          {busy ? "Upgrading…" : upgrade.trial ? "Upgrade now" : "Pay and upgrade"}
+        </button>
+        <button className="app-button-secondary" disabled={busy} onClick={onCancel} type="button">
+          Not now
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function YearlyToggle({ checked, onChange }) {
@@ -181,6 +270,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const [monitoringCheckoutMessage, setMonitoringCheckoutMessage] = useState("");
   const [agencyCheckoutStatus, setAgencyCheckoutStatus] = useState("idle");
   const [agencyCheckoutMessage, setAgencyCheckoutMessage] = useState("");
+  const [agencyUpgrade, setAgencyUpgrade] = useState(null);
   const [yearly, setYearly] = useState(false);
   const annualReady = billing?.provider?.annualReady || {};
   const interval = (offerKey) => (yearly && annualReady[offerKey] ? "year" : "month");
@@ -226,7 +316,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
     }
   }
 
-  async function startAgencyCheckout() {
+  async function startAgencyCheckout(confirm = false) {
     setAgencyCheckoutStatus("submitting");
     setAgencyCheckoutMessage("");
     try {
@@ -234,13 +324,20 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
         method: "POST",
         credentials: "include",
         headers: { accept: "application/json" },
-        body: { interval: interval("agency_workspace") }
+        body: { interval: interval("agency_workspace"), ...(confirm ? { confirm: true } : {}) }
       });
       if (!response.ok)
         throw new Error(apiErrorMessage(payload, "Agency Workspace checkout is unavailable.", ["error"]));
+      if (payload.mode === "upgrade_preview") {
+        setAgencyUpgrade(payload.upgrade || {});
+        setAgencyCheckoutStatus("idle");
+        return;
+      }
+      setAgencyUpgrade(null);
       setAgencyCheckoutStatus("success");
       setAgencyCheckoutMessage(payload.message || "");
       if (payload.checkoutUrl) window.location.href = payload.checkoutUrl;
+      else if (payload.mode === "upgraded") window.location.href = "/beta/billing?checkout=agency_workspace-return";
     } catch (error) {
       setAgencyCheckoutStatus("error");
       setAgencyCheckoutMessage(error.message);
@@ -248,13 +345,16 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   }
 
   const monitoringActive = monitoring.status === "active";
-  const checkoutNotice = checkoutReturnNotice(checkoutParam, { monitoringActive, agencyActive });
+  const checkoutNotice = checkoutReturnNotice(checkoutParam, planStateOf(billing));
   const planName = agencyActive ? "Agency" : monitoringActive ? "Pro" : billing?.teaser ? "No plan" : "Free beta";
   const renewsAt = (billing?.subscriptions || [])[0]?.currentPeriodEnd || "";
   const trialDays = Number(monitoring.trial?.days || 0);
   const trialEndsAt = monitoring.trial?.endsAt || "";
   const planText = agencyActive ? (
-    "Agency Workspace is on. Every report is unlocked, with client links and white-label reports."
+    <>
+      Agency Workspace is on. Every report is unlocked, with client links and white-label reports.
+      {trialEndsAt && <> Your free trial ends {formatDate(trialEndsAt)}. Cancel before then and you pay nothing.</>}
+    </>
   ) : monitoringActive ? (
     <>
       Pro is on. Every report is unlocked and your verified sites are rerun every week.
@@ -346,17 +446,38 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               <p className="app-card-text">{agencyOffer.description}</p>
               {!agencyActive && (
                 <div>
-                  {annualReady.agency_workspace && <YearlyToggle checked={yearly} onChange={setYearly} />}
-                  <button
-                    className="app-button"
-                    disabled={agencyCheckoutStatus === "submitting"}
-                    onClick={startAgencyCheckout}
-                    type="button"
-                  >
-                    {agencyCheckoutStatus === "submitting" ? "Opening checkout…" : "Start Agency Workspace"}
-                  </button>
+                  {annualReady.agency_workspace && !agencyUpgrade && (
+                    <YearlyToggle checked={yearly} onChange={setYearly} />
+                  )}
+                  {agencyUpgrade ? (
+                    <UpgradeConfirm
+                      upgrade={agencyUpgrade}
+                      busy={agencyCheckoutStatus === "submitting"}
+                      onConfirm={() => startAgencyCheckout(true)}
+                      onCancel={() => setAgencyUpgrade(null)}
+                    />
+                  ) : (
+                    <button
+                      className="app-button"
+                      disabled={agencyCheckoutStatus === "submitting"}
+                      onClick={() => startAgencyCheckout()}
+                      type="button"
+                    >
+                      {agencyCheckoutStatus === "submitting"
+                        ? "Checking…"
+                        : monitoringActive
+                          ? "Upgrade to Agency"
+                          : "Start Agency Workspace"}
+                    </button>
+                  )}
                   <StatusMessage tone={agencyCheckoutStatus}>{agencyCheckoutMessage}</StatusMessage>
-                  <p className="app-footnote">You see the price on the Dodo checkout before you pay.</p>
+                  {!agencyUpgrade && (
+                    <p className="app-footnote">
+                      {monitoringActive
+                        ? "You see the exact amount and confirm before anything is charged."
+                        : "You see the price on the Dodo checkout before you pay."}
+                    </p>
+                  )}
                 </div>
               )}
             </section>
@@ -502,10 +623,12 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
       )}
       <Suspense fallback={null}>
         <SecurityCard onSignedOut={onSignedOut} />
+        <AppearanceCard />
         <RegionalSettingsCard />
         <SearchTermSharingCard />
         <ActivityCard />
       </Suspense>
+      <SignInEmailCard email={billing?.owner?.email || ownerEmail} />
       <DeleteAccountCard ownerEmail={ownerEmail} onDeleted={onAccountDeleted} />
     </div>
   );

@@ -1,0 +1,1 @@
+ALTER TABLE gbp_posts ADD COLUMN topic_json TEXT NOT NULL DEFAULT '';

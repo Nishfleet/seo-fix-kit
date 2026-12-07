@@ -18,6 +18,15 @@
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <script>
       document.documentElement.classList.add("js");
+      try {
+        var appearance = localStorage.getItem("seofixkit-appearance");
+        if (
+          !document.documentElement.dataset.theme &&
+          (appearance === "light" || (appearance === "system" && matchMedia("(prefers-color-scheme: light)").matches))
+        ) {
+          document.documentElement.dataset.theme = "light";
+        }
+      } catch (error) {}
     </script>
     <meta property="og:title" content="SEO Fix Kit: Google and AI search audit that checks its work" />
     <meta

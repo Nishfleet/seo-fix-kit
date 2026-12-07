@@ -1,4 +1,8 @@
+import { upcomingHolidays } from "./public-holidays.js";
+
 const MAX_ISSUE_EXAMPLES = 3;
+const listFormat = (items) =>
+  items.length < 3 ? items.join(" and ") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
 function hostOf(value = "") {
   try {
@@ -141,7 +145,7 @@ function businessFindings(business, host, now) {
         title: "Your Google Business Profile links to a different website",
         why: "The website on your Business Profile is how Google ties your Maps listing to this site. When it points elsewhere, local rankings and reviews don't help this domain.",
         evidence: `${elsewhere.title || "Your listing"} lists ${elsewhere.websiteUri || "no website"} as its website.`,
-        fix: `In Google Business Profile, set the website to https://${host}/.`,
+        fix: `Set the listing's website to https://${host}/, from Edit your Business Profile in the Local depth panel or in Google Business Profile.`,
         acceptance: "The Business Profile website is on this domain.",
         source: "https://support.google.com/business/answer/3039617",
         workType: "listing",
@@ -159,8 +163,25 @@ function businessFindings(business, host, now) {
       title: "Your Google Business Profile has no opening hours",
       why: "Google shows hours in Maps and local results, and may rank listings without them lower for searches made while you're open.",
       evidence: `${name} has no regular hours set.`,
-      fix: "Add your regular opening hours in Google Business Profile, plus special hours for holidays.",
+      fix: "Add your regular opening hours from Edit your Business Profile in the Local depth panel, or in Google Business Profile, plus special hours for holidays.",
       acceptance: "The listing shows regular hours.",
+      source: "https://support.google.com/business/answer/6303076",
+      workType: "listing",
+      effort: "5 min"
+    });
+  }
+  const missing = listing.regularHours?.periods?.length ? holidaysWithoutHours(listing, now) : [];
+  if (missing.length) {
+    const names = listFormat(missing.map((holiday) => holiday.name));
+    const dates = listFormat(missing.map((holiday) => `${holiday.name} on ${holiday.date}`));
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: `Your Google Business Profile has no holiday hours for ${names}`,
+      why: 'Without holiday hours, Google Maps shows your regular hours on the day, and people turn up to a closed door or call when nobody answers. Google may also show "hours might differ".',
+      evidence: `${name} has no special hours for ${dates}.`,
+      fix: "Set the day's hours, or mark it closed, from Edit your Business Profile in the Local depth panel. You can set every location at once.",
+      acceptance: "The listing has special hours for each upcoming public holiday.",
       source: "https://support.google.com/business/answer/6303076",
       workType: "listing",
       effort: "5 min"
@@ -173,7 +194,7 @@ function businessFindings(business, host, now) {
       title: "Your Google Business Profile has no description",
       why: "The description is the one place on the listing where you say what you do in your own words, and Google uses it to understand your business.",
       evidence: `${name} has an empty business description.`,
-      fix: "Write a description of up to 750 characters that says what you offer and where, without links or promotions.",
+      fix: "Write a description of up to 750 characters that says what you offer and where, without links or promotions, and send it from Edit your Business Profile in the Local depth panel.",
       acceptance: "The listing has a description.",
       source: "https://support.google.com/business/answer/3038177",
       workType: "listing",
@@ -231,6 +252,18 @@ function merchantFindings(merchant, host) {
     });
   }
   return findings;
+}
+
+function holidaysWithoutHours(listing, now) {
+  const set = new Set(
+    (listing.specialHours?.specialHourPeriods || [])
+      .filter((row) => row?.startDate?.year)
+      .map(
+        (row) =>
+          `${row.startDate.year}-${String(row.startDate.month).padStart(2, "0")}-${String(row.startDate.day).padStart(2, "0")}`
+      )
+  );
+  return upcomingHolidays(now, listing.storefrontAddress?.regionCode).filter((holiday) => !set.has(holiday.date));
 }
 
 export function googleListingFindings({ googleListings = null, hostname = "", now = Date.now() } = {}) {
