@@ -822,6 +822,8 @@ app.get("/api/reports/:id/review-requests", route(reviewRequests.getReportReview
 app.post("/api/reports/:id/review-requests", route(reviewRequests.sendReportReviewRequests));
 app.post("/api/reports/:id/review-requests/cancel", route(reviewRequests.cancelReportReviewRequests));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
+app.get("/api/reports/:id/review-themes", route(reviewReplies.getReportReviewThemes));
+app.post("/api/reports/:id/review-themes", route(reviewReplies.runReportReviewThemes));
 app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/api/reports/:id/review-watch", route(reviewReplies.getReportReviewWatch));
 app.get("/api/reports/:id/review-sources", route(reviewSources.getReportReviewSources));
@@ -1180,6 +1182,8 @@ app.post("/v1/audits/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes
 app.post("/v1/audits/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
 app.get("/v1/audits/:id/reviews", route(reviewReplies.getReportReviews));
 app.post("/v1/audits/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
+app.get("/v1/audits/:id/review-themes", route(reviewReplies.getReportReviewThemes));
+app.post("/v1/audits/:id/review-themes", route(reviewReplies.runReportReviewThemes));
 app.put("/v1/audits/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
 app.get("/v1/audits/:id/review-watch", route(reviewReplies.getReportReviewWatch));
 app.put("/v1/audits/:id/review-watch", route(reviewReplies.putReportReviewWatch));

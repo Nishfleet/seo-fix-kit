@@ -1458,3 +1458,115 @@ test("Business Profile additional categories: validation, plan keeps the primary
   await undoGbpEdit(env, "o@example.com", "pipes.example", applied.id, { google });
   assert.deepEqual(calls[1], ["locations/1", "categories", { categories: location.categories }]);
 });
+
+test("review themes: tags are cleaned, shares compare you with rivals, and complaints far above rivals are flagged", async () => {
+  const { cleanThemeReviews, parseThemeTags, themeProfile, compareThemes, reviewThemeFindings } =
+    await import("../shared/review-themes.js");
+  const { runReviewThemes, latestReviewThemes, ReviewThemesError } = await import("../worker/lib/review-themes.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const reviews = (prefix, count, stars = 4) =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `${prefix}${index}`,
+      stars,
+      text: `Review number ${index} with enough words`
+    }));
+  assert.equal(cleanThemeReviews([{ id: "a", text: "ok" }, ...reviews("x", 3)], 10).length, 3, "too short is dropped");
+
+  const ownList = reviews("o", 20);
+  const rivalList = reviews("r", 20);
+  const ids = new Set([...ownList, ...rivalList].map((row) => row.id));
+  const payload = {
+    reviews: [
+      ...ownList.map((row, index) => ({
+        id: row.id,
+        themes:
+          index < 5
+            ? [
+                { theme: "speed", polarity: "negative" },
+                { theme: "speed", polarity: "positive" }
+              ]
+            : [{ theme: "staff", polarity: "positive" }]
+      })),
+      ...rivalList.map((row, index) => ({
+        id: row.id,
+        themes: index < 1 ? [{ theme: "speed", polarity: "negative" }] : []
+      })),
+      { id: "unknown", themes: [{ theme: "speed", polarity: "negative" }] },
+      { id: "o0", themes: [{ theme: "made_up", polarity: "negative" }] }
+    ]
+  };
+  const tags = parseThemeTags(payload, ids);
+  assert.equal(tags.has("unknown"), false);
+  assert.deepEqual(tags.get("o1"), [{ theme: "speed", polarity: "negative" }], "one tag per theme");
+  const result = compareThemes([
+    themeProfile({ name: "Pipes", own: true, reviews: ownList }, tags),
+    themeProfile({ name: "Rapid", own: false, reviews: rivalList }, tags)
+  ]);
+  const speed = result.rows.find((row) => row.theme === "speed");
+  assert.equal(speed.you.complaints, 20);
+  assert.equal(speed.rivals.complaints, 5);
+  const findings = reviewThemeFindings(result);
+  assert.deepEqual(
+    findings.map((row) => row.title),
+    ["Reviewers complain about speed and wait time more than at nearby rivals"]
+  );
+  assert.doesNotMatch(findings[0].fix, /ask (customers|them) to (mention|write)/i);
+
+  const google = {
+    businessReviewTexts: async () => ({
+      connected: true,
+      business: "Pipes",
+      reviews: ownList.map((row) => ({ ...row }))
+    })
+  };
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push(url);
+    if (url.includes("serper")) {
+      return new Response(JSON.stringify({ reviews: rivalList.map((row) => ({ rating: 4, snippet: row.text })) }));
+    }
+    const body = JSON.parse(init.body);
+    const sent = JSON.parse(body.messages[0].content.split("\n").at(-1));
+    return new Response(
+      JSON.stringify({
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              reviews: sent.map((row, index) => ({
+                id: row.id,
+                themes: row.id.startsWith("o") && index < 5 ? [{ theme: "speed", polarity: "negative" }] : []
+              }))
+            })
+          }
+        ]
+      })
+    );
+  };
+  const env = { WAITLIST_DB: createTestD1(), AI_VISIBILITY_ANTHROPIC_API_KEY: "k", SERPER_API_KEY: "s" };
+  const report = { id: "rep", localRankGrid: { rivals: [{ name: "Rapid", cid: "123" }, { name: "No cid" }] } };
+  await assert.rejects(
+    runReviewThemes(
+      env,
+      { ownerEmail: "o@example.com", accessMode: "", host: "pipes.example", report },
+      { fetcher, google }
+    ),
+    (error) => error instanceof ReviewThemesError && error.code === "PAID_FEATURE_LOCKED"
+  );
+  const founder = env;
+  const run = await runReviewThemes(
+    founder,
+    { ownerEmail: "o@example.com", accessMode: "founder-override", host: "www.pipes.example", report },
+    { fetcher, google, now: Date.parse("2026-12-07T10:00:00Z") }
+  );
+  assert.equal(run.you.reviews, 20);
+  assert.equal(run.rivals.length, 1);
+  assert.equal(calls.filter((url) => url.includes("serper")).length, 1);
+  const latest = await latestReviewThemes(
+    founder,
+    "o@example.com",
+    "pipes.example",
+    Date.parse("2026-12-20T10:00:00Z")
+  );
+  assert.equal(latest.stale, true);
+});

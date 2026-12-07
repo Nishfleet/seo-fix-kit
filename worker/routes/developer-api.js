@@ -233,6 +233,8 @@ async function getDeveloperApiSummary(request, env) {
         "get_local_grid",
         "get_reviews",
         "draft_review_replies",
+        "get_review_topics",
+        "run_review_topics",
         "post_review_reply",
         "schedule_gbp_post",
         "get_gbp_edit_preview",

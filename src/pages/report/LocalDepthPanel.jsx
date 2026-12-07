@@ -6,6 +6,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import GbpEditor from "./GbpEditor.jsx";
 import GooglePosts from "./GooglePosts.jsx";
 import ReviewWatch from "./ReviewWatch.jsx";
+import ReviewThemes from "./ReviewThemes.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
@@ -296,6 +297,7 @@ function ReviewReplies({ reportId, standalone = false }) {
         We draft a reply for each review. Nothing is posted until you read it, edit it if you like, and press Post.
       </p>
       {state.connected && <ReviewWatch reportId={reportId} />}
+      {state.connected && <ReviewThemes reportId={reportId} />}
       <Suspense fallback={null}>
         <ReviewSources reportId={reportId} />
       </Suspense>

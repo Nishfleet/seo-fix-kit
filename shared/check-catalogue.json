@@ -1281,6 +1281,13 @@
     "issue": "javascript-content"
   },
   {
+    "title": "Reviewers complain about … more than at nearby rivals",
+    "severity": "warning",
+    "area": "content",
+    "source": "review-themes.js",
+    "issue": ""
+  },
+  {
     "title": "Right-to-left pages don\\",
     "severity": "warning",
     "area": "content",
