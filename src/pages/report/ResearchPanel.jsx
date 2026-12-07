@@ -17,6 +17,7 @@ import {
 import { COUNTRY_OPTIONS } from "../../lib/countries.js";
 import { useRankKeywords } from "./useRankKeywords.js";
 import { PlanBriefButton } from "./PlanBriefButton.jsx";
+import { trafficEstimateLines } from "../../../shared/traffic-estimate.js";
 
 const dash = (value) => (value === null || value === undefined ? "—" : value);
 const count = (value) => (value === null || value === undefined ? "—" : formatCount(value));
@@ -476,6 +477,7 @@ const KEYWORD_LOOKUPS = [
   ["ranked", "Keywords a site ranks for"],
   ["top_pages", "A site’s top pages"],
   ["overview", "A site’s traffic overview"],
+  ["traffic", "A site’s traffic estimate (all sources)"],
   ["suggestions", "Phrases that contain a seed"],
   ["questions", "Questions people ask"],
   ["related", "Keywords related to a seed"],
@@ -627,6 +629,63 @@ function Overview({ overview }) {
         <Metric label={<>Keywords since {first.month}</>} value={signed(organic.keywords - first.keywords)} />
       )}
     </div>
+  );
+}
+
+const SOURCE_STATUS = {
+  used: "used",
+  none: "no figures",
+  off: "not switched on",
+  capped: "monthly allowance used",
+  failed: "didn’t answer"
+};
+
+function TrafficEstimate({ estimate }) {
+  const organic = estimate.organic;
+  return (
+    <>
+      <p className="field-note">
+        <Badge>Estimate</Badge> Third-party models and popularity ranks, not measured visits. Only your own Search
+        Console and analytics figures are measured.
+      </p>
+      <div className="research-metrics">
+        <Metric label="Est. Google visits a month" value={count(organic?.monthly ?? null)} />
+        <Metric
+          label="Likely range"
+          value={organic ? `${formatCount(organic.low)}–${formatCount(organic.high)}` : "—"}
+        />
+        <Metric label="Confidence" value={dash(organic?.confidence)} />
+        <Metric
+          label="Tranco rank"
+          value={estimate.ranks.tranco ? `#${formatCount(estimate.ranks.tranco.rank)}` : "—"}
+        />
+        <Metric
+          label="Cloudflare Radar"
+          value={
+            estimate.ranks.radar
+              ? estimate.ranks.radar.rank
+                ? `#${formatCount(estimate.ranks.radar.rank)}`
+                : `Top ${formatCount(estimate.ranks.radar.bucket)}`
+              : "—"
+          }
+        />
+        {estimate.measured && (
+          <Metric label="AI assistant visits a month" value={count(estimate.measured.aiSessions)} />
+        )}
+      </div>
+      <ul className="field-note">
+        {trafficEstimateLines(estimate).map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p className="field-note">
+        Sources:{" "}
+        {estimate.sources
+          .map((source) => `${source.label} (${SOURCE_STATUS[source.status] || source.status})`)
+          .join(", ")}
+        .
+      </p>
+    </>
   );
 }
 
@@ -871,6 +930,12 @@ export default function ResearchPanel({ reportId }) {
             <>
               <h3>{research.target} in Google</h3>
               <Overview overview={research.overview} />
+            </>
+          )}
+          {research.mode === "traffic" && (
+            <>
+              <h3>Traffic estimate for {research.target}</h3>
+              <TrafficEstimate estimate={research} />
             </>
           )}
         </div>

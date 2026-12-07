@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  buildTrafficEstimate,
+  measuredTraffic,
+  parseRadarRank,
+  parseTrancoRanks,
+  trafficEstimateLines
+} from "../shared/traffic-estimate.js";
+import { trafficEstimate } from "../worker/lib/traffic-estimate.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const payload = (items) => ({ tasks: [{ status_code: 20000, result: [{ items }] }] });
+
+function memoryBucket() {
+  const objects = new Map();
+  return {
+    async get(key) {
+      return objects.has(key) ? { json: async () => JSON.parse(objects.get(key)) } : null;
+    },
+    async put(key, value) {
+      objects.set(key, String(value));
+    }
+  };
+}
+
+function proEnv(extra = {}) {
+  const db = createTestD1();
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: "pro@x.co",
+    offer_key: "proof_monitoring",
+    status: "active",
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-01T00:00:00Z"
+  });
+  return { REPORTS: memoryBucket(), WAITLIST_DB: db, ...extra };
+}
+
+const who = { ownerEmail: "pro@x.co", accessMode: "" };
+const now = Date.parse("2026-12-07T10:00:00Z");
+
+test("Tranco and Radar answers parse to a rank, a 30-day move and a bucket", () => {
+  assert.deepEqual(
+    parseTrancoRanks({
+      ranks: [
+        { date: "2026-12-06", rank: 900 },
+        { date: "2026-11-07", rank: 1200 },
+        { date: "bad", rank: 5 }
+      ]
+    }),
+    { rank: 900, date: "2026-12-06", since: "2026-11-07", change: 300 }
+  );
+  assert.equal(parseTrancoRanks({ ranks: [] }), null);
+  assert.deepEqual(
+    parseRadarRank({ result: { details_0: { bucket: "200000", categories: [{ name: "Shopping" }] } } }),
+    { rank: null, bucket: 200000, categories: ["Shopping"] }
+  );
+  assert.equal(parseRadarRank({ result: {} }), null);
+});
+
+test("own Search Console clicks calibrate a rival's estimate and narrow its band", () => {
+  const measured = measuredTraffic({
+    windowDays: 28,
+    sources: { searchConsole: "sc-domain:mine.com" },
+    totals: { clicks: 2800 },
+    aiReferrals: { sessions: 56 }
+  });
+  assert.deepEqual(measured, { searchClicks: 3000, aiSessions: 60, windowDays: 28 });
+  const rival = buildTrafficEstimate({
+    target: "rival.com",
+    own: "mine.com",
+    overview: { organic: { traffic: 10000 }, history: [] },
+    ownOverview: { organic: { traffic: 1500 } },
+    measured
+  });
+  assert.equal(rival.label, "Estimate");
+  assert.deepEqual(rival.organic, {
+    monthly: 20000,
+    low: 13333,
+    high: 30000,
+    confidence: "medium",
+    basis: "calibrated",
+    calibration: 2,
+    model: 10000
+  });
+  assert.equal(rival.measured, null, "measured figures are only shown for the audited site");
+  const own = buildTrafficEstimate({
+    target: "mine.com",
+    own: "mine.com",
+    overview: { organic: { traffic: 1500 }, history: [] },
+    measured
+  });
+  assert.equal(own.organic.monthly, 1500);
+  assert.equal(own.organic.calibration, 2);
+  assert.equal(own.measured.aiSessions, 60);
+  assert.ok(trafficEstimateLines(own).some((line) => /AI assistants: about 60/.test(line)));
+});
+
+test("without calibration the band is x/÷2 and low confidence, and no source gives an honest empty line", () => {
+  const rough = buildTrafficEstimate({
+    target: "rival.com",
+    own: "mine.com",
+    overview: {
+      organic: { traffic: 400 },
+      history: [
+        { month: "2025-11", traffic: 200 },
+        { month: "2026-11", traffic: 300 }
+      ]
+    }
+  });
+  assert.deepEqual(
+    [rough.organic.low, rough.organic.high, rough.organic.confidence, rough.yearChange],
+    [200, 800, "low", 50]
+  );
+  const none = buildTrafficEstimate({ target: "rival.com", own: "mine.com", sources: { dataforseo: "off" } });
+  assert.equal(none.organic, null);
+  assert.deepEqual(trafficEstimateLines(none), ["No source had figures for this site yet."]);
+  assert.equal(none.sources.find((source) => source.id === "dataforseo").status, "off");
+});
+
+test("with no data keys only the free ranks run, and Radar waits for its token", async () => {
+  const env = proEnv();
+  const urls = [];
+  const rankFetcher = async (url) => {
+    urls.push(String(url));
+    return Response.json({ ranks: [{ date: "2026-12-06", rank: 4321 }] });
+  };
+  const result = await trafficEstimate(
+    env,
+    who,
+    { target: "rival.com", own: "mine.com", market: "US", measured: null },
+    { rankFetcher, now }
+  );
+  assert.deepEqual(urls, ["https://tranco-list.eu/api/ranks/domain/rival.com"]);
+  assert.equal(result.ranks.tranco.rank, 4321);
+  assert.equal(result.organic, null);
+  const status = Object.fromEntries(result.sources.map((source) => [source.id, source.status]));
+  assert.equal(status.dataforseo, "off");
+  assert.equal(status.radar, "off");
+  assert.equal(status.tranco, "used");
+  await trafficEstimate(env, who, { target: "rival.com", own: "mine.com", market: "US" }, { rankFetcher, now });
+  assert.equal(urls.length, 1, "ranks are cached for a week");
+});
+
+test("with keys set it buys the overview once, calibrates with the own site, and refuses teaser owners", async () => {
+  const env = proEnv({ DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p", CLOUDFLARE_RADAR_TOKEN: "t" });
+  const paths = [];
+  const fetcher = async (url, init) => {
+    const [task] = JSON.parse(String(init.body));
+    paths.push(`${String(url).split("/v3")[1]} ${task.target}`);
+    if (String(url).includes("domain_rank_overview"))
+      return Response.json(payload([{ metrics: { organic: { etv: task.target === "mine.com" ? 1000 : 8000 } } }]));
+    return Response.json(payload([]));
+  };
+  const rankFetcher = async (url, init) => {
+    if (String(url).includes("radar")) {
+      assert.equal(init.headers.authorization, "Bearer t");
+      return Response.json({ result: { details_0: { rank: 80 } } });
+    }
+    return new Response("", { status: 404 });
+  };
+  const measured = { searchClicks: 1500, aiSessions: 0, windowDays: 28 };
+  const result = await trafficEstimate(
+    env,
+    who,
+    { target: "rival.com", own: "mine.com", market: "US", measured },
+    { fetcher, rankFetcher, now }
+  );
+  assert.equal(result.organic.monthly, 12000);
+  assert.equal(result.organic.basis, "calibrated");
+  assert.equal(result.ranks.radar.rank, 80);
+  assert.equal(result.ranks.tranco, null);
+  assert.equal(paths.filter((path) => path.includes("domain_rank_overview")).length, 2);
+  await assert.rejects(
+    trafficEstimate(proEnv(), { ownerEmail: "free@x.co", accessMode: "" }, { target: "a.com", market: "US" }, { now }),
+    (error) => error.status === 402
+  );
+});

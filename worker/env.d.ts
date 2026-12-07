@@ -100,6 +100,8 @@ interface EnvSecrets {
   MSADS_DEVELOPER_TOKEN?: string;
   SERPER_API_KEY?: string;
   CRUX_API_KEY?: string;
+  CLOUDFLARE_RADAR_TOKEN?: string;
+  TRAFFIC_TRANCO?: string;
   DATAFORSEO_LOGIN?: string;
   AI_MODE_TRACKING?: string;
   PAID_BACKLINKS?: string;
