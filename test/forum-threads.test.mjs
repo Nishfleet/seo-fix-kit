@@ -51,3 +51,32 @@ test("forum threads AI answers cite are listed with questions, engines and wheth
   );
   assert.equal(parseForumReply("no json"), null);
 });
+
+test("one forum thread or page cited under different URL forms is one row", async () => {
+  const { forumThreads, platformSources, citationKey } = await import("../shared/ai-visibility-depth.js");
+  const hostOf = (citation) => new URL(citation.url).hostname.replace(/^www\./, "");
+  const forms = [
+    "https://www.reddit.com/r/Woodworking/comments/abc123/best_pull_saw/?utm_source=openai",
+    "https://old.reddit.com/r/woodworking/comments/abc123/best_pull_saw",
+    "https://reddit.com/r/woodworking/comments/abc123/best_pull_saw/comment/xyz789/",
+    "https://www.reddit.com/r/woodworking/comments/abc123/"
+  ];
+  const samples = forms.map((url, index) => ({
+    prompt: `q${index}`,
+    provider: ["openai", "claude", "perplexity", "gemini"][index],
+    mentioned: index === 1,
+    citations: [{ url }]
+  }));
+  const threads = forumThreads(samples, hostOf);
+  assert.equal(threads.length, 1);
+  assert.equal(threads[0].count, 4);
+  assert.equal(threads[0].brandNamed, 1);
+  assert.doesNotMatch(threads[0].url, /utm_source/);
+  const [reddit] = platformSources(samples, hostOf);
+  assert.equal(reddit.urls.length, 1);
+  assert.equal(
+    citationKey("https://www.example.com/best-saws/?utm_medium=x&page=2"),
+    citationKey("https://example.com/best-saws?page=2")
+  );
+  assert.notEqual(citationKey("https://example.com/a?page=2"), citationKey("https://example.com/a?page=3"));
+});
