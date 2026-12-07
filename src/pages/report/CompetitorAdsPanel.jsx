@@ -141,6 +141,98 @@ function Transparency({ data }) {
   );
 }
 
+function LibrarySection({ label, data }) {
+  if (!data?.on) return null;
+  if (data.error) return <p className="field-note">{data.error}</p>;
+  return (
+    <>
+      <h4>{label}</h4>
+      {data.euOnly && (
+        <p className="field-note">
+          {label} shares brand ads only where EU rules require it, so these are its ads shown in{" "}
+          {data.countries.join(", ")}.
+        </p>
+      )}
+      {data.ads.length ? (
+        <ul className="paid-ads-copy">
+          {data.ads.map((ad) => (
+            <li key={ad.id}>
+              {ad.title || ad.body || ad.advertiser || ad.page}
+              {ad.body && ad.title ? <> · {ad.body}</> : null} · {day(ad.started || ad.firstShown)} to{" "}
+              {ad.active ? "now" : day(ad.stopped || ad.lastShown)} {ad.active && <Badge tone="good">Running</Badge>}
+              {(ad.snapshotUrl || ad.videoUrl) && (
+                <>
+                  {" "}
+                  <a href={ad.snapshotUrl || ad.videoUrl} rel="noopener noreferrer" target="_blank">
+                    View
+                  </a>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="field-note">No ads found for this brand here.</p>
+      )}
+    </>
+  );
+}
+
+function ChatgptAds({ path, available }) {
+  const [state, setState] = useState({ status: "idle", error: "", data: null });
+  async function run() {
+    setState({ status: "loading", error: "", data: null });
+    const { ok, payload } = await apiRequest(path, { method: "POST", body: { chatgpt: true } });
+    if (!ok || !payload.ok) {
+      setState({ status: "error", error: apiErrorMessage(payload, "That didn’t work. Try again."), data: null });
+      return;
+    }
+    setState({ status: "idle", error: "", data: payload.competitorAds.chatgpt });
+  }
+  if (!available) return null;
+  const data = state.data;
+  return (
+    <>
+      <h3>Ads in ChatGPT answers</h3>
+      <p>
+        Asks ChatGPT your top 5 tracked keywords and lists the ads it shows. Each new keyword is one paid lookup;
+        repeats within a week are free.
+      </p>
+      <button className="app-button-secondary" disabled={state.status === "loading"} onClick={run} type="button">
+        {state.status === "loading" ? "Asking ChatGPT…" : data ? "Check again" : "Check ChatGPT ads"}
+      </button>
+      {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
+      {data &&
+        (data.advertisers.length ? (
+          <div className="search-performance-scroll">
+            <table className="search-performance-table">
+              <thead>
+                <tr>
+                  <th scope="col">Advertiser</th>
+                  <th scope="col">Keywords</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.advertisers.map((row) => (
+                  <tr key={row.domain}>
+                    <th scope="row">
+                      {row.domain} {row.own && <Badge tone="good">You</Badge>}
+                    </th>
+                    <td>{row.keywords.join(", ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="field-note">
+            ChatGPT showed no ads for {data.sightings.map((row) => `“${row.keyword}”`).join(", ")}.
+          </p>
+        ))}
+    </>
+  );
+}
+
 export default function CompetitorAdsPanel({ reportId }) {
   const path = `/api/reports/${encodeURIComponent(reportId)}/competitor-ads`;
   const overview = useQuery({
@@ -213,8 +305,11 @@ export default function CompetitorAdsPanel({ reportId }) {
           ) : (
             detail.transparencyNote && <p className="field-note">{detail.transparencyNote}</p>
           )}
+          <LibrarySection data={detail.libraries?.meta} label="Meta (Facebook and Instagram)" />
+          <LibrarySection data={detail.libraries?.tiktok} label="TikTok" />
         </>
       )}
+      <ChatgptAds available={data.transparencyAvailable && data.keywordsChecked > 0} path={path} />
     </>
   );
 }
