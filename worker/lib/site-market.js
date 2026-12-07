@@ -28,4 +28,8 @@ export async function saveSiteMarket(env, ownerEmail, site, market, now = Date.n
   )
     .bind(ownerEmail, site, clean, new Date(now).toISOString())
     .run();
+  await env.WAITLIST_DB.prepare(`UPDATE rank_daily_sites SET market = ? WHERE owner_email = ? AND site_domain = ?`)
+    .bind(clean || domainMarket(env, site), ownerEmail, site)
+    .run()
+    .catch(() => null);
 }
