@@ -436,6 +436,26 @@ export function siteSignalFindings({ pages = [], probes = {} } = {}) {
       )
     );
 
+  const relativeHeader = html
+    .map((page) => ({
+      page,
+      hrefs: hreflangHeader(Object.entries(page.headers || {}).find(([key]) => key.toLowerCase() === "link")?.[1])
+        .map((tag) => tag.href.trim())
+        .filter((href) => !/^https?:\/\//i.test(href))
+    }))
+    .filter((item) => item.hrefs.length);
+  if (relativeHeader.length)
+    findings.push(
+      finding(
+        "warning",
+        "Hreflang in the HTTP header uses relative URLs",
+        "Google requires every hreflang alternate URL to be fully qualified, including https://. A relative or protocol-relative URL in the Link header can make Google ignore the annotation.",
+        `${listed(relativeHeader.map((item) => `${label(item.page)}: ${item.hrefs.slice(0, 3).join(", ")}`))}.`,
+        'Write each URL in the Link header as a full URL, such as <https://example.com/de/>; rel="alternate"; hreflang="de".',
+        { source: "https://developers.google.com/search/docs/specialty/international/localized-versions" }
+      )
+    );
+
   const docsGaps = (probes.docs || []).filter((probe) => probe.status === 200 && (!probe.linksBack || !probe.sitemap));
   if (docsGaps.length)
     findings.push(
