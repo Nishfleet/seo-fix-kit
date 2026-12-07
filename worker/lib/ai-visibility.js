@@ -418,7 +418,10 @@ async function recordSample(env, run, plan, index, { answer, error }, fetcher, n
           : {}),
         ...(scored ? { strength: scored.strength, sourceRank: scored.sourceRank, sources: scored.sources } : {}),
         ...(answer && plan.products?.length ? { products: productMentions(answer.text, plan.products) } : {}),
-        ...(answer?.via ? { via: answer.via } : {})
+        ...(answer?.via ? { via: answer.via } : {}),
+        ...(answer?.fanOut ? { fanOut: answer.fanOut } : {}),
+        ...(answer?.retrieved ? { retrieved: answer.retrieved } : {}),
+        ...(answer?.brands ? { brands: answer.brands } : {})
       }),
       plan.market || ""
     )
@@ -740,6 +743,9 @@ const sampleFromRow = (row) => ({
   sources: parseJson(row.analysis_json, {}).sources ?? null,
   products: parseJson(row.analysis_json, {}).products ?? null,
   via: parseJson(row.analysis_json, {}).via || "api",
+  fanOut: parseJson(row.analysis_json, {}).fanOut ?? null,
+  retrieved: parseJson(row.analysis_json, {}).retrieved ?? null,
+  brands: parseJson(row.analysis_json, {}).brands ?? null,
   depth: row.sentiment ? { sentiment: row.sentiment, ...parseJson(row.analysis_json, {}) } : null
 });
 

@@ -17,6 +17,9 @@ import {
   platformSources,
   forumThreads,
   servedModels,
+  appBrands,
+  appSearches,
+  retrievedNotCited,
   variantBreakdown
 } from "./ai-visibility-depth.js";
 
@@ -339,7 +342,19 @@ export function summarizeRun(samples, site) {
       ownHost: site.brand.host,
       competitorHosts: competitors.map((entity) => entity.host),
       matches: hostMatches
-    })
+    }),
+    appSearches: appSearches(answered),
+    retrievedNotCited: retrievedNotCited(answered, {
+      ownHost: site.brand.host,
+      rivals: competitors,
+      hostOf: citationHost,
+      matches: hostMatches
+    }),
+    appBrands: appBrands(answered, [
+      site.brand?.name,
+      ...(site.brand?.aliases || []),
+      ...competitors.map((entity) => entity.name)
+    ])
   };
 }
 

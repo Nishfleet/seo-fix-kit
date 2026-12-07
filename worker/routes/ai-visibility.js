@@ -497,9 +497,21 @@ export async function getAiVisibilityIdeas(request, env) {
         .bind(report.id, access.ownerEmail)
         .first()
     : null;
-  const fanOut = (parseJson(fanOutRow?.result_json, null)?.rows || []).flatMap((page) =>
-    (page.questions || []).map((question) => ({ query: question.query, seed: page.seed }))
+  const asked = await env.WAITLIST_DB.prepare(
+    `SELECT prompt, analysis_json FROM ai_visibility_samples WHERE site_id = ? AND analysis_json LIKE '%"fanOut"%'
+      ORDER BY created_at DESC LIMIT 200`
+  )
+    .bind(row.id)
+    .all()
+    .catch(() => ({ results: [] }));
+  const searched = (asked.results || []).flatMap((sample) =>
+    (parseJson(sample.analysis_json, {})?.fanOut || []).map((query) => ({ query, seed: sample.prompt }))
   );
+  const fanOut = searched.length
+    ? searched
+    : (parseJson(fanOutRow?.result_json, null)?.rows || []).flatMap((page) =>
+        (page.questions || []).map((question) => ({ query: question.query, seed: page.seed }))
+      );
   const ideas = promptIdeas({
     tracked: site.prompts.map((prompt) => prompt.text),
     brandNames: [site.brand.name, ...site.brand.aliases, site.host],

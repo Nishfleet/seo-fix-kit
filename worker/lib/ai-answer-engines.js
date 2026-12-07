@@ -106,11 +106,34 @@ export function parseLlmScraper(payload) {
       .map((item) => String(item.markdown || item.text || ""))
       .join("\n");
   const sources = Array.isArray(result?.sources) ? result.sources : [];
+  const citations = uniqueCitations(sources.map((source) => citation(source?.url, source?.title)));
+  const cited = new Set(citations.map((item) => item.url));
+  const listed = (value) => (Array.isArray(value) ? value : []);
+  const fanOut = [
+    ...new Set(
+      listed(result?.fan_out_queries)
+        .map((query) => cleanText(query, 200))
+        .filter(Boolean)
+    )
+  ].slice(0, 10);
+  const retrieved = uniqueCitations(listed(result?.search_results).map((row) => citation(row?.url, row?.title))).filter(
+    (item) => !cited.has(item.url)
+  );
+  const brands = [
+    ...new Set(
+      listed(result?.brand_entities)
+        .map((row) => cleanText(row?.title, 80))
+        .filter(Boolean)
+    )
+  ].slice(0, 10);
   return {
     text,
-    citations: uniqueCitations(sources.map((source) => citation(source?.url, source?.title))),
+    citations,
     model: servedModel(result?.model),
-    via: "app"
+    via: "app",
+    ...(fanOut.length ? { fanOut } : {}),
+    ...(retrieved.length ? { retrieved } : {}),
+    ...(brands.length ? { brands } : {})
   };
 }
 

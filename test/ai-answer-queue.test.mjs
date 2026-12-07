@@ -275,3 +275,89 @@ test("costs quote app answers at the scraper's price, and API-key engines at API
   assert.equal(answerUnitCosts({}).openai, 0.02);
   assert.equal(answerUnitCosts(dfs).anthropic, 0.05);
 });
+
+test("ChatGPT's real searches, pages it read but didn't cite and brands it named are kept and summarised", async () => {
+  const payload = {
+    tasks: [
+      {
+        status_code: 20000,
+        result: [
+          {
+            model: "gpt-5",
+            markdown: "Rival Run and Trailco are good picks.",
+            sources: [{ url: "https://rivalrun.com/best", title: "Best" }],
+            fan_out_queries: ["best trail running shoes 2026", "best trail running shoes 2026", "trail shoes reviews"],
+            search_results: [
+              { url: "https://rivalrun.com/best", title: "Best" },
+              { url: "https://trailco.com/shoes", title: "Trailco shoes" },
+              { url: "https://rivalrun.com/guide", title: "Rival guide" },
+              { url: "https://other.example/x", title: "Other" }
+            ],
+            brand_entities: [{ title: "Rival Run" }, { title: "Hoka" }, { title: "Trailco" }]
+          }
+        ]
+      }
+    ]
+  };
+  const answer = parseLlmScraper(payload);
+  assert.deepEqual(answer.fanOut, ["best trail running shoes 2026", "trail shoes reviews"]);
+  assert.deepEqual(
+    answer.retrieved.map((page) => page.url),
+    ["https://trailco.com/shoes", "https://rivalrun.com/guide", "https://other.example/x"]
+  );
+  assert.deepEqual(answer.brands, ["Rival Run", "Hoka", "Trailco"]);
+  assert.equal(parseLlmScraper(scraped("Plain.")).fanOut, undefined);
+
+  const db = createTestD1();
+  trackedSite(db, ["openai"]);
+  db.rows(
+    `UPDATE ai_visibility_sites SET competitors_json = ?`,
+    JSON.stringify([{ name: "Rival Run", host: "rivalrun.com" }])
+  );
+  const { fetcher } = scraperFetcher(() => payload);
+  const env = { WAITLIST_DB: db, ...dfs };
+  const options = { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } };
+  await runAiVisibility(env, options);
+  ageTasks(db, 2);
+  await runAiVisibility(env, options);
+  const summary = JSON.parse(db.rows(`SELECT summary_json FROM ai_visibility_runs`)[0].summary_json);
+  assert.deepEqual(summary.appSearches, [
+    {
+      prompt: "Best trail shoes",
+      engines: ["openai"],
+      searches: ["best trail running shoes 2026", "trail shoes reviews"]
+    }
+  ]);
+  assert.deepEqual(
+    summary.retrievedNotCited.own.map((page) => page.url),
+    ["https://trailco.com/shoes"]
+  );
+  assert.deepEqual(
+    summary.retrievedNotCited.rivals.map((page) => [page.name, page.url]),
+    [["Rival Run", "https://rivalrun.com/guide"]]
+  );
+  assert.deepEqual(
+    summary.appBrands.map((row) => [row.name, row.tracked]),
+    [
+      ["Hoka", false],
+      ["Rival Run", true],
+      ["Trailco", true]
+    ]
+  );
+
+  assert.equal(
+    db.rows(`SELECT COUNT(*) AS n FROM ai_visibility_samples WHERE analysis_json LIKE '%"fanOut"%'`)[0].n,
+    1,
+    "question ideas find the stored searches"
+  );
+  const { promptIdeas } = await import("../shared/ai-visibility-depth.js");
+  const ideas = promptIdeas({
+    tracked: ["Best trail shoes"],
+    fanOut: [{ query: "best trail running shoes 2026", seed: "Best trail shoes" }]
+  });
+  assert.deepEqual(ideas[0], {
+    text: "best trail running shoes 2026?",
+    source: "fan_out",
+    detail: "Best trail shoes"
+  });
+});

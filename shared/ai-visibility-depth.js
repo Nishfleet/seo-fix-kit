@@ -1017,6 +1017,74 @@ const ideaKey = (text) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
+export function appSearches(samples) {
+  const rows = new Map();
+  for (const sample of samples) {
+    if (sample.error || !sample.fanOut?.length) continue;
+    const row = rows.get(sample.prompt) || { prompt: sample.prompt, engines: new Set(), searches: new Map() };
+    row.engines.add(sample.provider);
+    for (const query of sample.fanOut) {
+      const key = String(query).toLowerCase();
+      if (!row.searches.has(key)) row.searches.set(key, String(query));
+    }
+    rows.set(sample.prompt, row);
+  }
+  return [...rows.values()].slice(0, 25).map((row) => ({
+    prompt: row.prompt,
+    engines: [...row.engines].sort(),
+    searches: [...row.searches.values()].slice(0, 10)
+  }));
+}
+
+export function retrievedNotCited(samples, { ownHost = "", rivals = [], hostOf, matches }) {
+  const own = new Map();
+  const theirs = new Map();
+  for (const sample of samples) {
+    if (sample.error || !sample.retrieved?.length) continue;
+    const cited = new Set((sample.citations || []).map((item) => item.url));
+    for (const page of sample.retrieved) {
+      if (!page?.url || cited.has(page.url)) continue;
+      const host = hostOf(page);
+      const rival = rivals.find((entity) => entity.host && matches(host, entity.host));
+      const bucket = ownHost && matches(host, ownHost) ? own : rival ? theirs : null;
+      if (!bucket) continue;
+      const row = bucket.get(page.url) || {
+        url: page.url,
+        title: page.title || "",
+        host,
+        ...(rival ? { name: rival.name } : {}),
+        prompts: new Set(),
+        engines: new Set()
+      };
+      row.prompts.add(sample.prompt);
+      row.engines.add(sample.provider);
+      bucket.set(page.url, row);
+    }
+  }
+  const out = (bucket) =>
+    [...bucket.values()]
+      .map((row) => ({ ...row, prompts: [...row.prompts].slice(0, 5), engines: [...row.engines].sort() }))
+      .sort((a, b) => b.prompts.length - a.prompts.length || a.url.localeCompare(b.url))
+      .slice(0, 10);
+  return own.size || theirs.size ? { own: out(own), rivals: out(theirs) } : null;
+}
+
+export function appBrands(samples, tracked = []) {
+  const names = new Set(tracked.filter(Boolean).map((name) => name.toLowerCase()));
+  const counts = new Map();
+  for (const sample of samples) {
+    if (sample.error) continue;
+    for (const brand of new Set(sample.brands || [])) {
+      const key = brand.toLowerCase();
+      const row = counts.get(key) || { name: brand, answers: 0, tracked: names.has(key) };
+      row.answers += 1;
+      counts.set(key, row);
+    }
+  }
+  const rows = [...counts.values()].sort((a, b) => b.answers - a.answers || a.name.localeCompare(b.name));
+  return rows.length ? rows.slice(0, 15) : null;
+}
+
 export function promptIdeas({ tracked = [], brandNames = [], searchQueries = [], fanOut = [], peopleAlsoAsk = [] }) {
   const brand = namePattern(brandNames);
   const seen = new Set(tracked.map(ideaKey));

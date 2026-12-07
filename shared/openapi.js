@@ -239,7 +239,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilitySite",
         summary: "Get one AI visibility site",
         description:
-          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, forum threads the answers cite (latest.summary.forumThreads: Reddit and Quora threads with the questions and engines that cite them, and a drafted reply for the top three), and the trend. Each question in prompts carries branded, intent (informational, commercial or transactional) and auto (the tags worked out rather than set by the owner). latest.summary.segments.cells splits mention, citation and share of voice by branding and intent, keyed branding:intent, such as nonbranded:commercial or all:all. market is the two-letter country the questions are asked from (the site's search country). No engine calls.",
+          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, forum threads the answers cite (latest.summary.forumThreads: Reddit and Quora threads with the questions and engines that cite them, and a drafted reply for the top three), what the ChatGPT app did behind each answer (latest.summary.appSearches: the searches it ran per question; latest.summary.retrievedNotCited: own and tracked competitors' pages it read but didn't cite; latest.summary.appBrands: brands it detected, with tracked false for ones you don't track), and the trend. Each question in prompts carries branded, intent (informational, commercial or transactional) and auto (the tags worked out rather than set by the owner). latest.summary.segments.cells splits mention, citation and share of voice by branding and intent, keyed branding:intent, such as nonbranded:commercial or all:all. market is the two-letter country the questions are asked from (the site's search country). No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {
@@ -369,7 +369,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilityIdeas",
         summary: "Question ideas to track",
         description:
-          "Buyer questions the site isn't tracking yet, from Search Console queries, People also ask boxes and AI fan-out questions, with how many more fit. No engine calls.",
+          "Buyer questions the site isn't tracking yet, from Search Console queries, People also ask boxes and AI fan-out questions, with how many more fit. Fan-out ideas (source fan_out) are the searches ChatGPT actually ran for the site's tracked questions when its app answers carry them, with detail naming the tracked question; otherwise follow-up searches simulated from the latest report. No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {
