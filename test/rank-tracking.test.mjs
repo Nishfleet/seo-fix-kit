@@ -424,6 +424,24 @@ test("review requests link to Google's review form, never gate or reward, and co
     ).map((p) => p.id),
     ["gating", "incentive", "stars"]
   );
+  for (const text of [
+    "Please mention Jake by name in your review!",
+    "It would help if your review mentions our emergency plumbing service in Austin.",
+    "Mention Maria in your review",
+    "In your review, please include the city name.",
+    "Please use keywords like roof repair in your review."
+  ])
+    assert.deepEqual(
+      reviewPolicyProblems(text).map((p) => p.id),
+      ["direction"],
+      text
+    );
+  for (const text of [
+    "Please leave us an honest review on Google.",
+    "Reviews mention our fast service.",
+    "Leave a review on Google. Our team reads every one."
+  ])
+    assert.deepEqual(reviewPolicyProblems(text), [], text);
   const kit = reviewRequestKit({
     grid: { business: { placeId: "ChIJN1t_tDeuEmsRUsoyG83frY4", listedName: "Bright Dental" } }
   });

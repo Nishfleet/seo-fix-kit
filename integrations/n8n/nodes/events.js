@@ -110,6 +110,11 @@ const EVENTS = [
     description: "A new 1 or 2 star review arrived on Google, Facebook, Tripadvisor or Trustpilot."
   },
   {
+    name: "Review Reply Rejected",
+    value: "review.reply_rejected",
+    description: "Google rejected an automatic review reply, so automatic replies were paused."
+  },
+  {
     name: "Link Lost",
     value: "link.lost",
     description: "A link you won, or a strong link a scheduled audit found, was removed or made nofollow."
