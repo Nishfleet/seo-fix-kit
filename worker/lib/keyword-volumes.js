@@ -12,7 +12,9 @@ import { monthPoints } from "../../shared/keyword-trends.js";
 import { hostKey } from "../../shared/search-data.js";
 import { cleanText } from "../../shared/text.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
-import { jobScope, paidPlanKey } from "./spend-budget.js";
+import { vendorCallBilled } from "../../shared/spend-budget.js";
+import { languageCode } from "../../shared/rank-tracking.js";
+import { jobScope, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
 const TIMEOUT_MS = 30_000;
@@ -24,6 +26,9 @@ const BING_URL = "https://adinsight.api.bingads.microsoft.com/AdInsight/v13/Hist
 const BING_SCOPE = "https://ads.microsoft.com/msads.manage offline_access";
 const GOOGLE_ADS_VERSION = "v26";
 const GOOGLE_ADS_BATCH = 1000;
+const DATAFORSEO_URL = "https://api.dataforseo.com/v3/keywords_data/google_ads/search_volume/live";
+const DATAFORSEO_BATCH = 1000;
+export const DATAFORSEO_VOLUME_COST_USD = 0.075;
 const MONTH_ENUM = [
   "JANUARY",
   "FEBRUARY",
@@ -54,6 +59,12 @@ export const KEYWORD_VOLUME_PROVIDERS = Object.freeze({
     label: "Google Ads Keyword Planner",
     flag: "KEYWORD_PLANNER_ENABLED",
     secrets: ["GOOGLE_ADS_CUSTOMER_ID", "GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN"]
+  },
+  dataforseo: {
+    label: "DataForSEO",
+    paid: true,
+    offFlag: "KEYWORD_VOLUME_DATAFORSEO",
+    secrets: ["DATAFORSEO_LOGIN", "DATAFORSEO_PASSWORD"]
   }
 });
 
@@ -68,6 +79,7 @@ class VolumeError extends Error {
 export function providerOn(env, key) {
   const provider = KEYWORD_VOLUME_PROVIDERS[key];
   if (provider.flag && String(env?.[provider.flag] || "").toLowerCase() !== "true") return false;
+  if (provider.offFlag && String(env?.[provider.offFlag] || "").toLowerCase() === "false") return false;
   return provider.secrets.every((name) => String(env?.[name] || "").trim());
 }
 
@@ -299,7 +311,52 @@ async function fetchGoogleAds(env, market, keywords, fetcher, now = Date.now()) 
   return out;
 }
 
-const FETCHERS = { bing: fetchBing, google_ads: fetchGoogleAds };
+export function parseDataForSeoVolumes(payload) {
+  const out = new Map();
+  for (const item of payload?.tasks?.[0]?.result || []) {
+    const key = String(item?.keyword || "").toLowerCase();
+    if (!key) continue;
+    const months = (item.monthly_searches || [])
+      .map((row) => ({ year: Number(row?.year), month: Number(row?.month), count: Number(row?.search_volume) || 0 }))
+      .filter((row) => row.year && row.month >= 1 && row.month <= 12);
+    if (months.length) out.set(key, months);
+    else if (Number(item.search_volume) > 0) {
+      const now = new Date();
+      out.set(key, [{ year: now.getUTCFullYear(), month: now.getUTCMonth() + 1, count: Number(item.search_volume) }]);
+    }
+  }
+  return out;
+}
+
+async function fetchDataForSeo(env, market, keywords, fetcher, now, { charge } = {}) {
+  const auth = btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`);
+  const out = new Map();
+  for (let index = 0; index < keywords.length; index += DATAFORSEO_BATCH) {
+    const refund = charge(DATAFORSEO_VOLUME_COST_USD);
+    let payload;
+    try {
+      payload = await requestJson(fetcher, DATAFORSEO_URL, {
+        method: "POST",
+        headers: { authorization: `Basic ${auth}`, "content-type": "application/json" },
+        body: JSON.stringify([
+          {
+            keywords: keywords.slice(index, index + DATAFORSEO_BATCH),
+            location_code: KEYWORD_MARKETS[market].googleGeo || 2840,
+            language_code: languageCode(KEYWORD_MARKETS[market].language)
+          }
+        ])
+      });
+    } catch (error) {
+      refund(error);
+    }
+    const status = Number(payload?.tasks?.[0]?.status_code);
+    if (status !== 20000) throw new VolumeError(`answered ${status || "with no task"}`);
+    for (const [key, months] of parseDataForSeoVolumes(payload)) out.set(key, months);
+  }
+  return out;
+}
+
+const FETCHERS = { bing: fetchBing, google_ads: fetchGoogleAds, dataforseo: fetchDataForSeo };
 
 async function cachedSeries(env, provider, market, keywords, nowIso) {
   const fresh = new Date(Date.parse(nowIso) - CACHE_DAYS * DAY_MS).toISOString();
@@ -352,12 +409,12 @@ async function cacheSeries(env, provider, market, keywords, fetched, nowIso) {
     .run();
 }
 
-async function providerVolumes(env, provider, market, keywords, fetcher, now) {
+async function providerVolumes(env, provider, market, keywords, fetcher, now, options = {}) {
   const nowIso = new Date(now).toISOString();
   const series = await cachedSeries(env, provider, market, keywords, nowIso);
   const missing = keywords.filter((keyword) => !series.has(keyword));
   if (missing.length) {
-    const fetched = await FETCHERS[provider](env, market, missing, fetcher, now);
+    const fetched = await FETCHERS[provider](env, market, missing, fetcher, now, options);
     await cacheSeries(env, provider, market, missing, fetched, nowIso);
     for (const keyword of missing) series.set(keyword, fetched.get(keyword) || []);
   }
@@ -367,6 +424,25 @@ async function providerVolumes(env, provider, market, keywords, fetcher, now) {
     if (summary && summary.monthly > 0) summaries.set(keyword, summary);
   }
   return summaries;
+}
+
+async function paidProviderVolumes(env, job, provider, market, keywords, fetcher, now) {
+  const ownerEmail = String(job.owner_email || "");
+  const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""), jobScope(job));
+  if (!plan) throw new VolumeError("needs a paid plan");
+  const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
+  const charge = (cost) => {
+    if (!allowance.take(cost)) throw new VolumeError("this month's data allowance is used up");
+    return (error) => {
+      if (!vendorCallBilled(error)) allowance.refund(cost);
+      throw error;
+    };
+  };
+  try {
+    return await providerVolumes(env, provider, market, keywords, fetcher, now, { charge });
+  } finally {
+    await recordSpend(env, ownerEmail, `${provider}-volume`, allowance, now);
+  }
 }
 
 async function hostHash(host) {
@@ -424,21 +500,24 @@ export async function keywordVolumesForAudit(
     const warnings = [];
     const results = {};
     for (const provider of providers) {
-      if (provider === "google_ads" && !KEYWORD_MARKETS[market].googleGeo) continue;
+      if (provider !== "bing" && !KEYWORD_MARKETS[market].googleGeo) continue;
       try {
-        results[provider] = await providerVolumes(env, provider, market, keywords, fetcher, now);
+        results[provider] = KEYWORD_VOLUME_PROVIDERS[provider].paid
+          ? await paidProviderVolumes(env, job, provider, market, keywords, fetcher, now)
+          : await providerVolumes(env, provider, market, keywords, fetcher, now);
       } catch (error) {
         warnings.push(
           `${KEYWORD_VOLUME_PROVIDERS[provider].label} search volumes could not be read: ${cleanText(error?.message || "error", 200)}.`
         );
       }
     }
-    if (!results.bing && !results.google_ads) return { status: "skipped", warnings };
+    if (!results.bing && !results.google_ads && !results.dataforseo) return { status: "skipped", warnings };
     const volumes = buildKeywordVolumes({
       market,
       keywords,
       bing: results.bing,
       googleAds: results.google_ads,
+      dataForSeo: results.dataforseo,
       searchConsoleRows,
       pooledLogRatios: await pooledLogRatios(env, market, host, nowIso),
       cap,

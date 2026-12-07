@@ -12,6 +12,16 @@ const POOLED_SPREAD = Math.log(1.8);
 const MEASURED_HIGH = 1.3;
 const GOOGLE_ADS_SPREAD = 0.15;
 const KEYWORD_MAX_LENGTH = 100;
+const AGREE_RATIO = 1.5;
+const DIFFER_RATIO = 3;
+const CHECK_MIN_SAMPLES = 3;
+
+export const VOLUME_SOURCE_LABELS = Object.freeze({
+  google_ads: "Google Keyword Planner",
+  dataforseo: "DataForSEO",
+  search_console: "your Search Console",
+  bing: "Bing, scaled to Google"
+});
 const MONTH_NAMES = [
   "January",
   "February",
@@ -245,6 +255,44 @@ export function estimateFromGoogleAds(monthly) {
   };
 }
 
+export function estimateFromDataForSeo(monthly) {
+  return { ...estimateFromGoogleAds(monthly), basis: "dataforseo" };
+}
+
+const LOWER = { high: "medium", medium: "low", low: "low" };
+
+export function blendVolumeSources(estimate, points = []) {
+  const sources = points.filter((point) => point.monthly > 0);
+  if (sources.length < 2) return { ...estimate, sources, agreement: sources.length ? "single" : "none" };
+  const values = sources.map((point) => point.monthly);
+  const spread = Math.max(...values) / Math.min(...values);
+  const agreement = spread <= AGREE_RATIO ? "agree" : spread <= DIFFER_RATIO ? "differ" : "conflict";
+  return {
+    ...estimate,
+    low: Math.min(estimate.low, roundVolume(Math.min(...values), "down")),
+    high: Math.max(estimate.high, roundVolume(Math.max(...values), "up")),
+    confidence: agreement === "conflict" ? LOWER[estimate.confidence] : estimate.confidence,
+    sources,
+    agreement,
+    spread: round2(spread)
+  };
+}
+
+export function sourceChecks(measured, providers = {}) {
+  const checks = {};
+  for (const [source, map] of Object.entries(providers)) {
+    const ratios = [];
+    for (const [keyword, google] of measured) {
+      const value = map?.get(keyword)?.monthly || 0;
+      if (value >= CALIBRATION_MIN_BING) ratios.push(Math.log(clamp(google / value, 1 / RATIO_MAX, RATIO_MAX)));
+    }
+    if (ratios.length < CHECK_MIN_SAMPLES) continue;
+    ratios.sort((a, b) => a - b);
+    checks[source] = { samples: ratios.length, ratio: round2(Math.exp(quantile(ratios, 0.5))) };
+  }
+  return checks;
+}
+
 export function roundVolume(value, mode = "nearest") {
   const number = positive(value);
   if (!number) return 0;
@@ -265,21 +313,30 @@ export function buildKeywordVolumes(input) {
     pooledLogRatios: input.pooledLogRatios || [],
     prior: KEYWORD_MARKETS[market].prior
   });
+  const dataForSeo = input.dataForSeo || new Map();
   const keywords = [];
   for (const keyword of input.keywords || []) {
     const fromAds = googleAds.get(keyword);
+    const fromDataForSeo = dataForSeo.get(keyword);
     const fromBing = bing.get(keyword);
     const fromConsole = measured.get(keyword);
     let estimate = null;
     if (fromAds) estimate = estimateFromGoogleAds(fromAds.monthly);
+    else if (fromDataForSeo) estimate = estimateFromDataForSeo(fromDataForSeo.monthly);
     else if (fromConsole) estimate = estimateFromMeasured(fromConsole);
     else if (fromBing) estimate = estimateFromBing(fromBing.monthly, calibration);
     if (!estimate) continue;
+    const points = [
+      fromAds && { source: "google_ads", monthly: roundVolume(fromAds.monthly) },
+      fromDataForSeo && { source: "dataforseo", monthly: roundVolume(fromDataForSeo.monthly) },
+      fromConsole && { source: "search_console", monthly: roundVolume(fromConsole) },
+      fromBing && { source: "bing", monthly: roundVolume(fromBing.monthly * calibration.multiplier) }
+    ].filter(Boolean);
     keywords.push({
       keyword,
-      ...estimate,
+      ...blendVolumeSources(estimate, points),
       bingMonthly: fromBing ? Math.round(fromBing.monthly) : null,
-      seasonality: fromAds?.seasonality || fromBing?.seasonality || null
+      seasonality: fromAds?.seasonality || fromDataForSeo?.seasonality || fromBing?.seasonality || null
     });
   }
   keywords.sort((a, b) => b.monthly - a.monthly || a.keyword.localeCompare(b.keyword));
@@ -292,9 +349,10 @@ export function buildKeywordVolumes(input) {
     requested: (input.keywords || []).length,
     calibration,
     siteLogRatioMedian: siteLogRatios.length ? quantile(siteLogRatios, 0.5) : null,
+    sourceChecks: sourceChecks(measured, { google_ads: googleAds, dataforseo: dataForSeo }),
     keywords,
     warnings: input.warnings || [],
-    note: "Estimates from Bing are scaled by a Google-to-Bing ratio learned from your Search Console data and typically land within 20 to 50% of Google's number; the range shows the likely spread. Search Console and Google Ads numbers are marked high confidence."
+    note: "Estimates from Bing are scaled by a Google-to-Bing ratio learned from your Search Console data and typically land within 20 to 50% of Google's number; the range shows the likely spread. Search Console, Google Ads and DataForSEO numbers are marked high confidence. When sources disagree, the range covers all of them, and a gap over 3x lowers the confidence."
   };
 }
 
@@ -308,7 +366,25 @@ export function volumeIndex(volumes) {
 export function volumeLabel(row) {
   if (!row) return "";
   const range = row.low === row.high ? "" : ` (${formatCount(row.low)}-${formatCount(row.high)})`;
-  return `~${formatCount(row.monthly)}/mo${range}, ${row.confidence} confidence`;
+  const sources = row.sources?.length > 1 ? `; ${sourceAgreementLabel(row)}` : "";
+  return `~${formatCount(row.monthly)}/mo${range}, ${row.confidence} confidence${sources}`;
+}
+
+export function sourceAgreementLabel(row) {
+  const list = (row?.sources || [])
+    .map((point) => `${VOLUME_SOURCE_LABELS[point.source] || point.source} ${formatCount(point.monthly)}`)
+    .join(", ");
+  if (!list) return "";
+  const verdict =
+    row.agreement === "agree" ? "sources agree" : row.agreement === "differ" ? "sources differ" : "sources disagree";
+  return `${verdict}: ${list}`;
+}
+
+export function sourceCheckLines(checks = {}) {
+  return Object.entries(checks).map(
+    ([source, check]) =>
+      `${VOLUME_SOURCE_LABELS[source] || source} vs your Search Console: your measured searches are ${check.ratio}x its number (median of ${check.samples} top-3 queries).`
+  );
 }
 
 export function keywordVolumeBriefLines(volumes) {
@@ -324,7 +400,7 @@ export function keywordVolumeBriefLines(volumes) {
     const season = row.seasonality ? `, peaks in ${row.seasonality.peakMonth}` : "";
     lines.push(`- "${row.keyword}": ${volumeLabel(row)}${season}`);
   }
-  lines.push("", volumes.note, "");
+  lines.push("", volumes.note, ...sourceCheckLines(volumes.sourceChecks), "");
   return lines;
 }
 
