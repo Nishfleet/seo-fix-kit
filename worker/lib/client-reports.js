@@ -8,6 +8,8 @@ import { emailSender, sendWorkerEmail, sendWorkerEmailWithRetry } from "./email.
 import { hasAgencyExtras } from "./paid-features.js";
 import { clientEmailBrand, clientEmailSender } from "./agency-sender.js";
 import { aiVisibilityForReport } from "./ai-visibility-report.js";
+import { latestReviewThemes } from "./review-themes.js";
+import { reportReviewThemes, reviewThemesHeadline } from "../../shared/review-themes.js";
 import { BROKEN_CONNECTIONS } from "./connection-alerts.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 
@@ -83,6 +85,7 @@ export function buildClientReportEmail({
   language = "en",
   intervalDays = 7,
   aiVisibility = null,
+  reviewThemes = null,
   summary = null
 }) {
   const t = clientTranslator(language);
@@ -99,6 +102,7 @@ export function buildClientReportEmail({
   const localVoice = localDepth?.voice || null;
   const localProfile =
     localDepth?.performance && !localDepth.performance.metricsMissing ? localDepth.performance : null;
+  const reviewHeadline = reviewThemesHeadline(reportReviewThemes(reviewThemes));
   const lines = [
     t("greeting", { name: clientName }),
     Number(intervalDays) === 7
@@ -119,6 +123,12 @@ export function buildClientReportEmail({
           calls: localProfile.current.calls,
           clicks: localProfile.current.websiteClicks,
           directions: localProfile.current.directions
+        })
+      : "",
+    reviewHeadline
+      ? t(reviewHeadline.kind === "complaint" ? "reviewComplaintLine" : "reviewPraiseLine", {
+          theme: t(`reviewTheme_${reviewHeadline.theme}`),
+          share: reviewHeadline.share
         })
       : "",
     missingData.length ? t("missingData", { missing: missingData.join(", "), agency }) : ""
@@ -256,6 +266,11 @@ export async function sendClientReports(
     schedule.owner_email,
     schedule.target_host || safeHostname(report.url || "")
   );
+  const reviewThemes = await latestReviewThemes(
+    env,
+    schedule.owner_email,
+    schedule.target_host || safeHostname(report.url || "")
+  );
   let sent = 0;
   const failed = [];
   for (const recipient of recipients) {
@@ -271,6 +286,7 @@ export async function sendClientReports(
       language: locale.language,
       intervalDays: Number(schedule.interval_days || 7),
       aiVisibility,
+      reviewThemes,
       summary
     });
     try {

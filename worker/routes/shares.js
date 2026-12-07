@@ -774,6 +774,7 @@ async function renderWorkerWhiteLabelPdf(
     implementation = null,
     peerBenchmark = null,
     aiVisibility = null,
+    reviewThemes = null,
     clientSummary = null
   }
 ) {
@@ -786,6 +787,7 @@ async function renderWorkerWhiteLabelPdf(
     implementation,
     peerBenchmark,
     aiVisibility,
+    reviewThemes,
     clientSummary
   };
   const html = buildWhiteLabelReportHtml(args);

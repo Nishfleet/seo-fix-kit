@@ -232,6 +232,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/looker/local", body=None, query=_pick(params, ['site','from','to']))
 
+    def list_looker_review_theme_rows(self, params=None):
+        """Review topics for Looker Studio. GET /v1/looker/review-themes"""
+        params = params or {}
+        return self.request("GET", f"/v1/looker/review-themes", body=None, query=_pick(params, ['site','from','to']))
+
     def list_looker_ranking_rows(self, params=None):
         """Keyword rankings for Looker Studio. GET /v1/looker/rankings"""
         params = params or {}
