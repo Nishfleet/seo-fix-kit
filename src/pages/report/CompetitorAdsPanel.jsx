@@ -144,6 +144,13 @@ function Transparency({ data }) {
 function LibrarySection({ label, data }) {
   if (!data?.on) return null;
   if (data.error) return <p className="field-note">{data.error}</p>;
+  if (data.note)
+    return (
+      <>
+        <h4>{label}</h4>
+        <p className="field-note">{data.note}</p>
+      </>
+    );
   return (
     <>
       <h4>{label}</h4>

@@ -41,6 +41,25 @@ test("every worker file that sends Search Console data to a search data vendor i
   for (const file of disclosed) assert.ok(fs.existsSync(file), `${file} is listed but missing`);
 });
 
+const NOT_A_RECIPIENT = {
+  "oauth2.googleapis.com": "signs in to our own Google Ads account",
+  "login.microsoftonline.com": "signs in to our own Microsoft Advertising account",
+  "ads.microsoft.com": "an OAuth scope name, never called",
+  "seofixkit.com": "our own site, linked from rank alert emails"
+};
+
+test("every outside host in a disclosed file is a named vendor", () => {
+  const named = new Set(GOOGLE_DATA_VENDORS.flatMap((row) => row.hosts));
+  for (const file of new Set(GOOGLE_DATA_VENDORS.flatMap((row) => row.modules))) {
+    const hosts = new Set([...fs.readFileSync(file, "utf8").matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1]));
+    for (const host of hosts)
+      assert.ok(
+        named.has(host) || NOT_A_RECIPIENT[host],
+        `${file} calls ${host}, so GOOGLE_DATA_VENDORS must name it as a vendor that can receive Search Console queries`
+      );
+  }
+});
+
 test("/privacy, /dpa, /security and llms.txt name the vendors that receive Search Console queries", async () => {
   const env = { WAITLIST_DB: createTestD1() };
   const ctx = { waitUntil() {}, passThroughOnException() {} };

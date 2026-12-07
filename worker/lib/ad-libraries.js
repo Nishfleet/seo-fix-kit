@@ -9,7 +9,9 @@ import {
   pickMetaPage,
   scMetaAdsUrl,
   scMetaCompaniesUrl,
-  scTiktokAdsUrl
+  scTiktokAdsUrl,
+  tiktokRegion,
+  TIKTOK_OUTSIDE_LIBRARY
 } from "../../shared/ad-libraries.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 
@@ -80,8 +82,9 @@ async function metaViaScrapeCreators(env, { domain, market }, { fetcher, now, al
 }
 
 async function tiktokViaScrapeCreators(env, { domain, market }, { fetcher, now, allowance }) {
-  const region = String(market || "").toUpperCase();
-  return cachedLibrary(env, `ad-library/sc-tiktok/${region || "all"}/${domain}.json`, now, async () => {
+  const region = tiktokRegion(market);
+  if (!region) return { countries: [], euOnly: false, ads: [], note: TIKTOK_OUTSIDE_LIBRARY };
+  return cachedLibrary(env, `ad-library/sc-tiktok/${region}/${domain}.json`, now, async () => {
     const payload = await scrapeCreators(env, scTiktokAdsUrl(domain, region), { fetcher, allowance });
     return { countries: [], euOnly: false, source: "scrapecreators", ads: parseScTiktokAds(payload, domain, now) };
   });

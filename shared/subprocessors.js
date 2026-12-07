@@ -69,6 +69,12 @@ export const GOOGLE_DATA_VENDORS = [
     modules: ["worker/lib/rank-tracking.js", "worker/lib/local-rank-grid.js"]
   },
   {
+    vendor: "Litescrape",
+    hosts: ["api.litescrape.com"],
+    uses: ["rank tracking"],
+    modules: ["worker/lib/rank-tracking.js"]
+  },
+  {
     vendor: "our own Google Ads and Microsoft Advertising accounts",
     hosts: ["googleads.googleapis.com", "adinsight.api.bingads.microsoft.com"],
     uses: ["keyword volumes", "keyword ideas"],
@@ -90,6 +96,11 @@ export const SEARCH_DATA_SUBPROCESSORS = [
     name: "Serper",
     purpose:
       "Google and Maps results for rank tracking, local rank grids and reviews. It receives keywords, places and locations, which can include your Search Console queries, never personal data."
+  },
+  {
+    name: "Litescrape",
+    purpose:
+      "Google results for rank tracking, when we route rank checks through it. It receives keywords and locations, which can include your Search Console queries, never personal data."
   }
 ];
 
