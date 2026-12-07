@@ -509,6 +509,22 @@ export const HELP_ARTICLES = [
     related: ["rank-tracking", "backlinks"]
   },
   {
+    slug: "content-briefs",
+    category: "growth",
+    title: "Save, plan and share content briefs",
+    summary:
+      "Keep every brief and draft in your account, plan briefs from opportunities, and hand one to a writer with a link.",
+    keywords: ["content", "brief", "draft", "writer", "share", "freelancer", "plan", "editor", "surfer", "frase"],
+    body: [
+      "In a report's **Content score** panel, **Your briefs** lists every brief for the site with its status (planned, writing, done), the draft's score and when it last changed. Click a search term to reopen it.",
+      "Drafts save to your account a moment after you stop typing, so they follow you to another computer and to your team. This browser keeps a copy too, in case you lose your connection.",
+      "**Plan a brief** sits on search opportunity rows, keyword research and keyword gap rows, and topic clusters. Planning costs nothing; the top pages are read when you first open the brief.",
+      "**Share to write** makes a link a writer can open without an account: they see the brief, the outline and the live score, and their draft saves straight back to you. **Share to view** is read-only, for clients. A new link replaces the old one, and **Turn off** stops it at once.",
+      "Agents and the API can save drafts and statuses too: `POST /v1/content-briefs/{id}/draft`, or MCP `content_brief` with `save_draft`."
+    ],
+    related: ["content-inventory", "rank-tracking"]
+  },
+  {
     slug: "content-inventory",
     category: "growth",
     title: "Grade your busiest pages every month",

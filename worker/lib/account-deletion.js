@@ -1,4 +1,5 @@
 import { emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
+import { deleteOwnerBriefs } from "./content-briefs.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
 import { CHECKOUT_URL_TTL_HOURS } from "../routes/billing.js";
 import { recordReportBlobDeletionFailure } from "./report-data.js";
@@ -669,6 +670,11 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
     const lateBlobs = await deleteBlobs(env, reportBlobKeys(lateReports, returned(late, shareLinks)));
     blobs = { deleted: blobs.deleted + lateBlobs.deleted, failed: blobs.failed + lateBlobs.failed };
   }
+  const briefFiles = await deleteOwnerBriefs(env, ownerEmail).catch((error) => {
+    console.error("Deleting content briefs on account deletion failed", error?.message || "");
+    return 0;
+  });
+  blobs = { ...blobs, deleted: blobs.deleted + briefFiles };
   const kept = await env.WAITLIST_DB.prepare(
     `SELECT (SELECT COUNT(*) FROM fix_requests WHERE owner_email = ?) + (SELECT COUNT(*) FROM offer_entitlements WHERE
       owner_email = ?) AS count`

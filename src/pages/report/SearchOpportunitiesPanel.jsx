@@ -2,6 +2,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatPercent, formatPosition } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { PlanBriefButton } from "./PlanBriefButton.jsx";
 
 function safePath(url) {
   try {
@@ -110,7 +111,8 @@ function opportunityRows(report, index) {
   ];
 }
 
-export default function SearchOpportunitiesPanel({ opportunities: report }) {
+export default function SearchOpportunitiesPanel({ opportunities: report, reportId = "" }) {
+  const plan = (keyword, from) => <PlanBriefButton from={from} keyword={keyword} reportId={reportId} />;
   const index = report.index || { inspected: 0, notIndexed: [] };
   const missed = (report.ctrLeaks || []).reduce((sum, leak) => sum + (leak.missedClicks || 0), 0);
   return (
@@ -195,6 +197,7 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
                 About {formatCount(leak.missedClicks)} clicks missed from {formatCount(leak.impressions)} impressions.
               </>
             }
+            action={plan(leak.query, "ctr-leak")}
           />
         ))}
         {(report.strikingDistance || []).slice(0, 4).map((page) => (
@@ -205,6 +208,7 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
             detail={<>{formatCount(page.impressions)} impressions at positions 5 to 20</>}
             proof={page.queries.map((query) => `“${query.query}” #${formatPosition(query.position)}`).join(", ")}
             tone="is-live"
+            action={plan(page.queries[0]?.query, "striking-distance")}
           />
         ))}
         {(report.cannibalization || []).slice(0, 3).map((group) => (
@@ -232,6 +236,7 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
             }
             proof={<>Lands on {safePath(item.url)}.</>}
             tone="is-live"
+            action={plan(item.query, "breakout")}
           />
         ))}
         {(report.fanOut || []).slice(0, 3).map((item) => (
@@ -242,6 +247,7 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
             detail={<>{formatCount(item.impressions)} impressions</>}
             proof={<>Lands on {safePath(item.url)}.</>}
             tone="is-live"
+            action={plan(item.query, "long-question")}
           />
         ))}
         {(report.comparisons || []).slice(0, 3).map((item) => (
@@ -266,6 +272,7 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
               )
             }
             tone="is-live"
+            action={plan(item.query, "comparison")}
           />
         ))}
         {(report.questions || []).slice(0, 3).map((item) => (
@@ -280,6 +287,7 @@ export default function SearchOpportunitiesPanel({ opportunities: report }) {
             }
             proof={<>Add it as a heading on {safePath(item.url)} with a direct answer underneath.</>}
             tone="is-live"
+            action={plan(item.query, "question")}
           />
         ))}
         {(report.unseenCrawledPages || []).slice(0, 3).map((url) => (
