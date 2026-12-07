@@ -757,7 +757,7 @@ function localePriceFindings(pages, label) {
   ];
 }
 
-const APP_ASSET =
+export const APP_ASSET =
   /\/wp-content\/plugins\/|cdn\.shopify\.com\/(s\/files\/[^?#]*\/assets\/|extensions\/)|\/apps\/|\/cdn\/shop\/t\/\d+\/assets\//i;
 const LIQUID_MISSING = /Liquid error[^:]*:\s*(?:Could not find asset\s+)?(?:snippets\/)?([\w.-]+\.liquid)?/gi;
 

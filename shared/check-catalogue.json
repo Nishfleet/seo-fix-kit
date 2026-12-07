@@ -1848,6 +1848,13 @@
     "issue": "duplicate-titles"
   },
   {
+    "title": "Googlebot crawls pages your site doesn't link to",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "log-file-analysis.js",
+    "issue": "search-console-signals"
+  },
+  {
     "title": "Googlebot gets errors on URLs it crawls",
     "severity": "warning",
     "area": "indexing",
@@ -3393,6 +3400,13 @@
     "area": "search",
     "source": "search-opportunities.js",
     "issue": "search-console-signals"
+  },
+  {
+    "title": "Pages that get search traffic have no internal links",
+    "severity": "warning",
+    "area": "search",
+    "source": "keyword-rank-audit.js",
+    "issue": ""
   },
   {
     "title": "Search Console reports sitemap problems",

@@ -161,7 +161,9 @@ export function buildKeywordRankAudit(report = {}, input = [], options = {}) {
   const volumes = volumeIndex(options.volumes);
   const rows = parsed.rows.map((row) => withVolume(enrichKeywordRow(row, pageMap), volumes));
   const checks = buildKeywordChecks(rows);
-  const repairOpportunities = keywordRepairOpportunities(checks, new Set(options.supersededRepairs || []));
+  const repairOpportunities = keywordRepairOpportunities(checks, new Set(options.supersededRepairs || []), {
+    crawlComplete: report.summary?.crawlLimitHit === false
+  });
   const summary = keywordSummary(rows, checks, repairOpportunities);
 
   return {
@@ -397,7 +399,7 @@ function buildKeywordChecks(rows) {
   };
 }
 
-function keywordRepairOpportunities(checks, superseded = new Set()) {
+function keywordRepairOpportunities(checks, superseded = new Set(), { crawlComplete = false } = {}) {
   const repairs = [];
   const addRepair = (item) => {
     repairs.push({
@@ -493,7 +495,26 @@ function keywordRepairOpportunities(checks, superseded = new Set()) {
     });
   }
 
-  if (checks.missingLandingPageRows.length) {
+  const orphanRows = crawlComplete
+    ? [
+        ...new Map(
+          checks.missingLandingPageRows
+            .filter((row) => row.impressions > 0)
+            .map((row) => [withoutHash(row.pageUrl), row])
+        ).values()
+      ]
+    : [];
+  if (orphanRows.length) {
+    const row = orphanRows[0];
+    addRepair({
+      severity: "warning",
+      title: "Pages that get search traffic have no internal links",
+      proof: `${orphanRows.length} page${orphanRows.length === 1 ? "" : "s"} with Search Console impressions ${orphanRows.length === 1 ? "was" : "were"} not reached by a full crawl of your links, including ${row.pageUrl} (${row.impressions} impressions for "${row.query}").`,
+      fix: "Link to each page from two or three related pages with anchor text that says what it is about. If a page is out of date, redirect it to its closest current page.",
+      acceptance: "Each listed page is linked from another page and shows up in the next audit's crawl.",
+      workType: "content"
+    });
+  } else if (checks.missingLandingPageRows.length) {
     const row = checks.missingLandingPageRows[0];
     addRepair({
       severity: "notice",
