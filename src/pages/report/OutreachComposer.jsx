@@ -7,7 +7,10 @@ import {
   templateFor,
   unfilledFields
 } from "../../../shared/outreach-mail.js";
+import { isEmail } from "../../../shared/outreach-mail.js";
+import { recentContactNote } from "../../../shared/do-not-contact.js";
 import {
+  checkDoNotContact,
   connectMailbox,
   fetchLinkOutreach,
   runLinkOutreach,
@@ -82,6 +85,31 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
       live = false;
     };
   }, [reportId, opportunity.domain]);
+
+  const [contactCheck, setContactCheck] = useState({ blocked: null, warning: "" });
+
+  useEffect(() => {
+    let live = true;
+    const address = to.trim();
+    const timer = setTimeout(
+      () => {
+        checkDoNotContact({ domain: opportunity.domain, site, ...(isEmail(address) ? { to: address } : {}) }).then(
+          (payload) =>
+            live &&
+            setContactCheck({
+              blocked: payload.blocked || null,
+              warning: recentContactNote(payload.contactedElsewhere)
+            }),
+          () => live && setContactCheck({ blocked: null, warning: "" })
+        );
+      },
+      isEmail(address) ? 350 : 0
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [to, opportunity.domain, site]);
 
   async function writeWithAi() {
     setState({ busy: true, message: "", tone: "" });
@@ -261,9 +289,23 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
           Fill in or remove {blanks.map((key) => `{${key}}`).join(", ")} before sending.
         </p>
       )}
+      {contactCheck.blocked && (
+        <StatusMessage tone="error">
+          {contactCheck.blocked.entry} is on your do-not-contact list ({contactCheck.blocked.reasonLabel.toLowerCase()}
+          {contactCheck.blocked.sourceSite ? <>, from {contactCheck.blocked.sourceSite}</> : ""}), so it can’t be sent.
+          Take it off the list first if they’ve agreed to hear from you.
+        </StatusMessage>
+      )}
+      {!contactCheck.blocked && contactCheck.warning && (
+        <StatusMessage>{contactCheck.warning} Check it isn’t the same pitch twice.</StatusMessage>
+      )}
       {state.message && <StatusMessage tone={state.tone || undefined}>{state.message}</StatusMessage>}
       <div className="link-engine-actions">
-        <button className="app-button" disabled={!connected || state.busy || blanks.length > 0} type="submit">
+        <button
+          className="app-button"
+          disabled={!connected || state.busy || blanks.length > 0 || Boolean(contactCheck.blocked)}
+          type="submit"
+        >
           {state.busy ? (
             "Sending…"
           ) : connected ? (

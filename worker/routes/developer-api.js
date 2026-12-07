@@ -204,6 +204,7 @@ async function getDeveloperApiSummary(request, env) {
         "domain_links",
         "link_opportunities",
         "record_outreach",
+        "do_not_contact",
         "serp_insights",
         "serp_settings",
         "content_brief",

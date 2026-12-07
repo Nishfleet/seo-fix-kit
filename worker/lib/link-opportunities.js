@@ -1,3 +1,4 @@
+import { blockedDomains, recentlyContactedDomains } from "./do-not-contact.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { brokenProspects } from "./broken-backlinks.js";
 import { buildLinkOpportunities, outreachStatus, serpMovement } from "../../shared/link-opportunities.js";
@@ -179,7 +180,7 @@ function competitorDomains(report) {
 export async function linkOpportunitiesFor(env, ownerEmail, report, now = Date.now()) {
   const site = registrableDomain(report?.url || report?.origin || "");
   if (!site) return { status: "empty", site: "" };
-  const [snapshots, citations, logRow, outreachRows] = await Promise.all([
+  const [snapshots, citations, logRow, outreachRows, blocked, elsewhere] = await Promise.all([
     serpRows(env, ownerEmail, site, now),
     aiCitations(env, ownerEmail, site, now),
     env.WAITLIST_DB.prepare(`SELECT * FROM log_signals WHERE owner_email = ? AND site_domain = ?`)
@@ -189,7 +190,9 @@ export async function linkOpportunitiesFor(env, ownerEmail, report, now = Date.n
       `SELECT * FROM outreach_prospects WHERE owner_email = ? AND site_domain = ? ORDER BY updated_at DESC LIMIT 1000`
     )
       .bind(ownerEmail, site)
-      .all()
+      .all(),
+    blockedDomains(env, ownerEmail).catch(() => new Set()),
+    recentlyContactedDomains(env, ownerEmail, site, now).catch(() => new Map())
   ]);
   const input = {
     site,
@@ -200,6 +203,8 @@ export async function linkOpportunitiesFor(env, ownerEmail, report, now = Date.n
     aiCitations: citations,
     logSignals: logRow ? parseJson(logRow.signals_json, null) : null,
     outreach: outreachRows.results || [],
+    blocked,
+    elsewhere,
     broken: await brokenProspects(env, ownerEmail, site).catch(() => []),
     ownPages: (report?.pages || []).map((page) => ({ url: page.url, title: page.title || "" }))
   };

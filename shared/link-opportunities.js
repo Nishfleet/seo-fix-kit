@@ -184,12 +184,19 @@ export function buildLinkOpportunities(input) {
     (input.serp || []).filter((row) => row.position > 0 && row.url).map((row) => [row.keyword, row.url])
   );
 
+  const blocked = new Set([...(input.blocked || [])].map(registrableDomain));
+  const elsewhere = input.elsewhere instanceof Map ? input.elsewhere : new Map();
   const rows = [];
   let alreadyLinking = 0;
+  let doNotContact = 0;
   for (const entry of found.values()) {
     const record = outreach.get(entry.domain);
     if (existing.has(entry.domain) && record?.status !== "won") {
       alreadyLinking += 1;
+      continue;
+    }
+    if (blocked.has(entry.domain) && !record) {
+      doNotContact += 1;
       continue;
     }
     const known = authority.has(entry.domain) ? authority.get(entry.domain) : entry.authority;
@@ -245,7 +252,8 @@ export function buildLinkOpportunities(input) {
           : "",
       ...(entry.broken ? { brokenLink: entry.broken } : {}),
       ...(listUrl ? { listUrl } : {}),
-      outreach: record?.status || ""
+      outreach: record?.status || "",
+      ...(elsewhere.has(entry.domain) ? { contactedFor: elsewhere.get(entry.domain) } : {})
     });
   }
   rows.sort((a, b) => b.score - a.score || b.signals - a.signals || a.domain.localeCompare(b.domain));
@@ -278,6 +286,7 @@ export function buildLinkOpportunities(input) {
       new: fresh.length,
       multiSignal: fresh.filter((row) => row.signals >= 2).length,
       alreadyLinking,
+      doNotContact,
       outreach: counts,
       sources: {
         competitorLinks: (input.linkGap || []).length > 0,

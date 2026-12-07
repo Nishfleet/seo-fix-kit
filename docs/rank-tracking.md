@@ -134,7 +134,9 @@ the rank panel; `""` goes back to the domain's own. `siteMarket` reads it for ra
 checks, keyword volumes and ideas, research, briefs, the content score, content
 inventory, the Maps grid, citation directories, keyword trends and rank imports.
 Snapshots are stored per market, so a change starts a new history, and it clears
-the city or ZIP code, which belongs to the old country. When nothing is chosen
+the city or ZIP code, which belongs to the old country. Daily checks move with
+it: `saveSiteMarket` updates `rank_daily_sites.market` at once, and each daily
+run reads `siteMarket` again and fixes a stale row. When nothing is chosen
 and the page's `<html lang>` names a different supported country (`en-GB`), the
 settings carry `suggestedMarket` and the panel offers it as one click.
 

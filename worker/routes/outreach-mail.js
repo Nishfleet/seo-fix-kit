@@ -68,6 +68,7 @@ export async function getMailbox(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const eligible = await hasSubscriptionPlan(env, access.ownerEmail || "", access);
   return jsonNoStore({
+    ok: true,
     providers: mailProvidersOn(env),
     eligible,
     lockedMessage: eligible ? "" : LOCKED,

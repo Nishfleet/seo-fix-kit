@@ -12,6 +12,7 @@ import { languageCode, positionOf } from "../../shared/rank-tracking.js";
 import { hasRankMoves, rankDrops, rankMoves } from "../../shared/serp-insights.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
+import { siteMarket } from "./site-market.js";
 import { dataForSeoOn, rankDevicesFor, rankPlaceFor, rankPlanFor } from "./rank-tracking.js";
 import { searchConsoleKeywordMoves } from "./google.js";
 import { alertRules, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
@@ -295,7 +296,9 @@ export async function queueDailyRankChecks(env, { fetcher = vendorFetch, now = D
     const allowance = await monthlyAllowance(env, site.owner_email, plan, now);
     const all = parseJson(site.keywords_json, []);
     const device = (await rankDevicesFor(env, site.owner_email, site.site_domain)) === "mobile" ? "mobile" : "desktop";
-    const base = { ownerEmail: site.owner_email, domain: site.site_domain, market: site.market, allowance, device };
+    const market = await siteMarket(env, site.owner_email, site.site_domain);
+    if (market !== site.market) await saveDailyMarket(env, site.owner_email, site.site_domain, market);
+    const base = { ownerEmail: site.owner_email, domain: site.site_domain, market, allowance, device };
     const result = await queueRankChecks(
       env,
       { ...base, keywords: all.slice(0, limit), depth: DAILY_DEPTH, kind: "daily" },
@@ -374,12 +377,20 @@ export async function saveDailyRankSettings(
     .run();
 }
 
-export async function refreshDailyKeywords(env, ownerEmail, domain, keywords) {
+export async function saveDailyMarket(env, ownerEmail, domain, market) {
+  if (!env?.WAITLIST_DB || !market) return;
+  await env.WAITLIST_DB.prepare(`UPDATE rank_daily_sites SET market = ? WHERE owner_email = ? AND site_domain = ?`)
+    .bind(market, ownerEmail, domain)
+    .run()
+    .catch(() => null);
+}
+
+export async function refreshDailyKeywords(env, ownerEmail, domain, keywords, market) {
   if (!env?.WAITLIST_DB || !keywords?.length) return;
   await env.WAITLIST_DB.prepare(
-    `UPDATE rank_daily_sites SET keywords_json = ? WHERE owner_email = ? AND site_domain = ? AND enabled = 1`
+    `UPDATE rank_daily_sites SET keywords_json = ?, market = COALESCE(?, market) WHERE owner_email = ? AND site_domain = ? AND enabled = 1`
   )
-    .bind(JSON.stringify(keywords.slice(0, 500)), ownerEmail, domain)
+    .bind(JSON.stringify(keywords.slice(0, 500)), market || null, ownerEmail, domain)
     .run()
     .catch(() => null);
 }

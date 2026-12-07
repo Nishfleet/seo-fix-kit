@@ -407,7 +407,7 @@ export async function rankTrackingForAudit(
     await Promise.all([
       recordSpend(env, ownerEmail, serpProvider(env), allowance, now),
       recordSerpSnapshots(env, ownerEmail, domain, market, snapshots),
-      refreshDailyKeywords(env, ownerEmail, domain, tracked),
+      refreshDailyKeywords(env, ownerEmail, domain, tracked, market),
       recordSerpSnapshots(env, ownerEmail, domain, mobileMarket(market), mobileSnapshots)
     ]);
     if (budgetSpent) {

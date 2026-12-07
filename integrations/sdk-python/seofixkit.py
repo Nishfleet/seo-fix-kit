@@ -575,6 +575,24 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/outreach", body=body, query=None)
 
+    def list_do_not_contact(self):
+        """Your do-not-contact list. GET /v1/outreach/do-not-contact"""
+        return self.request("GET", f"/v1/outreach/do-not-contact", body=None, query=None)
+
+    def add_to_do_not_contact(self, body=None):
+        """Add addresses or domains to the do-not-contact list. POST /v1/outreach/do-not-contact"""
+        return self.request("POST", f"/v1/outreach/do-not-contact", body=body, query=None)
+
+    def check_do_not_contact(self, params=None):
+        """Check an address before writing to it. GET /v1/outreach/do-not-contact/check"""
+        params = params or {}
+        return self.request("GET", f"/v1/outreach/do-not-contact/check", body=None, query=_pick(params, ['to','domain','site']))
+
+    def remove_from_do_not_contact(self, params=None):
+        """Take an address or domain off the do-not-contact list. DELETE /v1/outreach/do-not-contact/{entry}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/outreach/do-not-contact/{_need(params, 'entry')}", body=None, query=None)
+
     def get_content_ai_visibility(self, params=None):
         """AI visibility for a search term and page. GET /v1/content-ai-visibility"""
         params = params or {}

@@ -65,7 +65,7 @@ const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   ...extra
 });
 
-export function speedFindings({ pages = [], hasFavicon = true } = {}) {
+export function speedFindings({ pages = [], hasFavicon = true, faviconProblem = "" } = {}) {
   const findings = [];
   const home = pages[0];
   const homeUrl = home?.finalUrl || home?.url || "";
@@ -202,5 +202,37 @@ export function speedFindings({ pages = [], hasFavicon = true } = {}) {
         }
       )
     );
+  if (hasFavicon && faviconProblem && home)
+    findings.push(
+      finding(
+        "notice",
+        "Favicon can't be shown in Google",
+        "Google only shows a favicon it can crawl and read as an image. Otherwise your result shows a generic globe.",
+        faviconProblem,
+        "Serve the icon as a real image file (ICO, PNG, SVG, WebP, GIF or JPEG), at least 48x48 pixels and square, from a URL that returns 200 and that robots.txt lets Googlebot fetch.",
+        {
+          type: "issue",
+          confidence: "verified",
+          workType: "technical",
+          source: "https://developers.google.com/search/docs/appearance/favicon-in-search",
+          effort: "10-20 min"
+        }
+      )
+    );
   return findings;
+}
+
+const FAVICON_TYPES = /^(image\/|application\/octet-stream|application\/ico)/i;
+
+export function faviconProblem({ url = "", probe = null, allowed = true } = {}) {
+  if (!url) return "";
+  if (!allowed) return `robots.txt blocks Googlebot from ${url}.`;
+  if (!probe || probe.status == null) return "";
+  if (probe.status !== 200) return `${url} returns HTTP ${probe.status}.`;
+  const type = String(probe.contentType || "")
+    .split(";")[0]
+    .trim();
+  if (/html/i.test(type)) return `${url} returns a web page, not an image.`;
+  if (type && !FAVICON_TYPES.test(type)) return `${url} is served as ${type}, which isn't an image format.`;
+  return "";
 }
