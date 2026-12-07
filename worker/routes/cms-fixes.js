@@ -953,6 +953,7 @@ function cmsSignInBroken(env, ownerEmail, connection, adapter) {
   const name = adapter?.label || connection.provider;
   return markConnectionBroken(env, ownerEmail, "cms", connection.id, {
     label: `${name} · ${connection.siteHost}`,
+    site: connection.siteHost,
     reason: `${name} refused our saved sign-in. Reconnect it to keep applying fixes.`
   });
 }
