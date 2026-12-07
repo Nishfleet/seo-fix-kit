@@ -1,4 +1,4 @@
-import { parseRobots, robotsDecision } from "./generators.js";
+import { agentDecision, parseRobots } from "./generators.js";
 
 const warn = (text) => ({ level: "warn", text });
 const error = (text) => ({ level: "error", text });
@@ -33,8 +33,8 @@ export const AI_CRAWLERS = [
 ];
 
 export function robotsAllows(robotsText, agent, path) {
-  const { allowed, winner } = robotsDecision(parseRobots(robotsText || ""), agent, path);
-  return { allowed, rule: winner };
+  const { allowed, winner, usageToken } = agentDecision(parseRobots(robotsText || ""), agent, path);
+  return { allowed, rule: winner, ...(usageToken ? { usageToken } : {}) };
 }
 
 const pathOf = (url) => {
@@ -188,6 +188,12 @@ export function aiCrawlerCheck(_values, _measure, data) {
     notes.push(
       info(
         `Training crawlers blocked: ${training.map((row) => row.agent).join(", ")}. That is a choice, and it does not stop search or answer bots.`
+      )
+    );
+  if (rows.some((row) => row.usageToken))
+    notes.push(
+      info(
+        "ClaudeBot follows your User-agent: __usage_ai-training group. So far only Anthropic honours that group; other training crawlers need their own Disallow groups."
       )
     );
   const words = data.page?.rawWords ?? 0;

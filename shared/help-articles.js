@@ -644,7 +644,9 @@ export const HELP_ARTICLES = [
       "backlink history",
       "referring domains",
       "cpc",
-      "difficulty"
+      "difficulty",
+      "paid keywords",
+      "competitor ads"
     ],
     steps: [
       "Open a report and go to **Insights**, then **Find keywords and check any site's links**.",
@@ -653,6 +655,7 @@ export const HELP_ARTICLES = [
       "Pick a backlinks report, type a domain and click **Check backlinks**. **Overview and trend** shows referring domains and backlinks with 12 months of new and lost referring domains. **Best backlinks**, **Referring domains**, **Anchor text** and **New and lost, last 30 days** list up to 100 rows each. **Sites that link to rivals, not you** takes up to 3 rival domains and lists the sites that link to them but not to you. **Compare up to 200 domains** takes a list of domains, one per line, and shows each one's rank, referring domains, monthly organic visits and keyword count side by side, so you can sort a long prospect or competitor list by strength. **A rival's dead pages that still get links** takes a rival domain and lists pages on it that now return a 404 but are still linked from other sites, with each dead page's old title. Those linking sites join **Who to ask for a link next**, and their draft email names the dead link and offers your matching page as the replacement."
     ],
     body: [
+      "**Keywords a site buys ads on** lists up to 100 search terms a domain runs Google ads for, with the cost per click, where the ad shows, its headline and text, the landing page and an estimate of monthly ad clicks and spend. Spend is an estimate from search volume and CPC, not the advertiser's real bill.",
       "Each new keyword, domain or backlinks report uses one paid lookup from your plan's monthly data allowance. Answers are kept for a week to a month, so asking again is free.",
       "To grow the free library, turn on **Share search terms anonymously** under **Account**. Your sites' Search Console queries are added without your site or email, and a query only shows once 3 different sites report it. Turning it off removes what you shared.",
       "The data comes from DataForSEO, paid per lookup. It is included with a Fix Pack (for that site, for 30 days), Pro and Agency Workspace. Comparing a list of domains uses three paid lookups, about $0.08 for 200 domains. Agents can run the same lookups with the `keyword_research`, `backlink_report`, `bulk_domains` and `backlink_history` MCP tools."

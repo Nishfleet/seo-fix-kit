@@ -1,10 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
-import { fetchAiVisibilityIdeas, fetchAiVisibilityTopics } from "../../lib/requests.js";
+import { fetchAiPromptVolumes, fetchAiVisibilityIdeas, fetchAiVisibilityTopics } from "../../lib/requests.js";
 import "./ai-visibility-depth.css";
 import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 
@@ -312,6 +312,12 @@ export function PromptIdeas({ id, onAdd, chosen }) {
     queryFn: () => fetchAiVisibilityIdeas(id),
     enabled: open
   });
+  const ideaTexts = (query.data?.ideas || [])
+    .filter((idea) => !chosen.has(idea.text.toLowerCase()))
+    .slice(0, 10)
+    .map((idea) => idea.text);
+  const volumes = useMutation({ mutationFn: () => fetchAiPromptVolumes(id, ideaTexts) });
+  const volumeOf = new Map((volumes.data?.volumes || []).map((row) => [row.prompt.toLowerCase(), row.aiSearchVolume]));
   if (!open)
     return (
       <button className="text-button" onClick={() => setOpen(true)} type="button">
@@ -325,19 +331,35 @@ export function PromptIdeas({ id, onAdd, chosen }) {
     return (
       <p className="app-card-subtle">No new questions found. Run an audit with Search Console connected for more.</p>
     );
+  const shown = ideas.slice(0, 10);
   return (
-    <ul className="aiv-ideas" aria-label="Suggested questions">
-      {ideas.slice(0, 10).map((idea) => (
-        <li key={idea.text}>
-          <span>
-            {idea.text} <small>{SOURCE_LABELS[idea.source] || idea.source}</small>
-          </span>
-          <button className="text-button" onClick={() => onAdd(idea.text)} type="button">
-            Add
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      {!volumes.data && (
+        <button className="text-button" disabled={volumes.isPending} onClick={() => volumes.mutate()} type="button">
+          {volumes.isPending ? "Loading…" : "Show how often people ask AI (about a cent each)"}
+        </button>
+      )}
+      {volumes.error && <LoadError message={volumes.error.message} onRetry={() => volumes.mutate()} />}
+      <ul className="aiv-ideas" aria-label="Suggested questions">
+        {shown.map((idea) => (
+          <li key={idea.text}>
+            <span>
+              {idea.text} <small>{SOURCE_LABELS[idea.source] || idea.source}</small>
+              {volumes.data && (
+                <small>
+                  {volumeOf.get(idea.text.toLowerCase()) == null
+                    ? "No AI search data"
+                    : `${Number(volumeOf.get(idea.text.toLowerCase())).toLocaleString("en")} AI searches a month`}
+                </small>
+              )}
+            </span>
+            <button className="text-button" onClick={() => onAdd(idea.text)} type="button">
+              Add
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

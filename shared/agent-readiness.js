@@ -26,6 +26,7 @@ export const AGENT_DISCOVERY_FILES = [
     label: "OAuth discovery",
     tier: "saas"
   },
+  { key: "poppy", path: "/.well-known/poppy.json", label: "Personal Agent Protocol (Poppy)", tier: "account" },
   { key: "ucp", path: "/.well-known/ucp", label: "Universal Commerce Protocol profile", tier: "store" },
   { key: "acp", path: "/.well-known/acp.json", label: "Agentic Commerce Protocol discovery", tier: "store" },
   {
@@ -61,6 +62,73 @@ export function botSignatureDirectory(result = null) {
   return { present: true, keys, contentType };
 }
 
+export const POPPY_VERSIONS = ["1.0", "0.4", "0.3"];
+
+const httpsHref = (value) => {
+  try {
+    const url = new URL(String(value));
+    return url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
+};
+
+export function poppyManifest(result = null) {
+  if (!result || result.status !== 200) return { present: false };
+  let doc;
+  try {
+    doc = JSON.parse(String(result.body || "").trim());
+  } catch {
+    return { present: false };
+  }
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) return { present: false };
+  const problems = [];
+  const version = typeof doc.protocol_version === "string" ? doc.protocol_version.slice(0, 12) : "";
+  if (!version) problems.push("protocol_version is missing");
+  else if (!POPPY_VERSIONS.includes(version) && !/^1\.\d+$/.test(version))
+    problems.push(`protocol_version ${version} isn't one personal agents support (1.0, 0.4 or 0.3)`);
+  const served = URL.canParse(result.url || "") ? new URL(result.url) : null;
+  if (served && (served.pathname !== "/.well-known/poppy.json" || served.search))
+    problems.push("the file redirects away from /.well-known/poppy.json");
+  const organization = doc.organization && typeof doc.organization === "object" ? doc.organization : null;
+  const domain = typeof organization?.domain === "string" ? organization.domain.toLowerCase() : "";
+  if (!organization) problems.push("organization is missing");
+  else if (!domain) problems.push("organization.domain is missing");
+  else if (served && domain !== served.host.toLowerCase() && domain !== served.hostname.toLowerCase())
+    problems.push(`organization.domain ${domain} doesn't match ${served.host}, the host serving the file`);
+  if (organization?.logo_uri !== undefined && !httpsHref(organization.logo_uri))
+    problems.push("organization.logo_uri isn't an https URL");
+  if (doc.agent === undefined && doc.apis === undefined && doc.web === undefined)
+    problems.push("it lists none of agent, apis or web, so agents have nothing to use");
+  const protocols = Array.isArray(doc.agent?.protocols) ? doc.agent.protocols : [];
+  if (doc.agent !== undefined && !Array.isArray(doc.agent?.protocols)) problems.push("agent.protocols must be a list");
+  const conversations = protocols.filter((entry) => entry && entry.type === "poppy");
+  conversations.forEach((entry, index) => {
+    if (!httpsHref(entry.endpoint)) problems.push(`agent.protocols[${index}].endpoint isn't an https URL`);
+    if (!/^0\./.test(version) && !(typeof entry.description === "string" && entry.description.trim()))
+      problems.push(`agent.protocols[${index}].description is missing (required from 1.0)`);
+  });
+  const apis = Array.isArray(doc.apis)
+    ? doc.apis.filter((entry) => entry && ["openapi", "mcp"].includes(entry.type))
+    : [];
+  if (doc.apis !== undefined && !Array.isArray(doc.apis)) problems.push("apis must be a list");
+  apis.forEach((entry, index) => {
+    if (!httpsHref(entry.url)) problems.push(`apis[${index}].url isn't an https URL`);
+  });
+  return {
+    present: true,
+    version,
+    domain,
+    conversation: conversations.length > 0,
+    signedIn: conversations.some((entry) => entry.access === "signed_in"),
+    mcp: apis.some((entry) => entry.type === "mcp"),
+    openapi: apis.some((entry) => entry.type === "openapi"),
+    web: Boolean(doc.web && typeof doc.web === "object"),
+    issuer: typeof doc.auth?.issuer === "string" ? doc.auth.issuer.slice(0, 200) : "",
+    problems: problems.slice(0, 8)
+  };
+}
+
 export const MARKDOWN_ACCEPT = "text/markdown, text/html;q=0.5";
 
 export const HEAVY_PAGE_TOKENS = 100_000;
@@ -77,7 +145,8 @@ const DOCS = {
   ucp: "https://developers.google.com/merchant/ucp/guides/ucp-profile",
   acp: "https://www.agenticcommerce.dev/",
   x402: "https://docs.x402.org/",
-  apiCatalog: "https://www.rfc-editor.org/rfc/rfc9727"
+  apiCatalog: "https://www.rfc-editor.org/rfc/rfc9727",
+  poppy: "https://personalagentprotocol.org/docs/1.0/spec"
 };
 
 export const estimateTokens = (text = "") => Math.ceil(String(text).length / 4);
@@ -329,6 +398,7 @@ export function summariseAgentProbes({
     files: found,
     nlweb: nlwebAnswer(files.nlweb),
     botSignatures: botSignatureDirectory(Object.entries(files).find(([key]) => key === "botSignatures")?.[1]),
+    poppy: poppyManifest(Object.entries(files).find(([key]) => key === "poppy")?.[1]),
     paymentRequired: Object.values(files).some((result) => result?.status === 402),
     tools: collectAgentTools({ files, openapi }),
     payment: paymentProbeFacts(productProbe)
@@ -399,7 +469,7 @@ export function agentReadinessCheck(report = {}, checks = {}) {
     kind === "store"
       ? present.some((file) => CHECKOUT_FILES.has(file.key)) || x402 || webmcp
       : kind === "saas"
-        ? present.some((file) => file.tier === "saas") || webmcp
+        ? present.some((file) => file.tier === "saas" || file.tier === "account") || webmcp
         : true;
   const steps = [
     { level: 1, label: "AI crawlers may read the site", passed: reachable },
@@ -412,7 +482,7 @@ export function agentReadinessCheck(report = {}, checks = {}) {
         kind === "store"
           ? "Agents can search and check out (UCP, ACP, x402 or WebMCP)"
           : kind === "saas"
-            ? "Agents can find your API or tools (API catalog, MCP card, OAuth, WebMCP)"
+            ? "Agents can find your API or tools (API catalog, MCP card, OAuth, Poppy, WebMCP)"
             : "Content site: no action layer needed",
       passed: actionable
     }
@@ -447,6 +517,7 @@ export function agentReadinessCheck(report = {}, checks = {}) {
     riskyTools: riskyTools.slice(0, 10).map((row) => ({ url: row.url, label: row.label, tools: row.riskyTools })),
     callableForms: callable.slice(0, 10),
     botSignatures: probes.botSignatures || null,
+    poppy: probes.poppy || null,
     nlweb: probes.nlweb || null,
     paymentRequired: Boolean(probes.paymentRequired),
     payment: probes.payment || null
@@ -511,7 +582,7 @@ export function addAgentReadinessRepairs(check = {}, add) {
       why: "Agents check the homepage's Link header and /.well-known/ before crawling. A Link header pointing at your sitemap and llms.txt lets them start from your best pages.",
       fix:
         check.kind === "saas"
-          ? "Add a Link header to the homepage for your sitemap and llms.txt, and publish /.well-known/api-catalog (RFC 9727) listing your API docs and OpenAPI file. If you run an MCP server, publish its server card."
+          ? "Add a Link header to the homepage for your sitemap and llms.txt, and publish /.well-known/api-catalog (RFC 9727) listing your API docs and OpenAPI file. If you run an MCP server, publish its server card, and a /.well-known/poppy.json so personal agents (Poppy) can find it and sign users in."
           : "Add a Link header to the homepage that points at your sitemap and llms.txt.",
       snippet: 'Link: </sitemap.xml>; rel="sitemap", </llms.txt>; rel="describedby"; type="text/plain"',
       acceptance: "GET / returns a Link header naming your sitemap (and llms.txt if you have one).",
@@ -559,6 +630,27 @@ export function addAgentReadinessRepairs(check = {}, add) {
       estimatedEffort: "30-90 min",
       workType: "config",
       docsUrl: "https://developers.cloudflare.com/bots/reference/bot-verification/web-bot-auth/"
+    });
+  }
+  const poppy = check.poppy;
+  if (poppy?.present && poppy.problems?.length) {
+    add({
+      issueId: "agent-readiness-poppy",
+      severity: "warning",
+      title: "Personal agents can't use your poppy.json",
+      affectedPages: [],
+      proof: `GET /.well-known/poppy.json${poppy.version ? ` (protocol ${poppy.version})` : ""}: ${poppy.problems.join("; ")}.`,
+      why: "Personal agents built on the Personal Agent Protocol (Sierra and Meta's Poppy) read this file to find your agent, APIs and sign-in. They refuse a file that fails these checks, so they fall back to scraping your pages or skip you.",
+      fix: "Set protocol_version to 1.0, make organization.domain the exact host that serves the file, list at least one of agent, apis or web, use https URLs for every endpoint, and give each agent.protocols entry a description of what it helps with.",
+      snippet: `{
+  "protocol_version": "1.0",
+  "organization": { "domain": "${poppy.domain || "example.com"}", "name": "Your company" },
+  "apis": [{ "type": "mcp", "url": "https://${poppy.domain || "example.com"}/mcp", "description": "Orders, bookings and account" }]
+}`,
+      acceptance: "A Poppy client such as the Descope or PoppyKit SDK discovers the file without errors.",
+      estimatedEffort: "15-45 min",
+      workType: "config",
+      docsUrl: DOCS.poppy
     });
   }
   if (check.navigatorOnly?.length) {

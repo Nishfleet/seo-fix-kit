@@ -40,6 +40,8 @@ import {
   QUESTION_REGEX,
   parseDomainOverview,
   parseKeywordList,
+  paidSize,
+  parsePaidKeywords,
   parseRankedKeywords,
   parseTopPages,
   rankedSize
@@ -185,9 +187,31 @@ export async function keywordResearch(
         return { mode, seed, market, keywords };
       });
     }
+    if (mode === "paid") return paidFor(env, charge, { target, market, tag }, fetcher, now);
     if (mode === "top_pages") return topPages(env, charge, { target, market, tag }, fetcher, now);
     if (mode === "overview") return domainOverview(env, charge, { target, market, tag }, fetcher, now);
     return rankedFor(env, charge, { target, market, tag }, fetcher, now);
+  });
+}
+
+function paidFor(env, charge, { target, market, tag }, fetcher, now) {
+  return cached(env, `research-cache/labs-paid/${tag}/${target}.json`, CACHE.ranked, now, async () => {
+    const refund = charge(LABS_COST_USD);
+    const payload = await ask(
+      env,
+      "/dataforseo_labs/google/ranked_keywords/live",
+      {
+        target,
+        ...marketTask(market),
+        item_types: ["paid"],
+        limit: RESEARCH_ROWS,
+        order_by: ["keyword_data.keyword_info.search_volume,desc"]
+      },
+      fetcher
+    ).catch(refund);
+    const keywords = parsePaidKeywords(payload);
+    await saveKeywordFacts(env, market, keywords, now);
+    return { mode: "paid", target, market, size: paidSize(payload), keywords };
   });
 }
 
