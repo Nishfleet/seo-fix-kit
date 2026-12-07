@@ -96,7 +96,7 @@ export function parseBulkTraffic(targets, payload) {
   });
 }
 
-export function compareRows(rows, { own, calibration } = {}) {
+export function compareRows(rows, own = "", calibration = null) {
   const factor = calibration ? clamp(calibration, CALIBRATION_MIN, CALIBRATION_MAX) : null;
   return rows.map((row) => {
     if (row.organic === null) return { ...row, estimate: null };
@@ -201,13 +201,11 @@ export function buildTrafficEstimate({
     ranks: { tranco: tranco || null, radar: radar || null },
     allChannel: similarweb || null,
     compare: compare?.length
-      ? compareRows(compare, {
+      ? compareRows(
+          compare,
           own,
-          calibration: calibrationFrom(
-            siteMeasured?.searchClicks,
-            isOwn ? modelled : num(ownOverview?.organic?.traffic)
-          )
-        })
+          calibrationFrom(siteMeasured?.searchClicks, isOwn ? modelled : num(ownOverview?.organic?.traffic))
+        )
       : [],
     measured: isOwn ? siteMeasured : null,
     sources: Object.keys(TRAFFIC_SOURCES).map((id) => ({
