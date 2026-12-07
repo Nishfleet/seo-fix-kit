@@ -22,11 +22,7 @@ const MATCHERS = [
   ["noindex", /^Noindex found|can be indexed again|^Pages block search snippets|^Paginated pages are noindexed/i],
   [
     "missing-canonical",
-<<<<<<< HEAD
-    /^Missing canonical URL|^Canonical tag|^Canonical and og:url disagree|^Canonical conflicts with noindex|^Canonical changed on|^canonical exists after render|^Paginated pages point their canonical|^Canonical points to a page that cannot/i
-=======
-    /^Missing canonical URL|^Canonical tag|^Canonical set in both|^Canonical and og:url disagree|^Canonical conflicts with noindex|^Canonical changed on|^canonical exists after render|^Paginated pages point their canonical/i
->>>>>>> origin/main
+    /^Missing canonical URL|^Canonical tag|^Canonical set in both|^Canonical and og:url disagree|^Canonical conflicts with noindex|^Canonical changed on|^canonical exists after render|^Paginated pages point their canonical|^Canonical points to a page that cannot/i
   ],
   ["robots-txt", /^Robots\.txt|^robots\.txt (blocks|has lines|kept)|^Pages link to URLs that robots\.txt blocks/i],
   [

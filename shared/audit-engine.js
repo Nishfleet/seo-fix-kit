@@ -6038,13 +6038,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-<<<<<<< HEAD
-  "/docs": "2026-12-07T06:39:31Z",
+  "/docs": "2026-12-07T07:42:58Z",
   "/docs/api": "2026-12-07T07:36:19Z",
-=======
-  "/docs": "2026-12-07T07:32:43Z",
-  "/docs/api": "2026-12-07T07:32:43Z",
->>>>>>> origin/main
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
@@ -6092,24 +6087,16 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/index-now": "2026-12-06T16:42:04Z",
   "/docs/excel-export": "2026-12-06T16:42:04Z",
   "/docs/n8n": "2026-12-07T06:39:31Z",
-<<<<<<< HEAD
   "/docs/billing": "2026-12-07T07:36:19Z",
-=======
-  "/docs/billing": "2026-12-07T07:32:43Z",
->>>>>>> origin/main
   "/docs/refunds": "2026-12-06T17:00:33Z",
   "/docs/referrals": "2026-12-06T17:00:33Z",
   "/docs/delete-account": "2026-12-07T00:10:29Z",
   "/docs/api-keys": "2026-12-06T18:01:48Z",
-<<<<<<< HEAD
-  "/docs/webhooks": "2026-12-07T07:36:19Z",
-=======
-  "/docs/webhooks": "2026-12-07T07:32:43Z",
->>>>>>> origin/main
+  "/docs/webhooks": "2026-12-07T07:42:58Z",
   "/docs/mcp": "2026-12-06T21:34:59Z",
   "/changelog": "2026-12-06T16:42:04Z",
-  "/checks": "2026-12-07T07:36:19Z",
-  "/issues": "2026-12-07T07:36:19Z",
+  "/checks": "2026-12-07T07:42:58Z",
+  "/issues": "2026-12-07T07:42:58Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",

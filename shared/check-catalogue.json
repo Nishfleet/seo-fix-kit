@@ -1806,19 +1806,18 @@
     "issue": "tracking-tags"
   },
   {
-<<<<<<< HEAD
-    "title": "Canonical points to a page that cannot be indexed",
-    "severity": "warning",
-    "area": "indexing",
-    "source": "site-audit-rules.js",
-    "issue": "missing-canonical"
-=======
     "title": "Canonical changed by JavaScript",
     "severity": "warning",
     "area": "indexing",
     "source": "site-audit-rules.js",
     "issue": ""
->>>>>>> origin/main
+  },
+  {
+    "title": "Canonical points to a page that cannot be indexed",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": "missing-canonical"
   },
   {
     "title": "Canonical URL is not reachable",
