@@ -22,7 +22,15 @@ import {
   previewDodoPlanChange
 } from "../lib/retention.js";
 import { currentAccountEmail } from "../lib/email-change.js";
-import { carryTrialToPlan, proTrialDays, proTrialEligible, proTrialEndsAt, startProTrial } from "../lib/pro-trial.js";
+import {
+  carryTrialToPlan,
+  moveTrialToSubscription,
+  proTrialDays,
+  proTrialEligible,
+  proTrialEndsAt,
+  startProTrial,
+  trialDaysLeft
+} from "../lib/pro-trial.js";
 import {
   DODO_DISPUTE_EVENTS,
   DODO_DISPUTE_RESOLVED_EVENTS,
@@ -1033,15 +1041,20 @@ async function requestAgencyCheckout(request, env) {
     const upgraded = await upgradeProToAgency(env, access.ownerEmail, interval, parsed.data?.confirm === true);
     if (upgraded) return upgraded;
   }
+  const trialEndsAt = shopifyConnection ? await proTrialEndsAt(env, access.ownerEmail) : "";
+  const trialDays = trialDaysLeft(trialEndsAt);
   const checkoutResponse = (checkoutUrl) =>
     jsonNoStore({
       ok: true,
       mode: "checkout",
       checkoutUrl,
       checkoutAvailable: true,
-      message: shopifyConnection
-        ? "Approve the charge in Shopify. Agency Workspace starts as soon as you do."
-        : "Checkout opens on Dodo Payments. Agency Workspace starts once Dodo confirms your payment.",
+      message: !shopifyConnection
+        ? "Checkout opens on Dodo Payments. Agency Workspace starts once Dodo confirms your payment."
+        : trialDays
+          ? `Approve the charge in Shopify. Your free trial carries on with Agency, so you pay nothing today, and Shopify bills Agency from ${new Date(trialEndsAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}.`
+          : "Approve the charge in Shopify. Agency Workspace starts as soon as you do.",
+      ...(trialDays ? { trial: { endsAt: trialEndsAt, provider: SHOPIFY_BILLING_PROVIDER } } : {}),
       offer: AGENCY_OFFER
     });
   const lock = await claimPlanCheckout(env, access.ownerEmail, plan.offerKey, interval);
@@ -1055,7 +1068,7 @@ async function requestAgencyCheckout(request, env) {
   let checkout;
   try {
     checkout = shopifyConnection
-      ? await createShopifyPlanCharge(request, env, shopifyConnection, access, plan)
+      ? await createShopifyPlanCharge(request, env, shopifyConnection, access, plan, trialDays)
       : await createDodoPlanCheckout(request, env, access, plan, interval);
   } catch (error) {
     await env.WAITLIST_DB.prepare(
@@ -1512,6 +1525,14 @@ async function finishShopifyCharge(request, env) {
     toStatus: result.toStatus || "active",
     detail: { provider: SHOPIFY_BILLING_PROVIDER, subscriptionId: charge.id, test: charge.test }
   });
+  if (!result.ignored && charge.trialDays && plan !== MONITORING_PLAN) {
+    await moveTrialToSubscription(env, {
+      ownerEmail,
+      subscriptionId: charge.id,
+      entitlementId: result.entitlementId || "",
+      now
+    });
+  }
   if (!result.ignored && charge.trialDays && plan === MONITORING_PLAN) {
     await startProTrial(env, {
       ownerEmail,

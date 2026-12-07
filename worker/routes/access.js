@@ -630,28 +630,67 @@ async function createSiteClaimsBulk(request, env) {
   });
 }
 
-async function removeSite(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
-  const raw = decodeURIComponent(new URL(request.url).pathname.split("/").pop() || "");
-  const host = raw
+async function removeOwnerSite(env, ownerEmail, rawHost) {
+  const host = String(rawHost || "")
     .trim()
     .toLowerCase()
     .replace(/^www\./, "");
-  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) return json({ error: "That site was not found." }, 404);
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) return null;
   const now = new Date().toISOString();
   const revoked = await env.WAITLIST_DB.prepare(
     `UPDATE site_claims SET revoked_at = ?, updated_at = ? WHERE owner_email = ? AND host IN (?, ?) AND revoked_at IS NULL`
   )
-    .bind(now, now, access.ownerEmail, host, `www.${host}`)
+    .bind(now, now, ownerEmail, host, `www.${host}`)
     .run();
-  if (Number(revoked?.meta?.changes || 0) === 0) return json({ error: "That site was not found." }, 404);
-  const stopped = await stopHostWork(env, access.ownerEmail, host, { now });
-  return jsonNoStore({
+  if (Number(revoked?.meta?.changes || 0) === 0) return null;
+  const stopped = await stopHostWork(env, ownerEmail, host, { now });
+  return {
     ok: true,
     host,
     stopped: Object.fromEntries(Object.entries(stopped).map(([key, list]) => [key, list.length]))
-  });
+  };
+}
+
+async function removeSite(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const raw = decodeURIComponent(new URL(request.url).pathname.split("/").pop() || "");
+  const removed = await removeOwnerSite(env, access.ownerEmail, raw);
+  if (!removed) return json({ error: "That site was not found." }, 404);
+  return jsonNoStore(removed);
+}
+
+async function apiRemoveSite(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const id = decodeURIComponent(new URL(request.url).pathname.match(/^\/v1\/projects\/([^/]+)$/)?.[1] || "");
+  const row = isSafeUuid(id)
+    ? await env.WAITLIST_DB.prepare(
+        `SELECT host FROM site_claims WHERE id = ? AND owner_email = ? AND revoked_at IS NULL LIMIT 1`
+      )
+        .bind(id, access.ownerEmail)
+        .first()
+    : null;
+  if (!row?.host) return jsonNoStore({ error: "Site not found." }, 404);
+  const bare = (value) =>
+    String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, "")
+      .replace(/^www\./, "")
+      .replace(/[/?#].*$/, "");
+  const confirm = new URL(request.url).searchParams.get("confirm_host");
+  if (confirm !== null && bare(confirm) !== bare(row.host))
+    return jsonNoStore(
+      {
+        error: `confirm_host doesn't match this site (${row.host}). Confirm the domain and try again.`,
+        code: "CONFIRM_MISMATCH"
+      },
+      409
+    );
+  const removed = await removeOwnerSite(env, access.ownerEmail, row.host);
+  if (!removed) return jsonNoStore({ error: "Site not found." }, 404);
+  return jsonNoStore(removed);
 }
 
 async function verifySiteClaim(request, env) {
@@ -1046,6 +1085,7 @@ export {
   listSiteClaims,
   loginQuotaStatus,
   removeSite,
+  apiRemoveSite,
   randomInviteCode,
   readSmallText,
   recordAccessBeacon,

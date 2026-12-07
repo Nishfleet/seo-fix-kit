@@ -1,4 +1,5 @@
 import { PROVIDER_LABELS, PROVIDER_UNIT_COST_USD } from "../../shared/ai-visibility.js";
+import { performanceSnapshot } from "../../shared/gbp-performance.js";
 import {
   gridSnapshot,
   localAiPrompts,
@@ -19,7 +20,7 @@ export const LOCAL_AI_PROMPT_CAPS = Object.freeze({
   proof_monitoring: 2,
   fix_pack: 1
 });
-const KEEP_SNAPSHOTS = 12;
+const KEEP_SNAPSHOTS = 60;
 
 export function listingForJob(googleListings, job) {
   const business = googleListings?.business;
@@ -112,7 +113,8 @@ export async function localDepthForAudit(
     const history = snapshots.map((row) => ({ checkedAt: row.checkedAt, reviews: row.profile?.reviews || null }));
     const reviews = reviewCounts({ grid: localRankGrid, listing });
     const base = profileSnapshot({ listing, business: gridReady ? localRankGrid.business : null });
-    const profile = base && reviews ? { ...base, reviews } : base;
+    const performance = performanceSnapshot(listing?.performance);
+    const profile = base ? { ...base, ...(reviews ? { reviews } : {}), ...(performance ? { performance } : {}) } : null;
     const grid = gridReady ? gridSnapshot(localRankGrid) : null;
     const aiAnswers = await localAiAnswers(env, job, {
       localSeo,

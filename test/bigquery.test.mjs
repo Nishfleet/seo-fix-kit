@@ -9,6 +9,7 @@ import {
   bigQueryClient,
   collectRows,
   ensureSchema,
+  rankRow,
   nextBatch,
   parseServiceAccountKey,
   runBigQueryExports,
@@ -165,7 +166,19 @@ function seedData(db, at = "2026-12-01T10:00:00.000Z") {
     owner_email: OWNER,
     site: "shop.example.com",
     checked_at: at,
-    profile_json: JSON.stringify({ reviews: { yours: 84, rivals: [] } }),
+    profile_json: JSON.stringify({
+      reviews: { yours: 84, rivals: [] },
+      performance: {
+        through: "2026-11-28",
+        days: 28,
+        views: 900,
+        calls: 14,
+        websiteClicks: 30,
+        directions: 6,
+        messages: 0,
+        bookings: 2
+      }
+    }),
     grid_json: JSON.stringify({
       keywords: [{ keyword: "shoe shop", top3: 12, points: 49, averageRank: 4.2, ranks: [] }]
     })
@@ -206,7 +219,7 @@ test("only a real service account key is accepted", () => {
   assert.equal(parseServiceAccountKey(KEY_FILE).key.projectId, "acme-analytics");
 });
 
-test("connecting creates the dataset and five partitioned tables with fixed schemas", async () => {
+test("connecting creates the dataset and six partitioned tables with fixed schemas", async () => {
   const google = fakeGoogle();
   await ensureSchema(bigQueryClient("tok", google.fetcher), {
     projectId: "acme-analytics",
@@ -221,7 +234,7 @@ test("connecting creates the dataset and five partitioned tables with fixed sche
   });
   assert.deepEqual(
     tables.map((call) => call.body.tableReference.tableId),
-    ["audits", "issues", "ranks", "local", "ai_visibility"]
+    ["audits", "issues", "ranks", "local", "business_profile", "ai_visibility"]
   );
   const audits = tables[0].body;
   assert.deepEqual(
@@ -240,8 +253,11 @@ test("connecting creates the dataset and five partitioned tables with fixed sche
     datasetId: "seo_fix_kit",
     location: "US"
   });
-  assert.equal(existing.calls.length, 7, "an existing ai_visibility table gets the new columns patched in");
-  assert.equal(existing.calls.at(-1).method, "PATCH");
+  assert.equal(existing.calls.length, 9, "existing ranks and ai_visibility tables get the new columns patched in");
+  assert.deepEqual(
+    existing.calls.filter((call) => call.method === "PATCH").map((call) => call.url.split("/tables/")[1]),
+    ["ranks", "ai_visibility"]
+  );
 });
 
 test("paging the export never drops or repeats a row, however many share a timestamp", async () => {
@@ -317,12 +333,31 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
   const sent = fakeGoogle({ datasetMissing: false });
   const exported = await (await exportBigQueryNow(request(token, {}), env, {}, { fetcher: sent.fetcher })).json();
   assert.equal(exported.ok, true);
-  assert.equal(exported.rows, 5, "local rows for other sites stay out");
+  assert.equal(exported.rows, 6, "local rows for other sites stay out");
   const inserts = sent.calls.filter((call) => call.url.endsWith("/insertAll"));
   assert.deepEqual(
     inserts.map((call) => call.url.split("/tables/")[1]),
-    ["audits/insertAll", "issues/insertAll", "ranks/insertAll", "ai_visibility/insertAll", "local/insertAll"]
+    [
+      "audits/insertAll",
+      "issues/insertAll",
+      "ranks/insertAll",
+      "ai_visibility/insertAll",
+      "local/insertAll",
+      "business_profile/insertAll"
+    ]
   );
+  assert.deepEqual(inserts[5].body.rows[0].json, {
+    host: "shop.example.com",
+    checked_at: "2026-12-01T10:00:00.000Z",
+    through: "2026-11-28",
+    days: 28,
+    views: 900,
+    calls: 14,
+    website_clicks: 30,
+    directions: 6,
+    messages: 0,
+    bookings: 2
+  });
   assert.deepEqual(inserts[4].body.rows[0].json, {
     host: "shop.example.com",
     checked_at: "2026-12-01T10:00:00.000Z",
@@ -361,9 +396,13 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
     positive_aspects: ["quality"],
     market: "GB"
   });
-  const patch = sent.calls.find((call) => call.method === "PATCH");
-  assert.match(patch.url, /\/tables\/ai_visibility$/);
-  assert.ok(patch.body.schema.fields.some((field) => field.name === "intent"));
+  const patches = sent.calls.filter((call) => call.method === "PATCH");
+  assert.deepEqual(
+    patches.map((call) => call.url.split("/tables/")[1]),
+    ["ranks", "ai_visibility"]
+  );
+  assert.ok(patches[0].body.schema.fields.some((field) => field.name === "device"));
+  assert.ok(patches[1].body.schema.fields.some((field) => field.name === "intent"));
   assert.match(inserts[0].body.rows[0].insertId, /^[a-f0-9]{40}$/);
 
   const again = fakeGoogle({ datasetMissing: false });
@@ -415,4 +454,29 @@ test("a refused insert keeps the cursor, saves a readable error and retries late
   db.sqlite.exec("DELETE FROM offer_entitlements");
   db.sqlite.exec("UPDATE bigquery_exports SET next_export_at = '2000-01-01T00:00:00.000Z'");
   assert.deepEqual(await runBigQueryExports(env, { fetcher: google.fetcher }), { exported: 0 });
+});
+
+test("rank rows say which engine, device and place each check came from", () => {
+  const row = (market, position = 3) => ({
+    site_domain: "example.com",
+    keyword: "trail shoes",
+    checked_at: "2026-12-01T10:00:00.000Z",
+    position,
+    url: "https://example.com/",
+    market
+  });
+  const places = new Map([[1012873, "Austin, Texas"]]);
+  assert.deepEqual(
+    ["US", "US:bing", "GB:mobile", "US:near1012873", "US:near999"].map((market) => {
+      const out = rankRow(row(market), places);
+      return [out.location, out.market, out.engine, out.device, out.place, out.place_code];
+    }),
+    [
+      ["US", "US", "google", "desktop", "Whole country", null],
+      ["US:bing", "US", "bing", "desktop", "Whole country", null],
+      ["GB:mobile", "GB", "google", "mobile", "Whole country", null],
+      ["US:near1012873", "US", "google", "desktop", "Austin, Texas", 1012873],
+      ["US:near999", "US", "google", "desktop", "Place 999", 999]
+    ]
+  );
 });

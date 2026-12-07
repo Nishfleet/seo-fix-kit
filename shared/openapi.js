@@ -813,6 +813,75 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/business-profile": {
+      get: {
+        operationId: "listLookerBusinessProfileRows",
+        summary: "Business Profile results for Looker Studio",
+        description:
+          "Returns one row per site and local check that read the connected Google Business Profile, oldest first: profile views, calls, website clicks, direction requests, messages and bookings over the 28 days ending on through (Google's numbers lag about 3 days). Checks made before these numbers were stored have no row. Filter by site and by a from and to day. Up to 400 checks per call; truncated is true when more matched, so narrow the range.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "Business Profile rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows", "truncated"],
+                  properties: {
+                    ok: { type: "boolean" },
+                    truncated: { type: "boolean" },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string" },
+                          site: { type: "string" },
+                          through: { type: ["string", "null"], format: "date" },
+                          days: { type: "integer" },
+                          views: { type: "integer" },
+                          calls: { type: "integer" },
+                          website_clicks: { type: "integer" },
+                          directions: { type: "integer" },
+                          messages: { type: "integer" },
+                          bookings: { type: "integer" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/looker/review-themes": {
       get: {
         operationId: "listLookerReviewThemeRows",
@@ -952,7 +1021,12 @@ export const OPENAPI = {
                           position: { type: ["integer", "null"] },
                           ranked: { type: "boolean" },
                           depth: { type: "integer" },
-                          url: { type: "string" }
+                          url: { type: "string" },
+                          tags: {
+                            type: "string",
+                            description:
+                              "The keyword's groups, comma-separated: its own tags plus the group rules it matches."
+                          }
                         }
                       }
                     }
@@ -1172,6 +1246,68 @@ export const OPENAPI = {
             }
           },
           401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/compare": {
+      parameters: [
+        { $ref: "#/components/parameters/AuditId" },
+        {
+          name: "with",
+          in: "query",
+          required: false,
+          description:
+            "The audit or report id to compare against, from options. Leave it out to list the site's kept reports.",
+          schema: { type: "string" }
+        }
+      ],
+      get: {
+        operationId: "compareAudits",
+        summary: "Compare two kept reports of a site",
+        description:
+          "Without with, lists the site's other kept reports (newest first, up to 100) as options. With with, also returns delta: what was fixed, what is new and how the score moved between the older and the newer report, with ignored issues left out, as in the app's Compare. Needs a paid plan.",
+        tags: ["Audits"],
+        responses: {
+          200: {
+            description: "The kept reports to compare with, and the delta when with is given.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "reportId", "options"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    reportId: { type: "string" },
+                    options: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        required: ["id", "createdAt"],
+                        properties: {
+                          id: { type: "string" },
+                          createdAt: { type: "string", format: "date-time" },
+                          score: { type: ["number", "null"] }
+                        }
+                      }
+                    },
+                    newer: {
+                      type: "object",
+                      properties: { id: { type: "string" }, createdAt: { type: "string" } }
+                    },
+                    older: {
+                      type: "object",
+                      properties: { id: { type: "string" }, createdAt: { type: "string" } }
+                    },
+                    delta: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" },
           409: { $ref: "#/components/responses/AuditNotReady" }
         }
@@ -4379,6 +4515,55 @@ export const OPENAPI = {
           201: { $ref: "#/components/responses/ProjectResponse" },
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/projects/{project_id}": {
+      parameters: [
+        {
+          name: "project_id",
+          in: "path",
+          required: true,
+          description: "The site id from listProjects or createProject.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      delete: {
+        operationId: "deleteProject",
+        parameters: [
+          {
+            name: "confirm_host",
+            in: "query",
+            required: false,
+            description:
+              "The site's domain. When given, the site is removed only if it matches, so a wrong id can't remove another site.",
+            schema: { type: "string" }
+          }
+        ],
+        summary: "Remove a site",
+        description:
+          "Removes the site from the account, the same as Remove in the app. Its weekly checks, rank checks, AI visibility runs and other scheduled work for the site stop at once, and its place in the plan's site limit is freed. Kept reports stay readable. Add the site again with createProject to start over.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "The site was removed. stopped counts the scheduled work that was stopped, by kind.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "host", "stopped"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    host: { type: "string" },
+                    stopped: { type: "object", additionalProperties: { type: "integer" } }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { description: "confirm_host doesn't match the site." }
         }
       }
     },

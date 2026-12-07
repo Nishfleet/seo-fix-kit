@@ -9,6 +9,7 @@ import {
   apiGetAudit,
   apiGetAuditIssues,
   apiGetAuditReport,
+  apiCompareAudits,
   apiGetPaidAds,
   apiWriteAdCopy,
   apiApplyAdsChanges,
@@ -74,7 +75,7 @@ import {
   getAiVisibilityTrend,
   updateAiVisibilitySite
 } from "./ai-visibility.js";
-import { apiVerifySite } from "./access.js";
+import { apiRemoveSite, apiVerifySite } from "./access.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { apiGetAiFixVerdicts } from "./ai-fix-verdict.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
@@ -127,9 +128,9 @@ Search Console: call gsc_list_properties first and match the repo's production d
 - For custom cuts use gsc_query (dimensions query/page/date/country/device/searchAppearance/brandedClassification, filters incl. branded vs non-branded, filterLists for several countries or devices, period 7d/28d/90d/12m/16m or startDate/endDate, filters, up to 5000 rows, paginate with next_offset), gsc_inspect_url (up to 25 URLs) and gsc_list_sitemaps.
 Map every URL to its file in the codebase before editing, use exact numbers and queries from the results, and never commit raw query dumps to a public repo.
 
-Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix. Without a paid plan results are a preview with an upgrade_url. ask_audit answers a question about one saved report; check_draft scores a draft before it is published.
+Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix; compare_reports shows what changed between two kept reports of a site. Without a paid plan results are a preview with an upgrade_url. ask_audit answers a question about one saved report; check_draft scores a draft before it is published.
 
-Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
+Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), remove_site (stops its scheduled work; confirm the domain with the owner first), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
 AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
 Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
@@ -347,6 +348,28 @@ function createServer(request, env, ctx) {
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/report`, apiGetAuditReport)
+  );
+
+  server.registerTool(
+    "compare_reports",
+    {
+      title: "Compare two kept reports",
+      annotations: { title: "Compare two kept reports", ...READ_ONLY },
+      description:
+        "Compares two kept reports of the same site: what was fixed, what is new and how the score moved, with ignored issues left out. Call it with only audit_id to list the site's other kept reports, then again with with_id set to one of them. Needs a paid plan. Example: 'what changed on my site since the March audit?'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        with_id: z
+          .string()
+          .optional()
+          .describe("The other report's id, from the options this tool returned. Leave it out to list them.")
+      })
+    },
+    ({ audit_id, with_id }) =>
+      call(
+        `/v1/audits/${encodeURIComponent(audit_id)}/compare${with_id ? `?with=${encodeURIComponent(with_id)}` : ""}`,
+        apiCompareAudits
+      )
   );
 
   server.registerTool(
@@ -2631,6 +2654,32 @@ function registerSearchConsoleTools(server, call, env = {}) {
     },
     ({ site_id }) =>
       call(`/v1/projects/${encodeURIComponent(site_id)}/verify`, apiVerifySite, { method: "POST", body: {} })
+  );
+
+  server.registerTool(
+    "remove_site",
+    {
+      title: "Remove a site from the account",
+      annotations: {
+        title: "Remove a site from the account",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Removes a site from the account, the same as Remove in the app: its weekly checks, rank checks, AI visibility runs and other scheduled work stop at once and its place in the plan's site limit is freed. Kept reports stay readable. Confirm with the owner first by naming the domain, and pass confirm_host set to that domain. Returns the host and how much scheduled work stopped. Example: site_id from list_sites.",
+      inputSchema: z.object({
+        site_id: z.string().uuid().describe("The site id from list_sites"),
+        confirm_host: z.string().max(500).describe("The site's domain, as the owner confirmed it, like example.com")
+      })
+    },
+    ({ site_id, confirm_host }) =>
+      call(
+        `/v1/projects/${encodeURIComponent(site_id)}?confirm_host=${encodeURIComponent(confirm_host)}`,
+        apiRemoveSite,
+        { method: "DELETE" }
+      )
   );
 
   server.registerTool(

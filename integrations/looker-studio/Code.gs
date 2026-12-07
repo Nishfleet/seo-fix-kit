@@ -54,6 +54,9 @@ function getConfig() {
     .addOption(config.newOptionBuilder().setLabel("Keyword rankings by day").setValue("rankings"))
     .addOption(config.newOptionBuilder().setLabel("Google Maps local results by check").setValue("local"))
     .addOption(config.newOptionBuilder().setLabel("Review topics by check").setValue("reviews"))
+    .addOption(
+      config.newOptionBuilder().setLabel("Business Profile calls, clicks and views by check").setValue("profile")
+    )
     .setAllowOverride(true);
   var sites = config
     .newSelectSingle()
@@ -65,6 +68,12 @@ function getConfig() {
   projectHosts_().forEach(function (host) {
     sites.addOption(config.newOptionBuilder().setLabel(host).setValue(host));
   });
+  config
+    .newTextInput()
+    .setId("tag")
+    .setName("Keyword group")
+    .setHelpText("Keyword rankings only: leave empty for every keyword, or type one group to chart just its keywords.")
+    .setAllowOverride(true);
   config.setDateRangeRequired(true);
   return config.build();
 }
@@ -84,9 +93,10 @@ function getData(request) {
   if (dataset === "issues") records = issueRecords_(site, range);
   else if (dataset === "search") records = searchRecords_(site, range);
   else if (dataset === "ai") records = aiRecords_(site, range);
-  else if (dataset === "rankings") records = rankRecords_(site, range);
+  else if (dataset === "rankings") records = rankRecords_(site, range, tagParam_(request));
   else if (dataset === "local") records = localRecords_(site, range);
   else if (dataset === "reviews") records = reviewThemeRecords_(site, range);
+  else if (dataset === "profile") records = profileRecords_(site, range);
   else records = auditRows_(site, range).map(auditRecord_);
   return {
     schema: fieldsFor_(dataset).forIds(names).build(),
@@ -145,6 +155,18 @@ function fieldsFor_(dataset) {
     fields.setDefaultMetric("topThreeShare");
     return fields;
   }
+  if (dataset === "profile") {
+    fields.getFieldById("date").setName("Check date");
+    metric_(fields, "views", "Profile views, last 28 days", types.NUMBER, agg.MAX);
+    metric_(fields, "calls", "Calls, last 28 days", types.NUMBER, agg.MAX);
+    metric_(fields, "websiteClicks", "Website clicks, last 28 days", types.NUMBER, agg.MAX);
+    metric_(fields, "directions", "Direction requests, last 28 days", types.NUMBER, agg.MAX);
+    metric_(fields, "messages", "Messages, last 28 days", types.NUMBER, agg.MAX);
+    metric_(fields, "bookings", "Bookings, last 28 days", types.NUMBER, agg.MAX);
+    fields.setDefaultDimension("date");
+    fields.setDefaultMetric("calls");
+    return fields;
+  }
   if (dataset === "reviews") {
     fields.getFieldById("date").setName("Check date");
     dimension_(fields, "theme", "Review topic", types.TEXT);
@@ -165,6 +187,7 @@ function fieldsFor_(dataset) {
     dimension_(fields, "location", "Location", types.TEXT);
     dimension_(fields, "device", "Device", types.TEXT);
     dimension_(fields, "engine", "Engine", types.TEXT);
+    dimension_(fields, "tags", "Keyword groups", types.TEXT);
     dimension_(fields, "rankingUrl", "Ranking page", types.URL);
     metric_(fields, "position", "Position", types.NUMBER, agg.AVG);
     metric_(fields, "bestPosition", "Best position", types.NUMBER, agg.MIN);
@@ -269,7 +292,7 @@ function aiRecords_(site, range) {
   });
 }
 
-function rankRecords_(site, range) {
+function rankRecords_(site, range, tag) {
   var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
   if (site) query += "&site=" + encodeURIComponent(site);
   var rows = [];
@@ -284,6 +307,16 @@ function rankRecords_(site, range) {
       "This date range has more than 100,000 keyword checks. Pick one site or a shorter range so no days are left out."
     );
   }
+  if (tag) {
+    rows = rows.filter(function (row) {
+      return (
+        String(row.tags || "")
+          .toLowerCase()
+          .split(", ")
+          .indexOf(tag) >= 0
+      );
+    });
+  }
   return rows.map(function (row) {
     var position = row.position === null || row.position === undefined ? null : row.position;
     return {
@@ -294,6 +327,7 @@ function rankRecords_(site, range) {
       location: row.location || "Whole country",
       device: row.device,
       engine: row.engine,
+      tags: row.tags || "",
       rankingUrl: row.url,
       position: position,
       bestPosition: position,
@@ -324,6 +358,29 @@ function localRecords_(site, range) {
       points: row.points,
       topThree: row.top_three,
       reviews: row.reviews
+    };
+  });
+}
+
+function profileRecords_(site, range) {
+  var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
+  if (site) query += "&site=" + encodeURIComponent(site);
+  var body = apiJson_("/v1/looker/business-profile" + query);
+  if (body.truncated) {
+    throwUserError_(
+      "This date range has more than 400 local checks. Pick one site or a shorter range so no days are left out."
+    );
+  }
+  return (body.rows || []).map(function (row) {
+    return {
+      date: compactDate_(row.date),
+      site: row.site,
+      views: row.views,
+      calls: row.calls,
+      websiteClicks: row.website_clicks,
+      directions: row.directions,
+      messages: row.messages,
+      bookings: row.bookings
     };
   });
 }
@@ -413,12 +470,19 @@ function projectHosts_() {
 
 function dataset_(request) {
   var value = request && request.configParams && request.configParams.dataset;
-  return ["issues", "search", "ai", "rankings", "local", "reviews"].indexOf(value) >= 0 ? value : "audits";
+  return ["issues", "search", "ai", "rankings", "local", "reviews", "profile"].indexOf(value) >= 0 ? value : "audits";
 }
 
 function siteParam_(request) {
   var value = request && request.configParams && request.configParams.site;
   return value && value !== "all" ? value : "";
+}
+
+function tagParam_(request) {
+  var value = request && request.configParams && request.configParams.tag;
+  return String(value || "")
+    .trim()
+    .toLowerCase();
 }
 
 function compactDate_(value) {

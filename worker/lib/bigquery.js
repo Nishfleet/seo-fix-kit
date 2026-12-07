@@ -1,10 +1,14 @@
 import { promptKeyOf, tagPrompt, tagPrompts } from "../../shared/ai-prompt-tags.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { registrableDomain } from "../../shared/link-graph.js";
+import { profilePerformanceRow } from "../../shared/gbp-performance.js";
 import { localSnapshotRows } from "../../shared/local-depth.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { cleanText } from "../../shared/text.js";
+import { placeName, splitRankMarket } from "../../shared/rank-market.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
+import { rankPlaceNames } from "./rank-place-names.js";
+import { rankTagIndex, rankTagsFor } from "./rank-tag-index.js";
 import { hydrateReportRow } from "./report-data.js";
 import { openJson, secretBoxConfigured } from "./secret-box.js";
 import { sha256Hex } from "./security.js";
@@ -65,7 +69,12 @@ export const BIGQUERY_TABLES = {
       field("position", "INTEGER"),
       field("url", "STRING"),
       field("engine", "STRING"),
-      field("location", "STRING")
+      field("location", "STRING"),
+      field("market", "STRING"),
+      field("device", "STRING"),
+      field("place", "STRING"),
+      field("place_code", "INTEGER"),
+      field("tags", "STRING")
     ]
   },
   local: {
@@ -79,6 +88,21 @@ export const BIGQUERY_TABLES = {
       field("top_three_share", "FLOAT"),
       field("average_rank", "FLOAT"),
       field("reviews", "INTEGER")
+    ]
+  },
+  business_profile: {
+    partitionBy: "checked_at",
+    fields: [
+      field("host", "STRING", "REQUIRED"),
+      field("checked_at", "TIMESTAMP", "REQUIRED"),
+      field("through", "DATE"),
+      field("days", "INTEGER"),
+      field("views", "INTEGER"),
+      field("calls", "INTEGER"),
+      field("website_clicks", "INTEGER"),
+      field("directions", "INTEGER"),
+      field("messages", "INTEGER"),
+      field("bookings", "INTEGER")
     ]
   },
   ai_visibility: {
@@ -234,6 +258,8 @@ export function tableResource(destination, tableId) {
   };
 }
 
+const GROWN_TABLES = new Set(["ai_visibility", "ranks"]);
+
 export async function ensureSchema(call, destination) {
   const dataset = await call("GET", datasetPath(destination));
   if (dataset.status === 404) {
@@ -246,7 +272,7 @@ export async function ensureSchema(call, destination) {
   for (const tableId of Object.keys(BIGQUERY_TABLES)) {
     const resource = tableResource(destination, tableId);
     const made = await call("POST", `${datasetPath(destination)}/tables`, resource);
-    if (made.status === 409 && tableId === "ai_visibility") {
+    if (made.status === 409 && GROWN_TABLES.has(tableId)) {
       const patched = await call("PATCH", `${datasetPath(destination)}/tables/${tableId}`, { schema: resource.schema });
       if (patched.status >= 300) throw googleError(`Adding columns to the ${tableId} table`, patched);
     } else if (made.status >= 300 && made.status !== 409) throw googleError(`Creating the ${tableId} table`, made);
@@ -301,15 +327,21 @@ export function issueRows(row, report) {
   }));
 }
 
-export function rankRow(row) {
+export function rankRow(row, placeNames = new Map(), tagIndex = new Map()) {
+  const { market, device, engine, placeCode } = splitRankMarket(row.market);
   return {
     host: row.site_domain,
     keyword: row.keyword,
     checked_at: row.checked_at,
     position: toInt(row.position) || null,
     url: row.url || null,
-    engine: "google",
-    location: row.market || null
+    engine,
+    location: row.market || null,
+    market: market || null,
+    device,
+    place: placeName(placeCode, placeNames),
+    place_code: placeCode || null,
+    tags: rankTagsFor(tagIndex, row.site_domain, row).join(", ") || null
   };
 }
 
@@ -336,6 +368,17 @@ export function localRows(row) {
     profile: parseJson(row.profile_json, null),
     grid: parseJson(row.grid_json, null)
   }).map(({ site, ...rest }) => ({ host: site, ...rest }));
+}
+
+export function businessProfileRows(row) {
+  const found = profilePerformanceRow({
+    site: row.site,
+    checkedAt: row.checked_at,
+    profile: parseJson(row.profile_json, null)
+  });
+  if (!found) return [];
+  const { site, ...rest } = found;
+  return [{ host: site, ...rest }];
 }
 
 export function aiVisibilityRow(row, tagger = siteTagger(row)) {
@@ -402,6 +445,12 @@ export async function collectRows(env, connection, cursors = {}) {
   const rankBatch = nextBatch(ranks.results || [], "checked_at", ROWS_PER_RUN);
   const aiBatch = nextBatch(answers.results || [], "created_at", ROWS_PER_RUN);
   const localBatch = nextBatch(local.results || [], "checked_at", LOCAL_PER_RUN);
+  const placeNames = await rankPlaceNames(env, owner, rankBatch.rows);
+  const tagIndex = await rankTagIndex(
+    env,
+    owner,
+    rankBatch.rows.map((row) => row.site_domain)
+  );
   const rulesByHost = new Map();
   const taggers = new Map();
   const issues = [];
@@ -416,12 +465,13 @@ export async function collectRows(env, connection, cursors = {}) {
     tables: {
       audits: auditBatch.rows.map(auditRow),
       issues,
-      ranks: rankBatch.rows.map(rankRow),
+      ranks: rankBatch.rows.map((row) => rankRow(row, placeNames, tagIndex)),
       ai_visibility: aiBatch.rows.map((row) => {
         if (!taggers.has(row.site_id)) taggers.set(row.site_id, siteTagger(row));
         return aiVisibilityRow(row, taggers.get(row.site_id));
       }),
-      local: localBatch.rows.flatMap(localRows)
+      local: localBatch.rows.flatMap(localRows),
+      business_profile: localBatch.rows.flatMap(businessProfileRows)
     },
     cursors: {
       audits: auditBatch.cursor || cursors.audits || "",
@@ -438,7 +488,8 @@ const INSERT_KEYS = {
   issues: ["report_id", "issue", "page"],
   ranks: ["host", "keyword", "location", "checked_at"],
   ai_visibility: ["host", "engine", "prompt", "checked_at"],
-  local: ["host", "keyword", "checked_at"]
+  local: ["host", "keyword", "checked_at"],
+  business_profile: ["host", "checked_at"]
 };
 
 export async function insertRequests(destination, tableId, rows) {

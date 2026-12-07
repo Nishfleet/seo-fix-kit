@@ -538,6 +538,17 @@ test("a Shopify-billed plan can be cancelled in the app, without a pause or disc
   );
 });
 
+const adminSend = (env, path, body) =>
+  app.fetch(
+    new Request(`${ORIGIN}${path}`, {
+      method: body ? "POST" : "GET",
+      headers: { authorization: "Bearer admin-token", "content-type": "application/json" },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    }),
+    env,
+    ctx
+  );
+
 test("a Shopify-billed store buys add-ons on its Shopify bill and never sees a Dodo checkout", async (t) => {
   const { env, db, post, get, session, charges } = await shopifyAgencyPlan(t, OWNER);
   env.DODO_SEOFIXKIT_PRODUCT_DATA_CREDITS_10_ID = "pdt_credits10";
@@ -566,6 +577,19 @@ test("a Shopify-billed store buys add-ons on its Shopify bill and never sees a D
   assert.deepEqual(purchases, [
     { payment_id: chargeId, addon_key: "data_credits_10", credit_usd: 10, amount: 1000, currency: "USD" }
   ]);
+
+  env.ADMIN_EXPORT_TOKEN = "admin-token";
+  const listed = await (await adminSend(env, "/admin/shopify-purchases")).json();
+  assert.equal(listed.purchases[0].chargeId, chargeId, JSON.stringify(listed));
+  const refund = await (await adminSend(env, "/admin/shopify-refunds", { chargeId: numericId })).json();
+  assert.deepEqual(refund.addon, { key: "data_credits_10", revoked: true, full: true }, JSON.stringify(refund));
+  const [row] = db.rows("SELECT refunded_at, revoked_by FROM addon_purchases");
+  assert.ok(row.refunded_at, "a refunded add-on's credit stops counting");
+  assert.equal(row.revoked_by, "shopify.refund");
+  assert.equal(
+    (await adminSend(env, "/admin/shopify-refunds", { chargeId: "gid://shopify/AppPurchaseOneTime/999" })).status,
+    404
+  );
 });
 
 test("the Shopify app config grants exactly the scopes the code asks for", () => {
@@ -628,6 +652,59 @@ test("a first Pro plan on Shopify gets the same free trial the billing page prom
   assert.equal(after.monitoring.trial.days, 0);
 });
 
+test("a Shopify Pro trialist who upgrades to Agency keeps the trial and its end date", async (t) => {
+  const { db, env, install, charges, get } = billingWorld(t, OWNER);
+  const installed = await install();
+  const session = installed.headers.get("set-cookie").match(/__Host-sfk_session=[^;]+/)[0];
+  const post = (path, body) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: session },
+        body: JSON.stringify(body)
+      }),
+      env,
+      ctx
+    );
+  env.DODO_SEOFIXKIT_PRODUCT_MONITORING_ID = "pdt_agency";
+  const now = new Date().toISOString();
+  db.insert("site_claims", {
+    id: "claim-1",
+    owner_email: OWNER,
+    host: "acme-widgets.example",
+    verification_token: "sfk-x",
+    status: "verified",
+    verification_method: "shopify",
+    created_at: now,
+    updated_at: now,
+    verified_at: now
+  });
+  await post("/api/beta/monitoring-checkout", { targetHost: "acme-widgets.example" });
+  const [, pro] = [...charges].at(-1);
+  pro.status = "ACTIVE";
+  const proBack = new URL(pro.returnUrl);
+  await get(`${proBack.pathname}${proBack.search}`);
+  const endsAt = new Date(Date.now() + 2.5 * 86_400_000).toISOString();
+  await db.prepare("UPDATE pro_trials SET ends_at = ?").bind(endsAt).run();
+  await db.prepare("UPDATE offer_entitlements SET trial_ends_at = ?").bind(endsAt).run();
+
+  const upgrade = await (await post("/api/beta/agency-checkout", {})).json();
+  assert.equal(upgrade.mode, "checkout", JSON.stringify(upgrade));
+  assert.match(upgrade.message, /trial carries on with Agency, so you pay nothing today/);
+  assert.equal(upgrade.trial.endsAt, endsAt);
+  const [agencyId, agency] = [...charges].at(-1);
+  assert.match(agency.name, /Agency/);
+  assert.equal(agency.trialDays, 3, "Shopify holds the Agency charge until the trial's original end");
+  agency.status = "ACTIVE";
+  const back = new URL(agency.returnUrl);
+  await get(`${back.pathname}${back.search}`);
+  const [row] = db.rows(
+    "SELECT trial_ends_at FROM offer_entitlements WHERE offer_key = 'agency_workspace' AND status = 'active'"
+  );
+  assert.equal(row?.trial_ends_at, endsAt, "Agency keeps the trial's original end date");
+  assert.equal(db.rows("SELECT subscription_id FROM pro_trials")[0].subscription_id, agencyId);
+});
+
 test("a Shopify-billed store pays for a Repair Sprint on its Shopify bill", async (t) => {
   const { env, db, post, get, charges } = await shopifyAgencyPlan(t, OWNER);
   env.DODO_SEOFIXKIT_PRODUCT_REPAIR_SPRINT_ID = "pdt_sprint";
@@ -674,6 +751,24 @@ test("a Shopify-billed store pays for a Repair Sprint on its Shopify bill", asyn
   await get(`${back.pathname}${back.search}`);
   const [paid] = db.rows("SELECT status, payment_id, payment_amount FROM fix_requests");
   assert.deepEqual(paid, { status: "paid", payment_id: chargeId, payment_amount: 24900 });
+
+  env.ADMIN_EXPORT_TOKEN = "admin-token";
+  const partial = await (await adminSend(env, "/admin/shopify-refunds", { chargeId, amount: 4900 })).json();
+  assert.equal(partial.fixRequest.full, false, JSON.stringify(partial));
+  assert.equal(db.rows("SELECT status FROM fix_requests")[0].status, "paid", "a partial refund keeps the sprint");
+  const rest = await (
+    await adminSend(env, "/admin/shopify-refunds", { chargeId, reason: "Queue couldn't start" })
+  ).json();
+  assert.equal(rest.fixRequest.full, true);
+  const [refunded] = db.rows("SELECT status, refund_amount, refunded_at FROM fix_requests");
+  assert.equal(refunded.status, "refunded");
+  assert.equal(refunded.refund_amount, 24900);
+  assert.ok(refunded.refunded_at);
+  const events = db.rows("SELECT event, actor_type FROM fix_request_events WHERE event LIKE '%refund%'");
+  assert.deepEqual(
+    events.map((row) => `${row.event}:${row.actor_type}`),
+    ["partial_refund_succeeded:shopify", "refund_succeeded:shopify"]
+  );
 });
 
 test("an approved nonprofit discount lands on the Shopify Pro charge", async (t) => {

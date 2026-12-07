@@ -38,6 +38,7 @@ A real-browser audit with evidence and a fix for each problem, applied in the re
 | `get_audit` | Poll until `status` is `complete` |
 | `get_audit_issues` | Every problem with evidence, affected URLs and the fix |
 | `get_audit_report` | Score, per-page scores and the repair plan in priority order |
+| `compare_reports` | What was fixed, what is new and how the score moved between two kept reports |
 | `ask_audit` | A plain-language question about one audit, answered from its findings |
 | `list_audits` | Past audits, to compare before and after |
 

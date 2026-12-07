@@ -146,6 +146,15 @@ const operations = {
     });
     return [response.outreach || response];
   },
+  async addToDoNotContact(context, item) {
+    const site = context.getNodeParameter("dncSite", item, "");
+    const response = await call(context, "POST", "/v1/outreach/do-not-contact", {
+      entries: context.getNodeParameter("entry", item),
+      reason: context.getNodeParameter("reason", item, "opted_out"),
+      ...(site ? { site } : {})
+    });
+    return [{ added: response.added ?? 0, count: response.count ?? 0 }];
+  },
   async addChartNote(context, item) {
     const site = encodeURIComponent(context.getNodeParameter("site", item));
     const response = await call(context, "POST", `/v1/sites/${site}/notes`, {
@@ -276,6 +285,12 @@ class SeoFixKit {
             value: "recordOutreach",
             action: "Record outreach to a site",
             description: "Where you are with a link prospect"
+          },
+          {
+            name: "Add to Do-Not-Contact",
+            value: "addToDoNotContact",
+            action: "Add to the do-not-contact list",
+            description: "Stop outreach to an email or domain"
           },
           { name: "Add a Chart Note", value: "addChartNote", action: "Add a chart note", description: "A dated note" },
           {
@@ -438,6 +453,35 @@ class SeoFixKit {
       },
       { displayName: "Note", name: "note", type: "string", default: "", ...show("recordOutreach") },
       { displayName: "Live Link URL", name: "linkUrl", type: "string", default: "", ...show("recordOutreach") },
+      {
+        displayName: "Email or Domain",
+        name: "entry",
+        type: "string",
+        required: true,
+        default: "",
+        placeholder: "editor@blog.com or blog.com",
+        ...show("addToDoNotContact")
+      },
+      {
+        displayName: "Reason",
+        name: "reason",
+        type: "options",
+        default: "opted_out",
+        options: [
+          { name: "Asked to Be Removed", value: "opted_out" },
+          { name: "Said No", value: "refused" },
+          { name: "Other", value: "manual" }
+        ],
+        ...show("addToDoNotContact")
+      },
+      {
+        displayName: "Your Site It Came From",
+        name: "dncSite",
+        type: "string",
+        default: "",
+        placeholder: "example.com",
+        ...show("addToDoNotContact")
+      },
       {
         displayName: "Date",
         name: "day",
