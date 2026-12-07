@@ -219,10 +219,15 @@ export function outreachEmailPrompt({
   reasons = [],
   pitchUrl = "",
   contactName = "",
-  siteSummary = ""
+  siteSummary = "",
+  brokenLink = null
 }) {
+  const broken = brokenLink?.deadUrl ? brokenLink : null;
   return [
     `Write a short outreach email from the team at ${site} to the editor of ${prospect}, asking them to consider linking to ${pitchUrl || `a page on ${site}`}.`,
+    broken
+      ? `This is a broken-link pitch: their page ${broken.from || `on ${prospect}`} links to ${broken.deadUrl}${broken.deadTitle ? ` ("${broken.deadTitle}")` : ""}, which now returns 404. Name their page and the dead link, then offer ${pitchUrl || "our page"} as a working replacement.`
+      : "",
     `Why this site: ${reasons.join("; ") || "it covers the same topic"}.`,
     siteSummary ? `What ${site} does: ${siteSummary}` : "",
     contactName ? `Address it to ${contactName}.` : "Use a plain greeting without a made-up name.",

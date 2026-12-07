@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { formatCount } from "../../lib/format.js";
 import {
   connectFacebookReviews,
+  connectTrustpilotReplies,
   disconnectFacebookReviews,
+  draftReviewReplies,
   fetchReviewSources,
   linkReviewSource,
+  replySourceReview,
   unlinkReviewSource
 } from "../../lib/requests.js";
 import { REVIEW_SOURCES } from "../../../shared/review-sources.js";
@@ -14,6 +17,70 @@ const PROMPTS = {
   tripadvisor: { placeholder: "https://www.tripadvisor.com/Restaurant_Review-g…-d12345-…", button: "Add Tripadvisor" },
   trustpilot: { placeholder: "Your domain, or your trustpilot.com/review/… page", button: "Add Trustpilot" }
 };
+
+function SourceReview({ reportId, source, review, onPosted }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  async function act(kind, work) {
+    setBusy(kind);
+    setError("");
+    try {
+      await work();
+    } catch (failure) {
+      setError(failure.message);
+    }
+    setBusy("");
+  }
+  return (
+    <li className="source-review">
+      <p>
+        <strong>{review.stars ? `${review.stars}★` : "Review"}</strong> {review.reviewer || "A customer"}
+        {review.comment ? `: ${review.comment}` : ""}
+      </p>
+      {review.reply ? (
+        <p className="quiet-note">You replied: {review.reply.text}</p>
+      ) : review.replyable ? (
+        <>
+          <textarea
+            aria-label={`Reply to ${review.reviewer || "this review"} on ${REVIEW_SOURCES[source]}`}
+            onChange={(event) => setText(event.target.value)}
+            rows={3}
+            value={text}
+          />
+          <div className="review-link-row">
+            <button
+              className="app-button-secondary"
+              disabled={Boolean(busy)}
+              onClick={() =>
+                act("draft", async () => {
+                  const payload = await draftReviewReplies(reportId, [review]);
+                  setText(payload.replies?.[0]?.reply || text);
+                })
+              }
+              type="button"
+            >
+              {busy === "draft" ? "Drafting…" : "Draft a reply"}
+            </button>
+            <button
+              className="app-button"
+              disabled={Boolean(busy) || !text.trim()}
+              onClick={() =>
+                act("post", async () => {
+                  onPosted(await replySourceReview(reportId, { source, reviewId: review.id, comment: text }));
+                })
+              }
+              type="button"
+            >
+              {busy === "post" ? "Posting…" : `Post on ${REVIEW_SOURCES[source]}`}
+            </button>
+          </div>
+        </>
+      ) : null}
+      {error && <StatusMessage tone="error">{error}</StatusMessage>}
+    </li>
+  );
+}
 
 function SourceRow({ row, onRemove, busy }) {
   const rating = row.rating ? `${Number(row.rating).toFixed(1)}★` : "No rating yet";
@@ -99,6 +166,39 @@ export default function ReviewSources({ reportId }) {
             />
           ))}
         </div>
+      )}
+      {data.sources
+        .filter((row) => (row.reviews || []).some((review) => review.replyable || review.reply))
+        .map((row) => (
+          <details className="source-reviews" key={`${row.source}-reviews`}>
+            <summary>Answer {REVIEW_SOURCES[row.source]} reviews</summary>
+            <ul>
+              {row.reviews.map((review) => (
+                <SourceReview
+                  key={review.id}
+                  onPosted={(payload) => payload?.sources && setState({ status: "ready", data: payload })}
+                  reportId={reportId}
+                  review={review}
+                  source={row.source}
+                />
+              ))}
+            </ul>
+          </details>
+        ))}
+      {data.trustpilotReplies && data.sources.some((row) => row.source === "trustpilot" && !row.canReply) && (
+        <button
+          className="app-button-secondary"
+          disabled={busy === "trustpilot-reply"}
+          onClick={() =>
+            run("trustpilot-reply", async () => {
+              const { url } = await connectTrustpilotReplies(`${window.location.pathname}${window.location.search}`);
+              window.location.assign(url);
+            })
+          }
+          type="button"
+        >
+          Sign in with Trustpilot to reply
+        </button>
       )}
       {open
         .filter((source) => source !== "facebook")

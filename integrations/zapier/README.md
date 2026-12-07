@@ -1,10 +1,12 @@
 # SEO Fix Kit for Zapier
 
 Triggers: one for every webhook event in `shared/webhook-events.js` (27 today, from Audit Finished to Portal Comment)
-as REST hooks on `POST/DELETE /v1/webhooks`. Action: Start Audit (`POST /v1/audits`). Search: Find Latest Audit
-(`GET /v1/audits`). Auth: an SEO Fix Kit API key sent as `Authorization: Bearer`.
+as REST hooks on `POST/DELETE /v1/webhooks`. Actions: Start Audit, Check a Page, Add a Site, Check Prospect Sites,
+Send Review Requests, Create Client Report Link, Email Report to Client, Record Outreach, Add a Chart Note, Submit URLs
+to Bing and Ask About an Audit. Searches: Find Latest Audit and Get Audit Issues. Each calls the documented `/v1`
+endpoint. Auth: an SEO Fix Kit API key sent as `Authorization: Bearer`.
 
-The trigger list lives in `events.js`, generated from `shared/webhook-events.js`. After adding an event there, run
+Each trigger flattens its event's `data` into Zap fields (nested keys joined with `_`, lists as one line per item plus a `_count`), and its sample comes from `WEBHOOK_EVENT_SAMPLES`. The trigger list lives in `events.js`, generated from `shared/webhook-events.js`. After adding an event there, run
 `npm run integration-events` from the repository root; a test fails until you do.
 
 ## Publish it (about 20 minutes, then Zapier's review)

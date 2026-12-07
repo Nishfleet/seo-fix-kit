@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import qrcode from "qrcode-generator";
 import { reviewPolicyProblems } from "../../../shared/review-requests.js";
 import { copyText } from "../../lib/browser.js";
+import { HelpLink } from "../../components/HelpLink.jsx";
 
 const ReviewRequestSender = lazy(() => import("./ReviewRequestSender.jsx"));
 
@@ -67,7 +68,9 @@ export default function ReviewRequestPanel({ kit, reportId = "" }) {
     <section className="keyword-rank-panel review-request-panel" aria-labelledby="review-request-title">
       <div className="section-heading">
         <p className="beta-eyebrow">Reviews</p>
-        <h2 id="review-request-title">Ask every customer for a Google review</h2>
+        <h2 id="review-request-title">
+          Ask every customer for a Google review <HelpLink article="get-reviews" label="Reviews" />
+        </h2>
         <p>
           This link opens the review box for {name} on Google. Send it after every visit or order, the same way to
           everyone. Review count and recency feed the local pack, and Google drops reviews that were filtered or

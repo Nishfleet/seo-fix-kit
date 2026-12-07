@@ -13,7 +13,11 @@ const { SeoFixKitTrigger } = require("../integrations/n8n/index.js");
 test("Zapier and n8n offer every webhook event, generated from shared/webhook-events.js", () => {
   const expected = integrationEvents();
   assert.deepEqual(zapierEvents, expected, "run npm run integration-events");
-  assert.deepEqual(n8nEvents, expected, "run npm run integration-events");
+  assert.deepEqual(
+    n8nEvents,
+    expected.map(({ name, value, description }) => ({ name, value, description })),
+    "run npm run integration-events"
+  );
   assert.deepEqual(
     Object.values(zapier.triggers).map((trigger) => trigger.operation.sample.event),
     [...WEBHOOK_EVENTS]
@@ -40,4 +44,32 @@ test("each Zapier trigger subscribes to its own event and has a stable key", asy
   for (const key of ["audit_completed", "audit_failed", "critical_change", "traffic_dropped", "fix_regressed"])
     assert.ok(zapier.triggers[key], key);
   for (const key of Object.keys(zapier.triggers)) assert.match(key, /^[a-zA-Z][a-zA-Z0-9_]*$/);
+});
+
+test("every Zapier trigger has a sample with its event's own fields, and real payloads flatten the same way", async () => {
+  const base = new Set(["id", "event", "created_at", "site_host", "site_url", "report_link"]);
+  for (const [key, trigger] of Object.entries(zapier.triggers)) {
+    const own = Object.keys(trigger.operation.sample).filter((field) => !base.has(field));
+    assert.ok(own.length >= 2, `${key} sample has only ${own.join(", ")}`);
+  }
+  const { flattenEvent } = await import("../integrations/zapier/app.js");
+  const review = flattenEvent({
+    id: "evt_9",
+    event: "review.low_star",
+    data: {
+      site: { host: "cafe.example" },
+      source: "trustpilot",
+      reviews: [{ id: "r1", stars: 2, reviewer: "Ana", comment: "Cold coffee", created_at: "2026-12-06" }]
+    }
+  });
+  assert.equal(review.site_host, "cafe.example");
+  assert.equal(review.source, "trustpilot");
+  assert.equal(review.reviews_count, 1);
+  assert.match(review.reviews, /Ana · Cold coffee/);
+  const lead = flattenEvent({
+    event: "lead.created",
+    data: { lead: { email: "a@b.example", url: "https://b.example/" } }
+  });
+  assert.equal(lead.lead_email, "a@b.example");
+  assert.equal(lead.site_host, "b.example");
 });

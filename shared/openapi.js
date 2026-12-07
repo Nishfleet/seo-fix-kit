@@ -616,6 +616,74 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/rankings": {
+      get: {
+        operationId: "listLookerRankingRows",
+        summary: "Keyword rankings for Looker Studio",
+        description:
+          "Returns one flat row per tracked keyword check, oldest first and at most 5,000, for Looker Studio, Sheets or any BI tool: the position (null when the site isn't in the results checked), the ranking URL, the country market, device and engine. Filter by site and by a from and to day.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "Ranking rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string" },
+                          site: { type: "string" },
+                          keyword: { type: "string" },
+                          market: { type: "string" },
+                          device: { type: "string", enum: ["desktop", "mobile"] },
+                          engine: { type: "string", enum: ["google", "bing", "yahoo"] },
+                          position: { type: ["integer", "null"] },
+                          ranked: { type: "boolean" },
+                          depth: { type: "integer" },
+                          url: { type: "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/audits": {
       get: {
         operationId: "listAudits",
@@ -1544,6 +1612,94 @@ export const OPENAPI = {
     "/v1/audits/{audit_id}/gbp-posts/{post_id}": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/PostId" }],
       delete: localOp("cancelGbpPost", "Cancel a scheduled post", "Cancels a post that hasn't been published yet.")
+    },
+    "/v1/audits/{audit_id}/review-requests": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getReviewRequests",
+        "Review request status",
+        "The saved email and text templates, the connected mailbox and Twilio sender, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Pro and Agency Workspace; returns locked: true otherwise."
+      ),
+      post: localOp(
+        "sendReviewRequests",
+        "Send review requests",
+        "Queues review requests to customers by email (from the owner's connected Gmail or Outlook) or text (through the owner's own Twilio). customers is CSV text or a list of {name, email, phone}, up to the batch limit. People who opted out or were asked for this site in the last 90 days are skipped. Up to 100 emails and 200 texts go out per owner a day, with one optional reminder. Templates are checked against Google's review policy (no gating, rewards or 5-star asks).",
+        {
+          required: ["customers"],
+          properties: {
+            channel: { type: "string", enum: ["email", "sms"] },
+            customers: {
+              oneOf: [
+                { type: "string" },
+                {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { name: { type: "string" }, email: { type: "string" }, phone: { type: "string" } }
+                  }
+                }
+              ]
+            },
+            subject: { type: "string" },
+            body: { type: "string" },
+            sms: { type: "string" },
+            remindDays: { type: "integer", enum: [0, 3, 5, 7, 10] }
+          }
+        }
+      )
+    },
+    "/v1/audits/{audit_id}/review-requests/cancel": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: localOp("cancelReviewRequests", "Cancel queued review requests", "Cancels requests not sent yet.")
+    },
+    "/v1/audits/{audit_id}/review-sources": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getReviewSources",
+        "Reviews on Facebook, Tripadvisor and Trustpilot",
+        "Each added source with its rating, review count, reviews a month and last error, plus which sources are switched on. Read once a day; a new 1 or 2 star review sends review.low_star with source set. Pro and Agency Workspace."
+      ),
+      put: localOp(
+        "setReviewSource",
+        "Add a review source",
+        "Adds Tripadvisor (url: the listing address) or Trustpilot (url: the Trustpilot page, or blank for the site's domain). Facebook needs the owner to sign in with Facebook in the app first; then pass pageId.",
+        {
+          required: ["source"],
+          properties: {
+            source: { type: "string", enum: ["facebook", "tripadvisor", "trustpilot"] },
+            url: { type: "string" },
+            pageId: { type: "string" }
+          }
+        }
+      )
+    },
+    "/v1/audits/{audit_id}/review-sources/reply": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: localOp(
+        "replyToSourceReview",
+        "Reply to a Facebook or Trustpilot review",
+        "Posts the owner's approved reply under a review from the source's latest reviews (sources[].reviews[].id). Facebook posts it as the Page's comment on the recommendation (needs pages_manage_engagement); Trustpilot needs the owner to have signed in with Trustpilot in the app. Tripadvisor isn't supported: it takes replies only on its own site.",
+        {
+          required: ["source", "reviewId", "comment"],
+          properties: {
+            source: { type: "string", enum: ["facebook", "trustpilot"] },
+            reviewId: { type: "string" },
+            comment: { type: "string", maxLength: 4000 }
+          }
+        }
+      )
+    },
+    "/v1/audits/{audit_id}/review-sources/{source}": {
+      parameters: [
+        { $ref: "#/components/parameters/AuditId" },
+        {
+          name: "source",
+          in: "path",
+          required: true,
+          schema: { type: "string", enum: ["facebook", "tripadvisor", "trustpilot"] }
+        }
+      ],
+      delete: localOp("removeReviewSource", "Remove a review source", "Stops reading that site's reviews.")
     },
     "/v1/audits/{audit_id}/gbp-edits": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],

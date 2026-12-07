@@ -29,6 +29,8 @@ import {
   postReportReviewReply
 } from "./review-replies.js";
 import { createReportGbpPost } from "./gbp-posts.js";
+import { getReportReviewRequests, sendReportReviewRequests } from "./review-requests.js";
+import { getReportReviewSources, putReportReviewSource, replyReportSourceReview } from "./review-sources.js";
 import { applyReportGbpEdit, getReportGbpEdits, previewReportGbpEdit, undoReportGbpEdit } from "./gbp-edits.js";
 import { getGbpPerformance, getLocalGrid } from "./local-report.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
@@ -124,7 +126,7 @@ Content: content_brief writes a brief with an outline, and get_content_score sco
 Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
 Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
 Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves; send emails it), send_client_report (confirm), find_leads, start_prospects, list_prospects, create_proposal, list_proposals, revoke_proposal, list_portal_users, invite_portal_user (confirm), remove_portal_user, create_intake_link and revoke_share.
-Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit and undo_gbp_edit. Show the owner every reply, post and profile edit and get their go-ahead before posting or applying.`;
+Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
 
 const siteParam = z
   .string()
@@ -556,17 +558,28 @@ function createServer(request, env, ctx) {
   server.registerTool(
     "get_reviews",
     {
-      title: "Google reviews waiting for a reply",
-      annotations: { title: "Google reviews waiting for a reply", ...READ_ONLY_WEB },
+      title: "Reviews waiting for a reply, and ratings on other sites",
+      annotations: { title: "Reviews waiting for a reply, and ratings on other sites", ...READ_ONLY_WEB },
       description:
-        "Reads the unanswered Google reviews on the site's Business Profile (id, stars, reviewer, comment, date) and the review alert setting (watch: off, alerts, or auto_positive for alerts plus auto replies to 4 and 5 stars) with the auto replies sent so far. Use it before draft_review_replies. Returns connected, reviews and watch. Needs an API key, a connected Google account and a paid plan. Example: 'which reviews still need a reply?'.",
+        "Reads the unanswered Google reviews on the site's Business Profile (id, stars, reviewer, comment, date) and the review alert setting (watch: off, alerts, or auto_positive for alerts plus auto replies to 4 and 5 stars) with the auto replies sent so far, plus otherSites: the Facebook, Tripadvisor and Trustpilot pages added for the site with their rating, review count, reviews a month and latest low-star reviews. Use it before draft_review_replies. Returns connected, reviews, watch, otherSites and facebookPages (Pages the owner can add with set_review_source). Needs an API key, a connected Google account and a paid plan. Example: 'which reviews still need a reply?'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     async ({ audit_id }) => {
       const reviews = await call(localPath(audit_id, "reviews"), getReportReviews, { method: "GET" });
-      if (reviews.isError) return reviews;
+      const google = JSON.parse(reviews.content[0].text);
+      if (reviews.isError && !google.ok) return reviews;
       const watch = await call(localPath(audit_id, "review-watch"), getReportReviewWatch, { method: "GET" });
-      const merged = { ...JSON.parse(reviews.content[0].text), watch: JSON.parse(watch.content[0].text) };
+      const others = await call(localPath(audit_id, "review-sources"), getReportReviewSources, { method: "GET" });
+      const merged = {
+        ...google,
+        watch: JSON.parse(watch.content[0].text),
+        ...(others.isError
+          ? {}
+          : {
+              otherSites: JSON.parse(others.content[0].text).sources || [],
+              facebookPages: JSON.parse(others.content[0].text).facebookPages || []
+            })
+      };
       return { content: [{ type: "text", text: JSON.stringify(merged, null, 2) }], isError: false };
     }
   );
@@ -607,28 +620,37 @@ function createServer(request, env, ctx) {
   server.registerTool(
     "post_review_reply",
     {
-      title: "Post a reply to a Google review",
+      title: "Post a reply to a Google, Facebook or Trustpilot review",
       annotations: {
-        title: "Post a reply to a Google review",
+        title: "Post a reply to a Google, Facebook or Trustpilot review",
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: true,
         openWorldHint: true
       },
       description:
-        "Posts the owner's reply under one Google review, publicly, replacing any reply already there. Before calling, show the owner the exact text and get their explicit approval; then pass confirm: true. Returns ok. Needs an API key, a connected Google account and a paid plan. Example: 'post the reply to Sam's review'.",
+        "Posts the owner's reply under one review, publicly. Google replies replace any reply already there; Facebook replies post as the Page's comment on the recommendation; Trustpilot replies need the owner to have signed in with Trustpilot in the app. Tripadvisor takes replies only on its own site. Before calling, show the owner the exact text and get their explicit approval; then pass confirm: true. Returns ok. Needs an API key and a paid plan (Pro or Agency Workspace for Facebook and Trustpilot). Example: 'post the reply to Sam's review'.",
       inputSchema: z.object({
         audit_id: auditId,
-        review_id: z.string().max(200).describe("The review id from get_reviews"),
+        review_id: z.string().max(200).describe("The review id from get_reviews (or otherSites[].reviews[].id)"),
+        source: z
+          .enum(["google", "facebook", "trustpilot"])
+          .optional()
+          .describe("Where the review is; google if left out"),
         comment: z.string().min(1).max(4000).describe("The reply the owner approved"),
         confirm: z.literal(true).describe("true only after the owner approved this exact reply")
       })
     },
-    ({ audit_id, review_id, comment }) =>
-      call(localPath(audit_id, `reviews/${encodeURIComponent(review_id)}/reply`), postReportReviewReply, {
-        method: "PUT",
-        body: { comment }
-      })
+    ({ audit_id, review_id, source, comment }) =>
+      source && source !== "google"
+        ? call(localPath(audit_id, "review-sources/reply"), replyReportSourceReview, {
+            method: "POST",
+            body: { source, reviewId: review_id, comment }
+          })
+        : call(localPath(audit_id, `reviews/${encodeURIComponent(review_id)}/reply`), postReportReviewReply, {
+            method: "PUT",
+            body: { comment }
+          })
   );
 
   server.registerTool(
@@ -678,6 +700,86 @@ function createServer(request, env, ctx) {
           imageUrl: image_url,
           publishAt: publish_at
         }
+      })
+  );
+
+  server.registerTool(
+    "get_review_requests",
+    {
+      title: "Review requests sent to customers",
+      annotations: { title: "Review requests sent to customers", ...READ_ONLY },
+      description:
+        "Shows the review request setup and results for the site: the email and text templates, the connected Gmail or Outlook mailbox and Twilio number, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Use it before send_review_requests, to check a channel is connected. Needs an API key and Pro or Agency Workspace. Example: 'how many customers clicked our review link?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(localPath(audit_id, "review-requests"), getReportReviewRequests, { method: "GET" })
+  );
+
+  server.registerTool(
+    "send_review_requests",
+    {
+      title: "Ask customers for a Google review by email or text",
+      annotations: {
+        title: "Ask customers for a Google review by email or text",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Sends each customer a request to review the business on Google, by email from the owner's connected Gmail or Outlook or by text through the owner's own Twilio, with one optional reminder. People who opted out or were asked in the last 90 days are skipped; messages that gate reviews, offer rewards or ask for 5 stars are refused. Use it after a job or sale is finished. Before calling, tell the owner how many customers will get it and by which channel, and get their approval; then pass confirm: true. Returns queued counts and the new totals. Needs an API key and Pro or Agency Workspace. Example: 'text today's customers for a review'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        channel: z.enum(["email", "sms"]).describe("email from the owner's mailbox, or sms through their Twilio"),
+        customers: z
+          .array(
+            z.object({
+              name: z.string().max(120).optional(),
+              email: z.string().max(254).optional(),
+              phone: z.string().max(40).optional().describe("Mobile number with country code, like +14155550100")
+            })
+          )
+          .min(1)
+          .max(500)
+          .describe("Customers to ask, each with a name and an email or mobile number"),
+        remind_days: z
+          .union([z.literal(0), z.literal(3), z.literal(5), z.literal(7), z.literal(10)])
+          .optional()
+          .describe("Days before one reminder to anyone who didn't open the link; 0 for none"),
+        confirm: z.literal(true).describe("true only after the owner approved sending")
+      })
+    },
+    ({ audit_id, channel, customers, remind_days }) =>
+      call(localPath(audit_id, "review-requests"), sendReportReviewRequests, {
+        method: "POST",
+        body: { channel, customers, ...(remind_days === undefined ? {} : { remindDays: remind_days }) }
+      })
+  );
+
+  server.registerTool(
+    "set_review_source",
+    {
+      title: "Add a Facebook, Tripadvisor or Trustpilot review page",
+      annotations: {
+        title: "Add a Facebook, Tripadvisor or Trustpilot review page",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Adds a review page on another site so its rating and new low-star reviews are checked daily and alert like Google ones. Use it when the owner wants reviews from Tripadvisor (url: the listing address), Trustpilot (url: the Trustpilot page, or leave out for the site's domain) or Facebook (page_id, after the owner signed in with Facebook in the app). Returns the sources list. Needs an API key and Pro or Agency Workspace. Example: 'watch our Tripadvisor page too'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        source: z.enum(["facebook", "tripadvisor", "trustpilot"]).describe("Which review site"),
+        url: z.string().max(2048).optional().describe("The Tripadvisor listing or Trustpilot page address"),
+        page_id: z.string().max(40).optional().describe("For Facebook: a Page id from get_reviews facebookPages")
+      })
+    },
+    ({ audit_id, source, url, page_id }) =>
+      call(localPath(audit_id, "review-sources"), putReportReviewSource, {
+        method: "PUT",
+        body: { source, ...(url ? { url } : {}), ...(page_id ? { pageId: page_id } : {}) }
       })
   );
 

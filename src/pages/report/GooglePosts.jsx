@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { cancelGbpPost, createGbpPost, fetchGbpPosts } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { HelpLink } from "../../components/HelpLink.jsx";
 
 const ACTIONS = [
   ["", "No button"],
@@ -104,7 +105,9 @@ export default function GooglePosts({ reportId }) {
   if (state.status !== "ready") return null;
   return (
     <>
-      <h3>Post to your Google profile</h3>
+      <h3>
+        Post to your Google profile <HelpLink article="business-profile" label="Business Profile" />
+      </h3>
       <p className="quiet-note">
         Updates show on your Business Profile in Search and Maps. Post now or pick a time, and we publish it then.
       </p>

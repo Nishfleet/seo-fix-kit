@@ -51,6 +51,7 @@ import {
 } from "../lib/text.js";
 import { aiVisibilityRows } from "../../shared/ai-visibility-report.js";
 import { aiVisibilityForReport, ownerAiVisibilityHosts } from "../lib/ai-visibility-report.js";
+import { EXTRA_ENGINES } from "../../shared/rank-engines.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   RepairActionCreateBody,
@@ -725,6 +726,54 @@ async function apiLookerAiVisibility(request, env) {
   return jsonNoStore({ ok: true, rows });
 }
 
+const LOOKER_RANK_ROWS = 5000;
+
+async function apiLookerRankings(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const params = new URL(request.url).searchParams;
+  const siteInput = String(params.get("site") || "").trim();
+  const site = siteInput ? claimHostFromInput(siteInput).replace(/^www\./, "") : "";
+  if (siteInput && !site) return jsonNoStore({ error: "Pass site as a domain, like example.com." }, 400);
+  const from = String(params.get("from") || "");
+  const to = String(params.get("to") || "");
+  if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
+    return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT site_domain, keyword, market, checked_at, position, url, depth FROM serp_snapshots WHERE owner_email = ?
+      AND (? = '' OR site_domain IN (?, ?)) AND checked_at >= ? AND checked_at <= ? ORDER BY checked_at DESC, site_domain DESC,
+      keyword DESC, market DESC LIMIT ?`
+  )
+    .bind(
+      access.ownerEmail,
+      site,
+      site,
+      `www.${site}`,
+      from || "0000",
+      to ? `${to}T23:59:59.999Z` : "9999",
+      LOOKER_RANK_ROWS
+    )
+    .all();
+  return jsonNoStore({ ok: true, rows: rows.results.reverse().map(lookerRankRow) });
+}
+
+function lookerRankRow(row) {
+  const [market, ...suffixes] = String(row.market || "").split(":");
+  const position = Number(row.position) || 0;
+  return {
+    date: String(row.checked_at || "").slice(0, 10),
+    site: String(row.site_domain || "").replace(/^www\./, ""),
+    keyword: row.keyword || "",
+    market,
+    device: suffixes.includes("mobile") ? "mobile" : "desktop",
+    engine: suffixes.find((suffix) => EXTRA_ENGINES.includes(suffix)) || "google",
+    position: position > 0 ? position : null,
+    ranked: position > 0,
+    depth: Number(row.depth) || 10,
+    url: row.url || ""
+  };
+}
+
 function lookerAuditRow(row) {
   const summary = row.summary_json ? parseJson(row.summary_json, null) : null;
   const count = (value) => (summary && Number.isFinite(Number(value)) ? Number(value) : null);
@@ -1351,6 +1400,7 @@ export {
   apiListAudits,
   apiLookerAudits,
   apiLookerAiVisibility,
+  apiLookerRankings,
   apiListProjects,
   apiTokenResponse,
   apiWebhookResponse,

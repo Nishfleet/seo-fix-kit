@@ -28,42 +28,91 @@ const AUDIT_SAMPLE_EVENTS = new Set([
 
 const reportLink = (reportId) => (reportId ? `${API}/beta/reports/${reportId}` : "");
 
+const isPlain = (value) => value && typeof value === "object" && !Array.isArray(value);
+const isScalar = (value) => value === null || ["string", "number", "boolean"].includes(typeof value);
+const lineOf = (item) =>
+  Object.values(item)
+    .map((value) => (Array.isArray(value) ? value.filter(isScalar).join(", ") : value))
+    .filter((value) => isScalar(value) && value !== "" && value !== null)
+    .join(" · ");
+
+function flattenData(data, prefix = "", out = {}, depth = 0) {
+  for (const [key, value] of Object.entries(data || {})) {
+    const name = `${prefix}${key}`;
+    if (isScalar(value)) out[name] = value;
+    else if (Array.isArray(value)) {
+      out[name] = value.map((item) => (isPlain(item) ? lineOf(item) : item)).join("\n");
+      out[`${name}_count`] = value.length;
+    } else if (isPlain(value) && depth < 2) flattenData(value, `${name}_`, out, depth + 1);
+  }
+  return out;
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
+function siteOf(data, report, audit, drop) {
+  const site = data.site;
+  if (typeof site === "string" && site) return { host: site, url: data.url || `https://${site}/` };
+  const url =
+    site?.url || report.url || data.url || audit.url || drop?.site_url || data.lead?.url || data.large_crawl?.url || "";
+  const host = site?.host || drop?.site || data.large_crawl?.target_host || hostOf(url);
+  return { host, url: url || (host ? `https://${host}/` : "") };
+}
+
+const EXPLICIT_KEYS = new Set(["audit", "report", "traffic_drop", "critical", "critical_count", "error", "report_id"]);
+
+const filled = (fields) =>
+  Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== null && value !== undefined && value !== "")
+  );
+
 export function flattenEvent(payload = {}) {
   const data = payload.data || {};
   const audit = data.audit || {};
   const report = data.report || {};
   const summary = report.summary || {};
-  const reportId = report.id || data.report_id || audit.report_id || "";
+  const reportId = report.id || data.report_id || audit.report_id || data.repair_action?.report_id || "";
   const drop = data.traffic_drop || null;
+  const site = siteOf(data, report, audit, drop);
   return {
-    id: payload.id || audit.audit_id || reportId,
+    ...flattenData(Object.fromEntries(Object.entries(data).filter(([key]) => !EXPLICIT_KEYS.has(key)))),
+    ...filled({
+      audit_id: audit.audit_id,
+      report_id: reportId,
+      score: report.score,
+      critical: summary.critical,
+      warnings: summary.warnings,
+      notices: summary.notices,
+      new_issues: report.report_delta?.summary?.newIssuesCount,
+      fixed_issues: report.report_delta?.summary?.fixedIssuesCount,
+      score_change: report.report_delta?.summary?.scoreDelta,
+      critical_changes: data.critical_count,
+      critical_change_list: (data.critical || []).map((change) => change.title).join("\n"),
+      error: data.error || audit.error,
+      ...(drop
+        ? {
+            clicks: drop.clicks,
+            baseline_clicks: drop.baseline_clicks,
+            click_drop_percent: drop.click_drop_percent,
+            drop_days: drop.start_day && drop.day ? `${drop.start_day} to ${drop.day}` : drop.day,
+            likely_causes: (drop.likely_causes || []).join("\n"),
+            lost_pages: (drop.top_pages || []).map((row) => row.page).join("\n"),
+            lost_queries: (drop.top_queries || []).map((row) => row.query).join("\n")
+          }
+        : {})
+    }),
+    id: payload.id || audit.audit_id || reportId || `${payload.event || "event"}-${payload.created_at || ""}`,
     event: payload.event || "",
     created_at: payload.created_at || audit.completed_at || "",
-    site_url: report.url || data.url || audit.url || drop?.site_url || "",
-    audit_id: audit.audit_id || "",
-    report_id: reportId,
-    report_link: reportLink(reportId),
-    score: report.score ?? null,
-    critical: summary.critical ?? null,
-    warnings: summary.warnings ?? null,
-    notices: summary.notices ?? null,
-    new_issues: report.report_delta?.summary?.newIssuesCount ?? null,
-    fixed_issues: report.report_delta?.summary?.fixedIssuesCount ?? null,
-    score_change: report.report_delta?.summary?.scoreDelta ?? null,
-    critical_changes: data.critical_count ?? null,
-    critical_change_list: (data.critical || []).map((change) => change.title).join("\n"),
-    error: data.error || audit.error || "",
-    ...(drop
-      ? {
-          clicks: drop.clicks ?? null,
-          baseline_clicks: drop.baseline_clicks ?? null,
-          click_drop_percent: drop.click_drop_percent ?? null,
-          drop_days: drop.start_day && drop.day ? `${drop.start_day} to ${drop.day}` : drop.day || "",
-          likely_causes: (drop.likely_causes || []).join("\n"),
-          lost_pages: (drop.top_pages || []).map((row) => row.page).join("\n"),
-          lost_queries: (drop.top_queries || []).map((row) => row.query).join("\n")
-        }
-      : {})
+    site_host: site.host,
+    site_url: site.url,
+    report_link: reportLink(reportId)
   };
 }
 
@@ -81,7 +130,7 @@ const sampleFromAudit = (audit) => ({
   error: audit.error || ""
 });
 
-function hookTrigger(key, noun, label, description, event) {
+function hookTrigger(key, noun, label, description, event, sample) {
   return {
     key,
     noun,
@@ -112,20 +161,7 @@ function hookTrigger(key, noun, label, description, event) {
           .slice(0, 3)
           .map((audit) => ({ ...sampleFromAudit(audit), event }));
       },
-      sample: {
-        id: "evt_1",
-        event,
-        created_at: "2026-12-05T09:00:00.000Z",
-        site_url: "https://example.com/",
-        audit_id: "3f1c2b9e-0000-4000-8000-000000000000",
-        report_id: "example-com-abc123",
-        report_link: "https://seofixkit.com/beta/reports/example-com-abc123",
-        score: 82,
-        critical: 1,
-        warnings: 6,
-        critical_changes: event === "page.critical_change" ? 1 : null,
-        critical_change_list: event === "page.critical_change" ? "/pricing now says noindex" : ""
-      }
+      sample: flattenEvent({ id: "evt_1", event, created_at: "2026-12-05T09:00:00.000Z", data: sample })
     }
   };
 }
@@ -189,6 +225,251 @@ const findAudit = {
   }
 };
 
+const AUDIT_FIELD = {
+  key: "audit_id",
+  label: "Audit ID",
+  required: true,
+  helpText: "From an Audit Finished trigger, Start Audit or Find Latest Audit."
+};
+
+const auditPath = (bundle, tail) => `/v1/audits/${encodeURIComponent(bundle.inputData.audit_id)}${tail}`;
+
+function withoutOk(data) {
+  const copy = { ...data };
+  delete copy.ok;
+  return copy;
+}
+
+function action({ key, noun, label, description, inputFields, request, result = (data) => data, sample }) {
+  return {
+    key,
+    noun,
+    display: { label, description },
+    operation: {
+      inputFields,
+      perform: async (z, bundle) => {
+        const { method = "POST", path, json } = request(bundle);
+        const response = await z.request({ url: `${API}${path}`, method, ...(json ? { json } : {}) });
+        return result(withoutOk(response.data || {}), bundle);
+      },
+      sample
+    }
+  };
+}
+
+const lines = (value) =>
+  (Array.isArray(value) ? value : String(value || "").split(/\r?\n/))
+    .map((line) => String(line).trim())
+    .filter(Boolean);
+
+const moreCreates = [
+  action({
+    key: "check_page",
+    noun: "Page Check",
+    label: "Check a Page",
+    description: "Opens one page in a real browser and returns its score and top problems. Nothing is saved.",
+    inputFields: [{ key: "url", label: "Page URL", required: true }],
+    request: (bundle) => ({ path: "/v1/page-check", json: { url: bundle.inputData.url } }),
+    result: (data) => ({
+      checked_url: data.checkedUrl,
+      final_url: data.finalUrl,
+      score: data.score,
+      projected_score: data.projectedScore,
+      critical: data.issues?.critical ?? 0,
+      warnings: data.issues?.warnings ?? 0,
+      notices: data.issues?.notices ?? 0,
+      top_issues: (data.findings || [])
+        .slice(0, 10)
+        .map((row) => row.title || row)
+        .join("\n"),
+      teaser: Boolean(data.teaser)
+    }),
+    sample: {
+      checked_url: "https://example.com/",
+      score: 74,
+      critical: 1,
+      warnings: 3,
+      top_issues: "Missing meta description"
+    }
+  }),
+  action({
+    key: "add_site",
+    noun: "Site",
+    label: "Add a Site",
+    description: "Adds a site to your account and returns how to verify it.",
+    inputFields: [{ key: "host", label: "Site", required: true, helpText: "A domain or URL, like example.com." }],
+    request: (bundle) => ({ path: "/v1/projects", json: { host: bundle.inputData.host } }),
+    result: (data) => ({ id: data.project?.id || data.project?.host, ...data.project }),
+    sample: { id: "example.com", host: "example.com", verified: false }
+  }),
+  action({
+    key: "check_prospects",
+    noun: "Prospect",
+    label: "Check Prospect Sites",
+    description: "Queues one-page checks for prospect sites and ranks them by how much help they need. Agency plan.",
+    inputFields: [{ key: "urls", label: "Sites", required: true, list: true }],
+    request: (bundle) => ({ path: "/v1/agency/prospects", json: { urls: lines(bundle.inputData.urls) } }),
+    result: ({ queued, skipped, overLimit }) => ({ queued, skipped, over_limit: overLimit }),
+    sample: { queued: 3, skipped: 0, over_limit: 0 }
+  }),
+  action({
+    key: "send_review_requests",
+    noun: "Review Request",
+    label: "Send Review Requests",
+    description:
+      "Emails or texts customers a link to leave a Google review, with one reminder. Customers asked in the last 90 days are skipped. Pro and Agency plans.",
+    inputFields: [
+      AUDIT_FIELD,
+      {
+        key: "customers",
+        label: "Customers",
+        required: true,
+        list: true,
+        helpText: "One customer per line: name, email, phone."
+      },
+      { key: "channel", label: "Send by", choices: { email: "Email", sms: "Text message" }, default: "email" }
+    ],
+    request: (bundle) => ({
+      path: auditPath(bundle, "/review-requests"),
+      json: { customers: lines(bundle.inputData.customers).join("\n"), channel: bundle.inputData.channel || "email" }
+    }),
+    result: ({ queued, totals }) => ({
+      ...queued,
+      ...(totals ? { total_sent: totals.sent, total_queued: totals.queued } : {})
+    }),
+    sample: { queued: 2, optedOut: 0, recent: 1, skipped: 0 }
+  }),
+  action({
+    key: "create_client_link",
+    noun: "Client Link",
+    label: "Create Client Report Link",
+    description: "Creates a branded link and PDF of an audit for a client.",
+    inputFields: [
+      AUDIT_FIELD,
+      { key: "client_name", label: "Client name" },
+      { key: "expires_days", label: "Expires after days", type: "integer" }
+    ],
+    request: (bundle) => ({
+      path: auditPath(bundle, "/share"),
+      json: {
+        ...(bundle.inputData.client_name ? { client_name: bundle.inputData.client_name } : {}),
+        ...(bundle.inputData.expires_days ? { expires_days: Number(bundle.inputData.expires_days) } : {})
+      }
+    }),
+    result: (data) => data.share || data,
+    sample: {
+      id: "abc",
+      clientName: "Acme",
+      shareUrl: "https://seofixkit.com/r/abc",
+      pdfUrl: "https://seofixkit.com/r/abc.pdf"
+    }
+  }),
+  action({
+    key: "email_client_report",
+    noun: "Client Report",
+    label: "Email Report to Client",
+    description: "Sends the branded report email to the client addresses on the site's scheduled check. Agency plan.",
+    inputFields: [AUDIT_FIELD],
+    request: (bundle) => ({ path: auditPath(bundle, "/send-to-clients"), json: {} }),
+    result: ({ sent }) => ({
+      sent: sent?.count ?? 0,
+      failed: (sent?.failed || []).join("\n"),
+      summary_included: Boolean(sent?.summaryIncluded)
+    }),
+    sample: { sent: 1, failed: "", summary_included: true }
+  }),
+  action({
+    key: "record_outreach",
+    noun: "Outreach",
+    label: "Record Outreach",
+    description: "Saves where you are with a site you asked for a link.",
+    inputFields: [
+      AUDIT_FIELD,
+      { key: "domain", label: "Prospect domain", required: true },
+      {
+        key: "status",
+        label: "Status",
+        required: true,
+        choices: { contacted: "Contacted", replied: "Replied", won: "Won", lost: "Lost", skipped: "Skipped" }
+      },
+      { key: "note", label: "Note" },
+      { key: "link_url", label: "Live link URL" }
+    ],
+    request: (bundle) => ({
+      method: "PUT",
+      path: auditPath(bundle, "/outreach"),
+      json: {
+        domain: bundle.inputData.domain,
+        status: bundle.inputData.status,
+        note: bundle.inputData.note || "",
+        link_url: bundle.inputData.link_url || ""
+      }
+    }),
+    result: (data) => ({ id: data.outreach?.domain, ...data.outreach }),
+    sample: { id: "blog.example", domain: "blog.example", status: "contacted" }
+  }),
+  action({
+    key: "add_chart_note",
+    noun: "Chart Note",
+    label: "Add a Chart Note",
+    description: "Adds a dated note, like a launch or a migration, to a site's charts.",
+    inputFields: [
+      { key: "host", label: "Site", required: true },
+      { key: "day", label: "Date", required: true, helpText: "YYYY-MM-DD, not in the future." },
+      { key: "text", label: "Note", required: true }
+    ],
+    request: (bundle) => ({
+      path: `/v1/sites/${encodeURIComponent(bundle.inputData.host)}/notes`,
+      json: { day: String(bundle.inputData.day).slice(0, 10), text: bundle.inputData.text }
+    }),
+    result: (data) => ({ site: data.site, ...data.note }),
+    sample: { id: "n1", site: "example.com", day: "2026-12-05", text: "New pricing page" }
+  }),
+  action({
+    key: "submit_urls_to_bing",
+    noun: "Bing Submission",
+    label: "Submit URLs to Bing",
+    description: "Asks Bing to crawl up to 100 URLs of a connected site now.",
+    inputFields: [
+      { key: "site", label: "Site" },
+      { key: "urls", label: "URLs", required: true, list: true }
+    ],
+    request: (bundle) => ({
+      path: "/v1/bing/submit-urls",
+      json: {
+        ...(bundle.inputData.site ? { site: bundle.inputData.site } : {}),
+        urls: lines(bundle.inputData.urls).slice(0, 100)
+      }
+    }),
+    sample: { submitted: 2, quotaLeftToday: 98 }
+  }),
+  action({
+    key: "ask_audit",
+    noun: "Answer",
+    label: "Ask About an Audit",
+    description: "Answers a plain-language question from an audit's findings. Paid plans; uses the AI allowance.",
+    inputFields: [AUDIT_FIELD, { key: "question", label: "Question", required: true }],
+    request: (bundle) => ({ path: auditPath(bundle, "/ask"), json: { question: bundle.inputData.question } }),
+    result: ({ answer, findings, reportId }) => ({
+      answer,
+      report_id: reportId,
+      findings: (findings || []).map((row) => row.title || row).join("\n")
+    }),
+    sample: { answer: "Fix the missing titles on /pricing first.", report_id: "example-com-abc123" }
+  })
+];
+
+const getIssues = action({
+  key: "get_issues",
+  noun: "Issue",
+  label: "Get Audit Issues",
+  description: "Lists an audit's problems with their fixes.",
+  inputFields: [AUDIT_FIELD],
+  request: (bundle) => ({ method: "GET", path: auditPath(bundle, "/issues") }),
+  result: (data) => (data.issues || []).map((issue, index) => ({ id: issue.id || String(index), ...issue })),
+  sample: { id: "missing-description", title: "Missing meta description", severity: "warning" }
+});
+
 const TRIGGER_KEYS = {
   "page.critical_change": "critical_change",
   "repair_action.regressed": "fix_regressed"
@@ -217,13 +498,14 @@ const NOUNS = {
 
 const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 
-export const triggers = EVENTS.map(({ name, value, description }) =>
+export const triggers = EVENTS.map(({ name, value, description, sample }) =>
   hookTrigger(
     TRIGGER_KEYS[value] || value.replace(/\./g, "_"),
     NOUNS[value.split(".")[0]] || "Event",
     name,
     `Triggers when ${lowerFirst(description)}`,
-    value
+    value,
+    sample
   )
 );
 
@@ -247,6 +529,6 @@ export default {
   beforeRequest: [authorize],
   afterResponse: [checkStatus],
   triggers: Object.fromEntries(triggers.map((trigger) => [trigger.key, trigger])),
-  creates: { [startAudit.key]: startAudit },
-  searches: { [findAudit.key]: findAudit }
+  creates: Object.fromEntries([startAudit, ...moreCreates].map((create) => [create.key, create])),
+  searches: { [findAudit.key]: findAudit, [getIssues.key]: getIssues }
 };

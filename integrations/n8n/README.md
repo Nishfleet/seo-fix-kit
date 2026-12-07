@@ -5,8 +5,9 @@ Community nodes that connect SEO Fix Kit to n8n.
 - **SEO Fix Kit Trigger** starts a workflow when an audit finishes or fails, a page breaks, search clicks drop, a fix
   comes back or any other SEO Fix Kit event happens. It subscribes its own webhook when the workflow is activated and
   removes it when the workflow is deactivated. Every delivery is checked against its signing secret.
-- **SEO Fix Kit** starts an audit, reads an audit and its issues, or finds the latest audit of a site. It also works as
-  a tool for n8n AI agents.
+- **SEO Fix Kit** starts, reads and finds audits and their issues, checks a page, adds a site, checks prospect sites,
+  sends review requests, creates a client report link, emails a report to the client, records outreach, adds a chart
+  note, submits URLs to Bing and answers questions about an audit. It also works as a tool for n8n AI agents.
 
 The package has no runtime dependencies, which n8n requires for verified nodes.
 

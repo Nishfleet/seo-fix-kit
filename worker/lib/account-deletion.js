@@ -3,10 +3,17 @@ import { isEmailConfigured } from "../../shared/fulfillment.js";
 import { CHECKOUT_URL_TTL_HOURS } from "../routes/billing.js";
 import { recordReportBlobDeletionFailure } from "./report-data.js";
 import { sendWorkerEmail, SUPPORT_EMAIL } from "./email.js";
+import { cancelShopifySubscription, shopifyBilledConnection, shopifyCharge } from "./shopify-billing.js";
 import { disconnectGoogle } from "./google.js";
 import { cancelDodoNow, dodoRetentionReady, fetchDodoSubscription } from "./retention.js";
 import { sha256Hex } from "./security.js";
 import { DELETED_ACCOUNT_PREFIX, cleanText, isoSecondsFromNow, normalizeEmail } from "./text.js";
+
+const LIVE_DODO_PLAN = `source = 'dodo_subscription' AND (revoked_at IS NULL OR status IN ('paused', 'on_hold',
+  'failed'))`;
+
+const LIVE_SHOPIFY_PLAN = `provider = 'shopify' AND source IN ('shopify_billing', 'shopify_billing_test') AND
+  revoked_at IS NULL`;
 
 const OPEN_FIX_REQUEST_STATUSES = ["paid", "in_progress", "refund_failed", "disputed"];
 
@@ -75,7 +82,7 @@ const BLOCKER_MESSAGES = {
   open_fix_pack:
     "A Fix Pack on this account is paid, in progress, or has an open refund or dispute. Delete the account once it is delivered or refunded, or email support@seofixkit.com.",
   active_subscription:
-    "We couldn't cancel this account's subscription with Dodo Payments, so nothing was deleted and you won't be charged twice. Try again in a few minutes, or email support@seofixkit.com.",
+    "We couldn't cancel this account's subscription, so nothing was deleted and you won't be charged twice. Try again in a few minutes, or email support@seofixkit.com.",
   open_checkout: `This account has a checkout that is still open. Finish the payment, or wait for the checkout to expire (${CHECKOUT_URL_TTL_HOURS} hours after it was opened), then delete the account.`
 };
 
@@ -89,50 +96,55 @@ async function accountDeletionBlockers(env, ownerEmail) {
   const placeholders = OPEN_FIX_REQUEST_STATUSES.map(() => "?").join(", ");
   const now = new Date().toISOString();
   const cutoff = isoSecondsFromNow(-CHECKOUT_URL_TTL_HOURS * 60 * 60);
-  const [openRequests, subscriptions, fixPackCheckouts, monitoringCheckouts, planCheckouts] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      // eslint-disable-next-line no-restricted-syntax -- counts open orders that block account deletion, not whether the owner has paid
-      `SELECT COUNT(*) AS count FROM fix_requests WHERE owner_email = ? AND is_test = 0 AND status IN (${placeholders})`
-    )
-      .bind(ownerEmail, ...OPEN_FIX_REQUEST_STATUSES)
-      .first(),
-    env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS count FROM offer_entitlements WHERE owner_email = ? AND source = 'dodo_subscription' AND
-        revoked_at IS NULL`
-    )
-      .bind(ownerEmail)
-      .first(),
-    env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS count FROM fix_requests WHERE owner_email = ? AND is_test = 0 AND ${UNPAID_FIX_REQUEST} AND (
+  const [openRequests, subscriptions, shopifyPlans, fixPackCheckouts, monitoringCheckouts, planCheckouts] =
+    await Promise.all([
+      env.WAITLIST_DB.prepare(
+        // eslint-disable-next-line no-restricted-syntax -- counts open orders that block account deletion, not whether the owner has paid
+        `SELECT COUNT(*) AS count FROM fix_requests WHERE owner_email = ? AND is_test = 0 AND status IN (${placeholders})`
+      )
+        .bind(ownerEmail, ...OPEN_FIX_REQUEST_STATUSES)
+        .first(),
+      env.WAITLIST_DB.prepare(
+        `SELECT COUNT(*) AS count FROM offer_entitlements WHERE owner_email = ? AND ${LIVE_DODO_PLAN}`
+      )
+        .bind(ownerEmail)
+        .first(),
+      env.WAITLIST_DB.prepare(
+        `SELECT COUNT(*) AS count FROM offer_entitlements WHERE owner_email = ? AND ${LIVE_SHOPIFY_PLAN}`
+      )
+        .bind(ownerEmail)
+        .first(),
+      env.WAITLIST_DB.prepare(
+        `SELECT COUNT(*) AS count FROM fix_requests WHERE owner_email = ? AND is_test = 0 AND ${UNPAID_FIX_REQUEST} AND (
         checkout_lock_until > ? OR (COALESCE(checkout_session_id, '') != '' AND checkout_created_at > ?) )`
-    )
-      .bind(ownerEmail, now, cutoff)
-      .first(),
-    env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS count FROM monitoring_checkout_sessions s WHERE s.owner_email = ? AND ( s.lock_until > ? OR (
+      )
+        .bind(ownerEmail, now, cutoff)
+        .first(),
+      env.WAITLIST_DB.prepare(
+        `SELECT COUNT(*) AS count FROM monitoring_checkout_sessions s WHERE s.owner_email = ? AND ( s.lock_until > ? OR (
         COALESCE(s.checkout_session_id, '') != '' AND s.checkout_created_at > ? AND NOT EXISTS ( SELECT 1 FROM
         offer_entitlements e WHERE e.owner_email = s.owner_email AND e.source = 'dodo_subscription' AND e.updated_at
         >= s.checkout_created_at ) ) )`
-    )
-      .bind(ownerEmail, now, cutoff)
-      .first(),
-    env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS count FROM plan_checkout_sessions s WHERE s.owner_email = ? AND ( s.lock_until > ? OR (
+      )
+        .bind(ownerEmail, now, cutoff)
+        .first(),
+      env.WAITLIST_DB.prepare(
+        `SELECT COUNT(*) AS count FROM plan_checkout_sessions s WHERE s.owner_email = ? AND ( s.lock_until > ? OR (
         COALESCE(s.checkout_session_id, '') != '' AND s.checkout_created_at > ? AND NOT EXISTS ( SELECT 1 FROM
-        offer_entitlements e WHERE e.owner_email = s.owner_email AND e.offer_key = s.offer_key AND e.source =
-        'dodo_subscription' AND e.updated_at >= s.checkout_created_at ) ) )`
-    )
-      .bind(ownerEmail, now, cutoff)
-      .first()
-  ]);
+        offer_entitlements e WHERE e.owner_email = s.owner_email AND e.offer_key = s.offer_key AND e.source IN
+        ('dodo_subscription', 'shopify_billing', 'shopify_billing_test') AND e.updated_at >= s.checkout_created_at ) ) )`
+      )
+        .bind(ownerEmail, now, cutoff)
+        .first()
+    ]);
   const blockers = [];
   if (openRequests.count) blockers.push("open_fix_pack");
-  if (subscriptions.count) blockers.push("active_subscription");
+  if (subscriptions.count || shopifyPlans.count) blockers.push("active_subscription");
   if (fixPackCheckouts.count || monitoringCheckouts.count || planCheckouts.count) blockers.push("open_checkout");
   return blockers;
 }
 
-const DODO_ENDED = new Set(["cancelled", "canceled", "expired"]);
+const DODO_ENDED = new Set(["cancelled", "canceled", "expired", "failed"]);
 
 async function dodoSubscriptionEnded(env, subscriptionId) {
   try {
@@ -146,11 +158,65 @@ async function dodoSubscriptionEnded(env, subscriptionId) {
   }
 }
 
+const SHOPIFY_ENDED = new Set(["CANCELLED", "DECLINED", "EXPIRED"]);
+
+async function shopifySubscriptionEnded(connection, id) {
+  try {
+    await cancelShopifySubscription(connection, id);
+    return true;
+  } catch (error) {
+    const current = await shopifyCharge(connection, id).catch(() => null);
+    if (current && SHOPIFY_ENDED.has(current.status)) return true;
+    console.error("Shopify cancel on account deletion failed", error?.message || "");
+    return false;
+  }
+}
+
+async function markPlanCancelled(env, ownerEmail, row, live) {
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(
+      `UPDATE offer_entitlements SET status = 'cancelled', revoked_at = COALESCE(revoked_at, ?), updated_at = ? WHERE
+        id = ? AND ${live}`
+    ).bind(now, now, row.id),
+    env.WAITLIST_DB.prepare(
+      `INSERT INTO offer_entitlement_events (id, offer_key, owner_email, entitlement_id, event, from_status,
+        to_status, detail_json, created_at) VALUES (?, ?, ?, ?, 'account_deleted', ?, 'cancelled', ?, ?)`
+    ).bind(
+      crypto.randomUUID(),
+      row.offer_key,
+      ownerEmail,
+      row.id,
+      row.status,
+      JSON.stringify({ subscriptionId: row.subscription_id }),
+      now
+    )
+  ]);
+}
+
+async function cancelShopifyPlansForDeletion(env, ownerEmail) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, offer_key, status, subscription_id FROM offer_entitlements WHERE owner_email = ? AND
+      ${LIVE_SHOPIFY_PLAN}`
+  )
+    .bind(ownerEmail)
+    .all();
+  if (!results.length) return;
+  const connection = await shopifyBilledConnection(env, ownerEmail).catch(() => null);
+  for (const row of results) {
+    const ended = connection
+      ? Boolean(row.subscription_id) && (await shopifySubscriptionEnded(connection, row.subscription_id))
+      : Boolean(env.SHOPIFY_API_KEY && env.SHOPIFY_API_SECRET);
+    if (ended) await markPlanCancelled(env, ownerEmail, row, LIVE_SHOPIFY_PLAN);
+  }
+}
+
 async function cancelSubscriptionsForDeletion(env, ownerEmail) {
+  await cancelShopifyPlansForDeletion(env, ownerEmail);
   if (!dodoRetentionReady(env)) return;
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, offer_key, status, subscription_id FROM offer_entitlements WHERE owner_email = ? AND
-      source = 'dodo_subscription' AND revoked_at IS NULL AND COALESCE(subscription_id, '') != ''`
+      ${LIVE_DODO_PLAN} AND COALESCE(subscription_id, '') != ''`
   )
     .bind(ownerEmail)
     .all();
@@ -159,26 +225,7 @@ async function cancelSubscriptionsForDeletion(env, ownerEmail) {
     if (!ended.has(row.subscription_id)) {
       ended.set(row.subscription_id, await dodoSubscriptionEnded(env, row.subscription_id));
     }
-    if (!ended.get(row.subscription_id)) continue;
-    const now = new Date().toISOString();
-    await env.WAITLIST_DB.batch([
-      env.WAITLIST_DB.prepare(
-        `UPDATE offer_entitlements SET status = 'cancelled', revoked_at = ?, updated_at = ? WHERE id = ? AND
-          revoked_at IS NULL`
-      ).bind(now, now, row.id),
-      env.WAITLIST_DB.prepare(
-        `INSERT INTO offer_entitlement_events (id, offer_key, owner_email, entitlement_id, event, from_status,
-          to_status, detail_json, created_at) VALUES (?, ?, ?, ?, 'account_deleted', ?, 'cancelled', ?, ?)`
-      ).bind(
-        crypto.randomUUID(),
-        row.offer_key,
-        ownerEmail,
-        row.id,
-        row.status,
-        JSON.stringify({ subscriptionId: row.subscription_id }),
-        now
-      )
-    ]);
+    if (ended.get(row.subscription_id)) await markPlanCancelled(env, ownerEmail, row, LIVE_DODO_PLAN);
   }
 }
 
@@ -351,6 +398,8 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM sms_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM review_sources WHERE owner_email = ?`, e),
     run(`DELETE FROM meta_connections WHERE owner_email = ?`, e),
+    run(`DELETE FROM review_source_replies WHERE owner_email = ?`, e),
+    run(`DELETE FROM trustpilot_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM post_stack_posts WHERE stack_id IN (SELECT id FROM post_stacks WHERE owner_email = ?)`, e),
     run(`DELETE FROM post_stacks WHERE owner_email = ?`, e),
     run(`DELETE FROM log_signals WHERE owner_email = ?`, e),

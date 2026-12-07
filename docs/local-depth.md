@@ -75,13 +75,13 @@ Each change shows a before and after preview first. One change can go to every l
 
 The log shows each edit's state: sent, under Google's review (the field is in `getGoogleUpdated`'s `pendingMask`), live (the listing now shows the new value), or changed on Google (Google shows something else, which usually means it rejected or overrode the edit). When Google has changed a field itself (`metadata.hasGoogleUpdated`), the panel shows both versions with "Keep mine", which sends your value again, and "Take Google's", which saves Google's value as yours. Both are logged and can be undone.
 
-A listing with regular hours but no special hours within 21 days of Christmas Day or New Year's Day gets a notice that points to the editor.
+Help articles for owners: the Local businesses category in `shared/help-articles.js` (`maps-rankings`, `business-profile`, `get-reviews`), linked from the panels.
 
 ## Agents and the API
 
-Every local action is also on `/v1` with an API key, under `/v1/audits/{audit_id}/`: `local-grid`, `gbp-performance`, `reviews`, `review-drafts`, `reviews/{review_id}/reply`, `review-watch`, `gbp-posts`, `gbp-edits` (with `preview`, `apply` and `{edit_id}/undo`). They share the `/api/reports/:id/...` handlers through `worker/routes/local-report.js`, which accepts either a session or an API key and resolves an audit id to its report.
+Every local action is also on `/v1` with an API key, under `/v1/audits/{audit_id}/`: `local-grid`, `gbp-performance`, `reviews`, `review-drafts`, `reviews/{review_id}/reply`, `review-watch`, `gbp-posts`, `gbp-edits` (with `preview`, `apply` and `{edit_id}/undo`), `review-requests` (with `cancel`) and `review-sources` (with `{source}` to remove). They share the `/api/reports/:id/...` handlers through `worker/routes/local-report.js`, which accepts either a session or an API key and resolves an audit id to its report.
 
-The MCP tools are `get_local_grid`, `get_reviews`, `draft_review_replies`, `post_review_reply`, `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit` and `undo_gbp_edit`. Posting, publishing and applying need `confirm: true`. `apply_gbp_edit` takes `expected_before` (location name to the preview's before text); a location that changed since comes back with status `changed` and nothing is sent. The `seofixkit-local-seo` skill tells agents the workflow.
+The MCP tools are `get_local_grid`, `get_reviews`, `draft_review_replies`, `post_review_reply`, `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit`, `undo_gbp_edit`, `get_review_requests`, `send_review_requests` and `set_review_source`; `get_reviews` also returns the other review sites. The Zapier app has a Send Review Requests action, so a finished sale or job can ask for a review. Posting, publishing and applying need `confirm: true`. `apply_gbp_edit` takes `expected_before` (location name to the preview's before text); a location that changed since comes back with status `changed` and nothing is sent. The `seofixkit-local-seo` skill tells agents the workflow.
 
 ## Sending review requests
 
@@ -91,11 +91,19 @@ The messaging cron lane (`runReviewRequests`) sends up to 100 emails and 200 tex
 
 ## Reviews on other sites
 
-Pro and Agency Workspace owners can add their Facebook Page, Tripadvisor listing and Trustpilot page under "Reply to reviews". Each is read once a day by the review watch cron (`checkOtherSources` in `worker/lib/review-watch.js`, reading through `worker/lib/review-sources.js`): rating, review count (kept as history for a reviews-a-month pace) and the latest reviews. A new 1 or 2 star review sends the same `review.low_star` alert as Google, with `source` set to `facebook`, `tripadvisor` or `trustpilot`. The first read of a source never alerts.
+Pro and Agency Workspace owners can add their Facebook Page, Tripadvisor listing and Trustpilot page under "Reply to reviews". Each is read once a day by the review watch cron (`checkOtherSources` in `worker/lib/review-watch.js`, reading through `worker/lib/review-sources.js`): rating, review count (kept as history for a reviews-a-month pace) and the latest reviews. A new 1 or 2 star review sends the same `review.low_star` alert as Google, with `source` set to `facebook`, `tripadvisor` or `trustpilot`. The first read of a source never alerts. These reads run on their own daily pass, keyed on `review_sources.checked_at`, whatever the Google alert mode: setting "New review alerts" to Off stops the alerts but the ratings and history keep updating.
 
-- **Facebook:** the owner signs in with Facebook (`pages_show_list`, `pages_read_engagement`, `pages_read_user_content`) and picks a Page they manage. Page tokens are sealed. Negative recommendations count as 1 star, positive as 5. Needs `META_APP_ID` and `META_APP_SECRET`, and Meta app review for `pages_read_user_content` (an owner step).
+- **Facebook:** the owner signs in with Facebook (`pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_manage_engagement`) and picks a Page they manage. Page tokens are sealed. Negative recommendations count as 1 star, positive as 5. Needs `META_APP_ID` and `META_APP_SECRET`, and Meta app review for `pages_read_user_content` and `pages_manage_engagement` (an owner step).
 - **Tripadvisor:** the owner pastes the listing address; we read the location id from `-d12345-`. Uses the Content API with `TRIPADVISOR_API_KEY` (5,000 free calls a month), two calls per site a day, capped by `TRIPADVISOR_DAILY_CALLS` (default 150).
 - **Trustpilot:** found from the site's domain with the public Business Units API and `TRUSTPILOT_API_KEY`, capped by `TRUSTPILOT_DAILY_CALLS` (default 500).
 - **Yelp** is not built: its API is a paid plan, which is the owner's call.
 
-Each source stays hidden until its keys are set. Tables: `review_sources`, `review_source_calls`, `meta_connections`.
+Each source stays hidden until its keys are set. Tables: `review_sources` (with the latest 25 reviews in `reviews_json`), `review_source_calls`, `meta_connections`.
+
+### Replying to Facebook and Trustpilot reviews
+
+Each source's latest reviews show under it with **Draft a reply** (the same AI drafter as Google) and **Post on Facebook/Trustpilot** (`POST /api/reports/:id/review-sources/reply`, `/v1/audits/:id/review-sources/reply`, MCP `post_review_reply` with `source`). Only reviews from the latest read can be answered; posted replies are kept in `review_source_replies` and shown under the review.
+
+- **Facebook:** posts the Page's comment on the recommendation's story (`POST /{story-id}/comments` with the Page token). A permission error asks the owner to reconnect and allow replies.
+- **Trustpilot:** the owner signs in with Trustpilot once (business-user OAuth, `/api/review-sources/trustpilot/connect` and `/callback`); tokens are sealed in `trustpilot_connections` and refreshed when they run out. Replies go to `POST /v1/private/reviews/{id}/reply`. Owner step: set `TRUSTPILOT_API_SECRET` and add `https://seofixkit.com/api/review-sources/trustpilot/callback` as the app's redirect URL. Without the secret the sign-in button stays hidden.
+- **Tripadvisor** only takes owner replies on its own site (Management Center), so we link there instead.

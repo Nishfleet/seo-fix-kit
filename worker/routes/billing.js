@@ -20,7 +20,7 @@ import {
   previewDodoPlanChange
 } from "../lib/retention.js";
 import { currentAccountEmail } from "../lib/email-change.js";
-import { proTrialDays, proTrialEligible, proTrialEndsAt, startProTrial } from "../lib/pro-trial.js";
+import { carryTrialToPlan, proTrialDays, proTrialEligible, proTrialEndsAt, startProTrial } from "../lib/pro-trial.js";
 import {
   DODO_DISPUTE_EVENTS,
   DODO_DISPUTE_RESOLVED_EVENTS,
@@ -3749,6 +3749,11 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
         now
       });
     }
+    await carryTrialToPlan(env, {
+      subscriptionId: subscription.subscriptionId,
+      entitlementId: result.entitlementId || "",
+      now
+    });
     await endOtherPlansOnSubscription(env, subscription.subscriptionId, plan.offerKey, now);
     if (plan.offerKey === OFFER_KEYS.AGENCY_WORKSPACE) {
       await endSupersededProPlans(env, identity.ownerEmail, subscription.subscriptionId, now);

@@ -92,12 +92,12 @@ const EVENTS = [
   {
     name: "Low-Star Review",
     value: "review.low_star",
-    description: "A new 1 or 2 star Google review arrived."
+    description: "A new 1 or 2 star review arrived on Google, Facebook, Tripadvisor or Trustpilot."
   },
   {
     name: "Link Lost",
     value: "link.lost",
-    description: "A link you won was removed or made nofollow."
+    description: "A link you won, or a strong link a scheduled audit found, was removed or made nofollow."
   },
   {
     name: "Large Crawl Created",
