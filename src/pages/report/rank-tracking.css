@@ -180,3 +180,9 @@
   gap: var(--space-8);
   grid-template-columns: 1fr auto;
 }
+
+.rank-market {
+  display: grid;
+  font-weight: 600;
+  gap: var(--space-8);
+}
