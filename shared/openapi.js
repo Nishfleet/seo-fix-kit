@@ -239,7 +239,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilitySite",
         summary: "Get one AI visibility site",
         description:
-          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, and the trend. Each question in prompts carries branded, intent (informational, commercial or transactional) and auto (the tags worked out rather than set by the owner). latest.summary.segments.cells splits mention, citation and share of voice by branding and intent, keyed branding:intent, such as nonbranded:commercial or all:all. market is the two-letter country the questions are asked from (the site's search country). No engine calls.",
+          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, forum threads the answers cite (latest.summary.forumThreads: Reddit and Quora threads with the questions and engines that cite them, and a drafted reply for the top three), and the trend. Each question in prompts carries branded, intent (informational, commercial or transactional) and auto (the tags worked out rather than set by the owner). latest.summary.segments.cells splits mention, citation and share of voice by branding and intent, keyed branding:intent, such as nonbranded:commercial or all:all. market is the two-letter country the questions are asked from (the site's search country). No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {

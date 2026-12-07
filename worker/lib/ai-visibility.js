@@ -26,7 +26,10 @@ import {
   promptVariants,
   repeatLimit,
   WIN_BACK_LIMIT,
-  winBackPrompt
+  winBackPrompt,
+  forumReplyPrompt,
+  parseForumReply,
+  DEPTH_LIMITS
 } from "../../shared/ai-visibility-depth.js";
 import {
   AI_MODE_ENGINE,
@@ -429,6 +432,26 @@ async function draftWinBacks(env, plan, lost, fetcher) {
   return [...drafted, ...lost.slice(WIN_BACK_LIMIT)];
 }
 
+async function draftForumReplies(env, plan, threads = [], fetcher) {
+  if (!plan.judge || !threads.length) return threads;
+  const limit = DEPTH_LIMITS.forumDrafts;
+  const drafted = await runBounded(threads.slice(0, limit), 3, async (thread) => {
+    try {
+      const reply = await askJudge(
+        env,
+        plan.judge,
+        forumReplyPrompt({ brand: plan.brand, facts: plan.facts, thread }),
+        fetcher
+      );
+      const draft = parseForumReply(reply);
+      return draft ? { ...thread, draft } : thread;
+    } catch {
+      return thread;
+    }
+  });
+  return [...drafted, ...threads.slice(limit)];
+}
+
 async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = {}, fetcher = undefined) {
   const db = env.WAITLIST_DB;
   const lostBefore = new Date(Date.parse(now) - LOST_CLAIM_MINUTES * 60_000).toISOString();
@@ -458,6 +481,7 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     if (daily) summary.kind = "daily";
     else if (plan.products?.length) summary.products = productSummary(samples, plan.products);
     summary.listPages = daily ? [] : await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
+    summary.forumThreads = daily ? [] : await draftForumReplies(env, plan, summary.forumThreads, fetcher);
     summary.lostCitations = await draftWinBacks(env, plan, await findLostCitations(env, run, samples, plan), fetcher);
     summary.lookalikes = lookalikeDomains(
       plan.brand?.host || "",
