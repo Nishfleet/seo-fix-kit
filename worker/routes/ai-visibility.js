@@ -571,7 +571,8 @@ export async function getAiVisibilityTrend(request, env) {
           citationRate: summary.citationRate,
           share: summary.shareOfVoice?.find((entry) => entry.isBrand)?.share ?? 0,
           averagePosition: summary.averagePosition ?? null,
-          lostCitations: summary.lostCitations || []
+          lostCitations: summary.lostCitations || [],
+          forumThreads: summary.forumThreads || []
         }
       : null,
     trend: view.trend,

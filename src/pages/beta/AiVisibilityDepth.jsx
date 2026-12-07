@@ -34,6 +34,43 @@ export function ModelShifts({ trend }) {
   );
 }
 
+function ForumThread({ thread }) {
+  const draft = thread.draft;
+  return (
+    <li className="aiv-lost-row">
+      <div>
+        <a href={thread.url} rel="noopener noreferrer" target="_blank">
+          {thread.title || thread.url}
+        </a>{" "}
+        <span>
+          {thread.forum} · cited {times(thread.count)} · {engineList(thread.engines)}
+          {thread.brandNamed === 0 ? " · answers citing it never name you" : ""}
+        </span>
+      </div>
+      {thread.prompts.length > 0 && <p>For: {thread.prompts.map((prompt) => `“${prompt}”`).join(", ")}</p>}
+      {draft && (
+        <details className="aiv-winback">
+          <summary>Draft reply</summary>
+          <p>{draft.reply}</p>
+          {draft.checks.length > 0 && (
+            <>
+              <h4>Check before you post</h4>
+              <ol>
+                {draft.checks.map((check) => (
+                  <li key={check}>{check}</li>
+                ))}
+              </ol>
+            </>
+          )}
+          <div className="aiv-winback-actions">
+            <CopyButton label="Copy reply" value={draft.reply} />
+          </div>
+        </details>
+      )}
+    </li>
+  );
+}
+
 function LostCitation({ row, host }) {
   const instead = row.replacedPages?.length
     ? row.replacedPages
@@ -110,6 +147,7 @@ export function DepthSections({ summary, host }) {
   const lost = summary.lostCitations || [];
   const lists = (summary.listPages || []).filter((page) => page.includesYou === false);
   const platforms = summary.platforms || [];
+  const threads = summary.forumThreads || [];
   const steady = summary.consistency;
   const variants = summary.variants;
   const formats = (summary.formats || []).filter((row) => row.format !== "other");
@@ -120,6 +158,7 @@ export function DepthSections({ summary, host }) {
     !lost.length &&
     !lists.length &&
     !platforms.length &&
+    !threads.length &&
     !steady &&
     !variants &&
     !formats.length
@@ -172,6 +211,15 @@ export function DepthSections({ summary, host }) {
           <ul>
             {lost.map((row) => (
               <LostCitation host={host} key={`${row.source}-${row.prompt}`} row={row} />
+            ))}
+          </ul>
+        </Section>
+      )}
+      {threads.length > 0 && (
+        <Section title="Forum threads AI cites">
+          <ul>
+            {threads.map((thread) => (
+              <ForumThread key={thread.url} thread={thread} />
             ))}
           </ul>
         </Section>

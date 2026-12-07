@@ -15,6 +15,7 @@ import {
   inclusionConsistency,
   listPageCandidates,
   platformSources,
+  forumThreads,
   servedModels,
   variantBreakdown
 } from "./ai-visibility-depth.js";
@@ -332,6 +333,7 @@ export function summarizeRun(samples, site) {
     variants: variantBreakdown(samples),
     models: servedModels(samples),
     platforms: platformSources(answered, citationHost),
+    forumThreads: forumThreads(answered, citationHost),
     formats: contentFormats(answered, citationHost, { ownHost: site.brand.host, matches: hostMatches }),
     listPages: listPageCandidates(answered, citationHost, {
       ownHost: site.brand.host,

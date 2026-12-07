@@ -16,6 +16,8 @@ export const DEPTH_LIMITS = Object.freeze({
   repeats: 3,
   dailyTop: 5,
   listPages: 10,
+  forumThreads: 10,
+  forumDrafts: 3,
   platformUrls: 5,
   ideas: 30
 });
@@ -381,6 +383,94 @@ export function platformSources(samples, hostOf) {
           prompts: [...link.prompts].slice(0, 3)
         }))
     }));
+}
+
+const FORUM_THREAD = [
+  { forum: "Reddit", host: /(^|\.)reddit\.com$/, path: /^\/r\/[^/]+\/comments\/[a-z0-9]+/i },
+  { forum: "Quora", host: /(^|\.)quora\.com$/, path: /^\/(?!profile\/|topic\/|search)[^/]+/i }
+];
+
+function forumOf(url, host) {
+  let path = "";
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    return "";
+  }
+  const found = FORUM_THREAD.find((item) => item.host.test(host) && item.path.test(path));
+  return found ? found.forum : "";
+}
+
+export function forumThreads(samples, hostOf) {
+  const threads = new Map();
+  for (const row of citationRows(samples, hostOf)) {
+    const forum = forumOf(row.url, row.host);
+    if (!forum) continue;
+    const entry = threads.get(row.url) || {
+      url: row.url,
+      forum,
+      title: cleanText(row.title, 160),
+      count: 0,
+      named: 0,
+      prompts: new Set(),
+      engines: new Set()
+    };
+    entry.count += 1;
+    if (row.sample.mentioned) entry.named += 1;
+    if (row.sample.prompt) entry.prompts.add(row.sample.prompt);
+    if (row.sample.provider) entry.engines.add(row.sample.provider);
+    threads.set(row.url, entry);
+  }
+  return [...threads.values()]
+    .sort((a, b) => b.count - a.count || a.named - b.named || a.url.localeCompare(b.url))
+    .slice(0, DEPTH_LIMITS.forumThreads)
+    .map((entry) => ({
+      url: entry.url,
+      forum: entry.forum,
+      title: entry.title,
+      count: entry.count,
+      brandNamed: entry.named,
+      prompts: [...entry.prompts].slice(0, 3),
+      engines: [...entry.engines]
+    }));
+}
+
+export function forumReplyPrompt({ brand, facts, thread }) {
+  const system =
+    "You draft a reply a company's own staff member could post in a public forum thread that AI answer engines cite. " +
+    'Reply with one JSON object only, no prose, in this shape: {"reply":"...","checks":["..."]}. reply is 60 to 140 ' +
+    "words: it answers the questions people ask, is useful even to readers who never pick the brand, names other good " +
+    "options where they fit, and states plainly that the writer works for the brand. Use only the facts given, never " +
+    "invent prices, numbers, results or customer stories, add no link unless it answers the question directly, and " +
+    "write no sales pitch. checks lists up to 3 things, each under 20 words, to confirm in the thread before posting " +
+    "(for example the subreddit's self-promotion rule or what earlier replies already said).";
+  const user = [
+    `Brand: ${brand.name}${brand.host ? ` (${brand.host})` : ""}`,
+    `Thread on ${thread.forum}: ${thread.title || thread.url}`,
+    `Questions AI answers cite this thread for:\n${thread.prompts.map((prompt) => `- ${prompt}`).join("\n")}`,
+    `Facts from the brand's own site:\n${facts || "None given."}`
+  ].join("\n\n");
+  return { system, user };
+}
+
+export function parseForumReply(text) {
+  const raw = String(text || "");
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(raw.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+  const reply = cleanText(parsed?.reply, 1200);
+  if (!reply) return null;
+  const checks = (Array.isArray(parsed.checks) ? parsed.checks : [])
+    .map((item) => cleanText(item, 160))
+    .filter(Boolean)
+    .slice(0, 3);
+  return { reply, checks };
 }
 
 const LIST_PATTERN =
