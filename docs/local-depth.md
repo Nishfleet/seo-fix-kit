@@ -57,6 +57,12 @@ A post can be an update, an offer or an event. Offers and events have a title (u
 
 Google has no scheduling of its own, so scheduled posts wait in D1 table `gbp_posts` (migration 0201). The messaging cron lane publishes due posts every 15 minutes and tries each one up to 3 times. A post stuck in "publishing" goes back to the queue after 15 minutes. Text containing a phone number is refused up front, because Google rejects it. Use the Call now button instead.
 
+Repeating posts (`repeat` = `weekly` or `monthly`, optional `repeat_until` day; migration 0220) don't rely on Google's own recurrence: after each copy is posted or finally fails, `queueRepeat` inserts the next copy as a new scheduled row, with offer and event dates shifted by the same step (`nextRepeat` in `shared/gbp-posts.js`). Cancelling the queued copy stops the series. Monthly repeats keep the day of the month, clamped to the month's last day.
+
+## Profile status
+
+Each audit calls the Verifications API (`locations/*:getVoiceOfMerchantState`) for the site's listings (up to 25 plus the primary) and reads `metadata.duplicateLocation`. `shared/gbp-status.js` maps that to live, suspended (`BUSINESS_LOCATION_SUSPENDED`), disabled (`BUSINESS_LOCATION_DISABLED`), guidelines, duplicate (`resolveOwnershipConflict` or `duplicateLocation`), pending verification, waiting on Google or unverified, and adds findings (critical for suspended, disabled, guidelines and unverified). The review-watch cron (Pro daily, Agency hourly) stores the status in D1 `gbp_listing_status` and sends `listing.status_changed` (webhook, chat, push) plus an email when it changes; the first check alerts only on problems. While the primary listing is suspended or disabled, due posts move back a day and automatic review replies are skipped. Needs the My Business Verifications API enabled in the OAuth client's Google Cloud project.
+
 ## Review alerts and automatic replies
 
 On Pro and Agency Workspace, a connected Business Profile listing is watched for new reviews: once an hour on Agency Workspace and once a day on Pro. Watching starts when the reviews section first loads, set to alerts only. The first check only records the reviews already there, so old reviews never trigger an alert.

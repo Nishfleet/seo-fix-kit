@@ -11,6 +11,7 @@ export const PUSH_KINDS = Object.freeze({
   "repair_action.regressed": "A fixed problem comes back",
   "connection.broken": "A connection stops working",
   "review.low_star": "A new 1 or 2 star review",
+  "listing.status_changed": "Google suspends or restores your Business Profile",
   "link.lost": "A strong link to your site is gone",
   "crawlers.silent": "Search or AI crawlers stop visiting",
   "site.expiring": "A domain or certificate is about to expire",
@@ -25,6 +26,7 @@ export const DEFAULT_PUSH_KINDS = Object.freeze([
   "repair_action.regressed",
   "connection.broken",
   "review.low_star",
+  "listing.status_changed",
   "link.lost",
   "issue.assigned",
   "comment.mentioned"

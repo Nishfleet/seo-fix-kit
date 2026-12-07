@@ -95,6 +95,11 @@ const EVENTS = [
     description: "A new 1 or 2 star review arrived on Google, Facebook, Tripadvisor or Trustpilot."
   },
   {
+    name: "Business Profile Status Changed",
+    value: "listing.status_changed",
+    description: "Google suspended, disabled, unverified or flagged a Business Profile as a duplicate, or restored it."
+  },
+  {
     name: "Link Lost",
     value: "link.lost",
     description: "A link you won, or a strong link a scheduled audit found, was removed or made nofollow."

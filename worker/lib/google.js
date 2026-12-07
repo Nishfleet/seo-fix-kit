@@ -17,6 +17,7 @@ import {
   vanishedPages
 } from "../../shared/search-opportunities.js";
 import { pickListing } from "../../shared/google-listing-rules.js";
+import { listingStatus } from "../../shared/gbp-status.js";
 import { siteLocations } from "../../shared/multi-location.js";
 import {
   keywordQuery,
@@ -78,6 +79,7 @@ const BUSINESS_READ_MASK =
 const BUSINESS_REVIEWS_API = "https://mybusiness.googleapis.com/v4";
 const MERCHANT_API = "https://merchantapi.googleapis.com";
 const BUSINESS_PERFORMANCE_API = "https://businessprofileperformance.googleapis.com/v1";
+const BUSINESS_VERIFICATIONS_API = "https://mybusinessverifications.googleapis.com/v1";
 const MAX_LISTING_ACCOUNTS = 5;
 const MERCHANT_PAGE_SIZE = 1000;
 const URL_INSPECTION_API = "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect";
@@ -616,6 +618,28 @@ const listingPathOk = (listing) =>
 
 const MAX_LOCATION_REVIEWS = 25;
 
+async function locationStatus(accessToken, location) {
+  if (!/^locations\/\d+$/.test(location?.name || "")) return null;
+  const voice = await googleApi(
+    accessToken,
+    `${BUSINESS_VERIFICATIONS_API}/${location.name}:getVoiceOfMerchantState`
+  ).catch(() => null);
+  return {
+    name: location.name,
+    title: cleanText(location.title || "", 120),
+    ...listingStatus(voice, location.metadata)
+  };
+}
+
+export async function businessProfileStatuses(env, ownerEmail, host) {
+  const found = await businessSiteListings(env, ownerEmail, host).catch(() => ({ error: "unreadable" }));
+  if (found.error) return { connected: false, statuses: [] };
+  const statuses = await Promise.all(
+    found.listings.slice(0, MAX_LOCATION_REVIEWS).map((listing) => locationStatus(found.accessToken, listing))
+  );
+  return { connected: true, statuses: statuses.filter(Boolean) };
+}
+
 async function businessPerformance(accessToken, listing, now = Date.now()) {
   if (!/^locations\/\d+$/.test(listing?.name || "")) return null;
   const ranges = performanceRanges(now);
@@ -991,6 +1015,17 @@ export async function googleListingsForAudit(env, job) {
       ]);
       Object.assign(listing, { reviews, performance }, extras || {});
     }
+    const watched = siteLocations(business?.locations || [], safeHostname(job.target_url)).slice(
+      0,
+      MAX_LOCATION_REVIEWS
+    );
+    if (listing && !watched.includes(listing)) watched.unshift(listing);
+    await Promise.all(
+      watched.map(async (location) => {
+        const status = await locationStatus(accessToken, location).catch(() => null);
+        if (status) location.profileStatus = status;
+      })
+    );
     const others = siteLocations(business?.locations || [], safeHostname(job.target_url))
       .filter((location) => location !== listing)
       .slice(0, MAX_LOCATION_REVIEWS);

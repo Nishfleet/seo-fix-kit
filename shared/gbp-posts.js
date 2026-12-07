@@ -7,6 +7,7 @@ export const POST_ACTIONS = Object.freeze({
   CALL: "Call now"
 });
 export const POST_TYPES = Object.freeze({ STANDARD: "Update", OFFER: "Offer", EVENT: "Event" });
+export const POST_REPEATS = Object.freeze({ "": "Doesn't repeat", weekly: "Every week", monthly: "Every month" });
 export const POST_SUMMARY_MAX = 1500;
 const TITLE_MAX = 58;
 const COUPON_MAX = 58;
@@ -14,6 +15,7 @@ const TERMS_MAX = 5000;
 const LOCAL_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 const MAX_AHEAD_MS = 365 * 86_400_000;
 const PAST_SLACK_MS = 5 * 60_000;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const PHONE_LIKE = /(\+?\d[\d\s().-]{7,}\d)/;
 
 function httpsUrl(value) {
@@ -80,6 +82,16 @@ export function cleanPostInput(input = {}, now = Date.now()) {
   }
   const topic = cleanTopic(input, now, publishAt);
   if (topic.error) return { error: topic.error };
+  const repeat = String(input.repeat || "").toLowerCase();
+  if (!Object.hasOwn(POST_REPEATS, repeat)) return { error: "Pick weekly, monthly or no repeat." };
+  const repeatUntil = repeat ? String(input.repeatUntil || "") : "";
+  if (repeatUntil) {
+    if (!DAY.test(repeatUntil) || !Number.isFinite(Date.parse(`${repeatUntil}T23:59:59Z`)))
+      return { error: "Pick a valid end date for the repeats." };
+    const first = publishAt ? Date.parse(publishAt) : now;
+    if (Date.parse(`${repeatUntil}T23:59:59Z`) < first) return { error: "The repeats must end after the first post." };
+    if (Date.parse(`${repeatUntil}T00:00:00Z`) > now + MAX_AHEAD_MS) return { error: "End the repeats within a year." };
+  }
   const offer = topic.topic.type === "OFFER";
   return {
     post: {
@@ -88,7 +100,9 @@ export function cleanPostInput(input = {}, now = Date.now()) {
       actionUrl: offer || action === "CALL" ? "" : actionUrl || "",
       imageUrl: imageUrl || "",
       publishAt,
-      topic: topic.topic
+      topic: topic.topic,
+      repeat,
+      repeatUntil
     }
   };
 }
@@ -129,4 +143,37 @@ export function localPostBody(post, languageCode = "en") {
       : {}),
     ...(post.imageUrl ? { media: [{ mediaFormat: "PHOTO", sourceUrl: post.imageUrl }] } : {})
   };
+}
+
+function addMonth(time) {
+  const date = new Date(time);
+  const day = date.getUTCDate();
+  const next = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1, date.getUTCHours(), date.getUTCMinutes())
+  );
+  const last = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+  next.setUTCDate(Math.min(day, last));
+  return next.getTime();
+}
+
+function shiftLocal(text, ms) {
+  if (!LOCAL_TIME.test(String(text || ""))) return text;
+  return new Date(Date.parse(`${text}:00Z`) + ms).toISOString().slice(0, 16);
+}
+
+export function nextRepeat({ repeat = "", repeatUntil = "", publishAt = "", topic = null } = {}, now = Date.now()) {
+  if (!repeat || !Object.hasOwn(POST_REPEATS, repeat) || !publishAt) return null;
+  const from = Date.parse(publishAt);
+  if (!Number.isFinite(from)) return null;
+  const step = (time) => (repeat === "weekly" ? time + 7 * 86_400_000 : addMonth(time));
+  let next = step(from);
+  while (next <= now) next = step(next);
+  const end = repeatUntil ? Date.parse(`${repeatUntil}T23:59:59Z`) : Infinity;
+  if (Number.isNaN(end) || next > end) return null;
+  const shift = next - from;
+  const moved =
+    topic?.type && topic.type !== "STANDARD"
+      ? { ...topic, startAt: shiftLocal(topic.startAt, shift), endAt: shiftLocal(topic.endAt, shift) }
+      : topic;
+  return { publishAt: new Date(next).toISOString(), topic: moved };
 }

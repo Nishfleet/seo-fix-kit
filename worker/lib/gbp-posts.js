@@ -1,4 +1,5 @@
-import { cleanPostInput, localPostBody } from "../../shared/gbp-posts.js";
+import { cleanPostInput, localPostBody, nextRepeat } from "../../shared/gbp-posts.js";
+import { publishingPaused } from "./gbp-status.js";
 import { publishBusinessPost } from "./google.js";
 import { cleanText, parseJson } from "./text.js";
 
@@ -6,6 +7,9 @@ const DUE_BATCH = 20;
 const MAX_ATTEMPTS = 3;
 const LIST_LIMIT = 50;
 const STUCK_MS = 15 * 60_000;
+const PAUSE_RETRY_MS = 86_400_000;
+const PAUSED_NOTE =
+  "Paused: Google has this Business Profile suspended or disabled. It goes out once the profile is back.";
 
 export class GbpPostError extends Error {
   constructor(message, status = 400) {
@@ -23,6 +27,8 @@ function rowOut(row) {
     imageUrl: row.image_url,
     topic: parseJson(row.topic_json, null) || { type: "STANDARD" },
     publishAt: row.publish_at,
+    repeat: row.repeat || "",
+    repeatUntil: row.repeat_until || "",
     status: row.status,
     url: row.google_url,
     error: row.error
@@ -36,6 +42,52 @@ export async function listGbpPosts(env, ownerEmail, site) {
     .bind(ownerEmail, site, LIST_LIMIT)
     .all();
   return (rows.results || []).map(rowOut);
+}
+
+async function insertRow(env, row, stamp) {
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO gbp_posts (id, owner_email, site, summary, action, action_url, image_url, topic_json, publish_at,
+      status, repeat, repeat_until, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(
+      row.id,
+      row.owner_email,
+      row.site,
+      row.summary,
+      row.action,
+      row.action_url,
+      row.image_url,
+      row.topic_json,
+      row.publish_at,
+      row.status,
+      row.repeat || "",
+      row.repeat_until || "",
+      stamp,
+      stamp
+    )
+    .run();
+}
+
+async function queueRepeat(env, row, now) {
+  const next = nextRepeat(
+    {
+      repeat: row.repeat,
+      repeatUntil: row.repeat_until,
+      publishAt: row.publish_at,
+      topic: parseJson(row.topic_json, null)
+    },
+    now
+  );
+  if (!next) return null;
+  const copy = {
+    ...row,
+    id: crypto.randomUUID(),
+    topic_json: next.topic && next.topic.type !== "STANDARD" ? JSON.stringify(next.topic) : "",
+    publish_at: next.publishAt,
+    status: "scheduled"
+  };
+  await insertRow(env, copy, new Date(now).toISOString());
+  return copy;
 }
 
 async function publishRow(env, row, now) {
@@ -65,6 +117,7 @@ async function publishRow(env, row, now) {
       row.id
     )
     .run();
+  if (status !== "scheduled" && row.repeat) await queueRepeat(env, row, now);
   return { ...row, status, google_url: result.url || "", error: result.ok ? "" : cleanText(result.error || "", 300) };
 }
 
@@ -87,27 +140,14 @@ export async function createGbpPost(env, ownerEmail, site, input, now = Date.now
     google_name: "",
     google_url: "",
     error: "",
-    attempts: 0
+    attempts: 0,
+    repeat: post.repeat || "",
+    repeat_until: post.repeatUntil || ""
   };
-  await env.WAITLIST_DB.prepare(
-    `INSERT INTO gbp_posts (id, owner_email, site, summary, action, action_url, image_url, topic_json, publish_at,
-      status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(
-      row.id,
-      ownerEmail,
-      site,
-      row.summary,
-      row.action,
-      row.action_url,
-      row.image_url,
-      row.topic_json,
-      row.publish_at,
-      row.status,
-      stamp,
-      stamp
-    )
-    .run();
+  if (row.status === "publishing" && (await publishingPaused(env, ownerEmail, site))) {
+    throw new GbpPostError(PAUSED_NOTE, 409);
+  }
+  await insertRow(env, row, stamp);
   if (row.status === "scheduled") return rowOut(row);
   return rowOut(await publishRow(env, row, now));
 }
@@ -133,7 +173,18 @@ export async function publishDueGbpPosts(env, now = Date.now()) {
     .bind(new Date(now).toISOString(), DUE_BATCH)
     .all();
   let posted = 0;
+  const paused = new Map();
   for (const row of rows.results || []) {
+    const key = `${row.owner_email}\n${row.site}`;
+    if (!paused.has(key)) paused.set(key, await publishingPaused(env, row.owner_email, row.site));
+    if (paused.get(key)) {
+      await env.WAITLIST_DB.prepare(
+        `UPDATE gbp_posts SET publish_at = ?, error = ?, updated_at = ? WHERE id = ? AND status = 'scheduled'`
+      )
+        .bind(new Date(now + PAUSE_RETRY_MS).toISOString(), PAUSED_NOTE, new Date(now).toISOString(), row.id)
+        .run();
+      continue;
+    }
     const claimed = await env.WAITLIST_DB.prepare(
       `UPDATE gbp_posts SET status = 'publishing', updated_at = ? WHERE id = ? AND status = 'scheduled'`
     )

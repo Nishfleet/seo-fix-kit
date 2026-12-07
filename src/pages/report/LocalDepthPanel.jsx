@@ -9,8 +9,33 @@ import ReviewWatch from "./ReviewWatch.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { LISTING_STATES, blocksPublishing, isListingProblem } from "../../../shared/gbp-status.js";
 
 const ReviewSources = lazy(() => import("./ReviewSources.jsx"));
+
+function ProfileStatus({ statuses }) {
+  if (!statuses?.length) return null;
+  const tone = (state) => (blocksPublishing(state) ? "critical" : isListingProblem(state) ? "warning" : "notice");
+  return (
+    <>
+      <h3>Profile status</h3>
+      <ul className="profile-status-list">
+        {statuses.map((row) => (
+          <li key={row.name}>
+            <span>{row.title || row.name}</span>
+            <span className={`status-pill ${tone(row.state)}`}>{LISTING_STATES[row.state] || row.state}</span>
+          </li>
+        ))}
+      </ul>
+      {statuses.some((row) => blocksPublishing(row.state)) && (
+        <StatusMessage tone="error">
+          Scheduled posts and automatic review replies are paused for a suspended or disabled profile until Google
+          restores it.
+        </StatusMessage>
+      )}
+    </>
+  );
+}
 
 const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 
@@ -438,6 +463,7 @@ export default function LocalDepthPanel({ depth, reportId }) {
           .
         </StatusMessage>
       )}
+      <ProfileStatus statuses={depth.statuses} />
       {depth.performance && <PerformanceSection performance={depth.performance} />}
       {depth.voice && <VoiceSection voice={depth.voice} compare={depth.compare} />}
       {depth.askMaps && <AskMapsSection askMaps={depth.askMaps} />}

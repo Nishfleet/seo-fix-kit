@@ -1,3 +1,4 @@
+import { isListingProblem, listingStatusFindings } from "./gbp-status.js";
 import { performanceFindings } from "./gbp-performance.js";
 import { normalizeName, sameBusiness } from "./local-rank-grid.js";
 import { isLocalBusinessType } from "./local-business-types.js";
@@ -597,6 +598,7 @@ export function buildLocalDepth({
   previous = null,
   history = [],
   aiAnswers = null,
+  statuses = [],
   host = "",
   now = Date.now()
 } = {}) {
@@ -609,7 +611,9 @@ export function buildLocalDepth({
   const sameAddress = gridReady ? grid.sameAddress || [] : [];
   const reviewTrend = reviewVelocity(reviewCounts({ grid, listing }), history, now);
   const performance = listing?.performance || null;
+  const profileStatuses = (statuses || []).filter((row) => row?.state && row.state !== "unknown");
   const ready =
+    profileStatuses.length ||
     askMaps ||
     voice ||
     changes.length ||
@@ -629,9 +633,11 @@ export function buildLocalDepth({
     googleUpdated,
     reviewTrend,
     performance,
+    statuses: profileStatuses,
     previousAt: previous?.checkedAt || ""
   };
   depth.findings = [
+    ...listingStatusFindings(profileStatuses),
     ...depthFindings(depth, host),
     ...velocityFindings(reviewTrend),
     ...performanceFindings(performance, listing?.title || "Your listing")
@@ -645,7 +651,8 @@ export function localDepthTeaser(depth) {
     status: "locked",
     share: depth.voice?.share ?? null,
     askMapsScore: depth.askMaps?.score ?? null,
-    changes: depth.changes.length + (depth.googleUpdated.length ? 1 : 0)
+    changes: depth.changes.length + (depth.googleUpdated.length ? 1 : 0),
+    profileProblems: (depth.statuses || []).filter((row) => isListingProblem(row.state)).length
   };
 }
 
