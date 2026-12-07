@@ -11,6 +11,7 @@ import { platformSeoSummaryCopy } from "./platform-seo-audit.js";
 import { publicUrlStatus } from "./url-safety.js";
 import { cleanText, signed } from "./text.js";
 import { bareHost } from "./url.js";
+import { rankTrend } from "./rank-trend.js";
 
 const DEFAULT_BRAND_COLOR = "#163f5f";
 const DEFAULT_ACCENT_COLOR = "#0f9f6e";
@@ -216,6 +217,8 @@ export function buildWhiteLabelReportHtml({
         ${crawled(backlinkAuditSection(report.backlinkAudit), report.backlinkAudit?.source === "bing-webmaster" ? "Bing Webmaster Tools" : "Backlinks import")}
 
         ${crawled(localSeoAuditSection(report.localSeoAudit), "Site crawl and the business details you entered")}
+
+        ${withSource(localResultsSection(report), "Google Maps checks and Business Profile", dayLabel(report.scannedAt || report.createdAt || ""))}
 
         ${crawled(keywordRankAuditSection(keywordRankAudit), "Keyword import")}
 
@@ -810,6 +813,109 @@ function localSeoAuditSection(audit = {}) {
   `;
 }
 
+const signedPct = (value) =>
+  value === null || value === undefined || !Number.isFinite(Number(value))
+    ? ""
+    : ` (${Number(value) > 0 ? "+" : ""}${Math.round(Number(value))}%)`;
+
+function gridHeatSvg(cells = []) {
+  if (!cells.length) return "";
+  const rows = Math.max(...cells.map((cell) => cell.row)) + 1;
+  const cols = Math.max(...cells.map((cell) => cell.col)) + 1;
+  const size = 18;
+  const fill = (rank) => (rank > 0 && rank <= 3 ? "#1f8a4c" : rank > 0 && rank <= 10 ? "#d9a21b" : "#c8413b");
+  const boxes = cells
+    .map(
+      (cell) =>
+        `<rect x="${cell.col * size + 1}" y="${cell.row * size + 1}" width="${size - 2}" height="${size - 2}" rx="3" fill="${fill(cell.rank)}"><title>${cell.rank > 0 ? `#${cell.rank}` : "Not in top 20"}</title></rect>`
+    )
+    .join("");
+  return `<svg role="img" aria-label="Map rank grid: green is top 3, amber is 4 to 10, red is lower" width="${cols * size}" height="${rows * size}" viewBox="0 0 ${cols * size} ${rows * size}">${boxes}</svg>`;
+}
+
+function localResultsSection(report = {}) {
+  const depth = report.localDepth?.status === "ready" ? report.localDepth : null;
+  const pack = report.localSeoPack?.status === "ready" ? report.localSeoPack : null;
+  const voice = depth?.voice || null;
+  const performance = depth?.performance && !depth.performance.metricsMissing ? depth.performance : null;
+  const reviews = pack?.reviews || null;
+  const velocity = depth?.reviewTrend || null;
+  if (!voice && !performance && !reviews && !velocity) return "";
+  const compare = new Map((depth?.compare?.keywords || []).map((row) => [row.keyword, row]));
+  const grid = voice
+    ? `<h3>Google Maps rankings</h3>
+      <p class="muted">We searched each keyword from points spread around the business and counted how often it shows in the top 3.</p>
+      <table>
+        <thead><tr><th>Keyword</th><th>Top 3 share</th><th>Since last check</th><th>Top rival</th></tr></thead>
+        <tbody>${voice.keywords
+          .map((row) => {
+            const was = compare.get(row.keyword);
+            const since = was ? `${was.shareBefore}% to ${was.shareNow}%` : "First check";
+            const rival = row.topCompetitor ? `${row.topCompetitor.name} (${row.topCompetitor.share}%)` : "None";
+            return `<tr><td>${escapeHtml(row.keyword)}</td><td>${escapeHtml(String(row.share))}%</td><td>${escapeHtml(since)}</td><td>${escapeHtml(rival)}</td></tr>`;
+          })
+          .join("")}</tbody>
+      </table>
+      ${voice.keywords[0]?.cells?.length ? `<p class="muted">${escapeHtml(voice.keywords[0].keyword)}</p>${gridHeatSvg(voice.keywords[0].cells)}` : ""}`
+    : "";
+  const profile = performance
+    ? `<h3>Business Profile, last ${escapeHtml(String(performance.days))} days</h3>
+      <div class="meta-grid">
+        ${metric(`Views${signedPct(performance.change?.views)}`, count(performance.current.views))}
+        ${metric(`Calls${signedPct(performance.change?.calls)}`, count(performance.current.calls))}
+        ${metric(`Website clicks${signedPct(performance.change?.websiteClicks)}`, count(performance.current.websiteClicks))}
+        ${metric(`Directions${signedPct(performance.change?.directions)}`, count(performance.current.directions))}
+        ${performance.current.messages ? metric(`Messages${signedPct(performance.change?.messages)}`, count(performance.current.messages)) : ""}
+        ${performance.current.bookings ? metric(`Bookings${signedPct(performance.change?.bookings)}`, count(performance.current.bookings)) : ""}
+      </div>
+      ${
+        performance.searchTerms?.length
+          ? `<p class="muted">Top searches that showed the profile: ${escapeHtml(
+              performance.searchTerms
+                .slice(0, 8)
+                .map((row) => row.term)
+                .join(", ")
+            )}.</p>`
+          : ""
+      }`
+    : "";
+  const reviewBlock =
+    reviews || velocity
+      ? `<h3>Reviews</h3>
+      <div class="meta-grid">
+        ${reviews?.yourRating !== null && reviews?.yourRating !== undefined ? metric("Rating", reviews.yourRating) : ""}
+        ${reviews ? metric("Reviews", count(reviews.yours)) : ""}
+        ${reviews ? metric("Most among top 3 rivals", count(reviews.leaderMost)) : ""}
+        ${velocity?.yours?.perMonth !== null && velocity?.yours?.perMonth !== undefined ? metric("New reviews a month", velocity.yours.perMonth) : ""}
+      </div>
+      ${
+        velocity?.rivals?.length
+          ? `<table>
+        <thead><tr><th>Rival</th><th>Reviews</th><th>New a month</th></tr></thead>
+        <tbody>${velocity.rivals
+          .slice(0, 5)
+          .map(
+            (row) =>
+              `<tr><td>${escapeHtml(row.name)}</td><td>${escapeHtml(count(row.count))}</td><td>${escapeHtml(String(row.perMonth))}</td></tr>`
+          )
+          .join("")}</tbody>
+      </table>`
+          : ""
+      }`
+      : "";
+  return `
+    <section class="section">
+      <div class="section-title">
+        <p class="eyebrow">Local results</p>
+        <h2>${voice ? `In the Google Maps top 3 at ${escapeHtml(String(voice.share))}% of points checked` : "How the business shows on Google"}</h2>
+      </div>
+      ${grid}
+      ${profile}
+      ${reviewBlock}
+    </section>
+  `;
+}
+
 function keywordRankAuditSection(audit = {}) {
   if (audit?.status !== "ready") return "";
   const summary = audit.summary || {};
@@ -847,6 +953,28 @@ const rankCell = (row) => {
   return Number(row.position) > 0 ? `#${Math.round(Number(row.position))}` : "Not in top 10";
 };
 
+function rankTrendSvg(keywords = []) {
+  const points = rankTrend(keywords).slice(-90);
+  if (points.length < 2) return "";
+  const width = 560;
+  const height = 120;
+  const pad = 8;
+  const top = Math.min(100, Math.max(10, Math.ceil(Math.max(...points.map((point) => point.visibility)) / 10) * 10));
+  const x = (index) => pad + (index * (width - pad * 2)) / (points.length - 1);
+  const y = (value) => pad + (height - pad * 2) * (1 - value / top);
+  const line = points
+    .map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(point.visibility).toFixed(1)}`)
+    .join("");
+  const first = points[0];
+  const last = points.at(-1);
+  return `
+      <svg class="ai-trend" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(`Visibility ${first.visibility}% on ${first.day}, ${last.visibility}% on ${last.day}`)}">
+        <line x1="${pad}" x2="${width - pad}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" />
+        <path d="${line}" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linejoin="round" />
+      </svg>
+      <p class="muted">${escapeHtml(`Visibility ${first.visibility}% on ${first.day}, ${last.visibility}% on ${last.day}. Average position ${first.average} to ${last.average}; top 10 ${first.top10} to ${last.top10}.`)}</p>`;
+}
+
 export function rankingsSection(rank = {}) {
   if (rank?.status !== "ready") return "";
   const keywords = (rank.keywords || []).filter((row) => row?.keyword).slice(0, RANKING_ROWS);
@@ -865,6 +993,7 @@ export function rankingsSection(rank = {}) {
         <p class="eyebrow">Rankings</p>
         <h2>${escapeHtml(`${top10} of ${count(summary.tracked || keywords.length)} tracked keywords in Google's top 10`)}</h2>
       </div>
+      ${rankTrendSvg(rank.keywords || [])}
       <table>
         <thead><tr><th>Keyword</th><th>Google</th>${columns.map((column) => `<th>${escapeHtml(column.label)}</th>`).join("")}</tr></thead>
         <tbody>${keywords

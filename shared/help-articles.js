@@ -509,6 +509,22 @@ export const HELP_ARTICLES = [
     related: ["rank-tracking", "backlinks"]
   },
   {
+    slug: "content-briefs",
+    category: "growth",
+    title: "Save, plan and share content briefs",
+    summary:
+      "Keep every brief and draft in your account, plan briefs from opportunities, and hand one to a writer with a link.",
+    keywords: ["content", "brief", "draft", "writer", "share", "freelancer", "plan", "editor", "surfer", "frase"],
+    body: [
+      "In a report's **Content score** panel, **Your briefs** lists every brief for the site with its status (planned, writing, done), the draft's score and when it last changed. Click a search term to reopen it.",
+      "Drafts save to your account a moment after you stop typing, so they follow you to another computer and to your team. This browser keeps a copy too, in case you lose your connection.",
+      "**Plan a brief** sits on search opportunity rows, keyword research and keyword gap rows, and topic clusters. Planning costs nothing; the top pages are read when you first open the brief.",
+      "**Share to write** makes a link a writer can open without an account: they see the brief, the outline and the live score, and their draft saves straight back to you. **Share to view** is read-only, for clients. A new link replaces the old one, and **Turn off** stops it at once.",
+      "Agents and the API can save drafts and statuses too: `POST /v1/content-briefs/{id}/draft`, or MCP `content_brief` with `save_draft`."
+    ],
+    related: ["content-inventory", "rank-tracking"]
+  },
+  {
     slug: "content-inventory",
     category: "growth",
     title: "Grade your busiest pages every month",
@@ -533,6 +549,7 @@ export const HELP_ARTICLES = [
       `Keywords tracked per audit: ${RANK_TRACKING_CAPS.fix_pack} with a Fix Pack, ${RANK_TRACKING_CAPS.proof_monitoring} with Pro, ${RANK_TRACKING_CAPS.agency_workspace} with Agency Workspace.`,
       `Each audit checks your busiest ${rankPlan("proof_monitoring").live} keywords (${rankPlan("agency_workspace").live} on Agency Workspace) in Google straight away, and the rest within a few hours. Turn on **daily checks** in the "Google rankings" panel to check your busiest ${rankPlan("proof_monitoring").daily} (Pro) or ${rankPlan("agency_workspace").daily} (Agency Workspace) keywords every day, with drop alerts. Need more? The **${RANK_ADDON_DAILY} daily keywords** add-on under Billing, billed monthly, raises that to ${RANK_ADDON_DAILY}.`,
       `Google checks read the top ${DAILY_DEPTH}. Past that, positions come free from your Search Console, and with daily checks on, a keyword whose Search Console position moves by ${SEARCH_CONSOLE_MOVE} or more gets an extra Google check that day.`,
+      "Once there are two checks, **Over time** charts your visibility (the share of clicks you'd get across your keywords, where #1 everywhere is 100%), your average position (keywords you don't rank for count as just past the deepest position checked) and how many keywords sit in the top 3, 10 and 20. It follows the 30-day, 90-day or 12-month range and marks Google updates and your own notes, which you can add under the chart. Client reports show the visibility line above the rankings table.",
       "Under **Your keywords** in the rankings panel, add the keywords you want checked on every audit, even ones you don't rank for yet, and remove ones you no longer care about. Keywords you paste when starting an audit are saved there too. Your top Search Console searches fill the rest of your plan's keyword limit.",
       "Pick **Desktop**, **Mobile** or **Desktop and mobile** above the keyword list. Both checks half as many keywords on each device, so your plan's checks stay the same, and mobile positions keep their own history.",
       "Turn on **Also Bing** or **Also Yahoo** to check your tracked keywords' top 10 there too after each audit. Bing feeds Copilot and ChatGPT search. Each engine gets its own list, history and drop alerts, and the checks come from your plan's data allowance.",
@@ -742,7 +759,8 @@ export const HELP_ARTICLES = [
     ],
     body: [
       `White label comes with Agency Workspace, along with ${PAID_AGENCY_LIMITS.clientSites} client sites, ${PAID_AGENCY_LIMITS.teamSeats} teammates, ${PAID_AGENCY_LIMITS.clientLinksPerReport} client links per report and ${PAID_AGENCY_LIMITS.reportDomains} report domains.`,
-      "Serve reports from your own domain too: see [Use your own report domain](/docs/report-domains)."
+      "Serve reports from your own domain too: see [Use your own report domain](/docs/report-domains).",
+      "For local clients, the report, PDF, client portal and scheduled email include a **Local results** section when the site has Maps rank checks or a connected Business Profile. It shows the Google Maps top 3 share per keyword with the top rival and the change since the last check, a rank grid map, Business Profile views, calls, website clicks and directions over 28 days, and reviews against the top rivals. Looker Studio has the same Maps data under **Google Maps local results by check**."
     ],
     related: ["report-domains", "audit-widget", "teammates"]
   },

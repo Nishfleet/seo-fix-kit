@@ -16,6 +16,7 @@ import {
 } from "../../../shared/keyword-table.js";
 import { COUNTRY_OPTIONS } from "../../lib/countries.js";
 import { useRankKeywords } from "./useRankKeywords.js";
+import { PlanBriefButton } from "./PlanBriefButton.jsx";
 
 const dash = (value) => (value === null || value === undefined ? "—" : value);
 const count = (value) => (value === null || value === undefined ? "—" : formatCount(value));
@@ -37,7 +38,15 @@ function SortHeader({ id, label, sort, onSort }) {
   );
 }
 
-function KeywordTable({ rows, ranked = false, gap = false, pooled = false, rivals = false, tracking = null }) {
+function KeywordTable({
+  rows,
+  ranked = false,
+  gap = false,
+  pooled = false,
+  rivals = false,
+  tracking = null,
+  reportId = ""
+}) {
   const [filters, setFilters] = useState({
     include: "",
     exclude: "",
@@ -222,6 +231,11 @@ function KeywordTable({ rows, ranked = false, gap = false, pooled = false, rival
                   <SortHeader id="impressions" label="Search Console impressions" onSort={onSort} sort={sort} />
                 )}
                 {rivals && <th scope="col">Rivals ranking</th>}
+                {reportId && (
+                  <th scope="col">
+                    <span className="visually-hidden">Brief</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -259,6 +273,15 @@ function KeywordTable({ rows, ranked = false, gap = false, pooled = false, rival
                       {(row.competitors || [])
                         .map((rival) => `${rival.domain}${rival.position ? ` #${rival.position}` : ""}`)
                         .join(", ") || "—"}
+                    </td>
+                  )}
+                  {reportId && (
+                    <td>
+                      <PlanBriefButton
+                        from={gap ? "keyword-gap" : "keyword-research"}
+                        keyword={row.keyword}
+                        reportId={reportId}
+                      />
                     </td>
                   )}
                 </tr>
@@ -790,13 +813,13 @@ export default function ResearchPanel({ reportId }) {
           {gapResult.brandedRemoved > 0 && (
             <p className="field-note">{formatCount(gapResult.brandedRemoved)} brand searches left out.</p>
           )}
-          <KeywordTable gap rivals rows={gapResult.keywords} tracking={tracking} />
+          <KeywordTable reportId={reportId} gap rivals rows={gapResult.keywords} tracking={tracking} />
         </div>
       )}
       {metricsResult && (
         <div aria-live="polite">
           <h3>Your keywords</h3>
-          <KeywordTable rows={metricsResult.keywords} tracking={tracking} />
+          <KeywordTable reportId={reportId} rows={metricsResult.keywords} tracking={tracking} />
         </div>
       )}
       {serpResult && (
@@ -810,7 +833,7 @@ export default function ResearchPanel({ reportId }) {
           {research.gap && (
             <>
               <h3>Keywords {research.target} ranks for where you’re behind</h3>
-              <KeywordTable gap ranked rows={research.gap} tracking={tracking} />
+              <KeywordTable reportId={reportId} gap ranked rows={research.gap} tracking={tracking} />
             </>
           )}
           {research.mode === "content" && (
@@ -824,13 +847,18 @@ export default function ResearchPanel({ reportId }) {
               <h3>
                 {SEED_HEADINGS[research.mode]} “{research.seed}”
               </h3>
-              <KeywordTable pooled={research.mode === "library"} rows={research.keywords} tracking={tracking} />
+              <KeywordTable
+                reportId={reportId}
+                pooled={research.mode === "library"}
+                rows={research.keywords}
+                tracking={tracking}
+              />
             </>
           )}
           {research.mode === "ranked" && (
             <>
               <h3>What {research.target} ranks for</h3>
-              <KeywordTable ranked rows={research.keywords} tracking={tracking} />
+              <KeywordTable reportId={reportId} ranked rows={research.keywords} tracking={tracking} />
             </>
           )}
           {research.mode === "top_pages" && (

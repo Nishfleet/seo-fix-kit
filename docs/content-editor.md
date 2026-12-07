@@ -19,10 +19,41 @@ scores every page exactly like the one-shot score after a JSON round trip.
 
 | Surface | How |
 | --- | --- |
-| Report, "Content score" panel | "Write with a live score": search term, title, Markdown or HTML draft; scores in the browser; drafts stay in localStorage per brief |
+| Report, "Content score" panel | "Write with a live score": search term, title, Markdown or HTML draft; scores in the browser; drafts save to the account (see "Your briefs") with localStorage as an offline cache |
 | WordPress block editor | Connector plugin 1.4.0 adds a "SEO Fix Kit content score" sidebar that rescores about a second after each edit. Each editor saves their own API key there (WordPress user meta, or `SEOFIXKIT_API_KEY` in wp-config.php); the plugin proxies to the API so the key never reaches the browser |
 | Google Docs | The same Apps Script add-on as the draft check, in `integrations/google-docs`: "Score against the top results" starts a brief from the search term, and "Rescore after edits" scores the document against it (owner publishes it to the Workspace Marketplace) |
-| API and MCP | `POST /v1/content-briefs`, `POST /v1/content-briefs/{id}/score`; MCP `content_brief` and `get_content_score` |
+| API and MCP | `GET`/`POST /v1/content-briefs`, `GET /v1/content-briefs/{id}` (with `draft`, `status`, `score`), `POST /v1/content-briefs/{id}/score`, `POST /v1/content-briefs/{id}/draft` (save a draft and/or `status`); MCP `content_brief` (`save_draft`, `status`) and `get_content_score` |
+
+## Your briefs, drafts and share links
+
+The editor lists the site's briefs ("Your briefs") with search term, status
+(planned, writing, done), the saved draft's score and when it last changed
+(`worker/lib/content-briefs.js`, routes in `worker/routes/content-briefs.js`).
+
+- **List:** the owner's R2 index (`content-briefs/<owner hash>/index.json`, newest
+  100), filtered to the report's site: `GET /api/reports/:id/content-briefs`.
+- **Plan a brief:** search-opportunity rows (CTR leaks, striking distance, breakouts,
+  long questions, comparisons, unanswered questions), keyword research and keyword gap
+  rows, and topic clusters have a "Plan a brief" button
+  (`POST /api/reports/:id/content-briefs`). It costs nothing: the brief is listed as
+  planned and reads the top pages only when it's opened. Its id is the one the brief
+  gets from Google's top results, so the planned entry becomes the real brief; opened
+  with pasted URLs instead, the planned entry is replaced.
+- **Drafts:** saved about 1.5 seconds after typing stops to
+  `content-briefs/<owner hash>/<id>.draft.json` (`PUT .../content-briefs/:briefId/draft`),
+  scored on the server for the list. Opening a brief on any device loads the newer of
+  the server draft and that browser's copy. The first text moves a planned brief to
+  writing.
+- **Share links:** "Share to write" or "Share to view" makes a no-login link,
+  `/beta/brief/<token>` (40 hex characters). Writers get the brief's plan, the live score
+  and an editable draft that saves back to the owner (`PUT /api/brief-shares/:token/draft`);
+  view links are read-only. R2 keeps only `content-briefs/shares/<sha256 of token>.json`,
+  and a link works only while the owner's list entry still holds that token, so a new
+  link replaces the old one, "Turn off" or removing the brief kills it, and if the
+  owner's plan lapses (teaser reports on) the page says to ask the sender. The page is
+  served `noindex` with the app shell. Sharing and turning a link off go in the
+  workspace activity log.
+- **Account deletion** removes the owner's briefs, drafts, index and share records.
 
 ## Cost and caps
 

@@ -27,7 +27,7 @@ const sendNonprofitRequest = (body) =>
     fallbackError: "Your request wasn’t sent. Try again."
   });
 
-function AddonButtons({ addons }) {
+function AddonButtons({ addons, shopifyBilled = false }) {
   const checkout = useMutation({ mutationFn: openAddonCheckout });
   if (!addons.length) return null;
   return (
@@ -49,7 +49,11 @@ function AddonButtons({ addons }) {
         </div>
       ))}
       {checkout.isError && <StatusMessage tone="error">{checkout.error.message}</StatusMessage>}
-      <p className="app-footnote">One-time payment, not a subscription. You see the price before you pay.</p>
+      <p className="app-footnote">
+        {shopifyBilled
+          ? "One-time charge on your Shopify bill, not a subscription. You approve the price in Shopify first."
+          : "One-time payment, not a subscription. You see the price before you pay."}
+      </p>
     </div>
   );
 }
@@ -128,7 +132,11 @@ export default function BillingExtras({ checkoutReturn = "" }) {
   return (
     <>
       {checkoutReturn === "addon-return" && (
-        <StatusMessage tone="success">Thanks. Your purchase shows here once Dodo confirms the payment.</StatusMessage>
+        <StatusMessage tone="success">
+          {extras.shopifyBilled
+            ? "Thanks. Your purchase is added and shows on your next Shopify bill."
+            : "Thanks. Your purchase shows here once Dodo confirms the payment."}
+        </StatusMessage>
       )}
       {allowance.level && allowance.level !== "none" && (
         <section className="app-card" aria-labelledby="paid-data-title">
@@ -137,7 +145,7 @@ export default function BillingExtras({ checkoutReturn = "" }) {
           </div>
           <DataAllowanceBar allowance={allowance} />
           <p className="app-footnote">Covers rank checks, AI Overviews and the Maps grid. Resets on the 1st.</p>
-          <AddonButtons addons={credits} />
+          <AddonButtons addons={credits} shopifyBilled={extras.shopifyBilled} />
         </section>
       )}
       {agencyAddons.length > 0 && (
@@ -145,7 +153,7 @@ export default function BillingExtras({ checkoutReturn = "" }) {
           <div className="app-card-head">
             <h2 id="agency-addons-title">Agency add-ons</h2>
           </div>
-          <AddonButtons addons={agencyAddons} />
+          <AddonButtons addons={agencyAddons} shopifyBilled={extras.shopifyBilled} />
         </section>
       )}
       {extras.nonprofit?.available && <NonprofitCard status={extras.nonprofit.status} />}

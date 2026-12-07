@@ -1699,7 +1699,7 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. plan is the one-shot brief: the target keyword and up to 8 secondary keywords with volume, CPC and difficulty, targetWords (the median length of the ranking pages), an H2/H3 outline built from the sections several ranking pages share plus the People also ask questions, a suggested title and meta description that fit Google's width, and with site, up to 5 of the site's own pages to link from. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call and one keyword volume call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key, and on a paid plan still use one keyword volume call for a new term. Use it before writing or refreshing a page for a search term. Example: keyword 'best crm for dentists'.",
+        "Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. plan is the one-shot brief: the target keyword and up to 8 secondary keywords with volume, CPC and difficulty, targetWords (the median length of the ranking pages), an H2/H3 outline built from the sections several ranking pages share plus the People also ask questions, a suggested title and meta description that fit Google's width, and with site, up to 5 of the site's own pages to link from. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once, with save_draft to keep it on the brief (the app's Your briefs list and the brief's share link show it), and status (planned, writing, done) to move it along. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call and one keyword volume call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key, and on a paid plan still use one keyword volume call for a new term. Use it before writing or refreshing a page for a search term. Example: keyword 'best crm for dentists'.",
       inputSchema: z.object({
         keyword: z.string().min(1).max(120).describe("The search term the page should rank for"),
         site: z.string().max(200).optional().describe("The site the page is for, so its own pages are left out"),
@@ -1710,10 +1710,15 @@ function createServer(request, env, ctx) {
           .optional()
           .describe("Up to 5 pages to compare against instead of Google's top results"),
         title: z.string().max(300).optional().describe("The draft's planned title tag"),
-        draft: z.string().max(400000).optional().describe("The draft as HTML or Markdown, to score it at once")
+        draft: z.string().max(400000).optional().describe("The draft as HTML or Markdown, to score it at once"),
+        save_draft: z
+          .boolean()
+          .optional()
+          .describe("Also save draft to the brief, so it shows in the app's Your briefs and on its share link"),
+        status: z.enum(["planned", "writing", "done"]).optional().describe("Set the brief's status in Your briefs")
       })
     },
-    ({ keyword, site, country, competitor_urls, title, draft }) =>
+    ({ keyword, site, country, competitor_urls, title, draft, save_draft, status }) =>
       call("/v1/content-briefs", apiCreateContentBrief, {
         method: "POST",
         body: {
@@ -1721,7 +1726,9 @@ function createServer(request, env, ctx) {
           ...(site ? { site } : {}),
           ...(country ? { country } : {}),
           ...(competitor_urls ? { competitorUrls: competitor_urls } : {}),
-          ...(draft !== undefined ? { title: title || "", html: draft } : {})
+          ...(draft !== undefined ? { title: title || "", html: draft } : {}),
+          ...(save_draft ? { saveDraft: true } : {}),
+          ...(status ? { status } : {})
         }
       })
   );

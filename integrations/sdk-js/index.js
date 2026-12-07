@@ -203,6 +203,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/looker/ai-visibility`, { query: pick(params, ["site", "from", "to"]) });
   }
 
+  listLookerLocalRows(params = {}) {
+    return this.request("GET", `/v1/looker/local`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
   listLookerRankingRows(params = {}) {
     return this.request("GET", `/v1/looker/rankings`, { query: pick(params, ["site", "from", "to", "cursor"]) });
   }
@@ -568,6 +572,10 @@ export class SeoFixKit {
 
   getContentBrief(params = {}) {
     return this.request("GET", `/v1/content-briefs/${encodeURIComponent(need(params, "brief_id"))}`);
+  }
+
+  saveContentDraft(params = {}, body) {
+    return this.request("POST", `/v1/content-briefs/${encodeURIComponent(need(params, "brief_id"))}/draft`, { body });
   }
 
   scoreContentDraft(params = {}, body) {

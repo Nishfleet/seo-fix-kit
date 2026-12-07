@@ -323,6 +323,11 @@ export async function loadPublicPlans(
   return publicPlans(env, { now, products, tiers, country: String(country || "").toUpperCase() });
 }
 
+export async function dodoListedProductPrice(env, productId, { fetchImpl, cache = globalThis.caches?.default } = {}) {
+  const product = productId ? await dodoProduct(env, productId, { fetchImpl, cache }) : null;
+  return dodoProductPrice(product);
+}
+
 export async function listedPlanPrice(
   env,
   key,
