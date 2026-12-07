@@ -8,6 +8,7 @@ export const META_GRAPH_VERSION = "v23.0";
 const DSA_COUNTRIES = new Set(
   "at be bg hr cy cz dk ee fi fr de gr hu ie it lv lt lu mt nl pl pt ro sk si es se is li no".split(" ")
 );
+const TIKTOK_COUNTRIES = new Set([...DSA_COUNTRIES, "ch", "gb"]);
 const FALLBACK_COUNTRIES = ["DE", "FR", "ES", "IT", "NL", "IE"];
 
 const text = (value, max) =>
@@ -41,6 +42,15 @@ export function libraryCountries(market) {
   if (DSA_COUNTRIES.has(code)) return { countries: [code.toUpperCase()], euOnly: false };
   return { countries: FALLBACK_COUNTRIES, euOnly: true };
 }
+
+export function tiktokRegion(market) {
+  const code = String(market || "").toLowerCase();
+  const country = code === "uk" ? "gb" : code;
+  return TIKTOK_COUNTRIES.has(country) ? country.toUpperCase() : "";
+}
+
+export const TIKTOK_OUTSIDE_LIBRARY =
+  "TikTok publishes only ads shown in Europe, Switzerland and the UK, so there are none to check for this site's country.";
 
 export function metaArchiveQuery(domain, countries, token) {
   const params = new URLSearchParams({
