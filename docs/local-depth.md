@@ -65,7 +65,7 @@ A post can be an update, an offer or an event. Offers and events have a title (u
 
 Google has no scheduling of its own, so scheduled posts wait in D1 table `gbp_posts` (migration 0201). The messaging cron lane publishes due posts every 15 minutes and tries each one up to 3 times. A post stuck in "publishing" goes back to the queue after 15 minutes. Text containing a phone number is refused up front, because Google rejects it. Use the Call now button instead.
 
-Repeating posts (`repeat` = `weekly` or `monthly`, optional `repeat_until` day; migration 0220) don't rely on Google's own recurrence: after each copy is posted or finally fails, `queueRepeat` inserts the next copy as a new scheduled row, with offer and event dates shifted by the same step (`nextRepeat` in `shared/gbp-posts.js`). Cancelling the queued copy stops the series. Monthly repeats keep the day of the month, clamped to the month's last day.
+Repeating posts (`repeat` = `weekly` or `monthly`, optional `repeat_until` day; migration 0221) don't rely on Google's own recurrence: after each copy is posted or finally fails, `queueRepeat` inserts the next copy as a new scheduled row, with offer and event dates shifted by the same step (`nextRepeat` in `shared/gbp-posts.js`). Cancelling the queued copy stops the series. Monthly repeats keep the day of the month, clamped to the month's last day.
 
 ## Profile status
 
