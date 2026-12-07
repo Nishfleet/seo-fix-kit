@@ -57,3 +57,12 @@ test("/privacy, /dpa, /security and llms.txt name the vendors that receive Searc
     assert.ok(llms.includes(name), `llms.txt names ${name}`);
   }
 });
+
+test("/privacy says how ChatGPT and Gemini are asked and names the traffic rank sources", async () => {
+  const env = { WAITLIST_DB: createTestD1() };
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const privacy = await (await app.fetch(new Request("https://seofixkit.com/privacy"), env, ctx)).text();
+  assert.doesNotMatch(privacy, /through their APIs, and stores the answers/);
+  assert.ok(privacy.includes("ChatGPT and Gemini questions can be asked in their public apps through DataForSEO"));
+  for (const source of ["Tranco", "Cloudflare Radar"]) assert.ok(privacy.includes(source), `/privacy names ${source}`);
+});

@@ -6,7 +6,7 @@ export const AI_ANSWER_PROVIDERS = [
   { name: "xAI (Grok)", hosts: ["api.x.ai"] },
   { name: "Meta (Meta AI)", hosts: ["api.meta.ai"] },
   { name: "Brave (Brave Search)", hosts: ["api.search.brave.com"] },
-  { name: "DataForSEO (Google AI Mode)", hosts: ["api.dataforseo.com"] }
+  { name: "DataForSEO (Google AI Mode, and the ChatGPT and Gemini apps)", hosts: ["api.dataforseo.com"] }
 ];
 
 export const AI_DRAFT_USES_LIST = [
