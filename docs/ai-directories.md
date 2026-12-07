@@ -120,7 +120,7 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
   queries go to Anthropic only for features the user turns on or asks for: title and description fixes, answers to
   questions about a report, and report translations. Otherwise Search Console data reaches an assistant only when the
   user asks that assistant for it. For rank checks and search volumes, the query text alone (with the search
-  country) goes to DataForSEO, Serper and our own Google Ads and Microsoft Advertising accounts. The full list is
+  country) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts. The full list is
   under "Google user data" in `/privacy`.
 - Writes: `start_audit` (only on verified sites), notes and outreach status, and Google or Microsoft Ads changes that
   the user approved in the report first. Ads changes are reversible in the ad platforms.
