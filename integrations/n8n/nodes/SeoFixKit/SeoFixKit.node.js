@@ -57,9 +57,11 @@ const operations = {
     return [await call(context, "POST", "/v1/agency/prospects", { urls })];
   },
   async sendReviewRequests(context, item) {
+    const destination = context.getNodeParameter("destination", item, "");
     const response = await call(context, "POST", auditPath(context, item, "/review-requests"), {
       customers: lines(context.getNodeParameter("customers", item)).join("\n"),
-      channel: context.getNodeParameter("channel", item, "email")
+      channel: context.getNodeParameter("channel", item, "email"),
+      ...(destination ? { destination } : {})
     });
     return [{ ...response.queued, totals: response.totals }];
   },
@@ -263,6 +265,21 @@ class SeoFixKit {
         options: [
           { name: "Email", value: "email" },
           { name: "Text Message", value: "sms" }
+        ],
+        ...show("sendReviewRequests")
+      },
+      {
+        displayName: "Review Site",
+        name: "destination",
+        type: "options",
+        default: "",
+        description:
+          "Where customers leave the review. Facebook, Trustpilot and Tripadvisor need the site linked first.",
+        options: [
+          { name: "Google (Default)", value: "" },
+          { name: "Facebook", value: "facebook" },
+          { name: "Trustpilot", value: "trustpilot" },
+          { name: "Tripadvisor", value: "tripadvisor" }
         ],
         ...show("sendReviewRequests")
       },

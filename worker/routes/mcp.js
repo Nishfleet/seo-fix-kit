@@ -561,7 +561,7 @@ function createServer(request, env, ctx) {
       title: "Reviews waiting for a reply, and ratings on other sites",
       annotations: { title: "Reviews waiting for a reply, and ratings on other sites", ...READ_ONLY_WEB },
       description:
-        "Reads the unanswered Google reviews on the site's Business Profile (id, stars, reviewer, comment, date) and the review alert setting (watch: off, alerts, or auto_positive for alerts plus auto replies to 4 and 5 stars) with the auto replies sent so far, plus otherSites: the Facebook, Tripadvisor and Trustpilot pages added for the site with their rating, review count, reviews a month and latest low-star reviews. Use it before draft_review_replies. Returns connected, reviews, watch, otherSites and facebookPages (Pages the owner can add with set_review_source). Needs an API key, a connected Google account and a paid plan. Example: 'which reviews still need a reply?'.",
+        "Reads the unanswered Google reviews on the site's Business Profile (id, stars, reviewer, comment, date; replyState rejected with rejectedReason when Google turned down an earlier reply, and waiting: replies Google is still checking) and the review alert setting (watch: off, alerts, or auto_positive for alerts plus auto replies to 4 and 5 stars) with the auto replies sent so far, plus otherSites: the Facebook, Tripadvisor and Trustpilot pages added for the site with their rating, review count, reviews a month and latest low-star reviews. Use it before draft_review_replies. Returns connected, reviews, watch, otherSites and facebookPages (Pages the owner can add with set_review_source). Needs an API key, a connected Google account and a paid plan. Example: 'which reviews still need a reply?'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     async ({ audit_id }) => {
@@ -709,7 +709,7 @@ function createServer(request, env, ctx) {
       title: "Review requests sent to customers",
       annotations: { title: "Review requests sent to customers", ...READ_ONLY },
       description:
-        "Shows the review request setup and results for the site: the email and text templates, the connected Gmail or Outlook mailbox and Twilio number, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Use it before send_review_requests, to check a channel is connected. Needs an API key and Pro or Agency Workspace. Example: 'how many customers clicked our review link?'.",
+        "Shows the review request setup and results for the site: destinations (the review sites a request can open: Google, and any linked Facebook, Trustpilot or Tripadvisor page), the email and text templates, the connected Gmail or Outlook mailbox and Twilio number, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Use it before send_review_requests, to check a channel is connected. Needs an API key and Pro or Agency Workspace. Example: 'how many customers clicked our review link?'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(localPath(audit_id, "review-requests"), getReportReviewRequests, { method: "GET" })
@@ -718,19 +718,23 @@ function createServer(request, env, ctx) {
   server.registerTool(
     "send_review_requests",
     {
-      title: "Ask customers for a Google review by email or text",
+      title: "Ask customers for a review by email or text",
       annotations: {
-        title: "Ask customers for a Google review by email or text",
+        title: "Ask customers for a review by email or text",
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: false,
         openWorldHint: true
       },
       description:
-        "Sends each customer a request to review the business on Google, by email from the owner's connected Gmail or Outlook or by text through the owner's own Twilio, with one optional reminder. People who opted out or were asked in the last 90 days are skipped; messages that gate reviews, offer rewards or ask for 5 stars are refused. Use it after a job or sale is finished. Before calling, tell the owner how many customers will get it and by which channel, and get their approval; then pass confirm: true. Returns queued counts and the new totals. Needs an API key and Pro or Agency Workspace. Example: 'text today's customers for a review'.",
+        "Sends each customer a request to review the business on Google, or on a linked Facebook Page, Trustpilot or Tripadvisor listing (see get_review_requests destinations), by email from the owner's connected Gmail or Outlook or by text through the owner's own Twilio, with one optional reminder. People who opted out or were asked in the last 90 days are skipped; messages that gate reviews, offer rewards or ask for 5 stars are refused. Use it after a job or sale is finished. Before calling, tell the owner how many customers will get it and by which channel, and get their approval; then pass confirm: true. Returns queued counts and the new totals. Needs an API key and Pro or Agency Workspace. Example: 'text today's customers for a review'.",
       inputSchema: z.object({
         audit_id: auditId,
         channel: z.enum(["email", "sms"]).describe("email from the owner's mailbox, or sms through their Twilio"),
+        destination: z
+          .enum(["google", "facebook", "trustpilot", "tripadvisor"])
+          .optional()
+          .describe("Which review site the link opens; the first of get_review_requests destinations if left out"),
         customers: z
           .array(
             z.object({
@@ -749,10 +753,15 @@ function createServer(request, env, ctx) {
         confirm: z.literal(true).describe("true only after the owner approved sending")
       })
     },
-    ({ audit_id, channel, customers, remind_days }) =>
+    ({ audit_id, channel, destination, customers, remind_days }) =>
       call(localPath(audit_id, "review-requests"), sendReportReviewRequests, {
         method: "POST",
-        body: { channel, customers, ...(remind_days === undefined ? {} : { remindDays: remind_days }) }
+        body: {
+          channel,
+          customers,
+          ...(destination ? { destination } : {}),
+          ...(remind_days === undefined ? {} : { remindDays: remind_days })
+        }
       })
   );
 
