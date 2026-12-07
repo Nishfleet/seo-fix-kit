@@ -218,6 +218,7 @@ function Preview({ reportId, connection, preview, onApplied }) {
                   <input checked={selected.has(key)} onChange={() => toggle(key)} type="checkbox" />
                   <span>
                     <strong>{row.label}</strong> on {row.target.label || pathOf(row.pageUrl)}
+                    {row.field ? ` (${row.field})` : ""}
                   </span>
                 </label>
                 {row.key === "robotsTxt" ? (

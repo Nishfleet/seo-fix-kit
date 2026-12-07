@@ -55,6 +55,14 @@ export const CRAWLERS = [
   {
     name: "Google-Agent",
     pattern: /Google-Agent/i,
+    ranges: "google-user-agents",
+    answers: true,
+    ai: true,
+    purpose: "user"
+  },
+  {
+    name: "Google-GeminiNotebook",
+    pattern: /Google-(?:GeminiNotebook|NotebookLM)/i,
     ranges: "google-user-fetchers",
     answers: true,
     ai: true,
@@ -88,6 +96,8 @@ export const CRAWLERS = [
   { name: "DuckDuckBot", pattern: /DuckDuckBot/i, purpose: "search" },
   { name: "YandexBot", pattern: /YandexBot/i, purpose: "search" },
   { name: "Baiduspider", pattern: /Baiduspider/i, purpose: "search" },
+  { name: "Amzn-SearchBot", pattern: /Amzn-SearchBot/i, answers: true, ai: true, purpose: "ai-search" },
+  { name: "Amzn-User", pattern: /Amzn-User/i, answers: true, ai: true, purpose: "user" },
   { name: "Amazonbot", pattern: /Amazonbot/i, ai: true, purpose: "training" },
   { name: "Bytespider", pattern: /Bytespider/i, ai: true, purpose: "training" },
   { name: "CCBot", pattern: /CCBot/i, ai: true, purpose: "training" }
@@ -106,6 +116,10 @@ export const CRAWLER_RANGE_SOURCES = {
   "google-user-fetchers": [
     "https://developers.google.com/static/search/apis/ipranges/user-triggered-fetchers.json",
     "https://developers.google.com/static/search/apis/ipranges/user-triggered-fetchers-google.json"
+  ],
+  "google-user-agents": [
+    "https://developers.google.com/static/crawling/ipranges/user-triggered-agents.json",
+    "https://developers.google.com/static/search/apis/ipranges/user-triggered-agents.json"
   ]
 };
 

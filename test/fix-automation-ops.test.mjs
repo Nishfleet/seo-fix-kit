@@ -4,7 +4,7 @@ import { edgeSnippetScript, edgeWorkerScript } from "../shared/fix-apply/edge.js
 import { applyFixes, rollbackFixes, verifyLive } from "../shared/fix-apply/engine.js";
 import { readHeadFields, validateOp } from "../shared/fix-apply/ops.js";
 import { suggestedSiteOps } from "../shared/fix-apply/site-tools.js";
-import { WEBFLOW_JSONLD_ATTR, createWebflowAdapter } from "../shared/fix-apply/webflow.js";
+import { WEBFLOW_JSONLD_ATTR, createWebflowAdapter, webflowFieldNote } from "../shared/fix-apply/webflow.js";
 import { createWordPressAdapter } from "../shared/fix-apply/wordpress.js";
 import { fakeWordPress } from "./support/fake-wordpress.mjs";
 
@@ -135,4 +135,83 @@ test("Webflow: structured data goes onto the page as a registered script and kee
     ["other"]
   );
   assert.equal(state.calls.filter((call) => call.endsWith("/inline")).length, 1, "the script is registered once");
+});
+
+test("Webflow: a CMS item page is resolved by its template prefix, its SEO fields are written and published, and undo restores them", async () => {
+  const image = "https://cdn.prod.website-files.com/site1/hero.png";
+  const item = {
+    id: "i1",
+    isArchived: false,
+    fieldData: {
+      name: "Steel widgets",
+      slug: "steel-widgets",
+      "seo-title": "Old title",
+      "summary-text": "",
+      "main-image": { fileId: "f1", url: image, alt: "" }
+    }
+  };
+  const state = { calls: [], published: [] };
+  const adapter = createWebflowAdapter({
+    request: async (url, init = {}) => {
+      const { pathname, searchParams } = new URL(url);
+      const method = init.method || "GET";
+      state.calls.push(`${method} ${pathname}`);
+      if (pathname === "/v2/sites/site1/pages")
+        return Response.json({
+          pages: [
+            { id: "p1", publishedPath: "/about", title: "About" },
+            { id: "t1", publishedPath: "/blog/detail_post", collectionId: "c-blog", title: "Post template" }
+          ]
+        });
+      if (pathname === "/v2/sites/site1/collections")
+        return Response.json({ collections: [{ id: "c-blog", displayName: "Blog Posts", slug: "post" }] });
+      if (pathname === "/v2/collections/c-blog")
+        return Response.json({
+          fields: [
+            { slug: "name", displayName: "Name", type: "PlainText" },
+            { slug: "seo-title", displayName: "SEO Title", type: "PlainText" },
+            { slug: "summary-text", displayName: "Meta Description", type: "PlainText" },
+            { slug: "main-image", displayName: "Main Image", type: "Image" }
+          ]
+        });
+      if (pathname === "/v2/collections/c-blog/items")
+        return Response.json({ items: searchParams.get("slug") === item.fieldData.slug ? [item] : [] });
+      if (pathname === "/v2/collections/c-blog/items/i1") {
+        if (method === "PATCH") Object.assign(item.fieldData, JSON.parse(init.body).fieldData);
+        return Response.json(item);
+      }
+      if (pathname === "/v2/collections/c-blog/items/publish") {
+        state.published.push(JSON.parse(init.body).itemIds);
+        return Response.json({ publishedItemIds: ["i1"] });
+      }
+      return Response.json({}, { status: 404 });
+    }
+  });
+  const connection = { id: "c1", meta: { siteId: "site1" }, credentials: { accessToken: "t" } };
+  const pageUrl = `${SITE}/blog/steel-widgets`;
+  const resolved = await adapter.resolve(connection, pageUrl);
+  assert.equal(resolved.target.kind, "cms-item");
+  assert.equal(resolved.target.fields.description.slug, "summary-text");
+  assert.ok(!resolved.target.keys.includes("og:image"), "a plain image field is not taken for the share image");
+  assert.equal(webflowFieldNote(resolved.target, "title"), "CMS field: SEO Title");
+  assert.equal(webflowFieldNote(resolved.target, `alt:${image}`), "CMS field: Main Image");
+
+  const ops = [
+    valid({ pageUrl, key: "title", value: "Steel widgets that last | Acme" }),
+    valid({ pageUrl, key: "description", value: "Rust-proof steel widgets." }),
+    valid({ pageUrl, key: `alt:${image}`, value: "A steel widget" })
+  ];
+  const result = await applyFixes(adapter, connection, ops, { publish: true });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(item.fieldData["seo-title"], "Steel widgets that last | Acme");
+  assert.equal(item.fieldData["summary-text"], "Rust-proof steel widgets.");
+  assert.deepEqual(item.fieldData["main-image"], { fileId: "f1", url: image, alt: "A steel widget" });
+  assert.deepEqual(state.published, [["i1"]]);
+  assert.ok(!state.calls.includes("POST /v2/sites/site1/publish"), "a CMS-only change does not publish the whole site");
+
+  const back = await rollbackFixes(adapter, connection, result.changes, { publish: true });
+  assert.equal(back.ok, true, back.error);
+  assert.equal(item.fieldData["seo-title"], "Old title");
+  assert.equal(item.fieldData["main-image"].alt, "");
+  assert.equal((await adapter.resolve(connection, `${SITE}/blog/no-such-post`)).ok, false);
 });
