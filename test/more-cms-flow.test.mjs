@@ -6,6 +6,7 @@ import { applyFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
 import { headWithJsonLd, jsonLdFromHead } from "../shared/fix-apply/head-html.js";
 import { createHubSpotAdapter } from "../shared/fix-apply/hubspot.js";
 import { createSanityAdapter } from "../shared/fix-apply/sanity.js";
+import { createShopifyAdapter } from "../shared/fix-apply/shopify.js";
 import { buildSiteSchema, detectSitePlatform, guidedSteps, suggestRedirect } from "../shared/fix-apply/site-tools.js";
 import { wixSeoData, wixSeoValues } from "../shared/fix-apply/wix.js";
 import { saveConnection } from "../worker/lib/fix-connections.js";
@@ -359,6 +360,73 @@ test("Contentful, Sanity, HubSpot and Wix adapters read and write the SEO fields
   );
   assert.deepEqual(wixSeoValues(seo), { title: "New", description: "Desc" });
   assert.equal(seo.tags.filter((tag) => tag.props?.name === "robots").length, 1, "other tags stay");
+});
+
+test("suggested 404 redirects apply and undo on Shopify and HubSpot", async () => {
+  const connection = { meta: { shop: "acme.myshopify.com", portalId: "1" }, credentials: { accessToken: "t" } };
+  const op = { pageUrl: `${SITE}/products/old-widget`, key: "redirect", value: `${SITE}/products/widget` };
+  const redirects = [{ id: "r9", path: "/pages/gone", target: "/pages/old-home" }];
+  const shopify = createShopifyAdapter({
+    request: async (url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      if (/productByIdentifier/.test(query)) return Response.json({ data: { item: null } });
+      if (/pages\(first/.test(query)) return Response.json({ data: { items: { nodes: [] } } });
+      if (/urlRedirects\(/.test(query)) {
+        const path = variables.query.slice(6, -1);
+        return Response.json({ data: { urlRedirects: { nodes: redirects.filter((r) => r.path === path) } } });
+      }
+      const index = redirects.findIndex((r) => r.id === variables.id);
+      if (/urlRedirectDelete/.test(query)) redirects.splice(index, 1);
+      if (/urlRedirectUpdate/.test(query)) redirects[index] = { id: variables.id, ...variables.urlRedirect };
+      if (/urlRedirectCreate/.test(query)) redirects.push({ id: "r1", ...variables.urlRedirect });
+      return Response.json({ data: { result: { userErrors: [] } } });
+    }
+  });
+  const made = await applyFixes(shopify, connection, [op]);
+  assert.equal(made.ok, true, made.error);
+  assert.deepEqual(redirects[1], { id: "r1", path: "/products/old-widget", target: "/products/widget" });
+  assert.equal(made.changes[0].before, null);
+  assert.equal((await rollbackFixes(shopify, connection, made.changes)).ok, true);
+  assert.equal(redirects.length, 1);
+  const moved = await applyFixes(shopify, connection, [{ ...op, pageUrl: `${SITE}/pages/gone` }]);
+  assert.equal(moved.ok, true, moved.error);
+  assert.equal(redirects[0].target, "/products/widget");
+  await rollbackFixes(shopify, connection, moved.changes);
+  assert.deepEqual(redirects, [{ id: "r9", path: "/pages/gone", target: "/pages/old-home" }]);
+
+  const hubRedirects = [{ id: "5", routePrefix: "/old-blog", destination: `${SITE}/blog`, redirectStyle: 301 }];
+  const calls = [];
+  const hubspot = createHubSpotAdapter({
+    request: async (url, init = {}) => {
+      const method = init.method || "GET";
+      calls.push(`${method} ${new URL(url).pathname}`);
+      if (url.includes("?slug=")) return Response.json({ results: [] });
+      const id = new URL(url).pathname.split("/")[4];
+      const index = hubRedirects.findIndex((r) => r.id === id);
+      if (method === "GET") return Response.json({ results: hubRedirects, paging: {} });
+      if (method === "POST") hubRedirects.push({ id: "6", ...JSON.parse(init.body) });
+      if (method === "PATCH") Object.assign(hubRedirects[index], JSON.parse(init.body));
+      if (method === "DELETE") hubRedirects.splice(index, 1);
+      return Response.json({});
+    }
+  });
+  const posted = await applyFixes(hubspot, connection, [{ ...op, pageUrl: `${SITE}/old-page/` }]);
+  assert.equal(posted.ok, true, posted.error);
+  assert.deepEqual(hubRedirects[1], {
+    id: "6",
+    routePrefix: "/old-page",
+    destination: `${SITE}/products/widget`,
+    redirectStyle: 301
+  });
+  await rollbackFixes(hubspot, connection, posted.changes);
+  assert.equal(hubRedirects.length, 1);
+  assert.ok(calls.includes("DELETE /cms/v3/url-redirects/6"));
+  const patched = await applyFixes(hubspot, connection, [{ ...op, pageUrl: `${SITE}/old-blog` }]);
+  assert.equal(patched.ok, true, patched.error);
+  assert.equal(hubRedirects[0].destination, `${SITE}/products/widget`);
+  await rollbackFixes(hubspot, connection, patched.changes);
+  assert.equal(hubRedirects[0].destination, `${SITE}/blog`);
+  assert.equal(hubspot.supportedKeys(connection, { kind: "post" }).includes("redirect"), false);
 });
 
 test("site tools: platform detection, guided steps, redirect suggestions and head JSON-LD blocks", () => {
