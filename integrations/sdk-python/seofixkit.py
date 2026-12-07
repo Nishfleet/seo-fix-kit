@@ -345,6 +345,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/reviews", body=None, query=None)
 
+    def get_review_themes(self, params=None):
+        """Get review themes. GET /v1/audits/{audit_id}/review-themes"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/review-themes", body=None, query=None)
+
+    def run_review_themes(self, params=None, body=None):
+        """Read reviews and sort them into themes. POST /v1/audits/{audit_id}/review-themes"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/review-themes", body=body, query=None)
+
     def draft_review_replies(self, params=None, body=None):
         """Draft review replies. POST /v1/audits/{audit_id}/review-drafts"""
         params = params or {}

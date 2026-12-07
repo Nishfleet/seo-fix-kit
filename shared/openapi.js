@@ -1733,6 +1733,20 @@ export const OPENAPI = {
         "Reads the unanswered reviews on the site's Business Profile: id, stars, reviewer, comment and date."
       )
     },
+    "/v1/audits/{audit_id}/review-themes": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getReviewThemes",
+        "Get review themes",
+        "Returns the last review-theme run for the site, or null: per theme (staff, speed, price, quality, communication, reliability, expertise, cleanliness, booking, location) the share of your recent Google reviews that mention, praise or complain about it, an example quote, the average for up to 3 Maps rivals, and findings. stale is true after 7 days."
+      ),
+      post: localOp(
+        "runReviewThemes",
+        "Read reviews and sort them into themes",
+        "Reads up to 150 of your latest Google reviews and up to 40 for each of the top 3 Maps rivals, sorts them into themes and stores the result. Uses part of the plan's monthly AI and data allowance. Needs a connected Business Profile.",
+        { properties: {} }
+      )
+    },
     "/v1/audits/{audit_id}/review-drafts": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       post: localOp(

@@ -67,6 +67,7 @@ const OWNER_TABLES = [
   "gbp_listing_status",
   "review_watch",
   "review_auto_replies",
+  "review_themes",
   "retention_actions"
 ];
 const R2_DELETE_CHUNK = 1000;

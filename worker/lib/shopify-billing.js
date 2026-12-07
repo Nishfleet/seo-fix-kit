@@ -48,7 +48,10 @@ export async function createShopifyOneTimeCharge(connection, { name, price, retu
   return chargeResult(data, "appPurchaseOneTimeCreate");
 }
 
-export async function createShopifySubscription(connection, { name, price, returnUrl, trialDays = 0 }) {
+export async function createShopifySubscription(
+  connection,
+  { name, price, returnUrl, trialDays = 0, discount = null }
+) {
   const data = await shopifyGraphql(
     vendorRequest,
     connection,
@@ -64,7 +67,24 @@ export async function createShopifySubscription(connection, { name, price, retur
       returnUrl,
       trialDays: Math.max(0, Math.floor(Number(trialDays) || 0)),
       test: await isTestShop(connection),
-      lineItems: [{ plan: { appRecurringPricingDetails: { price: money(price), interval: "EVERY_30_DAYS" } } }]
+      lineItems: [
+        {
+          plan: {
+            appRecurringPricingDetails: {
+              price: money(price),
+              interval: "EVERY_30_DAYS",
+              ...(discount?.percentage
+                ? {
+                    discount: {
+                      value: { percentage: discount.percentage },
+                      ...(discount.intervals ? { durationLimitInIntervals: discount.intervals } : {})
+                    }
+                  }
+                : {})
+            }
+          }
+        }
+      ]
     }
   );
   return chargeResult(data, "appSubscriptionCreate");

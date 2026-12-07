@@ -741,7 +741,10 @@ export const HELP_ARTICLES = [
       "qr code",
       "rejected reply",
       "zapier",
-      "n8n"
+      "n8n",
+      "review themes",
+      "complaints",
+      "sentiment"
     ],
     steps: [
       "Open **Ask every customer for a review** on the report. Pick where customers leave it (Google, or a Facebook, Trustpilot or Tripadvisor page you've added), then copy the review link or download the QR code for receipts, tables or invoices.",
@@ -749,6 +752,7 @@ export const HELP_ARTICLES = [
       "Answer reviews under **Reply to reviews**: draft replies with AI, edit them, then post each one. Facebook and Trustpilot reviews have their own **Answer** list under **Reviews on other sites**."
     ],
     body: [
+      "**What reviewers say:** in the local section, click **Read my reviews** to sort your last 150 Google reviews into themes, such as staff, wait time, price and quality, next to the top 3 rivals from your Maps rank checks. You see how often each theme is praised or complained about, with an example quote, and the audit flags complaints that come up far more than at your rivals. Each run uses part of your plan's monthly AI and data allowance.",
       "**Email** goes from your own Gmail or Outlook, the same mailbox you connect for link outreach. **Text messages** go through your own Twilio account: paste your Account SID, Auth Token and sending number. Twilio bills you per message, and we add nothing.",
       "We send up to 100 emails and 200 texts a day, plus one optional reminder 3, 5, 7 or 10 days later to anyone who didn't open the link. Every message has an opt-out, and nobody is asked twice for the same site within 90 days.",
       "Google doesn't allow review gating, which means asking only happy customers, offering a reward, or asking for 5 stars. Since April 2026 it also doesn't allow telling customers what to write, such as a staff member's name, keywords, services or your town. Your message is checked for these before anything goes out, and the audit flags pages on your site that do any of them.",
@@ -756,7 +760,7 @@ export const HELP_ARTICLES = [
       "**When Google holds or rejects a reply:** Google checks replies before showing them. While it checks, the review counts as answered and we tell you how many are waiting. If Google rejects a reply, the review comes back to **Reply to reviews** with Google's reason, so you can write a new one. If Google rejects one of our automatic replies, we pause automatic replies for that site until you turn them back on.",
       "**Other review sites:** under **Reviews on other sites**, add your Facebook Page (sign in with Facebook), your Tripadvisor listing (paste its address) and your Trustpilot page. Online stores see this section even without a Google listing, and Trustpilot finds your page from your domain. Ratings, review counts and new low-star reviews are checked daily and alert the same way. Turning Google review alerts off stops the alerts, but the ratings keep updating.",
       "**Replying on other sites:** Facebook replies post as your Page. If you connected Facebook before replies existed, connect it again and allow replies once. Trustpilot replies need **Sign in with Trustpilot** with your Trustpilot Business account. Tripadvisor only takes owner replies on its own site, from your Management Center.",
-      "**Agents and automations:** the MCP tools `get_reviews`, `draft_review_replies` and `post_review_reply` (pass `source` for Facebook or Trustpilot) read and answer reviews. `get_review_requests`, `send_review_requests` and `set_review_source` ask customers and add review sites. The same actions are on the [API](/docs/api-keys), including `POST /v1/audits/{id}/review-sources/reply`. In Zapier and [n8n](/docs/n8n), **Send Review Requests** can ask a customer when a Shopify or Square order completes."
+      "**Agents and automations:** the MCP tools `get_reviews`, `draft_review_replies` and `post_review_reply` (pass `source` for Facebook or Trustpilot) read and answer reviews, and `get_review_topics` and `run_review_topics` show what reviewers praise and complain about. `get_review_requests`, `send_review_requests` and `set_review_source` ask customers and add review sites. The same actions are on the [API](/docs/api-keys), including `POST /v1/audits/{id}/review-sources/reply`. In Zapier and [n8n](/docs/n8n), **Send Review Requests** can ask a customer when a Shopify or Square order completes."
     ],
     related: ["business-profile", "maps-rankings", "monitoring-and-alerts"]
   },
