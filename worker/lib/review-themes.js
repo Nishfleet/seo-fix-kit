@@ -93,6 +93,10 @@ export async function runReviewThemes(
     const groups = [
       { name: own.business || host, own: true, reviews: cleanThemeReviews(own.reviews, REVIEW_THEME_LIMITS.own) }
     ];
+    if (groups[0].reviews.length < 5) {
+      allowance.refund(REVIEW_THEMES_COST_USD);
+      throw new ReviewThemesError("We need at least 5 reviews with text to find themes.", 409, "TOO_FEW_REVIEWS");
+    }
     const rivals = (report?.localRankGrid?.rivals || [])
       .filter((rival) => rival?.cid && rival.name)
       .slice(0, REVIEW_THEME_LIMITS.rivals);
@@ -109,10 +113,6 @@ export async function runReviewThemes(
           )
         });
       }
-    }
-    if (groups[0].reviews.length < 5) {
-      allowance.refund(REVIEW_THEMES_COST_USD);
-      throw new ReviewThemesError("We need at least 5 reviews with text to find themes.", 409, "TOO_FEW_REVIEWS");
     }
     const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
     let payload;

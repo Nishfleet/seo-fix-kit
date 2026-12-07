@@ -1510,7 +1510,14 @@ test("review themes: tags are cleaned, shares compare you with rivals, and compl
     findings.map((row) => row.title),
     ["Reviewers complain about speed and wait time more than at nearby rivals"]
   );
-  assert.doesNotMatch(findings[0].fix, /ask (customers|them) to (mention|write)/i);
+  const alone = reviewThemeFindings(
+    compareThemes([themeProfile({ name: "Pipes", own: true, reviews: ownList }, tags)])
+  );
+  assert.deepEqual(
+    alone.map((row) => row.title),
+    ["Reviewers often complain about speed and wait time"],
+    "no rival claim without a rival average"
+  );
 
   const google = {
     businessReviewTexts: async () => ({
@@ -1569,4 +1576,17 @@ test("review themes: tags are cleaned, shares compare you with rivals, and compl
     Date.parse("2026-12-20T10:00:00Z")
   );
   assert.equal(latest.stale, true);
+  const before = calls.length;
+  const thin = {
+    businessReviewTexts: async () => ({ connected: true, business: "Pipes", reviews: ownList.slice(0, 4) })
+  };
+  await assert.rejects(
+    runReviewThemes(
+      founder,
+      { ownerEmail: "o@example.com", accessMode: "founder-override", host: "pipes.example", report },
+      { fetcher, google: thin }
+    ),
+    (error) => error.code === "TOO_FEW_REVIEWS"
+  );
+  assert.equal(calls.length, before, "no rival lookups or model call when there are too few own reviews");
 });

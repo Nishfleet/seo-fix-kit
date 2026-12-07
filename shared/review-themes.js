@@ -148,7 +148,10 @@ export function reviewThemeFindings(result) {
       findings.push({
         type: "issue",
         severity: "warning",
-        title: `Reviewers complain about ${row.label.toLowerCase()} more than at nearby rivals`,
+        title:
+          row.rivals.complaints === null
+            ? `Reviewers often complain about ${row.label.toLowerCase()}`
+            : `Reviewers complain about ${row.label.toLowerCase()} more than at nearby rivals`,
         why: "What reviewers repeat is what the next customer reads first, and Google's answers about your business draw on review text. A complaint that comes up again and again costs you calls and clicks.",
         evidence: `${row.label}: ${mine.complaints}% of your last ${you.reviews} reviews complain${
           row.rivals.complaints === null
