@@ -1378,7 +1378,7 @@ export const HELP_ARTICLES = [
         list: [
           "**Fix Pack**: a full refund within 14 days if the repair pass hasn't started. After work starts, we review each request case by case.",
           "**Plans**: your first plan payment is refundable within 14 days, including the first payment after a free trial. Any charge after you cancelled, and any duplicate charge, is refunded in full.",
-          "**Installed from the Shopify App Store?** The same rules apply. Ask through Support, and the refund comes back as a credit on your Shopify bill. Once it's refunded, what it paid for turns off: a refunded Fix Pack or Repair Sprint stops, and a refunded add-on's extra limits or credit end."
+          "**Installed from the Shopify App Store?** The same rules apply. Ask through Support, and the refund comes back as a credit on your Shopify bill. Once it's refunded, what it paid for turns off: a refunded Fix Pack or Repair Sprint stops, and a refunded add-on's extra limits or credit end. A refunded Shopify plan ends at once, and Shopify stops billing it. If you cancelled the plan first, Shopify has already credited the unused days, so a refund covers only the days you used."
         ]
       },
       "Email [support@seofixkit.com](mailto:support@seofixkit.com) from your account's address to ask. The full rules are in the [terms](/terms#refunds)."

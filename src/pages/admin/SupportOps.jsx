@@ -267,26 +267,38 @@ function ShopifyRefunds() {
       <div className="fix-queue-list">
         {purchases.map((item) => {
           const left = item.amount - item.refunded;
+          const open = item.plan ? item.status !== "refunded" : left > 0 && item.status !== "refunded";
           return (
             <article className="fix-queue-card" key={item.chargeId}>
               <div className="fix-queue-main">
                 <div>
-                  <span className="status-pill">{item.status === "refunded" ? "Refunded" : "Paid"}</span>
+                  <span className="status-pill">
+                    {item.status === "refunded" ? "Refunded" : item.plan ? item.status : "Paid"}
+                  </span>
                   <h3>{item.kind}</h3>
                   <p>
-                    {item.ownerEmail} · {dollars(item.amount, item.currency)} on {formatDate(item.paidAt)}
+                    {item.ownerEmail} · {item.plan ? "started" : dollars(item.amount, item.currency)}
+                    {item.plan ? " " : " on "}
+                    {formatDate(item.paidAt)}
                     {item.refunded ? ` · ${dollars(item.refunded, item.currency)} refunded` : ""}
                   </p>
+                  {item.plan && (
+                    <p className="quiet-note">
+                      {item.proratedCredit
+                        ? "Cancelled in the app, so Shopify already credited the unused days. Refund only the used part and enter that amount."
+                        : "A full refund ends the plan now and cancels it in Shopify, with no second prorated credit. Enter an amount for a partial refund that keeps the plan."}
+                    </p>
+                  )}
                   <p className="quiet-note">{item.chargeId}</p>
                 </div>
-                {left > 0 && item.status !== "refunded" && (
+                {open && (
                   <div className="queue-links">
                     <label>
-                      Amount refunded (empty for all of it)
+                      {item.proratedCredit ? "Amount refunded" : "Amount refunded (empty for all of it)"}
                       <input
                         inputMode="decimal"
                         onChange={(event) => setAmounts({ ...amounts, [item.chargeId]: event.target.value })}
-                        placeholder={(left / 100).toFixed(2)}
+                        placeholder={item.plan ? "" : (left / 100).toFixed(2)}
                         value={amounts[item.chargeId] || ""}
                       />
                     </label>
