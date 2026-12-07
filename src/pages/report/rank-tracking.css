@@ -186,3 +186,7 @@
   font-weight: 600;
   gap: var(--space-8);
 }
+
+.rank-group {
+  max-width: 320px;
+}

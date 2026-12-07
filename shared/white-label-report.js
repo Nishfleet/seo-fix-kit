@@ -953,6 +953,51 @@ const rankCell = (row) => {
   return Number(row.position) > 0 ? `#${Math.round(Number(row.position))}` : "Not in top 10";
 };
 
+const averageOf = (values) =>
+  values.length ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10 : null;
+
+export function rankGroupRows(keywords = []) {
+  const groups = new Map();
+  for (const row of keywords) {
+    for (const tag of Array.isArray(row?.tags) ? row.tags : []) {
+      if (!groups.has(tag)) groups.set(tag, []);
+      groups.get(tag).push(row);
+    }
+  }
+  return [...groups.entries()]
+    .map(([tag, rows]) => {
+      const now = rows.map((row) => Number(row.position) || 0).filter((value) => value > 0);
+      const both = rows.filter((row) => Number(row.position) > 0 && Number(row.previousPosition) > 0);
+      const before = averageOf(both.map((row) => Number(row.previousPosition)));
+      const after = averageOf(both.map((row) => Number(row.position)));
+      return {
+        tag,
+        keywords: rows.length,
+        average: averageOf(now),
+        top10: now.filter((value) => value <= 10).length,
+        change: before === null ? null : Math.round((before - after) * 10) / 10
+      };
+    })
+    .sort((a, b) => b.keywords - a.keywords || a.tag.localeCompare(b.tag))
+    .slice(0, 12);
+}
+
+function rankGroupsTable(keywords = []) {
+  const groups = rankGroupRows(keywords);
+  if (!groups.length) return "";
+  const change = (value) => (value === null || value === 0 ? "–" : `${value > 0 ? "▲" : "▼"} ${Math.abs(value)}`);
+  return `
+      <table>
+        <thead><tr><th>Keyword group</th><th>Keywords</th><th>Average position</th><th>Top 10</th><th>Change</th></tr></thead>
+        <tbody>${groups
+          .map(
+            (row) =>
+              `<tr><td>${escapeHtml(row.tag)}</td><td>${escapeHtml(count(row.keywords))}</td><td>${escapeHtml(row.average === null ? "–" : `#${row.average}`)}</td><td>${escapeHtml(count(row.top10))}</td><td>${escapeHtml(change(row.change))}</td></tr>`
+          )
+          .join("")}</tbody>
+      </table>`;
+}
+
 function rankTrendSvg(keywords = []) {
   const points = rankTrend(keywords).slice(-90);
   if (points.length < 2) return "";
@@ -994,6 +1039,7 @@ export function rankingsSection(rank = {}) {
         <h2>${escapeHtml(`${top10} of ${count(summary.tracked || keywords.length)} tracked keywords in Google's top 10`)}</h2>
       </div>
       ${rankTrendSvg(rank.keywords || [])}
+      ${rankGroupsTable(rank.keywords || [])}
       <table>
         <thead><tr><th>Keyword</th><th>Google</th>${columns.map((column) => `<th>${escapeHtml(column.label)}</th>`).join("")}</tr></thead>
         <tbody>${keywords

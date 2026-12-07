@@ -22,6 +22,7 @@ import { brandFromHost } from "../../shared/ai-visibility.js";
 import { runBounded } from "./bounded.js";
 import { lookupDomain } from "./link-graph.js";
 import { alertRules, previousFor, readSerpSnapshots, recordSerpSnapshots } from "./serp-snapshots.js";
+import { rankTagIndex, rankTagsFor } from "./rank-tag-index.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
 import { WEEKLY_DEPTH, rankPlan } from "../../shared/rank-plan.js";
@@ -428,6 +429,7 @@ export async function rankTrackingForAudit(
       withMobile.length ? rankHistoriesFor(env, ownerEmail, domain, mobileMarket(market), withMobile, now) : new Map()
     ]);
     const today = new Date(now).toISOString().slice(0, 10);
+    const tagIndex = await rankTagIndex(env, ownerEmail, [domain]).catch(() => new Map());
     const ranked = found.map((row) => {
       const history = histories.get(row.keyword.toLowerCase()) || [];
       const mobileHistory = row.mobile ? mobileHistories.get(row.keyword.toLowerCase()) || [] : [];
@@ -435,6 +437,7 @@ export async function rankTrackingForAudit(
         ...row,
         history,
         previousPosition: previousPosition(history, today),
+        tags: rankTagsFor(tagIndex, domain, row),
         mobile: row.mobile
           ? { ...row.mobile, history: mobileHistory, previousPosition: previousPosition(mobileHistory, today) }
           : null
