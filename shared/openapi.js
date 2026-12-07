@@ -1730,7 +1730,7 @@ export const OPENAPI = {
       post: localOp(
         "createGbpPost",
         "Publish or schedule a Business Profile post",
-        "Publishes an update, offer or event post now, or at publishAt (up to a year ahead). Offers and events need title, startAt and endAt as local times (YYYY-MM-DDTHH:MM). Google rejects phone numbers in the text.",
+        "Publishes an update, offer or event post now, or at publishAt (up to a year ahead). Offers and events need title, startAt and endAt as local times (YYYY-MM-DDTHH:MM). repeat (weekly or monthly) queues the next copy after each one goes out, until repeatUntil or until the queued copy is cancelled. Google rejects phone numbers in the text.",
         {
           required: ["summary"],
           properties: {
@@ -1745,14 +1745,20 @@ export const OPENAPI = {
             action: { type: "string", enum: ["LEARN_MORE", "BOOK", "ORDER", "SHOP", "SIGN_UP", "CALL"] },
             actionUrl: { type: "string" },
             imageUrl: { type: "string" },
-            publishAt: { type: "string", format: "date-time" }
+            publishAt: { type: "string", format: "date-time" },
+            repeat: { type: "string", enum: ["weekly", "monthly"] },
+            repeatUntil: { type: "string", format: "date" }
           }
         }
       )
     },
     "/v1/audits/{audit_id}/gbp-posts/{post_id}": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/PostId" }],
-      delete: localOp("cancelGbpPost", "Cancel a scheduled post", "Cancels a post that hasn't been published yet.")
+      delete: localOp(
+        "cancelGbpPost",
+        "Cancel a scheduled post",
+        "Cancels a post that hasn't been published yet. Cancelling the queued copy of a repeating post stops the series."
+      )
     },
     "/v1/audits/{audit_id}/review-requests": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],

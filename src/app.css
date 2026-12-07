@@ -1457,6 +1457,22 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
+.profile-status-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-status-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
 .resource-waterfall-panel {
   display: grid;
   gap: 18px;

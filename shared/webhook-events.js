@@ -22,6 +22,7 @@ export const WEBHOOK_EVENTS = Object.freeze([
   "connection.broken",
   "review.low_star",
   "review.reply_rejected",
+  "listing.status_changed",
   "link.lost",
   "large_crawl.created",
   "large_crawl.ready_to_merge",
@@ -50,6 +51,7 @@ export const CHAT_DEFAULT_EVENTS = Object.freeze([
   "content.grade_dropped",
   "review.low_star",
   "review.reply_rejected",
+  "listing.status_changed",
   "link.lost"
 ]);
 
@@ -104,6 +106,10 @@ export const WEBHOOK_EVENT_DETAILS = Object.freeze({
   "review.reply_rejected": [
     "Review Reply Rejected",
     "Google rejected an automatic review reply, so automatic replies were paused."
+  ],
+  "listing.status_changed": [
+    "Business Profile Status Changed",
+    "Google suspended, disabled, unverified or flagged a Business Profile as a duplicate, or restored it."
   ],
   "link.lost": ["Link Lost", "A link you won, or a strong link a scheduled audit found, was removed or made nofollow."],
   "large_crawl.created": ["Large Crawl Created", "A large crawl started."],
@@ -276,6 +282,13 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     review_ids: ["rev_2"],
     mode: "alerts",
     dashboard_url: `${REPORT}#insights`
+  },
+  "listing.status_changed": {
+    site: { host: SITE.host },
+    locations: [
+      { name: "locations/123", title: "Example Bakery", state: "suspended", previous: "live", duplicate_of: "" }
+    ],
+    dashboard_url: "https://seofixkit.com/beta/sites"
   },
   "link.lost": {
     site: { host: SITE.host },

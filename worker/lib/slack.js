@@ -1,3 +1,5 @@
+import { statusAlertText } from "../../shared/gbp-status.js";
+
 /** @typedef {{
  *   report?: SlackReport,
  *   audit?: { url?: string, error?: string },
@@ -33,6 +35,7 @@
  *   mode?: string,
  *   dashboard_url?: string,
  *   links?: Array<{ domain?: string, page?: string, reason?: string, contact?: string }>,
+ *   locations?: Array<{ name?: string, title?: string, state?: string, previous?: string }>,
  *   deploy?: SlackDeploy,
  *   client_name?: string,
  *   title?: string,
@@ -627,6 +630,30 @@ function reviewLowStar(data, origin) {
  * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
  */
+function listingStatusChanged(data, origin) {
+  const site = data.site?.host || "your site";
+  const changes = (data.locations || []).map((row) => ({
+    name: String(row.name || ""),
+    title: String(row.title || ""),
+    state: String(row.state || "unknown"),
+    previous: String(row.previous || "")
+  }));
+  const { subject, lines } = statusAlertText(
+    site,
+    changes.length ? changes : [{ name: "", title: site, state: "unknown", previous: "" }]
+  );
+  return {
+    text: subject,
+    header: subject,
+    body: lines.map((/** @type {string} */ line) => `• ${esc(line)}`).join("\n"),
+    action: { url: `${origin}/beta/sites`, label: "See what to do" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
 function reviewReplyRejected(data, origin) {
   const site = data.site?.host || "your site";
   const header = `Automatic review replies paused for ${site}`;
@@ -746,6 +773,7 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   if (eventType === "review.low_star") return reviewLowStar(data, base);
   if (eventType === "review.reply_rejected") return reviewReplyRejected(data, base);
   if (eventType === "link.lost") return linkLost(data, base);
+  if (eventType === "listing.status_changed") return listingStatusChanged(data, base);
   if (eventType === "comment.mentioned") return commentMentioned(data, base);
   if (eventType === "page.critical_change") return pageCriticalChange(data, base);
   if (["client_report.sent", "proposal.viewed", "portal.comment"].includes(eventType))
