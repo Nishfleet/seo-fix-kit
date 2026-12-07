@@ -37,6 +37,7 @@ import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.j
 import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
 import { apiRankDevices } from "./rank-devices.js";
+import { apiRankKeywords } from "./rank-keywords.js";
 import { apiContentInventory } from "./content-inventory.js";
 import { apiGetKeywordTrends } from "./keyword-trends.js";
 import { apiGetSerpInsights, apiSaveSerpSettings } from "./serp-insights.js";
@@ -1517,6 +1518,33 @@ function createServer(request, env, ctx) {
         engines || place !== undefined
           ? { method: "PUT", body: { ...(engines ? { engines } : {}), ...(place !== undefined ? { place } : {}) } }
           : undefined
+      )
+  );
+
+  server.registerTool(
+    "set_tracked_keywords",
+    {
+      title: "Add or remove tracked keywords",
+      annotations: {
+        title: "Add or remove tracked keywords",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Edit the audited site's saved list of tracked keywords. Saved keywords are checked on every audit, scheduled ones included, before any Search Console picks, so target keywords you don't rank for yet are tracked too. Keywords pasted when starting an audit are saved automatically. The plan caps the list (cap); searchConsoleFill says how many slots are left for the site's top Search Console queries. Leave add and remove out to read the list. Needs an API key and a paid plan to add. Use it when the user asks to track or stop tracking a keyword. Example: add ['crm for dentists'], remove ['old brand name'].",
+      inputSchema: z.object({
+        audit_id: auditId,
+        add: z.array(z.string().min(1).max(120)).max(500).optional().describe("Keywords to start tracking"),
+        remove: z.array(z.string().min(1).max(120)).max(500).optional().describe("Keywords to stop tracking")
+      })
+    },
+    ({ audit_id, add, remove }) =>
+      call(
+        `/v1/audits/${encodeURIComponent(audit_id)}/rank-keywords`,
+        apiRankKeywords,
+        add?.length || remove?.length ? { method: "PUT", body: { add: add || [], remove: remove || [] } } : undefined
       )
   );
 

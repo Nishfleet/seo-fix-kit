@@ -545,6 +545,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/rank-devices", body=body, query=None)
 
+    def get_tracked_keywords(self, params=None):
+        """List the site's tracked keywords. GET /v1/audits/{audit_id}/rank-keywords"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/rank-keywords", body=None, query=None)
+
+    def update_tracked_keywords(self, params=None, body=None):
+        """Add or remove tracked keywords. PUT /v1/audits/{audit_id}/rank-keywords"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/rank-keywords", body=body, query=None)
+
     def get_content_inventory(self, params=None):
         """Get the monthly content inventory. GET /v1/audits/{audit_id}/content-inventory"""
         params = params or {}

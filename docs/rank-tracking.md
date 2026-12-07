@@ -70,6 +70,20 @@ At about $0.001 per call (serper.dev credits, pay as you go). Unpaid owners
 get no calls; their teaser shows only how many tracked keywords are in the
 top 10. Each report stores `rankTracking.cost` with the calls it paid for.
 
+## Saved keywords
+
+Each site keeps a saved keyword list (`rank_keywords`, migration 0205;
+`worker/lib/rank-keywords.js`). Keywords pasted when an audit starts are saved with
+source `audit`; the rankings panel ("Your keywords"), `PUT /v1/audits/:id/rank-keywords`
+`{ "add": [...], "remove": [...] }` and MCP `set_tracked_keywords` add (`manual`) or
+remove them. The plan's keyword cap limits the list (422 past it).
+
+`rankTrackingForAudit` tracks saved keywords first, in the order they were added, then
+fills the rest of the cap with the top Search Console queries (`trackedKeywordOrder`).
+So scheduled audits, which carry no pasted list, keep checking them, sites without
+Search Console still get rank tracking, and target keywords with no impressions yet are
+tracked. Daily checks copy the tracked list, so they keep them too.
+
 ## Desktop, mobile or both
 
 Each site picks the device its checks use (`rank_device_sites`, migration
