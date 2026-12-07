@@ -3,9 +3,11 @@ import {
   addonPurchaseByPayment,
   addonRestoreEvent,
   addonRevokeEvent,
+  grantAddonPurchase,
   processAddonPayment,
   restoreAddonPurchase,
-  revokeAddonPurchase
+  revokeAddonPurchase,
+  shopifyAddonChargeName
 } from "../lib/addons.js";
 import { nonprofitCheckoutCodes } from "../lib/discount-requests.js";
 import { addonForProductIds, configuredAddons, discountCodesOn } from "../../shared/pricing-flags.js";
@@ -611,6 +613,16 @@ async function requestRepairSprintCheckout(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const sprintLimited = await checkoutQuotaResponse(env, access, "repair-sprint");
   if (sprintLimited) return sprintLimited;
+  if (await shopifyBilledConnection(env, access.ownerEmail).catch(() => null)) {
+    return json(
+      {
+        error:
+          "The Repair Sprint can’t be paid through Shopify yet. Email support@seofixkit.com and we’ll set it up on your Shopify bill.",
+        code: "REPAIR_SPRINT_SHOPIFY_UNAVAILABLE"
+      },
+      409
+    );
+  }
 
   const parsed = await parseJsonBody(request, ReportCheckoutBody);
   if (parsed.error) return json(parsed.error, 400);
@@ -1272,7 +1284,7 @@ async function shopifyPlanPrice(env, key) {
   return price;
 }
 
-async function shopifyReturnUrl(request, env, payload) {
+export async function shopifyReturnUrl(request, env, payload) {
   const url = new URL("/api/shopify/billing/return", request.url);
   url.searchParams.set("state", await signState(env, { p: "shopify-charge", ...payload }, SHOPIFY_RETURN_TTL_SECONDS));
   return url.toString();
@@ -1356,6 +1368,38 @@ async function fulfillShopifyFixPack(env, fixRequest, charge, ownerEmail, now) {
   await notifyPaymentSucceeded(env, updated, payment, { offerKey: OFFER_KEYS.FIX_PACK });
 }
 
+/** @param {string} chargeId */
+function shopifyOneTimeChargeGid(chargeId) {
+  const id = String(chargeId || "").trim();
+  if (/^gid:\/\/shopify\/AppPurchaseOneTime\/\d+$/.test(id)) return id;
+  return /^\d{1,20}$/.test(id) ? `gid://shopify/AppPurchaseOneTime/${id}` : "";
+}
+
+/** @param {Env} env
+ * @param {object} connection
+ * @param {{ ownerEmail: string, state: Record<string, unknown>, chargeId: string, now?: Date }} input
+ */
+async function finishShopifyAddon(env, connection, { ownerEmail, state, chargeId, now = new Date() }) {
+  const addon = configuredAddons(env).find((item) => item.key === state.a);
+  const gid = shopifyOneTimeChargeGid(chargeId);
+  if (!addon || !gid) return { granted: false, duplicate: false };
+  const charge = await shopifyCharge(connection, gid).catch(() => null);
+  if (
+    charge?.status !== "ACTIVE" ||
+    charge.name !== shopifyAddonChargeName(addon) ||
+    charge.amountMinor !== Number(state.m) ||
+    charge.currency !== "USD"
+  ) {
+    return { granted: false, duplicate: false };
+  }
+  return grantAddonPurchase(env, {
+    ownerEmail,
+    addon,
+    payment: { paymentId: charge.id, amount: charge.amountMinor, currency: charge.currency },
+    now
+  });
+}
+
 async function finishShopifyCharge(request, env) {
   const state = await verifyState(env, new URL(request.url).searchParams.get("state") || "");
   if (!state || state.p !== "shopify-charge") return redirectPage("/beta/billing?checkout=expired");
@@ -1363,6 +1407,12 @@ async function finishShopifyCharge(request, env) {
   const connection = await shopifyBilledConnection(env, ownerEmail).catch(() => null);
   if (!connection) return redirectPage("/beta/billing?checkout=expired");
   const now = new Date().toISOString();
+
+  if (state.k === "addon") {
+    const chargeId = new URL(request.url).searchParams.get("charge_id") || "";
+    const result = await finishShopifyAddon(env, connection, { ownerEmail, state, chargeId });
+    return redirectPage(`/beta/billing?checkout=${result.granted || result.duplicate ? "addon-return" : "cancelled"}`);
+  }
 
   if (state.k === OFFER_KEYS.FIX_PACK) {
     const fixRequest = await fixRequestById(env, String(state.fr || ""));
