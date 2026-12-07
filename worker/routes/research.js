@@ -1,4 +1,5 @@
-import { KEYWORD_MARKETS, marketFor } from "../../shared/keyword-volume.js";
+import { siteMarket } from "../lib/site-market.js";
+import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
 import { saveBrokenProspects } from "../lib/broken-backlinks.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
@@ -57,7 +58,7 @@ function failure(error) {
 async function runKeywords(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
   const mode = KEYWORD_MODES.includes(input?.mode) ? input.mode : "ranked";
-  const market = marketOf(env, own, input);
+  const market = await marketOf(env, who, own, input);
   try {
     if (mode === "library") {
       const seed = cleanSeed(input?.seed);
@@ -89,9 +90,9 @@ async function runKeywords(env, who, report, input, options) {
   }
 }
 
-function marketOf(env, own, input) {
+async function marketOf(env, who, own, input) {
   const asked = String(input?.country || "").toUpperCase();
-  return KEYWORD_MARKETS[asked] ? asked : marketFor(own, env.KEYWORD_VOLUME_COUNTRY);
+  return KEYWORD_MARKETS[asked] ? asked : siteMarket(env, who?.ownerEmail, own);
 }
 
 async function runGap(env, who, report, input, options) {
@@ -103,7 +104,12 @@ async function runGap(env, who, report, input, options) {
   if (competitors.length > GAP_MAX_COMPETITORS)
     return jsonNoStore({ error: `Compare up to ${GAP_MAX_COMPETITORS} competitors at a time.` }, 400);
   try {
-    const gap = await keywordGapResearch(env, who, { own, competitors, market: marketOf(env, own, input) }, options);
+    const gap = await keywordGapResearch(
+      env,
+      who,
+      { own, competitors, market: await marketOf(env, who, own, input) },
+      options
+    );
     return jsonNoStore({ ok: true, gap });
   } catch (error) {
     return failure(error);
@@ -126,7 +132,12 @@ async function runCompetitors(env, who, report, input, options) {
       }
     });
   try {
-    const found = await competitorDomains(env, who, { target: own, market: marketOf(env, own, input) }, options);
+    const found = await competitorDomains(
+      env,
+      who,
+      { target: own, market: await marketOf(env, who, own, input) },
+      options
+    );
     return jsonNoStore({
       ok: true,
       competitors: { site: own, source: "keyword-overlap", ...found, domains: found.competitors }
@@ -144,7 +155,7 @@ async function runMetrics(env, who, report, input, options) {
   if (keywords.length > METRICS_MAX_KEYWORDS)
     return jsonNoStore({ error: `Send up to ${METRICS_MAX_KEYWORDS} keywords at a time.` }, 400);
   try {
-    const metrics = await keywordMetrics(env, who, { keywords, market: marketOf(env, own, input) }, options);
+    const metrics = await keywordMetrics(env, who, { keywords, market: await marketOf(env, who, own, input) }, options);
     return jsonNoStore({ ok: true, metrics });
   } catch (error) {
     return failure(error);
@@ -156,7 +167,12 @@ async function runSerp(env, who, report, input, options) {
   const keyword = cleanSeed(input?.keyword);
   if (!keyword) return jsonNoStore({ error: "Enter a search term." }, 400);
   try {
-    const serp = await serpResults(env, who, { keyword, market: marketOf(env, own, input), domain: own }, options);
+    const serp = await serpResults(
+      env,
+      who,
+      { keyword, market: await marketOf(env, who, own, input), domain: own },
+      options
+    );
     return jsonNoStore({ ok: true, serp });
   } catch (error) {
     return failure(error);
@@ -173,7 +189,7 @@ async function runBacklinks(env, who, report, input, options) {
     if (targets.length > BULK_MAX_TARGETS)
       return jsonNoStore({ error: `Compare up to ${BULK_MAX_TARGETS} domains at a time.` }, 400);
     try {
-      const market = marketOf(env, own, input);
+      const market = await marketOf(env, who, own, input);
       return jsonNoStore({ ok: true, links: await bulkDomains(env, who, { targets, market }, options) });
     } catch (error) {
       return failure(error);
@@ -251,7 +267,7 @@ export async function getResearchStatus(request, env) {
   return jsonNoStore({
     ok: true,
     available: researchOn(env),
-    country: marketFor(own, env.KEYWORD_VOLUME_COUNTRY),
+    country: await siteMarket(env, loaded.who?.ownerEmail, own),
     limits: { gapCompetitors: GAP_MAX_COMPETITORS, metricsKeywords: METRICS_MAX_KEYWORDS }
   });
 }

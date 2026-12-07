@@ -32,6 +32,45 @@ async function requireAiSite(context, value) {
   return site;
 }
 
+const AI_QUESTION_LIMIT = 25;
+
+// The API refuses more than 25 questions with PROMPT_LIMIT; say so here too, before anything is sent.
+function checkQuestionRoom(host, existing, adding) {
+  const key = (prompt) =>
+    String(prompt?.text || prompt || "")
+      .trim()
+      .toLowerCase();
+  const before = new Set(existing.map(key).filter(Boolean));
+  const after = new Set([...before, ...adding.map(key).filter(Boolean)]);
+  if (after.size <= AI_QUESTION_LIMIT) return;
+  const room = Math.max(0, AI_QUESTION_LIMIT - before.size);
+  throw new Error(
+    `PROMPT_LIMIT: ${host} can track up to ${AI_QUESTION_LIMIT} AI questions. It tracks ${before.size}, so there is room for ${room} more, and this step adds ${after.size - before.size} new. Remove some questions first or send fewer.`
+  );
+}
+
+const SEGMENT_FIELDS = [
+  ["nonbranded:all", "non_branded"],
+  ["branded:all", "branded"],
+  ["nonbranded:commercial", "non_branded_commercial"],
+  ["all:informational", "informational"],
+  ["all:commercial", "commercial"],
+  ["all:transactional", "transactional"]
+];
+
+// Branded questions name the brand and inflate the headline rate; these split it.
+const segmentFields = (summary) =>
+  Object.fromEntries(
+    SEGMENT_FIELDS.flatMap(([key, name]) => {
+      const cell = summary.segments?.cells?.[key];
+      return [
+        [`${name}_mention_rate`, cell?.mentionRate ?? null],
+        [`${name}_citation_rate`, cell?.citationRate ?? null],
+        [`${name}_share_of_voice`, cell?.share ?? null]
+      ];
+    })
+  );
+
 const aiSiteRow = (site) => ({
   id: site.id,
   host: site.host,
@@ -130,6 +169,7 @@ const operations = {
     const value = context.getNodeParameter("aiSite", item);
     const questions = lines(context.getNodeParameter("questions", item));
     const site = await findAiSite(context, value);
+    checkQuestionRoom(site?.host || siteHost(value), site?.prompts || [], questions);
     if (!site) {
       const created = await call(context, "POST", "/v1/ai-visibility/sites", {
         url: siteHost(value),
@@ -167,7 +207,8 @@ const operations = {
           citation_rate: row.citationRate,
           answers: row.answers
         })),
-        lost_citations: summary.lostCitations || []
+        lost_citations: summary.lostCitations || [],
+        ...segmentFields(summary)
       }
     ];
   }

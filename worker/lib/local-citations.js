@@ -1,5 +1,6 @@
+import { siteMarket } from "./site-market.js";
 import { directoriesFor, tradesFor } from "../../shared/citation-directories.js";
-import { KEYWORD_MARKETS, marketFor } from "../../shared/keyword-volume.js";
+import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
 import { GAP_RIVAL_CAPS, citationGap, rivalCitationQuery } from "../../shared/citation-gap.js";
 import { citationQuery, citationResult } from "../../shared/local-seo-pack.js";
 import { languageCode } from "../../shared/rank-tracking.js";
@@ -59,7 +60,7 @@ export async function localCitationsForAudit(env, job, { localSeo, fetcher = ven
         return "";
       }
     })();
-    const country = marketFor(host, env.KEYWORD_VOLUME_COUNTRY);
+    const country = await siteMarket(env, ownerEmail, host);
     const trades = tradesFor(localSeo.businessName, ...(localSeo.localKeywords || []));
     const directories = directoriesFor(country, trades);
     const searchable = directories.filter((row) => row.searchable !== false).slice(0, CITATION_CAPS[plan] || 0);

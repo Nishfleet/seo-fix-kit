@@ -42,6 +42,8 @@ export function trendPoint(run) {
     share: brand?.share ?? 0,
     answers: run.summary?.answers ?? 0,
     positiveRate: run.summary?.sentiment?.positiveRate ?? null,
+    nonBranded: run.summary?.segments?.cells?.["nonbranded:all"] || null,
+    branded: run.summary?.segments?.cells?.["branded:all"] || null,
     models: run.summary?.models || {},
     byEngine: Object.fromEntries(
       Object.entries(run.summary?.byProvider || {})
