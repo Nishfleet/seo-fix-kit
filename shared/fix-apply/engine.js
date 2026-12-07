@@ -58,7 +58,8 @@ async function resolvePages(adapter, connection, ops) {
       else
         unsupported.push({
           ...op,
-          reason: `${adapter.label} cannot set the ${fieldLabel(op.key)} on this kind of page through its API.`
+          reason: `${adapter.label} cannot set the ${fieldLabel(op.key)} on this kind of page through its API.`,
+          ...(adapter.handEdit?.(op, result.target) || {})
         });
     }
     if (usable.length) resolved.push({ pageUrl, target: result.target, ops: usable });

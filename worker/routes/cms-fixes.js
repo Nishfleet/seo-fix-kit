@@ -227,7 +227,7 @@ export async function connectionForReport(env, context, connectionId) {
       )
     };
   }
-  const adapter = adapterFor(connection.provider);
+  const adapter = adapterFor(connection.provider, env);
   if (!adapter) return { response: jsonNoStore({ error: "Unknown CMS." }, 400) };
   return { connection, adapter };
 }
@@ -353,7 +353,7 @@ export async function getUninstallCheck(request, env, params) {
 export async function revertAllFixes(request, env, params) {
   const owned = await ownedConnection(request, env, params);
   if (owned.response) return owned.response;
-  const adapter = adapterFor(owned.connection.provider);
+  const adapter = adapterFor(owned.connection.provider, env);
   if (!adapter) return jsonNoStore({ error: "Unknown CMS." }, 400);
   const totals = { applications: 0, restored: 0, changedSince: 0, failed: 0 };
   for (const row of await appliedForConnection(env, owned.access.ownerEmail, owned.connection.id)) {

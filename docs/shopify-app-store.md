@@ -55,6 +55,15 @@ the same prices as on seofixkit.com. Everyone else keeps paying through Dodo.
   3. Turn on Enforcement.
   If the test shows calls from other countries, keep enforcement off and check that
   the deploy includes the `SHOPIFY_EGRESS` binding.
+- **Theme edits need Shopify's approval.** The robots.txt fix writes
+  `templates/robots.txt.liquid` with `themeFilesUpsert`, which public apps may use only
+  with an approved Online Store Protected Scope Exemption for `write_themes`. In the
+  Partner Dashboard, send the exemption request. The use case: merchant-approved
+  robots.txt edits, previewed first and reversible, one file, no other theme changes.
+  Until it's approved, leave `SHOPIFY_THEME_WRITES` unset: Shopify stores then get the
+  robots.txt text to copy into the theme code editor instead of an Apply button. Once
+  it's approved, set `SHOPIFY_THEME_WRITES=true` on the Worker. If it's denied, take
+  `read_themes` and `write_themes` out of `shopify.app.toml` and `SHOPIFY_SCOPES`.
 - The App Store submission rules of 10 Nov 2026 (adoption, identity verification and a
   cooldown between submissions) apply to the Partner account. Check them in the Partner
   Dashboard before you submit.

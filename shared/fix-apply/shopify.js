@@ -33,11 +33,16 @@ export function robotsFromLiquid(source) {
 
 const THEME_ROBOTS = `query { themes(first: 1, roles: [MAIN]) { nodes { id files(filenames: ["${SHOPIFY_ROBOTS_FILE}"], first: 1) { nodes { filename body { ... on OnlineStoreThemeFileBodyText { content } } } } } } }`;
 
-const themeScopeHint = (error) => {
-  if (/access|scope|denied|exemption/i.test(String(error?.message || "")))
+export const SHOPIFY_THEME_EDIT_BLOCKED =
+  "Shopify hasn't approved theme edits for SEO Fix Kit yet, so robots.txt can't be changed for you. Copy the text below into templates/robots.txt.liquid in your theme's code editor.";
+
+export const themeScopeHint = (error) => {
+  const message = String(error?.message || "");
+  if (/scope/i.test(message) && !/exemption/i.test(message))
     throw new Error(
       "Approve SEO Fix Kit's updated permissions in your Shopify admin, then reconnect Shopify here, to change robots.txt."
     );
+  if (/access|denied|exemption/i.test(message)) throw new Error(SHOPIFY_THEME_EDIT_BLOCKED);
   throw error;
 };
 export const SHOPIFY_INDEX_NOW_PREFIX = "https://seofixkit.com/indexnow/";
@@ -170,14 +175,20 @@ function throwUserErrors(errors) {
     );
 }
 
-export function createShopifyAdapter({ request }) {
+export function createShopifyAdapter({ request, themeWrites = false }) {
   const types = new WeakMap();
   return {
     provider: "shopify",
     label: "Shopify",
+    handEdit: (op, target) =>
+      target?.kind === "theme" && op.key === "robotsTxt" && typeof op.value === "string"
+        ? { reason: SHOPIFY_THEME_EDIT_BLOCKED, copyText: robotsLiquid(op.value), editUrl: target.adminUrl }
+        : null,
     supportedKeys: (connection, target) =>
       target?.kind === "theme"
-        ? ["robotsTxt", "indexNowKey"]
+        ? themeWrites
+          ? ["robotsTxt", "indexNowKey"]
+          : ["indexNowKey"]
         : target?.kind === SITE_KIND
           ? ["redirect"]
           : target?.kind === "home"

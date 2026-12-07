@@ -129,7 +129,7 @@ async function runOne(env, row, { unlocked, apply, budget = { maxOps: AUTO_OPS, 
       connectionGone: true,
       reason: "The CMS connection was removed. Connect it again to keep templates running."
     };
-  const adapter = adapterFor(connection.provider);
+  const adapter = adapterFor(connection.provider, env);
   const set = publicTemplateSet(row);
   const ops = templateOps(latest.report, set.templates, set).ops.slice(0, budget.maxOps);
   budget.used = ops.length;
