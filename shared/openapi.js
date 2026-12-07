@@ -586,6 +586,87 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/ai-visibility/sites/{id}/prompt-volumes": {
+      parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+      post: {
+        operationId: "getAiPromptVolumes",
+        summary: "AI search volume for a site's questions",
+        description:
+          "Monthly AI search volume (how often people ask AI assistants a question) for every tracked question, plus any keywords sent (50 in all), in the site's search country, with 12 months of history in monthly. About $0.01 a call from the monthly data allowance; the same list is free for 30 days (cached: true, costUsd: 0). 503 DATA_OFF until the data provider is set up.",
+        tags: ["AI visibility"],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: { keywords: { type: "array", maxItems: 50, items: { type: "string", maxLength: 400 } } }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "market, costUsd, cached and volumes: prompt, aiSearchVolume, monthly.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          503: {
+            description: "The data provider isn't set up.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          }
+        }
+      }
+    },
+    "/v1/ai-visibility/mentions": {
+      post: {
+        operationId: "lookupAiMentions",
+        summary: "How AI answers mention any brand or domain",
+        description:
+          "For any brand or domain, tracked or not: total mentions in Google AI Overviews (platform google) or ChatGPT (chat_gpt, US English only) and their AI search volume, by platform, the source domains those answers cite most, the domain's most cited pages, brands named alongside, and new and lost mentions by month for 6 months. Without confirm it only returns the estimate (3 calls, about $0.30 from the monthly data allowance, and what is left). Repeats within 7 days are free. 503 DATA_OFF until the data provider is set up.",
+        tags: ["AI visibility"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["target"],
+                properties: {
+                  target: { type: "string", maxLength: 300, description: "A domain like rival.com or a brand name." },
+                  platform: { type: "string", enum: ["google", "chat_gpt"] },
+                  country: {
+                    type: "string",
+                    pattern: "^[A-Za-z]{2}$",
+                    description:
+                      "Two-letter country for AI Overviews. Defaults to the domain's search country, else US."
+                  },
+                  confirm: { type: "boolean" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The estimate (confirmRequired: true) or mentions.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          429: { $ref: "#/components/responses/RateLimited" },
+          503: {
+            description: "The data provider isn't set up.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          }
+        }
+      }
+    },
     "/v1/looker/audits": {
       get: {
         operationId: "listLookerAuditRows",
