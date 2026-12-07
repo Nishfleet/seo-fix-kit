@@ -1217,9 +1217,9 @@ export const HELP_ARTICLES = [
           "In n8n, add a **SEO Fix Kit API** credential and paste the key."
         ]
       },
-      "The **SEO Fix Kit** node can **Start Audit**, **Get Audit**, **Get Issues** (one item per problem), **Find Latest Audit**, **Check a Page**, **Add a Site**, **Check Prospect Sites**, **Send Review Requests**, **Create Client Report Link**, **Email Report to Client**, **Record Outreach**, **Add a Chart Note**, **Submit URLs to Bing** and **Ask About an Audit**. AI agents in n8n can use it as a tool too.",
+      "The **SEO Fix Kit** node can **Start Audit**, **Get Audit**, **Get Issues** (one item per problem), **Find Latest Audit**, **Check a Page**, **Add a Site**, **Check Prospect Sites**, **Send Review Requests**, **Create Client Report Link**, **Email Report to Client**, **Record Outreach**, **Add a Chart Note**, **Submit URLs to Bing**, **Ask About an Audit**, **Track AI Questions**, **Run AI Visibility Check** and **Get AI Visibility**. AI agents in n8n can use it as a tool too.",
       "The **SEO Fix Kit Trigger** node starts a workflow when an event happens, such as an audit finishing, a page breaking, search clicks dropping or a fix being applied. Turning the workflow on creates the webhook for you, turning it off removes it, and every delivery is verified before the workflow runs.",
-      "You can have up to 5 API keys and 5 webhooks at a time."
+      "You can have up to 5 API keys at a time, and 5 active webhooks with a Fix Pack, 25 on Pro or 100 on Agency Workspace. Each switched-on Zap or n8n workflow uses one webhook. A webhook can be limited to chosen sites, so each client's alerts can go to their own channel."
     ],
     related: ["api-keys", "webhooks", "mcp"]
   },

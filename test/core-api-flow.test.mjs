@@ -10,6 +10,8 @@ import {
   scoreContent
 } from "../worker/routes/content-score.js";
 import { pushToTracker } from "../worker/routes/integrations.js";
+import { webhookCoversSite } from "../worker/lib/webhooks.js";
+import { WEBHOOK_EVENT_SAMPLES, webhookEventSite } from "../shared/webhook-events.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { VERSION } from "../shared/audit-engine.js";
 import serverJson from "../server.json" with { type: "json" };
@@ -951,6 +953,49 @@ test("an API key subscribes a Zapier hook to critical changes and removes it", a
   assert.equal((await removed.json()).status, "revoked");
 });
 
+test("webhook limits follow the plan, and a webhook can be limited to chosen sites", async () => {
+  const world = createWorld();
+  world.env.SEOFIXKIT_API_WEBHOOK_SECRET = "test-webhook-seed";
+  const bearer = seedApiKey(world, OWNER);
+  const hook = (n, body = {}) =>
+    call(world, "/v1/webhooks", {
+      method: "POST",
+      bearer,
+      body: { url: `https://hooks.zapier.com/hooks/standard/1/h${n}/`, events: ["audit.completed"], ...body }
+    });
+  const site = await hook(0, { sites: ["https://www.Shop.example.com/pricing"] });
+  assert.equal(site.status, 200);
+  assert.deepEqual((await site.json()).webhook.sites, ["shop.example.com"]);
+  assert.equal((await hook(99, { sites: ["not a domain"] })).status, 400);
+  for (let n = 1; n < 5; n += 1) assert.equal((await hook(n)).status, 200);
+  const sixth = await hook(5);
+  assert.equal(sixth.status, 429);
+  const refusal = await sixth.json();
+  assert.equal(refusal.code, "WEBHOOK_LIMIT");
+  assert.equal(refusal.limit, 5);
+  const now = new Date().toISOString();
+  world.db.insert("offer_entitlements", {
+    id: "ent-pro-hooks",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    created_at: now,
+    updated_at: now
+  });
+  assert.equal((await hook(5)).status, 200, "Pro allows more than 5");
+
+  const row = (sites) => ({ sites_json: sites === undefined ? null : JSON.stringify(sites) });
+  const shop = webhookEventSite(WEBHOOK_EVENT_SAMPLES["audit.completed"]);
+  assert.ok(shop, "audit events name their site");
+  assert.equal(webhookCoversSite(row(), shop), true);
+  assert.equal(webhookCoversSite(row([shop]), shop), true);
+  assert.equal(webhookCoversSite(row(["other.example"]), shop), false);
+  const broken = webhookEventSite(WEBHOOK_EVENT_SAMPLES["connection.broken"]);
+  assert.equal(webhookCoversSite(row(["other.example"]), broken), true, "account-wide events still arrive");
+  assert.equal(webhookEventSite({ site: { host: "www.Cafe.example" } }), "cafe.example");
+});
+
 test("an API key reads flat audit score rows for Looker Studio, filtered by site and date", async () => {
   const world = createWorld();
   const bearer = seedApiKey(world, OWNER);
@@ -1191,4 +1236,29 @@ test("Looker Studio rankings are flat rows per keyword check, scoped to the key'
     ["2026-11-02"]
   );
   assert.equal((await call(world, "/v1/looker/rankings?from=2/11/2026", { bearer })).status, 400);
+  assert.equal(all.next_cursor, null);
+  assert.equal(all.truncated, false);
+});
+
+test("Looker rankings page past 5,000 rows with a cursor, so no check is dropped", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  const insert = world.db.sqlite.prepare(
+    `INSERT INTO serp_snapshots (owner_email, site_domain, keyword, market, checked_at, position, url, results_json,
+      depth) VALUES (?, 'shop.example.com', ?, 'US', ?, 3, '', '[]', 100)`
+  );
+  for (let n = 0; n < 5003; n += 1)
+    insert.run(OWNER, `café ${n}`, `2026-11-${String(1 + (n % 20)).padStart(2, "0")}T06:00:00.000Z`);
+  const first = await (await call(world, "/v1/looker/rankings", { bearer })).json();
+  assert.equal(first.rows.length, 5000);
+  assert.equal(first.truncated, true);
+  assert.ok(first.next_cursor);
+  const second = await (
+    await call(world, `/v1/looker/rankings?cursor=${encodeURIComponent(first.next_cursor)}`, { bearer })
+  ).json();
+  assert.equal(second.rows.length, 3);
+  assert.equal(second.next_cursor, null);
+  const seen = new Set([...first.rows, ...second.rows].map((row) => `${row.date} ${row.keyword}`));
+  assert.equal(seen.size, 5003);
+  assert.equal((await call(world, "/v1/looker/rankings?cursor=nope", { bearer })).status, 400);
 });

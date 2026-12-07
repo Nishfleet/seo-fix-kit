@@ -65,7 +65,11 @@ test("every Zapier trigger has a sample with its event's own fields, and real pa
   assert.equal(review.site_host, "cafe.example");
   assert.equal(review.source, "trustpilot");
   assert.equal(review.reviews_count, 1);
-  assert.match(review.reviews, /Ana · Cold coffee/);
+  assert.equal(review.reviews[0].reviewer, "Ana", "list items stay as line items");
+  assert.equal(review.reviews_first_stars, 2);
+  assert.equal(review.reviews_first_reviewer, "Ana");
+  assert.match(review.reviews_text, /Ana · Cold coffee/);
+  assert.doesNotMatch(review.reviews_text, /r1/, "ids stay out of the readable line");
   const lead = flattenEvent({
     event: "lead.created",
     data: { lead: { email: "a@b.example", url: "https://b.example/" } }

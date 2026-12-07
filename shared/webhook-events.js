@@ -275,3 +275,41 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     body: "Can we do this one first?"
   }
 });
+
+export const WEBHOOK_LIMITS = Object.freeze({ agency_workspace: 100, proof_monitoring: 25, default: 5 });
+
+const bareHost = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^www\./, "")
+    .replace(/\.$/, "");
+
+function hostOfUrl(value) {
+  try {
+    return bareHost(new URL(String(value)).hostname);
+  } catch {
+    return "";
+  }
+}
+
+export function webhookEventSite(data = {}) {
+  const site = data.site;
+  if (typeof site === "string" && site) return bareHost(site.includes("/") ? hostOfUrl(site) || site : site);
+  if (site?.host) return bareHost(site.host);
+  const urls = [
+    site?.url,
+    data.url,
+    data.report?.url,
+    data.audit?.url,
+    data.lead?.url,
+    data.traffic_drop?.site_url,
+    data.large_crawl?.url,
+    data.repair_action?.page_url
+  ];
+  for (const url of urls) {
+    const host = url ? hostOfUrl(url) : "";
+    if (host) return host;
+  }
+  return bareHost(data.traffic_drop?.site || data.large_crawl?.target_host || "");
+}

@@ -1,6 +1,7 @@
 var API_BASE = "https://seofixkit.com";
 var KEY_PROPERTY = "seofixkit.key";
 var MAX_SITES = 10;
+var MAX_RANK_ROWS = 100000;
 var cc = DataStudioApp.createCommunityConnector();
 
 function getAuthType() {
@@ -214,7 +215,19 @@ function aiRecords_(site, range) {
 function rankRecords_(site, range) {
   var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
   if (site) query += "&site=" + encodeURIComponent(site);
-  return (apiJson_("/v1/looker/rankings" + query).rows || []).map(function (row) {
+  var rows = [];
+  var cursor = "";
+  do {
+    var body = apiJson_("/v1/looker/rankings" + query + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""));
+    rows = rows.concat(body.rows || []);
+    cursor = body.next_cursor || "";
+  } while (cursor && rows.length < MAX_RANK_ROWS);
+  if (cursor) {
+    throwUserError_(
+      "This date range has more than 100,000 keyword checks. Pick one site or a shorter range so no days are left out."
+    );
+  }
+  return rows.map(function (row) {
     var position = row.position === null || row.position === undefined ? null : row.position;
     return {
       date: compactDate_(row.date),
