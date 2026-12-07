@@ -87,7 +87,11 @@ const CATEGORY_AREAS = {
 const SEVERITIES = "(critical|warning|notice)";
 const TEXT = (group) => `(["'\`])((?:(?!\\${group}).){3,200}?)\\${group}`;
 const PATTERNS = [
-  { regex: new RegExp(`\\b\\w+\\(\\s*["'\`]${SEVERITIES}["'\`],\\s*${TEXT(2)}`, "gs"), severity: 1, title: 3 },
+  {
+    regex: new RegExp(`\\b\\w+\\(\\s*(?:["'\`]issue["'\`],\\s*)?["'\`]${SEVERITIES}["'\`],\\s*${TEXT(2)}`, "gs"),
+    severity: 1,
+    title: 3
+  },
   {
     regex: new RegExp(
       `severity:\\s*["'\`]${SEVERITIES}["'\`],\\s*(?:[a-zA-Z]+:[^\\n]*\\n\\s*){0,3}?title:\\s*${TEXT(2)}`,

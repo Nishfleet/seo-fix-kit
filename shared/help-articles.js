@@ -254,6 +254,7 @@ export const HELP_ARTICLES = [
           "Changed your mind? Click **Undo**."
         ]
       },
+      "Links on your site that return a 404 or 410 come with a suggested 301 redirect to the closest live page. Tick it in the preview to apply it. It works on WordPress, Shopify (as a URL redirect), HubSpot (as a URL redirect) and the edge worker, and **Undo** removes the redirect or puts back the one that was there before. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once.",
       "AI assistants can do the same through the MCP tools `get_cms_fixes`, `get_cms_fix_preview`, `apply_cms_fixes`, `verify_cms_fix` and `rollback_cms_fix`, or the `/v1/audits/{id}/cms-fixes` API. They show you the preview and apply only what you approve."
     ],
     related: ["github-pull-requests", "repair-queue", "verify-site"]
@@ -474,14 +475,30 @@ export const HELP_ARTICLES = [
   },
   {
     slug: "ai-visibility",
+    updated: "2026-12-07",
     category: "growth",
     title: "Track your brand in AI answers",
     summary:
       "See each week whether ChatGPT, Claude, Perplexity and Gemini mention and cite your site, and who they pick instead.",
-    keywords: ["ai", "chatgpt", "claude", "perplexity", "gemini", "geo", "aeo", "citations", "share of voice", "llm"],
+    keywords: [
+      "ai",
+      "chatgpt",
+      "claude",
+      "perplexity",
+      "gemini",
+      "geo",
+      "aeo",
+      "citations",
+      "share of voice",
+      "llm",
+      "sentiment",
+      "tone"
+    ],
     body: [
       "Open **AI visibility** in the app. Add the questions your buyers ask and the competitors you want to compare against.",
       "Every week we ask each engine and record whether your site is mentioned or cited, your share of voice against competitors, and the gaps to close. Your top questions are also checked daily, so a lost citation shows up the next day.",
+      "**What drives negative opinions** shows how answers talk about you. Each answer that names you is read once for its tone and for every opinion it gives about you or a tracked competitor, by topic: price, quality, features, ease of use, support, reliability, speed, integrations, and trust and safety. The card lists the topics where answers judge you most harshly next to the competitor rated best on that topic, the tone by engine, and every topic for you and your competitors. Competitor opinions come only from answers that also name you.",
+      "When you trail the best competitor by 20 points or more on a topic, **Fix how answers judge your …** joins your next steps. If the share of negative or mixed answers rises 15 points or more since the last full check, you get an email and the `ai_visibility.sentiment_dropped` webhook. Tone and the top negative topics also appear in the client report and the Looker Studio AI dataset. Agents read the same data with `get_ai_sentiment`, and the API with `GET /v1/ai-visibility/sites/{id}/sentiment`.",
       "**Google rank and AI answers, by topic** compares your Google position with how often AI answers cite you, topic by topic. Where an answer stopped citing you, open **Draft to win it back** for text and schema to copy.",
       `Agents and the API can ask a question you don't track once, with \`ai_visibility_explore\`. It shows the cost first, and Pro gets ${EXPLORE_DAILY_ANSWERS.proof_monitoring} of these answers a day, Agency Workspace ${EXPLORE_DAILY_ANSWERS.agency_workspace}.`,
       "Pro and Agency Workspace each cover a set number of sites; the AI visibility page shows how many you have left.",
@@ -1183,7 +1200,7 @@ export const HELP_ARTICLES = [
     body: [
       "Connect your CMS in a report's **Apply the fixes in your CMS** panel. If your site doesn't have its IndexNow key file yet, or it has a different one, a fix called **IndexNow key file** appears in the preview. Apply it like any other fix.",
       "Once the key file is live, the panel says **IndexNow is on**. From then on, every change you apply, by hand or by the weekly template run, is announced through IndexNow, which shares it with Bing, Yandex, Seznam and Naver. You don't need a Bing connection for this.",
-      "It works with WordPress, the edge worker and Shopify. On Shopify, reconnect once and allow URL redirects so the key file can be added.",
+      "It works with WordPress, the edge worker and Shopify. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once, so the key file can be added.",
       "Google doesn't use IndexNow. Google picks up changes from your sitemap and its normal crawling.",
       "To stop, undo the key file fix. Without a matching key file, nothing is sent."
     ],
@@ -1353,7 +1370,7 @@ export const HELP_ARTICLES = [
       "You can have 5 active endpoints, 25 on Pro and 100 on Agency. Zaps and n8n workflows count too, since each one adds an endpoint. Remove one to add another.",
       { heading: "Events" },
       "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge` (sent when every page is crawled and the site summary is ready), and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
-      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star review on Google, Facebook, Tripadvisor or Trustpilot, named in `source`), `link.lost` (a link you won, or a strong link a scheduled audit found, was removed or made nofollow; `source` is `profile` for the second), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
+      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `ai_visibility.sentiment_dropped` (the share of AI answers that are negative or mixed about the brand rose 15 or more points since the last full check), `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star review on Google, Facebook, Tripadvisor or Trustpilot, named in `source`), `link.lost` (a link you won, or a strong link a scheduled audit found, was removed or made nofollow; `source` is `profile` for the second), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
       { heading: "Verify the signature" },
       "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
       {

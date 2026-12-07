@@ -164,6 +164,8 @@ export function sitemapFindings({
       )
     );
 
+  findings.push(...sitemapFetchFindings(inventory));
+
   const oversized = (inventory?.sitemaps || []).filter((item) => item.oversized);
   if (oversized.length)
     findings.push(
@@ -305,5 +307,75 @@ export function sitemapFindings({
       )
     );
 
+  return findings;
+}
+
+const SKIPPED_STATUSES = new Set([0, 401, 403, 407, 429]);
+const whereFound = (item) =>
+  item.source === "robots"
+    ? "named in robots.txt"
+    : item.source === "index"
+      ? `listed in ${pathOf(item.parent)}`
+      : "at the default path";
+
+function sitemapProblem(item = {}) {
+  const status = Number(item.status || 0);
+
+  if (SKIPPED_STATUSES.has(status)) return "";
+  if (status < 200 || status >= 300) return `returned HTTP ${status}`;
+  if (item.html) return "returned an HTML page, not XML";
+  if (item.type === "empty") return "returned an empty body";
+  if (!item.urlCount && !item.childSitemapCount) return "lists no URLs";
+  return "";
+}
+
+export function sitemapFetchFindings(inventory = null) {
+  const entries = (inventory?.sitemaps || []).filter((item) => !item.ignoredVia);
+  const robotsNamed = entries.some((item) => item.source === "robots");
+  const broken = entries
+    .filter(
+      (item) =>
+        item.source !== "default" ||
+        (!robotsNamed && Number(item.status) >= 200 && Number(item.status) < 300 && !item.html)
+    )
+    .map((item) => ({ item, problem: sitemapProblem(item) }))
+    .filter(({ problem }) => problem);
+  const findings = [];
+  if (broken.length) {
+    const noneWork = !inventory?.summary?.urlsDiscovered;
+    findings.push(
+      finding(
+        "warning",
+        "Sitemap can't be read",
+        noneWork
+          ? "None of the sitemaps you point search engines at gives them a single URL, so they only find pages by following links."
+          : "Search engines fetch every sitemap you name. One that errors, returns a web page or lists nothing submits none of its URLs.",
+        `${listed(broken.map(({ item, problem }) => `${pathOf(item.url)} (${whereFound(item)}) ${problem}`))}.`,
+        "Make each sitemap URL return 200 with XML listing your pages. Remove lines from robots.txt or the sitemap index that point at sitemaps you no longer publish.",
+        {
+          ...(noneWork ? { severity: "critical" } : {}),
+          source: "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap",
+          acceptance: "Every sitemap in robots.txt and in each sitemap index returns 200 with XML that lists URLs."
+        }
+      )
+    );
+  }
+  const nested = entries.filter((item) => item.nestedIndex);
+  if (nested.length) {
+    const ignored = nested.reduce((sum, item) => sum + Number(item.ignoredUrlCount || 0), 0);
+    findings.push(
+      finding(
+        "warning",
+        "Sitemap index lists another sitemap index",
+        `Google doesn't read a sitemap index nested inside another index, so the ${ignored ? `${ignored.toLocaleString("en-US")} URLs` : "sitemaps"} below it aren't submitted.`,
+        `${listed(nested.map((item) => `${pathOf(item.url)} (listed in ${pathOf(item.parent)}, ${item.childSitemapCount} sitemaps)`))}.`,
+        "List the inner sitemaps directly in the top-level index, or submit the inner index separately in Search Console and in robots.txt.",
+        {
+          source: "https://developers.google.com/search/docs/crawling-indexing/sitemaps/large-sitemaps",
+          acceptance: "Every sitemap index lists only urlset sitemaps."
+        }
+      )
+    );
+  }
   return findings;
 }

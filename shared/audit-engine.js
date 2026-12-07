@@ -174,6 +174,7 @@ import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } f
 import {
   ampProbeTargets,
   docsProbeHosts,
+  canonicalHeader,
   carbonSummary,
   experienceFindings,
   pdfFacts,
@@ -1196,6 +1197,13 @@ export function createAuditEngine({
     const safeToRender = finalUrlCheck.ok && !renderPrivateDnsBlocked;
     const rendered = renderedFacts || staticFacts;
     const rawUnavailable = rawHtmlUnavailable(staticFetch, staticFacts, renderedFacts);
+
+    const headerCanonical = rawUnavailable
+      ? ""
+      : canonicalHeader(headerValue(staticFetch.headers, "link"), finalUrl)[0];
+    if (headerCanonical)
+      for (const facts of new Set([staticFacts, renderedFacts].filter(Boolean)))
+        if (!facts.canonical) Object.assign(facts, { canonical: headerCanonical, canonicalFromHeader: true });
     const pageStatic = rawUnavailable ? rawStandIn(renderedFacts) : staticFacts;
     const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
     const schemaProblems = structuredDataProblems([
@@ -4198,7 +4206,7 @@ function buildFindings({
         "warning",
         "Missing canonical URL",
         "A canonical tag tells search engines which URL to show when the same page is reachable at more than one address.",
-        "No rendered rel=canonical tag found.",
+        "No rel=canonical in the rendered HTML or in an HTTP Link header.",
         "Add a canonical tag with this page's preferred URL.",
         { source: DOCS.javascript, snippet: `<link rel="canonical" href="${finalUrl}" />` }
       );
@@ -4470,7 +4478,14 @@ function buildFindings({
       snippet: `User-agent: *\nAllow: /\n\nSitemap: ${new URL("/sitemap.xml", startUrl).href}`,
       acceptance: "The robots.txt tester shows Googlebot and Bingbot allowed on your homepage."
     });
-  if (access && sitemap.ok && !access.sitemaps.length)
+
+  const sitemapIsHtml =
+    sitemap.ok &&
+    !/<(?:urlset|sitemapindex)\b/i.test(String(sitemap.body || "")) &&
+    (/text\/html|application\/xhtml/i.test(sitemap.contentType || "") ||
+      /^\s*(?:<!doctype html|<html\b)/i.test(String(sitemap.body || "").slice(0, 2000)));
+  const sitemapOk = sitemap.ok && !sitemapIsHtml;
+  if (access && sitemapOk && !access.sitemaps.length)
     add({
       type: "issue",
       severity: "notice",
@@ -4481,13 +4496,15 @@ function buildFindings({
       snippet: `Sitemap: ${new URL("/sitemap.xml", startUrl).href}`
     });
 
-  if (!sitemap.ok && !access?.sitemaps?.length)
+  if (!sitemapOk && !access?.sitemaps?.length)
     add({
       type: "issue",
       severity: "warning",
       title: "Sitemap not found",
       why: "A sitemap lists the pages you want search engines to find.",
-      evidence: `GET /sitemap.xml returned ${sitemap.status || "no response"}.`,
+      evidence: sitemapIsHtml
+        ? "GET /sitemap.xml returned 200 with an HTML page, not XML, and robots.txt names no other sitemap."
+        : `GET /sitemap.xml returned ${sitemap.status || "no response"}.`,
       fix: "Publish /sitemap.xml listing your public pages, and add its URL to robots.txt."
     });
 
@@ -6008,8 +6025,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-07T06:39:31Z",
-  "/docs/api": "2026-12-07T07:22:35Z",
+  "/docs": "2026-12-07T07:32:43Z",
+  "/docs/api": "2026-12-07T07:32:43Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
@@ -6027,10 +6044,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ads-accounts": "2026-12-06T16:42:04Z",
   "/docs/monitoring-and-alerts": "2026-12-06T16:42:04Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
-  "/docs/ai-visibility": "2026-12-06T16:42:04Z",
+  "/docs/ai-visibility": "2026-12-07T07:32:43Z",
   "/docs/content-inventory": "2026-12-06T18:01:48Z",
-  "/docs/rank-tracking": "2026-12-07T07:22:35Z",
-  "/docs/backlinks": "2026-12-06T16:42:04Z",
+  "/docs/rank-tracking": "2026-12-07T07:32:43Z",
+  "/docs/backlinks": "2026-12-07T07:32:43Z",
   "/docs/keyword-research": "2026-12-07T00:10:29Z",
   "/docs/post-stack": "2026-12-06T16:42:04Z",
   "/docs/maps-rankings": "2026-12-07T06:39:31Z",
@@ -6057,12 +6074,12 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/index-now": "2026-12-06T16:42:04Z",
   "/docs/excel-export": "2026-12-06T16:42:04Z",
   "/docs/n8n": "2026-12-07T06:39:31Z",
-  "/docs/billing": "2026-12-06T17:00:33Z",
+  "/docs/billing": "2026-12-07T07:32:43Z",
   "/docs/refunds": "2026-12-06T17:00:33Z",
   "/docs/referrals": "2026-12-06T17:00:33Z",
   "/docs/delete-account": "2026-12-07T00:10:29Z",
   "/docs/api-keys": "2026-12-06T18:01:48Z",
-  "/docs/webhooks": "2026-12-06T22:11:57Z",
+  "/docs/webhooks": "2026-12-07T07:32:43Z",
   "/docs/mcp": "2026-12-06T21:34:59Z",
   "/changelog": "2026-12-06T16:42:04Z",
   "/checks": "2026-12-07T07:22:35Z",

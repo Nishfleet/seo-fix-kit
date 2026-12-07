@@ -15,6 +15,7 @@ export const WEBHOOK_EVENTS = Object.freeze([
   "site.expiring",
   "ai_visibility.citation_lost",
   "ai_visibility.area_dropped",
+  "ai_visibility.sentiment_dropped",
   "crawlers.silent",
   "connection.broken",
   "review.low_star",
@@ -39,6 +40,7 @@ export const CHAT_DEFAULT_EVENTS = Object.freeze([
   "crawlers.silent",
   "ai_visibility.citation_lost",
   "ai_visibility.area_dropped",
+  "ai_visibility.sentiment_dropped",
   "connection.broken",
   "content.grade_dropped",
   "review.low_star",
@@ -77,6 +79,10 @@ export const WEBHOOK_EVENT_DETAILS = Object.freeze({
   "ai_visibility.area_dropped": [
     "AI Visibility Dropped",
     "AI answers name your site less often in a topic area than last week."
+  ],
+  "ai_visibility.sentiment_dropped": [
+    "AI Tone Turned Negative",
+    "AI answers about your brand turned more negative than at the last check."
   ],
   "crawlers.silent": ["Crawlers Went Silent", "Search or AI crawlers stopped visiting."],
   "connection.broken": ["Connection Broke", "A connected account stopped working."],
@@ -193,6 +199,17 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     site: { host: SITE.host, id: "site_1" },
     run_id: "run_1",
     areas: [{ area: "Pricing", before: 40, now: 15 }]
+  },
+  "ai_visibility.sentiment_dropped": {
+    site: { host: SITE.host, id: "site_1" },
+    run_id: "run_1",
+    sentiment: {
+      before: 10,
+      now: 35,
+      answers: 20,
+      engines: [{ engine: "openai", label: "ChatGPT", before: 5, now: 40 }],
+      topNegativeAspect: { aspect: "price", label: "Price", negativeRate: 60 }
+    }
   },
   "crawlers.silent": {
     site: { host: SITE.host },
