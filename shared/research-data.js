@@ -34,7 +34,7 @@ function keywordRow(data) {
 const byVolume = (a, b) => (b.monthly ?? -1) - (a.monthly ?? -1) || a.keyword.localeCompare(b.keyword);
 
 export const SEED_MODES = ["related", "suggestions", "questions", "ideas"];
-export const DOMAIN_MODES = ["ranked", "top_pages", "overview"];
+export const DOMAIN_MODES = ["ranked", "paid", "top_pages", "overview"];
 export const KEYWORD_MODES = [...SEED_MODES, ...DOMAIN_MODES, "traffic", "library", "content"];
 export const CONTENT_ROWS = 100;
 export const CONTENT_SEARCH_COST_USD = Number((0.02 + 0.0001 * CONTENT_ROWS).toFixed(4));
@@ -125,6 +125,37 @@ export function parseRankedKeywords(payload) {
     .slice(0, RESEARCH_ROWS);
 }
 
+const adText = (value, max) =>
+  String(value || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+
+export function parsePaidKeywords(payload) {
+  const items = firstResult(payload)?.items;
+  const seen = new Set();
+  return (Array.isArray(items) ? items : [])
+    .map((item) => {
+      const row = keywordRow(item?.keyword_data);
+      if (!row || seen.has(row.keyword.toLowerCase())) return null;
+      seen.add(row.keyword.toLowerCase());
+      const serp = item?.ranked_serp_element?.serp_item || {};
+      const clicks = num(serp.etv);
+      return {
+        ...row,
+        position: num(serp.rank_group),
+        url: String(serp.url || ""),
+        title: adText(serp.title, 150),
+        description: adText(serp.description, 300),
+        traffic: clicks,
+        spend: num(serp.estimated_paid_traffic_cost) ?? (clicks !== null && row.cpc !== null ? clicks * row.cpc : null)
+      };
+    })
+    .filter(Boolean)
+    .sort(byVolume)
+    .slice(0, RESEARCH_ROWS);
+}
+
 export function keywordGap(ownRows, rivalRows) {
   const own = new Map(ownRows.map((row) => [row.keyword.toLowerCase(), row]));
   return rivalRows
@@ -188,6 +219,13 @@ export const COMPETITOR_ROWS = 20;
 export const OVERVIEW_COST_USD = (count) => Number((0.01 + 0.0001 * count).toFixed(4));
 export const COMPETITORS_COST_USD = Number((0.01 + 0.0001 * COMPETITOR_ROWS).toFixed(4));
 const INTENTS = ["commercial", "transactional", "informational", "navigational"];
+
+export function paidSize(payload) {
+  const result = firstResult(payload);
+  if (!result) return null;
+  const paid = result.metrics?.paid || {};
+  return { keywords: num(paid.count) ?? num(result.total_count), traffic: num(paid.etv) };
+}
 
 export function rankedSize(payload) {
   const result = firstResult(payload);

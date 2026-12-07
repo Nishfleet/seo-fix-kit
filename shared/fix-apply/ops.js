@@ -265,6 +265,40 @@ export function canonicalJsonLd(value = "") {
   return JSON.stringify(parsed);
 }
 
+const isJsonNode = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+function sortedJson(value) {
+  if (Array.isArray(value)) return `[${value.map(sortedJson).join(",")}]`;
+  if (!isJsonNode(value)) return JSON.stringify(value);
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${sortedJson(value[key])}`).join(",")}}`;
+}
+
+function jsonLdNodeKeys(value) {
+  const parsed = typeof value === "string" ? parseJsonLd(value) : value;
+  const nodes = [];
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!isJsonNode(node)) return;
+    const rest = Object.fromEntries(
+      Object.entries(node).filter(([key]) => key !== "@context" && key !== "@index" && key !== "@graph")
+    );
+    if (Array.isArray(node["@graph"])) node["@graph"].forEach(walk);
+    if (!Array.isArray(node["@graph"]) || Object.keys(rest).length) nodes.push(sortedJson(rest));
+  };
+  walk(parsed);
+  return nodes;
+}
+
+export function jsonLdLiveMatches(expected, blocks = []) {
+  const want = canonicalJsonLd(expected);
+  if (blocks.some((block) => canonicalJsonLd(block) === want)) return true;
+  const wanted = jsonLdNodeKeys(expected);
+  if (!wanted.length) return false;
+  const live = new Set(blocks.flatMap(jsonLdNodeKeys));
+  return wanted.every((node) => live.has(node));
+}
+
 export function fieldsFromSnippet(snippet = "") {
   const text = String(snippet || "");
   if (!text.trim()) return {};
@@ -473,10 +507,7 @@ export function liveFieldMatches(key, expected, liveFields = {}) {
     const live = liveFields.links?.[linkTarget(key)];
     return expected === null ? live === undefined : live !== undefined;
   }
-  if (key === "jsonLd") {
-    const want = canonicalJsonLd(expected);
-    return (liveFields.jsonLdBlocks || []).some((block) => canonicalJsonLd(block) === want);
-  }
+  if (key === "jsonLd") return jsonLdLiveMatches(expected, liveFields.jsonLdBlocks || []);
   if (key === "redirect") {
     if (liveFields.redirect === undefined) return false;
     return expected === null

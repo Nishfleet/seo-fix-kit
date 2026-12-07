@@ -120,7 +120,7 @@ function MentionResult({ mentions }) {
 function MentionsLookup({ host }) {
   const [target, setTarget] = useState("");
   const [platform, setPlatform] = useState("google");
-  const body = { target: target.trim() || host, platform };
+  const body = { target: target.trim() || host, platform, host };
   const estimate = useMutation({ mutationFn: () => lookupAiMentions(body) });
   const run = useMutation({ mutationFn: () => lookupAiMentions({ ...body, confirm: true }) });
   const quote = estimate.data?.estimate;

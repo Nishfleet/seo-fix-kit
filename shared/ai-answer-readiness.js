@@ -472,13 +472,14 @@ function entityConsistencyCheck(pages = [], siteUrl = "") {
   const aliasKeys = [...new Set(named.flatMap(({ names }) => names.aliases.map(brandKey)))].filter(Boolean);
   const isAlias = (key) => aliasKeys.some((alias) => sameBrand(key, alias));
   const conflicts = [];
-  const ownSchemaGroups = schemaGroups.filter((group, index) => index === 0 || !isAlias(group.key));
+  const primary = schemaGroups.find((group) => !isAlias(group.key)) || schemaGroups[0];
+  const ownSchemaGroups = schemaGroups.filter((group) => group === primary || !isAlias(group.key));
   if (ownSchemaGroups.length > 1) {
     conflicts.push(
       ...ownSchemaGroups.map((group) => ({ source: "schema", name: group.label, pages: group.pages.length }))
     );
   }
-  const brand = schemaGroups[0]?.key || host;
+  const brand = primary?.key || host;
   const nonHome = named.filter(({ page }) => pathOf(page.url) !== "/").length;
   const qualifies = (group) => group.pages.length >= 2 && group.pages.length * 4 >= nonHome;
   const offBrand = suffixGroups.filter(
@@ -494,7 +495,7 @@ function entityConsistencyCheck(pages = [], siteUrl = "") {
   }
   return {
     status: conflicts.length ? "needs_review" : "passed",
-    brand: schemaGroups[0]?.label || "",
+    brand: primary?.label || "",
     conflicts: conflicts.slice(0, 6),
     affectedPages: uniquePages(
       named

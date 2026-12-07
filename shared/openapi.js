@@ -643,7 +643,13 @@ export const OPENAPI = {
                     type: "string",
                     pattern: "^[A-Za-z]{2}$",
                     description:
-                      "Two-letter country for AI Overviews. Defaults to the domain's search country, else US."
+                      "Two-letter country for AI Overviews. Defaults to the search country of host (or of the domain), else US."
+                  },
+                  host: {
+                    type: "string",
+                    maxLength: 253,
+                    description:
+                      "Your tracked site, like example.co.uk, so a brand name or untracked rival is asked from its country."
                   },
                   confirm: { type: "boolean" }
                 }
@@ -2423,7 +2429,7 @@ export const OPENAPI = {
         operationId: "keywordResearch",
         summary: "Keyword research",
         description:
-          "mode content (send seed as a topic): up to 100 pages on other sites about it, strongest first, with linksToYou showing which already link to you (one paid call, cached 7 days). Seed modes (send seed), up to 100 keywords each: related (related searches), suggestions (phrases that contain the seed), questions (questions that contain the seed), ideas (keywords in the same topic). Domain modes (target, default the audited site): ranked (up to 100 keywords it ranks for; for another domain, gap lists their top-20 keywords where you rank lower or not at all), top_pages (up to 100 pages by estimated organic traffic, with ranking keyword counts), overview (estimated organic and paid traffic, keyword count, top-3 and top-10 counts, new and lost keywords, and monthly history), traffic (a labelled traffic estimate: organic visits with a low-high band, calibrated by your own Search Console clicks when they are connected, the Tranco and Cloudflare Radar popularity ranks, and your measured AI assistant referrals; the paid part is one overview call, the ranks are free). Keyword rows have search volume, difficulty, CPC, competition, intent and tracked (true when the keyword is already on the site's tracked keyword list; see rank-keywords). One paid call from your plan's monthly data allowance per new seed or domain; cached 14-30 days. mode library (send seed) is free: it searches the shared keyword library built from every earlier lookup and from Search Console queries that customers chose to share anonymously (a query appears once 3 sites report it), with searchConsole impressions and clicks. keyword-metrics also answers from the library first and only pays for keywords it hasn't seen in 30 days.",
+          "mode content (send seed as a topic): up to 100 pages on other sites about it, strongest first, with linksToYou showing which already link to you (one paid call, cached 7 days). Seed modes (send seed), up to 100 keywords each: related (related searches), suggestions (phrases that contain the seed), questions (questions that contain the seed), ideas (keywords in the same topic). Domain modes (target, default the audited site): ranked (up to 100 keywords it ranks for; for another domain, gap lists their top-20 keywords where you rank lower or not at all), paid (up to 100 keywords it buys Google ads on, with CPC, ad position, ad headline and text, landing page, estimated ad clicks and estimated monthly ad spend), top_pages (up to 100 pages by estimated organic traffic, with ranking keyword counts), overview (estimated organic and paid traffic, keyword count, top-3 and top-10 counts, new and lost keywords, and monthly history), traffic (a labelled traffic estimate: organic visits with a low-high band, calibrated by your own Search Console clicks when they are connected, the Tranco and Cloudflare Radar popularity ranks, and your measured AI assistant referrals; the paid part is one overview call, the ranks are free). Keyword rows have search volume, difficulty, CPC, competition, intent and tracked (true when the keyword is already on the site's tracked keyword list; see rank-keywords). One paid call from your plan's monthly data allowance per new seed or domain; cached 14-30 days. mode library (send seed) is free: it searches the shared keyword library built from every earlier lookup and from Search Console queries that customers chose to share anonymously (a query appears once 3 sites report it), with searchConsole impressions and clicks. keyword-metrics also answers from the library first and only pays for keywords it hasn't seen in 30 days.",
         tags: ["Links"],
         requestBody: {
           required: true,
@@ -2441,6 +2447,7 @@ export const OPENAPI = {
                       "questions",
                       "ideas",
                       "ranked",
+                      "paid",
                       "top_pages",
                       "overview",
                       "traffic",
@@ -2459,7 +2466,8 @@ export const OPENAPI = {
         },
         responses: {
           200: {
-            description: "research: keywords (with gap for another domain), pages for top_pages, or overview.",
+            description:
+              "research: keywords (with gap for another domain; ad headline, text, landing page and estimated spend for paid), pages for top_pages, or overview.",
             content: {
               "application/json": {
                 schema: {

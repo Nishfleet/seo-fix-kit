@@ -685,14 +685,30 @@ export function robotsDecision(groups, agent, path) {
   return { allowed: !winner || winner.type === "allow", winner, matchedAgent, rules };
 }
 
+export const TRAINING_USAGE_TOKEN = "__usage_ai-training";
+const USAGE_TOKEN_AGENTS = new Set(["claudebot"]);
+
+export function agentDecision(groups, agent, path) {
+  const own = robotsDecision(groups, agent, path);
+  if (!USAGE_TOKEN_AGENTS.has(agent.toLowerCase()) || (own.matchedAgent && own.matchedAgent !== "*")) return own;
+  const usage = robotsDecision(groups, TRAINING_USAGE_TOKEN, path);
+  return usage.matchedAgent === TRAINING_USAGE_TOKEN && !usage.allowed ? { ...usage, usageToken: true } : own;
+}
+
 export function robotsTest(values) {
   const groups = parseRobots(values.robots);
   const agent = clean(values.userAgent) || "Googlebot";
   let path = clean(values.path) || "/";
   if (isAbsoluteUrl(path)) path = pathAndQuery(path);
   if (!path.startsWith("/")) path = `/${path}`;
-  const { allowed, winner, matchedAgent } = robotsDecision(groups, agent, path);
+  const { allowed, winner, matchedAgent, usageToken } = agentDecision(groups, agent, path);
   const notes = [];
+  if (usageToken)
+    notes.push(
+      info(
+        `No group names ${agent}, so it follows the User-agent: ${TRAINING_USAGE_TOKEN} group, which Anthropic honours for training. Other training crawlers ignore that group so far.`
+      )
+    );
   if (!groups.length)
     notes.push(info("No rules found, so everything is allowed. Paste the contents of your robots.txt."));
   if (!matchedAgent && groups.length) notes.push(info(`No group applies to ${agent}, so it may crawl everything.`));
