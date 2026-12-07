@@ -1,3 +1,4 @@
+import { siteMarket } from "../lib/site-market.js";
 import { updateDuring } from "../../shared/google-updates.js";
 import { loadGoogleUpdates } from "../lib/site-notes.js";
 import axeSource from "axe-core/axe.min.js?raw";
@@ -80,7 +81,6 @@ import { microsoftAdsAccountForAudit } from "../lib/microsoft-ads.js";
 import { openaiAdsAccountForAudit } from "../lib/openai-ads.js";
 import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 import { poolSearchTerms } from "../lib/keyword-library.js";
-import { marketFor } from "../../shared/keyword-volume.js";
 import { linkProfile } from "../lib/link-graph.js";
 import { alertProfileLostLinks } from "../lib/profile-lost-links.js";
 import { addPaidBacklinks } from "../lib/backlinks.js";
@@ -998,7 +998,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
   await poolSearchTerms(env, {
     ownerEmail: row.owner_email,
     host,
-    market: host ? marketFor(host, env.KEYWORD_VOLUME_COUNTRY) : "",
+    market: host ? await siteMarket(env, row.owner_email, host) : "",
     rows: searchData.keywordRows
   }).catch((error) => console.error("Search term pooling failed", error));
   const keywordInput = { keywordRows: importedKeywordRows, searchConsoleRows: searchData.keywordRows };

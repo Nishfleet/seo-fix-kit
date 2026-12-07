@@ -1,4 +1,5 @@
-import { KEYWORD_MARKETS, marketFor, normalizeKeyword, pickVolumeKeywords } from "../../shared/keyword-volume.js";
+import { siteMarket } from "./site-market.js";
+import { KEYWORD_MARKETS, normalizeKeyword, pickVolumeKeywords } from "../../shared/keyword-volume.js";
 import {
   GRID_KEYWORD_CAPS,
   MAPS_COST_USD,
@@ -91,7 +92,7 @@ export async function localRankGridForAudit(
         return "";
       }
     })();
-    const market = marketFor(host, env.KEYWORD_VOLUME_COUNTRY);
+    const market = await siteMarket(env, String(job?.owner_email || ""), host);
     const gl = market.toLowerCase();
     const hl = languageCode(KEYWORD_MARKETS[market]?.language);
     const allowance = await monthlyAllowance(env, ownerEmail, plan, now);

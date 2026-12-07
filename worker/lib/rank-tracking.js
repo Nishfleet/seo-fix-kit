@@ -1,5 +1,6 @@
+import { siteMarket } from "./site-market.js";
 import { keywordHistories, previousPosition } from "../../shared/rank-history.js";
-import { KEYWORD_MARKETS, marketFor, pickVolumeKeywords } from "../../shared/keyword-volume.js";
+import { KEYWORD_MARKETS, pickVolumeKeywords } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { devicePlan, mobileMarket } from "../../shared/rank-devices.js";
 import { addRankKeywords, savedRankKeywords, trackedKeywordOrder } from "./rank-keywords.js";
@@ -247,7 +248,7 @@ export async function rankTrackingForAudit(
     const competitors = [...new Set((competitorUrls || []).map(registrableDomain).filter(Boolean))]
       .filter((value) => value !== domain)
       .slice(0, 5);
-    const market = marketFor(domain, env.KEYWORD_VOLUME_COUNTRY);
+    const market = await siteMarket(env, ownerEmail, domain);
     const hl = languageCode(KEYWORD_MARKETS[market]?.language);
     const aiModeKeywords = new Set(aiModeOn(env, market, hl) ? keywords.slice(0, AI_MODE_KEYWORDS) : []);
     const consolePositions = searchConsolePositions(searchConsoleRows);

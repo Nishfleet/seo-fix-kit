@@ -125,6 +125,19 @@ rank-devices routes or call MCP `set_rank_engines`; `[]` stops them.
 - Needs DataForSEO and the queue (`RANK_QUEUE` not `false`); otherwise the panel
   disables the buttons and no checks are posted.
 
+## Search country
+
+Each site has one search country (migration 0218 adds `market` to
+`rank_device_sites`; empty means "from the domain"). PUT `{ "market": "GB" }` to
+the rank-devices routes, pass `market` to MCP `set_rank_engines`, or pick it in
+the rank panel; `""` goes back to the domain's own. `siteMarket` reads it for rank
+checks, keyword volumes and ideas, research, briefs, the content score, content
+inventory, the Maps grid, citation directories, keyword trends and rank imports.
+Snapshots are stored per market, so a change starts a new history, and it clears
+the city or ZIP code, which belongs to the old country. When nothing is chosen
+and the page's `<html lang>` names a different supported country (`en-GB`), the
+settings carry `suggestedMarket` and the panel offers it as one click.
+
 ## City or ZIP code
 
 The setting row also holds one place (migration 0207 adds `place_code` and
