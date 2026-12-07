@@ -178,6 +178,23 @@ export async function recordSpend(env, ownerEmail, vendor, allowance, now = Date
   }
 }
 
+export async function refundSpend(env, ownerEmail, vendor, usd, at = Date.now()) {
+  const cost = Math.max(0, Number(usd) || 0);
+  if (!cost || !env?.WAITLIST_DB) return;
+  const stamp = new Date().toISOString();
+  const keys = [[GLOBAL_OWNER, spendDay(at), GLOBAL_VENDOR]];
+  if (ownerEmail) keys.push([ownerEmail, spendMonth(at), vendor]);
+  for (const key of keys) {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE vendor_spend SET calls = MAX(0, calls - 1), usd = MAX(0, usd - ?), updated_at = ? WHERE owner_email = ?
+        AND month = ? AND vendor = ?`
+    )
+      .bind(cost, stamp, ...key)
+      .run()
+      .catch(() => null);
+  }
+}
+
 const CEILING_COPY = {
   data: {
     what: "Google data",

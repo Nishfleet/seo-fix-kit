@@ -195,6 +195,55 @@ test("a scraper that refuses the task falls back to the engine's API", async () 
   assert.equal(db.rows(`SELECT COUNT(*) AS n FROM ai_answer_tasks`)[0].n, 0);
 });
 
+const spend = (db, who) =>
+  db.rows(`SELECT ROUND(SUM(usd), 4) AS usd, SUM(calls) AS calls FROM vendor_spend WHERE owner_email = ?`, who)[0];
+
+test("with the data allowance used up and no API key, an answer is an error and nothing is asked", async () => {
+  const db = createTestD1();
+  trackedSite(db, ["openai"]);
+  const month = new Date().toISOString().slice(0, 7);
+  db.insert("vendor_spend", { owner_email: owner, month, vendor: "dataforseo", calls: 1, usd: 999, updated_at: at });
+  const { calls, fetcher } = scraperFetcher(() => scraped("Trailco is a good pick."));
+  const env = { WAITLIST_DB: db, ...dfs };
+  const result = await runAiVisibility(env, { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } });
+  assert.equal(result.finished, 1);
+  assert.deepEqual(
+    calls.filter((call) => call.href.includes("dataforseo")),
+    []
+  );
+  assert.match(db.rows(`SELECT error FROM ai_visibility_samples`)[0].error, /data allowance is used up/);
+  assert.deepEqual(spend(db, owner), { usd: 999, calls: 1 });
+});
+
+test("a live scraper answer is charged to the daily data ceiling and stops once it is reached", async () => {
+  const db = createTestD1();
+  const live = async () => Response.json(scraped("Trailco is a good pick."));
+  const env = { WAITLIST_DB: db, ...dfs, DATA_SPEND_DAILY_USD: "0.005" };
+  await askEngine(env, { key: "openai", model: "x" }, "Best trail shoes", live);
+  assert.deepEqual(spend(db, "*"), { usd: 0.004, calls: 1 });
+  await assert.rejects(
+    askEngine(env, { key: "openai", model: "x" }, "Best trail shoes", live),
+    /paid data ceiling is reached/
+  );
+  const refused = async () => Response.json({ tasks: [{ status_code: 40501, status_message: "Invalid field" }] });
+  await assert.rejects(askEngine({ ...env, DATA_SPEND_DAILY_USD: "1" }, { key: "openai", model: "x" }, "Q", refused));
+  assert.deepEqual(spend(db, "*"), { usd: 0.004, calls: 1 }, "a refused task isn't billed, so it isn't charged");
+});
+
+test("a queued answer the scraper rejects gives its charge back", async () => {
+  const db = createTestD1();
+  trackedSite(db, ["openai"]);
+  const { fetcher } = scraperFetcher(() => ({ tasks: [{ status_code: 40501, status_message: "Invalid field" }] }));
+  const env = { WAITLIST_DB: db, ...dfs };
+  const options = { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } };
+  await runAiVisibility(env, options);
+  assert.deepEqual(spend(db, owner), { usd: 0.0012, calls: 1 });
+  ageTasks(db, 2);
+  assert.equal((await runAiVisibility(env, options)).finished, 1);
+  assert.deepEqual(spend(db, owner), { usd: 0, calls: 0 });
+  assert.deepEqual(spend(db, "*"), { usd: 0, calls: 0 });
+});
+
 test("costs quote app answers at the scraper's price, and API-key engines at API prices", async () => {
   const { answerUnitCosts } = await import("../worker/lib/ai-answer-engines.js");
   assert.equal(answerUnitCosts(dfs).openai, 0.004);
