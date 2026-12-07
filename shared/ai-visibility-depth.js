@@ -349,7 +349,8 @@ function citationRows(samples, hostOf) {
   return rows;
 }
 
-const TRACKING_PARAM = /^(utm_[a-z]+|ref|ref_src|ref_url|fbclid|gclid|msclkid|share_id|si|context)$/i;
+const TRACKING_PARAM = /^(utm_[a-z]+|ref|ref_src|ref_url|fbclid|gclid|msclkid|share|share_id|si|context)$/i;
+const QUORA_OTHER = /^(profile|topic|search|q|spaces|unanswered|answer|answers|about|contact)$/i;
 
 export function citationKey(value = "") {
   let url;
@@ -359,13 +360,22 @@ export function citationKey(value = "") {
     return String(value);
   }
   const host = url.hostname.toLowerCase().replace(/^(www|old|new|m|amp)\./, "");
-  const reddit = /(^|\.)reddit\.com$/.test(host) && url.pathname.match(/^\/r\/([^/]+)\/comments\/([a-z0-9]+)/i);
-  if (reddit) return `reddit.com/r/${reddit[1].toLowerCase()}/comments/${reddit[2].toLowerCase()}`;
+  const reddit =
+    (/(^|\.)reddit\.com$/.test(host) && url.pathname.match(/^\/(?:r\/[^/]+\/)?comments\/([a-z0-9]+)/i)) ||
+    (host === "redd.it" && url.pathname.match(/^\/([a-z0-9]+)\/?$/i));
+  if (reddit) return `reddit.com/comments/${reddit[1].toLowerCase()}`;
+  const quora = /(^|\.)quora\.com$/.test(host) && url.pathname.match(/^\/([^/]+)/);
+  if (quora && !QUORA_OTHER.test(quora[1])) return `${host}/${quora[1].toLowerCase()}`;
   const params = [...url.searchParams.entries()]
     .filter(([name]) => !TRACKING_PARAM.test(name))
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const query = params.length ? `?${new URLSearchParams(params).toString()}` : "";
   return `${host}${url.pathname.replace(/\/+$/, "") || "/"}${query}`;
+}
+
+function quoraQuestionUrl(value) {
+  const url = new URL(value);
+  return `${url.origin}/${url.pathname.split("/")[1]}`;
 }
 
 function cleanCitationUrl(value = "") {
@@ -417,8 +427,9 @@ export function platformSources(samples, hostOf) {
 }
 
 const FORUM_THREAD = [
-  { forum: "Reddit", host: /(^|\.)reddit\.com$/, path: /^\/r\/[^/]+\/comments\/[a-z0-9]+/i },
-  { forum: "Quora", host: /(^|\.)quora\.com$/, path: /^\/(?!profile\/|topic\/|search)[^/]+/i }
+  { forum: "Reddit", host: /(^|\.)reddit\.com$/, path: /^\/(r\/[^/]+\/)?comments\/[a-z0-9]+/i },
+  { forum: "Reddit", host: /^redd\.it$/, path: /^\/[a-z0-9]+\/?$/i },
+  { forum: "Quora", host: /(^|\.)quora\.com$/, path: /^\/(?!(profile|topic|search|q|spaces|unanswered)(\/|$))[^/]+/i }
 ];
 
 function forumOf(url, host) {
@@ -439,7 +450,7 @@ export function forumThreads(samples, hostOf) {
     if (!forum) continue;
     const threadKey = citationKey(row.url);
     const entry = threads.get(threadKey) || {
-      url: cleanCitationUrl(row.url),
+      url: forum === "Quora" ? quoraQuestionUrl(row.url) : cleanCitationUrl(row.url),
       forum,
       title: cleanText(row.title, 160),
       count: 0,
@@ -452,6 +463,7 @@ export function forumThreads(samples, hostOf) {
     if (row.sample.prompt) entry.prompts.add(row.sample.prompt);
     if (row.sample.provider) entry.engines.add(row.sample.provider);
     if (!entry.title && row.title) entry.title = cleanText(row.title, 160);
+    if (forum === "Reddit" && !/\/r\//.test(entry.url) && /\/r\//.test(row.url)) entry.url = cleanCitationUrl(row.url);
     threads.set(threadKey, entry);
   }
   return [...threads.values()]

@@ -112,20 +112,22 @@ export function planPrices(text) {
 
 export function schemaNodes(jsonTexts = []) {
   const nodes = [];
-  const visit = (value, depth, listed = false) => {
+  const visit = (value, depth, listed = false, top = false) => {
     if (!value || typeof value !== "object" || depth > 6 || nodes.length > 200) return;
     if (Array.isArray(value)) {
-      for (const item of value) visit(item, depth + 1, listed);
+      for (const item of value) visit(item, depth + 1, listed, top);
       return;
     }
     const raw = value["@type"];
     const types = (Array.isArray(raw) ? raw : raw ? [raw] : []).map((type) => String(type).toLowerCase());
-    if (types.length) nodes.push({ types, node: value, ...(listed ? { listed } : {}) });
+    if (types.length) nodes.push({ types, node: value, ...(listed ? { listed } : {}), ...(top ? { top } : {}) });
     const lists = listed || types.some((type) => LIST_TYPES.has(type));
-    for (const child of Object.values(value)) if (child && typeof child === "object") visit(child, depth + 1, lists);
+    for (const [key, child] of Object.entries(value)) {
+      if (child && typeof child === "object") visit(child, depth + 1, lists, top && key === "@graph");
+    }
   };
   for (const text of jsonTexts || []) {
-    visit(parseJson(text), 0);
+    visit(parseJson(text), 0, false, true);
   }
   return nodes;
 }
@@ -167,7 +169,7 @@ const SECTION_WORDS = new Set(
 export function entityNames(nodes = []) {
   const names = [];
   for (const item of nodes || []) {
-    if (!item.types.some((type) => ENTITY_TYPES.has(type))) continue;
+    if (!item.top || item.listed || !item.types.some((type) => ENTITY_TYPES.has(type))) continue;
     const name = typeof item.node.name === "string" ? item.node.name.trim() : "";
     if (name && name.length <= 80) names.push(name);
   }

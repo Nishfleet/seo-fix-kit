@@ -112,6 +112,35 @@ function parseGemini(payload) {
   return { text, citations: uniqueCitations(citations), model: servedModel(payload?.modelVersion) };
 }
 
+const GROUNDING_REDIRECT = /^https:\/\/vertexaisearch\.cloud\.google\.com\/grounding-api-redirect\//;
+const REDIRECT_TIMEOUT_MS = 4000;
+
+async function groundingTarget(url, fetcher) {
+  try {
+    const response = await fetcher(url, {
+      method: "GET",
+      redirect: "manual",
+      signal: AbortSignal.timeout(REDIRECT_TIMEOUT_MS)
+    });
+    const location = response.headers?.get?.("location") || "";
+    const target = location ? new URL(location, url).href : "";
+    return /^https?:\/\//i.test(target) && !GROUNDING_REDIRECT.test(target) ? target : "";
+  } catch {
+    return "";
+  }
+}
+
+export async function resolveGroundingLinks(citations, fetcher) {
+  const resolved = await Promise.all(
+    citations.map(async (item) => {
+      if (!GROUNDING_REDIRECT.test(item.url)) return item;
+      const target = await groundingTarget(item.url, fetcher);
+      return target ? citation(target, item.title) : item;
+    })
+  );
+  return uniqueCitations(resolved);
+}
+
 export function parseBrave(payload) {
   const results = (Array.isArray(payload?.web?.results) ? payload.web.results : []).slice(0, 10);
   const strip = (value) =>
@@ -229,7 +258,8 @@ const ENGINES = {
           tools: [{ google_search: {} }]
         }
       );
-      return parseGemini(payload);
+      const answer = parseGemini(payload);
+      return { ...answer, citations: await resolveGroundingLinks(answer.citations, fetcher) };
     }
   }
 };

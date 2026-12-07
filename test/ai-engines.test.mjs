@@ -37,3 +37,52 @@ test("Perplexity is asked through the Agent API with web search forced", async (
     "a failed run arrives as HTTP 200 and still counts as a failure"
   );
 });
+
+test("Gemini sources are followed from Google's redirect links to the cited page", async () => {
+  const redirect = (id) => `https://vertexaisearch.cloud.google.com/grounding-api-redirect/${id}`;
+  const asked = [];
+  const fetcher = async (url, init) => {
+    asked.push({ url: String(url), redirect: init?.redirect });
+    if (String(url).includes("generateContent")) {
+      return new Response(
+        JSON.stringify({
+          modelVersion: "gemini-3.5-flash-lite",
+          candidates: [
+            {
+              content: { parts: [{ text: "Try a pull saw." }] },
+              groundingMetadata: {
+                groundingChunks: [
+                  { web: { uri: redirect("a"), title: "reddit.com" } },
+                  { web: { uri: redirect("b"), title: "example.com" } },
+                  { web: { uri: redirect("c"), title: "broken.com" } }
+                ]
+              }
+            }
+          ]
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      );
+    }
+    if (url.endsWith("/a")) {
+      return new Response(null, {
+        status: 302,
+        headers: { location: "https://www.reddit.com/r/woodworking/comments/abc123/best_pull_saw/" }
+      });
+    }
+    if (url.endsWith("/b"))
+      return new Response(null, { status: 302, headers: { location: "https://example.com/saws" } });
+    throw new Error("network down");
+  };
+  const answer = await askEngine(
+    { AI_VISIBILITY_GEMINI_API_KEY: "k" },
+    { key: "gemini", model: "gemini-3.5-flash-lite" },
+    "best pull saw",
+    fetcher
+  );
+  assert.deepEqual(
+    answer.citations.map((item) => item.url),
+    ["https://www.reddit.com/r/woodworking/comments/abc123/best_pull_saw/", "https://example.com/saws", redirect("c")]
+  );
+  assert.equal(answer.citations[0].title, "reddit.com");
+  assert.ok(asked.filter((call) => call.url.startsWith(redirect(""))).every((call) => call.redirect === "manual"));
+});
