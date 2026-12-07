@@ -1,3 +1,4 @@
+import { siteMarket } from "./site-market.js";
 import {
   GRADE_DROP_POINTS,
   INVENTORY_LOOKBACK_DAYS,
@@ -12,7 +13,6 @@ import {
 import { buildContentScore } from "../../shared/content-score.js";
 import { emailButton } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
-import { marketFor } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { hostKey } from "../../shared/search-data.js";
 import { competitorsFromSerp, pageFacts } from "../routes/content-score.js";
@@ -105,7 +105,7 @@ export async function seedSite(env, site, { now = Date.now(), query = querySearc
 }
 
 export async function gradePage(env, row, options = {}) {
-  const market = marketFor(row.site_host, env.KEYWORD_VOLUME_COUNTRY);
+  const market = await siteMarket(env, row.owner_email, row.site_host);
   const found = await competitorsFromSerp(
     env,
     {

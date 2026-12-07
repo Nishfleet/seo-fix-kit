@@ -1459,7 +1459,7 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
   )
     .bind(id, SHOPIFY_BILLING_PROVIDER)
     .first();
-  if (!active) return { ignored: true, duplicate: true };
+  if (!active) return endFrozenShopifyPlan(env, row, id, status);
   const now = new Date().toISOString();
   const result = await revokePlanEntitlement(
     env,
@@ -1481,6 +1481,30 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
   return { revoked: true };
 }
 
+async function endFrozenShopifyPlan(env, row, subscriptionId, status) {
+  if (status === "FROZEN" || !row.revoked_at || !SHOPIFY_FROZEN_STATUSES.includes(row.status)) {
+    return { ignored: true, duplicate: true };
+  }
+  const now = new Date().toISOString();
+  const toStatus = status.toLowerCase();
+  const updated = await env.WAITLIST_DB.prepare(
+    `UPDATE offer_entitlements SET status = ?, updated_at = ? WHERE id = ? AND status IN ('on_hold', 'frozen')`
+  )
+    .bind(toStatus, now, row.id)
+    .run();
+  if (!Number(updated?.meta?.changes || 0)) return { ignored: true, duplicate: true };
+  await logOfferEntitlementEvent(env, {
+    offerKey: row.offer_key,
+    ownerEmail: row.owner_email,
+    entitlementId: row.id,
+    event: "subscription_inactive",
+    fromStatus: row.status,
+    toStatus,
+    detail: { provider: SHOPIFY_BILLING_PROVIDER, subscriptionId, shopifyStatus: status }
+  });
+  return { revoked: true };
+}
+
 async function restoreUnfrozenShopifyPlan(env, row, subscriptionId) {
   if (!row.revoked_at || !SHOPIFY_FROZEN_STATUSES.includes(row.status)) return { ignored: true };
   const now = new Date().toISOString();
@@ -1495,10 +1519,10 @@ async function restoreUnfrozenShopifyPlan(env, row, subscriptionId) {
     offerKey: row.offer_key,
     ownerEmail: row.owner_email,
     entitlementId: row.id,
-    event: "subscription_reactivated",
-    fromStatus: row.status,
+    event: "subscription_active",
+    fromStatus: row.status === "frozen" ? "on_hold" : row.status,
     toStatus: "active",
-    detail: { provider: SHOPIFY_BILLING_PROVIDER, subscriptionId }
+    detail: { provider: SHOPIFY_BILLING_PROVIDER, subscriptionId, reason: "unfrozen" }
   });
   return { restored: true };
 }

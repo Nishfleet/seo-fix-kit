@@ -5,7 +5,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { defaultDirection, filterKeywordRows, sortKeywordRows } from "../../../shared/keyword-table.js";
-import { KEYWORD_MARKETS } from "../../../shared/keyword-volume.js";
+import { COUNTRY_OPTIONS } from "../../lib/countries.js";
 
 const dash = (value) => (value === null || value === undefined ? "—" : value);
 const count = (value) => (value === null || value === undefined ? "—" : formatCount(value));
@@ -339,10 +339,6 @@ const KEYWORD_LOOKUPS = [
   ["metrics", "Searches and difficulty for my list"],
   ["serp", "Page one for a search term"]
 ];
-const COUNTRY_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
-const COUNTRY_OPTIONS = Object.keys(KEYWORD_MARKETS)
-  .map((code) => [code, COUNTRY_NAMES.of(code) || code])
-  .sort((a, b) => a[1].localeCompare(b[1]));
 const splitList = (text) =>
   String(text || "")
     .split(/[\n,]+/)
