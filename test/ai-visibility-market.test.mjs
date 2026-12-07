@@ -147,3 +147,62 @@ test("a .co.uk site asks from the United Kingdom, then from Germany once the own
     "the trend never mixes the UK and German checks"
   );
 });
+
+test("explore asks from the host's search country, or the country sent, and says which", async () => {
+  const { createHash } = await import("node:crypto");
+  const { app } = await import("../worker/index.js");
+  const db = createTestD1();
+  const owner = "agent@trailco.dev";
+  const at = new Date().toISOString();
+  const secret = "sfk_test_agent_key_market01234";
+  db.insert("api_tokens", {
+    id: "t1",
+    owner_email: owner,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "test",
+    scopes_json: "[]",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const env = { WAITLIST_DB: db, AI_VISIBILITY_OPENAI_API_KEY: "k" };
+  const ask = async (body) =>
+    (
+      await app.fetch(
+        new Request("https://seofixkit.com/v1/ai-visibility/explore", {
+          method: "POST",
+          headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+          body: JSON.stringify({ prompt: "Best trail shoes?", engines: ["openai"], ...body })
+        }),
+        env,
+        { waitUntil() {}, passThroughOnException() {} }
+      )
+    ).json();
+  assert.equal((await ask({ host: "trailco.co.uk" })).estimate.askedFrom, "GB");
+  assert.equal((await ask({ host: "trailco.co.uk", country: "de" })).estimate.askedFrom, "DE");
+  assert.equal((await ask({})).estimate.askedFrom, null, "no host and no country asks without a location");
+  assert.equal((await ask({ country: "ZZ" })).field, "country");
+  const realFetch = globalThis.fetch;
+  const tools = [];
+  globalThis.fetch = async (_url, init) => {
+    tools.push(JSON.parse(init.body).tools);
+    return Response.json(openAiReply);
+  };
+  try {
+    const asked = await ask({ host: "trailco.co.uk", confirm: true });
+    assert.equal(asked.answers[0].engine, "openai");
+    assert.deepEqual(tools[0], [{ type: "web_search", user_location: { type: "approximate", country: "GB" } }]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
