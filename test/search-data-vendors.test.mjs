@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+import {
+  GOOGLE_DATA_VENDORS,
+  GOOGLE_DATA_VENDOR_SENTENCE,
+  SEARCH_DATA_SUBPROCESSORS
+} from "../shared/subprocessors.js";
+import { app } from "../worker/index.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const NOT_GOOGLE_DATA = {
+  "worker/lib/google-ads.js": "talks only to the customer's own Google Ads account",
+  "worker/lib/review-themes.js": "sends Serper a rival's public place id, never Business Profile data"
+};
+
+const walk = (dir) =>
+  fs
+    .readdirSync(dir, { withFileTypes: true })
+    .flatMap((entry) =>
+      entry.isDirectory() ? walk(`${dir}/${entry.name}`) : entry.name.endsWith(".js") ? [`${dir}/${entry.name}`] : []
+    );
+
+const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const searchConsoleData =
+  /searchConsoleRows|searchConsoleKeywordMoves|from "(?:\.\/|\.\.\/lib\/)google\.js"|import \* as googleApi/;
+const vendorCall = new RegExp(
+  [...GOOGLE_DATA_VENDORS.flatMap((row) => row.hosts).map(escape), "googleSerp\\(", "googleAdsCaller\\("].join("|")
+);
+
+test("every worker file that sends Search Console data to a search data vendor is disclosed", () => {
+  const disclosed = new Set(GOOGLE_DATA_VENDORS.flatMap((row) => row.modules));
+  for (const file of walk("worker")) {
+    const source = fs.readFileSync(file, "utf8");
+    if (!searchConsoleData.test(source) || !vendorCall.test(source) || NOT_GOOGLE_DATA[file]) continue;
+    assert.ok(
+      disclosed.has(file),
+      `${file} sends Search Console queries to a search data vendor, so GOOGLE_DATA_VENDORS must list it`
+    );
+  }
+  for (const file of disclosed) assert.ok(fs.existsSync(file), `${file} is listed but missing`);
+});
+
+test("/privacy, /dpa, /security and llms.txt name the vendors that receive Search Console queries", async () => {
+  const env = { WAITLIST_DB: createTestD1() };
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const get = async (path) => (await app.fetch(new Request(`https://seofixkit.com${path}`), env, ctx)).text();
+  const [privacy, dpa, security, llms] = await Promise.all(["/privacy", "/dpa", "/security", "/llms.txt"].map(get));
+  assert.doesNotMatch(privacy, /we send them keywords only/);
+  assert.ok(privacy.includes(GOOGLE_DATA_VENDOR_SENTENCE), "/privacy states which vendors get Search Console queries");
+  for (const { vendor } of GOOGLE_DATA_VENDORS) assert.ok(privacy.includes(vendor), `/privacy names ${vendor}`);
+  for (const { name } of SEARCH_DATA_SUBPROCESSORS) {
+    assert.ok(dpa.includes(`${name}: `), `/dpa lists ${name} as a subprocessor`);
+    assert.ok(security.includes(name), `/security names ${name}`);
+    assert.ok(llms.includes(name), `llms.txt names ${name}`);
+  }
+});
