@@ -462,7 +462,9 @@ export function hygieneFindings({ pages = [] } = {}) {
 
   const retired = html
     .map((page) => {
-      const labels = retiredMarkup(page.static?.schemaJson || []);
+      const labels = page.schemaFacts?.retired
+        ? new Map(page.schemaFacts.retired)
+        : retiredMarkup(page.static?.schemaJson || []);
       for (const type of page.static?.schemaTypes || [])
         if (RETIRED_RICH_RESULT_TYPES.has(type)) labels.set(type, RETIRED_RICH_RESULT_TYPES.get(type));
       return { page, labels };

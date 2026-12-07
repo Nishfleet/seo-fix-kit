@@ -158,9 +158,9 @@ import { buildVisualSearch } from "./visual-search.js";
 import { lookupBrandAuthority } from "./brand-authority.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
-import { baseTagFacts, htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
-import { logoProbeTargets, siteNameFindings } from "./site-name-rules.js";
-import { schemaVocabFindings } from "./schema-vocab-rules.js";
+import { baseTagFacts, htmlHygiene, hygieneFindings, retiredMarkup } from "./hygiene-rules.js";
+import { brandMarkupFacts, logoProbeTargets, siteNameFindings } from "./site-name-rules.js";
+import { schemaVocabFindings, schemaVocabProblems } from "./schema-vocab-rules.js";
 import { complianceFindings } from "./compliance-rules.js";
 import { aiActFindings } from "./ai-act-rules.js";
 import {
@@ -1262,6 +1262,13 @@ export function createAuditEngine({
     const pageCarousel = isHtml ? carouselFacts(pageSchemaNodes) : null;
     const rawSchema = rendered.schemaJson || staticFacts.schemaJson || [];
     const agentSchema = { signals: agentSchemaSignals(rawSchema), org: orgSchemaFacts(rawSchema) };
+    const schemaFacts = isHtml
+      ? {
+          vocab: schemaVocabProblems(rawSchema),
+          brand: brandMarkupFacts(rawSchema, finalUrl),
+          retired: [...retiredMarkup(staticFacts.schemaJson || rendered.schemaJson || [])]
+        }
+      : null;
     delete staticFacts.schemaJson;
     delete staticFacts.inlineSchemaJson;
     delete rendered.schemaJson;
@@ -1295,6 +1302,7 @@ export function createAuditEngine({
       ...(pageVerticalFacts ? { verticalFacts: pageVerticalFacts } : {}),
       ...(leftoverCode ? { leftoverCode } : {}),
       ...(brokenAssets.length ? { brokenAssets } : {}),
+      ...(schemaFacts ? { schemaFacts } : {}),
       ...(storeLegal ? { storeLegal } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
@@ -6149,8 +6157,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-07T08:40:52Z",
-  "/docs/api": "2026-12-07T08:40:52Z",
+  "/docs": "2026-12-07T10:14:02Z",
+  "/docs/api": "2026-12-07T10:14:02Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
@@ -6169,14 +6177,14 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ads-accounts": "2026-12-06T16:42:04Z",
   "/docs/monitoring-and-alerts": "2026-12-07T08:40:52Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
-  "/docs/ai-visibility": "2026-12-07T08:18:55Z",
-  "/docs/content-briefs": "2026-12-07T08:00:11Z",
-  "/docs/content-inventory": "2026-12-06T18:01:48Z",
-  "/docs/rank-tracking": "2026-12-07T08:40:52Z",
+  "/docs/ai-visibility": "2026-12-07T10:14:02Z",
+  "/docs/content-briefs": "2026-12-07T10:14:02Z",
+  "/docs/content-inventory": "2026-12-07T10:14:02Z",
+  "/docs/rank-tracking": "2026-12-07T10:14:02Z",
   "/docs/backlinks": "2026-12-07T08:00:11Z",
-  "/docs/keyword-research": "2026-12-07T08:40:52Z",
+  "/docs/keyword-research": "2026-12-07T10:14:02Z",
   "/docs/post-stack": "2026-12-07T08:00:11Z",
-  "/docs/maps-rankings": "2026-12-07T08:40:52Z",
+  "/docs/maps-rankings": "2026-12-07T10:14:02Z",
   "/docs/business-profile": "2026-12-07T08:40:52Z",
   "/docs/get-reviews": "2026-12-07T08:40:52Z",
   "/docs/agency-white-label": "2026-12-07T08:18:55Z",
