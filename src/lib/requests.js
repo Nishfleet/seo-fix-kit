@@ -663,6 +663,10 @@ export const fetchReviews = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/reviews`, { fallbackError: "Reviews didn’t load." });
 export const draftReviewReplies = async (reportId, reviews) =>
   send("POST", `/api/reports/${enc(reportId)}/review-drafts`, { reviews }, "The replies weren’t drafted. Try again.");
+export const fetchReviewThemes = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/review-themes`, { fallbackError: "Review themes didn’t load." });
+export const runReviewThemes = async (reportId) =>
+  send("POST", `/api/reports/${enc(reportId)}/review-themes`, {}, "Your reviews weren’t read. Try again.");
 export const fetchReviewWatch = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/review-watch`, { fallbackError: "Review alerts didn’t load." });
 export const saveReviewWatch = async (reportId, mode) =>

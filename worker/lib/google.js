@@ -930,6 +930,33 @@ export async function unansweredBusinessReviews(env, ownerEmail, host) {
   };
 }
 
+export async function businessReviewTexts(env, ownerEmail, host, limit = 150) {
+  const found = await businessListingFor(env, ownerEmail, host);
+  if (found.error) return { connected: false, reviews: [] };
+  const reviews = [];
+  let pageToken = "";
+  for (let page = 0; page < 4 && reviews.length < limit; page += 1) {
+    const params = new URLSearchParams({
+      pageSize: "50",
+      orderBy: "updateTime desc",
+      ...(pageToken ? { pageToken } : {})
+    });
+    const payload = await googleApi(
+      found.accessToken,
+      `${BUSINESS_REVIEWS_API}/${found.listing.account}/${found.listing.name}/reviews?${params}`
+    );
+    for (const review of payload?.reviews || [])
+      reviews.push({
+        id: String(review?.reviewId || ""),
+        stars: { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 }[review?.starRating] || 0,
+        text: cleanText(review?.comment || "", 2000)
+      });
+    pageToken = String(payload?.nextPageToken || "");
+    if (!pageToken) break;
+  }
+  return { connected: true, business: String(found.listing.title || ""), reviews: reviews.slice(0, limit) };
+}
+
 export async function deleteBusinessReviewReply(env, ownerEmail, host, reviewId) {
   if (!/^[A-Za-z0-9_-]{4,200}$/.test(reviewId)) return { ok: false, error: "Unknown review." };
   const found = await businessListingFor(env, ownerEmail, host);

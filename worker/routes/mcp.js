@@ -24,9 +24,11 @@ import {
 import { apiDraftCheck } from "./content-score.js";
 import {
   draftReportReviewReplies,
+  getReportReviewThemes,
   getReportReviewWatch,
   getReportReviews,
-  postReportReviewReply
+  postReportReviewReply,
+  runReportReviewThemes
 } from "./review-replies.js";
 import { createReportGbpPost } from "./gbp-posts.js";
 import { getReportReviewRequests, sendReportReviewRequests } from "./review-requests.js";
@@ -134,7 +136,7 @@ Content: content_brief writes a brief with an outline, and get_content_score sco
 Links: domain_links, link_opportunities, record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
 Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
 Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves; send emails it), send_client_report (confirm), find_leads, start_prospects, list_prospects, create_proposal, list_proposals, revoke_proposal, list_portal_users, invite_portal_user (confirm), remove_portal_user, create_intake_link and revoke_share.
-Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
+Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, get_review_topics, run_review_topics, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
 
 const siteParam = z
   .string()
@@ -590,6 +592,36 @@ function createServer(request, env, ctx) {
       };
       return { content: [{ type: "text", text: JSON.stringify(merged, null, 2) }], isError: false };
     }
+  );
+
+  server.registerTool(
+    "get_review_topics",
+    {
+      title: "What reviewers praise and complain about, against map-pack rivals",
+      annotations: { title: "What reviewers praise and complain about, against map-pack rivals", ...READ_ONLY_WEB },
+      description:
+        "Returns the last review-theme run for the site, or null: for each theme (staff, speed, price, quality, communication, reliability, expertise, cleanliness, booking, location) the share of your recent Google reviews that mention it, praise it or complain about it, an example quote, and the average praise and complaint share for up to 3 Google Maps rivals from the rank grid, plus findings for complaints that come up far more than at rivals. stale is true after 7 days; run_review_topics reads the reviews again. Needs an API key and a paid plan. Example: 'what do customers complain about compared with the competition?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(localPath(audit_id, "review-themes"), getReportReviewThemes, { method: "GET" })
+  );
+
+  server.registerTool(
+    "run_review_topics",
+    {
+      title: "Read the reviews again and sort them into themes",
+      annotations: {
+        title: "Read the reviews again and sort them into themes",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Reads up to 150 of the site's latest Google reviews and up to 40 for each of the top 3 Maps rivals, sorts them into themes and returns the same result as get_review_topics. Uses part of the plan's monthly AI and data allowance, so call it only when the owner asks or the last run is stale. Needs an API key, a connected Business Profile and a paid plan.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(localPath(audit_id, "review-themes"), runReportReviewThemes, { method: "POST", body: {} })
   );
 
   server.registerTool(

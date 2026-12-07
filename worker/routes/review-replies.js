@@ -5,6 +5,7 @@ import { ReviewDraftError, draftReviewReplies } from "../lib/review-replies.js";
 import { hasAnyPaidPlan } from "../lib/paid-features.js";
 import { ensureReviewWatch, listAutoReplies, saveReviewWatch, undoAutoReply } from "../lib/review-watch.js";
 import { paidPlanKey } from "../lib/spend-budget.js";
+import { ReviewThemesError, latestReviewThemes, runReviewThemes } from "../lib/review-themes.js";
 
 const loadReport = ownedLocalReport;
 
@@ -108,4 +109,31 @@ export async function undoReportAutoReply(request, env) {
   const reviewId = pathPart(request, 6);
   const result = await undoAutoReply(env, loaded.ownerEmail, loaded.site, reviewId);
   return result.ok ? jsonNoStore({ ok: true }) : jsonNoStore({ error: result.error }, result.status || 400);
+}
+
+export async function getReportReviewThemes(request, env) {
+  const loaded = await loadReport(request, env);
+  if (loaded.response) return loaded.response;
+  if (!(await hasAnyPaidPlan(env, loaded.ownerEmail, { accessMode: loaded.access.accessMode }))) {
+    return jsonNoStore({ ok: true, locked: true, themes: null });
+  }
+  return jsonNoStore({ ok: true, themes: await latestReviewThemes(env, loaded.ownerEmail, loaded.host) });
+}
+
+export async function runReportReviewThemes(request, env) {
+  const loaded = await loadReport(request, env);
+  if (loaded.response) return loaded.response;
+  try {
+    const themes = await runReviewThemes(env, {
+      ownerEmail: loaded.ownerEmail,
+      accessMode: loaded.access.accessMode,
+      host: loaded.host,
+      report: loaded.report
+    });
+    return jsonNoStore({ ok: true, themes });
+  } catch (error) {
+    if (error instanceof ReviewThemesError)
+      return jsonNoStore({ error: error.message, code: error.code }, error.status);
+    return jsonNoStore({ error: "The theme reader didn't answer. Try again." }, 502);
+  }
 }
