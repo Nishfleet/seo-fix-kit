@@ -112,11 +112,11 @@ export const patchDeveloperTokenCap = async (tokenId, monthlyLimit) =>
   );
 export const deleteDeveloperToken = async (tokenId) =>
   send("DELETE", `/api/developer/tokens/${enc(tokenId)}`, undefined, "The API key wasn’t revoked. Try again.");
-export const postDeveloperWebhook = async (url) =>
+export const postDeveloperWebhook = async (url, sites = []) =>
   send(
     "POST",
     "/api/developer/webhooks",
-    { url, events: DEVELOPER_WEBHOOK_EVENTS },
+    sites.length ? { url, events: DEVELOPER_WEBHOOK_EVENTS, sites } : { url, events: DEVELOPER_WEBHOOK_EVENTS },
     "The endpoint wasn’t added. Check the URL and try again."
   );
 export const deleteDeveloperWebhook = async (webhookId) =>
