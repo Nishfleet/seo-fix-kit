@@ -26,6 +26,8 @@ const PER_MILLION = Object.freeze({
     [/./, 1.25, 4.25]
   ],
   gemini: [
+    [/3\.\d+-flash-lite/, 0.3, 2.5],
+    [/3\.8-flash/, 0.75, 3.75],
     [/flash-lite/, 0.1, 0.4],
     [/flash/, 0.3, 2.5],
     [/./, 1.25, 10]

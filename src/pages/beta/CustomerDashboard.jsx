@@ -890,6 +890,7 @@ function EmailUpdatesCard() {
   const pending = save.isPending ? save.variables || {} : {};
   const enabled = pending.auditEmails ?? Boolean(preferences.data?.auditEmails);
   const dueEnabled = pending.teamDueEmails ?? Boolean(preferences.data?.teamDueEmails);
+  const lostEnabled = pending.lostLinkEmails ?? Boolean(preferences.data?.lostLinkEmails);
   return (
     <section className="app-card email-updates" aria-labelledby="email-updates-title">
       <div className="app-card-head">
@@ -919,6 +920,27 @@ function EmailUpdatesCard() {
           </button>
         )}
       </div>
+      {preferences.isSuccess && preferences.data?.lostLinkEmails !== null && enabled && (
+        <div className="email-updates-row">
+          <div>
+            <h3 id="lost-links-title">Lost links</h3>
+            <p className="app-card-subtle">
+              When a scheduled audit finds strong links to your site removed or made nofollow. Up to 10 a week per site.
+            </p>
+          </div>
+          <button
+            aria-checked={lostEnabled}
+            aria-labelledby="lost-links-title"
+            className={`app-switch${lostEnabled ? " on" : ""}`}
+            disabled={save.isPending}
+            onClick={() => save.mutate({ lostLinkEmails: !lostEnabled })}
+            role="switch"
+            type="button"
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {preferences.data?.teammate && (
         <div className="email-updates-row">
           <div>
@@ -1033,6 +1055,10 @@ export function DeveloperApiPanel({
   webhookUrl
 }) {
   const tokens = developerData?.tokens || [];
+  const [keyExpiry, setKeyExpiry] = useState("365");
+  const now = new Date().toISOString();
+  const expired = (token) => Boolean(token.expiresAt) && token.expiresAt <= now;
+  const liveKeys = tokens.filter((token) => !expired(token)).length;
   const webhooks = developerData?.webhooks || [];
   const busy = developerStatus === "loading";
   const origin = typeof window === "undefined" ? "https://seofixkit.com" : window.location.origin;
@@ -1069,13 +1095,27 @@ export function DeveloperApiPanel({
           <div className="app-card-actions">
             {!loading && (
               <span className="app-progress-label">
-                {tokens.length} of {API_KEY_LIMIT} used
+                {liveKeys} of {API_KEY_LIMIT} used
               </span>
             )}
+            <label className="visually-hidden" htmlFor="api-key-expiry">
+              New key expires
+            </label>
+            <select
+              disabled={busy || loading}
+              id="api-key-expiry"
+              onChange={(event) => setKeyExpiry(event.target.value)}
+              value={keyExpiry}
+            >
+              <option value="30">Expires in 30 days</option>
+              <option value="90">Expires in 90 days</option>
+              <option value="365">Expires in 1 year</option>
+              <option value="">Never expires</option>
+            </select>
             <button
               className="app-button"
-              disabled={busy || loading || tokens.length >= API_KEY_LIMIT}
-              onClick={onApiTokenCreate}
+              disabled={busy || loading || liveKeys >= API_KEY_LIMIT}
+              onClick={() => onApiTokenCreate(keyExpiry ? Number(keyExpiry) : null)}
               type="button"
             >
               Create API key
@@ -1102,6 +1142,12 @@ export function DeveloperApiPanel({
               <div className="app-table-row app-table-row-keys" role="row" key={token.id}>
                 <span role="cell" className="app-table-primary">
                   {token.label || "API key"}
+                  {token.expiresAt && (
+                    <small className="app-table-muted">
+                      {" "}
+                      {expired(token) ? "Expired" : "Expires"} {formatDate(token.expiresAt)}
+                    </small>
+                  )}
                 </span>
                 <span role="cell">
                   <code className="app-code">

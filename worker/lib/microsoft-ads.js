@@ -41,7 +41,7 @@ export function microsoftAdsConfigured(env) {
 }
 
 const digits = (value) => String(value || "").replace(/\D/g, "");
-const tokenContext = (ownerEmail) => `microsoft-ads-refresh-token:${String(ownerEmail).toLowerCase()}`;
+export const tokenContext = (ownerEmail) => `microsoft-ads-refresh-token:${String(ownerEmail).toLowerCase()}`;
 export const microsoftStateContext = () => "microsoft-ads-oauth-state";
 
 export function microsoftAuthorizationUrl(env, { redirectUri, state, challenge, loginHint = "" }) {

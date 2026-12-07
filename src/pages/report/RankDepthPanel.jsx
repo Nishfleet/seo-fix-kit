@@ -7,6 +7,15 @@ import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { ChangeBadge, RankSpark } from "./RankTrackingPanel.jsx";
 
+function pagePath(url) {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.pathname}${parsed.search}` || "/";
+  } catch {
+    return url;
+  }
+}
+
 function positionLabel(row) {
   if (row.position) return `#${row.position}`;
   if (row.searchConsole) return `About #${Math.round(row.searchConsole)} in Search Console`;
@@ -90,6 +99,7 @@ export default function RankDepthPanel({ reportId }) {
             <tr>
               <th scope="col">Keyword</th>
               <th scope="col">Position</th>
+              <th scope="col">Ranking page</th>
               <th scope="col">Change</th>
               <th scope="col">Last 14 checks</th>
               <th scope="col">Checked</th>
@@ -103,6 +113,15 @@ export default function RankDepthPanel({ reportId }) {
                   {row.daily && <small className="rank-depth-daily"> · daily</small>}
                 </th>
                 <td>{positionLabel(row)}</td>
+                <td>
+                  {row.url ? (
+                    <a href={row.url} rel="noopener noreferrer" target="_blank" title={row.url}>
+                      {pagePath(row.url)}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
+                </td>
                 <td>
                   <ChangeBadge change={row.change} />
                 </td>

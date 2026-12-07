@@ -75,14 +75,32 @@ export async function startProTrial(env, { ownerEmail, subscription, entitlement
 
 export async function proTrialEndsAt(env, ownerEmail, now = Date.now()) {
   if (!ownerEmail || !env?.WAITLIST_DB) return "";
+  const at = new Date(now).toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT trial_ends_at FROM offer_entitlements WHERE owner_email = ? AND offer_key = ? AND status = 'active'
+    `SELECT trial_ends_at FROM offer_entitlements WHERE owner_email = ? AND offer_key IN (?, ?) AND status = 'active'
       AND revoked_at IS NULL AND trial_ends_at > ? AND NOT EXISTS (SELECT 1 FROM offer_entitlements a WHERE
       a.owner_email = offer_entitlements.owner_email AND a.offer_key = ? AND a.status = 'active' AND a.revoked_at IS
-      NULL) LIMIT 1`
+      NULL AND COALESCE(a.trial_ends_at, '') <= ?) LIMIT 1`
   )
-    .bind(ownerEmail, OFFER_KEYS.MONITORING, new Date(now).toISOString(), OFFER_KEYS.AGENCY_WORKSPACE)
+    .bind(ownerEmail, OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE, at, OFFER_KEYS.AGENCY_WORKSPACE, at)
     .first()
     .catch(() => null);
   return String(row?.trial_ends_at || "");
+}
+
+export async function carryTrialToPlan(env, { subscriptionId, entitlementId, now }) {
+  if (!subscriptionId || !entitlementId) return "";
+  const trial = await env.WAITLIST_DB.prepare(
+    "SELECT ends_at FROM pro_trials WHERE subscription_id = ? AND ends_at > ? LIMIT 1"
+  )
+    .bind(subscriptionId, now)
+    .first()
+    .catch(() => null);
+  if (!trial?.ends_at) return "";
+  await env.WAITLIST_DB.prepare(
+    "UPDATE offer_entitlements SET trial_ends_at = ? WHERE id = ? AND COALESCE(trial_ends_at, '') = ''"
+  )
+    .bind(trial.ends_at, entitlementId)
+    .run();
+  return trial.ends_at;
 }

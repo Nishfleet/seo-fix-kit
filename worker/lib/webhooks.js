@@ -3,7 +3,13 @@ import { hmacSha256Hex } from "./security.js";
 import { cleanText, parseJson } from "./text.js";
 import { chatMessage, chatWebhookKind } from "./slack.js";
 import { deliverPushAlerts } from "./web-push.js";
-import { CHAT_ALWAYS_EVENTS, CHAT_DEFAULT_EVENTS, WEBHOOK_EVENTS } from "../../shared/webhook-events.js";
+import {
+  CHAT_ALWAYS_EVENTS,
+  CHAT_DEFAULT_EVENTS,
+  WEBHOOK_EVENTS,
+  WEBHOOK_LIMITS,
+  webhookEventSite
+} from "../../shared/webhook-events.js";
 import { runBounded } from "./bounded.js";
 
 const WEBHOOK_DELIVERY_TIMEOUT_MS = 5000;
@@ -120,17 +126,36 @@ async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options
   }
 }
 
-async function deliverWebhookRows(env, ownerEmail, eventType, data, options) {
+function webhookCoversSite(row, site) {
+  const sites = parseJson(row.sites_json, []);
+  return !Array.isArray(sites) || !sites.length || !site || sites.includes(site);
+}
+
+async function webhookLimitFor(env, ownerEmail) {
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM api_webhooks WHERE owner_email = ? AND status = 'active' AND revoked_at IS NULL ORDER BY created_at
-      ASC LIMIT 20`
+    `SELECT offer_key FROM offer_entitlements WHERE owner_email = ? AND status = 'active' AND revoked_at IS NULL`
   )
     .bind(ownerEmail)
     .all();
+  const keys = new Set((rows.results || []).map((row) => row.offer_key));
+  if (keys.has("agency_workspace")) return WEBHOOK_LIMITS.agency_workspace;
+  if (keys.has("proof_monitoring")) return WEBHOOK_LIMITS.proof_monitoring;
+  return WEBHOOK_LIMITS.default;
+}
+
+async function deliverWebhookRows(env, ownerEmail, eventType, data, options) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM api_webhooks WHERE owner_email = ? AND status = 'active' AND revoked_at IS NULL ORDER BY created_at
+      ASC LIMIT ?`
+  )
+    .bind(ownerEmail, WEBHOOK_LIMITS.agency_workspace)
+    .all();
+  const site = webhookEventSite(data);
   const webhooks = rows.results.filter(
     (row) =>
-      parseJson(row.events_json, []).includes(eventType) ||
-      (CHAT_ALWAYS_EVENTS.includes(eventType) && Boolean(chatWebhookKind(row.url)))
+      (parseJson(row.events_json, []).includes(eventType) ||
+        (CHAT_ALWAYS_EVENTS.includes(eventType) && Boolean(chatWebhookKind(row.url)))) &&
+      webhookCoversSite(row, site)
   );
   for (const webhook of webhooks) {
     const now = new Date().toISOString();
@@ -396,6 +421,8 @@ export {
   deliverApiWebhooks,
   WEBHOOK_RETRY_DELAYS_MINUTES,
   publicWebhookUrlStatus,
+  webhookCoversSite,
+  webhookLimitFor,
   retryDueWebhookDeliveries,
   webhookRetryPlan
 };

@@ -31,7 +31,7 @@ export function ghlConfigured(env) {
   return Boolean(env.GHL_CLIENT_ID && env.GHL_CLIENT_SECRET && env.GHL_APP_ID && secretBoxConfigured(env));
 }
 
-const sealContext = (ownerEmail, locationId) => `ghl:${ownerEmail}:${locationId}`;
+export const sealContext = (ownerEmail, locationId) => `ghl:${ownerEmail}:${locationId}`;
 
 function vendorFetch(input, init) {
   // eslint-disable-next-line no-restricted-globals -- fixed HighLevel API host services.leadconnectorhq.com

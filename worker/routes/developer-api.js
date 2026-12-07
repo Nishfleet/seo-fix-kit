@@ -49,6 +49,9 @@ import {
   parseJson,
   randomHex
 } from "../lib/text.js";
+import { aiVisibilityRows } from "../../shared/ai-visibility-report.js";
+import { aiVisibilityForReport, ownerAiVisibilityHosts } from "../lib/ai-visibility-report.js";
+import { EXTRA_ENGINES } from "../../shared/rank-engines.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   RepairActionCreateBody,
@@ -67,7 +70,8 @@ import {
   deliverApiWebhook,
   apiWebhookSigningSecret,
   cleanWebhookEvents,
-  publicWebhookUrlStatus
+  publicWebhookUrlStatus,
+  webhookLimitFor
 } from "../lib/webhooks.js";
 import { CHAT_LABELS, chatConnectedMessage, chatWebhookKind } from "../lib/slack.js";
 import {
@@ -85,13 +89,26 @@ import { linkProfile } from "../lib/link-graph.js";
 import { linkProfileTeaser } from "../../shared/link-graph.js";
 import { backlinksFor, refPairs } from "../lib/backlinks.js";
 
-const DeveloperApiTokenBody = body({ label: text(80) });
+export const API_KEY_EXPIRY_DAYS = [30, 90, 365];
+
+const DeveloperApiTokenBody = body({
+  label: text(80),
+  expires_in_days: z
+    .number()
+    .int()
+    .refine((days) => API_KEY_EXPIRY_DAYS.includes(days))
+    .nullish()
+});
 
 const DeveloperApiTokenCapBody = body({
   monthly_limit: z.number().int().min(0).max(API_KEY_MONTHLY_LIMIT_MAX).nullable()
 });
 
-const DeveloperWebhookBody = body({ url: z.string().nullish(), events: z.array(z.unknown()).optional() });
+const DeveloperWebhookBody = body({
+  url: z.string().nullish(),
+  events: z.array(z.unknown()).optional(),
+  sites: z.array(z.string().max(300)).max(50).optional()
+});
 
 const ApiAdCopyBody = body({
   landing_url: z.string().max(2000).nullish(),
@@ -212,6 +229,14 @@ async function getDeveloperApiSummary(request, env) {
         "apply_cms_fixes",
         "verify_cms_fix",
         "rollback_cms_fix",
+        "get_local_grid",
+        "get_reviews",
+        "draft_review_replies",
+        "post_review_reply",
+        "schedule_gbp_post",
+        "get_gbp_edit_preview",
+        "apply_gbp_edit",
+        "undo_gbp_edit",
         "add_site",
         "verify_site",
         "track_ai_visibility",
@@ -263,8 +288,9 @@ const API_TOKEN_SCOPES = [
   "search_console:read"
 ];
 
-async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only = false } = {}) {
+async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only = false, expiresInDays = null } = {}) {
   const now = new Date().toISOString();
+  const expiresAt = expiresInDays ? new Date(Date.now() + expiresInDays * 86_400_000).toISOString() : null;
   const tokenSecret = randomApiTokenSecret();
   const row = {
     id: crypto.randomUUID(),
@@ -277,13 +303,27 @@ async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only =
     created_at: now,
     updated_at: now,
     last_used_at: "",
-    revoked_at: ""
+    revoked_at: "",
+    expires_at: expiresAt
   };
   await env.WAITLIST_DB.prepare(
     `INSERT INTO api_tokens (id, owner_email, token_hash, token_prefix, label, scopes_json, status, created_at,
-      updated_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      updated_at, last_used_at, revoked_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
-    .bind(row.id, ownerEmail, row.token_hash, row.token_prefix, label, row.scopes_json, "active", now, now, null, null)
+    .bind(
+      row.id,
+      ownerEmail,
+      row.token_hash,
+      row.token_prefix,
+      label,
+      row.scopes_json,
+      "active",
+      now,
+      now,
+      null,
+      null,
+      expiresAt
+    )
     .run();
   return { row, tokenSecret };
 }
@@ -297,15 +337,17 @@ async function createDeveloperApiToken(request, env) {
 
   const count = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS count FROM api_tokens WHERE owner_email = ? AND status = 'active' AND scopes_json NOT LIKE
-      '%"mcp:oauth"%' AND scopes_json <> '["extension"]'`
+      '%"mcp:oauth"%' AND scopes_json <> '["extension"]' AND (expires_at IS NULL OR expires_at > ?)`
   )
-    .bind(access.ownerEmail)
+    .bind(access.ownerEmail, new Date().toISOString())
     .first();
   if (Number(count?.count || 0) >= 5) {
     return jsonNoStore({ error: "You already have 5 active API keys. Revoke one before creating another." }, 429);
   }
 
-  const { row, tokenSecret } = await insertApiToken(env, access.ownerEmail, body.label || "API key");
+  const { row, tokenSecret } = await insertApiToken(env, access.ownerEmail, body.label || "API key", [], {
+    expiresInDays: body.expires_in_days || null
+  });
 
   return jsonNoStore({
     ok: true,
@@ -351,13 +393,27 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
   const body = parsed.data;
   const urlCheck = publicWebhookUrlStatus(body.url || "");
   if (!urlCheck.ok) return jsonNoStore({ error: urlCheck.error }, 400);
-  const count = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS count FROM api_webhooks WHERE owner_email = ? AND status = 'active'`
-  )
-    .bind(access.ownerEmail)
-    .first();
-  if (Number(count?.count || 0) >= 5) {
-    return jsonNoStore({ error: "You already have 5 active webhooks. Revoke one before adding another." }, 429);
+  const sites = [];
+  for (const input of body.sites || []) {
+    const host = claimHostFromInput(input).replace(/^www\./, "");
+    if (!host) return jsonNoStore({ error: `“${input}” isn't a domain. Pass sites like example.com.` }, 400);
+    if (!sites.includes(host)) sites.push(host);
+  }
+  const [count, limit] = await Promise.all([
+    env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS count FROM api_webhooks WHERE owner_email = ? AND status = 'active'`)
+      .bind(access.ownerEmail)
+      .first(),
+    webhookLimitFor(env, access.ownerEmail)
+  ]);
+  if (Number(count?.count || 0) >= limit) {
+    return jsonNoStore(
+      {
+        error: `Your plan allows ${limit} active webhooks, and you have ${limit}. Turn off a Zap or workflow, or revoke a webhook under Developers, before adding another.`,
+        code: "WEBHOOK_LIMIT",
+        limit
+      },
+      429
+    );
   }
 
   const chat = chatWebhookKind(urlCheck.url);
@@ -394,6 +450,7 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
     owner_email: access.ownerEmail,
     url: urlCheck.url,
     events_json: JSON.stringify(events),
+    sites_json: JSON.stringify(sites),
     status: "active",
     created_at: now,
     updated_at: now,
@@ -403,14 +460,15 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
     revoked_at: ""
   };
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO api_webhooks (id, owner_email, url, events_json, status, created_at, updated_at, last_delivery_at,
-      last_delivery_status, last_error, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO api_webhooks (id, owner_email, url, events_json, sites_json, status, created_at, updated_at,
+      last_delivery_at, last_delivery_status, last_error, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       row.id,
       row.owner_email,
       row.url,
       row.events_json,
+      row.sites_json,
       row.status,
       row.created_at,
       row.updated_at,
@@ -443,7 +501,9 @@ const apiRevokeWebhook = revokeOwnedRoute("/v1/webhooks/", "api_webhooks", "Webh
 async function apiGetUsage(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
-  const row = await env.WAITLIST_DB.prepare(`SELECT id, label, monthly_limit FROM api_tokens WHERE id = ? LIMIT 1`)
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id, label, monthly_limit, expires_at FROM api_tokens WHERE id = ? LIMIT 1`
+  )
     .bind(access.apiTokenId)
     .first();
   const used = (await apiKeyUsage(env, [access.apiTokenId]))[access.apiTokenId] || 0;
@@ -457,7 +517,8 @@ async function apiGetUsage(request, env) {
       monthly_limit: limit,
       used,
       remaining: limit === null ? null : Math.max(0, limit - used),
-      resets_at: apiKeyMonthResetAt().toISOString()
+      resets_at: apiKeyMonthResetAt().toISOString(),
+      expires_at: row?.expires_at || null
     },
     data_allowance: {
       plan: allowance.plan || null,
@@ -664,6 +725,111 @@ async function apiLookerAudits(request, env) {
     .bind(new Date().toISOString(), access.ownerEmail, site, site, from || "0000", to ? `${to}T23:59:59.999Z` : "9999")
     .all();
   return jsonNoStore({ ok: true, rows: rows.results.reverse().map(lookerAuditRow) });
+}
+
+const LOOKER_AI_RUNS = 104;
+
+async function apiLookerAiVisibility(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const params = new URL(request.url).searchParams;
+  const siteInput = String(params.get("site") || "").trim();
+  const site = siteInput ? claimHostFromInput(siteInput) : "";
+  if (siteInput && !site) return jsonNoStore({ error: "Pass site as a domain, like example.com." }, 400);
+  const from = String(params.get("from") || "");
+  const to = String(params.get("to") || "");
+  if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
+    return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
+  const hosts = site ? [site] : await ownerAiVisibilityHosts(env, access.ownerEmail);
+  const views = await Promise.all(
+    hosts.map((host) => aiVisibilityForReport(env, access.ownerEmail, host, { runs: LOOKER_AI_RUNS }))
+  );
+  const rows = views.flatMap(aiVisibilityRows).filter((row) => (!from || row.date >= from) && (!to || row.date <= to));
+  return jsonNoStore({ ok: true, rows });
+}
+
+const LOOKER_RANK_ROWS = 5000;
+
+const encodeCursor = (parts) =>
+  btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(parts))))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
+const decodeCursor = (value) =>
+  JSON.parse(
+    new TextDecoder().decode(
+      Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0))
+    )
+  );
+
+async function apiLookerRankings(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const params = new URL(request.url).searchParams;
+  const siteInput = String(params.get("site") || "").trim();
+  const site = siteInput ? claimHostFromInput(siteInput).replace(/^www\./, "") : "";
+  if (siteInput && !site) return jsonNoStore({ error: "Pass site as a domain, like example.com." }, 400);
+  const from = String(params.get("from") || "");
+  const to = String(params.get("to") || "");
+  if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
+    return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
+  let after = null;
+  if (params.get("cursor")) {
+    try {
+      after = decodeCursor(String(params.get("cursor")));
+    } catch {
+      after = null;
+    }
+    if (!Array.isArray(after) || after.length !== 4 || !after.every((part) => typeof part === "string"))
+      return jsonNoStore({ error: "That cursor isn't valid. Start again without it." }, 400);
+  }
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT site_domain, keyword, market, checked_at, position, url, depth FROM serp_snapshots WHERE owner_email = ?
+      AND (? = '' OR site_domain IN (?, ?)) AND checked_at >= ? AND checked_at <= ? AND (? = 0 OR (checked_at,
+      site_domain, keyword, market) > (?, ?, ?, ?)) ORDER BY checked_at, site_domain, keyword, market LIMIT ?`
+  )
+    .bind(
+      access.ownerEmail,
+      site,
+      site,
+      `www.${site}`,
+      from || "0000",
+      to ? `${to}T23:59:59.999Z` : "9999",
+      after ? 1 : 0,
+      ...(after || ["", "", "", ""]),
+      LOOKER_RANK_ROWS + 1
+    )
+    .all();
+  const page = rows.results.slice(0, LOOKER_RANK_ROWS);
+  const last = page.at(-1);
+  const nextCursor =
+    rows.results.length > LOOKER_RANK_ROWS && last
+      ? encodeCursor([last.checked_at, last.site_domain, last.keyword, last.market])
+      : null;
+  return jsonNoStore({
+    ok: true,
+    rows: page.map(lookerRankRow),
+    next_cursor: nextCursor,
+    truncated: Boolean(nextCursor)
+  });
+}
+
+function lookerRankRow(row) {
+  const [market, ...suffixes] = String(row.market || "").split(":");
+  const position = Number(row.position) || 0;
+  return {
+    date: String(row.checked_at || "").slice(0, 10),
+    site: String(row.site_domain || "").replace(/^www\./, ""),
+    keyword: row.keyword || "",
+    market,
+    device: suffixes.includes("mobile") ? "mobile" : "desktop",
+    engine: suffixes.find((suffix) => EXTRA_ENGINES.includes(suffix)) || "google",
+    position: position > 0 ? position : null,
+    ranked: position > 0,
+    depth: Number(row.depth) || 10,
+    url: row.url || ""
+  };
 }
 
 function lookerAuditRow(row) {
@@ -1099,6 +1265,7 @@ const apiTokenResponse = (row = {}, unitsThisMonth = 0) => ({
   createdAt: row.created_at || "",
   updatedAt: row.updated_at || "",
   lastUsedAt: row.last_used_at || "",
+  expiresAt: row.expires_at || "",
   revokedAt: row.revoked_at || ""
 });
 
@@ -1107,6 +1274,7 @@ const apiWebhookResponse = (row = {}) => ({
   url: row.url || "",
   kind: chatWebhookKind(row.url) || "webhook",
   events: parseJson(row.events_json, []),
+  sites: parseJson(row.sites_json, []) || [],
   status: row.status || "active",
   createdAt: row.created_at || "",
   updatedAt: row.updated_at || "",
@@ -1290,6 +1458,8 @@ export {
   apiUpdateRepairAction,
   apiListAudits,
   apiLookerAudits,
+  apiLookerAiVisibility,
+  apiLookerRankings,
   apiListProjects,
   apiTokenResponse,
   apiWebhookResponse,

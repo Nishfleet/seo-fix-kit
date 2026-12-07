@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanEngines, cleanSiteSettings, enginesForSite } from "../shared/ai-visibility.js";
+import { cleanEngines, cleanSiteSettings, enginesForSite, unknownEngines } from "../shared/ai-visibility.js";
 
 const on = [
   { key: "openai", model: "a" },
@@ -20,6 +20,15 @@ test("a site asks only the engines its owner picked, and every engine when none 
 test("engine choices are cleaned and kept with the site settings", () => {
   assert.deepEqual(cleanEngines(["OpenAI", "openai", " gemini ", "<script>", 4]), ["openai", "gemini"]);
   assert.deepEqual(cleanEngines("openai"), []);
+  assert.deepEqual(cleanEngines(["chatgpt", "Claude", "grok", "Meta AI", "ai_mode", "gemini"]), [
+    "openai",
+    "anthropic",
+    "xai",
+    "meta",
+    "google_ai_mode",
+    "gemini"
+  ]);
+  assert.deepEqual(unknownEngines(["chatgpt", "bard", "copilot"]), ["bard", "copilot"]);
   assert.deepEqual(cleanSiteSettings({ host: "acme.example", engines: ["gemini"] }).engines, ["gemini"]);
 });
 

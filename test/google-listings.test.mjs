@@ -139,6 +139,7 @@ test("Business Profile reviews flag missing replies and a low rating", () => {
   const listing = {
     ...shop,
     regularHours: { periods: [{}] },
+    specialHours: { specialHourPeriods: [{ startDate: { year: 2026, month: 12, day: 25 }, closed: true }] },
     profile: { description: "Coffee" },
     categories: { ...shop.categories, additionalCategories: [{}] },
     reviews
@@ -607,6 +608,52 @@ test("Business Profile posts: validation, scheduling, cancelling and the publish
     media: [{ mediaFormat: "PHOTO", sourceUrl: "https://x.example/a.jpg" }]
   });
 
+  assert.match(cleanPostInput({ summary: "Hi", type: "OFFER" }, now).error, /title/);
+  assert.match(
+    cleanPostInput(
+      { summary: "Hi", type: "EVENT", title: "Gig", startAt: "2026-12-09T20:00", endAt: "2026-12-09T19:00" },
+      now
+    ).error,
+    /after the start/
+  );
+  assert.match(
+    cleanPostInput(
+      { summary: "Hi", type: "EVENT", title: "Gig", startAt: "2026-11-01T20:00", endAt: "2026-11-02T19:00" },
+      now
+    ).error,
+    /after the post goes live/
+  );
+  const offer = cleanPostInput(
+    {
+      summary: "Two for one",
+      type: "offer",
+      title: "Winter deal",
+      startAt: "2026-12-08T09:00",
+      endAt: "2026-12-24T18:00",
+      couponCode: "WINTER",
+      redeemUrl: "https://x.example/deal",
+      terms: "One per table.",
+      action: "BOOK",
+      actionUrl: "https://x.example/"
+    },
+    now
+  ).post;
+  assert.deepEqual(localPostBody(offer), {
+    languageCode: "en",
+    topicType: "OFFER",
+    event: {
+      title: "Winter deal",
+      schedule: {
+        startDate: { year: 2026, month: 12, day: 8 },
+        startTime: { hours: 9, minutes: 0 },
+        endDate: { year: 2026, month: 12, day: 24 },
+        endTime: { hours: 18, minutes: 0 }
+      }
+    },
+    offer: { couponCode: "WINTER", redeemOnlineUrl: "https://x.example/deal", termsConditions: "One per table." },
+    summary: "Two for one"
+  });
+
   const env = { WAITLIST_DB: createTestD1() };
   const owner = "owner@example.com";
   const later = await createGbpPost(
@@ -623,6 +670,23 @@ test("Business Profile posts: validation, scheduling, cancelling and the publish
   );
   assert.equal(later.status, "scheduled");
   const nowPost = await createGbpPost(env, owner, "bean.example", { summary: "Hello" }, now);
+  const event = await createGbpPost(
+    env,
+    owner,
+    "jazz.example",
+    {
+      summary: "Live jazz",
+      type: "EVENT",
+      title: "Jazz night",
+      startAt: "2026-12-12T19:00",
+      endAt: "2026-12-12T23:00",
+      publishAt: "2026-12-09T09:00:00Z"
+    },
+    now
+  );
+  assert.equal(event.topic.title, "Jazz night");
+  assert.equal((await listGbpPosts(env, owner, "jazz.example"))[0].topic.type, "EVENT");
+  assert.equal(await cancelGbpPost(env, owner, "jazz.example", event.id, now), true);
   assert.equal(nowPost.status, "failed");
   assert.match(nowPost.error, /Connect Google Business Profile/);
   const third = await createGbpPost(
@@ -647,5 +711,357 @@ test("Business Profile posts: validation, scheduling, cancelling and the publish
       ["Gone", "cancelled"],
       ["Hello", "failed"]
     ]
+  );
+});
+
+test("Review watch: new low-star alerts, auto-reply budget, chat text and the cron gate", async () => {
+  const { autoReplyBudget, lowStarAlertText, sortNewReviews, watchInterval } =
+    await import("../shared/review-watch.js");
+  const { buildLowStarEmail, ensureReviewWatch, listAutoReplies, runReviewWatch, saveReviewWatch, undoAutoReply } =
+    await import("../worker/lib/review-watch.js");
+  const { alertParts } = await import("../worker/lib/slack.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const reviews = [
+    { id: "r-1", starRating: "ONE", reviewer: "Sam", comment: "Cold coffee" },
+    { id: "r-2", starRating: "FIVE", reviewer: "Ana", comment: "Lovely" },
+    { id: "r-3", starRating: "THREE", reviewer: "Lee", comment: "Fine" },
+    { id: "r-4", starRating: "TWO", reviewer: "", comment: "" }
+  ];
+  assert.deepEqual(sortNewReviews(reviews, [], { first: true }).low, []);
+  const sorted = sortNewReviews(reviews, ["r-1"]);
+  assert.deepEqual(
+    sorted.low.map((review) => review.id),
+    ["r-4"]
+  );
+  assert.deepEqual(
+    sorted.positive.map((review) => review.id),
+    ["r-2"]
+  );
+  assert.deepEqual(sorted.ids, ["r-1", "r-2", "r-3", "r-4"]);
+  assert.equal(watchInterval("agency_workspace"), 3_600_000);
+  assert.equal(watchInterval("proof_monitoring"), 86_400_000);
+  assert.equal(autoReplyBudget({ auto_day: "2026-12-06", auto_count: 18 }, "2026-12-06"), 2);
+  assert.equal(autoReplyBudget({ auto_day: "2026-12-05", auto_count: 18 }, "2026-12-06"), 20);
+  const text = lowStarAlertText("bean.example", [reviews[0], reviews[3]]);
+  assert.equal(text.subject, "2 new low-star Google reviews for bean.example");
+  assert.equal(text.lines[1], "2★ A customer: No text, rating only.");
+  const email = buildLowStarEmail("bean.example", [reviews[0]], {
+    appOrigin: "https://seofixkit.com",
+    unsubscribeUrl: "https://seofixkit.com/email/unsubscribe/t"
+  });
+  assert.equal(email.subject, "A new low-star Google review for bean.example");
+  assert.match(email.html, /Cold coffee/);
+  const chat = alertParts("review.low_star", {
+    site: { host: "bean.example" },
+    reviews: [{ stars: 1, reviewer: "Sam", comment: "Cold coffee" }]
+  });
+  assert.equal(chat.header, "A new low-star Google review for bean.example");
+  assert.match(chat.body, /1★ Sam: Cold coffee/);
+
+  const env = { WAITLIST_DB: createTestD1() };
+  const owner = "owner@example.com";
+  const watch = await ensureReviewWatch(env, owner, "www.bean.example");
+  assert.equal(watch.mode, "alerts");
+  assert.equal(watch.site, "bean.example");
+  assert.match((await saveReviewWatch(env, owner, "bean.example", "loud")).error, /listed options/);
+  assert.equal((await saveReviewWatch(env, owner, "bean.example", "auto_positive")).watch.mode, "auto_positive");
+  const now = Date.parse("2026-12-06T12:00:00Z");
+  assert.deepEqual(await runReviewWatch(env, { now }), { checked: 0, others: 0 });
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO offer_entitlements (id, owner_email, offer_key, status, created_at, updated_at) VALUES
+      ('e1', ?, 'proof_monitoring', 'active', ?, ?)`
+  )
+    .bind(owner, "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z")
+    .run();
+  assert.deepEqual(await runReviewWatch(env, { now }), { checked: 0, others: 0 }, "a lapsed site waits an hour");
+  assert.deepEqual(await runReviewWatch(env, { now: now + 3_600_000 }), { checked: 1, others: 0 });
+  assert.deepEqual(await runReviewWatch(env, { now: now + 2 * 3_600_000 }), { checked: 0, others: 0 });
+  assert.deepEqual(await runReviewWatch(env, { now: now + 3_600_000 + 86_400_000 }), { checked: 1, others: 0 });
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO review_auto_replies (owner_email, site, review_id, stars, reviewer, reply, posted_at) VALUES (?,
+      'bean.example', 'review-2', 5, 'Ana', 'Thank you, Ana!', ?)`
+  )
+    .bind(owner, "2026-12-06T12:00:00Z")
+    .run();
+  assert.equal((await listAutoReplies(env, owner, "bean.example"))[0].reply, "Thank you, Ana!");
+  assert.equal((await undoAutoReply(env, owner, "bean.example", "nope")).status, 404);
+  assert.match((await undoAutoReply(env, owner, "bean.example", "review-2")).error, /Connect Google Business Profile/);
+});
+
+test("Business Profile edits: validation, plans, preview, apply, Google updates and undo", async () => {
+  const { cleanGbpEdit, gbpEditPlan, googleUpdateRows } = await import("../shared/gbp-edits.js");
+  const { applyGbpEdit, gbpEditorState, previewGbpEdit, resolveGoogleUpdate, undoGbpEdit } =
+    await import("../worker/lib/gbp-edits.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  assert.match(cleanGbpEdit({ field: "description", value: "See https://x.example" }).error, /links/);
+  assert.match(cleanGbpEdit({ field: "websiteUri", value: "ftp://x" }).error, /full web address/);
+  assert.match(cleanGbpEdit({ field: "primaryCategory", value: "Dentist" }).error, /Google's list/);
+  assert.match(
+    cleanGbpEdit({ field: "regularHours", value: { MONDAY: { open: "9am", close: "5pm" } } }).error,
+    /24-hour/
+  );
+  const hours = cleanGbpEdit({
+    field: "regularHours",
+    value: {
+      MONDAY: { open: "09:00", close: "17:00" },
+      FRIDAY: { open: "18:00", close: "02:00" },
+      SUNDAY: { closed: true }
+    }
+  }).edit.value;
+  assert.deepEqual(hours.periods[1], {
+    openDay: "FRIDAY",
+    openTime: { hours: 18, minutes: 0 },
+    closeDay: "SATURDAY",
+    closeTime: { hours: 2, minutes: 0 }
+  });
+
+  const location = {
+    name: "locations/111",
+    account: "accounts/9",
+    title: "Bean Cafe",
+    websiteUri: "https://bean.example/",
+    profile: { description: "Old words" },
+    categories: {
+      primaryCategory: { name: "categories/gcid:cafe", displayName: "Cafe" },
+      additionalCategories: [{ name: "categories/gcid:bakery" }]
+    },
+    serviceItems: [
+      { structuredServiceItem: { serviceTypeId: "job_type_id:espresso" } },
+      { freeFormServiceItem: { label: { displayName: "Old cake" } } }
+    ],
+    metadata: { hasGoogleUpdated: true }
+  };
+  const category = gbpEditPlan(
+    cleanGbpEdit({ field: "primaryCategory", value: { name: "categories/gcid:coffee_shop" } }).edit,
+    location
+  );
+  assert.equal(category.mask, "categories");
+  assert.deepEqual(category.after.categories.additionalCategories, [
+    { name: "categories/gcid:bakery" },
+    { name: "categories/gcid:cafe" }
+  ]);
+  const services = gbpEditPlan(cleanGbpEdit({ field: "services", value: "Latte\nLatte\nScones" }).edit, location);
+  assert.equal(services.after.serviceItems.length, 3);
+  assert.equal(services.after.serviceItems[0].structuredServiceItem.serviceTypeId, "job_type_id:espresso");
+  const updated = {
+    location: { ...location, websiteUri: "https://bean-cafe.example/" },
+    diffMask: "websiteUri,unknownField",
+    pendingMask: "profile.description"
+  };
+  assert.deepEqual(googleUpdateRows(location, updated), [
+    { field: "websiteUri", label: "Website", mine: "https://bean.example/", google: "https://bean-cafe.example/" }
+  ]);
+
+  const calls = [];
+  const live = structuredClone(location);
+  const google = {
+    businessSiteListings: async () => ({ accessToken: "t", listings: [structuredClone(live)] }),
+    googleUpdatedBusinessLocation: async () => updated,
+    patchBusinessLocation: async (token, name, body, mask) => {
+      calls.push(["patch", name, mask, body]);
+      if (mask === "profile.description") live.profile = body.profile;
+      if (mask === "websiteUri") live.websiteUri = body.websiteUri;
+      return live;
+    },
+    addBusinessPhoto: async () => "accounts/9/locations/111/media/photo-1",
+    deleteBusinessPhoto: async (token, name) => calls.push(["delete", name])
+  };
+  const env = { WAITLIST_DB: createTestD1() };
+  const owner = "owner@example.com";
+  const edit = { field: "description", value: "Fresh coffee and cake in town." };
+  const rows = await previewGbpEdit(env, owner, "bean.example", { edit, locations: ["locations/111"] }, { google });
+  assert.deepEqual(rows[0], {
+    location: "locations/111",
+    title: "Bean Cafe",
+    before: "Old words",
+    after: "Fresh coffee and cake in town.",
+    changed: true
+  });
+  await assert.rejects(previewGbpEdit(env, owner, "bean.example", { edit, locations: [] }, { google }), /location/);
+  const [stale] = await applyGbpEdit(
+    env,
+    owner,
+    "bean.example",
+    { edit, locations: ["locations/111"], expectedBefore: { "locations/111": "Older words" } },
+    { google }
+  );
+  assert.equal(stale.status, "changed");
+  assert.equal(calls.length, 0);
+  const [applied] = await applyGbpEdit(
+    env,
+    owner,
+    "bean.example",
+    { edit, locations: ["locations/111"], expectedBefore: { "locations/111": "Old words" } },
+    { google }
+  );
+  assert.equal(applied.status, "applied");
+  assert.deepEqual(calls[0].slice(0, 3), ["patch", "locations/111", "profile.description"]);
+  const [photo] = await applyGbpEdit(
+    env,
+    owner,
+    "bean.example",
+    { edit: { field: "photo", value: "https://bean.example/cake.jpg" }, locations: ["locations/111"] },
+    { google }
+  );
+  const state = await gbpEditorState(env, owner, "www.bean.example", { google });
+  assert.equal(state.listings[0].googleUpdates[0].field, "websiteUri");
+  const logged = state.edits.find((row) => row.id === applied.id);
+  assert.equal(logged.status, "in review");
+  assert.equal(state.edits.find((row) => row.id === photo.id).status, "live");
+
+  const kept = await resolveGoogleUpdate(
+    env,
+    owner,
+    "bean.example",
+    { location: "locations/111", field: "websiteUri", choice: "google" },
+    { google }
+  );
+  assert.equal(kept.source, "took-google");
+  assert.equal(live.websiteUri, "https://bean-cafe.example/");
+
+  assert.equal(await undoGbpEdit(env, owner, "bean.example", applied.id, { google }), true);
+  assert.equal(live.profile.description, "Old words");
+  await assert.rejects(undoGbpEdit(env, owner, "bean.example", applied.id, { google }), /Only applied/);
+  await undoGbpEdit(env, owner, "bean.example", photo.id, { google });
+  assert.deepEqual(calls.at(-1), ["delete", "accounts/9/locations/111/media/photo-1"]);
+  await assert.rejects(undoGbpEdit(env, "other@example.com", "bean.example", photo.id, { google }), /isn't in the log/);
+});
+
+test("Business Profile holiday hours and attributes: finding, plans and undo", async () => {
+  const { cleanGbpEdit, gbpEditPlan, gbpEditSummary } = await import("../shared/gbp-edits.js");
+  const { applyGbpEdit, gbpAttributeOptions, undoGbpEdit } = await import("../worker/lib/gbp-edits.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const now = Date.parse("2026-12-10T12:00:00Z");
+  const listing = { ...shop, regularHours: { periods: [{}] }, profile: { description: "Coffee" } };
+  const titles = (location, at) =>
+    googleListingFindings({
+      googleListings: { business: { checked: true, locations: [location] } },
+      hostname: "beanthere.example",
+      now: at
+    }).map((finding) => finding.title);
+  assert.ok(titles(listing, now).includes("Your Google Business Profile has no holiday hours for Christmas Day"));
+  assert.ok(!titles(listing, Date.parse("2026-10-01T00:00:00Z")).some((title) => /holiday hours/.test(title)));
+  assert.ok(
+    titles({ ...listing, regularHours: undefined }, now).every((title) => !/holiday hours/.test(title)),
+    "no regular hours is its own finding"
+  );
+
+  assert.match(
+    cleanGbpEdit({ field: "specialHours", value: [{ date: "2026-12-01", closed: true }] }, now).error,
+    /from today/
+  );
+  assert.match(
+    cleanGbpEdit({ field: "specialHours", value: [{ date: "2026-12-25", closed: true }, { date: "2026-12-25" }] }, now)
+      .error,
+    /twice/
+  );
+  assert.match(cleanGbpEdit({ field: "attributes", value: { "attributes/x y": true } }, now).error, /Google's list/);
+  const special = cleanGbpEdit(
+    {
+      field: "specialHours",
+      value: [
+        { date: "2026-12-31", open: "20:00", close: "02:00" },
+        { date: "2026-12-25", closed: true }
+      ]
+    },
+    now
+  ).edit;
+  const location = {
+    name: "locations/111",
+    specialHours: {
+      specialHourPeriods: [
+        { startDate: { year: 2026, month: 12, day: 25 }, openTime: { hours: 10 }, closeTime: { hours: 14 } },
+        { startDate: { year: 2026, month: 12, day: 26 }, closed: true }
+      ]
+    },
+    attributes: [{ name: "attributes/has_wheelchair_accessible_entrance", valueType: "BOOL", values: [false] }]
+  };
+  const plan = gbpEditPlan(special, location);
+  assert.equal(plan.mask, "specialHours");
+  assert.equal(
+    gbpEditSummary("specialHours", plan.after),
+    "2026-12-25 closed, 2026-12-26 closed, 2026-12-31 20:00-02:00"
+  );
+  assert.deepEqual(plan.after.specialHours.specialHourPeriods[2].endDate, { year: 2027, month: 1, day: 1 });
+
+  const attributes = cleanGbpEdit(
+    {
+      field: "attributes",
+      value: { "attributes/has_wheelchair_accessible_entrance": true, "attributes/has_outdoor_seating": null }
+    },
+    now
+  ).edit;
+  const attributePlan = gbpEditPlan(attributes, location);
+  assert.equal(attributePlan.mask, "attributes/has_wheelchair_accessible_entrance,attributes/has_outdoor_seating");
+  assert.deepEqual(attributePlan.after.attributes, [
+    { name: "attributes/has_wheelchair_accessible_entrance", valueType: "BOOL", values: [true] }
+  ]);
+  assert.equal(gbpEditSummary("attributes", attributePlan.before), "Wheelchair accessible entrance: no");
+
+  const calls = [];
+  const google = {
+    businessSiteListings: async () => ({
+      accessToken: "t",
+      listings: [{ name: "locations/111", account: "accounts/9", title: "Bean" }]
+    }),
+    readBusinessAttributes: async () => location.attributes,
+    businessAttributeOptions: async () => [
+      { name: "attributes/has_wheelchair_accessible_entrance", label: "Wheelchair accessible entrance", group: "" },
+      { name: "attributes/has_outdoor_seating", label: "Outdoor seating", group: "" }
+    ],
+    updateBusinessAttributes: async (token, name, list, mask) => calls.push([name, mask, list])
+  };
+  const env = { WAITLIST_DB: createTestD1() };
+  const options = await gbpAttributeOptions(env, "o@example.com", "bean.example", "locations/111", { google });
+  assert.deepEqual(
+    options.map((row) => row.value),
+    [false, null]
+  );
+  const [applied] = await applyGbpEdit(
+    env,
+    "o@example.com",
+    "bean.example",
+    { edit: { field: "attributes", value: attributes.value }, locations: ["locations/111"] },
+    { google, now }
+  );
+  assert.equal(applied.status, "applied");
+  await undoGbpEdit(env, "o@example.com", "bean.example", applied.id, { google, now });
+  assert.deepEqual(calls[1], ["locations/111", attributePlan.mask, location.attributes]);
+});
+
+test("holiday hours reminder follows the listing's country", async () => {
+  const { COUNTRY_HOLIDAYS, upcomingHolidays } = await import("../shared/public-holidays.js");
+  const at = (date) => Date.parse(`${date}T12:00:00Z`);
+  const names = (date, country) => upcomingHolidays(at(date), country).map((holiday) => holiday.name);
+  assert.deepEqual(names("2026-11-10", "US"), ["Thanksgiving"]);
+  assert.deepEqual(names("2026-03-20", "GB"), ["Good Friday", "Easter Monday"]);
+  assert.deepEqual(names("2027-03-10", "GB"), ["Good Friday", "Easter Monday"]);
+  assert.deepEqual(names("2026-10-20", "IN"), ["Diwali"]);
+  assert.deepEqual(names("2026-11-10", "XX"), [], "unknown countries fall back to Christmas and New Year");
+  assert.deepEqual(names("2026-12-12", ""), ["Christmas Day", "New Year's Day"]);
+  for (const year of [2026, 2027, 2028])
+    for (const [country, list] of Object.entries(COUNTRY_HOLIDAYS))
+      for (const holiday of list) assert.ok(Number.isFinite(holiday.on(year)), `${country} ${holiday.name} ${year}`);
+  assert.ok(Object.keys(COUNTRY_HOLIDAYS).length >= 15);
+
+  const listing = {
+    ...shop,
+    storefrontAddress: { ...shop.storefrontAddress, regionCode: "US" },
+    regularHours: { periods: [{}] },
+    profile: { description: "Coffee" }
+  };
+  const holidayTitle = (location) =>
+    googleListingFindings({
+      googleListings: { business: { checked: true, locations: [location] } },
+      hostname: "beanthere.example",
+      now: at("2026-11-10")
+    }).find((finding) => /holiday hours/.test(finding.title))?.title;
+  assert.equal(holidayTitle(listing), "Your Google Business Profile has no holiday hours for Thanksgiving");
+  assert.equal(
+    holidayTitle({
+      ...listing,
+      specialHours: { specialHourPeriods: [{ startDate: { year: 2026, month: 11, day: 26 }, closed: true }] }
+    }),
+    undefined
   );
 });

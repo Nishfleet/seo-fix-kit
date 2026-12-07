@@ -480,6 +480,7 @@ function AccessForm() {
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
   const [accessUrl, setAccessUrl] = useState("");
+  const [codeEmail, setCodeEmail] = useState("");
   const [formStartedAt] = useState(() => Date.now());
   const [funnelKey] = useState(() => readOrCreateFunnelKey());
   const [inputFired, setInputFired] = useState(false);
@@ -530,6 +531,7 @@ function AccessForm() {
       setStatus("success");
       setMessage(sent);
       setAccessUrl(payload.accessUrl || "");
+      setCodeEmail(address.trim());
       setEmail("");
       setCompany("");
       return sent;
@@ -583,6 +585,14 @@ function AccessForm() {
       </label>
       <p className={`form-message ${status}`} aria-live="polite">
         {message || "We’ll email you a sign-in link. No password, no card."}
+        {status === "success" && codeEmail && !accessUrl && (
+          <>
+            {" "}
+            <a className="inline-link" href={`/beta?code=1&email=${encodeURIComponent(codeEmail)}`}>
+              Enter the code instead
+            </a>
+          </>
+        )}
         {accessUrl && (
           <>
             <br />

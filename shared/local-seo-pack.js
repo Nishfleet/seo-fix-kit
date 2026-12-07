@@ -104,6 +104,23 @@ function listingFindings(pack, host) {
       effort: "30 min"
     });
   }
+  const shared = (citations.gap?.sources || []).filter((row) => row.count >= 2);
+  if (shared.length) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: `${plural(shared.length, "site")} list${shared.length === 1 ? "s" : ""} the businesses beating you on Maps, but not you`,
+      why: "Local directories, trade bodies and city sites that list several of your Maps rivals are the citations Google already trusts for your area. A fixed directory list misses most of them.",
+      evidence: shared
+        .slice(0, 8)
+        .map((row) => `${row.name}: ${row.rivals.join(", ")}`)
+        .join("; "),
+      fix: "Add your business to each site with the same name, address, phone and website. citations.csv in your fix files lists them, most used by rivals first, with an example rival listing to copy.",
+      acceptance: "A rerun no longer lists these sites as gaps.",
+      workType: "listing",
+      effort: shared.length > 5 ? "half a day" : "1 hour"
+    });
+  }
   if (reviews?.behind) {
     const leaders = reviews.leaders.map((row) => `${row.name} ${row.ratingCount}`).join(", ");
     findings.push({
@@ -181,7 +198,8 @@ export function buildLocalSeoPack({ grid = null, citations = null, localSeo = {}
       checked: rows.filter((row) => row.status !== "unchecked").length,
       listed: rows.filter((row) => row.status === "listed"),
       missing: rows.filter((row) => row.status === "missing"),
-      unchecked: rows.filter((row) => row.status === "unchecked")
+      unchecked: rows.filter((row) => row.status === "unchecked"),
+      gap: citationsReady && citations.gap?.status === "ready" ? citations.gap : null
     },
     reviews: gridReady ? reviewGap(business, rivals) : null,
     profile: {
@@ -230,6 +248,19 @@ export function citationChecklistRows(pack, { website = "", description = "" } =
           : "Check by hand",
       row.url || "",
       row.submit,
+      pack.businessName,
+      pack.address,
+      pack.phone,
+      website,
+      pack.profile.category,
+      description
+    ]),
+    ...(pack.citations.gap?.sources || []).map((row, index) => [
+      all.length + index + 1,
+      row.name,
+      `Rivals listed, you're not (${row.rivals.join(", ")})`,
+      row.example,
+      row.submit || `https://${row.domain}/`,
       pack.businessName,
       pack.address,
       pack.phone,

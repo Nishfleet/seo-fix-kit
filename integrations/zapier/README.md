@@ -1,8 +1,14 @@
 # SEO Fix Kit for Zapier
 
-Triggers: Audit Finished, Audit Failed, Page Broke Since Last Audit, Search Clicks Dropped and Fixed Problem Came Back
-(REST hooks on `POST/DELETE /v1/webhooks`). Action: Start Audit (`POST /v1/audits`). Search: Find Latest Audit
-(`GET /v1/audits`). Auth: an SEO Fix Kit API key sent as `Authorization: Bearer`.
+Triggers: one for every webhook event in `shared/webhook-events.js` (27 today, from Audit Finished to Portal Comment)
+as REST hooks on `POST/DELETE /v1/webhooks`. Actions: Start Audit, Check a Page, Add a Site, Check Prospect Sites,
+Send Review Requests, Create Client Report Link, Email Report to Client, Record Outreach, Add a Chart Note, Submit URLs
+to Bing, Ask About an Audit, Track AI Questions and Run AI Visibility Check. Searches: Find Latest Audit, Get Audit
+Issues and Get AI Visibility. Each calls the documented `/v1`
+endpoint. Auth: an SEO Fix Kit API key sent as `Authorization: Bearer`.
+
+Each trigger flattens its event's `data` into Zap fields: nested keys are joined with `_`; a list keeps its items as line items, plus `_count`, a `_text` field with one line per item, and `_first_` fields for the first item. Every trigger has an optional **Only for site** field that limits the webhook to one site, and its sample comes from `WEBHOOK_EVENT_SAMPLES`. The trigger list lives in `events.js`, generated from `shared/webhook-events.js`. After adding an event there, run
+`npm run integration-events` from the repository root; a test fails until you do.
 
 ## Publish it (about 20 minutes, then Zapier's review)
 
@@ -42,7 +48,7 @@ You need Node 22 or later and a free Zapier account.
    - Logo: `public/brand/app-icon-512.png` from this repository.
    - Description: "Start SEO audits and get alerts when audits finish, pages break or search clicks drop."
    - Homepage: https://seofixkit.com, support: https://seofixkit.com/support, privacy: https://seofixkit.com/privacy.
-6. In the Zapier editor (https://zapier.com/app/editor) build one test Zap for every trigger and the action, using an API
+6. In the Zapier editor (https://zapier.com/app/editor) build a test Zap for the main triggers (Audit Finished, Page Broke, Search Clicks Dropped) and the action, using an API
    key from SEO Fix Kit (Account, API). Turn each Zap on once so Zapier records a successful run.
 7. Back in the developer dashboard open **Publishing**, answer the checklist and click **Submit for review**. Zapier
    usually replies within a few weeks. Once it's public, change the Zapier entry in `shared/integrations-catalog.js`

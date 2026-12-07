@@ -7,6 +7,7 @@ import {
   peerFields
 } from "../../shared/peer-benchmark.js";
 import { reportIssueFingerprints } from "../../shared/report-delta.js";
+import { aiVisibilityForReport } from "./ai-visibility-report.js";
 import { reportJsonForRow } from "./report-data.js";
 import { hasAgencyWorkspace } from "./paid-features.js";
 import { parseJson } from "./text.js";
@@ -140,11 +141,12 @@ export async function reportPeerBenchmark(env, report, now = new Date()) {
 }
 
 export async function reportInsights(env, owner, report) {
-  if (!(await hasAgencyWorkspace(env, owner))) return { implementation: null, peerBenchmark: null };
   const host = URL.canParse(report?.url || "") ? new URL(report.url).hostname.toLowerCase() : "";
+  const aiVisibility = await aiVisibilityForReport(env, owner, host);
+  if (!(await hasAgencyWorkspace(env, owner))) return { implementation: null, peerBenchmark: null, aiVisibility };
   const [implementation, peer] = await Promise.all([
     owner && host ? hostImplementation(env, owner, host).catch(() => null) : null,
     reportPeerBenchmark(env, report)
   ]);
-  return { implementation, peerBenchmark: peer };
+  return { implementation, peerBenchmark: peer, aiVisibility };
 }

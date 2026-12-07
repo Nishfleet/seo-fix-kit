@@ -1,4 +1,5 @@
 import { KEYWORD_MARKETS, marketFor } from "../../shared/keyword-volume.js";
+import { saveBrokenProspects } from "../lib/broken-backlinks.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
@@ -196,6 +197,14 @@ async function runBacklinks(env, who, report, input, options) {
   const target = input?.target ? domainFrom(input.target) : own;
   if (!target) return jsonNoStore({ error: "Enter a domain, like rival.com." }, 400);
   try {
+    if (kind === "broken") {
+      const links = await backlinkReport(env, who, { report: kind, target }, options);
+      if (own && target !== own)
+        await saveBrokenProspects(env, who.ownerEmail, own, target, links).catch((error) =>
+          console.error("Saving broken link prospects failed", error?.message || error)
+        );
+      return jsonNoStore({ ok: true, links });
+    }
     if (kind !== "summary")
       return jsonNoStore({ ok: true, links: await backlinkReport(env, who, { report: kind, target }, options) });
     return jsonNoStore({ ok: true, backlinks: await backlinkDepth(env, who, { target }, options) });
@@ -238,7 +247,13 @@ async function apiReport(request, env, suffix) {
 export async function getResearchStatus(request, env) {
   const loaded = await ownedReport(request, env);
   if (loaded.response) return loaded.response;
-  return jsonNoStore({ ok: true, available: researchOn(env) });
+  const own = registrableDomain(loaded.report?.url || "");
+  return jsonNoStore({
+    ok: true,
+    available: researchOn(env),
+    country: marketFor(own, env.KEYWORD_VOLUME_COUNTRY),
+    limits: { gapCompetitors: GAP_MAX_COMPETITORS, metricsKeywords: METRICS_MAX_KEYWORDS }
+  });
 }
 
 export async function postKeywordResearch(request, env, options = {}) {
@@ -271,6 +286,17 @@ const apiRunner = (suffix, run) =>
     if (loaded.response) return loaded.response;
     return run(env, loaded.who, loaded.report, await request.json().catch(() => ({})), options);
   };
+
+const ownedRunner = (run) =>
+  async function (request, env, options = {}) {
+    const loaded = await ownedReport(request, env);
+    if (loaded.response) return loaded.response;
+    return run(env, loaded.who, loaded.report, await request.json().catch(() => ({})), options);
+  };
+
+export const postKeywordGap = ownedRunner(runGap);
+export const postKeywordMetrics = ownedRunner(runMetrics);
+export const postSerpResults = ownedRunner(runSerp);
 
 export const apiKeywordGap = apiRunner("/keyword-gap", runGap);
 export const apiFindCompetitors = apiRunner("/competitors", runCompetitors);

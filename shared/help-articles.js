@@ -14,6 +14,11 @@ export const HELP_CATEGORIES = [
   { id: "fixes", title: "Ship the fixes", description: "Fix files, GitHub pull requests, CMS changes and reruns." },
   { id: "connect", title: "Connect your data", description: "Google, Bing, ads accounts, alerts and monitoring." },
   { id: "growth", title: "Rankings, links and AI search", description: "Track keywords, backlinks and AI answers." },
+  {
+    id: "local",
+    title: "Local businesses",
+    description: "Maps rankings, your Business Profile, and getting and answering reviews."
+  },
   { id: "agency", title: "Agencies", description: "White label, report domains, the audit widget and teammates." },
   {
     id: "plans",
@@ -34,7 +39,7 @@ export const HELP_ARTICLES = [
     keywords: ["start", "begin", "new", "scan", "crawl", "check"],
     steps: [
       "To check a single page with no account, open [Check one page](/check) and paste its address.",
-      "To audit a site, [sign in](/beta) with the email link. Nothing to install, no password.",
+      "To audit a site, [sign in](/beta) with the link or the 6-digit code from the email. Nothing to install, no password. See [Sign in and keep your account safe](/docs/sign-in).",
       `Enter the site's address and start the audit. A ${TIER.quick.label} of up to ${TIER.quick.pages} pages starts straight away, even before you prove you own the site.`,
       "Small sites finish in about a minute. You get an email when the report is ready."
     ],
@@ -46,6 +51,47 @@ export const HELP_ARTICLES = [
       "The free audit shows the site's score and how many problems it found, by area and severity. A Fix Pack, Pro or Agency Workspace unlocks every problem with its evidence and fix. See [Plans and what they unlock](/docs/plans)."
     ],
     related: ["verify-site", "read-report", "plans"]
+  },
+  {
+    slug: "sign-in",
+    category: "start",
+    title: "Sign in and keep your account safe",
+    summary:
+      "Sign in with the email link, the 6-digit code or a passkey, sign out other devices and change your sign-in email.",
+    keywords: [
+      "sign in",
+      "log in",
+      "login",
+      "code",
+      "magic link",
+      "passkey",
+      "face id",
+      "touch id",
+      "sign out",
+      "sessions",
+      "change email",
+      "password"
+    ],
+    steps: [
+      "Open [sign in](/beta), type your email and click **Email me a sign-in link**. New emails get a free account.",
+      "Open the email and click the link, or type its 6-digit code on the sign-in page.",
+      "That's it. There's no password to remember."
+    ],
+    body: [
+      { heading: "Use the code on another device" },
+      "The code helps when the email is on your phone but you're signing in on a laptop, or in the installed app. On the sign-in page, type your email and click **I have a code**. The code box opens straight away, without sending another email. After signing up on the homepage, click **Enter the code instead**.",
+      "Any code from the last 15 minutes works, even if you asked for another email since. Each code works once, and signing in cancels every other code and link we sent you. After 3 wrong tries a code stops working; ask for a new one.",
+      "Nothing arrived? Check spam, then click **Resend link** on the sign-in page.",
+      { heading: "Passkeys" },
+      "A passkey signs you in with Face ID, Touch ID, Windows Hello or your phone, with no email. Add one under **Billing**, **Sign-in and security**, **Passkeys**, then choose **Sign in with a passkey** next time. Add one on each device you use. The email link keeps working too.",
+      { heading: "Sign out other devices" },
+      `**Billing**, **Sign-in and security**, **Where you're signed in** lists every browser and app that's signed in. Sign out one, sign out all the others, or **Sign out everywhere**. A sign-in lasts 7 days unless you sign out.`,
+      { heading: "Change your sign-in email" },
+      "Under **Billing**, **Sign-in email**, enter the new address. We email a confirmation link to it, and nothing changes until you open it. Your reports, sites, plan, teammates and connections move with you.",
+      { heading: "Work accounts and locked networks" },
+      "Agency teams can sign in with Google Workspace or Microsoft, and require it for their domain. See [Sign in with Google Workspace or Microsoft](/docs/company-sso). To allow sign-ins only from your office or VPN, see [Only allow sign-ins and API keys from approved networks](/docs/ip-allowlist)."
+    ],
+    related: ["first-audit", "company-sso", "ip-allowlist", "delete-account"]
   },
   {
     slug: "verify-site",
@@ -511,8 +557,8 @@ export const HELP_ARTICLES = [
     ],
     steps: [
       "Open a report and go to **Insights**, then **Find keywords and check any site's links**.",
-      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. **Our keyword library (free)** searches every keyword customers have looked up before, at no cost. **Pages on a topic (content explorer)** lists up to 100 pages on other sites about a topic, strongest sites first, and marks the ones whose site already links to you, so the rest are outreach targets. Keyword rows show monthly volume, difficulty, cost per click and intent.",
-      "Pick a backlinks report, type a domain and click **Check backlinks**. **Overview and trend** shows referring domains and backlinks with 12 months of new and lost referring domains. **Best backlinks**, **Referring domains**, **Anchor text** and **New and lost, last 30 days** list up to 100 rows each. **Sites that link to rivals, not you** takes up to 3 rival domains and lists the sites that link to them but not to you. **Compare up to 200 domains** takes a list of domains, one per line, and shows each one's rank, referring domains, monthly organic visits and keyword count side by side, so you can sort a long prospect or competitor list by strength."
+      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. **Our keyword library (free)** searches every keyword customers have looked up before, at no cost. **Pages on a topic (content explorer)** lists up to 100 pages on other sites about a topic, strongest sites first, and marks the ones whose site already links to you, so the rest are outreach targets. **Keyword gap against up to 5 rivals** lists the keywords your rivals rank for and you don't, with each rival's position, brand searches left out. **Searches and difficulty for my list** takes up to 100 keywords, one per line. **Page one for a search term** shows the top 10 results, where you sit and which sites the AI Overview cites. Pick the **Country** to research a market other than your domain's (it starts on your domain's country). Keyword rows show monthly volume, difficulty, cost per click and intent, and you can filter and sort them.",
+      "Pick a backlinks report, type a domain and click **Check backlinks**. **Overview and trend** shows referring domains and backlinks with 12 months of new and lost referring domains. **Best backlinks**, **Referring domains**, **Anchor text** and **New and lost, last 30 days** list up to 100 rows each. **Sites that link to rivals, not you** takes up to 3 rival domains and lists the sites that link to them but not to you. **Compare up to 200 domains** takes a list of domains, one per line, and shows each one's rank, referring domains, monthly organic visits and keyword count side by side, so you can sort a long prospect or competitor list by strength. **A rival's dead pages that still get links** takes a rival domain and lists pages on it that now return a 404 but are still linked from other sites, with each dead page's old title. Those linking sites join **Who to ask for a link next**, and their draft email names the dead link and offers your matching page as the replacement."
     ],
     body: [
       "Each new keyword, domain or backlinks report uses one paid lookup from your plan's monthly data allowance. Answers are kept for a week to a month, so asking again is free.",
@@ -547,6 +593,98 @@ export const HELP_ARTICLES = [
       "Agents can do the same with `create_post_stack`, `record_post` and `check_posts`."
     ],
     related: ["backlinks", "bing-webmaster-tools"]
+  },
+  {
+    slug: "maps-rankings",
+    category: "local",
+    title: "Track your Google Maps rankings",
+    summary: "See where your business ranks on Maps from a grid of points around it, and who beats you there.",
+    keywords: ["maps", "google maps", "grid", "local rank", "map pack", "local pack", "share of voice", "near me"],
+    steps: [
+      "Add your business name, and ideally its address, under the report's local details. Connecting your Google Business Profile fills them in for you.",
+      "Enter up to 3 local keywords, such as *dentist* or *emergency plumber*. Pick the grid size (3 by 3 up to 13 by 13) and the spacing between points (0.25 to 10 km).",
+      "Run the audit. Each keyword gets a coloured grid that shows where you rank at every point."
+    ],
+    body: [
+      "**Share of local voice** shows how often you're in the top 3 for each keyword, which rival leads where you don't, and how that changed since the last run.",
+      "**What your Google profile sent you** shows calls, website clicks, directions, messages and bookings for the last 28 days against the 28 before, plus the searches that showed your profile. You need a connected Business Profile for this.",
+      "**What the businesses beating you on Maps have that you don't** compares your profile and reviews with the rivals at the top of the grid, and lists directories they're on and you aren't.",
+      "Each grid point is a paid Maps lookup that comes out of your plan's monthly data allowance. A bigger grid costs more, so the audit checks only as many keywords as fit in what's left and tells you how many it skipped. A Fix Pack covers 1 keyword; Pro and Agency Workspace cover 3.",
+      "Agents can read the grid with the MCP tool `get_local_grid` or `GET /v1/audits/{audit_id}/local-grid`."
+    ],
+    related: ["business-profile", "get-reviews", "rank-tracking"]
+  },
+  {
+    slug: "business-profile",
+    category: "local",
+    title: "Run your Business Profile from the report",
+    summary: "Edit your Google listing, set holiday hours and publish posts without opening Google.",
+    keywords: [
+      "business profile",
+      "gbp",
+      "google my business",
+      "listing",
+      "holiday hours",
+      "opening hours",
+      "posts",
+      "offer",
+      "event",
+      "attributes",
+      "category"
+    ],
+    steps: [
+      "[Connect Google](/docs/google-search-console) and add Business Profile.",
+      "Open the report's local section and find **Edit your Business Profile**.",
+      "Pick what to change, such as the description, website, opening hours, holiday hours, attributes, primary category, services or a new photo. Click **Preview** to see the before and after, then apply it."
+    ],
+    body: [
+      "One change can go to every location on your account whose website is this site, up to 50 at a time.",
+      "Every change is logged with its previous value, and **Undo** puts it back. The log shows whether each edit was sent, is waiting for Google's review, is live, or was changed on Google's side. If Google changes a field itself, you see both versions and can keep yours or take Google's.",
+      "**Holiday hours:** the audit warns you when a public holiday in your country is less than 3 weeks away and your listing has no special hours for it. We know the holidays for 15 countries, including the US, Canada, the UK, Ireland, Australia, New Zealand and India. Upcoming holidays appear in the editor, so you can add a day with one tap and mark it closed or set its hours.",
+      "**Post to your Google profile** publishes an update, an offer or an event now, or at a time you pick. An offer can add a coupon code, a link to redeem it and terms. Google rejects posts with a phone number in the text, so use the Call now button instead.",
+      "Agents can do the same with the MCP tools `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit` and `undo_gbp_edit`. Anything that changes your listing asks you to confirm first."
+    ],
+    related: ["get-reviews", "maps-rankings", "google-search-console"]
+  },
+  {
+    slug: "get-reviews",
+    category: "local",
+    title: "Get more reviews and answer them",
+    summary:
+      "Ask customers for reviews by email or text, answer reviews with AI drafts, and get alerts for low stars on Google, Facebook, Tripadvisor and Trustpilot.",
+    keywords: [
+      "reviews",
+      "review request",
+      "ask for reviews",
+      "sms",
+      "text message",
+      "twilio",
+      "reply to reviews",
+      "low star",
+      "facebook",
+      "tripadvisor",
+      "trustpilot",
+      "qr code",
+      "rejected reply",
+      "zapier",
+      "n8n"
+    ],
+    steps: [
+      "Open **Ask every customer for a review** on the report. Pick where customers leave it (Google, or a Facebook, Trustpilot or Tripadvisor page you've added), then copy the review link or download the QR code for receipts, tables or invoices.",
+      "To have us send the asks, open **Send it for you**. Paste your customers (name plus email or mobile, or a CSV export), pick email or text message, and send.",
+      "Answer reviews under **Reply to reviews**: draft replies with AI, edit them, then post each one. Facebook and Trustpilot reviews have their own **Answer** list under **Reviews on other sites**."
+    ],
+    body: [
+      "**Email** goes from your own Gmail or Outlook, the same mailbox you connect for link outreach. **Text messages** go through your own Twilio account: paste your Account SID, Auth Token and sending number. Twilio bills you per message, and we add nothing.",
+      "We send up to 100 emails and 200 texts a day, plus one optional reminder 3, 5, 7 or 10 days later to anyone who didn't open the link. Every message has an opt-out, and nobody is asked twice for the same site within 90 days.",
+      "Google doesn't allow review gating, which means asking only happy customers, offering a reward, or asking for 5 stars. Your message is checked for these before anything goes out, and the audit flags pages on your site that do any of them.",
+      "**Review alerts:** on Pro, your Google profile is checked daily (hourly on Agency Workspace). A new 1 or 2 star review sends an email, a push alert and any Slack or chat alerts you set up. You can also turn on automatic replies to new 4 and 5 star reviews, up to 20 a day. Every automatic reply is listed so you can remove it. Low-star reviews are never answered automatically.",
+      "**When Google holds or rejects a reply:** Google checks replies before showing them. While it checks, the review counts as answered and we tell you how many are waiting. If Google rejects a reply, the review comes back to **Reply to reviews** with Google's reason, so you can write a new one. If Google rejects one of our automatic replies, we pause automatic replies for that site until you turn them back on.",
+      "**Other review sites:** under **Reviews on other sites**, add your Facebook Page (sign in with Facebook), your Tripadvisor listing (paste its address) and your Trustpilot page. Online stores see this section even without a Google listing, and Trustpilot finds your page from your domain. Ratings, review counts and new low-star reviews are checked daily and alert the same way. Turning Google review alerts off stops the alerts, but the ratings keep updating.",
+      "**Replying on other sites:** Facebook replies post as your Page. If you connected Facebook before replies existed, connect it again and allow replies once. Trustpilot replies need **Sign in with Trustpilot** with your Trustpilot Business account. Tripadvisor only takes owner replies on its own site, from your Management Center.",
+      "**Agents and automations:** the MCP tools `get_reviews`, `draft_review_replies` and `post_review_reply` (pass `source` for Facebook or Trustpilot) read and answer reviews. `get_review_requests`, `send_review_requests` and `set_review_source` ask customers and add review sites. The same actions are on the [API](/docs/api-keys), including `POST /v1/audits/{id}/review-sources/reply`. In Zapier and [n8n](/docs/n8n), **Send Review Requests** can ask a customer when a Shopify or Square order completes."
+    ],
+    related: ["business-profile", "maps-rankings", "monitoring-and-alerts"]
   },
   {
     slug: "agency-white-label",
@@ -596,6 +734,76 @@ export const HELP_ARTICLES = [
       "Click **Turn off widget** to stop it at any time. The widget comes with Agency Workspace."
     ],
     related: ["agency-white-label"]
+  },
+  {
+    slug: "client-reporting",
+    category: "agency",
+    title: "Run client reporting",
+    summary:
+      "Email each client a branded report after every check, with an AI summary you approve, and give them a portal.",
+    keywords: [
+      "client report",
+      "scheduled report",
+      "email report",
+      "client summary",
+      "approve",
+      "portal",
+      "client login",
+      "work log",
+      "agency"
+    ],
+    steps: [
+      "On **Sites**, turn on the site's scheduled check, then choose **Email each report to a client** and add up to 5 client addresses.",
+      "Pick a plain-language summary mode: none, **Draft it and hold the email for my approval**, or **Write it and send it**.",
+      "With approval on, we email you when a report is ready. Open it, edit the summary on the **Agency** panel and press **Approve and send**.",
+      "On the **Agency** page, give the client a portal login so they can sign in and see every report and proposal."
+    ],
+    body: [
+      "Each client email carries your branding, a link to the report on your report domain and the PDF. Replies come to you, and clients can unsubscribe themselves.",
+      {
+        list: [
+          "**Summary**: wins, problems and next steps in plain words, in the client's language. Edit any line, add a personal note, and pull in recent work from the work log.",
+          "**Approval**: the client email waits until you approve. If you don't within 3 days, we send it without the summary or skip it, whichever you chose. Held reports show under **Awaiting approval** on the Agency page.",
+          "**Send now**: email any report to the client from its summary card, up to 20 a day.",
+          "**Portal**: clients sign in with their email, see only their own reports and proposals, approve or reject fixes and comment on problems. You get an email and a `portal.comment` webhook.",
+          "**Work log**: every audit, applied fix, client link, proposal and note per client, for your monthly call."
+        ]
+      },
+      "Agents can do all of this through the API and MCP: `set_client_report`, `publish_client_summary`, `send_client_report`, `invite_portal_user` and `add_work_log`. Client reporting comes with Agency Workspace."
+    ],
+    related: ["agency-white-label", "report-domains", "win-clients"]
+  },
+  {
+    slug: "win-clients",
+    category: "agency",
+    title: "Win clients",
+    summary:
+      "Find local businesses, check their sites in bulk, send a priced proposal and onboard them with an intake form.",
+    keywords: [
+      "lead finder",
+      "prospects",
+      "proposal",
+      "pitch",
+      "new clients",
+      "intake",
+      "onboarding",
+      "agency",
+      "sales"
+    ],
+    steps: [
+      "On the **Agency** page, open **Prospects** and use **Find leads**: pick a type of business and a city.",
+      "Send the websites to **Check prospects**. Each gets a one-page check, and the list sorts the neediest first.",
+      "Open a prospect's report and use **Make a proposal**: pick the fixes, set a price and add your booking link.",
+      "When they say yes, send them the **New client intake** link from the Clients tab."
+    ],
+    body: [
+      "Leads come from OpenStreetMap, with website, phone, email and address where the business listed them. You get 25 new searches a day, and repeating a search within 7 days is free.",
+      "You can check 50 prospect sites a day. Download the list as CSV to load it into your CRM.",
+      "A proposal page shows the scope, the price, the score the site would reach after the work and your booking link, in your branding. You get an email and a `proposal.viewed` webhook the first time the client opens it. Withdraw a proposal any time from the Agency page.",
+      "The intake form asks for goals, competitors, keywords and location. The answers land on the Agency page, ready to start the first audit.",
+      "Agents can run the same flow with `find_leads`, `start_prospects`, `create_proposal` and `create_intake_link`. These tools come with Agency Workspace."
+    ],
+    related: ["client-reporting", "audit-widget", "agency-white-label"]
   },
   {
     slug: "teammates",
@@ -655,6 +863,9 @@ export const HELP_ARTICLES = [
         ]
       },
       "**Free Pro trial**: your first Pro plan starts with 7 free days. Add a card at checkout and nothing is charged until the trial ends. We email you two days before, and cancelling under Billing before then costs nothing. During the trial the paid-data allowance is $1 and AI visibility tracks one site. One trial per person.",
+      { heading: "Upgrade from Pro to Agency" },
+      "On **Billing**, choose **Upgrade to Agency**. You see the exact amount due today before anything is charged: the difference for the rest of this billing period, on the same card and subscription. Confirm with **Pay and upgrade**. If the payment fails you stay on Pro and nothing changes.",
+      "Upgrading during the free trial costs nothing today. The trial carries on with Agency to its original end date, with the same trial limits and the same reminder email two days before. The first charge is the Agency price when the trial ends.",
       "Current prices are on [Pricing](/pricing). Checkout is handled by Dodo Payments, which charges any sales tax or VAT due."
     ],
     related: ["billing", "refunds", "referrals"]
@@ -1007,9 +1218,9 @@ export const HELP_ARTICLES = [
           "In n8n, add a **SEO Fix Kit API** credential and paste the key."
         ]
       },
-      "The **SEO Fix Kit** node can **Start Audit**, **Get Audit**, **Get Issues** (one item per problem) and **Find Latest Audit** for a site. AI agents in n8n can use it as a tool too.",
+      "The **SEO Fix Kit** node can **Start Audit**, **Get Audit**, **Get Issues** (one item per problem), **Find Latest Audit**, **Check a Page**, **Add a Site**, **Check Prospect Sites**, **Send Review Requests**, **Create Client Report Link**, **Email Report to Client**, **Record Outreach**, **Add a Chart Note**, **Submit URLs to Bing**, **Ask About an Audit**, **Track AI Questions**, **Run AI Visibility Check** and **Get AI Visibility**. AI agents in n8n can use it as a tool too.",
       "The **SEO Fix Kit Trigger** node starts a workflow when an event happens, such as an audit finishing, a page breaking, search clicks dropping or a fix being applied. Turning the workflow on creates the webhook for you, turning it off removes it, and every delivery is verified before the workflow runs.",
-      "You can have up to 5 API keys and 5 webhooks at a time."
+      "You can have up to 5 API keys at a time, and 5 active webhooks with a Fix Pack, 25 on Pro or 100 on Agency Workspace. Each switched-on Zap or n8n workflow uses one webhook. A webhook can be limited to chosen sites, so each client's alerts can go to their own channel."
     ],
     related: ["api-keys", "webhooks", "mcp"]
   },
@@ -1093,7 +1304,7 @@ export const HELP_ARTICLES = [
     body: [
       "On **Billing**, **Download my data** gives one JSON file with every record stored under your email. API keys and secrets are left out.",
       "**Delete account** asks you to type your email to confirm. It takes effect at once and removes reports, sites, checks, alerts, API keys, team, widget and settings. Payment records are kept, with personal details removed.",
-      "Cancel an active plan first, and wait for any Fix Pack in progress or open refund to finish. The [privacy policy](/privacy) lists every processor."
+      "Deleting the account cancels any Pro or Agency plan at once, including a paused or on-hold one, so nothing renews. A plan paid through Shopify is cancelled in Shopify too. There is no refund for the rest of the period. Wait for any Fix Pack in progress or open refund to finish first. The [privacy policy](/privacy) lists every processor."
     ],
     related: ["billing"]
   },
@@ -1117,6 +1328,7 @@ export const HELP_ARTICLES = [
       { heading: "Limits" },
       "API audits share your account's audit limits. Page checks: 60 an hour and 500 a day per key. Search Console: 300 queries an hour, 500 URL inspections and 40 opportunity reports a day.",
       "To keep a client or script within budget, choose Set cap next to a key under Alerts & API. Each API call and each MCP tool call uses one unit. Once a key reaches its monthly cap it gets a 429 with code `API_KEY_MONTHLY_LIMIT` until the 1st of next month (UTC), with a Retry-After header. Your other keys keep working. Capped keys also get `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers on every response, and `GET /v1/usage` (or the `get_usage` MCP tool) shows any key's units used this month and how much of your data allowance is left.",
+      "When you create a key, choose when it expires: 30 days, 90 days, 1 year or never. The expiry date shows next to the key, and we email you a week before it stops working. An expired key gets a 401 with code `API_KEY_EXPIRED`. Create a new key and swap it in.",
       { heading: "Brand and country filters" },
       'Search Console queries can split branded from non-branded searches with the filter `{"dimension":"brandedClassification","expression":"NON_BRANDED"}`. Google accepts only `equals` here and won’t combine it with a query filter. To match several countries or devices in one call, use `filterLists`, for example `[{"dimension":"device","expressions":["MOBILE","TABLET"]}]`.',
       "Without a paid plan, results are a teaser with `teaser: true` and an `upgrade_url`."
@@ -1133,7 +1345,7 @@ export const HELP_ARTICLES = [
       "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
       { heading: "Events" },
       "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge` (sent when every page is crawled and the site summary is ready), and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
-      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `crawlers.silent`, `connection.broken`, `site.expiring`, `lead.created` (a new audit-widget lead) `comment.mentioned` (a teammate was @mentioned) and `content.grade_dropped` (a page's monthly content grade fell 10 or more points).",
+      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star review on Google, Facebook, Tripadvisor or Trustpilot, named in `source`), `link.lost` (a link you won, or a strong link a scheduled audit found, was removed or made nofollow; `source` is `profile` for the second), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
       { heading: "Verify the signature" },
       "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
       {
@@ -1180,9 +1392,9 @@ export const HELP_ARTICLES = [
       { heading: "Clients without browser sign-in" },
       "Send an API key as `Authorization: Bearer sfk_live_...`. See [API keys](/docs/api-keys).",
       { heading: "Tools" },
-      "Audits (page_check, start_audit, get_audit_issues, get_audit_report and more), links, paid ads, and with Search Console connected the `gsc_` tools for striking-distance pages, CTR leaks, comparison and question searches and URL inspection. Tools that change anything outside your account ask you to confirm first.",
+      "Audits (page_check, start_audit, get_audit_issues, get_audit_report and more), links, paid ads, local (the Maps rank grid, Business Profile performance, review replies, posts and profile edits), and with Search Console connected the `gsc_` tools for striking-distance pages, CTR leaks, comparison and question searches and URL inspection. Tools that change anything outside your account ask you to confirm first.",
       { heading: "Skills" },
-      "`npx skills add seofixkit.com` installs 16 skills that tell your assistant how to use the tools: site audit and fix, fixes applied straight in your CMS, Search Console, a weekly what-moved check-in, keyword gap and money pages, competitor strategy, link prospecting, ranking in AI answers, AI answer readiness, content briefs, pre-publish and deploy checks, backlink audits, Bing and Copilot, SEO vs paid search, and international SEO. Add `--skill seofixkit-weekly-check` for just one.",
+      "`npx skills add seofixkit.com` installs 18 skills that tell your assistant how to use the tools: site audit and fix, fixes applied straight in your CMS, Search Console, a weekly what-moved check-in, keyword gap and money pages, competitor strategy, link prospecting, ranking in AI answers, a free no-account AI search audit, AI answer readiness, content briefs, pre-publish and deploy checks, backlink audits, Bing and Copilot, SEO vs paid search, international SEO, and local SEO with your Business Profile. Add `--skill seofixkit-weekly-check` for just one.",
       "In Claude Code you can also install them with the MCP server in one step: `/plugin marketplace add Nishfleet/seo-fix-kit`, then `/plugin install seofixkit@seofixkit`."
     ],
     related: ["api-keys", "google-search-console"]

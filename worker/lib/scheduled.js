@@ -1,3 +1,4 @@
+import { releaseHeldClientReports } from "./client-send.js";
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
 import { resumeDuePauses } from "./retention.js";
@@ -24,6 +25,8 @@ import { collectRankTasks, queueDailyRankChecks } from "./rank-queue.js";
 import { runContentInventory } from "./content-inventory.js";
 import { runSilentCrawlerAlerts } from "./silent-crawlers.js";
 import { runConnectionAlerts } from "./connection-alerts.js";
+import { runReviewWatch } from "./review-watch.js";
+import { watchWonLinks } from "./won-link-watch.js";
 import { runTrafficAlerts } from "./traffic-alerts.js";
 import { syncDueCallRail } from "./callrail.js";
 import { runBigQueryExports } from "./bigquery.js";
@@ -40,6 +43,7 @@ import { retryDueWebhookDeliveries } from "./webhooks.js";
 import { reportFixesUnlocked } from "../routes/fix-kit.js";
 import { sweepStuckProspects } from "../routes/agency.js";
 import { publishDueGbpPosts } from "./gbp-posts.js";
+import { runReviewRequests } from "./review-request-send.js";
 
 const appOriginFor = (env) => String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
 
@@ -79,7 +83,9 @@ function scheduledLanes(env, extra = {}) {
       ["runExpiryChecks", (scheduledEnv) => runExpiryChecks(scheduledEnv)],
       ["runTrafficAlerts", (scheduledEnv) => runTrafficAlerts(scheduledEnv)],
       ["runSilentCrawlerAlerts", (scheduledEnv) => runSilentCrawlerAlerts(scheduledEnv)],
-      ["runConnectionAlerts", (scheduledEnv) => runConnectionAlerts(scheduledEnv)]
+      ["runConnectionAlerts", (scheduledEnv) => runConnectionAlerts(scheduledEnv)],
+      ["runReviewWatch", (scheduledEnv) => runReviewWatch(scheduledEnv)],
+      ["watchWonLinks", (scheduledEnv) => watchWonLinks(scheduledEnv)]
     ],
     crawls: [
       ["runKeyPageWatch", (scheduledEnv) => runKeyPageWatch(scheduledEnv)],
@@ -105,7 +111,12 @@ function scheduledLanes(env, extra = {}) {
       ["sendFeedbackAsks", (scheduledEnv) => sendFeedbackAsks(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })],
       ["sendDailyOpsDigest", sendDailyOpsDigest],
       ["runOutreachMail", (scheduledEnv) => runOutreachMail(scheduledEnv)],
-      ["publishDueGbpPosts", (scheduledEnv) => publishDueGbpPosts(scheduledEnv)]
+      ["publishDueGbpPosts", (scheduledEnv) => publishDueGbpPosts(scheduledEnv)],
+      ["runReviewRequests", (scheduledEnv) => runReviewRequests(scheduledEnv)],
+      [
+        "releaseHeldClientReports",
+        (scheduledEnv) => releaseHeldClientReports(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
+      ]
     ],
     data: [
       ["cleanupExpiredRows", cleanupExpiredRows],

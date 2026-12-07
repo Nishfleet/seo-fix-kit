@@ -135,6 +135,53 @@ export default function LocalSeoPackPanel({ pack, reviewTrend = null }) {
           </table>
         </div>
       )}
+      {citations.gap?.sources?.length > 0 && (
+        <>
+          <h3>Where your Maps rivals are listed and you aren&apos;t</h3>
+          <p className="quiet-note">
+            Sites that mention {citations.gap.rivalsChecked.join(", ")} by name and phone, but not you, most shared
+            first.
+          </p>
+          <TableExport
+            filename="rival-citations"
+            label="rival citations"
+            rows={[
+              ["Site", "Rivals listed", "Example listing", "Add yours"],
+              ...citations.gap.sources.map((row) => [
+                row.name,
+                row.rivals.join(", "),
+                row.example,
+                row.submit || `https://${row.domain}/`
+              ])
+            ]}
+          />
+          <div className="search-performance-scroll">
+            <table className="search-performance-table">
+              <caption className="visually-hidden">Where your Maps rivals are listed</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Site</th>
+                  <th scope="col">Rivals listed</th>
+                  <th scope="col">Link</th>
+                </tr>
+              </thead>
+              <tbody>
+                {citations.gap.sources.map((row) => (
+                  <tr key={row.domain}>
+                    <td translate="no">{row.name}</td>
+                    <td>{row.rivals.join(", ")}</td>
+                    <td translate="no">
+                      <a href={row.example} rel="noreferrer" target="_blank">
+                        See a rival&apos;s listing
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       <p className="quiet-note">
         citations.csv in your fix files lists every directory, most important first, with your name, address, phone and
         website filled in to paste.

@@ -17,10 +17,15 @@ export const WEBHOOK_EVENTS = Object.freeze([
   "ai_visibility.area_dropped",
   "crawlers.silent",
   "connection.broken",
+  "review.low_star",
+  "link.lost",
   "large_crawl.created",
   "large_crawl.ready_to_merge",
   "comment.mentioned",
-  "content.grade_dropped"
+  "content.grade_dropped",
+  "client_report.sent",
+  "proposal.viewed",
+  "portal.comment"
 ]);
 
 export const CHAT_DEFAULT_EVENTS = Object.freeze([
@@ -35,7 +40,9 @@ export const CHAT_DEFAULT_EVENTS = Object.freeze([
   "ai_visibility.citation_lost",
   "ai_visibility.area_dropped",
   "connection.broken",
-  "content.grade_dropped"
+  "content.grade_dropped",
+  "review.low_star",
+  "link.lost"
 ]);
 
 export const CHAT_ALWAYS_EVENTS = Object.freeze([
@@ -44,3 +51,265 @@ export const CHAT_ALWAYS_EVENTS = Object.freeze([
   "connection.broken",
   "comment.mentioned"
 ]);
+
+export const WEBHOOK_EVENT_DETAILS = Object.freeze({
+  "audit.completed": ["Audit Finished", "An audit finished, with the score and problem counts."],
+  "audit.failed": ["Audit Failed", "An audit couldn't finish."],
+  "page.critical_change": [
+    "Page Broke Since Last Audit",
+    "A page turned noindex, got blocked, started erroring, redirects or lost its title."
+  ],
+  "lead.created": ["New Lead", "Someone used your audit form."],
+  "rank.dropped": ["Ranking Dropped", "A tracked keyword fell more than its allowed positions."],
+  "repair_action.drafted": ["Fix Drafted", "A fix was drafted."],
+  "repair_action.approved": ["Fix Approved", "A fix was approved."],
+  "repair_action.applied": ["Fix Applied", "A fix was applied to the site."],
+  "repair_action.fixed": ["Fix Confirmed", "A rerun confirmed a fix."],
+  "repair_action.regressed": ["Fixed Problem Came Back", "A rerun found a problem you had fixed."],
+  "repair_action.client_approved": ["Client Approved a Fix", "A client approved a fix in the portal."],
+  "repair_action.client_rejected": ["Client Rejected a Fix", "A client rejected a fix in the portal."],
+  "traffic.dropped": [
+    "Search Clicks Dropped",
+    "Google search clicks fell well below the usual level for those weekdays."
+  ],
+  "site.expiring": ["Domain or Certificate Expiring", "A domain or TLS certificate expires soon."],
+  "ai_visibility.citation_lost": ["AI Citation Lost", "An AI assistant stopped citing your site for a prompt."],
+  "ai_visibility.area_dropped": [
+    "AI Visibility Dropped",
+    "AI answers name your site less often in a topic area than last week."
+  ],
+  "crawlers.silent": ["Crawlers Went Silent", "Search or AI crawlers stopped visiting."],
+  "connection.broken": ["Connection Broke", "A connected account stopped working."],
+  "review.low_star": [
+    "Low-Star Review",
+    "A new 1 or 2 star review arrived on Google, Facebook, Tripadvisor or Trustpilot."
+  ],
+  "link.lost": ["Link Lost", "A link you won, or a strong link a scheduled audit found, was removed or made nofollow."],
+  "large_crawl.created": ["Large Crawl Created", "A large crawl started."],
+  "large_crawl.ready_to_merge": ["Large Crawl Ready", "A large crawl is ready to merge."],
+  "comment.mentioned": ["Mentioned in a Comment", "A teammate mentioned you in a comment."],
+  "content.grade_dropped": ["Content Grade Dropped", "A page's monthly content grade fell 10 or more points."],
+  "client_report.sent": ["Client Report Sent", "A scheduled report reached a client."],
+  "proposal.viewed": ["Proposal Viewed", "A client opened a proposal for the first time."],
+  "portal.comment": ["Portal Comment", "A client commented in the portal."]
+});
+
+const SITE = { host: "example.com", url: "https://example.com/" };
+const REPORT = "https://seofixkit.com/beta/reports/example-com-abc123";
+
+export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
+  "audit.completed": {
+    audit: { audit_id: "3f1c2b9e-0000-4000-8000-000000000000", url: SITE.url, report_id: "example-com-abc123" },
+    report: {
+      id: "example-com-abc123",
+      url: SITE.url,
+      score: 82,
+      summary: { critical: 1, warnings: 6, notices: 12 },
+      report_delta: { summary: { newIssuesCount: 2, fixedIssuesCount: 3, scoreDelta: 4 } }
+    }
+  },
+  "audit.failed": {
+    audit: { audit_id: "3f1c2b9e-0000-4000-8000-000000000000", url: SITE.url },
+    error: "The site didn't answer within 30 seconds."
+  },
+  "page.critical_change": {
+    report_id: "example-com-abc123",
+    url: SITE.url,
+    critical_count: 1,
+    critical: [{ title: "/pricing now says noindex", url: "https://example.com/pricing" }]
+  },
+  "lead.created": {
+    lead: {
+      email: "jane@shop.example",
+      url: "https://shop.example/",
+      score: 64,
+      created_at: "2026-12-05T09:00:00.000Z",
+      top_problems: ["Missing title", "Slow largest image"]
+    }
+  },
+  "rank.dropped": {
+    url: SITE.url,
+    site: SITE.host,
+    source: "daily",
+    engine: "google",
+    threshold: 3,
+    drops: [{ keyword: "blue widgets", from: 4, to: 11, depth: 100, url: "https://example.com/widgets" }]
+  },
+  ...Object.fromEntries(
+    [
+      ["repair_action.drafted", "draft", "pending", "not_started"],
+      ["repair_action.approved", "draft", "approved", "not_started"],
+      ["repair_action.applied", "apply", "approved", "applied"],
+      ["repair_action.fixed", "apply", "approved", "applied"],
+      ["repair_action.regressed", "apply", "approved", "applied"],
+      ["repair_action.client_approved", "draft", "approved", "not_started"],
+      ["repair_action.client_rejected", "draft", "rejected", "not_started"]
+    ].map(([event, mode, approval, execution]) => [
+      event,
+      {
+        repair_action: {
+          id: "ra_1",
+          report_id: "example-com-abc123",
+          issue_title: "Missing meta description",
+          severity: "warning",
+          page_url: "https://example.com/pricing",
+          action_mode: mode,
+          approval_state: approval,
+          execution_state: execution,
+          report_path: "/beta/reports/example-com-abc123"
+        },
+        report: { id: "example-com-abc123", url: SITE.url, report_path: "/beta/reports/example-com-abc123" }
+      }
+    ])
+  ),
+  "traffic.dropped": {
+    traffic_drop: {
+      site: SITE.host,
+      site_url: SITE.url,
+      start_day: "2026-12-03",
+      day: "2026-12-04",
+      clicks: 120,
+      baseline_clicks: 300,
+      click_drop_percent: 60,
+      likely_causes: ["/pricing returns 500 since 3 Dec"],
+      top_pages: [{ page: "https://example.com/pricing", clicks_before: 90, clicks_after: 10 }],
+      top_queries: [{ query: "example pricing", clicks_before: 60, clicks_after: 5 }]
+    }
+  },
+  "site.expiring": {
+    site: SITE,
+    kind: "certificate",
+    domain: SITE.host,
+    expires_at: "2026-12-20T00:00:00.000Z",
+    days_left: 14,
+    threshold_days: 14
+  },
+  "ai_visibility.citation_lost": {
+    site: { host: SITE.host, id: "site_1" },
+    run_id: "run_1",
+    lost: [{ source: "chatgpt", prompt: "best blue widgets", replacedBy: ["rival.example"] }]
+  },
+  "ai_visibility.area_dropped": {
+    site: { host: SITE.host, id: "site_1" },
+    run_id: "run_1",
+    areas: [{ area: "Pricing", before: 40, now: 15 }]
+  },
+  "crawlers.silent": {
+    site: { host: SITE.host },
+    crawlers: [{ crawler: "GPTBot", daily_before: 42, last_day: "2026-12-02", snippet_still_sending: true }]
+  },
+  "connection.broken": {
+    connection: {
+      service: "Google Search Console",
+      reason: "Its sign-in has expired.",
+      since: "2026-12-05T09:00:00.000Z",
+      reconnect_url: "https://seofixkit.com/beta/sites"
+    }
+  },
+  "review.low_star": {
+    site: { host: SITE.host },
+    source: "google",
+    reviews: [{ id: "rev_1", stars: 1, reviewer: "Sam", comment: "Order arrived late.", created_at: "2026-12-05" }],
+    dashboard_url: "https://seofixkit.com/beta/sites"
+  },
+  "link.lost": {
+    site: { host: SITE.host },
+    links: [{ domain: "blog.example", page: "https://blog.example/tools", reason: "removed", contact: "" }],
+    dashboard_url: "https://seofixkit.com/beta/sites"
+  },
+  "large_crawl.created": {
+    large_crawl: { large_crawl_id: "lc_1", url: SITE.url, target_host: SITE.host, status: "queued", target_pages: 5000 }
+  },
+  "large_crawl.ready_to_merge": {
+    large_crawl: {
+      large_crawl_id: "lc_1",
+      url: SITE.url,
+      target_host: SITE.host,
+      status: "ready_to_merge",
+      target_pages: 5000
+    }
+  },
+  "comment.mentioned": {
+    comment: {
+      author: "alex@agency.example",
+      mentioned: ["sam@agency.example"],
+      issue_title: "Missing meta description",
+      body: "@sam can you take this one?",
+      url: REPORT
+    },
+    report_id: "example-com-abc123",
+    url: SITE.url
+  },
+  "content.grade_dropped": {
+    url: SITE.url,
+    site: SITE,
+    month: "2026-11",
+    points: 10,
+    drops: [{ url: "https://example.com/guide", query: "widget guide", score: 58, previous_score: 74, clicks: 40 }]
+  },
+  "client_report.sent": {
+    site: { host: SITE.host },
+    client_name: "Acme",
+    report_id: "example-com-abc123",
+    score: 82,
+    sent_to: ["ceo@acme.example"],
+    failed: [],
+    share_url: "https://seofixkit.com/r/abc"
+  },
+  "proposal.viewed": {
+    site: { host: SITE.host },
+    proposal_id: "prop_1",
+    title: "Fix the 12 problems holding back example.com",
+    client_name: "Acme",
+    price: 900,
+    currency: "USD",
+    viewed_at: "2026-12-05T09:00:00.000Z"
+  },
+  "portal.comment": {
+    site: { host: SITE.host },
+    comment_id: "c_1",
+    report_id: "example-com-abc123",
+    issue_id: "missing-description",
+    issue_title: "Missing meta description",
+    client_email: "ceo@acme.example",
+    body: "Can we do this one first?"
+  }
+});
+
+export const WEBHOOK_LIMITS = Object.freeze({ agency_workspace: 100, proof_monitoring: 25, default: 5 });
+
+const bareHost = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^www\./, "")
+    .replace(/\.$/, "");
+
+function hostOfUrl(value) {
+  try {
+    return bareHost(new URL(String(value)).hostname);
+  } catch {
+    return "";
+  }
+}
+
+export function webhookEventSite(data = {}) {
+  const site = data.site;
+  if (typeof site === "string" && site) return bareHost(site.includes("/") ? hostOfUrl(site) || site : site);
+  if (site?.host) return bareHost(site.host);
+  const urls = [
+    site?.url,
+    data.url,
+    data.report?.url,
+    data.audit?.url,
+    data.lead?.url,
+    data.traffic_drop?.site_url,
+    data.large_crawl?.url,
+    data.repair_action?.page_url
+  ];
+  for (const url of urls) {
+    const host = url ? hostOfUrl(url) : "";
+    if (host) return host;
+  }
+  return bareHost(data.traffic_drop?.site || data.large_crawl?.target_host || "");
+}

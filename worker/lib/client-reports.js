@@ -7,10 +7,13 @@ import { normalizeEmail, parseJson, safeHostname } from "./text.js";
 import { emailSender, sendWorkerEmail, sendWorkerEmailWithRetry } from "./email.js";
 import { hasAgencyExtras } from "./paid-features.js";
 import { clientEmailBrand, clientEmailSender } from "./agency-sender.js";
+import { aiVisibilityForReport } from "./ai-visibility-report.js";
 import { BROKEN_CONNECTIONS } from "./connection-alerts.js";
+import { deliverApiWebhooks } from "./webhooks.js";
 
 export const CLIENT_RECIPIENT_LIMIT = 5;
 const SHARE_DAYS = 30;
+export const SUMMARY_MODES = ["off", "review", "publish"];
 
 export function parseClientEmails(input) {
   const list = (Array.isArray(input) ? input : String(input ?? "").split(/[\s,;]+/))
@@ -50,7 +53,11 @@ export function scheduleClientResponse(row = {}) {
   return {
     clientEmails: all.filter((item) => !item.unsubscribedAt).map((item) => item.email),
     unsubscribedEmails: all.filter((item) => item.unsubscribedAt).map((item) => item.email),
-    clientName: row.client_name || ""
+    clientName: row.client_name || "",
+    clientSummaryMode: SUMMARY_MODES.includes(row.client_summary_mode) ? row.client_summary_mode : "off",
+    clientSummaryFallback: row.client_summary_fallback === "skip" ? "skip" : "send",
+    awaitingApprovalReportId: row.pending_client_report_id || "",
+    awaitingApprovalSince: row.pending_client_report_id ? row.pending_client_since || "" : ""
   };
 }
 
@@ -74,7 +81,9 @@ export function buildClientReportEmail({
   unsubscribeUrl,
   missingData = [],
   language = "en",
-  intervalDays = 7
+  intervalDays = 7,
+  aiVisibility = null,
+  summary = null
 }) {
   const t = clientTranslator(language);
   const host = safeHostname(report.url || "") || "your site";
@@ -93,17 +102,27 @@ export function buildClientReportEmail({
       : t("reportLineDays", { host, score, change, days: Math.max(1, Math.round(Number(intervalDays) || 7)) }),
     delta && fixed ? t("fixedLine", { count: fixed }) : "",
     t("openLine", { count: open }),
+    aiVisibility
+      ? t("aiLine", {
+          mention: aiVisibility.mentionRate,
+          citation: aiVisibility.citationRate,
+          share: aiVisibility.share
+        })
+      : "",
     missingData.length ? t("missingData", { missing: missingData.join(", "), agency }) : ""
   ].filter(Boolean);
   const sentBy = t("sentBy", { agency });
+  const summaryParts = summaryEmailParts(summary);
   const html = [
     ...lines.map((line) => `<p style="margin:0 0 14px">${escapeHtml(line)}</p>`),
+    summaryParts.html,
     emailButton(shareUrl, t("openTheReport")),
     `<p style="margin:0 0 14px"><a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadThePdf"))}</a></p>`,
     `<p style="color:#6b6f6c;font-size:12px;margin:24px 0 0">${escapeHtml(sentBy)} <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c">${escapeHtml(t("stopReports"))}</a>.</p>`
   ].join("");
   const text = [
     ...lines,
+    ...summaryParts.text,
     "",
     `${t("openTheReport")}: ${shareUrl}`,
     `PDF: ${pdfUrl}`,
@@ -111,6 +130,53 @@ export function buildClientReportEmail({
     `${sentBy} ${t("stopReports")}: ${unsubscribeUrl}`
   ].join("\n");
   return { subject, html, text, preheader: lines[1], tag: "client-report", language: t.language };
+}
+
+function summaryEmailParts(summary) {
+  if (!summary?.headline) return { html: "", text: [] };
+  const labels = summary.labels || {};
+  const groups = [
+    [labels.wins, summary.wins],
+    [labels.nextSteps, summary.nextSteps]
+  ].filter(([, items]) => Array.isArray(items) && items.length);
+  const html = [
+    `<div style="border-left:3px solid #1f6f50;margin:0 0 18px;padding:2px 0 2px 14px">`,
+    `<p style="font-weight:600;margin:0 0 10px">${escapeHtml(summary.headline)}</p>`,
+    ...groups.map(
+      ([label, items]) =>
+        `<p style="color:#6b6f6c;font-size:13px;margin:0 0 4px">${escapeHtml(label || "")}</p><ul style="margin:0 0 10px;padding-left:18px">${items
+          .map((item) => `<li style="margin:0 0 4px">${escapeHtml(item)}</li>`)
+          .join("")}</ul>`
+    ),
+    summary.note ? `<p style="margin:0 0 4px;white-space:pre-line">${escapeHtml(summary.note)}</p>` : "",
+    `</div>`
+  ].join("");
+  const text = [
+    "",
+    summary.headline,
+    ...groups.flatMap(([label, items]) => ["", label || "", ...items.map((item) => `- ${item}`)]),
+    ...(summary.note ? ["", summary.note] : [])
+  ];
+  return { html, text };
+}
+
+export function summaryReviewMessage({ clientName, host, headline, reviewUrl, held = false, fallback = "send" }) {
+  const who = clientName || host;
+  const subject = held ? `Approve the report for ${who}` : `Review the client summary for ${who}`;
+  const lead = `This week’s report for ${who} is in, and we drafted a plain-language summary for your client: “${headline}”.`;
+  const next = held
+    ? `We’re holding the report email until you approve it. Edit anything you want, then press Approve and send. If you don’t within ${72 / 24} days, ${fallback === "skip" ? "we won’t send this one" : "we’ll send it without the summary"}.`
+    : "Read it, edit anything you want, and publish it. Your client only sees it once you publish.";
+  const html = [
+    emailEyebrow(held ? "Waiting for your approval" : "Summary ready to review", "good"),
+    emailHeading(subject),
+    emailText(lead),
+    emailText(next),
+    emailButton(reviewUrl, held ? "Review and send" : "Review the summary"),
+    emailFootnote("You get this because client summaries on this schedule wait for your review.")
+  ].join("");
+  const text = [subject, "", lead, "", next, "", `Review: ${reviewUrl}`].join("\n");
+  return { subject, html, text, preheader: lead, tag: "client-summary-review" };
 }
 
 async function createScheduledShare(env, { reportId, ownerEmail, clientName, now }) {
@@ -146,7 +212,7 @@ export async function brokenFeedsFor(env, ownerEmail) {
 
 export async function sendClientReports(
   env,
-  { schedule, report, appOrigin, now = new Date().toISOString(), branding, shareOrigin = "" }
+  { schedule, report, appOrigin, now = new Date().toISOString(), branding, shareOrigin = "", summary = null }
 ) {
   const active = activeRecipients(schedule);
   const suppressed = await suppressedClientEmails(
@@ -173,6 +239,11 @@ export async function sendClientReports(
     schedule.owner_email,
     schedule.target_host || safeHostname(report.url || "")
   );
+  const aiVisibility = await aiVisibilityForReport(
+    env,
+    schedule.owner_email,
+    schedule.target_host || safeHostname(report.url || "")
+  );
   let sent = 0;
   const failed = [];
   for (const recipient of recipients) {
@@ -186,7 +257,9 @@ export async function sendClientReports(
       unsubscribeUrl,
       missingData,
       language: locale.language,
-      intervalDays: Number(schedule.interval_days || 7)
+      intervalDays: Number(schedule.interval_days || 7),
+      aiVisibility,
+      summary
     });
     try {
       await sendWorkerEmailWithRetry(env, {
@@ -203,6 +276,17 @@ export async function sendClientReports(
       failed.push(recipient.email);
     }
   }
+  if (sent)
+    await deliverApiWebhooks(env, schedule.owner_email, "client_report.sent", {
+      site: { host: schedule.target_host || safeHostname(report.url || "") },
+      client_name: schedule.client_name || "",
+      report_id: report.id,
+      score: Math.round(Number(report.score || 0)),
+      sent_to: recipients.map((item) => item.email).filter((email) => !failed.includes(email)),
+      failed,
+      share_url: `${base}/r/${share.id}`,
+      summary_included: Boolean(summary?.headline)
+    }).catch((error) => console.error("Client report webhook failed", schedule.id, error));
   if (failed.length)
     await tellAgencyReportFailed(env, { schedule, report, failed, shareUrl: `${base}/r/${share.id}`, appOrigin }).catch(
       (error) => console.error("Could not tell the agency a client report failed", schedule.id, error)

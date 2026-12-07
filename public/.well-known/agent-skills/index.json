@@ -8,6 +8,13 @@
       ]
     },
     {
+      "name": "seofixkit-ai-search-audit",
+      "description": "Free one-off audit of how AI answers (ChatGPT, Claude, Perplexity, Gemini, Google AI) treat a brand, run with the assistant's own web search and no account: 20 buyer questions, who gets recommended and in what order, which pages the answers lean on, how many mention the brand versus each rival, what blocks the site, and a 30-day plan. Use for \"audit yourbrand.com\", GEO or AEO.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
       "name": "seofixkit-backlink-audit",
       "description": "Audit a site's backlinks and find what to fix or win back, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): authority, referring domains, 12 months of new and lost links, broken and spammy links, and the gap against competitors. Use for backlink audits, lost links or link profile health.",
       "files": [
@@ -66,6 +73,13 @@
     {
       "name": "seofixkit-link-prospecting",
       "description": "Find sites worth asking for a link and run the outreach, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): competitor link gap, sites ranking and cited by AI answers for your keywords, contacts and a tracked pipeline. Use for link building, backlink prospecting or digital PR lists.",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    {
+      "name": "seofixkit-local-seo",
+      "description": "Run a local business's Google presence through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): Google Maps rank grid, Business Profile performance, unanswered reviews and replies, update, offer and event posts, profile edits (hours, holiday hours, attributes, description, category, services) with a preview first and an undo after, review requests by email or text, and Facebook, Tripadvisor and Trustpilot ratings. Use for local SEO, Google Business Profile, \"reply to our reviews\" or \"ask customers for reviews\".",
       "files": [
         "SKILL.md"
       ]

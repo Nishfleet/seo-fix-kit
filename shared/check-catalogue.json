@@ -1120,6 +1120,13 @@
     "issue": ""
   },
   {
+    "title": "Bing can't read this page's … value",
+    "severity": "warning",
+    "area": "content",
+    "source": "site-audit-rules.js",
+    "issue": ""
+  },
+  {
     "title": "Calls, clicks and directions from your Google profile fell …%",
     "severity": "warning",
     "area": "content",
@@ -2836,6 +2843,13 @@
   },
   {
     "title": "Your Google Business Profile has no description",
+    "severity": "notice",
+    "area": "local",
+    "source": "google-listing-rules.js",
+    "issue": "local-seo"
+  },
+  {
+    "title": "Your Google Business Profile has no holiday hours",
     "severity": "notice",
     "area": "local",
     "source": "google-listing-rules.js",

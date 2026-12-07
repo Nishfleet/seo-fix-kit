@@ -1,5 +1,75 @@
 import { VERSION } from "./audit-engine.js";
 import { WEBHOOK_EVENTS } from "./webhook-events.js";
+import { AGENCY_PATHS } from "./openapi-agency.js";
+
+const LOCAL_ERRORS = {
+  400: { $ref: "#/components/responses/BadRequest" },
+  401: { $ref: "#/components/responses/Unauthorized" },
+  402: { $ref: "#/components/responses/PlanRequired" },
+  404: { $ref: "#/components/responses/NotFound" },
+  409: { $ref: "#/components/responses/Conflict" }
+};
+
+const localOp = (operationId, summary, description, body) => ({
+  operationId,
+  summary,
+  description,
+  tags: ["Local"],
+  ...(body
+    ? { requestBody: { required: true, content: { "application/json": { schema: { type: "object", ...body } } } } }
+    : {}),
+  responses: {
+    200: {
+      description: summary,
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            required: ["ok"],
+            properties: { ok: { type: "boolean" } },
+            additionalProperties: true
+          }
+        }
+      }
+    },
+    ...LOCAL_ERRORS
+  }
+});
+
+const GBP_EDIT_BODY = {
+  required: ["edit"],
+  properties: {
+    edit: {
+      type: "object",
+      required: ["field", "value"],
+      properties: {
+        field: {
+          type: "string",
+          enum: [
+            "description",
+            "websiteUri",
+            "regularHours",
+            "specialHours",
+            "attributes",
+            "primaryCategory",
+            "services",
+            "photo"
+          ]
+        },
+        value: {
+          description:
+            "description: text; websiteUri or photo: https URL; regularHours: { MONDAY: { open, close } or { closed: true } }; specialHours: [{ date, closed } or { date, open, close }]; attributes: { name: true, false or null }; primaryCategory: categories/gcid:...; services: list of names"
+        }
+      }
+    },
+    locations: {
+      type: "array",
+      maxItems: 200,
+      items: { type: "string" },
+      description: "Location names; all when left out"
+    }
+  }
+};
 
 export const OPENAPI = {
   openapi: "3.1.0",
@@ -35,9 +105,20 @@ export const OPENAPI = {
       description:
         "How ChatGPT, Claude, Perplexity, Gemini, Grok and Brave answer buyer questions about your sites. Pro and Agency Workspace; pay-per-call engines inside plan caps."
     },
-    { name: "Content", description: "Content briefs from the pages that rank, and live scores for drafts." }
+    { name: "Content", description: "Content briefs from the pages that rank, and live scores for drafts." },
+    {
+      name: "Agency",
+      description:
+        "Clients, work logs, client report emails, white-label links, client summaries, prospects, leads and proposals."
+    },
+    {
+      name: "Local",
+      description:
+        "Google Business Profile and Maps: rank grid, performance, reviews and replies, posts and profile edits. Needs a connected Google account and a paid plan."
+    }
   ],
   paths: {
+    ...AGENCY_PATHS,
     "/v1/ai-visibility/sites": {
       get: {
         operationId: "listAiVisibilitySites",
@@ -76,12 +157,37 @@ export const OPENAPI = {
                   },
                   engines: {
                     type: "array",
-                    items: { type: "string" },
-                    description: "Engines to ask; all included engines when left out"
+                    items: {
+                      type: "string",
+                      enum: ["openai", "anthropic", "perplexity", "gemini", "xai", "meta", "brave", "google_ai_mode"]
+                    },
+                    description:
+                      "Engine keys to ask; all included engines when left out. chatgpt, claude and grok are accepted as aliases. Unknown keys are refused with a 400 that lists the engines that are on."
                   },
                   facts: { type: "string", description: "Facts about the brand that answers should get right" },
                   personas: { type: "array", items: { type: "string" } },
                   places: { type: "array", items: { type: "string" } },
+                  repeats: {
+                    type: "integer",
+                    minimum: 1,
+                    maximum: 3,
+                    description: "Times each question is asked per check"
+                  },
+                  dailyTop: {
+                    type: "integer",
+                    minimum: 0,
+                    maximum: 5,
+                    description: "Top questions also checked daily; 0 turns daily checks off"
+                  },
+                  local: {
+                    type: ["object", "null"],
+                    description: "Local mode; null turns it off",
+                    properties: {
+                      category: { type: "string" },
+                      areas: { type: "array", items: { type: "string" } },
+                      business: { type: "string" }
+                    }
+                  },
                   url: { type: "string", description: "The site, like example.com" }
                 }
               },
@@ -151,12 +257,37 @@ export const OPENAPI = {
                   },
                   engines: {
                     type: "array",
-                    items: { type: "string" },
-                    description: "Engines to ask; all included engines when left out"
+                    items: {
+                      type: "string",
+                      enum: ["openai", "anthropic", "perplexity", "gemini", "xai", "meta", "brave", "google_ai_mode"]
+                    },
+                    description:
+                      "Engine keys to ask; all included engines when left out. chatgpt, claude and grok are accepted as aliases. Unknown keys are refused with a 400 that lists the engines that are on."
                   },
                   facts: { type: "string", description: "Facts about the brand that answers should get right" },
                   personas: { type: "array", items: { type: "string" } },
                   places: { type: "array", items: { type: "string" } },
+                  repeats: {
+                    type: "integer",
+                    minimum: 1,
+                    maximum: 3,
+                    description: "Times each question is asked per check"
+                  },
+                  dailyTop: {
+                    type: "integer",
+                    minimum: 0,
+                    maximum: 5,
+                    description: "Top questions also checked daily; 0 turns daily checks off"
+                  },
+                  local: {
+                    type: ["object", "null"],
+                    description: "Local mode; null turns it off",
+                    properties: {
+                      category: { type: "string" },
+                      areas: { type: "array", items: { type: "string" } },
+                      business: { type: "string" }
+                    }
+                  },
                   status: { type: "string", enum: ["active", "paused"] }
                 }
               },
@@ -170,6 +301,75 @@ export const OPENAPI = {
             content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
           },
           400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
+      delete: {
+        operationId: "deleteAiVisibilitySite",
+        summary: "Stop tracking a site in AI answers",
+        description:
+          "Stops tracking and deletes the site's saved answers and check history, freeing a place in the plan's site limit. Can't be undone; to keep the history, PATCH status to paused instead.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Deleted.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}/ideas": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilityIdeas",
+        summary: "Question ideas to track",
+        description:
+          "Buyer questions the site isn't tracking yet, from Search Console queries, People also ask boxes and AI fan-out questions, with how many more fit. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Question ideas to track.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}/topics": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilityTopics",
+        summary: "AI answers against Google rankings by topic",
+        description:
+          "Per topic, how the site ranks in stored Google results next to how often AI answers name it. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "AI answers against Google rankings by topic.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
           401: { $ref: "#/components/responses/Unauthorized" },
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" }
@@ -339,6 +539,147 @@ export const OPENAPI = {
                           warnings: { type: ["integer", "null"] },
                           notices: { type: ["integer", "null"] },
                           pages_crawled: { type: ["integer", "null"] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/looker/ai-visibility": {
+      get: {
+        operationId: "listLookerAiVisibilityRows",
+        summary: "AI visibility history for Looker Studio",
+        description:
+          "Returns flat rows per finished AI visibility check, oldest first: one row for all engines together and one per engine, for Looker Studio, Sheets or any BI tool. Rates are whole percentages. Filter by site and by a from and to day.",
+        tags: ["AI visibility"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A tracked domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "AI visibility rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string" },
+                          site: { type: "string" },
+                          engine: { type: "string" },
+                          mention_rate: { type: "integer" },
+                          citation_rate: { type: "integer" },
+                          share_of_voice: { type: ["integer", "null"] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/looker/rankings": {
+      get: {
+        operationId: "listLookerRankingRows",
+        summary: "Keyword rankings for Looker Studio",
+        description:
+          "Returns one flat row per tracked keyword check, oldest first, 5,000 per page, for Looker Studio, Sheets or any BI tool: the position (null when the site isn't in the results checked), the ranking URL, the country market, device and engine. Filter by site and by a from and to day. When more rows match, truncated is true and next_cursor fetches the next page; pass it back as cursor with the same filters.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          },
+          {
+            name: "cursor",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "next_cursor from the previous page."
+          }
+        ],
+        responses: {
+          200: {
+            description: "Ranking rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows", "next_cursor", "truncated"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    next_cursor: { type: ["string", "null"] },
+                    truncated: { type: "boolean", description: "True when more rows match than this page holds." },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string" },
+                          site: { type: "string" },
+                          keyword: { type: "string" },
+                          market: { type: "string" },
+                          device: { type: "string", enum: ["desktop", "mobile"] },
+                          engine: { type: "string", enum: ["google", "bing", "yahoo"] },
+                          position: { type: ["integer", "null"] },
+                          ranked: { type: "boolean" },
+                          depth: { type: "integer" },
+                          url: { type: "string" }
                         }
                       }
                     }
@@ -1168,6 +1509,249 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/local-grid": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getLocalGrid",
+        "Read the Google Maps rank grid",
+        "From the audit: the rank at each grid point per keyword with its summary and top rivals, share of local voice, the change since the last run and review velocity against rivals."
+      )
+    },
+    "/v1/audits/{audit_id}/gbp-performance": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getGbpPerformance",
+        "Read Business Profile performance",
+        "Calls, direction requests, website clicks, bookings and views for the last 28 days against the 28 before, plus three months of search terms, from the audit."
+      )
+    },
+    "/v1/audits/{audit_id}/reviews": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "listReviews",
+        "List unanswered Google reviews",
+        "Reads the unanswered reviews on the site's Business Profile: id, stars, reviewer, comment and date."
+      )
+    },
+    "/v1/audits/{audit_id}/review-drafts": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: localOp(
+        "draftReviewReplies",
+        "Draft review replies",
+        "Writes a reply for each review, without posting anything. Send up to 10 reviews from listReviews.",
+        {
+          required: ["reviews"],
+          properties: {
+            reviews: {
+              type: "array",
+              minItems: 1,
+              maxItems: 10,
+              items: {
+                type: "object",
+                required: ["id"],
+                properties: {
+                  id: { type: "string" },
+                  stars: { type: "integer" },
+                  reviewer: { type: "string" },
+                  comment: { type: "string" }
+                }
+              }
+            }
+          }
+        }
+      )
+    },
+    "/v1/audits/{audit_id}/reviews/{review_id}/reply": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ReviewId" }],
+      put: localOp(
+        "postReviewReply",
+        "Post a review reply",
+        "Posts the owner's reply under one review, publicly, replacing any reply already there. Only call it after the owner approved the text.",
+        { required: ["comment"], properties: { comment: { type: "string", maxLength: 4000 } } }
+      )
+    },
+    "/v1/audits/{audit_id}/review-watch": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getReviewWatch",
+        "Read the review alert setting",
+        "The review alert mode (off, alerts, or alerts plus auto replies to 4 and 5 star reviews) and the auto replies sent. Pro and Agency Workspace."
+      ),
+      put: localOp(
+        "setReviewWatch",
+        "Set the review alert mode",
+        "Turns low-star review alerts on or off, and optionally auto replies to 4 and 5 star reviews. Pro and Agency Workspace.",
+        { required: ["mode"], properties: { mode: { type: "string", enum: ["off", "alerts", "auto_positive"] } } }
+      )
+    },
+    "/v1/audits/{audit_id}/review-watch/replies/{review_id}": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ReviewId" }],
+      delete: localOp("undoAutoReply", "Undo an auto reply", "Deletes an auto reply from the review on Google.")
+    },
+    "/v1/audits/{audit_id}/gbp-posts": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "listGbpPosts",
+        "List Business Profile posts",
+        "Published, scheduled and failed posts for the site."
+      ),
+      post: localOp(
+        "createGbpPost",
+        "Publish or schedule a Business Profile post",
+        "Publishes an update, offer or event post now, or at publishAt (up to a year ahead). Offers and events need title, startAt and endAt as local times (YYYY-MM-DDTHH:MM). Google rejects phone numbers in the text.",
+        {
+          required: ["summary"],
+          properties: {
+            summary: { type: "string", maxLength: 1500 },
+            type: { type: "string", enum: ["STANDARD", "OFFER", "EVENT"] },
+            title: { type: "string", maxLength: 58 },
+            startAt: { type: "string" },
+            endAt: { type: "string" },
+            couponCode: { type: "string" },
+            redeemUrl: { type: "string" },
+            terms: { type: "string" },
+            action: { type: "string", enum: ["LEARN_MORE", "BOOK", "ORDER", "SHOP", "SIGN_UP", "CALL"] },
+            actionUrl: { type: "string" },
+            imageUrl: { type: "string" },
+            publishAt: { type: "string", format: "date-time" }
+          }
+        }
+      )
+    },
+    "/v1/audits/{audit_id}/gbp-posts/{post_id}": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/PostId" }],
+      delete: localOp("cancelGbpPost", "Cancel a scheduled post", "Cancels a post that hasn't been published yet.")
+    },
+    "/v1/audits/{audit_id}/review-requests": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getReviewRequests",
+        "Review request status",
+        "The review sites customers can be sent to (destinations), the saved email and text templates, the connected mailbox and Twilio sender, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Pro and Agency Workspace; returns locked: true otherwise."
+      ),
+      post: localOp(
+        "sendReviewRequests",
+        "Send review requests",
+        "Queues review requests to customers by email (from the owner's connected Gmail or Outlook) or text (through the owner's own Twilio). customers is CSV text or a list of {name, email, phone}, up to the batch limit. People who opted out or were asked for this site in the last 90 days are skipped. Up to 100 emails and 200 texts go out per owner a day, with one optional reminder. Templates are checked against Google's review policy (no gating, rewards or 5-star asks).",
+        {
+          required: ["customers"],
+          properties: {
+            channel: { type: "string", enum: ["email", "sms"] },
+            destination: {
+              type: "string",
+              enum: ["google", "facebook", "trustpilot", "tripadvisor"],
+              description:
+                "Which review site the link opens. Facebook, Trustpilot and Tripadvisor need the source linked first."
+            },
+            customers: {
+              oneOf: [
+                { type: "string" },
+                {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { name: { type: "string" }, email: { type: "string" }, phone: { type: "string" } }
+                  }
+                }
+              ]
+            },
+            subject: { type: "string" },
+            body: { type: "string" },
+            sms: { type: "string" },
+            remindDays: { type: "integer", enum: [0, 3, 5, 7, 10] }
+          }
+        }
+      )
+    },
+    "/v1/audits/{audit_id}/review-requests/cancel": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: localOp("cancelReviewRequests", "Cancel queued review requests", "Cancels requests not sent yet.")
+    },
+    "/v1/audits/{audit_id}/review-sources": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getReviewSources",
+        "Reviews on Facebook, Tripadvisor and Trustpilot",
+        "Each added source with its rating, review count, reviews a month and last error, plus which sources are switched on. Read once a day; a new 1 or 2 star review sends review.low_star with source set. Pro and Agency Workspace."
+      ),
+      put: localOp(
+        "setReviewSource",
+        "Add a review source",
+        "Adds Tripadvisor (url: the listing address) or Trustpilot (url: the Trustpilot page, or blank for the site's domain). Facebook needs the owner to sign in with Facebook in the app first; then pass pageId.",
+        {
+          required: ["source"],
+          properties: {
+            source: { type: "string", enum: ["facebook", "tripadvisor", "trustpilot"] },
+            url: { type: "string" },
+            pageId: { type: "string" }
+          }
+        }
+      )
+    },
+    "/v1/audits/{audit_id}/review-sources/reply": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: localOp(
+        "replyToSourceReview",
+        "Reply to a Facebook or Trustpilot review",
+        "Posts the owner's approved reply under a review from the source's latest reviews (sources[].reviews[].id). Facebook posts it as the Page's comment on the recommendation (needs pages_manage_engagement); Trustpilot needs the owner to have signed in with Trustpilot in the app. Tripadvisor isn't supported: it takes replies only on its own site.",
+        {
+          required: ["source", "reviewId", "comment"],
+          properties: {
+            source: { type: "string", enum: ["facebook", "trustpilot"] },
+            reviewId: { type: "string" },
+            comment: { type: "string", maxLength: 4000 }
+          }
+        }
+      )
+    },
+    "/v1/audits/{audit_id}/review-sources/{source}": {
+      parameters: [
+        { $ref: "#/components/parameters/AuditId" },
+        {
+          name: "source",
+          in: "path",
+          required: true,
+          schema: { type: "string", enum: ["facebook", "tripadvisor", "trustpilot"] }
+        }
+      ],
+      delete: localOp("removeReviewSource", "Remove a review source", "Stops reading that site's reviews.")
+    },
+    "/v1/audits/{audit_id}/gbp-edits": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getGbpEdits",
+        "List Business Profile locations and edits",
+        "The site's Business Profile locations with their current fields, changes Google made, and the last 50 edits with Google's status."
+      )
+    },
+    "/v1/audits/{audit_id}/gbp-edits/preview": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: localOp(
+        "previewGbpEdit",
+        "Preview a Business Profile edit",
+        "Shows, per location, the current value and what it would become, without changing anything. Pass each row's before as expectedBefore when applying.",
+        GBP_EDIT_BODY
+      )
+    },
+    "/v1/audits/{audit_id}/gbp-edits/apply": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: localOp(
+        "applyGbpEdit",
+        "Apply a Business Profile edit",
+        "Sends the edit to Google per location and saves the old value for undo. Only call it after the owner approved the preview. expectedBefore (location name to before text) skips a location changed since, with status changed.",
+        {
+          ...GBP_EDIT_BODY,
+          properties: {
+            ...GBP_EDIT_BODY.properties,
+            expectedBefore: { type: "object", additionalProperties: { type: "string" } }
+          }
+        }
+      )
+    },
+    "/v1/audits/{audit_id}/gbp-edits/{edit_id}/undo": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/EditId" }],
+      post: localOp("undoGbpEdit", "Undo a Business Profile edit", "Puts back the value saved before an applied edit.")
+    },
     "/v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/ActionId" }],
       get: {
@@ -1630,7 +2214,7 @@ export const OPENAPI = {
         operationId: "backlinkHistory",
         summary: "Backlink summary and history",
         description:
-          "Without report: live backlinks, referring domains, broken links, spam score and rank for a domain (default the audited site), plus 12 months of backlinks and new and lost referring domains (two paid calls per new domain; cached 7 and 30 days). With report: up to 100 rows of backlinks (best first, one per linking domain), referring_domains, anchors, new_lost (new or lost in the last 30 days) or intersect (sites linking to up to 3 rivals but not the audited site). report bulk with targets (up to 200 domains) returns rank, referring domains, estimated organic traffic and keyword count per domain in three paid calls, about $0.08 for 200. Otherwise one paid call from your plan's monthly data allowance per new lookup; cached 7 days.",
+          "Without report: live backlinks, referring domains, broken links, spam score and rank for a domain (default the audited site), plus 12 months of backlinks and new and lost referring domains (two paid calls per new domain; cached 7 and 30 days). With report: up to 100 rows of backlinks (best first, one per linking domain), referring_domains, anchors, new_lost (new or lost in the last 30 days), intersect (sites linking to up to 3 rivals but not the audited site) or broken (a rival's pages that now 404 but still get links, re-checked live, with each dead page's old title; the linking sites join link-opportunities). report bulk with targets (up to 200 domains) returns rank, referring domains, estimated organic traffic and keyword count per domain in three paid calls, about $0.08 for 200. Otherwise one paid call from your plan's monthly data allowance per new lookup; cached 7 days.",
         tags: ["Links"],
         requestBody: {
           required: false,
@@ -1642,7 +2226,7 @@ export const OPENAPI = {
                   target: { type: "string" },
                   report: {
                     type: "string",
-                    enum: ["backlinks", "referring_domains", "anchors", "new_lost", "intersect", "bulk"]
+                    enum: ["backlinks", "referring_domains", "anchors", "new_lost", "intersect", "bulk", "broken"]
                   },
                   rivals: { type: "array", items: { type: "string" }, maxItems: 3 },
                   targets: { type: "array", items: { type: "string" }, maxItems: 200 },
@@ -2875,7 +3459,12 @@ export const OPENAPI = {
                         monthly_limit: { type: ["integer", "null"] },
                         used: { type: "integer" },
                         remaining: { type: ["integer", "null"] },
-                        resets_at: { type: "string", format: "date-time" }
+                        resets_at: { type: "string", format: "date-time" },
+                        expires_at: {
+                          type: ["string", "null"],
+                          format: "date-time",
+                          description: "When this key stops working, or null if it never expires."
+                        }
                       }
                     },
                     data_allowance: {
@@ -3718,7 +4307,7 @@ export const OPENAPI = {
         operationId: "createWebhook",
         summary: "Add a webhook",
         description:
-          "Adds a public HTTPS URL that receives event posts, up to 5 per account. For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.area_dropped and connection.broken. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
+          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site, like connection.broken, still arrive. For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.area_dropped, connection.broken, review.low_star and link.lost. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,
@@ -3733,6 +4322,12 @@ export const OPENAPI = {
                     type: "array",
                     items: { $ref: "#/components/schemas/WebhookEvent" },
                     description: "Unknown event names are dropped."
+                  },
+                  sites: {
+                    type: "array",
+                    maxItems: 50,
+                    items: { type: "string" },
+                    description: "Domains like example.com. Leave out for every site."
                   }
                 }
               },
@@ -4767,6 +5362,27 @@ export const OPENAPI = {
         description: "The post stack id from createPostStack or listPostStacks.",
         schema: { type: "string" }
       },
+      ReviewId: {
+        name: "review_id",
+        in: "path",
+        required: true,
+        description: "The review id from listReviews.",
+        schema: { type: "string" }
+      },
+      PostId: {
+        name: "post_id",
+        in: "path",
+        required: true,
+        description: "The post id from listGbpPosts.",
+        schema: { type: "string" }
+      },
+      EditId: {
+        name: "edit_id",
+        in: "path",
+        required: true,
+        description: "The edit id from applyGbpEdit or getGbpEdits.",
+        schema: { type: "string" }
+      },
       ApplicationId: {
         name: "application_id",
         in: "path",
@@ -5381,6 +5997,7 @@ export const OPENAPI = {
           url: { type: "string" },
           kind: { type: "string", description: "webhook, or the chat app the URL belongs to." },
           events: { type: "array", items: { $ref: "#/components/schemas/WebhookEvent" } },
+          sites: { type: "array", items: { type: "string" }, description: "Empty means every site." },
           status: { type: "string" },
           createdAt: { type: "string" },
           updatedAt: { type: "string" },

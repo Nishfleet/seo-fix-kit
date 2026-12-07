@@ -25,8 +25,27 @@ export default function AgencyKitPanel({ report }) {
   );
 }
 
+const lines = (value) =>
+  value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+function summaryDraft(data) {
+  const summary = data?.summary;
+  return {
+    headline: summary?.headline || "",
+    wins: (summary?.wins || []).join("\n"),
+    problems: (summary?.problems || []).join("\n"),
+    nextSteps: (summary?.nextSteps || []).join("\n"),
+    note: data?.note || ""
+  };
+}
+
 function SummaryCard({ reportId }) {
   const [language, setLanguage] = useState("en");
+  const [draft, setDraft] = useState(/** @type {ReturnType<typeof summaryDraft> | null} */ (null));
+  const [confirming, setConfirming] = useState(false);
   const key = ["report", reportId, "client-summary", language];
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -40,63 +59,256 @@ function SummaryCard({ reportId }) {
         body: { language },
         fallbackError: "The summary didn’t finish. Try again."
       }),
-    onSuccess: (data) => queryClient.setQueryData(key, data)
+    onSuccess: (data) => {
+      queryClient.setQueryData(key, data);
+      setDraft(null);
+    }
+  });
+  const save = useMutation({
+    mutationFn: (
+      /** @type {{ published: boolean, send?: boolean, edits?: ReturnType<typeof summaryDraft> | null }} */ input
+    ) =>
+      apiFetch(`/api/reports/${enc(reportId)}/client-summary`, {
+        method: "PUT",
+        body: {
+          language,
+          published: input.published,
+          send: Boolean(input.send),
+          ...(input.edits
+            ? {
+                headline: input.edits.headline,
+                wins: lines(input.edits.wins),
+                problems: lines(input.edits.problems),
+                nextSteps: lines(input.edits.nextSteps),
+                note: input.edits.note
+              }
+            : {})
+        },
+        fallbackError: "The summary didn’t save. Try again."
+      }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(key, data);
+      setDraft(null);
+    }
+  });
+  const sendNow = useMutation({
+    mutationFn: () =>
+      apiFetch(`/api/reports/${enc(reportId)}/send-to-clients`, {
+        method: "POST",
+        body: {},
+        fallbackError: "The report email didn’t send. Try again."
+      }),
+    onSuccess: () => {
+      setConfirming(false);
+      queryClient.invalidateQueries({ queryKey: key });
+    }
   });
   const data = query.data;
   if (!data?.unlocked) return null;
   const summary = data.summary;
+  const busy = write.isPending || save.isPending || sendNow.isPending;
+  const recipients = data.clientEmail?.recipients || [];
+  const held = Boolean(data.clientEmail?.held);
+  const sent = save.data?.sent || sendNow.data?.sent;
+  const field = (name) => ({
+    value: draft?.[name] ?? "",
+    onChange: (event) => setDraft((current) => ({ ...current, [name]: event.target.value }))
+  });
+  const addWork = (text) =>
+    setDraft((current) => ({ ...current, wins: [current.wins.trim(), text].filter(Boolean).join("\n") }));
+  const error = write.error || save.error || sendNow.error;
   return (
-    <section className="app-card" aria-labelledby="client-summary-title">
+    <section className="app-card" aria-labelledby="client-summary-title" id="client-summary">
       <div className="app-card-head">
         <div>
           <h2 id="client-summary-title">Client summary</h2>
           <p className="app-card-subtle">
-            Wins, problems and next steps in plain words, in your client’s language. It shows at the top of the client
-            link and in their portal.
+            Wins, problems and next steps in plain words, in your client’s language. Edit it, then publish it to show it
+            at the top of the client link, the PDF, the report email and their portal.
           </p>
         </div>
+        {summary && (
+          <span className={`app-badge ${data.published ? "good" : "neutral"}`}>
+            {data.published ? "Published" : "Draft"}
+          </span>
+        )}
       </div>
       <div className="agency-row">
-        <select aria-label="Summary language" onChange={(event) => setLanguage(event.target.value)} value={language}>
+        <select
+          aria-label="Summary language"
+          onChange={(event) => {
+            setLanguage(event.target.value);
+            setDraft(null);
+          }}
+          value={language}
+        >
           {Object.entries(data.languages).map(([code, name]) => (
             <option key={code} value={code}>
               {name}
             </option>
           ))}
         </select>
-        <button
-          className="app-button"
-          disabled={write.isPending || !data.enabled}
-          onClick={() => write.mutate()}
-          type="button"
-        >
-          {write.isPending ? "Writing…" : summary ? "Write it again" : "Write summary"}
-        </button>
+        {!draft && (
+          <button
+            className={summary ? "app-button-secondary" : "app-button"}
+            disabled={busy || !data.enabled}
+            onClick={() => write.mutate()}
+            type="button"
+          >
+            {write.isPending ? "Writing…" : summary ? "Write it again" : "Write summary"}
+          </button>
+        )}
       </div>
       {!data.enabled && <StatusMessage tone="info">Summaries aren’t switched on yet.</StatusMessage>}
-      {write.error && <StatusMessage tone="error">{write.error.message}</StatusMessage>}
-      {summary && (
-        <div className="agency-summary">
-          <p>
-            <strong>{summary.headline}</strong>
-          </p>
-          {[
-            [summary.labels.wins, summary.wins],
-            [summary.labels.problems, summary.problems],
-            [summary.labels.nextSteps, summary.nextSteps]
-          ]
-            .filter(([, items]) => items.length)
-            .map(([label, items]) => (
-              <div key={label}>
-                <h3>{label}</h3>
-                <ul>
-                  {items.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
+      {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {held && !sent && (
+        <StatusMessage tone="info">
+          The report email to {recipients.join(", ")} is on hold until you approve this summary.
+        </StatusMessage>
+      )}
+      {sent && (
+        <StatusMessage tone={sent.count ? "success" : "error"}>
+          {sent.count
+            ? `Sent to ${sent.count} client ${sent.count === 1 ? "address" : "addresses"}${sent.summaryIncluded ? " with the summary" : ""}.`
+            : "The report email didn’t reach anyone. Check the client addresses."}
+        </StatusMessage>
+      )}
+      {summary && !draft && (
+        <>
+          <div className="agency-summary">
+            <p>
+              <strong>{summary.headline}</strong>
+            </p>
+            {[
+              [summary.labels.wins, summary.wins],
+              [summary.labels.problems, summary.problems],
+              [summary.labels.nextSteps, summary.nextSteps]
+            ]
+              .filter(([, items]) => items.length)
+              .map(([label, items]) => (
+                <div key={label}>
+                  <h3>{label}</h3>
+                  <ul>
+                    {items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            {data.note && <p className="agency-summary-note">{data.note}</p>}
+          </div>
+          <div className="agency-actions">
+            {held && (
+              <button
+                className="app-button"
+                disabled={busy}
+                onClick={() => save.mutate({ published: true, send: true })}
+                type="button"
+              >
+                {save.isPending ? "Sending…" : "Approve and send"}
+              </button>
+            )}
+            <button
+              className={held ? "app-button-secondary" : "app-button"}
+              disabled={busy}
+              onClick={() => save.mutate({ published: !data.published })}
+              type="button"
+            >
+              {save.isPending && !held ? "Saving…" : data.published ? "Unpublish" : "Publish"}
+            </button>
+            <button
+              className="app-button-secondary"
+              disabled={busy}
+              onClick={() => setDraft(summaryDraft(data))}
+              type="button"
+            >
+              Edit
+            </button>
+            {!held && recipients.length > 0 && !confirming && (
+              <button className="text-button" disabled={busy} onClick={() => setConfirming(true)} type="button">
+                Email it to the client
+              </button>
+            )}
+            {confirming && (
+              <span className="confirm-inline">
+                <button
+                  className="text-button accent-text"
+                  disabled={busy}
+                  onClick={() => sendNow.mutate()}
+                  type="button"
+                >
+                  {sendNow.isPending ? "Sending…" : `Send to ${recipients.join(", ")}`}
+                </button>
+                <button className="text-button" onClick={() => setConfirming(false)} type="button">
+                  Cancel
+                </button>
+              </span>
+            )}
+          </div>
+        </>
+      )}
+      {draft && (
+        <form
+          className="agency-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate({ published: data.published, edits: draft });
+          }}
+        >
+          <label htmlFor="summary-headline">Headline</label>
+          <input id="summary-headline" maxLength={300} required {...field("headline")} />
+          <div className="agency-fields">
+            {[
+              ["wins", summary?.labels.wins || "Wins"],
+              ["problems", summary?.labels.problems || "Problems"],
+              ["nextSteps", summary?.labels.nextSteps || "Next steps"]
+            ].map(([name, label]) => (
+              <div key={name}>
+                <label htmlFor={`summary-${name}`}>{label}</label>
+                <textarea id={`summary-${name}`} rows={4} {...field(name)} />
               </div>
             ))}
-        </div>
+          </div>
+          <p className="field-note">One point per line, up to 6 in each list.</p>
+          {data.recentWork?.length > 0 && (
+            <fieldset className="agency-areas-reset">
+              <legend className="agency-form-legend">Add what you did lately</legend>
+              <div className="agency-work-picks">
+                {data.recentWork.map((item) => (
+                  <button
+                    className="app-button-secondary"
+                    disabled={draft.wins.includes(item.text)}
+                    key={`${item.kind}-${item.createdAt}-${item.text}`}
+                    onClick={() => addWork(item.text)}
+                    type="button"
+                  >
+                    {item.text}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <label htmlFor="summary-note">Personal note (optional)</label>
+          <textarea id="summary-note" maxLength={2000} rows={3} {...field("note")} />
+          <div className="agency-actions">
+            <button className="app-button" disabled={busy} type="submit">
+              {save.isPending ? "Saving…" : data.published ? "Save and keep published" : "Save draft"}
+            </button>
+            {!data.published && (
+              <button
+                className="app-button-secondary"
+                disabled={busy}
+                onClick={() => save.mutate({ published: true, send: held, edits: draft })}
+                type="button"
+              >
+                {held ? "Save, approve and send" : "Save and publish"}
+              </button>
+            )}
+            <button className="text-button" disabled={busy} onClick={() => setDraft(null)} type="button">
+              Cancel
+            </button>
+          </div>
+        </form>
       )}
     </section>
   );

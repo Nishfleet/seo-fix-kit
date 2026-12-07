@@ -677,3 +677,70 @@ test("the local SEO pack turns grid and directory data into listing fixes and a 
   });
   assert.equal(buildLocalSeoPack({}), null);
 });
+
+test("the rival citation gap finds sites that list two Maps rivals and not you", async () => {
+  const { citationGap, rivalCitationQuery } = await import("../shared/citation-gap.js");
+  const { competitorCitationsForAudit } = await import("../worker/lib/local-citations.js");
+  assert.equal(rivalCitationQuery({ name: "Smile Co", phone: "512-555-0101" }), '"Smile Co" "512-555-0101"');
+  assert.equal(rivalCitationQuery({ name: "Smile Co", address: "2 Low St, Austin, TX 78701" }), '"Smile Co" Austin');
+  assert.equal(rivalCitationQuery({ name: "Smile Co" }), "");
+  const answers = {
+    '"Smile Co" "512-555-0101"': [
+      { link: "https://www.austindentists.org/smile-co", title: "Smile Co - Austin Dentists", snippet: "" },
+      { link: "https://www.facebook.com/smileco", title: "Smile Co", snippet: "" },
+      { link: "https://smileco.com/", title: "Smile Co", snippet: "" },
+      { link: "https://txhealth.example/list", title: "Dentists", snippet: "Call 512-555-0101" },
+      { link: "https://bright-listed.example/smile", title: "Smile Co", snippet: "" },
+      { link: "javascript:alert(1)", title: "Smile Co", snippet: "" }
+    ],
+    '"Tooth Hub" "512-555-0102"': [
+      { link: "https://austindentists.org/tooth-hub", title: "Tooth Hub", snippet: "" },
+      { link: "https://unrelated.example/", title: "Something else", snippet: "" }
+    ],
+    '"Bright Dental" "512-555-0199"': [
+      { link: "https://bright-listed.example/bright", title: "Bright Dental", snippet: "" }
+    ]
+  };
+  const fetcher = async (url, init) => Response.json({ organic: answers[JSON.parse(String(init.body)).q] || [] });
+  const localSeo = {
+    enabled: true,
+    businessName: "Bright Dental",
+    phone: "512-555-0199",
+    address: "1 High St, Austin, TX"
+  };
+  const localRankGrid = {
+    status: "ready",
+    business: { name: "Bright Dental", website: "https://brightdental.com/" },
+    rivals: [
+      { name: "Smile Co", phone: "512-555-0101", website: "https://smileco.com/" },
+      { name: "Tooth Hub", phone: "512-555-0102" },
+      { name: "No Phone" }
+    ]
+  };
+  const localCitations = { status: "ready", country: "US", directories: [] };
+  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket() };
+  const gap = await competitorCitationsForAudit(
+    env,
+    { access_mode: "founder-override", target_url: "https://brightdental.com/" },
+    { localSeo, localRankGrid, localCitations, fetcher }
+  );
+  assert.equal(gap.status, "ready");
+  assert.equal(gap.cost.calls, 3);
+  assert.deepEqual(
+    gap.sources.map((row) => [row.domain, row.count]),
+    [
+      ["austindentists.org", 2],
+      ["txhealth.example", 1]
+    ]
+  );
+  const grid = { ...localRankGrid, business: { ...localRankGrid.business, rating: 4, ratingCount: 3 } };
+  const pack = buildLocalSeoPack({ grid, citations: { ...localCitations, gap }, localSeo, host: "brightdental.com" });
+  assert.ok(pack.findings.some((finding) => /1 site lists the businesses beating you on Maps/.test(finding.title)));
+  const rows = citationChecklistRows(pack, { website: "https://brightdental.com/" });
+  assert.match(rows.at(-1)[2], /Rivals listed, you're not \(Smile Co\)/);
+  assert.equal(citationGap({}).length, 0);
+  assert.equal(
+    await competitorCitationsForAudit(env, {}, { localSeo, localRankGrid, localCitations: null, fetcher }),
+    null
+  );
+});

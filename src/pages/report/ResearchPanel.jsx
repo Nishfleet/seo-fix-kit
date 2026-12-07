@@ -4,45 +4,153 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { defaultDirection, filterKeywordRows, sortKeywordRows } from "../../../shared/keyword-table.js";
+import { KEYWORD_MARKETS } from "../../../shared/keyword-volume.js";
 
 const dash = (value) => (value === null || value === undefined ? "—" : value);
 const count = (value) => (value === null || value === undefined ? "—" : formatCount(value));
 const signed = (value) =>
   value === null || value === undefined ? "—" : `${value > 0 ? "+" : ""}${formatCount(value)}`;
 
-function KeywordTable({ rows, ranked = false, gap = false, pooled = false }) {
-  if (!rows.length) return <p className="field-note">No keywords came back for that.</p>;
+const INTENT_OPTIONS = ["commercial", "transactional", "informational", "navigational"];
+const PAGE_ROWS = 50;
+
+function SortHeader({ id, label, sort, onSort }) {
+  const active = sort.key === id;
   return (
-    <div className="search-performance-scroll">
-      <table className="search-performance-table">
-        <thead>
-          <tr>
-            <th scope="col">Keyword</th>
-            <th scope="col">Searches a month</th>
-            <th scope="col">Difficulty</th>
-            <th scope="col">CPC</th>
-            <th scope="col">Intent</th>
-            {ranked && <th scope="col">Position</th>}
-            {gap && <th scope="col">Yours</th>}
-            {pooled && <th scope="col">Search Console impressions</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.slice(0, 50).map((row) => (
-            <tr key={row.keyword}>
-              <th scope="row">{row.keyword}</th>
-              <td>{count(row.monthly)}</td>
-              <td>{dash(row.difficulty)}</td>
-              <td>{row.cpc === null ? "—" : <>${row.cpc.toFixed(2)}</>}</td>
-              <td>{dash(row.intent)}</td>
-              {ranked && <td>{row.position ? <>#{row.position}</> : "—"}</td>}
-              {gap && <td>{row.yourPosition ? <>#{row.yourPosition}</> : "Not ranking"}</td>}
-              {pooled && <td>{count(row.searchConsole?.impressions)}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <th aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"} scope="col">
+      <button className="keyword-sort" onClick={() => onSort(id)} type="button">
+        {label}
+        <span aria-hidden="true">{active ? (sort.direction === "asc" ? " ↑" : " ↓") : ""}</span>
+      </button>
+    </th>
+  );
+}
+
+function KeywordTable({ rows, ranked = false, gap = false, pooled = false, rivals = false }) {
+  const [filters, setFilters] = useState({ include: "", exclude: "", minVolume: "", maxDifficulty: "", intent: "" });
+  const [sort, setSort] = useState({ key: "", direction: "desc" });
+  const [showAll, setShowAll] = useState(false);
+  const [copied, setCopied] = useState(false);
+  if (!rows.length) return <p className="field-note">No keywords came back for that.</p>;
+  const shown = sortKeywordRows(filterKeywordRows(rows, filters), sort.key, sort.direction);
+  const visible = showAll ? shown : shown.slice(0, PAGE_ROWS);
+  const set = (name) => (event) => setFilters((current) => ({ ...current, [name]: event.target.value }));
+  const onSort = (key) =>
+    setSort((current) =>
+      current.key === key
+        ? { key, direction: current.direction === "asc" ? "desc" : "asc" }
+        : { key, direction: defaultDirection(key) }
+    );
+  async function copyKeywords() {
+    try {
+      await navigator.clipboard.writeText(shown.map((row) => row.keyword).join("\n"));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <>
+      <div className="keyword-filters" role="group" aria-label="Filter keywords">
+        <label>
+          Include words
+          <input onChange={set("include")} placeholder="price, best" type="text" value={filters.include} />
+        </label>
+        <label>
+          Exclude words
+          <input onChange={set("exclude")} placeholder="free, jobs" type="text" value={filters.exclude} />
+        </label>
+        <label>
+          Min searches
+          <input inputMode="numeric" min="0" onChange={set("minVolume")} type="number" value={filters.minVolume} />
+        </label>
+        <label>
+          Max difficulty
+          <input
+            inputMode="numeric"
+            max="100"
+            min="0"
+            onChange={set("maxDifficulty")}
+            type="number"
+            value={filters.maxDifficulty}
+          />
+        </label>
+        <label>
+          Intent
+          <select onChange={set("intent")} value={filters.intent}>
+            <option value="">Any</option>
+            {INTENT_OPTIONS.map((intent) => (
+              <option key={intent} value={intent}>
+                {intent[0].toUpperCase() + intent.slice(1)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="field-note keyword-filter-count">
+        {shown.length === rows.length
+          ? `${formatCount(rows.length)} keywords`
+          : `${formatCount(shown.length)} of ${formatCount(rows.length)} keywords match`}
+        {shown.length > 0 && (
+          <>
+            {" · "}
+            <button className="text-button" onClick={copyKeywords} type="button">
+              {copied ? "Copied" : "Copy keywords"}
+            </button>
+          </>
+        )}
+      </p>
+      {shown.length ? (
+        <div className="search-performance-scroll">
+          <table className="search-performance-table">
+            <thead>
+              <tr>
+                <SortHeader id="keyword" label="Keyword" onSort={onSort} sort={sort} />
+                <SortHeader id="monthly" label="Searches a month" onSort={onSort} sort={sort} />
+                <SortHeader id="difficulty" label="Difficulty" onSort={onSort} sort={sort} />
+                <SortHeader id="cpc" label="CPC" onSort={onSort} sort={sort} />
+                <th scope="col">Intent</th>
+                {ranked && <SortHeader id="position" label="Position" onSort={onSort} sort={sort} />}
+                {gap && <SortHeader id="yourPosition" label="Yours" onSort={onSort} sort={sort} />}
+                {pooled && (
+                  <SortHeader id="impressions" label="Search Console impressions" onSort={onSort} sort={sort} />
+                )}
+                {rivals && <th scope="col">Rivals ranking</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((row) => (
+                <tr key={row.keyword}>
+                  <th scope="row">{row.keyword}</th>
+                  <td>{count(row.monthly)}</td>
+                  <td>{dash(row.difficulty)}</td>
+                  <td>{row.cpc === null ? "—" : <>${row.cpc.toFixed(2)}</>}</td>
+                  <td>{dash(row.intent)}</td>
+                  {ranked && <td>{row.position ? <>#{row.position}</> : "—"}</td>}
+                  {gap && <td>{row.yourPosition ? <>#{row.yourPosition}</> : "Not ranking"}</td>}
+                  {pooled && <td>{count(row.searchConsole?.impressions)}</td>}
+                  {rivals && (
+                    <td>
+                      {(row.competitors || [])
+                        .map((rival) => `${rival.domain}${rival.position ? ` #${rival.position}` : ""}`)
+                        .join(", ") || "—"}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="field-note">No keywords match these filters.</p>
+      )}
+      {shown.length > PAGE_ROWS && (
+        <button className="app-button-secondary" onClick={() => setShowAll((value) => !value)} type="button">
+          {showAll ? `Show the first ${PAGE_ROWS}` : `Show all ${formatCount(shown.length)}`}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -53,11 +161,13 @@ const LINK_REPORTS = [
   { id: "anchors", label: "Anchor text" },
   { id: "new_lost", label: "New and lost, last 30 days" },
   { id: "intersect", label: "Sites that link to rivals, not you" },
+  { id: "broken", label: "A rival's dead pages that still get links" },
   { id: "bulk", label: "Compare up to 200 domains" }
 ];
 
 const LINK_TARGET_LABELS = {
   intersect: "Rivals, up to 3, separated by commas",
+  broken: "Rival domain",
   bulk: "Domains, one per line or separated by commas"
 };
 
@@ -66,6 +176,12 @@ function LinkRows({ links }) {
   const { report } = links;
   return (
     <div className="search-performance-scroll">
+      {report === "broken" && (
+        <p className="field-note">
+          These pages are gone, and each site still links to them. They now show in Who to ask for a link next, with a
+          draft that offers your page instead.
+        </p>
+      )}
       <table className="search-performance-table">
         <thead>
           {report === "referring_domains" && (
@@ -101,6 +217,13 @@ function LinkRows({ links }) {
                   {rival}
                 </th>
               ))}
+            </tr>
+          )}
+          {report === "broken" && (
+            <tr>
+              <th scope="col">Linking page</th>
+              <th scope="col">Dead page</th>
+              <th scope="col">Rank</th>
             </tr>
           )}
           {(report === "backlinks" || report === "new_lost") && (
@@ -152,6 +275,23 @@ function LinkRows({ links }) {
                   ))}
                 </tr>
               );
+            if (report === "broken")
+              return (
+                <tr key={`${row.from}-${index}`}>
+                  <th scope="row">
+                    <a href={row.from} rel="noreferrer nofollow" target="_blank">
+                      {row.fromDomain || row.from}
+                    </a>
+                  </th>
+                  <td>
+                    {row.deadTitle ? <>{row.deadTitle} · </> : null}
+                    <a href={`https://web.archive.org/web/2024/${row.to}`} rel="noreferrer nofollow" target="_blank">
+                      {row.to}
+                    </a>
+                  </td>
+                  <td>{dash(row.rank)}</td>
+                </tr>
+              );
             return (
               <tr key={`${row.from}-${index}`}>
                 <th scope="row">
@@ -194,8 +334,59 @@ const KEYWORD_LOOKUPS = [
   ["related", "Keywords related to a seed"],
   ["ideas", "Keyword ideas on a topic"],
   ["library", "Our keyword library (free)"],
-  ["content", "Pages on a topic (content explorer)"]
+  ["content", "Pages on a topic (content explorer)"],
+  ["gap", "Keyword gap against up to 5 rivals"],
+  ["metrics", "Searches and difficulty for my list"],
+  ["serp", "Page one for a search term"]
 ];
+const COUNTRY_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
+const COUNTRY_OPTIONS = Object.keys(KEYWORD_MARKETS)
+  .map((code) => [code, COUNTRY_NAMES.of(code) || code])
+  .sort((a, b) => a[1].localeCompare(b[1]));
+const splitList = (text) =>
+  String(text || "")
+    .split(/[\n,]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+function SerpTable({ serp }) {
+  if (!serp.organic.length) return <p className="field-note">No results came back for that search.</p>;
+  return (
+    <>
+      <p className="field-note">
+        {serp.yourPosition ? <>Your site is #{serp.yourPosition}.</> : "Your site isn’t on page one."}
+        {serp.aiOverview && (
+          <> AI Overview cites {serp.aiOverview.length ? serp.aiOverview.join(", ") : "no sites"}.</>
+        )}{" "}
+        {serp.cached ? "From a recent check, at no cost." : "One paid lookup."}
+      </p>
+      <div className="search-performance-scroll">
+        <table className="search-performance-table">
+          <thead>
+            <tr>
+              <th scope="col">Position</th>
+              <th scope="col">Page</th>
+              <th scope="col">Site</th>
+            </tr>
+          </thead>
+          <tbody>
+            {serp.organic.map((row) => (
+              <tr key={`${row.position}-${row.url}`}>
+                <td>#{row.position}</td>
+                <th scope="row">
+                  <a href={row.url} rel="noopener noreferrer" target="_blank">
+                    {row.title || row.url}
+                  </a>
+                </th>
+                <td>{row.domain}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
 const SEED_HEADINGS = {
   related: "Related to",
   suggestions: "Phrases with",
@@ -319,13 +510,50 @@ export default function ResearchPanel({ reportId }) {
       return ok && payload.ok ? payload : { available: false };
     }
   });
-  const [keywordForm, setKeywordForm] = useState({ mode: "ranked", seed: "", target: "" });
+  const [keywordForm, setKeywordForm] = useState({
+    mode: "ranked",
+    seed: "",
+    target: "",
+    rivals: "",
+    keywords: "",
+    keyword: "",
+    country: ""
+  });
+  const [shown, setShown] = useState("");
   const [linkTarget, setLinkTarget] = useState("");
   const [linkReport, setLinkReport] = useState("summary");
   const keywords = useAction(`${base}/keyword-research`);
   const links = useAction(`${base}/backlink-depth`);
+  const gapAction = useAction(`${base}/keyword-gap`);
+  const metricsAction = useAction(`${base}/keyword-metrics`);
+  const serpAction = useAction(`${base}/serp-results`);
   if (!status.data?.available) return null;
-  const research = keywords.data?.research;
+  const country = keywordForm.country || status.data.country || "US";
+  const mode = keywordForm.mode;
+  const action =
+    mode === "gap" ? gapAction : mode === "metrics" ? metricsAction : mode === "serp" ? serpAction : keywords;
+  const shownAction =
+    shown === "gap" ? gapAction : shown === "metrics" ? metricsAction : shown === "serp" ? serpAction : keywords;
+  function submitKeywords() {
+    setShown(mode === "gap" || mode === "metrics" || mode === "serp" ? mode : "keywords");
+    if (mode === "gap") gapAction.run({ competitors: splitList(keywordForm.rivals), country });
+    else if (mode === "metrics") metricsAction.run({ keywords: splitList(keywordForm.keywords), country });
+    else if (mode === "serp") serpAction.run({ keyword: keywordForm.keyword, country });
+    else
+      keywords.run({
+        mode,
+        country,
+        ...(SEED_MODES.includes(mode)
+          ? { seed: keywordForm.seed }
+          : keywordForm.target
+            ? { target: keywordForm.target }
+            : {})
+      });
+  }
+  const research = shown === "keywords" ? keywords.data?.research : null;
+  const gapResult = shown === "gap" ? gapAction.data?.gap : null;
+  const metricsResult = shown === "metrics" ? metricsAction.data?.metrics : null;
+  const serpResult = shown === "serp" ? serpAction.data?.serp : null;
   const backlinks = links.data?.backlinks;
   const linkRows = links.data?.links;
   return (
@@ -342,7 +570,7 @@ export default function ResearchPanel({ reportId }) {
         className="content-score-form"
         onSubmit={(event) => {
           event.preventDefault();
-          keywords.run(keywordForm);
+          submitKeywords();
         }}
       >
         <label>
@@ -358,31 +586,104 @@ export default function ResearchPanel({ reportId }) {
             ))}
           </select>
         </label>
-        {SEED_MODES.includes(keywordForm.mode) ? (
+        {mode === "gap" && (
           <label>
-            {keywordForm.mode === "content" ? "Topic" : "Seed keyword"}
+            Rivals, up to {status.data.limits?.gapCompetitors || 5}, separated by commas
             <input
-              maxLength={80}
-              onChange={(event) => setKeywordForm({ ...keywordForm, seed: event.target.value })}
+              onChange={(event) => setKeywordForm({ ...keywordForm, rivals: event.target.value })}
+              placeholder="rival.com, other.com"
               required
-              value={keywordForm.seed}
-            />
-          </label>
-        ) : (
-          <label>
-            Domain (leave empty for your site)
-            <input
-              onChange={(event) => setKeywordForm({ ...keywordForm, target: event.target.value })}
-              placeholder="rival.com"
-              value={keywordForm.target}
+              value={keywordForm.rivals}
             />
           </label>
         )}
-        <button className="app-button-secondary" disabled={keywords.status === "loading"} type="submit">
-          {keywords.status === "loading" ? "Looking up…" : "Look up"}
+        {mode === "metrics" && (
+          <label>
+            Keywords, one per line (up to {status.data.limits?.metricsKeywords || 100})
+            <textarea
+              onChange={(event) => setKeywordForm({ ...keywordForm, keywords: event.target.value })}
+              placeholder={"standing desk\nergonomic chair"}
+              required
+              rows={4}
+              value={keywordForm.keywords}
+            />
+          </label>
+        )}
+        {mode === "serp" && (
+          <label>
+            Search term
+            <input
+              maxLength={80}
+              onChange={(event) => setKeywordForm({ ...keywordForm, keyword: event.target.value })}
+              required
+              value={keywordForm.keyword}
+            />
+          </label>
+        )}
+        {mode !== "gap" &&
+          mode !== "metrics" &&
+          mode !== "serp" &&
+          (SEED_MODES.includes(keywordForm.mode) ? (
+            <label>
+              {keywordForm.mode === "content" ? "Topic" : "Seed keyword"}
+              <input
+                maxLength={80}
+                onChange={(event) => setKeywordForm({ ...keywordForm, seed: event.target.value })}
+                required
+                value={keywordForm.seed}
+              />
+            </label>
+          ) : (
+            <label>
+              Domain (leave empty for your site)
+              <input
+                onChange={(event) => setKeywordForm({ ...keywordForm, target: event.target.value })}
+                placeholder="rival.com"
+                value={keywordForm.target}
+              />
+            </label>
+          ))}
+        {mode !== "content" && (
+          <label>
+            Country
+            <select
+              onChange={(event) => setKeywordForm({ ...keywordForm, country: event.target.value })}
+              value={country}
+            >
+              {COUNTRY_OPTIONS.map(([code, name]) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <button className="app-button-secondary" disabled={action.status === "loading"} type="submit">
+          {action.status === "loading" ? "Looking up…" : "Look up"}
         </button>
       </form>
-      {keywords.status === "error" && <StatusMessage tone="error">{keywords.error}</StatusMessage>}
+      {shownAction.status === "error" && <StatusMessage tone="error">{shownAction.error}</StatusMessage>}
+      {gapResult && (
+        <div aria-live="polite">
+          <h3>Keywords {gapResult.competitors.map((rival) => rival.domain).join(", ")} rank for where you’re behind</h3>
+          {gapResult.brandedRemoved > 0 && (
+            <p className="field-note">{formatCount(gapResult.brandedRemoved)} brand searches left out.</p>
+          )}
+          <KeywordTable gap rivals rows={gapResult.keywords} />
+        </div>
+      )}
+      {metricsResult && (
+        <div aria-live="polite">
+          <h3>Your keywords</h3>
+          <KeywordTable rows={metricsResult.keywords} />
+        </div>
+      )}
+      {serpResult && (
+        <div aria-live="polite">
+          <h3>Page one for “{serpResult.keyword}”</h3>
+          <SerpTable serp={serpResult} />
+        </div>
+      )}
       {research && (
         <div aria-live="polite">
           {research.gap && (

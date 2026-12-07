@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { cancelGbpPost, createGbpPost, fetchGbpPosts } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
+import { HelpLink } from "../../components/HelpLink.jsx";
 
 const ACTIONS = [
   ["", "No button"],
@@ -19,7 +20,25 @@ const STATUS = {
   failed: ["Not posted", "is-lost"],
   cancelled: ["Cancelled", ""]
 };
-const EMPTY = { summary: "", action: "LEARN_MORE", actionUrl: "", imageUrl: "", publishAt: "" };
+const EMPTY = {
+  type: "STANDARD",
+  summary: "",
+  action: "LEARN_MORE",
+  actionUrl: "",
+  imageUrl: "",
+  publishAt: "",
+  title: "",
+  startAt: "",
+  endAt: "",
+  couponCode: "",
+  redeemUrl: "",
+  terms: ""
+};
+const TYPES = [
+  ["STANDARD", "Update"],
+  ["OFFER", "Offer"],
+  ["EVENT", "Event"]
+];
 
 function when(value) {
   const date = new Date(value);
@@ -86,7 +105,9 @@ export default function GooglePosts({ reportId }) {
   if (state.status !== "ready") return null;
   return (
     <>
-      <h3>Post to your Google profile</h3>
+      <h3>
+        Post to your Google profile <HelpLink article="business-profile" label="Business Profile" />
+      </h3>
       <p className="quiet-note">
         Updates show on your Business Profile in Search and Maps. Post now or pick a time, and we publish it then.
       </p>
@@ -94,10 +115,52 @@ export default function GooglePosts({ reportId }) {
       {state.note && <StatusMessage tone="success">{state.note}</StatusMessage>}
       <form className="content-score-form" onSubmit={submit}>
         <label>
-          Post
+          Kind of post
+          <select {...field("type")}>
+            {TYPES.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {form.type !== "STANDARD" && (
+          <>
+            <label>
+              {form.type === "OFFER" ? "Offer title" : "Event title"}
+              <input maxLength={58} required {...field("title")} />
+            </label>
+            <label>
+              Starts
+              <input required type="datetime-local" {...field("startAt")} />
+            </label>
+            <label>
+              Ends
+              <input required type="datetime-local" {...field("endAt")} />
+            </label>
+          </>
+        )}
+        {form.type === "OFFER" && (
+          <>
+            <label>
+              Coupon code (optional)
+              <input maxLength={58} {...field("couponCode")} />
+            </label>
+            <label>
+              Link to redeem online (optional)
+              <input inputMode="url" placeholder="https://" type="url" {...field("redeemUrl")} />
+            </label>
+            <label>
+              Terms (optional)
+              <textarea maxLength={5000} rows={2} {...field("terms")} />
+            </label>
+          </>
+        )}
+        <label>
+          {form.type === "STANDARD" ? "Post" : "Details"}
           <textarea maxLength={1500} required rows={4} {...field("summary")} />
         </label>
-        <label>
+        <label hidden={form.type === "OFFER"}>
           Button
           <select {...field("action")}>
             {ACTIONS.map(([value, label]) => (
@@ -107,7 +170,7 @@ export default function GooglePosts({ reportId }) {
             ))}
           </select>
         </label>
-        {form.action && form.action !== "CALL" && (
+        {form.type !== "OFFER" && form.action && form.action !== "CALL" && (
           <label>
             Button link
             <input inputMode="url" placeholder="https://" required type="url" {...field("actionUrl")} />
@@ -134,7 +197,7 @@ export default function GooglePosts({ reportId }) {
                 key={post.id}
                 tone={tone}
                 label={`${label} · ${when(post.publishAt)}`}
-                title={post.summary.length > 120 ? `${post.summary.slice(0, 120)}…` : post.summary}
+                title={`${post.topic?.title ? `${post.topic.title}: ` : ""}${post.summary.length > 120 ? `${post.summary.slice(0, 120)}…` : post.summary}`}
                 detail={post.error || (post.url ? post.url : "")}
                 proof={
                   post.status === "scheduled" ? (

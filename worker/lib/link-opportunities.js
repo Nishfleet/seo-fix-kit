@@ -1,4 +1,5 @@
 import { registrableDomain } from "../../shared/link-graph.js";
+import { brokenProspects } from "./broken-backlinks.js";
 import { buildLinkOpportunities, outreachStatus, serpMovement } from "../../shared/link-opportunities.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
@@ -198,7 +199,9 @@ export async function linkOpportunitiesFor(env, ownerEmail, report, now = Date.n
     serp: latestSerps(snapshots, now),
     aiCitations: citations,
     logSignals: logRow ? parseJson(logRow.signals_json, null) : null,
-    outreach: outreachRows.results || []
+    outreach: outreachRows.results || [],
+    broken: await brokenProspects(env, ownerEmail, site).catch(() => []),
+    ownPages: (report?.pages || []).map((page) => ({ url: page.url, title: page.title || "" }))
   };
   const first = buildLinkOpportunities(input);
   const missing = first.opportunities

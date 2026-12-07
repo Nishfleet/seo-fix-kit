@@ -60,6 +60,111 @@ class SeoFixKit:
             return raw
         return json.loads(raw) if raw else None
 
+    def list_agency_clients(self, params=None):
+        """List agency clients. GET /v1/agency/clients"""
+        params = params or {}
+        return self.request("GET", f"/v1/agency/clients", body=None, query=_pick(params, ['hosts','archived']))
+
+    def update_agency_client(self, params=None, body=None):
+        """Rename, archive or restore a client. PATCH /v1/agency/clients/{host}"""
+        params = params or {}
+        return self.request("PATCH", f"/v1/agency/clients/{_need(params, 'host')}", body=body, query=None)
+
+    def get_agency_work_log(self, params=None):
+        """Read a client's work log. GET /v1/agency/clients/{host}/log"""
+        params = params or {}
+        return self.request("GET", f"/v1/agency/clients/{_need(params, 'host')}/log", body=None, query=None)
+
+    def add_agency_work_note(self, params=None, body=None):
+        """Add a note to a client's work log. POST /v1/agency/clients/{host}/log"""
+        params = params or {}
+        return self.request("POST", f"/v1/agency/clients/{_need(params, 'host')}/log", body=body, query=None)
+
+    def set_client_report(self, params=None, body=None):
+        """Set who gets a client's scheduled report. PUT /v1/agency/clients/{host}/report"""
+        params = params or {}
+        return self.request("PUT", f"/v1/agency/clients/{_need(params, 'host')}/report", body=body, query=None)
+
+    def list_portal_users(self, params=None):
+        """List a client's portal logins. GET /v1/agency/clients/{host}/portal-users"""
+        params = params or {}
+        return self.request("GET", f"/v1/agency/clients/{_need(params, 'host')}/portal-users", body=None, query=None)
+
+    def add_portal_user(self, params=None, body=None):
+        """Give a client a portal login. POST /v1/agency/clients/{host}/portal-users"""
+        params = params or {}
+        return self.request("POST", f"/v1/agency/clients/{_need(params, 'host')}/portal-users", body=body, query=None)
+
+    def remove_portal_user(self, params=None):
+        """Remove a client's portal login. DELETE /v1/agency/clients/{host}/portal-users"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/agency/clients/{_need(params, 'host')}/portal-users", body=None, query=_pick(params, ['email']))
+
+    def create_intake_link(self, body=None):
+        """Get a client intake link. POST /v1/agency/intake-links"""
+        return self.request("POST", f"/v1/agency/intake-links", body=body, query=None)
+
+    def revoke_proposal(self, params=None):
+        """Withdraw a proposal. DELETE /v1/agency/proposals/{proposal_id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/agency/proposals/{_need(params, 'proposal_id')}", body=None, query=None)
+
+    def revoke_client_link(self, params=None):
+        """Revoke a client link. DELETE /v1/audits/{audit_id}/shares/{share_id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/audits/{_need(params, 'audit_id')}/shares/{_need(params, 'share_id')}", body=None, query=None)
+
+    def list_prospects(self):
+        """List the latest prospect batch. GET /v1/agency/prospects"""
+        return self.request("GET", f"/v1/agency/prospects", body=None, query=None)
+
+    def start_prospects(self, body=None):
+        """Check a list of prospect sites. POST /v1/agency/prospects"""
+        return self.request("POST", f"/v1/agency/prospects", body=body, query=None)
+
+    def find_leads(self, body=None):
+        """Find local businesses to pitch. POST /v1/agency/leads"""
+        return self.request("POST", f"/v1/agency/leads", body=body, query=None)
+
+    def list_proposals(self):
+        """List proposals. GET /v1/agency/proposals"""
+        return self.request("GET", f"/v1/agency/proposals", body=None, query=None)
+
+    def create_proposal(self, params=None, body=None):
+        """Make a priced proposal from an audit. POST /v1/audits/{audit_id}/proposals"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/proposals", body=body, query=None)
+
+    def list_client_links(self, params=None):
+        """List an audit's client links. GET /v1/audits/{audit_id}/shares"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/shares", body=None, query=None)
+
+    def create_client_link(self, params=None, body=None):
+        """Create a white-label client link. POST /v1/audits/{audit_id}/share"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/share", body=body, query=None)
+
+    def get_client_summary(self, params=None):
+        """Read an audit's client summary. GET /v1/audits/{audit_id}/client-summary"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/client-summary", body=None, query=_pick(params, ['language']))
+
+    def draft_client_summary(self, params=None, body=None):
+        """Write a client summary draft. POST /v1/audits/{audit_id}/client-summary"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/client-summary", body=body, query=None)
+
+    def edit_client_summary(self, params=None, body=None):
+        """Edit or publish a client summary. PUT /v1/audits/{audit_id}/client-summary"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/client-summary", body=body, query=None)
+
+    def send_report_to_clients(self, params=None):
+        """Email an audit's report to the client now. POST /v1/audits/{audit_id}/send-to-clients"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/send-to-clients", body=None, query=None)
+
     def list_ai_visibility_sites(self):
         """List AI visibility sites. GET /v1/ai-visibility/sites"""
         return self.request("GET", f"/v1/ai-visibility/sites", body=None, query=None)
@@ -77,6 +182,21 @@ class SeoFixKit:
         """Change a tracked site's AI visibility settings. PATCH /v1/ai-visibility/sites/{id}"""
         params = params or {}
         return self.request("PATCH", f"/v1/ai-visibility/sites/{_need(params, 'id')}", body=body, query=None)
+
+    def delete_ai_visibility_site(self, params=None):
+        """Stop tracking a site in AI answers. DELETE /v1/ai-visibility/sites/{id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/ai-visibility/sites/{_need(params, 'id')}", body=None, query=None)
+
+    def get_ai_visibility_ideas(self, params=None):
+        """Question ideas to track. GET /v1/ai-visibility/sites/{id}/ideas"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/ideas", body=None, query=None)
+
+    def get_ai_visibility_topics(self, params=None):
+        """AI answers against Google rankings by topic. GET /v1/ai-visibility/sites/{id}/topics"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/topics", body=None, query=None)
 
     def get_ai_visibility_trend(self, params=None):
         """AI visibility trend. GET /v1/ai-visibility/sites/{id}/trend"""
@@ -96,6 +216,16 @@ class SeoFixKit:
         """Audit history for Looker Studio. GET /v1/looker/audits"""
         params = params or {}
         return self.request("GET", f"/v1/looker/audits", body=None, query=_pick(params, ['site','from','to']))
+
+    def list_looker_ai_visibility_rows(self, params=None):
+        """AI visibility history for Looker Studio. GET /v1/looker/ai-visibility"""
+        params = params or {}
+        return self.request("GET", f"/v1/looker/ai-visibility", body=None, query=_pick(params, ['site','from','to']))
+
+    def list_looker_ranking_rows(self, params=None):
+        """Keyword rankings for Looker Studio. GET /v1/looker/rankings"""
+        params = params or {}
+        return self.request("GET", f"/v1/looker/rankings", body=None, query=_pick(params, ['site','from','to','cursor']))
 
     def list_audits(self):
         """List audits. GET /v1/audits"""
@@ -189,6 +319,116 @@ class SeoFixKit:
         """Verify an applied CMS change. POST /v1/audits/{audit_id}/cms-fixes/{application_id}/verify"""
         params = params or {}
         return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes/{_need(params, 'application_id')}/verify", body=None, query=None)
+
+    def get_local_grid(self, params=None):
+        """Read the Google Maps rank grid. GET /v1/audits/{audit_id}/local-grid"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/local-grid", body=None, query=None)
+
+    def get_gbp_performance(self, params=None):
+        """Read Business Profile performance. GET /v1/audits/{audit_id}/gbp-performance"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/gbp-performance", body=None, query=None)
+
+    def list_reviews(self, params=None):
+        """List unanswered Google reviews. GET /v1/audits/{audit_id}/reviews"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/reviews", body=None, query=None)
+
+    def draft_review_replies(self, params=None, body=None):
+        """Draft review replies. POST /v1/audits/{audit_id}/review-drafts"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/review-drafts", body=body, query=None)
+
+    def post_review_reply(self, params=None, body=None):
+        """Post a review reply. PUT /v1/audits/{audit_id}/reviews/{review_id}/reply"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/reviews/{_need(params, 'review_id')}/reply", body=body, query=None)
+
+    def get_review_watch(self, params=None):
+        """Read the review alert setting. GET /v1/audits/{audit_id}/review-watch"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/review-watch", body=None, query=None)
+
+    def set_review_watch(self, params=None, body=None):
+        """Set the review alert mode. PUT /v1/audits/{audit_id}/review-watch"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/review-watch", body=body, query=None)
+
+    def undo_auto_reply(self, params=None):
+        """Undo an auto reply. DELETE /v1/audits/{audit_id}/review-watch/replies/{review_id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/audits/{_need(params, 'audit_id')}/review-watch/replies/{_need(params, 'review_id')}", body=None, query=None)
+
+    def list_gbp_posts(self, params=None):
+        """List Business Profile posts. GET /v1/audits/{audit_id}/gbp-posts"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/gbp-posts", body=None, query=None)
+
+    def create_gbp_post(self, params=None, body=None):
+        """Publish or schedule a Business Profile post. POST /v1/audits/{audit_id}/gbp-posts"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/gbp-posts", body=body, query=None)
+
+    def cancel_gbp_post(self, params=None):
+        """Cancel a scheduled post. DELETE /v1/audits/{audit_id}/gbp-posts/{post_id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/audits/{_need(params, 'audit_id')}/gbp-posts/{_need(params, 'post_id')}", body=None, query=None)
+
+    def get_review_requests(self, params=None):
+        """Review request status. GET /v1/audits/{audit_id}/review-requests"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/review-requests", body=None, query=None)
+
+    def send_review_requests(self, params=None, body=None):
+        """Send review requests. POST /v1/audits/{audit_id}/review-requests"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/review-requests", body=body, query=None)
+
+    def cancel_review_requests(self, params=None):
+        """Cancel queued review requests. POST /v1/audits/{audit_id}/review-requests/cancel"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/review-requests/cancel", body=None, query=None)
+
+    def get_review_sources(self, params=None):
+        """Reviews on Facebook, Tripadvisor and Trustpilot. GET /v1/audits/{audit_id}/review-sources"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/review-sources", body=None, query=None)
+
+    def set_review_source(self, params=None, body=None):
+        """Add a review source. PUT /v1/audits/{audit_id}/review-sources"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/review-sources", body=body, query=None)
+
+    def reply_to_source_review(self, params=None, body=None):
+        """Reply to a Facebook or Trustpilot review. POST /v1/audits/{audit_id}/review-sources/reply"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/review-sources/reply", body=body, query=None)
+
+    def remove_review_source(self, params=None):
+        """Remove a review source. DELETE /v1/audits/{audit_id}/review-sources/{source}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/audits/{_need(params, 'audit_id')}/review-sources/{_need(params, 'source')}", body=None, query=None)
+
+    def get_gbp_edits(self, params=None):
+        """List Business Profile locations and edits. GET /v1/audits/{audit_id}/gbp-edits"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/gbp-edits", body=None, query=None)
+
+    def preview_gbp_edit(self, params=None, body=None):
+        """Preview a Business Profile edit. POST /v1/audits/{audit_id}/gbp-edits/preview"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/gbp-edits/preview", body=body, query=None)
+
+    def apply_gbp_edit(self, params=None, body=None):
+        """Apply a Business Profile edit. POST /v1/audits/{audit_id}/gbp-edits/apply"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/gbp-edits/apply", body=body, query=None)
+
+    def undo_gbp_edit(self, params=None):
+        """Undo a Business Profile edit. POST /v1/audits/{audit_id}/gbp-edits/{edit_id}/undo"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/gbp-edits/{_need(params, 'edit_id')}/undo", body=None, query=None)
 
     def get_repair_action_implementation_pack(self, params=None):
         """Download an action's implementation pack. GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md"""

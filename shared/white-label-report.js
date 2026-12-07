@@ -78,6 +78,7 @@ export function buildWhiteLabelReportHtml({
   clientSummary = null,
   implementation = null,
   peerBenchmark = null,
+  aiVisibility = null,
   extraSection = "",
   locale = share.locale || null
 } = {}) {
@@ -222,7 +223,9 @@ export function buildWhiteLabelReportHtml({
 
         ${crawled(platformSeoAuditSection(platformSeoAudit))}
 
-        ${crawled(aiAnswerReadinessSection(aiAnswerReadiness))}
+        ${crawled(aiAnswerReadinessSection(aiAnswerReadiness, Boolean(aiVisibility)))}
+
+        ${withSource(aiVisibilitySection(aiVisibility), "Answers sampled from AI engines", dayLabel(aiVisibility?.at || ""))}
 
         ${crawled(growthOpportunitiesSection(growthOpportunities), "Audit data")}
 
@@ -399,6 +402,7 @@ function fullHtml({ title, branding, body, language = "en" }) {
         padding: 34px 0;
       }
       .section-title { margin-bottom: 18px; }
+      .summary-note { border-left: 3px solid var(--brand); margin: 0 0 18px; padding: 2px 0 2px 14px; }
       .section h2 { font-size: 28px; margin: 0; }
       .section p, .finding p, .repair-list p { color: var(--muted); font-size: 16px; line-height: 1.62; }
       .actions { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
@@ -410,6 +414,9 @@ function fullHtml({ title, branding, body, language = "en" }) {
         min-height: 44px;
         padding: 0 14px;
       }
+      .ai-trend { display: block; height: auto; margin: 18px 0 4px; width: 100%; }
+      .ai-key { border-top: 3px solid var(--brand); display: inline-block; margin-inline: 8px 6px; vertical-align: middle; width: 18px; }
+      .ai-key-cited { border-top: 3px dashed var(--accent); }
       .repair-list { display: grid; gap: 12px; margin: 0; padding-inline-start: 22px; }
       .repair-list li, .finding {
         background: #fff;
@@ -510,6 +517,7 @@ function clientSummarySection(summary, t = clientTranslator("en")) {
             <p class="eyebrow">${escapeHtml(summary.labels?.eyebrow || t("summary"))}</p>
             <h2>${escapeHtml(summary.headline)}</h2>
           </div>
+          ${summary.note ? `<p class="summary-note">${escapeHtml(summary.note).replace(/\n/g, "<br>")}</p>` : ""}
           ${list(summary.labels?.wins || t("wins"), summary.wins)}
           ${list(summary.labels?.problems || t("problems"), summary.problems)}
           ${list(summary.labels?.nextSteps || t("nextSteps"), summary.nextSteps)}
@@ -893,7 +901,7 @@ function platformSeoAuditSection(audit = {}) {
   `;
 }
 
-function aiAnswerReadinessSection(audit = {}) {
+function aiAnswerReadinessSection(audit = {}, sampled = false) {
   if (audit?.status !== "ready") return "";
   const summary = audit.summary || {};
   const repairs = (audit.repairOpportunities || []).slice(0, 5);
@@ -913,7 +921,78 @@ function aiAnswerReadinessSection(audit = {}) {
         ${metric("Order", summary.trafficRanked ? "By traffic" : "As found")}
       </div>
       ${effortRepairs(repairs, "AI Answer Readiness repair", "30-90 min", "content", "Fix this, then rerun the audit.", "No AI Answer Readiness problems found.")}
-      <p class="muted">This section checks your own pages only. It does not sample answer engines or monitor AI citations.</p>
+      <p class="muted">${sampled ? "This section checks your own pages. What AI engines actually say about you is in the AI answers section below." : "This section checks your own pages only. It does not sample answer engines or monitor AI citations."}</p>
+    </section>
+  `;
+}
+
+function aiTrendSvg(trend = []) {
+  if (trend.length < 2) return "";
+  const width = 560;
+  const height = 120;
+  const pad = 8;
+  const top = Math.max(10, ...trend.flatMap((row) => [row.mentionRate, row.citationRate]));
+  const x = (index) => pad + (index * (width - pad * 2)) / (trend.length - 1);
+  const y = (value) => pad + (height - pad * 2) * (1 - value / top);
+  const line = (key) =>
+    trend.map((row, index) => `${index ? "L" : "M"}${x(index).toFixed(1)},${y(row[key]).toFixed(1)}`).join("");
+  return `
+      <svg class="ai-trend" viewBox="0 0 ${width} ${height}" role="img" aria-label="Named and cited rate over ${trend.length} checks">
+        <line x1="${pad}" x2="${width - pad}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" />
+        <path d="${line("mentionRate")}" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linejoin="round" />
+        <path d="${line("citationRate")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" />
+      </svg>
+      <p class="muted ai-trend-key"><span class="ai-key ai-key-named"></span>Named <span class="ai-key ai-key-cited"></span>Cited \u00b7 ${escapeHtml(String(trend.length))} checks</p>`;
+}
+
+function aiVisibilitySection(ai) {
+  if (!ai) return "";
+  const change = (key) => (ai.change ? ` (${signed(ai.change[key])})` : "");
+  const engines = ai.engines.length
+    ? `<table>
+        <thead><tr><th>Engine</th><th>Named</th><th>Cited</th></tr></thead>
+        <tbody>${ai.engines
+          .map(
+            (row) =>
+              `<tr><td>${escapeHtml(row.label)}</td><td>${escapeHtml(String(row.mentionRate))}%</td><td>${escapeHtml(String(row.citationRate))}%</td></tr>`
+          )
+          .join("")}</tbody>
+      </table>`
+    : "";
+  const rivals = ai.rivals.length
+    ? `<h3>Share of voice</h3>
+      <table>
+        <thead><tr><th>Brand</th><th>Share</th></tr></thead>
+        <tbody>
+          <tr><td><strong>${escapeHtml(ai.brand)}</strong></td><td><strong>${escapeHtml(String(ai.share))}%</strong></td></tr>
+          ${ai.rivals.map((row) => `<tr><td>${escapeHtml(row.name)}</td><td>${escapeHtml(String(row.share))}%</td></tr>`).join("")}
+        </tbody>
+      </table>`
+    : "";
+  const steps = ai.nextSteps.length
+    ? `<h3>Next steps</h3>
+      <ol class="repair-list">${ai.nextSteps
+        .map((step) => `<li><strong>${escapeHtml(step.title)}</strong><p>${escapeHtml(step.detail || "")}</p></li>`)
+        .join("")}</ol>`
+    : "";
+  return `
+    <section class="section">
+      <div class="section-title">
+        <p class="eyebrow">AI answers</p>
+        <h2>Named in ${escapeHtml(String(ai.mentionRate))}% of AI answers</h2>
+      </div>
+      <p>We asked AI engines the questions your customers ask and read ${escapeHtml(String(ai.answers))} answers. This is how often they name ${escapeHtml(ai.brand)}, link to your site, and mention you instead of competitors.</p>
+      <div class="meta-grid">
+        ${metric(`Named${change("mentionRate")}`, `${ai.mentionRate}%`)}
+        ${metric(`Cited${change("citationRate")}`, `${ai.citationRate}%`)}
+        ${metric(`Share of voice${change("share")}`, `${ai.share}%`)}
+        ${metric("Answers read", ai.answers)}
+        ${ai.lostCitations ? metric("Links lost", ai.lostCitations) : ""}
+      </div>
+      ${aiTrendSvg(ai.trend)}
+      ${engines}
+      ${rivals}
+      ${steps}
     </section>
   `;
 }
