@@ -51,6 +51,7 @@ import {
   parseAdsTransparency,
   refreshActive
 } from "../../shared/competitor-ads.js";
+import { CHATGPT_ADS_COST_USD, chatgptAdRollup, parseChatgptAds } from "../../shared/ad-libraries.js";
 import { verifyBrokenTargets } from "./broken-backlinks.js";
 import { freshKeywordFacts, saveKeywordFacts, searchKeywordLibrary } from "./keyword-library.js";
 import { BudgetSpentError, dataForSeoOn, googleSerp, serpProvider } from "./rank-tracking.js";
@@ -348,6 +349,33 @@ export async function competitorAds(env, who, { target, market }, { fetcher = ve
     });
     const ads = refreshActive(loaded.ads, now);
     return { ...loaded, ads, summary: creativeSummary(ads, now) };
+  });
+}
+
+export async function chatgptAdSightings(
+  env,
+  who,
+  { keywords, market, own },
+  { fetcher = vendorFetch, now = Date.now() } = {}
+) {
+  const tag = marketTag(market);
+  return withAllowance(env, who, "dataforseo-chatgpt-ads", now, async (charge) => {
+    const sightings = [];
+    for (const keyword of keywords) {
+      const key = `research-cache/chatgpt-ads/${tag}/${await sha256(keyword.toLowerCase())}.json`;
+      const found = await cached(env, key, CACHE.ads, now, async () => {
+        const refund = charge(CHATGPT_ADS_COST_USD);
+        const payload = await ask(
+          env,
+          "/ai_optimization/chat_gpt/llm_scraper/live/advanced",
+          { keyword, ...marketTask(market) },
+          fetcher
+        ).catch(refund);
+        return { keyword, ads: parseChatgptAds(payload) };
+      });
+      sightings.push({ keyword, ads: found.ads, checkedAt: found.checkedAt, cached: found.cached });
+    }
+    return { market, sightings, advertisers: chatgptAdRollup(sightings, own) };
   });
 }
 

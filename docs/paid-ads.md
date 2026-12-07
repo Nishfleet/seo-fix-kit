@@ -241,6 +241,24 @@ and MCP `competitor_ads`:
   Budgeted at $0.002 a call under the `dataforseo-ads` spend line. Off until
   DataForSEO is set up, like the rest of paid research.
 
+- **Meta and TikTok** (free, off until connected). With `META_AD_LIBRARY_TOKEN`,
+  the Graph API `ads_archive` is searched for the rival's brand name and only
+  ads whose page name or link caption matches its domain are kept, with body,
+  headline, platforms, run dates and the snapshot link. With
+  `TIKTOK_ADLIB_CLIENT_KEY` and `_SECRET`, the Commercial Content API
+  (`/v2/research/adlib/ad/query/`, client-credentials token) does the same by
+  advertiser name. Both libraries hold brand ads only where the EU's Digital
+  Services Act requires it, so sites outside the EU are searched in DE, FR, ES,
+  IT, NL and IE, and the card says so. Cached 7 days. Check one live call of
+  each at switch-on: their docs hosts are blocked from cloud sessions, so the
+  parsers follow the published field names and skip anything unexpected.
+- **Ads in ChatGPT answers** (paid). "Check ChatGPT ads" (or `chatgpt: true`)
+  sends the top 5 tracked keywords to DataForSEO's ChatGPT scraper
+  (`ai_optimization/chat_gpt/llm_scraper/live/advanced`) and keeps the
+  `chat_gpt_ad` items: advertiser, domain, title, snippet, URL and whether it
+  rendered. $0.004 per new keyword from the data allowance under
+  `dataforseo-chatgpt-ads`, cached 7 days per keyword.
+
 ## Next phase
 
 Meta ads only if its API stays free; bid changes once conversion value data is

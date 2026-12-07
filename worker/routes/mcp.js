@@ -1587,10 +1587,12 @@ function createServer(request, env, ctx) {
       title: "See competitors' ads",
       annotations: { title: "See competitors' ads", ...PAID_CALL },
       description:
-        "Competitors' Google ads. Without competitor: the domains running ads on the site's tracked keywords, from rank checks already paid for, with how many keywords each bids on and links to their Meta and Google ad libraries (no paid call). With competitor: that domain's ad copy and when each version was seen, plus its ads in Google's Ads Transparency Center with format and first and last shown dates, which uses one paid call from the plan's monthly data allowance and is cached for 7 days. Needs an API key and a paid plan. Use it when the user asks who advertises on their keywords or what a rival's ads say. Returns competitorAds with rivals, and competitor with serpCopy and transparency when one is named. Example: competitor 'rival.com'.",
+        "Competitors' ads on Google, Meta, TikTok and ChatGPT. Without competitor: the domains running Google ads on the site's tracked keywords, from rank checks already paid for, with links to their Meta and Google ad libraries (no paid call). With competitor: that domain's Google ad copy over time, its Google Ads Transparency ads with first and last shown dates (one paid call, cached 7 days), and its Meta and TikTok ads where those libraries are connected (free; EU-shown ads only). With chatgpt true: asks ChatGPT up to 5 tracked keywords (or keywords) and lists the advertisers in its answers, one paid call per new keyword. Needs an API key and a paid plan. Use it when the user asks who advertises on their keywords or what a rival's ads say. Returns competitorAds with rivals, competitor or chatgpt. Example: competitor 'rival.com'.",
       inputSchema: z.object({
         audit_id: auditId,
         competitor: z.string().max(253).optional().describe("A competitor's domain, like rival.com"),
+        chatgpt: z.boolean().optional().describe("Check the ads ChatGPT shows for tracked keywords"),
+        keywords: z.array(z.string().max(80)).max(5).optional().describe("Keywords for the ChatGPT check, up to 5"),
         country: z.string().length(2).optional().describe("Two-letter country code for the ad market, like us or gb")
       })
     },

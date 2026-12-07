@@ -16,6 +16,8 @@ import {
 } from "../../shared/research-data.js";
 import { discoveredCompetitors, latestByKeyword } from "../../shared/serp-insights.js";
 import { adCopyHistory, adLibraryLinks, adRivals } from "../../shared/competitor-ads.js";
+import { CHATGPT_ADS_KEYWORDS } from "../../shared/ad-libraries.js";
+import { libraryAds, metaAdsOn, tiktokAdsOn } from "../lib/ad-libraries.js";
 import { publicUrlStatus } from "../../shared/url-safety.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
@@ -25,6 +27,7 @@ import {
   backlinkReport,
   bulkDomains,
   contentExplorer,
+  chatgptAdSightings,
   competitorAds,
   competitorDomains,
   keywordGapResearch,
@@ -176,8 +179,10 @@ async function runCompetitorAds(env, who, report, input, options) {
     site: own,
     keywordsChecked: latestByKeyword(stored).length,
     rivals,
-    transparencyAvailable: researchOn(env)
+    transparencyAvailable: researchOn(env),
+    libraries: { meta: metaAdsOn(env), tiktok: tiktokAdsOn(env) }
   };
+  if (input?.chatgpt === true) return runChatgptAds(env, who, own, stored, input, options, base);
   if (!competitor) return jsonNoStore({ ok: true, competitorAds: base });
   if (competitor === own) return jsonNoStore({ error: "Enter a competitor's domain, not your own." }, 400);
   const detail = {
@@ -203,7 +208,38 @@ async function runCompetitorAds(env, who, report, input, options) {
           : "Google's ad library didn't answer. Try again in a minute.";
     }
   } else detail.transparencyNote = "Google's ad library lookups need the data provider to be set up.";
+  detail.libraries = await libraryAds(
+    env,
+    { domain: competitor, market: await marketOf(env, who, own, input) },
+    options
+  );
   return jsonNoStore({ ok: true, competitorAds: { ...base, competitor: detail } });
+}
+
+async function runChatgptAds(env, who, own, stored, input, options, base) {
+  const asked = (Array.isArray(input?.keywords) ? input.keywords : []).map(cleanSeed).filter(Boolean);
+  if (asked.length > CHATGPT_ADS_KEYWORDS)
+    return jsonNoStore({ error: `Send up to ${CHATGPT_ADS_KEYWORDS} keywords at a time.` }, 400);
+  const tracked = asked.length
+    ? asked
+    : [
+        ...(await savedRankKeywords(env, who.ownerEmail, own).catch(() => [])).map((row) => row.keyword),
+        ...latestByKeyword(stored).map((row) => row.keyword)
+      ];
+  const keywords = [...new Set(tracked.map(cleanSeed).filter(Boolean))].slice(0, CHATGPT_ADS_KEYWORDS);
+  if (!keywords.length) return jsonNoStore({ error: "Track a keyword first, or send keywords to check." }, 400);
+  if (!researchOn(env)) return jsonNoStore({ error: "ChatGPT ad checks need the data provider to be set up." }, 503);
+  try {
+    const chatgpt = await chatgptAdSightings(
+      env,
+      who,
+      { keywords, market: await marketOf(env, who, own, input), own },
+      options
+    );
+    return jsonNoStore({ ok: true, competitorAds: { ...base, chatgpt } });
+  } catch (error) {
+    return failure(error);
+  }
 }
 
 async function runMetrics(env, who, report, input, options) {
