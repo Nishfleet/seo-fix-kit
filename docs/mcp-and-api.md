@@ -55,6 +55,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `get_audit` | Returns one audit's status |
 | `get_audit_issues` | Returns a finished audit's problems |
 | `get_audit_report` | Returns a finished audit's report |
+| `compare_reports` | Lists a site's other kept reports, or what was fixed, what is new and how the score moved between two of them (`GET /v1/audits/{id}/compare?with=`) |
 | `get_paid_ads_audit` | Paid ads checks, keyword plan, negative keywords and an ad draft |
 | `write_ad_copy` | AI-written responsive search ads from the landing page (paid, $0.15 from the allowance) |
 | `apply_ads_changes` | Make the changes the owner approved (negatives, paused keywords, budget moves) in Google Ads or Microsoft Advertising |
@@ -118,6 +119,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `list_site_notes` | Dated notes for a site: Google updates, audits, applied fixes, fix PRs, Fix Packs and your own notes |
 | `add_site_note` | Adds your own dated note to a site ("Launched the new homepage") |
 | `delete_site_note` | Deletes one of your own notes |
+| `remove_site` | Removes a site and stops its scheduled work (needs `confirm_host` set to the domain the owner confirmed) |
 
 Each tool returns the JSON of the matching API endpoint below. The `gsc_*` tools need
 Search Console connected under Sites (read-only Google sign-in) and a Fix Pack, Pro or
@@ -195,7 +197,13 @@ with one domain or URL per line, up to 200). Each row comes back as `added`, `ex
 steps under `project.verification`. Sites past your plan's limit are not added; the
 `limit` field shows how many fit. A single `POST /v1/projects` past the limit answers 402
 with `code: "SITE_LIMIT"`. The same list can be pasted or uploaded as a CSV on
-the Sites page.
+the Sites page. `DELETE /v1/projects/{id}` removes a site the same way as Remove in the app:
+its weekly checks, rank checks and AI visibility runs stop and its place in the limit is freed.
+Add `?confirm_host=example.com` to remove it only when the id belongs to that domain.
+
+`GET /v1/audits/{id}/compare` lists the site's other kept reports; add `?with=<report id>` for
+the delta between the two (fixed, new and score change, with ignored issues left out), as in the
+app's Compare. It needs a paid plan.
 
 Content briefs back the live content editor, the WordPress block editor sidebar and the
 Google Docs add-on: `POST /v1/content-briefs` (`{"keyword":"trail running shoes","site":"example.com"}`,

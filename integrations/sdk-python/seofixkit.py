@@ -265,6 +265,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/report", body=None, query=None)
 
+    def compare_audits(self, params=None):
+        """Compare two kept reports of a site. GET /v1/audits/{audit_id}/compare"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/compare", body=None, query=_pick(params, ['with']))
+
     def get_paid_ads(self, params=None):
         """Get an audit's paid ads checks. GET /v1/audits/{audit_id}/paid-ads"""
         params = params or {}
@@ -665,6 +670,11 @@ class SeoFixKit:
     def create_project(self, body=None):
         """Add a site. POST /v1/projects"""
         return self.request("POST", f"/v1/projects", body=body, query=None)
+
+    def delete_project(self, params=None):
+        """Remove a site. DELETE /v1/projects/{project_id}"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/projects/{_need(params, 'project_id')}", body=None, query=_pick(params, ['confirm_host']))
 
     def verify_project(self, params=None):
         """Check a site's verification. POST /v1/projects/{project_id}/verify"""
