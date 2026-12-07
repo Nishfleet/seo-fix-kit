@@ -2541,6 +2541,13 @@
     "issue": "broken-links"
   },
   {
+    "title": "Broken link repeated across the site",
+    "severity": "critical",
+    "area": "links",
+    "source": "audit-engine.js",
+    "issue": "broken-links"
+  },
+  {
     "title": "Hidden links to spam sites, a sign the site was hacked",
     "severity": "critical",
     "area": "links",
