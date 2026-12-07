@@ -95,6 +95,10 @@ export function buildClientReportEmail({
   const open = (report.findings || []).filter((finding) => finding?.severity && finding.severity !== "good").length;
   const change = delta && scoreDelta ? t("scoreChange", { delta: scoreDelta }) : "";
   const subject = t("reportSubject", { host, score, change });
+  const localDepth = report.localDepth?.status === "ready" ? report.localDepth : null;
+  const localVoice = localDepth?.voice || null;
+  const localProfile =
+    localDepth?.performance && !localDepth.performance.metricsMissing ? localDepth.performance : null;
   const lines = [
     t("greeting", { name: clientName }),
     Number(intervalDays) === 7
@@ -107,6 +111,14 @@ export function buildClientReportEmail({
           mention: aiVisibility.mentionRate,
           citation: aiVisibility.citationRate,
           share: aiVisibility.share
+        })
+      : "",
+    localVoice ? t("mapsLine", { share: localVoice.share }) : "",
+    localProfile
+      ? t("profileLine", {
+          calls: localProfile.current.calls,
+          clicks: localProfile.current.websiteClicks,
+          directions: localProfile.current.directions
         })
       : "",
     missingData.length ? t("missingData", { missing: missingData.join(", "), agency }) : ""
