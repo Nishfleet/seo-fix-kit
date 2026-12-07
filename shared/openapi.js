@@ -52,13 +52,16 @@ const GBP_EDIT_BODY = {
             "specialHours",
             "attributes",
             "primaryCategory",
+            "additionalCategories",
             "services",
+            "links",
+            "bookingLink",
             "photo"
           ]
         },
         value: {
           description:
-            "description: text; websiteUri or photo: https URL; regularHours: { MONDAY: { open, close } or { closed: true } }; specialHours: [{ date, closed } or { date, open, close }]; attributes: { name: true, false or null }; primaryCategory: categories/gcid:...; services: list of names"
+            'description: text; websiteUri or photo: https URL; regularHours: { MONDAY: { open, close } or { closed: true } }; specialHours: [{ date, closed } or { date, open, close }]; attributes: { name: true, false or null }; primaryCategory: categories/gcid:...; additionalCategories: full list of up to 9 categories/gcid:... names; services: list of names; links: { whatsapp, sms, menu } (phone numbers or menu URL, "" removes); bookingLink: { type: APPOINTMENT | ONLINE_APPOINTMENT | DINING_RESERVATION | FOOD_ORDERING | FOOD_DELIVERY | FOOD_TAKEOUT | SHOP_ONLINE, uri }'
         }
       }
     },
@@ -725,6 +728,73 @@ export const OPENAPI = {
                           non_branded_citation_rate: { type: ["integer", "null"] },
                           non_branded_share_of_voice: { type: ["integer", "null"] },
                           branded_mention_rate: { type: ["integer", "null"] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/looker/local": {
+      get: {
+        operationId: "listLookerLocalRows",
+        summary: "Local Maps results for Looker Studio",
+        description:
+          "Returns one flat row per site, check day and Maps keyword from the saved local checks, oldest first, for Looker Studio, Sheets or any BI tool: points checked on the map grid, how many were in the top 3, the top 3 share (0 to 1), the average rank, and the Google review count that day. Filter by site and by a from and to day. Up to 400 checks per call; truncated is true when more matched, so narrow the range.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "Local rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows", "truncated"],
+                  properties: {
+                    ok: { type: "boolean" },
+                    truncated: { type: "boolean" },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string" },
+                          site: { type: "string" },
+                          keyword: { type: "string" },
+                          points: { type: "integer" },
+                          top_three: { type: "integer" },
+                          top_three_share: { type: ["number", "null"] },
+                          average_rank: { type: ["number", "null"] },
+                          reviews: { type: ["integer", "null"] }
                         }
                       }
                     }
@@ -1720,7 +1790,7 @@ export const OPENAPI = {
       post: localOp(
         "createGbpPost",
         "Publish or schedule a Business Profile post",
-        "Publishes an update, offer or event post now, or at publishAt (up to a year ahead). Offers and events need title, startAt and endAt as local times (YYYY-MM-DDTHH:MM). Google rejects phone numbers in the text.",
+        "Publishes an update, offer or event post now, or at publishAt (up to a year ahead). Offers and events need title, startAt and endAt as local times (YYYY-MM-DDTHH:MM). repeat (weekly or monthly) queues the next copy after each one goes out, until repeatUntil or until the queued copy is cancelled. Google rejects phone numbers in the text.",
         {
           required: ["summary"],
           properties: {
@@ -1735,14 +1805,20 @@ export const OPENAPI = {
             action: { type: "string", enum: ["LEARN_MORE", "BOOK", "ORDER", "SHOP", "SIGN_UP", "CALL"] },
             actionUrl: { type: "string" },
             imageUrl: { type: "string" },
-            publishAt: { type: "string", format: "date-time" }
+            publishAt: { type: "string", format: "date-time" },
+            repeat: { type: "string", enum: ["weekly", "monthly"] },
+            repeatUntil: { type: "string", format: "date" }
           }
         }
       )
     },
     "/v1/audits/{audit_id}/gbp-posts/{post_id}": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/PostId" }],
-      delete: localOp("cancelGbpPost", "Cancel a scheduled post", "Cancels a post that hasn't been published yet.")
+      delete: localOp(
+        "cancelGbpPost",
+        "Cancel a scheduled post",
+        "Cancels a post that hasn't been published yet. Cancelling the queued copy of a repeating post stops the series."
+      )
     },
     "/v1/audits/{audit_id}/review-requests": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
@@ -3228,6 +3304,207 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/outreach/do-not-contact": {
+      get: {
+        operationId: "listDoNotContact",
+        summary: "Your do-not-contact list",
+        description:
+          "Every email address and domain your account never emails again, across all your sites and clients. Replies asking to be removed are added automatically. Needs a paid plan.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "The list, newest first.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "entries"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    limit: { type: "integer" },
+                    count: { type: "integer" },
+                    entries: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          entry: { type: "string", description: "An email address or a registrable domain." },
+                          kind: { type: "string", enum: ["email", "domain"] },
+                          reason: { type: "string", enum: ["opted_out", "refused", "manual", "imported"] },
+                          reasonLabel: { type: "string" },
+                          sourceSite: { type: "string", description: "Your site the refusal came from, if any." },
+                          note: { type: "string" },
+                          createdAt: { type: "string", format: "date-time" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
+        }
+      },
+      post: {
+        operationId: "addToDoNotContact",
+        summary: "Add addresses or domains to the do-not-contact list",
+        description:
+          "Adds one entry or imports many (a list, or text with one per line or comma separated). Sending to a listed address, or to any address at a listed domain, is refused with code DO_NOT_CONTACT, and scheduled follow-ups to them are cancelled. Gmail-style public mail domains can only be listed by full address.",
+        tags: ["Links"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["entries"],
+                properties: {
+                  entries: {
+                    oneOf: [{ type: "string" }, { type: "array", items: { type: "string" }, maxItems: 5000 }],
+                    description: "Emails or domains. entry (one value) is also accepted."
+                  },
+                  reason: { type: "string", enum: ["refused", "manual", "imported", "opted_out"] },
+                  site: { type: "string", description: "Your site the request came from." },
+                  note: { type: "string", maxLength: 200 }
+                }
+              },
+              example: { entries: ["editor@blog.com", "news-site.com"], reason: "refused", site: "client-a.com" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Added.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "added"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    added: { type: "integer" },
+                    alreadyListed: { type: "integer" },
+                    skipped: { type: "integer", description: "Values that weren't an email or a domain." },
+                    count: { type: "integer" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/outreach/do-not-contact/check": {
+      get: {
+        operationId: "checkDoNotContact",
+        summary: "Check an address before writing to it",
+        description:
+          "Says whether an address or domain is on the do-not-contact list, and whether another of your sites emailed it in the last 30 days.",
+        tags: ["Links"],
+        parameters: [
+          { name: "to", in: "query", required: false, description: "Email address.", schema: { type: "string" } },
+          { name: "domain", in: "query", required: false, description: "Prospect domain.", schema: { type: "string" } },
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            description: "Your site you'd write for, so it isn't counted as another site.",
+            schema: { type: "string" }
+          }
+        ],
+        responses: {
+          200: {
+            description: "Check result.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    blocked: {
+                      oneOf: [
+                        { type: "null" },
+                        {
+                          type: "object",
+                          properties: {
+                            entry: { type: "string", description: "An email address or a registrable domain." },
+                            kind: { type: "string", enum: ["email", "domain"] },
+                            reason: { type: "string", enum: ["opted_out", "refused", "manual", "imported"] },
+                            reasonLabel: { type: "string" },
+                            sourceSite: { type: "string", description: "Your site the refusal came from, if any." },
+                            note: { type: "string" },
+                            createdAt: { type: "string", format: "date-time" }
+                          }
+                        }
+                      ]
+                    },
+                    contactedElsewhere: {
+                      oneOf: [
+                        { type: "null" },
+                        {
+                          type: "object",
+                          properties: {
+                            site: { type: "string" },
+                            to: { type: "string" },
+                            domain: { type: "string" },
+                            sentAt: { type: "string", format: "date-time" }
+                          }
+                        }
+                      ]
+                    },
+                    warning: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
+        }
+      }
+    },
+    "/v1/outreach/do-not-contact/{entry}": {
+      parameters: [
+        {
+          name: "entry",
+          in: "path",
+          required: true,
+          description: "The email address or domain to take off the list.",
+          schema: { type: "string" }
+        }
+      ],
+      delete: {
+        operationId: "removeFromDoNotContact",
+        summary: "Take an address or domain off the do-not-contact list",
+        description: "Only do this when the person has agreed to hear from you again.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "Removed.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "removed"],
+                  properties: { ok: { type: "boolean", const: true }, removed: { type: "integer" } }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
+        }
+      }
+    },
     "/v1/content-ai-visibility": {
       get: {
         operationId: "getContentAiVisibility",
@@ -3287,7 +3564,7 @@ export const OPENAPI = {
         operationId: "listContentBriefs",
         summary: "List content briefs",
         description:
-          "Your 30 most recent content briefs: id, search term, market, site and when the competing pages were read.",
+          "Your 100 most recent content briefs, newest first: id, keyword, market, site, checkedAt (when the competing pages were read; null for a brief planned from an opportunity row and not opened yet), status (planned, writing or done), score (the saved draft's score out of 100, or null), updatedAt, draftAt and shared (edit, view or null when there is no share link).",
         tags: ["Content"],
         responses: {
           200: {
@@ -3326,7 +3603,12 @@ export const OPENAPI = {
                   competitorUrls: { type: "array", maxItems: 5, items: { type: "string" } },
                   refresh: { type: "boolean", description: "Read the pages again even if a saved brief is fresh." },
                   title: { type: "string", maxLength: 300 },
-                  html: { type: "string", description: "A draft in HTML or Markdown to score at once." }
+                  html: { type: "string", description: "A draft in HTML or Markdown to score at once." },
+                  saveDraft: {
+                    type: "boolean",
+                    description: "Also save html as the brief's draft, shown in the app and on its share link."
+                  },
+                  status: { type: "string", enum: ["planned", "writing", "done"] }
                 }
               },
               example: { keyword: "trail running shoes", site: "example.com" }
@@ -3360,7 +3642,8 @@ export const OPENAPI = {
       get: {
         operationId: "getContentBrief",
         summary: "Get a content brief",
-        description: "One saved brief: competing pages, shared terms with typical counts and common sections.",
+        description:
+          "One saved brief: competing pages, shared terms with typical counts, common sections, plan, status and score, plus draft (title, body, updatedAt and by: owner, writer, or api) when one is saved.",
         tags: ["Content"],
         responses: {
           200: {
@@ -3376,6 +3659,56 @@ export const OPENAPI = {
               }
             }
           },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/content-briefs/{brief_id}/draft": {
+      parameters: [
+        { name: "brief_id", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{20}$" } }
+      ],
+      post: {
+        operationId: "saveContentDraft",
+        summary: "Save a draft or status on a brief",
+        description:
+          "Saves a draft on a brief, where the app's Your briefs list, the editor on any device and the brief's share link pick it up, and returns its score. Send status (planned, writing or done) to move the brief along, with or without a draft. No data calls.",
+        tags: ["Content"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  title: { type: "string", maxLength: 300 },
+                  html: { type: "string", description: "HTML or Markdown." },
+                  status: { type: "string", enum: ["planned", "writing", "done"] }
+                }
+              },
+              example: {
+                title: "Trail running shoes",
+                html: "# Trail running shoes\n## Heel drop\n...",
+                status: "writing"
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The brief's list entry, and the score when a draft was sent.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
           404: { $ref: "#/components/responses/NotFound" }
         }
@@ -4497,7 +4830,7 @@ export const OPENAPI = {
         operationId: "createWebhook",
         summary: "Add a webhook",
         description:
-          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.area_dropped, ai_visibility.sentiment_dropped, connection.broken, review.low_star and link.lost. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
+          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.area_dropped, ai_visibility.sentiment_dropped, connection.broken, review.low_star, review.reply_rejected and link.lost. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,

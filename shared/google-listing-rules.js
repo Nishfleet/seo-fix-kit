@@ -208,7 +208,7 @@ function businessFindings(business, host, now) {
       title: "Your Google Business Profile uses only one category",
       why: "Additional categories let your listing show for the other services you offer, not only the primary one.",
       evidence: `${name} has only its primary category${listing.categories?.primaryCategory?.displayName ? ` (${listing.categories.primaryCategory.displayName})` : ""}.`,
-      fix: "Add up to nine additional categories that describe services you really provide.",
+      fix: "Add up to nine additional categories that describe services you really provide. In the report's Business Profile editor, pick Additional categories, search Google's list and apply.",
       acceptance: "The listing has at least one additional category.",
       source: "https://support.google.com/business/answer/7249669",
       workType: "listing",

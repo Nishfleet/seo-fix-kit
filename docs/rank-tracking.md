@@ -70,6 +70,15 @@ At about $0.001 per call (serper.dev credits, pay as you go). Unpaid owners
 get no calls; their teaser shows only how many tracked keywords are in the
 top 10. Each report stores `rankTracking.cost` with the calls it paid for.
 
+## Ranking trend
+
+`shared/rank-trend.js` `rankTrend(keywords)` turns each keyword's `history` into one point per check day. Each keyword
+carries its latest position forward. A point holds visibility (the CTR-weighted share from `clickShare`, where #1 on
+every keyword is 100%), the average position (unranked counts as one past the deepest position seen, at least 11), and
+the counts in the top 3, 10 and 20. `trendWithin` cuts it to the 30/90/365-day range, starting at the range's left edge.
+`RankTrendChart.jsx` draws it at the top of the rankings panel with the site's notes and Google update markers, a
+hidden table and a CSV export. The client report's Rankings section draws the visibility line (`rankTrendSvg`).
+
 ## Saved keywords
 
 Each site keeps a saved keyword list (`rank_keywords`, migration 0205;
@@ -132,7 +141,9 @@ the rank panel; `""` goes back to the domain's own. `siteMarket` reads it for ra
 checks, keyword volumes and ideas, research, briefs, the content score, content
 inventory, the Maps grid, citation directories, keyword trends and rank imports.
 Snapshots are stored per market, so a change starts a new history, and it clears
-the city or ZIP code, which belongs to the old country. When nothing is chosen
+the city or ZIP code, which belongs to the old country. Daily checks move with
+it: `saveSiteMarket` updates `rank_daily_sites.market` at once, and each daily
+run reads `siteMarket` again and fixes a stale row. When nothing is chosen
 and the page's `<html lang>` names a different supported country (`en-GB`), the
 settings carry `suggestedMarket` and the panel offers it as one click.
 

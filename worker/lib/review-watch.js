@@ -12,6 +12,7 @@ import {
 } from "../../shared/review-watch.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
+import { checkListingStatus } from "./gbp-status.js";
 import { deleteBusinessReviewReply, replyToBusinessReview, unansweredBusinessReviews } from "./google.js";
 import { draftReviewReplies } from "./review-replies.js";
 import { checkReviewSources } from "./review-sources.js";
@@ -153,6 +154,65 @@ async function alertLowStars(env, ownerEmail, site, reviews) {
   }
 }
 
+export function buildReplyRejectedEmail(site, reviewUrl, { unsubscribeUrl }) {
+  const subject = `Automatic review replies paused for ${site}`;
+  const intro = `Google rejected an automatic reply on ${site}, so we paused automatic replies.`;
+  const next = "Rewrite it and turn them back on when you're ready.";
+  const why = "You get this because automatic review replies were on for this site.";
+  const html = [
+    `<p style="color:${BAD};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">Google reviews</p>`,
+    `<p style="color:${INK};font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</p>`,
+    `<p style="color:${INK};font-size:14px;line-height:21px;margin:0">${escapeHtml(intro)} ${escapeHtml(next)}</p>`,
+    emailButton(reviewUrl, "Rewrite the reply"),
+    `<p style="color:${MUTED};font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)}` +
+      ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">Stop audit emails</a>.` +
+      "</p>"
+  ].join("");
+  const text = [
+    subject,
+    "",
+    intro,
+    `Rewrite it and turn them back on: ${reviewUrl}`,
+    "",
+    why,
+    `Stop audit emails: ${unsubscribeUrl}`
+  ].join("\n");
+  return { subject, html, text, preheader: intro, tag: "review-reply-rejected" };
+}
+
+async function reviewsUrlFor(env, ownerEmail, site) {
+  const appOrigin = appOriginFor(env);
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id FROM audit_reports WHERE owner_email = ? AND target_host IN (?, ?) ORDER BY created_at DESC LIMIT 1`
+  )
+    .bind(ownerEmail, site, `www.${site}`)
+    .first()
+    .catch(() => null);
+  return row?.id ? `${appOrigin}/beta/reports/${encodeURIComponent(row.id)}#insights` : `${appOrigin}/beta/sites`;
+}
+
+async function alertRejectedReply(env, ownerEmail, site, reviewIds) {
+  const appOrigin = appOriginFor(env);
+  const reviewUrl = await reviewsUrlFor(env, ownerEmail, site);
+  await deliverApiWebhooks(env, ownerEmail, "review.reply_rejected", {
+    site: { host: site },
+    source: "google",
+    review_ids: reviewIds.slice(0, 10).map(String),
+    mode: "alerts",
+    dashboard_url: reviewUrl
+  }).catch((error) => console.error("Rejected reply webhook failed", error));
+  if (!env.EMAIL || !emailSender(env)) return;
+  try {
+    const preferences = await emailPreferencesFor(env, ownerEmail);
+    if (!preferences?.auditEmails) return;
+    const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
+    const message = buildReplyRejectedEmail(site, reviewUrl, { unsubscribeUrl });
+    await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
+  } catch (error) {
+    console.error("Rejected reply email failed", error);
+  }
+}
+
 async function autoReply(env, watch, business, reviews, budget, now) {
   const picked = reviews.slice(0, budget);
   if (!picked.length) return 0;
@@ -193,7 +253,7 @@ async function autoReply(env, watch, business, reviews, budget, now) {
   return posted;
 }
 
-async function pauseRejectedAutoReplies(env, watch, reviewIds, now) {
+export async function pauseRejectedAutoReplies(env, watch, reviewIds, now) {
   const marks = "?, ".repeat(reviewIds.length).slice(0, -2);
   const result = await env.WAITLIST_DB.prepare(
     `UPDATE review_auto_replies SET status = 'rejected' WHERE owner_email = ? AND site = ? AND status = 'posted' AND
@@ -203,11 +263,13 @@ async function pauseRejectedAutoReplies(env, watch, reviewIds, now) {
     .run();
   if (!Number(result?.meta?.changes || 0) || watch.mode !== "auto_positive") return;
   watch.mode = "alerts";
-  await env.WAITLIST_DB.prepare(
+  const paused = await env.WAITLIST_DB.prepare(
     `UPDATE review_watch SET mode = 'alerts', updated_at = ? WHERE owner_email = ? AND site = ? AND mode = 'auto_positive'`
   )
     .bind(new Date(now).toISOString(), watch.owner_email, watch.site)
     .run();
+  if (!Number(paused?.meta?.changes || 0)) return;
+  await alertRejectedReply(env, watch.owner_email, watch.site, reviewIds);
 }
 
 export async function checkReviewWatch(env, watch, { now = Date.now(), plan } = {}) {
@@ -224,12 +286,16 @@ export async function checkReviewWatch(env, watch, { now = Date.now(), plan } = 
     .filter((review) => review.replyState === "rejected")
     .map((review) => review.id);
   if (rejected.length) await pauseRejectedAutoReplies(env, watch, rejected, now);
+  const listing = await checkListingStatus(env, watch.owner_email, watch.site, { now }).catch((error) => {
+    console.error("Listing status check failed", watch.site, error?.message || error);
+    return { paused: false };
+  });
   const seen = parseJson(watch.seen_json, []);
   const sorted = sortNewReviews(found.reviews || [], seen, { first: !watch.checked_at || !seen.length });
   if (sorted.low.length) await alertLowStars(env, watch.owner_email, watch.site, sorted.low);
   let posted = 0;
   const budget = autoReplyBudget(watch, day);
-  if (watch.mode === "auto_positive" && sorted.positive.length && budget && WATCH_PLANS.has(plan)) {
+  if (watch.mode === "auto_positive" && !listing.paused && sorted.positive.length && budget && WATCH_PLANS.has(plan)) {
     posted = await autoReply(env, watch, found.business, sorted.positive, budget, now);
   }
   const used = (watch.auto_day === day ? Number(watch.auto_count || 0) : 0) + posted;

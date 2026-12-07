@@ -63,6 +63,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `link_opportunities` | Ranked sites to ask for a link, joined from every link signal (see below) |
 | `list_post_stacks`, `create_post_stack`, `record_post`, `check_posts` | Per-keyword posts for your own channels, with live and Google tracking ([post-stack.md](post-stack.md)) |
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
+| `do_not_contact` | Lists, checks, adds to or removes from the account-wide outreach do-not-contact list |
 | `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |
 | `get_keyword_trends` | Month-by-month search interest (0-100), volume and your average position for up to 5 tracked keywords, with year-on-year change and busiest month, from stored monthly volumes |
 | `serp_settings` | Group a tracked keyword or set the rank drop alert threshold |
@@ -196,7 +197,9 @@ the Sites page.
 Content briefs back the live content editor, the WordPress block editor sidebar and the
 Google Docs add-on: `POST /v1/content-briefs` (`{"keyword":"trail running shoes","site":"example.com"}`,
 optional `country`, `competitorUrls` (up to 5) and a draft as `title` + `html` or Markdown to
-score at once), `GET /v1/content-briefs`, `GET /v1/content-briefs/{brief_id}` and
+score at once), `GET /v1/content-briefs` (with `status`, `score` and `shared`),
+`GET /v1/content-briefs/{brief_id}` (with `draft`), `POST /v1/content-briefs/{brief_id}/draft`
+(save a draft and/or `status`: planned, writing, done) and
 `POST /v1/content-briefs/{brief_id}/score` (`{"title":"...","html":"..."}`). See
 [content-editor.md](content-editor.md).
 

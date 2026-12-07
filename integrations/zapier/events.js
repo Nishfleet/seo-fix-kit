@@ -420,6 +420,40 @@ export const EVENTS = [
     }
   },
   {
+    name: "Review Reply Rejected",
+    value: "review.reply_rejected",
+    description: "Google rejected an automatic review reply, so automatic replies were paused.",
+    sample: {
+      site: {
+        host: "example.com"
+      },
+      source: "google",
+      review_ids: ["rev_2"],
+      mode: "alerts",
+      dashboard_url: "https://seofixkit.com/beta/reports/example-com-abc123#insights"
+    }
+  },
+  {
+    name: "Business Profile Status Changed",
+    value: "listing.status_changed",
+    description: "Google suspended, disabled, unverified or flagged a Business Profile as a duplicate, or restored it.",
+    sample: {
+      site: {
+        host: "example.com"
+      },
+      locations: [
+        {
+          name: "locations/123",
+          title: "Example Bakery",
+          state: "suspended",
+          previous: "live",
+          duplicate_of: ""
+        }
+      ],
+      dashboard_url: "https://seofixkit.com/beta/sites"
+    }
+  },
+  {
     name: "Link Lost",
     value: "link.lost",
     description: "A link you won, or a strong link a scheduled audit found, was removed or made nofollow.",

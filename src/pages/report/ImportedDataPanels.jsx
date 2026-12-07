@@ -492,7 +492,7 @@ function PriorityRepair({ className, repair, workType }) {
   );
 }
 
-export function KeywordRankRow({ label, title, detail, proof, tone = "is-lost" }) {
+export function KeywordRankRow({ label, title, detail, proof, tone = "is-lost", action = null }) {
   return (
     <article className={`keyword-rank-row ${tone}`}>
       <div>
@@ -501,6 +501,7 @@ export function KeywordRankRow({ label, title, detail, proof, tone = "is-lost" }
         <small>{detail}</small>
       </div>
       <p>{proof}</p>
+      {action}
     </article>
   );
 }

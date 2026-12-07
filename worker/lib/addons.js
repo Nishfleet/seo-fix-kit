@@ -192,3 +192,6 @@ export async function processAddonPayment(
     reason: result.duplicate ? "addon_already_granted" : "addon_granted"
   };
 }
+
+/** @param {{ name: string }} addon */
+export const shopifyAddonChargeName = (addon) => `SEO Fix Kit ${addon.name}`;

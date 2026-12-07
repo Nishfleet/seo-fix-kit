@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { GBP_DAYS, GBP_DESCRIPTION_MAX, GBP_EDIT_FIELDS } from "../../../shared/gbp-edits.js";
+import { PLACE_ACTION_TYPES } from "../../../shared/profile-actions.js";
 import {
   applyGbpEdit,
   fetchGbpAttributes,
   fetchGbpEdits,
+  fetchGbpLinks,
   previewGbpEdit,
   resolveGoogleUpdate,
   searchGbpCategories,
@@ -37,13 +39,15 @@ function startValue(field, listing) {
   if (field === "websiteUri") return listing.websiteUri;
   if (field === "regularHours") return listing.hours;
   if (field === "primaryCategory") return listing.primaryCategory;
+  if (field === "additionalCategories") return listing.additionalCategories || [];
   if (field === "services") return listing.services.join("\n");
   if (field === "specialHours") {
     const today = new Date().toISOString().slice(0, 10);
     const rows = (listing.specialHours || []).filter((row) => row.date >= today);
     return rows.length ? rows : [{ ...BLANK_DAY }];
   }
-  if (field === "attributes") return {};
+  if (field === "attributes" || field === "links") return {};
+  if (field === "bookingLink") return { type: "APPOINTMENT", uri: "" };
   return "";
 }
 
@@ -164,12 +168,188 @@ function AttributesInput({ reportId, location, value, onChange }) {
   );
 }
 
+function useProfileLinks(reportId, location) {
+  const [state, setState] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetchGbpLinks(reportId, location).then(
+      (payload) => live && setState({ links: payload.links || {}, placeActions: payload.placeActions }),
+      () => live && setState({ links: {}, placeActions: null })
+    );
+    return () => {
+      live = false;
+    };
+  }, [reportId, location]);
+  return state;
+}
+
+const LINK_FIELDS = [
+  ["whatsapp", "WhatsApp number", "tel", "+44 7700 900123"],
+  ["sms", "Number that takes texts", "tel", "+1 555 010 0199"],
+  ["menu", "Menu page", "url", "https://example.com/menu"]
+];
+
+const plainNumber = (key, uri) =>
+  key === "whatsapp" ? uri.replace(/^https:\/\/wa\.me\//i, "+") : key === "sms" ? uri.replace(/^sms:/i, "") : uri;
+
+function LinksInput({ reportId, location, value, onChange }) {
+  const current = useProfileLinks(reportId, location);
+  if (!current) return <p className="quiet-note">Loading your current links…</p>;
+  const shown = (key) => (Object.hasOwn(value || {}, key) ? value[key] : plainNumber(key, current.links[key] || ""));
+  return (
+    <fieldset className="content-score-form">
+      <legend>Message and menu links</legend>
+      {LINK_FIELDS.map(([key, label, type, placeholder]) => (
+        <label key={key}>
+          {label}
+          <input
+            onChange={(event) => onChange({ ...(value || {}), [key]: event.target.value })}
+            placeholder={placeholder}
+            type={type}
+            value={shown(key)}
+          />
+        </label>
+      ))}
+      <p className="quiet-note">
+        A WhatsApp or text number adds a Message button next to Call on Google Maps. Use a number someone answers, and
+        clear a box to remove that link.
+      </p>
+    </fieldset>
+  );
+}
+
+function BookingLinkInput({ reportId, location, value, onChange }) {
+  const current = useProfileLinks(reportId, location);
+  const rows = current?.placeActions || [];
+  return (
+    <fieldset className="content-score-form">
+      <legend>Book or order link</legend>
+      <label>
+        Button
+        <select onChange={(event) => onChange({ ...value, type: event.target.value })} value={value?.type || ""}>
+          {Object.entries(PLACE_ACTION_TYPES).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Your page
+        <input
+          onChange={(event) => onChange({ ...value, uri: event.target.value })}
+          placeholder="https://example.com/book"
+          type="url"
+          value={value?.uri || ""}
+        />
+      </label>
+      {rows.length > 0 && (
+        <ul className="quiet-note">
+          {rows.map((row) => (
+            <li key={row.name}>
+              {PLACE_ACTION_TYPES[row.type]}: {row.uri}
+              {row.preferred ? " · preferred" : ""}
+              {row.fromGoogle ? " · added by Google" : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="quiet-note">
+        Your link is saved as the preferred one, so Maps opens it before any link Google added.
+      </p>
+    </fieldset>
+  );
+}
+
+function CategorySearch({ reportId, label, onPick }) {
+  const [query, setQuery] = useState("");
+  const [options, setOptions] = useState([]);
+  return (
+    <>
+      <label>
+        {label}
+        <input
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={async (event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            setOptions((await searchGbpCategories(reportId, query).catch(() => ({ categories: [] }))).categories || []);
+          }}
+          placeholder="Type and press Enter"
+          value={query}
+        />
+      </label>
+      {options.length > 0 && (
+        <div className="inline-fields">
+          {options.slice(0, 8).map((row) => (
+            <button
+              className="app-button-secondary"
+              key={row.name}
+              onClick={() => {
+                onPick(row);
+                setOptions([]);
+                setQuery("");
+              }}
+              type="button"
+            >
+              Add {row.displayName}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function AdditionalCategoriesInput({ reportId, value, onChange }) {
+  const rows = Array.isArray(value) ? value : [];
+  return (
+    <fieldset className="content-score-form">
+      <legend>Additional categories ({rows.length} of 9)</legend>
+      {rows.length ? (
+        <div className="inline-fields">
+          {rows.map((row) => (
+            <button
+              aria-label={`Remove ${row.displayName || row.name}`}
+              className="app-button-secondary"
+              key={row.name}
+              onClick={() => onChange(rows.filter((item) => item.name !== row.name))}
+              type="button"
+            >
+              {row.displayName || row.name} ×
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="quiet-note">No additional categories yet.</p>
+      )}
+      {rows.length < 9 && (
+        <CategorySearch
+          label="Find a category to add"
+          onPick={(row) => !rows.some((item) => item.name === row.name) && onChange([...rows, row])}
+          reportId={reportId}
+        />
+      )}
+      <p className="quiet-note">
+        Add every category that describes a main service, and remove ones that don&apos;t fit. Your primary category
+        stays as it is.
+      </p>
+    </fieldset>
+  );
+}
+
 function ValueInput({ field, holidays, value, onChange, reportId, location }) {
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState([]);
   if (field === "specialHours") return <SpecialHoursInput holidays={holidays} onChange={onChange} value={value} />;
   if (field === "attributes")
     return <AttributesInput location={location} onChange={onChange} reportId={reportId} value={value} />;
+  if (field === "additionalCategories")
+    return <AdditionalCategoriesInput onChange={onChange} reportId={reportId} value={value} />;
+  if (field === "links")
+    return <LinksInput location={location} onChange={onChange} reportId={reportId} value={value} />;
+  if (field === "bookingLink")
+    return <BookingLinkInput location={location} onChange={onChange} reportId={reportId} value={value} />;
   if (field === "description")
     return (
       <label>

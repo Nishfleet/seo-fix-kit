@@ -242,6 +242,7 @@ export const HELP_ARTICLES = [
           "**WordPress**: install the free SEO Fix Kit Connector plugin (Plugins, Add New, Upload, using the zip the panel links to), then click **Connect WordPress** and approve access on your site. It works with Yoast, Rank Math, SEOPress and AIOSEO, and needs Application Passwords turned on.",
           "**Shopify**: enter your-store.myshopify.com and click **Connect Shopify**.",
           "**Webflow**: click **Connect Webflow** and approve the site. You can choose to publish the site after applying.",
+          "**Webflow CMS items** (blog posts, case studies and other collection pages): we write the item's own SEO fields, such as **SEO Title**, **Meta Description** or **OG Image**, and image alt text, then publish just that item if you choose to publish. The preview names the CMS field each change goes to. Make sure your template binds its SEO settings to those fields. Already connected Webflow before 7 December 2026? Reconnect it once (Disconnect, then Connect Webflow) so we can reach your CMS items.",
           "**Ghost, Contentful, Sanity, BigCommerce, Magento, Strapi, Storyblok, Duda, Payload or DatoCMS**: fill in your CMS's form in the same panel (each form says where to find the details) and click **Connect**."
         ]
       },
@@ -509,6 +510,22 @@ export const HELP_ARTICLES = [
     related: ["rank-tracking", "backlinks"]
   },
   {
+    slug: "content-briefs",
+    category: "growth",
+    title: "Save, plan and share content briefs",
+    summary:
+      "Keep every brief and draft in your account, plan briefs from opportunities, and hand one to a writer with a link.",
+    keywords: ["content", "brief", "draft", "writer", "share", "freelancer", "plan", "editor", "surfer", "frase"],
+    body: [
+      "In a report's **Content score** panel, **Your briefs** lists every brief for the site with its status (planned, writing, done), the draft's score and when it last changed. Click a search term to reopen it.",
+      "Drafts save to your account a moment after you stop typing, so they follow you to another computer and to your team. This browser keeps a copy too, in case you lose your connection.",
+      "**Plan a brief** sits on search opportunity rows, keyword research and keyword gap rows, and topic clusters. Planning costs nothing; the top pages are read when you first open the brief.",
+      "**Share to write** makes a link a writer can open without an account: they see the brief, the outline and the live score, and their draft saves straight back to you. **Share to view** is read-only, for clients. A new link replaces the old one, and **Turn off** stops it at once.",
+      "Agents and the API can save drafts and statuses too: `POST /v1/content-briefs/{id}/draft`, or MCP `content_brief` with `save_draft`."
+    ],
+    related: ["content-inventory", "rank-tracking"]
+  },
+  {
     slug: "content-inventory",
     category: "growth",
     title: "Grade your busiest pages every month",
@@ -533,6 +550,7 @@ export const HELP_ARTICLES = [
       `Keywords tracked per audit: ${RANK_TRACKING_CAPS.fix_pack} with a Fix Pack, ${RANK_TRACKING_CAPS.proof_monitoring} with Pro, ${RANK_TRACKING_CAPS.agency_workspace} with Agency Workspace.`,
       `Each audit checks your busiest ${rankPlan("proof_monitoring").live} keywords (${rankPlan("agency_workspace").live} on Agency Workspace) in Google straight away, and the rest within a few hours. Turn on **daily checks** in the "Google rankings" panel to check your busiest ${rankPlan("proof_monitoring").daily} (Pro) or ${rankPlan("agency_workspace").daily} (Agency Workspace) keywords every day, with drop alerts. Need more? The **${RANK_ADDON_DAILY} daily keywords** add-on under Billing, billed monthly, raises that to ${RANK_ADDON_DAILY}.`,
       `Google checks read the top ${DAILY_DEPTH}. Past that, positions come free from your Search Console, and with daily checks on, a keyword whose Search Console position moves by ${SEARCH_CONSOLE_MOVE} or more gets an extra Google check that day.`,
+      "Once there are two checks, **Over time** charts your visibility (the share of clicks you'd get across your keywords, where #1 everywhere is 100%), your average position (keywords you don't rank for count as just past the deepest position checked) and how many keywords sit in the top 3, 10 and 20. It follows the 30-day, 90-day or 12-month range and marks Google updates and your own notes, which you can add under the chart. Client reports show the visibility line above the rankings table.",
       "Under **Your keywords** in the rankings panel, add the keywords you want checked on every audit, even ones you don't rank for yet, and remove ones you no longer care about. Keywords you paste when starting an audit are saved there too. Your top Search Console searches fill the rest of your plan's keyword limit.",
       "Pick **Desktop**, **Mobile** or **Desktop and mobile** above the keyword list. Both checks half as many keywords on each device, so your plan's checks stay the same, and mobile positions keep their own history.",
       "Turn on **Also Bing** or **Also Yahoo** to check your tracked keywords' top 10 there too after each audit. Bing feeds Copilot and ChatGPT search. Each engine gets its own list, history and drop alerts, and the checks come from your plan's data allowance.",
@@ -549,10 +567,21 @@ export const HELP_ARTICLES = [
     category: "growth",
     title: "Backlinks and link opportunities",
     summary: "Your strongest linking pages, new and lost links, and a ranked list of sites worth asking for a link.",
-    keywords: ["backlinks", "links", "referring domains", "authority", "outreach", "link building", "anchor"],
+    keywords: [
+      "backlinks",
+      "links",
+      "referring domains",
+      "authority",
+      "outreach",
+      "link building",
+      "anchor",
+      "do not contact",
+      "unsubscribe"
+    ],
     body: [
       "Paid reports list the strongest pages linking to you, with anchor text and nofollow flags, plus links you gained or lost. Links are re-checked weekly.",
       "Link opportunities joins sites that link to your competitors but not to you, sites ranking for your keywords, and sites AI engines cite for your buyers' questions, into one ranked list. Mark each as contacted, replied, won or lost to track outreach.",
+      '**Do-not-contact list:** one list for your whole account, across every site and client. Outreach is never sent to an address on it, or to any address at a domain on it, and scheduled follow-ups to them are cancelled. A reply that asks to be removed ("unsubscribe", "remove me", "stop emailing me") adds the address on its own and closes the prospect. Press **Never contact** on a site to add its domain, or open **Do-not-contact list** under Link opportunities to add or import addresses and domains (paste them or upload a CSV) and to remove one when they\'ve agreed to hear from you. When you write to a site another of your sites emailed in the last 30 days, the composer says so. Agents use the MCP tool `do_not_contact`; the API is `/v1/outreach/do-not-contact`, and Zapier has **Add to Do-Not-Contact List**.',
       "Data comes from Common Crawl's public web graph, our own crawler's re-checks and news scans, DataForSEO on paid plans, your own Bing Webmaster Tools, and links you import. They are merged into one list, and each link says which sources found it (**found by**), so a link Bing knows about but Common Crawl missed still shows. To check any other domain's backlink totals and 12-month history, use [Keyword and link research](/docs/keyword-research)."
     ],
     related: ["bing-webmaster-tools", "ai-visibility", "keyword-research"]
@@ -578,7 +607,7 @@ export const HELP_ARTICLES = [
     ],
     steps: [
       "Open a report and go to **Insights**, then **Find keywords and check any site's links**.",
-      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. **Our keyword library (free)** searches every keyword customers have looked up before, at no cost. **Pages on a topic (content explorer)** lists up to 100 pages on other sites about a topic, strongest sites first, and marks the ones whose site already links to you, so the rest are outreach targets. **Keyword gap against up to 5 rivals** lists the keywords your rivals rank for and you don't, with each rival's position, brand searches left out. **Searches and difficulty for my list** takes up to 100 keywords, one per line. **Page one for a search term** shows the top 10 results, where you sit and which sites the AI Overview cites. Pick the **Country** to research a market other than your domain's (it starts on your domain's country). Keyword rows show monthly volume, difficulty, cost per click and intent, and you can filter and sort them.",
+      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. **Our keyword library (free)** searches every keyword customers have looked up before, at no cost. **Pages on a topic (content explorer)** lists up to 100 pages on other sites about a topic, strongest sites first, and marks the ones whose site already links to you, so the rest are outreach targets. **Keyword gap against up to 5 rivals** lists the keywords your rivals rank for and you don't, with each rival's position, brand searches left out. **Searches and difficulty for my list** takes up to 100 keywords, one per line. **Page one for a search term** shows the top 10 results, where you sit and which sites the AI Overview cites. Pick the **Country** to research another market. It starts on the site's search country, which you set in the rank panel; without one it uses your domain's ending. Keyword rows show monthly volume, difficulty, cost per click and intent, and you can filter and sort them.",
       "Pick a backlinks report, type a domain and click **Check backlinks**. **Overview and trend** shows referring domains and backlinks with 12 months of new and lost referring domains. **Best backlinks**, **Referring domains**, **Anchor text** and **New and lost, last 30 days** list up to 100 rows each. **Sites that link to rivals, not you** takes up to 3 rival domains and lists the sites that link to them but not to you. **Compare up to 200 domains** takes a list of domains, one per line, and shows each one's rank, referring domains, monthly organic visits and keyword count side by side, so you can sort a long prospect or competitor list by strength. **A rival's dead pages that still get links** takes a rival domain and lists pages on it that now return a 404 but are still linked from other sites, with each dead page's old title. Those linking sites join **Who to ask for a link next**, and their draft email names the dead link and offers your matching page as the replacement."
     ],
     body: [
@@ -650,18 +679,28 @@ export const HELP_ARTICLES = [
       "posts",
       "offer",
       "event",
+      "recurring posts",
+      "suspended",
+      "verification",
+      "duplicate listing",
       "attributes",
-      "category"
+      "category",
+      "whatsapp",
+      "message button",
+      "booking link",
+      "order link",
+      "menu link"
     ],
     steps: [
       "[Connect Google](/docs/google-search-console) and add Business Profile.",
       "Open the report's local section and find **Edit your Business Profile**.",
-      "Pick what to change, such as the description, website, opening hours, holiday hours, attributes, primary category, services or a new photo. Click **Preview** to see the before and after, then apply it."
+      "Pick what to change, such as the description, website, opening hours, holiday hours, attributes, primary category, additional categories, services, message and menu links, a Book or Order link, or a new photo. Click **Preview** to see the before and after, then apply it."
     ],
     body: [
       "One change can go to every location on your account whose website is this site, up to 50 at a time.",
       "Every change is logged with its previous value, and **Undo** puts it back. The log shows whether each edit was sent, is waiting for Google's review, is live, or was changed on Google's side. If Google changes a field itself, you see both versions and can keep yours or take Google's.",
       "**Holiday hours:** the audit warns you when a public holiday in your country is less than 3 weeks away and your listing has no special hours for it. We know the holidays for 15 countries, including the US, Canada, the UK, Ireland, Australia, New Zealand and India. Upcoming holidays appear in the editor, so you can add a day with one tap and mark it closed or set its hours.",
+      "**Message, Book and Order buttons:** a WhatsApp or text number adds a Message button next to Call on Google Maps. Add your own booking or ordering page as a Book or Order link and it's saved as the preferred one, so Maps opens it instead of a third-party site Google added. The audit flags a profile with no Message button, a message link that won't open a chat, a missing Book, Order or menu link for businesses that take them, and a button Google pointed at someone else's site.",
       "**Post to your Google profile** publishes an update, an offer or an event now, or at a time you pick. An offer can add a coupon code, a link to redeem it and terms. Google rejects posts with a phone number in the text, so use the Call now button instead.",
       "Agents can do the same with the MCP tools `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit` and `undo_gbp_edit`. Anything that changes your listing asks you to confirm first."
     ],
@@ -698,7 +737,7 @@ export const HELP_ARTICLES = [
     body: [
       "**Email** goes from your own Gmail or Outlook, the same mailbox you connect for link outreach. **Text messages** go through your own Twilio account: paste your Account SID, Auth Token and sending number. Twilio bills you per message, and we add nothing.",
       "We send up to 100 emails and 200 texts a day, plus one optional reminder 3, 5, 7 or 10 days later to anyone who didn't open the link. Every message has an opt-out, and nobody is asked twice for the same site within 90 days.",
-      "Google doesn't allow review gating, which means asking only happy customers, offering a reward, or asking for 5 stars. Your message is checked for these before anything goes out, and the audit flags pages on your site that do any of them.",
+      "Google doesn't allow review gating, which means asking only happy customers, offering a reward, or asking for 5 stars. Since April 2026 it also doesn't allow telling customers what to write, such as a staff member's name, keywords, services or your town. Your message is checked for these before anything goes out, and the audit flags pages on your site that do any of them.",
       "**Review alerts:** on Pro, your Google profile is checked daily (hourly on Agency Workspace). A new 1 or 2 star review sends an email, a push alert and any Slack or chat alerts you set up. You can also turn on automatic replies to new 4 and 5 star reviews, up to 20 a day. Every automatic reply is listed so you can remove it. Low-star reviews are never answered automatically.",
       "**When Google holds or rejects a reply:** Google checks replies before showing them. While it checks, the review counts as answered and we tell you how many are waiting. If Google rejects a reply, the review comes back to **Reply to reviews** with Google's reason, so you can write a new one. If Google rejects one of our automatic replies, we pause automatic replies for that site until you turn them back on.",
       "**Other review sites:** under **Reviews on other sites**, add your Facebook Page (sign in with Facebook), your Tripadvisor listing (paste its address) and your Trustpilot page. Online stores see this section even without a Google listing, and Trustpilot finds your page from your domain. Ratings, review counts and new low-star reviews are checked daily and alert the same way. Turning Google review alerts off stops the alerts, but the ratings keep updating.",
@@ -720,7 +759,8 @@ export const HELP_ARTICLES = [
     ],
     body: [
       `White label comes with Agency Workspace, along with ${PAID_AGENCY_LIMITS.clientSites} client sites, ${PAID_AGENCY_LIMITS.teamSeats} teammates, ${PAID_AGENCY_LIMITS.clientLinksPerReport} client links per report and ${PAID_AGENCY_LIMITS.reportDomains} report domains.`,
-      "Serve reports from your own domain too: see [Use your own report domain](/docs/report-domains)."
+      "Serve reports from your own domain too: see [Use your own report domain](/docs/report-domains).",
+      "For local clients, the report, PDF, client portal and scheduled email include a **Local results** section when the site has Maps rank checks or a connected Business Profile. It shows the Google Maps top 3 share per keyword with the top rival and the change since the last check, a rank grid map, Business Profile views, calls, website clicks and directions over 28 days, and reviews against the top rivals. Looker Studio has the same Maps data under **Google Maps local results by check**."
     ],
     related: ["report-domains", "audit-widget", "teammates"]
   },
@@ -1372,7 +1412,7 @@ export const HELP_ARTICLES = [
       "You can have 5 active endpoints, 25 on Pro and 100 on Agency. Zaps and n8n workflows count too, since each one adds an endpoint. Remove one to add another.",
       { heading: "Events" },
       "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge` (sent when every page is crawled and the site summary is ready), and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
-      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `ai_visibility.sentiment_dropped` (the share of AI answers that are negative or mixed about the brand rose 15 or more points since the last full check), `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star review on Google, Facebook, Tripadvisor or Trustpilot, named in `source`), `link.lost` (a link you won, or a strong link a scheduled audit found, was removed or made nofollow; `source` is `profile` for the second), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
+      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `ai_visibility.sentiment_dropped` (the share of AI answers that are negative or mixed about the brand rose 15 or more points since the last full check), `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star review on Google, Facebook, Tripadvisor or Trustpilot, named in `source`), `review.reply_rejected` (Google rejected an automatic review reply, so automatic replies were paused), `listing.status_changed` (Google suspended, disabled or unverified a Business Profile, marked it a duplicate, or restored it; each entry in `locations` has `state` and `previous`), `link.lost` (a link you won, or a strong link a scheduled audit found, was removed or made nofollow; `source` is `profile` for the second), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
       { heading: "Verify the signature" },
       "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
       {
