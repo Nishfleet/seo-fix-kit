@@ -1328,3 +1328,46 @@ test("Looker rankings page past 5,000 rows with a cursor, so no check is dropped
   assert.equal(seen.size, 5003);
   assert.equal((await call(world, "/v1/looker/rankings?cursor=nope", { bearer })).status, 400);
 });
+
+test("an owner picks the search country: the page language suggests one, a change clears the place, and empty goes back", async () => {
+  const world = createWorld();
+  Object.assign(world.env, { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p" });
+  const session = signIn(world, OWNER);
+  const report = seedReport(world, { id: "shop-example-com-market", ownerEmail: OWNER });
+  world.reports.objects.set(
+    "reports/shop-example-com-market.json",
+    JSON.stringify({ ...report, pages: [{ url: "https://shop.example.com/", static: { lang: "en-GB" } }] })
+  );
+  const path = "/api/reports/shop-example-com-market/rank-devices";
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    Response.json({
+      tasks: [
+        {
+          status_code: 20000,
+          result: [{ location_code: 1006886, location_name: "Leeds,England,United Kingdom", location_type: "City" }]
+        }
+      ]
+    });
+  try {
+    const before = (await (await call(world, path, { session })).json()).rankDevices;
+    assert.deepEqual(
+      [before.market, before.marketChosen, before.domainMarket, before.suggestedMarket],
+      ["US", false, "US", "GB"]
+    );
+    assert.ok(before.markets.includes("DE"));
+
+    assert.equal((await call(world, path, { method: "PUT", body: { market: "ZZ" }, session })).status, 400);
+
+    const uk = (await (await call(world, path, { method: "PUT", body: { market: "GB" }, session })).json()).rankDevices;
+    assert.deepEqual([uk.market, uk.marketChosen, uk.suggestedMarket], ["GB", true, null]);
+
+    const placed = await (await call(world, path, { method: "PUT", body: { place: "Leeds" }, session })).json();
+    assert.equal(placed.rankDevices.place.name, "Leeds,England,United Kingdom");
+
+    const back = (await (await call(world, path, { method: "PUT", body: { market: "" }, session })).json()).rankDevices;
+    assert.deepEqual([back.market, back.marketChosen, back.place], ["US", false, null], "the UK place is cleared");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

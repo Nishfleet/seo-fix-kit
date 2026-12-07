@@ -2744,7 +2744,18 @@ export const OPENAPI = {
                           type: ["string", "null"],
                           description:
                             "With no place set, the connected Business Profile's town or postal code, to offer as the place. Nothing is checked until it is set."
-                        }
+                        },
+                        market: { type: "string", description: "The search country in use (two letters)." },
+                        marketChosen: {
+                          type: "boolean",
+                          description: "Whether the owner chose it, rather than the domain ending."
+                        },
+                        domainMarket: { type: "string", description: "The country the domain ending implies." },
+                        suggestedMarket: {
+                          type: ["string", "null"],
+                          description: "A country from the page's language tag, when it differs and none is chosen."
+                        },
+                        markets: { type: "array", items: { type: "string" } }
                       }
                     }
                   }
@@ -2778,6 +2789,12 @@ export const OPENAPI = {
                     items: { type: "string", enum: ["bing", "yahoo"] },
                     description:
                       "Engines besides Google whose top-10 positions are also checked. An empty list stops them."
+                  },
+                  market: {
+                    type: "string",
+                    maxLength: 2,
+                    description:
+                      "Two-letter search country for rank checks, volumes, research and briefs. An empty string goes back to the domain's own. Changing it clears the place."
                   },
                   place: {
                     type: "string",
@@ -2817,7 +2834,18 @@ export const OPENAPI = {
                           type: ["string", "null"],
                           description:
                             "With no place set, the connected Business Profile's town or postal code, to offer as the place. Nothing is checked until it is set."
-                        }
+                        },
+                        market: { type: "string", description: "The search country in use (two letters)." },
+                        marketChosen: {
+                          type: "boolean",
+                          description: "Whether the owner chose it, rather than the domain ending."
+                        },
+                        domainMarket: { type: "string", description: "The country the domain ending implies." },
+                        suggestedMarket: {
+                          type: ["string", "null"],
+                          description: "A country from the page's language tag, when it differs and none is chosen."
+                        },
+                        markets: { type: "array", items: { type: "string" } }
                       }
                     }
                   }

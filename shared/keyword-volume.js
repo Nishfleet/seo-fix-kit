@@ -370,3 +370,9 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const round2 = (value) => Math.round(value * 100) / 100;
 
 const formatCount = (value) => Number(value || 0).toLocaleString("en-US");
+
+export function marketFromLang(lang) {
+  const region = /^[a-z]{2,3}[-_]([a-z]{2})\b/i.exec(String(lang || "").trim())?.[1]?.toUpperCase() || "";
+  const code = region === "UK" ? "GB" : region;
+  return KEYWORD_MARKETS[code] ? code : "";
+}

@@ -3,6 +3,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { COUNTRY_OPTIONS } from "../../lib/countries.js";
 import { scoreDraft } from "../../../shared/content-score.js";
 import { INCLUSIVE_CATEGORIES } from "../../../shared/inclusive-language.js";
 
@@ -266,7 +267,7 @@ function AiVisibilityCard({ reportId, keyword }) {
 }
 
 export default function ContentEditor({ reportId, serpAvailable }) {
-  const [setup, setSetup] = useState({ keyword: "", competitorUrls: "" });
+  const [setup, setSetup] = useState({ keyword: "", competitorUrls: "", country: "" });
   const [brief, setBrief] = useState(null);
   const [state, setState] = useState({ status: "idle", error: "" });
   const [draft, setDraft] = useState({ title: "", body: "" });
@@ -290,7 +291,11 @@ export default function ContentEditor({ reportId, serpAvailable }) {
     setState({ status: "loading", error: "" });
     const { ok, payload } = await apiRequest(`/api/reports/${encodeURIComponent(reportId)}/content-brief`, {
       method: "POST",
-      body: { keyword: setup.keyword, competitorUrls: setup.competitorUrls.split(/\s+/).filter(Boolean) }
+      body: {
+        keyword: setup.keyword,
+        competitorUrls: setup.competitorUrls.split(/\s+/).filter(Boolean),
+        ...(setup.country ? { country: setup.country } : {})
+      }
     });
     if (!ok || !payload.ok) {
       setState({ status: "error", error: apiErrorMessage(payload, "That didn’t work. Try again.") });
@@ -319,6 +324,17 @@ export default function ContentEditor({ reportId, serpAvailable }) {
             required
             value={setup.keyword}
           />
+        </label>
+        <label>
+          Country
+          <select onChange={(event) => setSetup({ ...setup, country: event.target.value })} value={setup.country}>
+            <option value="">The site’s country</option>
+            {COUNTRY_OPTIONS.map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
         </label>
         {!serpAvailable && (
           <label>
