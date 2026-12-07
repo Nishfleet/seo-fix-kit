@@ -4095,6 +4095,13 @@
     "issue": "structured-data"
   },
   {
+    "title": "Structured data uses names Schema.org doesn't recognise",
+    "severity": "notice",
+    "area": "structured",
+    "source": "schema-vocab-rules.js",
+    "issue": "structured-data"
+  },
+  {
     "title": "The same entity is marked up twice, in JSON-LD and microdata",
     "severity": "notice",
     "area": "structured",
