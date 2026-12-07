@@ -2,6 +2,7 @@ import { CRAWLRAVEN_PUBLIC_CRAWL_PAGES, SELF_SERVE_MAX_CRAWL_PAGES } from "./cra
 import { cleanText } from "./text.js";
 import { bareHost, withoutHash } from "./url.js";
 import { normalizeHttpUrl } from "./url-safety.js";
+import { canonicalHeader } from "./site-signal-rules.js";
 
 export const LARGE_RENDERED_CRAWL_TARGET_PAGES = CRAWLRAVEN_PUBLIC_CRAWL_PAGES;
 export const LARGE_RENDERED_CRAWL_BATCH_SIZE = SELF_SERVE_MAX_CRAWL_PAGES;
@@ -236,6 +237,8 @@ export function largeRenderedCrawlProofFromPage(
   now = new Date().toISOString()
 ) {
   const rendered = page.rendered || page.static || {};
+  const canonical =
+    rendered.canonical || canonicalHeader(page.headers?.link || "", page.finalUrl || page.url || "")[0] || "";
   return {
     id: defaultIdFactory("lcp"),
     crawlJobId: job.id || "",
@@ -248,7 +251,7 @@ export function largeRenderedCrawlProofFromPage(
     title: cleanText(rendered.title || "", 220),
     description: cleanText(rendered.description || "", 320),
     h1s: (rendered.h1s || []).slice(0, 5),
-    canonical: rendered.canonical || "",
+    canonical,
     robots: rendered.robots || "",
     internalLinksCount: (rendered.internalLinks || []).length,
     externalLinksCount: (rendered.externalLinks || []).length,
@@ -259,7 +262,7 @@ export function largeRenderedCrawlProofFromPage(
       missingDescription: !rendered.description,
       missingH1: !(rendered.h1s || []).length,
       noindex: /\bnoindex\b/i.test(rendered.robots || ""),
-      canonical: rendered.canonical || "",
+      canonical,
       wordCount: rendered.wordCount || 0
     },
     renderedAt: now,

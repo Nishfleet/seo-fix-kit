@@ -206,6 +206,21 @@ export function hreflangHeader(value = "") {
     .map(({ href, hreflang }) => ({ href, hreflang }));
 }
 
+export function canonicalHeader(value = "", base = "") {
+  return String(value || "")
+    .split(/,(?=\s*<)/)
+    .filter((part) => /;\s*rel\s*=\s*"?[^";]*\bcanonical\b/i.test(part))
+    .map((part) => {
+      const href = part.match(/<([^>]+)>/)?.[1]?.trim() || "";
+      try {
+        return href ? new URL(href, base || undefined).href : "";
+      } catch {
+        return "";
+      }
+    })
+    .filter(Boolean);
+}
+
 function hreflangMap(tags = []) {
   return new Map(tags.map((tag) => [String(tag.hreflang).toLowerCase(), comparable(tag.href)]));
 }
