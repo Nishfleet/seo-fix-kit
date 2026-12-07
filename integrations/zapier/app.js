@@ -445,6 +445,32 @@ const moreCreates = [
     sample: { id: "blog.example", domain: "blog.example", status: "contacted" }
   }),
   action({
+    key: "add_to_do_not_contact",
+    noun: "Do-Not-Contact Entry",
+    label: "Add to Do-Not-Contact List",
+    description:
+      "Stops outreach to an email address or a whole domain across every site in your account, for example when your CRM marks someone unsubscribed.",
+    inputFields: [
+      { key: "entry", label: "Email or domain", required: true, helpText: "Like editor@blog.com or blog.com." },
+      {
+        key: "reason",
+        label: "Reason",
+        choices: { opted_out: "Asked to be removed", refused: "Said no", manual: "Other" }
+      },
+      { key: "site", label: "Your site it came from" }
+    ],
+    request: (bundle) => ({
+      path: "/v1/outreach/do-not-contact",
+      json: {
+        entries: bundle.inputData.entry,
+        reason: bundle.inputData.reason || "opted_out",
+        site: bundle.inputData.site || ""
+      }
+    }),
+    result: (data) => ({ id: "do-not-contact", added: data.added ?? 0, count: data.count ?? 0 }),
+    sample: { id: "do-not-contact", added: 1, count: 12 }
+  }),
+  action({
     key: "add_chart_note",
     noun: "Chart Note",
     label: "Add a Chart Note",

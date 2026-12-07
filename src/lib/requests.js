@@ -769,6 +769,16 @@ export const saveOutreachTemplate = async (template) =>
   send("POST", "/api/outreach/templates", template, "The template didn’t save. Try again.");
 export const sendOutreachEmail = async (reportId, body) =>
   send("POST", `/api/reports/${enc(reportId)}/outreach/send`, body, "The email didn’t send. Try again.");
+export const fetchDoNotContact = async () =>
+  apiFetch("/api/outreach/do-not-contact", { fallbackError: "The do-not-contact list didn’t load." });
+export const addDoNotContact = async (body) =>
+  send("POST", "/api/outreach/do-not-contact", body, "That didn’t save to the do-not-contact list. Try again.");
+export const removeDoNotContact = async (entry) =>
+  send("DELETE", `/api/outreach/do-not-contact/${enc(entry)}`, undefined, "That wasn’t taken off the list. Try again.");
+export const checkDoNotContact = async (query) =>
+  apiFetch(`/api/outreach/do-not-contact/check?${new URLSearchParams(query)}`, {
+    fallbackError: "Couldn’t check the do-not-contact list."
+  });
 export const fetchOutreachMessages = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/outreach/messages`, { fallbackError: "Sent emails didn’t load." });
 export const fetchSerpInsights = async (reportId) =>

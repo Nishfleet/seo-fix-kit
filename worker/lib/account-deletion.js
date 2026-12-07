@@ -396,6 +396,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM outreach_messages WHERE owner_email = ?`, e),
     run(`DELETE FROM outreach_send_claims WHERE owner_email = ?`, e),
     run(`DELETE FROM outreach_bounces WHERE owner_email = ?`, e),
+    run(`DELETE FROM outreach_do_not_contact WHERE owner_email = ?`, e),
     run(`DELETE FROM lost_link_alerts WHERE owner_email = ?`, e),
     run(`DELETE FROM outreach_templates WHERE owner_email = ?`, e),
     run(`DELETE FROM mail_connections WHERE owner_email = ?`, e),
