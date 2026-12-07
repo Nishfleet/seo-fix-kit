@@ -33,8 +33,11 @@ them into Google estimates. No Google scraping.
    year-over-year change). The Google Trends API (alpha) has no public request
    format yet; once access is granted it can feed the same monthly series.
 
-Market: the site's country domain (`.co.uk` is GB, `.de` is DE), else
-`KEYWORD_VOLUME_COUNTRY` (default `US`). 23 markets are supported.
+Market: the search country the owner chose for the site (`market` on
+`rank_device_sites`, set in the rank panel or with `PUT rank-devices
+{ "market": "GB" }`), else the site's country domain (`.co.uk` is GB, `.de` is
+DE), else `KEYWORD_VOLUME_COUNTRY` (default `US`). 23 markets are supported.
+`worker/lib/site-market.js` `siteMarket` is the one lookup every caller uses.
 
 Volumes reorder page-two keywords (biggest search volume first), add the
 estimate to that repair item and the growth brief, add a "Search volume" panel

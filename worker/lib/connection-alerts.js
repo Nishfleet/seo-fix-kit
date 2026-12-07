@@ -84,11 +84,12 @@ export const BROKEN_SERVICES = {
   }
 };
 
-export async function markConnectionBroken(env, ownerEmail, service, ref, { label = "", reason = "" } = {}) {
+export async function markConnectionBroken(env, ownerEmail, service, ref, { label = "", reason = "", site = "" } = {}) {
   if (!env?.WAITLIST_DB || !ownerEmail || !BROKEN_SERVICES[service]) return;
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO broken_connections (owner_email, service, ref, label, reason, broken_at) VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT (owner_email, service, ref) DO UPDATE SET label = excluded.label, reason = excluded.reason`
+    `INSERT INTO broken_connections (owner_email, service, ref, label, reason, site_host, broken_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (owner_email, service, ref) DO UPDATE SET label = excluded.label,
+      reason = excluded.reason, site_host = excluded.site_host`
   )
     .bind(
       ownerEmail,
@@ -96,6 +97,7 @@ export async function markConnectionBroken(env, ownerEmail, service, ref, { labe
       String(ref || ""),
       String(label).slice(0, 120),
       String(reason).slice(0, 300),
+      String(site || "").slice(0, 253),
       new Date().toISOString()
     )
     .run()
@@ -151,6 +153,7 @@ async function alertOwner(env, row, connection, reason, appOrigin) {
     console.error("Connection alert email failed", error)
   );
   await deliverApiWebhooks(env, row.owner_email, "connection.broken", {
+    ...(row.site_host ? { site: { host: row.site_host } } : {}),
     connection: {
       service: connection.service,
       ...(connection.label ? { label: connection.label } : {}),
@@ -191,7 +194,7 @@ export async function runConnectionAlerts(env, now = Date.now()) {
     }
   }
   const broken = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, service, ref, label, reason, broken_at FROM broken_connections WHERE alerted_at IS NULL
+    `SELECT owner_email, service, ref, label, reason, site_host, broken_at FROM broken_connections WHERE alerted_at IS NULL
       ORDER BY broken_at LIMIT ?`
   )
     .bind(PER_TICK)

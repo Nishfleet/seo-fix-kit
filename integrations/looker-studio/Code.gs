@@ -2,6 +2,7 @@ var API_BASE = "https://seofixkit.com";
 var KEY_PROPERTY = "seofixkit.key";
 var MAX_SITES = 10;
 var MAX_RANK_ROWS = 100000;
+var MAX_AUDIT_ROWS = 100000;
 var cc = DataStudioApp.createCommunityConnector();
 
 function getAuthType() {
@@ -177,7 +178,19 @@ function metric_(fields, id, name, type, aggregation) {
 function auditRows_(site, range) {
   var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
   if (site) query += "&site=" + encodeURIComponent(site);
-  return apiJson_("/v1/looker/audits" + query).rows || [];
+  var rows = [];
+  var cursor = "";
+  do {
+    var body = apiJson_("/v1/looker/audits" + query + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""));
+    rows = rows.concat(body.rows || []);
+    cursor = body.next_cursor || "";
+  } while (cursor && rows.length < MAX_AUDIT_ROWS);
+  if (cursor) {
+    throwUserError_(
+      "This date range has more than 100,000 audits. Pick one site or a shorter range so no audits are left out."
+    );
+  }
+  return rows;
 }
 
 function auditRecord_(row) {
