@@ -30,6 +30,17 @@ test("rank exports carry each keyword's own tags and the group rules it matches"
   assert.equal(rankRow(row).tags, null);
 });
 
+test("tags reach every site in a large export batch, not just the first few", async () => {
+  const env = { WAITLIST_DB: createTestD1() };
+  const sites = Array.from({ length: 45 }, (_, i) => `site${i}.com`);
+  for (const site of sites) await addKeywordTags(env, "o@x.co", site, [{ keyword: "crm", tags: [`T-${site}`] }]);
+  await saveTagRule(env, "o@x.co", "site44.com", { addRule: { tag: "Rule", match: "contains", value: "crm" } });
+  await addKeywordTags(env, "else@x.co", "site44.com", [{ keyword: "crm", tags: ["Theirs"] }]);
+  const index = await rankTagIndex(env, "o@x.co", ["www.site0.com", ...sites]);
+  for (const site of sites) assert.ok(rankTagsFor(index, site, { keyword: "CRM" }).includes(`T-${site}`), site);
+  assert.deepEqual(rankTagsFor(index, "site44.com", { keyword: "crm" }), ["Rule", "T-site44.com"]);
+});
+
 test("the client report shows each keyword group's numbers under the trend", () => {
   const keywords = [
     { keyword: "crm", position: 2, previousPosition: 5, tags: ["CRM"] },
