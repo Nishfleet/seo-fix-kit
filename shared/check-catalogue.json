@@ -1715,6 +1715,13 @@
     "issue": "tracking-tags"
   },
   {
+    "title": "Canonical points to a page that cannot be indexed",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-audit-rules.js",
+    "issue": "missing-canonical"
+  },
+  {
     "title": "Canonical URL is not reachable",
     "severity": "warning",
     "area": "indexing",
@@ -3504,6 +3511,13 @@
     "severity": "notice",
     "area": "speed",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Favicon can't be shown in Google",
+    "severity": "notice",
+    "area": "speed",
+    "source": "speed-rules.js",
     "issue": ""
   },
   {

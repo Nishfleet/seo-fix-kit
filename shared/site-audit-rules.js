@@ -863,6 +863,7 @@ export function siteRuleFindings({
   }
 
   findings.push(...hreflangFindings(pages, rules, hreflangProbes));
+  findings.push(...canonicalTargetFindings(pages, rules));
   const suggestions = internalLinkSuggestions(pages);
   if (suggestions.length) {
     findings.push({
@@ -905,6 +906,42 @@ export function hreflangProbeTargets(pages = [], limit = 10) {
       if (targets.length >= limit) return targets;
     }
   return targets;
+}
+
+export function canonicalTargetFindings(pages = [], rules = null) {
+  const byUrl = new Map();
+  for (const page of pages) for (const alias of pageAliases(page)) if (!byUrl.has(alias)) byUrl.set(alias, page);
+  const problems = [];
+  const seen = new Set();
+  for (const page of pages) {
+    const declared = page.rendered?.canonical || page.static?.canonical || "";
+    const target = comparableUrl(declared);
+    if (!target || pageAliases(page).includes(target) || seen.has(target)) continue;
+    const other = byUrl.get(target);
+    if (!other || other.redirected) continue;
+    const reasons = indexabilityOf(other, rules).reasons.filter((reason) =>
+      ["noindex", "canonicalised", "robots"].includes(reason.code)
+    );
+    if (!reasons.length) continue;
+    seen.add(target);
+    const self = comparableUrl(page.rendered?.finalUrl || page.finalUrl || page.url);
+    problems.push(`${self} → ${target} (${reasons[0].label})`);
+  }
+  if (!problems.length) return [];
+  return [
+    {
+      type: "issue",
+      severity: "warning",
+      title: "Canonical points to a page that cannot be indexed",
+      why: "A canonical tells Google which URL to index. If that URL is noindexed, blocked by robots.txt or names yet another canonical, Google ignores the hint and may index neither page.",
+      evidence: `${problems.length} canonical target${problems.length === 1 ? "" : "s"}: ${examples(problems, 3)}.`,
+      fix: "Point each canonical at the final, indexable URL: remove noindex or the robots.txt block from the target, or follow the chain to the page that names itself as canonical.",
+      acceptance: "Every canonical target returns 200, is indexable and names itself as canonical.",
+      source: "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls",
+      effort: "15-45 min",
+      workType: "technical"
+    }
+  ];
 }
 
 function hreflangFindings(pages = [], rules = null, probes = []) {

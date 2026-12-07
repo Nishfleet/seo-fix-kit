@@ -95,6 +95,7 @@ import {
   internalLinkScores,
   pageRuleFindings,
   robotsMetaNotes,
+  robotsAllows,
   robotsRules,
   hreflangProbeTargets,
   siteRuleFindings,
@@ -132,7 +133,7 @@ import {
   sourceMapCandidate
 } from "./js-secrets.js";
 import { consentFindings, gpcFileStatus, probeConsent } from "./consent-audit.js";
-import { assetSummary, speedFindings } from "./speed-rules.js";
+import { assetSummary, faviconProblem, speedFindings } from "./speed-rules.js";
 import { coverageFindings, merchantListingGaps, organizationSameAs } from "./coverage-rules.js";
 import { searchForecast } from "./proof-forecast.js";
 import {
@@ -701,7 +702,11 @@ export function createAuditEngine({
         now: clock.now()
       }),
       ...pinterestClaimFindings({ home: pages[0], emailDns: siteProbes.emailDns }),
-      ...speedFindings({ pages, hasFavicon: siteProbes.hasFavicon !== false }),
+      ...speedFindings({
+        pages,
+        hasFavicon: siteProbes.hasFavicon !== false,
+        faviconProblem: siteProbes.faviconProblem || ""
+      }),
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
       ...coverageFindings({ pages, businessSize: options.siteProfile?.businessSize || "" }),
@@ -1382,7 +1387,7 @@ export function createAuditEngine({
       allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
         ? null
         : lookupEmailDns(fetchImpl, hostname),
-      declaredFavicon || !home ? null : fetchText(`${origin}/favicon.ico`),
+      !home ? null : fetchText(declaredFavicon || `${origin}/favicon.ico`),
       slashVariant ? fetchText(slashVariant) : null,
       Promise.all(
         paritySample(pages).map((url) =>
@@ -1438,6 +1443,13 @@ export function createAuditEngine({
     );
     const hasFavicon =
       Boolean(declaredFavicon) || !home || (faviconProbe?.status === 200 && !/html/i.test(faviconProbe.contentType));
+    const declaredFaviconProblem = declaredFavicon
+      ? faviconProblem({
+          url: declaredFavicon,
+          probe: faviconProbe,
+          allowed: robotsAllows(robotsRules(robots), declaredFavicon)
+        })
+      : "";
     const factsFor = (result, url) =>
       isHtmlResponse(result, url) ? extractStaticFacts(result.body, result.url, result) : {};
     const sitemapProbes = sitemapResults.map((result, position) => {
@@ -1605,6 +1617,7 @@ export function createAuditEngine({
       emailDns,
       youtubeEmbeds: youtubeCheck ? youtubeEmbedSummary(youtubeEmbedIds, youtubeCheck) : null,
       hasFavicon,
+      faviconProblem: declaredFaviconProblem,
       wikidata,
       slashProbe,
       parity,
@@ -6223,7 +6236,8 @@ export const ROOT_UNDATED_PATHS = ["/status", "/roadmap"];
 
 export function rootSitemap(origin) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${ROOT_PUBLIC_PATHS.map(
-    (path) => `<url><loc>${origin}${path}</loc><lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod></url>`
+    (path) =>
+      `<url><loc>${origin}${path}</loc>${ROOT_PUBLIC_LASTMODS[path] ? `<lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod>` : ""}</url>`
   ).join("")}${ROOT_UNDATED_PATHS.map((path) => `<url><loc>${origin}${path}</loc></url>`).join("")}</urlset>`;
 }
 
