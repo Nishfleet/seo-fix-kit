@@ -321,7 +321,15 @@ function buildRenewalNotice({ appOrigin, offerKey, interval = "month", renewsAt 
   };
 }
 
-function buildTrialEnding({ appOrigin, endsAt = "", amount = "", interval = "month", plan = "Pro", t = same }) {
+function buildTrialEnding({
+  appOrigin,
+  endsAt = "",
+  amount = "",
+  interval = "month",
+  plan = "Pro",
+  shopify = false,
+  t = same
+}) {
   const on = dateLabel(endsAt);
   const subject = `Your free ${plan} trial ends on ${on}`;
   const price = amount
@@ -332,7 +340,7 @@ function buildTrialEnding({ appOrigin, endsAt = "", amount = "", interval = "mon
     eyebrow: "Trial ending",
     headline: subject,
     paragraphs: [
-      `Your free ${plan} trial ends on ${on}. ${plan} then renews automatically for ${price}, charged to the card you added.`,
+      `Your free ${plan} trial ends on ${on}. ${plan} then renews automatically for ${price}, ${shopify ? "added to your Shopify bill" : "charged to the card you added"}.`,
       `Want to stop? Open Billing and choose Cancel plan before then, and you won't be charged. Keep going and nothing changes, except your data allowance and AI visibility sites grow to the full ${plan} amounts.`
     ],
     cta: { href: `${appOrigin}/beta/billing`, label: "Review or cancel my trial" },
@@ -957,7 +965,7 @@ async function duePauseEndings(env, now) {
 
 async function dueTrialEndings(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, offer_key, product_id, subscription_id, trial_ends_at FROM offer_entitlements
+    `SELECT id, owner_email, offer_key, product_id, subscription_id, trial_ends_at, provider FROM offer_entitlements
       WHERE offer_key IN (?, ?) AND status = 'active' AND revoked_at IS NULL AND trial_ends_at > ?
         AND trial_ends_at <= ? AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email =
           offer_entitlements.owner_email AND (l.kind = 'trial-ending:' || offer_entitlements.id OR l.kind IN (SELECT
@@ -975,7 +983,7 @@ async function dueTrialEndings(env, now) {
   const due = [];
   for (const row of results) {
     let live = null;
-    if (dodoRetentionReady(env) && row.subscription_id) {
+    if (row.provider !== "shopify" && dodoRetentionReady(env) && row.subscription_id) {
       try {
         live = await fetchDodoSubscription(env, row.subscription_id);
       } catch (error) {
@@ -1335,6 +1343,7 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
             amount: row.amount,
             interval: row.interval,
             plan: row.offer_key === OFFER_KEYS.AGENCY_WORKSPACE ? "Agency" : "Pro",
+            shopify: row.provider === "shopify",
             t
           })
       })),
