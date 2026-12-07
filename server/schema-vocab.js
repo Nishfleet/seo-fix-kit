@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 
 export const SCHEMA_VOCAB_FILE = fileURLToPath(new URL("../shared/schema-vocab.json", import.meta.url));
 export const SCHEMA_RELEASE = "30.1";
-const SOURCE = `https://raw.githubusercontent.com/schemaorg/schemaorg/main/data/releases/${SCHEMA_RELEASE}/schemaorg-current-https.jsonld`;
+const REPO = "https://raw.githubusercontent.com/schemaorg/schemaorg/main";
+const releaseUrl = (release) => `${REPO}/data/releases/${release}/schemaorg-current-https.jsonld`;
 
 const ids = (value) =>
   (Array.isArray(value) ? value : value ? [value] : [])
@@ -39,13 +40,26 @@ export function compactVocab(graph = [], release = SCHEMA_RELEASE) {
   return { release, dataTypes: dataTypes.sort(), types, properties, members };
 }
 
+async function download(url) {
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor host: the Schema.org repository on GitHub
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+  return response.text();
+}
+
+export async function latestRelease() {
+  const release = JSON.parse(await download(`${REPO}/versions.json`)).schemaversion;
+  if (!/^\d+\.\d+$/.test(String(release || ""))) throw new Error(`Unexpected Schema.org version "${release}"`);
+  return release;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const local = process.argv[2];
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor host: the Schema.org release on GitHub
-  const text = local ? await readFile(local, "utf8") : await (await fetch(SOURCE)).text();
-  const vocab = compactVocab(JSON.parse(text)["@graph"]);
+  const [local, localRelease = SCHEMA_RELEASE] = process.argv.slice(2);
+  const release = local ? localRelease : await latestRelease();
+  const text = local ? await readFile(local, "utf8") : await download(releaseUrl(release));
+  const vocab = compactVocab(JSON.parse(text)["@graph"], release);
   await writeFile(SCHEMA_VOCAB_FILE, `${JSON.stringify(vocab)}\n`);
   console.log(
-    `schema-vocab.json: ${Object.keys(vocab.types).length} types, ${Object.keys(vocab.properties).length} properties, ${Object.keys(vocab.members).length} enumeration members`
+    `schema-vocab.json (Schema.org ${release}): ${Object.keys(vocab.types).length} types, ${Object.keys(vocab.properties).length} properties, ${Object.keys(vocab.members).length} enumeration members`
   );
 }
