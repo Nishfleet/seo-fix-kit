@@ -541,7 +541,7 @@ class SeoFixKit:
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/serp-insights", body=None, query=None)
 
     def update_serp_settings(self, params=None, body=None):
-        """Group keywords or set the rank drop alert. PUT /v1/audits/{audit_id}/serp-insights"""
+        """Group keywords or set rank alerts. PUT /v1/audits/{audit_id}/serp-insights"""
         params = params or {}
         return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/serp-insights", body=body, query=None)
 

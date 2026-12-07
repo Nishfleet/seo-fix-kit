@@ -2,6 +2,7 @@ import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
 import {
   DEFAULT_DROP_THRESHOLD,
+  DEFAULT_RANK_BANDS,
   cleanTags,
   dailyTurbulence,
   discoveredCompetitors,
@@ -10,6 +11,7 @@ import {
   latestByKeyword,
   pageSwitches,
   positionChecks,
+  rankBands,
   shareOfVoice,
   shareTrend,
   topicClusters
@@ -105,28 +107,63 @@ export function previousFor(history, current) {
   return out;
 }
 
-export async function dropThreshold(env, ownerEmail, siteDomain) {
+export async function alertRules(env, ownerEmail, siteDomain) {
   const row = await env?.WAITLIST_DB?.prepare(
-    `SELECT drop_by FROM rank_alert_rules WHERE owner_email = ? AND site_domain = ? LIMIT 1`
+    `SELECT drop_by, notify_gains, bands, notify_pages FROM rank_alert_rules WHERE owner_email = ? AND site_domain = ? LIMIT 1`
   )
     .bind(ownerEmail, siteDomain)
     .first()
     .catch(() => null);
-  return Number(row?.drop_by) || DEFAULT_DROP_THRESHOLD;
+  const dropBy = Number(row?.drop_by) || DEFAULT_DROP_THRESHOLD;
+  return {
+    dropBy,
+    gainBy: dropBy,
+    gains: row ? Number(row.notify_gains ?? 1) !== 0 : true,
+    bands: row ? rankBands(row.bands ?? DEFAULT_RANK_BANDS) : [...DEFAULT_RANK_BANDS],
+    pages: row ? Number(row.notify_pages ?? 1) !== 0 : true
+  };
+}
+
+export async function dropThreshold(env, ownerEmail, siteDomain) {
+  return (await alertRules(env, ownerEmail, siteDomain)).dropBy;
+}
+
+export async function saveAlertRules(env, ownerEmail, siteDomain, input, now = new Date().toISOString()) {
+  const current = await alertRules(env, ownerEmail, siteDomain);
+  const next = { ...current };
+  if (input.dropBy !== undefined) {
+    const dropBy = Math.round(Number(input.dropBy));
+    if (!Number.isFinite(dropBy) || dropBy < 1 || dropBy > 50) {
+      return { ok: false, error: "Choose a drop between 1 and 50 positions." };
+    }
+    next.dropBy = dropBy;
+  }
+  if (input.notifyGains !== undefined) next.gains = Boolean(input.notifyGains);
+  if (input.notifyPageChanges !== undefined) next.pages = Boolean(input.notifyPageChanges);
+  if (input.bands !== undefined) {
+    const raw = Array.isArray(input.bands)
+      ? input.bands
+      : String(input.bands)
+          .split(/[\s,;]+/)
+          .filter(Boolean);
+    const bands = rankBands(raw);
+    if (bands.length !== raw.length)
+      return { ok: false, error: "Use up to 4 positions between 1 and 100, like 3 and 10." };
+    next.bands = bands;
+  }
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO rank_alert_rules (owner_email, site_domain, drop_by, notify_gains, bands, notify_pages, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (owner_email, site_domain) DO UPDATE SET drop_by = excluded.drop_by, notify_gains = excluded.notify_gains,
+        bands = excluded.bands, notify_pages = excluded.notify_pages, updated_at = excluded.updated_at`
+  )
+    .bind(ownerEmail, siteDomain, next.dropBy, next.gains ? 1 : 0, next.bands.join(","), next.pages ? 1 : 0, now)
+    .run();
+  return { ok: true, dropBy: next.dropBy, rules: { ...next, gainBy: next.dropBy } };
 }
 
 export async function saveDropThreshold(env, ownerEmail, siteDomain, value, now = new Date().toISOString()) {
-  const dropBy = Math.round(Number(value));
-  if (!Number.isFinite(dropBy) || dropBy < 1 || dropBy > 50) {
-    return { ok: false, error: "Choose a drop between 1 and 50 positions." };
-  }
-  await env.WAITLIST_DB.prepare(
-    `INSERT INTO rank_alert_rules (owner_email, site_domain, drop_by, updated_at) VALUES (?, ?, ?, ?)
-      ON CONFLICT (owner_email, site_domain) DO UPDATE SET drop_by = excluded.drop_by, updated_at = excluded.updated_at`
-  )
-    .bind(ownerEmail, siteDomain, dropBy, now)
-    .run();
-  return { ok: true, dropBy };
+  return saveAlertRules(env, ownerEmail, siteDomain, { dropBy: value }, now);
 }
 
 export async function readTags(env, ownerEmail, siteDomain) {
@@ -194,10 +231,10 @@ export async function serpInsightsFor(env, ownerEmail, report, now = Date.now())
   const site = registrableDomain(report?.url || tracking?.domain || "");
   if (!site || !tracking) return { site: "" };
   const market = tracking.market || "";
-  const [history, tagRows, threshold, marketDays] = await Promise.all([
+  const [history, tagRows, rules, marketDays] = await Promise.all([
     readSerpSnapshots(env, ownerEmail, site, { now, market }),
     readTags(env, ownerEmail, site),
-    dropThreshold(env, ownerEmail, site),
+    alertRules(env, ownerEmail, site),
     turbulenceDays(env, market, now)
   ]);
   const since = new Date(now - LATEST_DAYS * DAY_MS).toISOString();
@@ -224,7 +261,13 @@ export async function serpInsightsFor(env, ownerEmail, report, now = Date.now())
     groups: keywordGroups(latest, tagRows, { domain: site, volumes }),
     tags: latest.map((row) => ({ keyword: row.keyword, position: row.position, tags: tags.get(row.keyword) || [] })),
     clusters: topicClusters(latest, { volumes }),
-    drops: { threshold, rows: tracking.drops?.rows || [], checkedAt: tracking.checkedAt },
+    drops: {
+      threshold: rules.dropBy,
+      rows: tracking.drops?.rows || [],
+      moves: tracking.drops?.moves || null,
+      checkedAt: tracking.checkedAt
+    },
+    alerts: { dropBy: rules.dropBy, notifyGains: rules.gains, bands: rules.bands, notifyPageChanges: rules.pages },
     switches: pageSwitches(history),
     positionCheck: positionChecks(tracking.keywords),
     questions: page.questions || [],

@@ -19,15 +19,17 @@ import {
   positionVerdict,
   searchConsolePositions,
   rankDrops,
+  rankMoves,
   shareOfVoice,
   topicClusters,
   turbulence
 } from "../shared/serp-insights.js";
 import { chatMessage } from "../worker/lib/slack.js";
+import { deliverRankAlerts } from "../worker/lib/rank-alerts.js";
 import { app } from "../worker/index.js";
 import { resetLinkGraphCache } from "../worker/lib/link-graph.js";
 import { rankTrackingForAudit } from "../worker/lib/rank-tracking.js";
-import { recordSerpTurbulence } from "../worker/lib/serp-snapshots.js";
+import { alertRules, recordSerpTurbulence, saveAlertRules } from "../worker/lib/serp-snapshots.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const DAY = 86_400_000;
@@ -174,6 +176,47 @@ test("a rank drop alert fires exactly when a keyword falls by the threshold or l
     })
   );
   assert.deepEqual(rankDrops([{ keyword: "k", position: 0 }], [{ keyword: "k", position: 0 }]), []);
+});
+
+test("rank moves: gains, top-N crossings and page switches match their definitions for every pair of positions", () => {
+  const pos = fc.integer({ min: 0, max: 30 });
+  fc.assert(
+    fc.property(pos, pos, fc.integer({ min: 1, max: 10 }), fc.boolean(), (from, to, gainBy, samePage) => {
+      const moves = rankMoves(
+        [{ keyword: "k", position: from, depth: 30, url: "https://a.com/x" }],
+        [{ keyword: "k", position: to, depth: 30, url: samePage ? "https://a.com/x/" : "https://a.com/y" }],
+        { gainBy, bands: [3, 10] }
+      );
+      const inBand = (p, band) => p > 0 && p <= band;
+      const gained = to > 0 && (from === 0 || from - to >= gainBy);
+      assert.equal(moves.gained.length, gained ? 1 : 0, `gain ${from} -> ${to} at ${gainBy}`);
+      const entered = [3, 10].find((band) => inBand(to, band) && !inBand(from, band));
+      assert.deepEqual(
+        moves.entered.map((row) => row.band),
+        entered ? [entered] : [],
+        `enter ${from} -> ${to}`
+      );
+      const left = [10, 3].find((band) => inBand(from, band) && !inBand(to, band));
+      assert.deepEqual(
+        moves.left.map((row) => row.band),
+        left ? [left] : [],
+        `leave ${from} -> ${to}`
+      );
+      assert.equal(moves.pageChanged.length, !samePage && from > 0 && to > 0 ? 1 : 0);
+      assert.ok(!(moves.entered.length && moves.left.length), "a keyword never enters and leaves at once");
+    })
+  );
+  const off = rankMoves(
+    [{ keyword: "k", position: 12, url: "https://a.com/x" }],
+    [{ keyword: "k", position: 2, url: "https://a.com/y" }],
+    { gains: false, pages: false, bands: [] }
+  );
+  assert.deepEqual(off, { gained: [], entered: [], left: [], pageChanged: [] });
+  const shallow = rankMoves([{ keyword: "k", position: 0, depth: 10 }], [{ keyword: "k", position: 15, depth: 100 }], {
+    bands: [20]
+  });
+  assert.deepEqual(shallow.entered, [], "a keyword unseen in a top-10 check may already have been in the top 20");
+  assert.deepEqual(rankMoves([], [{ keyword: "new", position: 1 }]).gained, [], "a first check is not a gain");
 });
 
 test("keywords sharing 3+ result pages form one cluster; groups total their keywords", () => {
@@ -346,7 +389,13 @@ test("rank checks keep result features, alert on drops and serve every insight f
         url: "https://site.com/crm",
         since: new Date(start).toISOString()
       }
-    ]
+    ],
+    moves: {
+      gained: [],
+      entered: [],
+      left: [{ keyword: "best crm", from: 1, to: 4, depth: 10, url: "https://site.com/crm", band: 3 }],
+      pageChanged: []
+    }
   });
   assert.equal(db.rows(`SELECT * FROM serp_snapshots WHERE features_json IS NOT NULL`).length, 4);
 
@@ -442,5 +491,79 @@ test("rank checks keep result features, alert on drops and serve every insight f
     assert.equal(after.drops.threshold, 5);
     assert.equal((await call("PUT", { keyword: "not tracked", tags: ["x"] })).status, 400);
     assert.equal((await call("PUT", { dropBy: 0 })).status, 400);
+  }
+});
+
+test("alert rules default on, save partially, and route moves to rank.dropped, rank.improved and rank.page_changed", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const owner = "owner@site.com";
+  assert.deepEqual(await alertRules(env, owner, "site.com"), {
+    dropBy: 3,
+    gainBy: 3,
+    gains: true,
+    bands: [3, 10],
+    pages: true
+  });
+  assert.equal((await saveAlertRules(env, owner, "site.com", { bands: [10, 101] })).ok, false);
+  assert.equal((await saveAlertRules(env, owner, "site.com", { dropBy: 5 })).ok, true);
+  await saveAlertRules(env, owner, "site.com", { notifyGains: false, bands: "1, 20" });
+  assert.deepEqual(await alertRules(env, owner, "site.com"), {
+    dropBy: 5,
+    gainBy: 5,
+    gains: false,
+    bands: [1, 20],
+    pages: true
+  });
+  await saveAlertRules(env, owner, "site.com", { bands: [] });
+  assert.deepEqual((await alertRules(env, owner, "site.com")).bands, []);
+
+  db.insert("api_webhooks", {
+    id: "w1",
+    owner_email: owner,
+    url: "https://hooks.example.com/in",
+    events_json: '["rank.dropped","rank.improved","rank.page_changed"]',
+    created_at: "2026-12-07T00:00:00.000Z",
+    updated_at: "2026-12-07T00:00:00.000Z"
+  });
+  const moves = rankMoves(
+    [
+      { keyword: "up", position: 12, url: "https://site.com/a" },
+      { keyword: "down", position: 2, url: "https://site.com/b" },
+      { keyword: "switch", position: 6, url: "https://site.com/c" }
+    ],
+    [
+      { keyword: "up", position: 3, url: "https://site.com/a" },
+      { keyword: "down", position: 4, url: "https://site.com/b" },
+      { keyword: "switch", position: 6, url: "https://site.com/d" }
+    ]
+  );
+  await deliverRankAlerts(env, owner, {
+    drops: [],
+    moves,
+    threshold: 3,
+    email: {},
+    payload: { url: "https://site.com/" }
+  });
+  const events = db.rows(`SELECT event_type, payload_json FROM api_webhook_events ORDER BY event_type`);
+  assert.deepEqual(
+    events.map((row) => row.event_type),
+    ["rank.dropped", "rank.improved", "rank.page_changed"]
+  );
+  const data = (type) => JSON.parse(events.find((row) => row.event_type === type).payload_json).data;
+  assert.deepEqual(
+    data("rank.dropped").left.map((row) => [row.keyword, row.band]),
+    [["down", 3]]
+  );
+  assert.deepEqual(
+    data("rank.improved").entered.map((row) => [row.keyword, row.band]),
+    [["up", 3]]
+  );
+  assert.equal(data("rank.page_changed").changes[0].from_url, "https://site.com/c");
+  for (const type of ["rank.improved", "rank.page_changed"]) {
+    assert.match(
+      JSON.stringify(chatMessage("slack", type, data(type))),
+      type === "rank.improved" ? /up entered the top 3/ : /switch/
+    );
   }
 });

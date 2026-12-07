@@ -147,6 +147,7 @@ function fieldsFor_(dataset) {
     fields.getFieldById("date").setName("Check date");
     dimension_(fields, "keyword", "Keyword", types.TEXT);
     dimension_(fields, "market", "Market", types.TEXT);
+    dimension_(fields, "location", "Location", types.TEXT);
     dimension_(fields, "device", "Device", types.TEXT);
     dimension_(fields, "engine", "Engine", types.TEXT);
     dimension_(fields, "rankingUrl", "Ranking page", types.URL);
@@ -275,6 +276,7 @@ function rankRecords_(site, range) {
       site: row.site,
       keyword: row.keyword,
       market: row.market,
+      location: row.location || "Whole country",
       device: row.device,
       engine: row.engine,
       rankingUrl: row.url,
