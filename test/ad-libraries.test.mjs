@@ -212,12 +212,15 @@ async function world(extraEnv = {}) {
   const calls = [];
   const fetcher = async (url, init = {}) => {
     const href = String(url);
+    const { hostname, pathname } = new URL(href);
     calls.push(href);
-    if (href.includes("dataforseo") && href.includes("chat_gpt")) return Response.json(CHATGPT);
-    if (href.includes("dataforseo")) return Response.json({ tasks: [{ status_code: 20000, result: [{ items: [] }] }] });
-    if (href.includes("graph.facebook.com")) return Response.json(META);
-    if (href.includes("oauth/token")) return Response.json({ access_token: "tt", expires_in: 7200 });
-    if (href.includes("adlib/ad/query")) {
+    if (hostname === "api.dataforseo.com" && pathname.includes("/chat_gpt/")) return Response.json(CHATGPT);
+    if (hostname === "api.dataforseo.com")
+      return Response.json({ tasks: [{ status_code: 20000, result: [{ items: [] }] }] });
+    if (hostname === "graph.facebook.com") return Response.json(META);
+    if (hostname === "open.tiktokapis.com" && pathname === "/v2/oauth/token/")
+      return Response.json({ access_token: "tt", expires_in: 7200 });
+    if (hostname === "open.tiktokapis.com" && pathname === "/v2/research/adlib/ad/query/") {
       assert.equal(init.headers.authorization, "Bearer tt");
       return Response.json(TIKTOK);
     }
@@ -256,7 +259,7 @@ test("without library keys the rival lookup has no Meta or TikTok calls", async 
   const { calls, call } = await world();
   const body = (await (await call({ competitor: "rival.com" })).json()).competitorAds;
   assert.deepEqual(body.competitor.libraries, { meta: { on: false }, tiktok: { on: false } });
-  assert.ok(!calls.some((url) => /facebook|tiktok/.test(url)));
+  assert.ok(!calls.some((url) => ["graph.facebook.com", "open.tiktokapis.com"].includes(new URL(url).hostname)));
 });
 
 test("ChatGPT ad checks ask the tracked keywords once each and charge the allowance", async () => {
@@ -264,9 +267,9 @@ test("ChatGPT ad checks ask the tracked keywords once each and charge the allowa
   const body = (await (await call({ chatgpt: true })).json()).competitorAds;
   assert.deepEqual(body.chatgpt.sightings.map((row) => row.keyword).sort(), ["desk frame", "standing desk"]);
   assert.equal(body.chatgpt.advertisers[0].domain, "rival.com");
-  assert.equal(calls.filter((url) => url.includes("chat_gpt")).length, 2);
+  assert.equal(calls.filter((url) => new URL(url).pathname.includes("/chat_gpt/")).length, 2);
   await call({ chatgpt: true });
-  assert.equal(calls.filter((url) => url.includes("chat_gpt")).length, 2);
+  assert.equal(calls.filter((url) => new URL(url).pathname.includes("/chat_gpt/")).length, 2);
   const spend = await db.prepare("SELECT usd FROM vendor_spend WHERE owner_email = ?").bind(OWNER).first();
   assert.ok(Math.abs(spend.usd - 2 * CHATGPT_ADS_COST_USD) < 1e-9);
   assert.equal((await call({ chatgpt: true, keywords: ["a", "b", "c", "d", "e", "f"] })).status, 400);
