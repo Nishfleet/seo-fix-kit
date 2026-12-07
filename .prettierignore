@@ -7,3 +7,4 @@ migrations/
 public/
 .claude/
 plugins/seofixkit/skills/
+shared/schema-vocab.json
