@@ -25,11 +25,20 @@ them into Google estimates. No Google scraping.
    | Basis | Confidence |
    | --- | --- |
    | Google Ads Keyword Planner | high |
+   | DataForSEO (Google Ads data, pay per call) | high |
    | The site's own Search Console (top 3) | high |
    | Bing × ratio from 5+ of the site's queries | medium |
    | Bing × fewer site queries, pooled or prior ratio | low |
 
-4. **Seasonality** comes from Bing's 24 months (peak and low month,
+4. **Several sources** (`blendVolumeSources`): the headline number comes from
+   the first source in this order: Keyword Planner, DataForSEO, Search
+   Console, Bing. Every other source that has the keyword is listed next to
+   it, and the range widens to cover all of them. Sources within 1.5x of each
+   other "agree", up to 3x "differ", and beyond that they "disagree" and the
+   confidence drops one level. Where the site ranks top 3, its Search Console
+   impressions also check each provider: the report shows the median
+   measured-to-provider ratio (`sourceChecks`, 3+ queries).
+5. **Seasonality** comes from Bing's 24 months (peak and low month,
    year-over-year change). The Google Trends API (alpha) has no public request
    format yet; once access is granted it can feed the same monthly series.
 
@@ -107,6 +116,15 @@ returns no real data). Then set `GOOGLE_ADS_CUSTOMER_ID`,
 (scope `https://www.googleapis.com/auth/adwords`) and finally
 `KEYWORD_PLANNER_ENABLED=true`. `GOOGLE_ADS_API_VERSION` defaults to `v26`;
 raise it when Google sunsets that version.
+
+## Later: DataForSEO (optional, pay per call)
+
+On whenever `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD` are set (the same keys
+as rank tracking and research), unless `KEYWORD_VOLUME_DATAFORSEO=false`.
+`keywords_data/google_ads/search_volume/live` costs about $0.075 per call of up
+to 1,000 keywords, taken from the owner's monthly data allowance and the daily
+spend ceiling (vendor `dataforseo-volume`). Answers are cached for 30 days per
+market, so a keyword is bought at most once a month.
 
 ## Long-run trends
 
