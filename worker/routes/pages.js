@@ -542,7 +542,20 @@ const PRICING_FEATURES = [
     values: () => ({ fix_pack: "This report", proof_monitoring: "Every report", agency_workspace: "Every report" })
   },
   { label: "Guided repair pass and a rerun that confirms each fix", values: () => ({ fix_pack: true }) },
-  { label: "Saved reports and score history", all: true },
+  {
+    label: "How long reports are kept",
+    values: () => ({
+      free: "30 days",
+      fix_pack: "That report, for good",
+      proof_monitoring: "12 months",
+      agency_workspace: "12 months"
+    })
+  },
+  {
+    label: "Compare any two kept reports of a site",
+    values: () => ({ proof_monitoring: true, agency_workspace: true })
+  },
+  { label: "Score history, 12 months", all: true },
   {
     label: "Weekly reruns on verified sites",
     values: (teaser) => ({
@@ -1590,7 +1603,7 @@ const privacyHtml = (origin) =>
       <p>SEO Fix Kit's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. Google data is kept with your reports and your keyword history so you can see change over time, and all of it is deleted when you delete your account. You can revoke access any time from your account or at <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</p>
       <h2 id="your-data">Retention, deletion and access</h2>
       <ul>
-        <li>Retention: reports expire after 30 days, except reports tied to a paid Fix Pack, which stay available while we operate the service. To show your progress over time, we keep each report’s page address, score, problem count and date for 12 months. Admin logs, payment records, and notification logs are kept for operating, support, abuse prevention, and payment reconciliation. Rate-limit counters expire automatically.</li>
+        <li>Retention: reports expire after 30 days. On Pro and Agency Workspace they are kept for 12 months, and for 30 days after the plan ends. Reports tied to a paid Fix Pack stay available while we operate the service. To show your progress over time, we keep each report’s page address, score, problem count and date for 12 months. Admin logs, payment records, and notification logs are kept for operating, support, abuse prevention, and payment reconciliation. Rate-limit counters expire automatically.</li>
         <li>We do not sell your personal data and do not send unrelated promotions.</li>
         <li>Deletion: delete your account yourself under Billing in your account (sign in with an email link first, even if you only joined the waitlist). It takes effect right away and removes your reports and stored report files, sites, checks, alerts, API keys, team, widget and badge data, settings, sign-in records and waitlist signup, and your email from other accounts' teams and repair boards. We keep only the payment records accounting and tax rules require (amounts, dates, payment, refund and dispute IDs), with your email, site and notes removed; Dodo Payments keeps its own records as merchant of record. If a Fix Pack is paid but not delivered, or a refund, dispute or subscription is still open, deletion waits until it settles. Deletion requests sent to <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> run through the same process once we confirm the address is yours.</li>
         <li>Access: download a copy of your data any time with Download my data under Billing in your account, or email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> (or reply to any email we send). We answer verified requests within 30 days.</li>
@@ -1883,7 +1896,7 @@ const termsHtml = (origin) =>
         <li>We refund in full any charge made after you cancelled, and any duplicate charge.</li>
         <li>If a payment fails, we retry it and email you; the plan goes on hold until the card is updated.</li>
         <li>If a renewal price goes up, we email you at least 30 days before the higher price applies, so you can cancel first.</li>
-        <li>When a plan ends, reports you ran on it stay readable for 14 days and stay in your account until they expire; features that need the plan lock again.</li>
+        <li>On Pro and Agency Workspace, every report is kept for 12 months after it runs. When a plan ends, reports you ran on it stay readable for 14 days and are kept for 30 days, then deleted; start a plan again within those 30 days and they are kept for 12 months again. Features that need the plan lock again.</li>
       </ul>
 
       <h2>Your data and connected accounts</h2>

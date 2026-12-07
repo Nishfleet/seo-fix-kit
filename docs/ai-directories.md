@@ -109,7 +109,8 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
   (read-only), only to the account that connected it.
 - Authentication: OAuth sign-in by email link creates an API key (stored as a SHA-256 hash) for that client. Users
   revoke it under Developer API in their account. Keys can also be pasted as `Authorization: Bearer`.
-- Storage and retention: reports expire after 30 days unless tied to a Fix Pack. Error logs are kept 7 days. Account
+- Storage and retention: reports expire after 30 days (12 months on Pro and Agency, 30 days after the plan ends), and
+  Fix Pack reports are kept. Error logs are kept 7 days. Account
   deletion removes reports, sites, keys and connections at once. See `/privacy`.
 - AI training: we don't train models on customer data. Search Console data is never sent to AI providers by us. It
   reaches an assistant only when the user asks that assistant for it.

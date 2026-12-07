@@ -38,6 +38,7 @@ import {
   winBackDiscountPercent
 } from "./retention.js";
 import { dataAllowanceForOwner } from "./spend-budget.js";
+import { REPORT_RETENTION_DAYS } from "./report-data.js";
 import { spendMonth } from "../../shared/spend-budget.js";
 import { teamDueMessage } from "./team-emails.js";
 import { canSeeHost, dueState, utcDay, zonedDay } from "../../shared/team-access.js";
@@ -383,7 +384,7 @@ function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = fal
       endedNow
         ? `${name} has ended and you won't be charged again.`
         : `${name} won't renew and you won't be charged again.${until ? ` Everything stays on until ${until}.` : ""}`,
-      `After that, reports you made on the plan stay readable for ${READ_ONLY_GRACE_DAYS} days, and they stay in your account. ${endedNow ? "You can start a plan again any time under Billing." : "Changed your mind? Keep your plan under Billing any time before it ends."}`
+      `After that, reports you made on the plan stay readable for ${READ_ONLY_GRACE_DAYS} days and are kept for ${REPORT_RETENTION_DAYS} days, then deleted. ${endedNow ? "You can start a plan again any time under Billing." : "Changed your mind? Keep your plan under Billing any time before it ends."}`
     ],
     cta: { href: `${appOrigin}/beta/billing`, label: endedNow ? "Open billing" : "Keep my plan" },
     why: "You get this once, to confirm you cancelled."
@@ -431,7 +432,7 @@ function buildCancelled({ appOrigin, offerKey, eventId = "", reasonKnown = false
     eyebrow: "Cancelled",
     headline: "Sorry to see you go.",
     paragraphs: [
-      `Your ${name} plan is cancelled and you won't be charged again. Reports you made on the plan stay readable for ${READ_ONLY_GRACE_DAYS} days, they stay in your account after that, and the free check keeps working.`,
+      `Your ${name} plan is cancelled and you won't be charged again. Reports you made on the plan stay readable for ${READ_ONLY_GRACE_DAYS} days and are kept for ${REPORT_RETENTION_DAYS} days before they're deleted, and the free check keeps working.`,
       reasonKnown
         ? "Thanks for telling us why you left. If there's anything else, just hit reply. It reaches me directly."
         : "One question, if you have ten seconds: what made you cancel? Pick a reason below, or just hit reply. Every answer reaches me and decides what gets fixed next."

@@ -220,7 +220,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const expiresAt = report.retention?.expiresAt ? formatStamp(report.retention.expiresAt) : "";
   const tabsRef = useRef(null);
   const insightPanels = [
-    ["ready", "first_run"].includes(reportDelta?.status) && <ReportDeltaPanel key="delta" delta={reportDelta} />,
+    ["ready", "first_run"].includes(reportDelta?.status) && (
+      <ReportDeltaPanel key="delta" delta={reportDelta} reportId={report.teaser ? "" : report.id || ""} />
+    ),
     searchPerformance?.status === "ready" && (
       <SearchPerformancePanel key="search" performance={searchPerformance} site={report.url} bing={bingOrganic} />
     ),

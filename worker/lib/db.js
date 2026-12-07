@@ -1,4 +1,4 @@
-import { SCORE_HISTORY_DAYS, deleteReportRowsWithBlobs } from "./report-data.js";
+import { SCORE_HISTORY_DAYS, deleteReportRowsWithBlobs, reconcileReportRetention } from "./report-data.js";
 import { AUDIT_KEEP_DAYS } from "./audit-log.js";
 import { isoSecondsFromNow } from "./text.js";
 import { RUM_KEEP_DAYS } from "../../shared/real-visitors.js";
@@ -18,6 +18,7 @@ async function countRows(env, table, where = "", bindings = []) {
 }
 
 async function cleanupExpiredRows(env) {
+  await reconcileReportRetention(env);
   const now = new Date().toISOString();
   const expiredReports = await env.WAITLIST_DB.prepare(
     `SELECT id, report_json FROM audit_reports WHERE expires_at IS NOT NULL AND expires_at < ? AND id NOT IN ( SELECT

@@ -1,13 +1,38 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiFetch } from "../../api.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { Metric } from "../../components/Metric.jsx";
-import { signedNumber, safeHostnameLabel } from "../../lib/format.js";
+import { formatDate, signedNumber, safeHostnameLabel } from "../../lib/format.js";
 import { TableExport } from "../../components/TableExport.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const PageChangesList = lazy(() => import("./PageChangesList.jsx"));
 
-export function ReportDeltaPanel({ delta }) {
+const enc = encodeURIComponent;
+
+export function ReportDeltaPanel({ delta: latestDelta, reportId = "" }) {
+  const [against, setAgainst] = useState("");
+  const options = useQuery({
+    queryKey: ["report", reportId, "compare"],
+    queryFn: () => apiFetch(`/api/reports/${enc(reportId)}/compare`),
+    enabled: Boolean(reportId),
+    retry: false
+  });
+  const comparison = useQuery({
+    queryKey: ["report", reportId, "compare", against],
+    queryFn: () =>
+      apiFetch(`/api/reports/${enc(reportId)}/compare?with=${enc(against)}`, {
+        fallbackError: "That comparison didn’t load. Try again."
+      }),
+    enabled: Boolean(reportId && against),
+    retry: false
+  });
+  const choices = options.data?.options || [];
+  const comparing = Boolean(against && comparison.data?.delta);
+  const delta = comparing ? comparison.data.delta : latestDelta;
+  const olderLabel = comparing ? formatDate(comparison.data.older.createdAt) : "";
+  const newerLabel = comparing ? formatDate(comparison.data.newer.createdAt) : "";
   const summary = delta.summary || {};
   const firstRun = delta.status === "first_run";
   const scoreDelta = Number(summary.scoreDelta || 0);
@@ -18,7 +43,7 @@ export function ReportDeltaPanel({ delta }) {
   return (
     <section className="report-delta-panel">
       <div className="section-heading">
-        <p className="beta-eyebrow">Since your last audit</p>
+        <p className="beta-eyebrow">{comparing ? `${olderLabel} → ${newerLabel}` : "Since your last audit"}</p>
         <h2>
           {firstRun ? (
             "First audit of this site"
@@ -27,14 +52,31 @@ export function ReportDeltaPanel({ delta }) {
           ) : scoreDelta < 0 ? (
             <>Score down {Math.abs(scoreDelta)} points</>
           ) : (
-            "Score unchanged since the last audit"
+            `Score unchanged${comparing ? "" : " since the last audit"}`
           )}
         </h2>
         <p>
-          {firstRun
-            ? "Rerun the audit to see what’s fixed, still open or new."
-            : "Compared with your previous audit of this site."}
+          {comparing
+            ? `What changed between the audit of ${olderLabel} and the audit of ${newerLabel}.`
+            : firstRun
+              ? "Rerun the audit to see what’s fixed, still open or new."
+              : "Compared with your previous audit of this site."}
         </p>
+        {choices.length > 0 && (
+          <label className="report-delta-compare">
+            <span>Compare with</span>
+            <select onChange={(event) => setAgainst(event.target.value)} value={against}>
+              <option value="">Previous audit</option>
+              {choices.map((choice) => (
+                <option key={choice.id} value={choice.id}>
+                  {formatDate(choice.createdAt)}
+                  {choice.score === null ? "" : ` · score ${choice.score}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {against && comparison.isError && <p className="quiet-note">{comparison.error.message}</p>}
       </div>
 
       <div className="report-delta-metrics" aria-label="Changes since last audit">
@@ -63,25 +105,19 @@ export function ReportDeltaPanel({ delta }) {
         />
       )}
       {!firstRun && (
-        <TableExport
-          filename="problems-since-last-audit"
-          label="problems since last audit"
-          rows={[
-            ["Change", "Severity", "Problem", "Page"],
-            ...fixedIssues.map((issue) => ["Fixed", issue.severity, issue.title, issue.pageUrl || issue.pageLabel]),
-            ...newIssues.map((issue) => ["New", issue.severity, issue.title, issue.pageUrl || issue.pageLabel])
-          ]}
-        />
-      )}
-      {!firstRun && (
         <div className="report-delta-grid">
           <DeltaIssueColumn
-            title="Fixed since last audit"
+            title={comparing ? "Fixed between these audits" : "Fixed since last audit"}
             empty="Nothing fixed yet."
             issues={fixedIssues}
             tone="fixed"
           />
-          <DeltaIssueColumn title="New since last audit" empty="No new problems." issues={newIssues} tone="new" />
+          <DeltaIssueColumn
+            title={comparing ? "New between these audits" : "New since last audit"}
+            empty="No new problems."
+            issues={newIssues}
+            tone="new"
+          />
         </div>
       )}
     </section>

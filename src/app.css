@@ -8153,3 +8153,16 @@
 .dnc-entries .text-button {
   margin-left: auto;
 }
+
+.report-delta-compare {
+  align-items: center;
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-top: var(--space-4);
+}
+
+.report-delta-compare select {
+  max-width: 100%;
+}

@@ -45,7 +45,7 @@ import { runD1BatchChunks } from "../lib/db.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { monitoringAccessForOwner } from "../lib/offers.js";
 import { auditTemplateKey, templateSummary } from "../../shared/agency-kit.js";
-import { REPORT_RETENTION_DAYS, saveAuditReportWithContext } from "../lib/report-data.js";
+import { reportRetentionDaysFor, saveAuditReportWithContext } from "../lib/report-data.js";
 import { previousPagesForAudit, storePriceHistoryForAudit } from "../lib/verticals.js";
 import { checkQuotaSet, quotaTargetKey, requestIpHash, workerLargeCrawlId } from "../lib/security.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
@@ -691,7 +691,7 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
     updated_at: now,
     started_at: "",
     completed_at: "",
-    expires_at: isoDaysFromNow(REPORT_RETENTION_DAYS)
+    expires_at: isoDaysFromNow(await reportRetentionDaysFor(env, access.ownerEmail))
   };
 
   if (options.crawlAuthSealed) job.crawl_auth_sealed = options.crawlAuthSealed;
