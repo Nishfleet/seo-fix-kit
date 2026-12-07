@@ -379,7 +379,7 @@ test("the MCP directory listing matches the live server and its tools", async ()
     assert.ok(!(annotations.readOnlyHint && annotations.destructiveHint), tool.name);
     assert.equal(
       annotations.readOnlyHint,
-      /^(page_check|list_|get_|compare_clients|find_leads|domain_links|link_opportunities|serp_insights|gsc_(?!submit)|bing_(?!submit))/.test(
+      /^(page_check|list_|get_|compare_clients|compare_reports|find_leads|domain_links|link_opportunities|serp_insights|gsc_(?!submit)|bing_(?!submit))/.test(
         tool.name
       ),
       tool.name
@@ -1553,6 +1553,75 @@ test("Looker Business Profile rows: one per check that stored the 28-day numbers
     ["2026-11-05"]
   );
   assert.equal((await call(world, "/v1/looker/business-profile?site=%20/", { bearer })).status, 400);
+});
+
+test("an API key removes a site only when the id and confirmed domain match, and stops its work", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  const id = claimSite(world, OWNER, "shop.example.com");
+  const rivalId = claimSite(world, OTHER, "rival.example.org");
+  const wrong = await call(world, `/v1/projects/${id}?confirm_host=other.example.com`, { method: "DELETE", bearer });
+  assert.equal(wrong.status, 409);
+  assert.equal((await wrong.json()).code, "CONFIRM_MISMATCH");
+  assert.equal((await call(world, `/v1/projects/${rivalId}`, { method: "DELETE", bearer })).status, 404);
+  const removed = await call(world, `/v1/projects/${id}?confirm_host=https://www.Shop.example.com/`, {
+    method: "DELETE",
+    bearer
+  });
+  assert.equal(removed.status, 200);
+  const body = await removed.json();
+  assert.equal(body.host, "shop.example.com");
+  assert.equal(typeof body.stopped, "object");
+  assert.equal((await call(world, `/v1/projects/${id}`, { method: "DELETE", bearer })).status, 404);
+  const listed = await (await call(world, "/v1/projects", { bearer })).json();
+  assert.deepEqual(listed.projects, []);
+  const { body: mcp } = await mcpCall(world, bearer, "tools/call", {
+    name: "remove_site",
+    arguments: { site_id: rivalId, confirm_host: "rival.example.org" }
+  });
+  assert.ok(mcp.result.isError, "another owner's site can't be removed over MCP");
+});
+
+test("an API key compares two kept reports of one site, and a free account gets the plan lock", async () => {
+  const world = createWorld();
+  const bearer = seedApiKey(world, OWNER);
+  seedReport(world, { id: "shop-example-com-old", ownerEmail: OWNER });
+  world.db.sqlite
+    .prepare("UPDATE audit_reports SET created_at = ? WHERE id = ?")
+    .run(new Date(Date.now() - DAY).toISOString(), "shop-example-com-old");
+  const newer = reportBody("shop-example-com-new", "https://shop.example.com/");
+  newer.findings = [];
+  newer.score = 90;
+  seedReport(world, { id: "shop-example-com-new", ownerEmail: OWNER });
+  world.reports.objects.set("reports/shop-example-com-new.json", JSON.stringify(newer));
+  seedReport(world, { id: "blog-example-com-other", ownerEmail: OWNER, url: "https://blog.example.com/" });
+
+  const listed = await (await call(world, "/v1/audits/shop-example-com-new/compare", { bearer })).json();
+  assert.deepEqual(
+    listed.options.map((option) => option.id),
+    ["shop-example-com-old"]
+  );
+  const elsewhere = await call(world, "/v1/audits/shop-example-com-new/compare?with=blog-example-com-other", {
+    bearer
+  });
+  assert.equal(elsewhere.status, 404);
+  const compared = await (
+    await call(world, "/v1/audits/shop-example-com-old/compare?with=shop-example-com-new", { bearer })
+  ).json();
+  assert.equal(compared.newer.id, "shop-example-com-new");
+  assert.equal(compared.older.id, "shop-example-com-old");
+  assert.ok(compared.delta && typeof compared.delta === "object");
+  assert.match(JSON.stringify(compared.delta), /Missing title on home/);
+
+  const { body: mcp } = await mcpCall(world, bearer, "tools/call", {
+    name: "compare_reports",
+    arguments: { audit_id: "shop-example-com-new", with_id: "shop-example-com-old" }
+  });
+  assert.match(mcp.result.content[0].text, /shop-example-com-old/);
+
+  world.env.SEOFIXKIT_TEASER_REPORTS = "true";
+  const locked = await call(world, "/v1/audits/shop-example-com-new/compare", { bearer });
+  assert.equal(locked.status, 402);
 });
 
 test("Looker review topic rows: one per run and topic, shares from 0 to 1, scoped to the key's owner", async () => {

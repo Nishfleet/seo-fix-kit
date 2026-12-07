@@ -243,6 +243,12 @@ export class SeoFixKit {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/report`);
   }
 
+  compareAudits(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/compare`, {
+      query: pick(params, ["with"])
+    });
+  }
+
   getPaidAds(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/paid-ads`);
   }
@@ -624,6 +630,12 @@ export class SeoFixKit {
 
   createProject(body) {
     return this.request("POST", `/v1/projects`, { body });
+  }
+
+  deleteProject(params = {}) {
+    return this.request("DELETE", `/v1/projects/${encodeURIComponent(need(params, "project_id"))}`, {
+      query: pick(params, ["confirm_host"])
+    });
   }
 
   verifyProject(params = {}) {

@@ -628,6 +628,59 @@ test("a first Pro plan on Shopify gets the same free trial the billing page prom
   assert.equal(after.monitoring.trial.days, 0);
 });
 
+test("a Shopify Pro trialist who upgrades to Agency keeps the trial and its end date", async (t) => {
+  const { db, env, install, charges, get } = billingWorld(t, OWNER);
+  const installed = await install();
+  const session = installed.headers.get("set-cookie").match(/__Host-sfk_session=[^;]+/)[0];
+  const post = (path, body) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: session },
+        body: JSON.stringify(body)
+      }),
+      env,
+      ctx
+    );
+  env.DODO_SEOFIXKIT_PRODUCT_MONITORING_ID = "pdt_agency";
+  const now = new Date().toISOString();
+  db.insert("site_claims", {
+    id: "claim-1",
+    owner_email: OWNER,
+    host: "acme-widgets.example",
+    verification_token: "sfk-x",
+    status: "verified",
+    verification_method: "shopify",
+    created_at: now,
+    updated_at: now,
+    verified_at: now
+  });
+  await post("/api/beta/monitoring-checkout", { targetHost: "acme-widgets.example" });
+  const [, pro] = [...charges].at(-1);
+  pro.status = "ACTIVE";
+  const proBack = new URL(pro.returnUrl);
+  await get(`${proBack.pathname}${proBack.search}`);
+  const endsAt = new Date(Date.now() + 2.5 * 86_400_000).toISOString();
+  await db.prepare("UPDATE pro_trials SET ends_at = ?").bind(endsAt).run();
+  await db.prepare("UPDATE offer_entitlements SET trial_ends_at = ?").bind(endsAt).run();
+
+  const upgrade = await (await post("/api/beta/agency-checkout", {})).json();
+  assert.equal(upgrade.mode, "checkout", JSON.stringify(upgrade));
+  assert.match(upgrade.message, /trial carries on with Agency, so you pay nothing today/);
+  assert.equal(upgrade.trial.endsAt, endsAt);
+  const [agencyId, agency] = [...charges].at(-1);
+  assert.match(agency.name, /Agency/);
+  assert.equal(agency.trialDays, 3, "Shopify holds the Agency charge until the trial's original end");
+  agency.status = "ACTIVE";
+  const back = new URL(agency.returnUrl);
+  await get(`${back.pathname}${back.search}`);
+  const [row] = db.rows(
+    "SELECT trial_ends_at FROM offer_entitlements WHERE offer_key = 'agency_workspace' AND status = 'active'"
+  );
+  assert.equal(row?.trial_ends_at, endsAt, "Agency keeps the trial's original end date");
+  assert.equal(db.rows("SELECT subscription_id FROM pro_trials")[0].subscription_id, agencyId);
+});
+
 test("a Shopify-billed store pays for a Repair Sprint on its Shopify bill", async (t) => {
   const { env, db, post, get, charges } = await shopifyAgencyPlan(t, OWNER);
   env.DODO_SEOFIXKIT_PRODUCT_REPAIR_SPRINT_ID = "pdt_sprint";

@@ -1246,6 +1246,68 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/compare": {
+      parameters: [
+        { $ref: "#/components/parameters/AuditId" },
+        {
+          name: "with",
+          in: "query",
+          required: false,
+          description:
+            "The audit or report id to compare against, from options. Leave it out to list the site's kept reports.",
+          schema: { type: "string" }
+        }
+      ],
+      get: {
+        operationId: "compareAudits",
+        summary: "Compare two kept reports of a site",
+        description:
+          "Without with, lists the site's other kept reports (newest first, up to 100) as options. With with, also returns delta: what was fixed, what is new and how the score moved between the older and the newer report, with ignored issues left out, as in the app's Compare. Needs a paid plan.",
+        tags: ["Audits"],
+        responses: {
+          200: {
+            description: "The kept reports to compare with, and the delta when with is given.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "reportId", "options"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    reportId: { type: "string" },
+                    options: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        required: ["id", "createdAt"],
+                        properties: {
+                          id: { type: "string" },
+                          createdAt: { type: "string", format: "date-time" },
+                          score: { type: ["number", "null"] }
+                        }
+                      }
+                    },
+                    newer: {
+                      type: "object",
+                      properties: { id: { type: "string" }, createdAt: { type: "string" } }
+                    },
+                    older: {
+                      type: "object",
+                      properties: { id: { type: "string" }, createdAt: { type: "string" } }
+                    },
+                    delta: { type: "object", additionalProperties: true }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/paid-ads": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: {
@@ -4352,6 +4414,55 @@ export const OPENAPI = {
           201: { $ref: "#/components/responses/ProjectResponse" },
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/projects/{project_id}": {
+      parameters: [
+        {
+          name: "project_id",
+          in: "path",
+          required: true,
+          description: "The site id from listProjects or createProject.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      delete: {
+        operationId: "deleteProject",
+        parameters: [
+          {
+            name: "confirm_host",
+            in: "query",
+            required: false,
+            description:
+              "The site's domain. When given, the site is removed only if it matches, so a wrong id can't remove another site.",
+            schema: { type: "string" }
+          }
+        ],
+        summary: "Remove a site",
+        description:
+          "Removes the site from the account, the same as Remove in the app. Its weekly checks, rank checks, AI visibility runs and other scheduled work for the site stop at once, and its place in the plan's site limit is freed. Kept reports stay readable. Add the site again with createProject to start over.",
+        tags: ["Sites"],
+        responses: {
+          200: {
+            description: "The site was removed. stopped counts the scheduled work that was stopped, by kind.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "host", "stopped"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    host: { type: "string" },
+                    stopped: { type: "object", additionalProperties: { type: "integer" } }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { description: "confirm_host doesn't match the site." }
         }
       }
     },
