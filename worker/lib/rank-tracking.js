@@ -25,13 +25,15 @@ import { alertRules, previousFor, readSerpSnapshots, recordSerpSnapshots } from 
 import { rankTagIndex, rankTagsFor } from "./rank-tag-index.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
-import { WEEKLY_DEPTH, rankPlan } from "../../shared/rank-plan.js";
+import { LIVE_COST_USD, WEEKLY_DEPTH, rankPlan } from "../../shared/rank-plan.js";
+import { litescrapeAsSerper, overviewDeferred } from "../../shared/litescrape.js";
 import { dailyRankSettings, queueRankChecks, rankQueueOn, refreshDailyKeywords } from "./rank-queue.js";
 import { rankDailyAddonActive } from "./addons.js";
 
 import { BudgetSpentError, routeCall, routeProviders } from "./provider-router.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
+const LITESCRAPE_URL = "https://api.litescrape.com/api/google";
 const DATAFORSEO_URL = "https://api.dataforseo.com/v3/serp/google/organic/live/advanced";
 const AI_MODE_URL = "https://api.dataforseo.com/v3/serp/google/ai_mode/live/advanced";
 const AI_MODE_MARKETS = new Set(["US", "GB", "IN"]);
@@ -52,10 +54,21 @@ export function dataForSeoOn(env) {
   return Boolean(String(env?.DATAFORSEO_LOGIN || "").trim() && String(env?.DATAFORSEO_PASSWORD || "").trim());
 }
 
-const serpReady = (env) => (provider) =>
-  provider === "dataforseo"
-    ? dataForSeoOn(env)
-    : provider === "serper" && Boolean(String(env?.SERPER_API_KEY || "").trim());
+export function litescrapeOn(env) {
+  return Boolean(String(env?.LITESCRAPE_API_KEY || "").trim()) && String(env?.LITESCRAPE_LIVE || "").trim() === "true";
+}
+
+const serpReady = (env) => (provider) => {
+  if (provider === "dataforseo") return dataForSeoOn(env);
+  if (provider === "litescrape") return litescrapeOn(env);
+  return provider === "serper" && Boolean(String(env?.SERPER_API_KEY || "").trim());
+};
+
+export const SERP_PROVIDER_LABELS = Object.freeze({
+  dataforseo: "Google results via DataForSEO",
+  serper: "Google results via serper.dev",
+  litescrape: "Google results via Litescrape"
+});
 
 export function serpProviders(env) {
   return routeProviders(env, "serp", serpReady(env));
@@ -67,7 +80,8 @@ export function serpProvider(env) {
 
 export async function rankPlanFor(env, ownerEmail, plan, now = Date.now()) {
   const dailyAddon = plan ? await rankDailyAddonActive(env, ownerEmail, now) : false;
-  return rankPlan(plan, { provider: serpProvider(env), dailyAddon });
+  const provider = serpProviders(env).includes("dataforseo") ? "dataforseo" : serpProvider(env);
+  return rankPlan(plan, { provider, dailyAddon });
 }
 
 export function rankTrackingOn(env) {
@@ -75,7 +89,7 @@ export function rankTrackingOn(env) {
 }
 
 export function serpCost(provider) {
-  return provider === "dataforseo" ? DATAFORSEO_COST_USD : SERP_COST_USD;
+  return LIVE_COST_USD[provider] ?? SERP_COST_USD;
 }
 
 export { BudgetSpentError };
@@ -98,6 +112,32 @@ async function askSerper(env, keyword, gl, hl, fetcher) {
     organic: parseOrganic(payload),
     aiOverview: parseSerperOverview(payload),
     features: parseSerperFeatures(payload)
+  };
+}
+
+async function litescrapeGet(env, path, params, fetcher) {
+  const response = await fetcher(`${LITESCRAPE_URL}/${path}?${new URLSearchParams(params)}`, {
+    headers: { authorization: `Bearer ${String(env.LITESCRAPE_API_KEY).trim()}`, accept: "application/json" },
+    signal: AbortSignal.timeout(DATAFORSEO_TIMEOUT_MS)
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload) {
+    throw new Error(`Google results API answered ${payload?.error_code || response.status}`);
+  }
+  return payload;
+}
+
+export async function askLitescrape(env, keyword, gl, hl, fetcher, device = "desktop") {
+  const params = { q: keyword, gl, hl, num: "10", device, resolve_all_links: "false" };
+  const payload = await litescrapeGet(env, "search", params, fetcher);
+  const overview = overviewDeferred(payload)
+    ? (await litescrapeGet(env, "ai-overview", { q: keyword, gl, hl }, fetcher).catch(() => null))?.ai_overview || null
+    : payload.ai_overview;
+  const serper = litescrapeAsSerper(payload, overview);
+  return {
+    organic: parseOrganic(serper),
+    aiOverview: parseSerperOverview(serper),
+    features: parseSerperFeatures(serper)
   };
 }
 
@@ -193,10 +233,12 @@ export async function googleSerp(
     supports: (provider) => !wantsMobile || provider === "dataforseo",
     cost: serpCost,
     allowance,
-    attempt: (provider) =>
-      provider === "dataforseo"
-        ? askDataForSeo(env, keyword, market, hl, fetcher, wantsMobile ? "mobile" : "desktop")
-        : askSerper(env, keyword, gl, hl, fetcher)
+    attempt: (provider) => {
+      if (provider === "dataforseo")
+        return askDataForSeo(env, keyword, market, hl, fetcher, wantsMobile ? "mobile" : "desktop");
+      if (provider === "litescrape") return askLitescrape(env, keyword, gl, hl, fetcher);
+      return askSerper(env, keyword, gl, hl, fetcher);
+    }
   });
   const mobile = wantsMobile && routed.provider === "dataforseo";
   const result = {
@@ -475,7 +517,7 @@ export async function rankTrackingForAudit(
       domain,
       competitors,
       checkedAt: new Date(now).toISOString(),
-      provider: serpProvider(env) === "dataforseo" ? "Google results via DataForSEO" : "Google results via serper.dev",
+      provider: SERP_PROVIDER_LABELS[serpProvider(env)] || SERP_PROVIDER_LABELS.serper,
       cost: { calls: allowance.calls, usd: Number(allowance.used.toFixed(4)) },
       depth: { checked: 10, weeklyQueued: weekly.queued, engineQueued, plan: limits },
       queuedKeywords: tracked.slice(keywords.length).map((keyword) => ({

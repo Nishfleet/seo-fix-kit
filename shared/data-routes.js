@@ -1,5 +1,5 @@
 export const DATA_ROUTES = Object.freeze({
-  serp: Object.freeze(["dataforseo", "serper"])
+  serp: Object.freeze(["dataforseo", "serper", "litescrape"])
 });
 
 export function routeOrder(type, override = "") {
