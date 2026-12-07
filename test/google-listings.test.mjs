@@ -790,6 +790,73 @@ test("Review watch: new low-star alerts, auto-reply budget, chat text and the cr
   assert.match((await undoAutoReply(env, owner, "bean.example", "review-2")).error, /Connect Google Business Profile/);
 });
 
+test("a rejected automatic reply pauses auto replies and alerts the owner once", async () => {
+  const { getReviewWatch, pauseRejectedAutoReplies, saveReviewWatch } = await import("../worker/lib/review-watch.js");
+  const { alertParts } = await import("../worker/lib/slack.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const db = createTestD1();
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <hello@seofixkit.com>",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const owner = "owner@example.com";
+  const now = Date.parse("2026-12-06T12:00:00Z");
+  const logReply = (site, reviewId) =>
+    db.insert("review_auto_replies", {
+      owner_email: owner,
+      site,
+      review_id: reviewId,
+      stars: 5,
+      reviewer: "Ana",
+      reply: "Thanks!",
+      status: "posted",
+      posted_at: "2026-12-05T12:00:00Z"
+    });
+  db.insert("audit_reports", {
+    id: "bean-example-1",
+    url: "https://bean.example/",
+    owner_email: owner,
+    target_host: "bean.example",
+    origin: "https://bean.example",
+    score: 80,
+    summary_json: "{}",
+    report_json: "{}",
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-01T00:00:00Z"
+  });
+
+  await saveReviewWatch(env, owner, "bean.example", "auto_positive", now);
+  logReply("bean.example", "r-9");
+  const watch = await getReviewWatch(env, owner, "bean.example");
+  await pauseRejectedAutoReplies(env, watch, ["r-9"], now);
+  assert.equal(watch.mode, "alerts");
+  assert.equal((await getReviewWatch(env, owner, "bean.example")).mode, "alerts");
+  assert.equal(sent.length, 1, "the mode flip alerts the owner");
+  const email = JSON.stringify(sent[0]);
+  assert.match(email, /Google rejected an automatic reply on bean\.example, so we paused automatic replies/);
+  assert.match(email, /beta\/reports\/bean-example-1#insights/);
+  assert.doesNotMatch(email, /\u2014/);
+
+  await pauseRejectedAutoReplies(env, watch, ["r-9"], now);
+  await pauseRejectedAutoReplies(env, { ...watch, mode: "auto_positive" }, ["r-9"], now);
+  assert.equal(sent.length, 1, "nothing changed, so no second alert");
+
+  await saveReviewWatch(env, owner, "cafe.example", "alerts", now);
+  logReply("cafe.example", "r-10");
+  await pauseRejectedAutoReplies(env, await getReviewWatch(env, owner, "cafe.example"), ["r-10"], now);
+  assert.equal(sent.length, 1, "already on alerts, so no alert");
+
+  const chat = alertParts("review.reply_rejected", {
+    site: { host: "bean.example" },
+    dashboard_url: "https://seofixkit.com/beta/reports/bean-example-1#insights"
+  });
+  assert.equal(chat.header, "Automatic review replies paused for bean.example");
+  assert.match(chat.body, /Rewrite it and turn them back on/);
+  assert.equal(chat.action.url, "https://seofixkit.com/beta/reports/bean-example-1#insights");
+});
+
 test("Business Profile edits: validation, plans, preview, apply, Google updates and undo", async () => {
   const { cleanGbpEdit, gbpEditPlan, googleUpdateRows } = await import("../shared/gbp-edits.js");
   const { applyGbpEdit, gbpEditorState, previewGbpEdit, resolveGoogleUpdate, undoGbpEdit } =
