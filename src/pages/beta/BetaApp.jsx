@@ -24,7 +24,7 @@ import { BETA_SESSION_KEY, BETA_EMAIL_KEY, CHECK_URL_KEY, FUNNEL_KEY } from "../
 import { sectionFromPath } from "../../lib/app-sections.js";
 import { registerAppWorker } from "../../lib/push.js";
 import { queryKeys } from "../../lib/queries.js";
-import { formatCount, safeHostnameLabel } from "../../lib/format.js";
+import { formatCount, safeHostnameLabel, webhookSiteChoices } from "../../lib/format.js";
 import {
   fetchSession,
   postAccessRequest,
@@ -155,6 +155,7 @@ export function BetaApp() {
     setLocalCitations("");
     setSiteHost("");
     setWebhookUrl("");
+    setWebhookSites([]);
     setWebhookSecret("");
     setApiTokenSecret("");
     setAdminToken("");
@@ -217,6 +218,7 @@ export function BetaApp() {
   const [developerMessage, setDeveloperMessage] = useState("");
   const [apiTokenSecret, setApiTokenSecret] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
+  const [webhookSites, setWebhookSites] = useState([]);
   const [webhookSecret, setWebhookSecret] = useState("");
   const [adminToken, setAdminToken] = useState("");
   const [adminData, setAdminData] = useState(null);
@@ -524,8 +526,9 @@ export function BetaApp() {
     setDeveloperMessage("Adding endpoint…");
     setWebhookSecret("");
     try {
-      const payload = await postDeveloperWebhook(webhookUrl);
+      const payload = await postDeveloperWebhook(webhookUrl, webhookSites);
       setWebhookUrl("");
+      setWebhookSites([]);
       setWebhookSecret(payload.signingSecret || "");
       setDeveloperStatus("success");
       setDeveloperMessage(
@@ -859,8 +862,11 @@ export function BetaApp() {
           onRetry={() => developerQuery.refetch()}
           onWebhookCreate={createWebhook}
           onWebhookRevoke={revokeWebhook}
+          onWebhookSitesChange={setWebhookSites}
           onWebhookUrlChange={setWebhookUrl}
           webhookSecret={webhookSecret}
+          webhookSiteOptions={webhookSiteChoices(accountData)}
+          webhookSites={webhookSites}
           webhookUrl={webhookUrl}
         />
       </div>

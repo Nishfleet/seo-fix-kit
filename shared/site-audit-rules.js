@@ -200,24 +200,29 @@ const pageAliases = (page = {}) =>
 
 const isNofollow = (link = {}) => /\bnofollow\b/i.test(String(link.rel || ""));
 
-export function linkGraph(pages = [], include = () => true) {
+export function linkGraph(pages = [], include = () => true, weigh = null) {
   const index = new Map();
   pages.forEach((page, position) => {
     for (const alias of pageAliases(page)) if (!index.has(alias)) index.set(alias, position);
   });
+  const weights = weigh ? [] : null;
   const edges = pages.map((page, source) => {
-    const targets = new Set();
+    const targets = new Map();
     for (const link of page.rendered?.internalLinks || []) {
       if (isNofollow(link) || !include(link)) continue;
       const target = index.get(comparableUrl(link.href));
-      if (target !== undefined && target !== source) targets.add(target);
+      if (target === undefined || target === source) continue;
+      const weight = weigh ? weigh(link) : 1;
+      targets.set(target, Math.max(targets.get(target) || 0, weight));
     }
-    return [...targets].sort((a, b) => a - b);
+    const sorted = [...targets.keys()].sort((a, b) => a - b);
+    if (weights) weights.push(sorted.map((target) => targets.get(target)));
+    return sorted;
   });
-  return { size: pages.length, edges };
+  return weights ? { size: pages.length, edges, weights } : { size: pages.length, edges };
 }
 
-export function pageRank({ size, edges }) {
+export function pageRank({ size, edges, weights = null }) {
   const damping = 0.85;
   if (!size) return [];
   let rank = new Array(size).fill(1 / size);
@@ -230,8 +235,13 @@ export function pageRank({ size, edges }) {
         dangling += rank[source];
         continue;
       }
-      const share = rank[source] / targets.length;
-      for (const target of targets) next[target] += share;
+      if (!weights) {
+        const share = rank[source] / targets.length;
+        for (const target of targets) next[target] += share;
+        continue;
+      }
+      const total = weights[source].reduce((sum, weight) => sum + weight, 0);
+      targets.forEach((target, position) => (next[target] += (rank[source] * weights[source][position]) / total));
     }
     let delta = 0;
     for (let node = 0; node < size; node += 1) {
@@ -244,8 +254,11 @@ export function pageRank({ size, edges }) {
   return rank;
 }
 
+export const CHROME_LINK_WEIGHT = 0.2;
+const linkWeight = (link = {}) => (isContentLink(link) ? 1 : CHROME_LINK_WEIGHT);
+
 export function internalLinkScores(pages = []) {
-  const graph = linkGraph(pages);
+  const graph = linkGraph(pages, () => true, linkWeight);
   const rank = pageRank(graph);
   const max = Math.max(0, ...rank);
   const inlinks = new Array(graph.size).fill(0);

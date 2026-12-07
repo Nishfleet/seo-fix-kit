@@ -38,3 +38,42 @@ test("pages reached only through menus and footers are flagged; link positions c
   assert.match(finding.evidence, /guides\/old/);
   assert.doesNotMatch(finding.evidence, /about/);
 });
+
+test("link score passes less through menu and footer links than through links in the text", async () => {
+  const { internalLinkScores } = await import("../shared/site-audit-rules.js");
+  const page = (path, links) => ({
+    url: `https://s.example${path}`,
+    rendered: { internalLinks: links.map(([to, position]) => ({ href: `https://s.example${to}`, position })) }
+  });
+  const pages = [
+    page("/", [
+      ["/menu", "nav"],
+      ["/text", "content"]
+    ]),
+    page("/menu", []),
+    page("/text", [])
+  ];
+  const [, menu, text] = internalLinkScores(pages);
+  assert.equal(menu.inlinks, 1);
+  assert.equal(text.inlinks, 1);
+  assert.ok(text.score > menu.score, `text ${text.score} should beat menu ${menu.score}`);
+});
+
+test("a broken link on most pages is reported once as a sitewide fix", async () => {
+  const { sitewideBrokenLinks } = await import("../shared/audit-engine.js");
+  const dead = "https://s.example/old-offer";
+  const page = (path, extra = []) => ({
+    url: `https://s.example${path}`,
+    rendered: { links: [{ href: dead, position: "footer" }] },
+    linkChecks: [{ url: dead, kind: "internal", status: 404, ok: false }, ...extra]
+  });
+  const once = { url: "https://s.example/typo", kind: "internal", status: 404, ok: false };
+  const pages = [page("/"), page("/a", [once]), page("/b"), page("/c")];
+  const broken = (check) => !check.ok;
+  const groups = sitewideBrokenLinks(pages, broken);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].check.url, dead);
+  assert.equal(groups[0].pages, 4);
+  assert.equal(groups[0].region, "footer");
+  assert.deepEqual(sitewideBrokenLinks(pages.slice(0, 2), broken), []);
+});
