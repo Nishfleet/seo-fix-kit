@@ -447,7 +447,37 @@ export const HELP_ARTICLES = [
       "Reports then show spend on searches that never convert, negative keywords to add, paid searches you already rank top 3 for, low Quality Score keywords, limited campaigns and broken conversion tracking.",
       "Nothing changes in your account unless you approve it in the report's paid ads panel. New ads are always added paused. You can also download everything for Google Ads Editor."
     ],
-    related: ["google-search-console", "mcp"]
+    related: ["google-search-console", "competitor-ads", "mcp"]
+  },
+  {
+    slug: "competitor-ads",
+    category: "growth",
+    title: "See competitors' ads",
+    summary: "Who runs Google ads on your keywords, their ad copy over time, and their Meta, TikTok and ChatGPT ads.",
+    keywords: [
+      "competitor ads",
+      "spy",
+      "ad spy",
+      "ad library",
+      "ads transparency",
+      "meta ads",
+      "facebook ads",
+      "tiktok ads",
+      "chatgpt ads",
+      "ppc competitors"
+    ],
+    steps: [
+      "Open a report and find **Competitors' ads** under Paid ads.",
+      "The list shows who runs Google ads on the keywords you track, how many of your keywords each one bids on and its latest ad. It comes from your rank checks, so it costs nothing extra.",
+      "Pick a competitor, or type its domain and click **See their ads**. You get every headline and description it showed on your keywords, with first and last seen dates, kept for 180 days.",
+      "On paid plans the same lookup reads Google's Ads Transparency library for that domain: up to 40 ads with format, how long each has run and whether it ran in the last week. That is one paid lookup from your data allowance, and asking again within 7 days is free.",
+      "Click **Check ChatGPT ads** to see which ads show in ChatGPT answers for your top 5 tracked keywords. Each new keyword costs about $0.004 from your data allowance and is kept for 7 days."
+    ],
+    body: [
+      "When Meta and TikTok ad libraries are connected, the competitor's Facebook, Instagram and TikTok ads appear too. Those libraries only hold brand ads shown in the EU, so for sites outside the EU we search Germany, France, Spain, Italy, the Netherlands and Ireland, and the card says so. Without them, each row links to the competitor's page in Meta's Ad Library and Google's Ads Transparency Center.",
+      "Agents and scripts get the same data from the `competitor_ads` MCP tool and `POST /v1/audits/{id}/competitor-ads`."
+    ],
+    related: ["ads-accounts", "keyword-research", "rank-tracking"]
   },
   {
     slug: "monitoring-and-alerts",
@@ -596,7 +626,7 @@ export const HELP_ARTICLES = [
       "Pick the **Search country** above the device buttons when your site's domain doesn't say where your customers are, such as a UK business on a .com. Rank checks, search volumes, keyword research and content briefs then use Google in that country. Positions from before the change stay in the old country's history.",
       "Type a city or ZIP code under **Also check from a city or ZIP code** to see where you rank in Google for searches made there. If more than one place has that name, pick the right one from the list. It has its own list, history and drop alerts, and uses your data allowance like other checks. With Business Profile connected, its town is offered as a one-click choice, and client reports show the place as its own column.",
       "A Fix Pack is one-time: its paid data (rankings, volumes, AI Overviews, the Maps grid) runs on audits of that site for the 30 days after you buy it, then stops. Pro and Agency Workspace cover every report.",
-      `Monthly search volumes come from Bing keyword data, Google Ads Keyword Planner or DataForSEO, calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan. To check rankings and volumes, the text of your keywords and Search Console queries, with the search country, goes to DataForSEO, Serper and our own Google Ads and Microsoft Advertising accounts. They never receive your clicks, impressions or pages.`,
+      `Monthly search volumes come from Bing keyword data, Google Ads Keyword Planner and DataForSEO (paid per call from your plan's data allowance), calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan. Each keyword lists the sources behind its number. When sources disagree, the range covers all of them, and a gap of more than 3x lowers the confidence. The long-run trend chart draws each keyword from one source only and says which. To check rankings and volumes, the text of your keywords and Search Console queries, with the search country, goes to DataForSEO, Serper and our own Google Ads and Microsoft Advertising accounts. They never receive your clicks, impressions or pages.`,
       "Rank alerts email you and post to your webhooks and chat apps after each check: when a keyword falls or rises by your chosen number of places (3 by default), enters or leaves the top 3 or top 10, or starts ranking a different page of your site. Change them under **Group keywords and set alerts** in the Google results section; you can pick other top positions, like 1 and 20, or turn rises and page changes off.",
       "Moving from another rank tracker? Under the keyword list, click **Upload a CSV export** and pick an export from Semrush, SE Ranking, AccuRanker, AgencyAnalytics or Wincher. Its positions join your history, marked as imported, and use none of your plan's checks. If the file has a Tags, Group or Labels column, your keywords keep those groups.",
       'Group keywords to see share of clicks, top 3 and average position per product line or client. Three ways: in the "Google rankings" table, tick keywords and click **Add to group** or **Remove from group**. In **Your keywords**, write a keyword, a comma, then its groups separated by semicolons, like `plumber leeds, local; emergency`. Or add a **rule** under "Groups by rule": keywords containing some words, matching a pattern, ranking with a page under a path like /blog/, in a position band like 1-3, or with at least some monthly searches. Rule groups update themselves as rankings change and are marked **auto**. Each keyword holds up to 5 groups you set, and a site can have 50 rules.'
