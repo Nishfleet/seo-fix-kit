@@ -10,8 +10,12 @@ export const WEBFLOW_SCOPES = [
   "cms:read",
   "cms:write"
 ];
-const API = "https://api.webflow.com/v2";
-const BETA_API = "https://api.webflow.com/beta";
+export const WEBFLOW_HOSTS = {
+  us: { api: "https://api.webflow.com", app: "https://webflow.com" },
+  eu: { api: "https://api.eu.webflow.com", app: "https://eu.webflow.com" }
+};
+export const webflowRegion = (connection) => (connection?.meta?.region === "eu" ? "eu" : "us");
+export const webflowHosts = (connection) => WEBFLOW_HOSTS[webflowRegion(connection)];
 const KEYS = ["title", "description", "og:title", "og:description", "jsonLd"];
 export const WEBFLOW_JSONLD_ATTR = "data-sfk-jsonld";
 const JSONLD_SCRIPT = {
@@ -21,7 +25,7 @@ const JSONLD_SCRIPT = {
 };
 
 export async function webflowJson(request, connection, method, path, body = undefined) {
-  const response = await request(path.startsWith("https://") ? path : `${API}${path}`, {
+  const response = await request(path.startsWith("https://") ? path : `${webflowHosts(connection).api}/v2${path}`, {
     method,
     headers: {
       accept: "application/json",
@@ -280,7 +284,7 @@ export function createWebflowAdapter({ request }) {
           keys: Object.keys(fields),
           fields,
           label: `${name}: ${String(item.fieldData?.name || slug)}`.slice(0, 200),
-          adminUrl: `https://webflow.com/dashboard/sites/${encodeURIComponent(connection.meta.shortName || "")}/general`
+          adminUrl: `${webflowHosts(connection).app}/dashboard/sites/${encodeURIComponent(connection.meta.shortName || "")}/general`
         }
       };
     }
@@ -391,7 +395,8 @@ export function createWebflowAdapter({ request }) {
     }).catch(scopeHint);
   }
 
-  const schemaPath = (target) => `${BETA_API}/pages/${encodeURIComponent(target.id)}/schema-markup`;
+  const schemaPath = (connection, target) =>
+    `${webflowHosts(connection).api}/beta/pages/${encodeURIComponent(target.id)}/schema-markup`;
   const pageHint = (error) => {
     if (error?.status === 401)
       error.message = "Reconnect Webflow and allow page access so structured data can be written to pages.";
@@ -402,7 +407,7 @@ export function createWebflowAdapter({ request }) {
 
   async function readNativeSchema(connection, target) {
     try {
-      return splitWebflowSchema(await webflowJson(request, connection, "GET", schemaPath(target)));
+      return splitWebflowSchema(await webflowJson(request, connection, "GET", schemaPath(connection, target)));
     } catch (error) {
       if (!nativeUnavailable(error)) return pageHint(error);
       return null;
@@ -428,7 +433,7 @@ export function createWebflowAdapter({ request }) {
       return;
     }
     try {
-      await webflowJson(request, connection, "PUT", schemaPath(target), {
+      await webflowJson(request, connection, "PUT", schemaPath(connection, target), {
         jsonLdSchema: mergeWebflowSchema(split, jsonLd)
       });
     } catch (error) {
@@ -455,7 +460,7 @@ export function createWebflowAdapter({ request }) {
             id: String(page.id),
             kind: page.collectionId ? "collection-template" : "static",
             label: String(page.title || path).slice(0, 200),
-            adminUrl: `https://webflow.com/dashboard/sites/${encodeURIComponent(connection.meta.shortName || "")}/general`
+            adminUrl: `${webflowHosts(connection).app}/dashboard/sites/${encodeURIComponent(connection.meta.shortName || "")}/general`
           }
         };
       }

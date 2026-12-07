@@ -116,8 +116,8 @@ export async function integrationStatus(env = {}, now = Date.now()) {
         detail: "Previewed fixes through the Shopify app."
       },
     sealed &&
-      env.WEBFLOW_CLIENT_ID &&
-      env.WEBFLOW_CLIENT_SECRET && {
+      ((env.WEBFLOW_CLIENT_ID && env.WEBFLOW_CLIENT_SECRET) ||
+        (env.WEBFLOW_EU_CLIENT_ID && env.WEBFLOW_EU_CLIENT_SECRET)) && {
         key: "webflow",
         name: "Webflow",
         ok: true,

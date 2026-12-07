@@ -24,6 +24,8 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const VENDOR_HOSTS = new Set([
   "api.webflow.com",
   "webflow.com",
+  "api.eu.webflow.com",
+  "eu.webflow.com",
   "api.contentful.com",
   "api.hubapi.com",
   "www.wixapis.com",
@@ -37,12 +39,21 @@ const VENDOR_HOSTS = new Set([
 ]);
 const SANITY_HOST = /^[a-z0-9]{6,16}\.api\.sanity\.io$/;
 
+export function webflowClient(env, region) {
+  const [id, secret] =
+    region === "eu"
+      ? [env.WEBFLOW_EU_CLIENT_ID, env.WEBFLOW_EU_CLIENT_SECRET]
+      : [env.WEBFLOW_CLIENT_ID, env.WEBFLOW_CLIENT_SECRET];
+  return id && secret ? { id, secret } : null;
+}
+
 export function providerAvailability(env) {
   const sealed = secretBoxConfigured(env);
   return {
     wordpress: sealed,
     shopify: sealed && Boolean(env.SHOPIFY_API_KEY && env.SHOPIFY_API_SECRET),
-    webflow: sealed && Boolean(env.WEBFLOW_CLIENT_ID && env.WEBFLOW_CLIENT_SECRET),
+    webflow: sealed && Boolean(webflowClient(env, "us") || webflowClient(env, "eu")),
+    webflowEu: sealed && Boolean(webflowClient(env, "eu")),
     ghost: sealed,
     contentful: sealed,
     sanity: sealed,
@@ -64,7 +75,7 @@ export function vendorRequest(url, init = {}) {
   if (!VENDOR_HOSTS.has(host) && !SANITY_HOST.test(host)) {
     return Promise.reject(new Error(`Refusing to call ${host}.`));
   }
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Webflow, Contentful, Sanity, HubSpot, Wix, BigCommerce, Storyblok, Duda, DatoCMS), checked above
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Webflow US and EU, Contentful, Sanity, HubSpot, Wix, BigCommerce, Storyblok, Duda, DatoCMS), checked above
   return fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 }
 
