@@ -654,6 +654,7 @@ export function createAuditEngine({
       previous: options.localDepth?.previous || null,
       history: options.localDepth?.history || [],
       aiAnswers: options.localDepth?.aiAnswers || null,
+      statuses: listingStatuses(options),
       host: new URL(startUrl).hostname,
       now: clock.now()
     });
@@ -6048,6 +6049,12 @@ function listedBusiness(options, startUrl) {
   const business = options.googleListings?.business;
   if (!business?.checked) return null;
   return pickListing(business.locations || [], new URL(startUrl).hostname).listing || null;
+}
+
+function listingStatuses(options) {
+  const business = options.googleListings?.business;
+  if (!business?.checked) return [];
+  return (business.locations || []).map((location) => location.profileStatus).filter(Boolean);
 }
 
 async function multiLocationFor(options, startUrl, pages, checkUrl, now) {
