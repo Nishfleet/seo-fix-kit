@@ -361,6 +361,15 @@ function asList(value) {
   return value === undefined || value === null ? [] : [value];
 }
 
+export function isFlashcardQuiz(node) {
+  return asList(node?.hasPart).some(
+    (question) =>
+      question &&
+      typeof question === "object" &&
+      asList(question.eduQuestionType).some((value) => /^flashcard$/i.test(String(value).trim()))
+  );
+}
+
 const missingFields = (node, fields) => fields.filter((field) => !present(node[field]));
 
 const SOFTWARE_RULE = { doc: "software-app", required: ["name", "offers"], oneOf: [["aggregateRating", "review"]] };
@@ -404,6 +413,7 @@ export const RICH_RESULT_RULES = {
     required: ["itemReviewed", "ratingValue"],
     oneOf: [["ratingCount", "reviewCount"]]
   },
+  Quiz: { doc: "education-qa", required: ["hasPart"], onlyIf: isFlashcardQuiz },
   SpeakableSpecification: { doc: "speakable", required: [], oneOf: [["cssSelector", "xpath"]] },
   AggregateRating: {
     doc: "review-snippet",
@@ -427,6 +437,19 @@ function extraProblems(type, node) {
   if (type === "Question") {
     const answer = asList(node.acceptedAnswer)[0];
     return answer && !present(answer.text) ? ["acceptedAnswer.text"] : [];
+  }
+  if (type === "Quiz") {
+    return asList(node.hasPart).flatMap((question, position) => {
+      if (!question || typeof question !== "object") return [];
+      const answer = asList(question.acceptedAnswer)[0];
+      return [
+        ...(present(question.eduQuestionType) ? [] : [`hasPart[${position}].eduQuestionType`]),
+        ...(present(question.text) ? [] : [`hasPart[${position}].text`]),
+        ...(answer && typeof answer === "object" && present(answer.text)
+          ? []
+          : [`hasPart[${position}].acceptedAnswer.text`])
+      ];
+    });
   }
   if (type === "QAPage") {
     const question = asList(node.mainEntity)[0];
@@ -517,6 +540,7 @@ export function structuredDataProblems(jsonTexts = []) {
       const rule = RICH_RESULT_RULES[type];
       if (!rule) continue;
       if (rule.onlyUnder && !rule.onlyUnder.some((parent) => ancestors.includes(parent))) continue;
+      if (rule.onlyIf && !rule.onlyIf(node)) continue;
       const missing = [
         ...missingFields(node, rule.required || []),
         ...(rule.oneOf || [])

@@ -158,7 +158,8 @@ import { buildVisualSearch } from "./visual-search.js";
 import { lookupBrandAuthority } from "./brand-authority.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
-import { htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { baseTagFacts, htmlHygiene, hygieneFindings } from "./hygiene-rules.js";
+import { logoProbeTargets, siteNameFindings } from "./site-name-rules.js";
 import { complianceFindings } from "./compliance-rules.js";
 import { aiActFindings } from "./ai-act-rules.js";
 import {
@@ -621,7 +622,11 @@ export function createAuditEngine({
     if (consentProbe) report.consent = consentProbe;
     const imageProbes = skipSiteProbes
       ? []
-      : await probeImageMetadata([...imageProbeTargets(pages), ...authorImageTargets(pages)]);
+      : await probeImageMetadata([
+          ...imageProbeTargets(pages),
+          ...authorImageTargets(pages),
+          ...logoProbeTargets(pages)
+        ]);
     if (report.crawlerAccess && siteProbes.aiReach) {
       Object.assign(report.crawlerAccess, siteProbes.aiReach);
       delete report.crawlerAccess.aiHeads;
@@ -731,6 +736,7 @@ export function createAuditEngine({
       }),
       ...discoverNewsFindings(summarizeDiscoverNews(options.discoverNews, pages)),
       ...hygieneFindings({ pages }),
+      ...siteNameFindings({ pages, imageProbes }),
       ...complianceFindings({ pages }),
       ...aiActFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
@@ -2099,7 +2105,7 @@ export function createAuditEngine({
           );
           if (!response.ok || !/^image\//i.test(response.headers.get("content-type") || "")) {
             await response.body?.cancel().catch(() => {});
-            return null;
+            return target.kind === "logo" ? { ...target, ok: false } : null;
           }
           const reader = response.body?.getReader();
           const chunks = [];
@@ -2412,7 +2418,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
     const facts = await page.evaluate(() => {
       const absolute = (value) => {
         try {
-          return value ? new URL(value, location.href).href : null;
+          return value ? new URL(value, document.baseURI || location.href).href : null;
         } catch {
           return value || null;
         }
@@ -2421,7 +2427,20 @@ async function extractRenderedFacts(browser, url, options = {}) {
       const metaByProperty = (property) =>
         document.querySelector(`meta[property="${property}"]`)?.getAttribute("content") || null;
       const text = (node) => (node?.textContent || "").trim().replace(/\s+/g, " ");
-      const headings = [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].map((node) => ({
+      const shadowRoots = [];
+      const collectShadowRoots = (root) => {
+        for (const node of root.querySelectorAll("*")) {
+          if (!node.shadowRoot || shadowRoots.length >= 500) continue;
+          shadowRoots.push(node.shadowRoot);
+          collectShadowRoots(node.shadowRoot);
+        }
+      };
+      collectShadowRoots(document);
+      const deepQueryAll = (selector) => [
+        ...document.querySelectorAll(selector),
+        ...shadowRoots.flatMap((root) => [...root.querySelectorAll(selector)])
+      ];
+      const headings = deepQueryAll("h1,h2,h3,h4,h5,h6").map((node) => ({
         level: node.tagName.toLowerCase(),
         text: text(node),
         ...(node.getClientRects().length && !node.closest("[hidden], [aria-hidden=true]") ? {} : { hidden: true }),
@@ -2429,7 +2448,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
           ? { chrome: true }
           : {})
       }));
-      const links = [...document.querySelectorAll("a[href]")]
+      const links = deepQueryAll("a[href]")
         .map((node) => ({
           text: text(node),
           href: absolute(node.getAttribute("href")),
@@ -2447,7 +2466,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
                   : "content"
         }))
         .filter((link) => link.href && link.href.startsWith("http"));
-      const images = [...document.querySelectorAll("img")].map((node) => {
+      const images = deepQueryAll("img").map((node) => {
         const alt = node.getAttribute("alt");
         return {
           src: absolute(node.getAttribute("src")),
@@ -2502,7 +2521,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         else visit(value);
         return types;
       };
-      const schemaResults = [...document.querySelectorAll('script[type="application/ld+json"]')].map((node, index) => {
+      const schemaResults = deepQueryAll('script[type="application/ld+json"]').map((node, index) => {
         try {
           const parsed = JSON.parse(node.textContent || "{}");
           const values = Array.isArray(parsed) ? parsed : [parsed];
@@ -2538,7 +2557,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         ]
       };
       const metaRefresh = document.querySelector('meta[http-equiv="refresh" i]')?.getAttribute("content") || "";
-      const schemaJson = [...document.querySelectorAll('script[type="application/ld+json"]')]
+      const schemaJson = deepQueryAll('script[type="application/ld+json"]')
         .slice(0, 20)
         .map((node) => (node.textContent || "").slice(0, 50_000));
       const accessibleName = (node) =>
@@ -2831,10 +2850,16 @@ async function extractRenderedFacts(browser, url, options = {}) {
           )
         )
       };
-      const bodyText =
-        typeof document.body?.innerText === "string"
-          ? document.body.innerText.trim().replace(/\s+/g, " ")
-          : text(document.body);
+      const shadowText = shadowRoots
+        .flatMap((root) => [...root.children])
+        .filter((node) => !/^(?:SLOT|STYLE|SCRIPT|TEMPLATE)$/.test(node.tagName))
+        .map((node) => (typeof node.innerText === "string" ? node.innerText : text(node)))
+        .join(" ");
+      const bodyText = `${
+        typeof document.body?.innerText === "string" ? document.body.innerText : text(document.body)
+      } ${shadowText}`
+        .trim()
+        .replace(/\s+/g, " ");
       const leadText =
         [...(document.querySelector("main, article, [role=main]") || document.body).querySelectorAll("p")]
           .filter((node) => !node.closest("nav, header, footer, aside, [role=navigation]"))
@@ -2894,7 +2919,8 @@ async function extractRenderedFacts(browser, url, options = {}) {
         doctype: document.doctype ? document.doctype.name : null,
         hreflangs: [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((node) => ({
           hreflang: node.getAttribute("hreflang"),
-          href: absolute(node.getAttribute("href"))
+          href: absolute(node.getAttribute("href")),
+          rawHref: node.getAttribute("href")
         })),
         h1s: headings.filter((heading) => heading.level === "h1").map((h) => h.text),
         headings,
@@ -2907,6 +2933,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         stylesheets,
         openGraph: {
           title: metaByProperty("og:title"),
+          siteName: metaByProperty("og:site_name"),
           description: metaByProperty("og:description"),
           image: absolute(metaByProperty("og:image")),
           url: absolute(metaByProperty("og:url")),
@@ -3415,9 +3442,11 @@ function linkRegions(markup = "") {
 }
 
 export function extractStaticFacts(html, url, fetchResult = {}) {
-  const base = new URL(url);
+  const page = new URL(url);
   const head = html.match(/<head[\s\S]*?<\/head>/i)?.[0] || "";
   const staticMarkup = stripRawTextBlocks(html, ["script", "style"]);
+  const baseTag = baseTagFacts(staticMarkup, page.href);
+  const base = new URL(baseTag.href);
   const withoutScripts = stripRawTextBlocks(html);
   const body = withoutScripts.match(/<body[\s\S]*?<\/body>/i)?.[0] || withoutScripts;
   const bodyText = decodeEntities(stripTags(body)).replace(/\s+/g, " ").trim();
@@ -3568,19 +3597,21 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       )
     ].map((match) => ({
       hreflang: match[1],
-      href: absolute(match[2], base.href)
+      href: absolute(match[2], base.href),
+      rawHref: match[2]
     })),
     h1s: headings.filter((heading) => heading.level === "h1").map((h) => h.text),
     headings,
     links,
-    internalLinks: links.filter((link) => new URL(link.href).origin === base.origin),
-    externalLinks: links.filter((link) => new URL(link.href).origin !== base.origin),
+    internalLinks: links.filter((link) => new URL(link.href).origin === page.origin),
+    externalLinks: links.filter((link) => new URL(link.href).origin !== page.origin),
     images,
     imagesMissingAlt: images.filter((image) => !image.hasAlt),
     scripts,
     stylesheets,
     openGraph: {
       title: meta(head, "property", "og:title"),
+      siteName: meta(head, "property", "og:site_name"),
       description: meta(head, "property", "og:description"),
       image: absolute(meta(head, "property", "og:image"), base.href),
       url: absolute(meta(head, "property", "og:url"), base.href),
@@ -3607,7 +3638,8 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     bodySample: bodyText.slice(0, 280),
     leadText: leadText.slice(0, 600),
     tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
-    hygiene: htmlHygiene(html, staticMarkup, base.href, bodyText),
+    hygiene: htmlHygiene(html, staticMarkup, page.href, bodyText),
+    ...(baseTag.count ? { baseTag } : {}),
     agent: {
       htmlTokens: estimateTokens(html),
       markdownTokens: estimateTokens(htmlToMarkdown(html, base.href)),
@@ -5347,6 +5379,24 @@ function validateHreflang(hreflangs = [], pageUrl = "") {
       });
     }
     seen.set(code, tag.href || "");
+  }
+
+  const relative = hreflangs.filter((tag) => tag.rawHref != null && !/^\s*https?:\/\//i.test(tag.rawHref));
+  if (relative.length) {
+    issues.push({
+      severity: "warning",
+      title: "Hreflang uses relative URLs",
+      why: "Google requires every hreflang alternate URL to be fully qualified, including https://. Relative or protocol-relative URLs can make Google ignore the annotation, so the wrong language version ranks.",
+      evidence: relative
+        .slice(0, 4)
+        .map(
+          (tag) => `${tag.hreflang}: "${String(tag.rawHref).trim().slice(0, 80)}" should be ${tag.href || "a full URL"}`
+        )
+        .join("; ")
+        .concat(relative.length > 4 ? ` and ${relative.length - 4} more.` : "."),
+      fix: "Write each hreflang href as a full URL with the scheme and host, such as https://example.com/de/. In TYPO3 and similar CMSs, set the site's base domain so it prints absolute URLs.",
+      source: "https://developers.google.com/search/docs/specialty/international/localized-versions"
+    });
   }
 
   const pageKey = canonicalKey(pageUrl);

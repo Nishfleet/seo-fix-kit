@@ -1302,6 +1302,13 @@
     "issue": "multiple-h1"
   },
   {
+    "title": "The <base> tag is broken, duplicated or points elsewhere",
+    "severity": "warning",
+    "area": "content",
+    "source": "hygiene-rules.js",
+    "issue": "broken-links"
+  },
+  {
     "title": "The BIMI logo record has no effect without an enforcing DMARC policy",
     "severity": "warning",
     "area": "content",
@@ -1411,6 +1418,20 @@
     "severity": "notice",
     "area": "content",
     "source": "consent-gap.js",
+    "issue": ""
+  },
+  {
+    "title": "Google can't confirm your site name",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-name-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Google can't use your logo",
+    "severity": "notice",
+    "area": "content",
+    "source": "site-name-rules.js",
     "issue": ""
   },
   {
@@ -1876,10 +1897,24 @@
     "issue": "hreflang"
   },
   {
+    "title": "Hreflang in the HTTP header uses relative URLs",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-signal-rules.js",
+    "issue": "hreflang"
+  },
+  {
     "title": "Hreflang points to pages that cannot be indexed",
     "severity": "warning",
     "area": "indexing",
     "source": "site-audit-rules.js",
+    "issue": "hreflang"
+  },
+  {
+    "title": "Hreflang uses relative URLs",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
     "issue": "hreflang"
   },
   {
