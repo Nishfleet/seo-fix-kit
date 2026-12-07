@@ -189,6 +189,12 @@ export function TeaserReport({ report }) {
             work. Unlock to see which, and what to fix at each one.
           </p>
         )}
+        {report.localDepth?.profileProblems > 0 && (
+          <p className="teaser-gain">
+            Google flags <strong>{report.localDepth.profileProblems}</strong> of your Business Profiles with a status
+            problem that can hide them from Maps. Unlock to see which, and how to fix it.
+          </p>
+        )}
         {report.localDepth?.changes > 0 && (
           <p className="teaser-gain">Your Google profile changed since the last check. Unlock to see what changed.</p>
         )}

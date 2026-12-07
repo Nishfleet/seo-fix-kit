@@ -32,8 +32,16 @@ const EMPTY = {
   endAt: "",
   couponCode: "",
   redeemUrl: "",
-  terms: ""
+  terms: "",
+  repeat: "",
+  repeatUntil: ""
 };
+const REPEATS = [
+  ["", "Doesn't repeat"],
+  ["weekly", "Every week"],
+  ["monthly", "Every month"]
+];
+const REPEAT_LABEL = { weekly: "repeats weekly", monthly: "repeats monthly" };
 const TYPES = [
   ["STANDARD", "Update"],
   ["OFFER", "Offer"],
@@ -75,9 +83,10 @@ export default function GooglePosts({ reportId }) {
     try {
       const publishAt = form.publishAt ? new Date(form.publishAt).toISOString() : "";
       const payload = await createGbpPost(reportId, { ...form, publishAt });
+      const listed = form.repeat ? await fetchGbpPosts(reportId).catch(() => null) : null;
       setState((current) => ({
         ...current,
-        posts: [payload.post, ...current.posts],
+        posts: listed?.posts || [payload.post, ...current.posts],
         note:
           payload.post.status === "scheduled" ? `Scheduled for ${when(payload.post.publishAt)}.` : "Posted on Google."
       }));
@@ -109,7 +118,8 @@ export default function GooglePosts({ reportId }) {
         Post to your Google profile <HelpLink article="business-profile" label="Business Profile" />
       </h3>
       <p className="quiet-note">
-        Updates show on your Business Profile in Search and Maps. Post now or pick a time, and we publish it then.
+        Updates show on your Business Profile in Search and Maps. Post now or pick a time, and we publish it then. A
+        weekly or monthly post goes out again on its own until you stop it.
       </p>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {state.note && <StatusMessage tone="success">{state.note}</StatusMessage>}
@@ -184,6 +194,22 @@ export default function GooglePosts({ reportId }) {
           Publish at (leave empty to post now)
           <input type="datetime-local" {...field("publishAt")} />
         </label>
+        <label>
+          Repeat
+          <select {...field("repeat")}>
+            {REPEATS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {form.repeat && (
+          <label>
+            Last day (optional)
+            <input type="date" {...field("repeatUntil")} />
+          </label>
+        )}
         <button className="app-button" disabled={busy === "post"} type="submit">
           {busy === "post" ? "Posting…" : form.publishAt ? "Schedule post" : "Post now"}
         </button>
@@ -196,7 +222,7 @@ export default function GooglePosts({ reportId }) {
               <KeywordRankRow
                 key={post.id}
                 tone={tone}
-                label={`${label} · ${when(post.publishAt)}`}
+                label={`${label} · ${when(post.publishAt)}${post.repeat ? ` · ${REPEAT_LABEL[post.repeat]}${post.repeatUntil ? ` until ${post.repeatUntil}` : ""}` : ""}`}
                 title={`${post.topic?.title ? `${post.topic.title}: ` : ""}${post.summary.length > 120 ? `${post.summary.slice(0, 120)}…` : post.summary}`}
                 detail={post.error || (post.url ? post.url : "")}
                 proof={
@@ -207,7 +233,7 @@ export default function GooglePosts({ reportId }) {
                       onClick={() => cancel(post.id)}
                       type="button"
                     >
-                      Cancel
+                      {post.repeat ? "Stop repeating" : "Cancel"}
                     </button>
                   ) : (
                     ""

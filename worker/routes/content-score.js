@@ -22,6 +22,21 @@ import { keywordMetrics, researchOn } from "../lib/paid-research.js";
 import { parseJson } from "../lib/text.js";
 import { buildBriefPlan, secondaryCandidates } from "../../shared/content-brief.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "../lib/spend-budget.js";
+import {
+  apiBriefEntry,
+  briefIdFor,
+  cleanBriefId,
+  cleanKeyword,
+  contentBriefKey,
+  putJson,
+  readBriefDraft,
+  readBriefIndex,
+  readJson,
+  removeBrief,
+  saveBriefDraft,
+  setBriefStatus,
+  upsertBriefEntry
+} from "../lib/content-briefs.js";
 
 const PAGE_BYTES = 1_000_000;
 const FETCH_TIMEOUT_MS = 12_000;
@@ -190,34 +205,7 @@ export async function scoreContent(request, env, options = {}) {
 }
 
 const BRIEF_CACHE_MS = 7 * 86_400_000;
-const BRIEF_INDEX_KEEP = 30;
-
-async function sha256Hex(text) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-const briefFolder = async (ownerEmail) =>
-  `content-briefs/${(await sha256Hex(String(ownerEmail).toLowerCase())).slice(0, 32)}`;
-export const contentBriefKey = async (ownerEmail, id) => `${await briefFolder(ownerEmail)}/${id}.json`;
-const briefIndexKey = async (ownerEmail) => `${await briefFolder(ownerEmail)}/index.json`;
-const cleanBriefId = (value) => (/^[a-f0-9]{20}$/.test(String(value || "")) ? String(value) : "");
-
-async function readJson(env, key) {
-  const object = await env.REPORTS?.get(key);
-  return object ? object.json().catch(() => null) : null;
-}
-
-const putJson = (env, key, body) =>
-  env.REPORTS?.put(key, JSON.stringify(body), { httpMetadata: { contentType: "application/json" } });
-
-const cleanKeyword = (value) =>
-  String(value || "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 120);
-
-async function briefMarket(env, ownerEmail, input, host) {
+export async function briefMarket(env, ownerEmail, input, host) {
   const asked = String(input?.country || input?.market || "")
     .trim()
     .toUpperCase();
@@ -259,14 +247,14 @@ export async function createContentBrief(
   let urls = cleanUrls(input?.competitorUrls, "");
   const pasted = urls.length > 0;
   let overview = "";
-  const id = (await sha256Hex([ownerEmail.toLowerCase(), market, keyword.toLowerCase(), ...urls].join("\n"))).slice(
-    0,
-    20
-  );
+  const id = await briefIdFor(ownerEmail, market, keyword, urls);
   const key = await contentBriefKey(ownerEmail, id);
   const cached = input?.refresh ? null : await readJson(env, key);
-  if (cached?.benchmark && now - Date.parse(cached.checkedAt) < BRIEF_CACHE_MS)
+  if (cached?.benchmark && now - Date.parse(cached.checkedAt) < BRIEF_CACHE_MS) {
+    await indexBrief(env, ownerEmail, cached, reportId, now);
+    await dropPlannedStandIn(env, ownerEmail, input?.plannedId, id);
     return { brief: { ...cached, cached: true } };
+  }
   let source = "pasted";
   let questions = [];
   const scope = reportId ? { reportId } : host ? { host } : null;
@@ -327,18 +315,35 @@ export async function createContentBrief(
     benchmark,
     unreadable: rivals.filter((facts) => facts.failed).map((facts) => ({ url: facts.url, reason: facts.failed }))
   };
-  const indexKey = await briefIndexKey(ownerEmail);
-  const index = (await readJson(env, indexKey))?.briefs || [];
-  await Promise.all([
-    putJson(env, key, brief),
-    putJson(env, indexKey, {
-      briefs: [
-        { id, keyword, market, site: brief.site, checkedAt: brief.checkedAt },
-        ...index.filter((item) => item.id !== id)
-      ].slice(0, BRIEF_INDEX_KEEP)
-    })
-  ]);
+  await putJson(env, key, brief);
+  await indexBrief(env, ownerEmail, brief, reportId, now);
+  await dropPlannedStandIn(env, ownerEmail, input?.plannedId, id);
   return { brief: { ...brief, cached: false } };
+}
+
+async function dropPlannedStandIn(env, ownerEmail, plannedId, id) {
+  const stale = cleanBriefId(plannedId);
+  if (!stale || stale === id) return;
+  const entry = (await readBriefIndex(env, ownerEmail)).find((item) => item.id === stale);
+  if (entry && !entry.checkedAt) await removeBrief(env, ownerEmail, stale);
+}
+
+export async function indexBrief(env, ownerEmail, brief, reportId = "", now = Date.now()) {
+  const before = (await readBriefIndex(env, ownerEmail)).find((item) => item.id === brief.id);
+  await upsertBriefEntry(
+    env,
+    ownerEmail,
+    {
+      id: brief.id,
+      keyword: brief.keyword,
+      market: brief.market,
+      site: brief.site,
+      checkedAt: brief.checkedAt,
+      status: before?.status === "done" ? "done" : "writing",
+      ...(reportId ? { reportId } : {})
+    },
+    now
+  );
 }
 
 export async function readContentBrief(env, ownerEmail, id) {
@@ -381,7 +386,8 @@ export async function postReportContentBrief(request, env, options = {}) {
     options
   );
   if (made.error) return jsonNoStore({ error: made.error }, made.status);
-  return jsonNoStore({ ok: true, brief: made.brief });
+  const draft = await readBriefDraft(env, row.owner_email || access.ownerEmail, made.brief.id);
+  return jsonNoStore({ ok: true, brief: made.brief, draft });
 }
 
 const briefSummary = (brief) => ({
@@ -413,18 +419,26 @@ export async function apiCreateContentBrief(request, env, options = {}) {
   if (made.error) return jsonNoStore({ error: made.error }, made.status);
   const brief = made.brief;
   const draft = input?.html ?? input?.text;
+  const score = draft !== undefined ? scoreBriefDraft(brief, input) : null;
+  if (score && input?.saveDraft === true)
+    await saveBriefDraft(env, access.ownerEmail, brief.id, { ...input, score: score.score }, { by: "api" });
+  if (input?.status !== undefined) {
+    const set = await setBriefStatus(env, access.ownerEmail, brief.id, input.status);
+    if (set.error) return jsonNoStore({ error: set.error }, set.status);
+  }
+  const entry = (await readBriefIndex(env, access.ownerEmail)).find((item) => item.id === brief.id);
   return jsonNoStore({
     ok: true,
-    brief: briefSummary(brief),
-    ...(draft !== undefined ? { score: scoreBriefDraft(brief, input) } : {})
+    brief: { ...briefSummary(brief), status: entry ? apiBriefEntry(entry).status : "writing" },
+    ...(score ? { score } : {})
   });
 }
 
 export async function apiListContentBriefs(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
-  const index = (await readJson(env, await briefIndexKey(access.ownerEmail)))?.briefs || [];
-  return jsonNoStore({ ok: true, briefs: index });
+  const index = await readBriefIndex(env, access.ownerEmail);
+  return jsonNoStore({ ok: true, briefs: index.map(apiBriefEntry) });
 }
 
 const briefIdFrom = (request) => new URL(request.url).pathname.match(/^\/v1\/content-briefs\/([^/]+)/)?.[1] || "";
@@ -432,9 +446,48 @@ const briefIdFrom = (request) => new URL(request.url).pathname.match(/^\/v1\/con
 export async function apiGetContentBrief(request, env) {
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
-  const brief = await readContentBrief(env, access.ownerEmail, briefIdFrom(request));
+  const id = briefIdFrom(request);
+  const brief = await readContentBrief(env, access.ownerEmail, id);
   if (!brief) return jsonNoStore({ error: "Brief not found." }, 404);
-  return jsonNoStore({ ok: true, brief: briefSummary(brief) });
+  const [entry, draft] = await Promise.all([
+    readBriefIndex(env, access.ownerEmail).then((index) => index.find((item) => item.id === brief.id)),
+    readBriefDraft(env, access.ownerEmail, id)
+  ]);
+  return jsonNoStore({
+    ok: true,
+    brief: {
+      ...briefSummary(brief),
+      plan: brief.plan || null,
+      status: entry ? apiBriefEntry(entry).status : "writing",
+      score: entry?.score ?? null
+    },
+    draft: draft ? { title: draft.title, body: draft.body, updatedAt: draft.updatedAt, by: draft.by } : null
+  });
+}
+
+export async function apiSaveContentDraft(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const id = briefIdFrom(request);
+  const brief = await readContentBrief(env, access.ownerEmail, id);
+  if (!brief) return jsonNoStore({ error: "Brief not found. Create one with POST /v1/content-briefs." }, 404);
+  if (!(await readBriefIndex(env, access.ownerEmail)).some((item) => item.id === brief.id))
+    await indexBrief(env, access.ownerEmail, brief);
+  const input = await request.json().catch(() => ({}));
+  let score = null;
+  if (input?.html !== undefined || input?.text !== undefined || input?.body !== undefined) {
+    score = scoreBriefDraft(brief, input);
+    const saved = await saveBriefDraft(env, access.ownerEmail, id, { ...input, score: score?.score }, { by: "api" });
+    if (saved.error) return jsonNoStore({ error: saved.error }, saved.status);
+  }
+  if (input?.status !== undefined) {
+    const set = await setBriefStatus(env, access.ownerEmail, id, input.status);
+    if (set.error) return jsonNoStore({ error: set.error }, set.status);
+  }
+  if (score === null && input?.status === undefined)
+    return jsonNoStore({ error: "Send html (the draft) or status (planned, writing or done)." }, 400);
+  const entry = (await readBriefIndex(env, access.ownerEmail)).find((item) => item.id === id);
+  return jsonNoStore({ ok: true, brief: entry ? apiBriefEntry(entry) : null, ...(score ? { score } : {}) });
 }
 
 export async function apiScoreContentDraft(request, env) {

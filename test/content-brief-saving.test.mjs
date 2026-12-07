@@ -1,0 +1,185 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  BRIEF_INDEX_KEEP,
+  apiBriefEntry,
+  appBriefEntry,
+  deleteOwnerBriefs,
+  planBrief,
+  readBriefDraft,
+  readBriefIndex,
+  resolveBriefShare,
+  revokeBriefShare,
+  saveBriefDraft,
+  setBriefStatus,
+  shareBrief
+} from "../worker/lib/content-briefs.js";
+import { createContentBrief } from "../worker/routes/content-score.js";
+import { getSharedBrief, saveSharedBriefDraft } from "../worker/routes/content-briefs.js";
+
+function memoryR2() {
+  const store = new Map();
+  return {
+    store,
+    async get(key) {
+      if (!store.has(key)) return null;
+      const text = store.get(key);
+      return { json: async () => JSON.parse(text), arrayBuffer: async () => new TextEncoder().encode(text).buffer };
+    },
+    async put(key, value) {
+      store.set(key, String(value));
+    },
+    async delete(keys) {
+      for (const key of [].concat(keys)) store.delete(key);
+    },
+    async list({ prefix }) {
+      return { objects: [...store.keys()].filter((key) => key.startsWith(prefix)).map((key) => ({ key })) };
+    }
+  };
+}
+
+const filler = (n, seed) => Array.from({ length: n }, (_, i) => `w${seed}q${i}`).join(" ");
+const rivalHtml = (seed) =>
+  `<html><head><title>Rival ${seed}</title></head><body><main><h1>Trail running shoes</h1><h2>Heel drop</h2>
+  <p>Trail running shoes need grip. Heel drop matters. Rock plate helps. ${filler(400, seed)}</p></main></body></html>`;
+const fetcher = async (url) =>
+  new Response(rivalHtml(String(url).length), { status: 200, headers: { "content-type": "text/html" } });
+const OWNER = "Owner@Example.com";
+const URLS = ["https://a.example/shoes", "https://b.example/shoes"];
+
+async function madeBrief(env, input = {}) {
+  const made = await createContentBrief(
+    env,
+    {
+      ownerEmail: OWNER,
+      accessMode: "invite",
+      input: { keyword: "trail running shoes", competitorUrls: URLS, ...input },
+      host: "shop.example.com",
+      reportId: "r1"
+    },
+    { fetcher, privateAddressResolver: async () => false, now: Date.parse("2026-12-07T08:00:00Z") }
+  );
+  assert.ok(made.brief, made.error);
+  return made.brief;
+}
+
+const shareRequest = (token, init) =>
+  new Request(`https://seofixkit.com/api/brief-shares/${token}${init ? "/draft" : ""}`, init);
+
+test("a planned brief is free, listed once, and becomes the real brief when it's opened", async () => {
+  const env = { REPORTS: memoryR2() };
+  const planned = await planBrief(env, OWNER, {
+    keyword: "  trail   running shoes ",
+    market: "US",
+    site: "shop.example.com",
+    from: "keyword-gap"
+  });
+  assert.equal(planned.entry.status, "planned");
+  assert.equal(planned.entry.checkedAt, null);
+  assert.equal(
+    (await planBrief(env, OWNER, { keyword: "Trail running shoes", market: "US", site: "shop.example.com" })).existed,
+    true
+  );
+  assert.equal((await planBrief(env, OWNER, { keyword: " ", market: "US" })).status, 400);
+
+  const brief = await madeBrief(env, { plannedId: planned.entry.id });
+  const index = await readBriefIndex(env, OWNER);
+  assert.deepEqual(
+    index.map((entry) => [entry.id, entry.status]),
+    [[brief.id, "writing"]]
+  );
+  assert.equal(index[0].checkedAt, brief.checkedAt);
+  assert.equal(index[0].site, "shop.example.com");
+
+  await setBriefStatus(env, OWNER, brief.id, "done");
+  await madeBrief(env);
+  assert.equal((await readBriefIndex(env, OWNER))[0].status, "done", "reopening keeps the owner's status");
+  assert.equal((await setBriefStatus(env, OWNER, brief.id, "published")).status, 400);
+});
+
+test("drafts save next to the brief, carry their score, and move a planned brief to writing", async () => {
+  const env = { REPORTS: memoryR2() };
+  const planned = await planBrief(env, OWNER, { keyword: "hiking boots", market: "US", site: "shop.example.com" });
+  const saved = await saveBriefDraft(env, OWNER, planned.entry.id, { title: "T", body: "# Hiking boots", score: 41.6 });
+  assert.equal(saved.status, "writing");
+  assert.equal(saved.score, 42);
+  const draft = await readBriefDraft(env, OWNER, planned.entry.id);
+  assert.equal(draft.body, "# Hiking boots");
+  assert.equal(draft.by, "owner");
+  assert.equal((await saveBriefDraft(env, OWNER, "f".repeat(20), { body: "x" })).status, 404);
+  assert.equal(await readBriefDraft(env, OWNER, "../index"), null);
+});
+
+test("share links open with no login, honour view-only, and die when revoked or replaced", async () => {
+  const env = { REPORTS: memoryR2() };
+  const planned = await planBrief(env, OWNER, { keyword: "hiking boots", market: "US", site: "shop.example.com" });
+  assert.equal(
+    (await shareBrief(env, OWNER, planned.entry.id, "edit")).status,
+    409,
+    "a planned brief has nothing to share yet"
+  );
+
+  const brief = await madeBrief(env);
+  const { share } = await shareBrief(env, OWNER, brief.id, "edit");
+  assert.match(share.token, /^[a-f0-9]{40}$/);
+  assert.ok(
+    ![...env.REPORTS.store.keys()].some((key) => key.includes(share.token)),
+    "R2 keys never hold the raw token"
+  );
+
+  const opened = await (await getSharedBrief(shareRequest(share.token), env)).json();
+  assert.equal(opened.mode, "edit");
+  assert.equal(opened.brief.keyword, "trail running shoes");
+  assert.ok(opened.brief.benchmark.terms.length > 0, "the writer page gets the benchmark to score live");
+  assert.equal(JSON.stringify(opened).includes("owner@example.com"), false);
+
+  const put = await saveSharedBriefDraft(
+    shareRequest(share.token, {
+      method: "PUT",
+      body: JSON.stringify({
+        title: "Trail running shoes",
+        body: "# Trail running shoes\n## Heel drop\nGrip and rock plate."
+      })
+    }),
+    env
+  );
+  assert.equal(put.status, 200);
+  const written = await readBriefDraft(env, OWNER, brief.id);
+  assert.equal(written.by, "writer");
+  const entry = (await readBriefIndex(env, OWNER)).find((item) => item.id === brief.id);
+  assert.ok(entry.score > 0, "the server scores the writer's draft for the owner's list");
+
+  assert.equal(apiBriefEntry(entry).shared, "edit");
+  assert.equal(JSON.stringify(apiBriefEntry(entry)).includes(share.token), false, "the API never returns the token");
+  assert.equal(
+    appBriefEntry(entry, "https://seofixkit.com").share.url,
+    `https://seofixkit.com/beta/brief/${share.token}`
+  );
+
+  const viewOnly = (await shareBrief(env, OWNER, brief.id, "view")).share;
+  assert.equal(await resolveBriefShare(env, share.token), null, "a new link replaces the old one");
+  assert.equal((await getSharedBrief(shareRequest(share.token), env)).status, 404);
+  const blocked = await saveSharedBriefDraft(shareRequest(viewOnly.token, { method: "PUT", body: "{}" }), env);
+  assert.equal(blocked.status, 403);
+
+  await revokeBriefShare(env, OWNER, brief.id);
+  assert.equal((await getSharedBrief(shareRequest(viewOnly.token), env)).status, 404);
+  assert.equal((await getSharedBrief(shareRequest("nope"), env)).status, 404);
+});
+
+test("the list keeps the newest briefs and account deletion clears briefs, drafts and share records", async () => {
+  const env = { REPORTS: memoryR2() };
+  for (let n = 0; n < BRIEF_INDEX_KEEP + 5; n += 1)
+    await planBrief(env, OWNER, { keyword: `term ${n}`, market: "US", site: "shop.example.com" });
+  const index = await readBriefIndex(env, OWNER);
+  assert.equal(index.length, BRIEF_INDEX_KEEP);
+  assert.equal(index[0].keyword, `term ${BRIEF_INDEX_KEEP + 4}`);
+
+  const brief = await madeBrief(env);
+  await saveBriefDraft(env, OWNER, brief.id, { body: "draft" });
+  await shareBrief(env, OWNER, brief.id, "edit");
+  await planBrief(env, "other@example.com", { keyword: "kept", market: "US" });
+  await deleteOwnerBriefs(env, OWNER);
+  const left = [...env.REPORTS.store.keys()];
+  assert.equal(left.length, 1, `only the other owner's index is left: ${left.join(", ")}`);
+});

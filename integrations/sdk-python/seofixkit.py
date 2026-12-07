@@ -616,6 +616,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/content-briefs/{_need(params, 'brief_id')}", body=None, query=None)
 
+    def save_content_draft(self, params=None, body=None):
+        """Save a draft or status on a brief. POST /v1/content-briefs/{brief_id}/draft"""
+        params = params or {}
+        return self.request("POST", f"/v1/content-briefs/{_need(params, 'brief_id')}/draft", body=body, query=None)
+
     def score_content_draft(self, params=None, body=None):
         """Score a draft against a brief. POST /v1/content-briefs/{brief_id}/score"""
         params = params or {}

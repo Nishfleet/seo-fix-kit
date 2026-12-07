@@ -673,7 +673,7 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Publishes an update, offer or event post on the site's Business Profile now, or at publish_at (up to a year ahead). Offers and events need a title, start_at and end_at as local times (YYYY-MM-DDTHH:MM); offers can carry a coupon code, a redeem link and terms. Google rejects phone numbers in the text. Before calling, show the owner the post and get their approval; then pass confirm: true. Returns the post with its status. Needs an API key and a paid plan. Example: 'post our Saturday open day as an event'.",
+        "Publishes an update, offer or event post on the site's Business Profile now, or at publish_at (up to a year ahead). Offers and events need a title, start_at and end_at as local times (YYYY-MM-DDTHH:MM); offers can carry a coupon code, a redeem link and terms. repeat (weekly or monthly) posts it again on that cadence until repeat_until or until the queued copy is cancelled; offer and event dates move with each copy. Google rejects phone numbers in the text. Before calling, show the owner the post and get their approval; then pass confirm: true. Returns the post with its status. Needs an API key and a paid plan. Example: 'post our Saturday open day as an event'.",
       inputSchema: z.object({
         audit_id: auditId,
         summary: z.string().min(1).max(1500).describe("The post text"),
@@ -688,10 +688,27 @@ function createServer(request, env, ctx) {
         action_url: z.string().max(2048).optional().describe("https:// page the button opens"),
         image_url: z.string().max(2048).optional().describe("https:// photo for the post"),
         publish_at: z.string().max(40).optional().describe("ISO time to publish; leave out to publish now"),
+        repeat: z.enum(["weekly", "monthly"]).optional().describe("Post it again every week or month"),
+        repeat_until: z
+          .string()
+          .max(10)
+          .optional()
+          .describe("Last day of the repeats, YYYY-MM-DD; leave out to repeat until cancelled"),
         confirm: z.literal(true).describe("true only after the owner approved this post")
       })
     },
-    ({ audit_id, start_at, end_at, coupon_code, redeem_url, action_url, image_url, publish_at, ...rest }) =>
+    ({
+      audit_id,
+      start_at,
+      end_at,
+      coupon_code,
+      redeem_url,
+      action_url,
+      image_url,
+      publish_at,
+      repeat_until,
+      ...rest
+    }) =>
       call(localPath(audit_id, "gbp-posts"), createReportGbpPost, {
         method: "POST",
         body: {
@@ -706,7 +723,9 @@ function createServer(request, env, ctx) {
           redeemUrl: redeem_url,
           actionUrl: action_url,
           imageUrl: image_url,
-          publishAt: publish_at
+          publishAt: publish_at,
+          repeat: rest.repeat,
+          repeatUntil: repeat_until
         }
       })
   );
@@ -809,6 +828,7 @@ function createServer(request, env, ctx) {
         "specialHours",
         "attributes",
         "primaryCategory",
+        "additionalCategories",
         "services",
         "links",
         "bookingLink"
@@ -817,7 +837,7 @@ function createServer(request, env, ctx) {
     value: z
       .unknown()
       .describe(
-        'description: text up to 750 characters without links; websiteUri: full URL; regularHours: { MONDAY: { open: "09:00", close: "17:00" } or { closed: true }, one key per day }; specialHours: [{ date: YYYY-MM-DD, closed: true } or { date, open, close }]; attributes: { attributeName: true, false or null to clear }; primaryCategory: categories/gcid:plumber; services: list of service names; links: { whatsapp: phone with country code, sms: phone, menu: URL } with "" to remove (WhatsApp or text adds the Maps Message button); bookingLink: { type: APPOINTMENT, ONLINE_APPOINTMENT, DINING_RESERVATION, FOOD_ORDERING, FOOD_DELIVERY, FOOD_TAKEOUT or SHOP_ONLINE, uri: https URL }, saved as the preferred link'
+        'description: text up to 750 characters without links; websiteUri: full URL; regularHours: { MONDAY: { open: "09:00", close: "17:00" } or { closed: true }, one key per day }; specialHours: [{ date: YYYY-MM-DD, closed: true } or { date, open, close }]; attributes: { attributeName: true, false or null to clear }; primaryCategory: categories/gcid:plumber; additionalCategories: the full list of up to 9 categories/gcid:... names (replaces the current list; the primary stays); services: list of service names; links: { whatsapp: phone with country code, sms: phone, menu: URL } with "" to remove (WhatsApp or text adds the Maps Message button); bookingLink: { type: APPOINTMENT, ONLINE_APPOINTMENT, DINING_RESERVATION, FOOD_ORDERING, FOOD_DELIVERY, FOOD_TAKEOUT or SHOP_ONLINE, uri: https URL }, saved as the preferred link'
       )
   });
 
@@ -1755,7 +1775,7 @@ function createServer(request, env, ctx) {
         openWorldHint: true
       },
       description:
-        "Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. plan is the one-shot brief: the target keyword and up to 8 secondary keywords with volume, CPC and difficulty, targetWords (the median length of the ranking pages), an H2/H3 outline built from the sections several ranking pages share plus the People also ask questions, a suggested title and meta description that fit Google's width, and with site, up to 5 of the site's own pages to link from. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call and one keyword volume call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key, and on a paid plan still use one keyword volume call for a new term. Use it before writing or refreshing a page for a search term. Example: keyword 'best crm for dentists'.",
+        "Read the pages that rank in Google's top results for a search term (or up to 5 URLs you pass) and return a brief: the terms they share with typical counts, the sections they have, and their typical length. plan is the one-shot brief: the target keyword and up to 8 secondary keywords with volume, CPC and difficulty, targetWords (the median length of the ranking pages), an H2/H3 outline built from the sections several ranking pages share plus the People also ask questions, a suggested title and meta description that fit Google's width, and with site, up to 5 of the site's own pages to link from. Returns brief_id for get_content_score. Pass draft (HTML or Markdown) to score it at once, with save_draft to keep it on the brief (the app's Your briefs list and the brief's share link show it), and status (planned, writing, done) to move it along. Reusing the same term within 7 days costs nothing; a new term uses one paid Google results call and one keyword volume call from the plan's monthly allowance. Needs an API key and a paid plan for Google results; pasted URLs work on any key, and on a paid plan still use one keyword volume call for a new term. Use it before writing or refreshing a page for a search term. Example: keyword 'best crm for dentists'.",
       inputSchema: z.object({
         keyword: z.string().min(1).max(120).describe("The search term the page should rank for"),
         site: z.string().max(200).optional().describe("The site the page is for, so its own pages are left out"),
@@ -1766,10 +1786,15 @@ function createServer(request, env, ctx) {
           .optional()
           .describe("Up to 5 pages to compare against instead of Google's top results"),
         title: z.string().max(300).optional().describe("The draft's planned title tag"),
-        draft: z.string().max(400000).optional().describe("The draft as HTML or Markdown, to score it at once")
+        draft: z.string().max(400000).optional().describe("The draft as HTML or Markdown, to score it at once"),
+        save_draft: z
+          .boolean()
+          .optional()
+          .describe("Also save draft to the brief, so it shows in the app's Your briefs and on its share link"),
+        status: z.enum(["planned", "writing", "done"]).optional().describe("Set the brief's status in Your briefs")
       })
     },
-    ({ keyword, site, country, competitor_urls, title, draft }) =>
+    ({ keyword, site, country, competitor_urls, title, draft, save_draft, status }) =>
       call("/v1/content-briefs", apiCreateContentBrief, {
         method: "POST",
         body: {
@@ -1777,7 +1802,9 @@ function createServer(request, env, ctx) {
           ...(site ? { site } : {}),
           ...(country ? { country } : {}),
           ...(competitor_urls ? { competitorUrls: competitor_urls } : {}),
-          ...(draft !== undefined ? { title: title || "", html: draft } : {})
+          ...(draft !== undefined ? { title: title || "", html: draft } : {}),
+          ...(save_draft ? { saveDraft: true } : {}),
+          ...(status ? { status } : {})
         }
       })
   );

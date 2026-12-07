@@ -52,6 +52,7 @@ const GBP_EDIT_BODY = {
             "specialHours",
             "attributes",
             "primaryCategory",
+            "additionalCategories",
             "services",
             "links",
             "bookingLink",
@@ -60,7 +61,7 @@ const GBP_EDIT_BODY = {
         },
         value: {
           description:
-            'description: text; websiteUri or photo: https URL; regularHours: { MONDAY: { open, close } or { closed: true } }; specialHours: [{ date, closed } or { date, open, close }]; attributes: { name: true, false or null }; primaryCategory: categories/gcid:...; services: list of names; links: { whatsapp, sms, menu } (phone numbers or menu URL, "" removes); bookingLink: { type: APPOINTMENT | ONLINE_APPOINTMENT | DINING_RESERVATION | FOOD_ORDERING | FOOD_DELIVERY | FOOD_TAKEOUT | SHOP_ONLINE, uri }'
+            'description: text; websiteUri or photo: https URL; regularHours: { MONDAY: { open, close } or { closed: true } }; specialHours: [{ date, closed } or { date, open, close }]; attributes: { name: true, false or null }; primaryCategory: categories/gcid:...; additionalCategories: full list of up to 9 categories/gcid:... names; services: list of names; links: { whatsapp, sms, menu } (phone numbers or menu URL, "" removes); bookingLink: { type: APPOINTMENT | ONLINE_APPOINTMENT | DINING_RESERVATION | FOOD_ORDERING | FOOD_DELIVERY | FOOD_TAKEOUT | SHOP_ONLINE, uri }'
         }
       }
     },
@@ -1722,7 +1723,7 @@ export const OPENAPI = {
       post: localOp(
         "createGbpPost",
         "Publish or schedule a Business Profile post",
-        "Publishes an update, offer or event post now, or at publishAt (up to a year ahead). Offers and events need title, startAt and endAt as local times (YYYY-MM-DDTHH:MM). Google rejects phone numbers in the text.",
+        "Publishes an update, offer or event post now, or at publishAt (up to a year ahead). Offers and events need title, startAt and endAt as local times (YYYY-MM-DDTHH:MM). repeat (weekly or monthly) queues the next copy after each one goes out, until repeatUntil or until the queued copy is cancelled. Google rejects phone numbers in the text.",
         {
           required: ["summary"],
           properties: {
@@ -1737,14 +1738,20 @@ export const OPENAPI = {
             action: { type: "string", enum: ["LEARN_MORE", "BOOK", "ORDER", "SHOP", "SIGN_UP", "CALL"] },
             actionUrl: { type: "string" },
             imageUrl: { type: "string" },
-            publishAt: { type: "string", format: "date-time" }
+            publishAt: { type: "string", format: "date-time" },
+            repeat: { type: "string", enum: ["weekly", "monthly"] },
+            repeatUntil: { type: "string", format: "date" }
           }
         }
       )
     },
     "/v1/audits/{audit_id}/gbp-posts/{post_id}": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }, { $ref: "#/components/parameters/PostId" }],
-      delete: localOp("cancelGbpPost", "Cancel a scheduled post", "Cancels a post that hasn't been published yet.")
+      delete: localOp(
+        "cancelGbpPost",
+        "Cancel a scheduled post",
+        "Cancels a post that hasn't been published yet. Cancelling the queued copy of a repeating post stops the series."
+      )
     },
     "/v1/audits/{audit_id}/review-requests": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
@@ -3596,7 +3603,7 @@ export const OPENAPI = {
         operationId: "listContentBriefs",
         summary: "List content briefs",
         description:
-          "Your 30 most recent content briefs: id, search term, market, site and when the competing pages were read.",
+          "Your 100 most recent content briefs, newest first: id, keyword, market, site, checkedAt (when the competing pages were read; null for a brief planned from an opportunity row and not opened yet), status (planned, writing or done), score (the saved draft's score out of 100, or null), updatedAt, draftAt and shared (edit, view or null when there is no share link).",
         tags: ["Content"],
         responses: {
           200: {
@@ -3635,7 +3642,12 @@ export const OPENAPI = {
                   competitorUrls: { type: "array", maxItems: 5, items: { type: "string" } },
                   refresh: { type: "boolean", description: "Read the pages again even if a saved brief is fresh." },
                   title: { type: "string", maxLength: 300 },
-                  html: { type: "string", description: "A draft in HTML or Markdown to score at once." }
+                  html: { type: "string", description: "A draft in HTML or Markdown to score at once." },
+                  saveDraft: {
+                    type: "boolean",
+                    description: "Also save html as the brief's draft, shown in the app and on its share link."
+                  },
+                  status: { type: "string", enum: ["planned", "writing", "done"] }
                 }
               },
               example: { keyword: "trail running shoes", site: "example.com" }
@@ -3669,7 +3681,8 @@ export const OPENAPI = {
       get: {
         operationId: "getContentBrief",
         summary: "Get a content brief",
-        description: "One saved brief: competing pages, shared terms with typical counts and common sections.",
+        description:
+          "One saved brief: competing pages, shared terms with typical counts, common sections, plan, status and score, plus draft (title, body, updatedAt and by: owner, writer, or api) when one is saved.",
         tags: ["Content"],
         responses: {
           200: {
@@ -3685,6 +3698,56 @@ export const OPENAPI = {
               }
             }
           },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/content-briefs/{brief_id}/draft": {
+      parameters: [
+        { name: "brief_id", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{20}$" } }
+      ],
+      post: {
+        operationId: "saveContentDraft",
+        summary: "Save a draft or status on a brief",
+        description:
+          "Saves a draft on a brief, where the app's Your briefs list, the editor on any device and the brief's share link pick it up, and returns its score. Send status (planned, writing or done) to move the brief along, with or without a draft. No data calls.",
+        tags: ["Content"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  title: { type: "string", maxLength: 300 },
+                  html: { type: "string", description: "HTML or Markdown." },
+                  status: { type: "string", enum: ["planned", "writing", "done"] }
+                }
+              },
+              example: {
+                title: "Trail running shoes",
+                html: "# Trail running shoes\n## Heel drop\n...",
+                status: "writing"
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The brief's list entry, and the score when a draft was sent.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean", const: true } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
           404: { $ref: "#/components/responses/NotFound" }
         }
