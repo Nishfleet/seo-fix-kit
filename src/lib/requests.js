@@ -684,6 +684,10 @@ export const fetchGbpAttributes = async (reportId, location) =>
   apiFetch(`/api/reports/${enc(reportId)}/gbp-edits/attributes?location=${encodeURIComponent(location)}`, {
     fallbackError: "Google’s attributes didn’t load."
   });
+export const fetchGbpLinks = async (reportId, location) =>
+  apiFetch(`/api/reports/${enc(reportId)}/gbp-edits/links?location=${encodeURIComponent(location)}`, {
+    fallbackError: "Your profile links didn’t load."
+  });
 export const previewGbpEdit = async (reportId, body) =>
   send("POST", `/api/reports/${enc(reportId)}/gbp-edits/preview`, body, "The preview didn’t load. Try again.");
 export const applyGbpEdit = async (reportId, body) =>
