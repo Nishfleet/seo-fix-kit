@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { isEmailConfigured } from "../shared/fulfillment.js";
 import { VERSION, rootSitemap } from "../shared/audit-engine.js";
 import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
@@ -287,6 +288,17 @@ app.use("*", async (c, next) => {
   const db = c.env?.WAITLIST_DB;
   const route = routeKey(c.req.method, routePath(c, -1));
   if (ctx?.waitUntil && db && shouldSample(route)) ctx.waitUntil(recordLatency(db, route, totalMs));
+});
+
+app.use("*", async (c, next) => {
+  await next();
+  if (!isOwnPrivatePath(new URL(c.req.url).pathname) || !c.res || c.res.status === 101) return;
+  if (/\bnoindex\b|\bnone\b/i.test(c.res.headers.get("x-robots-tag") || "")) return;
+  const headers = new Headers(c.res.headers);
+  headers.set("x-robots-tag", "noindex, nofollow");
+  const marked = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
+  c.res = undefined;
+  c.res = marked;
 });
 
 app.use("*", async (c, next) => {

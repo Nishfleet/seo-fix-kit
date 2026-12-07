@@ -1,4 +1,5 @@
 import robotsParser from "robots-parser";
+import { userPageFindings } from "./user-pages.js";
 
 export const URL_LENGTH_LIMIT = 115;
 const EXAMPLE_LIMIT = 5;
@@ -862,6 +863,7 @@ export function siteRuleFindings({
     });
   }
 
+  findings.push(...userPageFindings(pages, (page) => indexabilityOf(page, rules)));
   findings.push(...hreflangFindings(pages, rules, hreflangProbes));
   const suggestions = internalLinkSuggestions(pages);
   if (suggestions.length) {
