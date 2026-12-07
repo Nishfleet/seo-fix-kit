@@ -82,6 +82,7 @@ function homePage(pages = []) {
 }
 
 const facts = (home) =>
+  home.schemaFacts?.brand ||
   brandMarkupFacts(home.rendered?.schemaJson || home.static?.schemaJson || [], home.finalUrl || home.url);
 
 export function logoProbeTargets(pages = []) {
