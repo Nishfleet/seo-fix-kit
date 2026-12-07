@@ -200,7 +200,7 @@ Google-Agent, MistralAI-User and Meta-ExternalAgent are now recognised in log fi
 
 ## Why bots came, and when they stop
 
-Every crawler is tagged with its purpose: search engines, AI training (GPTBot, ClaudeBot, Meta-ExternalAgent, CCBot, Bytespider, Amazonbot), AI search index (OAI-SearchBot, PerplexityBot, Claude-SearchBot) or fetched for a person's question (ChatGPT-User, Claude-User, Perplexity-User, Google-Agent, MistralAI-User). The crawler snippet panel and the log upload both show visits by purpose, and list pages read only for training, which no AI answer can cite until an AI search crawler fetches them.
+Every crawler is tagged with its purpose: search engines, AI training (GPTBot, ClaudeBot, Meta-ExternalAgent, CCBot, Bytespider, Amazonbot), AI search index (OAI-SearchBot, PerplexityBot, Claude-SearchBot, meta-webindexer, Amzn-SearchBot) or fetched for a person's question (ChatGPT-User, Claude-User, Perplexity-User, Google-Agent, Google-GeminiNotebook, MistralAI-User, Meta-ExternalFetcher, Amzn-User). The crawler snippet panel and the log upload both show visits by purpose, and list pages read only for training, which no AI answer can cite until an AI search crawler fetches them.
 
 **Read but never cited.** When the site is also tracked in AI visibility, the crawler snippet panel joins the pages AI crawlers fetched in the last 30 days (`crawler_hits`, errors left out) with the site's own URLs cited in tracked AI answers in the last 90 days (`ai_visibility_samples.citations_json`) and lists the pages read but never cited, those fetched for a live question first (`crawledNeverCited` in `shared/crawler-beacon.js`). No extra calls.
 
