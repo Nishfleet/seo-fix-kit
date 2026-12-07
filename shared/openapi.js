@@ -741,6 +741,73 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/local": {
+      get: {
+        operationId: "listLookerLocalRows",
+        summary: "Local Maps results for Looker Studio",
+        description:
+          "Returns one flat row per site, check day and Maps keyword from the saved local checks, oldest first, for Looker Studio, Sheets or any BI tool: points checked on the map grid, how many were in the top 3, the top 3 share (0 to 1), the average rank, and the Google review count that day. Filter by site and by a from and to day. Up to 400 checks per call; truncated is true when more matched, so narrow the range.",
+        tags: ["Audits"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "Local rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows", "truncated"],
+                  properties: {
+                    ok: { type: "boolean" },
+                    truncated: { type: "boolean" },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          date: { type: "string" },
+                          site: { type: "string" },
+                          keyword: { type: "string" },
+                          points: { type: "integer" },
+                          top_three: { type: "integer" },
+                          top_three_share: { type: ["number", "null"] },
+                          average_rank: { type: ["number", "null"] },
+                          reviews: { type: ["integer", "null"] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/looker/rankings": {
       get: {
         operationId: "listLookerRankingRows",
