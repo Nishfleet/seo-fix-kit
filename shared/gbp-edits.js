@@ -8,6 +8,7 @@ export const GBP_EDIT_FIELDS = Object.freeze({
   specialHours: "Holiday hours",
   attributes: "Attributes",
   primaryCategory: "Primary category",
+  additionalCategories: "Additional categories",
   services: "Services",
   links: "Message and menu links",
   bookingLink: "Book or order link",
@@ -27,6 +28,7 @@ const MASKS = {
   regularHours: "regularHours",
   specialHours: "specialHours",
   primaryCategory: "categories",
+  additionalCategories: "categories",
   services: "serviceItems"
 };
 const TIME = /^([01]\d|2[0-4]):([0-5]\d)$/;
@@ -202,6 +204,19 @@ export function cleanGbpEdit(input = {}, now = Date.now()) {
       edit: { field, value: { name, displayName: String(input.value?.displayName || "").slice(0, 120) } }
     };
   }
+  if (field === "additionalCategories") {
+    const rows = Array.isArray(input.value) ? input.value : [];
+    const value = [];
+    for (const row of rows) {
+      const name = String(row?.name || row || "");
+      if (!/^categories\/gcid:[a-z0-9_]{2,80}$/.test(name)) return { error: "Pick categories from Google's list." };
+      if (value.some((item) => item.name === name)) continue;
+      value.push({ name, displayName: String(row?.displayName || "").slice(0, 120) });
+    }
+    if (value.length > MAX_ADDITIONAL_CATEGORIES)
+      return { error: `Google allows up to ${MAX_ADDITIONAL_CATEGORIES} additional categories.` };
+    return { edit: { field, value } };
+  }
   if (field === "services") {
     const names = [
       ...new Set(
@@ -220,7 +235,8 @@ export function cleanGbpEdit(input = {}, now = Date.now()) {
 
 const pick = (location, field) => {
   if (field === "description") return { profile: { description: String(location?.profile?.description || "") } };
-  if (field === "primaryCategory") return { categories: location?.categories || {} };
+  if (field === "primaryCategory" || field === "additionalCategories")
+    return { categories: location?.categories || {} };
   if (field === "services") return { serviceItems: location?.serviceItems || [] };
   if (field === "specialHours")
     return { specialHours: { specialHourPeriods: location?.specialHours?.specialHourPeriods || [] } };
@@ -279,6 +295,18 @@ export function gbpEditPlan(edit, location) {
       mask: mine ? "uri,isPreferred" : "",
       before: { placeAction: mine ? { ...mine } : null },
       after: { placeAction: { ...(mine ? { name: mine.name } : {}), ...edit.value, preferred: true } }
+    };
+  } else if (edit.field === "additionalCategories") {
+    const primary = location?.categories?.primaryCategory?.name || "";
+    const rows = edit.value.filter((row) => row.name !== primary);
+    after = {
+      categories: {
+        ...(primary ? { primaryCategory: { name: primary } } : {}),
+        additionalCategories: rows.map((row) => ({
+          name: row.name,
+          ...(row.displayName ? { displayName: row.displayName } : {})
+        }))
+      }
     };
   } else if (edit.field === "primaryCategory") {
     const current = location?.categories || {};
@@ -356,6 +384,10 @@ export function gbpEditSummary(field, value) {
       )
       .join(", ");
   }
+  if (field === "additionalCategories") {
+    const rows = value?.categories?.additionalCategories || [];
+    return rows.length ? rows.map((row) => row.displayName || row.name).join(", ") : "None";
+  }
   if (field === "primaryCategory") {
     const primary = value?.categories?.primaryCategory;
     return String(primary?.displayName || primary?.name || "");
@@ -376,6 +408,7 @@ const FIELD_FOR_MASK = {
   specialHours: "specialHours",
   categories: "primaryCategory",
   "categories.primaryCategory": "primaryCategory",
+  "categories.additionalCategories": "additionalCategories",
   serviceItems: "services"
 };
 

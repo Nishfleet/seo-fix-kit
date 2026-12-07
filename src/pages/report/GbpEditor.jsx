@@ -39,6 +39,7 @@ function startValue(field, listing) {
   if (field === "websiteUri") return listing.websiteUri;
   if (field === "regularHours") return listing.hours;
   if (field === "primaryCategory") return listing.primaryCategory;
+  if (field === "additionalCategories") return listing.additionalCategories || [];
   if (field === "services") return listing.services.join("\n");
   if (field === "specialHours") {
     const today = new Date().toISOString().slice(0, 10);
@@ -260,12 +261,91 @@ function BookingLinkInput({ reportId, location, value, onChange }) {
   );
 }
 
+function CategorySearch({ reportId, label, onPick }) {
+  const [query, setQuery] = useState("");
+  const [options, setOptions] = useState([]);
+  return (
+    <>
+      <label>
+        {label}
+        <input
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={async (event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            setOptions((await searchGbpCategories(reportId, query).catch(() => ({ categories: [] }))).categories || []);
+          }}
+          placeholder="Type and press Enter"
+          value={query}
+        />
+      </label>
+      {options.length > 0 && (
+        <div className="inline-fields">
+          {options.slice(0, 8).map((row) => (
+            <button
+              className="app-button-secondary"
+              key={row.name}
+              onClick={() => {
+                onPick(row);
+                setOptions([]);
+                setQuery("");
+              }}
+              type="button"
+            >
+              Add {row.displayName}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function AdditionalCategoriesInput({ reportId, value, onChange }) {
+  const rows = Array.isArray(value) ? value : [];
+  return (
+    <fieldset className="content-score-form">
+      <legend>Additional categories ({rows.length} of 9)</legend>
+      {rows.length ? (
+        <div className="inline-fields">
+          {rows.map((row) => (
+            <button
+              aria-label={`Remove ${row.displayName || row.name}`}
+              className="app-button-secondary"
+              key={row.name}
+              onClick={() => onChange(rows.filter((item) => item.name !== row.name))}
+              type="button"
+            >
+              {row.displayName || row.name} ×
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="quiet-note">No additional categories yet.</p>
+      )}
+      {rows.length < 9 && (
+        <CategorySearch
+          label="Find a category to add"
+          onPick={(row) => !rows.some((item) => item.name === row.name) && onChange([...rows, row])}
+          reportId={reportId}
+        />
+      )}
+      <p className="quiet-note">
+        Add every category that describes a main service, and remove ones that don&apos;t fit. Your primary category
+        stays as it is.
+      </p>
+    </fieldset>
+  );
+}
+
 function ValueInput({ field, holidays, value, onChange, reportId, location }) {
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState([]);
   if (field === "specialHours") return <SpecialHoursInput holidays={holidays} onChange={onChange} value={value} />;
   if (field === "attributes")
     return <AttributesInput location={location} onChange={onChange} reportId={reportId} value={value} />;
+  if (field === "additionalCategories")
+    return <AdditionalCategoriesInput onChange={onChange} reportId={reportId} value={value} />;
   if (field === "links")
     return <LinksInput location={location} onChange={onChange} reportId={reportId} value={value} />;
   if (field === "bookingLink")

@@ -4,6 +4,7 @@ import { formatCount } from "../../lib/format.js";
 import { fetchSerpInsights, saveSerpSettings } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { PlanBriefButton } from "./PlanBriefButton.jsx";
 
 const PLACEMENT = { top: "top of the page", middle: "among the first results", bottom: "lower down" };
 
@@ -506,6 +507,7 @@ export default function SerpInsightsPanel({ reportId }) {
                   <small>{row.keywords.join(", ")}</small>
                 </div>
                 {row.ownPages > 1 && <p>{row.ownPages} of your pages split this topic. Consider one page for it.</p>}
+                <PlanBriefButton from="topic-cluster" keyword={row.name} reportId={reportId} />
               </article>
             ))}
           </div>

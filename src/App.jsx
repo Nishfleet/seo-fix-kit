@@ -3,6 +3,7 @@ import { useLocation, useNavigationType } from "./lib/router-hooks.js";
 import { reportIdFromPath } from "./lib/browser.js";
 import { WaitlistPage } from "./pages/LandingPage.jsx";
 
+const SharedBrief = lazy(() => import("./pages/brief/SharedBrief.jsx"));
 const BetaApp = lazy(() => import("./pages/beta/BetaApp.jsx").then((module) => ({ default: module.BetaApp })));
 
 export default function App() {
@@ -21,6 +22,12 @@ function AppRoute() {
 
 function BetaRoute() {
   const { pathname } = useLocation();
+  if (pathname.startsWith("/beta/brief/"))
+    return (
+      <Suspense fallback={<div className="app-loading" aria-busy="true" />}>
+        <SharedBrief pathname={pathname} />
+      </Suspense>
+    );
   return (
     <Suspense fallback={<div className="app-loading" aria-busy="true" />}>
       <BetaApp key={reportIdFromPath(pathname) || "workspace"} />
