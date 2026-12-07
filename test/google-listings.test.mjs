@@ -1135,6 +1135,168 @@ test("holiday hours reminder follows the listing's country", async () => {
   );
 });
 
+test("Business Profile status: Google's verification state, findings, change alerts and the publishing pause", async () => {
+  const { listingStatus, listingStatusFindings, statusChanges, statusAlertText } =
+    await import("../shared/gbp-status.js");
+  const { checkListingStatus, storedListingStatuses } = await import("../worker/lib/gbp-status.js");
+  const { createGbpPost, listGbpPosts, publishDueGbpPosts } = await import("../worker/lib/gbp-posts.js");
+  const { alertParts } = await import("../worker/lib/slack.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const state = (voice, metadata) => listingStatus(voice, metadata).state;
+  assert.equal(state({ hasVoiceOfMerchant: true }), "live");
+  assert.equal(state({ complyWithGuidelines: { recommendationReason: "BUSINESS_LOCATION_SUSPENDED" } }), "suspended");
+  assert.equal(state({ complyWithGuidelines: { recommendationReason: "BUSINESS_LOCATION_DISABLED" } }), "disabled");
+  assert.equal(state({ complyWithGuidelines: {} }), "guidelines");
+  assert.equal(state({ resolveOwnershipConflict: {} }), "duplicate");
+  assert.equal(state({ hasVoiceOfMerchant: true }, { duplicateLocation: "locations/9" }), "duplicate");
+  assert.equal(state({ verify: { hasPendingVerification: true } }), "pending");
+  assert.equal(state({ waitForVoiceOfMerchant: {} }), "waiting");
+  assert.equal(state({}), "unverified");
+  assert.equal(state(null), "unknown");
+  assert.equal(state(null, { duplicateLocation: "locations/9" }), "duplicate");
+  assert.equal(state(null, { duplicateLocation: "accounts/1" }), "unknown");
+
+  const findings = listingStatusFindings([
+    { name: "locations/1", title: "Bean Cafe", state: "suspended" },
+    { name: "locations/2", title: "Bean Leeds", state: "duplicate", duplicateOf: "locations/9" },
+    { name: "locations/3", title: "Bean York", state: "live" }
+  ]);
+  assert.deepEqual(
+    findings.map((finding) => [finding.severity, finding.title]),
+    [
+      ["critical", "Bean Cafe is suspended on Google"],
+      ["warning", "Google marked Bean Leeds as a duplicate"]
+    ]
+  );
+  assert.match(findings[1].evidence, /copy of locations\/9/);
+
+  const live = { name: "locations/1", title: "Bean Cafe", state: "live" };
+  assert.deepEqual(statusChanges([live], []), [], "a healthy first check is not news");
+  assert.equal(statusChanges([{ ...live, state: "unverified" }], []).length, 1, "a bad first check is");
+  assert.deepEqual(statusChanges([{ ...live, state: "unknown" }], [live]), [], "an unreadable check changes nothing");
+  const [change] = statusChanges([{ ...live, state: "suspended" }], [live]);
+  assert.equal(change.previous, "live");
+  assert.deepEqual(statusAlertText("bean.example", [change]), {
+    subject: "Bean Cafe: Business Profile is now suspended",
+    lines: ["Bean Cafe: Live → Suspended"]
+  });
+  const chat = alertParts("listing.status_changed", {
+    site: { host: "bean.example" },
+    locations: [{ name: "locations/1", title: "Bean Cafe", state: "live", previous: "suspended" }]
+  });
+  assert.equal(chat.header, "Bean Cafe: Business Profile is now live");
+
+  const env = { WAITLIST_DB: createTestD1() };
+  const owner = "owner@example.com";
+  const now = Date.parse("2026-12-06T12:00:00Z");
+  let google = [live, { name: "locations/2", title: "Bean Leeds", state: "live" }];
+  const read = async () => ({ connected: true, statuses: google });
+  assert.deepEqual((await checkListingStatus(env, owner, "www.bean.example", { now, read })).changes, []);
+  const scheduled = await createGbpPost(
+    env,
+    owner,
+    "bean.example",
+    { summary: "Mince pies", publishAt: "2026-12-07T09:00:00Z" },
+    now
+  );
+  google = [{ ...live, state: "suspended" }, google[1]];
+  const second = await checkListingStatus(env, owner, "bean.example", { now: now + 3_600_000, read });
+  assert.equal(second.paused, true);
+  assert.deepEqual(
+    second.changes.map((row) => [row.name, row.previous, row.state]),
+    [["locations/1", "live", "suspended"]]
+  );
+  const stored = await storedListingStatuses(env, owner, "bean.example");
+  assert.deepEqual(
+    stored.map((row) => [row.name, row.state, row.primary]),
+    [
+      ["locations/1", "suspended", true],
+      ["locations/2", "live", false]
+    ]
+  );
+  await assert.rejects(createGbpPost(env, owner, "bean.example", { summary: "Now" }, now), { status: 409 });
+  const due = Date.parse("2026-12-07T09:05:00Z");
+  assert.deepEqual(await publishDueGbpPosts(env, due), { due: 1, posted: 0 });
+  const [held] = await listGbpPosts(env, owner, "bean.example");
+  assert.equal(held.id, scheduled.id);
+  assert.equal(held.status, "scheduled");
+  assert.equal(held.publishAt, "2026-12-08T09:05:00.000Z");
+  assert.match(held.error, /suspended/);
+});
+
+test("Repeating Business Profile posts: validation, the next date, and the series in the publish loop", async () => {
+  const { cleanPostInput, nextRepeat } = await import("../shared/gbp-posts.js");
+  const { cancelGbpPost, createGbpPost, listGbpPosts, publishDueGbpPosts } = await import("../worker/lib/gbp-posts.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const now = Date.parse("2026-12-06T12:00:00Z");
+  assert.match(cleanPostInput({ summary: "Hi", repeat: "daily" }, now).error, /weekly, monthly/);
+  assert.match(cleanPostInput({ summary: "Hi", repeat: "weekly", repeatUntil: "soon" }, now).error, /end date/);
+  assert.match(
+    cleanPostInput({ summary: "Hi", repeat: "weekly", repeatUntil: "2026-12-01" }, now).error,
+    /after the first/
+  );
+  assert.match(
+    cleanPostInput({ summary: "Hi", repeat: "weekly", repeatUntil: "2028-01-01" }, now).error,
+    /within a year/
+  );
+  assert.equal(
+    cleanPostInput({ summary: "Hi", repeatUntil: "2027-01-01" }, now).post.repeatUntil,
+    "",
+    "no repeat, no end"
+  );
+
+  for (let seed = 0; seed < 200; seed += 1) {
+    const from = now + seed * 3_601_017;
+    const later = now + seed * 86_400_000 * 3;
+    const next = nextRepeat({ repeat: "weekly", publishAt: new Date(from).toISOString() }, later);
+    const gap = Date.parse(next.publishAt) - from;
+    assert.ok(Date.parse(next.publishAt) > later, "the next copy is always in the future");
+    assert.equal(gap % (7 * 86_400_000), 0, "weekly copies keep the weekday and time");
+    assert.ok(Date.parse(next.publishAt) - later <= 7 * 86_400_000, "and never skip a week");
+  }
+  const month = (publishAt) => nextRepeat({ repeat: "monthly", publishAt }, 0).publishAt;
+  assert.equal(month("2027-01-31T09:00:00.000Z"), "2027-02-28T09:00:00.000Z");
+  assert.equal(month("2026-12-15T09:00:00.000Z"), "2027-01-15T09:00:00.000Z");
+  assert.equal(nextRepeat({ repeat: "weekly", repeatUntil: "2026-12-10", publishAt: "2026-12-06T09:00:00Z" }, 0), null);
+  assert.equal(nextRepeat({ publishAt: "2026-12-06T09:00:00Z" }, 0), null);
+  const moved = nextRepeat(
+    {
+      repeat: "weekly",
+      publishAt: "2026-12-06T09:00:00Z",
+      topic: { type: "EVENT", title: "Quiz", startAt: "2026-12-08T19:00", endAt: "2026-12-08T22:00" }
+    },
+    0
+  );
+  assert.deepEqual([moved.topic.startAt, moved.topic.endAt], ["2026-12-15T19:00", "2026-12-15T22:00"]);
+
+  const env = { WAITLIST_DB: createTestD1() };
+  const owner = "owner@example.com";
+  const first = await createGbpPost(
+    env,
+    owner,
+    "bean.example",
+    { summary: "Quiz night tonight", publishAt: "2026-12-08T17:00:00Z", repeat: "weekly", repeatUntil: "2026-12-20" },
+    now
+  );
+  assert.deepEqual([first.repeat, first.repeatUntil], ["weekly", "2026-12-20"]);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await publishDueGbpPosts(env, Date.parse("2026-12-08T17:05:00Z") + attempt * 900_000);
+  }
+  let rows = await listGbpPosts(env, owner, "bean.example");
+  assert.deepEqual(
+    rows.map((row) => [row.publishAt, row.status, row.repeat]),
+    [
+      ["2026-12-15T17:00:00.000Z", "scheduled", "weekly"],
+      ["2026-12-08T17:00:00.000Z", "failed", "weekly"]
+    ],
+    "a finished copy queues the next one, even when Google refused it"
+  );
+  assert.equal(await cancelGbpPost(env, owner, "bean.example", rows[0].id, now), true);
+  await publishDueGbpPosts(env, Date.parse("2026-12-22T17:05:00Z"));
+  rows = await listGbpPosts(env, owner, "bean.example");
+  assert.equal(rows.length, 2, "cancelling the queued copy ends the series");
+});
+
 test("Business Profile message, book, order and menu links: checks, findings, edits and undo", async () => {
   const { askMapsReadiness } = await import("../shared/local-depth.js");
   const { linkAttributeValues, cleanPlaceActions, profileActions, profileActionFindings } =
@@ -1245,4 +1407,54 @@ test("Business Profile message, book, order and menu links: checks, findings, ed
   assert.deepEqual(calls[2], ["patch", "locations/1/placeActionLinks/old", "https://shop.example/book", true]);
   await undoGbpEdit(env, "o@example.com", "shop.example", patched.id, { google });
   assert.deepEqual(calls[3], ["patch", "locations/1/placeActionLinks/old", "https://shop.example/old", false]);
+});
+
+test("Business Profile additional categories: validation, plan keeps the primary, summary and undo", async () => {
+  const { cleanGbpEdit, gbpEditPlan, gbpEditSummary } = await import("../shared/gbp-edits.js");
+  const { applyGbpEdit, undoGbpEdit } = await import("../worker/lib/gbp-edits.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const cat = (id, displayName) => ({ name: `categories/gcid:${id}`, displayName });
+  assert.match(cleanGbpEdit({ field: "additionalCategories", value: ["plumber"] }).error, /Google's list/);
+  const ten = Array.from({ length: 10 }, (_, index) => cat(`c${index}x`, `C${index}`));
+  assert.match(cleanGbpEdit({ field: "additionalCategories", value: ten }).error, /up to 9/);
+  const edit = cleanGbpEdit({
+    field: "additionalCategories",
+    value: [cat("plumber", "Plumber"), cat("drainage_service", "Drainage service"), cat("drainage_service", "")]
+  }).edit;
+  assert.equal(edit.value.length, 2, "duplicates are dropped");
+  const location = {
+    name: "locations/1",
+    title: "Pipes",
+    categories: {
+      primaryCategory: cat("plumber", "Plumber"),
+      additionalCategories: [cat("water_heater_installation_service", "Water heater installation")]
+    }
+  };
+  const plan = gbpEditPlan(edit, location);
+  assert.equal(plan.mask, "categories");
+  assert.deepEqual(plan.after.categories.primaryCategory, { name: "categories/gcid:plumber" });
+  assert.deepEqual(
+    plan.after.categories.additionalCategories.map((row) => row.name),
+    ["categories/gcid:drainage_service"],
+    "the primary is never also listed as additional"
+  );
+  assert.equal(gbpEditSummary("additionalCategories", plan.before), "Water heater installation");
+  assert.equal(gbpEditSummary("additionalCategories", plan.after), "Drainage service");
+
+  const calls = [];
+  const google = {
+    businessSiteListings: async () => ({ accessToken: "t", listings: [location] }),
+    patchBusinessLocation: async (token, name, body, mask) => calls.push([name, mask, body])
+  };
+  const env = { WAITLIST_DB: createTestD1() };
+  const [applied] = await applyGbpEdit(
+    env,
+    "o@example.com",
+    "pipes.example",
+    { edit: { field: "additionalCategories", value: edit.value }, locations: ["locations/1"] },
+    { google }
+  );
+  assert.equal(applied.status, "applied");
+  await undoGbpEdit(env, "o@example.com", "pipes.example", applied.id, { google });
+  assert.deepEqual(calls[1], ["locations/1", "categories", { categories: location.categories }]);
 });

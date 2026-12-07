@@ -63,6 +63,7 @@ const OWNER_TABLES = [
   "local_snapshots",
   "gbp_posts",
   "gbp_edits",
+  "gbp_listing_status",
   "review_watch",
   "review_auto_replies",
   "retention_actions"

@@ -54,6 +54,10 @@ function listingView(location) {
       name: String(location.categories?.primaryCategory?.name || ""),
       displayName: String(location.categories?.primaryCategory?.displayName || "")
     },
+    additionalCategories: (location.categories?.additionalCategories || []).map((row) => ({
+      name: String(row?.name || ""),
+      displayName: String(row?.displayName || "")
+    })),
     services: gbpEditSummary("services", { serviceItems: location.serviceItems }).split(", ").filter(Boolean),
     specialHours: (location.specialHours?.specialHourPeriods || [])
       .filter((row) => row?.startDate)
