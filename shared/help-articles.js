@@ -165,7 +165,30 @@ export const HELP_ARTICLES = [
       { heading: "Report language" },
       "Paid plans can switch a report into Español, Deutsch, Français, Português, Italiano, Nederlands, 日本語, हिन्दी, Polski, Svenska, Türkçe, Bahasa Indonesia, 한국어, 简体中文, العربية, עברית, فارسی or اردو (the last four right to left) with the **Report language** picker. Evidence, URLs and code stay as they are."
     ],
-    related: ["share-report", "repair-queue", "fix-files"]
+    related: ["share-report", "repair-queue", "fix-files", "report-history"]
+  },
+  {
+    slug: "report-history",
+    category: "report",
+    title: "How long reports are kept, and compare two reports",
+    summary: "Reports are kept 30 days, 12 months on Pro and Agency Workspace, and Fix Pack reports for good.",
+    keywords: ["keep", "kept", "retention", "expire", "delete", "history", "compare", "old report", "12 months"],
+    body: [
+      {
+        list: [
+          "**Free check**: each report is kept for 30 days.",
+          "**Fix Pack**: the report you bought it for is kept for good. Other reports are kept for 30 days.",
+          "**Pro and Agency Workspace**: every report is kept for 12 months after it runs, including reports from before you joined that are still kept.",
+          "**Score history**: each report's address, score, problem count and date are kept for 12 months on every plan."
+        ]
+      },
+      "The report header shows **Kept until** with the exact date.",
+      { heading: "When a plan ends" },
+      "Cancel, or let a plan lapse, and reports you made on it stay readable for 14 days and are kept for 30 days, then deleted. Start a plan again within those 30 days and they are kept for 12 months again. A paused plan, or one waiting on a failed payment, keeps everything.",
+      { heading: "Compare two reports" },
+      "On Pro and Agency Workspace, open a report and pick an earlier or later audit of the same site under **Compare with** on the **Insights** tab. You see the score change, what got fixed, what is new and which pages changed between the two. Download the list as a CSV."
+    ],
+    related: ["read-report", "billing", "plans"]
   },
   {
     slug: "share-report",
@@ -1250,7 +1273,7 @@ export const HELP_ARTICLES = [
       "Tick **Pay yearly** when you upgrade to be billed once a year. Plans renew automatically, and we email you before a yearly renewal.",
       { heading: "Cancel your plan" },
       "Click **Cancel plan** next to your renewal date on the Billing page. You can tell us why, and depending on the reason you may see one offer before you confirm: a pause, a cheaper plan, yearly billing or a discount. Take it or click **Cancel** anyway: there is only ever one offer.",
-      "Your plan stays on until the end of the period you paid for and doesn't renew. Changed your mind? Click **Keep my plan** any time before it ends. Afterwards, reports you made on the plan stay readable for 14 days and stay in your account after that.",
+      "Your plan stays on until the end of the period you paid for and doesn't renew. Changed your mind? Click **Keep my plan** any time before it ends. Afterwards, reports you made on the plan stay readable for 14 days and are kept for 30 days, then deleted. See [How long reports are kept](/docs/report-history).",
       { heading: "Pause instead" },
       "When a pause is offered, pick 1, 2 or 3 months. You aren't charged while paused, reports you made stay readable, and the plan resumes on its own. Click **Resume now** on the Billing page to come back early.",
       { heading: "Move from Agency Workspace to Pro" },

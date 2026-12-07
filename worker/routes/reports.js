@@ -43,6 +43,7 @@ import { fixRequestResponse, repairProposalResponse } from "../lib/serializers.j
 import { cleanText, isSafeReportId, isSafeUuid, normalizeEmail, parseJson } from "../lib/text.js";
 import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
 import { applyIgnoredIssues, ignoreRuleFor } from "../../shared/ignored-issues.js";
+import { buildReportDelta } from "../../shared/report-delta.js";
 import { deleteIgnoreRule, ignoreRulesFor, saveIgnoreRule } from "../lib/ignored-issues.js";
 import { contentPolicyFor, saveContentPolicy } from "../lib/content-policy.js";
 import { contentPolicyText, parseContentPolicy } from "../../shared/content-policy.js";
@@ -349,6 +350,43 @@ async function getReportCollaboration(request, env) {
   if (!row) return json({ error: "Report not found." }, 404);
   const report = parseJson(row.report_json, {});
   return jsonNoStore(await reportCollaborationResponse(env, access, reportId, report));
+}
+
+async function compareReports(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const url = new URL(request.url);
+  const reportId = reportIdFromSuffixPath(url.pathname, "/compare");
+  const base = await ownerReportRow(env, reportId, access);
+  if (!base) return json({ error: "Report not found." }, 404);
+  const host = base.target_host || "";
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT id, created_at, score FROM audit_reports WHERE owner_email = ? AND target_host = ? AND id != ? AND
+      (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 100`
+  )
+    .bind(base.owner_email || access.ownerEmail, host, reportId, new Date().toISOString())
+    .all();
+  const options = rows.results.map((row) => ({ id: row.id, createdAt: row.created_at, score: row.score ?? null }));
+  const otherId = String(url.searchParams.get("with") || "");
+  if (!otherId) return jsonNoStore({ ok: true, options });
+  if (!options.some((option) => option.id === otherId)) {
+    return json({ error: "That report isn't kept any more, or it's for another site." }, 404);
+  }
+  const other = await ownerReportRow(env, otherId, access);
+  if (!other) return json({ error: "That report isn't kept any more, or it's for another site." }, 404);
+  const [newer, older] = String(other.created_at) > String(base.created_at) ? [other, base] : [base, other];
+  const rules = await ignoreRulesFor(env, base.owner_email || access.ownerEmail, host);
+  const delta = buildReportDelta(
+    applyIgnoredIssues({ ...parseJson(newer.report_json, {}), id: newer.id }, rules),
+    applyIgnoredIssues({ ...parseJson(older.report_json, {}), id: older.id }, rules)
+  );
+  return jsonNoStore({
+    ok: true,
+    options,
+    delta,
+    newer: { id: newer.id, createdAt: newer.created_at },
+    older: { id: older.id, createdAt: older.created_at }
+  });
 }
 
 async function saveReportCollaboration(request, env) {
@@ -718,8 +756,10 @@ async function getSavedReport(request, env) {
   if (!row?.report_json) return json({ error: "Report not found." }, 404);
   if (row.expires_at && row.expires_at <= new Date().toISOString()) {
     const deleted = await deleteReportRowsWithBlobs(env, [{ id, report_json: row.report_json }]);
-    if (deleted.protectedIds.includes(id)) row.expires_at = null;
-    else {
+    if (deleted.protectedIds.includes(id)) {
+      const kept = await env.WAITLIST_DB.prepare("SELECT expires_at FROM audit_reports WHERE id = ?").bind(id).first();
+      row.expires_at = kept?.expires_at || null;
+    } else {
       return json({ error: "This report expired. Run a new audit to get a fresh report." }, 404);
     }
   }
@@ -746,7 +786,10 @@ async function getSavedReport(request, env) {
     report.projectedScore = projectedScore(report.repairPlan, report.findings || [], report.projectedScore.from);
   }
   report.reportUrl = `${url.origin}${report.reportPath || `/beta/reports/${id}`}`;
-  if (!row.expires_at && report.retention) report.retention = { ...report.retention, expiresAt: "", preserved: true };
+
+  if (report.retention || row.expires_at) {
+    report.retention = { ...report.retention, expiresAt: row.expires_at || "", preserved: !row.expires_at };
+  }
 
   const fullAccess = await hasFullReportAccess(env, access, id);
   report.earlyBird = earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE);
@@ -923,6 +966,7 @@ function summarizeIssuePatterns(rows) {
 
 export {
   changeIgnoredIssue,
+  compareReports,
   contentPolicy,
   cleanIssueStatus,
   cleanTeamRole,

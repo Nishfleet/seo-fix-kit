@@ -10,6 +10,69 @@ import { logServerError } from "./server-errors.js";
 
 const REPORT_RETENTION_DAYS = 30;
 
+const PAID_REPORT_RETENTION_DAYS = 365;
+const REPORT_KEEPING_OFFERS = ["proof_monitoring", "agency_workspace"];
+
+const REPORT_KEEPING_STATUSES = ["active", "paused", "on_hold"];
+const keepingPlanSql = (ownerColumn) =>
+  `EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email = ${ownerColumn} AND e.offer_key IN (${REPORT_KEEPING_OFFERS.map(
+    (key) => `'${key}'`
+  ).join(", ")}) AND e.status IN (${REPORT_KEEPING_STATUSES.map((status) => `'${status}'`).join(", ")}))`;
+const isoFromSql = (column, days) => `strftime('%Y-%m-%dT%H:%M:%fZ', ${column}, '+${days} days')`;
+
+async function keepPaidPlanReport(env, reportId, now = new Date()) {
+  try {
+    const result = await env.WAITLIST_DB.prepare(
+      `UPDATE audit_reports SET expires_at = ${isoFromSql("created_at", PAID_REPORT_RETENTION_DAYS)}, updated_at = ?
+        WHERE id = ? AND expires_at IS NOT NULL AND ${isoFromSql("created_at", PAID_REPORT_RETENTION_DAYS)} > ?
+        AND ${keepingPlanSql("audit_reports.owner_email")}`
+    )
+      .bind(now.toISOString(), reportId, now.toISOString())
+      .run();
+    return Number(result?.meta?.changes || 0) === 1;
+  } catch {
+    return false;
+  }
+}
+
+async function reportRetentionDaysFor(env, ownerEmail) {
+  if (!ownerEmail) return REPORT_RETENTION_DAYS;
+  try {
+    const row = await env.WAITLIST_DB.prepare(`SELECT ${keepingPlanSql("?")} AS keeps`)
+      .bind(ownerEmail)
+      .first();
+    return Number(row?.keeps) ? PAID_REPORT_RETENTION_DAYS : REPORT_RETENTION_DAYS;
+  } catch {
+    return REPORT_RETENTION_DAYS;
+  }
+}
+
+async function reconcileReportRetention(env, now = new Date()) {
+  const nowIso = now.toISOString();
+  const freeCap = new Date(now.getTime() + REPORT_RETENTION_DAYS * 86400000).toISOString();
+  const statements = [];
+  for (const [table, idColumn] of [
+    ["audit_reports", "id"],
+    ["audit_jobs", "report_id"]
+  ]) {
+    statements.push(
+      env.WAITLIST_DB.prepare(
+        `UPDATE ${table} SET expires_at = ${isoFromSql("created_at", PAID_REPORT_RETENTION_DAYS)}, updated_at = ?
+          WHERE expires_at IS NOT NULL AND expires_at < ${isoFromSql("created_at", PAID_REPORT_RETENTION_DAYS)}
+          AND ${isoFromSql("created_at", PAID_REPORT_RETENTION_DAYS)} > ? AND ${idColumn} != ''
+          AND ${keepingPlanSql(`${table}.owner_email`)}`
+      ).bind(nowIso, nowIso),
+      env.WAITLIST_DB.prepare(
+        `UPDATE ${table} SET expires_at = ?, updated_at = ? WHERE expires_at IS NOT NULL AND expires_at > ?
+          AND NOT ${keepingPlanSql(`${table}.owner_email`)}`
+      ).bind(freeCap, nowIso, freeCap)
+    );
+  }
+  const results = await env.WAITLIST_DB.batch(statements);
+  const changes = results.map((result) => Number(result?.meta?.changes || 0));
+  return { kept: changes[0], cappedReports: changes[1], keptJobs: changes[2], cappedJobs: changes[3] };
+}
+
 async function ownerReportRow(env, reportId, access) {
   if (!isSafeReportId(reportId)) return null;
   const row = await env.WAITLIST_DB.prepare(
@@ -20,9 +83,16 @@ async function ownerReportRow(env, reportId, access) {
     .first();
   if (!row?.report_json) return null;
   if (row.expires_at && row.expires_at <= new Date().toISOString()) {
-    const preserved = await preserveProtectedFixRequestReport(env, reportId);
-    if (!preserved) return null;
-    row.expires_at = null;
+    if (await keepPaidPlanReport(env, reportId)) {
+      const kept = await env.WAITLIST_DB.prepare("SELECT expires_at FROM audit_reports WHERE id = ?")
+        .bind(reportId)
+        .first();
+      row.expires_at = kept?.expires_at || null;
+    } else {
+      const preserved = await preserveProtectedFixRequestReport(env, reportId);
+      if (!preserved) return null;
+      row.expires_at = null;
+    }
   }
   if (row.owner_email && row.owner_email !== access.ownerEmail) return null;
   if (
@@ -136,7 +206,8 @@ async function preserveProtectedFixRequestReport(env, reportId) {
 async function saveAuditReportWithContext(report, env, access, origin, { jobId = "" } = {}) {
   const id = makePrivateReportId(report.url);
   const now = new Date().toISOString();
-  const expiresAt = isoDaysFromNow(REPORT_RETENTION_DAYS);
+  const retentionDays = await reportRetentionDaysFor(env, access.ownerEmail);
+  const expiresAt = isoDaysFromNow(retentionDays);
   const targetHost = new URL(report.url).hostname.toLowerCase();
   const ignoreRules = await ignoreRulesFor(env, access.ownerEmail, targetHost);
   const previousReport = applyIgnoredIssues(await latestSavedReportForDelta(env, access, targetHost, now), ignoreRules);
@@ -152,7 +223,7 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     ...(current.carbon ? { carbon: { ...current.carbon, previousAvg: previousReport?.carbon?.avgGrams ?? null } } : {}),
     repairBrief: appendReportDeltaBrief(current.repairBrief || "", reportDelta),
     owner: { email: access.ownerEmail, inviteId: access.inviteId || null, accessMode: access.accessMode || "invite" },
-    retention: { expiresAt, days: REPORT_RETENTION_DAYS }
+    retention: { expiresAt, days: retentionDays }
   };
   const fitted = fitReportForStorage(compactAuditReportForStorage(saved));
   const storageReport = fitted.report;
@@ -310,7 +381,7 @@ async function deleteReportRowsWithBlobs(env, rows = []) {
   const protectedIds = [];
   const placeholders = PRESERVED_FIX_REQUEST_STATUSES.map(() => "?").join(", ");
   for (const row of candidateRows) {
-    if (await preserveProtectedFixRequestReport(env, row.id)) {
+    if ((await keepPaidPlanReport(env, row.id)) || (await preserveProtectedFixRequestReport(env, row.id))) {
       protectedIds.push(row.id);
       continue;
     }
@@ -603,7 +674,10 @@ export {
   PRESERVED_REPAIR_PROPOSAL_APPROVAL_STATUSES,
   PRESERVED_REPAIR_PROPOSAL_DELIVERY_STATUSES,
   R2_REPORT_MARKER,
+  PAID_REPORT_RETENTION_DAYS,
   REPORT_RETENTION_DAYS,
+  reconcileReportRetention,
+  reportRetentionDaysFor,
   SCORE_HISTORY_DAYS,
   REPORT_STORAGE_MAX_BYTES,
   compactAuditPageForStorage,

@@ -606,6 +606,7 @@ for (const path of [
   "/api/reports/:id/share",
   "/api/reports/:id/client.pdf",
   "/api/reports/:id/collaboration",
+  "/api/reports/:id/compare",
   "/api/reports/:id/bulk",
   "/api/reports/:id/comments",
   "/api/reports/:id/comments/:commentId",
@@ -683,6 +684,7 @@ app.get("/api/reports/:id/comments", route(comments.listComments));
 app.post("/api/reports/:id/comments", route(comments.addComment));
 app.delete("/api/reports/:id/comments/:commentId", route(comments.deleteComment));
 app.get("/api/reports/:id/collaboration", route(reports.getReportCollaboration));
+app.get("/api/reports/:id/compare", route(reports.compareReports));
 app.patch("/api/reports/:id/collaboration", route(reports.saveReportCollaboration));
 app.post("/api/reports/:id/bulk", route(bulk.bulkUpdate));
 app.get("/api/tours", route(tours.listTours));

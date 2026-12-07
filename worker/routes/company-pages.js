@@ -74,7 +74,7 @@ const SECURITY_QUESTIONNAIRE = [
   {
     area: "Data retention",
     q: "How long do you keep data, and can it be deleted?",
-    a: "Reports expire after 30 days unless they belong to a paid Fix Pack. You can delete your account yourself at any time, which removes your data right away, apart from the payment records tax law requires."
+    a: "Reports expire after 30 days, or 12 months on Pro and Agency Workspace (30 days after the plan ends). Fix Pack reports are kept for good. You can delete your account yourself at any time, which removes your data right away, apart from the payment records tax law requires."
   },
   {
     area: "Privacy",
@@ -136,7 +136,7 @@ function securityHtml(origin) {
           <li><strong>Runs on Cloudflare.</strong> The app, database, file storage, email and browser rendering run on Cloudflare, with HTTPS everywhere and strict security headers.</li>
           <li><strong>Payments never touch us.</strong> Dodo Payments handles checkout as merchant of record. We never see or store card details.</li>
           <li><strong>Backed up daily.</strong> The database is backed up every day and can be restored to any minute of the last 30 days.</li>
-          <li><strong>Short retention.</strong> Reports expire after 30 days unless they belong to a paid Fix Pack. Error logs are kept for 7 days. Details are in the <a href="${origin}/privacy">privacy policy</a>.</li>
+          <li><strong>Short retention.</strong> Reports expire after 30 days, or 12 months on Pro and Agency Workspace. Fix Pack reports are kept for good. Error logs are kept for 7 days. Details are in the <a href="${origin}/privacy">privacy policy</a>.</li>
           <li><strong>Delete everything yourself.</strong> Deleting your account under Billing removes your reports, sites, connections and keys right away, apart from the payment records tax rules require.</li>
         </ul>
       </section>

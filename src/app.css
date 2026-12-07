@@ -7921,3 +7921,16 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.report-delta-compare {
+  align-items: center;
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.report-delta-compare select {
+  max-width: 100%;
+}
