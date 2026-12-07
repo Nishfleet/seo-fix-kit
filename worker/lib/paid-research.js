@@ -37,6 +37,8 @@ import {
   parseCompetitorDomains,
   parseKeywordOverview,
   DOMAIN_OVERVIEW_COST_USD,
+  GLOBAL_VOLUME_COST_USD,
+  parseGlobalVolume,
   QUESTION_REGEX,
   parseDomainOverview,
   parseKeywordList,
@@ -381,6 +383,48 @@ export async function keywordMetrics(env, who, { keywords, market }, { fetcher =
       fromLibrary: known.size,
       checkedAt: fetched.checkedAt,
       cached: fetched.cached
+    };
+  });
+}
+
+export async function globalVolumes(env, who, { keywords }, { fetcher = vendorFetch, now = Date.now() } = {}) {
+  const list = [...new Set(keywords.map((keyword) => keyword.toLowerCase()))].sort();
+  const usable = list.filter((keyword) => keyword.length >= 3);
+  return withAllowance(env, who, "dataforseo-clickstream", now, async (charge) => {
+    const keyOf = async (keyword) => `research-cache/global-volume/${await sha256(keyword)}.json`;
+    const known = new Map();
+    for (const keyword of usable) {
+      const object = await env.REPORTS?.get(await keyOf(keyword));
+      const body = object ? await object.json().catch(() => null) : null;
+      if (body && now - Date.parse(body.checkedAt) < CACHE.overview) known.set(keyword, body.row);
+    }
+    const missing = usable.filter((keyword) => !known.has(keyword));
+    if (missing.length) {
+      const refund = charge(GLOBAL_VOLUME_COST_USD);
+      const payload = await ask(
+        env,
+        "/keywords_data/clickstream_data/global_search_volume/live",
+        { keywords: missing },
+        fetcher
+      ).catch(refund);
+      const rows = new Map(parseGlobalVolume(payload).map((row) => [row.keyword, row]));
+      const checkedAt = new Date(now).toISOString();
+      for (const keyword of missing) {
+        const row = rows.get(keyword) || { keyword, global: null, countries: [] };
+        known.set(keyword, row);
+        await env.REPORTS?.put(await keyOf(keyword), JSON.stringify({ row, checkedAt }), {
+          httpMetadata: { contentType: "application/json" }
+        });
+      }
+    }
+    return {
+      mode: "global",
+      keywords: usable
+        .map((keyword) => known.get(keyword))
+        .sort((a, b) => (b.global ?? -1) - (a.global ?? -1) || a.keyword.localeCompare(b.keyword)),
+      skipped: list.filter((keyword) => keyword.length < 3),
+      bought: missing.length,
+      cached: missing.length === 0
     };
   });
 }

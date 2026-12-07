@@ -24,6 +24,7 @@ import { json, jsonNoStore } from "../lib/http.js";
 import {
   ResearchError,
   engineKeywords,
+  globalVolumes,
   backlinkDepth,
   backlinkReport,
   bulkDomains,
@@ -291,6 +292,8 @@ async function runMetrics(env, who, report, input, options) {
   if (keywords.length > METRICS_MAX_KEYWORDS)
     return jsonNoStore({ error: `Send up to ${METRICS_MAX_KEYWORDS} keywords at a time.` }, 400);
   try {
+    if (input?.global === true || input?.global === "true")
+      return jsonNoStore({ ok: true, metrics: await globalVolumes(env, who, { keywords }, options) });
     const metrics = await keywordMetrics(env, who, { keywords, market: await marketOf(env, who, own, input) }, options);
     return jsonNoStore({ ok: true, metrics });
   } catch (error) {
