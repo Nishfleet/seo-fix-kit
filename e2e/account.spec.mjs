@@ -1133,7 +1133,7 @@ test("an owner charts years of search demand for tracked keywords, Trends style"
   const panel = page.getByRole("region", { name: "How demand for your keywords moves" });
   await expect(panel.getByRole("button", { name: "widget pricing" })).toHaveAttribute("aria-pressed", "true");
   await expect(panel.getByText("Busiest in Dec", { exact: false }).first()).toBeVisible();
-  await expect(panel.getByText("36 months stored.", { exact: false }).first()).toBeVisible();
+  await expect(panel.getByText("36 months stored, from Google Ads.", { exact: false }).first()).toBeVisible();
   const chart = panel.getByRole("img", { name: /Search interest by month/ });
   await chart.hover({ position: { x: 200, y: 100 } });
   await expect(panel.getByRole("status")).toContainText("searches");

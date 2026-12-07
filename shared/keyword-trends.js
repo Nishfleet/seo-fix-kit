@@ -68,8 +68,21 @@ function peakMonth(byMonth) {
   return best > 0 ? MONTH_NAMES[averages.indexOf(best)] : null;
 }
 
-/** @param {{ keywords?: string[], volumes?: Record<string, { month: string, volume: number }[]>, positions?: { keyword: string, month: string, position: number }[], years?: number, now?: number }} [input] */
-export function buildKeywordTrends({ keywords = [], volumes = {}, positions = [], years = 0, now = Date.now() } = {}) {
+export const TREND_SOURCE_LABELS = {
+  google_ads: "Google Ads",
+  dataforseo: "DataForSEO",
+  bing: "Microsoft Advertising"
+};
+
+/** @param {{ keywords?: string[], volumes?: Record<string, { month: string, volume: number }[]>, sources?: Record<string, string>, positions?: { keyword: string, month: string, position: number }[], years?: number, now?: number }} [input] */
+export function buildKeywordTrends({
+  keywords = [],
+  volumes = {},
+  sources = {},
+  positions = [],
+  years = 0,
+  now = Date.now()
+} = {}) {
   const wanted = [...new Set(keywords.map((keyword) => String(keyword).toLowerCase()))].slice(0, TREND_MAX_KEYWORDS);
   const today = new Date(now);
   const last = monthKey(today.getUTCFullYear(), today.getUTCMonth() + 1);
@@ -103,6 +116,7 @@ export function buildKeywordTrends({ keywords = [], volumes = {}, positions = []
       const ranks = positionBy.get(keyword);
       return {
         keyword,
+        source: byMonth.size ? sources[keyword] || null : null,
         interest: months.map((key) =>
           byMonth.has(key) ? (scale ? Math.round((byMonth.get(key) / scale) * 100) : 0) : null
         ),

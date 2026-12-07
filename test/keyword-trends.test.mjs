@@ -155,3 +155,35 @@ test("a volume check keeps every month for good, and the trend reads it with the
   const other = await keywordTrendsFor(env, "someone@example.com", { url: "https://example.com/" }, {}, NOW);
   assert.deepEqual(other.choices, [], "another account sees none of these keywords");
 });
+
+test("each keyword's line comes from one provider, so Bing's raw counts never mix into a scaled series", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const put = (provider, keyword, month, volume) =>
+    db
+      .prepare(
+        `INSERT INTO keyword_volume_months (provider, market, keyword, month, volume, updated_at) VALUES (?, 'US', ?, ?, ?, ?)`
+      )
+      .bind(provider, keyword, month, volume, "2026-12-01T00:00:00.000Z")
+      .run();
+  const month = (index) => `${2024 + Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+  for (let index = 0; index < 24; index += 1) await put("bing", "best crm", month(index), 9000 + index);
+  for (let index = 12; index < 24; index += 1) await put("dataforseo", "best crm", month(index), 1000);
+  for (let index = 0; index < 6; index += 1) await put("google_ads", "free crm", month(index + 18), 500);
+  for (let index = 0; index < 14; index += 1) await put("bing", "free crm", month(index + 10), 700);
+  for (const keyword of ["best crm", "free crm"])
+    await db
+      .prepare(
+        `INSERT INTO serp_snapshots (owner_email, site_domain, keyword, market, checked_at, position) VALUES (?, ?, ?, 'US', ?, ?)`
+      )
+      .bind("owner@example.com", "example.com", keyword, "2025-11-03T09:00:00.000Z", 4)
+      .run();
+  const trends = await keywordTrendsFor(env, "owner@example.com", { url: "https://example.com/" }, {}, NOW);
+  const best = trends.series.find((row) => row.keyword === "best crm");
+  assert.equal(best.source, "dataforseo");
+  assert.equal(best.monthsOfData, 12, "Bing's 12 older months are not spliced in");
+  assert.ok(best.volume.every((value) => value === null || value === 1000));
+  const free = trends.series.find((row) => row.keyword === "free crm");
+  assert.equal(free.source, "bing", "a full year from a lower source beats 6 months from a higher one");
+  assert.equal(free.monthsOfData, 14);
+});
