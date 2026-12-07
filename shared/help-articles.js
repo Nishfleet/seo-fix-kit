@@ -533,6 +533,7 @@ export const HELP_ARTICLES = [
       "Under **Your keywords** in the rankings panel, add the keywords you want checked on every audit, even ones you don't rank for yet, and remove ones you no longer care about. Keywords you paste when starting an audit are saved there too. Your top Search Console searches fill the rest of your plan's keyword limit.",
       "Pick **Desktop**, **Mobile** or **Desktop and mobile** above the keyword list. Both checks half as many keywords on each device, so your plan's checks stay the same, and mobile positions keep their own history.",
       "Turn on **Also Bing** or **Also Yahoo** to check your tracked keywords' top 10 there too after each audit. Bing feeds Copilot and ChatGPT search. Each engine gets its own list, history and drop alerts, and the checks come from your plan's data allowance.",
+      "Pick the **Search country** above the device buttons when your site's domain doesn't say where your customers are, such as a UK business on a .com. Rank checks, search volumes, keyword research and content briefs then use Google in that country. Positions from before the change stay in the old country's history.",
       "Type a city or ZIP code under **Also check from a city or ZIP code** to see where you rank in Google for searches made there. If more than one place has that name, pick the right one from the list. It has its own list, history and drop alerts, and uses your data allowance like other checks. With Business Profile connected, its town is offered as a one-click choice, and client reports show the place as its own column.",
       "A Fix Pack is one-time: its paid data (rankings, volumes, AI Overviews, the Maps grid) runs on audits of that site for the 30 days after you buy it, then stops. Pro and Agency Workspace cover every report.",
       `Monthly search volumes come from Bing keyword data or Google Ads Keyword Planner, calibrated with your own Search Console: ${KEYWORD_VOLUME_CAPS.fix_pack}, ${KEYWORD_VOLUME_CAPS.proof_monitoring} or ${KEYWORD_VOLUME_CAPS.agency_workspace} keywords per audit by plan.`,
@@ -1273,7 +1274,8 @@ export const HELP_ARTICLES = [
       "If price is the reason you cancel Agency Workspace, you can switch to Pro instead. Every report stays unlocked and weekly checks and AI answer tracking carry on, while client branding, report domains and the audit widget turn off. The switch happens at your next renewal, so nothing changes until then.",
       { heading: "If a payment fails" },
       "We email you straight away and retry the card. Your reports and settings stay safe. If it still fails we remind you on day 3 and day 7, and the reminders stop as soon as the card works. Update your card under **Billing** and the plan picks up where it left off. Banks sometimes block a first foreign charge, so a quick OK to your bank can also fix it.",
-      "Installed through the Shopify App Store? Billing, cancelling and pausing go through Shopify."
+      { heading: "Plans billed through Shopify" },
+      "Installed through the Shopify App Store? Your plan is billed on your Shopify bill. Click **Cancel plan** on the Billing page to cancel it here, with no need to uninstall the app or email us. Shopify stops the charge at once and credits the unused days to your next Shopify bill. Shopify has no pause for app plans, so pausing isn't offered. If Shopify freezes the plan because the store's bill is unpaid, pay that bill in Shopify admin and the plan comes back on its own."
     ],
     related: ["refunds", "plans", "delete-account"]
   },

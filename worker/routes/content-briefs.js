@@ -62,7 +62,7 @@ export async function planSiteBrief(request, env) {
   const input = await request.json().catch(() => ({}));
   const planned = await planBrief(env, loaded.ownerEmail, {
     keyword: input?.keyword,
-    market: briefMarket(input, loaded.host, env),
+    market: await briefMarket(env, loaded.ownerEmail, input, loaded.host),
     site: loaded.host,
     reportId: loaded.reportId,
     from: input?.from

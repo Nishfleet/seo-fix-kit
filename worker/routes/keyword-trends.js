@@ -1,4 +1,4 @@
-import { marketFor } from "../../shared/keyword-volume.js";
+import { siteMarket } from "../lib/site-market.js";
 import { buildKeywordTrends, TREND_MAX_KEYWORDS } from "../../shared/keyword-trends.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
@@ -73,7 +73,7 @@ async function monthlyPositions(env, ownerEmail, site, market, keywords) {
 export async function keywordTrendsFor(env, ownerEmail, report, options = {}, now = Date.now()) {
   const site = registrableDomain(report?.url || "");
   if (!site) return { status: "empty", site: "", market: "", choices: [], keywords: [], months: [], series: [] };
-  const market = marketFor(site, env.KEYWORD_VOLUME_COUNTRY);
+  const market = await siteMarket(env, ownerEmail, site);
   const tracked = [...new Set(await siteKeywords(env, ownerEmail, site, market))];
   const volumes = await storedVolumes(env, market, tracked.slice(0, CHOICES * 3));
   const choices = tracked

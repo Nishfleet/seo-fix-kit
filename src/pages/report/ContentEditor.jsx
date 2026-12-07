@@ -5,6 +5,7 @@ import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { COUNTRY_OPTIONS } from "../../lib/countries.js";
 import { scoreDraft } from "../../../shared/content-score.js";
 import { BriefPlan, LiveScore } from "./BriefScore.jsx";
 import { BRIEF_PLANNED_EVENT } from "./PlanBriefButton.jsx";
@@ -248,7 +249,7 @@ function YourBriefs({ briefs, openId, busy, onOpen, onStatus, onShare, onRevoke,
 
 export default function ContentEditor({ reportId, serpAvailable }) {
   const base = `/api/reports/${encodeURIComponent(reportId)}/content-briefs`;
-  const [setup, setSetup] = useState({ keyword: "", competitorUrls: "" });
+  const [setup, setSetup] = useState({ keyword: "", competitorUrls: "", country: "" });
   const [brief, setBrief] = useState(null);
   const [state, setState] = useState({ status: "idle", error: "" });
   const [draft, setDraft] = useState(EMPTY_DRAFT);
@@ -327,13 +328,14 @@ export default function ContentEditor({ reportId, serpAvailable }) {
     setSaved({ status: serverDraft ? "saved" : "idle", at: serverDraft?.updatedAt || "" });
   }
 
-  async function create(keyword, competitorUrls) {
+  async function create(keyword, competitorUrls, country) {
     setState({ status: "loading", error: "" });
     const { ok, payload } = await apiRequest(`/api/reports/${encodeURIComponent(reportId)}/content-brief`, {
       method: "POST",
       body: {
         keyword,
         competitorUrls: competitorUrls.split(/\s+/).filter(Boolean),
+        ...(country ? { country } : {}),
         ...(plannedId.current ? { plannedId: plannedId.current } : {})
       }
     });
@@ -351,16 +353,16 @@ export default function ContentEditor({ reportId, serpAvailable }) {
 
   function start(event) {
     event.preventDefault();
-    create(setup.keyword, setup.competitorUrls);
+    create(setup.keyword, setup.competitorUrls, setup.country);
   }
 
   async function open(entry) {
-    setSetup({ keyword: entry.keyword, competitorUrls: "" });
+    setSetup({ keyword: entry.keyword, competitorUrls: "", country: entry.market || "" });
     if (!entry.checkedAt) {
       plannedId.current = entry.id;
       setOpenPlanned(entry.id);
       setBrief(null);
-      if (serpAvailable) create(entry.keyword, "");
+      if (serpAvailable) create(entry.keyword, "", entry.market);
       else setState({ status: "idle", error: "" });
       return;
     }
@@ -434,6 +436,17 @@ export default function ContentEditor({ reportId, serpAvailable }) {
             required
             value={setup.keyword}
           />
+        </label>
+        <label>
+          Country
+          <select onChange={(event) => setSetup({ ...setup, country: event.target.value })} value={setup.country}>
+            <option value="">The site’s country</option>
+            {COUNTRY_OPTIONS.map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
         </label>
         {!serpAvailable && (
           <label>

@@ -1,3 +1,4 @@
+import { siteMarket } from "../lib/site-market.js";
 import { draftAltChecks } from "../../shared/draft-alt-checks.js";
 import { readTextLimited } from "../../shared/audit-engine.js";
 import { AI_FIX_LIMITS, titlePixels } from "../../shared/ai-page-fixes.js";
@@ -9,7 +10,7 @@ import {
   keywordPlacement,
   scoreDraft
 } from "../../shared/content-score.js";
-import { KEYWORD_MARKETS, marketFor } from "../../shared/keyword-volume.js";
+import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { fetchPublicUrl, publicUrlStatus, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -147,7 +148,7 @@ export async function scoreContent(request, env, options = {}) {
     return jsonNoStore({ error: `Enter a page on ${loaded.host}.` }, 400);
   let urls = cleanUrls(body?.competitorUrls, page.url);
   let source = "pasted";
-  const market = marketFor(loaded.host, env.KEYWORD_VOLUME_COUNTRY);
+  const market = await siteMarket(env, loaded.row.owner_email || loaded.access.ownerEmail, loaded.host);
   let overview = "";
   if (!urls.length) {
     const found = await competitorsFromSerp(
@@ -204,12 +205,12 @@ export async function scoreContent(request, env, options = {}) {
 }
 
 const BRIEF_CACHE_MS = 7 * 86_400_000;
-export function briefMarket(input, host, env) {
+export async function briefMarket(env, ownerEmail, input, host) {
   const asked = String(input?.country || input?.market || "")
     .trim()
     .toUpperCase();
   if (KEYWORD_MARKETS[asked]) return asked;
-  return host ? marketFor(host, env.KEYWORD_VOLUME_COUNTRY) : marketFor("", env.KEYWORD_VOLUME_COUNTRY);
+  return siteMarket(env, ownerEmail, host);
 }
 
 function siteHost(value) {
@@ -241,7 +242,7 @@ export async function createContentBrief(
   if (!keyword) return { status: 400, error: "Enter the search term the page should rank for." };
   if (!ownerEmail) return { status: 401, error: "Sign in first." };
   const now = options.now ?? Date.now();
-  const market = briefMarket(input, host, env);
+  const market = await briefMarket(env, ownerEmail, input, host);
   const ownDomain = host ? registrableDomain(`https://${host}/`) : "";
   let urls = cleanUrls(input?.competitorUrls, "");
   const pasted = urls.length > 0;
