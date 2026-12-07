@@ -47,7 +47,7 @@ test("/privacy, /dpa, /security and llms.txt name the vendors that receive Searc
   const get = async (path) => (await app.fetch(new Request(`https://seofixkit.com${path}`), env, ctx)).text();
   const [privacy, dpa, security, llms] = await Promise.all(["/privacy", "/dpa", "/security", "/llms.txt"].map(get));
   assert.doesNotMatch(privacy, /we send them keywords only/);
-  for (const library of ["Ads Transparency Center", "Meta Ad Library", "TikTok's Commercial Content API"])
+  for (const library of ["Ads Transparency Center", "Meta and TikTok ad libraries", "ScrapeCreators"])
     assert.ok(privacy.includes(library), `/privacy names ${library} under public data we read`);
   assert.ok(privacy.includes(GOOGLE_DATA_VENDOR_SENTENCE), "/privacy states which vendors get Search Console queries");
   for (const { vendor } of GOOGLE_DATA_VENDORS) assert.ok(privacy.includes(vendor), `/privacy names ${vendor}`);
