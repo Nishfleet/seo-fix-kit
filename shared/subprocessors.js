@@ -32,6 +32,11 @@ export const AI_GOOGLE_DATA_USES = [
     data: "Google Ads Keyword Planner keywords",
     uses: ["ad copy"],
     modules: ["worker/lib/ad-copy.js"]
+  },
+  {
+    data: "Search Console queries",
+    uses: ["title and description fixes", "answers to questions about your report"],
+    modules: ["worker/lib/ai-page-fixes.js", "worker/lib/report-assistant.js"]
   }
 ];
 
@@ -40,10 +45,13 @@ const listJoin = (items) => `${items.slice(0, -1).join(", ")} and ${items.at(-1)
 export const AI_ANSWER_PROVIDER_NAMES = listJoin(AI_ANSWER_PROVIDERS.map((row) => row.name));
 export const AI_DRAFT_USES = listJoin(AI_DRAFT_USES_LIST);
 
-export const AI_GOOGLE_DATA_SHORT =
-  "Google data you connect goes to an AI provider only for the review replies, review themes and ad copy you turn on";
+export const AI_GOOGLE_DATA_USE_LIST = [...new Set(AI_GOOGLE_DATA_USES.flatMap((row) => row.uses))];
 
-export const AI_GOOGLE_DATA_SENTENCE = `We send Google data to an AI provider, Anthropic (Claude), only to write things you turn on: ${listJoin(
+export const AI_GOOGLE_DATA_SHORT = `Google data you connect goes to an AI provider only for the ${listJoin(
+  AI_GOOGLE_DATA_USE_LIST
+)} you turn on or ask for`;
+
+export const AI_GOOGLE_DATA_SENTENCE = `We send Google data to an AI provider, Anthropic (Claude), only to write things you turn on or ask for: ${listJoin(
   AI_GOOGLE_DATA_USES.map((row) => `${row.data} for ${listJoin(row.uses)}`)
 )}. Reviewers' names are left out, we keep only the text it writes, and its API terms say it does not train models on API traffic.`;
 

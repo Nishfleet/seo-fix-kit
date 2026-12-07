@@ -13,6 +13,7 @@ import {
   AI_DRAFT_USES,
   AI_GOOGLE_DATA_SENTENCE,
   AI_GOOGLE_DATA_SHORT,
+  AI_GOOGLE_DATA_USE_LIST,
   AI_SUBPROCESSORS
 } from "../../shared/subprocessors.js";
 import { BLOG_POSTS } from "../../shared/blog-posts.js";
@@ -1604,7 +1605,7 @@ const privacyHtml = (origin) =>
         <li>Gmail (<code>gmail.send</code>, and <code>gmail.metadata</code> where enabled): used only for the outreach emails you approve, as described above.</li>
         <li>BigQuery (<code>bigquery</code>): used through your own service-account key, only to write report data to your project.</li>
       </ul>
-      <p>We use Google data only to show your clicks, queries, indexing status, pages, organic traffic and ad performance inside your own reports, rank the problems we find by the traffic they affect, track changes over time, and write the review replies, review themes and ad copy you turn on. We never sell it, use it for advertising, let people read it except with your consent, for security, to comply with law, or when it is aggregated and anonymized for internal operations, and we never use it to train AI or machine-learning models. ${AI_GOOGLE_DATA_SENTENCE} Otherwise it reaches an AI only when you connect an AI assistant to SEO Fix Kit and ask it for your Search Console data.</p>
+      <p>We use Google data only to show your clicks, queries, indexing status, pages, organic traffic and ad performance inside your own reports, rank the problems we find by the traffic they affect, track changes over time, and write the ${AI_GOOGLE_DATA_USE_LIST.slice(0, -1).join(", ")} and ${AI_GOOGLE_DATA_USE_LIST.at(-1)} you turn on or ask for. We never sell it, use it for advertising, let people read it except with your consent, for security, to comply with law, or when it is aggregated and anonymized for internal operations, and we never use it to train AI or machine-learning models. ${AI_GOOGLE_DATA_SENTENCE} It also reaches an AI assistant you connect to SEO Fix Kit when you ask that assistant for your Search Console data or ask it a question about your report.</p>
       <p>Only if you turn on Share search terms anonymously in your account, your sites' Search Console queries, with their impressions and clicks, are added to a shared keyword library other customers can search. We store them without your site or email (each is kept only as a one-way hash), leave out branded queries and queries with an email, link or long number, and show a query only once 3 different sites report it. Turning the setting off or deleting your account removes everything you shared, and shared queries expire after 90 days.</p>
       <p>SEO Fix Kit's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. Google data is kept with your reports and your keyword history so you can see change over time, and all of it is deleted when you delete your account. You can revoke access any time from your account or at <a href="https://myaccount.google.com/permissions" rel="noopener">myaccount.google.com/permissions</a>.</p>
       <h2 id="your-data">Retention, deletion and access</h2>
