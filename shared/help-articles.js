@@ -242,6 +242,7 @@ export const HELP_ARTICLES = [
           "**WordPress**: install the free SEO Fix Kit Connector plugin (Plugins, Add New, Upload, using the zip the panel links to), then click **Connect WordPress** and approve access on your site. It works with Yoast, Rank Math, SEOPress and AIOSEO, and needs Application Passwords turned on.",
           "**Shopify**: enter your-store.myshopify.com and click **Connect Shopify**.",
           "**Webflow**: click **Connect Webflow** and approve the site. You can choose to publish the site after applying.",
+          "**Webflow CMS items** (blog posts, case studies and other collection pages): we write the item's own SEO fields, such as **SEO Title**, **Meta Description** or **OG Image**, and image alt text, then publish just that item if you choose to publish. The preview names the CMS field each change goes to. Make sure your template binds its SEO settings to those fields. Already connected Webflow before 7 December 2026? Reconnect it once (Disconnect, then Connect Webflow) so we can reach your CMS items.",
           "**Ghost, Contentful, Sanity, BigCommerce, Magento, Strapi, Storyblok, Duda, Payload or DatoCMS**: fill in your CMS's form in the same panel (each form says where to find the details) and click **Connect**."
         ]
       },
@@ -254,6 +255,7 @@ export const HELP_ARTICLES = [
           "Changed your mind? Click **Undo**."
         ]
       },
+      "Links on your site that return a 404 or 410 come with a suggested 301 redirect to the closest live page. Tick it in the preview to apply it. It works on WordPress, Shopify (as a URL redirect), HubSpot (as a URL redirect) and the edge worker, and **Undo** removes the redirect or puts back the one that was there before. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once.",
       "AI assistants can do the same through the MCP tools `get_cms_fixes`, `get_cms_fix_preview`, `apply_cms_fixes`, `verify_cms_fix` and `rollback_cms_fix`, or the `/v1/audits/{id}/cms-fixes` API. They show you the preview and apply only what you approve."
     ],
     related: ["github-pull-requests", "repair-queue", "verify-site"]
@@ -496,6 +498,7 @@ export const HELP_ARTICLES = [
     body: [
       "Open **AI visibility** in the app. Add the questions your buyers ask and the competitors you want to compare against.",
       "Every week we ask each engine and record whether your site is mentioned or cited, your share of voice against competitors, and the gaps to close. Your top questions are also checked daily, so a lost citation shows up the next day.",
+      "Each question is tagged as **Branded** (it names you, an alias or your domain) or **Non-branded**, and by intent: informational, commercial or transactional. Use the **Branded or not** switch and the intent filter to see how often you are named and cited in each group. Non-branded questions show whether answers find you when buyers don't already know you, so the client report leads with them. If a tag is wrong, open **Question types** and correct it; your choice is kept, and new questions are tagged automatically.",
       "**What drives negative opinions** shows how answers talk about you. Each answer that names you is read once for its tone and for every opinion it gives about you or a tracked competitor, by topic: price, quality, features, ease of use, support, reliability, speed, integrations, and trust and safety. The card lists the topics where answers judge you most harshly next to the competitor rated best on that topic, the tone by engine, and every topic for you and your competitors. Competitor opinions come only from answers that also name you.",
       "When you trail the best competitor by 20 points or more on a topic, **Fix how answers judge your …** joins your next steps. If the share of negative or mixed answers rises 15 points or more since the last full check, you get an email and the `ai_visibility.sentiment_dropped` webhook. Tone and the top negative topics also appear in the client report and the Looker Studio AI dataset. Agents read the same data with `get_ai_sentiment`, and the API with `GET /v1/ai-visibility/sites/{id}/sentiment`.",
       "**Google rank and AI answers, by topic** compares your Google position with how often AI answers cite you, topic by topic. Where an answer stopped citing you, open **Draft to win it back** for text and schema to copy.",
@@ -547,10 +550,21 @@ export const HELP_ARTICLES = [
     category: "growth",
     title: "Backlinks and link opportunities",
     summary: "Your strongest linking pages, new and lost links, and a ranked list of sites worth asking for a link.",
-    keywords: ["backlinks", "links", "referring domains", "authority", "outreach", "link building", "anchor"],
+    keywords: [
+      "backlinks",
+      "links",
+      "referring domains",
+      "authority",
+      "outreach",
+      "link building",
+      "anchor",
+      "do not contact",
+      "unsubscribe"
+    ],
     body: [
       "Paid reports list the strongest pages linking to you, with anchor text and nofollow flags, plus links you gained or lost. Links are re-checked weekly.",
       "Link opportunities joins sites that link to your competitors but not to you, sites ranking for your keywords, and sites AI engines cite for your buyers' questions, into one ranked list. Mark each as contacted, replied, won or lost to track outreach.",
+      '**Do-not-contact list:** one list for your whole account, across every site and client. Outreach is never sent to an address on it, or to any address at a domain on it, and scheduled follow-ups to them are cancelled. A reply that asks to be removed ("unsubscribe", "remove me", "stop emailing me") adds the address on its own and closes the prospect. Press **Never contact** on a site to add its domain, or open **Do-not-contact list** under Link opportunities to add or import addresses and domains (paste them or upload a CSV) and to remove one when they\'ve agreed to hear from you. When you write to a site another of your sites emailed in the last 30 days, the composer says so. Agents use the MCP tool `do_not_contact`; the API is `/v1/outreach/do-not-contact`, and Zapier has **Add to Do-Not-Contact List**.',
       "Data comes from Common Crawl's public web graph, our own crawler's re-checks and news scans, DataForSEO on paid plans, your own Bing Webmaster Tools, and links you import. They are merged into one list, and each link says which sources found it (**found by**), so a link Bing knows about but Common Crawl missed still shows. To check any other domain's backlink totals and 12-month history, use [Keyword and link research](/docs/keyword-research)."
     ],
     related: ["bing-webmaster-tools", "ai-visibility", "keyword-research"]
@@ -576,7 +590,7 @@ export const HELP_ARTICLES = [
     ],
     steps: [
       "Open a report and go to **Insights**, then **Find keywords and check any site's links**.",
-      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. **Our keyword library (free)** searches every keyword customers have looked up before, at no cost. **Pages on a topic (content explorer)** lists up to 100 pages on other sites about a topic, strongest sites first, and marks the ones whose site already links to you, so the rest are outreach targets. **Keyword gap against up to 5 rivals** lists the keywords your rivals rank for and you don't, with each rival's position, brand searches left out. **Searches and difficulty for my list** takes up to 100 keywords, one per line. **Page one for a search term** shows the top 10 results, where you sit and which sites the AI Overview cites. Pick the **Country** to research a market other than your domain's (it starts on your domain's country). Keyword rows show monthly volume, difficulty, cost per click and intent, and you can filter and sort them.",
+      "Pick what to look up and click **Look up**. From a seed keyword: phrases that contain it, questions people ask, related keywords or ideas on the topic. From a domain: the keywords it ranks for, its top pages by traffic, or its traffic overview with 12 months of history. **Our keyword library (free)** searches every keyword customers have looked up before, at no cost. **Pages on a topic (content explorer)** lists up to 100 pages on other sites about a topic, strongest sites first, and marks the ones whose site already links to you, so the rest are outreach targets. **Keyword gap against up to 5 rivals** lists the keywords your rivals rank for and you don't, with each rival's position, brand searches left out. **Searches and difficulty for my list** takes up to 100 keywords, one per line. **Page one for a search term** shows the top 10 results, where you sit and which sites the AI Overview cites. Pick the **Country** to research another market. It starts on the site's search country, which you set in the rank panel; without one it uses your domain's ending. Keyword rows show monthly volume, difficulty, cost per click and intent, and you can filter and sort them.",
       "Pick a backlinks report, type a domain and click **Check backlinks**. **Overview and trend** shows referring domains and backlinks with 12 months of new and lost referring domains. **Best backlinks**, **Referring domains**, **Anchor text** and **New and lost, last 30 days** list up to 100 rows each. **Sites that link to rivals, not you** takes up to 3 rival domains and lists the sites that link to them but not to you. **Compare up to 200 domains** takes a list of domains, one per line, and shows each one's rank, referring domains, monthly organic visits and keyword count side by side, so you can sort a long prospect or competitor list by strength. **A rival's dead pages that still get links** takes a rival domain and lists pages on it that now return a 404 but are still linked from other sites, with each dead page's old title. Those linking sites join **Who to ask for a link next**, and their draft email names the dead link and offers your matching page as the replacement."
     ],
     body: [
@@ -649,17 +663,23 @@ export const HELP_ARTICLES = [
       "offer",
       "event",
       "attributes",
-      "category"
+      "category",
+      "whatsapp",
+      "message button",
+      "booking link",
+      "order link",
+      "menu link"
     ],
     steps: [
       "[Connect Google](/docs/google-search-console) and add Business Profile.",
       "Open the report's local section and find **Edit your Business Profile**.",
-      "Pick what to change, such as the description, website, opening hours, holiday hours, attributes, primary category, services or a new photo. Click **Preview** to see the before and after, then apply it."
+      "Pick what to change, such as the description, website, opening hours, holiday hours, attributes, primary category, services, message and menu links, a Book or Order link, or a new photo. Click **Preview** to see the before and after, then apply it."
     ],
     body: [
       "One change can go to every location on your account whose website is this site, up to 50 at a time.",
       "Every change is logged with its previous value, and **Undo** puts it back. The log shows whether each edit was sent, is waiting for Google's review, is live, or was changed on Google's side. If Google changes a field itself, you see both versions and can keep yours or take Google's.",
       "**Holiday hours:** the audit warns you when a public holiday in your country is less than 3 weeks away and your listing has no special hours for it. We know the holidays for 15 countries, including the US, Canada, the UK, Ireland, Australia, New Zealand and India. Upcoming holidays appear in the editor, so you can add a day with one tap and mark it closed or set its hours.",
+      "**Message, Book and Order buttons:** a WhatsApp or text number adds a Message button next to Call on Google Maps. Add your own booking or ordering page as a Book or Order link and it's saved as the preferred one, so Maps opens it instead of a third-party site Google added. The audit flags a profile with no Message button, a message link that won't open a chat, a missing Book, Order or menu link for businesses that take them, and a button Google pointed at someone else's site.",
       "**Post to your Google profile** publishes an update, an offer or an event now, or at a time you pick. An offer can add a coupon code, a link to redeem it and terms. Google rejects posts with a phone number in the text, so use the Call now button instead.",
       "Agents can do the same with the MCP tools `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit` and `undo_gbp_edit`. Anything that changes your listing asks you to confirm first."
     ],
@@ -696,7 +716,7 @@ export const HELP_ARTICLES = [
     body: [
       "**Email** goes from your own Gmail or Outlook, the same mailbox you connect for link outreach. **Text messages** go through your own Twilio account: paste your Account SID, Auth Token and sending number. Twilio bills you per message, and we add nothing.",
       "We send up to 100 emails and 200 texts a day, plus one optional reminder 3, 5, 7 or 10 days later to anyone who didn't open the link. Every message has an opt-out, and nobody is asked twice for the same site within 90 days.",
-      "Google doesn't allow review gating, which means asking only happy customers, offering a reward, or asking for 5 stars. Your message is checked for these before anything goes out, and the audit flags pages on your site that do any of them.",
+      "Google doesn't allow review gating, which means asking only happy customers, offering a reward, or asking for 5 stars. Since April 2026 it also doesn't allow telling customers what to write, such as a staff member's name, keywords, services or your town. Your message is checked for these before anything goes out, and the audit flags pages on your site that do any of them.",
       "**Review alerts:** on Pro, your Google profile is checked daily (hourly on Agency Workspace). A new 1 or 2 star review sends an email, a push alert and any Slack or chat alerts you set up. You can also turn on automatic replies to new 4 and 5 star reviews, up to 20 a day. Every automatic reply is listed so you can remove it. Low-star reviews are never answered automatically.",
       "**When Google holds or rejects a reply:** Google checks replies before showing them. While it checks, the review counts as answered and we tell you how many are waiting. If Google rejects a reply, the review comes back to **Reply to reviews** with Google's reason, so you can write a new one. If Google rejects one of our automatic replies, we pause automatic replies for that site until you turn them back on.",
       "**Other review sites:** under **Reviews on other sites**, add your Facebook Page (sign in with Facebook), your Tripadvisor listing (paste its address) and your Trustpilot page. Online stores see this section even without a Google listing, and Trustpilot finds your page from your domain. Ratings, review counts and new low-star reviews are checked daily and alert the same way. Turning Google review alerts off stops the alerts, but the ratings keep updating.",
@@ -891,6 +911,7 @@ export const HELP_ARTICLES = [
   },
   {
     slug: "bigquery-export",
+    updated: "2026-12-07",
     category: "connect",
     title: "Send your data to BigQuery",
     summary:
@@ -904,7 +925,7 @@ export const HELP_ARTICLES = [
       "Click **Connect BigQuery**. We create the dataset and tables straight away, so a key that doesn't work is turned down at once."
     ],
     body: [
-      "We fill four tables, each partitioned by day: `audits`, `issues`, `ranks` and `ai_visibility`. Problems you chose to ignore are left out.",
+      "We fill four tables, each partitioned by day: `audits`, `issues`, `ranks` and `ai_visibility`. Problems you chose to ignore are left out. Each `ai_visibility` row also carries `branded` and `intent` for the question, the answer's `sentiment`, and the topics it judged negatively or positively (`negative_aspects`, `positive_aspects`). Tables made before these columns existed gain them on the next export.",
       "New rows go out once a day, with up to 1000 rank or AI answer rows and 10 audits per run. When more is waiting, the next run starts within minutes. Click **Export now** to send new rows straight away (once every 10 minutes).",
       "Streaming rows into BigQuery needs billing switched on in the Google Cloud project. Your key is encrypted when it's saved and never shown again.",
       { heading: "Disconnect" },
@@ -1199,7 +1220,7 @@ export const HELP_ARTICLES = [
     body: [
       "Connect your CMS in a report's **Apply the fixes in your CMS** panel. If your site doesn't have its IndexNow key file yet, or it has a different one, a fix called **IndexNow key file** appears in the preview. Apply it like any other fix.",
       "Once the key file is live, the panel says **IndexNow is on**. From then on, every change you apply, by hand or by the weekly template run, is announced through IndexNow, which shares it with Bing, Yandex, Seznam and Naver. You don't need a Bing connection for this.",
-      "It works with WordPress, the edge worker and Shopify. On Shopify, reconnect once and allow URL redirects so the key file can be added.",
+      "It works with WordPress, the edge worker and Shopify. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once, so the key file can be added.",
       "Google doesn't use IndexNow. Google picks up changes from your sitemap and its normal crawling.",
       "To stop, undo the key file fix. Without a matching key file, nothing is sent."
     ],
@@ -1369,7 +1390,7 @@ export const HELP_ARTICLES = [
       "You can have 5 active endpoints, 25 on Pro and 100 on Agency. Zaps and n8n workflows count too, since each one adds an endpoint. Remove one to add another.",
       { heading: "Events" },
       "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge` (sent when every page is crawled and the site summary is ready), and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
-      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `ai_visibility.sentiment_dropped` (the share of AI answers that are negative or mixed about the brand rose 15 or more points since the last full check), `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star review on Google, Facebook, Tripadvisor or Trustpilot, named in `source`), `link.lost` (a link you won, or a strong link a scheduled audit found, was removed or made nofollow; `source` is `profile` for the second), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
+      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.area_dropped`, `ai_visibility.sentiment_dropped` (the share of AI answers that are negative or mixed about the brand rose 15 or more points since the last full check), `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star review on Google, Facebook, Tripadvisor or Trustpilot, named in `source`), `review.reply_rejected` (Google rejected an automatic review reply, so automatic replies were paused), `link.lost` (a link you won, or a strong link a scheduled audit found, was removed or made nofollow; `source` is `profile` for the second), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
       { heading: "Verify the signature" },
       "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
       {

@@ -37,14 +37,16 @@ A ranked list of sites to contact, a reason for each, and a pipeline that rememb
 | `backlink_report` | Up to 100 backlinks, referring domains, anchors, links new or lost in 30 days, or sites linking to rivals but not you (paid, cached 7 days) |
 | `bulk_domains` | Rank, referring domains and organic traffic for up to 200 prospects at once, to sort a long list by strength (paid, cached 7 days) |
 | `record_outreach` | Log contacted, replied, won (with `link_url`), lost or skipped |
+| `do_not_contact` | Check a contact before pitching; add people who said no or asked to be removed (account-wide, every site and client) |
 
 ## Workflow
 
 1. Ask for up to 5 competitors if the user didn't name any. Run `domain_links` with them to see the gap.
 2. Run `link_opportunities` for the site's latest audit. Prefer prospects that appear in more than one source, such as one that links to two competitors and is cited by AI answers.
-3. For each of the top 10-20, give the reason (which source and evidence), the page on the user's site worth linking to, and a contact if one was found.
-4. Draft a short, specific pitch per site that names their page and what the user's page adds. No templates sent in bulk.
-5. After the user sends one, log it with `record_outreach`, so it stops coming back. Log replies and wins as they come in.
+3. Run `do_not_contact` with action `check` for each prospect and drop any that are blocked. Mention it when another of the user's sites emailed them in the last 30 days.
+4. For each of the top 10-20, give the reason (which source and evidence), the page on the user's site worth linking to, and a contact if one was found.
+5. Draft a short, specific pitch per site that names their page and what the user's page adds. No templates sent in bulk.
+6. After the user sends one, log it with `record_outreach`, so it stops coming back. Log replies and wins as they come in. When someone says no or asks to be removed, add them with `do_not_contact` action `add`.
 
 ## Rules
 

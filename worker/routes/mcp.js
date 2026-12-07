@@ -34,6 +34,12 @@ import { getReportReviewSources, putReportReviewSource, replyReportSourceReview 
 import { applyReportGbpEdit, getReportGbpEdits, previewReportGbpEdit, undoReportGbpEdit } from "./gbp-edits.js";
 import { getGbpPerformance, getLocalGrid } from "./local-report.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
+import {
+  apiAddToDoNotContact,
+  apiCheckDoNotContact,
+  apiGetDoNotContact,
+  apiRemoveFromDoNotContact
+} from "./do-not-contact.js";
 import { apiPostStacks } from "./post-stack.js";
 import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
 import { apiRankDevices } from "./rank-devices.js";
@@ -125,7 +131,7 @@ Sites: list_sites, get_usage (key units and data allowance left), add_site and v
 AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), get_ai_crawlers and get_ai_referrals.
 Google results and research: serp_insights, serp_settings, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
-Links: domain_links, link_opportunities and record_outreach; create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
+Links: domain_links, link_opportunities, record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
 Paid ads: get_paid_ads_audit, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
 Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves; send emails it), send_client_report (confirm), find_leads, start_prospects, list_prospects, create_proposal, list_proposals, revoke_proposal, list_portal_users, invite_portal_user (confirm), remove_portal_user, create_intake_link and revoke_share.
 Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
@@ -796,12 +802,22 @@ function createServer(request, env, ctx) {
 
   const gbpEdit = z.object({
     field: z
-      .enum(["description", "websiteUri", "regularHours", "specialHours", "attributes", "primaryCategory", "services"])
+      .enum([
+        "description",
+        "websiteUri",
+        "regularHours",
+        "specialHours",
+        "attributes",
+        "primaryCategory",
+        "services",
+        "links",
+        "bookingLink"
+      ])
       .describe("The profile field to change"),
     value: z
       .unknown()
       .describe(
-        'description: text up to 750 characters without links; websiteUri: full URL; regularHours: { MONDAY: { open: "09:00", close: "17:00" } or { closed: true }, one key per day }; specialHours: [{ date: YYYY-MM-DD, closed: true } or { date, open, close }]; attributes: { attributeName: true, false or null to clear }; primaryCategory: categories/gcid:plumber; services: list of service names'
+        'description: text up to 750 characters without links; websiteUri: full URL; regularHours: { MONDAY: { open: "09:00", close: "17:00" } or { closed: true }, one key per day }; specialHours: [{ date: YYYY-MM-DD, closed: true } or { date, open, close }]; attributes: { attributeName: true, false or null to clear }; primaryCategory: categories/gcid:plumber; services: list of service names; links: { whatsapp: phone with country code, sms: phone, menu: URL } with "" to remove (WhatsApp or text adds the Maps Message button); bookingLink: { type: APPOINTMENT, ONLINE_APPOINTMENT, DINING_RESERVATION, FOOD_ORDERING, FOOD_DELIVERY, FOOD_TAKEOUT or SHOP_ONLINE, uri: https URL }, saved as the preferred link'
       )
   });
 
@@ -1014,6 +1030,56 @@ function createServer(request, env, ctx) {
         method: "PUT",
         body: { domain, status, ...(note ? { note } : {}), ...(link_url ? { linkUrl: link_url } : {}) }
       })
+  );
+
+  server.registerTool(
+    "do_not_contact",
+    {
+      title: "Outreach do-not-contact list",
+      annotations: {
+        title: "Outreach do-not-contact list",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "The account-wide list of email addresses and domains that link outreach must never email again, across every site and client. Replies asking to be removed are added on their own. Use check before suggesting or drafting outreach to a prospect: it says if the address or domain is blocked and if another of the user's sites emailed it in the last 30 days. Use add when someone says no or asks to be removed, and remove only when they agreed to hear from the user again. Needs an API key and a paid plan. Example: action 'check', to 'editor@blog.com', site 'client-a.com'.",
+      inputSchema: z.object({
+        action: z.enum(["list", "check", "add", "remove"]).describe("list, check, add or remove"),
+        to: z.string().max(254).optional().describe("For check: the email address you'd write to"),
+        domain: z.string().max(253).optional().describe("For check: the prospect site's domain, like blog.com"),
+        site: z.string().max(253).optional().describe("The user's own site the outreach is for, like client-a.com"),
+        entries: z
+          .array(z.string().max(254))
+          .max(500)
+          .optional()
+          .describe("For add: emails or domains, like ['editor@blog.com', 'news.com']; for remove: the one entry"),
+        reason: z
+          .enum(["opted_out", "refused", "manual"])
+          .optional()
+          .describe("For add: opted_out (asked to be removed), refused (said no) or manual")
+      })
+    },
+    ({ action, to, domain, site, entries, reason }) => {
+      const base = "/v1/outreach/do-not-contact";
+      if (action === "check") {
+        const query = new URLSearchParams(Object.entries({ to, domain, site }).filter(([, value]) => value)).toString();
+        return call(`${base}/check?${query}`, apiCheckDoNotContact);
+      }
+      if (action === "add") {
+        return call(base, apiAddToDoNotContact, {
+          method: "POST",
+          body: { entries: entries || [], ...(reason ? { reason } : {}), ...(site ? { site } : {}) }
+        });
+      }
+      if (action === "remove") {
+        return call(`${base}/${encodeURIComponent(entries?.[0] || domain || to || "")}`, apiRemoveFromDoNotContact, {
+          method: "DELETE"
+        });
+      }
+      return call(base, apiGetDoNotContact);
+    }
   );
 
   server.registerTool(

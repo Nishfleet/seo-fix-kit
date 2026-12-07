@@ -1,3 +1,5 @@
+import { EDITABLE_LINKS, LINK_ATTRIBUTES, PLACE_ACTION_TYPES } from "./profile-actions.js";
+
 export const GBP_DAYS = Object.freeze(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]);
 export const GBP_EDIT_FIELDS = Object.freeze({
   description: "Description",
@@ -7,6 +9,8 @@ export const GBP_EDIT_FIELDS = Object.freeze({
   attributes: "Attributes",
   primaryCategory: "Primary category",
   services: "Services",
+  links: "Message and menu links",
+  bookingLink: "Book or order link",
   photo: "Photo"
 });
 export const GBP_DESCRIPTION_MAX = 750;
@@ -112,6 +116,47 @@ function cleanAttributes(values) {
   return { value };
 }
 
+function cleanLink(key, raw) {
+  const text = String(raw ?? "").trim();
+  if (!text) return { value: null };
+  const digits = text.replace(/^(?:https:\/\/wa\.me\/|sms:)/i, "").replace(/[\s().-]/g, "");
+  if (key === "whatsapp") {
+    if (/^https:\/\/(?:wa\.me|api\.whatsapp\.com)\//i.test(text) && !/^https:\/\/wa\.me\//i.test(text))
+      return webUrl(text, ["https:"]) ? { value: text } : { error: "Use a wa.me link or a phone number for WhatsApp." };
+    return /^\+?\d{7,15}$/.test(digits)
+      ? { value: `https://wa.me/${digits.replace(/^\+/, "")}` }
+      : { error: "Use your WhatsApp number with the country code, like +44 7700 900123." };
+  }
+  if (key === "sms")
+    return /^\+?\d{6,15}$/.test(digits)
+      ? { value: `sms:${digits}` }
+      : { error: "Use the phone number that takes texts, like +1 555 010 0199." };
+  const url = webUrl(text, ["https:", "http:"]);
+  return url ? { value: url } : { error: "Use a full web address for the menu, like https://example.com/menu." };
+}
+
+function cleanLinks(values) {
+  const entries = Object.entries(values && typeof values === "object" ? values : {}).filter(([key]) =>
+    Object.hasOwn(EDITABLE_LINKS, key)
+  );
+  if (!entries.length) return { error: "Change at least one link." };
+  const value = {};
+  for (const [key, raw] of entries) {
+    const cleaned = cleanLink(key, raw);
+    if (cleaned.error) return cleaned;
+    value[key] = cleaned.value;
+  }
+  return { value };
+}
+
+function cleanBookingLink(input) {
+  const type = String(input?.type || "");
+  if (!Object.hasOwn(PLACE_ACTION_TYPES, type)) return { error: "Pick the kind of button." };
+  const uri = webUrl(input?.uri, ["https:"]);
+  if (!uri) return { error: "Use the full https:// address of your booking or ordering page." };
+  return { value: { type, uri } };
+}
+
 export function cleanGbpEdit(input = {}, now = Date.now()) {
   const field = String(input.field || "");
   if (!Object.hasOwn(GBP_EDIT_FIELDS, field)) return { error: "Pick a field to change." };
@@ -141,6 +186,14 @@ export function cleanGbpEdit(input = {}, now = Date.now()) {
   if (field === "attributes") {
     const attributes = cleanAttributes(input.value);
     return attributes.error ? attributes : { edit: { field, value: attributes.value } };
+  }
+  if (field === "links") {
+    const links = cleanLinks(input.value);
+    return links.error ? links : { edit: { field, value: links.value } };
+  }
+  if (field === "bookingLink") {
+    const link = cleanBookingLink(input.value);
+    return link.error ? link : { edit: { field, value: link.value } };
   }
   if (field === "primaryCategory") {
     const name = String(input.value?.name || input.value || "");
@@ -172,6 +225,8 @@ const pick = (location, field) => {
   if (field === "specialHours")
     return { specialHours: { specialHourPeriods: location?.specialHours?.specialHourPeriods || [] } };
   if (field === "attributes") return { attributes: location?.attributes || [] };
+  if (field === "links") return { attributes: location?.attributes || [] };
+  if (field === "bookingLink") return { placeAction: null };
   return { [field]: location?.[field] ?? (field === "regularHours" ? { periods: [] } : "") };
 };
 
@@ -204,6 +259,26 @@ export function gbpEditPlan(edit, location) {
           .filter((name) => edit.value[name] !== null)
           .map((name) => ({ name, valueType: "BOOL", values: [edit.value[name]] }))
       }
+    };
+  } else if (edit.field === "links") {
+    const names = Object.keys(edit.value).map((key) => LINK_ATTRIBUTES[key]);
+    return {
+      mask: names.join(","),
+      before: { attributes: (location?.attributes || []).filter((row) => names.includes(row.name)) },
+      after: {
+        attributes: Object.entries(edit.value)
+          .filter(([, uri]) => uri)
+          .map(([key, uri]) => ({ name: LINK_ATTRIBUTES[key], valueType: "URL", uriValues: [{ uri }] }))
+      }
+    };
+  } else if (edit.field === "bookingLink") {
+    const mine = (location?.placeActions || []).find(
+      (row) => row.type === edit.value.type && !row.fromGoogle && row.editable && row.name
+    );
+    return {
+      mask: mine ? "uri,isPreferred" : "",
+      before: { placeAction: mine ? { ...mine } : null },
+      after: { placeAction: { ...(mine ? { name: mine.name } : {}), ...edit.value, preferred: true } }
     };
   } else if (edit.field === "primaryCategory") {
     const current = location?.categories || {};
@@ -259,6 +334,17 @@ export function gbpEditSummary(field, value) {
     return periods
       .map((row) => `${isoDate(row.startDate)} ${row.closed ? "closed" : `${pad(row.openTime)}-${pad(row.closeTime)}`}`)
       .join(", ");
+  }
+  if (field === "links") {
+    const label = Object.fromEntries(Object.entries(LINK_ATTRIBUTES).map(([key, name]) => [name, EDITABLE_LINKS[key]]));
+    const rows = (value?.attributes || []).filter((row) => label[row.name]);
+    if (!rows.length) return "Not set";
+    return rows.map((row) => `${label[row.name]}: ${row.uriValues?.[0]?.uri || "not set"}`).join(", ");
+  }
+  if (field === "bookingLink") {
+    const link = value?.placeAction;
+    if (!link) return "Not set";
+    return `${PLACE_ACTION_TYPES[link.type] || "Link"}: ${link.uri}${link.preferred ? " (preferred)" : ""}`;
   }
   if (field === "attributes") {
     const rows = value?.attributes || [];
@@ -320,7 +406,7 @@ export function googleUpdatePlan(field, choice, mine, updated) {
 export function editStatus(row, { live = null, pendingMask = "" } = {}) {
   if (row.status !== "applied") return row.status;
   if (row.field === "photo") return "live";
-  if (row.field === "attributes") return "applied";
+  if (["attributes", "links", "bookingLink"].includes(row.field)) return "applied";
   const mask = MASKS[row.field];
   if (
     String(pendingMask)

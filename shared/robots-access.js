@@ -37,12 +37,14 @@ export const AI_CRAWLERS = [
   { agent: "MistralAI-User", product: "Mistral Le Chat", purpose: "answers" },
   { agent: "Google-Agent", product: "Google AI agents acting for a user", purpose: "answers" },
   { agent: "meta-webindexer", product: "Meta AI search", purpose: "answers" },
+  { agent: "Amzn-SearchBot", product: "Alexa and Alexa for Shopping answers", purpose: "answers" },
+  { agent: "Amzn-User", product: "Alexa, fetching a page a user asked about", purpose: "answers" },
   { agent: "GPTBot", product: "OpenAI model training", purpose: "training" },
   { agent: "ClaudeBot", product: "Anthropic model training", purpose: "training" },
   { agent: "Google-Extended", product: "Gemini training and grounding", purpose: "training" },
   { agent: "Applebot-Extended", product: "Apple Intelligence training", purpose: "training" },
   { agent: "Meta-ExternalAgent", product: "Meta AI training", purpose: "training" },
-  { agent: "Amazonbot", product: "Amazon (Alexa and Rufus)", purpose: "training" },
+  { agent: "Amazonbot", product: "Amazon model training", purpose: "training" },
   { agent: "CCBot", product: "Common Crawl", purpose: "training" }
 ];
 
