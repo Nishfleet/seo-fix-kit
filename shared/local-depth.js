@@ -313,6 +313,17 @@ export const INCENTIVE = [
   )
 ];
 export const FIVE_STAR = /\b(?:leave|give|write)(?: us)? an? (?:5|five)[- ]star review\b/i;
+const TELL = String.raw`\b(?:mention(?:s|ing)?|includ(?:e|es|ing)|nam(?:e|es|ing)|say|use|talk about|describe|refer to|shout[- ]?out(?: to)?|give (?:a )?shout[- ]?out to)\b`;
+const STAFF = String.raw`\b(?:by name|(?:our |the |your )?(?:staff|team members?|employees?|technicians?|techs?|stylists?|servers?|(?:sales )?reps?|agents?|advisors?|therapists?|nurses?|dentists?|doctors?|drivers?|installers?|plumbers?|electricians?|who (?:helped|served|worked with) you))\b`;
+const TOPIC = String.raw`\b(?:key ?words?|search terms?|(?:the |our )?services?(?: you (?:got|received|had|used))?|our (?:\w+ ){0,3}(?:service|services|products?|treatments?|repairs?)|(?:the |your |our )?(?:city|town|neighbou?rhood|suburb|area|location)(?: name)?|where you live|where we are)\b`;
+const ASKED = String.raw`\b(?:your|a)(?: \w+)? review\b`;
+const NEAR = (part) =>
+  String.raw`${ASKED}[^.!?]{0,120}${TELL}[^.!?]{0,60}${part}|${TELL}[^.!?]{0,60}${part}[^.!?]{0,120}${ASKED}`;
+export const DIRECTION = [
+  new RegExp(NEAR(STAFF), "i"),
+  new RegExp(NEAR(TOPIC), "i"),
+  /\b(?:[Mm]ention(?:s|ing)?|[Nn]ame|[Ss]hout[- ]?out to)\s+(?!(?:Google|Facebook|Yelp|Trustpilot|Tripadvisor|Us|It|Them|This|That|Your|Our|The|What|How|Why|Anything|Everything)\b)[A-Z][a-z]{1,20}\b[^.!?]{0,80}\b(?:your|a)(?: \w+)? review\b|\b(?:[Yy]our|[Aa])(?: \w+)? review\b[^.!?]{0,80}\b(?:[Mm]ention(?:s|ing)?|[Nn]ame|[Ss]hout[- ]?out to)\s+(?!(?:Google|Facebook|Yelp|Trustpilot|Tripadvisor|Us|It|Them|This|That|Your|Our|The|What|How|Why|Anything|Everything)\b)[A-Z][a-z]{1,20}\b/
+];
 
 function quote(text, pattern) {
   const match = pattern.exec(text);
@@ -325,7 +336,7 @@ function quote(text, pattern) {
 }
 
 export function reviewGatingFindings(pages = []) {
-  const hits = { gating: [], incentive: [], fiveStar: [] };
+  const hits = { gating: [], incentive: [], fiveStar: [], direction: [] };
   for (const page of pages) {
     const text = page.rendered?.bodyText || page.static?.bodyText || "";
     if (!text || !/review|rate us/i.test(text)) continue;
@@ -334,6 +345,8 @@ export function reviewGatingFindings(pages = []) {
     const pattern = INCENTIVE.find((item) => item.test(text));
     if (pattern) hits.incentive.push({ url: page.url, quote: quote(text, pattern) });
     if (!gate && FIVE_STAR.test(text)) hits.fiveStar.push({ url: page.url, quote: quote(text, FIVE_STAR) });
+    const steer = DIRECTION.find((item) => item.test(text));
+    if (steer) hits.direction.push({ url: page.url, quote: quote(text, steer) });
   }
   const evidence = (rows) =>
     rows
@@ -378,6 +391,20 @@ export function reviewGatingFindings(pages = []) {
       evidence: evidence(hits.fiveStar),
       fix: 'Ask for "a review" or "your honest feedback" instead of a star rating.',
       acceptance: "No page asks for a specific star rating.",
+      source: "https://support.google.com/contributionpolicy/answer/7400114",
+      workType: "content",
+      effort: "10 min"
+    });
+  }
+  if (hits.direction.length) {
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: "Your site tells customers what to write in reviews",
+      why: "Since April 2026 Google's review policy treats asking customers to name a staff member, or to mention keywords, services or places, as rating manipulation. Those reviews can be removed and the profile restricted.",
+      evidence: evidence(hits.direction),
+      fix: "Ask for an honest review in the customer's own words. Don't suggest names, services, keywords or places to include.",
+      acceptance: "No page asks reviewers to mention staff names, services, keywords or places.",
       source: "https://support.google.com/contributionpolicy/answer/7400114",
       workType: "content",
       effort: "10 min"

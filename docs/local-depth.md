@@ -17,7 +17,8 @@ Built in `shared/local-depth.js` (pure rules), `worker/lib/local-depth.js` (snap
 - **Profile edit watch**: compares the profile's name, phone, website, address, category and hours with the last
   run, and reads Google's own pending updates (`getGoogleUpdated`) when the profile is connected.
 - **Review gating**: every audit scans page text for review requests aimed only at happy customers, rewards for
-  reviews, and asks for 5-star reviews (Google policy, FTC 16 CFR 465).
+  reviews, asks for 5-star reviews (Google policy, FTC 16 CFR 465), and asks that tell reviewers to name staff or
+  mention keywords, services or places (Google Maps rating-manipulation rule, April 2026; `DIRECTION` patterns).
 - **Review replies**: unreplied reviews load live from the Business Profile; the owner drafts replies with AI
   ($0.05 per batch from the plan allowance, `AI_VISIBILITY_ANTHROPIC_API_KEY`), edits, and posts each one.
   Without a connection, a pasted review gets a draft to copy.

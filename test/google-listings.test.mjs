@@ -300,12 +300,14 @@ test("review gating and review rewards on the site are flagged, plain review req
     ),
     page("https://a.example/deal", "Leave us a review and get 10% off your next visit."),
     page("https://a.example/ask", "Please give us a 5-star review."),
-    page("https://a.example/ok", "We'd love your honest review on Google.")
+    page("https://a.example/name", "When you leave a review, please mention Sarah by name."),
+    page("https://a.example/ok", "We'd love your honest review on Google. Reviews mention our fast service.")
   ]).map((finding) => finding.title);
   assert.deepEqual(titles, [
     "Your site only asks happy customers for reviews",
     "Your site offers a reward for reviews",
-    "Your site asks for 5-star reviews"
+    "Your site asks for 5-star reviews",
+    "Your site tells customers what to write in reviews"
   ]);
   assert.deepEqual(reviewGatingFindings([page("https://a.example/", "Read our customer reviews.")]), []);
   assert.deepEqual(localAiPrompts(["plumber", "plumber springfield", "plumber"], "Springfield", 2), [
