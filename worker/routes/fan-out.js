@@ -1,5 +1,6 @@
 import { fanOutPrompt, parseFanOut } from "../../shared/aeo-signals.js";
 import { fanOutResult, fanOutSeeds } from "../../shared/ai-answer-readiness.js";
+import { askMarket } from "../../shared/ai-visibility-market.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { cleanText } from "../../shared/text.js";
 import { askEngine, configuredEngines, scrapeAnswerLive, scrapedEngine } from "../lib/ai-answer-engines.js";
@@ -9,6 +10,7 @@ import { runBounded } from "../lib/bounded.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { hasPaidFixPack } from "../lib/paid-features.js";
 import { ownerReportRow } from "../lib/report-data.js";
+import { siteMarket } from "../lib/site-market.js";
 import { parseJson } from "../lib/text.js";
 
 export const FAN_OUT_REFRESH_DAYS = 7;
@@ -30,6 +32,16 @@ function pageKey(url) {
   } catch {
     return "";
   }
+}
+
+export async function fanOutMarket(env, ownerEmail, report) {
+  let host;
+  try {
+    host = new URL(String(report?.url || "")).hostname;
+  } catch {
+    host = "";
+  }
+  return askMarket(await siteMarket(env, ownerEmail, host));
 }
 
 export function seedOnPage(url, answer) {
@@ -125,13 +137,14 @@ export async function runReportFanOut(request, env, { fetcher, now = Date.now() 
   }
 
   const real = scrapedEngine(env, "openai");
+  const market = await fanOutMarket(env, access.ownerEmail, report);
   const answers = await runBounded(seeds, CONCURRENCY, async (seed) => {
     try {
       if (real) {
-        const answer = await scrapeAnswerLive(env, "openai", seed.seed, fetcher);
+        const answer = await scrapeAnswerLive(env, "openai", seed.seed, fetcher, { market });
         return { ...seed, questions: answer.fanOut || [], onPage: seedOnPage(seed.url, answer) };
       }
-      const answer = await askEngine(env, engine, fanOutPrompt(seed.seed), fetcher);
+      const answer = await askEngine(env, engine, fanOutPrompt(seed.seed), fetcher, { market });
       return { ...seed, questions: parseFanOut(answer.text) };
     } catch (error) {
       return { ...seed, questions: [], error: cleanText(error?.message || "The engine did not answer.", 160) };
@@ -141,6 +154,7 @@ export async function runReportFanOut(request, env, { fetcher, now = Date.now() 
     engine: real ? "openai" : engine.key,
     method: real ? "app" : "suggested",
     model: real ? "" : engine.model,
+    askedFrom: market?.country || "",
     generatedAt: new Date(now).toISOString()
   });
   const status = result.status === "ready" ? "ready" : "failed";
