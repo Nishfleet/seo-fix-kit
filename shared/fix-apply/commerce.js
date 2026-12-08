@@ -10,8 +10,17 @@ const pathOf = (url = "") => {
   }
 };
 
+const RATE_LIMIT_RETRIES = 3;
+const MAX_RATE_WAIT_MS = 15_000;
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function json(request, url, init, label) {
-  const response = await request(url, init);
+  let response = await request(url, init);
+  for (let attempt = 0; response.status === 429 && attempt < RATE_LIMIT_RETRIES; attempt += 1) {
+    const reset = Number(response.headers?.get?.("x-rate-limit-time-reset-ms"));
+    await pause(Math.min(MAX_RATE_WAIT_MS, Number.isFinite(reset) && reset > 0 ? reset : 1000 * (attempt + 1)));
+    response = await request(url, init);
+  }
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const message = data?.title || data?.message || data?.errors?.[0]?.message || `HTTP ${response.status}`;
@@ -77,38 +86,51 @@ const ROUTE_KINDS = {
 };
 const TOKEN_LIFETIME_S = 3600;
 
-export const bigcommerceStorefrontHost = (storeHash) => `store-${storeHash}.mybigcommerce.com`;
+export const bigcommerceStorefrontHost = (storeHash, channelId = 1) =>
+  channelId > 1 ? `store-${storeHash}-${channelId}.mybigcommerce.com` : `store-${storeHash}.mybigcommerce.com`;
 
 export function createBigCommerceAdapter({ request, now = () => Date.now() }) {
   const item = async (connection, target) =>
     (await bigcommerceJson(request, connection, "GET", `${BC_KINDS[target.kind].item}${target.id}`))?.data || {};
   const tokens = new Map();
-  const indexes = new Map();
+  const scans = new Map();
+
+  async function storefrontChannel(connection) {
+    const sites = await bigcommerceJson(request, connection, "GET", "/v3/sites").catch(() => null);
+    const host = comparableHost(connection.siteHost || "");
+    const found = (sites?.data || []).find((site) => host && comparableHost(site?.url || "") === host);
+    return Number(found?.channel_id) || 1;
+  }
 
   async function storefrontToken(connection) {
     const hash = connection.meta.storeHash;
     if (!tokens.has(hash))
       tokens.set(
         hash,
-        bigcommerceJson(request, connection, "POST", "/v3/storefront/api-token", {
-          channel_id: 1,
-          expires_at: Math.floor(now() / 1000) + TOKEN_LIFETIME_S,
-          allowed_cors_origins: []
-        })
-          .then((data) => String(data?.data?.token || ""))
-          .catch(() => "")
+        storefrontChannel(connection).then((channelId) =>
+          bigcommerceJson(request, connection, "POST", "/v3/storefront/api-token-private", {
+            channel_id: channelId,
+            expires_at: Math.floor(now() / 1000) + TOKEN_LIFETIME_S,
+            scopes: ["Unauthenticated"]
+          })
+            .then((data) => ({ token: String(data?.data?.token || ""), channelId }))
+            .catch(() => ({ token: "", channelId }))
+        )
       );
     return tokens.get(hash);
   }
 
   async function routeTarget(connection, path) {
-    const token = await storefrontToken(connection);
+    const { token, channelId } = await storefrontToken(connection);
     if (!token) return undefined;
-    const response = await request(`https://${bigcommerceStorefrontHost(connection.meta.storeHash)}/graphql`, {
-      method: "POST",
-      headers: { accept: "application/json", "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ query: ROUTE_QUERY, variables: { path } })
-    }).catch(() => null);
+    const response = await request(
+      `https://${bigcommerceStorefrontHost(connection.meta.storeHash, channelId)}/graphql`,
+      {
+        method: "POST",
+        headers: { accept: "application/json", "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ query: ROUTE_QUERY, variables: { path } })
+      }
+    ).catch(() => null);
     const data = response?.ok ? await response.json().catch(() => null) : null;
     if (!data?.data?.site) return undefined;
     const node = data.data.site.route?.node;
@@ -117,37 +139,25 @@ export function createBigCommerceAdapter({ request, now = () => Date.now() }) {
     return { id: String(node.entityId), kind, label: String(node.name || path).slice(0, 200), adminUrl: "" };
   }
 
-  async function scanIndex(connection) {
+  async function scanFor(connection, path) {
     const hash = connection.meta.storeHash;
-    if (!indexes.has(hash))
-      indexes.set(
-        hash,
-        (async () => {
-          const index = new Map();
-          for (const [kind, spec] of Object.entries(BC_KINDS))
-            for (let page = 1; ; page += 1) {
-              const data = await bigcommerceJson(request, connection, "GET", `${spec.list}&page=${page}`);
-              for (const row of data?.data || []) {
-                const key = pathOf(`https://x${spec.url(row) || ""}`);
-                if (key && !index.has(key))
-                  index.set(key, {
-                    id: String(row.id),
-                    kind,
-                    label: String(row.name || key).slice(0, 200),
-                    adminUrl: ""
-                  });
-              }
-              if (!(data?.data || []).length || Number(data?.meta?.pagination?.total_pages || 1) <= page) break;
-            }
-          return index;
-        })()
-      );
-    try {
-      return await indexes.get(hash);
-    } catch (error) {
-      indexes.delete(hash);
-      throw error;
+    if (!scans.has(hash)) scans.set(hash, { index: new Map(), kinds: Object.keys(BC_KINDS), page: 1 });
+    const scan = scans.get(hash);
+    while (!scan.index.has(path) && scan.kinds.length) {
+      const kind = scan.kinds[0];
+      const spec = BC_KINDS[kind];
+      const data = await bigcommerceJson(request, connection, "GET", `${spec.list}&page=${scan.page}`);
+      for (const row of data?.data || []) {
+        const key = pathOf(`https://x${spec.url(row) || ""}`);
+        if (key && !scan.index.has(key))
+          scan.index.set(key, { id: String(row.id), kind, label: String(row.name || key).slice(0, 200), adminUrl: "" });
+      }
+      if (!(data?.data || []).length || Number(data?.meta?.pagination?.total_pages || 1) <= scan.page) {
+        scan.kinds.shift();
+        scan.page = 1;
+      } else scan.page += 1;
     }
+    return scan.index.get(path);
   }
 
   return {
@@ -157,7 +167,7 @@ export function createBigCommerceAdapter({ request, now = () => Date.now() }) {
     async resolve(connection, pageUrl) {
       const path = pathOf(pageUrl);
       const routed = path ? await routeTarget(connection, new URL(pageUrl).pathname) : undefined;
-      const target = routed || (path ? (await scanIndex(connection)).get(path) : undefined);
+      const target = routed || (path ? await scanFor(connection, path) : undefined);
       if (target) return { ok: true, target };
       return {
         ok: false,
