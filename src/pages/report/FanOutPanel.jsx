@@ -98,9 +98,15 @@ export function FanOutPanel({ reportId }) {
             filename="ai-follow-up-searches"
             label="AI follow-up searches"
             rows={[
-              ["Page", "Seed search", "Follow-up search", "Answered on the page"],
+              ["Page", "Seed search", "Follow-up search", "Answered on the page", "ChatGPT and this page"],
               ...result.pages.flatMap((row) =>
-                row.questions.map((question) => [row.url, row.seed, question.query, question.covered ? "Yes" : "No"])
+                row.questions.map((question) => [
+                  row.url,
+                  row.seed,
+                  question.query,
+                  question.covered ? "Yes" : "No",
+                  row.onPage ? ON_PAGE[row.onPage] : ""
+                ])
               )
             ]}
           />
