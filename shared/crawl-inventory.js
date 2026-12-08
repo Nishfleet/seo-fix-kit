@@ -7,7 +7,7 @@ import { normalizeHttpUrl } from "./url-safety.js";
 
 const DEFAULT_MAX_SITEMAPS = 500;
 const FETCH_TIMEOUT_MS = 7000;
-const MAX_SITEMAP_BYTES = 5_000_000;
+const MAX_SITEMAP_BYTES = 20_000_000;
 
 export async function buildCrawlInventory(startUrl = "", options = {}) {
   const start = parseUrl(startUrl);
@@ -58,6 +58,13 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
       privateAddressResolver: options.privateAddressResolver
     });
     const parsed = parseSitemap(fetched.body || "", normalizedSitemap);
+    const partial = (fetched.body || "").length >= MAX_SITEMAP_BYTES;
+    if (partial) {
+      truncated = true;
+      warnings.push(
+        `${normalizedSitemap} is over ${MAX_SITEMAP_BYTES / 1_000_000} MB, so only its first ${parsed.urls.length} URLs were read.`
+      );
+    }
     const origin = origins.get(sitemapUrl) || origins.get(normalizedSitemap) || { source: "default" };
 
     const nestedIndex = origin.source === "index" && !origin.ignoredVia && parsed.type === "sitemapindex";
@@ -75,7 +82,8 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
       ...(origin.ignoredVia ? { ignoredVia: origin.ignoredVia } : {}),
       type: parsed.type,
       urlCount: parsed.urls.length,
-      oversized: parsed.urls.length > 50_000 || (fetched.body || "").length >= MAX_SITEMAP_BYTES,
+      oversized: parsed.urls.length > 50_000,
+      ...(partial ? { partial: true } : {}),
       childSitemapCount: parsed.sitemaps.length,
       ...(parsed.urls.some((item) => item.news) ? { newsCount: parsed.urls.filter((item) => item.news).length } : {}),
       error: fetched.error || (html ? "Returned an HTML page, not a sitemap." : parsed.error) || ""

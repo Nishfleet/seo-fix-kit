@@ -1,3 +1,4 @@
+import { hasNoindex } from "./robots-directives.js";
 import { presenceFindings } from "./presence-rules.js";
 import { videoSourcesFromMarkup } from "./video-sources.js";
 import { skillpackFindings } from "./skillpack-rules.js";
@@ -195,7 +196,7 @@ import { inlineSchemaJson } from "./inline-markup.js";
 import { backgroundImageFindings } from "./background-image-rules.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
-import { isoSlip } from "./iso-codes.js";
+import { hreflangSlip } from "./iso-codes.js";
 
 const DOCS = {
   javascript: "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics",
@@ -1567,8 +1568,7 @@ export function createAuditEngine({
           finalUrl: result.url,
           canonical: facts.canonical || "",
           title: facts.title || "",
-          robotsNoindex:
-            NOINDEX_DIRECTIVE.test(facts.robots || "") || NOINDEX_DIRECTIVE.test(result.headers?.["x-robots-tag"] || "")
+          robotsNoindex: hasNoindex(facts.robots) || hasNoindex(result.headers?.["x-robots-tag"])
         };
       }),
       cloak: cloakTargets.map((url, position) => {
@@ -4155,7 +4155,7 @@ function buildFindings({
 
     if (
       rendered.canonical &&
-      NOINDEX_DIRECTIVE.test(rendered.robots || "") &&
+      hasNoindex(rendered.robots) &&
       crawlKey(rendered.canonical) !== crawlKey(rendered.finalUrl || page.finalUrl || page.url)
     )
       issue(
@@ -4353,8 +4353,8 @@ function buildFindings({
     for (const finding of pageRuleFindings(page, label)) add(finding);
 
     const robotsHeader = headerValue(page.headers, "x-robots-tag");
-    const metaNoindex = NOINDEX_DIRECTIVE.test(rendered.robots || "");
-    if (metaNoindex || NOINDEX_DIRECTIVE.test(robotsHeader))
+    const metaNoindex = hasNoindex(rendered.robots);
+    if (metaNoindex || hasNoindex(robotsHeader))
       issue(
         "critical",
         "Noindex found",
@@ -5365,31 +5365,6 @@ function isSameSiteOrigin(originA = "", originB = "") {
   }
 }
 
-const HREFLANG_MIXUPS = {
-  jp: "ja",
-  cn: "zh",
-  kr: "ko",
-  dk: "da",
-  gr: "el",
-  cz: "cs",
-  ua: "uk",
-  rs: "sr",
-  vn: "vi",
-  il: "he"
-};
-const HREFLANG_REGION_MIXUPS = { uk: "gb", eu: "", ww: "", en: "" };
-
-export function hreflangSlip(code) {
-  const [language, region] = code.split("-");
-  if (HREFLANG_MIXUPS[language])
-    return `"${language}" is a country code; the language code is "${HREFLANG_MIXUPS[language]}"`;
-  if (region && region.length === 2 && region in HREFLANG_REGION_MIXUPS)
-    return HREFLANG_REGION_MIXUPS[region]
-      ? `"${region}" isn't a country code; use "${language}-${HREFLANG_REGION_MIXUPS[region]}"`
-      : `"${region}" isn't a country, so Google ignores it; use the language alone ("${language}")`;
-  return isoSlip(code);
-}
-
 function validateHreflang(hreflangs = [], pageUrl = "") {
   const issues = [];
   if (!hreflangs.length) return issues;
@@ -5886,8 +5861,6 @@ function headingHierarchyIssue(headings = []) {
   const jump = levels.findIndex((level, index) => index > 0 && level - levels[index - 1] > 1);
   return jump > 0 ? `Heading jumps from H${levels[jump - 1]} to H${levels[jump]}.` : "";
 }
-
-const NOINDEX_DIRECTIVE = /\b(?:noindex|none)\b/i;
 
 function attr(html, name) {
   const wanted = String(name || "").toLowerCase();
@@ -6495,3 +6468,5 @@ export function rootSitemap(origin) {
 }
 
 export { escapeHtml };
+
+export { hreflangSlip };

@@ -1,3 +1,4 @@
+import { hasNoindex } from "./robots-directives.js";
 import { pageKey } from "./search-data.js";
 
 export const GOLDEN_MAX_POSITION = 10;
@@ -123,9 +124,12 @@ function crawlGate(page) {
   if (!page) return null;
   const status = Number(page.status ?? 200);
   if (status < 200 || status >= 300) return `It returns HTTP ${status}`;
-  const robots = [page.rendered?.robots, page.static?.robots, page.headers?.["x-robots-tag"]].join(" ");
   const noindex = page.indexability?.reasons?.some((reason) => reason?.code === "noindex");
-  if (noindex || /noindex/i.test(robots)) return "It is marked noindex";
+  if (
+    noindex ||
+    [page.rendered?.robots, page.static?.robots, page.headers?.["x-robots-tag"]].some((value) => hasNoindex(value))
+  )
+    return "It is marked noindex";
   const finalUrl = page.finalUrl || page.url;
   if (page.url && finalUrl && pageKey(finalUrl) !== pageKey(page.url)) return "It redirects to another URL";
   const canonical = page.rendered?.canonical || page.static?.canonical || page.canonical || "";

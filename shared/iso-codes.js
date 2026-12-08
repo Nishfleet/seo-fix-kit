@@ -21,3 +21,38 @@ export function isoSlip(code) {
   if (/^[a-z]{2}$/.test(region) && !ISO_REGIONS.has(region)) return `"${region}" isn't an ISO 3166-1 country code`;
   return "";
 }
+
+const HREFLANG_MIXUPS = {
+  jp: "ja",
+  cn: "zh",
+  kr: "ko",
+  dk: "da",
+  gr: "el",
+  cz: "cs",
+  ua: "uk",
+  rs: "sr",
+  vn: "vi",
+  il: "he"
+};
+const HREFLANG_REGION_MIXUPS = { uk: "gb", eu: "", ww: "", en: "" };
+
+export function hreflangSlip(code) {
+  const [language, region] = code.split("-");
+  if (HREFLANG_MIXUPS[language])
+    return `"${language}" is a country code; the language code is "${HREFLANG_MIXUPS[language]}"`;
+  if (region && region.length === 2 && region in HREFLANG_REGION_MIXUPS)
+    return HREFLANG_REGION_MIXUPS[region]
+      ? `"${region}" isn't a country code; use "${language}-${HREFLANG_REGION_MIXUPS[region]}"`
+      : `"${region}" isn't a country, so Google ignores it; use the language alone ("${language}")`;
+  return isoSlip(code);
+}
+
+const VALID_HREFLANG = /^(x-default|[a-z]{2,3}(-[a-z0-9]{2,8})*)$/;
+
+export function hreflangCodeProblem(value) {
+  const code = String(value || "").toLowerCase();
+  if (!code) return "missing";
+  if (code === "x-default") return "";
+  if (!VALID_HREFLANG.test(code)) return "not a language code";
+  return hreflangSlip(code);
+}

@@ -1932,6 +1932,20 @@
     "issue": "hreflang"
   },
   {
+    "title": "Invalid hreflang code in the HTTP header",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "site-signal-rules.js",
+    "issue": "hreflang"
+  },
+  {
+    "title": "Invalid hreflang code in the sitemap",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "hreflang"
+  },
+  {
     "title": "Large rendered crawl needs complete sitemap inventory",
     "severity": "warning",
     "area": "indexing",
@@ -2019,7 +2033,7 @@
     "title": "Paginated pages point their canonical at page 1",
     "severity": "warning",
     "area": "indexing",
-    "source": "sitemap-rules.js",
+    "source": "technical-rules.js",
     "issue": "missing-canonical"
   },
   {

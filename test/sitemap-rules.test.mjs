@@ -4,6 +4,7 @@ import { buildCrawlInventory } from "../shared/crawl-inventory.js";
 import { withMedia } from "../shared/fix-kit-files.js";
 import { robotsRules } from "../shared/site-audit-rules.js";
 import { robotsSyntaxProblems, sitemapFindings } from "../shared/sitemap-rules.js";
+import { technicalFindings } from "../shared/technical-rules.js";
 import { fetchPublicUrl } from "../shared/url-safety.js";
 
 const SITE = "https://shop.example";
@@ -68,12 +69,17 @@ test("robots.txt syntax, blocked assets, pagination, the 404 page and trailing s
   }).map((item) => item.title);
   for (const expected of [
     "robots.txt blocks CSS or JavaScript",
-    "Paginated pages point their canonical at page 1",
     "Paginated pages are noindexed",
     "The 404 page has no links back into the site",
     "URLs work with and without a trailing slash"
   ])
     assert.ok(titles.includes(expected), expected);
+  assert.ok(!titles.includes("Paginated pages point their canonical at page 1"));
+  assert.ok(
+    technicalFindings({ pages: [page("/shoes?page=3", { canonical: `${SITE}/shoes` })] }).some(
+      (item) => item.title === "Paginated pages point their canonical at page 1"
+    )
+  );
 
   assert.deepEqual(
     sitemapFindings({

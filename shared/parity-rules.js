@@ -1,3 +1,4 @@
+import { hasNoindex } from "./robots-directives.js";
 export const PARITY_AGENTS = {
   desktop:
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -35,8 +36,7 @@ export function parityDifferences(desktop = {}, mobile = {}) {
     gaps.push(`mobile has ${links[1]} internal links against ${links[0]} on desktop`);
   if ((desktop.title || "") !== (mobile.title || "")) gaps.push("the titles differ");
   if ((desktop.canonical || "") !== (mobile.canonical || "")) gaps.push("the canonical tags differ");
-  if (/noindex/i.test(mobile.robots || "") && !/noindex/i.test(desktop.robots || ""))
-    gaps.push("mobile is noindexed and desktop isn't");
+  if (hasNoindex(mobile.robots) && !hasNoindex(desktop.robots)) gaps.push("mobile is noindexed and desktop isn't");
   const missingSchema = [...new Set(desktop.schemaTypes || [])].filter(
     (type) => type !== "invalid-json" && !(mobile.schemaTypes || []).includes(type)
   );
