@@ -1686,3 +1686,44 @@ test("LocalBusiness markup whose phone or address disagrees with the business is
   assert.equal(schemaAddressDiffers({ streetAddress: "Park Row" }, business.address), false);
   assert.equal(schemaAddressDiffers({ postalCode: "LS2 7AA" }, business.address), true);
 });
+
+test("a branch page's own phone and address in its LocalBusiness markup is not flagged, but a stale sitewide one is", async () => {
+  const { localBusinessSchema } = await import("../shared/local-depth.js");
+  const { buildLocalSeoAudit } = await import("../shared/local-seo-audit.js");
+  const business = { businessName: "Smile Dental", phone: "0113 496 0000", address: "12 Park Row, Leeds LS1 5HD" };
+  const footer = "Head office: 12 Park Row, Leeds LS1 5HD. Call 0113 496 0000.";
+  const page = (path, text, node) => ({
+    url: `https://smile.example${path}`,
+    ...(node ? { localSchema: localBusinessSchema([{ types: ["dentist"], node }]) } : {}),
+    rendered: { schemaTypes: node ? ["Dentist"] : [], bodyText: `${text} ${footer}` }
+  });
+  const york = {
+    name: "Smile Dental York",
+    telephone: "+44 1904 496123",
+    address: { streetAddress: "3 Coney Street", addressLocality: "York", postalCode: "YO1 9QL" }
+  };
+  const branches = await buildLocalSeoAudit(
+    {
+      url: "https://smile.example/",
+      pages: [
+        page("/", "Smile Dental in Leeds and York.", null),
+        page("/locations/york", "Smile Dental York, 3 Coney Street, York YO1 9QL, 01904 496 123", york)
+      ]
+    },
+    business
+  );
+  assert.deepEqual(branches.siteChecks.schema.napMismatches, [], "the York page states its own details");
+
+  const oldFooter = "Call 0113 496 0999.";
+  const stale = await buildLocalSeoAudit(
+    {
+      url: "https://smile.example/",
+      pages: ["/", "/about", "/contact"].map((path) => ({
+        ...page(path, oldFooter, { telephone: "0113 496 0999" }),
+        rendered: { schemaTypes: ["Dentist"], bodyText: `${oldFooter} 12 Park Row, Leeds LS1 5HD` }
+      }))
+    },
+    business
+  );
+  assert.equal(stale.siteChecks.schema.napMismatches.length, 3, "an old number on every page is still stale");
+});
