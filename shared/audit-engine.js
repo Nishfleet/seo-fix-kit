@@ -1,3 +1,4 @@
+import { hasNoindex } from "./robots-directives.js";
 import { presenceFindings } from "./presence-rules.js";
 import { videoSourcesFromMarkup } from "./video-sources.js";
 import { skillpackFindings } from "./skillpack-rules.js";
@@ -195,7 +196,7 @@ import { inlineSchemaJson } from "./inline-markup.js";
 import { backgroundImageFindings } from "./background-image-rules.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
-import { isoSlip } from "./iso-codes.js";
+import { hreflangSlip } from "./iso-codes.js";
 
 const DOCS = {
   javascript: "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics",
@@ -1567,8 +1568,7 @@ export function createAuditEngine({
           finalUrl: result.url,
           canonical: facts.canonical || "",
           title: facts.title || "",
-          robotsNoindex:
-            NOINDEX_DIRECTIVE.test(facts.robots || "") || NOINDEX_DIRECTIVE.test(result.headers?.["x-robots-tag"] || "")
+          robotsNoindex: hasNoindex(facts.robots) || hasNoindex(result.headers?.["x-robots-tag"])
         };
       }),
       cloak: cloakTargets.map((url, position) => {
@@ -4155,7 +4155,7 @@ function buildFindings({
 
     if (
       rendered.canonical &&
-      NOINDEX_DIRECTIVE.test(rendered.robots || "") &&
+      hasNoindex(rendered.robots) &&
       crawlKey(rendered.canonical) !== crawlKey(rendered.finalUrl || page.finalUrl || page.url)
     )
       issue(
@@ -4353,8 +4353,8 @@ function buildFindings({
     for (const finding of pageRuleFindings(page, label)) add(finding);
 
     const robotsHeader = headerValue(page.headers, "x-robots-tag");
-    const metaNoindex = NOINDEX_DIRECTIVE.test(rendered.robots || "");
-    if (metaNoindex || NOINDEX_DIRECTIVE.test(robotsHeader))
+    const metaNoindex = hasNoindex(rendered.robots);
+    if (metaNoindex || hasNoindex(robotsHeader))
       issue(
         "critical",
         "Noindex found",
@@ -5365,31 +5365,6 @@ function isSameSiteOrigin(originA = "", originB = "") {
   }
 }
 
-const HREFLANG_MIXUPS = {
-  jp: "ja",
-  cn: "zh",
-  kr: "ko",
-  dk: "da",
-  gr: "el",
-  cz: "cs",
-  ua: "uk",
-  rs: "sr",
-  vn: "vi",
-  il: "he"
-};
-const HREFLANG_REGION_MIXUPS = { uk: "gb", eu: "", ww: "", en: "" };
-
-export function hreflangSlip(code) {
-  const [language, region] = code.split("-");
-  if (HREFLANG_MIXUPS[language])
-    return `"${language}" is a country code; the language code is "${HREFLANG_MIXUPS[language]}"`;
-  if (region && region.length === 2 && region in HREFLANG_REGION_MIXUPS)
-    return HREFLANG_REGION_MIXUPS[region]
-      ? `"${region}" isn't a country code; use "${language}-${HREFLANG_REGION_MIXUPS[region]}"`
-      : `"${region}" isn't a country, so Google ignores it; use the language alone ("${language}")`;
-  return isoSlip(code);
-}
-
 function validateHreflang(hreflangs = [], pageUrl = "") {
   const issues = [];
   if (!hreflangs.length) return issues;
@@ -5887,8 +5862,6 @@ function headingHierarchyIssue(headings = []) {
   return jump > 0 ? `Heading jumps from H${levels[jump - 1]} to H${levels[jump]}.` : "";
 }
 
-const NOINDEX_DIRECTIVE = /\b(?:noindex|none)\b/i;
-
 function attr(html, name) {
   const wanted = String(name || "").toLowerCase();
   for (const match of String(html || "").matchAll(/\s([^\s=]+)\s*=\s*(["'])(.*?)\2/gi)) {
@@ -6185,44 +6158,44 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/shopify-seo-audit": "2026-12-06T16:42:04Z",
   "/wordpress-seo-audit": "2026-12-06T16:42:04Z",
   "/webflow-seo-audit": "2026-12-07T15:28:19Z",
-  "/privacy": "2026-12-08T03:04:50Z",
+  "/privacy": "2026-12-08T03:16:09Z",
   "/proof": "2026-12-06T09:28:08Z",
   "/support": "2026-12-06T02:02:22Z",
   "/terms": "2026-12-07T08:40:52Z",
-  "/dpa": "2026-12-07T18:28:38Z",
+  "/dpa": "2026-12-08T03:16:09Z",
   "/about": "2026-12-06T16:42:04Z",
   "/agencies": "2026-12-06T16:42:04Z",
-  "/security": "2026-12-07T18:28:38Z",
+  "/security": "2026-12-08T03:16:09Z",
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-08T03:04:50Z",
-  "/docs/api": "2026-12-07T19:16:25Z",
+  "/docs": "2026-12-08T03:16:09Z",
+  "/docs/api": "2026-12-08T03:16:09Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
   "/docs/add-sites-in-bulk": "2026-12-06T16:42:04Z",
   "/docs/read-report": "2026-12-07T08:40:52Z",
-  "/docs/report-history": "2026-12-08T03:04:50Z",
+  "/docs/report-history": "2026-12-08T03:02:44Z",
   "/docs/share-report": "2026-12-06T16:42:04Z",
-  "/docs/fix-files": "2026-12-06T16:42:04Z",
-  "/docs/github-pull-requests": "2026-12-06T16:42:04Z",
-  "/docs/cms-fixes": "2026-12-07T16:05:47Z",
-  "/docs/repair-queue": "2026-12-06T16:42:04Z",
+  "/docs/fix-files": "2026-12-08T03:02:44Z",
+  "/docs/github-pull-requests": "2026-12-08T03:02:44Z",
+  "/docs/cms-fixes": "2026-12-08T03:02:44Z",
+  "/docs/repair-queue": "2026-12-08T03:02:44Z",
   "/docs/keyboard-shortcuts": "2026-12-06T16:42:04Z",
   "/docs/google-search-console": "2026-12-06T16:42:04Z",
   "/docs/search-console-numbers": "2026-12-06T16:42:04Z",
   "/docs/bing-webmaster-tools": "2026-12-07T08:00:11Z",
   "/docs/ads-accounts": "2026-12-07T17:03:12Z",
-  "/docs/competitor-ads": "2026-12-08T03:04:50Z",
+  "/docs/competitor-ads": "2026-12-08T03:16:09Z",
   "/docs/monitoring-and-alerts": "2026-12-07T08:40:52Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
-  "/docs/ai-visibility": "2026-12-08T03:04:50Z",
+  "/docs/ai-visibility": "2026-12-08T03:02:44Z",
   "/docs/content-briefs": "2026-12-07T15:28:19Z",
   "/docs/content-inventory": "2026-12-07T10:14:02Z",
-  "/docs/rank-tracking": "2026-12-08T03:04:50Z",
-  "/docs/backlinks": "2026-12-08T03:04:50Z",
-  "/docs/keyword-research": "2026-12-08T03:04:50Z",
+  "/docs/rank-tracking": "2026-12-08T03:16:09Z",
+  "/docs/backlinks": "2026-12-08T03:16:09Z",
+  "/docs/keyword-research": "2026-12-08T03:16:09Z",
   "/docs/post-stack": "2026-12-07T08:00:11Z",
   "/docs/maps-rankings": "2026-12-07T10:14:02Z",
   "/docs/business-profile": "2026-12-07T08:40:52Z",
@@ -6234,7 +6207,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/win-clients": "2026-12-06T22:11:57Z",
   "/docs/teammates": "2026-12-06T16:42:04Z",
   "/docs/install-app": "2026-12-06T16:42:04Z",
-  "/docs/plans": "2026-12-08T03:04:50Z",
+  "/docs/plans": "2026-12-08T03:02:44Z",
   "/docs/bigquery-export": "2026-12-07T15:28:19Z",
   "/docs/callrail": "2026-12-06T17:00:33Z",
   "/docs/privacy-analytics": "2026-12-06T16:42:04Z",
@@ -6244,20 +6217,20 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/key-page-watch": "2026-12-06T17:00:33Z",
   "/docs/ip-allowlist": "2026-12-06T16:42:04Z",
   "/docs/company-sso": "2026-12-06T16:42:04Z",
-  "/docs/meta-templates": "2026-12-06T16:42:04Z",
-  "/docs/index-now": "2026-12-07T07:50:10Z",
+  "/docs/meta-templates": "2026-12-08T03:02:44Z",
+  "/docs/index-now": "2026-12-08T03:02:44Z",
   "/docs/excel-export": "2026-12-06T16:42:04Z",
   "/docs/n8n": "2026-12-07T12:44:29Z",
-  "/docs/billing": "2026-12-08T03:04:50Z",
-  "/docs/refunds": "2026-12-08T03:04:50Z",
-  "/docs/referrals": "2026-12-08T03:04:50Z",
-  "/docs/delete-account": "2026-12-08T03:04:50Z",
+  "/docs/billing": "2026-12-08T03:02:44Z",
+  "/docs/refunds": "2026-12-08T03:02:44Z",
+  "/docs/referrals": "2026-12-08T03:02:44Z",
+  "/docs/delete-account": "2026-12-08T03:02:44Z",
   "/docs/api-keys": "2026-12-06T18:01:48Z",
   "/docs/webhooks": "2026-12-07T08:40:52Z",
   "/docs/mcp": "2026-12-06T21:34:59Z",
   "/changelog": "2026-12-06T16:42:04Z",
-  "/checks": "2026-12-07T17:03:12Z",
-  "/issues": "2026-12-07T17:03:12Z",
+  "/checks": "2026-12-08T03:16:09Z",
+  "/issues": "2026-12-08T03:16:09Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",
@@ -6495,3 +6468,5 @@ export function rootSitemap(origin) {
 }
 
 export { escapeHtml };
+
+export { hreflangSlip };

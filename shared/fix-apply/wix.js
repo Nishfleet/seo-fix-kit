@@ -48,6 +48,15 @@ export function wixSeoData(seoData = {}, values = {}) {
   return { ...seoData, tags };
 }
 
+const queryLanguage = (pageUrl) => {
+  try {
+    const lang = new URL(pageUrl).searchParams.get("lang") || "";
+    return LOCALE_SEGMENT.test(lang) ? lang.toLowerCase() : "";
+  } catch {
+    return "";
+  }
+};
+
 const pathParts = (pageUrl) => {
   try {
     return new URL(pageUrl).pathname.split("/").filter(Boolean);
@@ -116,10 +125,12 @@ export function createWixAdapter({ request }) {
       const parts = pathParts(pageUrl);
       const slug = lastPathSegment(pageUrl);
       const anchor = parts.findIndex((part) => part === "post" || part === "product-page");
-      if (anchor > 0 && LOCALE_SEGMENT.test(parts[anchor - 1]))
+      const lang = queryLanguage(pageUrl);
+      const locale = anchor > 0 && LOCALE_SEGMENT.test(parts[anchor - 1]) ? parts[anchor - 1].toLowerCase() : lang;
+      if (locale)
         return {
           ok: false,
-          reason: translatedPageReason("Wix", parts[anchor - 1].toLowerCase(), "Wix Multilingual's Translation Manager")
+          reason: translatedPageReason("Wix", locale, "Wix Multilingual's Translation Manager")
         };
       if (parts.includes("post") && slug) {
         const data = await wixJson(

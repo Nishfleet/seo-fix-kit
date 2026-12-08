@@ -57,3 +57,37 @@ test("an API key sees its usage, capped keys get RateLimit headers and a Retry-A
   assert.ok(Number(third.headers.get("retry-after")) > 0);
   assert.equal((await third.json()).code, "API_KEY_MONTHLY_LIMIT");
 });
+
+test("/v1/usage splits this month's paid data by feature, like the Billing page", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const owner = "pro@acme.dev";
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const month = at.slice(0, 7);
+  for (const [vendor, usd] of [
+    ["dataforseo-ai-lookups", 0.6],
+    ["dataforseo-serp-results", 0.2],
+    ["dataforseo", 0.4]
+  ])
+    db.insert("vendor_spend", { owner_email: owner, month, vendor, calls: 2, usd, updated_at: at });
+  const secret = seedKey(db, owner);
+  const response = await app.fetch(
+    new Request("https://seofixkit.com/v1/usage", { headers: { authorization: `Bearer ${secret}` } }),
+    env,
+    ctx
+  );
+  const body = await response.json();
+  assert.equal(body.data_allowance.plan, "proof_monitoring");
+  assert.deepEqual(body.data_allowance.by_feature, [
+    { feature: "AI answers", usd: 0.6, calls: 2 },
+    { feature: "Rank checks and AI Overviews", usd: 0.4, calls: 2 },
+    { feature: "Keyword and traffic research", usd: 0.2, calls: 2 }
+  ]);
+});

@@ -4,6 +4,11 @@ import { edgeSnippetScript, edgeWorkerScript } from "../shared/fix-apply/edge.js
 import { applyFixes, previewFixes, rollbackFixes, verifyLive } from "../shared/fix-apply/engine.js";
 import { createShopifyAdapter, shopifyPathTarget } from "../shared/fix-apply/shopify.js";
 import { createWixAdapter } from "../shared/fix-apply/wix.js";
+import { createMagentoAdapter } from "../shared/fix-apply/commerce.js";
+import { createContentfulAdapter } from "../shared/fix-apply/contentful.js";
+import { createDatoCmsAdapter, createPayloadAdapter, createStrapiAdapter } from "../shared/fix-apply/headless.js";
+import { translatedLocale } from "../shared/fix-apply/locale.js";
+import { createSanityAdapter } from "../shared/fix-apply/sanity.js";
 import { liveFieldMatches, readHeadFields, validateOp } from "../shared/fix-apply/ops.js";
 import { suggestedSiteOps } from "../shared/fix-apply/site-tools.js";
 import {
@@ -465,4 +470,50 @@ test("with translation writes on, a /fr/ fix registers the French SEO title as a
   );
   assert.deepEqual(notApproved.rows, []);
   assert.match(notApproved.unsupported[0].reason, /Translate & Adapt/);
+});
+
+test("headless CMSs, Magento and Wix ?lang= never write a translated page's SEO to the main-language entry", async () => {
+  assert.equal(translatedLocale("https://acme.com/fr/about"), "fr");
+  assert.equal(translatedLocale("https://acme.com/about?lang=de"), "de");
+  assert.equal(translatedLocale("https://acme.com/en/about", "en-US"), null, "the main language's own folder is fine");
+  assert.equal(translatedLocale("https://acme.com/en-gb/about", "en-US"), "en-gb");
+  assert.equal(translatedLocale("https://acme.com/about"), null);
+  assert.equal(translatedLocale("https://acme.com/fr"), null, "a lone two-letter page is not a folder");
+
+  const writes = [];
+  const request = async (url, init = {}) => {
+    const path = new URL(url).pathname;
+    if (init.method && init.method !== "GET") writes.push(`${init.method} ${url}`);
+    if (path.endsWith("/locales")) return Response.json({ items: [{ code: "en-US", default: true }] });
+    if (path.endsWith("/content_types")) return Response.json({ items: [] });
+    throw new Error(`looked up ${url}`);
+  };
+  const op = { pageUrl: "https://acme.com/fr/about", key: "title", value: "À propos de nous | Acme" };
+  const site = {
+    id: "c1",
+    siteHost: "acme.com",
+    meta: { baseUrl: "https://cms.acme.com", collections: ["pages"], models: [] },
+    credentials: {}
+  };
+  for (const [name, adapter] of [
+    ["Contentful", createContentfulAdapter({ request })],
+    ["Strapi", createStrapiAdapter({ request })],
+    ["Payload", createPayloadAdapter({ request })],
+    ["DatoCMS", createDatoCmsAdapter({ request })],
+    ["Sanity", createSanityAdapter({ request })],
+    ["Magento", createMagentoAdapter({ request })]
+  ]) {
+    const result = await applyFixes(adapter, site, [op]);
+    assert.equal(result.ok, false, name);
+    assert.match(result.error, new RegExp(`French \\(fr\\) version.*${name}`), name);
+  }
+  const wix = createWixAdapter({ request });
+  for (const pageUrl of [
+    "https://acme.com/product-page/linen-shirt?lang=fr",
+    "https://acme.com/post/linen-care?lang=fr"
+  ]) {
+    const result = await applyFixes(wix, site, [{ ...op, pageUrl }]);
+    assert.match(result.error, /French \(fr\) version.*Translation Manager/);
+  }
+  assert.deepEqual(writes, []);
 });

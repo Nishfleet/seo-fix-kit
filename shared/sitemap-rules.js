@@ -1,3 +1,5 @@
+import { hreflangCodeProblem } from "./iso-codes.js";
+import { hasNoindex } from "./robots-directives.js";
 import { comparableUrl, indexabilityOf, robotsAllows } from "./site-audit-rules.js";
 import { pageVideoSources } from "./video-sources.js";
 import { hreflangConflicts } from "./site-signal-rules.js";
@@ -30,11 +32,6 @@ const pathOf = (url) => {
     return String(url || "");
   }
 };
-const firstPageOf = (url = "") =>
-  url
-    .replace(/([?&])(?:page|paged|p|pg)=\d+&?/i, "$1")
-    .replace(/[?&]$/, "")
-    .replace(/\/page\/\d+\/?$/i, "/");
 const key = (url) => comparableUrl(url).replace(/\/$/, "");
 
 function finding(severity, title, why, evidence, fix, extra = {}) {
@@ -164,6 +161,27 @@ export function sitemapFindings({
       )
     );
 
+  const badCodes = new Map();
+  for (const item of inventoryUrls) {
+    for (const alternate of item.alternates || []) {
+      const problem = hreflangCodeProblem(alternate.hreflang);
+      const code = String(alternate.hreflang || "").toLowerCase();
+      if (problem && !badCodes.has(code) && badCodes.size < 10)
+        badCodes.set(code, `"${alternate.hreflang}" on ${pathOf(item.url)} (${problem})`);
+    }
+  }
+  if (badCodes.size)
+    findings.push(
+      finding(
+        "warning",
+        "Invalid hreflang code in the sitemap",
+        "Google ignores hreflang annotations with invalid codes, so it may show the wrong language or country version in search.",
+        `${listed([...badCodes.values()])}.`,
+        'Use an ISO 639-1 language code, optionally with an ISO 3166-1 country code, such as "en" or "en-gb", or "x-default".',
+        { source: "https://developers.google.com/search/docs/specialty/international/localized-versions" }
+      )
+    );
+
   findings.push(...sitemapFetchFindings(inventory));
 
   const oversized = (inventory?.sitemaps || []).filter((item) => item.oversized);
@@ -238,27 +256,7 @@ export function sitemapFindings({
   const paginated = html
     .map((page) => ({ page, match: (page.finalUrl || page.url).match(PAGINATED) }))
     .filter(({ match }) => match && Number(match[1] || match[2]) >= 2);
-  const toFirst = paginated.filter(({ page }) => {
-    const canonical = page.rendered?.canonical || page.static?.canonical;
-    return canonical && key(canonical) === key(firstPageOf(page.finalUrl || page.url));
-  });
-  if (toFirst.length)
-    findings.push(
-      finding(
-        "warning",
-        "Paginated pages point their canonical at page 1",
-        "Page 2 onwards lists different items. Canonicalising them to page 1 tells Google to ignore those items, so products or posts deeper in the list may never be indexed.",
-        `${listed(toFirst.map(({ page }) => label(page)))}.`,
-        "Give each paginated page a self-referencing canonical, and link the pages with normal <a href> links.",
-        {
-          source:
-            "https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading"
-        }
-      )
-    );
-  const noindexed = paginated.filter(({ page }) =>
-    /\b(noindex|none)\b/i.test(page.rendered?.robots || page.static?.robots || "")
-  );
+  const noindexed = paginated.filter(({ page }) => hasNoindex(page.rendered?.robots || page.static?.robots || ""));
   if (noindexed.length)
     findings.push(
       finding(

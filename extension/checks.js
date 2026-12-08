@@ -13,7 +13,10 @@ const sameUrl = (a, b) => {
 export function pageChecks(facts) {
   const checks = [];
   const add = (status, label, detail = "") => checks.push({ status, label, detail });
-  const noindex = /noindex|none/i.test(facts.robots || "");
+  const noindex = String(facts.robots || "")
+    .split(",")
+    .map((token) => token.trim().toLowerCase())
+    .some((token) => token === "noindex" || token === "none");
   if (noindex) add("bad", "This page tells search engines not to index it", facts.robots);
   const title = facts.title.trim();
   if (!title) add("bad", "No title tag");

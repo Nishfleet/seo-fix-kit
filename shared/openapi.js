@@ -1,6 +1,7 @@
 import { VERSION } from "./audit-engine.js";
 import { WEBHOOK_EVENTS } from "./webhook-events.js";
 import { AGENCY_PATHS } from "./openapi-agency.js";
+import { AI_VISIBILITY_SEARCH_IDEA_NOTE } from "./subprocessors.js";
 
 const LOCAL_ERRORS = {
   400: { $ref: "#/components/responses/BadRequest" },
@@ -369,7 +370,8 @@ export const OPENAPI = {
         operationId: "getAiVisibilityIdeas",
         summary: "Question ideas to track",
         description:
-          "Buyer questions the site isn't tracking yet, from Search Console queries, People also ask boxes and AI fan-out questions, with how many more fit. Fan-out ideas (source fan_out) are the searches ChatGPT actually ran for the site's tracked questions when its app answers carry them, with detail naming the tracked question; otherwise follow-up searches simulated from the latest report. No engine calls.",
+          "Buyer questions the site isn't tracking yet, from Search Console queries, People also ask boxes and AI fan-out questions, with how many more fit. Fan-out ideas (source fan_out) are the searches ChatGPT actually ran for the site's tracked questions when its app answers carry them, with detail naming the tracked question; otherwise follow-up searches simulated from the latest report. No engine calls. " +
+          AI_VISIBILITY_SEARCH_IDEA_NOTE,
         tags: ["AI visibility"],
         responses: {
           200: {
@@ -4573,7 +4575,7 @@ export const OPENAPI = {
     "/v1/usage": {
       get: {
         operationId: "getUsage",
-        summary: "This key's usage and your data allowance",
+        summary: "This key's usage and your data allowance, split by feature",
         description:
           "API units this key used this month, its monthly cap and what is left, plus the plan's monthly data allowance for paid lookups (keywords, backlinks, AI answers) in US dollars. Keys with a cap also get RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset (seconds) on every /v1 response, and Retry-After on a 429. Counts as one unit.",
         tags: ["Sites"],
@@ -4611,7 +4613,20 @@ export const OPENAPI = {
                         total_usd: { type: ["number", "null"] },
                         spent_usd: { type: "number" },
                         left_usd: { type: ["number", "null"] },
-                        percent: { type: "integer" }
+                        percent: { type: "integer" },
+                        by_feature: {
+                          type: "array",
+                          description:
+                            "What used the data allowance this month, largest first: one row per feature (such as AI answers, rank checks and AI Overviews, or keyword and traffic research) with its US dollar spend and call count.",
+                          items: {
+                            type: "object",
+                            properties: {
+                              feature: { type: "string" },
+                              usd: { type: "number" },
+                              calls: { type: "integer" }
+                            }
+                          }
+                        }
                       }
                     }
                   }

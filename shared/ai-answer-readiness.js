@@ -1,3 +1,4 @@
+import { hasNoindex } from "./robots-directives.js";
 import { addAgentReadinessRepairs, agentReadinessCheck, agentReadinessPenalty } from "./agent-readiness.js";
 import { addAgentJobRepairs, agentJobsCheck, agentJobsPenalty } from "./agent-jobs.js";
 import {
@@ -1140,7 +1141,7 @@ function hasQuestionStructure(page) {
 
 function isIndexable(page) {
   if (!page.ok || (page.status && (page.status < 200 || page.status >= 300))) return false;
-  return !page.noindex && !String(page.robots).toLowerCase().includes("noindex");
+  return !page.noindex && !hasNoindex(page.robots);
 }
 
 const pageSummary = (page) => ({
