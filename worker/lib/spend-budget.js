@@ -6,7 +6,7 @@ import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "./email.js";
 import { FIX_KIT_UNLOCKED_STATUSES, FIX_PACK_RERUN_DAYS, MONEY_KEPT_SQL, wwwPair } from "./paid-features.js";
 import { sendPushAlert } from "./push-alerts.js";
 import { dataCreditsUsd } from "./addons.js";
-import { allowanceSummary } from "../../shared/pricing-flags.js";
+import { allowanceSummary, spendByFeature } from "../../shared/pricing-flags.js";
 import { TRIAL_DATA_BUDGET_USD, proTrialEndsAt } from "./pro-trial.js";
 
 const GLOBAL_OWNER = "*";
@@ -141,16 +141,22 @@ export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", no
   if (!plan || plan === "founder" || !ownerEmail || !env?.WAITLIST_DB) {
     return { plan, month, ...allowanceSummary({ budgetUsd: plan === "founder" ? Infinity : 0, spentUsd: 0 }) };
   }
-  const [spent, credits, budgetUsd] = await Promise.all([
+  const [spent, credits, budgetUsd, rows] = await Promise.all([
     spentUsd(env, ownerEmail, month),
     creditsWithCarryover(env, ownerEmail, plan, month),
-    planBudgetUsd(env, ownerEmail, plan, now)
+    planBudgetUsd(env, ownerEmail, plan, now),
+    env.WAITLIST_DB.prepare(`SELECT vendor, calls, usd FROM vendor_spend WHERE owner_email = ? AND month = ?`)
+      .bind(ownerEmail, month)
+      .all()
+      .then((result) => result?.results || [])
+      .catch(() => [])
   ]);
   return {
     plan,
     month,
     trial: budgetUsd < (MONTHLY_DATA_BUDGET_USD[plan] ?? 0),
-    ...allowanceSummary({ budgetUsd, creditsUsd: credits, spentUsd: spent })
+    ...allowanceSummary({ budgetUsd, creditsUsd: credits, spentUsd: spent }),
+    byFeature: spendByFeature(rows)
   };
 }
 

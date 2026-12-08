@@ -321,7 +321,7 @@ async function askAiMode(env, run, plan, promptIndex, prompt, fetcher) {
   try {
     return await askEngine(env, engine, prompt, fetcher, askContext(plan, promptIndex));
   } finally {
-    await recordSpend(env, run.owner_email, "dataforseo", allowance);
+    await recordSpend(env, run.owner_email, "dataforseo-ai-answers", allowance);
   }
 }
 
@@ -357,7 +357,7 @@ async function queueAnswer(env, run, plan, index, fetcher, now) {
     allowance.refund(QUEUED_ANSWER_COST_USD);
     return false;
   } finally {
-    await recordSpend(env, run.owner_email, "dataforseo", allowance);
+    await recordSpend(env, run.owner_email, "dataforseo-ai-answers", allowance);
   }
 }
 
@@ -495,7 +495,13 @@ async function collectAnswers(env, fetcher, now) {
       .bind(done ? "done" : "failed", now, row.task_id)
       .run();
     if (claimed.meta?.changes && outcome.unbilled)
-      await refundSpend(env, row.owner_email || "", "dataforseo", QUEUED_ANSWER_COST_USD, Date.parse(row.posted_at));
+      await refundSpend(
+        env,
+        row.owner_email || "",
+        "dataforseo-ai-answers",
+        QUEUED_ANSWER_COST_USD,
+        Date.parse(row.posted_at)
+      );
     if (!claimed.meta?.changes || !live) return;
     await recordSample(
       env,

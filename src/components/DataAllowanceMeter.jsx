@@ -10,8 +10,8 @@ const fetchDataAllowance = async () =>
 const usd = (value) => `$${Number(value || 0).toFixed(2)}`;
 
 const NOTES = {
-  warn: "You’ve used over 80%. Rank checks, AI Overviews and the Maps grid pause when it runs out.",
-  full: "All used. Rank checks, AI Overviews and the Maps grid pause until the 1st of next month."
+  warn: "You’ve used over 80%. Rank checks, AI answers, research, competitor ads and AI drafts pause when it runs out.",
+  full: "All used. Rank checks, AI answers, research, competitor ads and AI drafts pause until the 1st of next month."
 };
 
 export function DataAllowanceBar({ allowance, compact = false }) {

@@ -150,3 +150,42 @@ export function allowanceSummary({ budgetUsd, creditsUsd = 0, spentUsd }) {
     level
   };
 }
+
+export const ALLOWANCE_COVERS =
+  "rank checks, AI Overviews, the Maps grid, search volumes, AI answers from ChatGPT, Gemini and Google AI Mode, keyword, traffic and backlink research, content scores, local citation checks, competitor ads and AI drafts";
+
+/** @type {Array<[RegExp, string]>} */
+const SPEND_FEATURES = [
+  [/-ai-answers$|^ai-local-answers$/, "AI answers"],
+  [/^(?:dataforseo|serper|litescrape)(?:-rank-queue)?$/, "Rank checks and AI Overviews"],
+  [/^serper-maps$/, "Maps grid"],
+  [/-volume$/, "Search volumes"],
+  [/-backlinks$/, "Backlink research"],
+  [/-(?:chatgpt-)?ads$|^scrapecreators$/, "Competitor ads"],
+  [/-(?:labs|serp|clickstream|content|ai)$/, "Keyword and traffic research"],
+  [/-content-score$/, "Content scores"],
+  [/citation/, "Local citation checks"],
+  [/^anthropic-|^review-themes$/, "AI drafts"]
+];
+
+/** @param {string | undefined} vendor */
+export function spendFeature(vendor) {
+  const tag = String(vendor || "");
+  return SPEND_FEATURES.find(([pattern]) => pattern.test(tag))?.[1] || "Other lookups";
+}
+
+/** @param {Array<{ vendor?: string, usd?: number, calls?: number }>} rows */
+export function spendByFeature(rows) {
+  const totals = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const feature = spendFeature(row?.vendor);
+    const entry = totals.get(feature) || { feature, usd: 0, calls: 0 };
+    entry.usd += Number(row?.usd) || 0;
+    entry.calls += Number(row?.calls) || 0;
+    totals.set(feature, entry);
+  }
+  return [...totals.values()]
+    .map((entry) => ({ ...entry, usd: Number(entry.usd.toFixed(2)) }))
+    .filter((entry) => entry.usd > 0)
+    .sort((a, b) => b.usd - a.usd || a.feature.localeCompare(b.feature));
+}
