@@ -1,4 +1,4 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.11.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.12.0";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -28,6 +28,7 @@ final class SEOFixKit_Connector {
 	const RESULT = 'seofixkit_last_check';
 	const KEY_OPTION = 'seofixkit_api_key';
 	const VERSION_TAG = '${WORDPRESS_PLUGIN_VERSION}';
+	const HAND_EDIT_PLUGINS = array('slimseo', 'squirrly', 'smartcrawl');
 	const NOT_FOUND = 'seofixkit_404_log';
 	const REDIRECTS = 'seofixkit_redirects';
 	const SITE_SCHEMA = 'seofixkit_site_schema';
@@ -80,6 +81,18 @@ final class SEOFixKit_Connector {
 		if (class_exists('\\AIOSEO\\Plugin\\Common\\Models\\Post')) {
 			return 'aioseo';
 		}
+		if (defined('THE_SEO_FRAMEWORK_VERSION')) {
+			return 'tsf';
+		}
+		if (defined('SLIM_SEO_VER')) {
+			return 'slimseo';
+		}
+		if (defined('SQ_VERSION')) {
+			return 'squirrly';
+		}
+		if (defined('WDS_VERSION')) {
+			return 'smartcrawl';
+		}
 		return '';
 	}
 
@@ -108,6 +121,14 @@ final class SEOFixKit_Connector {
 				'og:title' => '_seopress_social_fb_title',
 				'og:description' => '_seopress_social_fb_desc',
 				'og:image' => '_seopress_social_fb_img',
+			),
+			'tsf' => array(
+				'title' => '_genesis_title',
+				'description' => '_genesis_description',
+				'canonical' => '_genesis_canonical_uri',
+				'og:title' => '_open_graph_title',
+				'og:description' => '_open_graph_description',
+				'og:image' => '_social_image_url',
 			),
 		);
 		$own = array(
@@ -1135,6 +1156,11 @@ JS;
 			$follow = (string) get_post_meta($id, '_seopress_robots_follow', true);
 			return '' === $index && '' === $follow ? '' : self::robots_text('yes' === $index, 'yes' === $follow);
 		}
+		if ('tsf' === $plugin) {
+			$index = (string) get_post_meta($id, '_genesis_noindex', true);
+			$follow = (string) get_post_meta($id, '_genesis_nofollow', true);
+			return '' === $index && '' === $follow ? '' : self::robots_text('1' === $index, '1' === $follow);
+		}
 		if ('aioseo' === $plugin) {
 			$post = \AIOSEO\Plugin\Common\Models\Post::getPost($id);
 			if (!$post->exists() || !empty($post->robots_default)) {
@@ -1174,6 +1200,17 @@ JS;
 				delete_post_meta($id, '_seopress_robots_follow');
 			} else {
 				update_post_meta($id, '_seopress_robots_follow', 'yes');
+			}
+		} elseif ('tsf' === $plugin) {
+			if ($clear || !$noindex) {
+				delete_post_meta($id, '_genesis_noindex');
+			} else {
+				update_post_meta($id, '_genesis_noindex', '1');
+			}
+			if ($clear || !$nofollow) {
+				delete_post_meta($id, '_genesis_nofollow');
+			} else {
+				update_post_meta($id, '_genesis_nofollow', '1');
 			}
 		} elseif ('aioseo' === $plugin) {
 			$post = \AIOSEO\Plugin\Common\Models\Post::getPost($id);
@@ -1334,6 +1371,9 @@ JS;
 		$robots = null;
 		foreach ($fields as $field => $value) {
 			if ('robots' === $field) {
+				if (in_array($plugin, self::HAND_EDIT_PLUGINS, true)) {
+					return new WP_Error('seofixkit_other_seo_plugin', 'Another SEO plugin prints the robots tag. Change it in that plugin for this page.', array('status' => 409));
+				}
 				$robots = sanitize_text_field((string) $value);
 				continue;
 			}
@@ -1343,6 +1383,9 @@ JS;
 			}
 			if (!in_array($field, self::FIELDS, true)) {
 				return new WP_Error('seofixkit_bad_field', 'Unknown field ' . sanitize_key($field), array('status' => 400));
+			}
+			if ('jsonLd' !== $field && in_array($plugin, self::HAND_EDIT_PLUGINS, true)) {
+				return new WP_Error('seofixkit_other_seo_plugin', 'Another SEO plugin prints this tag. Change it in that plugin for this page.', array('status' => 409));
 			}
 			$cleaned = self::clean($field, $value);
 			if (null === $cleaned) {
@@ -1523,7 +1566,7 @@ JS;
 		if ('seopress' === $plugin) {
 			return home_url('/sitemaps.xml');
 		}
-		if ('aioseo' === $plugin) {
+		if ('aioseo' === $plugin || 'tsf' === $plugin) {
 			return home_url('/sitemap.xml');
 		}
 		return function_exists('get_sitemap_url') ? get_sitemap_url('index') : home_url('/wp-sitemap.xml');
@@ -1687,13 +1730,16 @@ No. A fix is only written after you approve it in SEO Fix Kit, and each one can 
 
 = Does it work with my SEO plugin? =
 
-Yes. It writes into Yoast SEO, Rank Math, SEOPress and All in One SEO. Without one of those, it prints the tags itself.
+Yes. It writes into Yoast SEO, Rank Math, SEOPress, All in One SEO and The SEO Framework. With Slim SEO, Squirrly SEO or SmartCrawl it leaves the title, description, canonical, social and robots tags to that plugin and only adds structured data, so a page never gets two of a tag. Without an SEO plugin, it prints the tags itself.
 
 = What does the page check send? =
 
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.12.0 =
+* Fix: with The SEO Framework, fixes now go into its own fields. With Slim SEO, Squirrly SEO or SmartCrawl, the plugin no longer prints a second description, canonical or social tag next to theirs.
 
 = 1.11.0 =
 * New: the content score sidebar opens a brief you saved in SEO Fix Kit, with the owner's notes, word target and added sections, and scores against it.

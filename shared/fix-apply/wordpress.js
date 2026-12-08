@@ -5,6 +5,7 @@ import {
   SITE_KEYS,
   LINK_KEYS,
   altSource,
+  fieldLabel,
   isAltKey,
   isLinkKey,
   linkTarget,
@@ -62,6 +63,7 @@ async function wpJson(request, connection, method, route, query = {}, body = und
 }
 
 const SITE_KIND = "site";
+const HAND_EDIT_SEO_PLUGINS = { slimseo: "Slim SEO", squirrly: "Squirrly SEO", smartcrawl: "SmartCrawl" };
 
 function redirectPath(pageUrl = "") {
   const url = new URL(pageUrl);
@@ -100,7 +102,17 @@ export function createWordPressAdapter({ request }) {
         ? redirectPath(target.pageUrl) === "/robots.txt"
           ? SITE_KEYS
           : ["redirect"]
-        : [...FIELD_KEYS.filter((key) => !SITE_KEYS.includes(key)), ALT_KEYS, LINK_KEYS],
+        : HAND_EDIT_SEO_PLUGINS[target?.seoPlugin]
+          ? ["jsonLd", ALT_KEYS, LINK_KEYS]
+          : [...FIELD_KEYS.filter((key) => !SITE_KEYS.includes(key)), ALT_KEYS, LINK_KEYS],
+    handEdit: (op, target) =>
+      HAND_EDIT_SEO_PLUGINS[target?.seoPlugin]
+        ? {
+            reason: `${HAND_EDIT_SEO_PLUGINS[target.seoPlugin]} prints this page's ${fieldLabel(op.key)}. Change it in ${HAND_EDIT_SEO_PLUGINS[target.seoPlugin]}'s settings for this page, so the page doesn't end up with two.`,
+            ...(typeof op.value === "string" ? { copyText: op.value } : {}),
+            editUrl: target.adminUrl
+          }
+        : null,
     async resolve(connection, pageUrl) {
       try {
         const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/resolve`, {

@@ -70,7 +70,11 @@ const SEO_PLUGIN_PATTERNS = [
   { id: "yoast", name: "Yoast SEO", patterns: [/yoast/i, /yoast-seo/i] },
   { id: "rankmath", name: "Rank Math", patterns: [/rank-?math/i] },
   { id: "aioseo", name: "AIOSEO", patterns: [/aioseo/i, /all-in-one-seo/i] },
-  { id: "seopress", name: "SEOPress", patterns: [/seopress/i] }
+  { id: "seopress", name: "SEOPress", patterns: [/seopress/i] },
+  { id: "tsf", name: "The SEO Framework", patterns: [/the-?seo-?framework/i, /autodescription/i] },
+  { id: "slimseo", name: "Slim SEO", patterns: [/slim-?seo/i] },
+  { id: "squirrly", name: "Squirrly SEO", patterns: [/squirrly/i] },
+  { id: "smartcrawl", name: "SmartCrawl", patterns: [/smartcrawl/i] }
 ];
 
 export function buildPlatformSeoAudit(report = {}) {
