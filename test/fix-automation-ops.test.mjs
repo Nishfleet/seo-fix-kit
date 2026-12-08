@@ -21,6 +21,7 @@ import {
 } from "../shared/fix-apply/webflow.js";
 import { schemaVocabProblems } from "../shared/schema-vocab-rules.js";
 import { createWordPressAdapter } from "../shared/fix-apply/wordpress.js";
+import { WORDPRESS_PLUGIN_PHP } from "../shared/fix-apply/wordpress-plugin.js";
 import { fakeWordPress } from "./support/fake-wordpress.mjs";
 
 const SITE = "https://acme-widgets.example";
@@ -579,4 +580,32 @@ test("Webflow Localization: a /fr/ static page's SEO is written to its French lo
   ]);
   assert.equal(item.ok, false);
   assert.match(item.error, /French \(fr\) version.*Localization view/);
+});
+
+test("WordPress with an SEO plugin the connector can't write into: description and canonical become hand edits, not a second tag", async () => {
+  const urls = [];
+  const adapter = createWordPressAdapter({
+    request: async (url) => {
+      urls.push(String(url));
+      if (String(url).includes("/resolve"))
+        return Response.json({
+          id: 5,
+          type: "page",
+          title: "About",
+          seoPlugin: "slimseo",
+          editLink: `${SITE}/wp-admin/post.php?post=5&action=edit`
+        });
+      return Response.json({ fields: { jsonLd: "" } });
+    }
+  });
+  const preview = await previewFixes(adapter, { ...WP, siteHost: "acme-widgets.example" }, [
+    valid({ pageUrl: `${SITE}/about/`, key: "description", value: "About Acme Widgets." }),
+    valid({ pageUrl: `${SITE}/about/`, key: "canonical", value: `${SITE}/about/` })
+  ]);
+  assert.deepEqual(preview.rows, []);
+  assert.equal(preview.unsupported.length, 2);
+  assert.match(preview.unsupported[0].reason, /^Slim SEO prints this page's .*Slim SEO's settings/);
+  assert.equal(preview.unsupported[0].copyText, "About Acme Widgets.");
+  assert.equal(preview.unsupported[0].editUrl, `${SITE}/wp-admin/post.php?post=5&action=edit`);
+  assert.match(WORDPRESS_PLUGIN_PHP, /THE_SEO_FRAMEWORK_VERSION[\s\S]*'_genesis_description'/);
 });

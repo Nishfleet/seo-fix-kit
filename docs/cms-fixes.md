@@ -127,8 +127,10 @@ redirects).
 - `redirect` (value: a page on the same site) sends the page's path to another page with a 301. WordPress stores it in
   the plugin's redirect map, also for paths with no post (a gone page); the edge Worker answers it before the origin.
   The live check reads the first redirect hop.
-- `robots` (value: `noindex, follow`, `index, follow`, …) is written into Yoast SEO, Rank Math, SEOPress or All in One
-  SEO, or printed through `wp_robots` when none is active. Shopify sets `seo.hidden` (noindex only). The edge Worker and
+- `robots` (value: `noindex, follow`, `index, follow`, …) is written into Yoast SEO, Rank Math, SEOPress, All in One
+  SEO or The SEO Framework, or printed through `wp_robots` when none is active. With Slim SEO, Squirrly SEO or
+  SmartCrawl active (connector 1.12.0), robots, title, description, canonical and Open Graph fixes are hand edits
+  for that plugin and the connector prints none of those tags itself, so a page never gets two. Shopify sets `seo.hidden` (noindex only). The edge Worker and
   snippet set the robots meta tag.
 - Suggested rows: every internal link that returns 404 or 410 gets a redirect to the closest crawled page, and
   indexable search, filter and deep pagination pages get `noindex, follow`. They are listed with the other fixes but
