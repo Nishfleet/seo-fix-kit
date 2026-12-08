@@ -70,7 +70,7 @@ const SECURITY_QUESTIONNAIRE = [
   {
     area: "Subprocessors",
     q: "Which subprocessors do you use?",
-    a: `Cloudflare (hosting), Dodo Payments (checkout, as merchant of record), DataForSEO, Serper and Litescrape (search results, keyword volumes and research; they receive keywords and locations, which can include Search Console query text) and, for the AI features you use, ${AI_ANSWER_PROVIDER_NAMES}. AI visibility sends them questions and brand names, never personal data. AI drafts you ask for, such as review replies and outreach emails, send Anthropic the text the draft needs, which can include a review's text or a contact's name. The data processing agreement keeps the full list.`
+    a: `Cloudflare (hosting), Dodo Payments (checkout, as merchant of record), DataForSEO, Serper and Litescrape (search results, keyword volumes and research; they receive keywords and locations, which can include Search Console query text) and, for the AI features you use, ${AI_ANSWER_PROVIDER_NAMES}. AI visibility sends them questions and brand names, never personal data; a question can be one of your Search Console queries if you add it as one, and ChatGPT and Gemini may get it through their public apps via DataForSEO. AI drafts you ask for, such as review replies and outreach emails, send Anthropic the text the draft needs, which can include a review's text or a contact's name. The data processing agreement keeps the full list.`
   },
   {
     area: "Data retention",

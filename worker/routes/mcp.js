@@ -1,6 +1,7 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { apiCreateContentBrief, apiScoreContentDraft } from "./content-score.js";
 import { apiGetRankDepth, apiSaveRankDepth } from "./rank-depth.js";
+import { AI_VISIBILITY_SEARCH_IDEA_NOTE } from "../../shared/subprocessors.js";
 import { z } from "zod";
 import { VERSION } from "../../shared/audit-engine.js";
 import { PROMPT_LIBRARY } from "../../shared/mcp-prompts.js";
@@ -2177,7 +2178,7 @@ function registerAiVisibilityTools(server, call) {
         idempotentHint: true,
         openWorldHint: false
       },
-      description: `Changes a tracked site's brand, competitors, questions, engines or facts, or pauses and resumes it. Fields left out keep their value; at least one question must stay. Returns the updated site. Example: site_id from get_ai_visibility, prompts ['best crm for startups'].${AI_VISIBILITY_NOTE}`,
+      description: `Changes a tracked site's brand, competitors, questions, engines or facts, or pauses and resumes it. Fields left out keep their value; at least one question must stay. Returns the updated site. A question taken from a Search Console idea goes to every tracked engine, including the ChatGPT and Gemini apps, so add one only when the owner picked it. Example: site_id from get_ai_visibility, prompts ['best crm for startups'].${AI_VISIBILITY_NOTE}`,
       inputSchema: z.object({
         site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility"),
         ...aiSettings,
@@ -2215,7 +2216,7 @@ function registerAiVisibilityTools(server, call) {
     {
       title: "Question ideas to track in AI answers",
       annotations: { title: "Question ideas to track in AI answers", ...READ_ONLY },
-      description: `Suggests buyer questions a tracked site isn't tracking yet, from its Search Console queries, People also ask boxes and AI fan-out questions (the searches ChatGPT actually ran for tracked questions when available, else simulated follow-ups), with how many more fit. No engine calls. Add the ones the owner picks with update_ai_visibility. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      description: `Suggests buyer questions a tracked site isn't tracking yet, from its Search Console queries, People also ask boxes and AI fan-out questions (the searches ChatGPT actually ran for tracked questions when available, else simulated follow-ups), with how many more fit. No engine calls. Add the ones the owner picks with update_ai_visibility. ${AI_VISIBILITY_SEARCH_IDEA_NOTE} Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
       inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
     },
     ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/ideas`, getAiVisibilityIdeas)
