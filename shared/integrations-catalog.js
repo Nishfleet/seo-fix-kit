@@ -504,7 +504,7 @@ export const INTEGRATIONS = [
     ],
     steps: [
       "Open an unlocked report and find Apply the fixes in your CMS.",
-      "Create a store-level API account with Products and Content modify access, then paste the store hash and token.",
+      "Create a store-level API account with Products and Content modify access, plus Storefront API Tokens for large catalogues, then paste the store hash and token.",
       "Preview each change, apply it, check it worked, and undo it if you need to."
     ],
     plan: FIX_PLAN,

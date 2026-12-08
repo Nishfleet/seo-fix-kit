@@ -60,7 +60,7 @@ Wix app (redirect `https://seofixkit.com/api/fix-connections/wix/callback`), the
 
 | CMS | Connect with | What changes |
 | --- | --- | --- |
-| BigCommerce | Store hash + store-level API token | products, categories and web pages: page title and meta description |
+| BigCommerce | Store hash + store-level API token (Products and Content modify; Storefront API Tokens optional) | products, categories and web pages: page title and meta description. Each URL is matched through the storefront GraphQL `site.route` (one call, token minted per batch) when the account can mint storefront tokens, else by listing the whole catalogue once per batch, with no size cap |
 | Magento (Adobe Commerce) | Store address + integration access token | products, categories and CMS pages: meta title and meta description |
 | Strapi | Strapi address + collections + API token | entries matched by `slug`, fields of the shared `seo` component |
 | Storyblok | Space ID + region + personal access token | stories matched by full slug, an `seo` object or top-level SEO fields; republished only when it had no pending changes |
