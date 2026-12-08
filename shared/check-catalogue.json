@@ -2023,6 +2023,13 @@
     "issue": "near-duplicate-content"
   },
   {
+    "title": "Pages redirect in the browser instead of on the server",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
     "title": "Pages use #/ URLs that Google can't index",
     "severity": "warning",
     "area": "indexing",
