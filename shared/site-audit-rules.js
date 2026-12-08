@@ -178,6 +178,8 @@ export function indexabilityOf(page = {}, rules = null) {
     reasons.push({ code: "status", label: status ? `Returns HTTP ${status}` : "No response" });
   }
   if (page.redirected) reasons.push({ code: "redirect", label: `Redirects to ${finalUrl}` });
+  else if (page.clientRedirect)
+    reasons.push({ code: "redirect", label: `Redirects in the browser to ${page.clientRedirect.to}` });
   const robotsHeader = headerValue(page.headers, "x-robots-tag");
   if (hasNoindex(staticFacts.robots) || hasNoindex(rendered.robots)) {
     reasons.push({ code: "noindex", label: "Robots meta tag says noindex" });
@@ -490,8 +492,59 @@ const ratingNumber = (value) => {
   return Number.isFinite(number) ? number : NaN;
 };
 
+const ARTICLE_RULE = { doc: "article", required: [] };
+const VALUE_RULES = { Article: ARTICLE_RULE, NewsArticle: ARTICLE_RULE, BlogPosting: ARTICLE_RULE };
+const DATE_FIELDS = [
+  "datePublished",
+  "dateModified",
+  "startDate",
+  "endDate",
+  "priceValidUntil",
+  "validFrom",
+  "validThrough",
+  "uploadDate",
+  "datePosted"
+];
+const ISO_DATE = /^\d{4}(-\d{2}(-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)?)?)?)?$/;
+const AVAILABILITY = new Set(
+  "InStock OutOfStock PreOrder PreSale BackOrder Discontinued InStoreOnly LimitedAvailability OnlineOnly SoldOut MadeToOrder Reserved".split(
+    " "
+  )
+);
+const firstValue = (value) => {
+  const [first] = asList(value);
+  return first && typeof first === "object" ? (first["@id"] ?? first["@value"] ?? null) : first;
+};
+
+function formatProblems(type, node) {
+  const invalid = [];
+  for (const field of DATE_FIELDS) {
+    const value = firstValue(node[field]);
+    if (typeof value === "string" && value.trim() && !ISO_DATE.test(value.trim()))
+      invalid.push(`${field} "${value}" that isn't an ISO 8601 date such as 2026-12-05`);
+  }
+  if (type !== "Offer" && type !== "AggregateOffer") return invalid;
+  for (const field of ["price", "lowPrice", "highPrice"]) {
+    const value = firstValue(node[field]);
+    if (typeof value === "string" && value.trim() && !/^\d+(\.\d+)?$/.test(value.trim()))
+      invalid.push(`${field} "${value}" that isn't a plain number such as 1299.00`);
+  }
+  const currency = firstValue(node.priceCurrency);
+  if (typeof currency === "string" && currency.trim() && !/^[A-Z]{3}$/.test(currency.trim()))
+    invalid.push(`priceCurrency "${currency}" that isn't a three-letter ISO 4217 code such as USD`);
+  const availability = firstValue(node.availability);
+  if (
+    typeof availability === "string" &&
+    availability.trim() &&
+    !AVAILABILITY.has(availability.trim().replace(/^(?:https?:\/\/schema\.org\/|schema:)/i, ""))
+  )
+    invalid.push(`availability "${availability}" that isn't a schema.org value such as https://schema.org/InStock`);
+  return invalid;
+}
+
 function invalidValues(type, node) {
-  if (type !== "AggregateRating" && type !== "EmployerAggregateRating") return [];
+  const formats = formatProblems(type, node);
+  if (type !== "AggregateRating" && type !== "EmployerAggregateRating") return formats;
   const value = ratingNumber(node.ratingValue);
   const best = ratingNumber(node.bestRating) ?? 5;
   const worst = ratingNumber(node.worstRating) ?? 1;
@@ -503,7 +556,7 @@ function invalidValues(type, node) {
     const count = ratingNumber(node[field]);
     if (count !== null && !(count > 0)) invalid.push(`${field} ${asList(node[field])[0]}, which must be above 0`);
   }
-  return invalid;
+  return [...invalid, ...formats];
 }
 
 export function structuredDataProblems(jsonTexts = []) {
@@ -536,7 +589,7 @@ export function structuredDataProblems(jsonTexts = []) {
         }
       }
     for (const type of types) {
-      const rule = RICH_RESULT_RULES[type];
+      const rule = RICH_RESULT_RULES[type] || VALUE_RULES[type];
       if (!rule) continue;
       if (rule.onlyUnder && !rule.onlyUnder.some((parent) => ancestors.includes(parent))) continue;
       if (rule.onlyIf && !rule.onlyIf(node)) continue;
@@ -657,7 +710,7 @@ export function pageRuleFindings(page = {}, label = page.url) {
   const staticFacts = page.static || {};
   const finalUrl = rendered.finalUrl || page.finalUrl || page.url;
 
-  for (const change of renderChanges(staticFacts, rendered)) {
+  for (const change of page.clientRedirect ? [] : renderChanges(staticFacts, rendered)) {
     if (change.field === "canonical") {
       add("issue", "warning", "Canonical changed by JavaScript", {
         why: "Google reads the canonical in the raw HTML first and may ignore one that JavaScript rewrites. AI crawlers that don't run JavaScript only ever see the raw one.",
@@ -1049,6 +1102,21 @@ export function hreflangProbeTargets(pages = [], limit = 10) {
   return targets;
 }
 
+function uncrawledTargetReasons(page, declared, rules) {
+  const pageUrl = page.rendered?.finalUrl || page.finalUrl || page.url || "";
+  let target;
+  try {
+    target = new URL(declared, pageUrl);
+    if (target.origin !== new URL(pageUrl).origin) return [];
+  } catch {
+    return [];
+  }
+  if (rules && !robotsAllows(rules, target.href))
+    return [{ code: "robots", label: "Blocked for Googlebot by robots.txt" }];
+  if (page.canonicalCheck?.noindex) return [{ code: "noindex", label: "Robots meta tag or header says noindex" }];
+  return [];
+}
+
 export function canonicalTargetFindings(pages = [], rules = null) {
   const byUrl = new Map();
   for (const page of pages) for (const alias of pageAliases(page)) if (!byUrl.has(alias)) byUrl.set(alias, page);
@@ -1059,10 +1127,12 @@ export function canonicalTargetFindings(pages = [], rules = null) {
     const target = comparableUrl(declared);
     if (!target || pageAliases(page).includes(target) || seen.has(target)) continue;
     const other = byUrl.get(target);
-    if (!other || other.redirected) continue;
-    const reasons = indexabilityOf(other, rules).reasons.filter((reason) =>
-      ["noindex", "canonicalised", "robots"].includes(reason.code)
-    );
+    if (other?.redirected) continue;
+    const reasons = other
+      ? indexabilityOf(other, rules).reasons.filter((reason) =>
+          ["noindex", "canonicalised", "robots"].includes(reason.code)
+        )
+      : uncrawledTargetReasons(page, declared, rules);
     if (!reasons.length) continue;
     seen.add(target);
     const self = comparableUrl(page.rendered?.finalUrl || page.finalUrl || page.url);
