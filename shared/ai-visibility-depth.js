@@ -275,6 +275,17 @@ export function buildRunItems({ prompts, engines, repeats = 1, cap = Infinity })
   return items;
 }
 
+export function dailyRunItems({ prompts, engines, cap = 0, day = 0 }) {
+  const count = engines.length;
+  const fit = Math.min(count, Math.floor(cap / Math.max(1, prompts)));
+  if (!prompts || !count || fit < 1) return [];
+  const start = ((Math.floor(day) % count) + count) % count;
+  const picked = Array.from({ length: fit }, (_, offset) => (start + offset) % count).sort((a, b) => a - b);
+  const items = [];
+  for (let p = 0; p < prompts; p += 1) for (const e of picked) items.push({ p, e, r: 0 });
+  return items;
+}
+
 export function planItem(plan, index) {
   if (Array.isArray(plan?.items) && plan.items[index]) {
     const item = plan.items[index];
