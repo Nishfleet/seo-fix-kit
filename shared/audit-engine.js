@@ -2454,7 +2454,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
           .filter(Boolean)
           .join(", ") || null;
       const metaByProperty = (property) =>
-        document.querySelector(`meta[property="${property}"]`)?.getAttribute("content") || null;
+        document.querySelector(`meta[property="${property}" i]`)?.getAttribute("content") || null;
       const text = (node) => (node?.textContent || "").trim().replace(/\s+/g, " ");
       const shadowRoots = [];
       const collectShadowRoots = (root) => {
