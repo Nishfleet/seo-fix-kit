@@ -30,6 +30,10 @@ checks the live page afterwards, re-audits, and can be undone.
   Strapi, Payload, DatoCMS, Sanity and Magento keep translated SEO apart from the main entry. On the headless CMSs and
   Magento the fix is a hand edit naming where that locale is edited; a folder for the CMS's own default language
   (`/en/` on an `en-US` Contentful space) is still written.
+  On a Webflow Localization site, a static page under a secondary locale's subdirectory (`/fr/about`) is matched to the
+  primary page and its SEO and Open Graph title and description are written to that locale (`/pages/{id}?localeId=`);
+  undo restores the locale's own values. Localized CMS item pages and schema on locale pages are hand edits pointing to
+  the Designer's Localization view.
   With `SHOPIFY_TRANSLATION_WRITES=true` and a store that approved `read_translations` and `write_translations`, the SEO
   title and description of a Shopify product, collection, page or article under a plain language folder (`/fr/`) are
   written as that language's translation (`translationsRegister`, using the digest from `translatableResource`), and

@@ -1,3 +1,4 @@
+import { translatedPageReason } from "./locale.js";
 import { ALT_KEYS, altSource, comparableHost, isAltKey } from "./ops.js";
 
 export const WEBFLOW_SCOPES = [
@@ -17,6 +18,7 @@ export const WEBFLOW_HOSTS = {
 export const webflowRegion = (connection) => (connection?.meta?.region === "eu" ? "eu" : "us");
 export const webflowHosts = (connection) => WEBFLOW_HOSTS[webflowRegion(connection)];
 const KEYS = ["title", "description", "og:title", "og:description", "jsonLd"];
+const LOCALE_KEYS = ["title", "description", "og:title", "og:description"];
 export const WEBFLOW_JSONLD_ATTR = "data-sfk-jsonld";
 const JSONLD_SCRIPT = {
   displayName: "SEOFixKitJsonLd",
@@ -331,8 +333,21 @@ export function createWebflowAdapter({ request }) {
     await webflowJson(request, connection, "PATCH", itemPath(target), { fieldData }).catch(cmsHint);
   }
 
-  const readPage = async (connection, target) =>
-    webflowJson(request, connection, "GET", `/pages/${encodeURIComponent(target.id)}`);
+  const pageUrlPath = (target) =>
+    `/pages/${encodeURIComponent(target.id)}${target.localeId ? `?localeId=${encodeURIComponent(target.localeId)}` : ""}`;
+  const readPage = async (connection, target) => webflowJson(request, connection, "GET", pageUrlPath(target));
+
+  const localeLists = new Map();
+  const secondaryLocales = (connection) =>
+    cached(localeLists, connection.id, async () => {
+      const site = await webflowJson(
+        request,
+        connection,
+        "GET",
+        `/sites/${encodeURIComponent(connection.meta.siteId)}`
+      ).catch(() => null);
+      return (site?.locales?.secondary || []).filter((locale) => locale?.id && locale?.subdirectory);
+    });
 
   const scopeHint = (error) => {
     if (error?.status === 401 || error?.status === 403)
@@ -448,7 +463,13 @@ export function createWebflowAdapter({ request }) {
     provider: "webflow",
     label: "Webflow",
     supportedKeys: (connection, target) =>
-      target?.kind === "static" ? KEYS : target?.kind === "cms-item" ? target.keys || [] : [],
+      target?.kind === "static"
+        ? target.localeId
+          ? LOCALE_KEYS
+          : KEYS
+        : target?.kind === "cms-item"
+          ? target.keys || []
+          : [],
     async resolve(connection, pageUrl) {
       const path = urlPath(pageUrl);
       const pages = await listPages(connection);
@@ -462,6 +483,39 @@ export function createWebflowAdapter({ request }) {
             label: String(page.title || path).slice(0, 200),
             adminUrl: `${webflowHosts(connection).app}/dashboard/sites/${encodeURIComponent(connection.meta.shortName || "")}/general`
           }
+        };
+      }
+      const [first, ...rest] = path.split("/").filter(Boolean);
+      const locale =
+        first && rest.length
+          ? (await secondaryLocales(connection)).find(
+              (entry) =>
+                String(entry.subdirectory)
+                  .replace(/^\/+|\/+$/g, "")
+                  .toLowerCase() === first.toLowerCase()
+            )
+          : null;
+      if (locale) {
+        const mainPath = `/${rest.join("/")}`;
+        const mainPage = pages.find((item) => pagePath(item) === mainPath && !item.archived && !item.collectionId);
+        if (mainPage)
+          return {
+            ok: true,
+            target: {
+              id: String(mainPage.id),
+              kind: "static",
+              localeId: String(locale.id),
+              label: `${String(mainPage.title || mainPath).slice(0, 180)} (${locale.subdirectory})`,
+              adminUrl: `${webflowHosts(connection).app}/dashboard/sites/${encodeURIComponent(connection.meta.shortName || "")}/general`
+            }
+          };
+        return {
+          ok: false,
+          reason: translatedPageReason(
+            "Webflow",
+            String(locale.tag || locale.subdirectory),
+            "the Webflow Designer's Localization view"
+          )
         };
       }
       const item = await resolveItem(connection, path, pages);
@@ -510,7 +564,7 @@ export function createWebflowAdapter({ request }) {
         openGraph.description = values["og:description"] ?? "";
         openGraph.descriptionCopied = values["og:description"] === null;
       }
-      await webflowJson(request, connection, "PUT", `/pages/${encodeURIComponent(target.id)}`, { seo, openGraph });
+      await webflowJson(request, connection, "PUT", pageUrlPath(target), { seo, openGraph });
     },
     async precheck(connection, options = {}, targets = []) {
       if (!options.publish || options.publishAll) return { ok: true };
