@@ -399,5 +399,9 @@ test("a fix to a /fr/ or /en-ca/ page never writes the store's main-language SEO
   ]);
   assert.equal(wixApplied.ok, false);
   assert.match(wixApplied.error, /French \(fr\) version.*Translation Manager/);
+  const wixPost = await applyFixes(wix, site, [
+    { pageUrl: "https://acme.com/de/post/linen-care", key: "description", value: "Leinen richtig pflegen." }
+  ]);
+  assert.match(wixPost.error, /German \(de\) version/);
   assert.deepEqual(wixCalls, []);
 });
