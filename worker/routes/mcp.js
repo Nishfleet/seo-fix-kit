@@ -2287,7 +2287,7 @@ function registerAiVisibilityTools(server, call) {
         idempotentHint: false,
         openWorldHint: true
       },
-      description: `Ask one question of ChatGPT, Claude, Perplexity, Gemini, Grok, Meta AI or Brave top 10 (those switched on) with live web search, and get each answer, its sources and, given brand or host, whether it names and cites that brand. Call it first without confirm: it returns the cost estimate and how many of today's explore answers are left (Pro 20, Agency 60). Show that to the user, then call again with confirm true. Each engine answer is one paid call included in the plan. Example: 'how often does ChatGPT mention acme next to rival?'.${AI_VISIBILITY_NOTE}`,
+      description: `Ask one question of ChatGPT, Claude, Perplexity, Gemini, Grok, Meta AI or Brave top 10 (those switched on) with live web search, and get each answer, its sources and, given brand or host, whether it names and cites that brand. ChatGPT app answers also list the searches it ran (fanOut), pages it read but didn't cite (retrieved, own marks the host's pages) and brands it named. Call it first without confirm: it returns the cost estimate and how many of today's explore answers are left (Pro 20, Agency 60). Show that to the user, then call again with confirm true. Each engine answer is one paid call included in the plan. Example: 'how often does ChatGPT mention acme next to rival?'.${AI_VISIBILITY_NOTE}`,
       inputSchema: z.object({
         prompt: z.string().min(3).max(400).describe("The question a buyer would ask"),
         engines: z

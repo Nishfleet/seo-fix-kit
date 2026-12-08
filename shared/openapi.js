@@ -538,7 +538,7 @@ export const OPENAPI = {
         operationId: "exploreAiVisibility",
         summary: "Ask AI engines one question",
         description:
-          "Asks one question of the chosen engines (all that are on by default) with live web search, and returns each answer, its sources and, when brand or host is given, whether it names and cites the brand. Without confirm it only returns the estimate: answers, provider cost and how many of today's explore answers are left (Pro 20 a day, Agency 60). Send confirm: true to ask. Engines that support a location (ChatGPT, Claude, Perplexity, Brave) search from country when given, else from the host's search country (the one picked for rank tracking, else the domain's country); estimate.askedFrom says which.",
+          "Asks one question of the chosen engines (all that are on by default) with live web search, and returns each answer, its sources and, when brand or host is given, whether it names and cites the brand. Without confirm it only returns the estimate: answers, provider cost and how many of today's explore answers are left (Pro 20 a day, Agency 60). Send confirm: true to ask. Engines that support a location (ChatGPT, Claude, Perplexity, Brave) search from country when given, else from the host's search country (the one picked for rank tracking, else the domain's country); estimate.askedFrom says which. ChatGPT answers from the app also return fanOut (the searches it actually ran), retrieved (pages it read but didn't cite, each with own: true when it is on host) and brands (brands it named).",
         tags: ["AI visibility"],
         requestBody: {
           required: true,

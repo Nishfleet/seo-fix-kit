@@ -8,6 +8,12 @@ const ENGINE_LABELS = { perplexity: "Perplexity", gemini: "Gemini", openai: "Cha
 
 const dateOnly = (value) => (value ? value.slice(0, 10) : "");
 
+const ON_PAGE = {
+  cited: "ChatGPT cited this page",
+  read: "ChatGPT read this page but cited others",
+  not_found: "ChatGPT didn't find this page"
+};
+
 export function FanOutPanel({ reportId }) {
   const [state, setState] = useState({ status: "loading", view: null, error: "" });
 
@@ -44,8 +50,8 @@ export function FanOutPanel({ reportId }) {
         <h2 id="fan-out-heading">What AI searches before it answers</h2>
         <p>
           AI search turns one question into several narrower searches (query fan-out) and quotes the pages that answer
-          each. We ask a live AI engine for those searches on your main pages, then check whether each page answers
-          them.
+          each. We ask ChatGPT each page&apos;s main question and record the searches it actually runs, or ask another
+          AI engine to suggest them, then check whether each page answers them.
         </p>
       </div>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
@@ -84,15 +90,23 @@ export function FanOutPanel({ reportId }) {
             />
           </div>
           <p className="quiet-note">
-            From {ENGINE_LABELS[result.engine] || result.engine} on {dateOnly(result.generatedAt)}.
+            {result.method === "app"
+              ? `Searches ChatGPT ran on ${dateOnly(result.generatedAt)}.`
+              : `Suggested by ${ENGINE_LABELS[result.engine] || result.engine} on ${dateOnly(result.generatedAt)}.`}
           </p>
           <TableExport
             filename="ai-follow-up-searches"
             label="AI follow-up searches"
             rows={[
-              ["Page", "Seed search", "Follow-up search", "Answered on the page"],
+              ["Page", "Seed search", "Follow-up search", "Answered on the page", "ChatGPT and this page"],
               ...result.pages.flatMap((row) =>
-                row.questions.map((question) => [row.url, row.seed, question.query, question.covered ? "Yes" : "No"])
+                row.questions.map((question) => [
+                  row.url,
+                  row.seed,
+                  question.query,
+                  question.covered ? "Yes" : "No",
+                  row.onPage ? ON_PAGE[row.onPage] : ""
+                ])
               )
             ]}
           />
@@ -103,6 +117,7 @@ export function FanOutPanel({ reportId }) {
                 <h3>
                   {row.label} <small>for &ldquo;{row.seed}&rdquo;</small>
                 </h3>
+                {row.onPage && <p className="quiet-note">{ON_PAGE[row.onPage]}</p>}
                 <ul>
                   {row.questions.map((question) => (
                     <li key={question.query} className={question.covered ? "is-covered" : "is-missing"}>

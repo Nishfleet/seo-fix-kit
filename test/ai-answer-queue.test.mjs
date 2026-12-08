@@ -361,3 +361,31 @@ test("ChatGPT's real searches, pages it read but didn't cite and brands it named
     detail: "Best trail shoes"
   });
 });
+
+test("the report fan-out uses the searches ChatGPT ran and says whether it cited or only read the page", async () => {
+  const { seedOnPage } = await import("../worker/routes/fan-out.js");
+  const { fanOutResult } = await import("../shared/ai-answer-readiness.js");
+  const answer = {
+    citations: [{ url: "https://www.trailco.com/shoes/" }],
+    retrieved: [{ url: "https://trailco.com/guide" }]
+  };
+  assert.equal(seedOnPage("https://trailco.com/shoes", answer), "cited");
+  assert.equal(seedOnPage("https://trailco.com/guide/", answer), "read");
+  assert.equal(seedOnPage("https://trailco.com/about", answer), "not_found");
+  const result = fanOutResult(
+    { url: "https://trailco.com/", pages: [] },
+    [
+      {
+        url: "https://trailco.com/guide",
+        label: "Guide",
+        seed: "trail shoes",
+        questions: ["best trail running shoes 2026"],
+        onPage: "read"
+      }
+    ],
+    { engine: "openai", method: "app" }
+  );
+  assert.equal(result.method, "app");
+  assert.equal(result.pages[0].onPage, "read");
+  assert.equal(fanOutResult({}, [], { engine: "perplexity" }).method, "suggested");
+});
