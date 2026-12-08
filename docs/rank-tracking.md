@@ -304,6 +304,15 @@ rank checks. The report shows a coloured grid per keyword and who takes the
 top 3 where the business does not; the teaser says only how many points it
 makes the top 3 at.
 
+The listing is the `/places` result whose phone matches the business phone,
+then one with the business name on the address's street, then the first
+name match. From then on a place counts as the business only when its `cid`
+or `placeId` matches that listing (`sameBusiness`), so another branch of the
+same chain or a rival with a similar name ("Smile Dental York", "Smile Dental
+Care") is a rival, never the business's own rank. Names are compared only
+when Google gives no id. Rival tallies skip the business's own top 3 spot by
+its rank, not by name.
+
 ## Local SEO pack
 
 Built from the Maps grid and a directory check, for paid audits with local
