@@ -33,7 +33,9 @@ checks the live page afterwards, re-audits, and can be undone.
   With `SHOPIFY_TRANSLATION_WRITES=true` and a store that approved `read_translations` and `write_translations`, the SEO
   title and description of a Shopify product, collection, page or article under a plain language folder (`/fr/`) are
   written as that language's translation (`translationsRegister`, using the digest from `translatableResource`), and
-  undo removes it (`translationsRemove`). The main-language SEO title or description must exist first. Market folders
+  undo removes it (`translationsRemove`). Shopify only offers a field for translation once its main-language SEO title or description has been set, so a
+  field without one is listed under "need a hand edit" in the preview rather than failing the batch at apply time. A
+  translated handle (`/fr/products/chemise-en-lin`) is also a hand edit. Market folders
   such as `/en-ca/` or `/fr-ca/`, schema and alt text on translated pages, Wix, and Shopify while the flag is off stay
   under "need a hand edit", with the text to copy and, on Shopify, a link to Translate & Adapt (Wix: Multilingual's
   Translation Manager). Wix's translation API keys content by per-site schema ids that its docs don't list for store
