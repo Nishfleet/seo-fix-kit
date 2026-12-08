@@ -1,4 +1,5 @@
 import { lastPathSegment, nullable } from "./head-html.js";
+import { translatedRefusal } from "./locale.js";
 
 export const SANITY_API_VERSION = "v2025-02-19";
 export const SANITY_PROJECT = /^[a-z0-9]{6,16}$/;
@@ -65,6 +66,13 @@ export function createSanityAdapter({ request }) {
     label: "Sanity",
     supportedKeys: (connection, target) => Object.keys(target?.paths || {}),
     async resolve(connection, pageUrl) {
+      const translated = translatedRefusal(
+        pageUrl,
+        "Sanity",
+        "that language's document in Sanity Studio",
+        connection.meta.locale
+      );
+      if (translated) return translated;
       const slug = lastPathSegment(pageUrl);
       const groq = slug
         ? '*[slug.current == $slug && !(_id in path("drafts.**"))][0...2]'
