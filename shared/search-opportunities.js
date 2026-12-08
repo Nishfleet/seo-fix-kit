@@ -1,3 +1,4 @@
+import { hasNoindex } from "./robots-directives.js";
 // upstream: analyses and thresholds adapted from the google-search-console skill in github.com/Illyism/seo-skills (MIT License, Copyright (c) 2026 Ilias Ism).
 import { goldenPages } from "./golden-pages.js";
 import { hostKey, pageKey } from "./search-data.js";
@@ -450,9 +451,15 @@ export function unseenCrawledPages(pages = [], seenKeys = null) {
   for (const page of pages || []) {
     const url = String(page?.finalUrl || page?.url || "");
     const code = Number(page?.status ?? 200);
-    const robots = [page?.rendered?.robots, page?.static?.robots, page?.headers?.["x-robots-tag"]].join(" ");
     const key = pageKey(url);
-    if (!key || page?.isHtml === false || code < 200 || code >= 300 || /noindex/i.test(robots)) continue;
+    if (
+      !key ||
+      page?.isHtml === false ||
+      code < 200 ||
+      code >= 300 ||
+      [page?.rendered?.robots, page?.static?.robots, page?.headers?.["x-robots-tag"]].some((value) => hasNoindex(value))
+    )
+      continue;
     if (seenKeys.has(key) || unseen.has(key)) continue;
     unseen.set(key, url);
   }

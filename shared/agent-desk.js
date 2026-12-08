@@ -1,3 +1,4 @@
+import { hasNoindex } from "./robots-directives.js";
 export const DESK_MAX_PAGES = 80;
 export const DESK_TEXT_CHARS = 1500;
 export const DESK_RESULTS = 5;
@@ -79,8 +80,7 @@ function siteFacts(pages) {
 
 export function deskIndex(report = {}) {
   const pages = (report.pages || []).filter(
-    (page) =>
-      page.isHtml !== false && page.status >= 200 && page.status < 300 && !/noindex/i.test(page.static?.robots || "")
+    (page) => page.isHtml !== false && page.status >= 200 && page.status < 300 && !hasNoindex(page.static?.robots)
   );
   const home = pages[0] || {};
   const rows = pages.slice(0, DESK_MAX_PAGES).map((page) => {

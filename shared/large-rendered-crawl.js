@@ -1,3 +1,4 @@
+import { hasNoindex } from "./robots-directives.js";
 import { CRAWLRAVEN_PUBLIC_CRAWL_PAGES, SELF_SERVE_MAX_CRAWL_PAGES } from "./crawl-depth.js";
 import { cleanText } from "./text.js";
 import { bareHost, withoutHash } from "./url.js";
@@ -261,7 +262,7 @@ export function largeRenderedCrawlProofFromPage(
       missingTitle: !rendered.title,
       missingDescription: !rendered.description,
       missingH1: !(rendered.h1s || []).length,
-      noindex: /\bnoindex\b/i.test(rendered.robots || ""),
+      noindex: hasNoindex(rendered.robots),
       canonical,
       wordCount: rendered.wordCount || 0
     },

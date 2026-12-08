@@ -33,7 +33,10 @@ export function collectPageFacts() {
     titleCount: document.querySelectorAll("head title").length,
     description: meta('meta[name="description" i]'),
     descriptionCount: document.querySelectorAll('meta[name="description" i]').length,
-    robots: [meta('meta[name="robots" i]'), meta('meta[name="googlebot" i]')].filter(Boolean).join(", "),
+    robots: [...document.querySelectorAll('meta[name="robots" i], meta[name="googlebot" i]')]
+      .map((node) => node.getAttribute("content")?.trim())
+      .filter(Boolean)
+      .join(", "),
     canonical: document.querySelector('link[rel="canonical" i]')?.href || "",
     canonicalCount: document.querySelectorAll('link[rel="canonical" i]').length,
     lang: document.documentElement.getAttribute("lang") || "",

@@ -1,3 +1,4 @@
+import { hasNoindex } from "./robots-directives.js";
 import { AD_PIXELS, APPOINTMENT_PATH } from "./vertical-rules.js";
 import { inlineSchemaJson } from "./inline-markup.js";
 
@@ -130,7 +131,7 @@ export function complianceFacts(html = "", bodyText = "") {
 }
 
 const factsOf = (page) => page.static?.hygiene?.compliance || null;
-const noindexed = (page) => /\bnoindex\b|\bnone\b/i.test(`${page.static?.robots || ""} ${page.rendered?.robots || ""}`);
+const noindexed = (page) => hasNoindex(page.static?.robots) || hasNoindex(page.rendered?.robots);
 const words = (page) => page.rendered?.wordCount ?? page.static?.wordCount ?? 0;
 
 export function complianceFindings({ pages = [] } = {}) {
