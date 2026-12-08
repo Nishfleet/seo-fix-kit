@@ -1,6 +1,6 @@
 export const SHOPIFY_API_VERSION = "2026-10";
 import { ALT_KEYS, altSource, isAltKey } from "./ops.js";
-import { LOCALE_SEGMENT, translatedPageReason } from "./locale.js";
+import { LOCALE_SEGMENT, languageName, translatedPageReason } from "./locale.js";
 
 export const SHOPIFY_SCOPES = [
   "read_products",
@@ -206,7 +206,10 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
     handEdit: (op, target) =>
       target?.kind === TRANSLATED_KIND
         ? {
-            reason: translatedPageReason("Shopify", target.locale, "Translate & Adapt"),
+            reason:
+              target.writable && TRANSLATION_KEYS[op.key]
+                ? `Shopify has no main-language SEO ${op.key === "title" ? "title" : "description"} for "${target.name}" to translate yet. Set it in Shopify first, or add the ${languageName(target.locale)} text in Translate & Adapt.`
+                : translatedPageReason("Shopify", target.locale, "Translate & Adapt"),
             ...(typeof op.value === "string" ? { copyText: op.value } : {}),
             editUrl: target.adminUrl
           }
@@ -216,7 +219,7 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
     supportedKeys: (connection, target) =>
       target?.kind === TRANSLATED_KIND
         ? target.writable
-          ? Object.keys(TRANSLATION_KEYS)
+          ? target.sources || []
           : []
         : target?.kind === "theme"
           ? themeWrites
@@ -242,18 +245,17 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
         };
       const parsed = shopifyPathTarget(pageUrl);
       if (!parsed) return { ok: true, target: siteTarget(connection, pageUrl) };
-      if (parsed.locale && !canTranslate(connection, parsed)) {
-        return {
-          ok: true,
-          target: {
-            id: `${parsed.locale}:${parsed.kind}:${parsed.handle || ""}`,
-            kind: TRANSLATED_KIND,
-            locale: parsed.locale,
-            label: shopifyRedirectPath(pageUrl),
-            adminUrl: `https://${connection.meta.shop}/admin/apps/translate-and-adapt`
-          }
-        };
-      }
+      const handEditOnly = () => ({
+        ok: true,
+        target: {
+          id: `${parsed.locale}:${parsed.kind}:${parsed.handle || ""}`,
+          kind: TRANSLATED_KIND,
+          locale: parsed.locale,
+          label: shopifyRedirectPath(pageUrl),
+          adminUrl: `https://${connection.meta.shop}/admin/apps/translate-and-adapt`
+        }
+      });
+      if (parsed.locale && !canTranslate(connection, parsed)) return handEditOnly();
       if (parsed.kind === "home") {
         return {
           ok: true,
@@ -280,9 +282,13 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
           nodes.find((item) => item.handle === parsed.handle && (!parsed.blog || item.blog?.handle === parsed.blog)) ||
           null;
       }
-      if (!node?.id) return { ok: true, target: siteTarget(connection, pageUrl) };
+      if (!node?.id) return parsed.locale ? handEditOnly() : { ok: true, target: siteTarget(connection, pageUrl) };
       const numericId = String(node.id).split("/").pop();
-      if (parsed.locale)
+      if (parsed.locale) {
+        const { translatableContent = [] } = await this.translations(connection, {
+          id: node.id,
+          locale: parsed.locale
+        });
         return {
           ok: true,
           target: {
@@ -290,10 +296,15 @@ export function createShopifyAdapter({ request, themeWrites = false, translation
             kind: TRANSLATED_KIND,
             locale: parsed.locale,
             writable: true,
+            name: String(node.title || parsed.handle).slice(0, 190),
+            sources: Object.keys(TRANSLATION_KEYS).filter((key) =>
+              translatableContent.some((item) => item.key === TRANSLATION_KEYS[key] && item.digest)
+            ),
             label: `${String(node.title || parsed.handle).slice(0, 190)} (${parsed.locale})`,
             adminUrl: `https://${connection.meta.shop}/admin/apps/translate-and-adapt`
           }
         };
+      }
       return {
         ok: true,
         target: {

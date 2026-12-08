@@ -420,7 +420,11 @@ test("with translation writes on, a /fr/ fix registers the French SEO title as a
       const { query, variables } = JSON.parse(init.body);
       calls.push(query);
       if (/productByIdentifier/.test(query))
-        return Response.json({ data: { item: { id: "gid://shopify/Product/1", title: "Linen Shirt" } } });
+        return Response.json({
+          data: {
+            item: variables.handle === "linen-shirt" ? { id: "gid://shopify/Product/1", title: "Linen Shirt" } : null
+          }
+        });
       if (/translatableResource/.test(query))
         return Response.json({
           data: {
@@ -460,9 +464,22 @@ test("with translation writes on, a /fr/ fix registers the French SEO title as a
   ]);
   assert.equal(blocked.ok, false);
   assert.match(blocked.unsupported[0].reason, /\(en-ca\) version/);
-  const missingSource = await applyFixes(shopify, store, [{ ...op, key: "description", value: "Une chemise." }]);
-  assert.equal(missingSource.ok, false);
-  assert.match(missingSource.error, /main-language SEO description/);
+  const missingSource = await previewFixes(shopify, store, [op, { ...op, key: "description", value: "Une chemise." }]);
+  assert.deepEqual(
+    missingSource.rows.map((row) => row.key),
+    ["title"],
+    "the title still previews, so one product without a main-language description can't sink a batch at apply time"
+  );
+  assert.match(
+    missingSource.unsupported[0].reason,
+    /no main-language SEO description for "Linen Shirt".*French \(fr\)/
+  );
+  assert.equal(missingSource.unsupported[0].copyText, "Une chemise.");
+  const translatedHandle = await previewFixes(shopify, store, [
+    { ...op, pageUrl: "https://acme.com/fr/products/chemise-en-lin" }
+  ]);
+  assert.match(translatedHandle.unsupported[0].reason, /French \(fr\) version.*Translate & Adapt/);
+  assert.equal(translatedHandle.unsupported[0].editUrl, "https://acme.myshopify.com/admin/apps/translate-and-adapt");
   const notApproved = await previewFixes(
     shopify,
     { ...store, meta: { ...store.meta, missingScopes: ["write_translations"] } },
