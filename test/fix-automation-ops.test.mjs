@@ -534,3 +534,49 @@ test("headless CMSs, Magento and Wix ?lang= never write a translated page's SEO 
   }
   assert.deepEqual(writes, []);
 });
+
+test("Webflow Localization: a /fr/ static page's SEO is written to its French locale, undo restores it, and a /fr/ CMS item is a hand edit", async () => {
+  const seo = { primary: { title: "About | Acme", description: "" }, fr: { title: "", description: "" } };
+  const calls = [];
+  const adapter = createWebflowAdapter({
+    request: async (url, init = {}) => {
+      const { pathname, searchParams } = new URL(url);
+      const method = init.method || "GET";
+      calls.push(
+        `${method} ${pathname}${searchParams.get("localeId") ? `?localeId=${searchParams.get("localeId")}` : ""}`
+      );
+      if (pathname.endsWith("/sites/site1/pages"))
+        return Response.json({
+          pages: [{ id: "p1", title: "About", slug: "about", publishedPath: "/about" }],
+          pagination: { total: 1 }
+        });
+      if (pathname.endsWith("/sites/site1"))
+        return Response.json({
+          locales: { secondary: [{ id: "loc-fr", cmsLocaleId: "cms-fr", subdirectory: "fr", tag: "fr" }] }
+        });
+      if (pathname.endsWith("/sites/site1/collections")) return Response.json({ collections: [] });
+      if (pathname.endsWith("/pages/p1")) {
+        const which = searchParams.get("localeId") === "loc-fr" ? "fr" : "primary";
+        if (method === "PUT") seo[which] = { ...JSON.parse(init.body).seo };
+        return Response.json({ id: "p1", seo: seo[which], openGraph: {} });
+      }
+      throw new Error(`unexpected ${method} ${url}`);
+    }
+  });
+  const connection = { id: "c1", siteHost: "acme.com", meta: { siteId: "site1" }, credentials: { accessToken: "t" } };
+  const applied = await applyFixes(adapter, connection, [
+    { pageUrl: "https://acme.com/fr/about", key: "title", value: "À propos | Acme" }
+  ]);
+  assert.equal(applied.ok, true, applied.error);
+  assert.equal(seo.fr.title, "À propos | Acme");
+  assert.equal(seo.primary.title, "About | Acme", "the main-language page is untouched");
+  assert.ok(calls.includes("PUT /v2/pages/p1?localeId=loc-fr"));
+  const undone = await rollbackFixes(adapter, connection, applied.changes);
+  assert.equal(undone.ok, true, undone.error);
+  assert.equal(seo.fr.title, "");
+  const item = await applyFixes(adapter, connection, [
+    { pageUrl: "https://acme.com/fr/blog/linen-care", key: "title", value: "Entretien du lin" }
+  ]);
+  assert.equal(item.ok, false);
+  assert.match(item.error, /French \(fr\) version.*Localization view/);
+});
