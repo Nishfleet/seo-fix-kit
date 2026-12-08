@@ -1,3 +1,4 @@
+import { hreflangCodeProblem } from "./iso-codes.js";
 const LIST = 4;
 const THIN_HOST_WORDS = 150;
 const MAX_DOCS_HOSTS = 2;
@@ -447,6 +448,34 @@ export function siteSignalFindings({ pages = [], probes = {} } = {}) {
         "Google reads hreflang from HTML tags, HTTP Link headers and sitemaps and combines them. When two sources disagree, it may ignore the cluster or pick the wrong alternate for a country.",
         `${listed(conflicting.map((item) => `${label(item.page)}: ${item.conflicts.slice(0, 3).join(", ")}`))}.`,
         "Declare hreflang in one place, usually the HTML or the sitemap, and remove the other. If you need both, generate them from the same list.",
+        { source: "https://developers.google.com/search/docs/specialty/international/localized-versions" }
+      )
+    );
+
+  const badHeaderCodes = html
+    .map((page) => ({
+      page,
+      codes: hreflangHeader(Object.entries(page.headers || {}).find(([key]) => key.toLowerCase() === "link")?.[1])
+        .map((tag) => [tag.hreflang, hreflangCodeProblem(tag.hreflang)])
+        .filter(([, problem]) => problem)
+    }))
+    .filter((item) => item.codes.length);
+  if (badHeaderCodes.length)
+    findings.push(
+      finding(
+        "warning",
+        "Invalid hreflang code in the HTTP header",
+        "Google ignores hreflang annotations with invalid codes, so it may show the wrong language or country version in search.",
+        `${listed(
+          badHeaderCodes.map(
+            (item) =>
+              `${label(item.page)}: ${item.codes
+                .slice(0, 3)
+                .map(([code, problem]) => `"${code}" (${problem})`)
+                .join(", ")}`
+          )
+        )}.`,
+        'Use an ISO 639-1 language code, optionally with an ISO 3166-1 country code, such as "en" or "en-gb", or "x-default".',
         { source: "https://developers.google.com/search/docs/specialty/international/localized-versions" }
       )
     );

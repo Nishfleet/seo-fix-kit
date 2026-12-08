@@ -1,3 +1,4 @@
+import { hasNoindex } from "./robots-directives.js";
 import robotsParser from "robots-parser";
 import { canonicalHeader } from "./site-signal-rules.js";
 import { userPageFindings } from "./user-pages.js";
@@ -30,8 +31,6 @@ export function robotsAllows(rules, url) {
   if (!rules) return true;
   return rules.isAllowed(url, GOOGLEBOT) !== false;
 }
-
-const hasNoindex = (value = "") => /\b(noindex|none)\b/i.test(String(value || ""));
 
 function headerValue(headers = {}, name) {
   const key = Object.keys(headers || {}).find((item) => item.toLowerCase() === name);
@@ -793,17 +792,41 @@ export function pageRuleFindings(page = {}, label = page.url) {
 }
 
 const ACCESSIBILITY_CHECKS = [
-  ["unlabeledControls", "form field without a label", "1.3.1 and 4.1.2", true],
-  ["unnamedButtons", "button with no accessible name", "4.1.2", true],
-  ["unnamedLinks", "link with no text or label", "2.4.4", true],
-  ["lowContrast", "text below the contrast minimum", "1.4.3", true],
-  ["emptyHeadings", "empty heading", "1.3.1", false],
-  ["untitledFrames", "iframe without a title", "4.1.2", false],
-  ["positiveTabindex", "positive tabindex that reorders keyboard focus", "2.4.3", false],
-  ["smallTargets", "tap target smaller than 24 by 24 pixels", "2.5.8", false],
-  ["focusObscured", "focused control hidden behind a sticky bar", "2.4.11", true],
-  ["pasteBlocked", "sign-in field that blocks paste", "3.3.8", true],
-  ["dragOnly", "drag-only list with no buttons to move items", "2.5.7", false]
+  ["unlabeledControls", "form field without a label", "1.3.1 and 4.1.2", true, "form fields without a label"],
+  ["unnamedButtons", "button with no accessible name", "4.1.2", true, "buttons with no accessible name"],
+  ["unnamedLinks", "link with no text or label", "2.4.4", true, "links with no text or label"],
+  ["lowContrast", "text below the contrast minimum", "1.4.3", true, "text elements below the contrast minimum"],
+  ["emptyHeadings", "empty heading", "1.3.1", false, "empty headings"],
+  ["untitledFrames", "iframe without a title", "4.1.2", false, "iframes without a title"],
+  [
+    "positiveTabindex",
+    "positive tabindex that reorders keyboard focus",
+    "2.4.3",
+    false,
+    "positive tabindexes that reorder keyboard focus"
+  ],
+  [
+    "smallTargets",
+    "tap target smaller than 24 by 24 pixels",
+    "2.5.8",
+    false,
+    "tap targets smaller than 24 by 24 pixels"
+  ],
+  [
+    "focusObscured",
+    "focused control hidden behind a sticky bar",
+    "2.4.11",
+    true,
+    "focused controls hidden behind a sticky bar"
+  ],
+  ["pasteBlocked", "sign-in field that blocks paste", "3.3.8", true, "sign-in fields that block paste"],
+  [
+    "dragOnly",
+    "drag-only list with no buttons to move items",
+    "2.5.7",
+    false,
+    "drag-only lists with no buttons to move items"
+  ]
 ];
 
 export const ACCESSIBILITY_CHECK_LIST = [
@@ -817,7 +840,7 @@ export function accessibilityFinding(report, label) {
   if (!report) return null;
   const parts = [];
   let serious = false;
-  for (const [key, noun, criterion, isSerious] of ACCESSIBILITY_CHECKS) {
+  for (const [key, noun, criterion, isSerious, plural] of ACCESSIBILITY_CHECKS) {
     const entry = report[key];
     if (!entry?.count) continue;
     if (isSerious) serious = true;
@@ -826,7 +849,7 @@ export function accessibilityFinding(report, label) {
       key === "lowContrast" && typeof example === "object"
         ? `"${example.text}" at ${example.ratio}:1 (needs ${example.needed}:1)`
         : example;
-    parts.push(`${entry.count} ${noun}${entry.count === 1 ? "" : "s"} (WCAG ${criterion}), e.g. ${shown}`);
+    parts.push(`${entry.count} ${entry.count === 1 ? noun : plural} (WCAG ${criterion}), e.g. ${shown}`);
   }
   if (report.zoomBlocked) {
     serious = true;

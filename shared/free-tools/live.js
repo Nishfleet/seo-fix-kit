@@ -1,3 +1,4 @@
+import { hasNoindex } from "../robots-directives.js";
 import { agentDecision, parseRobots } from "./generators.js";
 
 const warn = (text) => ({ level: "warn", text });
@@ -97,8 +98,7 @@ export function headerCheck(_values, _measure, data) {
   if (data.error) return failed(data);
   const notes = [];
   const robots = header(data, "x-robots-tag");
-  if (/noindex/i.test(robots))
-    notes.push(error(`X-Robots-Tag says "${robots}", so search engines will drop this URL.`));
+  if (hasNoindex(robots)) notes.push(error(`X-Robots-Tag says "${robots}", so search engines will drop this URL.`));
   if (/text\/html/i.test(header(data, "content-type")) && !header(data, "content-encoding"))
     notes.push(warn("The HTML is not compressed. Turn on Brotli or gzip."));
   if (!header(data, "cache-control"))
@@ -128,8 +128,8 @@ export function indexabilityCheck(_values, _measure, data) {
   const blockers = [];
   if (data.status !== 200) blockers.push(error(`The URL returns ${data.status}, not 200.`));
   const metaRobots = page.metaRobots || "";
-  if (/noindex/i.test(metaRobots)) blockers.push(error(`The robots meta tag says "${metaRobots}".`));
-  if (/noindex/i.test(header(data, "x-robots-tag")))
+  if (hasNoindex(metaRobots)) blockers.push(error(`The robots meta tag says "${metaRobots}".`));
+  if (hasNoindex(header(data, "x-robots-tag")))
     blockers.push(error(`The X-Robots-Tag header says "${header(data, "x-robots-tag")}".`));
   const googlebot = robotsAllows(data.robotsTxt || "", "Googlebot", pathOf(data.finalUrl));
   if (!googlebot.allowed) blockers.push(error(`robots.txt blocks Googlebot with "Disallow: ${googlebot.rule.path}".`));

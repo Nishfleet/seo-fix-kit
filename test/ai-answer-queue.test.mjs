@@ -389,3 +389,23 @@ test("the report fan-out uses the searches ChatGPT ran and says whether it cited
   assert.equal(result.pages[0].onPage, "read");
   assert.equal(fanOutResult({}, [], { engine: "perplexity" }).method, "suggested");
 });
+
+test("the report fan-out asks ChatGPT from the site's search country", async () => {
+  const { fanOutMarket } = await import("../worker/routes/fan-out.js");
+  const { scrapeAnswerLive } = await import("../worker/lib/ai-answer-engines.js");
+  const { fanOutResult } = await import("../shared/ai-answer-readiness.js");
+  const db = createTestD1();
+  const env = { ...dfs, WAITLIST_DB: db };
+  const market = await fanOutMarket(env, owner, { url: "https://laufschuhe.de/" });
+  assert.equal(market.country, "DE");
+  assert.equal(market.locationCode, 2276);
+  const bodies = [];
+  const fetcher = async (_url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return Response.json(scraped("Antwort"));
+  };
+  await scrapeAnswerLive(env, "openai", "trail laufschuhe test damen", fetcher, { market });
+  assert.equal(bodies[0][0].location_code, 2276);
+  assert.equal(bodies[0][0].language_code, "de");
+  assert.equal(fanOutResult({}, [], { askedFrom: market.country }).askedFrom, "DE");
+});

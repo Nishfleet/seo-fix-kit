@@ -1,3 +1,4 @@
+import { hasNofollow, hasNoindex } from "./robots-directives.js";
 import { pageBacklinks } from "./backlinks.js";
 import { registrableDomain } from "./link-graph.js";
 
@@ -51,15 +52,15 @@ export function anchorsIn(html) {
 
 export function pageDirectives(html, robotsHeader = "") {
   let base = "";
-  let nofollow = /\bnofollow\b|\bnone\b/i.test(robotsHeader);
-  let noindex = /\bnoindex\b|\bnone\b/i.test(robotsHeader);
+  let nofollow = hasNofollow(robotsHeader);
+  let noindex = hasNoindex(robotsHeader);
   for (const match of String(html || "").matchAll(/<(base|meta)\b[^>]*>/gi)) {
     const tag = match[0];
     if (match[1].toLowerCase() === "base") base ||= attr(tag, "href") || "";
     else if (/^(robots|googlebot|seofixkitbot)$/i.test(attr(tag, "name") || "")) {
       const content = attr(tag, "content") || "";
-      nofollow ||= /\bnofollow\b|\bnone\b/i.test(content);
-      noindex ||= /\bnoindex\b|\bnone\b/i.test(content);
+      nofollow ||= hasNofollow(content);
+      noindex ||= hasNoindex(content);
     }
   }
   return { base, nofollow, noindex };
