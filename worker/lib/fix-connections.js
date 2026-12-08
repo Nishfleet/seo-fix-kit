@@ -118,7 +118,11 @@ export async function siteRedirectTarget(url) {
 export function adapterFor(provider, env = {}) {
   if (provider === "wordpress") return createWordPressAdapter({ request: customerSiteRequest });
   if (provider === "shopify")
-    return createShopifyAdapter({ request: vendorRequest, themeWrites: env?.SHOPIFY_THEME_WRITES === "true" });
+    return createShopifyAdapter({
+      request: vendorRequest,
+      themeWrites: env?.SHOPIFY_THEME_WRITES === "true",
+      translationWrites: env?.SHOPIFY_TRANSLATION_WRITES === "true"
+    });
   if (provider === "webflow") return createWebflowAdapter({ request: vendorRequest });
   if (provider === "ghost") return createGhostAdapter({ request: customerSiteRequest });
   if (provider === "contentful") return createContentfulAdapter({ request: vendorRequest });

@@ -64,6 +64,12 @@ the same prices as on seofixkit.com. Everyone else keeps paying through Dodo.
   robots.txt text to copy into the theme code editor instead of an Apply button. Once
   it's approved, set `SHOPIFY_THEME_WRITES=true` on the Worker. If it's denied, take
   `read_themes` and `write_themes` out of `shopify.app.toml` and `SHOPIFY_SCOPES`.
+- **Translated SEO needs two new scopes.** `read_translations` and `write_translations`
+  are in `shopify.app.toml` and `SHOPIFY_SCOPES`, so the next `shopify app deploy`
+  asks every store to approve them (stores that haven't stay on hand edits for translated
+  pages). After the deploy, set `SHOPIFY_TRANSLATION_WRITES=true` on the Worker. Fixes
+  to `/fr/`-style pages then write the French SEO title and description as translations
+  instead of listing them under "need a hand edit".
 - The App Store submission rules of 10 Nov 2026 (adoption, identity verification and a
   cooldown between submissions) apply to the Partner account. Check them in the Partner
   Dashboard before you submit.

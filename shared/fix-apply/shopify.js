@@ -14,7 +14,9 @@ export const SHOPIFY_SCOPES = [
   "read_themes",
   "write_themes",
   "read_online_store_navigation",
-  "write_online_store_navigation"
+  "write_online_store_navigation",
+  "read_translations",
+  "write_translations"
 ];
 export const SHOPIFY_ROBOTS_FILE = "templates/robots.txt.liquid";
 const RAW_OPEN = "{% raw %}";
@@ -59,6 +61,15 @@ export const SHOPIFY_EMBED_HANDLE = "json-ld";
 const PATH_REDIRECTS = `query($query: String!) { urlRedirects(first: 5, query: $query) { nodes { id path target } } }`;
 const SITE_KIND = "site";
 const TRANSLATED_KIND = "translated";
+const TRANSLATION_KEYS = { title: "meta_title", description: "meta_description" };
+const TRANSLATABLE = `query($id: ID!, $locale: String!) { translatableResource(resourceId: $id) { translatableContent { key value digest } translations(locale: $locale) { key value } } }`;
+const translationScopeHint = (error) => {
+  if (/access|scope|denied/i.test(String(error?.message || "")))
+    throw new Error(
+      "Approve SEO Fix Kit's updated permissions in your Shopify admin, then reconnect Shopify here, to change translated pages."
+    );
+  throw error;
+};
 
 export function shopifyRedirectPath(pageUrl = "") {
   const path = new URL(pageUrl).pathname;
@@ -182,8 +193,13 @@ function throwUserErrors(errors) {
     );
 }
 
-export function createShopifyAdapter({ request, themeWrites = false }) {
+export function createShopifyAdapter({ request, themeWrites = false, translationWrites = false }) {
   const types = new WeakMap();
+  const canTranslate = (connection, parsed) =>
+    translationWrites &&
+    parsed.kind !== "home" &&
+    /^[a-z]{2}$/.test(parsed.locale) &&
+    !(connection.meta?.missingScopes || []).some((scope) => /translations$/.test(scope));
   return {
     provider: "shopify",
     label: "Shopify",
@@ -199,7 +215,9 @@ export function createShopifyAdapter({ request, themeWrites = false }) {
           : null,
     supportedKeys: (connection, target) =>
       target?.kind === TRANSLATED_KIND
-        ? []
+        ? target.writable
+          ? Object.keys(TRANSLATION_KEYS)
+          : []
         : target?.kind === "theme"
           ? themeWrites
             ? ["robotsTxt", "indexNowKey"]
@@ -224,7 +242,7 @@ export function createShopifyAdapter({ request, themeWrites = false }) {
         };
       const parsed = shopifyPathTarget(pageUrl);
       if (!parsed) return { ok: true, target: siteTarget(connection, pageUrl) };
-      if (parsed.locale) {
+      if (parsed.locale && !canTranslate(connection, parsed)) {
         return {
           ok: true,
           target: {
@@ -264,6 +282,18 @@ export function createShopifyAdapter({ request, themeWrites = false }) {
       }
       if (!node?.id) return { ok: true, target: siteTarget(connection, pageUrl) };
       const numericId = String(node.id).split("/").pop();
+      if (parsed.locale)
+        return {
+          ok: true,
+          target: {
+            id: node.id,
+            kind: TRANSLATED_KIND,
+            locale: parsed.locale,
+            writable: true,
+            label: `${String(node.title || parsed.handle).slice(0, 190)} (${parsed.locale})`,
+            adminUrl: `https://${connection.meta.shop}/admin/apps/translate-and-adapt`
+          }
+        };
       return {
         ok: true,
         target: {
@@ -274,7 +304,23 @@ export function createShopifyAdapter({ request, themeWrites = false }) {
         }
       };
     },
+    async translations(connection, target) {
+      const data = await shopifyGraphql(request, connection, TRANSLATABLE, {
+        id: target.id,
+        locale: target.locale
+      }).catch(translationScopeHint);
+      return data?.translatableResource || {};
+    },
     async read(connection, target, keys) {
+      if (target.kind === TRANSLATED_KIND) {
+        const { translations = [] } = await this.translations(connection, target);
+        return Object.fromEntries(
+          keys.map((key) => [
+            key,
+            translations.find((item) => item.key === TRANSLATION_KEYS[key] && item.value)?.value ?? null
+          ])
+        );
+      }
       if (target.kind === SITE_KIND) {
         if (!keys.includes("redirect")) return {};
         const found = await this.pathRedirect(connection, target);
@@ -393,7 +439,50 @@ export function createShopifyAdapter({ request, themeWrites = false }) {
       types.set(target, known);
       return values;
     },
+    async writeTranslations(connection, target, values) {
+      const { translatableContent = [] } = await this.translations(connection, target);
+      const register = [];
+      const remove = [];
+      for (const [key, value] of Object.entries(values)) {
+        const field = TRANSLATION_KEYS[key];
+        if (!field) throw new Error(`Shopify cannot translate ${key}.`);
+        if (value === null) {
+          remove.push(field);
+          continue;
+        }
+        const source = translatableContent.find((item) => item.key === field && item.digest);
+        if (!source)
+          throw new Error(
+            `Set the main-language SEO ${key === "title" ? "title" : "description"} in Shopify first, then add its translation.`
+          );
+        register.push({
+          locale: target.locale,
+          key: field,
+          value: String(value),
+          translatableContentDigest: source.digest
+        });
+      }
+      if (register.length) {
+        const data = await shopifyGraphql(
+          request,
+          connection,
+          `mutation($id: ID!, $translations: [TranslationInput!]!) { result: translationsRegister(resourceId: $id, translations: $translations) { userErrors { field message } } }`,
+          { id: target.id, translations: register }
+        ).catch(translationScopeHint);
+        throwUserErrors(data?.result?.userErrors);
+      }
+      if (remove.length) {
+        const data = await shopifyGraphql(
+          request,
+          connection,
+          `mutation($id: ID!, $keys: [String!]!, $locales: [String!]!) { result: translationsRemove(resourceId: $id, translationKeys: $keys, locales: $locales) { userErrors { field message } } }`,
+          { id: target.id, keys: remove, locales: [target.locale] }
+        ).catch(translationScopeHint);
+        throwUserErrors(data?.result?.userErrors);
+      }
+    },
     async write(connection, target, values) {
+      if (target.kind === TRANSLATED_KIND) return this.writeTranslations(connection, target, values);
       if (target.kind === SITE_KIND) {
         for (const key of Object.keys(values)) if (key !== "redirect") throw new Error(`Shopify cannot set ${key}.`);
         if ("redirect" in values) await this.writeRedirect(connection, target, values.redirect);
