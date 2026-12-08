@@ -105,7 +105,7 @@ function phoneDigits(value) {
     .slice(-9);
 }
 
-export function pickPin(places, { name, phone, address } = {}) {
+export function pickPin(places, { name, phone, address }) {
   const digits = phoneDigits(phone);
   const named = places.filter((place) => sameBusiness(place, { name }));
   const byPhone = digits.length === 9 ? places.filter((place) => phoneDigits(place.phone) === digits) : [];
