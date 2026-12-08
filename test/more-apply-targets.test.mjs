@@ -247,15 +247,23 @@ test("BigCommerce finds products past the first 2,000, scans once per batch, and
     meta_description: ""
   }));
   const calls = [];
+  let limited = false;
   const store = (routes) =>
     createBigCommerceAdapter({
       request: async (url, init = {}) => {
         const { hostname, pathname, searchParams } = new URL(url);
         calls.push(`${init.method || "GET"} ${hostname}${pathname}`);
         if (pathname.endsWith("/v3/storefront/api-token"))
+          return Response.json({ title: "Standard tokens no longer work server to server" }, { status: 422 });
+        if (pathname.endsWith("/v3/storefront/api-token-private")) {
+          assert.deepEqual(body(init).scopes, ["Unauthenticated"]);
+          assert.equal(body(init).channel_id, 1);
           return routes
             ? Response.json({ data: { token: "sf-token" } })
             : Response.json({ title: "Missing scope" }, { status: 403 });
+        }
+        if (pathname.endsWith("/v3/sites"))
+          return Response.json({ data: [{ channel_id: 1, url: "https://other.example" }] });
         if (hostname === "store-abc12.mybigcommerce.com") {
           assert.equal(init.headers.authorization, "Bearer sf-token");
           const { path } = body(init).variables;
@@ -268,6 +276,10 @@ test("BigCommerce finds products past the first 2,000, scans once per batch, and
         }
         if (pathname.endsWith("/catalog/products")) {
           const page = Number(searchParams.get("page"));
+          if (page === 3 && !limited) {
+            limited = true;
+            return new Response("{}", { status: 429, headers: { "x-rate-limit-time-reset-ms": "5" } });
+          }
           return Response.json({
             data: products.slice((page - 1) * 250, page * 250),
             meta: { pagination: { total_pages: 12 } }
@@ -291,13 +303,24 @@ test("BigCommerce finds products past the first 2,000, scans once per batch, and
   assert.equal(products[2998].page_title, "Widget 2999 | Acme");
   assert.equal(
     calls.filter((call) => call.endsWith("/catalog/products")).length,
-    12,
-    "without the storefront scope the catalogue is listed once for the whole batch"
+    13,
+    "without the storefront scope the catalogue is listed once for the whole batch, plus one retry after a 429"
   );
+  assert.ok(limited, "a rate-limited page is retried after the reset time");
   assert.equal(
-    calls.filter((call) => call.endsWith("/v3/storefront/api-token")).length,
+    calls.filter((call) => call.endsWith("/v3/storefront/api-token-private")).length,
     1,
     "a refused storefront token is asked for once per batch, not once per URL"
+  );
+  assert.equal(calls.filter((call) => call.endsWith("/v3/storefront/api-token")).length, 0, "no standard token");
+
+  calls.length = 0;
+  const early = await store(false).resolve(connection, `${SITE}/widget-120/`);
+  assert.equal(early.ok, true);
+  assert.equal(
+    calls.filter((call) => call.endsWith("/catalog/products")).length,
+    1,
+    "the scan stops at the page that holds the URL"
   );
 
   calls.length = 0;

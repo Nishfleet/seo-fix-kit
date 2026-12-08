@@ -388,6 +388,7 @@ export function createAuditEngine({
     const scope = crawlScope(crawlSettings, startUrl);
     const crawlPolicy = createCrawlPolicy(robotsPending);
     const robotsSkipped = new Set(resume?.robotsSkipped || []);
+    const clientRedirects = [...(resume?.clientRedirects || [])];
     const checkUrl = memoized(async (url) => {
       if (safeOrigin(url) === origin) {
         await crawlPolicy.ready;
@@ -430,6 +431,7 @@ export function createAuditEngine({
       crawlPolicy,
       policyRules,
       robotsSkipped,
+      clientRedirects,
       scope,
       renderAll: options.renderAllPages === true || maxPages <= renderEveryPageUpTo
     });
@@ -760,6 +762,7 @@ export function createAuditEngine({
       ...seoSpamFindings({ pages, inventoryUrls, probes: siteProbes.signalProbes || {} }),
       ...writingFindings({ pages }),
       ...parityFindings(siteProbes.parity || []),
+      ...clientRedirectFindings(clientRedirects),
       ...sitemapFindings({
         pages,
         inventory: crawlInventory,
@@ -977,6 +980,7 @@ export function createAuditEngine({
       checkUrl,
       crawlPolicy,
       robotsSkipped = new Set(),
+      clientRedirects = [],
       scope = crawlScope(),
       renderAll = false,
       onPage = null,
@@ -1088,6 +1092,7 @@ export function createAuditEngine({
               renderPlan: renderPlan.snapshot(),
               axeUsed: Object.fromEntries(axeRuns),
               robotsSkipped: [...robotsSkipped],
+              clientRedirects,
               failed: { count: failed.count, reason: failed.reason }
             }
           };
@@ -1120,6 +1125,15 @@ export function createAuditEngine({
         if (!page?.isHtml) continue;
         if (pages.length && Number(page.status) >= 400) continue;
         const finalKey = page.rendered?.finalUrl ? crawlKey(withoutHash(page.rendered.finalUrl)) : nextKey;
+        if (finalKey !== nextKey && !page.redirected && clientRedirectKind(page, nextUrl)) {
+          const hop = {
+            from: nextUrl,
+            to: withoutHash(page.rendered.finalUrl),
+            kind: clientRedirectKind(page, nextUrl)
+          };
+          if (clientRedirects.length < 200) clientRedirects.push(hop);
+          page.clientRedirect = hop;
+        }
         if (finalKey !== nextKey) {
           if (visited.has(finalKey)) continue;
           visited.add(finalKey);
@@ -1928,6 +1942,13 @@ export function createAuditEngine({
         ? checkResource({ url: rendered.canonical, label: "canonical", kind: canonicalKind })
         : Promise.resolve(null)
     ]);
+    if (
+      canonicalCheck?.ok &&
+      !canonicalCheck.redirected &&
+      canonicalKind === "internal" &&
+      withoutHash(rendered.canonical) !== withoutHash(pageUrl)
+    )
+      canonicalCheck.noindex = await canonicalNoindex(rendered.canonical);
 
     return {
       links: linkChecks.filter(Boolean),
@@ -1943,6 +1964,39 @@ export function createAuditEngine({
       redirected: result.redirectChain.length > 0
     };
   }
+
+  const canonicalNoindex = memoized(async (url) => {
+    try {
+      if (!urlGuard(url).ok) return false;
+      const { response } = await fetchPublicUrl(
+        fetchImpl,
+        url,
+        {
+          headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)` },
+          signal: AbortSignal.timeout(RESOURCE_LIMITS.timeoutMs)
+        },
+        { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard, maxRedirects: 0 }
+      );
+      const header = response.headers.get("x-robots-tag") || "";
+      if (hasNoindex(header) || !/text\/html/i.test(response.headers.get("content-type") || "")) {
+        await response.body?.cancel().catch(() => {});
+        return hasNoindex(header);
+      }
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let html = "";
+      while (reader && html.length < CANONICAL_HEAD_BYTES) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        html += decoder.decode(value, { stream: true });
+      }
+      await reader?.cancel().catch(() => {});
+      const facts = extractStaticFacts(html, url);
+      return hasNoindex(facts.robots) || hasNoindex(facts.botRobots?.googlebot);
+    } catch {
+      return false;
+    }
+  });
 
   async function fetchResourceResult(url) {
     const checked = await fetchResource(url, "HEAD");
@@ -2233,6 +2287,39 @@ function discoveryFileSummary(file = {}) {
 
 function localAuditUrlStatus(value) {
   return isHttpResourceUrl(value) && isLocalhost(new URL(value).hostname) ? { ok: true } : publicAuditUrlStatus(value);
+}
+
+const CANONICAL_HEAD_BYTES = 65_536;
+
+function clientRedirectKind(page, requested) {
+  if (page.static?.metaRefresh || page.rendered?.metaRefresh) return "meta refresh";
+  if (Object.keys(page.headers || {}).some((key) => key.toLowerCase() === "refresh")) return "Refresh header";
+  try {
+    const from = new URL(requested);
+    const to = new URL(page.rendered?.finalUrl || "");
+    return from.origin === to.origin && from.pathname === to.pathname ? "" : "JavaScript";
+  } catch {
+    return "";
+  }
+}
+
+function clientRedirectFindings(hops = []) {
+  if (!hops.length) return [];
+  const shown = hops.slice(0, 5).map((hop) => `${hop.from} → ${hop.to} (${hop.kind})`);
+  return [
+    {
+      type: "issue",
+      severity: "warning",
+      title: "Pages redirect in the browser instead of on the server",
+      why: "Google only follows JavaScript and meta refresh redirects after rendering, which is slower and less reliable than a server redirect, and other search engines and AI crawlers may not follow them at all.",
+      evidence: `${hops.length} client-side redirect${hops.length === 1 ? "" : "s"}: ${shown.join("; ")}${hops.length > 5 ? ` and ${hops.length - 5} more` : ""}.`,
+      fix: "Replace each one with a 301 redirect on the server, and link straight to the final URL.",
+      acceptance: "Requesting each old URL returns a 301 to its new URL before any HTML loads.",
+      source: "https://developers.google.com/search/docs/crawling-indexing/301-redirects",
+      effort: "15-45 min",
+      workType: "technical"
+    }
+  ];
 }
 
 function memoized(compute) {
@@ -3950,7 +4037,10 @@ function buildFindings({
         "Change every http:// link, script, image and canonical URL on the page to https://."
       );
 
-    if (page.redirected || crawlKey(rendered.finalUrl || page.finalUrl || page.url) !== crawlKey(page.url))
+    if (
+      !page.clientRedirect &&
+      (page.redirected || crawlKey(rendered.finalUrl || page.finalUrl || page.url) !== crawlKey(page.url))
+    )
       issue(
         "notice",
         "URL redirects before rendering",
@@ -6158,19 +6248,19 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/shopify-seo-audit": "2026-12-06T16:42:04Z",
   "/wordpress-seo-audit": "2026-12-06T16:42:04Z",
   "/webflow-seo-audit": "2026-12-07T15:28:19Z",
-  "/privacy": "2026-12-08T03:16:09Z",
+  "/privacy": "2026-12-08T03:13:58Z",
   "/proof": "2026-12-06T09:28:08Z",
   "/support": "2026-12-06T02:02:22Z",
   "/terms": "2026-12-07T08:40:52Z",
-  "/dpa": "2026-12-08T03:16:09Z",
+  "/dpa": "2026-12-08T03:13:58Z",
   "/about": "2026-12-06T16:42:04Z",
   "/agencies": "2026-12-06T16:42:04Z",
-  "/security": "2026-12-08T03:16:09Z",
+  "/security": "2026-12-08T03:13:58Z",
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-08T03:16:09Z",
-  "/docs/api": "2026-12-08T03:16:09Z",
+  "/docs": "2026-12-08T03:27:34Z",
+  "/docs/api": "2026-12-08T03:13:58Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
@@ -6187,15 +6277,15 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/search-console-numbers": "2026-12-06T16:42:04Z",
   "/docs/bing-webmaster-tools": "2026-12-07T08:00:11Z",
   "/docs/ads-accounts": "2026-12-07T17:03:12Z",
-  "/docs/competitor-ads": "2026-12-08T03:16:09Z",
+  "/docs/competitor-ads": "2026-12-08T03:27:34Z",
   "/docs/monitoring-and-alerts": "2026-12-07T08:40:52Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
   "/docs/ai-visibility": "2026-12-08T03:02:44Z",
   "/docs/content-briefs": "2026-12-07T15:28:19Z",
   "/docs/content-inventory": "2026-12-07T10:14:02Z",
-  "/docs/rank-tracking": "2026-12-08T03:16:09Z",
-  "/docs/backlinks": "2026-12-08T03:16:09Z",
-  "/docs/keyword-research": "2026-12-08T03:16:09Z",
+  "/docs/rank-tracking": "2026-12-08T03:27:34Z",
+  "/docs/backlinks": "2026-12-08T03:27:34Z",
+  "/docs/keyword-research": "2026-12-08T03:27:34Z",
   "/docs/post-stack": "2026-12-07T08:00:11Z",
   "/docs/maps-rankings": "2026-12-07T10:14:02Z",
   "/docs/business-profile": "2026-12-07T08:40:52Z",
@@ -6229,8 +6319,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-07T08:40:52Z",
   "/docs/mcp": "2026-12-06T21:34:59Z",
   "/changelog": "2026-12-06T16:42:04Z",
-  "/checks": "2026-12-08T03:16:09Z",
-  "/issues": "2026-12-08T03:16:09Z",
+  "/checks": "2026-12-08T03:27:34Z",
+  "/issues": "2026-12-08T03:27:34Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",
@@ -6335,7 +6425,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/integrations/ghost": "2026-12-07T15:28:19Z",
   "/integrations/contentful": "2026-12-07T15:28:19Z",
   "/integrations/sanity": "2026-12-07T15:28:19Z",
-  "/integrations/bigcommerce": "2026-12-07T19:15:20Z",
+  "/integrations/bigcommerce": "2026-12-08T03:27:34Z",
   "/integrations/magento": "2026-12-07T15:28:19Z",
   "/integrations/strapi": "2026-12-07T15:28:19Z",
   "/integrations/storyblok": "2026-12-07T15:28:19Z",

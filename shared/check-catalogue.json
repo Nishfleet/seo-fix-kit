@@ -2023,6 +2023,13 @@
     "issue": "near-duplicate-content"
   },
   {
+    "title": "Pages redirect in the browser instead of on the server",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
     "title": "Pages use #/ URLs that Google can't index",
     "severity": "warning",
     "area": "indexing",
@@ -3057,6 +3064,13 @@
     "area": "local",
     "source": "google-listing-rules.js",
     "issue": ""
+  },
+  {
+    "title": "Your LocalBusiness markup has a different phone or address from your business",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-seo-audit.js",
+    "issue": "structured-data"
   },
   {
     "title": "Your service-area listing shows a street address",

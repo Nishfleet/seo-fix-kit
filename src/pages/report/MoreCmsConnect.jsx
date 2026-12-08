@@ -32,7 +32,7 @@ const TOKEN_FORMS = {
   },
   bigcommerce: {
     title: "BigCommerce",
-    help: "Create a store-level API account with Products and Content modify access (add Storefront API Tokens so large catalogues match each page in one call), then copy the store hash and access token.",
+    help: "Create a store-level API account with Products and Content modify access (add both Storefront API Token permissions so large catalogues match each page in one call), then copy the store hash and access token.",
     fields: [
       { name: "storeHash", label: "Store hash", placeholder: "abc123" },
       { name: "token", label: "Access token", placeholder: "Access token", secret: true }
