@@ -294,6 +294,11 @@ test("BigCommerce finds products past the first 2,000, scans once per batch, and
     12,
     "without the storefront scope the catalogue is listed once for the whole batch"
   );
+  assert.equal(
+    calls.filter((call) => call.endsWith("/v3/storefront/api-token")).length,
+    1,
+    "a refused storefront token is asked for once per batch, not once per URL"
+  );
 
   calls.length = 0;
   const routed = await applyFixes(store(true), connection, [
