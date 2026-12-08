@@ -50,7 +50,8 @@ test("allowance copy says what it covers and no longer claims everything else ke
     "worker/lib/lifecycle-emails.js",
     "src/components/DataAllowanceMeter.jsx",
     "src/pages/billing/BillingExtras.jsx",
-    "worker/lib/plan-pricing.js"
+    "worker/lib/plan-pricing.js",
+    "worker/routes/pages.js"
   ]) {
     const source = fs.readFileSync(file, "utf8");
     assert.doesNotMatch(source, /Everything else (?:in your reports )?keeps working/, file);

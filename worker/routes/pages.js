@@ -737,7 +737,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
       </section>
       <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
       <p class="plan-note">${SUPPORT_REPLY_PROMISE.general}</p>
-      ${packaging.dataCredits ? `<p class="plan-note">Need more rank checks, AI Overviews or Maps grid this month? Top up paid data from Billing. It’s a one-time payment, not a subscription.</p>` : ""}
+      ${packaging.dataCredits ? `<p class="plan-note">Need more paid data this month for rank checks, AI answers, research, competitor ads or AI drafts? Top up from Billing. It’s a one-time payment, not a subscription.</p>` : ""}
       ${packaging.nonprofit ? `<p class="plan-note">Students, schools and nonprofits can ask for a discount on Pro. Sign in and ask under Billing.</p>` : ""}
       <section class="band">
         <h2>Compare plans</h2>
