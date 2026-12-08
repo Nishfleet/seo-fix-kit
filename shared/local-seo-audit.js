@@ -238,9 +238,50 @@ function buildSiteChecks(report, input) {
     schema: {
       found: localSchemaTypes.length > 0,
       organizationSchemaFound,
-      types: [...new Set(schemaTypes.filter(Boolean))]
+      types: [...new Set(schemaTypes.filter(Boolean))],
+      napMismatches: schemaNapMismatches(pages, input)
     }
   };
+}
+
+const lastDigits = (value) => digits(value).slice(-9);
+
+export function schemaPhoneDiffers(schemaPhone = "", expectedPhone = "") {
+  const [found, expected] = [lastDigits(schemaPhone), lastDigits(expectedPhone)];
+  return found.length >= 7 && expected.length >= 7 && found !== expected;
+}
+
+const compact = (value) => normalizeSearchText(value).replace(/\s+/g, "");
+
+export function schemaAddressDiffers(schemaAddress = {}, expectedAddress = "") {
+  const expected = normalizeSearchText(expectedAddress);
+  if (!expected) return false;
+  const postal = compact(schemaAddress.postalCode || "");
+  if (postal.length >= 3 && !compact(expectedAddress).includes(postal)) return true;
+  const number = normalizeSearchText(schemaAddress.streetAddress || "").match(/\b\d+[a-z]?\b/)?.[0];
+  const expectedNumbers = expected.match(/\b\d+[a-z]?\b/g) || [];
+  return Boolean(number && expectedNumbers.length && !expectedNumbers.includes(number));
+}
+
+const addressLabel = (address = {}) => [address.streetAddress, address.postalCode].filter(Boolean).join(", ");
+
+function schemaNapMismatches(pages, input) {
+  const rows = [];
+  for (const page of pages) {
+    const schema = page.localSchema;
+    if (!schema) continue;
+    const phone = input.phone && (schema.telephones || []).find((value) => schemaPhoneDiffers(value, input.phone));
+    const address =
+      input.address && (schema.addresses || []).find((value) => schemaAddressDiffers(value, input.address));
+    if (phone || address)
+      rows.push({
+        url: page.url || "",
+        label: pageLabel(page.url || ""),
+        ...(phone ? { phone: { markup: phone, expected: input.phone } } : {}),
+        ...(address ? { address: { markup: addressLabel(address), expected: input.address } } : {})
+      });
+  }
+  return rows.slice(0, 20);
 }
 
 const buildKeywordChecks = (report, keywords = []) =>
@@ -347,6 +388,31 @@ function localSeoRepairOpportunities({ localInput, siteChecks, citationRows, key
       acceptance: "The JSON-LD uses LocalBusiness or a subtype and matches what the page shows.",
       estimatedEffort: "30-90 min",
       workType: "technical"
+    });
+  }
+
+  const markupMismatches = siteChecks.schema.napMismatches || [];
+  if (markupMismatches.length) {
+    const first = markupMismatches[0];
+    const fields = [first.phone && "phone", first.address && "address"].filter(Boolean);
+    const differences = [
+      first.phone && `phone "${first.phone.markup}" instead of "${first.phone.expected}"`,
+      first.address && `address "${first.address.markup}" instead of "${first.address.expected}"`
+    ].filter(Boolean);
+    items.push({
+      severity: "warning",
+      title: "Your LocalBusiness markup has a different phone or address from your business",
+      proof: `${markupMismatches.length} page${markupMismatches.length === 1 ? " carries" : "s carry"} LocalBusiness JSON-LD that disagrees with your business details. ${first.url} has ${differences.join(" and ")}.`,
+      fix: `Change the ${fields.join(" and ")} in the LocalBusiness JSON-LD to match your business exactly, so Google and AI answers don't show two versions.`,
+      acceptance: "Rerun the audit. The LocalBusiness JSON-LD phone and address match your business details.",
+      estimatedEffort: "15-30 min",
+      workType: "technical",
+      pageUrl: first.url,
+      pageLabel: first.label,
+      snippet: JSON.stringify({
+        ...(first.phone ? { telephone: first.phone.expected } : {}),
+        ...(first.address ? { address: first.address.expected } : {})
+      })
     });
   }
 

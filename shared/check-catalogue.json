@@ -3045,6 +3045,13 @@
     "issue": ""
   },
   {
+    "title": "Your LocalBusiness markup has a different phone or address from your business",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-seo-audit.js",
+    "issue": "structured-data"
+  },
+  {
     "title": "Your service-area listing shows a street address",
     "severity": "warning",
     "area": "local",

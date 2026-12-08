@@ -324,7 +324,11 @@ test("service-area businesses: hidden address, area count, markup and area pages
     { types: ["plumber"], node: { address: { streetAddress: "1 Main St" }, areaServed: [{ name: "Leeds" }, "York"] } },
     { types: ["webpage"], node: {} }
   ]);
-  assert.deepEqual(schema, { streetAddress: true, areaServed: ["Leeds", "York"] });
+  assert.deepEqual(schema, {
+    streetAddress: true,
+    areaServed: ["Leeds", "York"],
+    addresses: [{ streetAddress: "1 Main St", postalCode: "" }]
+  });
   assert.equal(localBusinessSchema([{ types: ["article"], node: {} }]), null);
   const places = (list) => ({ places: { placeInfos: list.map((placeName) => ({ placeName })) } });
   const titles = (listing, pages = []) => serviceAreaFindings({ listing, pages }).map((finding) => finding.title);
@@ -1646,4 +1650,39 @@ test("review themes: tags are cleaned, shares compare you with rivals, and compl
     (error) => error.code === "TOO_FEW_REVIEWS"
   );
   assert.equal(calls.length, before, "no rival lookups or model call when there are too few own reviews");
+});
+
+test("LocalBusiness markup whose phone or address disagrees with the business is flagged with the right values", async () => {
+  const { localBusinessSchema } = await import("../shared/local-depth.js");
+  const { buildLocalSeoAudit, schemaAddressDiffers, schemaPhoneDiffers } = await import("../shared/local-seo-audit.js");
+  const business = { businessName: "Park Dental", phone: "0113 496 0000", address: "12 Park Row, Leeds LS1 5HD" };
+  const page = (node) => ({
+    url: "https://dental.example/contact",
+    localSchema: localBusinessSchema([{ types: ["dentist"], node }]),
+    rendered: { schemaTypes: ["Dentist"], bodyText: "Park Dental, 12 Park Row, Leeds LS1 5HD. Call 0113 496 0000." }
+  });
+  const audit = (node) => buildLocalSeoAudit({ url: "https://dental.example/", pages: [page(node)] }, business);
+  const stale = await audit({
+    telephone: "+44 113 496 0999",
+    address: { streetAddress: "14 Park Row", addressLocality: "Leeds", postalCode: "LS1 5HD" }
+  });
+  const repair = stale.repairOpportunities.find((row) => row.title.startsWith("Your LocalBusiness markup"));
+  assert.ok(repair, "the stale markup is a repair");
+  assert.equal(repair.pageUrl, "https://dental.example/contact");
+  assert.match(repair.proof, /\+44 113 496 0999.*0113 496 0000/);
+  assert.match(repair.proof, /14 Park Row/);
+  assert.deepEqual(JSON.parse(repair.snippet), { telephone: business.phone, address: business.address });
+
+  const same = await audit({
+    telephone: "+44 113 496 0000",
+    address: { streetAddress: "12 Park Row", postalCode: "ls15hd" }
+  });
+  assert.equal(
+    same.repairOpportunities.some((row) => row.title.startsWith("Your LocalBusiness markup")),
+    false,
+    "the same phone in international format and the same postcode without a space are not a mismatch"
+  );
+  assert.equal(schemaPhoneDiffers("", business.phone), false);
+  assert.equal(schemaAddressDiffers({ streetAddress: "Park Row" }, business.address), false);
+  assert.equal(schemaAddressDiffers({ postalCode: "LS2 7AA" }, business.address), true);
 });

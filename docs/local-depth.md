@@ -33,6 +33,16 @@ Built in `shared/local-depth.js` (pure rules), `worker/lib/local-depth.js` (snap
   a street address, more than 20 service areas, LocalBusiness markup that shows the address the profile hides or
   lists no `areaServed`, and service areas the site never names.
 
+## LocalBusiness markup vs your business details
+
+Each page keeps its LocalBusiness JSON-LD `telephone` and `address` (street and postcode, up to 3 each) in
+`page.localSchema`. The local audit compares them with the business details the owner entered, or the Google listing
+when it is connected. A phone is different when its last 9 digits differ (so `+44 113 ...` and `0113 ...` match). An
+address is different when its postcode isn't in the entered address (spaces and case ignored), or its house number
+isn't among the entered address's numbers. A mismatch raises "Your LocalBusiness markup has a different phone or
+address from your business" with the page, both values and the corrected fields as a snippet. It reaches the client
+report through the local repairs list (`shared/local-seo-audit.js` `schemaNapMismatches`).
+
 ## Multi-location brands
 
 When two or more Business Profile listings on the connected account link to the audited site, the report adds a Locations table with one row per listing (up to 200):
