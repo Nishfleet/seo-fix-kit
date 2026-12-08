@@ -33,7 +33,9 @@ test("every spend line the worker records is a named feature that the allowance 
     for (const match of source.matchAll(/withAllowance\(env, who, "([a-z0-9-]+)"/g)) tags.add(match[1]);
     for (const match of source.matchAll(/withAllowance\(env, who, [^)]*\? "([a-z0-9-]+)" : "([a-z0-9-]+)"/g))
       tags.add(match[1]).add(match[2]);
-    for (const match of source.matchAll(/recordSpend\(env, [^,]+, `\$\{[^}]+\}(-[a-z-]+)`/g))
+    for (const match of source.matchAll(
+      /(?:recordSpend\(env, [^,]+|withAllowance\(env, who), `\$\{[^}]+\}(-[a-z-]+)`/g
+    ))
       for (const provider of ["dataforseo", "serper", "litescrape"]) tags.add(`${provider}${match[1]}`);
   }
   for (const provider of ["dataforseo", "serper", "litescrape"]) tags.add(provider);
@@ -85,14 +87,16 @@ test("the billing allowance splits this month's spend by feature", async () => {
   spend("dataforseo-rank-queue", 0.2);
   spend("dataforseo-labs", 0.25);
   spend("anthropic-review-replies", 0.1);
+  spend("dataforseo-ai-lookups", 0.3);
+  spend("dataforseo-serp-results", 0.05);
   spend("dataforseo-labs", 3, "2026-11");
   const allowance = await dataAllowanceForOwner({ WAITLIST_DB: db }, owner, "self-serve", now);
   assert.deepEqual(
     allowance.byFeature.map((row) => [row.feature, row.usd]),
     [
-      ["AI answers", 0.9],
+      ["AI answers", 1.2],
       ["Rank checks and AI Overviews", 0.6],
-      ["Keyword and traffic research", 0.25],
+      ["Keyword and traffic research", 0.3],
       ["AI drafts", 0.1]
     ]
   );
