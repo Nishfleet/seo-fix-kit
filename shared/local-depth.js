@@ -724,7 +724,44 @@ export function localBusinessSchema(nodes = []) {
       const address = item.node.address;
       return Boolean(typeof address === "string" ? /\d/.test(address) : address?.streetAddress);
     }),
-    areaServed: [...new Set(local.flatMap((item) => names(item.node.areaServed || item.node.serviceArea)))].slice(0, 30)
+    areaServed: [...new Set(local.flatMap((item) => names(item.node.areaServed || item.node.serviceArea)))].slice(
+      0,
+      30
+    ),
+    ...schemaNap(local)
+  };
+}
+
+const listOf = (value) => (Array.isArray(value) ? value : value ? [value] : []);
+
+function schemaNap(local) {
+  const telephones = [
+    ...new Set(local.flatMap((item) => listOf(item.node.telephone)).map((value) => String(value).trim().slice(0, 40)))
+  ]
+    .filter(Boolean)
+    .slice(0, 3);
+  const addresses = [];
+  for (const value of local.flatMap((item) => listOf(item.node.address))) {
+    const row =
+      typeof value === "string"
+        ? { streetAddress: value.trim().slice(0, 200), postalCode: "" }
+        : {
+            streetAddress: String(value?.streetAddress || "")
+              .trim()
+              .slice(0, 200),
+            postalCode: String(value?.postalCode || "")
+              .trim()
+              .slice(0, 20)
+          };
+    if (
+      (row.streetAddress || row.postalCode) &&
+      !addresses.some((seen) => JSON.stringify(seen) === JSON.stringify(row))
+    )
+      addresses.push(row);
+  }
+  return {
+    ...(telephones.length ? { telephones } : {}),
+    ...(addresses.length ? { addresses: addresses.slice(0, 3) } : {})
   };
 }
 
