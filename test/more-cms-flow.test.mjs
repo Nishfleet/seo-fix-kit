@@ -8,7 +8,7 @@ import { createHubSpotAdapter } from "../shared/fix-apply/hubspot.js";
 import { createSanityAdapter } from "../shared/fix-apply/sanity.js";
 import { createShopifyAdapter } from "../shared/fix-apply/shopify.js";
 import { buildSiteSchema, detectSitePlatform, guidedSteps, suggestRedirect } from "../shared/fix-apply/site-tools.js";
-import { wixSeoData, wixSeoValues } from "../shared/fix-apply/wix.js";
+import { createWixAdapter, wixSeoData, wixSeoValues } from "../shared/fix-apply/wix.js";
 import { saveConnection } from "../worker/lib/fix-connections.js";
 import { app } from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -460,4 +460,50 @@ test("site tools: platform detection, guided steps, redirect suggestions and hea
   assert.equal(jsonLdFromHead(head), '{"x":2}');
   assert.equal(headWithJsonLd(head, null), "<b>");
   assert.ok(buildSiteSchema(REPORT_JSON).includes('"inLanguage":"en"'));
+});
+
+test("Wix product fixes work on both Catalog V1 and Catalog V3 stores", async () => {
+  const connection = { meta: {}, credentials: { accessToken: "wix-token" } };
+  const op = { pageUrl: `${SITE}/product-page/steel-widget`, key: "title", value: "Steel widget | Acme" };
+  for (const version of ["V1_CATALOG", "V3_CATALOG"]) {
+    const v3 = version === "V3_CATALOG";
+    const item = { id: "p1", name: "Steel widget", slug: "steel-widget", revision: "4", seoData: { tags: [] } };
+    const calls = [];
+    const wix = createWixAdapter({
+      request: async (url, init = {}) => {
+        const { pathname } = new URL(url);
+        calls.push(`${init.method} ${pathname}`);
+        if (pathname === "/stores/v3/provision/version") return Response.json({ catalogVersion: version });
+        if (pathname.startsWith(v3 ? "/stores/v1/" : "/stores/v3/"))
+          return Response.json({ message: "Wrong catalog version" }, { status: 428 });
+        if (pathname.endsWith("/products/query")) {
+          const { query } = JSON.parse(init.body);
+          const slug = v3 ? query.filter.slug.$eq : JSON.parse(query.filter).slug;
+          return Response.json({ products: slug === item.slug ? [item] : [] });
+        }
+        if (pathname.endsWith("/products/p1")) {
+          if (init.method === "PATCH") {
+            const { product } = JSON.parse(init.body);
+            if (v3 && product.revision !== item.revision)
+              return Response.json({ message: "revision must not be empty" }, { status: 400 });
+            item.seoData = product.seoData;
+            item.revision = String(Number(item.revision) + 1);
+          }
+          return Response.json({ product: item });
+        }
+        return Response.json({}, { status: 404 });
+      }
+    });
+    const result = await applyFixes(wix, connection, [op]);
+    assert.equal(result.ok, true, `${version}: ${result.error}`);
+    assert.equal(wixSeoValues(item.seoData).title, op.value, `${version} writes the title`);
+    const back = await rollbackFixes(wix, connection, result.changes);
+    assert.equal(back.ok, true, `${version}: ${back.error}`);
+    assert.equal(wixSeoValues(item.seoData).title, null, `${version} undo restores the old value`);
+    assert.equal(
+      calls.filter((call) => call.endsWith("/provision/version")).length,
+      1,
+      "the catalog version is asked once per batch"
+    );
+  }
 });

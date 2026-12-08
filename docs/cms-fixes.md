@@ -34,14 +34,14 @@ checks the live page afterwards, re-audits, and can be undone.
 | Contentful | Personal access token + space + environment | fields found by name (`seoTitle`, `metaDescription`, …) on the entry or a linked SEO entry; republished only when the entry had no other pending edits |
 | Sanity | Editor token + project + dataset | `seo.metaTitle`-style paths found on the document; patches the published document |
 | HubSpot | OAuth app (`HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`, scope `content`) | site pages, landing pages and blog posts: HTML title, meta description, canonical, JSON-LD in a marked block of head HTML |
-| Wix | Wix app (`WIX_APP_ID`, `WIX_APP_SECRET`) | blog posts (draft then publish) and store products: title and description tags. Other pages get guided steps |
+| Wix | Wix app (`WIX_APP_ID`, `WIX_APP_SECRET`) | blog posts (draft then publish) and store products: title and description tags, on Catalog V1 and V3 stores (version read once per batch from `GET /stores/v3/provision/version`; V3 writes send the product's current `revision`). Other pages get guided steps |
 | Squarespace | none (Squarespace has no SEO API) | guided, page-by-page steps with the exact values and copyable JSON-LD |
 
 The site's platform is detected from the generator tag and asset hosts, and the report shows guided steps for
 Squarespace and Wix.
 
 Owner steps: register a HubSpot public app (redirect `https://seofixkit.com/api/fix-connections/hubspot/callback`) and a
-Wix app (redirect `https://seofixkit.com/api/fix-connections/wix/callback`), then set the four secrets above.
+Wix app (redirect `https://seofixkit.com/api/fix-connections/wix/callback`), then set the four secrets above. The Wix app needs the v1 product permissions and, for Catalog V3 stores, "Read v3 catalog" and "Manage v3 catalog" (Stores) in its permissions page; without them V3 stores refuse product changes.
 
 ## WordPress plugin 1.4.0: 404s, redirects and site schema
 
