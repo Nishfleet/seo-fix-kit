@@ -1,4 +1,5 @@
 import { lastPathSegment, nullable } from "./head-html.js";
+import { translatedRefusal } from "./locale.js";
 
 async function json(request, url, init, label) {
   const response = await request(url, init);
@@ -60,6 +61,13 @@ export function createStrapiAdapter({ request }) {
     label: "Strapi",
     supportedKeys: (connection, target) => Object.keys(target?.fields || {}),
     async resolve(connection, pageUrl) {
+      const translated = translatedRefusal(
+        pageUrl,
+        "Strapi",
+        "that locale's version of the entry in Strapi",
+        connection.meta.locale
+      );
+      if (translated) return translated;
       const slug = lastPathSegment(pageUrl);
       for (const collection of connection.meta.collections || []) {
         const query = new URLSearchParams({ "filters[slug][$eq]": slug, populate: "seo", "pagination[pageSize]": "1" });
@@ -264,6 +272,13 @@ export function createPayloadAdapter({ request }) {
     label: "Payload",
     supportedKeys: (connection, target) => Object.keys(target?.fields || {}),
     async resolve(connection, pageUrl) {
+      const translated = translatedRefusal(
+        pageUrl,
+        "Payload",
+        "the document's fields for that locale in the Payload admin",
+        connection.meta.locale
+      );
+      if (translated) return translated;
       const slug = lastPathSegment(pageUrl);
       for (const collection of connection.meta.collections || []) {
         const query = new URLSearchParams({ "where[slug][equals]": slug, limit: "1", depth: "0" });
@@ -363,6 +378,13 @@ export function createDatoCmsAdapter({ request }) {
     label: "DatoCMS",
     supportedKeys: () => Object.keys(DATO_FIELDS),
     async resolve(connection, pageUrl) {
+      const translated = translatedRefusal(
+        pageUrl,
+        "DatoCMS",
+        "the record's SEO field for that locale in DatoCMS",
+        connection.meta.locale || "en"
+      );
+      if (translated) return translated;
       const slug = lastPathSegment(pageUrl);
       for (const model of connection.meta.models || []) {
         const query = new URLSearchParams({
