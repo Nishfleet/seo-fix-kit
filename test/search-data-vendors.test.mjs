@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import {
+  AI_FAN_OUT_GOOGLE_DATA,
   AI_VISIBILITY_GOOGLE_DATA,
   AI_VISIBILITY_GOOGLE_DATA_SENTENCE,
   GOOGLE_DATA_VENDORS,
@@ -89,11 +90,12 @@ test("/privacy says how ChatGPT and Gemini are asked and names the traffic rank 
 });
 
 test("Search Console queries offered as AI visibility questions are disclosed where they are offered and on /privacy", async () => {
-  const listed = new Set(AI_VISIBILITY_GOOGLE_DATA.modules);
+  const listed = new Set([...AI_VISIBILITY_GOOGLE_DATA.modules, ...AI_FAN_OUT_GOOGLE_DATA.modules]);
   for (const file of walk("worker")) {
     const source = fs.readFileSync(file, "utf8");
-    if (/promptIdeas\(/.test(source) && /keywordRankAudit|searchConsoleRows/.test(source))
-      assert.ok(listed.has(file), `${file} turns Search Console queries into AI questions, so list it`);
+    const ideas = /promptIdeas\(/.test(source) && /keywordRankAudit|searchConsoleRows/.test(source);
+    const seeds = /fanOutSeeds\(/.test(source) && /askEngine\(|scrapeAnswerLive\(/.test(source);
+    if (ideas || seeds) assert.ok(listed.has(file), `${file} sends Search Console queries to AI engines, so list it`);
   }
   for (const file of listed) assert.ok(fs.existsSync(file), `${file} is listed but missing`);
   assert.match(
@@ -104,6 +106,9 @@ test("Search Console queries offered as AI visibility questions are disclosed wh
   const ctx = { waitUntil() {}, passThroughOnException() {} };
   const privacy = await (await app.fetch(new Request("https://seofixkit.com/privacy"), env, ctx)).text();
   assert.ok(privacy.includes(AI_VISIBILITY_GOOGLE_DATA_SENTENCE.slice(0, 80)));
+  assert.ok(privacy.includes("run the AI follow-up search check on a report"));
+  assert.ok(privacy.includes("top Search Console query of up to 5 report pages"));
+  assert.match(fs.readFileSync("src/pages/report/FanOutPanel.jsx", "utf8"), /top Search Console search/);
   assert.doesNotMatch(privacy, /never personal data, email addresses or Google user data/);
   assert.doesNotMatch(fs.readFileSync("docs/ai-directories.md", "utf8"), /no AI provider trains on what we send/);
 });

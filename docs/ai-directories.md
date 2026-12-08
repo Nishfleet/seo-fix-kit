@@ -120,7 +120,9 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
   no training, only for features the user turns on or asks for: title and description fixes, answers to questions
   about a report, and report translations. AI visibility suggests questions from Search Console queries; one the user
   adds as a tracked question is sent to the AI answer engines they check, and ChatGPT and Gemini can get it through
-  their public apps via DataForSEO, whose consumer terms can allow training. Otherwise Search Console data reaches an
+  their public apps via DataForSEO, whose consumer terms can allow training. The AI follow-up search check, when the user
+  runs it on a report, sends the top Search Console query of up to 5 report pages as seed questions to the ChatGPT app
+  via DataForSEO, or to one answer engine's API when the scraper is off. Otherwise Search Console data reaches an
   assistant only when the user asks that assistant for it. For rank checks and search volumes, the query text alone (with the search
   country) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts. The full list is
   under "Google user data" in `/privacy`.

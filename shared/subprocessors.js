@@ -51,7 +51,7 @@ export const AI_GOOGLE_DATA_SHORT = `Google data you connect goes to an AI provi
   AI_GOOGLE_DATA_USE_LIST
 )} you turn on or ask for`;
 
-export const AI_GOOGLE_DATA_SENTENCE = `We send Google data to an AI provider, Anthropic (Claude), only to write things you turn on or ask for: ${listJoin(
+export const AI_GOOGLE_DATA_SENTENCE = `To write things you turn on or ask for, we send Google data to Anthropic (Claude): ${listJoin(
   AI_GOOGLE_DATA_USES.map((row) => `${row.data} for ${listJoin(row.uses)}`)
 )}. Reviewers' names are left out, we keep only the text it writes, and its API terms say it does not train models on API traffic.`;
 
@@ -60,7 +60,12 @@ export const AI_VISIBILITY_GOOGLE_DATA = {
   modules: ["worker/routes/ai-visibility.js"]
 };
 
-export const AI_VISIBILITY_GOOGLE_DATA_SENTENCE = `AI visibility suggests questions from your Search Console queries. If you add one as a question, it is sent like any other tracked question to the AI answer engines you check: ${AI_ANSWER_PROVIDER_NAMES}. ChatGPT and Gemini can get it through their public apps via DataForSEO, under consumer terms that can let them use questions to improve their models, so it is sent only after you choose to add it.`;
+export const AI_FAN_OUT_GOOGLE_DATA = {
+  data: "the top Search Console query of up to 5 report pages, for the AI follow-up search check you run",
+  modules: ["worker/routes/fan-out.js"]
+};
+
+export const AI_VISIBILITY_GOOGLE_DATA_SENTENCE = `AI visibility suggests questions from your Search Console queries. If you add one as a question, it is sent like any other tracked question to the AI answer engines you check: ${AI_ANSWER_PROVIDER_NAMES}. ChatGPT and Gemini can get it through their public apps via DataForSEO, under consumer terms that can let them use questions to improve their models, so it is sent only after you choose to add it. When you run the AI follow-up search check on a report, the top Search Console query of up to 5 report pages goes to one engine as each page's seed question: the ChatGPT app via DataForSEO when that is on, otherwise Perplexity, Gemini, ChatGPT or Claude through its API. Nothing is sent until you run the check.`;
 
 export const AI_VISIBILITY_SEARCH_IDEA_NOTE =
   "Ideas with source search are the owner's own Search Console queries: adding one sends it to every tracked AI engine, including the ChatGPT and Gemini apps, whose consumer terms can let them learn from questions, so confirm with the owner before adding it.";
