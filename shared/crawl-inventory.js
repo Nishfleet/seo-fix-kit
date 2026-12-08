@@ -229,16 +229,45 @@ async function fetchSitemap(url, fetcher, options = {}) {
       { allowPrivate: options.allowPrivate, privateAddressResolver: options.privateAddressResolver }
     );
     const contentType = response.headers?.get?.("content-type") || "";
-    const body =
-      contentType.includes("xml") || contentType.includes("text") || contentType === ""
-        ? (await response.text()).slice(0, MAX_SITEMAP_BYTES)
-        : "";
+    const body = await sitemapBody(response, contentType, url);
     return { ok: response.ok, status: response.status, body, contentType };
   } catch (error) {
     return { ok: false, status: 0, body: "", error: error?.message || "Could not fetch sitemap." };
   } finally {
     clearTimeout(timeout);
   }
+}
+
+const GZIP_TYPE = /gzip|octet-stream|x-compress/i;
+
+async function sitemapBody(response, contentType, url) {
+  const textual = contentType.includes("xml") || contentType.includes("text") || contentType === "";
+  const maybeGzip = GZIP_TYPE.test(contentType) || /\.gz(?:$|[?#])/i.test(String(url));
+  if (typeof response.arrayBuffer !== "function")
+    return textual ? (await response.text()).slice(0, MAX_SITEMAP_BYTES) : "";
+  if (!textual && !maybeGzip) return "";
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) return gunzipText(bytes);
+  if (!textual && !/octet-stream/i.test(contentType)) return "";
+  return new TextDecoder().decode(bytes.subarray(0, MAX_SITEMAP_BYTES));
+}
+
+async function gunzipText(bytes) {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  try {
+    while (text.length < MAX_SITEMAP_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+  } catch {
+    return text.slice(0, MAX_SITEMAP_BYTES);
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+  return text.slice(0, MAX_SITEMAP_BYTES);
 }
 
 const looksLikeHtml = ({ body = "", contentType = "" } = {}) =>
@@ -261,6 +290,8 @@ export function parseSitemap(xml = "", baseUrl = "") {
   const sitemaps = [...text.matchAll(/<sitemap\b[\s\S]*?<\/sitemap>/gi)]
     .map((block) => ({ loc: absoluteUrl(tagValue(block[0], "loc"), baseUrl), lastmod: tagValue(block[0], "lastmod") }))
     .filter((item) => item.loc);
+  const feed = parseFeed(text, baseUrl);
+  if (feed) return feed;
   const urls = [...text.matchAll(/<url\b[\s\S]*?<\/url>/gi)]
     .map((block) => ({
       loc: absoluteUrl(tagValue(block[0], "loc"), baseUrl),
@@ -282,6 +313,37 @@ export function parseSitemap(xml = "", baseUrl = "") {
     sitemaps,
     error: !urls.length && !sitemaps.length ? "No sitemap URLs were parsed." : ""
   };
+}
+
+function parseFeed(text, baseUrl) {
+  const head = text.slice(0, 4000);
+  const rss = /<rss\b|<rdf:RDF\b/i.test(head);
+  const atom = !rss && /<feed\b[^>]*>/i.test(head) && !/<urlset\b|<sitemapindex\b/i.test(head);
+  if (!rss && !atom) return null;
+  const urls = rss
+    ? [...text.matchAll(/<item\b[\s\S]*?<\/item>/gi)].map((block) => ({
+        ...plainUrl,
+        loc: absoluteUrl(tagValue(block[0], "link"), baseUrl),
+        lastmod: tagValue(block[0], "pubDate") || tagValue(block[0], "dc:date")
+      }))
+    : [...text.matchAll(/<entry\b[\s\S]*?<\/entry>/gi)].map((block) => ({
+        ...plainUrl,
+        loc: absoluteUrl(decodeXml(atomLink(block[0])), baseUrl),
+        lastmod: tagValue(block[0], "updated") || tagValue(block[0], "published")
+      }));
+  const found = urls.filter((item) => item.loc);
+  return {
+    type: rss ? "rss" : "atom",
+    urls: found,
+    sitemaps: [],
+    error: found.length ? "" : "No sitemap URLs were parsed."
+  };
+}
+
+function atomLink(block) {
+  const links = [...block.matchAll(/<link\b[^>]*>/gi)].map((link) => link[0]);
+  const pick = links.find((link) => !/rel=["']/i.test(link) || /rel=["']alternate["']/i.test(link)) || "";
+  return pick.match(/href=["']([^"']+)["']/i)?.[1] || "";
 }
 
 export const sitemapLocationsFromRobots = (body = "") =>
