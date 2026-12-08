@@ -50,3 +50,23 @@
 .billing-nonprofit-form textarea {
   resize: vertical;
 }
+
+.billing-spend-lines {
+  display: grid;
+  gap: var(--space-4);
+  list-style: none;
+  margin: var(--space-12) 0 0;
+  padding: 0;
+}
+
+.billing-spend-lines li {
+  color: var(--ink-muted);
+  display: flex;
+  font-size: var(--text-13);
+  justify-content: space-between;
+}
+
+.billing-spend-lines li span:last-child {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}

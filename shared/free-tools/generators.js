@@ -770,6 +770,23 @@ export function llmsTxt(values) {
   return result({ code: `${out.join("\n").trim()}\n`, language: "markdown", filename: "llms.txt", notes });
 }
 
+function unknownSubtag(code) {
+  const [language, ...rest] = code.split("-");
+  const region = rest.find((part) => part.length === 2);
+  try {
+    if (
+      language.length === 2 &&
+      new Intl.DisplayNames(["en"], { type: "language", fallback: "none" }).of(language) == null
+    )
+      return `"${language}" isn't an ISO 639-1 language code`;
+    if (region && new Intl.DisplayNames(["en"], { type: "region", fallback: "none" }).of(region) == null)
+      return `"${region}" isn't an ISO 3166-1 country code`;
+  } catch {
+    return "";
+  }
+  return "";
+}
+
 const HREFLANG_PATTERN = /^(x-default|[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|\d{3}))?)$/;
 
 export function normalizeHreflang(code) {
@@ -798,6 +815,8 @@ export function hreflang(values) {
       notes.push(
         error(`"${code}" is not a valid language code. Use a language, optionally with a region, like en or en-GB.`)
       );
+    else if (code !== "x-default" && unknownSubtag(code))
+      notes.push(error(`"${code}": ${unknownSubtag(code)}. Use codes like en or en-GB.`));
     if (/^[a-z]{2}-(UK)$/.test(code))
       notes.push(
         error(`"${code}" should be ${code.replace("UK", "GB")}. The region code for the United Kingdom is GB.`)

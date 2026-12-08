@@ -4,6 +4,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Badge } from "../../components/AppStates.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 
 const day = (value) => String(value || "").slice(0, 10) || "—";
 
@@ -269,6 +270,7 @@ export default function CompetitorAdsPanel({ reportId }) {
   return (
     <>
       <h3>Competitors’ ads</h3>
+      <DataAllowanceMeter />
       <p>
         Who runs Google ads on the {formatCount(data.keywordsChecked)} keywords you track, from your rank checks at no
         extra cost. Pick one to see its ad copy over time

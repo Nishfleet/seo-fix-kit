@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { edgeSnippetScript, edgeWorkerScript } from "../shared/fix-apply/edge.js";
-import { applyFixes, rollbackFixes, verifyLive } from "../shared/fix-apply/engine.js";
+import { applyFixes, previewFixes, rollbackFixes, verifyLive } from "../shared/fix-apply/engine.js";
+import { createShopifyAdapter, shopifyPathTarget } from "../shared/fix-apply/shopify.js";
+import { createWixAdapter } from "../shared/fix-apply/wix.js";
 import { liveFieldMatches, readHeadFields, validateOp } from "../shared/fix-apply/ops.js";
 import { suggestedSiteOps } from "../shared/fix-apply/site-tools.js";
 import {
@@ -349,4 +351,118 @@ test("a Webflow schema fix merged into the owner's graph and tagged counts as li
   });
   const half = `<head><script type="application/ld+json">${JSON.stringify({ "@type": "Organization", name: "A" })}</script></head>`;
   assert.equal(liveFieldMatches("jsonLd", graph, readHeadFields(half)), false, "every node we wrote must be there");
+});
+
+test("a fix to a /fr/ or /en-ca/ page never writes the store's main-language SEO on Shopify or Wix", async () => {
+  assert.deepEqual(shopifyPathTarget("https://acme.com/fr/products/linen-shirt"), {
+    kind: "product",
+    handle: "linen-shirt",
+    locale: "fr"
+  });
+  assert.equal(shopifyPathTarget("https://acme.com/en-CA/collections/shirts").locale, "en-ca");
+  assert.deepEqual(shopifyPathTarget("https://acme.com/products/linen-shirt"), {
+    kind: "product",
+    handle: "linen-shirt"
+  });
+  const calls = [];
+  const shopify = createShopifyAdapter({
+    request: async (url, init) => {
+      calls.push(JSON.parse(init.body).query);
+      return Response.json({ data: { item: { id: "gid://shopify/Product/1", title: "Linen Shirt" } } });
+    }
+  });
+  const store = { siteHost: "acme.com", meta: { shop: "acme.myshopify.com" }, credentials: { accessToken: "t" } };
+  const ops = [
+    { pageUrl: "https://acme.com/fr/products/linen-shirt", key: "title", value: "Chemise en lin pour homme | Acme" },
+    { pageUrl: "https://acme.com/en-ca/pages/about", key: "description", value: "About Acme in Canada." }
+  ];
+  const preview = await previewFixes(shopify, store, ops);
+  assert.deepEqual(preview.rows, []);
+  assert.equal(preview.unsupported.length, 2);
+  assert.match(preview.unsupported[0].reason, /French \(fr\) version.*Translate & Adapt.*overwrite the main-language/);
+  assert.equal(preview.unsupported[0].editUrl, "https://acme.myshopify.com/admin/apps/translate-and-adapt");
+  assert.equal(preview.unsupported[0].copyText, "Chemise en lin pour homme | Acme");
+  const applied = await applyFixes(shopify, store, ops);
+  assert.equal(applied.ok, false);
+  assert.ok(!calls.some((query) => /metafieldsSet|Update\(/.test(query)), "nothing was written to the base product");
+
+  const wixCalls = [];
+  const wix = createWixAdapter({
+    request: async (url, init) => {
+      wixCalls.push(`${init.method} ${url}`);
+      return Response.json({ products: [{ id: "p1", name: "Linen Shirt" }] });
+    }
+  });
+  const site = { siteHost: "acme.com", credentials: { accessToken: "t" } };
+  const wixApplied = await applyFixes(wix, site, [
+    { pageUrl: "https://acme.com/fr/product-page/linen-shirt", key: "title", value: "Chemise en lin | Acme" }
+  ]);
+  assert.equal(wixApplied.ok, false);
+  assert.match(wixApplied.error, /French \(fr\) version.*Translation Manager/);
+  const wixPost = await applyFixes(wix, site, [
+    { pageUrl: "https://acme.com/de/post/linen-care", key: "description", value: "Leinen richtig pflegen." }
+  ]);
+  assert.match(wixPost.error, /German \(de\) version/);
+  assert.deepEqual(wixCalls, []);
+});
+
+test("with translation writes on, a /fr/ fix registers the French SEO title as a translation and undo removes it", async () => {
+  const translations = new Map();
+  const calls = [];
+  const shopify = createShopifyAdapter({
+    translationWrites: true,
+    request: async (url, init) => {
+      const { query, variables } = JSON.parse(init.body);
+      calls.push(query);
+      if (/productByIdentifier/.test(query))
+        return Response.json({ data: { item: { id: "gid://shopify/Product/1", title: "Linen Shirt" } } });
+      if (/translatableResource/.test(query))
+        return Response.json({
+          data: {
+            translatableResource: {
+              translatableContent: [{ key: "meta_title", value: "Linen Shirt | Acme", digest: "d1" }],
+              translations: [...translations].map(([key, value]) => ({ key, value }))
+            }
+          }
+        });
+      if (/translationsRegister/.test(query)) {
+        assert.equal(variables.translations[0].locale, "fr");
+        assert.equal(variables.translations[0].translatableContentDigest, "d1");
+        for (const item of variables.translations) translations.set(item.key, item.value);
+        return Response.json({ data: { result: { userErrors: [] } } });
+      }
+      if (/translationsRemove/.test(query)) {
+        assert.deepEqual(variables.locales, ["fr"]);
+        for (const key of variables.keys) translations.delete(key);
+        return Response.json({ data: { result: { userErrors: [] } } });
+      }
+      throw new Error(`unexpected call: ${query}`);
+    }
+  });
+  const store = { siteHost: "acme.com", meta: { shop: "acme.myshopify.com" }, credentials: { accessToken: "t" } };
+  const op = { pageUrl: "https://acme.com/fr/products/linen-shirt", key: "title", value: "Chemise en lin | Acme" };
+  const applied = await applyFixes(shopify, store, [op]);
+  assert.equal(applied.ok, true, applied.error);
+  assert.equal(translations.get("meta_title"), "Chemise en lin | Acme");
+  assert.ok(!calls.some((call) => /metafieldsSet/.test(call)), "the main-language title is untouched");
+  const undone = await rollbackFixes(shopify, store, applied.changes);
+  assert.equal(undone.ok, true, undone.error);
+  assert.equal(translations.size, 0);
+
+  const blocked = await applyFixes(shopify, store, [
+    { ...op, pageUrl: "https://acme.com/en-ca/products/linen-shirt" },
+    { ...op, key: "description", value: "Une chemise." }
+  ]);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.unsupported[0].reason, /\(en-ca\) version/);
+  const missingSource = await applyFixes(shopify, store, [{ ...op, key: "description", value: "Une chemise." }]);
+  assert.equal(missingSource.ok, false);
+  assert.match(missingSource.error, /main-language SEO description/);
+  const notApproved = await previewFixes(
+    shopify,
+    { ...store, meta: { ...store.meta, missingScopes: ["write_translations"] } },
+    [op]
+  );
+  assert.deepEqual(notApproved.rows, []);
+  assert.match(notApproved.unsupported[0].reason, /Translate & Adapt/);
 });

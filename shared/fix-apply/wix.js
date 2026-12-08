@@ -1,4 +1,5 @@
 import { lastPathSegment } from "./head-html.js";
+import { LOCALE_SEGMENT, translatedPageReason } from "./locale.js";
 
 const API = "https://www.wixapis.com";
 
@@ -55,7 +56,31 @@ const pathParts = (pageUrl) => {
   }
 };
 
+export const WIX_CATALOG_V3 = "V3_CATALOG";
+
+const productPath = (version, id = "") =>
+  `/stores/${version === WIX_CATALOG_V3 ? "v3" : "v1"}/products${id ? `/${encodeURIComponent(id)}` : ""}`;
+
 export function createWixAdapter({ request }) {
+  const versions = new Map();
+
+  function catalogVersion(connection) {
+    const key = String(connection.credentials.accessToken || "");
+    if (!versions.has(key))
+      versions.set(
+        key,
+        wixJson(request, connection, "GET", "/stores/v3/provision/version")
+          .then((data) => String(data?.catalogVersion || ""))
+          .catch(() => "")
+      );
+    return versions.get(key);
+  }
+
+  async function product(connection, id) {
+    const version = await catalogVersion(connection);
+    return (await wixJson(request, connection, "GET", productPath(version, id)))?.product || {};
+  }
+
   async function load(connection, target) {
     if (target.kind === "post") {
       const data = await wixJson(
@@ -66,9 +91,23 @@ export function createWixAdapter({ request }) {
       );
       return data?.draftPost?.seoData || {};
     }
-    const data = await wixJson(request, connection, "GET", `/stores/v1/products/${encodeURIComponent(target.id)}`);
-    return data?.product?.seoData || {};
+    return (await product(connection, target.id)).seoData || {};
   }
+
+  async function findProduct(connection, slug) {
+    const version = await catalogVersion(connection);
+    if (version === WIX_CATALOG_V3) {
+      const data = await wixJson(request, connection, "POST", "/stores/v3/products/query", {
+        query: { filter: { slug: { $eq: slug } }, cursorPaging: { limit: 1 } }
+      });
+      return data?.products?.[0];
+    }
+    const data = await wixJson(request, connection, "POST", "/stores/v1/products/query", {
+      query: { filter: JSON.stringify({ slug }), paging: { limit: 1 } }
+    });
+    return data?.products?.[0];
+  }
+
   return {
     provider: "wix",
     label: "Wix",
@@ -76,6 +115,12 @@ export function createWixAdapter({ request }) {
     async resolve(connection, pageUrl) {
       const parts = pathParts(pageUrl);
       const slug = lastPathSegment(pageUrl);
+      const anchor = parts.findIndex((part) => part === "post" || part === "product-page");
+      if (anchor > 0 && LOCALE_SEGMENT.test(parts[anchor - 1]))
+        return {
+          ok: false,
+          reason: translatedPageReason("Wix", parts[anchor - 1].toLowerCase(), "Wix Multilingual's Translation Manager")
+        };
       if (parts.includes("post") && slug) {
         const data = await wixJson(
           request,
@@ -87,12 +132,9 @@ export function createWixAdapter({ request }) {
           return { ok: true, target: { id: data.post.id, kind: "post", label: data.post.title || slug, adminUrl: "" } };
       }
       if (parts.includes("product-page") && slug) {
-        const data = await wixJson(request, connection, "POST", "/stores/v1/products/query", {
-          query: { filter: JSON.stringify({ slug }), paging: { limit: 1 } }
-        });
-        const product = data?.products?.[0];
-        if (product?.id)
-          return { ok: true, target: { id: product.id, kind: "product", label: product.name || slug, adminUrl: "" } };
+        const found = await findProduct(connection, slug);
+        if (found?.id)
+          return { ok: true, target: { id: found.id, kind: "product", label: found.name || slug, adminUrl: "" } };
       }
       return {
         ok: false,
@@ -105,17 +147,26 @@ export function createWixAdapter({ request }) {
       return Object.fromEntries(keys.map((key) => [key, values[key] ?? null]));
     },
     async write(connection, target, values) {
-      const seoData = wixSeoData(await load(connection, target), values);
       if (target.kind === "post") {
+        const seoData = wixSeoData(await load(connection, target), values);
         await wixJson(request, connection, "PATCH", `/blog/v3/draft-posts/${encodeURIComponent(target.id)}`, {
           draftPost: { id: target.id, seoData }
         });
         await wixJson(request, connection, "POST", `/blog/v3/draft-posts/${encodeURIComponent(target.id)}/publish`, {});
-      } else {
-        await wixJson(request, connection, "PATCH", `/stores/v1/products/${encodeURIComponent(target.id)}`, {
-          product: { seoData }
-        });
+        return;
       }
+      const version = await catalogVersion(connection);
+      const current = await product(connection, target.id);
+      const seoData = wixSeoData(current.seoData || {}, values);
+      await wixJson(
+        request,
+        connection,
+        "PATCH",
+        productPath(version, target.id),
+        version === WIX_CATALOG_V3
+          ? { product: { id: target.id, revision: current.revision, seoData } }
+          : { product: { seoData } }
+      );
     }
   };
 }

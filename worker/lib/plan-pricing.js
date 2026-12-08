@@ -189,7 +189,7 @@ const KEYED_FEATURES = [
     key: "paidDataAllowance",
     on: paidDataOn,
     label:
-      "Monthly spend cap for paid search data (volumes, rankings, AI Overviews, Maps grid), which the keyword counts above draw on",
+      "Monthly spend cap for paid data (rankings, volumes, AI Overviews, Maps grid, AI answers, research, content scores, citations, competitor ads and AI drafts), which the counts above draw on",
     values: {
       fix_pack: `${monthlyDollars("fix_pack").replace(" a month", "")}, on that site for 30 days`,
       proof_monitoring: monthlyDollars("proof_monitoring"),

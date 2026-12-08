@@ -1,3 +1,4 @@
+import { primaryLanguage } from "./technical-rules.js";
 const LIST = 4;
 const MIN_WORDS_FOR_LANGUAGE = 150;
 const STOP_WORDS = {
@@ -225,11 +226,10 @@ export function coverageFindings({ pages = [], businessSize = "" } = {}) {
 
   const mismatched = rendered
     .map((page) => {
-      const declared = String(page.rendered?.lang || "")
-        .toLowerCase()
-        .split("-")[0];
+      const declared = primaryLanguage(page.rendered?.lang || "");
+      if (!(declared in STOP_WORDS)) return null;
       const detected = detectLanguage(page.rendered?.bodyText || "");
-      return declared && detected && declared !== detected
+      return detected && declared !== detected
         ? `${label(page)} (lang="${page.rendered.lang}", text reads as ${detected})`
         : null;
     })

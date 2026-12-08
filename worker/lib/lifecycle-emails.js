@@ -21,6 +21,7 @@ import { ignoreRulesFor } from "./ignored-issues.js";
 import { parseJson } from "./text.js";
 import { hydrateReportRow } from "./report-data.js";
 import { formatMinorCurrency } from "./plan-pricing.js";
+import { ALLOWANCE_COVERS } from "../../shared/pricing-flags.js";
 import { dueReferralRewards, REFERRAL_PERCENT } from "./referrals.js";
 import {
   createDodoPercentDiscount,
@@ -726,10 +727,10 @@ function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd, t =
     eyebrow: full ? "Paid data used up" : "Heads up",
     headline: subject,
     paragraphs: [
-      `Paid data this month: ${usd(spentUsd)} of ${usd(totalUsd)}. It covers rank checks, AI Overviews and the Maps grid.`,
+      `Paid data this month: ${usd(spentUsd)} of ${usd(totalUsd)}. It covers ${ALLOWANCE_COVERS}.`,
       full
-        ? "Those checks pause until the 1st of next month. Everything else in your reports keeps working."
-        : "When it runs out, those checks pause until the 1st of next month. Everything else keeps working."
+        ? "Those pause until the 1st of next month, unless you add a top-up. Your audits, fixes and Search Console data keep working."
+        : "When it runs out, those pause until the 1st of next month. Your audits, fixes and Search Console data keep working."
     ],
     cta: { href: `${appOrigin}/beta/billing`, label: "See usage" },
     why: "You get this at most twice a month, at 80% and at 100%."

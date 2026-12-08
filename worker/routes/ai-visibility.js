@@ -5,6 +5,8 @@ import {
   buildBuyerPrompts,
   analyzeAnswer,
   cleanSiteSettings,
+  citationHost,
+  hostMatches,
   estimateMonthlyCost,
   engineKey,
   normalizeHost,
@@ -700,6 +702,15 @@ export async function exploreAiVisibility(request, env) {
           model: answer.model || engine.model,
           text: answer.text.slice(0, AI_VISIBILITY_LIMITS.answerExcerpt),
           citations: (answer.citations || []).slice(0, AI_VISIBILITY_LIMITS.citations),
+          ...(answer.fanOut ? { fanOut: answer.fanOut } : {}),
+          ...(answer.retrieved
+            ? {
+                retrieved: answer.retrieved.map((page) =>
+                  host ? { ...page, own: hostMatches(citationHost(page), host) } : page
+                )
+              }
+            : {}),
+          ...(answer.brands ? { brands: answer.brands } : {}),
           ...(scored
             ? {
                 mentioned: scored.mentioned,

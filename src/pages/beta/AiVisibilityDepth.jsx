@@ -366,6 +366,12 @@ export function PromptIdeas({ id, onAdd, chosen }) {
           </li>
         ))}
       </ul>
+      {shown.some((idea) => idea.source === "search") && (
+        <p className="app-card-subtle">
+          Questions marked Search Console come from your own searches. Adding one sends it to the AI engines you track,
+          including the ChatGPT and Gemini apps, whose terms can let them learn from questions.
+        </p>
+      )}
     </>
   );
 }

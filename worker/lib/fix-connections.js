@@ -38,6 +38,7 @@ const VENDOR_HOSTS = new Set([
   "site-api.datocms.com"
 ]);
 const SANITY_HOST = /^[a-z0-9]{6,16}\.api\.sanity\.io$/;
+const BIGCOMMERCE_STOREFRONT_HOST = /^store-[a-z0-9]{5,20}\.mybigcommerce\.com$/;
 
 export function webflowClient(env, region) {
   const [id, secret] =
@@ -72,10 +73,10 @@ export function providerAvailability(env) {
 export function vendorRequest(url, init = {}) {
   const host = new URL(url).hostname;
   if (SHOPIFY_HOST.test(host)) return shopifyEgressFetch(url, init);
-  if (!VENDOR_HOSTS.has(host) && !SANITY_HOST.test(host)) {
+  if (!VENDOR_HOSTS.has(host) && !SANITY_HOST.test(host) && !BIGCOMMERCE_STOREFRONT_HOST.test(host)) {
     return Promise.reject(new Error(`Refusing to call ${host}.`));
   }
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Webflow US and EU, Contentful, Sanity, HubSpot, Wix, BigCommerce, Storyblok, Duda, DatoCMS), checked above
+  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Webflow US and EU, Contentful, Sanity, HubSpot, Wix, BigCommerce and its store-<hash>.mybigcommerce.com storefront API, Storyblok, Duda, DatoCMS), checked above
   return fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 }
 
@@ -117,7 +118,11 @@ export async function siteRedirectTarget(url) {
 export function adapterFor(provider, env = {}) {
   if (provider === "wordpress") return createWordPressAdapter({ request: customerSiteRequest });
   if (provider === "shopify")
-    return createShopifyAdapter({ request: vendorRequest, themeWrites: env?.SHOPIFY_THEME_WRITES === "true" });
+    return createShopifyAdapter({
+      request: vendorRequest,
+      themeWrites: env?.SHOPIFY_THEME_WRITES === "true",
+      translationWrites: env?.SHOPIFY_TRANSLATION_WRITES === "true"
+    });
   if (provider === "webflow") return createWebflowAdapter({ request: vendorRequest });
   if (provider === "ghost") return createGhostAdapter({ request: customerSiteRequest });
   if (provider === "contentful") return createContentfulAdapter({ request: vendorRequest });

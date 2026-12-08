@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+import { ALLOWANCE_COVERS, spendByFeature, spendFeature } from "../shared/pricing-flags.js";
+import { dataAllowanceForOwner } from "../worker/lib/spend-budget.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const FEATURE_WORDS = {
+  "AI answers": "AI answers",
+  "Rank checks and AI Overviews": "rank checks",
+  "Maps grid": "Maps grid",
+  "Search volumes": "search volumes",
+  "Backlink research": "backlink research",
+  "Competitor ads": "competitor ads",
+  "Keyword and traffic research": "traffic",
+  "Content scores": "content scores",
+  "Local citation checks": "local citation checks",
+  "AI drafts": "AI drafts"
+};
+
+const walk = (dir) =>
+  fs
+    .readdirSync(dir, { withFileTypes: true })
+    .flatMap((entry) =>
+      entry.isDirectory() ? walk(`${dir}/${entry.name}`) : entry.name.endsWith(".js") ? [`${dir}/${entry.name}`] : []
+    );
+
+test("every spend line the worker records is a named feature that the allowance copy covers", () => {
+  const tags = new Set();
+  for (const file of walk("worker")) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const match of source.matchAll(/(?:recordSpend|refundSpend)\(env, [^,]+, "([a-z0-9-]+)"/g)) tags.add(match[1]);
+    for (const match of source.matchAll(/withAllowance\(env, who, "([a-z0-9-]+)"/g)) tags.add(match[1]);
+    for (const match of source.matchAll(/withAllowance\(env, who, [^)]*\? "([a-z0-9-]+)" : "([a-z0-9-]+)"/g))
+      tags.add(match[1]).add(match[2]);
+    for (const match of source.matchAll(/recordSpend\(env, [^,]+, `\$\{[^}]+\}(-[a-z-]+)`/g))
+      for (const provider of ["dataforseo", "serper", "litescrape"]) tags.add(`${provider}${match[1]}`);
+  }
+  for (const provider of ["dataforseo", "serper", "litescrape"]) tags.add(provider);
+  assert.ok(tags.size > 15, `found ${tags.size} spend lines`);
+  for (const tag of tags) {
+    const feature = spendFeature(tag);
+    assert.notEqual(feature, "Other lookups", `${tag} needs a feature in SPEND_FEATURES`);
+    assert.ok(ALLOWANCE_COVERS.includes(FEATURE_WORDS[feature]), `the allowance copy must mention ${feature}`);
+  }
+});
+
+test("allowance copy says what it covers and no longer claims everything else keeps working", () => {
+  for (const file of [
+    "worker/lib/lifecycle-emails.js",
+    "src/components/DataAllowanceMeter.jsx",
+    "src/pages/billing/BillingExtras.jsx",
+    "worker/lib/plan-pricing.js",
+    "worker/routes/pages.js"
+  ]) {
+    const source = fs.readFileSync(file, "utf8");
+    assert.doesNotMatch(source, /Everything else (?:in your reports )?keeps working/, file);
+    assert.doesNotMatch(source, /AI Overviews and the Maps grid(?: pause|\.)/, file);
+    assert.match(source, /AI answers|ALLOWANCE_COVERS/, `${file} names AI answers`);
+  }
+  for (const file of [
+    "src/pages/beta/AiVisibilityPage.jsx",
+    "src/pages/report/ResearchPanel.jsx",
+    "src/pages/report/CompetitorAdsPanel.jsx"
+  ])
+    assert.match(fs.readFileSync(file, "utf8"), /<DataAllowanceMeter \/>/, `${file} shows the meter`);
+});
+
+test("the billing allowance splits this month's spend by feature", async () => {
+  const db = createTestD1();
+  const now = Date.parse("2026-12-07T12:00:00Z");
+  const owner = "pro@example.com";
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    status: "active",
+    created_at: "2026-11-01T00:00:00Z",
+    updated_at: "2026-11-01T00:00:00Z"
+  });
+  const spend = (vendor, usd, month = "2026-12") =>
+    db.insert("vendor_spend", { owner_email: owner, month, vendor, calls: 1, usd, updated_at: "2026-12-07T00:00:00Z" });
+  spend("dataforseo-ai-answers", 0.9);
+  spend("dataforseo", 0.4);
+  spend("dataforseo-rank-queue", 0.2);
+  spend("dataforseo-labs", 0.25);
+  spend("anthropic-review-replies", 0.1);
+  spend("dataforseo-labs", 3, "2026-11");
+  const allowance = await dataAllowanceForOwner({ WAITLIST_DB: db }, owner, "self-serve", now);
+  assert.deepEqual(
+    allowance.byFeature.map((row) => [row.feature, row.usd]),
+    [
+      ["AI answers", 0.9],
+      ["Rank checks and AI Overviews", 0.6],
+      ["Keyword and traffic research", 0.25],
+      ["AI drafts", 0.1]
+    ]
+  );
+  assert.deepEqual(spendByFeature([{ vendor: "mystery", usd: 0.004, calls: 1 }]), []);
+});

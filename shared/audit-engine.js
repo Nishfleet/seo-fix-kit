@@ -195,6 +195,7 @@ import { inlineSchemaJson } from "./inline-markup.js";
 import { backgroundImageFindings } from "./background-image-rules.js";
 import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
+import { isoSlip } from "./iso-codes.js";
 
 const DOCS = {
   javascript: "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics",
@@ -1566,7 +1567,8 @@ export function createAuditEngine({
           finalUrl: result.url,
           canonical: facts.canonical || "",
           title: facts.title || "",
-          robotsNoindex: /noindex/i.test(facts.robots || "") || /noindex/i.test(result.headers?.["x-robots-tag"] || "")
+          robotsNoindex:
+            NOINDEX_DIRECTIVE.test(facts.robots || "") || NOINDEX_DIRECTIVE.test(result.headers?.["x-robots-tag"] || "")
         };
       }),
       cloak: cloakTargets.map((url, position) => {
@@ -2445,9 +2447,14 @@ async function extractRenderedFacts(browser, url, options = {}) {
           return value || null;
         }
       };
-      const metaByName = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") || null;
+      const metaByName = (name) => document.querySelector(`meta[name="${name}" i]`)?.getAttribute("content") || null;
+      const metaAllByName = (name) =>
+        [...document.querySelectorAll(`meta[name="${name}" i]`)]
+          .map((node) => (node.getAttribute("content") || "").trim())
+          .filter(Boolean)
+          .join(", ") || null;
       const metaByProperty = (property) =>
-        document.querySelector(`meta[property="${property}"]`)?.getAttribute("content") || null;
+        document.querySelector(`meta[property="${property}" i]`)?.getAttribute("content") || null;
       const text = (node) => (node?.textContent || "").trim().replace(/\s+/g, " ");
       const shadowRoots = [];
       const collectShadowRoots = (root) => {
@@ -2932,8 +2939,8 @@ async function extractRenderedFacts(browser, url, options = {}) {
         title: document.title || "",
         description: metaByName("description"),
         generator: metaByName("generator"),
-        robots: metaByName("robots"),
-        googlebotRobots: metaByName("googlebot"),
+        robots: metaAllByName("robots"),
+        googlebotRobots: metaAllByName("googlebot"),
         canonical: absolute(document.querySelector('link[rel="canonical"]')?.getAttribute("href")),
         lang: document.documentElement.getAttribute("lang") || null,
         viewport: metaByName("viewport"),
@@ -3598,12 +3605,12 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     title: decodeEntities(stripTags(head.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "")),
     description: meta(head, "name", "description"),
     generator: meta(head, "name", "generator"),
-    robots: meta(head, "name", "robots"),
+    robots: metaAll(head, "name", "robots"),
     aiManipulation: aiManipulationFacts(html, url),
     botRobots: {
-      googlebot: meta(head, "name", "googlebot"),
-      "googlebot-news": meta(head, "name", "googlebot-news"),
-      bingbot: meta(head, "name", "bingbot")
+      googlebot: metaAll(head, "name", "googlebot"),
+      "googlebot-news": metaAll(head, "name", "googlebot-news"),
+      bingbot: metaAll(head, "name", "bingbot")
     },
     canonical: absolute(linkRel(head, "canonical"), base.href),
     lang: html.match(/<html\b[^>]*lang=["']([^"']+)["']/i)?.[1] || null,
@@ -4148,7 +4155,7 @@ function buildFindings({
 
     if (
       rendered.canonical &&
-      (rendered.robots || "").toLowerCase().includes("noindex") &&
+      NOINDEX_DIRECTIVE.test(rendered.robots || "") &&
       crawlKey(rendered.canonical) !== crawlKey(rendered.finalUrl || page.finalUrl || page.url)
     )
       issue(
@@ -4346,8 +4353,8 @@ function buildFindings({
     for (const finding of pageRuleFindings(page, label)) add(finding);
 
     const robotsHeader = headerValue(page.headers, "x-robots-tag");
-    const metaNoindex = (rendered.robots || "").toLowerCase().includes("noindex");
-    if (metaNoindex || robotsHeader.toLowerCase().includes("noindex"))
+    const metaNoindex = NOINDEX_DIRECTIVE.test(rendered.robots || "");
+    if (metaNoindex || NOINDEX_DIRECTIVE.test(robotsHeader))
       issue(
         "critical",
         "Noindex found",
@@ -5380,7 +5387,7 @@ export function hreflangSlip(code) {
     return HREFLANG_REGION_MIXUPS[region]
       ? `"${region}" isn't a country code; use "${language}-${HREFLANG_REGION_MIXUPS[region]}"`
       : `"${region}" isn't a country, so Google ignores it; use the language alone ("${language}")`;
-  return "";
+  return isoSlip(code);
 }
 
 function validateHreflang(hreflangs = [], pageUrl = "") {
@@ -5880,6 +5887,8 @@ function headingHierarchyIssue(headings = []) {
   return jump > 0 ? `Heading jumps from H${levels[jump - 1]} to H${levels[jump]}.` : "";
 }
 
+const NOINDEX_DIRECTIVE = /\b(?:noindex|none)\b/i;
+
 function attr(html, name) {
   const wanted = String(name || "").toLowerCase();
   for (const match of String(html || "").matchAll(/\s([^\s=]+)\s*=\s*(["'])(.*?)\2/gi)) {
@@ -5890,9 +5899,19 @@ function attr(html, name) {
 
 function meta(head, key, value) {
   for (const match of String(head || "").matchAll(/<meta\b[^>]*>/gi)) {
-    if (attr(match[0], key) === value) return attr(match[0], "content");
+    if (String(attr(match[0], key) || "").toLowerCase() === value) return attr(match[0], "content");
   }
   return null;
+}
+
+function metaAll(head, key, value) {
+  const found = [];
+  for (const match of String(head || "").matchAll(/<meta\b[^>]*>/gi)) {
+    if (String(attr(match[0], key) || "").toLowerCase() !== value) continue;
+    const content = String(attr(match[0], "content") || "").trim();
+    if (content) found.push(content);
+  }
+  return found.length ? found.join(", ") : null;
 }
 
 function linkRel(head, rel) {
@@ -6166,7 +6185,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/shopify-seo-audit": "2026-12-06T16:42:04Z",
   "/wordpress-seo-audit": "2026-12-06T16:42:04Z",
   "/webflow-seo-audit": "2026-12-07T15:28:19Z",
-  "/privacy": "2026-12-07T18:28:38Z",
+  "/privacy": "2026-12-08T03:04:50Z",
   "/proof": "2026-12-06T09:28:08Z",
   "/support": "2026-12-06T02:02:22Z",
   "/terms": "2026-12-07T08:40:52Z",
@@ -6177,14 +6196,14 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-07T19:14:12Z",
-  "/docs/api": "2026-12-07T18:28:38Z",
+  "/docs": "2026-12-08T03:04:50Z",
+  "/docs/api": "2026-12-07T19:16:25Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
   "/docs/add-sites-in-bulk": "2026-12-06T16:42:04Z",
   "/docs/read-report": "2026-12-07T08:40:52Z",
-  "/docs/report-history": "2026-12-07T08:40:52Z",
+  "/docs/report-history": "2026-12-08T03:04:50Z",
   "/docs/share-report": "2026-12-06T16:42:04Z",
   "/docs/fix-files": "2026-12-06T16:42:04Z",
   "/docs/github-pull-requests": "2026-12-06T16:42:04Z",
@@ -6195,15 +6214,15 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/search-console-numbers": "2026-12-06T16:42:04Z",
   "/docs/bing-webmaster-tools": "2026-12-07T08:00:11Z",
   "/docs/ads-accounts": "2026-12-07T17:03:12Z",
-  "/docs/competitor-ads": "2026-12-07T19:14:12Z",
+  "/docs/competitor-ads": "2026-12-08T03:04:50Z",
   "/docs/monitoring-and-alerts": "2026-12-07T08:40:52Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
-  "/docs/ai-visibility": "2026-12-07T18:28:38Z",
+  "/docs/ai-visibility": "2026-12-08T03:04:50Z",
   "/docs/content-briefs": "2026-12-07T15:28:19Z",
   "/docs/content-inventory": "2026-12-07T10:14:02Z",
-  "/docs/rank-tracking": "2026-12-07T19:14:12Z",
-  "/docs/backlinks": "2026-12-07T19:14:12Z",
-  "/docs/keyword-research": "2026-12-07T19:14:12Z",
+  "/docs/rank-tracking": "2026-12-08T03:04:50Z",
+  "/docs/backlinks": "2026-12-08T03:04:50Z",
+  "/docs/keyword-research": "2026-12-08T03:04:50Z",
   "/docs/post-stack": "2026-12-07T08:00:11Z",
   "/docs/maps-rankings": "2026-12-07T10:14:02Z",
   "/docs/business-profile": "2026-12-07T08:40:52Z",
@@ -6215,7 +6234,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/win-clients": "2026-12-06T22:11:57Z",
   "/docs/teammates": "2026-12-06T16:42:04Z",
   "/docs/install-app": "2026-12-06T16:42:04Z",
-  "/docs/plans": "2026-12-07T12:44:29Z",
+  "/docs/plans": "2026-12-08T03:04:50Z",
   "/docs/bigquery-export": "2026-12-07T15:28:19Z",
   "/docs/callrail": "2026-12-06T17:00:33Z",
   "/docs/privacy-analytics": "2026-12-06T16:42:04Z",
@@ -6229,10 +6248,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/index-now": "2026-12-07T07:50:10Z",
   "/docs/excel-export": "2026-12-06T16:42:04Z",
   "/docs/n8n": "2026-12-07T12:44:29Z",
-  "/docs/billing": "2026-12-07T08:40:52Z",
-  "/docs/refunds": "2026-12-07T15:28:19Z",
-  "/docs/referrals": "2026-12-06T17:00:33Z",
-  "/docs/delete-account": "2026-12-07T00:10:29Z",
+  "/docs/billing": "2026-12-08T03:04:50Z",
+  "/docs/refunds": "2026-12-08T03:04:50Z",
+  "/docs/referrals": "2026-12-08T03:04:50Z",
+  "/docs/delete-account": "2026-12-08T03:04:50Z",
   "/docs/api-keys": "2026-12-06T18:01:48Z",
   "/docs/webhooks": "2026-12-07T08:40:52Z",
   "/docs/mcp": "2026-12-06T21:34:59Z",
@@ -6343,7 +6362,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/integrations/ghost": "2026-12-07T15:28:19Z",
   "/integrations/contentful": "2026-12-07T15:28:19Z",
   "/integrations/sanity": "2026-12-07T15:28:19Z",
-  "/integrations/bigcommerce": "2026-12-07T15:28:19Z",
+  "/integrations/bigcommerce": "2026-12-07T19:15:20Z",
   "/integrations/magento": "2026-12-07T15:28:19Z",
   "/integrations/strapi": "2026-12-07T15:28:19Z",
   "/integrations/storyblok": "2026-12-07T15:28:19Z",

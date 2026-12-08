@@ -25,6 +25,16 @@ checks the live page afterwards, re-audits, and can be undone.
   is switching on soon.
 - Alt text on WordPress needs the Connector plugin version that ships with this change (it answers `alts` on `GET /fields`). Shopify alt text needs the `read_files` and
   `write_files` scopes, so stores connected before this change reconnect once. Webflow alt text goes through the edge.
+- Translated pages: a page under a language folder (`/fr/products/...`, `/en-ca/pages/...`, `/fr/product-page/...`) is
+  never written to the main-language fields, because Shopify and Wix keep translated SEO apart from the main product.
+  With `SHOPIFY_TRANSLATION_WRITES=true` and a store that approved `read_translations` and `write_translations`, the SEO
+  title and description of a Shopify product, collection, page or article under a plain language folder (`/fr/`) are
+  written as that language's translation (`translationsRegister`, using the digest from `translatableResource`), and
+  undo removes it (`translationsRemove`). The main-language SEO title or description must exist first. Market folders
+  such as `/en-ca/` or `/fr-ca/`, schema and alt text on translated pages, Wix, and Shopify while the flag is off stay
+  under "need a hand edit", with the text to copy and, on Shopify, a link to Translate & Adapt (Wix: Multilingual's
+  Translation Manager). Wix's translation API keys content by per-site schema ids that its docs don't list for store
+  products, so Wix writes wait until those can be checked against a real site.
 
 ## More CMSs
 
@@ -34,14 +44,14 @@ checks the live page afterwards, re-audits, and can be undone.
 | Contentful | Personal access token + space + environment | fields found by name (`seoTitle`, `metaDescription`, …) on the entry or a linked SEO entry; republished only when the entry had no other pending edits |
 | Sanity | Editor token + project + dataset | `seo.metaTitle`-style paths found on the document; patches the published document |
 | HubSpot | OAuth app (`HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`, scope `content`) | site pages, landing pages and blog posts: HTML title, meta description, canonical, JSON-LD in a marked block of head HTML |
-| Wix | Wix app (`WIX_APP_ID`, `WIX_APP_SECRET`) | blog posts (draft then publish) and store products: title and description tags. Other pages get guided steps |
+| Wix | Wix app (`WIX_APP_ID`, `WIX_APP_SECRET`) | blog posts (draft then publish) and store products: title and description tags, on Catalog V1 and V3 stores (version read once per batch from `GET /stores/v3/provision/version`; V3 writes send the product's current `revision`). Other pages get guided steps |
 | Squarespace | none (Squarespace has no SEO API) | guided, page-by-page steps with the exact values and copyable JSON-LD |
 
 The site's platform is detected from the generator tag and asset hosts, and the report shows guided steps for
 Squarespace and Wix.
 
 Owner steps: register a HubSpot public app (redirect `https://seofixkit.com/api/fix-connections/hubspot/callback`) and a
-Wix app (redirect `https://seofixkit.com/api/fix-connections/wix/callback`), then set the four secrets above.
+Wix app (redirect `https://seofixkit.com/api/fix-connections/wix/callback`), then set the four secrets above. The Wix app needs the v1 product permissions and, for Catalog V3 stores, "Read v3 catalog" and "Manage v3 catalog" (Stores) in its permissions page; without them V3 stores refuse product changes.
 
 ## WordPress plugin 1.4.0: 404s, redirects and site schema
 
@@ -56,7 +66,7 @@ Wix app (redirect `https://seofixkit.com/api/fix-connections/wix/callback`), the
 
 | CMS | Connect with | What changes |
 | --- | --- | --- |
-| BigCommerce | Store hash + store-level API token | products, categories and web pages: page title and meta description |
+| BigCommerce | Store hash + store-level API token (Products and Content modify; Storefront API Tokens optional) | products, categories and web pages: page title and meta description. Each URL is matched through the storefront GraphQL `site.route` (one call, token minted per batch) when the account can mint storefront tokens, else by listing the whole catalogue once per batch, with no size cap |
 | Magento (Adobe Commerce) | Store address + integration access token | products, categories and CMS pages: meta title and meta description |
 | Strapi | Strapi address + collections + API token | entries matched by `slug`, fields of the shared `seo` component |
 | Storyblok | Space ID + region + personal access token | stories matched by full slug, an `seo` object or top-level SEO fields; republished only when it had no pending changes |
