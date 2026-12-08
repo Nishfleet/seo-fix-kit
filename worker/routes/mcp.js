@@ -2773,7 +2773,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
       title: "API usage and data allowance",
       annotations: { title: "API usage and data allowance", ...READ_ONLY },
       description:
-        "How many API units this key used this month, its monthly cap and what is left, and how much of the plan's monthly data allowance for paid lookups (keywords, backlinks, AI answers) is spent, in US dollars. Use it before a long batch of paid lookups, or when a tool says a limit was reached. Returns key and data_allowance. Example: call with no inputs.",
+        "How many API units this key used this month, its monthly cap and what is left, and how much of the plan's monthly data allowance for paid lookups (keywords, backlinks, AI answers) is spent, in US dollars, with data_allowance.by_feature listing what used it this month (AI answers, rank checks, research, competitor ads, AI drafts and so on). Use it before a long batch of paid lookups, or when a tool says a limit was reached. Returns key and data_allowance. Example: call with no inputs.",
       inputSchema: z.object({})
     },
     () => call("/v1/usage", apiGetUsage)

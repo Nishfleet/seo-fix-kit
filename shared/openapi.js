@@ -4573,7 +4573,7 @@ export const OPENAPI = {
     "/v1/usage": {
       get: {
         operationId: "getUsage",
-        summary: "This key's usage and your data allowance",
+        summary: "This key's usage and your data allowance, split by feature",
         description:
           "API units this key used this month, its monthly cap and what is left, plus the plan's monthly data allowance for paid lookups (keywords, backlinks, AI answers) in US dollars. Keys with a cap also get RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset (seconds) on every /v1 response, and Retry-After on a 429. Counts as one unit.",
         tags: ["Sites"],
@@ -4611,7 +4611,20 @@ export const OPENAPI = {
                         total_usd: { type: ["number", "null"] },
                         spent_usd: { type: "number" },
                         left_usd: { type: ["number", "null"] },
-                        percent: { type: "integer" }
+                        percent: { type: "integer" },
+                        by_feature: {
+                          type: "array",
+                          description:
+                            "What used the data allowance this month, largest first: one row per feature (such as AI answers, rank checks and AI Overviews, or keyword and traffic research) with its US dollar spend and call count.",
+                          items: {
+                            type: "object",
+                            properties: {
+                              feature: { type: "string" },
+                              usd: { type: "number" },
+                              calls: { type: "integer" }
+                            }
+                          }
+                        }
                       }
                     }
                   }
