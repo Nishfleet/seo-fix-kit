@@ -482,6 +482,54 @@ test("suggested questions include People also ask from saved results pages and s
     { text: "Is a cordless saw worth it?", source: "people_also_ask", detail: "best saw" }
   ]);
 
+  db.insert("audit_reports", {
+    id: "0b6e1f2a-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
+    url: "https://acme.com/",
+    origin: "https://acme.com",
+    score: 80,
+    summary_json: "{}",
+    report_json: JSON.stringify({ url: "https://acme.com/", pages: [] }),
+    created_at: at,
+    updated_at: at,
+    owner_email: owner,
+    owner_session_hash: "s",
+    target_host: "acme.com"
+  });
+  db.insert("report_fan_outs", {
+    report_id: "0b6e1f2a-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
+    owner_email: owner,
+    status: "ready",
+    result_json: JSON.stringify({
+      method: "app",
+      pages: [
+        {
+          url: "https://acme.com/saws",
+          seed: "best saw",
+          questions: [{ query: "best cordless circular saw for beginners" }, { query: "circular saw blade size guide" }]
+        }
+      ]
+    }),
+    created_at: at,
+    updated_at: at
+  });
+  const withFanOut = await app.fetch(
+    new Request(`https://seofixkit.com/api/ai-visibility/sites/${site}/ideas`, {
+      headers: { cookie: `sfk_beta_session=${token}` }
+    }),
+    { WAITLIST_DB: db },
+    { waitUntil() {}, passThroughOnException() {} }
+  );
+  assert.deepEqual(
+    (await withFanOut.json()).ideas.filter((idea) => idea.source === "fan_out"),
+    [
+      { text: "best cordless circular saw for beginners?", source: "fan_out", detail: "best saw" },
+      { text: "circular saw blade size guide", source: "fan_out", detail: "best saw" }
+    ],
+    "the report's stored fan-out searches become question ideas"
+  );
+  db.rows(`DELETE FROM report_fan_outs`);
+  db.rows(`DELETE FROM audit_reports`);
+
   db.insert("serp_keyword_tags", {
     owner_email: owner,
     site_domain: "acme.com",
