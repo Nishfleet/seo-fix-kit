@@ -115,6 +115,7 @@ It is served from `/.well-known/agent-skills/index.json`.
 | `get_ai_visibility_topics` | Per topic, Google rankings next to how often AI answers name the site |
 | `get_ai_sentiment` | Tone per engine, opinions by aspect for the brand and each rival, and what drives negative opinions (`GET /v1/ai-visibility/sites/{id}/sentiment`) |
 | `untrack_ai_visibility` | Stops tracking a site and deletes its AI answer history (needs `confirm: true`) |
+| `run_ai_visibility` | Checks a tracked site in AI answers now, once per 24 hours, included in the plan (needs `confirm: true`) |
 | `get_ai_fix_verdict` | Before-and-after verdict for recent fixes, fix PRs and notes (or one day): named and cited change with a 95% interval, and other changes in the window |
 | `ai_visibility_explore` | Ask chosen AI engines one question; returns the cost estimate first and answers once called with `confirm: true` (Pro 20, Agency 60 answers a day) |
 | `list_site_notes` | Dated notes for a site: Google updates, audits, applied fixes, fix PRs, Fix Packs and your own notes |
