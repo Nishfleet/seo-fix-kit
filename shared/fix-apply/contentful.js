@@ -1,4 +1,5 @@
 import { lastPathSegment, nullable } from "./head-html.js";
+import { translatedRefusal } from "./locale.js";
 
 const API = "https://api.contentful.com";
 const CANDIDATES = {
@@ -92,7 +93,14 @@ export function createContentfulAdapter({ request }) {
     supportedKeys: (connection, target) => target?.keys || [],
     async resolve(connection, pageUrl) {
       const slug = lastPathSegment(pageUrl) || "home";
-      const { types } = await schema(connection);
+      const { types, locale } = await schema(connection);
+      const translated = translatedRefusal(
+        pageUrl,
+        "Contentful",
+        "the entry's fields for that locale in Contentful",
+        locale
+      );
+      if (translated) return translated;
       for (const [typeId, map] of types) {
         if (!map.slug) continue;
         const found = await contentfulJson(request, connection, "GET", "/entries", {

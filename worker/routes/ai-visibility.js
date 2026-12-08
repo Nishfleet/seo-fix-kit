@@ -511,7 +511,7 @@ export async function getAiVisibilityIdeas(request, env) {
   );
   const fanOut = searched.length
     ? searched
-    : (parseJson(fanOutRow?.result_json, null)?.rows || []).flatMap((page) =>
+    : (parseJson(fanOutRow?.result_json, null)?.pages || []).flatMap((page) =>
         (page.questions || []).map((question) => ({ query: question.query, seed: page.seed }))
       );
   const ideas = promptIdeas({

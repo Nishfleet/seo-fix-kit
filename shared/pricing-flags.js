@@ -156,13 +156,13 @@ export const ALLOWANCE_COVERS =
 
 /** @type {Array<[RegExp, string]>} */
 const SPEND_FEATURES = [
-  [/-ai-answers$|^ai-local-answers$/, "AI answers"],
+  [/-ai(?:-answers|-lookups)?$|^ai-local-answers$/, "AI answers"],
   [/^(?:dataforseo|serper|litescrape)(?:-rank-queue)?$/, "Rank checks and AI Overviews"],
   [/^serper-maps$/, "Maps grid"],
   [/-volume$/, "Search volumes"],
   [/-backlinks$/, "Backlink research"],
   [/-(?:chatgpt-)?ads$|^scrapecreators$/, "Competitor ads"],
-  [/-(?:labs|serp|clickstream|content|ai)$/, "Keyword and traffic research"],
+  [/-(?:labs|serp|serp-results|clickstream|content)$/, "Keyword and traffic research"],
   [/-content-score$/, "Content scores"],
   [/citation/, "Local citation checks"],
   [/^anthropic-|^review-themes$/, "AI drafts"]

@@ -25,8 +25,11 @@ checks the live page afterwards, re-audits, and can be undone.
   is switching on soon.
 - Alt text on WordPress needs the Connector plugin version that ships with this change (it answers `alts` on `GET /fields`). Shopify alt text needs the `read_files` and
   `write_files` scopes, so stores connected before this change reconnect once. Webflow alt text goes through the edge.
-- Translated pages: a page under a language folder (`/fr/products/...`, `/en-ca/pages/...`, `/fr/product-page/...`) is
-  never written to the main-language fields, because Shopify and Wix keep translated SEO apart from the main product.
+- Translated pages: a page under a language folder (`/fr/products/...`, `/en-ca/pages/...`, `/fr/product-page/...`) or
+  with a Wix `?lang=fr` parameter is never written to the main-language fields, because Shopify, Wix, Contentful,
+  Strapi, Payload, DatoCMS, Sanity and Magento keep translated SEO apart from the main entry. On the headless CMSs and
+  Magento the fix is a hand edit naming where that locale is edited; a folder for the CMS's own default language
+  (`/en/` on an `en-US` Contentful space) is still written.
   With `SHOPIFY_TRANSLATION_WRITES=true` and a store that approved `read_translations` and `write_translations`, the SEO
   title and description of a Shopify product, collection, page or article under a plain language folder (`/fr/`) are
   written as that language's translation (`translationsRegister`, using the digest from `translatableResource`), and

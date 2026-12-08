@@ -310,6 +310,11 @@ A key can expire after 30, 90 or 365 days (`expires_in_days` when you create it;
 expires). An expired key gets `401` with code `API_KEY_EXPIRED`, `GET /v1/usage` returns `key.expires_at`, and the
 owner gets an email a week before the date.
 
+`GET /v1/usage` (MCP `get_usage`) also returns the plan's paid data allowance: `data_allowance.total_usd`,
+`spent_usd`, `left_usd`, `percent` and `by_feature`, which lists what used it this month (AI answers, rank checks and
+AI Overviews, keyword and traffic research, competitor ads, AI drafts and so on), largest first, with dollars and
+calls. It's the same split the Billing page shows.
+
 ## Search Console filters
 
 `gsc_query` and `POST /v1/search-console/query` accept `brandedClassification` both as a

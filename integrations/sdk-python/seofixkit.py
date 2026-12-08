@@ -690,7 +690,7 @@ class SeoFixKit:
         return self.request("POST", f"/v1/draft-check", body=body, query=None)
 
     def get_usage(self):
-        """This key's usage and your data allowance. GET /v1/usage"""
+        """This key's usage and your data allowance, split by feature. GET /v1/usage"""
         return self.request("GET", f"/v1/usage", body=None, query=None)
 
     def list_projects(self):

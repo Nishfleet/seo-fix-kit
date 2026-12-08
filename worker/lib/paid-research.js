@@ -763,7 +763,7 @@ export async function aiSearchVolumes(
   const list = [...new Set(keywords.map((keyword) => keyword.toLowerCase().replace(/\s+/g, " ").trim()))]
     .filter(Boolean)
     .sort();
-  return withAllowance(env, who, "dataforseo-ai", now, async (charge) =>
+  return withAllowance(env, who, "dataforseo-ai-lookups", now, async (charge) =>
     cached(
       env,
       `research-cache/ai-volume/${marketTag(market)}/${await sha256(list.join("\n"))}.json`,
@@ -792,7 +792,7 @@ export async function llmMentions(
   const asked = mentionMarket(platform, market);
   const base = { target: [target.element], platform, ...marketTask(asked) };
   const from = new Date(now - 180 * DAY_MS).toISOString().slice(0, 10);
-  return withAllowance(env, who, "dataforseo-ai", now, async (charge) =>
+  return withAllowance(env, who, "dataforseo-ai-lookups", now, async (charge) =>
     cached(
       env,
       `research-cache/llm-mentions/${marketTag(asked)}/${platform}/${await sha256(`${target.kind}:${target.value}`)}.json`,

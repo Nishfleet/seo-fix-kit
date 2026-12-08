@@ -254,9 +254,25 @@ export const HELP_ARTICLES = [
   {
     slug: "cms-fixes",
     category: "fixes",
-    title: "Apply fixes in WordPress, Shopify or Webflow",
+    title: "Apply fixes in your CMS",
     summary: "Connect your CMS, preview every change, apply it, check it worked, and undo it if you need to.",
-    keywords: ["wordpress", "shopify", "webflow", "cms", "apply", "undo", "plugin", "yoast", "rank math"],
+    keywords: [
+      "wordpress",
+      "shopify",
+      "webflow",
+      "wix",
+      "hubspot",
+      "bigcommerce",
+      "cms",
+      "apply",
+      "undo",
+      "plugin",
+      "yoast",
+      "rank math",
+      "translated",
+      "multilingual",
+      "translate and adapt"
+    ],
     body: [
       "The **Apply the fixes in your CMS** panel appears on unlocked reports.",
       { heading: "Connect your CMS" },
@@ -266,6 +282,8 @@ export const HELP_ARTICLES = [
           "**Shopify**: enter your-store.myshopify.com and click **Connect Shopify**.",
           "**Webflow**: click **Connect Webflow** and approve the site. You can choose to publish the site after applying. Structured data fixes go into the page's **Schema markup** (Page settings), next to any schema you already have there, so crawlers see them without running JavaScript; on a site whose plan doesn't include that field, we add the JSON-LD with a small site script instead. A site on Webflow EU hosting (Enterprise) signs in at eu.webflow.com: use **Connect a site on Webflow EU hosting** instead.",
           "**Webflow CMS items** (blog posts, case studies and other collection pages): we write the item's own SEO fields, such as **SEO Title**, **Meta Description** or **OG Image**, and image alt text, then publish just that item if you choose to publish. The preview names the CMS field each change goes to. Make sure your template binds its SEO settings to those fields. Already connected Webflow before 7 December 2026? Reconnect it once (Disconnect, then Connect Webflow) so we can reach your CMS items.",
+          "**Wix**: click **Wix** and add the SEO Fix Kit app to your site. Blog posts and store products (on both the older and the newer Wix Stores catalog) update directly; other Wix pages get step-by-step instructions with the exact text to paste.",
+          "**HubSpot**: click **HubSpot** and approve SEO Fix Kit. We update the page title, meta description, canonical and head code of your site pages, landing pages and blog posts.",
           "**Ghost, Contentful, Sanity, BigCommerce, Magento, Strapi, Storyblok, Duda, Payload or DatoCMS**: fill in your CMS's form in the same panel (each form says where to find the details) and click **Connect**."
         ]
       },
@@ -278,6 +296,7 @@ export const HELP_ARTICLES = [
           "Changed your mind? Click **Undo**."
         ]
       },
+      "Translated pages, meaning pages under a language folder such as /fr/ or /en-ca/ on Shopify and Wix, are never written into your main-language SEO fields, so your main language is never overwritten. The preview lists them under **need a hand edit** with the text to copy and a link to Shopify's Translate & Adapt or Wix Multilingual's Translation Manager. Where it is switched on for Shopify, the SEO title and description of a page under a plain language folder (like /fr/) are saved as that language's translation instead, and **Undo** removes it.",
       "Links on your site that return a 404 or 410 come with a suggested 301 redirect to the closest live page. Tick it in the preview to apply it. It works on WordPress, Shopify (as a URL redirect), HubSpot (as a URL redirect) and the edge worker, and **Undo** removes the redirect or puts back the one that was there before. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once.",
       "AI assistants can do the same through the MCP tools `get_cms_fixes`, `get_cms_fix_preview`, `apply_cms_fixes`, `verify_cms_fix` and `rollback_cms_fix`, or the `/v1/audits/{id}/cms-fixes` API. They show you the preview and apply only what you approve."
     ],

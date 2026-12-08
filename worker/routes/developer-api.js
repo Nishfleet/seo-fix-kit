@@ -543,7 +543,8 @@ async function apiGetUsage(request, env) {
       total_usd: allowance.totalUsd,
       spent_usd: allowance.spentUsd,
       left_usd: allowance.leftUsd,
-      percent: allowance.percent
+      percent: allowance.percent,
+      by_feature: (allowance.byFeature || []).map((row) => ({ feature: row.feature, usd: row.usd, calls: row.calls }))
     }
   });
 }
