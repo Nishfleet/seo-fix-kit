@@ -1387,6 +1387,7 @@ export function fanOutResult(report = {}, answers = [], meta = {}) {
     engine: meta.engine || "",
     method: meta.method || "suggested",
     model: meta.model || "",
+    askedFrom: meta.askedFrom || "",
     generatedAt: meta.generatedAt || "",
     summary: { pagesAsked: asked.length, questions: totalQuestions, missing: totalMissing },
     pages: rows,

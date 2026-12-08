@@ -3,10 +3,13 @@ import { Metric } from "../../components/Metric.jsx";
 import { fetchFanOut, runFanOut } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { countryName } from "../../lib/countries.js";
 
 const ENGINE_LABELS = { perplexity: "Perplexity", gemini: "Gemini", openai: "ChatGPT", anthropic: "Claude" };
 
 const dateOnly = (value) => (value ? value.slice(0, 10) : "");
+
+const fromCountry = (code) => (code ? ` from ${countryName(code)}` : "");
 
 const ON_PAGE = {
   cited: "ChatGPT cited this page",
@@ -91,8 +94,8 @@ export function FanOutPanel({ reportId }) {
           </div>
           <p className="quiet-note">
             {result.method === "app"
-              ? `Searches ChatGPT ran on ${dateOnly(result.generatedAt)}.`
-              : `Suggested by ${ENGINE_LABELS[result.engine] || result.engine} on ${dateOnly(result.generatedAt)}.`}
+              ? `Searches ChatGPT ran${fromCountry(result.askedFrom)} on ${dateOnly(result.generatedAt)}.`
+              : `Suggested by ${ENGINE_LABELS[result.engine] || result.engine}${fromCountry(result.askedFrom)} on ${dateOnly(result.generatedAt)}.`}
           </p>
           <TableExport
             filename="ai-follow-up-searches"
