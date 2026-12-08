@@ -582,7 +582,9 @@ function GlobalTable({ result }) {
     <>
       <p className="field-note">
         Estimated monthly searches across every country, from clickstream panels, with the biggest countries.{" "}
-        {result.cached ? "From recent lookups, at no cost." : "One paid lookup for the new keywords."}
+        {result.cached
+          ? "From recent lookups, at no cost."
+          : "One paid lookup for the new keywords, about $0.18 from your allowance."}
         {result.skipped?.length > 0 && <> Left out (under 3 letters): {result.skipped.join(", ")}.</>}
       </p>
       <div className="search-performance-scroll">
@@ -902,8 +904,9 @@ export default function ResearchPanel({ reportId }) {
         <p className="beta-eyebrow">Keyword and link research</p>
         <h2 id="research-heading">Find keywords and check any site’s links</h2>
         <p>
-          Each new keyword or domain uses one paid lookup from your plan’s monthly data allowance. Answers are kept for
-          up to a month, so asking again is free.
+          Each new keyword or domain uses one paid lookup from your plan’s monthly data allowance, usually $0.01 to
+          $0.03; worldwide searches by country cost about $0.18 a lookup. Answers are kept for up to a month, so asking
+          again is free.
         </p>
         <DataAllowanceMeter />
       </div>
@@ -948,6 +951,12 @@ export default function ResearchPanel({ reportId }) {
               rows={4}
               value={keywordForm.keywords}
             />
+            {mode === "global" && (
+              <span className="field-note">
+                Covers every country. About $0.18 from your allowance per lookup, whatever the number of keywords, and
+                free when every keyword was looked up in the last 30 days.
+              </span>
+            )}
           </label>
         )}
         {mode === "traffic" && (
@@ -1006,7 +1015,7 @@ export default function ResearchPanel({ reportId }) {
               />
             </label>
           ))}
-        {mode !== "content" && (
+        {mode !== "content" && mode !== "global" && (
           <label>
             Country
             <select
