@@ -53,6 +53,7 @@ export function FanOutPanel({ reportId }) {
           each. We ask ChatGPT each page&apos;s main question and record the searches it actually runs, or ask another
           AI engine to suggest them, then check whether each page answers them.
         </p>
+        <p className="quiet-note">Uses each page&apos;s top Search Console search.</p>
       </div>
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {view?.locked ? (
