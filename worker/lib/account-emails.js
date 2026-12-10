@@ -90,3 +90,18 @@ export function emailChangeNoticeMessage({ oldEmail, newEmail, done, t = same })
       );
   return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
 }
+
+/** @param {{ name: string, added: boolean, t?: (text: string) => string }} options */
+export function passkeyChangeMessage({ name, added, t = same }) {
+  const subject = t(
+    added ? "New passkey added to your SEO Fix Kit account" : "A passkey was removed from your account"
+  );
+  const body = added
+    ? t(
+        `A passkey called "${name}" was just added to your SEO Fix Kit account, and it can now sign you in. If this wasn't you, reply to this email straight away, remove it under Billing, Sign-in and security, and secure your email inbox.`
+      )
+    : t(
+        `The passkey called "${name}" was just removed from your SEO Fix Kit account. If this wasn't you, reply to this email straight away and sign out your other sessions under Billing, Sign-in and security.`
+      );
+  return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
+}

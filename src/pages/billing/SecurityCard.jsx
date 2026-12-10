@@ -14,6 +14,8 @@ const TeamSignInPanel = lazy(() => import("./TeamSignInPanel.jsx"));
 const METHODS = {
   passkey: "Passkey",
   sso: "Single sign-on",
+  google: "Google",
+  microsoft: "Microsoft",
   "email-link": "Email link",
   "invite-code": "Invite code",
   shopify: "Shopify",
