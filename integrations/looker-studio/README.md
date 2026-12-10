@@ -5,7 +5,7 @@ warnings, notices, total issues, pages crawled, from `GET /v1/looker/audits`), I
 range (issue, area, severity, page, count, from `GET /v1/audits/:id/issues`), and Search Console clicks, impressions,
 CTR and position by day (`POST /v1/search-console/query`), and AI visibility by check and engine (named, cited,
 share of voice, positive and negative tone and the top negative topic, from `GET /v1/looker/ai-visibility`), and AI traffic by
-day and engine (visits from AI assistants, AI crawler visits, and AI Overview impressions or Copilot citations, from
+day and engine (visits from AI assistants, AI crawler visits, AI Overview impressions or Copilot citations, and AI Overview and AI Mode clicks, from
 `GET /v1/looker/ai-traffic`), and keyword rankings by day (keyword, market, location (a city or ZIP, or the whole country), device, engine,
 ranking page, position, best position, ranked keywords, top 3 and top 10 counts, from `GET /v1/looker/rankings`), and Google Maps local results by check (keyword, top 3
 share, average Maps rank, points checked, Google reviews, from `GET /v1/looker/local`), and review topics by check (topic, your praise

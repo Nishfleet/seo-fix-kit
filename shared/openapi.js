@@ -841,7 +841,7 @@ export const OPENAPI = {
         operationId: "listLookerAiTrafficRows",
         summary: "AI traffic by day for Looker Studio",
         description:
-          "Returns one flat row per day, site and AI engine, oldest first, for Looker Studio, Sheets or any BI tool: visits from AI assistants counted by the real-visitor snippet (sessions), AI crawler visits from the crawler beacon (crawls), and imported AI search numbers (ai_impressions: Search Console AI Overview impressions, or the citations Bing AI Performance reports for Copilot). Filter by site and by a from and to day. Up to 5,000 rows per source; truncated is true when more matched, so narrow the range.",
+          "Returns one flat row per day, site and AI engine, oldest first, for Looker Studio, Sheets or any BI tool: visits from AI assistants counted by the real-visitor snippet (sessions), AI crawler visits from the crawler beacon (crawls), and imported AI search numbers (ai_impressions: Search Console AI Overview impressions, or the citations Bing AI Performance reports for Copilot; ai_clicks: Search Console clicks from AI Overviews and AI Mode, reported since 1 December 2026). Filter by site and by a from and to day. Up to 5,000 rows per source; truncated is true when more matched, so narrow the range.",
         tags: ["AI visibility"],
         parameters: [
           {
@@ -890,7 +890,8 @@ export const OPENAPI = {
                           },
                           sessions: { type: "integer" },
                           crawls: { type: "integer" },
-                          ai_impressions: { type: "integer" }
+                          ai_impressions: { type: "integer" },
+                          ai_clicks: { type: "integer" }
                         }
                       }
                     }

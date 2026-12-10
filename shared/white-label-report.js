@@ -1322,6 +1322,10 @@ export function aiTrafficBody(traffic, t = clientTranslator("en"), { tables = tr
     referrals ? metric(t("aiKeyEvents"), count(referrals.keyEvents)) : "",
     crawls ? metric(t("aiCrawls"), count(crawls)) : "",
     answers?.google ? metric(t("aiOverviewImpressions"), count(answers.google.impressions)) : "",
+    answers?.google?.clicks ? metric(t("aiOverviewClicks"), count(answers.google.clicks)) : "",
+    answers?.google?.clicks && answers.google.impressions > 0
+      ? metric(t("aiOverviewCtr"), percent(answers.google.clicks / answers.google.impressions))
+      : "",
     answers?.bing ? metric(t("copilotCitations"), count(answers.bing.citations)) : ""
   ].join("");
   if (!metrics) return "";

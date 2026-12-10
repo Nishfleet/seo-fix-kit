@@ -118,8 +118,8 @@ export async function aiTrafficRows(env, owner, { hosts = [], from = "", to = ""
         target_host, engine ORDER BY day LIMIT ?`
     ),
     read(
-      `SELECT day, target_host, source AS engine, impressions, citations FROM gsc_ai_history WHERE ${where} ORDER BY
-        day LIMIT ?`
+      `SELECT day, target_host, source AS engine, impressions, clicks, citations FROM gsc_ai_history WHERE ${where}
+        ORDER BY day LIMIT ?`
     )
   ]);
   const cut = sources.filter((rows) => rows.length > limit).map((rows) => rows[limit - 1].day);
@@ -129,7 +129,15 @@ export async function aiTrafficRows(env, owner, { hosts = [], from = "", to = ""
     if (!engine) return;
     const host = bare(row.target_host);
     const key = `${row.day}|${host}|${engine}`;
-    const entry = merged.get(key) || { day: row.day, host, engine, sessions: 0, crawls: 0, ai_impressions: 0 };
+    const entry = merged.get(key) || {
+      day: row.day,
+      host,
+      engine,
+      sessions: 0,
+      crawls: 0,
+      ai_impressions: 0,
+      ai_clicks: 0
+    };
     for (const [name, value] of Object.entries(values)) entry[name] += int(value);
     merged.set(key, entry);
   };
@@ -137,7 +145,8 @@ export async function aiTrafficRows(env, owner, { hosts = [], from = "", to = ""
   for (const row of sources[1]) add(row, row.engine, { sessions: row.sessions });
   for (const row of sources[2])
     add(row, AI_ANSWER_ENGINES[row.engine], {
-      ai_impressions: row.engine === "bing" ? row.citations : row.impressions
+      ai_impressions: row.engine === "bing" ? row.citations : row.impressions,
+      ai_clicks: row.clicks
     });
   const all = [...merged.values()].sort(
     (a, b) => a.day.localeCompare(b.day) || a.host.localeCompare(b.host) || a.engine.localeCompare(b.engine)
