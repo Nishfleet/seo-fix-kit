@@ -168,13 +168,21 @@ export async function readDraftHistory(env, ownerEmail, id) {
   return Array.isArray(versions) ? versions : [];
 }
 
-export async function readDraftVersion(env, ownerEmail, id, at) {
+const cleanStamp = (at) => (/^\d{1,15}$/.test(String(at || "")) ? String(at) : "");
+
+export async function readDraftVersionBody(env, ownerEmail, id, at) {
   const clean = cleanBriefId(id);
-  const stamp = /^\d{1,15}$/.test(String(at || "")) ? String(at) : "";
+  const stamp = cleanStamp(at);
   if (!clean || !stamp) return null;
-  if (!(await readDraftHistory(env, ownerEmail, clean)).some((version) => String(version.at) === stamp)) return null;
   const draft = await readJson(env, await versionKey(ownerEmail, clean, stamp));
   return draft && typeof draft.body === "string" ? draft : null;
+}
+
+export async function readDraftVersion(env, ownerEmail, id, at) {
+  const stamp = cleanStamp(at);
+  if (!stamp || !(await readDraftHistory(env, ownerEmail, id)).some((version) => String(version.at) === stamp))
+    return null;
+  return readDraftVersionBody(env, ownerEmail, id, stamp);
 }
 
 export const cleanDraftClient = (value) =>
