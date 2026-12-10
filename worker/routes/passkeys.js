@@ -12,7 +12,13 @@ import { PasskeyError, clientChallenge, newChallenge, verifyAssertion, verifyReg
 import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { cleanText, hourWindow, isoSecondsFromNow } from "../lib/text.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
-import { PASSKEY_HOLD_HOURS, ownersRequiringPasskey, strongSignIn } from "../lib/workspace-security.js";
+import {
+  PASSKEY_HOLD_HOURS,
+  joinHoldEnd,
+  ownersRequiringPasskey,
+  passkeyHoldsFor,
+  strongSignIn
+} from "../lib/workspace-security.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import {
   passkeyBlockedMessage,
@@ -128,7 +134,7 @@ async function getAccountSecurity(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const now = new Date().toISOString();
-  const [passkeys, sessions, allowlist] = await Promise.all([
+  const [passkeys, sessions, allowlist, holds] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT credential_id, name, created_at, last_used_at, held_until FROM passkeys WHERE owner_email = ?
         ORDER BY created_at`
@@ -141,12 +147,15 @@ async function getAccountSecurity(request, env) {
     )
       .bind(access.ownerEmail, now)
       .all(),
-    loadAllowlist(env, access.ownerEmail)
+    loadAllowlist(env, access.ownerEmail),
+    passkeyHoldsFor(env, access.ownerEmail).catch(() => new Map())
   ]);
   return jsonNoStore({
     ok: true,
     allowedNetworks: allowlist.length,
-    passkeys: passkeys.results.map(passkeyResponse),
+    passkeys: passkeys.results.map((row) =>
+      passkeyResponse({ ...row, held_until: holds.get(String(row.credential_id)) || null })
+    ),
     sessions: sessions.results.map((row) => ({
       id: String(row.token_hash).slice(0, SESSION_ID_LENGTH),
       device: deviceLabel(row.user_agent),
@@ -184,8 +193,10 @@ async function sendLocalized(env, to, build, tag) {
   }
 }
 
-async function announcePasskeyChange(env, request, { email, name, added, owners, held = false }) {
-  const heldHours = held ? PASSKEY_HOLD_HOURS : 0;
+async function announcePasskeyChange(env, request, { email, name, added, owners, held = false, waitsUntil = null }) {
+  const heldHours = held
+    ? Math.max(1, Math.ceil((Date.parse(waitsUntil || "") - Date.now()) / 3_600_000) || PASSKEY_HOLD_HOURS)
+    : 0;
   await Promise.all(
     owners.map((ownerEmail) =>
       recordWorkspaceEvent(env, request, {
@@ -294,9 +305,12 @@ async function registerPasskey(request, env) {
   const now = new Date().toISOString();
   const name = cleanText(parsed.data.name, 60) || deviceLabel(request.headers.get("user-agent"));
   const owners = await ownersRequiringPasskey(env, access.ownerEmail).catch(() => []);
-  const held = owners.length > 0 && !strongSignIn(access.signInMethod);
-  const heldUntil = held ? new Date(Date.now() + PASSKEY_HOLD_HOURS * 3_600_000).toISOString() : null;
   const weak = await weakOrigin(env, access);
+  const addHold = owners.length > 0 && !strongSignIn(access.signInMethod);
+  const heldUntil = addHold ? new Date(Date.now() + PASSKEY_HOLD_HOURS * 3_600_000).toISOString() : null;
+  const joinHold = weak ? await joinHoldEnd(env, access.ownerEmail, owners).catch(() => "") : "";
+  const waitsUntil = [heldUntil || "", joinHold].sort().at(-1) || null;
+  const held = Boolean(waitsUntil);
   const insert = await env.WAITLIST_DB.prepare(
     `INSERT INTO passkeys (credential_id, owner_email, public_key, algorithm, sign_count, transports, name, created_at,
       held_until, weak_origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(credential_id) DO NOTHING`
@@ -317,7 +331,7 @@ async function registerPasskey(request, env) {
   if (Number(insert?.meta?.changes || 0) !== 1) {
     return jsonNoStore({ error: "This passkey is already saved." }, 409);
   }
-  await announcePasskeyChange(env, request, { email: access.ownerEmail, name, added: true, owners, held });
+  await announcePasskeyChange(env, request, { email: access.ownerEmail, name, added: true, owners, held, waitsUntil });
   return jsonNoStore({
     ok: true,
     passkey: passkeyResponse({
@@ -325,7 +339,7 @@ async function registerPasskey(request, env) {
       name,
       created_at: now,
       last_used_at: null,
-      held_until: heldUntil
+      held_until: waitsUntil
     })
   });
 }

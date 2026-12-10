@@ -112,7 +112,7 @@ export function teammatePasskeyMessage({ teammate, name, added, heldHours = 0, t
   const body = added
     ? heldHours
       ? t(
-          `Your teammate ${teammate} added a passkey called "${name}" after signing in with an email link. It can open your workspace in ${heldHours} hours, or as soon as you approve it under Billing, Sign-in and security. If you didn't expect this, choose Block there: that keeps the passkey out of your workspace.`
+          `Your teammate ${teammate} added a passkey called "${name}". It waits for your approval: it can open your workspace in ${heldHours} hours, or as soon as you approve it under Billing, Sign-in and security. If you didn't expect this, choose Block there: that keeps the passkey out of your workspace.`
         )
       : t(
           `Your teammate ${teammate} added a passkey called "${name}" while signed in with a passkey or single sign-on. If you didn't expect this, check with them, and remove them from the workspace if needed.`
