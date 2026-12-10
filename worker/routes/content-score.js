@@ -267,7 +267,7 @@ export async function createContentBrief(
         cached.overrides = replacing.overrides;
         await putJson(env, key, cached);
       }
-      await carryBriefDraft(env, ownerEmail, replacing.id, id, now);
+      await carryBriefDraft(env, ownerEmail, replacing.id, id, now, { customised: Boolean(cached.overrides) });
     }
     return { brief: { ...customiseBrief(cached), cached: true } };
   }
@@ -338,7 +338,7 @@ export async function createContentBrief(
   await putJson(env, key, brief);
   await indexBrief(env, ownerEmail, brief, reportId, now);
   await dropPlannedStandIn(env, ownerEmail, input?.plannedId, id);
-  if (replaced) await carryBriefDraft(env, ownerEmail, replaced.id, id, now);
+  if (replaced) await carryBriefDraft(env, ownerEmail, replaced.id, id, now, { customised: Boolean(overrides) });
   return { brief: { ...customiseBrief(brief), cached: false } };
 }
 
