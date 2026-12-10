@@ -125,6 +125,12 @@ const EVENTS = [
     description: "A link you won, or a strong link a scheduled audit found, was removed or made nofollow."
   },
   {
+    name: "New Link",
+    value: "link.gained",
+    description:
+      "A scheduled audit found a new link to your site, from a site at least as strong as your typical linking site."
+  },
+  {
     name: "Large Crawl Created",
     value: "large_crawl.created",
     description: "A large crawl started."

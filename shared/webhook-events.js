@@ -24,6 +24,7 @@ export const WEBHOOK_EVENTS = Object.freeze([
   "review.reply_rejected",
   "listing.status_changed",
   "link.lost",
+  "link.gained",
   "large_crawl.created",
   "large_crawl.ready_to_merge",
   "comment.mentioned",
@@ -52,7 +53,8 @@ export const CHAT_DEFAULT_EVENTS = Object.freeze([
   "review.low_star",
   "review.reply_rejected",
   "listing.status_changed",
-  "link.lost"
+  "link.lost",
+  "link.gained"
 ]);
 
 export const CHAT_ALWAYS_EVENTS = Object.freeze([
@@ -112,6 +114,10 @@ export const WEBHOOK_EVENT_DETAILS = Object.freeze({
     "Google suspended, disabled, unverified or flagged a Business Profile as a duplicate, or restored it."
   ],
   "link.lost": ["Link Lost", "A link you won, or a strong link a scheduled audit found, was removed or made nofollow."],
+  "link.gained": [
+    "New Link",
+    "A scheduled audit found a new link to your site, from a site at least as strong as your typical linking site."
+  ],
   "large_crawl.created": ["Large Crawl Created", "A large crawl started."],
   "large_crawl.ready_to_merge": ["Large Crawl Ready", "A large crawl is ready to merge."],
   "comment.mentioned": ["Mentioned in a Comment", "A teammate mentioned you in a comment."],
@@ -294,6 +300,21 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
   "link.lost": {
     site: { host: SITE.host },
     links: [{ domain: "blog.example", page: "https://blog.example/tools", reason: "removed", contact: "" }],
+    dashboard_url: "https://seofixkit.com/beta/sites"
+  },
+  "link.gained": {
+    site: { host: SITE.host },
+    scope: "strong",
+    links: [
+      {
+        domain: "news.example",
+        page: "https://news.example/best-tools",
+        target: SITE.url,
+        anchor: "example",
+        nofollow: false,
+        authority: 61
+      }
+    ],
     dashboard_url: "https://seofixkit.com/beta/sites"
   },
   "large_crawl.created": {

@@ -1127,6 +1127,111 @@ test("profile lost-link alerts read as the site's lost links in chat and push", 
   assert.doesNotMatch(chat.header, /you won/);
 });
 
+test("new links alert strong new ones once, capped weekly, with every channel and the email behind its switches", async () => {
+  const { alertProfileNewLinks } = await import("../worker/lib/profile-lost-links.js");
+  const { profileNewLinks } = await import("../shared/profile-lost-links.js");
+  const { alertParts } = await import("../worker/lib/slack.js");
+  const { WEBHOOK_EVENTS, CHAT_DEFAULT_EVENTS, WEBHOOK_EVENT_SAMPLES } = await import("../shared/webhook-events.js");
+  const { EVENTS } = await import("../integrations/zapier/events.js");
+  const db = createTestD1();
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <hello@seofixkit.com>",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const profile = (fresh) => ({
+    status: "ready",
+    backlinks: {
+      links: [
+        ...[10, 20, 30, 40, 50].map((authority) => ({ source: `https://keep${authority}.net/p`, authority })),
+        ...fresh.map(([source, authority, extra]) => ({
+          source,
+          target: "https://site.com/",
+          anchor: "site",
+          authority,
+          isNew: true,
+          ...extra
+        }))
+      ],
+      lostLinks: [],
+      nofollowedLinks: []
+    }
+  });
+  const weak = profileNewLinks(profile([["https://weak.net/a", 5]]));
+  assert.equal(weak.floor, 30, "the floor is the median of links that were already there");
+  assert.equal(weak.links.length, 0, "below the median is not alerted");
+  assert.equal(profileNewLinks(profile([["https://weak.net/a", 5]]), { all: true }).links.length, 1);
+  assert.equal(
+    profileNewLinks(profile([["https://vendor.net/a", null, { vendorRank: 80 }]])).links[0]?.authority,
+    80,
+    "a vendor-only link is ranked by its vendor rank"
+  );
+
+  const now = Date.parse("2026-12-01T00:00:00.000Z");
+  assert.deepEqual(
+    await alertProfileNewLinks(env, OWNER, "www.site.com", profile([["https://old.net/a", 60]]), { now }),
+    [],
+    "the first audit only records what's already new"
+  );
+  assert.equal(sent.length, 0);
+
+  const many = [["https://old.net/a", 60]];
+  for (let index = 0; index < 22; index += 1) many.push([`https://new${index}.net/a`, 70 + index]);
+  const first = await alertProfileNewLinks(env, OWNER, "site.com", profile(many), { now: now + DAY });
+  assert.equal(first.length, 20, "capped at 20 a week");
+  assert.equal(first[0].domain, "new21.net", "strongest first");
+  assert.deepEqual(Object.keys(first[0]).sort(), ["anchor", "authority", "domain", "nofollow", "page", "target"]);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /site\.com got 20 new strong links/);
+  assert.deepEqual(
+    await alertProfileNewLinks(env, OWNER, "site.com", profile(many), { now: now + 2 * DAY }),
+    [],
+    "already-alerted links never alert again"
+  );
+
+  await db.prepare(`UPDATE email_preferences SET new_link_emails = 'off' WHERE owner_email = ?`).bind(OWNER).run();
+  const later = await alertProfileNewLinks(env, OWNER, "site.com", profile([...many, ["https://fresh.net/a", 95]]), {
+    now: now + 9 * DAY
+  });
+  assert.deepEqual(
+    later.map((link) => link.domain),
+    ["fresh.net", "new1.net", "new0.net"],
+    "the two held back go out the next week"
+  );
+  assert.equal(sent.length, 1, "email follows the New links switch");
+
+  await db.prepare(`UPDATE email_preferences SET new_link_scope = 'all' WHERE owner_email = ?`).bind(OWNER).run();
+  const spam = await alertProfileNewLinks(env, OWNER, "site.com", profile([["https://spam.biz/x", 1]]), {
+    now: now + 20 * DAY
+  });
+  assert.deepEqual(
+    spam.map((link) => link.domain),
+    ["spam.biz"],
+    "Every new link drops the authority floor"
+  );
+
+  const session = signIn(db, OWNER);
+  const saved = await call(env, "/api/account/email-preferences", {
+    method: "POST",
+    session,
+    body: { newLinkEmails: true, newLinkScope: "strong" }
+  });
+  const view = await saved.json();
+  assert.equal(saved.status, 200);
+  assert.equal(view.newLinkEmails, true);
+  assert.equal(view.newLinkScope, "strong");
+
+  assert.ok(WEBHOOK_EVENTS.includes("link.gained") && CHAT_DEFAULT_EVENTS.includes("link.gained"));
+  assert.ok(
+    EVENTS.some((event) => event.value === "link.gained"),
+    "Zapier and n8n offer the trigger"
+  );
+  const chat = alertParts("link.gained", WEBHOOK_EVENT_SAMPLES["link.gained"]);
+  assert.equal(chat.header, "example.com got a new link from news.example");
+  assert.match(chat.body, /news\.example: https:\/\/news\.example\/best-tools "example"/);
+});
+
 test("a broken-link prospect gets a pitch that names its dead link", async () => {
   const { outreachEmailPrompt } = await import("../shared/link-outreach.js");
   const opportunity = {
