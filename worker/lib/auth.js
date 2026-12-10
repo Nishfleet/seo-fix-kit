@@ -8,6 +8,7 @@ import { siteClaimInstructions, siteClaimResponse } from "./serializers.js";
 import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, safeHostname } from "./text.js";
 import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
 import { teamAccessDecision } from "../../shared/team-access.js";
+import { READ_ONLY_SCOPE, readOnlyKeyAllows } from "../../shared/read-only-keys.js";
 import { ipAccessStatus } from "./ip-allowlist.js";
 import { memberHostsFor, siteScopeBlock } from "./team-sites.js";
 import { workspaceSeats } from "./team-seats.js";
@@ -306,17 +307,7 @@ function extensionOnlyKey(scopesJson) {
   }
 }
 
-export const READ_ONLY_SCOPE = "read_only";
-
-const READ_ONLY_POSTS = [
-  /^\/v1\/ai-visibility\/(explore|mentions|sites\/[^/]+\/prompt-volumes)$/,
-  /^\/v1\/search-console\/(query|inspect)$/,
-  /^\/v1\/bing\/(url-info|ai-citations)$/,
-  /^\/v1\/(page-check|draft-check|agency\/leads)$/,
-  /^\/v1\/content-briefs\/[^/]+\/score$/,
-  /^\/v1\/audits\/[^/]+\/(ask|ad-copy|keyword-research|backlink-depth|keyword-gap|competitors|keyword-metrics|serp-results|competitor-ads|review-drafts|post-stacks\/check|cms-fixes\/preview|gbp-edits\/preview)$/,
-  /^\/v1\/audits\/[^/]+\/cms-fixes\/[^/]+\/verify$/
-];
+export { READ_ONLY_SCOPE, readOnlyKeyAllows };
 
 function readOnlyKey(scopesJson) {
   try {
@@ -325,12 +316,6 @@ function readOnlyKey(scopesJson) {
   } catch {
     return false;
   }
-}
-
-export function readOnlyKeyAllows(method, pathname) {
-  const verb = String(method || "GET").toUpperCase();
-  if (verb === "GET" || verb === "HEAD" || verb === "OPTIONS" || pathname === "/mcp") return true;
-  return verb === "POST" && READ_ONLY_POSTS.some((pattern) => pattern.test(pathname));
 }
 
 async function apiAccessStatus(request, env) {
@@ -392,7 +377,14 @@ async function apiAccessStatus(request, env) {
       };
     await recordProductEvent(env, row.owner_email, request.headers.has(MCP_TOOL_HEADER) ? "mcp_call" : "api_call");
   }
-  return { ok: true, ownerEmail: row.owner_email, accessMode: "api", sessionHash: row.token_hash, apiTokenId: row.id };
+  return {
+    ok: true,
+    ownerEmail: row.owner_email,
+    accessMode: "api",
+    sessionHash: row.token_hash,
+    apiTokenId: row.id,
+    readOnly: readOnlyKey(row.scopes_json)
+  };
 }
 
 function apiAccessResponse(access) {
