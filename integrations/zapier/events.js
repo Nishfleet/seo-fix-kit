@@ -568,6 +568,29 @@ export const EVENTS = [
     }
   },
   {
+    name: "New Link",
+    value: "link.gained",
+    description:
+      "A scheduled audit found a new link to your site, from a site at least as strong as your typical linking site.",
+    sample: {
+      site: {
+        host: "example.com"
+      },
+      scope: "strong",
+      links: [
+        {
+          domain: "news.example",
+          page: "https://news.example/best-tools",
+          target: "https://example.com/",
+          anchor: "example",
+          nofollow: false,
+          authority: 61
+        }
+      ],
+      dashboard_url: "https://seofixkit.com/beta/sites"
+    }
+  },
+  {
     name: "Large Crawl Created",
     value: "large_crawl.created",
     description: "A large crawl started.",

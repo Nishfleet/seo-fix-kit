@@ -16,6 +16,7 @@ export const PUSH_KINDS = Object.freeze({
   "listing.status_changed": "Google suspends or restores your Business Profile",
   "review.reply_rejected": "Google rejects an automatic review reply",
   "link.lost": "A strong link to your site is gone",
+  "link.gained": "A strong new link to your site",
   "crawlers.silent": "Search or AI crawlers stop visiting",
   "site.expiring": "A domain or certificate is about to expire",
   "audit.failed": "An audit fails",
