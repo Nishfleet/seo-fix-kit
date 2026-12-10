@@ -736,7 +736,22 @@ export function localBusinessSchema(nodes = []) {
       30
     ),
     ...schemaNap(own),
-    ...(own.length || units.length ? {} : { partnersOnly: true }),
+    ...(own.length || units.length
+      ? {}
+      : {
+          partnersOnly: true,
+          listedNames: [
+            ...new Set(
+              local.map((item) =>
+                String(item.node.name || "")
+                  .trim()
+                  .slice(0, 120)
+              )
+            )
+          ]
+            .filter(Boolean)
+            .slice(0, 10)
+        }),
     ...(units.length ? { units: units.slice(0, 6).map((item) => ({ key: item.aside, ...schemaNap([item]) })) } : {}),
     ...(units.length && organization.length ? { organization: schemaNap(organization) } : {})
   };
