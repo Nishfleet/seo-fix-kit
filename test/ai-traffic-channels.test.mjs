@@ -98,13 +98,13 @@ function seedTraffic(db, owner = OWNER, host = "client.example") {
 
 function world({ traffic = true } = {}) {
   const db = createTestD1();
-  const apiKey = `sfk_live_${randomBytes(24).toString("hex")}`;
+  const lookerToken = `sfk_live_${randomBytes(24).toString("hex")}`;
   const portalToken = randomBytes(32).toString("hex");
   db.insert("api_tokens", {
     id: "key-1",
     owner_email: OWNER,
-    token_hash: sha(apiKey),
-    token_prefix: apiKey.slice(0, 12),
+    token_hash: sha(lookerToken),
+    token_prefix: lookerToken.slice(0, 12),
     label: "test",
     scopes_json: "[]",
     status: "active",
@@ -167,7 +167,7 @@ function world({ traffic = true } = {}) {
     env,
     portal: async (path) =>
       (await fetch(`/portal/${PORTAL_ID}${path}`, { cookie: `sfk_portal=${portalToken}` })).text(),
-    looker: (query = "", bearer = apiKey) =>
+    looker: (query = "", bearer = lookerToken) =>
       fetch(`/v1/looker/ai-traffic${query}`, bearer ? { authorization: `Bearer ${bearer}` } : {})
   };
 }
