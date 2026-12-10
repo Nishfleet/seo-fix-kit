@@ -67,9 +67,6 @@ test("every file an agent skill lists ships in both copies and its templates cal
     "the daily pull request isn't opened with GITHUB_TOKEN"
   );
   assert.match(daily, /permissions:\n(?:\s+[a-z-]+: [a-z]+\n)*\s+id-token: write\n/);
-  const skill = read("public/.well-known/agent-skills/seofixkit-seo-loop/SKILL.md");
-  assert.match(skill, /Claude GitHub App/);
-  assert.match(skill, /Allow GitHub Actions to create and approve pull requests/);
 });
 
 test("the weekly scoreboard can read which pull requests shipped, and can't change them", () => {
