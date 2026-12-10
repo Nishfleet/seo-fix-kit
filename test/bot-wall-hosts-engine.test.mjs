@@ -359,3 +359,72 @@ test("a Markdown llms.txt that opens with a tag still counts", async () => {
   assert.equal(report.llmsTxt.ok, true);
   assert.notEqual(report.llmsTxt.html, true);
 });
+
+const cfChallenge =
+  '<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><div id="cf-chl-widget"></div><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>';
+const cfBlock =
+  "<!DOCTYPE html><html><head><title>Attention Required! | Cloudflare</title></head><body><h1>Sorry, you have been blocked</h1><p>You are unable to access this site.</p></body></html>";
+const aiAgent = (request) =>
+  /OAI-SearchBot|ChatGPT-User|PerplexityBot|Claude-SearchBot/.test(request.headers["user-agent"] || "");
+
+test("a harder wall for AI crawlers than the one plain requests get is still reported", async () => {
+  const { titles } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    if (aiAgent(request)) return send(response, 403, { "content-type": "text/html" }, cfBlock);
+    if (!request.headers["x-browser"])
+      return send(response, 403, { "content-type": "text/html", "cf-mitigated": "challenge" }, cfChallenge);
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  assert.match(titles, /firewall turns AI crawlers away/);
+  const same = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    if (!request.headers["x-browser"])
+      return send(response, 403, { "content-type": "text/html", "cf-mitigated": "challenge" }, cfChallenge);
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  assert.doesNotMatch(same.titles, /firewall turns AI crawlers away/);
+});
+
+test("pay-per-crawl 402s and dropped connections for AI crawlers count as turned away", async () => {
+  const { titles, findings } = await audit((request, response, path) => {
+    if (aiAgent(request)) return send(response, 402, { "content-type": "text/plain" }, "Payment required");
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  assert.match(titles, /firewall turns AI crawlers away/);
+  assert.match(JSON.stringify(findings), /OAI-SearchBot got 402/);
+  assert.ok(firewallBlocked({ status: 200 }, { status: null, error: "socket hang up" }));
+  assert.ok(!firewallBlocked({ status: 200 }, { status: null }));
+});
+
+test("HTML stubs served as text/html at /llms.txt are not a published llms.txt", async () => {
+  for (const stub of [
+    '<meta http-equiv="refresh" content="0;url=/">',
+    '<script>location.replace("/")</script>',
+    "<head><title>Acme</title></head>",
+    '<div id="root"></div><script type="module" src="/a.js"></script>'
+  ]) {
+    const { report } = await audit((request, response, path) => {
+      if (path === "/llms.txt") return send(response, 200, { "content-type": "text/html; charset=utf-8" }, stub);
+      return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+    });
+    assert.equal(report.llmsTxt.ok, false, stub);
+  }
+});
+
+test("a link that redirects into a robots.txt-blocked path is not audited and is reported", async () => {
+  const { report } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nDisallow: /members/\n");
+    if (path === "/pricing") return send(response, 301, { location: "/members/pricing" }, "");
+    return send(
+      response,
+      200,
+      { "content-type": "text/html; charset=utf-8" },
+      htmlPage(`Acme ${path}`, "", '<a href="/pricing">Pricing</a>')
+    );
+  });
+  assert.ok(!report.pages.some((page) => /members/.test(page.url)));
+  assert.match(JSON.stringify(report.warnings), /redirects to a page robots\.txt disallows/);
+});

@@ -64,6 +64,12 @@ const WALL_ANCHORS = { Cloudflare: "cloudflare", Vercel: "vercel", SiteGround: "
 
 export const wallHelpAnchor = (vendor = "") => WALL_ANCHORS[vendor] || "firewalls";
 
+export function wallFingerprint(result = {}) {
+  const headers = lowerHeaders(result.headers);
+  const title = (bodySample(result).match(/<title[^>]*>([^<]*)/i)?.[1] || "").trim().toLowerCase().slice(0, 80);
+  return [result.status ?? "", wallVendor(result), headers["cf-mitigated"] || "", title].join("|");
+}
+
 export const aBotCheck = (result = {}) => {
   const vendor = wallVendor(result);
   return vendor ? `${/^[AEIOU]/.test(vendor) ? "an" : "a"} ${vendor} bot check` : "a bot check";
