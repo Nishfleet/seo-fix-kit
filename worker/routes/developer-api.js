@@ -469,6 +469,10 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
   const picked = webhookSiteHosts(body.sites);
   if (picked.error) return jsonNoStore({ error: picked.error }, 400);
   const sites = picked.sites;
+  const chat = chatWebhookKind(urlCheck.url);
+  const choice = webhookEventChoice(body.events, Boolean(chat), !api);
+  if (choice.error)
+    return jsonNoStore({ error: choice.error, ...(choice.unknown && { unknown: choice.unknown }) }, 400);
   const [count, limit] = await Promise.all([
     env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS count FROM api_webhooks WHERE owner_email = ? AND status = 'active'`)
       .bind(access.ownerEmail)
@@ -486,10 +490,6 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
     );
   }
 
-  const chat = chatWebhookKind(urlCheck.url);
-  const choice = webhookEventChoice(body.events, Boolean(chat), !api);
-  if (choice.error)
-    return jsonNoStore({ error: choice.error, ...(choice.unknown && { unknown: choice.unknown }) }, 400);
   const events = choice.events;
   const id = crypto.randomUUID();
   if (chat) {
