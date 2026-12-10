@@ -1851,6 +1851,62 @@ test("overall AI visibility drop alerts without local mode: named rate and a riv
   assert.equal(overtaken.mentionDrop, false, "a 5-point fall alone is not alerted");
   assert.equal(overtaken.overtakenBy[0].name, "Rival", "but the rival passing the brand is");
 
+  const { visibilityAlertNeeded } = await import("../shared/ai-visibility-depth.js");
+  const engineAnswers = (provider, count, brand, rival, prefix = "Q") =>
+    Array.from({ length: count }, (_, index) => ({
+      provider,
+      prompt: `${prefix}${index}`,
+      mentioned: index < brand,
+      cited: false,
+      competitors: [{ name: "Rival", mentioned: index < rival, cited: false }]
+    }));
+  const mixed = summarizeRun(
+    [...engineAnswers("openai", 10, 10, 0), ...engineAnswers("google_ai_mode", 10, 0, 10)],
+    site
+  );
+  const modeOnly = summarizeRun(engineAnswers("google_ai_mode", 10, 0, 10), site);
+  assert.equal(mixed.mentionRate, 50);
+  assert.equal(visibilityDrop(mixed, modeOnly), null, "removing an engine is not a drop: AI Mode is unchanged");
+  const withMeta = summarizeRun([...engineAnswers("openai", 10, 10, 0), ...engineAnswers("meta", 10, 0, 10)], site);
+  assert.equal(
+    visibilityDrop(summarizeRun(engineAnswers("openai", 10, 10, 0), site), withMeta),
+    null,
+    "adding a weak engine is not a drop"
+  );
+  const reworded = summarizeRun(engineAnswers("openai", 10, 0, 10, "New "), site);
+  assert.equal(visibilityDrop(before, reworded), null, "a new prompt set is not compared");
+  const shared = visibilityDrop(
+    mixed,
+    summarizeRun([...engineAnswers("openai", 10, 0, 10), ...engineAnswers("google_ai_mode", 10, 0, 10)], site)
+  );
+  assert.deepEqual(
+    [shared.before, shared.now, shared.engines],
+    [50, 0, ["google_ai_mode", "openai"]],
+    "a real fall on shared engines still alerts"
+  );
+
+  assert.equal(visibilityAlertNeeded({ visibilityDrop: drop }), true);
+  assert.equal(
+    visibilityAlertNeeded({
+      visibilityDrop: drop,
+      areas: [{ area: "Leeds", answers: 10 }],
+      areaDrops: [{ area: "Leeds", before: 100, now: 0 }]
+    }),
+    false,
+    "one city that fell already sends the area alert"
+  );
+  assert.equal(
+    visibilityAlertNeeded({
+      visibilityDrop: drop,
+      areas: [
+        { area: "Leeds", answers: 10 },
+        { area: "York", answers: 10 }
+      ],
+      areaDrops: [{ area: "Leeds", before: 100, now: 0 }]
+    }),
+    true
+  );
+
   const db = createTestD1();
   const at = "2026-12-01T00:00:00.000Z";
   db.insert("api_webhooks", {

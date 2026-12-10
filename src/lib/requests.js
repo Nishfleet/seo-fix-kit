@@ -1,6 +1,5 @@
 import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { ApiError, apiFetch, apiRequest, downloadFile, isAbortError } from "../api.js";
-import { DEVELOPER_WEBHOOK_EVENTS } from "../developer-webhooks.js";
 import { storageRemove, storageSet } from "../storage.js";
 import { fixPackCheckoutBody } from "../fix-pack-checkout.js";
 import { trackingPayload } from "./browser.js";
@@ -125,9 +124,11 @@ export const postDeveloperWebhook = async (url, sites = []) =>
   send(
     "POST",
     "/api/developer/webhooks",
-    sites.length ? { url, events: DEVELOPER_WEBHOOK_EVENTS, sites } : { url, events: DEVELOPER_WEBHOOK_EVENTS },
+    sites.length ? { url, sites } : { url },
     "The endpoint wasn’t added. Check the URL and try again."
   );
+export const patchDeveloperWebhook = async (webhookId, changes) =>
+  send("PATCH", `/api/developer/webhooks/${enc(webhookId)}`, changes, "The alert settings weren’t saved. Try again.");
 export const deleteDeveloperWebhook = async (webhookId) =>
   send("DELETE", `/api/developer/webhooks/${enc(webhookId)}`, undefined, "The endpoint wasn’t removed. Try again.");
 export const loadReportBranding = async () =>

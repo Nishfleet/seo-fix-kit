@@ -25,6 +25,32 @@ function cleanWebhookEvents(events) {
 }
 
 const SLACK_ALERT_EVENTS = [...CHAT_DEFAULT_EVENTS];
+const LEGACY_ALL_EVENTS_MIN = 20;
+
+/** @param {{ url?: string, events_json?: string, events_mode?: string | null }} row */
+function webhookEventsMode(row = {}) {
+  if (row.events_mode === "default" || row.events_mode === "all" || row.events_mode === "chosen")
+    return row.events_mode;
+  const stored = parseJson(row.events_json, []);
+  const list = Array.isArray(stored) ? stored : [];
+  if (list.length >= LEGACY_ALL_EVENTS_MIN) return "all";
+  if (
+    chatWebhookKind(row.url) &&
+    list.includes("audit.completed") &&
+    list.every((event) => CHAT_DEFAULT_EVENTS.includes(event))
+  )
+    return "default";
+  return "chosen";
+}
+
+/** @param {{ url?: string, events_json?: string, events_mode?: string | null }} row */
+function webhookEventList(row = {}) {
+  const mode = webhookEventsMode(row);
+  if (mode === "all") return [...WEBHOOK_EVENTS];
+  if (mode === "default") return [...CHAT_DEFAULT_EVENTS];
+  const stored = parseJson(row.events_json, []);
+  return Array.isArray(stored) ? stored.filter((event) => WEBHOOK_EVENTS.includes(event)) : [];
+}
 
 async function apiWebhookSigningSecret(env, webhookId) {
   const seed = String(env.SEOFIXKIT_API_WEBHOOK_SECRET || "");
@@ -157,7 +183,7 @@ async function deliverWebhookRows(env, ownerEmail, eventType, data, options) {
   const site = webhookEventSite(data);
   const webhooks = rows.results.filter(
     (row) =>
-      (parseJson(row.events_json, []).includes(eventType) ||
+      (webhookEventList(row).includes(eventType) ||
         (CHAT_ALWAYS_EVENTS.includes(eventType) && Boolean(chatWebhookKind(row.url)))) &&
       webhookCoversSite(row, site, eventType)
   );
@@ -340,7 +366,7 @@ async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            "user-agent": "SEO Fix Kit Webhooks",
+            "user-agent": "SEOFixKit-Webhooks/1.0 (+https://seofixkit.com/bot)",
             "x-seofixkit-event": eventType,
             ...(options.unsigned
               ? {}
@@ -419,6 +445,8 @@ function publicWebhookUrlStatus(value) {
 
 export {
   SLACK_ALERT_EVENTS,
+  webhookEventList,
+  webhookEventsMode,
   apiWebhookSigningSecret,
   cleanWebhookEvents,
   deliverApiWebhook,

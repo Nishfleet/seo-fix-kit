@@ -546,8 +546,24 @@ function formatProblems(type, node) {
   return invalid;
 }
 
+const PERCENT_RATING = /^\s*(\d+(?:[.,]\d+)?)\s*%\s*$/;
+const FRACTION_RATING = /^\s*(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)\s*$/;
+const decimal = (text) => Number(text.replace(",", "."));
+
+function writtenScaleProblems(raw, prefix) {
+  const percent = PERCENT_RATING.exec(raw);
+  if (percent) return decimal(percent[1]) > 100 ? [`${prefix}ratingValue ${raw.trim()} above 100%`] : [];
+  const fraction = FRACTION_RATING.exec(raw);
+  if (!fraction) return null;
+  const [value, scale] = [decimal(fraction[1]), decimal(fraction[2])];
+  return scale > 0 && value <= scale ? [] : [`${prefix}ratingValue ${raw.trim()} outside its own scale`];
+}
+
 function ratingProblems(node, prefix = "") {
   if (!node || typeof node !== "object" || Array.isArray(node)) return [];
+  const raw = asList(node.ratingValue)[0];
+  const written = typeof raw === "string" ? writtenScaleProblems(raw, prefix) : null;
+  if (written) return written;
   const value = ratingNumber(node.ratingValue);
   const best = ratingNumber(node.bestRating) ?? 5;
   const worst = ratingNumber(node.worstRating) ?? 1;

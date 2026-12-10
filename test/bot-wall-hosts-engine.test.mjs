@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import { after, test } from "node:test";
-import { createAuditEngine, extractStaticFacts, isBotWall, isChallenged } from "../shared/audit-engine.js";
+import {
+  createAuditEngine,
+  extractStaticFacts,
+  isBotWall,
+  isChallenged,
+  rawHtmlUnavailable
+} from "../shared/audit-engine.js";
 import { structuredDataProblems } from "../shared/site-audit-rules.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import { inspectUrl } from "../worker/routes/live-tools.js";
@@ -177,4 +183,71 @@ test("the free tools name SiteGround and Anubis walls instead of judging them", 
     assert.match(out, /bot check answered, not the page/);
     assert.doesNotMatch(out, /Not indexable/);
   }
+});
+
+const incapsulaChallenge =
+  '<html><head><META NAME="robots" CONTENT="noindex,nofollow"><script src="/_Incapsula_Resource?SWJIYLWA=5074a744e2e3d891814e9a2dace20bd4"></script><body></body></html>';
+const sucuriChallenge =
+  "<html><title>You are being redirected...</title><noscript>Javascript is required.</noscript><script>var sucuri_cloudproxy_js='';location.reload();</script></html>";
+const s3WebsiteError =
+  "<html><head><title>403 Forbidden</title></head><body><h1>403 Forbidden</h1><ul><li>Code: AccessDenied</li><li>Message: Access Denied</li><li>RequestId: 8GZ1</li></ul></body></html>";
+
+test("Imperva's and Sucuri's empty challenge pages are walls; a site's own 403 page is not", () => {
+  assert.ok(isBotWall({ status: 200, body: incapsulaChallenge }));
+  assert.ok(isBotWall({ status: 200, body: sucuriChallenge }));
+  assert.ok(!isBotWall({ status: 200, body: `<html><head>${awsSdk}</head><body><div id="root"></div></body></html>` }));
+  assert.ok(!isChallenged({ status: 403, headers: {}, body: s3WebsiteError }));
+  assert.ok(
+    !isChallenged({
+      status: 403,
+      headers: {},
+      body: `<html><head>${awsSdk}</head><body><h1>Members only</h1><p>Sign in to see this page.</p></body></html>`
+    })
+  );
+});
+
+test("rawHtmlUnavailable names the wall's vendor", () => {
+  assert.equal(
+    rawHtmlUnavailable({ status: 200, body: incapsulaChallenge }, { wordCount: 0 }, { status: 200, title: "Acme" }),
+    "the plain request got an Imperva bot check instead of the page"
+  );
+});
+
+test("percent and written-scale ratings are accepted, and a written scale is still checked", () => {
+  const invalid = (ratingValue) =>
+    structuredDataProblems([
+      JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "Review",
+        itemReviewed: { "@type": "Product", name: "Saw" },
+        author: { "@type": "Person", name: "Ann" },
+        reviewRating: { "@type": "Rating", ratingValue }
+      })
+    ]).flatMap((item) => item.invalid || []);
+  assert.deepEqual(invalid("60%"), []);
+  assert.deepEqual(invalid("6 / 10"), []);
+  assert.deepEqual(invalid("12 / 10"), ["reviewRating ratingValue 12 / 10 outside its own scale"]);
+});
+
+test("a Markdown llms.txt served as text/html counts, and a custom crawl user agent gets its own fix", async () => {
+  const { report, findings } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    if (path === "/llms.txt") return send(response, 200, { "content-type": "text/html" }, "# Acme\n\n> Hand tools.\n");
+    if (!request.headers["x-browser"]) return send(response, 200, { "content-type": "text/html" }, incapsulaChallenge);
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  assert.equal(report.llmsTxt.ok, true);
+  assert.match(JSON.stringify(findings), /an Imperva bot check/);
+  const site = await serve((request, response, path) => {
+    if (!request.headers["x-browser"]) return send(response, 200, { "content-type": "text/html" }, incapsulaChallenge);
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  const custom = await engine.auditUrl(`${site}/`, {
+    maxPages: 1,
+    skipCompetitors: true,
+    crawlSettings: { userAgent: "googlebot-desktop" }
+  });
+  const walled = (custom.findings || []).find((item) => /^Plain requests can't read this page/.test(item.title));
+  assert.match(walled.fix, /send audits as Googlebot desktop/);
 });

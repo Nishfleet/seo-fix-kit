@@ -84,6 +84,7 @@ import { apiRemoveSite, apiVerifySite } from "./access.js";
 import { apiGetSiteNotes, apiPostSiteNote, apiRemoveSiteNote } from "./site-notes.js";
 import { apiGetAiFixVerdicts } from "./ai-fix-verdict.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
+import { apiGetLinkAlerts, apiUpdateLinkAlerts } from "./email-preferences.js";
 import { applyCmsFixes, getCmsFixes, previewCmsFixes, rollbackCmsFix, verifyCmsFix } from "./cms-fixes.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { ENGINE_KEYS } from "../../shared/ai-visibility.js";
@@ -1896,6 +1897,50 @@ function createServer(request, env, ctx, readOnly = false) {
       call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-depth`, apiSaveRankDepth, {
         method: "PUT",
         body: { daily }
+      })
+  );
+
+  server.registerTool(
+    "get_link_alerts",
+    {
+      title: "Read link alert settings",
+      annotations: {
+        title: "Read link alert settings",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Read the account's link alert settings: lostLinkEmails and newLinkEmails (whether lost and new link emails are sent) and newLinkScope. newLinkScope strong alerts only on new links from sites at least as strong as the site's typical linking site; all alerts on every new linking site. The scope applies to emails, webhooks (link.gained) and Slack, Teams, Discord or Google Chat alike. Use it when the user asks which link alerts they get.",
+      inputSchema: z.object({})
+    },
+    () => call("/v1/link-alerts", apiGetLinkAlerts)
+  );
+
+  server.registerTool(
+    "set_link_alerts",
+    {
+      title: "Change link alert settings",
+      annotations: {
+        title: "Change link alert settings",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Change the account's link alerts. new_link_scope all alerts on every new linking site, which helps spot spam bursts; strong (the default) only on sites at least as strong as the site's typical linking site. The scope applies to emails, webhooks (link.gained) and chat alerts, whether or not new link emails are on. new_link_emails and lost_link_emails turn those emails on or off. New links are counted once per linking site, up to 20 sites a week per audited site. Returns the saved settings. Example: new_link_scope all.",
+      inputSchema: z.object({
+        new_link_scope: z.enum(["strong", "all"]).optional().describe("strong or all"),
+        new_link_emails: z.boolean().optional().describe("Send new link emails"),
+        lost_link_emails: z.boolean().optional().describe("Send lost link emails")
+      })
+    },
+    ({ new_link_scope, new_link_emails, lost_link_emails }) =>
+      call("/v1/link-alerts", apiUpdateLinkAlerts, {
+        method: "PATCH",
+        body: { newLinkScope: new_link_scope, newLinkEmails: new_link_emails, lostLinkEmails: lost_link_emails }
       })
   );
 
