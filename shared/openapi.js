@@ -4761,11 +4761,29 @@ export const OPENAPI = {
               "application/json": {
                 schema: {
                   type: "object",
-                  required: ["ok", "lostLinkEmails", "newLinkEmails", "newLinkScope"],
+                  required: [
+                    "ok",
+                    "auditEmails",
+                    "lostLinkEmails",
+                    "newLinkEmails",
+                    "lostLinkEmailsActive",
+                    "newLinkEmailsActive",
+                    "newLinkScope"
+                  ],
                   properties: {
                     ok: { type: "boolean", const: true },
+                    auditEmails: { type: "boolean", description: "Link emails are only sent while this is on." },
                     lostLinkEmails: { type: "boolean" },
                     newLinkEmails: { type: "boolean" },
+                    lostLinkEmailsActive: {
+                      type: "boolean",
+                      description: "lostLinkEmails and auditEmails are both on."
+                    },
+                    newLinkEmailsActive: { type: "boolean", description: "newLinkEmails and auditEmails are both on." },
+                    note: {
+                      type: "string",
+                      description: "Present when link emails are on but paused by audit emails."
+                    },
                     newLinkScope: {
                       type: "string",
                       enum: ["strong", "all"],
@@ -4784,7 +4802,7 @@ export const OPENAPI = {
         operationId: "updateLinkAlerts",
         summary: "Change your lost and new link alerts",
         description:
-          "Set newLinkScope to all to hear about every new linking site, which helps spot spam bursts, or strong for only strong ones. The scope applies to emails, webhooks and chat whether or not new link emails are on. newLinkEmails and lostLinkEmails turn those emails on or off.",
+          "Set newLinkScope to all to hear about every new linking site, which helps spot spam bursts, or strong for only strong ones. The scope applies to emails, webhooks and chat whether or not new link emails are on. newLinkEmails and lostLinkEmails turn those emails on or off; they are sent only while auditEmails is on, which the response's *Active fields and note show.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,
@@ -4793,10 +4811,13 @@ export const OPENAPI = {
               schema: {
                 type: "object",
                 properties: {
+                  auditEmails: { type: "boolean" },
                   lostLinkEmails: { type: "boolean" },
                   newLinkEmails: { type: "boolean" },
                   newLinkScope: { type: "string", enum: ["strong", "all"] }
-                }
+                },
+                description:
+                  "snake_case names (audit_emails, lost_link_emails, new_link_emails, new_link_scope) are accepted too."
               },
               example: { newLinkScope: "all" }
             }
@@ -4809,11 +4830,29 @@ export const OPENAPI = {
               "application/json": {
                 schema: {
                   type: "object",
-                  required: ["ok", "lostLinkEmails", "newLinkEmails", "newLinkScope"],
+                  required: [
+                    "ok",
+                    "auditEmails",
+                    "lostLinkEmails",
+                    "newLinkEmails",
+                    "lostLinkEmailsActive",
+                    "newLinkEmailsActive",
+                    "newLinkScope"
+                  ],
                   properties: {
                     ok: { type: "boolean", const: true },
+                    auditEmails: { type: "boolean", description: "Link emails are only sent while this is on." },
                     lostLinkEmails: { type: "boolean" },
                     newLinkEmails: { type: "boolean" },
+                    lostLinkEmailsActive: {
+                      type: "boolean",
+                      description: "lostLinkEmails and auditEmails are both on."
+                    },
+                    newLinkEmailsActive: { type: "boolean", description: "newLinkEmails and auditEmails are both on." },
+                    note: {
+                      type: "string",
+                      description: "Present when link emails are on but paused by audit emails."
+                    },
                     newLinkScope: {
                       type: "string",
                       enum: ["strong", "all"],

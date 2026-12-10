@@ -75,7 +75,9 @@ robots.txt obeyed, private addresses refused.
   since this change hold the domain in `source_url`). "New links" under Email updates turns the email off
   (`email_preferences.new_link_emails`); "Every new link" (`new_link_scope = 'all'`) drops the authority floor for
   every channel whether or not the email is on, which helps spot spam bursts. Both are set over the API at
-  `GET`/`PATCH /v1/link-alerts` and in MCP with `get_link_alerts` and `set_link_alerts`.
+  `GET`/`PATCH /v1/link-alerts` (camelCase or snake_case names) and in MCP with `get_link_alerts` and
+  `set_link_alerts`. Link emails need audit emails on too, so the response has `auditEmails`, `newLinkEmailsActive`,
+  `lostLinkEmailsActive` and a `note` when link emails are on but paused.
 - **Broken link building** (`report: "broken"` on the backlink report, Research panel "A rival's dead pages that
   still get links", `/v1/audits/:id/backlink-depth` and MCP `backlink_report`): one DataForSEO backlinks call per rival
   filtered to `is_broken`, one row per linking domain, cached 7 days. Up to 25 dead pages are re-checked with the polite
