@@ -1,0 +1,64 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import StatusMessage from "../../StatusMessage.jsx";
+import { passkeysSupported } from "../../lib/passkeys-support.js";
+import { queryKeys } from "../../lib/queries.js";
+import { fetchAccountSecurity, fetchWorkspaces, switchWorkspace } from "../../lib/requests.js";
+
+export default function PasskeyRequiredCard({ children = null }) {
+  const queryClient = useQueryClient();
+  const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: fetchWorkspaces });
+  const gate = workspaces.data?.workspaces?.find((item) => item.needsPasskey);
+  const security = useQuery({
+    queryKey: queryKeys.accountSecurity,
+    queryFn: fetchAccountSecurity,
+    enabled: Boolean(gate)
+  });
+  const add = useMutation({
+    mutationFn: async () => (await import("../../lib/passkeys.js")).addPasskey(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.accountSecurity })
+  });
+  const signIn = useMutation({
+    mutationFn: async () => {
+      await (await import("../../lib/passkeys.js")).signInWithPasskey();
+      await switchWorkspace(gate.owner);
+    },
+    onSuccess: () => window.location.assign("/beta")
+  });
+  if (!workspaces.isSuccess) return null;
+  if (!gate) return children;
+  const supported = passkeysSupported();
+  const hasPasskey = Boolean(security.data?.passkeys?.length);
+  const busy = add.isPending || signIn.isPending;
+  const failure = add.error || signIn.error;
+  return (
+    <section className="app-card" aria-labelledby="passkey-required-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="passkey-required-title">Sign in with a passkey to open {gate.owner}’s workspace</h2>
+          <p className="app-card-subtle">
+            {!supported
+              ? "This browser can’t use passkeys. Open SEO Fix Kit in a newer browser or on your phone, add a passkey there, then sign in with it."
+              : hasPasskey
+                ? "The workspace owner asks every teammate to sign in with a passkey. Use yours now and we’ll take you straight there."
+                : "The workspace owner asks every teammate to sign in with a passkey. Add one with Face ID, Touch ID, Windows Hello or your phone, then sign in with it. It takes a few seconds."}
+          </p>
+        </div>
+        {supported && security.isSuccess && (
+          <div className="app-card-actions">
+            {hasPasskey ? (
+              <button className="app-button" disabled={busy} onClick={() => signIn.mutate()} type="button">
+                {signIn.isPending ? "Waiting for your passkey…" : "Sign in with your passkey"}
+              </button>
+            ) : (
+              <button className="app-button" disabled={busy} onClick={() => add.mutate()} type="button">
+                {add.isPending ? "Waiting for your device…" : "Add a passkey"}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {add.isSuccess && hasPasskey && <StatusMessage tone="success">Passkey added. Now sign in with it.</StatusMessage>}
+      {failure && <StatusMessage tone="error">{failure.message}</StatusMessage>}
+    </section>
+  );
+}

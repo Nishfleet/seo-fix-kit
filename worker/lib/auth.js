@@ -8,6 +8,7 @@ import { siteClaimInstructions, siteClaimResponse } from "./serializers.js";
 import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, safeHostname } from "./text.js";
 import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
 import { teamAccessDecision } from "../../shared/team-access.js";
+import { needsPasskeyFor } from "./workspace-security.js";
 import { READ_ONLY_SCOPE, readOnlyKeyAllows } from "../../shared/read-only-keys.js";
 import { ipAccessStatus } from "./ip-allowlist.js";
 import { memberHostsFor, siteScopeBlock } from "./team-sites.js";
@@ -193,8 +194,8 @@ async function betaAccessStatus(request, env) {
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT token_hash, owner_email, invite_id, access_mode, expires_at, revoked_at, workspace_owner, last_seen_at FROM beta_sessions
-      WHERE token_hash = ? LIMIT 1`
+    `SELECT token_hash, owner_email, invite_id, access_mode, expires_at, revoked_at, workspace_owner, last_seen_at,
+      sign_in_method FROM beta_sessions WHERE token_hash = ? LIMIT 1`
   )
     .bind(tokenHash)
     .first();
@@ -208,6 +209,11 @@ async function betaAccessStatus(request, env) {
   let blockedWorkspace = "";
   if (member && !(await ipAccessStatus(request, env, row.workspace_owner)).ok) {
     blockedWorkspace = String(row.workspace_owner);
+    member = null;
+  }
+  let passkeyRequiredBy = "";
+  if (member && (await needsPasskeyFor(env, row.workspace_owner, row.sign_in_method))) {
+    passkeyRequiredBy = String(row.workspace_owner);
     member = null;
   }
   if (!member) {
@@ -228,7 +234,9 @@ async function betaAccessStatus(request, env) {
     accessMode: cleanAccessMode(row.access_mode || (row.invite_id ? "invite" : "founder-override")),
     sessionHash: row.token_hash,
     expiresAt: row.expires_at,
-    ...(blockedWorkspace ? { blockedWorkspace } : {})
+    signInMethod: row.sign_in_method || "email-link",
+    ...(blockedWorkspace ? { blockedWorkspace } : {}),
+    ...(passkeyRequiredBy ? { passkeyRequiredBy } : {})
   };
   if (!member) return own;
   const decision = teamAccessDecision({ path: getPath(request), method: request.method, role: member.role });
@@ -468,7 +476,7 @@ async function logAdminAction(request, env, action, success, actorEmail = "", de
   }
 }
 
-const SIGN_IN_METHODS = new Set(["email-link", "passkey", "invite-code", "founder", "shopify"]);
+const SIGN_IN_METHODS = new Set(["email-link", "passkey", "sso", "invite-code", "founder", "shopify"]);
 
 const requestCountry = (request) => {
   const country = String(request.cf?.country || request.headers.get("cf-ipcountry") || "").toUpperCase();

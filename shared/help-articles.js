@@ -83,7 +83,7 @@ export const HELP_ARTICLES = [
       "Any code from the last 15 minutes works, even if you asked for another email since. Each code works once, and signing in cancels every other code and link we sent you. After 3 wrong tries a code stops working; ask for a new one.",
       "Nothing arrived? Check spam, then click **Resend link** on the sign-in page.",
       { heading: "Passkeys" },
-      "A passkey signs you in with Face ID, Touch ID, Windows Hello or your phone, with no email. Add one under **Billing**, **Sign-in and security**, **Passkeys**, then choose **Sign in with a passkey** next time. Add one on each device you use. The email link keeps working too.",
+      "A passkey signs you in with Face ID, Touch ID, Windows Hello or your phone, with no email. Add one under **Billing**, **Sign-in and security**, **Passkeys**, then choose **Sign in with a passkey** next time. Add one on each device you use. The email link keeps working too, except for opening a team workspace whose owner requires a passkey.",
       { heading: "Sign out other devices" },
       `**Billing**, **Sign-in and security**, **Where you're signed in** lists every browser and app that's signed in. Sign out one, sign out all the others, or **Sign out everywhere**. A sign-in lasts 7 days unless you sign out.`,
       { heading: "Change your sign-in email" },
@@ -1073,7 +1073,20 @@ export const HELP_ARTICLES = [
     category: "agency",
     title: "Invite teammates",
     summary: "Share your workspace with teammates, pick their role and assign them fixes.",
-    keywords: ["team", "teammate", "seats", "invite", "collaborate", "assign", "role", "viewer", "workspace"],
+    keywords: [
+      "team",
+      "teammate",
+      "seats",
+      "invite",
+      "collaborate",
+      "assign",
+      "role",
+      "viewer",
+      "workspace",
+      "2fa",
+      "two-factor",
+      "require passkey"
+    ],
     body: [
       "Open a report's **Repair board** and add a teammate by email. They get an email, and when they sign in with that address they land in your workspace with your reports, sites and connections.",
       {
@@ -1084,6 +1097,8 @@ export const HELP_ARTICLES = [
         ]
       },
       "Billing, your account, passkeys and API keys stay with you, the owner, whatever the role.",
+      { heading: "Require a passkey" },
+      "To stop a stolen email inbox from opening your clients' sites, turn on **Billing**, **Sign-in and security**, **Require a passkey for teammates**. Teammates then open your workspace only after signing in with a passkey or your company's single sign-on. Anyone who signs in with an email link stays in their own workspace, and their Overview shows a button to add a passkey and sign in with it. The setting shows how many teammates have a passkey and who still needs one, and every change is in your account activity.",
       "When you assign a problem, the teammate gets an email with a link to it. Teammates switch between your workspace and their own from **Workspace** at the bottom of the sidebar. Removing a teammate ends their access straight away.",
       `Workspaces hold up to ${PAID_AGENCY_LIMITS.teamSeats} active teammates.`
     ],

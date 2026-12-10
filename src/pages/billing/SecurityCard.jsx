@@ -9,9 +9,11 @@ import { queryKeys } from "../../lib/queries.js";
 import { fetchAccountSecurity, removePasskey, revokeAllSessions, revokeSession } from "../../lib/requests.js";
 
 const IpAllowlistPanel = lazy(() => import("./IpAllowlistPanel.jsx"));
+const TeamSignInPanel = lazy(() => import("./TeamSignInPanel.jsx"));
 
 const METHODS = {
   passkey: "Passkey",
+  sso: "Single sign-on",
   "email-link": "Email link",
   "invite-code": "Invite code",
   shopify: "Shopify",
@@ -207,6 +209,9 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
               </Suspense>
             </div>
           )}
+          <Suspense fallback={null}>
+            <TeamSignInPanel />
+          </Suspense>
         </>
       )}
     </section>

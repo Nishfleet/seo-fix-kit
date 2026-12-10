@@ -5,7 +5,7 @@ const ROLE_LABELS = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
 
 export function WorkspaceSwitcher() {
   const [data, setData] = useState(
-    /** @type {{ current: string, blockedWorkspace?: string, workspaces: Array<{ owner: string, role: string, own: boolean, blocked?: boolean }> } | null} */ (
+    /** @type {{ current: string, blockedWorkspace?: string, workspaces: Array<{ owner: string, role: string, own: boolean, blocked?: boolean, needsPasskey?: boolean }> } | null} */ (
       null
     )
   );
@@ -38,9 +38,10 @@ export function WorkspaceSwitcher() {
       <span className="app-workspace-label">Workspace</span>
       <select disabled={busy} onChange={(event) => choose(event.target.value)} value={data.current}>
         {data.workspaces.map((item) => (
-          <option disabled={item.blocked} key={item.owner || "own"} value={item.owner}>
+          <option disabled={item.blocked || item.needsPasskey} key={item.owner || "own"} value={item.owner}>
             {item.own ? "My workspace" : `${item.owner} · ${ROLE_LABELS[item.role] || "Editor"}`}
             {item.blocked ? " (not from this network)" : ""}
+            {item.needsPasskey && !item.blocked ? " (sign in with a passkey)" : ""}
           </option>
         ))}
       </select>
