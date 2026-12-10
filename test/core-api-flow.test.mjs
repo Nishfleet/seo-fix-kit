@@ -10,7 +10,8 @@ import {
   scoreContent
 } from "../worker/routes/content-score.js";
 import { pushToTracker } from "../worker/routes/integrations.js";
-import { webhookCoversSite } from "../worker/lib/webhooks.js";
+import { webhookCoversSite, webhookEventsMode } from "../worker/lib/webhooks.js";
+import { LEGACY_ALL_EVENT_LISTS, LEGACY_CHAT_DEFAULT_LISTS } from "../shared/legacy-webhook-lists.js";
 import { WEBHOOK_EVENTS, WEBHOOK_EVENT_SAMPLES, webhookEventSite } from "../shared/webhook-events.js";
 import { OPENAPI } from "../shared/openapi.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -1078,18 +1079,21 @@ test("chat hooks made before new alerts follow the chat defaults, and any hook's
   world.env.SEOFIXKIT_API_WEBHOOK_SECRET = "test-webhook-seed";
   const bearer = seedApiKey(world, OWNER);
   const at = "2026-12-01T00:00:00.000Z";
-  const oldDefaults = [
-    "audit.completed",
-    "audit.failed",
-    "rank.dropped",
-    "rank.improved",
-    "traffic.dropped",
-    "link.lost"
-  ];
+  const historic = (lists, size) => lists.find((list) => list.split(" ").length === size).split(" ");
+  const dashboardDec6 = historic(LEGACY_ALL_EVENT_LISTS, 15);
+  assert.ok(dashboardDec6.includes("repair_action.drafted"), "the 6 Dec dashboard list, saved for chat hooks too");
   const rows = {
-    slack: { url: "https://hooks.slack.com/services/T/B/x", events: oldDefaults },
-    everything: { url: "https://hooks.example/all", events: WEBHOOK_EVENTS.filter((event) => event !== "link.gained") },
-    picked: { url: "https://hooks.slack.com/services/T/B/y", events: ["rank.dropped"] }
+    slack: { url: "https://hooks.slack.com/services/T/B/x", events: dashboardDec6 },
+    oldSlack: { url: "https://hooks.slack.com/services/T/B/z", events: historic(LEGACY_CHAT_DEFAULT_LISTS, 9) },
+    everything: { url: "https://hooks.example/all", events: historic(LEGACY_ALL_EVENT_LISTS, 33) },
+    picked: { url: "https://hooks.slack.com/services/T/B/y", events: ["rank.dropped"] },
+    auditOnly: { url: "https://hooks.slack.com/services/T/B/w", events: ["audit.completed"] },
+    big: {
+      url: "https://hooks.example/big",
+      events: historic(LEGACY_ALL_EVENT_LISTS, 23).filter(
+        (event) => !["page.critical_change", "lead.created"].includes(event)
+      )
+    }
   };
   const ids = {};
   for (const [name, row] of Object.entries(rows)) {
@@ -1119,12 +1123,26 @@ test("chat hooks made before new alerts follow the chat defaults, and any hook's
       .filter((name) => rowsAfter.some((row) => !before.has(row.id) && row.webhook_id === ids[name]))
       .sort();
   };
+  const modes = Object.fromEntries(
+    world.db
+      .rows("SELECT id, url, events_json, events_mode FROM api_webhooks")
+      .map((row) => [Object.keys(ids).find((name) => ids[name] === row.id), webhookEventsMode(row)])
+  );
+  assert.deepEqual(modes, {
+    slack: "default",
+    oldSlack: "default",
+    everything: "all",
+    picked: "chosen",
+    auditOnly: "chosen",
+    big: "chosen"
+  });
   assert.deepEqual(
     await reached("link.gained"),
-    ["everything", "slack"],
+    ["everything", "oldSlack", "slack"],
     "new alerts reach default and all-event hooks"
   );
-  assert.deepEqual(await reached("ai_visibility.dropped"), ["everything", "slack"]);
+  assert.deepEqual(await reached("ai_visibility.dropped"), ["everything", "oldSlack", "slack"]);
+  assert.deepEqual(await reached("lead.created"), ["everything"], "a hand-picked list never gains events it left out");
 
   const stranger = await call(world, `/v1/webhooks/${ids.slack}`, {
     method: "PATCH",
@@ -1142,7 +1160,7 @@ test("chat hooks made before new alerts follow the chat defaults, and any hook's
   assert.deepEqual(webhook.events, ["rank.dropped"]);
   assert.equal(webhook.eventsMode, "chosen");
   assert.deepEqual(webhook.sites, ["shop.example"]);
-  assert.deepEqual(await reached("link.gained"), ["everything"]);
+  assert.deepEqual(await reached("link.gained"), ["everything", "oldSlack"]);
   const restored = await call(world, `/v1/webhooks/${ids.slack}`, {
     method: "PATCH",
     bearer,
