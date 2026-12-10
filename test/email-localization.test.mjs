@@ -1,0 +1,372 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { OFFER_KEYS } from "../shared/offers.js";
+import {
+  buildApiKeyExpiring,
+  buildCancelled,
+  buildCancelScheduled,
+  buildCheckoutReminder,
+  buildDataAllowanceAlert,
+  buildDiscountDecision,
+  buildInactiveNudge,
+  buildLaunchAnnouncement,
+  buildPaused,
+  buildPauseEnding,
+  buildPaymentFailed,
+  buildProUpsell,
+  buildRecovered,
+  buildReferralReward,
+  buildRenewalNotice,
+  buildRoadmapShipped,
+  buildSupportCsat,
+  buildTrialEnding,
+  buildWeeklyTasks,
+  buildWelcome,
+  buildWinBack,
+  localizeEmail
+} from "../worker/lib/lifecycle-emails.js";
+import * as lifecycle from "../worker/lib/lifecycle-emails.js";
+import { teamDueMessage } from "../worker/lib/team-emails.js";
+import {
+  accessLinkMessage,
+  emailChangeConfirmMessage,
+  emailChangeNoticeMessage,
+  localizedAccessLinkMessage
+} from "../worker/lib/account-emails.js";
+import { buildPaymentNotificationEmail, buildStatusNotificationEmail } from "../shared/fulfillment.js";
+
+const ORIGIN = "https://seofixkit.com";
+const strings = JSON.parse(readFileSync(new URL("../shared/ui-strings.json", import.meta.url), "utf8"));
+const GERMAN = Object.fromEntries(strings.map((text) => [text, `DE ${text}`]));
+const PRO = OFFER_KEYS.MONITORING;
+const AGENCY = OFFER_KEYS.AGENCY_WORKSPACE;
+const WHEN = "2026-12-12T10:00:00Z";
+
+const BUILDS = {
+  buildCheckoutReminder: [
+    (t) => buildCheckoutReminder({ appOrigin: ORIGIN, host: "acme.dev", reportId: "r1", unsubscribeUrl: "u", t }),
+    (t) => buildCheckoutReminder({ appOrigin: ORIGIN, reportId: "r1", unsubscribeUrl: "u", t }),
+    (t) => buildCheckoutReminder({ appOrigin: ORIGIN, offerKey: PRO, unsubscribeUrl: "u", t }),
+    (t) => buildCheckoutReminder({ appOrigin: ORIGIN, offerKey: AGENCY, unsubscribeUrl: "u", t })
+  ],
+  buildWelcome: [
+    (t) => buildWelcome({ appOrigin: ORIGIN, offerKey: PRO, t }),
+    (t) => buildWelcome({ appOrigin: ORIGIN, offerKey: AGENCY, t })
+  ],
+  buildLaunchAnnouncement: [
+    (t) => buildLaunchAnnouncement({ appOrigin: ORIGIN, launchDate: "", unsubscribeUrl: "u", t }),
+    (t) =>
+      buildLaunchAnnouncement({
+        appOrigin: ORIGIN,
+        launchDate: "2026-12-01",
+        now: new Date("2026-12-02T00:00:00Z"),
+        unsubscribeUrl: "u",
+        t
+      })
+  ],
+  buildPaymentFailed: [
+    (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: PRO, t }),
+    (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: PRO, stillActive: true, t }),
+    (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: AGENCY, followUpDay: 3, t }),
+    (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: PRO, followUpDay: 7, t }),
+    (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: PRO, shopify: true, t })
+  ],
+  buildRecovered: [
+    (t) => buildRecovered({ appOrigin: ORIGIN, offerKey: PRO, t }),
+    (t) => buildRecovered({ appOrigin: ORIGIN, offerKey: PRO, resumed: true, t })
+  ],
+  buildPaused: [
+    (t) => buildPaused({ appOrigin: ORIGIN, offerKey: PRO, resumeAt: WHEN, t }),
+    (t) => buildPaused({ appOrigin: ORIGIN, offerKey: PRO, t })
+  ],
+  buildPauseEnding: [(t) => buildPauseEnding({ appOrigin: ORIGIN, offerKey: AGENCY, resumeAt: WHEN, t })],
+  buildRenewalNotice: [
+    (t) =>
+      buildRenewalNotice({
+        appOrigin: ORIGIN,
+        offerKey: PRO,
+        interval: "year",
+        renewsAt: WHEN,
+        amountMinor: 29000,
+        currency: "EUR",
+        t
+      }),
+    (t) => buildRenewalNotice({ appOrigin: ORIGIN, offerKey: PRO, interval: "month", renewsAt: WHEN, t }),
+    (t) => buildRenewalNotice({ appOrigin: ORIGIN, offerKey: AGENCY, interval: "month", amount: "$49.00", t })
+  ],
+  buildTrialEnding: [
+    (t) => buildTrialEnding({ appOrigin: ORIGIN, endsAt: WHEN, amountMinor: 2900, currency: "EUR", t }),
+    (t) => buildTrialEnding({ appOrigin: ORIGIN, endsAt: WHEN, interval: "year", plan: "Agency", shopify: true, t })
+  ],
+  buildApiKeyExpiring: [(t) => buildApiKeyExpiring({ appOrigin: ORIGIN, label: "CI deploys", expiresAt: WHEN, t })],
+  buildCancelScheduled: [
+    (t) => buildCancelScheduled({ appOrigin: ORIGIN, offerKey: PRO, endsAt: WHEN, t }),
+    (t) => buildCancelScheduled({ appOrigin: ORIGIN, offerKey: PRO, t }),
+    (t) => buildCancelScheduled({ appOrigin: ORIGIN, offerKey: AGENCY, endedNow: true, t })
+  ],
+  buildDiscountDecision: [
+    (t) => buildDiscountDecision({ appOrigin: ORIGIN, approved: true, organisation: "Hope Trust", t }),
+    (t) => buildDiscountDecision({ appOrigin: ORIGIN, approved: false, t })
+  ],
+  buildCancelled: [
+    (t) => buildCancelled({ appOrigin: ORIGIN, offerKey: PRO, eventId: "e1", t }),
+    (t) => buildCancelled({ appOrigin: ORIGIN, offerKey: PRO, reasonKnown: true, t })
+  ],
+  buildProUpsell: [
+    (t) => buildProUpsell({ appOrigin: ORIGIN, host: "acme.dev", unsubscribeUrl: "u", t }),
+    (t) => buildProUpsell({ appOrigin: ORIGIN, unsubscribeUrl: "u", t })
+  ],
+  buildWinBack: [
+    (t) => buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", t }),
+    (t) => buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", reason: "missing", t }),
+    (t) => buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", reason: "done", t }),
+    (t) =>
+      buildWinBack({
+        appOrigin: ORIGIN,
+        unsubscribeUrl: "u",
+        reason: "price",
+        discount: { percent: 30, expiresAt: WHEN },
+        t
+      })
+  ],
+  buildInactiveNudge: [(t) => buildInactiveNudge({ appOrigin: ORIGIN, offerKey: PRO, unsubscribeUrl: "u", t })],
+  buildReferralReward: [(t) => buildReferralReward({ appOrigin: ORIGIN, t })],
+  buildSupportCsat: [(t) => buildSupportCsat({ appOrigin: ORIGIN, token: "tok", t })],
+  buildRoadmapShipped: [
+    (t) =>
+      buildRoadmapShipped({
+        appOrigin: ORIGIN,
+        title: "Bulk export",
+        changelogDate: "2026-12-01",
+        unsubscribeUrl: "u",
+        t
+      })
+  ],
+  buildWeeklyTasks: [
+    (t) =>
+      buildWeeklyTasks({
+        appOrigin: ORIGIN,
+        host: "acme.dev",
+        reportId: "r1",
+        tasks: [
+          { title: "Add a meta description", fix: "Write one sentence.", scoreGain: 4 },
+          { title: "Compress images", fix: "", scoreGain: 0 },
+          { title: "Fix broken links", fix: "Update the links.", scoreGain: 2 }
+        ],
+        unsubscribeUrl: "u",
+        t
+      }),
+    (t) =>
+      buildWeeklyTasks({
+        appOrigin: ORIGIN,
+        tasks: [{ title: "Add a title", fix: "", scoreGain: 1 }],
+        unsubscribeUrl: "u",
+        t
+      })
+  ],
+  buildDataAllowanceAlert: [
+    (t) => buildDataAllowanceAlert({ appOrigin: ORIGIN, threshold: 80, spentUsd: 8, totalUsd: 10, t }),
+    (t) => buildDataAllowanceAlert({ appOrigin: ORIGIN, threshold: 100, spentUsd: 10.5, totalUsd: 10, t })
+  ],
+  teamDueMessage: [
+    (t) =>
+      teamDueMessage({ overdue: [{ title: "Fix it", dueOn: "2026-12-01" }], appOrigin: ORIGIN, unsubscribeUrl: "u", t })
+  ]
+};
+
+const OWNER_WRITTEN_LINES = /^- (\d\. |Fix it)/;
+
+test("every exported lifecycle email builder is covered here", () => {
+  const exported = Object.keys(lifecycle).filter((name) => /^build[A-Z]/.test(name));
+  assert.deepEqual(exported.filter((name) => !BUILDS[name]).sort(), []);
+});
+
+for (const [name, builds] of Object.entries(BUILDS)) {
+  test(`${name} goes out in German when every string has a German entry`, async () => {
+    for (const [index, build] of builds.entries()) {
+      const label = `${name} #${index + 1}`;
+      const english = await localizeEmail(build, null, "de");
+      assert.equal(english.language, undefined, label);
+      const german = await localizeEmail(build, GERMAN, "de", "de-DE");
+      assert.equal(german.language, "de", `${label} resolves every string from ui-strings.json`);
+      assert.ok(german.subject.startsWith("DE "), `${label} subject: ${german.subject}`);
+      assert.ok(german.preheader.startsWith("DE "), `${label} preheader: ${german.preheader}`);
+      for (const line of german.text.split("\n")) {
+        if (!line || OWNER_WRITTEN_LINES.test(line)) continue;
+        assert.match(line, /^(- )?DE /, `${label} line is German: ${line}`);
+        assert.doesNotMatch(
+          line,
+          /\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/,
+          `${label} date is German: ${line}`
+        );
+      }
+    }
+  });
+}
+
+test("dates and amounts inside lifecycle emails use the recipient's locale", async () => {
+  const renewal = (t) =>
+    buildRenewalNotice({
+      appOrigin: ORIGIN,
+      offerKey: PRO,
+      interval: "year",
+      renewsAt: WHEN,
+      amountMinor: 29000,
+      currency: "EUR",
+      t
+    });
+  const german = await localizeEmail(renewal, GERMAN, "de", "de-DE");
+  assert.equal(german.subject, "DE Your yearly DE Pro plan renews on 12. Dezember 2026");
+  assert.match(german.text, /DE 290,00 € \(plus any tax shown at checkout\)/);
+  const english = await localizeEmail(renewal, null, "en");
+  assert.equal(english.subject, "Your yearly Pro plan renews on December 12, 2026");
+  assert.match(english.text, /€290\.00 \(plus any tax shown at checkout\)/);
+  const british = await localizeEmail(renewal, null, "en", "en-GB");
+  assert.equal(british.subject, "Your yearly Pro plan renews on 12 December 2026");
+
+  const partial = { ...GERMAN };
+  delete partial["{0} (plus any tax shown at checkout)"];
+  const fallback = await localizeEmail(renewal, partial, "de", "de-DE");
+  assert.equal(fallback.language, undefined, "one missing string sends the whole email in English");
+  assert.equal(fallback.subject, "Your yearly Pro plan renews on December 12, 2026");
+
+  const pause = await localizeEmail(
+    (t) => buildPauseEnding({ appOrigin: ORIGIN, offerKey: PRO, resumeAt: WHEN, t }),
+    {
+      ...GERMAN,
+      Pro: "Pro",
+      "Your pause ends on {0}. Then {1} turns back on and billing restarts at your usual price.":
+        "{1} läuft ab dem {0} wieder."
+    },
+    "de",
+    "de-DE"
+  );
+  assert.equal(pause.language, "de");
+  assert.match(
+    pause.text,
+    /^Pro läuft ab dem 12\. Dezember 2026 wieder\.$/m,
+    "a German date keeps its slot when reordered"
+  );
+});
+
+test("pattern entries resolve, and only strings with no exact or pattern entry count as missing", async () => {
+  const build = (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: PRO, t });
+  const german = await localizeEmail(build, GERMAN, "de");
+  assert.equal(german.subject, "DE Your DE Pro payment didn't go through");
+  const reordered = { ...GERMAN, "Your {0} payment didn't go through": "Zahlung für {0} fehlgeschlagen" };
+  assert.equal((await localizeEmail(build, reordered, "de")).subject, "Zahlung für DE Pro fehlgeschlagen");
+  const withoutPattern = { ...GERMAN };
+  delete withoutPattern["Your {0} payment didn't go through"];
+  const english = await localizeEmail(build, withoutPattern, "de");
+  assert.equal(english.language, undefined);
+  assert.equal(english.subject, "Your Pro payment didn't go through");
+});
+
+const FIX_REQUEST = {
+  id: "fr1",
+  report_id: "r1",
+  target_url: "https://acme.dev/",
+  target_host: "acme.dev",
+  due_at: WHEN,
+  next_update_at: WHEN,
+  delivery_url: "https://seofixkit.com/d/1",
+  final_report_id: "r2",
+  customer_note: "Theme updated."
+};
+
+const ACCOUNT_BUILDS = {
+  accessLinkMessage: (t) =>
+    accessLinkMessage({ ownerEmail: "sam@acme.dev", accessUrl: "https://x/a", code: "123456", expiresMinutes: 15, t }),
+  emailChangeConfirmMessage: (t) =>
+    emailChangeConfirmMessage({ origin: ORIGIN, newEmail: "new@acme.dev", link: "https://x/c", t }),
+  "emailChangeNoticeMessage asked": (t) =>
+    emailChangeNoticeMessage({ oldEmail: "old@acme.dev", newEmail: "new@acme.dev", done: false, t }),
+  "emailChangeNoticeMessage done": (t) =>
+    emailChangeNoticeMessage({ oldEmail: "old@acme.dev", newEmail: "new@acme.dev", done: true, t }),
+  "Fix Pack payment": (t) =>
+    buildPaymentNotificationEmail({
+      appOrigin: ORIGIN,
+      fixRequest: FIX_REQUEST,
+      payment: { amount: 4900, currency: "eur", paymentId: "pay_1" },
+      offerKey: OFFER_KEYS.FIX_PACK,
+      recipientType: "owner",
+      t
+    }),
+  "Repair Sprint payment": (t) =>
+    buildPaymentNotificationEmail({
+      appOrigin: ORIGIN,
+      fixRequest: FIX_REQUEST,
+      payment: {},
+      offerKey: OFFER_KEYS.REPAIR_SPRINT,
+      recipientType: "owner",
+      t
+    }),
+  "Fix Pack delivered": (t) =>
+    buildStatusNotificationEmail({
+      appOrigin: ORIGIN,
+      fixRequest: FIX_REQUEST,
+      recipientType: "owner",
+      status: "delivered",
+      beforeAfter: { beforeScore: 52, afterScore: 71, beforeFindings: 9, afterFindings: 3 },
+      t
+    }),
+  "Fix Pack started": (t) =>
+    buildStatusNotificationEmail({
+      appOrigin: ORIGIN,
+      fixRequest: { ...FIX_REQUEST, delivery_url: "", final_report_id: "", customer_note: "" },
+      recipientType: "owner",
+      status: "in_progress",
+      t
+    })
+};
+
+for (const [name, build] of Object.entries(ACCOUNT_BUILDS)) {
+  test(`${name} email goes out in German when every string has a German entry`, async () => {
+    const german = await localizeEmail(build, GERMAN, "de", "de-DE");
+    assert.equal(german.language, "de", `${name} resolves every string from ui-strings.json`);
+    assert.ok(german.subject.startsWith("DE "), german.subject);
+    assert.ok(german.preheader.startsWith("DE "), german.preheader);
+    for (const line of german.text.split("\n")) {
+      if (!line || /^https:\/\//.test(line) || /^DE Note: Theme updated\.$/.test(line)) continue;
+      assert.match(line, /^DE /, `${name} line is German: ${line}`);
+      assert.doesNotMatch(line, /December/, `${name} date is German: ${line}`);
+    }
+    const english = await localizeEmail(build, null, "de");
+    assert.equal(english.language, undefined);
+    assert.doesNotMatch(english.text, /DE /);
+  });
+}
+
+test("the sign-in email keeps the code bold, and adds an English line when it goes out in another language", async () => {
+  const german = {
+    ...GERMAN,
+    "You asked to sign in as {0}. The link works once and expires in {1} minutes.":
+      "Anmeldung als {0}, {1} Minuten gültig."
+  };
+  const env = {
+    WAITLIST_DB: {
+      prepare: () => ({ bind: () => ({ first: async () => ({ language: "de" }) }) })
+    },
+    REPORTS: {
+      get: async (key) => (key === "ui-translations/de.json" ? { text: async () => JSON.stringify(german) } : null)
+    }
+  };
+  const options = { ownerEmail: "sam@acme.dev", accessUrl: "https://x/a", code: "123456", expiresMinutes: 15 };
+  const message = await localizedAccessLinkMessage(env, options);
+  assert.equal(message.language, "de");
+  assert.match(
+    message.html,
+    /Anmeldung als <strong style="font-weight:600">sam@acme\.dev<\/strong>, 15 Minuten gültig\./
+  );
+  assert.match(message.text, /\n\nIn English: your sign-in code is 123456\./);
+  assert.match(message.html, /In English: your sign-in code is 123456\./);
+  const english = await localizedAccessLinkMessage({ ...env, REPORTS: { get: async () => null } }, options);
+  assert.equal(english.language, undefined);
+  assert.equal(english.subject, "Your sign-in link for SEO Fix Kit");
+  assert.doesNotMatch(english.text, /In English/);
+  assert.match(
+    english.html,
+    /sign in as <strong style="font-weight:600">sam@acme\.dev<\/strong>\. The link works once/
+  );
+});

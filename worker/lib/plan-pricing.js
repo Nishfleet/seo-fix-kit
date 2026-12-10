@@ -66,9 +66,9 @@ const PAID_PLANS = [
   }
 ];
 
-export function formatMinorCurrency(amountMinor, currency) {
+export function formatMinorCurrency(amountMinor, currency, locale = "en-US") {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
+    return new Intl.NumberFormat(locale || "en-US", { style: "currency", currency }).format(
       amountMinor / (ZERO_DECIMAL_CURRENCIES.has(currency) ? 1 : 100)
     );
   } catch {

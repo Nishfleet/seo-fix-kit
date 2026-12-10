@@ -106,12 +106,21 @@ function translatePattern(key, dictionary) {
   return "";
 }
 
+/** @param {string} key
+ * @param {Record<string, string> | null | undefined} dictionary
+ */
+export function lookupText(key, dictionary) {
+  if (!key || !dictionary) return "";
+  const exact = Object.hasOwn(dictionary, key) ? dictionary[key] : "";
+  if (exact && typeof exact === "string") return exact;
+  return (/\p{L}/u.test(key) && translatePattern(key, dictionary)) || "";
+}
+
 export function translateText(value, dictionary) {
   const raw = String(value ?? "");
   if (!dictionary) return raw;
   const match = raw.match(/^(\s*)([\s\S]*?)(\s*)$/);
-  const key = collapse(match[2]);
-  const hit = key && (dictionary[key] || (/\p{L}/u.test(key) && translatePattern(key, dictionary)));
+  const hit = lookupText(collapse(match[2]), dictionary);
   return hit ? `${match[1]}${hit}${match[3]}` : raw;
 }
 
