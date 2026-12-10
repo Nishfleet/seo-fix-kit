@@ -59,6 +59,13 @@ function SourceBlock({ host, source, history }) {
       {upload.isSuccess && upload.data.analysis?.previousPeriodSkipped && (
         <p className="app-card-subtle">This export compares two periods, so only the current one was imported.</p>
       )}
+      {upload.isSuccess && upload.data.analysis?.spreadFrom && (
+        <p className="app-card-subtle">
+          {upload.data.analysis.spreadFrom === "month"
+            ? "This export has one total per month, so each month was spread evenly over its days. Switch the report to daily before exporting for exact days."
+            : "This export has one total per week, so each week was spread evenly over its days. Switch the report to daily before exporting for exact days."}
+        </p>
+      )}
       {history?.days > 0 && (
         <>
           <div className="performance-grid">

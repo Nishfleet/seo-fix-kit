@@ -5284,6 +5284,8 @@
   "This didn’t load. Check your connection and try again.",
   "This didn’t load. Try again.",
   "This export compares two periods, so only the current one was imported.",
+  "This export has one total per month, so each month was spread evenly over its days. Switch the report to daily before exporting for exact days.",
+  "This export has one total per week, so each week was spread evenly over its days. Switch the report to daily before exporting for exact days.",
   "This Fix Pack was refunded.",
   "This Google account has no YouTube channel.",
   "This is usually a brief hiccup on our side. Your report is safe.",
