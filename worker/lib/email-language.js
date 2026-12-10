@@ -1,20 +1,23 @@
-import { collapse } from "../../shared/ui-language.js";
+import { collapse, translateText } from "../../shared/ui-language.js";
 import { readOverlay, readStatic } from "../routes/ui-translation.js";
 import { workspaceSettings } from "./workspace-settings.js";
 
 export const same = (text) => text;
 
-export async function localizeEmail(build, dictionary, language = "en") {
-  if (language === "en" || !dictionary || !Object.keys(dictionary).length) return build(same);
+export async function localizeEmail(build, dictionary, language = "en", locale = "") {
+  const english = Object.assign((text) => text, { locale: language === "en" && locale ? locale : "en-US" });
+  if (language === "en" || !dictionary || !Object.keys(dictionary).length) return build(english);
   let missing = false;
   const t = (text) => {
     const key = collapse(text);
     if (!key) return text;
-    if (!Object.hasOwn(dictionary, key)) missing = true;
-    return dictionary[key] || text;
+    const translated = translateText(text, dictionary);
+    if (translated === text && !Object.hasOwn(dictionary, key) && /\p{L}/u.test(key)) missing = true;
+    return translated;
   };
+  t.locale = locale || language;
   const message = await build(t);
-  return missing ? build(same) : { ...message, language };
+  return missing ? build(english) : { ...message, language };
 }
 
 export async function dictionaryFor(env, language, cache = new Map()) {

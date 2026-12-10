@@ -178,11 +178,15 @@ function buildLaunchAnnouncement({ appOrigin, launchDate, now = new Date(), unsu
   };
 }
 
-function dateLabel(iso) {
+function dateLabel(iso, t = same) {
   const time = Date.parse(iso || "");
-  return Number.isFinite(time)
-    ? new Date(time).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })
-    : "";
+  if (!Number.isFinite(time)) return "";
+  const options = { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" };
+  try {
+    return new Date(time).toLocaleDateString(t.locale || "en-US", options);
+  } catch {
+    return new Date(time).toLocaleDateString("en-US", options);
+  }
 }
 
 function buildPaymentFailed({ appOrigin, offerKey, stillActive = false, followUpDay = 0, shopify = false, t = same }) {
@@ -253,7 +257,7 @@ function buildRecovered({ appOrigin, offerKey, resumed = false, t = same }) {
 
 function buildPaused({ appOrigin, offerKey, resumeAt = "", t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
-  const until = dateLabel(resumeAt);
+  const until = dateLabel(resumeAt, t);
   const subject = until ? `${name} is paused until ${until}` : `${name} is paused`;
   const body = render({
     t,
@@ -278,7 +282,7 @@ function buildPaused({ appOrigin, offerKey, resumeAt = "", t = same }) {
 
 function buildPauseEnding({ appOrigin, offerKey, resumeAt, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
-  const until = dateLabel(resumeAt);
+  const until = dateLabel(resumeAt, t);
   const subject = `${name} resumes on ${until}`;
   const body = render({
     t,
@@ -297,7 +301,7 @@ function buildPauseEnding({ appOrigin, offerKey, resumeAt, t = same }) {
 function buildRenewalNotice({ appOrigin, offerKey, interval = "month", renewsAt = "", amount = "", t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const yearly = interval === "year";
-  const on = dateLabel(renewsAt);
+  const on = dateLabel(renewsAt, t);
   const subject = yearly ? `Your yearly ${name} plan renews on ${on}` : `A yearly reminder about your ${name} plan`;
   const price = amount ? `${amount} (plus any tax shown at checkout)` : "the price shown under Billing";
   const body = render({
@@ -332,7 +336,7 @@ function buildTrialEnding({
   shopify = false,
   t = same
 }) {
-  const on = dateLabel(endsAt);
+  const on = dateLabel(endsAt, t);
   const subject = `Your free ${plan} trial ends on ${on}`;
   const price = amount
     ? `${amount} a ${interval === "year" ? "year" : "month"} (plus any tax shown at checkout)`
@@ -357,7 +361,7 @@ function buildTrialEnding({
 }
 
 function buildApiKeyExpiring({ appOrigin, label = "API key", expiresAt = "", t = same }) {
-  const on = dateLabel(expiresAt);
+  const on = dateLabel(expiresAt, t);
   const subject = `Your API key “${label}” expires on ${on}`;
   const body = render({
     t,
@@ -375,7 +379,7 @@ function buildApiKeyExpiring({ appOrigin, label = "API key", expiresAt = "", t =
 
 function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = false, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
-  const until = dateLabel(endsAt);
+  const until = dateLabel(endsAt, t);
   const subject = `Your ${name} cancellation is confirmed`;
   const body = render({
     t,
@@ -398,9 +402,10 @@ function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = fal
   };
 }
 
-function buildDiscountDecision({ appOrigin, approved, organisation = "" }) {
+function buildDiscountDecision({ appOrigin, approved, organisation = "", t = same }) {
   const subject = approved ? "Your nonprofit discount is approved" : "About your nonprofit discount request";
   const body = render({
+    t,
     eyebrow: approved ? "Discount approved" : "Discount request",
     headline: approved ? "You're approved." : "We couldn't approve this one.",
     paragraphs: approved
@@ -418,9 +423,9 @@ function buildDiscountDecision({ appOrigin, approved, organisation = "" }) {
     why: "You get this once, because you asked for a student or nonprofit discount."
   });
   return {
-    subject,
+    subject: t(subject),
     ...body,
-    preheader: approved ? "It's applied at checkout, no code needed." : "Reply if we got it wrong.",
+    preheader: t(approved ? "It's applied at checkout, no code needed." : "Reply if we got it wrong."),
     tag: "discount-decision"
   };
 }
@@ -484,7 +489,7 @@ function buildWinBack({ appOrigin, unsubscribeUrl, reason = "", discount = null,
   const paragraphs = discount
     ? [
         lead,
-        `If price was the problem, here's ${discount.percent}% off your first month back. There's no code to type: it's applied at checkout when you're signed in with this email, until ${dateLabel(discount.expiresAt)}.`
+        `If price was the problem, here's ${discount.percent}% off your first month back. There's no code to type: it's applied at checkout when you're signed in with this email, until ${dateLabel(discount.expiresAt, t)}.`
       ]
     : reason === "missing"
       ? [
@@ -797,7 +802,7 @@ async function claimAndSend(
         : "";
     const language = settings.language || "en";
     const dictionary = await dictionaryFor(env, language, dictionaries);
-    const message = await localizeEmail((t) => build(unsubscribeUrl, t), dictionary, language);
+    const message = await localizeEmail((t) => build(unsubscribeUrl, t), dictionary, language, settings.locale);
     await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
     return true;
   } catch (error) {

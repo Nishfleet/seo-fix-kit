@@ -352,3 +352,50 @@ test("workspace language, time zone and date format save from account settings",
   assert.equal((await call("POST", "/api/account/regional", { timeZone: "Nowhere/Land" })).status, 400);
   assert.equal((await call("POST", "/api/account/regional", { language: "xx" })).status, 400);
 });
+
+test("every lifecycle email resolves through the translated strings, values and dates included", async () => {
+  const lifecycle = await import("../worker/lib/lifecycle-emails.js");
+  const { readFileSync } = await import("node:fs");
+  const strings = JSON.parse(readFileSync(new URL("../shared/ui-strings.json", import.meta.url), "utf8"));
+  const dictionary = Object.fromEntries(strings.map((text) => [text, `DE ${text}`]));
+  const when = "2026-12-20T00:00:00Z";
+  const args = {
+    appOrigin: ORIGIN,
+    offerKey: "proof_monitoring",
+    unsubscribeUrl: `${ORIGIN}/u`,
+    host: "shop.example",
+    resumeAt: when,
+    renewsAt: when,
+    endsAt: when,
+    expiresAt: when,
+    amount: "$29",
+    label: "CI key",
+    token: "tok",
+    title: "Maps grid",
+    changelogDate: "2026-12-01",
+    threshold: 80,
+    spentUsd: 8,
+    totalUsd: 10,
+    launchDate: "2026-12-01",
+    approved: true,
+    organisation: "Org",
+    discount: { percent: 20, expiresAt: when }
+  };
+  const builders = Object.entries(lifecycle).filter(
+    ([name]) => name.startsWith("build") && name !== "buildWeeklyTasks"
+  );
+  assert.ok(builders.length >= 20);
+  for (const [name, build] of builders) {
+    for (const extra of [{}, { followUpDay: 3 }, { followUpDay: 7 }, { stillActive: true }, { endedNow: true }]) {
+      const message = await localizeEmail((t) => build({ ...args, ...extra, t }), dictionary, "de", "de-DE");
+      assert.equal(message.language, "de", `${name} ${JSON.stringify(extra)} is sent in German`);
+      assert.ok(message.subject.startsWith("DE "), name);
+    }
+  }
+  const trial = await localizeEmail((t) => lifecycle.buildTrialEnding({ ...args, t }), dictionary, "de", "de-DE");
+  assert.match(trial.subject, /20\. Dezember 2026/);
+  const english = await localizeEmail((t) => lifecycle.buildTrialEnding({ ...args, t }), dictionary, "en", "en-GB");
+  assert.match(english.subject, /20 December 2026/);
+  const fallback = await localizeEmail((t) => lifecycle.buildTrialEnding({ ...args, t }), { x: "y" }, "de", "de-DE");
+  assert.match(fallback.subject, /December 20, 2026/, "an English fallback keeps an English date");
+});
