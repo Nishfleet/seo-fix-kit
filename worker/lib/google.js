@@ -1339,7 +1339,7 @@ export async function searchDataForAudit(env, job) {
     accessMode: job.access_mode,
     range: ranges.current
   }).catch(() => null);
-  const privacy = chosen?.traffic ? chosen : null;
+  let privacy = chosen?.traffic ? chosen : null;
   const privacyOnly = (warnings = []) => {
     const all = [...warnings, ...(chosen?.warning ? [chosen.warning] : [])];
     if (!privacy) return { ...none, warnings: all };
@@ -1371,6 +1371,8 @@ export async function searchDataForAudit(env, job) {
       wanted && wanted !== linked.gscSiteUrl
         ? { ...linked, gscSiteUrl: wanted, ga4PropertyId: "", ga4PropertyName: "" }
         : linked;
+    const hostWideLeftOut = Boolean(privacy && link !== linked);
+    if (hostWideLeftOut) privacy = null;
     if (!link.gscSiteUrl && !link.ga4PropertyId) {
       if (privacy) return privacyOnly();
       return {
@@ -1382,7 +1384,11 @@ export async function searchDataForAudit(env, job) {
         ]
       };
     }
-    const warnings = chosen?.warning ? [chosen.warning] : [];
+    const warnings = chosen?.warning && !hostWideLeftOut ? [chosen.warning] : [];
+    if (hostWideLeftOut)
+      warnings.push(
+        `Analytics is host-wide, so it's left out for ${link.gscSiteUrl}. The totals and pages come from Search Console only.`
+      );
     if (link.listFailed)
       warnings.push(
         "Google didn't list all your properties just now, so some Google data may be missing. The next audit tries again."
