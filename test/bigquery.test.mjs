@@ -287,13 +287,15 @@ test("connecting creates the dataset, eight partitioned tables with fixed schema
   });
   assert.equal(
     existing.calls.length,
-    13,
-    "existing ranks, ai_visibility and ai_traffic tables get the new columns patched in"
+    14,
+    "existing ranks, ai_visibility and ai_traffic tables get the new columns patched in, and the view its new query"
   );
+  const existingPatches = existing.calls.filter((call) => call.method === "PATCH");
   assert.deepEqual(
-    existing.calls.filter((call) => call.method === "PATCH").map((call) => call.url.split("/tables/")[1]),
-    ["ranks", "ai_visibility", "ai_traffic"]
+    existingPatches.map((call) => call.url.split("/tables/")[1]),
+    ["ranks", "ai_visibility", "ai_traffic", "ai_traffic_latest"]
   );
+  assert.match(existingPatches[3].body.view.query, /IGNORE NULLS/);
 });
 
 test("paging the export never drops or repeats a row, however many share a timestamp", async () => {
@@ -447,7 +449,7 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
   const patches = sent.calls.filter((call) => call.method === "PATCH");
   assert.deepEqual(
     patches.map((call) => call.url.split("/tables/")[1]),
-    ["ranks", "ai_visibility", "ai_traffic"]
+    ["ranks", "ai_visibility", "ai_traffic", "ai_traffic_latest"]
   );
   assert.ok(patches[0].body.schema.fields.some((field) => field.name === "device"));
   assert.ok(patches[1].body.schema.fields.some((field) => field.name === "intent"));
