@@ -117,6 +117,11 @@ function positionLabel(row) {
   return row.checkedAt ? `Not in top ${row.depth}` : "Not checked yet";
 }
 
+function mobileLabel(mobile) {
+  if (!mobile) return "Not checked yet";
+  return mobile.position ? `#${mobile.position}` : "Not in top 10";
+}
+
 export default function RankDepthPanel({ reportId }) {
   const queryClient = useQueryClient();
   const path = `/api/reports/${encodeURIComponent(reportId)}/rank-depth`;
@@ -182,6 +187,10 @@ export default function RankDepthPanel({ reportId }) {
     setSelected(new Set());
   }
 
+  const dailyCount = data.plan.dailyKeywords ?? data.plan.daily;
+  const bothDevices = (data.plan.dailyDevices || []).length > 1;
+  const onDevices = bothDevices ? " on desktop and mobile" : "";
+  const showMobile = data.rows.some((row) => row.mobile !== undefined);
   const allPicked = data.rows.length > 0 && data.rows.every((row) => selected.has(row.keyword));
   const beyond = data.rows.filter((row) => !(row.position > 0) && row.searchConsole > 10).length;
   const top10 = data.rows.filter((row) => row.position > 0 && row.position <= 10).length;
@@ -193,9 +202,9 @@ export default function RankDepthPanel({ reportId }) {
         <p>
           {data.plan.daily > 0 ? (
             <>
-              Your {formatCount(data.plan.daily)} busiest keywords can be checked in Google every day, and the rest
-              every week. Past the top 10, positions come free from Search Console. With daily checks on, a keyword that
-              moves there gets an extra Google check that day.
+              Your {formatCount(dailyCount)} busiest keywords can be checked in Google every day{onDevices}, and the
+              rest every week. Past the top 10, positions come free from Search Console. With daily checks on, a keyword
+              that moves there gets an extra Google check that day.
             </>
           ) : (
             "Tracked keywords are checked in Google after each audit. Past the top 10, positions come free from Search Console."
@@ -216,7 +225,7 @@ export default function RankDepthPanel({ reportId }) {
       {data.plan.daily > 0 && (
         <label className="rank-depth-toggle">
           <input checked={data.daily.enabled} disabled={state.status === "saving"} onChange={toggle} type="checkbox" />
-          Check my {formatCount(Math.min(data.plan.daily, data.rows.length))} busiest keywords every day
+          Check my {formatCount(Math.min(dailyCount, data.rows.length))} busiest keywords every day{onDevices}
         </label>
       )}
       {state.status === "error" && <StatusMessage tone="error">{state.error}</StatusMessage>}
@@ -245,7 +254,8 @@ export default function RankDepthPanel({ reportId }) {
                 </th>
               )}
               <th scope="col">Keyword</th>
-              <th scope="col">Position</th>
+              <th scope="col">{showMobile ? "Desktop" : "Position"}</th>
+              {showMobile && <th scope="col">Mobile</th>}
               <th scope="col">Ranking page</th>
               <th scope="col">Change</th>
               <th scope="col">Last 14 checks</th>
@@ -271,6 +281,17 @@ export default function RankDepthPanel({ reportId }) {
                   <GroupPills tags={tagsByKeyword.get(row.keyword)} />
                 </th>
                 <td>{positionLabel(row)}</td>
+                {showMobile && (
+                  <td>
+                    {mobileLabel(row.mobile)}
+                    {row.mobile?.change ? (
+                      <>
+                        {" "}
+                        <ChangeBadge change={row.mobile.change} />
+                      </>
+                    ) : null}
+                  </td>
+                )}
                 <td>
                   {row.url ? (
                     <a href={row.url} rel="noopener noreferrer" target="_blank" title={row.url}>

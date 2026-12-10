@@ -6,7 +6,8 @@ import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { dailyRankSettings, rankQueueOn, saveDailyRankSettings } from "../lib/rank-queue.js";
-import { rankPlanFor } from "../lib/rank-tracking.js";
+import { rankDevicesFor, rankPlanFor } from "../lib/rank-tracking.js";
+import { devicePlan, mobileMarket } from "../../shared/rank-devices.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { readSerpSnapshots } from "../lib/serp-snapshots.js";
 import { paidPlanKey } from "../lib/spend-budget.js";
@@ -20,23 +21,38 @@ function tracked(report) {
   return tracking?.status === "ready" ? tracking : null;
 }
 
+function mobileRow(row, points, today) {
+  if (!row) return null;
+  const previous = previousPosition(points, today) ?? previousPosition(points);
+  return {
+    position: row.position || 0,
+    url: row.url || "",
+    checkedAt: row.checkedAt || null,
+    change: positionChange(row.position, previous)
+  };
+}
+
 export async function rankDepthFor(env, { ownerEmail, accessMode }, report, now = Date.now()) {
   const tracking = tracked(report);
   const domain = registrableDomain(report?.url || "");
   const plan = await paidPlanKey(env, ownerEmail, accessMode);
   const limits = await rankPlanFor(env, ownerEmail, plan, now);
   const daily = domain ? await dailyRankSettings(env, ownerEmail, domain) : { enabled: false, keywords: [] };
+  const devices = devicePlan(domain ? await rankDevicesFor(env, ownerEmail, domain) : "desktop", limits.daily);
+  const dailyDevices = devices.devices === "both" ? ["desktop", "mobile"] : [devices.primary];
   const base = {
     available: rankQueueOn(env),
     plan: {
       keywords: limits.keywords,
       live: limits.live,
       daily: limits.daily,
+      dailyKeywords: devices.keywords,
+      dailyDevices,
       addonDaily: RANK_ADDON_DAILY,
       weeklyDepth: WEEKLY_DEPTH,
       dailyDepth: DAILY_DEPTH
     },
-    daily: { enabled: daily.enabled, keywords: daily.keywords.slice(0, limits.daily) },
+    daily: { enabled: daily.enabled, keywords: daily.keywords.slice(0, devices.keywords), devices: dailyDevices },
     rows: []
   };
   if (!tracking || !domain) return base;
@@ -47,11 +63,13 @@ export async function rankDepthFor(env, { ownerEmail, accessMode }, report, now 
     ])
   );
   const keywords = [...tracking.keywords, ...(tracking.queuedKeywords || [])].map((row) => row.keyword);
-  const history = await readSerpSnapshots(env, ownerEmail, domain, {
-    days: HISTORY_DAYS,
-    now,
-    market: tracking.market
-  });
+  const both = devices.devices === "both";
+  const [history, mobileHistory] = await Promise.all([
+    readSerpSnapshots(env, ownerEmail, domain, { days: HISTORY_DAYS, now, market: tracking.market }),
+    both
+      ? readSerpSnapshots(env, ownerEmail, domain, { days: HISTORY_DAYS, now, market: mobileMarket(tracking.market) })
+      : []
+  ]);
   const wanted = new Set(keywords.map((keyword) => keyword.toLowerCase()));
   const mine = history.filter((row) => wanted.has(row.keyword.toLowerCase()));
   const histories = keywordHistories(
@@ -60,6 +78,12 @@ export async function rankDepthFor(env, { ownerEmail, accessMode }, report, now 
   );
   const today = new Date(now).toISOString().slice(0, 10);
   const latest = new Map(latestByKeyword(mine).map((row) => [row.keyword.toLowerCase(), row]));
+  const mobileMine = mobileHistory.filter((row) => wanted.has(row.keyword.toLowerCase()));
+  const mobileHistories = keywordHistories(
+    mobileMine.map((row) => ({ keyword: row.keyword, checkedAt: row.checkedAt, position: row.position })),
+    keywords
+  );
+  const mobileLatest = new Map(latestByKeyword(mobileMine).map((row) => [row.keyword.toLowerCase(), row]));
   const dailySet = new Set(base.daily.keywords.map((keyword) => String(keyword).toLowerCase()));
   base.rows = keywords.map((keyword) => {
     const key = keyword.toLowerCase();
@@ -74,6 +98,8 @@ export async function rankDepthFor(env, { ownerEmail, accessMode }, report, now 
       checkedAt: row?.checkedAt || null,
       change: row ? positionChange(row.position, previous) : null,
       daily: dailySet.has(key),
+      ...(dailySet.has(key) ? { dailyDevices } : {}),
+      ...(both ? { mobile: mobileRow(mobileLatest.get(key), mobileHistories.get(key) || [], today) } : {}),
       searchConsole: gsc.get(key) ?? null,
       history: points.slice(-14)
     };

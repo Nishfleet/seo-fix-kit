@@ -171,6 +171,7 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     site: SITE.host,
     source: "daily",
     engine: "google",
+    device: "desktop",
     place: "Leeds, England",
     threshold: 3,
     drops: [{ keyword: "blue widgets", from: 4, to: 11, depth: 100, url: "https://example.com/widgets" }],
@@ -181,6 +182,7 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     site: SITE.host,
     source: "daily",
     engine: "google",
+    device: "desktop",
     entered: [{ keyword: "blue widgets", from: 14, to: 8, depth: 100, band: 10, url: "https://example.com/widgets" }],
     gained: [{ keyword: "blue widgets", from: 14, to: 8, depth: 100, url: "https://example.com/widgets" }]
   },
@@ -189,6 +191,7 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     site: SITE.host,
     source: "daily",
     engine: "google",
+    device: "desktop",
     changes: [
       {
         keyword: "blue widgets",
@@ -271,7 +274,16 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
   "ai_visibility.area_dropped": {
     site: { host: SITE.host, id: "site_1" },
     run_id: "run_1",
-    areas: [{ area: "Leeds", before: 40, now: 15 }]
+    areas: [{ area: "Leeds", before: 40, now: 15 }],
+    visibility: {
+      before: 40,
+      now: 15,
+      answers: 20,
+      margin: 25.4,
+      mentionDrop: true,
+      share: { before: 50, now: 20 },
+      overtakenBy: [{ name: "Rival", host: "rival.example", before: 30, now: 60 }]
+    }
   },
   "ai_visibility.sentiment_dropped": {
     site: { host: SITE.host, id: "site_1" },
@@ -332,7 +344,8 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
         anchor: "example",
         nofollow: false,
         authority: 61,
-        pages: 1
+        pages: 1,
+        regained: false
       }
     ],
     dashboard_url: "https://seofixkit.com/beta/sites"

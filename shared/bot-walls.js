@@ -40,26 +40,30 @@ export function looksLikeChallenge(body = "") {
 }
 
 const VENDORS = [
-  [
-    "Cloudflare",
-    (headers, body) => headers["cf-mitigated"] || /cf-chl-|challenge-platform\/h\/|cloudflare/i.test(body)
-  ],
-  ["SiteGround", (headers, body) => headers["sg-captcha"] || /sgcaptcha/i.test(body)],
-  ["Anubis", (headers, body) => /anubis/i.test(body)],
-  ["Sucuri", (headers, body) => headers["x-sucuri-block"] || /sucuri/i.test(body)],
-  ["Imperva", (headers, body) => /_incapsula_|incapsula incident/i.test(body)],
-  ["AWS WAF", (headers, body) => headers["x-amzn-waf-action"] || /awswaf/i.test(body)],
-  ["DataDome", (headers, body) => headers["x-datadome"] || /captcha-delivery\.com/i.test(body)],
-  ["HUMAN", (headers, body) => /px-captcha/i.test(body)],
-  ["Vercel", (headers, body) => headers["x-vercel-mitigated"] || /vercel security checkpoint/i.test(body)],
-  ["Akamai", (headers) => /^AkamaiGHost/i.test(headers.server || "")]
+  ["SiteGround", (h) => h["sg-captcha"], (b) => /sgcaptcha/i.test(b)],
+  ["AWS WAF", (h) => h["x-amzn-waf-action"], (b) => /awswaf/i.test(b)],
+  ["Cloudflare", (h) => h["cf-mitigated"], (b) => /cf-chl-|challenge-platform\/h\/|<title>[^<]*cloudflare/i.test(b)],
+  ["Sucuri", (h) => h["x-sucuri-block"], (b) => /sucuri_cloudproxy|sucuri website firewall/i.test(b)],
+  ["DataDome", (h) => h["x-datadome"], (b) => /captcha-delivery\.com/i.test(b)],
+  ["Vercel", (h) => h["x-vercel-mitigated"], (b) => /vercel security checkpoint/i.test(b)],
+  ["Akamai", (h) => /^AkamaiGHost/i.test(h.server || ""), () => false],
+  ["Anubis", () => false, (b) => /anubis_challenge|within\.website\/x\/cmd\/anubis/i.test(b)],
+  ["Imperva", () => false, (b) => /_incapsula_|incapsula incident/i.test(b)],
+  ["HUMAN", () => false, (b) => /px-captcha/i.test(b)]
 ];
 
 export function wallVendor(result = {}) {
   const headers = lowerHeaders(result.headers);
   const body = bodySample(result);
-  return VENDORS.find(([, test]) => test(headers, body))?.[0] || "";
+  return (
+    VENDORS.find(([, byHeader]) => byHeader(headers))?.[0] || VENDORS.find(([, , byBody]) => byBody(body))?.[0] || ""
+  );
 }
+
+export const aBotCheck = (result = {}) => {
+  const vendor = wallVendor(result);
+  return vendor ? `${/^[AEIOU]/.test(vendor) ? "an" : "a"} ${vendor} bot check` : "a bot check";
+};
 
 export function isChallenged(check) {
   if (!check?.status || ![202, 403, 405, 429, 503].includes(check.status)) return false;

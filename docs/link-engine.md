@@ -70,7 +70,9 @@ robots.txt obeyed, private addresses refused.
 - **New-link alerts** (`alertProfileNewLinks`, same scheduled run): profile links marked `isNew` with authority (or
   vendor rank) at or above the profile's median send `link.gained` (with `scope`), a chat message and an email listing
   domain, page, anchor and target. New links count once per linking domain (its strongest new page, with `pages` for
-  how many new pages link from it), so one site linking from many pages can't fill the cap. Up to 20 domains a week
+  how many new pages link from it), so one site linking from many pages can't fill the cap. A site alerts again when it links from a page not seen before and its last alert is over 30 days
+  old (a second guest post); a site whose link was lost since its last alert comes back with `regained: true`, shown
+  as "won back". Up to 20 domains a week
   per site, with the same first-check baseline and held-back rows (`new_link_alerts`, migration 0227; rows written
   since this change hold the domain in `source_url`). "New links" under Email updates turns the email off
   (`email_preferences.new_link_emails`); "Every new link" (`new_link_scope = 'all'`) drops the authority floor for

@@ -6,7 +6,8 @@ import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safet
 import { emailPreferencesFor } from "./audit-emails.js";
 import { runBounded } from "./bounded.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
-import { deliverApiWebhooks } from "./webhooks.js";
+import { chatWebhookKind } from "./slack.js";
+import { deliverApiWebhooks, webhookEventList } from "./webhooks.js";
 
 const LIST_TIMEOUT_MS = 10_000;
 const LIST_BYTES = 600_000;
@@ -128,12 +129,13 @@ export async function sendCitationAlerts(env, run, plan, lost, webhookOptions = 
   });
 }
 
-export function areaDropEmail({ host, areas, appOrigin, unsubscribeUrl }) {
+export function areaDropEmail({ host, areas, visibility = null, appOrigin, unsubscribeUrl }) {
   const subject = `AI answers name ${host} less in ${areas.length} area${areas.length === 1 ? "" : "s"}`;
   const link = `${appOrigin}/beta/ai-visibility`;
-  const lines = areas
-    .slice(0, 9)
-    .map((row) => `${row.area}: named in ${row.before}% of answers last week, ${row.now}% now.`);
+  const lines = [
+    ...areas.slice(0, 9).map((row) => `${row.area}: named in ${row.before}% of answers last week, ${row.now}% now.`),
+    ...(visibility?.overtakenBy?.length ? visibilityLines({ ...visibility, mentionDrop: false }) : [])
+  ];
   return {
     subject,
     preheader: lines[0] || subject,
@@ -147,13 +149,13 @@ export function areaDropEmail({ host, areas, appOrigin, unsubscribeUrl }) {
   };
 }
 
-export async function sendAreaAlerts(env, run, plan, areas, webhookOptions = {}) {
+export async function sendAreaAlerts(env, run, plan, areas, webhookOptions = {}, visibility = null) {
   const host = plan.brand?.host || "";
   await deliverApiWebhooks(
     env,
     run.owner_email,
     "ai_visibility.area_dropped",
-    { site: { host, id: run.site_id }, run_id: run.id, areas },
+    { site: { host, id: run.site_id }, run_id: run.id, areas, ...(visibility ? { visibility } : {}) },
     webhookOptions
   ).catch(() => {});
   if (!env.EMAIL || !emailSender(env)) return;
@@ -163,7 +165,7 @@ export async function sendAreaAlerts(env, run, plan, areas, webhookOptions = {})
   const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
   await sendWorkerEmail(env, {
     to: preferences.ownerEmail,
-    ...areaDropEmail({ host, areas, appOrigin, unsubscribeUrl }),
+    ...areaDropEmail({ host, areas, visibility, appOrigin, unsubscribeUrl }),
     unsubscribeUrl
   });
 }
@@ -251,16 +253,23 @@ export function visibilityDropEmail({ host, drop, appOrigin, unsubscribeUrl }) {
   };
 }
 
-export async function sendVisibilityAlerts(env, run, plan, drop, webhookOptions = {}) {
+export async function sendVisibilityAlerts(env, run, plan, drop, { coveredByAreas = false, ...webhookOptions } = {}) {
   const host = plan.brand?.host || "";
   await deliverApiWebhooks(
     env,
     run.owner_email,
     "ai_visibility.dropped",
     { site: { host, id: run.site_id }, run_id: run.id, visibility: drop },
-    webhookOptions
+    coveredByAreas
+      ? {
+          ...webhookOptions,
+          skipPush: true,
+          skipWebhook: (row) =>
+            Boolean(chatWebhookKind(row.url)) || webhookEventList(row).includes("ai_visibility.area_dropped")
+        }
+      : webhookOptions
   ).catch(() => {});
-  if (!env.EMAIL || !emailSender(env)) return;
+  if (coveredByAreas || !env.EMAIL || !emailSender(env)) return;
   const preferences = await emailPreferencesFor(env, run.owner_email);
   if (!preferences?.auditEmails) return;
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
