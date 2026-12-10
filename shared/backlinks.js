@@ -202,10 +202,11 @@ const emptyBacklinks = () => ({
   topTargets: []
 });
 
-export function mergeVendorBacklinks(backlinks, vendor) {
+export function mergeVendorBacklinks(backlinks, vendor, gone = new Set()) {
   if (!vendor?.links) return backlinks;
   const base = backlinks || emptyBacklinks();
-  const known = new Set(base.links.map((link) => link.source));
+  const known = new Set([...base.links, ...(base.lostLinks || [])].map((link) => link.source));
+  for (const source of gone) known.add(source);
   const added = vendor.links.filter((link) => !known.has(link.source));
   return {
     ...base,

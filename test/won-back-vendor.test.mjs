@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { gzipSync } from "node:zlib";
+import { createTestD1 } from "./support/d1.mjs";
+import { addPaidBacklinks, resetBacklinksCache } from "../worker/lib/backlinks.js";
+import { vendorBacklinksKey } from "../worker/lib/paid-backlinks.js";
+import { alertProfileLostLinks, alertProfileNewLinks } from "../worker/lib/profile-lost-links.js";
+import { BACKLINKS_POINTER_KEY, backlinksKey, backlinksLiveKey, newsLinksKey } from "../shared/backlinks.js";
+
+const OWNER = "owner@example.com";
+const DAY = 86400000;
+const t0 = Date.parse("2026-10-01T00:00:00Z");
+globalThis.fetch = async (u) =>
+  String(u).includes("dns")
+    ? new Response(JSON.stringify({ Status: 0, Answer: [{ type: 1, data: "93.184.216.34" }] }), { status: 200 })
+    : new Response("ok", { status: 200 });
+function fakeR2() {
+  const objects = new Map();
+  return {
+    objects,
+    async put(k, v) {
+      objects.set(k, v);
+    },
+    async get(k) {
+      if (!objects.has(k)) return null;
+      const b = objects.get(k);
+      return { body: new Response(b).body, text: async () => String(b), json: async () => JSON.parse(String(b)) };
+    },
+    async delete(ks) {
+      for (const k of Array.isArray(ks) ? ks : [ks]) objects.delete(k);
+    },
+    async list({ prefix }) {
+      return {
+        objects: [...objects.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })),
+        truncated: false
+      };
+    }
+  };
+}
+const gz = (v) => gzipSync(Buffer.from(JSON.stringify(v)));
+const crawlFile = (sources) => ({
+  links: sources.map((source) => ({ source, target: "https://site.com/", anchor: "site guide anchor text" })),
+  total: sources.length,
+  sourceDomains: sources.length
+});
+function world(current, previous, pointer = { crawl: "C2", previous: "C1" }) {
+  resetBacklinksCache();
+  const env = { WAITLIST_DB: createTestD1(), REPORTS: fakeR2() };
+  setCrawl(env, pointer, current, previous);
+  return env;
+}
+function setCrawl(env, pointer, current, previous) {
+  resetBacklinksCache();
+  env.REPORTS.objects.set(
+    BACKLINKS_POINTER_KEY,
+    JSON.stringify({ ...pointer, files: 100, previousFiles: 100, builtAt: "2026-09-01" })
+  );
+  env.REPORTS.objects.set(backlinksKey(pointer.crawl, "site.com"), gz(crawlFile(current)));
+  env.REPORTS.objects.set(backlinksKey(pointer.previous, "site.com"), gz(crawlFile(previous)));
+}
+function setLive(env, at, pages = {}, discovered = []) {
+  const checkedAt = new Date(at).toISOString();
+  env.REPORTS.objects.set(
+    backlinksLiveKey("site.com"),
+    gz({
+      checkedAt,
+      pages: Object.fromEntries(Object.entries(pages).map(([k, status]) => [k, { status, checkedAt }])),
+      discovered
+    })
+  );
+  env.REPORTS.objects.set(newsLinksKey("site.com"), gz({ updatedAt: checkedAt, links: [] }));
+}
+async function alerts(env, at, profile) {
+  const lost = await alertProfileLostLinks(env, OWNER, "site.com", profile, { now: at });
+  const gained = await alertProfileNewLinks(env, OWNER, "site.com", profile, { now: at });
+  return {
+    lost: lost.map((l) => l.page),
+    gained: gained.map((l) => `${l.domain}${l.regained ? " (won back)" : ""} ${l.page}`)
+  };
+}
+function setNews(env, at, links) {
+  env.REPORTS.objects.set(newsLinksKey("site.com"), gz({ updatedAt: new Date(at).toISOString(), links }));
+}
+async function paidAudit(env, at, refs, { pages, discovered, vendorLinks, news, vendorAt }) {
+  setLive(env, at, pages, discovered);
+  if (news) setNews(env, at, news);
+  await env.REPORTS.put(
+    vendorBacklinksKey("site.com"),
+    JSON.stringify({
+      total: vendorLinks.length,
+      links: vendorLinks,
+      checkedAt: new Date(vendorAt ?? Date.now()).toISOString()
+    })
+  );
+  const profile = {
+    status: "ready",
+    target: { domain: "site.com", topReferringDomains: refs.map(([domain, authority]) => ({ domain, authority })) }
+  };
+  await addPaidBacklinks(
+    { ...env, DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p" },
+    { owner_email: OWNER, access_mode: "founder-override", target_url: "https://site.com/" },
+    [],
+    profile
+  );
+  return { profile, ...(await alerts(env, at, profile)) };
+}
+const vlink = (source, vendorRank) => ({
+  source,
+  target: "https://site.com/",
+  anchor: "site",
+  nofollow: false,
+  vendorRank,
+  firstSeen: "2025-01-01T00:00:00.000Z",
+  isNew: false,
+  vendor: true
+});
+const partnerBase = ["https://keep10.net/p", "https://keep20.net/p", "https://partner.io/guest-post"];
+const partnerRefs = [
+  ["keep10.net", 10],
+  ["keep20.net", 20],
+  ["partner.io", 60]
+];
+const roundup = {
+  source: "https://partner.io/2027-roundup",
+  target: "https://site.com/",
+  anchor: "site",
+  nofollow: false
+};
+
+for (const [name, vendor] of [
+  ["DataForSEO still lists the very page the live check found removed", [vlink("https://partner.io/guest-post", 60)]],
+  ["without DataForSEO", []]
+])
+  test(`a site that links again from a new page is won back: ${name}`, async () => {
+    const env = world(partnerBase, partnerBase);
+    await paidAudit(env, t0, partnerRefs, { vendorLinks: vendor });
+    const removed = { "https://partner.io/guest-post": "removed" };
+    const r1 = await paidAudit(env, t0 + 7 * DAY, partnerRefs, { pages: removed, vendorLinks: vendor });
+    assert.deepEqual(r1.lost, ["https://partner.io/guest-post"]);
+    assert.equal(
+      r1.profile.backlinks.links.some((link) => link.source === "https://partner.io/guest-post"),
+      false,
+      "a removed page is not shown as a live link"
+    );
+    assert.ok(r1.profile.backlinks.lostLinks.some((link) => link.source === "https://partner.io/guest-post"));
+    const r2 = await paidAudit(env, t0 + 20 * DAY, partnerRefs, {
+      pages: removed,
+      discovered: [roundup],
+      vendorLinks: vendor
+    });
+    assert.deepEqual(r2.gained, ["partner.io (won back) https://partner.io/2027-roundup"]);
+    const rows = await env.WAITLIST_DB.prepare("SELECT source_url FROM lost_link_alerts WHERE source_url != ''").all();
+    assert.deepEqual(rows.results, []);
+  });
+
+test("a news link outside the shown 50 still counts as the site linking", async () => {
+  const crawl = [
+    ...Array.from({ length: 39 }, (_, i) => `https://blog${i}.net/post`),
+    "https://bigblog.com/old-review"
+  ];
+  const env = world(crawl, crawl);
+  const disc = Array.from({ length: 10 }, (_, i) => ({
+    source: `https://disc${i}.org/x`,
+    target: "https://site.com/",
+    anchor: "a",
+    nofollow: false
+  }));
+  const newsSource = "https://bigblog.com/news/2026/site-raises-round";
+  const news = [{ source: newsSource, target: "https://site.com/", anchor: "site", nofollow: false }];
+  await paidAudit(env, t0, [], { vendorLinks: [], discovered: disc, news });
+  const removed = { "https://bigblog.com/old-review": "removed" };
+  const r1 = await paidAudit(env, t0 + 7 * DAY, [], { pages: removed, vendorLinks: [], discovered: disc, news });
+  assert.deepEqual(r1.lost, ["https://bigblog.com/old-review"]);
+  const fresh = {
+    source: "https://bigblog.com/2027/new-roundup",
+    target: "https://site.com/",
+    anchor: "site",
+    nofollow: false
+  };
+  const r2 = await paidAudit(env, t0 + 20 * DAY, [], {
+    pages: removed,
+    vendorLinks: [],
+    discovered: [...disc, fresh],
+    news
+  });
+  assert.equal(
+    r2.profile.backlinks.links.some((link) => link.source === newsSource),
+    false
+  );
+  assert.equal(
+    r2.gained.some((line) => line.startsWith("bigblog.com (won back)")),
+    false
+  );
+  const rows = await env.WAITLIST_DB.prepare("SELECT source_url FROM lost_link_alerts WHERE source_url != ''").all();
+  assert.deepEqual(
+    rows.results.map((row) => row.source_url),
+    ["https://bigblog.com/old-review"]
+  );
+});

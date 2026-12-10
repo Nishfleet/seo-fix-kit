@@ -50,12 +50,15 @@ const sourceDomainOf = (url) => registrableDomain(url);
 export async function standingSourcesFor(env, domain) {
   const pointer = await currentPointer(env);
   if (!pointer || !domain) return null;
-  const [crawled, live] = await Promise.all([
+  const [crawled, live, news] = await Promise.all([
     readDomainFile(env, pointer.crawl, domain),
-    readGzip(env, backlinksLiveKey(domain)).catch(() => null)
+    readGzip(env, backlinksLiveKey(domain)).catch(() => null),
+    readGzip(env, newsLinksKey(domain)).catch(() => null)
   ]);
   const checks = live?.pages || {};
   const known = new Set((crawled?.links || []).map((link) => link.source));
+  const discovered = (live?.discovered || []).filter((link) => !known.has(link.source));
+  for (const link of discovered) known.add(link.source);
   return [
     ...(crawled?.links || []).map((link) => {
       const check = checks[link.source];
@@ -63,8 +66,20 @@ export async function standingSourcesFor(env, domain) {
         ? { ...link, anchor: check.anchor ?? link.anchor, nofollow: check.nofollow ?? link.nofollow, verified: "live" }
         : { ...link, verified: check?.status || null };
     }),
-    ...(live?.discovered || []).filter((link) => !known.has(link.source)).map((link) => ({ ...link, verified: "live" }))
+    ...discovered.map((link) => ({ ...link, verified: "live" })),
+    ...(news?.links || [])
+      .filter((link) => !known.has(link.source))
+      .map((link) => ({ ...link, news: true, verified: checks[link.source]?.status || null }))
   ].filter((link) => link.verified !== "removed" && link.verified !== "page-gone");
+}
+
+export async function goneSourcesFor(env, domain) {
+  const live = domain ? await readGzip(env, backlinksLiveKey(domain)).catch(() => null) : null;
+  return new Set(
+    Object.entries(live?.pages || {})
+      .filter(([, check]) => check?.status === "removed" || check?.status === "page-gone")
+      .map(([source]) => source)
+  );
 }
 
 export async function backlinksFor(env, domain, refs = []) {
@@ -173,12 +188,13 @@ export async function addPaidBacklinks(env, job, competitorUrls, profile, { bing
   }
   await rememberBacklinkTargets(env, [job.target_url, ...competitorUrls]);
   if (profile?.status !== "ready") return;
-  const [crawled, vendor, activity] = await Promise.all([
+  const [crawled, vendor, activity, gone] = await Promise.all([
     backlinksFor(env, profile.target.domain, refPairs(profile)),
     vendorBacklinksFor(env, job, profile.target.domain).catch(() => null),
-    siteActivityFor(env, [job.target_url, ...competitorUrls]).catch(() => [])
+    siteActivityFor(env, [job.target_url, ...competitorUrls]).catch(() => []),
+    goneSourcesFor(env, profile.target.domain)
   ]);
-  const backlinks = withLinkSources(mergeVendorBacklinks(crawled, withAuthority(vendor, profile)), {
+  const backlinks = withLinkSources(mergeVendorBacklinks(crawled, withAuthority(vendor, profile), gone), {
     vendorLinks: vendor?.links,
     bingRows,
     authority: new Map(refPairs(profile))

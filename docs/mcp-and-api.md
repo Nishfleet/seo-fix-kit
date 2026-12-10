@@ -79,7 +79,7 @@ so the site's CI and preview deploys run on that pull request.
 | `tag_keywords` | Add or remove a group on many tracked keywords at once, keeping their other groups |
 | `list_tag_rules` | The site's automatic group rules (keyword contains, pattern, ranking page path, position band, monthly searches), with how many keywords each covers now |
 | `set_tag_rule` | Add or delete an automatic group rule; rules apply when groups are read, so they stay current |
-| `content_brief` | Reads the pages ranking for a search term and returns the terms, sections and length to match (one paid results call per new term, reused for 7 days) |
+| `content_brief` | Reads the pages ranking for a search term and returns the terms, sections and length to match (one paid results call per new term, reused for 7 days). `save_draft` keeps the draft on the brief; the draft it replaces goes into the brief's history by the same rule as `POST /v1/content-briefs/{id}/draft`, or always with `keep_previous` |
 | `get_content_score` | Scores a draft out of 100 against a brief, with no data calls |
 | `get_brief_draft` | Reads a brief's saved draft and up to 20 earlier versions (each writer's newest stays), or one version's text |
 | `restore_brief_draft` | Brings an earlier version of a brief's draft back, keeping the current one (write tool) |

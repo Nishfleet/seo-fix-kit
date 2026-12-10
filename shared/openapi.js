@@ -4213,7 +4213,8 @@ export const OPENAPI = {
                   html: { type: "string", description: "A draft in HTML or Markdown to score at once." },
                   saveDraft: {
                     type: "boolean",
-                    description: "Also save html as the brief's draft, shown in the app and on its share link."
+                    description:
+                      "Also save html as the brief's draft, shown in the app and on its share link. The draft it replaces is kept in the brief's history when another writer or client saved it, when this cuts 30% or more of a draft of 20+ words (at most once per 2 minutes per writer and client), when keepPrevious is true, or otherwise at most every 10 minutes."
                   },
                   keepPrevious: {
                     type: "boolean",
