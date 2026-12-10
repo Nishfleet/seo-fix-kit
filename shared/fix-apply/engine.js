@@ -1,3 +1,4 @@
+import { isRateLimited } from "./rate-limit.js";
 import {
   ALT_KEYS,
   altSource,
@@ -201,7 +202,10 @@ export async function applyFixes(adapter, connection, ops = [], options = {}) {
         ok: false,
         status: 502,
         code: "CMS_WRITE_FAILED",
-        error: `${adapter.label} refused the change on ${page.changes[0].pageUrl}: ${errorMessage(error)}`,
+        error: isRateLimited(error)
+          ? `${adapter.label}'s API limit was reached on ${page.changes[0].pageUrl}, even after waiting. ${restore.ok ? "The pages written so far were put back. " : ""}Wait a minute, then apply again.`
+          : `${adapter.label} refused the change on ${page.changes[0].pageUrl}: ${errorMessage(error)}`,
+        ...(isRateLimited(error) && { rateLimited: true }),
         ...(signInRefused(error) && { signInRefused: true }),
         changes,
         rolledBack: restore.ok,

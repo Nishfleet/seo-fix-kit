@@ -266,3 +266,13 @@ Pro and Agency Workspace accounts can turn on Autopilot from the CMS panel on a 
 5. records the run (`autopilot_runs`) and emails the owner what changed.
 
 If more than half of a run's changes (4 or more) have to be undone, Autopilot pauses itself and says why. It also stops when the plan ends or the CMS connection goes. Settings: `GET`/`PUT /api/reports/:id/autopilot`.
+
+## Rate limits
+
+Every CMS adapter except BigCommerce (which has its own retry in `commerce.js`) gets its request function through
+`rateLimitedRequest` (`shared/fix-apply/rate-limit.js`, wired in `adapterFor`). A 429 is retried up to three tries,
+waiting for `Retry-After`, `X-RateLimit-Reset` or `X-Rate-Limit-Time-Reset-Ms` (at most 30 seconds each). Storyblok
+calls are spaced 350 ms apart (3 a second on free spaces). Webflow calls slow to one per `60 s / X-RateLimit-Limit`
+once `X-RateLimit-Remaining` runs low. Undo and the automatic restore after a failed batch go through the same
+request function, so they wait too. If the limit outlasts every retry, the batch is put back and the error says to
+wait a minute (`rateLimited: true` on the result).
