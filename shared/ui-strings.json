@@ -2532,6 +2532,7 @@
   "In Ghost, open Settings, Integrations, Add custom integration, and copy the Admin API key and API URL.",
   "in Google",
   "In Google Cloud, open IAM and admin, Service accounts, and create a service account. Give it the BigQuery Data Editor and BigQuery Job User roles.",
+  "in Google Docs",
   "In Google's AI Mode,",
   "in Google’s top 3 yet",
   "in HTML →",

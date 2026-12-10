@@ -4382,6 +4382,12 @@ export const OPENAPI = {
                   title: { type: "string", maxLength: 300 },
                   html: { type: "string", description: "HTML or Markdown." },
                   status: { type: "string", enum: ["planned", "writing", "done"] },
+                  client: {
+                    type: "string",
+                    maxLength: 40,
+                    description:
+                      "Names your app (for example wordpress). A save from a different client always keeps the draft it replaces in the history. Defaults to the X-Seofixkit-Client header, then the User-Agent's first word."
+                  },
                   base_updated_at: {
                     type: ["string", "null"],
                     description:
@@ -4435,6 +4441,66 @@ export const OPENAPI = {
               }
             }
           }
+        }
+      }
+    },
+    "/v1/content-briefs/{brief_id}/drafts": {
+      parameters: [
+        { name: "brief_id", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{20}$" } },
+        {
+          name: "at",
+          in: "query",
+          required: false,
+          schema: { type: "string", pattern: "^[0-9]{1,15}$" },
+          description: "A version's at, to get that version's text."
+        }
+      ],
+      get: {
+        operationId: "listContentDraftVersions",
+        summary: "List or open earlier versions of a brief's draft",
+        description:
+          "The last 20 drafts that a later save replaced, newest first: at, updatedAt, by (owner, writer or api), client, title and words. With at, returns that version as draft (title, body, updatedAt, by). Save one back with POST /v1/content-briefs/{brief_id}/draft to restore it. No data calls.",
+        tags: ["Content"],
+        responses: {
+          200: {
+            description: "The versions, or one version's draft when at is sent.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    versions: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          at: { type: "integer" },
+                          updatedAt: { type: "string", format: "date-time" },
+                          by: { type: "string" },
+                          client: { type: "string" },
+                          title: { type: "string" },
+                          words: { type: "integer" }
+                        }
+                      }
+                    },
+                    draft: {
+                      type: "object",
+                      properties: {
+                        title: { type: "string" },
+                        body: { type: "string" },
+                        updatedAt: { type: "string", format: "date-time" },
+                        by: { type: "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
         }
       }
     },
