@@ -14,6 +14,7 @@ import { statusAlertText } from "../../shared/gbp-status.js";
  *   entered?: Array<{ keyword: string, from: number, to: number, band?: number }>,
  *   gained?: Array<{ keyword: string, from: number, to: number }>,
  *   changes?: Array<{ keyword: string, to: number, url: string, from_url: string }>,
+ *   engine?: string,
  *   google_update?: { name?: string, start?: string, end?: string, url?: string } | null,
  *   google_updates?: { name?: string, start?: string, end?: string, url?: string }[],
  *   traffic_drop?: SlackTrafficDrop,
@@ -306,7 +307,8 @@ function rankDropped(data, origin) {
   const left = (Array.isArray(data.left) ? data.left : []).filter(
     (row) => !drops.some((drop) => drop.keyword === row.keyword)
   );
-  const header = `${plural(drops.length + left.length, "keyword")} dropped on Google for ${site}`;
+  const engine = data.engine === "bing" ? "Bing" : data.engine === "yahoo" ? "Yahoo" : "Google";
+  const header = `${plural(drops.length + left.length, "keyword")} dropped on ${engine} for ${site}`;
   return {
     text: header,
     header,

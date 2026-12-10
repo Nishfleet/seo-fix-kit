@@ -16,13 +16,14 @@ export async function rankDropUpdates(env, now = new Date()) {
 export async function deliverRankAlerts(
   env,
   ownerEmail,
-  { drops = [], moves = null, threshold, email, payload, dropExtra = {} }
+  { drops = [], moves = null, threshold, email, payload, dropExtra = {}, now = new Date() }
 ) {
   const left = moves?.left || [];
   const improved = [...(moves?.entered || []), ...(moves?.gained || [])];
   const pages = moves?.pageChanged || [];
   if (!drops.length && !hasRankMoves(moves)) return;
-  const googleUpdates = drops.length || left.length ? await rankDropUpdates(env) : [];
+  const google = !payload?.engine || payload.engine === "google";
+  const googleUpdates = google && (drops.length || left.length) ? await rankDropUpdates(env, now) : [];
   await sendRankDropEmail(env, ownerEmail, {
     ...email,
     drops: drops.slice(0, CAP),

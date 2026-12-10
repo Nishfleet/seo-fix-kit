@@ -327,7 +327,9 @@ export function createAuditEngine({
       browserPending.catch(() => {});
       tabs = createTabPool(browserPending, RENDER_TABS, { relaunch: launchAuditBrowser });
     }
-    const origin = await siteOriginFor(startUrl).catch(() => new URL(startUrl).origin);
+    const origin = options.crawlResume?.siteOrigin
+      ? String(options.crawlResume.siteOrigin)
+      : await siteOriginFor(startUrl).catch(() => new URL(startUrl).origin);
     const maxPages = clampPageLimit(options.maxPages || 10);
 
     const isAppOrigin = origin === (options.appOrigin || appOrigin);
@@ -492,7 +494,7 @@ export function createAuditEngine({
       if (crawl.checkpoint) {
         const competitors = await competitorsPending;
         await browserReleased;
-        return { checkpoint: { ...crawl.checkpoint, competitors, startedAt } };
+        return { checkpoint: { ...crawl.checkpoint, competitors, startedAt, siteOrigin: origin } };
       }
       ({ pages, validated } = crawl);
       failedPages = crawl.failed || null;
@@ -2305,16 +2307,29 @@ export function createAuditEngine({
 
   async function siteOriginFor(url) {
     const start = new URL(url).origin;
+    const usable = (target) => {
+      try {
+        return Boolean(target) && (allowLocalAudits || urlGuard(target).ok) ? new URL(target).origin : "";
+      } catch {
+        return "";
+      }
+    };
+    let lastHop = "";
     let timer;
     const home = await Promise.race([
-      fetchText(url),
+      fetchText(url, {
+        stopRedirect: (target) => {
+          lastHop = target;
+          return false;
+        }
+      }),
       new Promise((resolve) => {
-        timer = setTimeout(() => resolve({ ok: false }), SITE_ORIGIN_WAIT_MS);
+        timer = setTimeout(() => resolve(null), SITE_ORIGIN_WAIT_MS);
       })
     ]).finally(() => clearTimeout(timer));
-    const landed = home.url || url;
-    if (!home.ok || isBotWall(home) || !(allowLocalAudits || urlGuard(landed).ok)) return start;
-    return new URL(landed).origin;
+    if (!home) return usable(lastHop) || start;
+    if (!home.ok || isBotWall(home)) return start;
+    return usable(home.url || url) || start;
   }
 
   async function fetchText(url, { userAgent = "", headers = null, anyType = false, stopRedirect = null } = {}) {
@@ -4831,7 +4846,7 @@ function buildFindings({
       type: "issue",
       severity: "critical",
       title: "Robots.txt returns a server error, so Google may stop crawling",
-      why: "When /robots.txt answers with a 5xx or 429 error, Google treats the whole site as off-limits and crawls little or nothing until it loads again. After about 30 days it falls back to its last good copy or crawls with no rules at all.",
+      why: "When /robots.txt answers with a 5xx or 429 error, Google treats the whole site as off-limits and crawls little or nothing until it loads again. After about 30 days it falls back to its last good copy, and with no saved copy it stops crawling the site.",
       evidence: `GET /robots.txt returned HTTP ${robotsStatus}.`,
       fix: "Make /robots.txt answer 200 with your rules (or 404 if you have none). Check firewall, rate-limit and bot-protection rules don't block it.",
       source: "https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#http-status-codes",
