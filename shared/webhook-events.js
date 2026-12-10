@@ -271,7 +271,16 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
   "ai_visibility.area_dropped": {
     site: { host: SITE.host, id: "site_1" },
     run_id: "run_1",
-    areas: [{ area: "Leeds", before: 40, now: 15 }]
+    areas: [{ area: "Leeds", before: 40, now: 15 }],
+    visibility: {
+      before: 40,
+      now: 15,
+      answers: 20,
+      margin: 25.4,
+      mentionDrop: true,
+      share: { before: 50, now: 20 },
+      overtakenBy: [{ name: "Rival", host: "rival.example", before: 30, now: 60 }]
+    }
   },
   "ai_visibility.sentiment_dropped": {
     site: { host: SITE.host, id: "site_1" },
