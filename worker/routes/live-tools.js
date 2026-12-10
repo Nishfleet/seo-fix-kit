@@ -149,6 +149,7 @@ async function aiProbe(fetcher, url, { agent, userAgent }, baseline) {
       status: response.status,
       blocked,
       fingerprint: isBotWall(probe) ? wallFingerprint(probe) : "",
+      ...(away ? { away: true } : {}),
       ...(blocked ? { vendor: away ? `sent to ${new URL(finalUrl).hostname}` : wallVendor(probe) } : {})
     };
   } catch (error) {
@@ -263,7 +264,7 @@ export async function inspectUrl(env, url, tool, fetcher = networkFetch) {
       const probes = await Promise.all(
         AI_PROBE_AGENTS.map((agent) => aiProbe(fetcher, finalUrl, agent, { ...baseline, status: 200, url: finalUrl }))
       );
-      const stricter = probes.filter((probe) => probe.blocked && probe.fingerprint !== plain);
+      const stricter = probes.filter((probe) => probe.blocked && !probe.away && probe.fingerprint !== plain);
       if (stricter.length)
         data.wallText = `${data.wallText}. AI crawlers get a different block (${stricter.map((probe) => probe.agent).join(", ")}), so check your AI bot settings too`;
     }

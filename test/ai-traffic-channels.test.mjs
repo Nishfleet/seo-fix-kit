@@ -31,6 +31,7 @@ const NEW_KEYS = [
   "copilotCitations",
   "aiOverviewClicks",
   "aiOverviewCtr",
+  "aiIncludesEstimates",
   "aiColAssistant",
   "aiColVisits",
   "aiColRatio",

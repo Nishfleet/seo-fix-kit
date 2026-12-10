@@ -111,10 +111,12 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = []) 
   );
   const restored = [];
   const lostDomains = new Set();
+  const stillLost = new Set();
   for (const row of lost.results || []) {
     const link = live.get(row.source_url);
     const back = link && !(row.reason === "now-nofollow" && link.nofollow);
     if (!back) {
+      stillLost.add(row.source_url);
       if (Number(row.alerted) === 1) lostDomains.add(linkDomain(row.source_url));
       continue;
     }
@@ -152,7 +154,11 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = []) 
       lostDomains.has(group.domain) &&
       fresh.length > 0 &&
       !liveLinks.some(
-        (link) => link?.source && linkDomain(link.source) === group.domain && !freshPages.has(link.source)
+        (link) =>
+          link?.source &&
+          linkDomain(link.source) === group.domain &&
+          !freshPages.has(link.source) &&
+          !stillLost.has(link.source)
       );
     const quiet = site?.alerted === 1 && now - Date.parse(site.at) < REARM_MS && !regained;
     if (site && site.alerted !== 0 && (!fresh.length || quiet)) continue;

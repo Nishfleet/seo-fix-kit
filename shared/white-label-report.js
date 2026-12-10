@@ -1369,7 +1369,8 @@ export function aiTrafficBody(traffic, t = clientTranslator("en"), { tables = tr
               )
             )
           : ""
-      }`;
+      }
+      ${sources.some((row) => row.estimated) ? `<p class="source-note">${escapeHtml(t("aiIncludesEstimates"))}</p>` : ""}`;
 }
 
 const crawlWindow = (days, now = Date.now()) => [new Date(now - (days - 1) * 86_400_000), new Date(now)];

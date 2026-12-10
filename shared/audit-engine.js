@@ -320,7 +320,7 @@ export function createAuditEngine({
     }
     const startedAt = Number(options.crawlResume?.startedAt || 0) || clock.now();
     const startUrl = normalizeUrl(inputUrl);
-    const origin = new URL(startUrl).origin;
+    const origin = await siteOriginFor(startUrl);
     const maxPages = clampPageLimit(options.maxPages || 10);
 
     const isAppOrigin = origin === (options.appOrigin || appOrigin);
@@ -1061,6 +1061,10 @@ export function createAuditEngine({
         renderPlan,
         policyRules,
         polite: key === startKey ? null : polite,
+        robotsStop:
+          key === startKey
+            ? null
+            : (target) => robotsKnown() && target.startsWith(crawlOrigin) && !allowedByRobots(target),
         onLinks: (links, finalUrl) => {
           if (!linkLists.length) startOrigin = safeOrigin(finalUrl) || origin;
           linkLists.push(links);
@@ -1221,7 +1225,7 @@ export function createAuditEngine({
     url,
     tabs,
     extractionRules = [],
-    { wanted = () => true, onLinks = null, renderPlan = null, polite = null, policyRules = [] } = {}
+    { wanted = () => true, onLinks = null, renderPlan = null, polite = null, policyRules = [], robotsStop = null } = {}
   ) {
     const renderAt = (target) =>
       tabs.run(async (browser) => {
@@ -1241,7 +1245,15 @@ export function createAuditEngine({
       urlGuard(url).ok && isLikelyHtmlUrl(url) && (!renderPlan || renderPlan.early(url, key)) ? renderAt(url) : null;
     early?.catch(() => {});
     await polite?.();
-    const staticFetch = await fetchText(url);
+    const staticFetch = await fetchText(url, robotsStop ? { stopRedirect: robotsStop } : {});
+    if (staticFetch.stoppedAt)
+      return {
+        url,
+        finalUrl: staticFetch.stoppedAt,
+        isHtml: true,
+        status: staticFetch.status,
+        rendered: { finalUrl: staticFetch.stoppedAt, internalLinks: [] }
+      };
     const isHtml = isHtmlResponse(staticFetch, url);
     const finalUrl = staticFetch.url || url;
     const finalUrlCheck = urlGuard(finalUrl);
@@ -1758,7 +1770,7 @@ export function createAuditEngine({
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
     const home = pages[0];
-    const homeUrl = home?.finalUrl || home?.url || startUrl;
+    const homeUrl = home?.rendered?.finalUrl || home?.finalUrl || home?.url || startUrl;
     const sections = sectionBlocks(robots, [
       ...pages.flatMap((page) => [page.finalUrl || page.url]),
       ...(home?.rendered?.internalLinks || []).map((link) => link.href),
@@ -2289,7 +2301,36 @@ export function createAuditEngine({
     );
   }
 
-  async function fetchText(url, { userAgent = "", headers = null, anyType = false } = {}) {
+  async function siteOriginFor(url) {
+    const start = new URL(url).origin;
+    let moved = "";
+    try {
+      const { response } = await fetchPublicUrl(
+        fetchImpl,
+        url,
+        {
+          headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)` },
+          signal: AbortSignal.timeout(10_000)
+        },
+        {
+          allowPrivate: allowLocalAudits,
+          privateAddressResolver: privateDnsGuard,
+          stopRedirect: (target) => {
+            const next = new URL(target).origin;
+            if (next === start || !urlGuard(target).ok) return false;
+            moved = next;
+            return true;
+          }
+        }
+      );
+      await response.body?.cancel?.().catch(() => {});
+    } catch {
+      return start;
+    }
+    return moved || start;
+  }
+
+  async function fetchText(url, { userAgent = "", headers = null, anyType = false, stopRedirect = null } = {}) {
     const failed = (error, responseTimeMs = null) => ({
       ok: false,
       status: null,
@@ -2306,7 +2347,7 @@ export function createAuditEngine({
       const started = clock.now();
       const status = urlGuard(url);
       if (!status.ok) return failed(status.error, clock.now() - started);
-      const { response, finalUrl, redirectChain } = await fetchPublicUrl(
+      const { response, finalUrl, redirectChain, stoppedAt } = await fetchPublicUrl(
         fetchImpl,
         url,
         {
@@ -2316,8 +2357,23 @@ export function createAuditEngine({
           },
           signal: AbortSignal.timeout(15_000)
         },
-        { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard }
+        { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard, stopRedirect }
       );
+      if (stoppedAt) {
+        await response.body?.cancel().catch(() => {});
+        return {
+          ok: false,
+          status: response.status,
+          url: finalUrl,
+          stoppedAt,
+          contentType: "",
+          body: "",
+          headers: {},
+          redirectChain,
+          responseTimeMs: 0,
+          contentLength: 0
+        };
+      }
 
       const contentType = response.headers.get("content-type") || "";
       const read =
@@ -4816,7 +4872,7 @@ function buildFindings({
       source: "https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#file-format"
     });
 
-  const access = robotsAccess(robots, pages[0]?.url || startUrl);
+  const access = robotsAccess(robots, pages[0]?.rendered?.finalUrl || pages[0]?.finalUrl || pages[0]?.url || startUrl);
   const usage = contentUsageOf(robots, pages[0]?.headers);
   const trainingAllowed = (access?.ai || []).filter((bot) => bot.purpose === "training" && bot.allowed);
   const contentSignalNo = usage.signals.some((group) => group.signal?.["ai-train"] === false);
@@ -6505,7 +6561,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
   "/docs": "2026-12-10T16:53:46Z",
-  "/docs/api": "2026-12-10T16:53:46Z",
+  "/docs/api": "2026-12-10T17:55:05Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-10T16:53:46Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
@@ -6527,7 +6583,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/monitoring-and-alerts": "2026-12-10T11:26:32Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
   "/docs/ai-visibility": "2026-12-08T03:02:44Z",
-  "/docs/ai-search-history": "2026-12-10T16:53:46Z",
+  "/docs/ai-search-history": "2026-12-10T17:55:05Z",
   "/docs/content-briefs": "2026-12-10T15:37:08Z",
   "/docs/content-inventory": "2026-12-07T10:14:02Z",
   "/docs/rank-tracking": "2026-12-10T10:10:38Z",
@@ -6542,10 +6598,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/audit-widget": "2026-12-06T16:42:04Z",
   "/docs/client-reporting": "2026-12-06T22:11:57Z",
   "/docs/win-clients": "2026-12-06T22:11:57Z",
-  "/docs/teammates": "2026-12-10T16:53:46Z",
+  "/docs/teammates": "2026-12-10T17:55:05Z",
   "/docs/install-app": "2026-12-10T16:53:46Z",
   "/docs/plans": "2026-12-08T03:02:44Z",
-  "/docs/bigquery-export": "2026-12-10T12:53:34Z",
+  "/docs/bigquery-export": "2026-12-10T17:55:05Z",
   "/docs/callrail": "2026-12-06T17:00:33Z",
   "/docs/privacy-analytics": "2026-12-06T16:42:04Z",
   "/docs/deploy-hooks": "2026-12-10T08:41:28Z",

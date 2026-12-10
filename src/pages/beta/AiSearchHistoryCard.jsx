@@ -83,6 +83,9 @@ function SourceBlock({ host, source, history }) {
               </div>
               <p className="app-card-subtle">
                 {`Compared with all Search Console traffic on the same ${formatCount(history.share.days)} days. `}
+                {history.share.partDaysLeftOut > 0 && (
+                  <>Leaves out {formatCount(history.share.partDaysLeftOut)} part-days from 24-hour exports. </>
+                )}
                 {history.share.monthly
                   .slice(-6)
                   .map((row) => `${row.month} ${shareText(row.impressionShare)} of impressions`)

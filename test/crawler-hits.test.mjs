@@ -615,9 +615,13 @@ test("Search Console AI imports never let part-days or spread estimates replace 
   assert.equal(stored(db, "2026-12-08", "2026-12-09"), "12-08:470/2 12-09:140/14~", "the exact day is kept");
 
   const weekly = await read("Week,Clicks,Impressions\n2026-11-23,70,1400\n2026-12-07,40,400\n");
-  assert.deepEqual(await save(db, weekly), { days: 2, kept: 9 }, "an estimate fills only days with no exact numbers");
+  assert.deepEqual(await save(db, weekly), { days: 1, kept: 9 }, "an estimate fills only days with no exact numbers");
   assert.equal(stored(db, "2026-11-23", "2026-11-24"), "11-23:320/2 11-24:330/3", "exact days are kept");
-  assert.equal(stored(db, "2026-12-09", "2026-12-09"), "12-09:100/10~", "an estimate replaces an estimate");
+  assert.equal(
+    stored(db, "2026-12-09", "2026-12-10"),
+    "12-09:140/14~ 12-10:0/23~",
+    "a part-day holds real hours, and the week's total is already used up by the days stored in it"
+  );
   await save(db, await read("Date,Clicks,Impressions\n2026-12-09,3,300\n"));
   assert.equal(stored(db, "2026-12-09", "2026-12-09"), "12-09:300/3", "an exact day replaces an estimate");
   const empty = createTestD1();
@@ -714,6 +718,129 @@ test("Search Console AI imports never let part-days or spread estimates replace 
     "Country,Clicks last 7 days,Clicks last 28 days,Impressions last 7 days,Impressions last 28 days\nUK,3,10,40,150\n"
   );
   assert.deepEqual([windows.impressions, windows.periodUnclear], [40, true], "no rule decides: first column, said so");
+});
+
+test("Search Console AI periods keep their real totals around exact days, and part-days fill in hour by hour", async () => {
+  const { analyzeGscAiPerformance } = await import("../shared/ai-search-performance.js");
+  const { saveAiSearchImport, aiSearchHistory } = await import("../worker/routes/ai-search-performance.js");
+  const { aiTrafficForReport } = await import("../worker/lib/ai-traffic.js");
+  const { aiTrafficBody } = await import("../shared/white-label-report.js");
+  const { clientText, clientTranslator } = await import("../shared/client-locale.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const today = "2026-12-10";
+  const owner = "o@acme.com";
+  const read = (csv) => analyzeGscAiPerformance(csv, { today });
+  const save = (db, analysis) => saveAiSearchImport({ WAITLIST_DB: db }, owner, "acme.com", "google", analysis);
+  const week = (db, from = "2026-11-23", to = "2026-11-29") =>
+    db.rows(
+      "SELECT SUM(impressions) AS impressions, SUM(clicks) AS clicks FROM gsc_ai_history WHERE day >= ? AND day <= ?",
+      from,
+      to
+    )[0];
+  const days = (db, from, to) =>
+    db
+      .rows("SELECT day, impressions, estimated FROM gsc_ai_history WHERE day >= ? AND day <= ? ORDER BY day", from, to)
+      .map((row) => `${row.day.slice(8)}:${row.impressions}${row.estimated ? "~" : ""}`)
+      .join(" ");
+
+  const sparse = createTestD1();
+  await save(sparse, await read("Week,Clicks,Impressions\nNov 23 – 29 2026,6,14\n"));
+  await save(sparse, await read("Date,Clicks,Impressions\n2026-11-23,3,7\n2026-11-26,3,7\n"));
+  assert.deepEqual(week(sparse), { impressions: 14, clicks: 6 }, "no estimate is left over the exact days");
+  assert.equal(days(sparse, "2026-11-23", "2026-11-29"), "23:7 24:0 25:0 26:7 27:0~ 28:0~ 29:0~");
+
+  const first = createTestD1();
+  await save(
+    first,
+    await read("Date,Clicks,Impressions\n2026-11-23,10,300\n2026-11-24,10,300\n2026-11-25,10,300\n2026-11-26,10,300\n")
+  );
+  assert.deepEqual(await save(first, await read("Week,Clicks,Impressions\nNov 23 – 29 2026,70,1400\n")), {
+    days: 3,
+    kept: 4
+  });
+  assert.deepEqual(week(first), { impressions: 1400, clicks: 70 }, "the week adds up to its export total");
+  assert.equal(days(first, "2026-11-27", "2026-11-29"), "27:67~ 28:67~ 29:66~");
+
+  const finer = createTestD1();
+  await save(
+    finer,
+    await read(
+      "Week,Clicks,Impressions\nNov 2 – 8 2026,70,700\nNov 9 – 15 2026,0,0\nNov 16 – 22 2026,70,2100\nNov 23 – 29 2026,0,700\n"
+    )
+  );
+  await save(finer, await read("Month,Clicks,Impressions\nNov 2026,140,3500\n"));
+  assert.equal(days(finer, "2026-11-08", "2026-11-09"), "08:100~ 09:0~", "a month keeps the weeks inside it");
+  assert.equal(days(finer, "2026-11-30", "2026-11-30"), "30:0~");
+
+  const dayFirst = (from, count) =>
+    Array.from({ length: count }, (_, index) => `${String(from + index).padStart(2, "0")}/12/2026,1,10`).join("\n");
+  assert.deepEqual((await read(`Date,Clicks,Impressions\n${dayFirst(1, 9)}\n`)).range, {
+    start: "2026-12-01",
+    end: "2026-12-09"
+  });
+  const dotted = await read("Date,Clicks,Impressions\n01.12.2026,1,10\n02.12.2026,1,10\n");
+  assert.equal(dotted.range.start, "2026-12-01");
+  const hoursFirst = Array.from({ length: 24 }, (_, hour) => {
+    const at = new Date(Date.parse("2026-12-08T14:00:00Z") + hour * 3_600_000).toISOString();
+    return `${at.slice(8, 10)}/${at.slice(5, 7)}/${at.slice(0, 4)} ${at.slice(11, 16)},1,10`;
+  });
+  assert.deepEqual(
+    (await read(`Hour,Clicks,Impressions\n${hoursFirst.join("\n")}\n`)).daily.map((row) => row.day),
+    ["2026-12-08", "2026-12-09"]
+  );
+  assert.equal((await read("Date,Clicks,Impressions\n01/12/2026,1,10\n")).status, "ambiguous_dates");
+  assert.equal((await read("Date,Clicks,Impressions\n11/28/2026,1,10\n")).range.start, "2026-11-28");
+  for (const [current, previous] of [
+    ["01/11/2026 - 05/11/2026", "06/10/2026 - 10/10/2026"],
+    ["01/02/2026 - 07/02/2026", "01/01/2026 - 07/01/2026"]
+  ])
+    for (const columns of [
+      [current, previous],
+      [previous, current]
+    ]) {
+      const values = columns[0] === current ? "10,7,150,120" : "7,10,120,150";
+      const result = await read(
+        `Country,"${columns[0]} Clicks","${columns[1]} Clicks","${columns[0]} Impressions","${columns[1]} Impressions"\nUK,${values}\n`
+      );
+      assert.deepEqual([result.impressions, result.periodUnclear], [150, undefined], columns.join(" vs "));
+    }
+
+  const hourly = (start) =>
+    read(
+      `Hour,Clicks,Impressions\n${Array.from({ length: 24 }, (_, hour) => {
+        const at = new Date(Date.parse(start) + hour * 3_600_000).toISOString();
+        return `${at.slice(0, 10)} ${at.slice(11, 16)},1,10`;
+      }).join("\n")}\n`
+    );
+  const db = createTestD1();
+  await save(db, await hourly("2026-12-07T14:00:00Z"));
+  await save(db, await hourly("2026-12-08T14:00:00Z"));
+  await save(db, await hourly("2026-12-08T14:00:00Z"));
+  assert.equal(days(db, "2026-12-07", "2026-12-09"), "07:100~ 08:240 09:140~", "two exports make Dec 8 whole, once");
+  for (let index = 0; index < 40; index += 1)
+    db.insert("search_history", {
+      owner_email: owner,
+      site: "sc-domain:acme.com",
+      day: new Date(Date.parse("2026-11-01") + index * 86_400_000).toISOString().slice(0, 10),
+      clicks: 100,
+      impressions: 2000,
+      updated_at: "x"
+    });
+  const share = (await aiSearchHistory({ WAITLIST_DB: db }, owner, "acme.com")).google.share;
+  assert.deepEqual([share.days, share.partDaysLeftOut, share.impressionShare], [1, 2, 12]);
+  const traffic = await aiTrafficForReport(
+    { WAITLIST_DB: db },
+    owner,
+    "acme.com",
+    {},
+    Date.parse("2026-12-10T12:00:00Z")
+  );
+  assert.deepEqual(
+    [traffic.answers.google.to, traffic.answers.google.impressions, traffic.answers.google.estimated],
+    ["2026-12-08", 340, true],
+    "client reports end at the last whole day and say the total holds estimates"
+  );
+  assert.ok(aiTrafficBody(traffic, clientTranslator("de")).includes(clientText("de", "aiIncludesEstimates")));
 });
 
 test("AI search exports are saved per day, replaced on re-import, and readable over the API and MCP", async () => {

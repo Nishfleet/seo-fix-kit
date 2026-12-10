@@ -464,3 +464,57 @@ test("a home page that redirects into a robots.txt-blocked path gets the robots 
   });
   assert.ok(report.crawlerAccess?.blockedSearch?.length);
 });
+
+test("a home page that moves to another host is judged by that host's robots.txt", async () => {
+  const run = async (oldRules, newRules) => {
+    const target = await serve((request, response, path) => {
+      if (path === "/robots.txt") return send(response, 200, { "content-type": "text/plain" }, newRules);
+      return send(
+        response,
+        200,
+        { "content-type": "text/html; charset=utf-8" },
+        htmlPage(`Acme ${path}`, "", '<a href="/a">A</a>')
+      );
+    });
+    return audit((request, response, path) => {
+      if (path === "/robots.txt") return send(response, 200, { "content-type": "text/plain" }, oldRules);
+      return send(response, 301, { location: `${target}${path}` }, "");
+    });
+  };
+  const blockedOld = await run("User-agent: *\nDisallow: /\n", "User-agent: *\nAllow: /\n");
+  assert.doesNotMatch(blockedOld.titles, /Robots\.txt blocks search engines/);
+  const blockedNew = await run("User-agent: *\nAllow: /\n", "User-agent: *\nDisallow: /\n");
+  assert.match(blockedNew.titles, /Robots\.txt blocks search engines/);
+});
+
+test("a redirect into a robots.txt-blocked path is not rendered, and a blocked home gets the robots finding", async () => {
+  const hits = [];
+  const { titles } = await audit((request, response, path) => {
+    if (path === "/members/pricing") hits.push(request.headers["x-browser"] ? "browser" : "plain");
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nDisallow: /members/\n");
+    if (path === "/") return send(response, 301, { location: "/members/home" }, "");
+    if (path === "/members/home")
+      return send(
+        response,
+        200,
+        { "content-type": "text/html; charset=utf-8" },
+        htmlPage("Acme", "", '<a href="/pricing">P</a>')
+      );
+    if (path === "/pricing") return send(response, 301, { location: "/members/pricing" }, "");
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  assert.match(titles, /Robots\.txt blocks search engines/);
+  assert.ok(!hits.includes("browser"), JSON.stringify(hits));
+});
+
+test("AI probes that follow a home page's normal cross-host redirect are not reported when our plain request failed", async () => {
+  const target = await serve((request, response, path) => {
+    if (!request.headers["x-browser"] && !aiAgent(request) && path === "/") return request.socket.destroy();
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  const { titles } = await audit((request, response, path) =>
+    send(response, 301, { location: `${target.replace("127.0.0.1", "localhost")}${path}` }, "")
+  );
+  assert.doesNotMatch(titles, /firewall turns AI crawlers away/);
+});
