@@ -4298,7 +4298,7 @@ export const OPENAPI = {
         operationId: "saveContentDraft",
         summary: "Save a draft or status on a brief",
         description:
-          "Saves a draft on a brief, where the app's Your briefs list, the editor on any device and the brief's share link pick it up, and returns its score. Send status (planned, writing or done) to move the brief along, with or without a draft. No data calls.",
+          "Saves a draft on a brief, where the app's Your briefs list, the editor on any device and the brief's share link pick it up, and returns its score. Send base_updated_at to save only if nobody changed the draft since you read it. The previous draft is kept in the brief's history. Send status (planned, writing or done) to move the brief along, with or without a draft. No data calls.",
         tags: ["Content"],
         requestBody: {
           required: true,
@@ -4309,7 +4309,12 @@ export const OPENAPI = {
                 properties: {
                   title: { type: "string", maxLength: 300 },
                   html: { type: "string", description: "HTML or Markdown." },
-                  status: { type: "string", enum: ["planned", "writing", "done"] }
+                  status: { type: "string", enum: ["planned", "writing", "done"] },
+                  base_updated_at: {
+                    type: ["string", "null"],
+                    description:
+                      "The draft's updatedAt when you read it (null if it had none). If the stored draft changed since, nothing is saved and the answer is 409 with the stored draft."
+                  }
                 }
               },
               example: {
@@ -4336,7 +4341,28 @@ export const OPENAPI = {
           },
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
-          404: { $ref: "#/components/responses/NotFound" }
+          404: { $ref: "#/components/responses/NotFound" },
+          409: {
+            description: "The draft changed since base_updated_at. The stored draft is returned and nothing was saved.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: { type: "string" },
+                    draft: {
+                      type: "object",
+                      properties: {
+                        title: { type: "string" },
+                        html: { type: "string" },
+                        updated_at: { type: "string", format: "date-time" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },

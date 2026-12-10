@@ -8,6 +8,9 @@ import {
   planBrief,
   readBriefDraft,
   readBriefIndex,
+  readDraftHistory,
+  readDraftVersion,
+  removeBrief,
   resolveBriefShare,
   revokeBriefShare,
   saveBriefDraft,
@@ -15,7 +18,7 @@ import {
   shareBrief
 } from "../worker/lib/content-briefs.js";
 import { createContentBrief } from "../worker/routes/content-score.js";
-import { getSharedBrief, saveSharedBriefDraft } from "../worker/routes/content-briefs.js";
+import { getSharedBrief, getSharedBriefDrafts, saveSharedBriefDraft } from "../worker/routes/content-briefs.js";
 import { moveAccountEmail } from "../worker/lib/email-change.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -231,4 +234,93 @@ test("share and writer links keep working after the owner changes their sign-in 
     "new@example.com",
     "links moved before this fix still find the brief through the email move"
   );
+});
+
+test("a stale editor can't wipe a writer's draft, and every overwritten version can be restored", async () => {
+  const env = { REPORTS: memoryR2() };
+  const brief = await madeBrief(env);
+  const { share } = await shareBrief(env, OWNER, brief.id, "edit");
+  const opened = await (await getSharedBrief(shareRequest(share.token), env)).json();
+  assert.equal(opened.draft, null);
+  const article = filler(900, "x");
+  const writerPut = (body, extra = {}) =>
+    saveSharedBriefDraft(
+      shareRequest(share.token, { method: "PUT", body: JSON.stringify({ title: "Shoes", body, ...extra }) }),
+      env
+    );
+  const first = await (await writerPut(article, { baseUpdatedAt: null })).json();
+  assert.ok(first.updatedAt);
+
+  const stale = await saveBriefDraft(env, OWNER, brief.id, { title: "", body: "two words", baseUpdatedAt: null });
+  assert.equal(stale.status, 409, "the owner's tab opened before the writer started");
+  assert.equal(stale.draft.body, article);
+  assert.equal((await readBriefDraft(env, OWNER, brief.id)).body, article, "the writer's 900 words are untouched");
+
+  const later = Date.parse(first.updatedAt) + 60_000;
+  const mine = await saveBriefDraft(
+    env,
+    OWNER,
+    brief.id,
+    { title: "", body: "two words", baseUpdatedAt: first.updatedAt, keepPrevious: true },
+    { now: later }
+  );
+  assert.equal(mine.draft.body, "two words");
+  const history = await readDraftHistory(env, OWNER, brief.id);
+  assert.equal(history.length, 1);
+  assert.deepEqual([history[0].by, history[0].words], ["writer", 900]);
+
+  const listed = await (
+    await getSharedBriefDrafts(new Request(`https://seofixkit.com/api/brief-shares/${share.token}/drafts`), env)
+  ).json();
+  assert.deepEqual(
+    listed.versions.map((version) => version.words),
+    [900]
+  );
+  const version = await (
+    await getSharedBriefDrafts(
+      new Request(`https://seofixkit.com/api/brief-shares/${share.token}/drafts?at=${listed.versions[0].at}`),
+      env
+    )
+  ).json();
+  assert.equal(version.draft.body, article);
+  assert.equal(await readDraftVersion(env, OWNER, brief.id, "123"), null, "only listed versions open");
+
+  const restored = await (
+    await writerPut(version.draft.body, { baseUpdatedAt: mine.draft.updatedAt, keepPrevious: true })
+  ).json();
+  assert.ok(restored.ok);
+  assert.equal((await readBriefDraft(env, OWNER, brief.id)).body, article);
+  assert.deepEqual(
+    (await readDraftHistory(env, OWNER, brief.id)).map((item) => item.by),
+    ["owner", "writer"],
+    "restoring keeps the version it replaced"
+  );
+
+  await removeBrief(env, OWNER, brief.id);
+  assert.ok(
+    ![...env.REPORTS.store.keys()].some((key) => key.includes(`${brief.id}.`)),
+    "removing a brief removes its history"
+  );
+});
+
+test("one person's autosaves keep a version every 10 minutes, not one per keystroke", async () => {
+  const env = { REPORTS: memoryR2() };
+  const planned = await planBrief(env, OWNER, { keyword: "hiking boots", market: "US", site: "shop.example.com" });
+  const start = Date.parse("2026-12-07T09:00:00Z");
+  for (let step = 0; step < 30; step += 1)
+    await saveBriefDraft(env, OWNER, planned.entry.id, { body: `draft ${step}` }, { now: start + step * 60_000 });
+  const history = await readDraftHistory(env, OWNER, planned.entry.id);
+  assert.ok(history.length >= 2 && history.length <= 4, `kept ${history.length} versions`);
+  for (let step = 0; step < 40; step += 1)
+    await saveBriefDraft(
+      env,
+      OWNER,
+      planned.entry.id,
+      { body: `late ${step}`, keepPrevious: true },
+      { now: start + 3_600_000 + step * 1000 }
+    );
+  const capped = await readDraftHistory(env, OWNER, planned.entry.id);
+  assert.equal(capped.length, 20);
+  const versionFiles = [...env.REPORTS.store.keys()].filter((key) => /\.draft\.\d+\.json$/.test(key));
+  assert.equal(versionFiles.length, 20, "evicted versions are deleted");
 });

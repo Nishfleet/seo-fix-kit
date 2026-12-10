@@ -826,10 +826,12 @@ app.get("/api/reports/:id/content-briefs/:briefId", route(contentBriefs.getSiteB
 app.patch("/api/reports/:id/content-briefs/:briefId", route(contentBriefs.updateSiteBrief));
 app.delete("/api/reports/:id/content-briefs/:briefId", route(contentBriefs.deleteSiteBrief));
 app.put("/api/reports/:id/content-briefs/:briefId/draft", route(contentBriefs.saveSiteBriefDraft));
+app.get("/api/reports/:id/content-briefs/:briefId/drafts", route(contentBriefs.getSiteBriefDrafts));
 app.post("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs.shareSiteBrief));
 app.delete("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs.shareSiteBrief));
 app.get("/api/brief-shares/:token", route(contentBriefs.getSharedBrief));
 app.put("/api/brief-shares/:token/draft", route(contentBriefs.saveSharedBriefDraft));
+app.get("/api/brief-shares/:token/drafts", route(contentBriefs.getSharedBriefDrafts));
 app.post("/api/brief-shares/:token/score", route(contentBriefs.scoreSharedBrief));
 app.get("/api/reports/:id/content-ai-visibility", route(editorAiVisibility.getEditorAiVisibility));
 app.post("/api/reports/:id/migration", route(buildSiteMigration));

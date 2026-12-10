@@ -515,10 +515,27 @@ export async function apiSaveContentDraft(request, env) {
   if (!(await findBriefEntry(env, access.ownerEmail, brief.id))) await indexBrief(env, access.ownerEmail, brief);
   const input = await request.json().catch(() => ({}));
   let score = null;
+  let draftUpdatedAt = null;
   if (input?.html !== undefined || input?.text !== undefined || input?.body !== undefined) {
     score = scoreBriefDraft(brief, input);
-    const saved = await saveBriefDraft(env, access.ownerEmail, id, { ...input, score: score?.score }, { by: "api" });
+    const base = input?.baseUpdatedAt ?? input?.base_updated_at;
+    const saved = await saveBriefDraft(
+      env,
+      access.ownerEmail,
+      id,
+      { ...input, baseUpdatedAt: base, score: score?.score },
+      { by: "api" }
+    );
+    if (saved.status === 409)
+      return jsonNoStore(
+        {
+          error: saved.error,
+          draft: { title: saved.draft.title, html: saved.draft.body, updated_at: saved.draft.updatedAt }
+        },
+        409
+      );
     if (saved.error) return jsonNoStore({ error: saved.error }, saved.status);
+    draftUpdatedAt = saved.draft.updatedAt;
   }
   if (input?.status !== undefined) {
     const set = await setBriefStatus(env, access.ownerEmail, id, input.status);
@@ -527,7 +544,12 @@ export async function apiSaveContentDraft(request, env) {
   if (score === null && input?.status === undefined)
     return jsonNoStore({ error: "Send html (the draft) or status (planned, writing or done)." }, 400);
   const entry = await findBriefEntry(env, access.ownerEmail, id);
-  return jsonNoStore({ ok: true, brief: entry ? apiBriefEntry(entry) : null, ...(score ? { score } : {}) });
+  return jsonNoStore({
+    ok: true,
+    brief: entry ? apiBriefEntry(entry) : null,
+    ...(draftUpdatedAt ? { draft_updated_at: draftUpdatedAt } : {}),
+    ...(score ? { score } : {})
+  });
 }
 
 export async function apiCustomiseContentBrief(request, env) {
