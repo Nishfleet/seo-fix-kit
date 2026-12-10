@@ -117,3 +117,32 @@ test("ad pixels on health condition and product pages are flagged on health site
   const shop = page("https://shoes.example/products/boot", pixel, words(200));
   assert.deepEqual(complianceFindings({ pages: [shop] }), []);
 });
+
+test("review skew compares a product's reviews with that product's own rating, on its own scale", () => {
+  const ld = (value) => `<script type="application/ld+json">${JSON.stringify(value)}</script>`;
+  const store = {
+    "@type": "Organization",
+    name: "S",
+    aggregateRating: { "@type": "AggregateRating", ratingValue: 3.2, reviewCount: 900 }
+  };
+  const product = {
+    "@type": "Product",
+    name: "P",
+    aggregateRating: { "@type": "AggregateRating", ratingValue: 4.9, reviewCount: 40 },
+    review: Array.from({ length: 6 }, () => ({ "@type": "Review", reviewRating: { ratingValue: 5 } }))
+  };
+  assert.deepEqual(
+    complianceFindings({ pages: [page("https://x.example/p", ld(store) + ld(product), words(200))] }),
+    []
+  );
+  const outOfTen = {
+    "@type": "Product",
+    name: "Q",
+    aggregateRating: { "@type": "AggregateRating", ratingValue: 8.6, bestRating: 10, reviewCount: 50 },
+    review: Array.from({ length: 6 }, () => ({ "@type": "Review", reviewRating: { ratingValue: 9 } }))
+  };
+  assert.deepEqual(complianceFindings({ pages: [page("https://x.example/q", ld(outOfTen), words(200))] }), []);
+  const storeOnly =
+    ld(store) + ld(Array.from({ length: 6 }, () => ({ "@type": "Review", reviewRating: { ratingValue: 5 } })));
+  assert.deepEqual(complianceFindings({ pages: [page("https://x.example/r", storeOnly, words(200))] }), []);
+});
