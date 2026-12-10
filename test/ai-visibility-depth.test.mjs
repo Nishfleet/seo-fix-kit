@@ -1809,3 +1809,85 @@ test("AI visibility topics group keywords like the Rank tab: around the head ter
   assert.equal(expected[0][0], "best crm software");
   assert.deepEqual(await topics(), expected, "the Topics route uses the report's volumes, like the Rank tab");
 });
+
+test("overall AI visibility drop alerts without local mode: named rate and a rival overtaking, inside noise bands", async () => {
+  const { visibilityDrop } = await import("../shared/ai-visibility-depth.js");
+  const { alertParts } = await import("../worker/lib/slack.js");
+  const { sendVisibilityAlerts, visibilityDropEmail } = await import("../worker/lib/ai-visibility-alerts.js");
+  const site = {
+    brand: { name: "Acme", host: "acme.com" },
+    competitors: [{ name: "Rival", host: "rival.com" }]
+  };
+  const answers = (count, brand, rival) =>
+    Array.from({ length: count }, (_, index) => ({
+      provider: "openai",
+      prompt: `Q${index}`,
+      mentioned: index < brand,
+      cited: false,
+      competitors: [{ name: "Rival", mentioned: index < rival, cited: false }]
+    }));
+  const before = summarizeRun(answers(10, 10, 1), site);
+  const after = summarizeRun(answers(10, 0, 10), site);
+  const drop = visibilityDrop(before, after);
+  assert.equal(drop.before, 100);
+  assert.equal(drop.now, 0);
+  assert.equal(drop.mentionDrop, true);
+  assert.deepEqual(drop.share, { before: 91, now: 0 });
+  assert.deepEqual(drop.overtakenBy, [{ name: "Rival", host: "rival.com", before: 9, now: 100 }]);
+
+  assert.equal(
+    visibilityDrop(summarizeRun(answers(10, 6, 0), site), summarizeRun(answers(10, 4, 0), site)),
+    null,
+    "a 20-point fall on 10 answers is within the margin of error"
+  );
+  assert.equal(
+    visibilityDrop(summarizeRun(answers(200, 120, 0), site), summarizeRun(answers(200, 106, 0), site)),
+    null,
+    "under 10 points is never alerted"
+  );
+  assert.equal(visibilityDrop({}, after), null, "no earlier full check");
+  assert.equal(visibilityDrop(summarizeRun(answers(4, 4, 0), site), after), null, "too few answers before");
+  const overtaken = visibilityDrop(summarizeRun(answers(100, 60, 40), site), summarizeRun(answers(100, 55, 90), site));
+  assert.equal(overtaken.mentionDrop, false, "a 5-point fall alone is not alerted");
+  assert.equal(overtaken.overtakenBy[0].name, "Rival", "but the rival passing the brand is");
+
+  const db = createTestD1();
+  const at = "2026-12-01T00:00:00.000Z";
+  db.insert("api_webhooks", {
+    id: "w1",
+    owner_email: "pro@acme.dev",
+    url: "https://hooks.example/seo",
+    events_json: JSON.stringify(["ai_visibility.dropped"]),
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const hooks = [];
+  await sendVisibilityAlerts(
+    { WAITLIST_DB: db, SEOFIXKIT_API_WEBHOOK_SECRET: "test-secret" },
+    { id: "r1", site_id: "s1", owner_email: "pro@acme.dev" },
+    { brand: { host: "acme.com" } },
+    drop,
+    {
+      fetcher: async (url, init) => {
+        hooks.push(JSON.parse(init.body));
+        return new Response("ok");
+      },
+      resolvesToPrivateAddress: async () => false
+    }
+  );
+  assert.equal(hooks.length, 1);
+  assert.equal(hooks[0].event, "ai_visibility.dropped");
+  assert.equal(hooks[0].data.visibility.overtakenBy[0].name, "Rival");
+
+  const parts = alertParts("ai_visibility.dropped", hooks[0].data);
+  assert.equal(parts.header, "AI answers name acme.com less often");
+  assert.match(parts.body, /Named in 100% → 0% of answers/);
+  assert.match(parts.body, /Rival: 9% → 100% share of voice \(you: 0%\)/);
+  const rivalOnly = alertParts("ai_visibility.dropped", { site: { host: "acme.com" }, visibility: overtaken });
+  assert.equal(rivalOnly.header, "Rival overtook acme.com in AI answers");
+  const email = visibilityDropEmail({ host: "acme.com", drop, appOrigin: "https://x", unsubscribeUrl: "https://x/u" });
+  assert.equal(email.subject, "AI answers name acme.com less often");
+  assert.match(email.text, /Named in 0% of AI answers, down from 100% at the last full check/);
+  assert.match(email.text, /Rival now has 100% share of voice \(was 9%\), ahead of your 0%/);
+});

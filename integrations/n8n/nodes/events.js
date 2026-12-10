@@ -86,8 +86,13 @@ const EVENTS = [
   },
   {
     name: "AI Visibility Dropped",
+    value: "ai_visibility.dropped",
+    description: "AI answers name your brand less often, or a competitor overtook it, since the last full check."
+  },
+  {
+    name: "AI Visibility Dropped in an Area",
     value: "ai_visibility.area_dropped",
-    description: "AI answers name your site less often in a topic area than last week."
+    description: "AI answers name your business less often in a city or service area than last week."
   },
   {
     name: "AI Tone Turned Negative",

@@ -384,8 +384,39 @@ export const EVENTS = [
   },
   {
     name: "AI Visibility Dropped",
+    value: "ai_visibility.dropped",
+    description: "AI answers name your brand less often, or a competitor overtook it, since the last full check.",
+    sample: {
+      site: {
+        host: "example.com",
+        id: "site_1"
+      },
+      run_id: "run_1",
+      visibility: {
+        before: 60,
+        now: 25,
+        answers: 40,
+        margin: 20.1,
+        mentionDrop: true,
+        share: {
+          before: 55,
+          now: 20
+        },
+        overtakenBy: [
+          {
+            name: "Rival",
+            host: "rival.example",
+            before: 30,
+            now: 60
+          }
+        ]
+      }
+    }
+  },
+  {
+    name: "AI Visibility Dropped in an Area",
     value: "ai_visibility.area_dropped",
-    description: "AI answers name your site less often in a topic area than last week.",
+    description: "AI answers name your business less often in a city or service area than last week.",
     sample: {
       site: {
         host: "example.com",
@@ -394,7 +425,7 @@ export const EVENTS = [
       run_id: "run_1",
       areas: [
         {
-          area: "Pricing",
+          area: "Leeds",
           before: 40,
           now: 15
         }
