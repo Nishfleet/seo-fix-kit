@@ -1331,6 +1331,8 @@ ${extraLd.join("\n")}
       .package-card a:hover { background: var(--accent-surface); border-color: var(--accent); text-decoration: none; }
       .check-list { display: grid; gap: 12px; list-style: none; margin: 0 0 16px; padding-left: 0; }
       .check-list li { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px 16px; min-width: 0; }
+      .changelog-week h3 { color: var(--ink-soft); font-size: 15px; margin: 28px 0 12px; }
+      .changelog-week h2 + h3 { margin-top: 8px; }
       .table-scroll { overflow-x: auto; }
       .view-compare { border-collapse: collapse; min-width: 520px; width: 100%; }
       .view-compare caption { color: var(--ink-muted); font-size: 14px; padding-bottom: 10px; text-align: left; }
@@ -1764,14 +1766,37 @@ const changelogHtml = (origin) =>
     eyebrow: "Changelog",
     heading: "What's new",
     lead: "New checks, integrations and fixes, newest first.",
-    body: CHANGELOG.map(
-      (entry) => `
-      <section class="band" id="${entry.date}">
-        <h2><time datetime="${entry.date}">${new Date(`${entry.date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}</time></h2>
-        <ul class="check-list">${listItems(entry.items)}</ul>
+    body: changelogWeeks()
+      .map(
+        (week) => `
+      <section class="band changelog-week" id="week-${week.start}">
+        <h2>Week of <time datetime="${week.start}">${longDate(week.start)}</time></h2>${week.entries
+          .map(
+            (entry) => `
+        <h3 id="${entry.date}"><time datetime="${entry.date}">${longDate(entry.date)}</time></h3>
+        <ul class="check-list">${listItems(entry.items)}</ul>`
+          )
+          .join("")}
       </section>`
-    ).join("")
+      )
+      .join("")
   });
+
+const weekStart = (date) => {
+  const day = new Date(`${date}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  return day.toISOString().slice(0, 10);
+};
+
+const changelogWeeks = () => {
+  const weeks = [];
+  for (const entry of CHANGELOG) {
+    const start = weekStart(entry.date);
+    if (weeks.at(-1)?.start !== start) weeks.push({ start, entries: [] });
+    weeks.at(-1).entries.push(entry);
+  }
+  return weeks;
+};
 
 const longDate = (date) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
