@@ -1,4 +1,4 @@
-import { hasNoindex } from "./robots-directives.js";
+import { hasNoindex, mayBeGeneralNoindex } from "./robots-directives.js";
 import { presenceFindings } from "./presence-rules.js";
 import { videoSourcesFromMarkup } from "./video-sources.js";
 import { skillpackFindings } from "./skillpack-rules.js";
@@ -1551,7 +1551,7 @@ export function createAuditEngine({
       return {
         url,
         finalUrl: result.url,
-        redirected: Boolean(result.url) && crawlKey(result.url) !== crawlKey(url),
+        redirected: Boolean(result.url) && hrefOf(result.url) !== hrefOf(url),
         status: result.status,
         headers: result.headers,
         static: facts,
@@ -2308,6 +2308,8 @@ function clientRedirectKind(page, requested) {
     const from = new URL(requested);
     const to = new URL(page.rendered?.finalUrl || "");
     const samePath = from.origin === to.origin && from.pathname === to.pathname;
+    const loads = page.rendered?.documentLoads;
+    if (Number.isFinite(loads)) return loads > 1 ? "JavaScript" : "";
     const sameTitle = (page.static?.title || "").trim() === (page.rendered?.title || "").trim();
     return samePath && sameTitle ? "" : "JavaScript";
   } catch {
@@ -2531,6 +2533,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
     } catch (navigationError) {
       if (!/timeout/i.test(String(navigationError?.message || ""))) throw navigationError;
       loadSettled = false;
+      if (network) network.tracker.documents = 0;
       response = await page.goto(url, {
         waitUntil: "domcontentloaded",
         timeout: navigationTimeoutMs
@@ -3404,6 +3407,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
       status: response?.status() || null,
       tls: await tlsDetails(response),
       assetHeaders: network?.assets || [],
+      ...(network ? { documentLoads: network.tracker.documents } : {}),
       ...(network?.errors?.length && facts.domHygiene
         ? { domHygiene: { ...facts.domHygiene, jsErrors: network.errors.slice(0, 3) } }
         : {}),
@@ -3430,13 +3434,29 @@ async function tlsDetails(response) {
   }
 }
 
+function isMainDocumentLoad(request) {
+  try {
+    return Boolean(
+      request.resourceType?.() === "document" &&
+      request.isNavigationRequest?.() &&
+      !request.frame?.()?.parentFrame?.() &&
+      !request.redirectedFrom?.() &&
+      !request.redirectChain?.()?.length
+    );
+  } catch {
+    return false;
+  }
+}
+
 function trackRequests(page) {
   if (typeof page.on !== "function") return null;
   const inFlight = new Set();
   const listeners = new Set();
   const changed = () => listeners.forEach((listener) => listener());
+  const tracker = { documents: 0 };
   page.on("request", (request) => {
     inFlight.add(request);
+    if (isMainDocumentLoad(request)) tracker.documents += 1;
     changed();
   });
   const assets = [];
@@ -3472,7 +3492,7 @@ function trackRequests(page) {
       changed();
     });
   }
-  return { inFlight, listeners, assets, errors };
+  return { inFlight, listeners, assets, errors, tracker };
 }
 
 async function waitForNetworkAlmostIdle(page, network, timeoutMs) {
@@ -3846,7 +3866,31 @@ function buildFindings({
     !refusedByBotWall(check) &&
     !isChallenged(check) &&
     !(!check.status && crawledOk.has(crawlKey(check.url))) &&
+    !isSlowResource(check) &&
     !isEmailProtectionUrl(check.url);
+  const slowLinks = [
+    ...new Set(
+      pages.flatMap((page) =>
+        (page.linkChecks || [])
+          .filter((check) => check.kind === "internal" && isSlowResource(check) && !crawledOk.has(crawlKey(check.url)))
+          .map((check) => formatResourceUrl(check.url))
+      )
+    )
+  ];
+  if (slowLinks.length && !plainRequestsBlocked)
+    add({
+      type: "issue",
+      severity: "warning",
+      title: "Some internal pages took too long to respond",
+      why: `These links gave no response within ${RESOURCE_LIMITS.timeoutMs / 1000} s. They may work for a patient visitor, but slow pages waste crawl budget and many people leave before they load.`,
+      evidence: `${slowLinks.length} URL${slowLinks.length === 1 ? "" : "s"}, including ${slowLinks.slice(0, 3).join(", ")}.`,
+      fix: "Open each URL and time it. Cache it, speed up the database or search query behind it, or stop linking to it if it's an internal search or filter page.",
+      acceptance: "Each URL starts responding within 2 seconds.",
+      source: "https://developers.google.com/search/docs/crawling-indexing/large-site-managing-crawl-budget",
+      confidence: "needs-review",
+      effort: "30-90 min",
+      workType: "technical"
+    });
   if (challenged.length && !plainRequestsBlocked) {
     const urls = [...new Set(challenged.map((check) => formatResourceUrl(check.url)))];
     add({
@@ -4491,6 +4535,18 @@ function buildFindings({
           : "Your server sends a header that tells search engines to keep the page out of results. It's invisible in the page source, so it's easy to miss.",
         metaNoindex ? `Robots meta: "${rendered.robots}"` : `X-Robots-Tag response header: "${robotsHeader}"`,
         "If this page should show up in search, remove the noindex tag or header."
+      );
+    else if (mayBeGeneralNoindex(robotsHeader))
+      issue(
+        "warning",
+        "Noindex header may apply to every crawler",
+        "Your server sends more than one X-Robots-Tag value, and they arrive joined into one line. A noindex that follows another crawler's name could be its own header line meant for every search engine, or part of that crawler's rule. We can't tell which.",
+        `X-Robots-Tag response header: "${robotsHeader}"`,
+        "Check the raw response headers (curl -I). If a separate X-Robots-Tag: noindex line is there and the page should be indexed, remove it. If noindex is only for the named crawler, put the crawler's name before each of its rules.",
+        {
+          confidence: "needs-review",
+          source: "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag"
+        }
       );
 
     if (!rendered.openGraph.image) {
@@ -5667,8 +5723,21 @@ export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
 }
 
 export function isChallenged(check) {
-  const mitigated = Object.entries(check?.headers || {}).find(([key]) => key.toLowerCase() === "cf-mitigated")?.[1];
-  return Boolean(check?.status && [403, 429, 503].includes(check.status) && /challenge/i.test(String(mitigated || "")));
+  if (!check?.status || ![403, 429, 503].includes(check.status)) return false;
+  const headers = Object.fromEntries(
+    Object.entries(check.headers || {}).map(([key, value]) => [key.toLowerCase(), String(value || "")])
+  );
+  return Boolean(
+    /challenge/i.test(headers["cf-mitigated"] || "") ||
+    /challenge|deny/i.test(headers["x-vercel-mitigated"] || "") ||
+    headers["x-datadome"] ||
+    headers["x-sucuri-block"] ||
+    /^AkamaiGHost/i.test(headers.server || "")
+  );
+}
+
+export function isSlowResource(check) {
+  return !check?.status && /timeout|timed out|aborted/i.test(String(check?.error || ""));
 }
 
 function resourceErrorText(error) {

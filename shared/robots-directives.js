@@ -47,14 +47,16 @@ function lineEntries(line) {
       continue;
     }
     const prefixed = token.match(/^([a-z0-9_.-]+)\s*:\s*(.*)$/i);
+    let carried = Boolean(current);
     if (prefixed && !SETTINGS.has(prefixed[1].toLowerCase()) && isRule(prefixed[2])) {
       current = prefixed[1].toLowerCase();
       token = prefixed[2].trim();
+      carried = false;
     }
     if (!token) continue;
     const setting = token.match(/^([a-z_-]+)\s*:\s*(.*)$/i);
     const name = (setting ? setting[1] : token).toLowerCase();
-    entries.push({ agent: current, name, value: setting ? setting[2].trim() : "" });
+    entries.push({ agent: current, name, value: setting ? setting[2].trim() : "", carried });
   }
   return entries;
 }
@@ -81,4 +83,11 @@ export function hasNoindex(value = "", agent = "googlebot") {
 export function hasNofollow(value = "", agent = "googlebot") {
   const directives = robotsDirectives(value, agent);
   return directives.has("nofollow") || directives.has("none");
+}
+
+export function mayBeGeneralNoindex(value = "", agent = "googlebot") {
+  if (hasNoindex(value, agent)) return false;
+  return robotsEntries(value).some(
+    (entry) => entry.carried && !applies(entry, agent) && (entry.name === "noindex" || entry.name === "none")
+  );
 }
