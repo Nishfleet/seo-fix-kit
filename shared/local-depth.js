@@ -715,6 +715,12 @@ export function localDepthTeaser(depth) {
 export function localBusinessSchema(nodes = []) {
   const local = nodes.filter((item) => item.types.some(isLocalBusinessType));
   if (!local.length) return null;
+  const own = local.filter((item) => !item.aside);
+  const units = own.length ? [] : local.filter((item) => !item.listed && UNIT_KEYS.has(item.aside));
+  const organization = nodes.filter(
+    (item) =>
+      !item.aside && !item.listed && item.types.some((type) => type === "organization" || type === "corporation")
+  );
   const names = (value) =>
     (Array.isArray(value) ? value : value ? [value] : [])
       .map((item) => (typeof item === "string" ? item : item?.name || item?.address?.addressLocality || ""))
@@ -729,14 +735,14 @@ export function localBusinessSchema(nodes = []) {
       0,
       30
     ),
-    ...schemaNap(napNodes(local))
+    ...schemaNap(own),
+    ...(own.length || units.length ? {} : { partnersOnly: true }),
+    ...(units.length ? { units: units.slice(0, 6).map((item) => ({ key: item.aside, ...schemaNap([item]) })) } : {}),
+    ...(units.length && organization.length ? { organization: schemaNap(organization) } : {})
   };
 }
 
-const napNodes = (local) => {
-  const own = local.filter((item) => !item.aside);
-  return own.length ? own : local.filter((item) => !item.listed);
-};
+const UNIT_KEYS = new Set(["subOrganization", "department"]);
 
 const listOf = (value) => (Array.isArray(value) ? value : value ? [value] : []);
 

@@ -3092,6 +3092,14 @@ async function extractRenderedFacts(browser, url, options = {}) {
         h1s: headings.filter((heading) => heading.level === "h1").map((h) => h.text),
         headings,
         links,
+        phoneHrefs: [
+          ...new Set(
+            [...document.querySelectorAll("a[href]")]
+              .map((node) => node.getAttribute("href") || "")
+              .filter((href) => /^tel:/i.test(href))
+              .map((href) => href.slice(4, 44))
+          )
+        ].slice(0, 10),
         internalLinks: links.filter((link) => new URL(link.href).origin === origin),
         externalLinks: links.filter((link) => new URL(link.href).origin !== origin),
         images,
@@ -3787,6 +3795,9 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     h1s: headings.filter((heading) => heading.level === "h1").map((h) => h.text),
     headings,
     links,
+    phoneHrefs: [
+      ...new Set([...staticMarkup.matchAll(/<a\b[^>]*href=["']tel:([^"']{1,40})["']/gi)].map((match) => match[1]))
+    ].slice(0, 10),
     internalLinks: links.filter((link) => new URL(link.href).origin === page.origin),
     externalLinks: links.filter((link) => new URL(link.href).origin !== page.origin),
     images,
