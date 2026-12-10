@@ -1,0 +1,48 @@
+name: SEO scoreboard (weekly)
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SITE: example.com
+  BRAND_TERMS: "example, exmaple, example app"
+
+jobs:
+  scoreboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Load the skill and the MCP config
+        env:
+          SEOFIXKIT_API_KEY: ${{ secrets.SEOFIXKIT_API_KEY }}
+        run: |
+          curl -fsSL https://seofixkit.com/.well-known/agent-skills/seofixkit-seo-loop/SKILL.md -o "$RUNNER_TEMP/seo-loop.md"
+          jq -n --arg key "$SEOFIXKIT_API_KEY" \
+            '{mcpServers: {seofixkit: {type: "http", url: "https://seofixkit.com/mcp", headers: {Authorization: ("Bearer " + $key)}}}}' \
+            > "$RUNNER_TEMP/seofixkit-mcp.json"
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: |
+            Read ${{ runner.temp }}/seo-loop.md and do its "Weekly scoreboard" for ${{ env.SITE }}.
+            Brand terms to leave out: ${{ env.BRAND_TERMS }}.
+            Write the scoreboard in Markdown to ${{ runner.temp }}/seo-scoreboard.md and change nothing else.
+          claude_args: >-
+            --mcp-config ${{ runner.temp }}/seofixkit-mcp.json
+            --max-turns 30
+            --allowedTools "mcp__seofixkit__list_sites,mcp__seofixkit__gsc_query,mcp__seofixkit__gsc_opportunities,mcp__seofixkit__list_audits,mcp__seofixkit__compare_reports,mcp__seofixkit__list_site_notes,Read,Write"
+
+      - name: Scoreboard
+        if: always()
+        run: cat "$RUNNER_TEMP/seo-scoreboard.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "No scoreboard written." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the MCP config
+        if: always()
+        run: rm -f "$RUNNER_TEMP/seofixkit-mcp.json"
