@@ -6432,7 +6432,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ai-visibility": "2026-12-08T03:02:44Z",
   "/docs/content-briefs": "2026-12-07T15:28:19Z",
   "/docs/content-inventory": "2026-12-07T10:14:02Z",
-  "/docs/rank-tracking": "2026-12-08T03:27:34Z",
+  "/docs/rank-tracking": "2026-12-10T10:10:38Z",
   "/docs/backlinks": "2026-12-08T03:27:34Z",
   "/docs/keyword-research": "2026-12-08T03:27:34Z",
   "/docs/post-stack": "2026-12-07T08:00:11Z",
