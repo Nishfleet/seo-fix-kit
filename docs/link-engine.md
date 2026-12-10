@@ -101,6 +101,13 @@ draft, and up to two follow-ups 3 to 14 days apart.
   Replied and cancels its follow-ups. Due follow-ups then go out in the same
   thread, only while the prospect is still Contacted, so pressing Replied,
   Won or Not a fit also stops them.
+- Follow-ups are real replies. Gmail follow-ups keep the `threadId` and send
+  `In-Reply-To` and `References` with the first email's Message-ID (ours, or
+  the one Gmail stored when the mailbox can read metadata). Outlook follow-ups
+  go through `createReply` on the first email, using immutable ids so the id
+  survives the move to Sent Items, and stay in its conversation. Before each
+  follow-up, every thread the prospect was emailed in is checked for a reply
+  (`rfc_message_id`, migration 0225).
 - Before the first email, a DNS-over-HTTPS lookup (Cloudflare, free) checks the
   address's domain: no such domain, a null MX, or no MX and no A record blocks
   the send, as does a throwaway mail domain. A failed lookup never blocks.

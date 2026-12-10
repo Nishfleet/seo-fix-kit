@@ -235,31 +235,87 @@ const bearer = (token, json = true) => ({
   ...(json ? { "content-type": "application/json" } : {})
 });
 
+const mailHost = (address) => String(address || "").split("@")[1] || "seofixkit.com";
+
+async function gmailMessageId(token, id, fetcher) {
+  const payload = await call(
+    fetcher,
+    `${GMAIL_API}/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=Message-ID`,
+    { headers: bearer(token, false) }
+  );
+  const row = (payload.payload?.headers || []).find((header) => String(header.name).toLowerCase() === "message-id");
+  return String(row?.value || "");
+}
+
 async function sendWithGmail(token, connection, message, fetcher) {
-  const raw = base64Url(mimeMessage({ from: connection.mail_email, ...message }));
+  const replyTo = message.threadId ? String(message.replyTo?.rfcMessageId || "") : "";
+  const own = replyTo ? "" : `<${crypto.randomUUID()}@${mailHost(connection.mail_email)}>`;
+  const raw = base64Url(
+    mimeMessage({
+      from: connection.mail_email,
+      to: message.to,
+      subject: message.subject,
+      body: message.body,
+      messageId: own,
+      inReplyTo: replyTo
+    })
+  );
   const payload = await call(fetcher, `${GMAIL_API}/messages/send`, {
     method: "POST",
     headers: bearer(token),
     body: JSON.stringify({ raw, ...(message.threadId ? { threadId: message.threadId } : {}) })
   });
-  return { messageId: String(payload.id || ""), threadId: String(payload.threadId || message.threadId || "") };
+  const messageId = String(payload.id || "");
+  let rfcMessageId = own;
+  if (own && messageId && Number(connection.can_read) === 1) {
+    rfcMessageId = (await gmailMessageId(token, messageId, fetcher).catch(() => "")) || own;
+  }
+  return { messageId, threadId: String(payload.threadId || message.threadId || ""), rfcMessageId };
+}
+
+const immutable = (token, json = true) => ({ ...bearer(token, json), prefer: 'IdType="ImmutableId"' });
+
+async function outlookReply(token, message, fetcher) {
+  const firstId = String(message.replyTo?.providerMessageId || "");
+  if (!message.threadId || !firstId) return null;
+  try {
+    return await call(fetcher, `${GRAPH}/messages/${encodeURIComponent(firstId)}/createReply`, {
+      method: "POST",
+      headers: immutable(token),
+      body: JSON.stringify({
+        message: {
+          toRecipients: [{ emailAddress: { address: message.to } }],
+          body: { contentType: "Text", content: message.body }
+        }
+      })
+    });
+  } catch (error) {
+    if (error instanceof MailError && /^(404|ErrorItemNotFound|ErrorInvalidIdMalformed)$/.test(error.code)) return null;
+    throw error;
+  }
 }
 
 async function sendWithOutlook(token, connection, message, fetcher) {
-  const draft = await call(fetcher, `${GRAPH}/messages`, {
-    method: "POST",
-    headers: bearer(token),
-    body: JSON.stringify({
-      subject: message.subject,
-      body: { contentType: "Text", content: message.body },
-      toRecipients: [{ emailAddress: { address: message.to } }]
-    })
-  });
+  const draft =
+    (await outlookReply(token, message, fetcher)) ||
+    (await call(fetcher, `${GRAPH}/messages`, {
+      method: "POST",
+      headers: immutable(token),
+      body: JSON.stringify({
+        subject: message.subject,
+        body: { contentType: "Text", content: message.body },
+        toRecipients: [{ emailAddress: { address: message.to } }]
+      })
+    }));
   await call(fetcher, `${GRAPH}/messages/${encodeURIComponent(draft.id)}/send`, {
     method: "POST",
-    headers: bearer(token, false)
+    headers: immutable(token, false)
   });
-  return { messageId: String(draft.id || ""), threadId: String(draft.conversationId || message.threadId || "") };
+  return {
+    messageId: String(draft.id || ""),
+    threadId: String(draft.conversationId || message.threadId || ""),
+    rfcMessageId: String(draft.internetMessageId || "")
+  };
 }
 
 export async function sendFromMailbox(env, ownerEmail, message, fetcher = vendorFetch) {
@@ -309,8 +365,8 @@ async function sentToday(env, ownerEmail, now) {
 async function insertMessage(env, row) {
   await env.WAITLIST_DB.prepare(
     `INSERT INTO outreach_messages (id, owner_email, site_domain, prospect_domain, to_email, subject, body, step,
-      provider, provider_message_id, thread_id, status, send_at, sent_at, error, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      provider, provider_message_id, thread_id, rfc_message_id, status, send_at, sent_at, error, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       crypto.randomUUID(),
@@ -324,6 +380,7 @@ async function insertMessage(env, row) {
       row.provider,
       row.messageId || "",
       row.threadId || "",
+      row.rfcMessageId || "",
       row.status,
       row.sendAt,
       row.sentAt || null,
@@ -496,6 +553,39 @@ async function threadReply(mailbox, threadId, fetcher) {
   return optedOut ? { optedOut } : outcome;
 }
 
+async function prospectThreads(env, row) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT DISTINCT thread_id FROM outreach_messages WHERE owner_email = ? AND site_domain = ? AND
+      prospect_domain = ? AND status = 'sent' AND thread_id != '' ORDER BY thread_id LIMIT 6`
+  )
+    .bind(row.owner_email, row.site_domain, row.prospect_domain)
+    .all();
+  return [...new Set([row.thread_id, ...(rows.results || []).map((item) => item.thread_id)].filter(Boolean))];
+}
+
+async function prospectReply(env, mailbox, row, fetcher) {
+  let outcome = null;
+  for (const threadId of await prospectThreads(env, row)) {
+    const found = await threadReply(mailbox, threadId, fetcher);
+    if (found === "bounced" || found?.optedOut) return found;
+    if (found === "replied") outcome = found;
+  }
+  return outcome;
+}
+
+async function firstMessage(env, row) {
+  const first = await env.WAITLIST_DB.prepare(
+    `SELECT provider_message_id, rfc_message_id FROM outreach_messages WHERE owner_email = ? AND site_domain = ? AND
+      prospect_domain = ? AND step = 0 AND status = 'sent' LIMIT 1`
+  )
+    .bind(row.owner_email, row.site_domain, row.prospect_domain)
+    .first();
+  return {
+    providerMessageId: String(first?.provider_message_id || ""),
+    rfcMessageId: String(first?.rfc_message_id || "")
+  };
+}
+
 async function markOptedOut(env, row, address, stamp) {
   await saveOutreach(
     env,
@@ -660,7 +750,7 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
   for (const row of open.results || []) {
     const mailbox = await tokenFor(row.owner_email);
     if (!mailbox) continue;
-    const replied = await threadReply(mailbox, row.thread_id, fetcher).catch((error) => {
+    const replied = await prospectReply(env, mailbox, row, fetcher).catch((error) => {
       console.error("Outreach reply check failed", error?.message || error);
       return null;
     });
@@ -714,7 +804,7 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
     if (Number(mailbox.connection.can_read) === 1 && row.thread_id) {
       let replied;
       try {
-        replied = await threadReply(mailbox, row.thread_id, fetcher);
+        replied = await prospectReply(env, mailbox, row, fetcher);
       } catch (error) {
         await deferRow(
           env,
@@ -750,11 +840,20 @@ export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.n
       const result = await send(
         mailbox.token,
         mailbox.connection,
-        { to: row.to_email, subject: row.subject, body: row.body, threadId: row.thread_id },
+        {
+          to: row.to_email,
+          subject: row.subject,
+          body: row.body,
+          threadId: row.thread_id,
+          replyTo: row.thread_id ? await firstMessage(env, row) : null
+        },
         fetcher
       );
-      await env.WAITLIST_DB.prepare(`UPDATE outreach_messages SET provider_message_id = ? WHERE id = ?`)
-        .bind(result.messageId, row.id)
+      await env.WAITLIST_DB.prepare(
+        `UPDATE outreach_messages SET provider_message_id = ?, thread_id = COALESCE(NULLIF(?, ''), thread_id),
+          rfc_message_id = ? WHERE id = ?`
+      )
+        .bind(result.messageId, result.threadId || "", result.rfcMessageId || "", row.id)
         .run();
       sent += 1;
     } catch (error) {
