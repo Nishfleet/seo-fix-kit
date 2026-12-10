@@ -83,7 +83,7 @@ export const CRAWLERS = [
   {
     name: "Google special-case crawlers",
     pattern:
-      /pageburst|GoogleDocs|Google-Calendar-Importer|Google-Edu|PlayStore-Google|Google-analytics-postbacks|Google-Cloud-Tasks|GoogleImageProxy|Google Web Preview|Chrome-Lighthouse/i,
+      /pageburst|GoogleDocs|Google-Calendar-Importer|Google-Edu|PlayStore-Google|Google-analytics-postbacks|Google-Cloud-Tasks|GoogleImageProxy|Google Web Preview/i,
     ranges: "google-special-or-user",
     purpose: "user"
   },

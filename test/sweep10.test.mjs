@@ -74,7 +74,15 @@ test("Google's other crawlers and fetchers are not counted as people", async () 
 
 test("Google's special-case crawlers and user-triggered fetchers get their own class", async () => {
   const { classifyCrawler, CRAWLER_RANGE_SOURCES } = await import("../shared/log-file-analysis.js");
-  for (const agent of ["Google-Calendar-Importer", "Mozilla/5.0 (compatible; Google-Cloud-Tasks)", "Chrome-Lighthouse"])
+  for (const agent of ["Google-Calendar-Importer", "Mozilla/5.0 (compatible; Google-Cloud-Tasks)", "GoogleImageProxy"])
     assert.equal(classifyCrawler(agent)?.purpose, "user");
   assert.ok(CRAWLER_RANGE_SOURCES["google-special-or-user"]);
+});
+
+test("the site owner's own Lighthouse runs are not counted as Google crawler hits", async () => {
+  const { classifyCrawler } = await import("../shared/log-file-analysis.js");
+  assert.equal(
+    classifyCrawler("Mozilla/5.0 (Linux; Android 11) Chrome/130 Mobile Safari/537.36 Chrome-Lighthouse"),
+    null
+  );
 });

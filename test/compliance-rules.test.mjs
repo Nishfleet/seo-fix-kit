@@ -146,3 +146,17 @@ test("review skew compares a product's reviews with that product's own rating, o
     ld(store) + ld(Array.from({ length: 6 }, () => ({ "@type": "Review", reviewRating: { ratingValue: 5 } })));
   assert.deepEqual(complianceFindings({ pages: [page("https://x.example/r", storeOnly, words(200))] }), []);
 });
+
+test("review skew checks every item with its own rating and reviews, not just the first", () => {
+  const ld = (value) => `<script type="application/ld+json">${JSON.stringify(value)}</script>`;
+  const item = (name, ratingValue, stars) => ({
+    "@type": "Product",
+    name,
+    aggregateRating: { "@type": "AggregateRating", ratingValue, reviewCount: 300 },
+    review: Array.from({ length: 6 }, () => ({ "@type": "Review", reviewRating: { ratingValue: stars } }))
+  });
+  const [finding] = complianceFindings({
+    pages: [page("https://x.example/list", ld(item("A", 4.8, 5)) + ld(item("B", 3.2, 5)), words(200))]
+  });
+  assert.match(finding.evidence, /average 5\.0, the overall rating is 3\.2/);
+});

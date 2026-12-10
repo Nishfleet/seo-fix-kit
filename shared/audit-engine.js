@@ -1,4 +1,4 @@
-import { aBotCheck, BOT_CHALLENGE, isBotWall, isChallenged, looksLikeChallenge } from "./bot-walls.js";
+import { aBotCheck, BOT_CHALLENGE, isBotWall, isChallenged, looksLikeChallenge, wallFingerprint } from "./bot-walls.js";
 import { hasNoindex, mayBeGeneralNoindex } from "./robots-directives.js";
 import { presenceFindings } from "./presence-rules.js";
 import { videoSourcesFromMarkup } from "./video-sources.js";
@@ -391,6 +391,7 @@ export function createAuditEngine({
     const crawlPolicy = createCrawlPolicy(robotsPending);
     const robotsSkipped = new Set(resume?.robotsSkipped || []);
     const clientRedirects = [...(resume?.clientRedirects || [])];
+    const robotsRedirects = [...(resume?.robotsRedirects || [])];
     const checkUrl = memoized(async (url) => {
       if (safeOrigin(url) === origin) {
         await crawlPolicy.ready;
@@ -433,6 +434,7 @@ export function createAuditEngine({
       crawlPolicy,
       policyRules,
       robotsSkipped,
+      robotsRedirects,
       clientRedirects,
       scope,
       renderAll: options.renderAllPages === true || maxPages <= renderEveryPageUpTo
@@ -591,6 +593,17 @@ export function createAuditEngine({
         title: "robots.txt kept some pages out of this audit",
         body: `${robotsSkipped.size} linked ${robotsSkipped.size === 1 ? "page is" : "pages are"} disallowed for our crawler by robots.txt, so ${robotsSkipped.size === 1 ? "it was" : "they were"} not audited.`,
         detail: `To include them, add "User-agent: ${CRAWLER_AGENT}" followed by "Allow: /" to robots.txt.`
+      });
+    }
+    if (robotsRedirects.length) {
+      const hops = robotsRedirects
+        .slice(0, 5)
+        .map(({ from, to }) => `${pathLabel(from, startUrl)} → ${pathLabel(to, startUrl)}`);
+      report.warnings.push({
+        title: "Some links redirect to pages robots.txt blocks",
+        body: `${robotsRedirects.length} crawled ${robotsRedirects.length === 1 ? "link redirects" : "links redirect"} to a page robots.txt disallows, so we stopped there and search engines won't crawl the target either: ${hops.join(", ")}.`,
+        detail:
+          "Point these links at the final, crawlable URL, or allow the redirect target in robots.txt if it should be indexed."
       });
     }
     if (failedPages?.count) {
@@ -989,6 +1002,7 @@ export function createAuditEngine({
       checkUrl,
       crawlPolicy,
       robotsSkipped = new Set(),
+      robotsRedirects = [],
       clientRedirects = [],
       scope = crawlScope(),
       renderAll = false,
@@ -1101,6 +1115,7 @@ export function createAuditEngine({
               renderPlan: renderPlan.snapshot(),
               axeUsed: Object.fromEntries(axeRuns),
               robotsSkipped: [...robotsSkipped],
+              robotsRedirects,
               clientRedirects,
               failed: { count: failed.count, reason: failed.reason }
             }
@@ -1143,6 +1158,12 @@ export function createAuditEngine({
           const hop = { from: served, to: withoutHash(page.rendered.finalUrl), kind: clientKind };
           if (clientRedirects.length < 200) clientRedirects.push(hop);
           page.clientRedirect = hop;
+        }
+        const landed = withoutHash(page.rendered?.finalUrl || page.finalUrl || nextUrl);
+        if (pages.length && finalKey !== nextKey && landed.startsWith(crawlOrigin) && !allowedByRobots(landed)) {
+          visited.add(finalKey);
+          if (robotsRedirects.length < 50) robotsRedirects.push({ from: nextUrl, to: landed });
+          continue;
         }
         if (finalKey !== nextKey) {
           if (visited.has(finalKey)) continue;
@@ -1347,6 +1368,7 @@ export function createAuditEngine({
       status: rawUnavailable ? renderedFacts.status : staticFetch.status,
       ok: rawUnavailable ? true : staticFetch.ok,
       ...(rawUnavailable ? { rawUnavailable } : {}),
+      ...(/ bot check /.test(rawUnavailable) ? { plainWall: wallFingerprint(staticFetch) } : {}),
       contentType: staticFetch.contentType,
       headers: rawUnavailable ? {} : staticFetch.headers,
       redirectChain: rawUnavailable ? [] : staticFetch.redirectChain,
@@ -1793,10 +1815,10 @@ export function createAuditEngine({
       })
       .filter((row) => row && row.blocked.length);
     const baseline = { status: home?.status ?? home?.rendered?.status ?? null };
-    const plainWalled = /bot check/.test(home?.rawUnavailable || "");
+    const plainWall = home?.plainWall || "";
     const firewall = probes
       .map((probe, position) =>
-        firewallBlocked(baseline, probe) && !(plainWalled && isBotWall(probe))
+        firewallBlocked(baseline, probe) && !(plainWall && wallFingerprint(probe) === plainWall)
           ? {
               agent: AI_PROBE_AGENTS[position].agent,
               status: probe.status,
@@ -2319,10 +2341,11 @@ function discoveryFileSummary(file = {}) {
   const body = String(file.body || "");
   const lead = body.replace(/^\s*(?:<!--[\s\S]*?-->\s*|<\?xml[^>]*>\s*)*/, "");
   const markdownTitle = /^#\s+\S/m.test(body);
+  const servedAsHtml = /html/i.test(file.contentType || "");
   const html =
     Boolean(file.ok) &&
     (/^<(?:!doctype|html)\b/i.test(lead) ||
-      (!markdownTitle && /^<(?:head|body|meta|script|link|title|style)\b/i.test(lead) && /<body[\s>]/i.test(body)));
+      (!markdownTitle && /^<[a-z]/i.test(lead) && (servedAsHtml || /<body[\s>]/i.test(body))));
   return {
     ok: Boolean(file.ok) && !html,
     ...(html ? { html: true } : {}),

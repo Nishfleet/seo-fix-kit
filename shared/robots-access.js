@@ -170,8 +170,10 @@ export function contentSubdomains(startUrl, hrefs = [], limit = 2) {
 
 export function firewallBlocked(baseline, probe) {
   const ok = (status) => Number(status) >= 200 && Number(status) < 400;
-  if (!ok(baseline?.status) || !probe || probe.status == null) return false;
-  if ([401, 403, 406, 429, 451, 503].includes(Number(probe.status))) return true;
+  if (!ok(baseline?.status) || !probe) return false;
+  if (probe.status == null) return Boolean(probe.error);
+  if ([401, 402, 403, 406, 429, 451, 503].includes(Number(probe.status))) return true;
+  if (Number(probe.status) === 0 && probe.error) return true;
   if (isBotWall(probe) && !isBotWall(baseline)) return true;
   const mitigated = String(probe.headers?.["cf-mitigated"] || "").toLowerCase();
   if (mitigated === "challenge") return true;

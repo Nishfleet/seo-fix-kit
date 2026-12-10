@@ -74,7 +74,7 @@ function schemaFacts(html) {
     return best > 0 ? (value / best) * 5 : null;
   };
   const aggregates = [];
-  let paired = null;
+  const pairs = [];
   const roundRating = (value) => Math.round(value * 100) / 100;
   const visit = (node, depth = 0, hostTypes = []) => {
     if (depth > 12 || !node || typeof node !== "object") return;
@@ -100,12 +100,12 @@ function schemaFacts(html) {
       const value = scale(node.reviewRating);
       if (value !== null) facts.reviewRatings.push(roundRating(value));
     }
-    if (!paired && node.aggregateRating && node.review) {
+    if (pairs.length < 20 && node.aggregateRating && node.review) {
       const aggregate = asList(node.aggregateRating)[0];
       const value = scale(aggregate);
       const outOf = asList(aggregate?.bestRating)[0];
       if (value !== null)
-        paired = {
+        pairs.push({
           aggregate: { value, count: number(aggregate.reviewCount) ?? number(aggregate.ratingCount) ?? null },
           reviewRatings: asList(node.review)
             .map((review) => review?.reviewRating)
@@ -116,7 +116,7 @@ function schemaFacts(html) {
             .filter((rating) => rating !== null)
             .slice(0, 200)
             .map(roundRating)
-        };
+        });
     }
     for (const [key, value] of Object.entries(node))
       if (key !== "@context") visit(value, depth + 1, types.length ? types : hostTypes);
@@ -128,6 +128,11 @@ function schemaFacts(html) {
       continue;
     }
   }
+  const skew = ({ aggregate, reviewRatings }) =>
+    reviewRatings.length < 5
+      ? -Infinity
+      : reviewRatings.reduce((sum, value) => sum + value, 0) / reviewRatings.length - aggregate.value;
+  const paired = pairs.reduce((worst, pair) => (worst && skew(worst) >= skew(pair) ? worst : pair), null);
   if (paired) {
     facts.aggregate = paired.aggregate;
     facts.reviewRatings = paired.reviewRatings;
