@@ -63,6 +63,12 @@ test("BigCommerce and Magento adapters find the product by URL, write meta field
   const magento = createMagentoAdapter({
     request: async (url, init = {}) => {
       const { pathname, searchParams } = new URL(url);
+      if (pathname.endsWith("/store/storeConfigs"))
+        return Response.json([
+          { id: 1, code: "default", secure_base_url: `${SITE}/`, secure_base_link_url: `${SITE}/` }
+        ]);
+      if (pathname.endsWith("/store/storeGroups")) return Response.json([{ id: 1, default_store_id: 1 }]);
+      if (pathname.endsWith("/store/websites")) return Response.json([{ id: 1, code: "base", default_group_id: 1 }]);
       if (pathname.endsWith("/V1/products"))
         return Response.json({
           items: Object.values(Object.fromEntries(searchParams)).includes("steel-widget") ? [item] : []

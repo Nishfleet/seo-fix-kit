@@ -1,4 +1,5 @@
 import { VERSION } from "./audit-engine.js";
+import { readOnlyKeyAllows } from "./read-only-keys.js";
 import { WEBHOOK_EVENTS } from "./webhook-events.js";
 import { AGENCY_PATHS } from "./openapi-agency.js";
 import { AI_VISIBILITY_SEARCH_IDEA_NOTE } from "./subprocessors.js";
@@ -6542,7 +6543,7 @@ export const OPENAPI = {
         type: "http",
         scheme: "bearer",
         description:
-          "An API key from Alerts & API in the app (starts with sfk_live_), or an MCP OAuth token. Send it as Authorization: Bearer YOUR_API_KEY. A read-only key can call every GET and the lookups (previews, research, page and draft checks, Search Console queries); any other write, such as applying or rolling back fixes, starting audits or changing sites, gets 403 with code READ_ONLY_KEY, over REST and MCP alike."
+          "An API key from Alerts & API in the app (starts with sfk_live_), or an MCP OAuth token. Send it as Authorization: Bearer YOUR_API_KEY. A read-only key can call every GET and the lookups (previews, research, page and draft checks, Search Console queries); any other write, such as applying or rolling back fixes, starting audits or changing sites, gets 403 with code READ_ONLY_KEY, over REST and MCP alike. Each operation's x-read-only-key says whether a read-only key may call it."
       }
     },
     parameters: {
@@ -7431,3 +7432,10 @@ export const OPENAPI = {
     }
   }
 };
+
+for (const [path, item] of Object.entries(OPENAPI.paths)) {
+  for (const [method, operation] of Object.entries(item)) {
+    if (!["get", "post", "put", "patch", "delete"].includes(method) || !operation) continue;
+    operation["x-read-only-key"] = readOnlyKeyAllows(method, path.replace(/\{[^}]+\}/g, "x"));
+  }
+}

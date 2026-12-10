@@ -162,7 +162,87 @@ test("a read-only key reads and looks things up but is refused every write over 
     .filter((line) => line.startsWith("data:"))
     .map((line) => line.slice(5).trim())
     .join("");
-  const result = JSON.parse(data || text).result;
-  assert.equal(result.isError, true);
-  assert.match(result.content[0].text, /READ_ONLY_KEY/);
+  const reply = JSON.parse(data || text);
+  const refusal = reply.error?.message || reply.result?.content?.[0]?.text || "";
+  assert.ok(reply.error || reply.result?.isError, "a read-only key can't call apply_cms_fixes");
+  assert.match(refusal, /apply_cms_fixes|READ_ONLY_KEY/);
+});
+
+test("a read-only key's MCP server lists only tools the key may call, says so, and usage names the access", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { READ_ONLY_KEY_TOOLS, readOnlyKeyAllows } = await import("../shared/read-only-keys.js");
+  const { OPENAPI } = await import("../shared/openapi.js");
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
+  const at = new Date().toISOString();
+  db.insert("api_tokens", {
+    id: crypto.randomUUID(),
+    owner_email: OWNER,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "loop",
+    scopes_json: JSON.stringify(["audits:read", "projects:read", "read_only"]),
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const headers = {
+    authorization: `Bearer ${secret}`,
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream"
+  };
+  const rpc = async (method) => {
+    const text = await (
+      await fetchWith(env, "/mcp", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method,
+          params:
+            method === "initialize"
+              ? { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } }
+              : {}
+        })
+      })
+    ).text();
+    const data = text
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("");
+    return JSON.parse(data || text).result;
+  };
+  const { tools } = await rpc("tools/list");
+  const names = tools.map((tool) => tool.name);
+  for (const name of ["apply_cms_fixes", "rollback_cms_fix", "remove_site", "start_audit", "post_review_reply"])
+    assert.ok(!names.includes(name), `${name} is hidden`);
+  for (const name of ["get_cms_fix_preview", "keyword_research", "get_usage", "gsc_query"])
+    assert.ok(names.includes(name), `${name} stays`);
+  for (const tool of tools)
+    assert.ok(tool.annotations?.readOnlyHint !== false || READ_ONLY_KEY_TOOLS.has(tool.name), tool.name);
+
+  const source = readFileSync(new URL("../worker/routes/mcp.js", import.meta.url), "utf8");
+  const starts = [...source.matchAll(/registerTool\(\s*"([a-z_]+)"/g)];
+  starts.forEach((match, index) => {
+    if (!names.includes(match[1])) return;
+    const block = source.slice(match.index, starts[index + 1]?.index ?? source.length);
+    const methods = [...block.matchAll(/method: "([A-Z]+)"/g)].map((found) => found[1]);
+    for (const method of methods)
+      assert.ok(
+        method === "POST" || method === "GET",
+        `${match[1]} keeps a ${method} call a read-only key would be refused`
+      );
+  });
+
+  const init = await rpc("initialize");
+  assert.match(init.instructions, /This key is read-only/);
+  const usage = await (await fetchWith(env, "/v1/usage", { headers: { authorization: `Bearer ${secret}` } })).json();
+  assert.equal(usage.key.access, "read_only");
+  assert.equal(OPENAPI.paths["/v1/audits/{audit_id}/cms-fixes/apply"]?.post?.["x-read-only-key"] ?? false, false);
+  const preview = Object.entries(OPENAPI.paths).find(([path]) => path.endsWith("/cms-fixes/preview"));
+  assert.equal(preview?.[1].post["x-read-only-key"], true);
+  assert.equal(readOnlyKeyAllows("POST", "/v1/audits"), false);
 });

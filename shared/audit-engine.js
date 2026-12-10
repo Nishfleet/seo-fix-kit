@@ -1529,6 +1529,7 @@ export function createAuditEngine({
           variant: slashVariant,
           status: slashResult.status,
           redirected: slashResult.url !== slashVariant,
+          challenged: isBotWall(slashResult),
           canonical: factsFor(slashResult, slashVariant).canonical || ""
         }
       : null;
@@ -4788,7 +4789,7 @@ function buildFindings({
       snippet: `Sitemap: ${new URL("/sitemap.xml", startUrl).href}`
     });
 
-  if (!sitemapOk && !access?.sitemaps?.length)
+  if (!sitemapOk && !access?.sitemaps?.length && !isBotWall(sitemap))
     add({
       type: "issue",
       severity: "warning",
@@ -4800,7 +4801,7 @@ function buildFindings({
       fix: "Publish /sitemap.xml listing your public pages, and add its URL to robots.txt."
     });
 
-  const softNotFound = softNotFoundFinding(notFoundProbe, notFoundProbeUrl);
+  const softNotFound = isBotWall(notFoundProbe) ? null : softNotFoundFinding(notFoundProbe, notFoundProbeUrl);
   if (softNotFound) add(softNotFound);
 
   return findings;
@@ -5723,17 +5724,34 @@ export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
 }
 
 export function isChallenged(check) {
-  if (!check?.status || ![403, 429, 503].includes(check.status)) return false;
+  if (!check?.status || ![202, 403, 405, 429, 503].includes(check.status)) return false;
   const headers = Object.fromEntries(
     Object.entries(check.headers || {}).map(([key, value]) => [key.toLowerCase(), String(value || "")])
   );
+  if (/^(?:challenge|captcha)$/i.test(headers["x-amzn-waf-action"] || "")) return true;
+  if (check.status === 202 || check.status === 405) return false;
   return Boolean(
     /challenge/i.test(headers["cf-mitigated"] || "") ||
     /challenge|deny/i.test(headers["x-vercel-mitigated"] || "") ||
     headers["x-datadome"] ||
     headers["x-sucuri-block"] ||
-    /^AkamaiGHost/i.test(headers.server || "")
+    headers["x-iinfo"] ||
+    Object.keys(headers).some((key) => key.startsWith("x-px-")) ||
+    /\b(?:incap_ses|visid_incap|_px\w*)=/i.test(headers["set-cookie"] || "") ||
+    /^AkamaiGHost/i.test(headers.server || "") ||
+    (/^cloudflare/i.test(headers.server || "") && BOT_CHALLENGE.test(String(check.body || "").slice(0, 20_000)))
   );
+}
+
+export function isBotWall(result) {
+  if (!result?.status) return false;
+  if (isChallenged(result)) return true;
+  const body = String(result.body || "").slice(0, 20_000);
+  const words = body
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/gi, " ")
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return words < 80 && BOT_CHALLENGE.test(body);
 }
 
 export function isSlowResource(check) {
@@ -5856,7 +5874,7 @@ function isLocalhost(hostname = "") {
 }
 
 const BOT_CHALLENGE =
-  /cf-chl-|challenge-platform|just a moment\.\.\.|attention required|access denied|pardon our interruption|_incapsula_|px-captcha|client challenge|are you a robot|verify you are human/i;
+  /cf-chl-|challenge-platform|just a moment\.\.\.|attention required|access denied|pardon our interruption|_incapsula_|incapsula incident|px-captcha|client challenge|are you a robot|verify you are human|awswaf|captcha-delivery\.com|vercel security checkpoint|you have been blocked/i;
 
 export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered = null) {
   const renderedStatus = Number(rendered?.status || 0);
@@ -6389,7 +6407,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/share-report": "2026-12-06T16:42:04Z",
   "/docs/fix-files": "2026-12-10T06:02:48Z",
   "/docs/github-pull-requests": "2026-12-10T06:02:48Z",
-  "/docs/cms-fixes": "2026-12-10T08:11:12Z",
+  "/docs/cms-fixes": "2026-12-10T08:24:11Z",
   "/docs/repair-queue": "2026-12-10T06:02:48Z",
   "/docs/keyboard-shortcuts": "2026-12-06T16:42:04Z",
   "/docs/google-search-console": "2026-12-06T16:42:04Z",
@@ -6436,10 +6454,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/delete-account": "2026-12-08T03:02:44Z",
   "/docs/api-keys": "2026-12-10T07:17:19Z",
   "/docs/webhooks": "2026-12-07T08:40:52Z",
-  "/docs/mcp": "2026-12-10T08:11:12Z",
+  "/docs/mcp": "2026-12-10T06:20:18Z",
   "/changelog": "2026-12-06T16:42:04Z",
-  "/checks": "2026-12-10T08:11:12Z",
-  "/issues": "2026-12-10T08:11:12Z",
+  "/checks": "2026-12-10T08:10:06Z",
+  "/issues": "2026-12-10T08:10:06Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",

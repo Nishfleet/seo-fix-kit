@@ -48,7 +48,7 @@ jobs:
           claude_args: >-
             --mcp-config ${{ runner.temp }}/seofixkit-mcp.json
             --max-turns 60
-            --allowedTools "mcp__seofixkit__list_sites,mcp__seofixkit__gsc_opportunities,mcp__seofixkit__gsc_query,mcp__seofixkit__list_audits,mcp__seofixkit__get_audit,mcp__seofixkit__get_audit_issues,mcp__seofixkit__get_cms_fixes,mcp__seofixkit__get_cms_fix_preview,mcp__seofixkit__serp_results,mcp__seofixkit__compare_reports,mcp__seofixkit__list_site_notes,Read,Edit,Write,Glob,Grep,WebFetch,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git switch:*),Bash(git checkout:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh pr:*)"
+            --allowedTools "mcp__seofixkit__list_sites,mcp__seofixkit__gsc_opportunities,mcp__seofixkit__gsc_query,mcp__seofixkit__list_audits,mcp__seofixkit__get_audit,mcp__seofixkit__get_audit_issues,mcp__seofixkit__get_cms_fixes,mcp__seofixkit__get_cms_fix_preview,mcp__seofixkit__serp_results,mcp__seofixkit__compare_reports,mcp__seofixkit__list_site_notes,Read,Edit,Write,Glob,Grep,WebFetch,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git switch:*),Bash(git checkout:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(gh pr create:*),Bash(gh pr edit:*),Bash(gh pr comment:*)"
             --disallowedTools "mcp__seofixkit__apply_cms_fixes,mcp__seofixkit__rollback_cms_fix,mcp__seofixkit__remove_site,Read(/${{ runner.temp }}/seofixkit-mcp.json),Edit(/${{ runner.temp }}/seofixkit-mcp.json)"
 
       - name: Run summary

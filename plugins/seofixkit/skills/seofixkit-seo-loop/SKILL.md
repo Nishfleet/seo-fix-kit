@@ -49,12 +49,12 @@ A daily run finds what to fix and drafts it. A person publishes once. The next r
 
 ## Weekly scoreboard (read-only)
 
-Monday, last 7 complete days (ending 3 days ago) against the 7 before: non-brand clicks and impressions, pages shipped and their watch state, new and fixed problems from `compare_reports`, and the 3 next pages to work on. Write nothing.
+Monday, last 7 complete days (ending 3 days ago) against the 7 before: non-brand clicks and impressions, pages shipped and their watch state (in a repo, `gh pr list --head seofixkit/rolling-fixes --state merged` gives what shipped and when, and `gh pr view <number> --comments` its baseline), new and fixed problems from `compare_reports`, and the 3 next pages to work on. Write nothing.
 
 ## Rules
 
 - Never edit `robots.txt`, delete or redirect live URLs, change hreflang or another language's copy, or move analytics and ad tags. Put those in the summary for a person.
-- Use a read-only key. The templates also allow only the tools in the table above, by name, and still deny `apply_cms_fixes` and `rollback_cms_fix`. The agent never sees the API key: it sits only in the MCP config file, which the templates deny reading, and the shell is limited to named `git` and `gh pr` commands with no `curl`. Keep it that way: the run reads outside pages and search queries, so any other write tool (review replies, ads changes, Business Profile edits, settings) must stay out of reach.
+- Use a read-only key. The templates also allow only the tools in the table above, by name, and still deny `apply_cms_fixes` and `rollback_cms_fix`. The agent never sees the API key: it sits only in the MCP config file, which the templates deny reading, and the shell is limited to named `git` and `gh pr` commands (list, view, create, edit, comment; never `gh pr merge`) with no `curl`. Keep it that way: the run reads outside pages and search queries, so any other write tool (review replies, ads changes, Business Profile edits, settings) must stay out of reach.
 - One rolling pull request per site. Keep it under 20 files; leave the rest for the next run.
 - A source that fails shows as `failed: <reason>` in the summary, never as 0. Missing or incomplete Search Console days are "waiting for data".
 - If a tool returns `connect_url` or `upgrade_url`, put it in the summary and stop.

@@ -546,7 +546,8 @@ async function apiGetUsage(request, env) {
       used,
       remaining: limit === null ? null : Math.max(0, limit - used),
       resets_at: apiKeyMonthResetAt().toISOString(),
-      expires_at: row?.expires_at || null
+      expires_at: row?.expires_at || null,
+      access: access.readOnly ? "read_only" : "read_write"
     },
     data_allowance: {
       plan: allowance.plan || null,
