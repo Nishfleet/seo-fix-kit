@@ -1779,3 +1779,69 @@ test("a branch page's own phone and address in its LocalBusiness markup is not f
     );
   }
 });
+
+test("department phones and partner businesses in LocalBusiness markup are not compared with the business's NAP", async () => {
+  const { schemaNodes } = await import("../shared/aeo-signals.js");
+  const { localBusinessSchema } = await import("../shared/local-depth.js");
+  const { buildLocalSeoAudit } = await import("../shared/local-seo-audit.js");
+  const business = {
+    businessName: "Dave's Department Store",
+    phone: "+1 408-871-7984",
+    address: "1600 Saratoga Ave, San Jose, CA 95129"
+  };
+  const markup = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Store",
+    name: "Dave's Department Store",
+    telephone: "+14088717984",
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: "1600 Saratoga Ave",
+      addressLocality: "San Jose",
+      addressRegion: "CA",
+      postalCode: "95129",
+      addressCountry: "US"
+    },
+    department: [
+      {
+        "@type": "Pharmacy",
+        name: "Dave's Pharmacy",
+        telephone: "+14088719385",
+        address: { "@type": "PostalAddress", streetAddress: "1600 Saratoga Ave", postalCode: "95129" }
+      }
+    ],
+    member: [{ "@type": "AutoRepair", name: "Partner Garage", telephone: "+14085550100" }]
+  });
+  const schema = localBusinessSchema(schemaNodes([markup]));
+  assert.deepEqual(schema.telephones, ["+14088717984"], "only the top-level business's phone is its NAP");
+  const audit = await buildLocalSeoAudit(
+    {
+      url: "https://dave.example/",
+      pages: ["/", "/pharmacy", "/contact"].map((path) => ({
+        url: `https://dave.example${path}`,
+        localSchema: schema,
+        rendered: { schemaTypes: ["Store"], bodyText: "Welcome to Dave's." }
+      }))
+    },
+    business
+  );
+  assert.deepEqual(audit.siteChecks.schema.napMismatches, [], "a department's own number is not a wrong phone");
+
+  const stale = localBusinessSchema(
+    schemaNodes([markup.replace('"telephone":"+14088717984"', '"telephone":"+14085551111"')])
+  );
+  const staleAudit = await buildLocalSeoAudit(
+    {
+      url: "https://dave.example/",
+      pages: [
+        { url: "https://dave.example/", localSchema: stale, rendered: { schemaTypes: ["Store"], bodyText: "Hi." } }
+      ]
+    },
+    business
+  );
+  assert.equal(
+    staleAudit.siteChecks.schema.napMismatches[0]?.phone?.markup,
+    "+14085551111",
+    "the top node is still checked"
+  );
+});
