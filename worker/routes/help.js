@@ -15,12 +15,18 @@ const inline = (text, origin) =>
       return `<a href="${url}"${external ? ' rel="noopener"' : ""}>${label}</a>`;
     });
 
+const itemId = (block, item) => {
+  const name = block.anchors && /^\*\*([^*]+)\*\*/.exec(item)?.[1];
+  return name ? ` id="${name.toLowerCase().replace(/[^a-z0-9]+/g, "")}"` : "";
+};
+
 function blockHtml(block, origin, installs = {}) {
   if (typeof block === "string") return `<p>${inline(block, origin)}</p>`;
-  if (block.heading) return `<h2>${escapeHtml(block.heading)}</h2>`;
+  if (block.heading) return `<h2${block.id ? ` id="${escapeHtml(block.id)}"` : ""}>${escapeHtml(block.heading)}</h2>`;
   if (block.steps)
     return `<ol class="help-steps">${block.steps.map((step) => `<li>${inline(step, origin)}</li>`).join("")}</ol>`;
-  if (block.list) return `<ul>${block.list.map((item) => `<li>${inline(item, origin)}</li>`).join("")}</ul>`;
+  if (block.list)
+    return `<ul>${block.list.map((item) => `<li${itemId(block, item)}>${inline(item, origin)}</li>`).join("")}</ul>`;
   if (block.code) return `<pre class="help-code"><code>${escapeHtml(block.code)}</code></pre>`;
   if (block.whenOff)
     return installs.features?.[block.whenOff] === false ? `<p class="help-note">${inline(block.text, origin)}</p>` : "";
