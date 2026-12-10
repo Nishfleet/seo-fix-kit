@@ -2059,6 +2059,53 @@ test("real branches are left alone when their details are on any crawled page, s
   );
 });
 
+test("a moving notice that names the old address doesn't hide stale markup", async () => {
+  const { localBusinessSchema } = await import("../shared/local-depth.js");
+  const { buildLocalSeoAudit } = await import("../shared/local-seo-audit.js");
+  const business = { businessName: "Acme Plumbing", phone: "0113 496 0000", address: "12 Park Row, Leeds LS1 5HD" };
+  const stale = (name, telephone = business.phone) =>
+    localBusinessSchema([
+      {
+        types: ["plumber"],
+        node: { name, telephone, address: { streetAddress: "4 Old Road", postalCode: "LS2 7AA" } }
+      }
+    ]);
+  const footer = "Acme Plumbing, 12 Park Row, Leeds LS1 5HD. Call 0113 496 0000.";
+  const paths = ["/", "/services", "/about", "/contact", "/boilers", "/blog"];
+  const run = (notice, schema) =>
+    buildLocalSeoAudit(
+      {
+        url: "https://acme.example/",
+        pages: paths.map((path) => ({
+          url: `https://acme.example${path}`,
+          localSchema: schema,
+          rendered: {
+            schemaTypes: ["Plumber"],
+            bodyText: `${path === "/about" ? notice : "Plumbers in Leeds."} ${footer}`
+          }
+        }))
+      },
+      business
+    ).then((audit) => audit.siteChecks.schema.napMismatches.length);
+  const leeds = stale("Acme Plumbing Leeds");
+  assert.equal(await run("Family run since 1990.", leeds), 6, "no notice");
+  assert.equal(
+    await run("We've moved from 4 Old Road, Leeds LS2 7AA to 12 Park Row, Leeds LS1 5HD.", leeds),
+    6,
+    "a moving notice"
+  );
+  assert.equal(
+    await run(
+      "Our old number 0113 496 1111 no longer works. We left 4 Old Road, Leeds LS2 7AA in 2025.",
+      stale("Acme Plumbing Leeds", "0113 496 1111")
+    ),
+    6,
+    "an old number and address named as old"
+  );
+  assert.equal(await run("In 2025 we left 4 Old Road, Leeds LS2 7AA.", leeds), 6, "a short history line");
+  assert.equal(await run("Nous avons déménagé du 4 Old Road, Leeds LS2 7AA.", leeds), 6, "a moving notice in French");
+});
+
 test("department, member, offer and review nodes under an Organization are not checked as the business", async () => {
   const { schemaNodes } = await import("../shared/aeo-signals.js");
   const { localBusinessSchema } = await import("../shared/local-depth.js");

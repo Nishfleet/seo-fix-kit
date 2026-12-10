@@ -9,6 +9,8 @@ import {
   rawHtmlUnavailable
 } from "../shared/audit-engine.js";
 import { structuredDataProblems } from "../shared/site-audit-rules.js";
+import { complianceFacts } from "../shared/compliance-rules.js";
+import { firewallBlocked } from "../shared/robots-access.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import { inspectUrl } from "../worker/routes/live-tools.js";
 
@@ -250,4 +252,84 @@ test("a Markdown llms.txt served as text/html counts, and a custom crawl user ag
   });
   const walled = (custom.findings || []).find((item) => /^Plain requests can't read this page/.test(item.title));
   assert.match(walled.fix, /send audits as Googlebot desktop/);
+});
+
+const cfBeacon =
+  '<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon=\'{"token":"0"}\'></script>';
+
+test("AWS WAF's 202 challenge and 403 challenges are named in Plain requests can't read this page", () => {
+  const rendered = { status: 200, title: "Acme" };
+  assert.equal(
+    rawHtmlUnavailable(
+      {
+        status: 202,
+        headers: { "x-amzn-waf-action": "challenge" },
+        body: "<html><body><noscript>Enable JavaScript</noscript></body></html>"
+      },
+      { wordCount: 2 },
+      rendered
+    ),
+    "the plain request got an AWS WAF bot check (HTTP 202) instead of the page"
+  );
+  assert.equal(
+    rawHtmlUnavailable(
+      { status: 403, headers: { "cf-mitigated": "challenge" }, body: "<title>Just a moment...</title>" },
+      { wordCount: 0 },
+      rendered
+    ),
+    "the plain request got a Cloudflare bot check (HTTP 403) instead of the page"
+  );
+});
+
+test("a Cloudflare analytics beacon doesn't make every wall a Cloudflare one", () => {
+  for (const [body, headers, vendor] of [
+    [anubis.replace("</head>", `${cfBeacon}</head>`), {}, "Anubis"],
+    [sucuriChallenge.replace("</html>", `${cfBeacon}</html>`), {}, "Sucuri"],
+    [sgCaptcha("/").replace("</head>", `${cfBeacon}</head>`), { "sg-captcha": "challenge" }, "SiteGround"]
+  ])
+    assert.match(
+      rawHtmlUnavailable({ status: 200, headers, body }, { wordCount: 0 }, { status: 200, title: "Acme" }) ||
+        rawHtmlUnavailable({ status: 202, headers, body }, { wordCount: 0 }, { status: 200, title: "Acme" }),
+      new RegExp(`an? ${vendor} bot check`)
+    );
+});
+
+test("a wall shown only to AI crawlers counts as turning them away", () => {
+  const baseline = { status: 200 };
+  assert.ok(firewallBlocked(baseline, { status: 200, headers: {}, body: sucuriChallenge }));
+  assert.ok(firewallBlocked(baseline, { status: 202, headers: { "sg-captcha": "challenge" }, body: sgCaptcha("/") }));
+  assert.ok(!firewallBlocked(baseline, { status: 200, headers: {}, body: htmlPage("Acme", awsSdk) }));
+});
+
+test("an HTML catch-all at /llms.txt that opens with a comment is still HTML", async () => {
+  const { report } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    return send(
+      response,
+      200,
+      { "content-type": "text/html; charset=utf-8" },
+      `<!-- Built ${path} -->\n${htmlPage(`Acme ${path}`).replace("<!doctype html>", "")}`
+    );
+  });
+  assert.equal(report.llmsTxt.ok, false);
+  assert.equal(report.llmsTxt.html, true);
+});
+
+test("the review-skew check reads percent, fraction and comma ratings on a 5-star scale", () => {
+  const facts = complianceFacts(
+    `<script type="application/ld+json">${JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: "Saw",
+      aggregateRating: { "@type": "AggregateRating", ratingValue: "4,5", reviewCount: 3 },
+      review: [
+        { "@type": "Review", reviewRating: { "@type": "Rating", ratingValue: "9/10" } },
+        { "@type": "Review", reviewRating: { "@type": "Rating", ratingValue: "40%" } },
+        { "@type": "Review", reviewRating: { "@type": "Rating", ratingValue: "5/5 stars" } }
+      ]
+    })}</script>`
+  );
+  assert.equal(facts.aggregate.value, 4.5);
+  assert.deepEqual(facts.reviewRatings, [4.5, 2]);
 });

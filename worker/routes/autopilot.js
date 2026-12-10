@@ -293,13 +293,31 @@ export async function runAutopilotSite(env, settings) {
   }
   const rolledBack = undone.length;
   const leftChanged = stillLive.length;
-  const status = leftChanged ? "partially_rolled_back" : failed.length && !kept.length ? "rolled_back" : "applied";
+  const leftNote = `${leftChanged} change${leftChanged === 1 ? "" : "s"} didn't show on the live page and couldn't be undone${undoError ? ` (${undoError})` : ""}. Use Try undo again.`;
+  const leftoverId = leftChanged && kept.length ? crypto.randomUUID() : null;
+  if (leftoverId) {
+    await env.WAITLIST_DB.prepare(
+      `INSERT INTO fix_applications (id, owner_email, report_id, connection_id, provider, site_host, status,
+        changes_json, published, error, result_json, created_at, updated_at) SELECT ?, owner_email, report_id,
+        connection_id, provider, site_host, 'partially_rolled_back', ?, published, ?, ?, created_at, ? FROM
+        fix_applications WHERE id = ?`
+    )
+      .bind(
+        leftoverId,
+        JSON.stringify(stillLive),
+        leftNote,
+        JSON.stringify({ autopilot: true, leftChanged, undoOf: applicationId }),
+        now,
+        applicationId
+      )
+      .run();
+  }
+  const status =
+    leftChanged && !kept.length ? "partially_rolled_back" : failed.length && !kept.length ? "rolled_back" : "applied";
   await finishApplication(env, applicationId, status, {
-    result: { autopilot: true, kept: kept.length, rolledBack, leftChanged },
-    changes: kept.length || leftChanged ? [...kept, ...stillLive] : changes,
-    ...(leftChanged && {
-      error: `${leftChanged} change${leftChanged === 1 ? "" : "s"} didn't show on the live page and couldn't be undone${undoError ? ` (${undoError})` : ""}. Use Try undo again.`
-    }),
+    result: { autopilot: true, kept: kept.length, rolledBack, leftChanged, ...(leftoverId && { leftoverId }) },
+    changes: kept.length ? kept : leftChanged ? stillLive : changes,
+    ...(leftChanged && !kept.length && { error: leftNote }),
     ...(status === "rolled_back" ? { rolledBackAt: new Date().toISOString() } : {})
   });
   await env.WAITLIST_DB.prepare(`UPDATE fix_applications SET verify_json = ?, verified_at = ? WHERE id = ?`)

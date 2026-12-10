@@ -3,6 +3,7 @@ export const RUM_VIEWS_PER_DAY = 2000;
 export const RUM_WINDOW_DAYS = 28;
 export const RUM_FRESH_DAYS = 7;
 export const RUM_KEEP_DAYS = 60;
+export const CRAWLER_HITS_KEEP_DAYS = 120;
 export const RUM_MAX_BYTES = 4000;
 const MIN_VIEWS = 20;
 const MIN_PAGE_VIEWS = 10;

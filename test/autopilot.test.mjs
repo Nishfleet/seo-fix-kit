@@ -221,7 +221,7 @@ test("Autopilot applies the latest audit's fixes, checks them live, undoes what 
 });
 
 test("Autopilot keeps changes it couldn't undo on the record, with Undo, and says so", async (t) => {
-  const { wp, call, path, env, db } = await autopilotSite(t, { limitOnVerify: true });
+  const { wp, call, path, env, db, limited } = await autopilotSite(t, { limitOnVerify: true });
   const [result] = await runAutopilot(env);
   assert.equal(result.status, "partly_kept");
   assert.equal(result.rolledBack, 0);
@@ -233,13 +233,29 @@ test("Autopilot keeps changes it couldn't undo on the record, with Undo, and say
     view.runs[0].detail.leftChanged.filter((row) => row.key === "description").map((row) => row.pageUrl),
     [`${SITE}/about`]
   );
-  const [application] = db.rows("SELECT status, changes_json, error FROM fix_applications");
-  assert.equal(application.status, "partially_rolled_back");
-  assert.ok(JSON.parse(application.changes_json).some((change) => change.pageUrl === `${SITE}/about`));
+  const applications = db.rows("SELECT id, status, changes_json, error FROM fix_applications");
+  const pages = (row) => JSON.parse(row.changes_json).map((change) => change.pageUrl);
+  const keptRow = applications.find((row) => row.status === "applied");
+  const leftover = applications.find((row) => row.status === "partially_rolled_back");
+  assert.equal(applications.length, 2, "the kept fixes and the leftovers are separate changes");
+  assert.equal(JSON.parse(keptRow.changes_json).length, result.kept);
+  assert.equal(JSON.parse(leftover.changes_json).length, result.leftChanged);
+  assert.ok(pages(leftover).includes(`${SITE}/about`));
+  const fields = (row) => JSON.parse(row.changes_json).map((change) => `${change.pageUrl} ${change.key}`);
+  assert.ok(!fields(keptRow).some((field) => fields(leftover).includes(field)));
   assert.match(
-    application.error,
+    leftover.error,
     new RegExp(`${result.leftChanged} changes? didn't show on the live page and couldn't be undone.*API limit`)
   );
+
+  limited.on = false;
+  const keptBefore = wp.posts[11].fields.description;
+  const retry = await call(`/api/reports/${REPORT}/cms-fixes/${leftover.id}/rollback`, { method: "POST" });
+  assert.equal(retry.status, 200);
+  assert.equal((await retry.json()).application.status, "rolled_back");
+  assert.equal(wp.posts[12].fields.description, "Old about text", "Try undo again puts the leftovers back");
+  assert.equal(wp.posts[11].fields.description, keptBefore, "and leaves the fix Autopilot kept alone");
+  assert.equal(db.rows("SELECT status FROM fix_applications WHERE id = ?", keptRow.id)[0].status, "applied");
 });
 
 test("Autopilot emails when the CMS stops it part way and pages stay changed", () => {

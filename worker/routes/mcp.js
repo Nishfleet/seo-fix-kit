@@ -1917,7 +1917,7 @@ function createServer(request, env, ctx, readOnly = false) {
         openWorldHint: false
       },
       description:
-        "Read the account's link alert settings: lostLinkEmails and newLinkEmails (whether lost and new link emails are sent) and newLinkScope. newLinkScope strong alerts only on new links from sites at least as strong as the site's typical linking site; all alerts on every new linking site. The scope applies to emails, webhooks (link.gained) and Slack, Teams, Discord or Google Chat alike. Use it when the user asks which link alerts they get.",
+        "Read the account's link alert settings: auditEmails, lostLinkEmails and newLinkEmails (the switches), lostLinkEmailsActive and newLinkEmailsActive (whether those emails are really sent, which needs audit emails on too, with a note when they are paused) and newLinkScope. newLinkScope strong alerts only on new links from sites at least as strong as the site's typical linking site; all alerts on every new linking site. The scope applies to emails, webhooks (link.gained) and Slack, Teams, Discord or Google Chat alike. Use it when the user asks which link alerts they get.",
       inputSchema: z.object({})
     },
     () => call("/v1/link-alerts", apiGetLinkAlerts)
@@ -1935,17 +1935,21 @@ function createServer(request, env, ctx, readOnly = false) {
         openWorldHint: false
       },
       description:
-        "Change the account's link alerts. new_link_scope all alerts on every new linking site, which helps spot spam bursts; strong (the default) only on sites at least as strong as the site's typical linking site. The scope applies to emails, webhooks (link.gained) and chat alerts, whether or not new link emails are on. new_link_emails and lost_link_emails turn those emails on or off. New links are counted once per linking site, up to 20 sites a week per audited site. Returns the saved settings. Example: new_link_scope all.",
+        "Change the account's link alerts. new_link_scope all alerts on every new linking site, which helps spot spam bursts; strong (the default) only on sites at least as strong as the site's typical linking site. The scope applies to emails, webhooks (link.gained) and chat alerts, whether or not new link emails are on. new_link_emails and lost_link_emails turn those emails on or off; they are only sent while audit emails are on, so check newLinkEmailsActive and lostLinkEmailsActive, and read note when they are paused. New links are counted once per linking site, up to 20 sites a week per audited site. Returns the saved settings. Example: new_link_scope all.",
       inputSchema: z.object({
         new_link_scope: z.enum(["strong", "all"]).optional().describe("strong or all"),
         new_link_emails: z.boolean().optional().describe("Send new link emails"),
-        lost_link_emails: z.boolean().optional().describe("Send lost link emails")
+        lost_link_emails: z.boolean().optional().describe("Send lost link emails"),
+        audit_emails: z
+          .boolean()
+          .optional()
+          .describe("Audit emails; link emails are only sent while these are on, and this also covers audit reports")
       })
     },
-    ({ new_link_scope, new_link_emails, lost_link_emails }) =>
+    ({ new_link_scope, new_link_emails, lost_link_emails, audit_emails }) =>
       call("/v1/link-alerts", apiUpdateLinkAlerts, {
         method: "PATCH",
-        body: { newLinkScope: new_link_scope, newLinkEmails: new_link_emails, lostLinkEmails: lost_link_emails }
+        body: { new_link_scope, new_link_emails, lost_link_emails, audit_emails }
       })
   );
 

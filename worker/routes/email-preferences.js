@@ -75,18 +75,39 @@ async function saveEmailPreferences(request, env) {
   return jsonNoStore(await preferencesView(env, access));
 }
 
-const LinkAlertsBody = body({
-  lostLinkEmails: z.boolean().optional(),
-  newLinkEmails: z.boolean().optional(),
-  newLinkScope: z.enum(["strong", "all"]).optional()
-});
+const LinkAlertsBody = body(
+  {
+    auditEmails: z.boolean().optional(),
+    lostLinkEmails: z.boolean().optional(),
+    newLinkEmails: z.boolean().optional(),
+    newLinkScope: z.enum(["strong", "all"]).optional()
+  },
+  {
+    audit_emails: "auditEmails",
+    lost_link_emails: "lostLinkEmails",
+    new_link_emails: "newLinkEmails",
+    new_link_scope: "newLinkScope"
+  }
+);
 
-const linkAlertsView = (preferences) => ({
-  ok: true,
-  lostLinkEmails: preferences ? preferences.lostLinkEmails : false,
-  newLinkEmails: preferences ? preferences.newLinkEmails : false,
-  newLinkScope: preferences ? preferences.newLinkScope : "strong"
-});
+const LINK_EMAILS_PAUSED =
+  "Audit emails are off, so no link emails are sent. Turn them on with auditEmails: true or under Email updates.";
+
+const linkAlertsView = (preferences, { linkEmailsAsked = false } = {}) => {
+  const auditEmails = Boolean(preferences?.auditEmails);
+  const lostLinkEmails = Boolean(preferences?.lostLinkEmails);
+  const newLinkEmails = Boolean(preferences?.newLinkEmails);
+  return {
+    ok: true,
+    auditEmails,
+    lostLinkEmails,
+    newLinkEmails,
+    lostLinkEmailsActive: auditEmails && lostLinkEmails,
+    newLinkEmailsActive: auditEmails && newLinkEmails,
+    newLinkScope: preferences?.newLinkScope === "all" ? "all" : "strong",
+    ...(!auditEmails && (linkEmailsAsked || lostLinkEmails || newLinkEmails) ? { note: LINK_EMAILS_PAUSED } : {})
+  };
+};
 
 async function apiGetLinkAlerts(request, env) {
   const access = await apiAccessStatus(request, env);
@@ -99,17 +120,25 @@ async function apiUpdateLinkAlerts(request, env) {
   if (!access.ok) return apiAccessResponse(access);
   const parsed = await parseJsonBody(request, LinkAlertsBody);
   if (parsed.error) return json(parsed.error, 400);
-  const { lostLinkEmails, newLinkEmails, newLinkScope } = parsed.data;
-  if (lostLinkEmails === undefined && newLinkEmails === undefined && newLinkScope === undefined)
-    return json({ error: "Pick a setting to change." }, 400);
+  const { auditEmails, lostLinkEmails, newLinkEmails, newLinkScope } = parsed.data;
+  if ([auditEmails, lostLinkEmails, newLinkEmails, newLinkScope].every((value) => value === undefined))
+    return json(
+      { error: "Pick a setting to change: auditEmails, newLinkEmails, lostLinkEmails or newLinkScope." },
+      400
+    );
   const saved = [
+    auditEmails === undefined ? true : await setAuditEmails(env, access.ownerEmail, auditEmails),
     lostLinkEmails === undefined ? true : await setLostLinkEmails(env, access.ownerEmail, lostLinkEmails),
     newLinkEmails === undefined && newLinkScope === undefined
       ? true
       : await setNewLinkEmails(env, access.ownerEmail, { enabled: newLinkEmails, scope: newLinkScope })
   ];
   if (saved.some((item) => !item)) return json({ error: "This account has no email address to send to." }, 400);
-  return jsonNoStore(linkAlertsView(await emailPreferencesFor(env, access.ownerEmail)));
+  return jsonNoStore(
+    linkAlertsView(await emailPreferencesFor(env, access.ownerEmail), {
+      linkEmailsAsked: lostLinkEmails === true || newLinkEmails === true
+    })
+  );
 }
 
 function maskEmail(value = "") {
