@@ -293,8 +293,9 @@ If the limit outlasts every retry:
 - Undo, "Revert all" and Autopilot's undo of changes that didn't show live wait out the window once (as above), then
   stop at the next refusal instead of trying every remaining page. The result has `rateLimited: true` and a plain
   "N changes were not undone yet. Wait a minute, then undo again." error (HTTP 429 from Revert all).
-- When Autopilot can't undo a change that didn't show live, the change stays in the application (status
-  `partially_rolled_back`, with Try undo again), the run lists it under `leftChanged` rather than `rolledBack`, and
-  the email says so.
+- When Autopilot can't undo a change that didn't show live, the run lists it under `leftChanged` rather than
+  `rolledBack`, and the email says so. The leftovers get their own application (status `partially_rolled_back`,
+  with Try undo again, `result.undoOf` naming the run's application), so retrying touches only them. The fixes
+  Autopilot kept stay in the original application as `applied`, with their own Undo.
 
 The UI, `/v1` and MCP `apply_cms_fixes` share this handler, so they all get these fields.
