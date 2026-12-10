@@ -1749,9 +1749,33 @@ test("a branch page's own phone and address in its LocalBusiness markup is not f
     [],
     "a footer that lists every branch, head office included, keeps the York page's own markup"
   );
+  const headOffice = {
+    name: "Smile Dental",
+    telephone: business.phone,
+    address: { streetAddress: "12 Park Row", postalCode: "LS1 5HD" }
+  };
   const named = await buildLocalSeoAudit(
-    { url: "https://smile.example/", pages: [page("/locations/york", "Book now.", york)] },
+    {
+      url: "https://smile.example/",
+      pages: [page("/", "Welcome.", headOffice), page("/locations/york", "Book now.", york)]
+    },
     business
   );
   assert.deepEqual(named.siteChecks.schema.napMismatches, [], "a node named for the branch is that branch");
+
+  const oldMarkup = { telephone: "+44 113 496 1111", address: { streetAddress: "4 Old Road", postalCode: "LS2 7AA" } };
+  for (const name of ["Smile Dental Ltd", "Smile Dental Leeds", "Smile Dental & Hygiene"]) {
+    const single = await buildLocalSeoAudit(
+      {
+        url: "https://smile.example/",
+        pages: ["/", "/about", "/contact"].map((path) => page(path, "Welcome.", { ...oldMarkup, name }))
+      },
+      business
+    );
+    assert.equal(
+      single.siteChecks.schema.napMismatches.length,
+      3,
+      `"${name}" on a one-location site is still checked, so its stale markup is flagged`
+    );
+  }
 });
