@@ -211,7 +211,10 @@ test("adding a second passkey needs a passkey sign-in, and every change is email
   const mails = sent.slice(before);
   assert.deepEqual(
     mails.map((mail) => [mail.to, mail.subject]),
-    [["new@example.com", "New passkey added to your SEO Fix Kit account"]]
+    [
+      ["new@example.com", "New passkey added to your SEO Fix Kit account"],
+      [OWNER, "new@example.com added a passkey"]
+    ]
   );
 
   const log = await call(env, "/api/account/audit-log", { cookie: owner });

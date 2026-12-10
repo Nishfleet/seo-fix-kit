@@ -41,11 +41,24 @@ export async function saveRequirePasskey(env, ownerEmail, on, actor) {
   cacheFor(env).delete(ownerEmail);
 }
 
+export const PASSKEY_HOLD_HOURS = 24;
+
+export async function effectiveSignIn(env, row) {
+  const method = String(row?.sign_in_method || "");
+  if (method !== "passkey" || !row?.passkey_id) return method || "email-link";
+  const key = await env.WAITLIST_DB.prepare(`SELECT held_until FROM passkeys WHERE credential_id = ?`)
+    .bind(row.passkey_id)
+    .first();
+  return key?.held_until && key.held_until > new Date().toISOString() ? "passkey-held" : method;
+}
+
 export async function needsPasskeyFor(env, ownerEmail, method) {
   return !strongSignIn(method) && (await requiresPasskey(env, ownerEmail));
 }
 
-export function passkeyRequiredMessage(ownerEmail) {
+export function passkeyRequiredMessage(ownerEmail, method = "") {
+  if (method === "passkey-held")
+    return `Your new passkey can open ${ownerEmail}'s workspace once they approve it, or ${PASSKEY_HOLD_HOURS} hours after you added it.`;
   return `${ownerEmail} asks teammates to sign in with a passkey. Add one under Billing, Sign-in and security, then sign in with it to open this workspace.`;
 }
 

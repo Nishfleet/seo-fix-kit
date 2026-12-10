@@ -49,6 +49,8 @@ const AUDIT_ACTIONS = Object.freeze({
   "account.data_exported": "Account data downloaded",
   "passkey.added": "Passkey added",
   "passkey.removed": "Passkey removed",
+  "passkey.approved": "Teammate passkey approved",
+  "passkey.blocked": "Teammate passkey blocked",
   "session.revoked": "Device signed out",
   "session.revoked_all": "Signed out everywhere",
   "issues.bulk_updated": "Problems updated in bulk",

@@ -26,6 +26,16 @@ export default function PasskeyRequiredCard({ children = null }) {
   });
   if (!workspaces.isSuccess) return null;
   if (!gate) return children;
+  if (workspaces.data.passkeyHeld)
+    return (
+      <section className="app-card" aria-labelledby="passkey-required-title">
+        <h2 id="passkey-required-title">Your new passkey is waiting for {gate.owner}</h2>
+        <p className="app-card-subtle">
+          Passkeys added after an email-link sign-in open a team workspace once the owner approves them, or 24 hours
+          after they were added. We’ve emailed the owner. Your own workspace works as usual.
+        </p>
+      </section>
+    );
   const supported = passkeysSupported();
   const hasPasskey = Boolean(security.data?.passkeys?.length);
   const busy = add.isPending || signIn.isPending;

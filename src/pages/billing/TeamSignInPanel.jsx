@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import StatusMessage from "../../StatusMessage.jsx";
 import { apiFetch } from "../../api.js";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+import { formatDate } from "../../lib/format.js";
 
 const TEAM_SIGN_IN_KEY = ["team-sign-in"];
 const loadTeamSignIn = () =>
@@ -12,6 +14,13 @@ const saveTeamSignIn = (requirePasskey) =>
     fallbackError: "That setting didn’t save. Try again."
   });
 
+const decideHeld = ({ id, decision }) =>
+  apiFetch(`/api/account/team-sign-in/passkeys/${encodeURIComponent(id)}`, {
+    method: "POST",
+    body: { decision },
+    fallbackError: "That didn’t save. Try again."
+  });
+
 export default function TeamSignInPanel() {
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: TEAM_SIGN_IN_KEY, queryFn: loadTeamSignIn });
@@ -19,8 +28,13 @@ export default function TeamSignInPanel() {
     mutationFn: saveTeamSignIn,
     onSuccess: (data) => queryClient.setQueryData(TEAM_SIGN_IN_KEY, data)
   });
+  const decide = useMutation({
+    mutationFn: decideHeld,
+    onSuccess: (data) => queryClient.setQueryData(TEAM_SIGN_IN_KEY, data)
+  });
   const data = settings.data;
   if (!data) return null;
+  const held = data.heldPasskeys || [];
   const on = save.isPending ? save.variables : Boolean(data.requirePasskey);
   const missing = data.withoutPasskey || [];
   return (
@@ -30,7 +44,7 @@ export default function TeamSignInPanel() {
           <h3 id="team-sign-in-title">Require a passkey for teammates</h3>
           <p className="app-card-subtle">
             {on
-              ? "On. Teammates open this workspace only after signing in with a passkey, or with single sign-on from a company domain you verified. With an email link they stay in their own workspace and are shown how to add a passkey. You see every passkey they add or remove in Account activity."
+              ? "On. Teammates open this workspace only after signing in with a passkey, or with single sign-on from a company domain you verified. With an email link they stay in their own workspace and are shown how to add a passkey. A passkey added after an email-link sign-in waits 24 hours, or until you approve it below, and we email you about every passkey they add or remove."
               : "Off. Teammates can open this workspace after signing in with an email link."}
           </p>
           {data.teammates > 0 && (
@@ -52,7 +66,49 @@ export default function TeamSignInPanel() {
           <span aria-hidden="true" />
         </button>
       </div>
+      {held.length > 0 && (
+        <div className="app-table" role="table" aria-label="Passkeys waiting for your approval">
+          <div className="app-table-row app-table-headrow app-table-row-keys" role="row">
+            <span role="columnheader">Waiting for approval</span>
+            <span role="columnheader">Added</span>
+            <span role="columnheader">Opens anyway on</span>
+            <span role="columnheader">
+              <span className="visually-hidden">Actions</span>
+            </span>
+          </div>
+          {held.map((item) => (
+            <div className="app-table-row app-table-row-keys" role="row" key={item.id}>
+              <span role="cell" className="app-table-primary">
+                {item.email}, {item.name}
+              </span>
+              <span role="cell" className="app-table-muted">
+                {formatDate(item.createdAt)}
+              </span>
+              <span role="cell" className="app-table-muted">
+                {formatDate(item.heldUntil)}
+              </span>
+              <span role="cell" className="app-table-action">
+                <button
+                  className="text-button"
+                  disabled={decide.isPending}
+                  onClick={() => decide.mutate({ id: item.id, decision: "approve" })}
+                  type="button"
+                >
+                  Approve
+                </button>
+                <ConfirmButton
+                  confirmLabel="Block and sign out"
+                  disabled={decide.isPending}
+                  label="Block"
+                  onConfirm={() => decide.mutate({ id: item.id, decision: "block" })}
+                />
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
+      {decide.isError && <StatusMessage tone="error">{decide.error.message}</StatusMessage>}
     </>
   );
 }

@@ -475,6 +475,7 @@ app.get("/api/account/ip-allowlist", route(ipAllowlist.getIpAllowlist));
 app.put("/api/account/ip-allowlist", route(ipAllowlist.saveIpAllowlist));
 app.get("/api/account/team-sign-in", route(workspaceSecurity.getTeamSignIn));
 app.put("/api/account/team-sign-in", route(workspaceSecurity.saveTeamSignIn));
+app.post("/api/account/team-sign-in/passkeys/:id", route(workspaceSecurity.decideHeldPasskey));
 app.get("/api/sites", route(access.listSiteClaims));
 app.post("/api/sites/claim", route(access.createSiteClaim));
 app.post("/api/sites/claim-bulk", route(access.createSiteClaimsBulk));

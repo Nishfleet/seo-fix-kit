@@ -102,6 +102,9 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
                 <div className="app-table-row app-table-row-keys" role="row" key={passkey.id}>
                   <span role="cell" className="app-table-primary">
                     {passkey.name}
+                    {passkey.heldUntil
+                      ? ` (waiting for workspace owner approval until ${formatDate(passkey.heldUntil)})`
+                      : ""}
                   </span>
                   <span role="cell" className="app-table-muted">
                     {formatDate(passkey.createdAt)}
