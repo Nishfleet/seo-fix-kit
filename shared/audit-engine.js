@@ -6454,7 +6454,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/delete-account": "2026-12-08T03:02:44Z",
   "/docs/api-keys": "2026-12-10T07:17:19Z",
   "/docs/webhooks": "2026-12-10T08:41:28Z",
-  "/docs/mcp": "2026-12-10T06:20:18Z",
+  "/docs/mcp": "2026-12-10T09:08:57Z",
   "/changelog": "2026-12-06T16:42:04Z",
   "/checks": "2026-12-10T08:10:06Z",
   "/issues": "2026-12-10T08:10:06Z",

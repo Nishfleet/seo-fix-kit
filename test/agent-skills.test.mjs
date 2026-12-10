@@ -88,6 +88,15 @@ test("the weekly scoreboard can read which pull requests shipped, and can't chan
   }
 });
 
+test("the Claude Code plugin isn't pinned to a version, so plugin updates pick up new commits", () => {
+  const manifest = JSON.parse(read("plugins/seofixkit/.claude-plugin/plugin.json"));
+  const marketplace = JSON.parse(read(".claude-plugin/marketplace.json"));
+  const entry = marketplace.plugins.find((plugin) => plugin.name === manifest.name);
+  assert.equal(entry.source, "./plugins/seofixkit");
+  assert.equal(manifest.version, undefined, "a pinned version keeps installed copies on it until the string changes");
+  assert.equal(entry.version, undefined, "a pinned version keeps installed copies on it until the string changes");
+});
+
 test("the scheduled loop templates name every MCP tool they allow, and each works with a read-only key", () => {
   const mcp = read("worker/routes/mcp.js");
   const readOnly = new Set();
