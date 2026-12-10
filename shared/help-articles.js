@@ -1571,7 +1571,7 @@ export const HELP_ARTICLES = [
     summary: "Download everything stored under your email as JSON, or delete your account and its data.",
     keywords: ["delete", "export", "gdpr", "data", "privacy", "close account", "download my data"],
     body: [
-      "On **Billing**, **Download my data** gives one JSON file with every record stored under your email. API keys and secrets are left out.",
+      "On **Billing**, **Download my data** gives one JSON file with every record stored under your email, including your content briefs, drafts and recent draft versions. API keys, share links and secrets are left out.",
       "**Delete account** asks you to type your email to confirm. It takes effect at once and removes reports, sites, checks, alerts, API keys, team, widget and settings. Payment records are kept, with personal details removed.",
       "Deleting the account cancels any Pro or Agency plan at once, including a paused or on-hold one, so nothing renews. A plan paid through Shopify is cancelled in Shopify too. There is no refund for the rest of the period. Wait for any Fix Pack in progress or open refund to finish first. The [privacy policy](/privacy) lists every processor."
     ],
