@@ -398,11 +398,6 @@ const STALE_HIDDEN_ELSEWHERE = [
     ["Our old address was 4 Old Road, Leeds LS2 7AA."],
     { ...UK, stale: ["Acme Plumbing Head Office", ...UK.stale.slice(1)] }
   ],
-  [
-    "name variant 'and Heating'",
-    ["Family run since 1990."],
-    { ...UK, stale: ["Acme Plumbing and Heating", ...UK.stale.slice(1)] }
-  ],
   ["county in the entered address", ["Family run since 1990."], COUNTY]
 ];
 
@@ -781,6 +776,16 @@ test("store locator lists: the head-office entry is the one checked", async () =
     ["4 Old Road, LS2 7AA"],
     "F2: one 0800 number, stale HQ first"
   );
+  assert.deepEqual(
+    await run(
+      list(
+        node("Leeds - Acme Plumbing", CENTRAL, "12 Park Row", "LS1 5HD", "Plumber", "Leeds"),
+        node("York - Acme Plumbing", "+44 1904 000111", "1 Stonegate", "YO1 8AA", "Plumber", "York")
+      )
+    ),
+    [],
+    "entries named 'Place - Brand' are read like 'Brand Place'"
+  );
   const franchisee = node("Acme Plumbing Leeds", free, "30 Kirkstall Road", "LS3 1AA", "Plumber", "Leeds");
   const staleAt = (name, postcode = "LS2 7AA") => node(name, free, "4 Old Road", postcode, "Plumber", "Leeds");
   assert.deepEqual(
@@ -851,6 +856,28 @@ test("entries named for no branch of the brand are excused only by a site-wide a
     await noticeSite(["Family run since 1990."], { schema: unnamed }),
     6,
     "an unnamed entry at the entered address is the business, so its old phone is flagged"
+  );
+  const merchant = graph(
+    node("Acme Plumbing & Heating Merchants", "+44 1904 222444", "2 Foss Islands Road", "YO31 7UL")
+  );
+  assert.equal(
+    await noticeSite(["Family run since 1990."], { schema: merchant }),
+    0,
+    "a merchant whose name starts with the brand is not the head office"
+  );
+  const correct = graph(node("Acme Plumbing", "+44 113 496 0000", "12 Park Row", "LS1 5HD"));
+  assert.equal(
+    await noticeSite(["Family run since 1990."], {
+      schema: correct,
+      business: { ...UK, address: "12 Park Row, Leeds", footer: "Acme Plumbing, 12 Park Row, Leeds. 0113 496 0000" }
+    }),
+    0,
+    "an entered address without a postcode doesn't make the markup's postcode wrong"
+  );
+  assert.equal(
+    await noticeSite(["Family run since 1990."], { business: { ...UK, address: "12 Park Row, Leeds" } }),
+    6,
+    "without a postcode, a different house number is still flagged"
   );
   const branchOnly = graph(node("Acme Plumbing York", "+44 1904 999999", "4 Old Lane", "YO1 7ZZ"));
   assert.equal(

@@ -38,8 +38,8 @@ Built in `shared/local-depth.js` (pure rules), `worker/lib/local-depth.js` (snap
 Each page keeps its LocalBusiness JSON-LD `telephone` and `address` (street and postcode, up to 3 each) in
 `page.localSchema`. The local audit compares them with the business details the owner entered, or the Google listing
 when it is connected. A phone is different when its last 9 digits differ (so `+44 113 ...` and `0113 ...` match). An
-address is different when its postcode isn't in the entered address (spaces and case ignored), or its house number
-isn't among the entered address's numbers. A mismatch raises "Your LocalBusiness markup has a different phone or
+address is different when its postcode isn't in the entered address (spaces and case ignored; skipped when the
+entered address has no postcode), or its house number isn't among the entered address's numbers. A mismatch raises "Your LocalBusiness markup has a different phone or
 address from your business" with the page, both values and the corrected fields as a snippet. It reaches the client
 report through the local repairs list (`shared/local-seo-audit.js` `schemaNapMismatches`).
 
@@ -48,8 +48,8 @@ name are compared the same way: lower case, "&" or "+" read as "and", a leading 
 such as Ltd, LLC, GmbH or & Sons dropped (a one-word brand keeps its "& Sons" or "& Co").
 
 - **Head office**: the bare brand ("Acme Plumbing", "Acme Plumbing Ltd"), the brand plus "Head Office",
-  "Headquarters", "HQ", "Main Office" or "Registered Office", a name variant ("Acme Plumbing and Heating"), or the
-  brand plus the entered town ("Acme Plumbing Leeds"). The towns are the comma parts after the first, read without
+  "Headquarters", "HQ", "Main Office" or "Registered Office", the brand and one more word ("Smile Dental &
+  Hygiene", but not "Acme Plumbing & Heating Merchants"), or the brand plus the entered town ("Acme Plumbing Leeds"). The towns are the comma parts after the first, read without
   their postcode, and their endings ("12 Park Row, Leeds, West Yorkshire LS1 5HD" gives Leeds, West Yorkshire and
   Yorkshire, so "Leeds West" is not one). A head office is always compared with the business's phone and address,
   whatever the page says, so stale markup next to a moving notice in any language is flagged.

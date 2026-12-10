@@ -315,7 +315,11 @@ export function schemaAddressDiffers(schemaAddress = {}, expectedAddress = "") {
   const expected = normalizeSearchText(expectedAddress);
   if (!expected) return false;
   const postal = compact(schemaAddress.postalCode || "");
-  if (postal.length >= 3 && !compact(expectedAddress).includes(postal)) return true;
+  const [first, ...rest] = String(expectedAddress).split(",");
+  const enteredPostcode = rest.length
+    ? /\d/.test(rest.join(" "))
+    : (normalizeSearchText(first).match(/\d+/g) || []).length > 1;
+  if (postal.length >= 3 && enteredPostcode && !compact(expectedAddress).includes(postal)) return true;
   const number = normalizeSearchText(schemaAddress.streetAddress || "").match(/\b\d+[a-z]?\b/)?.[0];
   const expectedNumbers = expected.match(/\b\d+[a-z]?\b/g) || [];
   return Boolean(number && expectedNumbers.length && !expectedNumbers.includes(number));
@@ -359,11 +363,12 @@ function schemaNapMismatches(pages, input, ownLocations) {
     const bare = bareBrand(name || "");
     if (!brand || !bare) return null;
     if (bare === brand) return "";
-    return bare.startsWith(`${brand} `) ? bare.slice(brand.length + 1) : null;
+    if (bare.startsWith(`${brand} `)) return bare.slice(brand.length + 1);
+    return bare.endsWith(` ${brand}`) ? bare.slice(0, -brand.length - 1) : null;
   };
   const namedHead = (name) => {
     const place = placeOf(name);
-    return place === "" || (place !== null && (HEAD_OFFICE.test(place) || place.startsWith("and ")));
+    return place === "" || (place !== null && (HEAD_OFFICE.test(place) || /^and \S+$/.test(place)));
   };
   const isBusiness = (nap = {}) => {
     const phones = (nap.telephones || []).filter((value) => lastDigits(value).length >= 7);
