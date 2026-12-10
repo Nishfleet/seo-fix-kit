@@ -119,7 +119,7 @@ export function clientAiVisibility(site, runs = []) {
       .sort((a, b) => b.share - a.share)
       .slice(0, RIVALS),
     segments: segmentRows(summary),
-    lostCitations: (summary.lostCitations || []).filter((row) => !row.withinNoise).length,
+    lostCitations: summary.lostCount ?? (summary.lostCitations || []).filter((row) => !row.withinNoise).length,
     sentiment: sentimentView(summary.sentiment),
     drivers: driverView(summary.aspects),
     nextSteps: aiVisibilityRecommendations(summary, site)

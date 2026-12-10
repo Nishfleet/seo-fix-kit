@@ -591,7 +591,9 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     else if (plan.products?.length) summary.products = productSummary(samples, plan.products);
     summary.listPages = daily ? [] : await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
     summary.forumThreads = daily ? [] : await draftForumReplies(env, plan, summary.forumThreads, fetcher);
-    summary.lostCitations = await draftWinBacks(env, plan, await findLostCitations(env, run, samples, plan), fetcher);
+    const lost = await findLostCitations(env, run, samples, plan);
+    summary.lostCitations = await draftWinBacks(env, plan, lost.rows, fetcher);
+    summary.lostCount = lost.lostCount;
     summary.lookalikes = lookalikeDomains(
       plan.brand?.host || "",
       samples,
@@ -609,7 +611,8 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     if (done.meta.changes) {
       finished += 1;
       const realLosses = summary.lostCitations.filter((row) => !row.withinNoise);
-      if (realLosses.length) await sendCitationAlerts(env, run, plan, realLosses, webhookOptions).catch(() => {});
+      if (realLosses.length)
+        await sendCitationAlerts(env, run, plan, realLosses, webhookOptions, summary.lostCount).catch(() => {});
       if (summary.areaDrops?.length)
         await sendAreaAlerts(env, run, plan, summary.areaDrops, webhookOptions).catch(() => {});
       if (summary.sentimentDrop)
@@ -666,6 +669,9 @@ async function previousSummary(env, run, market = "") {
   return sameMarket(summary.market || "", market) ? summary : {};
 }
 
+const LOST_ROWS = 20;
+const LOST_OVERVIEW_ROWS = 5;
+
 async function findLostCitations(env, run, samples, plan) {
   try {
     const db = env.WAITLIST_DB;
@@ -708,9 +714,13 @@ async function findLostCitations(env, run, samples, plan) {
         previous.finished_at
       );
     }
-    return [...fromEngines, ...fromOverviews].slice(0, 20);
+    const engineRows = fromEngines.slice(0, LOST_ROWS - Math.min(LOST_OVERVIEW_ROWS, fromOverviews.length));
+    return {
+      rows: [...engineRows, ...fromOverviews.slice(0, LOST_ROWS - engineRows.length)],
+      lostCount: [...fromEngines, ...fromOverviews].filter((row) => !row.withinNoise).length
+    };
   } catch {
-    return [];
+    return { rows: [], lostCount: 0 };
   }
 }
 

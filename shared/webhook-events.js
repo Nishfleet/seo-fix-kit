@@ -240,7 +240,8 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
   "ai_visibility.citation_lost": {
     site: { host: SITE.host, id: "site_1" },
     run_id: "run_1",
-    lost: [{ source: "chatgpt", prompt: "best blue widgets", replacedBy: ["rival.example"] }]
+    lost_count: 1,
+    lost: [{ source: "openai", label: "ChatGPT", prompt: "best blue widgets", replacedBy: ["rival.example"] }]
   },
   "ai_visibility.area_dropped": {
     site: { host: SITE.host, id: "site_1" },

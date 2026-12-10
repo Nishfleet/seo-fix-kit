@@ -81,8 +81,8 @@ export async function checkListPages(
 
 const sourceLabel = (source) => CITATION_SOURCE_LABELS[source] || PROVIDER_LABELS[source] || source;
 
-export function citationAlertEmail({ host, lost, appOrigin, unsubscribeUrl }) {
-  const subject = `${host} lost ${lost.length} AI citation${lost.length === 1 ? "" : "s"}`;
+export function citationAlertEmail({ host, lost, count = lost.length, appOrigin, unsubscribeUrl }) {
+  const subject = `${host} lost ${count} AI citation${count === 1 ? "" : "s"}`;
   const link = `${appOrigin}/beta/ai-visibility`;
   const lines = lost
     .slice(0, 10)
@@ -103,7 +103,7 @@ export function citationAlertEmail({ host, lost, appOrigin, unsubscribeUrl }) {
   };
 }
 
-export async function sendCitationAlerts(env, run, plan, lost, webhookOptions = {}) {
+export async function sendCitationAlerts(env, run, plan, lost, webhookOptions = {}, count = lost.length) {
   const host = plan.brand?.host || "";
   await deliverApiWebhooks(
     env,
@@ -112,7 +112,8 @@ export async function sendCitationAlerts(env, run, plan, lost, webhookOptions = 
     {
       site: { host, id: run.site_id },
       run_id: run.id,
-      lost: lost.slice(0, 20)
+      lost_count: Math.max(count, lost.length),
+      lost: lost.slice(0, 20).map((row) => ({ ...row, label: sourceLabel(row.source) }))
     },
     webhookOptions
   ).catch(() => {});
@@ -123,7 +124,7 @@ export async function sendCitationAlerts(env, run, plan, lost, webhookOptions = 
   const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
   await sendWorkerEmail(env, {
     to: preferences.ownerEmail,
-    ...citationAlertEmail({ host, lost, appOrigin, unsubscribeUrl }),
+    ...citationAlertEmail({ host, lost, count: Math.max(count, lost.length), appOrigin, unsubscribeUrl }),
     unsubscribeUrl
   });
 }
