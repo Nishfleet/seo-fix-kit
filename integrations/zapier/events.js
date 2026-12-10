@@ -100,6 +100,20 @@ export const EVENTS = [
           band: 3,
           url: "https://example.com/red"
         }
+      ],
+      google_update: {
+        name: "December 2026 spam update",
+        start: "2026-12-08",
+        end: "2026-12-09",
+        url: "https://status.search.google.com/incidents/heo3hA3QQ3rnMjqxFW5z"
+      },
+      google_updates: [
+        {
+          name: "December 2026 spam update",
+          start: "2026-12-08",
+          end: "2026-12-09",
+          url: "https://status.search.google.com/incidents/heo3hA3QQ3rnMjqxFW5z"
+        }
       ]
     }
   },
@@ -344,7 +358,9 @@ export const EVENTS = [
             clicks_before: 60,
             clicks_after: 5
           }
-        ]
+        ],
+        google_update: null,
+        google_updates: []
       }
     }
   },

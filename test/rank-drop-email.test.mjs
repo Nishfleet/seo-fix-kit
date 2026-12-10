@@ -97,12 +97,53 @@ test("rank drops from any check name the Google updates that overlap the last we
     { site: "site.com", drops, threshold: 3, reportUrl: "https://seofixkit.com/beta", googleUpdates: updates },
     { unsubscribeUrl: "https://seofixkit.com/u" }
   );
-  assert.match(email.text, /Google's December 2026 spam update ran from 2026-12-08 to 2026-12-09/);
+  assert.match(email.text, /Google's December 2026 spam update has been rolling out since 2026-12-08/);
   assert.match(email.html, /December 2026 spam update/);
   const quiet = buildRankDropEmail(
     { site: "site.com", drops, threshold: 3, reportUrl: "https://seofixkit.com/beta", googleUpdates: [] },
     { unsubscribeUrl: "https://seofixkit.com/u" }
   );
   assert.doesNotMatch(quiet.text, /Google's/);
-  assert.deepEqual(await rankDropUpdates({}, new Date("2026-12-30T12:00:00Z")), []);
+  assert.deepEqual(await rankDropUpdates({}, new Date("2027-01-15T12:00:00Z")), []);
+});
+
+test("only Google rank drops carry Google update context", async () => {
+  const { deliverRankAlerts } = await import("../worker/lib/rank-alerts.js");
+  const db = createTestD1();
+  db.insert("api_webhooks", {
+    id: "w1",
+    owner_email: "owner@example.com",
+    url: "https://hooks.example.com/in",
+    events_json: '["rank.dropped"]',
+    created_at: "2026-12-07T00:00:00.000Z",
+    updated_at: "2026-12-07T00:00:00.000Z"
+  });
+  const now = new Date("2026-12-10T12:00:00Z");
+  for (const engine of ["bing", "yahoo", "google"])
+    await deliverRankAlerts({ WAITLIST_DB: db }, "owner@example.com", {
+      drops,
+      threshold: 3,
+      email: { site: "site.com" },
+      payload: { site: "site.com", engine, source: "daily" },
+      now
+    });
+  const sent = db
+    .rows("SELECT payload_json FROM api_webhook_events WHERE event_type = 'rank.dropped'")
+    .map((row) => JSON.parse(row.payload_json).data);
+  assert.deepEqual(
+    sent.map((data) => [data.engine, data.google_update?.name || null, data.google_updates.length]),
+    [
+      ["bing", null, 0],
+      ["yahoo", null, 0],
+      ["google", "December 2026 spam update", 1]
+    ]
+  );
+});
+
+test("chat rank-drop alerts name the search engine that dropped", async () => {
+  const { chatMessage } = await import("../worker/lib/slack.js");
+  const message = (engine) =>
+    JSON.stringify(chatMessage("slack", "rank.dropped", { url: "https://site.com/", engine, drops, left: [] }));
+  assert.match(message("bing"), /dropped on Bing for site\.com/);
+  assert.match(message(undefined), /dropped on Google for site\.com/);
 });
