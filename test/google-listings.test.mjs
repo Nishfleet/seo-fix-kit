@@ -1903,3 +1903,49 @@ test("department phones and partner businesses in LocalBusiness markup are not c
     "the top node is still checked"
   );
 });
+
+test("LocalBusiness nested under about, publisher, provider, subOrganization or department counts as found and is checked", async () => {
+  const { schemaNodes } = await import("../shared/aeo-signals.js");
+  const { localBusinessSchema } = await import("../shared/local-depth.js");
+  const { buildLocalSeoAudit } = await import("../shared/local-seo-audit.js");
+  const business = { businessName: "Acme Plumbing", phone: "0113 496 0000", address: "12 Park Row, Leeds LS1 5HD" };
+  const plumber = (telephone, streetAddress, postalCode) => ({
+    "@type": "Plumber",
+    name: "Acme Plumbing",
+    telephone,
+    address: { "@type": "PostalAddress", streetAddress, postalCode }
+  });
+  const layouts = {
+    about: (node) => ({ "@type": "ContactPage", about: node }),
+    publisher: (node) => ({ "@type": "WebSite", publisher: node }),
+    provider: (node) => ({ "@type": "Service", provider: node }),
+    subOrganization: (node) => ({ "@type": "Organization", name: "Acme Group", subOrganization: node }),
+    department: (node) => ({ "@type": "Organization", name: "Acme Group", department: [node] })
+  };
+  const run = (markup) =>
+    buildLocalSeoAudit(
+      {
+        url: "https://acme.example/",
+        pages: ["/", "/contact"].map((path) => ({
+          url: `https://acme.example${path}`,
+          localSchema: localBusinessSchema(schemaNodes([JSON.stringify(markup)])),
+          rendered: {
+            schemaTypes: [markup["@type"]],
+            bodyText: "Acme Plumbing, 12 Park Row, Leeds LS1 5HD. Call 0113 496 0000. Emergency plumber in Leeds."
+          }
+        }))
+      },
+      business
+    );
+  for (const [key, wrap] of Object.entries(layouts)) {
+    const right = await run(wrap(plumber("0113 496 0000", "12 Park Row", "LS1 5HD")));
+    assert.equal(right.siteChecks.schema.found, true, `${key}: nested LocalBusiness is found`);
+    assert.ok(
+      !right.repairOpportunities.some((row) => row.title === "LocalBusiness schema is missing"),
+      `${key}: no missing warning`
+    );
+    const stale = await run(wrap(plumber("0113 496 1111", "4 Old Road", "LS2 7AA")));
+    assert.equal(stale.siteChecks.schema.found, true, key);
+    assert.equal(stale.siteChecks.schema.napMismatches.length, 2, `${key}: its stale phone and address are checked`);
+  }
+});

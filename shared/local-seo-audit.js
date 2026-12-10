@@ -236,7 +236,7 @@ function buildSiteChecks(report, input) {
     phone: napCheck(input.phone, "phone"),
     address: napCheck(input.address, "address"),
     schema: {
-      found: localSchemaTypes.length > 0,
+      found: localSchemaTypes.length > 0 || pages.some((page) => page.localSchema),
       organizationSchemaFound,
       types: [...new Set(schemaTypes.filter(Boolean))],
       napMismatches: schemaNapMismatches(pages, input)

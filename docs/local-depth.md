@@ -55,7 +55,10 @@ the business's own phone or address (a footer that lists every branch). A street
 the text, not just the postcode. A single old number shown on every page, with the business's own number nowhere,
 is still flagged. Only the page's own LocalBusiness nodes are compared: nodes nested under
 `department`, `subOrganization`, `member`, `itemListElement` or `makesOffer` (a store's pharmacy desk, a dealer's
-service centre, a partner business) keep their own phone and address and are left out.
+service centre, a partner business) keep their own phone and address and are left out. When a page has no LocalBusiness node of its own, a
+non-listed nested one (under `about`, `publisher`, `provider`, `subOrganization` or `department`) is checked instead,
+and any LocalBusiness node `schemaNodes` finds counts as found, so nested markup no longer gets "LocalBusiness schema
+is missing".
 
 ## Multi-location brands
 
