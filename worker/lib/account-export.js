@@ -3,7 +3,7 @@ import {
   readBriefDraft,
   readBriefIndex,
   readDraftHistory,
-  readDraftVersion,
+  readDraftVersionBody,
   readJson
 } from "./content-briefs.js";
 import { normalizeEmail } from "./text.js";
@@ -18,6 +18,7 @@ const SKIP_TABLE = /^(sqlite_|_cf_|d1_)/;
 const ROW_LIMIT = 1000;
 const BRIEF_VERSION_BODIES = 5;
 const BRIEF_EXPORT_BYTES = 5_000_000;
+const BRIEF_EXPORT_READS = 6000;
 
 const quoted = (name) => `"${String(name).replaceAll('"', '""')}"`;
 
@@ -32,9 +33,10 @@ const scrub = (value) =>
         )
       : value;
 
-async function exportContentBriefs(env, email, maxBytes) {
+async function exportContentBriefs(env, email, { maxBytes, maxReads }) {
   const briefs = [];
   let bytes = 0;
+  let reads = 0;
   let truncated = false;
   const fits = (value) => {
     const size = value ? JSON.stringify(value).length : 0;
@@ -42,24 +44,45 @@ async function exportContentBriefs(env, email, maxBytes) {
     bytes += size;
     return true;
   };
-  for (const { share, ...entry } of await readBriefIndex(env, email)) {
+  const read = (load) => {
+    if (truncated || reads >= maxReads) {
+      truncated = true;
+      return null;
+    }
+    reads += 1;
+    return load();
+  };
+  let index;
+  try {
+    index = await read(() => readBriefIndex(env, email));
+  } catch {
+    return { truncated, briefs, error: "Your content briefs couldn't be read just now. Try again later." };
+  }
+  for (const { share, ...entry } of index || []) {
     const brief = { ...scrub(entry), shared: share?.mode || null, draft: null, history: [] };
     briefs.push(brief);
     if (truncated) continue;
-    if (entry.customised) {
-      const overrides = (await readJson(env, await contentBriefKey(email, entry.id)))?.overrides;
-      if (fits(overrides)) brief.customisations = overrides ? scrub(overrides) : null;
+    try {
+      if (entry.customised) {
+        const key = await contentBriefKey(email, entry.id);
+        const overrides = (await read(() => readJson(env, key)))?.overrides;
+        if (truncated) continue;
+        if (fits(overrides)) brief.customisations = overrides ? scrub(overrides) : null;
+      }
+      if (!entry.draftAt) continue;
+      const draft = await read(() => readBriefDraft(env, email, entry.id));
+      if (!fits(draft)) continue;
+      brief.draft = draft && scrub(draft);
+      const history = await read(() => readDraftHistory(env, email, entry.id));
       if (truncated) continue;
-    }
-    const draft = await readBriefDraft(env, email, entry.id);
-    if (fits(draft)) brief.draft = draft && scrub(draft);
-    if (truncated) continue;
-    const history = await readDraftHistory(env, email, entry.id);
-    brief.history = history.map(scrub);
-    for (const version of brief.history.slice(0, BRIEF_VERSION_BODIES)) {
-      const body = await readDraftVersion(env, email, entry.id, version.at);
-      if (!fits(body)) break;
-      if (body) version.draft = scrub(body);
+      brief.history = history.map(scrub);
+      for (const version of brief.history.slice(0, BRIEF_VERSION_BODIES)) {
+        const body = await read(() => readDraftVersionBody(env, email, entry.id, version.at));
+        if (!fits(body)) break;
+        if (body) version.draft = scrub(body);
+      }
+    } catch {
+      brief.error = "We couldn't read this brief's saved text just now. Try again later.";
     }
   }
   return { truncated, briefs };
@@ -69,7 +92,7 @@ export async function exportAccountData(
   env,
   ownerEmail,
   now = new Date().toISOString(),
-  { briefBytes = BRIEF_EXPORT_BYTES } = {}
+  { briefBytes = BRIEF_EXPORT_BYTES, briefReads = BRIEF_EXPORT_READS } = {}
 ) {
   const email = normalizeEmail(ownerEmail);
   const db = env.WAITLIST_DB;
@@ -101,12 +124,17 @@ export async function exportAccountData(
         )
       );
   }
+  const contentBriefs = await exportContentBriefs(env, email, { maxBytes: briefBytes, maxReads: briefReads });
+  const missing =
+    contentBriefs.error || contentBriefs.briefs.some((brief) => brief.error)
+      ? " Some of your content briefs couldn't be read just now, so they're missing or listed without text; download again later to get them."
+      : "";
   return {
     exportedAt: now,
     account: email,
-    note: `Every row stored under your email, plus your content briefs with your changes to them, their current drafts and draft history. The latest ${BRIEF_VERSION_BODIES} earlier versions of each draft include their text, up to ${BRIEF_EXPORT_BYTES / 1_000_000} MB of draft text in all; past that, briefs are listed without text. Sign-in tokens, share links, key hashes and other secrets are withheld. Full report files open from your dashboard.`,
+    note: `Every row stored under your email, plus your content briefs with your changes to them, their current drafts and draft history. The latest ${BRIEF_VERSION_BODIES} earlier versions of each draft include their text, up to ${BRIEF_EXPORT_BYTES / 1_000_000} MB of draft text in all; past that, or in a very large account, briefs are listed without text. Sign-in tokens, share links, key hashes and other secrets are withheld. Full report files open from your dashboard.${missing}`,
     truncated,
     tables: data,
-    contentBriefs: await exportContentBriefs(env, email, briefBytes)
+    contentBriefs
   };
 }
