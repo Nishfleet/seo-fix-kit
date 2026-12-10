@@ -212,7 +212,7 @@ function columnRange(runs, order, today) {
  * @returns {{ index: number, clear: boolean }} the position in group of the current period, and whether that was certain
  */
 function currentPeriod(group, orders, today) {
-  const verdicts = [];
+  let readings = [];
   for (const order of orders) {
     const ranges = group.map(({ runs }) => columnRange(runs, order, today));
     if (ranges.some((range) => !range)) continue;
@@ -221,8 +221,16 @@ function currentPeriod(group, orders, today) {
     );
     const latest = ranges.map((range) => range.end).sort();
     const last = latest.at(-1) !== latest.at(-2) ? ranges.findIndex((range) => range.end === latest.at(-1)) : -1;
-    verdicts.push(after >= 0 ? after : last);
+    readings.push({
+      verdict: after >= 0 ? after : last,
+      past: ranges.every((range) => range.end <= today),
+      even: new Set(ranges.map((range) => daysBetween(range.start, range.end))).size === 1
+    });
   }
+  for (const key of ["past", "even"])
+    if (readings.some((reading) => reading[key]) && !readings.every((reading) => reading[key]))
+      readings = readings.filter((reading) => reading[key]);
+  const verdicts = readings.map((reading) => reading.verdict);
   if (verdicts.length) {
     const clear = verdicts[0] >= 0 && verdicts.every((verdict) => verdict === verdicts[0]);
     return { index: clear ? verdicts[0] : 0, clear };
@@ -381,12 +389,13 @@ function guessUnit(starts) {
  * @returns {{ unit: string, looksWeekly: boolean, days: { key: string, impressions: number, clicks: number,
  *   surfaces?: Record<string, number>, estimated?: boolean, partial?: boolean }[] }} one row per day. Hours are added
  *   up, and a day without all 24 hours is partial. A week, month or range is spread evenly over the days it covers,
- *   up to the next row and today, and marked estimated.
+ *   up to the next row and today, and marked estimated. A part-day lists its hours as [hour, impressions, clicks], and
+ *   periods lists each spread total with its first and last day, so stored exact days can be taken out of it.
  */
 function dailyRows(table, today) {
   const byDay = new Map();
   const add = (key, values, flags) => {
-    const entry = byDay.get(key) || { key, impressions: 0, clicks: 0, hours: new Set() };
+    const entry = byDay.get(key) || { key, impressions: 0, clicks: 0, hours: new Map() };
     entry.impressions += values.impressions;
     entry.clicks += values.clicks;
     if (values.surfaces) {
@@ -394,7 +403,10 @@ function dailyRows(table, today) {
       for (const [name, count] of Object.entries(values.surfaces))
         entry.surfaces[name] = (entry.surfaces[name] || 0) + count;
     }
-    if (flags.hour !== undefined) entry.hours.add(flags.hour);
+    if (flags.hour !== undefined) {
+      const seen = entry.hours.get(flags.hour) || [0, 0];
+      entry.hours.set(flags.hour, [seen[0] + values.impressions, seen[1] + values.clicks]);
+    }
     if (flags.estimated) entry.estimated = true;
     byDay.set(key, entry);
   };
@@ -403,6 +415,7 @@ function dailyRows(table, today) {
   const starts = [...new Set(rows.map((row) => row.start))].sort();
   const guessed = !hourly && !table.period && rows.every((row) => row.start === row.end) ? guessUnit(starts) : null;
   const unit = hourly ? "hour" : table.period || guessed?.unit || "day";
+  const periods = [];
   for (const row of rows) {
     if (hourly) {
       add(row.start, row, { hour: row.hour });
@@ -416,6 +429,7 @@ function dailyRows(table, today) {
     }
     if (end > today && row.start <= today) end = today;
     const length = daysBetween(row.start, end) + 1;
+    if (length > 1) periods.push({ from: row.start, to: end, impressions: row.impressions, clicks: row.clicks });
     const impressions = spread(row.impressions, length);
     const clicks = spread(row.clicks, length);
     const surfaces = row.surfaces && Object.entries(row.surfaces).map(([name, count]) => [name, spread(count, length)]);
@@ -432,8 +446,46 @@ function dailyRows(table, today) {
   }
   const days = [...byDay.values()]
     .sort((a, b) => a.key.localeCompare(b.key))
-    .map(({ hours, ...row }) => (hourly && hours.size < 24 ? { ...row, partial: true } : row));
-  return { unit, looksWeekly: Boolean(guessed?.looksWeekly), days };
+    .map(({ hours, ...row }) =>
+      hourly && hours.size < 24
+        ? { ...row, partial: true, hours: [...hours].sort((a, b) => a[0] - b[0]).map(([hour, [i, c]]) => [hour, i, c]) }
+        : row
+    );
+  return { unit, looksWeekly: Boolean(guessed?.looksWeekly), days, periods };
+}
+
+/** @param {string[]} dates the date column's cells
+ * @param {string} period hour, week, month or "" from the column name
+ * @param {string} today YYYY-MM-DD
+ * @returns {string} dmy, mdy, or ambiguous when both orders give different, equally plausible days. A part over 12
+ *   settles it; otherwise the order whose days are in the past and follow each other (a day or a week apart), or span
+ *   the shorter time, wins.
+ */
+function cellOrder(dates, period, today) {
+  const orders = numericOrders(dates);
+  if (orders.length === 1) return orders[0];
+  const read = (order) => {
+    const days = new Set();
+    for (const raw of dates) {
+      if (!raw) continue;
+      const hour = (period === "hour" || HAS_TIME.test(raw)) && hourCell(raw, order, today);
+      const range = !hour && period !== "hour" && dateCell(raw, order, today);
+      const day = hour ? hour.day : range ? range.start : "";
+      if (!day || day > today) return null;
+      days.add(day);
+    }
+    return [...days].sort();
+  };
+  const fits = orders.map((order) => ({ order, days: read(order) })).filter(({ days }) => days?.length);
+  if (fits.length < 2) return fits[0]?.order || orders[0];
+  const [a, b] = fits;
+  if (a.days.join() === b.days.join()) return a.order;
+  const steady = ({ days }) =>
+    days.length > 1 && days.slice(1).every((day, at) => [1, 7].includes(daysBetween(days[at], day)));
+  if (steady(a) !== steady(b)) return steady(a) ? a.order : b.order;
+  const span = ({ days }) => daysBetween(days[0], days.at(-1));
+  if (span(a) !== span(b)) return span(a) < span(b) ? a.order : b.order;
+  return "ambiguous";
 }
 
 function readTable(rows, today) {
@@ -459,7 +511,8 @@ function readTable(rows, today) {
   const isDate = dimension[0] === "date";
   const period = isDate ? header[dimension[1]].match(/^(hour|week|month)/)?.[1] || "" : "";
   const dates = body.map((cells) => String(cells[dimension[1]] ?? "").trim());
-  const [order] = numericOrders(isDate ? dates : []);
+  const order = isDate ? cellOrder(dates, period, today) : "mdy";
+  if (order === "ambiguous") return { dimension: "date", ambiguousDates: true, rows: [] };
   const out = [];
   let undated = 0;
   body.forEach((cells, at) => {
@@ -528,11 +581,13 @@ export async function analyzeGscAiPerformance(input, { today = new Date().toISOS
   }
   if (!Object.keys(found).length) return { status: "unrecognized" };
   if (found.date && !found.date.rows.length && found.date.undated) return { status: "undated" };
+  if (found.date?.ambiguousDates) return { status: "ambiguous_dates" };
   const {
     unit,
     looksWeekly,
-    days: daily
-  } = found.date ? dailyRows(found.date, today) : { unit: "day", looksWeekly: false, days: [] };
+    days: daily,
+    periods
+  } = found.date ? dailyRows(found.date, today) : { unit: "day", looksWeekly: false, days: [], periods: [] };
   const estimated = daily.filter((row) => row.estimated).length;
   const partial = daily.filter((row) => row.partial).length;
   const totalFrom = (table) => table.rows.reduce((sum, row) => sum + row.impressions, 0);
@@ -560,8 +615,9 @@ export async function analyzeGscAiPerformance(input, { today = new Date().toISOS
       clicks: row.clicks,
       ...(row.surfaces ? { surfaces: row.surfaces } : {}),
       ...(row.estimated ? { estimated: true } : {}),
-      ...(row.partial ? { partial: true } : {})
+      ...(row.partial ? { partial: true, hours: row.hours } : {})
     })),
+    ...(periods.length ? { periods } : {}),
     pages: top(found.page?.rows || []),
     countries: top(found.country?.rows || [], 15),
     devices: top(found.device?.rows || [], 5),
@@ -591,9 +647,14 @@ export function aiSearchShare(aiDays = [], searchDays = []) {
   let ai = { impressions: 0, clicks: 0 };
   let all = { impressions: 0, clicks: 0 };
   let days = 0;
+  let partDays = 0;
   for (const row of aiDays) {
     const total = totals.get(row.day);
     if (!total) continue;
+    if (row.partial) {
+      partDays += 1;
+      continue;
+    }
     days += 1;
     const aiImpressions = Number(row.impressions) || 0;
     const aiClicks = Number(row.clicks) || 0;
@@ -612,6 +673,7 @@ export function aiSearchShare(aiDays = [], searchDays = []) {
   if (!days) return null;
   return {
     days,
+    ...(partDays ? { partDaysLeftOut: partDays } : {}),
     impressionShare: pct(ai.impressions, all.impressions),
     clickShare: pct(ai.clicks, all.clicks),
     aiCtr: pct(ai.clicks, ai.impressions),

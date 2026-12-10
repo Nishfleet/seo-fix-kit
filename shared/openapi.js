@@ -5364,7 +5364,7 @@ export const OPENAPI = {
         operationId: "getAiSearchPerformance",
         summary: "Stored AI search impressions and citations",
         description:
-          "Imported Search Console generative AI report data (impressions and clicks by day, with estimated: true on days spread from a weekly, monthly or 24-hour export; top pages, countries and devices) and Bing AI Performance data (citations by day, top queries and pages), with monthly totals kept past each tool's retention.",
+          "Imported Search Console generative AI report data (impressions and clicks by day, with estimated: true on days spread from a weekly, monthly or 24-hour export and partial: true on part-days, which share.impressionShare leaves out (share.partDaysLeftOut); top pages, countries and devices) and Bing AI Performance data (citations by day, top queries and pages), with monthly totals kept past each tool's retention.",
         tags: ["Sites"],
         responses: {
           200: {
@@ -5393,7 +5393,7 @@ export const OPENAPI = {
         operationId: "importAiSearchPerformance",
         summary: "Import an AI search report export",
         description:
-          "Send a Search Console generative AI export (CSV, .xlsx or the zip of CSVs) or a Bing AI Performance CSV as the raw body, or JSON with csv or base64. An exact daily export replaces the days already stored. Weekly, monthly and ranged rows are spread evenly over their days and a 24-hour export is summed per day; those days are marked estimated and never replace exact ones, so saved.kept counts the days left as they were. Up to 5 MB.",
+          "Send a Search Console generative AI export (CSV, .xlsx or the zip of CSVs) or a Bing AI Performance CSV as the raw body, or JSON with csv or base64. An exact daily export replaces the days already stored. Weekly, monthly and ranged rows are spread evenly over their days and a 24-hour export is summed per day; those days are marked estimated and never replace exact ones, so saved.kept counts the days left as they were. A weekly or monthly total is kept and spread only over its days without exact numbers, less the exact days inside it; a 24-hour export adds only hours a stored part-day doesn't hold yet; days an exact export skips between its first and last day are saved as 0. Up to 5 MB.",
         tags: ["Sites"],
         parameters: [
           {

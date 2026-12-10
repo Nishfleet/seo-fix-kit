@@ -48,25 +48,28 @@ function referralView(search) {
 
 async function answerTotals(env, owner, hosts, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT source, day, impressions, clicks, citations FROM gsc_ai_history WHERE owner_email = ? AND target_host IN
-      (${marks(hosts)}) AND day >= ? ORDER BY day`
+    `SELECT source, day, impressions, clicks, citations, estimated, hours FROM gsc_ai_history WHERE owner_email = ? AND
+      target_host IN (${marks(hosts)}) AND day >= ? ORDER BY day`
   )
     .bind(owner, ...hosts, isoDay(now - ANSWER_LOOKBACK_DAYS * DAY_MS))
     .all();
   const answers = {};
   for (const source of Object.keys(AI_ANSWER_ENGINES)) {
+    const partDay = (row) => Number(row.estimated) === 1 && row.hours !== null && row.hours !== undefined;
     const own = results.filter((row) => row.source === source);
-    if (!own.length) continue;
-    const to = own.at(-1).day;
+    const whole = own.filter((row) => !partDay(row));
+    if (!whole.length) continue;
+    const to = whole.at(-1).day;
     const from = isoDay(Date.parse(`${to}T00:00:00Z`) - (ANSWER_WINDOW_DAYS - 1) * DAY_MS);
-    const days = own.filter((row) => row.day >= from);
+    const days = own.filter((row) => row.day >= from && row.day <= to);
     const sum = (key) => days.reduce((total, row) => total + int(row[key]), 0);
     const totals = {
       from: days[0].day,
       to,
       impressions: sum("impressions"),
       clicks: sum("clicks"),
-      citations: sum("citations")
+      citations: sum("citations"),
+      ...(days.some((row) => Number(row.estimated) === 1) ? { estimated: true } : {})
     };
     if (source === "google" ? totals.impressions : totals.citations) answers[source] = totals;
   }
