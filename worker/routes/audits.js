@@ -1619,7 +1619,12 @@ async function runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTrac
             site: rankTracking.domain || saved.url,
             reportUrl: `${context.appOrigin || env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"}/beta/reports/${encodeURIComponent(saved.id)}`
           },
-          payload: { audit: completedAudit, report_id: saved.id, url: saved.url },
+          payload: {
+            audit: completedAudit,
+            report_id: saved.id,
+            url: saved.url,
+            device: rankTracking.device === "mobile" ? "mobile" : "desktop"
+          },
           dropExtra: drops.length || moves?.left?.length ? { google_update: await rankDropUpdate(env) } : {}
         });
       }

@@ -1868,7 +1868,7 @@ function createServer(request, env, ctx, readOnly = false) {
       title: "Rank positions with daily history",
       annotations: { title: "Rank positions with daily history", ...READ_ONLY },
       description:
-        "For an audit's tracked keywords: the latest Google position (top 10, checked after each audit and every day for keywords on daily checks), the Search Console position past the top 10, how deep that check looked, the ranking URL, change since the previous check and up to 14 days of positions. Also returns the plan's limits (keywords per audit, live checks per audit, daily keywords) and whether daily checks are on. No new data calls. Needs an API key and a paid plan. Use it when the user asks where they rank or how rankings changed. Example: 'where do I rank for seo audit tool?'.",
+        "For an audit's tracked keywords: the latest Google position (top 10, checked after each audit and every day for keywords on daily checks), the Search Console position past the top 10, how deep that check looked, the ranking URL, change since the previous check and up to 14 days of positions. Also returns the plan's limits (keywords per audit, live checks per audit, daily keywords) and whether daily checks are on. With devices both, half the daily limit is checked on each device and rows carry a mobile position. No new data calls. Needs an API key and a paid plan. Use it when the user asks where they rank or how rankings changed. Example: 'where do I rank for seo audit tool?'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/rank-depth`, apiGetRankDepth)
@@ -1886,7 +1886,7 @@ function createServer(request, env, ctx, readOnly = false) {
         openWorldHint: false
       },
       description:
-        "Turn daily Google rank checks on or off for an audited site. When on, the busiest tracked keywords (up to the plan's daily limit) are checked every day in the top 10, and drops past the alert threshold send rank.dropped to the user's webhooks and Slack, Teams or Discord. Each check comes from the plan's monthly data allowance. Use it when the user wants to hear about rank drops within a day. Returns the saved setting. Pro and Agency Workspace only. Example: daily true.",
+        "Turn daily Google rank checks on or off for an audited site. When on, the busiest tracked keywords (up to the plan's daily limit, half of it on each device when devices are both) are checked every day in the top 10, and drops past the alert threshold send rank.dropped to the user's webhooks and Slack, Teams or Discord. Each check comes from the plan's monthly data allowance. Use it when the user wants to hear about rank drops within a day. Returns the saved setting. Pro and Agency Workspace only. Example: daily true.",
       inputSchema: z.object({
         audit_id: auditId,
         daily: z.boolean().describe("true checks the busiest keywords every day, false goes back to each audit")

@@ -57,7 +57,11 @@ Every check reads the top 10 (`WEEKLY_DEPTH`, `DAILY_DEPTH`).
   With devices set to both, the daily run splits the plan like an audit does:
   desktop checks the first half under the plain market, and mobile
   (`kind = 'daily-mobile'`) checks the busiest of those under `<market>:mobile`.
-  Mobile alerts carry `device: "mobile"` and name the engine "Google (mobile)".
+  Every rank alert carries `device` (`desktop` or `mobile`); mobile alerts name the
+  engine "Google (mobile)". The rank depth panel, `GET /v1/audits/{id}/rank-depth` and
+  MCP `get_rank_positions` count only the keywords the daily run checks
+  (`plan.dailyKeywords`, half the cap with both devices), list each daily row's
+  `dailyDevices`, and add a `mobile` position per row read from `<market>:mobile`.
 - **Search Console moves**: on the same daily run, the site's other tracked
   keywords are compared in Search Console (days 3-5 ago against days 6-12
   ago, free). Up to 10 a day whose position moved by 3 or more get an extra

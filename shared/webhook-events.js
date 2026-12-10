@@ -171,6 +171,7 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     site: SITE.host,
     source: "daily",
     engine: "google",
+    device: "desktop",
     place: "Leeds, England",
     threshold: 3,
     drops: [{ keyword: "blue widgets", from: 4, to: 11, depth: 100, url: "https://example.com/widgets" }],
@@ -181,6 +182,7 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     site: SITE.host,
     source: "daily",
     engine: "google",
+    device: "desktop",
     entered: [{ keyword: "blue widgets", from: 14, to: 8, depth: 100, band: 10, url: "https://example.com/widgets" }],
     gained: [{ keyword: "blue widgets", from: 14, to: 8, depth: 100, url: "https://example.com/widgets" }]
   },
@@ -189,6 +191,7 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     site: SITE.host,
     source: "daily",
     engine: "google",
+    device: "desktop",
     changes: [
       {
         keyword: "blue widgets",
