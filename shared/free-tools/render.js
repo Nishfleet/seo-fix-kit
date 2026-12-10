@@ -154,7 +154,7 @@ function renderNotes(notes) {
     .sort((a, b) => order[a.level] - order[b.level])
     .map(
       (note) =>
-        `<li class="note-${note.level}"><span class="note-tag">${NOTE_LABELS[note.level]}</span>${esc(note.text)}</li>`
+        `<li class="note-${note.level}"><span class="note-tag">${NOTE_LABELS[note.level]}</span>${note.href ? `<a href="${note.href}">${esc(note.text)}</a>` : esc(note.text)}</li>`
     )
     .join("")}</ul>`;
 }

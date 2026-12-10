@@ -65,7 +65,7 @@ export async function withCoverage(env, request, path, body, method = request.me
       query: Object.fromEntries(url.searchParams),
       body,
       connections,
-      auditedAt: await auditedAt(env, request, url.pathname)
+      auditedAt: coverageRule(url.pathname).crawlDated ? await auditedAt(env, request, url.pathname) : ""
     })
   };
 }

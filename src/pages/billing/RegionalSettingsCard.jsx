@@ -27,7 +27,12 @@ function RegionalForm({ settings }) {
     draft.timeZone !== settings.timeZone ||
     draft.locale !== settings.locale ||
     draft.language !== (settings.clientLanguage || appLanguage);
-  const ownLanguage = settings.language && settings.language !== draft.language ? UI_LANGUAGES[settings.language] : "";
+  const ownLanguage =
+    settings.appLanguage && settings.appLanguage !== draft.language ? UI_LANGUAGES[settings.appLanguage] : "";
+  const ownSwitches =
+    !settings.appLanguage && settings.clientLanguage && draft.language !== settings.clientLanguage
+      ? UI_LANGUAGES[draft.language]
+      : "";
   const save = useMutation({
     mutationFn: () =>
       apiFetch("/api/account/regional", {
@@ -83,6 +88,9 @@ function RegionalForm({ settings }) {
           </select>
           {ownLanguage && (
             <span className="app-card-subtle">Your own emails follow the app’s Language menu ({ownLanguage}).</span>
+          )}
+          {ownSwitches && (
+            <span className="app-card-subtle">Saving also switches your own emails to {ownSwitches}.</span>
           )}
           <span className="app-card-subtle">Alerts and lead notifications are in English for now.</span>
         </div>

@@ -28,7 +28,7 @@ export async function indexNowStatus(env, origin, siteHost, { siteRequest = cust
   try {
     const response = await siteRequest(
       siteIndexNowKeyUrl(origin, key),
-      { headers: { accept: "text/plain", "user-agent": "SEOFixKitVerifier/1.0" } },
+      { headers: { accept: "text/plain", "user-agent": "SEOFixKitVerifier/1.0 (+https://seofixkit.com/bot)" } },
       { followRedirects: true }
     );
     const body = response.ok ? (await response.text()).slice(0, 512) : "";
