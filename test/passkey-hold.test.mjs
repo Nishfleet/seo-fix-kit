@@ -431,7 +431,20 @@ test("passkeys added before joining wait for the owner after the join, and the o
     cookie: owner
   });
   assert.equal(approved.status, 200);
-  assert.equal((await enter(env, (await passkeySignIn(env, key)).cookie)).inside, OWNER);
+  const viaKey = (await passkeySignIn(env, key)).cookie;
+  assert.equal((await enter(env, viaKey)).inside, OWNER);
+  await call(env, "/api/team/workspace", { method: "POST", body: { owner: "" }, cookie: viaKey });
+  const listed = (await call(env, "/api/account/security", { cookie: viaKey })).json.passkeys;
+  assert.ok(listed.find((item) => item.id === chained.id).heldUntil, "the teammate sees which passkey still waits");
+  assert.equal(listed.find((item) => item.id === key.id).heldUntil, undefined);
+  const third = await makeAuthenticator();
+  const mailed = sent.length;
+  const added = await addPasskey(env, viaKey, third);
+  assert.ok(added.json.passkey.heldUntil, "a passkey added inside the join window waits too");
+  const toOwner = sent.slice(mailed).find((mail) => mail.to === OWNER);
+  assert.match(toOwner.text, /waits for your approval/);
+  const thirdLog = await call(env, "/api/account/audit-log", { cookie: owner });
+  assert.ok(thirdLog.json.events.some((event) => /waiting \d+ h for approval/.test(event.target)));
 
   await db
     .prepare(`UPDATE team_members SET passkey_hold_until = ? WHERE member_email = ?`)

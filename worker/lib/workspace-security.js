@@ -77,13 +77,37 @@ export async function passkeyStateFor(env, ownerEmail, { signInMethod = "", pass
 
 export async function heldPasskeysFor(env, ownerEmail, memberEmail) {
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT p.credential_id, p.name FROM passkeys p ${MEMBER_FOR_OWNER} WHERE p.owner_email = ?3 AND ${HELD_FOR_OWNER}
+    `SELECT p.credential_id, p.name, MAX(COALESCE(p.held_until, ''), COALESCE(m.passkey_hold_until, '')) AS held_until
+      FROM passkeys p ${MEMBER_FOR_OWNER} WHERE p.owner_email = ?3 AND ${HELD_FOR_OWNER}
       AND NOT EXISTS (SELECT 1 FROM passkey_approvals a WHERE a.credential_id = p.credential_id AND a.owner_email = ?1)
       LIMIT 20`
   )
     .bind(ownerEmail, new Date().toISOString(), memberEmail)
     .all();
   return rows.results || [];
+}
+
+export async function passkeyHoldsFor(env, memberEmail) {
+  const owners = await ownersRequiringPasskey(env, memberEmail);
+  const lists = await Promise.all(owners.map((owner) => heldPasskeysFor(env, owner, memberEmail)));
+  const holds = new Map();
+  for (const row of lists.flat()) {
+    const id = String(row.credential_id);
+    if (!holds.has(id) || row.held_until > holds.get(id)) holds.set(id, String(row.held_until));
+  }
+  return holds;
+}
+
+export async function joinHoldEnd(env, memberEmail, owners) {
+  if (!owners.length) return "";
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT MAX(passkey_hold_until) AS until FROM team_members WHERE member_email = ? AND status = 'active' AND
+      (revoked_at IS NULL OR revoked_at = '') AND passkey_hold_until > ? AND owner_email IN
+      (${owners.map(() => "?").join(", ")})`
+  )
+    .bind(memberEmail, new Date().toISOString(), ...owners)
+    .first();
+  return row?.until ? String(row.until) : "";
 }
 
 export async function passkeyGateFor(env, ownerEmail, session) {
