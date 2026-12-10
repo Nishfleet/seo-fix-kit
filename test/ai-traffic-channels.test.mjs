@@ -6,8 +6,9 @@ import { CLIENT_LANGUAGES, clientText, hasClientStrings } from "../shared/client
 import { buildWhiteLabelReportHtml } from "../shared/white-label-report.js";
 import { reportInsights } from "../worker/lib/agency-insights.js";
 import { aiTrafficRows } from "../worker/lib/ai-traffic.js";
-import { BIGQUERY_TABLES, collectRows } from "../worker/lib/bigquery.js";
+import { BIGQUERY_TABLES, BIGQUERY_VIEWS, collectRows, insertRequests } from "../worker/lib/bigquery.js";
 import { buildClientReportEmail } from "../worker/lib/client-reports.js";
+import { saveAiSearchImport } from "../worker/routes/ai-search-performance.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -299,24 +300,107 @@ test("Looker AI traffic rows: one per day, site and engine, scoped to the key's 
   assert.equal((await looker("?from=1/11/2026")).status, 400);
 });
 
-test("BigQuery exports finished AI traffic days once, with the same rows as Looker", async () => {
+test("BigQuery exports finished AI traffic days with the same rows as Looker, re-sending the last 3 days", async () => {
   const { env } = world();
   assert.deepEqual(
     BIGQUERY_TABLES.ai_traffic.fields.map((field) => field.name),
-    ["day", "host", "engine", "sessions", "crawls", "ai_impressions"]
+    ["day", "host", "engine", "sessions", "crawls", "ai_impressions", "exported_at"]
   );
   assert.equal(BIGQUERY_TABLES.ai_traffic.partitionBy, "day");
   const connection = { owner_email: OWNER, target_host: "client.example" };
   const first = await collectRows(env, connection, {}, NOW);
-  assert.deepEqual(first.tables.ai_traffic, EXPECTED_ROWS, "today is left for the next export");
+  assert.deepEqual(
+    first.tables.ai_traffic,
+    EXPECTED_ROWS.map((row) => ({ ...row, exported_at: iso() })),
+    "today is left for the next export"
+  );
   assert.equal(first.cursors.ai_traffic, day(2));
   const again = await collectRows(env, connection, first.cursors, NOW);
-  assert.deepEqual(again.tables.ai_traffic, []);
+  assert.deepEqual(
+    again.tables.ai_traffic.map((row) => [row.day, row.engine]),
+    [
+      [day(3), "Perplexity"],
+      [day(2), "ChatGPT"]
+    ],
+    "late crawler and visitor hits for the last 3 finished days are picked up"
+  );
   const tomorrow = await collectRows(env, connection, first.cursors, NOW + DAY);
   assert.deepEqual(
     tomorrow.tables.ai_traffic.map((row) => [row.day, row.crawls]),
-    [[day(0), 9]]
+    [
+      [day(2), 30],
+      [day(0), 9]
+    ]
   );
+});
+
+test("AI search imports for past days reach BigQuery after the first export, and a re-sent day replaces the old one", async () => {
+  const { db, env } = world();
+  const connection = { owner_email: OWNER, target_host: "client.example" };
+  const first = await collectRows(env, connection, {}, NOW);
+  const later = new Date(NOW + 2000).toISOString();
+  await saveAiSearchImport(
+    env,
+    OWNER,
+    "client.example",
+    "google",
+    {
+      daily: [
+        { day: day(40), impressions: 50, clicks: 2 },
+        { day: day(5), impressions: 1500, clicks: 9 }
+      ]
+    },
+    new Date(NOW + 1000).toISOString()
+  );
+  db.insert("crawler_hits", {
+    owner_email: OWNER,
+    target_host: "client.example",
+    day: day(2),
+    crawler: "GPTBot",
+    path: "/late",
+    status: 200,
+    hits: 5
+  });
+  const second = await collectRows(env, connection, first.cursors, NOW + 2000);
+  const sent = (rows, back, engine) => rows.find((row) => row.day === day(back) && row.engine === engine);
+  assert.deepEqual(sent(second.tables.ai_traffic, 40, "Google AI Overviews"), {
+    day: day(40),
+    host: "client.example",
+    engine: "Google AI Overviews",
+    sessions: 0,
+    crawls: 0,
+    ai_impressions: 50,
+    exported_at: later
+  });
+  assert.equal(sent(second.tables.ai_traffic, 5, "Google AI Overviews").ai_impressions, 1500);
+  assert.equal(sent(second.tables.ai_traffic, 5, "Copilot").ai_impressions, 17, "the whole day is sent again");
+  assert.equal(sent(second.tables.ai_traffic, 2, "ChatGPT").crawls, 35);
+  assert.equal(sent(second.tables.ai_traffic, 80, "Google AI Overviews"), undefined, "older days stay as they were");
+
+  const ids = async (rows) =>
+    (await insertRequests({ projectId: "acme-data", datasetId: "seo" }, "ai_traffic", rows))[0].body.rows.map(
+      (row) => row.insertId
+    );
+  const firstIds = new Set(await ids(first.tables.ai_traffic));
+  assert.equal(
+    (await ids(second.tables.ai_traffic)).some((id) => firstIds.has(id)),
+    false,
+    "BigQuery's insert dedupe never drops a replacement"
+  );
+  const latest = new Map();
+  for (const row of [...first.tables.ai_traffic, ...second.tables.ai_traffic]) {
+    const key = `${row.day}|${row.host}|${row.engine}`;
+    if (!(latest.get(key)?.exported_at > row.exported_at)) latest.set(key, row);
+  }
+  assert.equal(latest.get(`${day(5)}|client.example|Google AI Overviews`).ai_impressions, 1500);
+  assert.equal(latest.get(`${day(80)}|client.example|Google AI Overviews`).ai_impressions, 999);
+  assert.match(
+    BIGQUERY_VIEWS.ai_traffic_latest({ projectId: "acme-data", datasetId: "seo" }),
+    /FROM `acme-data\.seo\.ai_traffic`.*QUALIFY ROW_NUMBER\(\) OVER \(PARTITION BY day, host,\s+engine ORDER BY exported_at DESC\) = 1/s
+  );
+
+  const third = await collectRows(env, connection, second.cursors, NOW + 3000);
+  assert.equal(sent(third.tables.ai_traffic, 40, "Google AI Overviews"), undefined, "an import is sent once");
 });
 
 test("a capped AI traffic read keeps whole days only, so a paged export never splits a day", async () => {

@@ -29,6 +29,7 @@ const EXPORTS_PER_TICK = 3;
 export const REPORTS_PER_RUN = 10;
 export const ROWS_PER_RUN = 1000;
 const LOCAL_PER_RUN = 100;
+const AI_TRAFFIC_REFRESH_DAYS = 3;
 const INSERT_CHUNK = 500;
 const ROLE_HINT = " Give the service account the BigQuery Data Editor and BigQuery Job User roles on this project.";
 
@@ -148,9 +149,16 @@ export const BIGQUERY_TABLES = {
       field("engine", "STRING", "REQUIRED"),
       field("sessions", "INTEGER"),
       field("crawls", "INTEGER"),
-      field("ai_impressions", "INTEGER")
+      field("ai_impressions", "INTEGER"),
+      field("exported_at", "TIMESTAMP")
     ]
   }
+};
+
+export const BIGQUERY_VIEWS = {
+  ai_traffic_latest: ({ projectId, datasetId }) =>
+    `SELECT * FROM \`${projectId}.${datasetId}.ai_traffic\` WHERE TRUE QUALIFY ROW_NUMBER() OVER (PARTITION BY day, host,
+      engine ORDER BY exported_at DESC) = 1`
 };
 
 export const sealContext = (ownerEmail) => `bigquery:${ownerEmail}`;
@@ -285,7 +293,7 @@ export function tableResource(destination, tableId) {
   };
 }
 
-const GROWN_TABLES = new Set(["ai_visibility", "ranks"]);
+const GROWN_TABLES = new Set(["ai_visibility", "ranks", "ai_traffic"]);
 
 export async function ensureSchema(call, destination) {
   const dataset = await call("GET", datasetPath(destination));
@@ -303,6 +311,14 @@ export async function ensureSchema(call, destination) {
       const patched = await call("PATCH", `${datasetPath(destination)}/tables/${tableId}`, { schema: resource.schema });
       if (patched.status >= 300) throw googleError(`Adding columns to the ${tableId} table`, patched);
     } else if (made.status >= 300 && made.status !== 409) throw googleError(`Creating the ${tableId} table`, made);
+  }
+  for (const [tableId, query] of Object.entries(BIGQUERY_VIEWS)) {
+    const made = await call("POST", `${datasetPath(destination)}/tables`, {
+      tableReference: { projectId: destination.projectId, datasetId: destination.datasetId, tableId },
+      description: `SEO Fix Kit ${tableId.replaceAll("_", " ")}`,
+      view: { query: query(destination), useLegacySql: false }
+    });
+    if (made.status >= 300 && made.status !== 409) throw googleError(`Creating the ${tableId} view`, made);
   }
 }
 
@@ -441,6 +457,21 @@ const inClause = (values) => values.map(() => "?").join(", ");
 
 const dayAfter = (day) => (day ? new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10) : "");
 
+async function aiTrafficFrom(db, owner, hosts, cursors, now) {
+  const cursor = cursors.ai_traffic || "";
+  if (!cursor || cursors.ai_traffic_pass) return dayAfter(cursor);
+  const changed = await db
+    .prepare(
+      `SELECT MIN(day) AS day FROM gsc_ai_history WHERE owner_email = ? AND imported_at > ?${
+        hosts.length ? ` AND target_host IN (${inClause(hosts)})` : ""
+      }`
+    )
+    .bind(owner, cursors.ai_traffic_at || "", ...hosts)
+    .first();
+  const refresh = new Date(now - AI_TRAFFIC_REFRESH_DAYS * DAY_MS).toISOString().slice(0, 10);
+  return [dayAfter(cursor), refresh, changed?.day].filter(Boolean).sort()[0];
+}
+
 export async function collectRows(env, connection, cursors = {}, now = Date.now()) {
   const db = env.WAITLIST_DB;
   const owner = connection.owner_email;
@@ -488,9 +519,10 @@ export async function collectRows(env, connection, cursors = {}, now = Date.now(
     )
     .bind(owner, ...cursorParts(cursors.review_themes), ...hosts, LOCAL_PER_RUN)
     .all();
+  const trafficPass = cursors.ai_traffic_pass || new Date(now).toISOString();
   const traffic = await aiTrafficRows(env, owner, {
     hosts,
-    from: dayAfter(cursors.ai_traffic),
+    from: await aiTrafficFrom(db, owner, hosts, cursors, now),
     to: new Date(now - DAY_MS).toISOString().slice(0, 10)
   });
   const localBatch = nextBatch(local.results || [], "checked_at", LOCAL_PER_RUN);
@@ -523,7 +555,7 @@ export async function collectRows(env, connection, cursors = {}, now = Date.now(
       local: localBatch.rows.flatMap(localRows),
       business_profile: localBatch.rows.flatMap(businessProfileRows),
       review_themes: themeBatch.rows.flatMap(reviewThemeTableRows),
-      ai_traffic: traffic.rows
+      ai_traffic: traffic.rows.map((row) => ({ ...row, exported_at: new Date(now).toISOString() }))
     },
     cursors: {
       audits: auditBatch.cursor || cursors.audits || "",
@@ -531,7 +563,9 @@ export async function collectRows(env, connection, cursors = {}, now = Date.now(
       ai_visibility: aiBatch.cursor || cursors.ai_visibility || "",
       local: localBatch.cursor || cursors.local || "",
       review_themes: themeBatch.cursor || cursors.review_themes || "",
-      ai_traffic: traffic.rows.at(-1)?.day || cursors.ai_traffic || ""
+      ai_traffic: traffic.rows.at(-1)?.day || cursors.ai_traffic || "",
+      ai_traffic_at: traffic.truncated ? cursors.ai_traffic_at || "" : trafficPass,
+      ai_traffic_pass: traffic.truncated ? trafficPass : ""
     },
     more: auditBatch.more || rankBatch.more || aiBatch.more || localBatch.more || themeBatch.more || traffic.truncated
   };
@@ -545,7 +579,7 @@ const INSERT_KEYS = {
   local: ["host", "keyword", "checked_at"],
   business_profile: ["host", "checked_at"],
   review_themes: ["host", "checked_at", "theme"],
-  ai_traffic: ["host", "day", "engine"]
+  ai_traffic: ["host", "day", "engine", "exported_at"]
 };
 
 export async function insertRequests(destination, tableId, rows) {
