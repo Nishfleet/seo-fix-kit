@@ -4,12 +4,16 @@ import test from "node:test";
 import { app } from "../worker/index.js";
 import { exportAccountData } from "../worker/lib/account-export.js";
 import {
+  apiBriefEntry,
+  appBriefEntry,
   briefIndexKey,
   contentBriefKey,
   planBrief,
+  readBriefIndex,
   saveBriefDraft,
   saveBriefOverrides
 } from "../worker/lib/content-briefs.js";
+import { createContentBrief } from "../worker/routes/content-score.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} };
@@ -78,6 +82,9 @@ function memoryR2() {
     },
     async put(key, value) {
       store.set(key, String(value));
+    },
+    async delete(keys) {
+      for (const key of [].concat(keys)) store.delete(key);
     }
   };
 }
@@ -232,4 +239,106 @@ test("1,000 briefs with drafts and history stay within the R2 read budget", asyn
   assert.equal(gets, 1);
   assert.equal(planned.contentBriefs.truncated, false);
   assert.equal(planned.contentBriefs.briefs.length, 1000);
+});
+
+const rivalPage = (seed) =>
+  `<html><head><title>Rival ${seed}</title></head><body><main><h1>Trail running shoes</h1><h2>Heel drop</h2><p>Trail running shoes need grip. Heel drop matters. ${Array.from({ length: 400 }, (_, i) => `w${seed}q${i}`).join(" ")}</p></main></body></html>`;
+
+async function checkedBrief(env, input = {}) {
+  const made = await createContentBrief(
+    env,
+    {
+      ownerEmail: OWNER,
+      accessMode: "invite",
+      input: { keyword: "trail running shoes", competitorUrls: ["https://a.example/shoes"], ...input },
+      host: "shop.example.com"
+    },
+    {
+      fetcher: async (url) => new Response(rivalPage(String(url).length), { headers: { "content-type": "text/html" } }),
+      privateAddressResolver: async () => false
+    }
+  );
+  assert.ok(made.brief, made.error);
+  return made.brief;
+}
+
+async function draftedBrief(env, input) {
+  const brief = await checkedBrief(env, input);
+  await saveBriefOverrides(env, OWNER, brief.id, { notes: "Mention our grip test" });
+  await saveBriefDraft(env, OWNER, brief.id, { title: "Trail shoes", body: "first draft words" }, { now: 1000 });
+  await saveBriefDraft(env, OWNER, brief.id, { body: "second draft words", keepPrevious: true }, { now: 2000 });
+  return brief;
+}
+
+test("re-reading a brief with other pages carries its draft, history and notes into the index and the export", async () => {
+  for (const cached of [false, true]) {
+    const env = { WAITLIST_DB: createTestD1(), REPORTS: memoryR2() };
+    const urls = ["https://c.example/shoes", "https://d.example/shoes"];
+    if (cached) await checkedBrief(env, { competitorUrls: urls });
+    const old = await draftedBrief(env);
+    const brief = await checkedBrief(env, { competitorUrls: urls, replaces: old.id });
+    assert.notEqual(brief.id, old.id);
+    const index = await readBriefIndex(env, OWNER);
+    const entry = index.find((item) => item.id === brief.id);
+    assert.ok(entry.draftAt, `draftAt is set (cached: ${cached})`);
+    assert.equal(entry.customised, true);
+    assert.equal(appBriefEntry(entry, "").draftAt, entry.draftAt);
+    assert.equal(apiBriefEntry(entry).draftAt, entry.draftAt);
+    assert.equal(
+      index.some((item) => item.id === old.id),
+      false
+    );
+
+    const body = await exportAccountData(env, OWNER);
+    const exported = body.contentBriefs.briefs.find((item) => item.id === brief.id);
+    assert.equal(exported.draft.body, "second draft words");
+    assert.equal(exported.history[0].draft.body, "first draft words");
+    assert.equal(exported.customisations.notes, "Mention our grip test");
+    assert.equal(exported.error, undefined);
+    assert.doesNotMatch(body.note, /couldn't be read/);
+  }
+});
+
+test("a checked brief whose index entry lost draftAt and customised still exports its draft and notes", async () => {
+  const env = { WAITLIST_DB: createTestD1(), REPORTS: memoryR2() };
+  const brief = await draftedBrief(env);
+  await checkedBrief(env, { keyword: "road shoes" });
+  const key = await briefIndexKey(OWNER);
+  const index = JSON.parse(env.REPORTS.store.get(key));
+  for (const entry of index.briefs) {
+    delete entry.draftAt;
+    delete entry.customised;
+  }
+  env.REPORTS.store.set(key, JSON.stringify(index));
+
+  const body = await exportAccountData(env, OWNER);
+  const byId = Object.fromEntries(body.contentBriefs.briefs.map((item) => [item.id, item]));
+  assert.equal(byId[brief.id].draft.body, "second draft words");
+  assert.equal(byId[brief.id].history[0].draft.body, "first draft words");
+  assert.equal(byId[brief.id].customisations.notes, "Mention our grip test");
+  const other = body.contentBriefs.briefs.find((item) => item.id !== brief.id);
+  assert.equal(other.draft, null);
+  assert.equal(other.error, undefined);
+  assert.equal("customisations" in other, false);
+  assert.doesNotMatch(body.note, /couldn't be read/);
+});
+
+test("a draft whose body can't be read after R2 finds it marks the brief and the note", async () => {
+  const { env, id } = await briefAccount();
+  const base = env.REPORTS;
+  env.REPORTS = {
+    ...base,
+    async get(key) {
+      const object = await base.get(key);
+      return object && key.endsWith(`/${id}.draft.json`)
+        ? { json: async () => Promise.reject(new Error("stream reset")) }
+        : object;
+    }
+  };
+  const body = await exportAccountData(env, OWNER);
+  const [brief] = body.contentBriefs.briefs;
+  assert.ok(brief.draftAt);
+  assert.equal(brief.draft, null);
+  assert.match(brief.error, /couldn't read/);
+  assert.match(body.note, /couldn't be read/);
 });

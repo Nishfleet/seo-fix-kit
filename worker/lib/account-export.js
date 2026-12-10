@@ -19,6 +19,7 @@ const ROW_LIMIT = 1000;
 const BRIEF_VERSION_BODIES = 5;
 const BRIEF_EXPORT_BYTES = 5_000_000;
 const BRIEF_EXPORT_READS = 6000;
+const DRAFT_UNREADABLE = "We couldn't read this brief's saved text just now. Try again later.";
 
 const quoted = (name) => `"${String(name).replaceAll('"', '""')}"`;
 
@@ -63,14 +64,19 @@ async function exportContentBriefs(env, email, { maxBytes, maxReads }) {
     briefs.push(brief);
     if (truncated) continue;
     try {
-      if (entry.customised) {
+      const unflagged = !entry.draftAt && Boolean(entry.checkedAt);
+      if (entry.customised || unflagged) {
         const key = await contentBriefKey(email, entry.id);
-        const overrides = (await read(() => readJson(env, key)))?.overrides;
+        const overrides = (await read(() => readJson(env, key, { strict: true })))?.overrides;
         if (truncated) continue;
-        if (fits(overrides)) brief.customisations = overrides ? scrub(overrides) : null;
+        if ((overrides || entry.customised) && fits(overrides))
+          brief.customisations = overrides ? scrub(overrides) : null;
       }
-      if (!entry.draftAt) continue;
-      const draft = await read(() => readBriefDraft(env, email, entry.id));
+      if (!entry.draftAt && !unflagged) continue;
+      const draft = await read(() => readBriefDraft(env, email, entry.id, { strict: true }));
+      if (truncated) continue;
+      if (!draft && entry.draftAt) brief.error = DRAFT_UNREADABLE;
+      if (!draft && unflagged) continue;
       if (!fits(draft)) continue;
       brief.draft = draft && scrub(draft);
       const history = await read(() => readDraftHistory(env, email, entry.id));
@@ -82,7 +88,7 @@ async function exportContentBriefs(env, email, { maxBytes, maxReads }) {
         if (body) version.draft = scrub(body);
       }
     } catch {
-      brief.error = "We couldn't read this brief's saved text just now. Try again later.";
+      brief.error = DRAFT_UNREADABLE;
     }
   }
   return { truncated, briefs };
