@@ -226,11 +226,9 @@ async function applyBatch(adapter, connection, ops, options) {
 
   const written = [];
   for (const page of pages) {
-    let wrote = false;
     try {
       written.push(page);
       await adapter.write(connection, page.target, valuesOf(page.changes, "after"));
-      wrote = true;
       const stored = await adapter.read(
         connection,
         page.target,
@@ -245,9 +243,8 @@ async function applyBatch(adapter, connection, ops, options) {
       }
     } catch (error) {
       const limited = isRateLimited(error);
-      if (limited && !wrote) written.pop();
-      if (limited && written.length) await (options.sleep || sleepFor)(restoreWait(adapter));
-      const restore = await restorePages(adapter, connection, written);
+      if (limited) await (options.sleep || sleepFor)(restoreWait(adapter));
+      const restore = await restorePages(adapter, connection, written, page);
       const left = restore.errors.length;
       const leftNote = restore.ok
         ? ""
@@ -286,11 +283,18 @@ const restoreWait = (adapter) => Math.min(RESTORE_WAIT_MS, adapter.rateLimitWait
 
 const valuesOf = (changes, side) => Object.fromEntries(changes.map((change) => [change.key, change[side]]));
 
-async function restorePages(adapter, connection, pages) {
+async function restorePages(adapter, connection, pages, unfinished = null) {
   const errors = [];
   for (const page of [...pages].reverse()) {
     try {
-      await adapter.write(connection, page.target, valuesOf(page.changes, "before"));
+      let changes = page.changes;
+      if (page === unfinished) {
+        const keys = changes.map((change) => change.key);
+        const current = await adapter.read(connection, page.target, keys);
+        changes = changes.filter((change) => !sameFieldValue(change.key, current[change.key] ?? null, change.before));
+        if (!changes.length) continue;
+      }
+      await adapter.write(connection, page.target, valuesOf(changes, "before"));
     } catch (error) {
       errors.push({ pageUrl: page.changes[0].pageUrl, error: errorMessage(error) });
     }

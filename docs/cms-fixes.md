@@ -282,7 +282,9 @@ If the limit outlasts every retry:
 - While pages are found or read (preview, or apply before anything is written), the whole batch stops with HTTP 429,
   `code: "CMS_RATE_LIMITED"` and `rateLimited: true`. Nothing is listed as a hand edit and nothing is changed.
 - During the writes, the restore first waits out the vendor's window (its reset header, or 60 seconds when it sends
-  none; at most 60 seconds), then puts the written pages back. The 502 carries `rateLimited: true`, `rolledBack` and
+  none; at most 60 seconds), then puts the written pages back. The page whose write was refused is read first and
+  restored too if any of its fields changed, because many writes take several requests (Webflow schema then SEO,
+  Contentful or Wix save then publish), so a limit can hit half way through. The 502 carries `rateLimited: true`, `rolledBack` and
   `restoreErrors`. If some pages could not be put back, it also carries `applicationId`, and the error says how many
   pages still have the new values and to use Undo.
 - Autopilot records the run as `rate_limited` and tries the same report again on its next run, unless pages were
