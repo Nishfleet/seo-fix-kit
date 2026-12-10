@@ -114,6 +114,10 @@ const vlink = (source, vendorRank) => ({
   isNew: false,
   vendor: true
 });
+const settledRows = async (env) =>
+  (
+    await env.WAITLIST_DB.prepare("SELECT source_url, alerted FROM lost_link_alerts WHERE source_url != ''").all()
+  ).results.map((row) => [row.source_url, Number(row.alerted)]);
 const partnerBase = ["https://keep10.net/p", "https://keep20.net/p", "https://partner.io/guest-post"];
 const partnerRefs = [
   ["keep10.net", 10],
@@ -149,8 +153,7 @@ for (const [name, vendor] of [
       vendorLinks: vendor
     });
     assert.deepEqual(r2.gained, ["partner.io (won back) https://partner.io/2027-roundup"]);
-    const rows = await env.WAITLIST_DB.prepare("SELECT source_url FROM lost_link_alerts WHERE source_url != ''").all();
-    assert.deepEqual(rows.results, []);
+    assert.deepEqual(await settledRows(env), [[r1.lost[0], 2]], "the still-removed page stays settled, not re-armed");
   });
 
 test("a news link outside the shown 50 still counts as the site linking", async () => {
@@ -223,8 +226,7 @@ for (const [label, crawlUrl, vendorUrl] of [
       vendorLinks: vendor
     });
     assert.deepEqual(r2.gained, ["partner.io (won back) https://partner.io/2027-roundup"]);
-    const rows = await env.WAITLIST_DB.prepare("SELECT source_url FROM lost_link_alerts WHERE source_url != ''").all();
-    assert.deepEqual(rows.results, []);
+    assert.deepEqual(await settledRows(env), [[r1.lost[0], 2]], "the still-removed page stays settled, not re-armed");
   });
 
 for (const bingUrl of ["https://partner.io/guest-post", "http://partner.io/guest-post/"])
@@ -257,3 +259,51 @@ for (const bingUrl of ["https://partner.io/guest-post", "http://partner.io/guest
     const r2 = await audit(t0 + 20 * DAY, removed, [roundup]);
     assert.deepEqual(r2.gained, ["partner.io (won back) https://partner.io/2027-roundup"]);
   });
+
+for (const crawlUrl of ["https://partner.io/guest-post/", "http://www.partner.io/guest-post/"])
+  test(`a removed page that comes back as ${crawlUrl.replace(/\/$/, "")} spelled differently is won back once, never also new, and not lost again`, async () => {
+    const env = world([...keep, crawlUrl], [...keep, crawlUrl]);
+    await paidAudit(env, t0, partnerRefs, { vendorLinks: [] });
+    const pages = { [crawlUrl]: "removed" };
+    const r1 = await paidAudit(env, t0 + 7 * DAY, partnerRefs, { pages, vendorLinks: [] });
+    assert.deepEqual(r1.lost, [crawlUrl]);
+    const back = [
+      { source: "https://partner.io/guest-post", target: "https://site.com/", anchor: "site", nofollow: false }
+    ];
+    const weeks = [];
+    for (let week = 2; week <= 8; week++)
+      weeks.push(await paidAudit(env, t0 + week * 7 * DAY, partnerRefs, { pages, discovered: back, vendorLinks: [] }));
+    assert.deepEqual(
+      weeks[0].gained,
+      [`partner.io (won back) ${crawlUrl}`],
+      "one line for the page, not won back and new"
+    );
+    assert.deepEqual(
+      weeks.slice(1).map((week) => [...week.lost, ...week.gained]),
+      Array(6).fill([]),
+      "no weekly lost / won-back pair while the crawl spelling stays marked removed"
+    );
+  });
+
+test("after a site is won back from a new page, its old removed page is not alerted as lost again", async () => {
+  const env = world(partnerBase, partnerBase);
+  await paidAudit(env, t0, partnerRefs, { vendorLinks: [] });
+  const pages = { "https://partner.io/guest-post": "removed" };
+  const r1 = await paidAudit(env, t0 + 7 * DAY, partnerRefs, { pages, vendorLinks: [] });
+  assert.deepEqual(r1.lost, ["https://partner.io/guest-post"]);
+  const r2 = await paidAudit(env, t0 + 14 * DAY, partnerRefs, { pages, discovered: [roundup], vendorLinks: [] });
+  assert.deepEqual(r2.gained, ["partner.io (won back) https://partner.io/2027-roundup"]);
+  for (const week of [3, 4, 5]) {
+    const later = await paidAudit(env, t0 + week * 7 * DAY, partnerRefs, {
+      pages,
+      discovered: [roundup],
+      vendorLinks: []
+    });
+    assert.deepEqual([...later.lost, ...later.gained], [], `week ${week}`);
+  }
+  const r6 = await paidAudit(env, t0 + 42 * DAY, partnerRefs, { pages: {}, discovered: [roundup], vendorLinks: [] });
+  assert.deepEqual(r6.lost, []);
+  assert.deepEqual(await settledRows(env), [], "the settled row goes once the page is no longer lost");
+  const r7 = await paidAudit(env, t0 + 49 * DAY, partnerRefs, { pages, discovered: [roundup], vendorLinks: [] });
+  assert.deepEqual(r7.lost, ["https://partner.io/guest-post"], "losing it again alerts again");
+});
