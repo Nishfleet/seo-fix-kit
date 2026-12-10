@@ -293,6 +293,7 @@ async function listWorkspaces(request, env) {
     role: access.teamRole || "owner",
     ...(access.blockedWorkspace ? { blockedWorkspace: access.blockedWorkspace } : {}),
     ...(access.passkeyRequiredBy ? { passkeyRequiredBy: access.passkeyRequiredBy } : {}),
+    ...(access.signInMethod === "passkey-held" ? { passkeyHeld: true } : {}),
     workspaces: [
       { owner: "", role: "owner", own: true, ...(ownBlocked ? { blocked: true } : {}) },
       ...shared.map((item, index) => ({
@@ -319,7 +320,7 @@ async function switchWorkspace(request, env) {
   const ip = await ipAccessStatus(request, env, target);
   if (!ip.ok) return jsonNoStore({ error: ip.error, code: ip.code }, ip.status);
   if (target !== userEmail && (await needsPasskeyFor(env, target, access.signInMethod)))
-    return jsonNoStore({ error: passkeyRequiredMessage(target), code: "PASSKEY_REQUIRED" }, 403);
+    return jsonNoStore({ error: passkeyRequiredMessage(target, access.signInMethod), code: "PASSKEY_REQUIRED" }, 403);
   const result = await setSessionWorkspace(env, await sha256Hex(token), userEmail, parsed.data.owner);
   if (!result.ok) return jsonNoStore({ error: result.error }, result.status);
   return jsonNoStore({ ok: true, current: result.workspace });

@@ -12,9 +12,9 @@ import { PasskeyError, clientChallenge, newChallenge, verifyAssertion, verifyReg
 import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { cleanText, hourWindow, isoSecondsFromNow } from "../lib/text.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
-import { ownersRequiringPasskey, strongSignIn } from "../lib/workspace-security.js";
+import { PASSKEY_HOLD_HOURS, ownersRequiringPasskey, strongSignIn } from "../lib/workspace-security.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
-import { passkeyChangeMessage } from "../lib/account-emails.js";
+import { passkeyChangeMessage, teammatePasskeyMessage } from "../lib/account-emails.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
@@ -115,7 +115,8 @@ const passkeyResponse = (row) => ({
   id: row.credential_id,
   name: row.name || "Passkey",
   createdAt: row.created_at,
-  lastUsedAt: row.last_used_at || null
+  lastUsedAt: row.last_used_at || null,
+  ...(row.held_until && row.held_until > new Date().toISOString() ? { heldUntil: row.held_until } : {})
 });
 
 async function getAccountSecurity(request, env) {
@@ -124,7 +125,8 @@ async function getAccountSecurity(request, env) {
   const now = new Date().toISOString();
   const [passkeys, sessions, allowlist] = await Promise.all([
     env.WAITLIST_DB.prepare(
-      `SELECT credential_id, name, created_at, last_used_at FROM passkeys WHERE owner_email = ? ORDER BY created_at`
+      `SELECT credential_id, name, created_at, last_used_at, held_until FROM passkeys WHERE owner_email = ?
+        ORDER BY created_at`
     )
       .bind(access.ownerEmail)
       .all(),
@@ -167,30 +169,53 @@ async function passkeyCount(env, ownerEmail) {
   return Number(row?.n || 0);
 }
 
-async function announcePasskeyChange(env, request, { email, name, added }) {
-  const owners = await ownersRequiringPasskey(env, email).catch(() => []);
+async function sendLocalized(env, to, build, tag) {
+  try {
+    const language = await recipientLanguage(env, to).catch(() => "en");
+    const message = await localizeEmail(build, await dictionaryFor(env, language), language);
+    await sendWorkerEmail(env, { to, ...message, tag });
+  } catch (error) {
+    console.error("Passkey change email failed", error?.message || "");
+  }
+}
+
+async function announcePasskeyChange(env, request, { email, name, added, owners, held = false }) {
+  const heldHours = held ? PASSKEY_HOLD_HOURS : 0;
   await Promise.all(
     owners.map((ownerEmail) =>
       recordWorkspaceEvent(env, request, {
         ownerEmail,
         action: added ? "passkey.added" : "passkey.removed",
-        target: `${name}, by teammate ${email}`,
+        target: `${name}, by teammate ${email}${held ? `, waiting ${heldHours} h for approval` : ""}`,
         actor: email
       })
     )
   );
   if (!isEmailConfigured(env)) return;
-  try {
-    const language = await recipientLanguage(env, email).catch(() => "en");
-    const message = await localizeEmail(
-      (t) => passkeyChangeMessage({ name, added, t }),
-      await dictionaryFor(env, language),
-      language
-    );
-    await sendWorkerEmail(env, { to: email, ...message, tag: "passkey-change" });
-  } catch (error) {
-    console.error("Passkey change email failed", error?.message || "");
-  }
+  await Promise.all([
+    sendLocalized(env, email, (t) => passkeyChangeMessage({ name, added, t }), "passkey-change"),
+    ...owners.map((ownerEmail) =>
+      sendLocalized(
+        env,
+        ownerEmail,
+        (t) => teammatePasskeyMessage({ teammate: email, name, added, heldHours, t }),
+        "teammate-passkey-change"
+      )
+    )
+  ]);
+}
+
+export async function notifyPasskeyRemoved(env, email, name) {
+  if (isEmailConfigured(env))
+    await sendLocalized(env, email, (t) => passkeyChangeMessage({ name, added: false, t }), "passkey-change");
+}
+
+export async function endPasskeySessions(env, credentialId, ownerEmail) {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE beta_sessions SET revoked_at = ? WHERE passkey_id = ? AND owner_email = ? AND revoked_at IS NULL`
+  )
+    .bind(new Date().toISOString(), credentialId, ownerEmail)
+    .run();
 }
 
 async function passkeyRegisterOptions(request, env) {
@@ -243,9 +268,12 @@ async function registerPasskey(request, env) {
   }
   const now = new Date().toISOString();
   const name = cleanText(parsed.data.name, 60) || deviceLabel(request.headers.get("user-agent"));
+  const owners = await ownersRequiringPasskey(env, access.ownerEmail).catch(() => []);
+  const held = owners.length > 0 && !strongSignIn(access.signInMethod);
+  const heldUntil = held ? new Date(Date.now() + PASSKEY_HOLD_HOURS * 3_600_000).toISOString() : null;
   const insert = await env.WAITLIST_DB.prepare(
-    `INSERT INTO passkeys (credential_id, owner_email, public_key, algorithm, sign_count, transports, name, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(credential_id) DO NOTHING`
+    `INSERT INTO passkeys (credential_id, owner_email, public_key, algorithm, sign_count, transports, name, created_at,
+      held_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(credential_id) DO NOTHING`
   )
     .bind(
       verified.credentialId,
@@ -255,16 +283,23 @@ async function registerPasskey(request, env) {
       verified.signCount,
       verified.transports.join(","),
       name,
-      now
+      now,
+      heldUntil
     )
     .run();
   if (Number(insert?.meta?.changes || 0) !== 1) {
     return jsonNoStore({ error: "This passkey is already saved." }, 409);
   }
-  await announcePasskeyChange(env, request, { email: access.ownerEmail, name, added: true });
+  await announcePasskeyChange(env, request, { email: access.ownerEmail, name, added: true, owners, held });
   return jsonNoStore({
     ok: true,
-    passkey: passkeyResponse({ credential_id: verified.credentialId, name, created_at: now, last_used_at: null })
+    passkey: passkeyResponse({
+      credential_id: verified.credentialId,
+      name,
+      created_at: now,
+      last_used_at: null,
+      held_until: heldUntil
+    })
   });
 }
 
@@ -295,7 +330,13 @@ async function deletePasskey(request, env) {
     .bind(id, access.ownerEmail)
     .run();
   if (Number(removed?.meta?.changes || 0) !== 1) return jsonNoStore({ error: "Passkey not found." }, 404);
-  await announcePasskeyChange(env, request, { email: access.ownerEmail, name: row?.name || "Passkey", added: false });
+  await endPasskeySessions(env, id, access.ownerEmail);
+  await announcePasskeyChange(env, request, {
+    email: access.ownerEmail,
+    name: row?.name || "Passkey",
+    added: false,
+    owners: await ownersRequiringPasskey(env, access.ownerEmail).catch(() => [])
+  });
   return jsonNoStore({ ok: true });
 }
 
@@ -369,7 +410,8 @@ async function passkeyLogin(request, env) {
     ownerEmail: credential.owner_email,
     inviteId: null,
     accessMode: "self-serve",
-    signInMethod: "passkey"
+    signInMethod: "passkey",
+    passkeyId: credential.credential_id
   });
   const response = jsonNoStore({
     ok: true,

@@ -98,10 +98,27 @@ export function passkeyChangeMessage({ name, added, t = same }) {
   );
   const body = added
     ? t(
-        `A passkey called "${name}" was just added to your SEO Fix Kit account, and it can now sign you in. If this wasn't you, reply to this email straight away, remove it under Billing, Sign-in and security, and secure your email inbox.`
+        `A passkey called "${name}" was just added to your SEO Fix Kit account, and it can now sign you in. If this wasn't you, reply to this email straight away. Under Billing, Sign-in and security, remove it and sign out your other sessions, then secure your email inbox.`
       )
     : t(
         `The passkey called "${name}" was just removed from your SEO Fix Kit account. If this wasn't you, reply to this email straight away and sign out your other sessions under Billing, Sign-in and security.`
+      );
+  return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
+}
+
+/** @param {{ teammate: string, name: string, added: boolean, heldHours?: number, t?: (text: string) => string }} options */
+export function teammatePasskeyMessage({ teammate, name, added, heldHours = 0, t = same }) {
+  const subject = t(added ? `${teammate} added a passkey` : `${teammate} removed a passkey`);
+  const body = added
+    ? heldHours
+      ? t(
+          `Your teammate ${teammate} added a passkey called "${name}" after signing in with an email link. It can open your workspace in ${heldHours} hours, or as soon as you approve it under Billing, Sign-in and security. If you didn't expect this, choose Block there: that removes the passkey and signs out its sessions.`
+        )
+      : t(
+          `Your teammate ${teammate} added a passkey called "${name}" while signed in with a passkey or single sign-on. If you didn't expect this, check with them, and remove them from the workspace if needed.`
+        )
+    : t(
+        `Your teammate ${teammate} removed the passkey called "${name}". Its sessions were signed out. If they add a new one from an email link, it waits for your approval before it opens your workspace.`
       );
   return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
 }
