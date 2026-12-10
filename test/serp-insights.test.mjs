@@ -245,6 +245,64 @@ test("keywords sharing 3+ result pages form one cluster; groups total their keyw
   );
 });
 
+test("clusters form around a hub keyword, so hub pages shared by neighbouring topics don't chain them together", () => {
+  const results = (urls) => urls.map((url, index) => ({ position: index + 1, url }));
+  const latest = [];
+  const topics = 40;
+  for (let topic = 0; topic < topics; topic += 1) {
+    const own = Array.from({ length: 15 }, (_, index) => `https://t${topic}-${index}.com/`);
+    const hubs = Array.from({ length: 4 }, (_, index) => `https://hub${topic}-${index}.com/`);
+    const before = Array.from({ length: 4 }, (_, index) => `https://hub${(topic + topics - 1) % topics}-${index}.com/`);
+    for (let index = 0; index < 25; index += 1) {
+      const mine = own.filter((_, at) => (at + index) % 3 !== 0).slice(0, 6);
+      const shared = index % 2 ? hubs : before;
+      latest.push({
+        keyword: `topic ${topic} kw ${index}`,
+        position: 0,
+        url: "",
+        results: results([...mine, ...shared])
+      });
+    }
+  }
+  const clusters = topicClusters(latest);
+  assert.ok(clusters.length >= topics, `expected at least ${topics} clusters, got ${clusters.length}`);
+  assert.ok(Math.max(...clusters.map((row) => row.keywords.length)) <= 50);
+  for (const cluster of clusters) {
+    const topicsIn = new Set(cluster.keywords.map((keyword) => keyword.split(" kw ")[0]));
+    assert.ok(topicsIn.size <= 2, `${cluster.name} mixes ${topicsIn.size} topics`);
+  }
+});
+
+test("two disjoint topics joined by one bridging pair never merge into one cluster", () =>
+  fc.assert(
+    fc.property(fc.integer({ min: 2, max: 8 }), fc.integer({ min: 2, max: 8 }), (left, right) => {
+      const results = (prefix, extra = []) =>
+        [...Array.from({ length: 5 }, (_, index) => `https://${prefix}${index}.com/`), ...extra].map((url, index) => ({
+          position: index + 1,
+          url
+        }));
+      const bridge = ["https://b1.com/", "https://b2.com/", "https://b3.com/"];
+      const rows = [
+        ...Array.from({ length: left }, (_, index) => ({
+          keyword: `a${index}`,
+          position: 0,
+          results: results("a", index === left - 1 ? bridge : [])
+        })),
+        ...Array.from({ length: right }, (_, index) => ({
+          keyword: `b${index}`,
+          position: 0,
+          results: results("b", index === 0 ? bridge : [])
+        }))
+      ];
+      const clusters = topicClusters(rows);
+      for (const cluster of clusters) {
+        const sides = new Set(cluster.keywords.map((keyword) => keyword[0]));
+        if (sides.size > 1) return cluster.keywords.length === 2;
+      }
+      return true;
+    })
+  ));
+
 test("the ranking page is checked for People also ask answers and for a better page", () => {
   const tracking = {
     status: "ready",

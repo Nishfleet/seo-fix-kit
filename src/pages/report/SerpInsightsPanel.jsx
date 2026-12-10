@@ -583,7 +583,8 @@ export default function SerpInsightsPanel({ reportId }) {
             ]}
           />
           <p className="quiet-note">
-            Keywords whose results share 3 or more pages. One strong page can rank for each group.
+            Keywords whose results share 3 or more pages with the group's top keyword. One strong page can rank for each
+            group.
           </p>
           <div className="keyword-rank-grid">
             {serp.clusters.slice(0, 8).map((row) => (
