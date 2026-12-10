@@ -1,3 +1,5 @@
+import { noteLastDay } from "./chart-notes.js";
+
 export const VERDICT_WINDOW_DAYS = Object.freeze({ min: 7, default: 28, max: 90 });
 export const VERDICT_MIN_ANSWERS = 12;
 export const VERDICT_KINDS = Object.freeze(["fix", "pr", "fixpack", "note"]);
@@ -75,7 +77,7 @@ export function fixVerdict({
   const cited = metric(matchedBefore, matchedAfter, "cited");
   const confounders = notes
     .filter((note) => note.id !== eventId && note.kind !== "audit")
-    .filter((note) => dayNumber(note.end || note.day) >= event - window && dayNumber(note.day) <= event + window)
+    .filter((note) => dayNumber(noteLastDay(note)) >= event - window && dayNumber(note.day) <= event + window)
     .map((note) => ({ kind: note.kind, day: note.day, text: note.text }))
     .slice(0, 10);
   const daysLeft = Math.max(0, event + Math.min(window, 14) - now);
