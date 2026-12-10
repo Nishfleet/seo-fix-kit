@@ -89,6 +89,7 @@ import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { ENGINE_KEYS } from "../../shared/ai-visibility.js";
 import { json } from "../lib/http.js";
 import { apiAccessResponse, apiAccessStatus } from "../lib/auth.js";
+import { READ_ONLY_KEY_NOTE, readOnlyKeyKeepsTool } from "../../shared/read-only-keys.js";
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
 import { withCoverage } from "../lib/answer-coverage.js";
 import { registerAgencyTools } from "./mcp-agency.js";
@@ -183,11 +184,16 @@ async function toolResult(response, cover = async (body) => body) {
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const READ_ONLY_WEB = { ...READ_ONLY, openWorldHint: true };
 
-function createServer(request, env, ctx) {
+function createServer(request, env, ctx, readOnly = false) {
   const server = new McpServer(
     { name: "seofixkit", title: "SEO Fix Kit", version: VERSION },
-    { instructions: MCP_INSTRUCTIONS }
+    { instructions: readOnly ? `${READ_ONLY_KEY_NOTE}\n\n${MCP_INSTRUCTIONS}` : MCP_INSTRUCTIONS }
   );
+  if (readOnly) {
+    const register = server.registerTool.bind(server);
+    server.registerTool = (name, config, run) =>
+      readOnlyKeyKeepsTool(name, config) ? register(name, config, run) : undefined;
+  }
   const cover = (path, options) => (body) => withCoverage(env, request, path, body, options?.method || "GET");
   const call = (path, handler, options) =>
     handler(forwardedRequest(request, path, options), env, ctx).then((response) =>
@@ -2930,7 +2936,8 @@ function registerSearchConsoleTools(server, call, env = {}) {
   );
 }
 
-const serve = (request, env, ctx) => createMcpHandler(() => createServer(request, env, ctx)).fetch(request);
+const serve = (request, env, ctx, readOnly = false) =>
+  createMcpHandler(() => createServer(request, env, ctx, readOnly)).fetch(request);
 
 export async function mcpEndpoint(request, env, ctx) {
   if (request.method === "OPTIONS") return serve(request, env, ctx);
@@ -2942,7 +2949,7 @@ export async function mcpEndpoint(request, env, ctx) {
     refused.headers.set("access-control-allow-origin", "*");
     return refused;
   }
-  return serve(request, env, ctx);
+  return serve(request, env, ctx, Boolean(access.readOnly));
 }
 
 async function listedTools(request, env, ctx) {

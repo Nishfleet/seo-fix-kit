@@ -323,7 +323,11 @@ scopes plus `read_only`, and `apiAccessStatus` (`worker/lib/auth.js`) refuses it
 from `/mcp` itself and the lookup POSTs in `READ_ONLY_POSTS` (fix and profile-edit previews, fix verify, research,
 page and draft checks, Search Console query and inspect, Bing lookups, AI visibility explore, mentions and prompt
 volumes, ask, ad copy, review drafts and post checks). Everything else gets `403` with code `READ_ONLY_KEY`. MCP tools
-call the same routes with the same key, so `apply_cms_fixes` and every other write tool are refused too.
+call the same routes with the same key, so `apply_cms_fixes` and every other write tool are refused too. For a
+read-only key the MCP server doesn't even list them: it keeps tools with `readOnlyHint: true` plus the lookups in
+`READ_ONLY_KEY_TOOLS` (`shared/read-only-keys.js`), and starts its instructions with a line saying the key is
+read-only. `GET /v1/usage` returns `key.access` (`read_only` or `read_write`), and every OpenAPI operation carries
+`x-read-only-key`.
 
 `GET /v1/usage` (MCP `get_usage`) also returns the plan's paid data allowance: `data_allowance.total_usd`,
 `spent_usd`, `left_usd`, `percent` and `by_feature`, which lists what used it this month (AI answers, rank checks and
