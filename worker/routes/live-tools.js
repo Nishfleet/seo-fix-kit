@@ -1,4 +1,5 @@
 import { LIVE_TOOL_SLUGS } from "../../shared/free-tools/live-slugs.js";
+import { isBotWall } from "../../shared/bot-walls.js";
 import { describeSchemaProblem, structuredDataProblems } from "../../shared/site-audit-rules.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { cruxKey } from "../lib/crux-history.js";
@@ -189,9 +190,16 @@ export async function inspectUrl(env, url, tool, fetcher = networkFetch) {
   );
   const data = { url, finalUrl, status: response.status, chain: redirectChain, headers };
   const needsHtml = ["indexability-checker", "ai-crawler-checker", "structured-data-validator"].includes(tool);
-  if (needsHtml && /html/i.test(headers["content-type"] || ""))
-    data.page = readPage(await readBody(response), finalUrl);
-  else await response.body?.cancel().catch(() => {});
+  const isHtml = /html/i.test(headers["content-type"] || "");
+  const body =
+    isHtml && (needsHtml || response.status >= 400 || response.status === 202) ? await readBody(response) : null;
+  if (body === null) await response.body?.cancel().catch(() => {});
+  const allHeaders = Object.fromEntries(response.headers.entries());
+  if (tool !== "core-web-vitals" && isBotWall({ status: response.status, headers: allHeaders, body: body || "" })) {
+    data.botWall = true;
+    return data;
+  }
+  if (needsHtml && body !== null) data.page = readPage(body, finalUrl);
   if (["indexability-checker", "ai-crawler-checker"].includes(tool))
     data.robotsTxt = await robotsTxtFor(fetcher, finalUrl);
   if (tool === "core-web-vitals") data.crux = await cruxFor(env, fetcher, finalUrl);

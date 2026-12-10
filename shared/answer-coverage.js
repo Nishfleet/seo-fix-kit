@@ -83,10 +83,22 @@ const STAMP_KEYS = [
   "generatedAt",
   "createdAt",
   "created_at",
-  "finishedAt"
+  "finishedAt",
+  "completedAt",
+  "completed_at",
+  "scannedAt",
+  "auditedAt"
 ];
 const CREATED_KEYS = new Set(["createdAt", "created_at"]);
-const LAST_CHECK_KEYS = ["checkedAt", "finishedAt", "lastRunAt"];
+const LAST_CHECK_KEYS = [
+  "checkedAt",
+  "finishedAt",
+  "lastRunAt",
+  "completedAt",
+  "completed_at",
+  "scannedAt",
+  "auditedAt"
+];
 const ISO = /^\d{4}-\d{2}-\d{2}/;
 const SCAN_ROWS = 500;
 
@@ -106,7 +118,9 @@ function statedRange(body) {
 const pick = (value, path) => path.split(".").reduce((node, key) => (node == null ? undefined : node[key]), value);
 
 const holders = (value) =>
-  [value, value?.latest, value?.site, value?.site?.latest].filter((node) => node && typeof node === "object");
+  [value, value?.latest, value?.site, value?.site?.latest, value?.audit, value?.report].filter(
+    (node) => node && typeof node === "object"
+  );
 
 function lastCheck(value) {
   for (const holder of holders(value))
@@ -147,14 +161,21 @@ function stampedRange(rows) {
   return from ? { range: { from, to }, dataTo } : null;
 }
 
-export function answerCoverage({ path = "", query = {}, body = {}, connections = {}, now = Date.now() } = {}) {
+export function answerCoverage({
+  path = "",
+  query = {},
+  body = {},
+  connections = {},
+  auditedAt = "",
+  now = Date.now()
+} = {}) {
   const rule = coverageRule(path);
   const list = rowsOf(body, rule.rowsField);
-  const checked = lastCheck(body);
+  const checked = lastCheck(body) || day(auditedAt);
   const stated = statedRange(body);
   const stamped = !stated && list ? stampedRange(list.rows) : null;
   const dateRange = stated || stamped?.range || (checked ? { from: checked, to: checked } : null);
-  const freshAsOf = stated?.to || (stamped?.range ? stamped.dataTo : checked) || "";
+  const freshAsOf = stated?.to || stamped?.dataTo || checked || "";
   const cap = Number(query.limit || body.limit || body.rowLimit) || 0;
   const rows = list
     ? { field: list.key, returned: list.rows.length, ...(cap ? { cap, capped: list.rows.length >= cap } : {}) }

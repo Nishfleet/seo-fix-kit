@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import http from "node:http";
+import { after, before, test } from "node:test";
+import { createAuditEngine, extractStaticFacts, isBotWall, isChallenged } from "../shared/audit-engine.js";
+import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
+import { inspectUrl } from "../worker/routes/live-tools.js";
+
+const words = "Plain words about hand tools and how to use them in a small workshop. ".repeat(30);
+const head =
+  '<meta name="description" content="Hand tools for small workshops, tested and explained."><meta name="viewport" content="width=device-width, initial-scale=1">';
+const jsd = '<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>';
+const htmlPage = (title, extra = "", body = "") =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title>${head}${extra}</head><body><h1>${title}</h1>${body}<p>${words}</p>${jsd}</body></html>`;
+
+const servers = [];
+const serve = async (handler, host = "127.0.0.1") => {
+  const server = http.createServer(handler);
+  await new Promise((resolve) => server.listen(0, host, resolve));
+  servers.push(server);
+  return `http://${host}:${server.address().port}`;
+};
+
+let site;
+let other;
+before(async () => {
+  other = await serve((request, response) => {
+    const path = new URL(request.url, "http://x").pathname;
+    if (path === "/robots.txt") {
+      response.writeHead(200, { "content-type": "text/plain" });
+      response.end("User-agent: *\nDisallow: /de\n");
+      return;
+    }
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(htmlPage("Acme Deutsch", `<link rel="alternate" hreflang="en" href="${site}/">`));
+  }, "localhost");
+  site = await serve((request, response) => {
+    const path = new URL(request.url, "http://x").pathname;
+    if (path === "/robots.txt") {
+      response.writeHead(200, { "content-type": "text/plain" });
+      response.end("User-agent: *\nAllow: /\n");
+      return;
+    }
+    if (path === "/members") {
+      response.writeHead(403, {
+        "content-type": "text/html",
+        "set-cookie": "visid_incap_1=abc; path=/",
+        "x-iinfo": "1"
+      });
+      response.end("<html><body><h1>Forbidden</h1></body></html>");
+      return;
+    }
+    if (path === "/blocked") {
+      response.writeHead(403, { "content-type": "text/html", server: "cloudflare" });
+      response.end(
+        "<html><title>Attention Required! | Cloudflare</title><body>Sorry, you have been blocked</body></html>"
+      );
+      return;
+    }
+    if (path === "/") {
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(
+        htmlPage(
+          "Acme Tools home",
+          `<link rel="alternate" hreflang="en" href="${site}/"><link rel="alternate" hreflang="de" href="${other}/de">`,
+          '<a href="/members">Members</a> <a href="/blocked">Blocked</a>'
+        )
+      );
+      return;
+    }
+    response.writeHead(404, { "content-type": "text/html" });
+    response.end(`<html><body>Not here${jsd}</body></html>`);
+  });
+});
+
+after(() => servers.forEach((server) => server.close()));
+
+const engine = createAuditEngine({
+  launchBrowser: async () => ({
+    newPage: async () => {
+      let body = "";
+      let finalUrl = "";
+      return {
+        async goto(url) {
+          const response = await fetch(url);
+          body = await response.text();
+          finalUrl = response.url;
+          return { status: () => response.status };
+        },
+        async evaluate(fn, ...args) {
+          if (args.length) return true;
+          return { source: "rendered-dom", ...extractStaticFacts(body, finalUrl) };
+        },
+        async close() {}
+      };
+    },
+    close: async () => {}
+  }),
+  pagespeedDisabled: true,
+  allowLocalAudits: true,
+  clock: { now: () => Date.UTC(2026, 0, 1), sleep: async () => {} }
+});
+
+test("Cloudflare's JavaScript detection snippet and vendor cookies alone are not a wall", () => {
+  assert.ok(!isBotWall({ status: 200, body: `<html><body>Short ${jsd}</body></html>` }));
+  assert.ok(
+    isBotWall({ status: 200, body: '<script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script>' })
+  );
+  assert.ok(!isChallenged({ status: 403, headers: { "x-iinfo": "1", "set-cookie": "visid_incap_1=a" } }));
+  assert.ok(isChallenged({ status: 403, headers: { "x-iinfo": "1" }, challengeBody: true }));
+});
+
+test("a real audit keeps origin 403s and soft 404s, reads block pages, and checks off-host robots.txt", async () => {
+  const report = await engine.auditUrl(`${site}/`, { maxPages: 3, skipCompetitors: true });
+  const findings = report.findings || report.issues || [];
+  const titled = (title) =>
+    findings.filter((item) => item.title === title || String(item.title).startsWith(`${title} on `));
+  const broken = JSON.stringify([
+    ...titled("Broken internal links"),
+    ...titled("Broken link repeated across the site")
+  ]);
+  assert.match(broken, /\/members/);
+  assert.doesNotMatch(broken, /\/blocked/);
+  assert.equal(titled("Sitemap not found").length, 1);
+  assert.match(
+    JSON.stringify(titled("Hreflang points to pages that cannot be indexed")),
+    /\/de \(Blocked for Googlebot by robots.txt\)/
+  );
+});
+
+test("the free tools say a bot check answered instead of judging the page", async () => {
+  const fetcher = async (input) => {
+    const url = String(input);
+    if (url.startsWith("https://cloudflare-dns.com/"))
+      return Response.json({ Answer: [{ type: 1, data: "93.184.216.34" }] });
+    if (url.endsWith("/robots.txt")) return new Response("", { status: 404 });
+    return new Response("<html><title>Just a moment...</title><body></body></html>", {
+      status: 403,
+      headers: { "content-type": "text/html", "cf-mitigated": "challenge" }
+    });
+  };
+  const tool = FREE_TOOLS.find((item) => item.slug === "indexability-checker");
+  const out = tool.generate(
+    {},
+    undefined,
+    await inspectUrl({}, "https://shop.example/", "indexability-checker", fetcher)
+  );
+  assert.match(JSON.stringify(out), /bot check answered, not the page/);
+  assert.doesNotMatch(JSON.stringify(out), /Not indexable/);
+});

@@ -1778,6 +1778,64 @@ test("a branch page's own phone and address in its LocalBusiness markup is not f
       `"${name}" on a one-location site is still checked, so its stale markup is flagged`
     );
   }
+
+  const current = { telephone: business.phone, address: { streetAddress: "12 Park Row", postalCode: "LS1 5HD" } };
+  const contactOnly = await buildLocalSeoAudit(
+    {
+      url: "https://smile.example/",
+      pages: [
+        page("/", "Welcome.", { ...current, name: "Smile Dental Ltd" }),
+        page("/about", "About us.", { ...current, name: "Smile Dental Ltd" }),
+        page("/contact", "Get in touch.", { ...oldMarkup, name: "Smile Dental Ltd" })
+      ]
+    },
+    business
+  );
+  assert.equal(contactOnly.siteChecks.schema.napMismatches.length, 1, "stale markup left only on /contact is flagged");
+  assert.match(contactOnly.siteChecks.schema.napMismatches[0].url, /\/contact$/);
+
+  const twoPhones = await buildLocalSeoAudit(
+    {
+      url: "https://smile.example/",
+      pages: ["/", "/contact"].map((path) =>
+        page(path, "Welcome.", { ...oldMarkup, name: "Smile Dental Ltd", telephone: ["0113 496 1111", "07700 900123"] })
+      )
+    },
+    business
+  );
+  assert.equal(twoPhones.siteChecks.schema.napMismatches.length, 2, "a landline and a mobile are not two locations");
+
+  const bothNodes = await buildLocalSeoAudit(
+    {
+      url: "https://smile.example/",
+      pages: ["/", "/contact"].map((path) => ({
+        url: `https://smile.example${path}`,
+        localSchema: localBusinessSchema([
+          { types: ["dentist"], node: { ...oldMarkup, name: "Smile Dental Leeds" } },
+          { types: ["organization", "dentist"], node: { ...oldMarkup, name: "Smile Dental" } }
+        ]),
+        rendered: { schemaTypes: ["Dentist"], bodyText: `Welcome. ${footer}` }
+      }))
+    },
+    business
+  );
+  assert.equal(
+    bothNodes.siteChecks.schema.napMismatches.length,
+    2,
+    "a branch-style name beside the plain brand node, both stale, is still one location"
+  );
+
+  const twoBranches = await buildLocalSeoAudit(
+    {
+      url: "https://smile.example/",
+      pages: [
+        page("/locations/leeds", "Book now.", { ...current, name: "Smile Dental Leeds" }),
+        page("/locations/york", "Book now.", york)
+      ]
+    },
+    business
+  );
+  assert.deepEqual(twoBranches.siteChecks.schema.napMismatches, [], "two branch-named nodes are two locations");
 });
 
 test("department phones and partner businesses in LocalBusiness markup are not compared with the business's NAP", async () => {

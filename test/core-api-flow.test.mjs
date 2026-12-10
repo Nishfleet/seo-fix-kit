@@ -573,7 +573,7 @@ test("a paid owner's Search Console answers the MCP tools from their own Google 
   }
 });
 
-test("Search Console opportunities read the property asked for, not the one the host is linked to", async () => {
+async function plausibleOpportunities(siteEntry, site) {
   const world = createWorld();
   Object.assign(world.env, {
     GOOGLE_OAUTH_CLIENT_ID: "client",
@@ -622,10 +622,7 @@ test("Search Console opportunities read the property asked for, not the one the 
     }
     if (href.endsWith("/webmasters/v3/sites")) {
       return reply({
-        siteEntry: [
-          { siteUrl: "sc-domain:example.com", permissionLevel: "siteOwner" },
-          { siteUrl: "https://example.com/blog/", permissionLevel: "siteOwner" }
-        ]
+        siteEntry: siteEntry.map((siteUrl) => ({ siteUrl, permissionLevel: "siteOwner" }))
       });
     }
     const property = decodeURIComponent(href.match(/\/webmasters\/v3\/sites\/([^/]+)\//)?.[1] || "");
@@ -638,22 +635,45 @@ test("Search Console opportunities read the property asked for, not the one the 
     return reply({});
   };
   try {
-    const result = await mcpCall(world, key, "tools/call", {
-      name: "gsc_opportunities",
-      arguments: { site: "https://example.com/blog/" }
-    });
-    const answer = JSON.parse(result.body.result.content[0].text);
-    assert.equal(answer.siteUrl, "https://example.com/blog/");
-    assert.equal(answer.property_used, "https://example.com/blog/");
-    assert.deepEqual([...queried], ["https://example.com/blog/"], "only the asked-for property is read");
-    assert.ok(plausibleCalls > 0, "the host has a Plausible source");
-    assert.ok(!JSON.stringify(answer).includes("/shop/x"), "host-wide Plausible pages stay out of a /blog/ answer");
-    assert.notEqual(answer.performance?.totals?.sessions, 490);
-    assert.ok(
-      answer.warnings.some((line) => /host-wide, so it's left out for https:\/\/example\.com\/blog\/\./.test(line))
-    );
+    const result = await mcpCall(world, key, "tools/call", { name: "gsc_opportunities", arguments: { site } });
+    return { answer: JSON.parse(result.body.result.content[0].text), queried: [...queried], plausibleCalls };
   } finally {
     globalThis.fetch = realFetch;
+  }
+}
+
+const hostWideWarning = (answer) => answer.warnings.find((line) => /Analytics is host-wide/.test(line));
+
+test("Search Console opportunities read the property asked for, not the one the host is linked to", async () => {
+  const { answer, queried, plausibleCalls } = await plausibleOpportunities(
+    ["sc-domain:example.com", "https://example.com/blog/"],
+    "https://example.com/blog/"
+  );
+  assert.equal(answer.siteUrl, "https://example.com/blog/");
+  assert.equal(answer.property_used, "https://example.com/blog/");
+  assert.deepEqual(queried, ["https://example.com/blog/"], "only the asked-for property is read");
+  assert.ok(plausibleCalls > 0, "the host has a Plausible source");
+  assert.ok(!JSON.stringify(answer).includes("/shop/x"), "host-wide Plausible pages stay out of a /blog/ answer");
+  assert.notEqual(answer.performance?.totals?.sessions, 490);
+  assert.match(hostWideWarning(answer) || "", /left out for https:\/\/example\.com\/blog\/\./);
+});
+
+test("a subfolder property that is the host's own link still leaves host-wide analytics out", async () => {
+  const { answer } = await plausibleOpportunities(["https://example.com/blog/"], "https://example.com/blog/");
+  assert.equal(answer.property_used, "https://example.com/blog/");
+  assert.ok(!JSON.stringify(answer).includes("/shop/x"));
+  assert.ok(hostWideWarning(answer));
+});
+
+test("the root and domain properties keep the host's analytics, with no host-wide warning", async () => {
+  for (const site of ["https://example.com/", "sc-domain:example.com"]) {
+    const { answer } = await plausibleOpportunities(
+      ["sc-domain:example.com", "https://example.com/", "https://example.com/blog/"],
+      site
+    );
+    assert.equal(answer.property_used, site);
+    assert.ok(JSON.stringify(answer).includes("/shop/x"), `${site} keeps Plausible pages`);
+    assert.equal(hostWideWarning(answer), undefined, `${site} gets no host-wide warning`);
   }
 });
 

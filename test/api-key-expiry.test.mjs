@@ -170,7 +170,8 @@ test("a read-only key reads and looks things up but is refused every write over 
 
 test("a read-only key's MCP server lists only tools the key may call, says so, and usage names the access", async () => {
   const { readFileSync } = await import("node:fs");
-  const { READ_ONLY_KEY_TOOLS, readOnlyKeyAllows } = await import("../shared/read-only-keys.js");
+  const { READ_ONLY_KEY_TOOLS, READ_ONLY_KEY_VARIANTS, readOnlyKeyAllows } =
+    await import("../shared/read-only-keys.js");
   const { OPENAPI } = await import("../shared/openapi.js");
   const db = createTestD1();
   const env = { WAITLIST_DB: db };
@@ -192,7 +193,7 @@ test("a read-only key's MCP server lists only tools the key may call, says so, a
     "content-type": "application/json",
     accept: "application/json, text/event-stream"
   };
-  const rpc = async (method) => {
+  const rpc = async (method, params = {}) => {
     const text = await (
       await fetchWith(env, "/mcp", {
         method: "POST",
@@ -204,7 +205,7 @@ test("a read-only key's MCP server lists only tools the key may call, says so, a
           params:
             method === "initialize"
               ? { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } }
-              : {}
+              : params
         })
       })
     ).text();
@@ -213,7 +214,8 @@ test("a read-only key's MCP server lists only tools the key may call, says so, a
       .filter((line) => line.startsWith("data:"))
       .map((line) => line.slice(5).trim())
       .join("");
-    return JSON.parse(data || text).result;
+    const reply = JSON.parse(data || text);
+    return reply.result || { error: reply.error };
   };
   const { tools } = await rpc("tools/list");
   const names = tools.map((tool) => tool.name);
@@ -223,11 +225,40 @@ test("a read-only key's MCP server lists only tools the key may call, says so, a
     assert.ok(names.includes(name), `${name} stays`);
   for (const tool of tools)
     assert.ok(tool.annotations?.readOnlyHint !== false || READ_ONLY_KEY_TOOLS.has(tool.name), tool.name);
+  for (const [name, variant] of Object.entries(READ_ONLY_KEY_VARIANTS)) {
+    const tool = tools.find((listed) => listed.name === name);
+    assert.ok(tool, `${name} stays listed for its reads`);
+    for (const key of variant.drop) assert.ok(!(key in tool.inputSchema.properties), `${name} drops ${key}`);
+    const base = name === "do_not_contact" ? { action: "list" } : { audit_id: "a1" };
+    const read = await rpc("tools/call", { name, arguments: base });
+    assert.doesNotMatch(JSON.stringify(read), /Input validation error|READ_ONLY_KEY/, `${name} still reads`);
+    for (const key of variant.drop) {
+      const refused = await rpc("tools/call", { name, arguments: { ...base, [key]: ["x"] } });
+      assert.ok(refused.error || refused.isError, `${name} refuses ${key}`);
+      assert.match(
+        JSON.stringify(refused),
+        new RegExp(`Unrecognized key[^"]*\\\\"${key}`),
+        `${name} refuses ${key} by schema`
+      );
+    }
+  }
+  assert.deepEqual(tools.find((tool) => tool.name === "do_not_contact").inputSchema.properties.action.enum, [
+    "list",
+    "check"
+  ]);
+  const added = await rpc("tools/call", { name: "do_not_contact", arguments: { action: "add" } });
+  assert.ok(added.error || added.isError, "do_not_contact add is refused");
+  const checked = await rpc("tools/call", {
+    name: "do_not_contact",
+    arguments: { action: "check", to: "editor@blog.com" }
+  });
+  assert.ok(!checked.error, "do_not_contact check is a known tool");
+  assert.doesNotMatch(JSON.stringify(checked), /not found|READ_ONLY_KEY/);
 
   const source = readFileSync(new URL("../worker/routes/mcp.js", import.meta.url), "utf8");
   const starts = [...source.matchAll(/registerTool\(\s*"([a-z_]+)"/g)];
   starts.forEach((match, index) => {
-    if (!names.includes(match[1])) return;
+    if (!names.includes(match[1]) || match[1] in READ_ONLY_KEY_VARIANTS) return;
     const block = source.slice(match.index, starts[index + 1]?.index ?? source.length);
     const methods = [...block.matchAll(/method: "([A-Z]+)"/g)].map((found) => found[1]);
     for (const method of methods)
@@ -241,6 +272,9 @@ test("a read-only key's MCP server lists only tools the key may call, says so, a
   assert.match(init.instructions, /This key is read-only/);
   const usage = await (await fetchWith(env, "/v1/usage", { headers: { authorization: `Bearer ${secret}` } })).json();
   assert.equal(usage.key.access, "read_only");
+  const usageKey =
+    OPENAPI.paths["/v1/usage"].get.responses["200"].content["application/json"].schema.properties.key.properties;
+  assert.deepEqual(usageKey.access.enum, ["read_only", "read_write"]);
   assert.equal(OPENAPI.paths["/v1/audits/{audit_id}/cms-fixes/apply"]?.post?.["x-read-only-key"] ?? false, false);
   const preview = Object.entries(OPENAPI.paths).find(([path]) => path.endsWith("/cms-fixes/preview"));
   assert.equal(preview?.[1].post["x-read-only-key"], true);

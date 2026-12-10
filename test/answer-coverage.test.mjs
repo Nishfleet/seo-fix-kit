@@ -310,3 +310,126 @@ test("AI visibility answers date the last check, flag a 40-day-old one and name 
   const topicsMcp = JSON.parse(JSON.parse(topicsData || topicsText).result.content[0].text).coverage;
   assert.ok(topicsMcp.staleDays >= 39, "MCP topics flag the old check too");
 });
+
+test("audit answers carry the crawl date and flag a 120-day-old crawl over /v1 and MCP", async () => {
+  const db = createTestD1();
+  const owner = "audit@cover.example";
+  const now = Date.now();
+  const stamp = new Date(now).toISOString();
+  const crawled = new Date(now - 120 * 86_400_000).toISOString();
+  const job = "3b6f2a1c-8d4e-4f5a-9b7c-1d2e3f4a5b6c";
+  const reportId = "9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+  const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
+  db.insert("api_tokens", {
+    id: "t1",
+    owner_email: owner,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "agent",
+    scopes_json: "[]",
+    status: "active",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    status: "active",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  db.insert("audit_jobs", {
+    id: job,
+    owner_email: owner,
+    target_url: "https://shop.example.com/",
+    target_host: "shop.example.com",
+    status: "completed",
+    report_id: reportId,
+    created_at: crawled,
+    updated_at: crawled,
+    started_at: crawled,
+    completed_at: crawled
+  });
+  const report = {
+    id: reportId,
+    url: "https://shop.example.com/",
+    targetHost: "shop.example.com",
+    score: 70,
+    summary: { critical: 1, warnings: 0, notices: 0, pagesScanned: 1 },
+    findings: [
+      {
+        id: "missing-title-home",
+        severity: "critical",
+        title: "Missing title on home",
+        pageUrl: "https://shop.example.com/",
+        evidence: "No title.",
+        fix: "Add a title.",
+        confidence: "verified",
+        source: "rendered"
+      }
+    ],
+    repairPlan: []
+  };
+  db.insert("audit_reports", {
+    id: reportId,
+    url: report.url,
+    origin: "https://shop.example.com",
+    score: 70,
+    summary_json: JSON.stringify(report.summary),
+    report_json: JSON.stringify(report),
+    created_at: crawled,
+    updated_at: crawled,
+    owner_email: owner,
+    owner_session_hash: "seeded",
+    target_host: "shop.example.com",
+    expires_at: null
+  });
+  const env = { WAITLIST_DB: db };
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const call = (path, body) =>
+    app.fetch(
+      new Request(`https://seofixkit.com${path}`, {
+        method: body ? "POST" : "GET",
+        headers: {
+          authorization: `Bearer ${secret}`,
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json"
+        },
+        body: body ? JSON.stringify(body) : undefined
+      }),
+      env,
+      ctx
+    );
+  const day = crawled.slice(0, 10);
+  for (const path of [
+    "/v1/audits",
+    `/v1/audits/${job}`,
+    `/v1/audits/${job}/issues`,
+    `/v1/audits/${job}/report`,
+    `/v1/audits/${job}/compare`
+  ]) {
+    const response = await call(path);
+    assert.equal(response.status, 200, path);
+    const { coverage } = await response.json();
+    assert.equal(coverage.dateRange?.to, day, `${path} dates the crawl`);
+    assert.ok(coverage.staleDays >= 119 && coverage.staleDays <= 120, `${path} staleDays ${coverage.staleDays}`);
+    assert.match(coverage.note, /Newest data is (119|120) days old/);
+  }
+
+  const response = await call("/mcp", {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name: "get_audit_issues", arguments: { audit_id: job } }
+  });
+  const text = await response.text();
+  const data = text
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trim())
+    .join("");
+  const viaMcp = JSON.parse(JSON.parse(data || text).result.content[0].text);
+  assert.equal(viaMcp.auditedAt, crawled);
+  assert.ok(viaMcp.coverage.staleDays >= 119, "MCP flags the old crawl too");
+});

@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { applyFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
+import { rateLimitedRequest, retryAfterMs } from "../shared/fix-apply/rate-limit.js";
+import { createWebflowAdapter } from "../shared/fix-apply/webflow.js";
+
+const clock = () => {
+  let at = 1_000_000;
+  return { now: () => at, sleep: async (ms) => void (at += ms), waits: [] };
+};
+
+test("retryAfterMs reads Retry-After seconds or date, X-RateLimit-Reset and BigCommerce's reset header", () => {
+  const response = (headers) => new Response(null, { status: 429, headers });
+  assert.equal(retryAfterMs(response({ "retry-after": "7" })), 7000);
+  assert.equal(retryAfterMs(response({ "retry-after": new Date(1_010_000).toUTCString() }), 1_000_000), 10_000);
+  assert.equal(retryAfterMs(response({ "x-ratelimit-reset": "3" })), 3000);
+  assert.equal(retryAfterMs(response({ "x-ratelimit-reset": "2000000000" }), 1_999_999_000_000), 1_000_000);
+  assert.equal(retryAfterMs(response({ "x-rate-limit-time-reset-ms": "1500" })), 1500);
+  assert.equal(retryAfterMs(response({})), 0);
+});
+
+test("a 429 is retried after Retry-After, and gives up after three tries", async () => {
+  const time = clock();
+  const waits = [];
+  let calls = 0;
+  const limited = rateLimitedRequest(
+    async () => {
+      calls += 1;
+      return calls < 3
+        ? new Response("{}", { status: 429, headers: { "retry-after": "2" } })
+        : Response.json({ ok: 1 });
+    },
+    { now: time.now, sleep: async (ms) => (waits.push(ms), time.sleep(ms)) }
+  );
+  assert.equal((await limited("https://api.example.com/x", { method: "PUT", body: "{}" })).status, 200);
+  assert.deepEqual(waits, [2000, 2000]);
+  calls = -10;
+  assert.equal((await limited("https://api.example.com/x")).status, 429, "three tries, then the 429 is returned");
+});
+
+test("Storyblok calls are spaced to stay under 3 requests a second", async () => {
+  const time = clock();
+  const stamps = [];
+  const limited = rateLimitedRequest(
+    async () => {
+      stamps.push(time.now());
+      return Response.json({});
+    },
+    { now: time.now, sleep: time.sleep }
+  );
+  for (let index = 0; index < 6; index += 1) await limited("https://mapi.storyblok.com/v1/spaces/1/stories/2");
+  for (let index = 1; index < stamps.length; index += 1) assert.ok(stamps[index] - stamps[index - 1] >= 350);
+});
+
+function webflowAt60PerMinute(time, pageCount) {
+  const seo = new Map();
+  const calls = [];
+  const pages = Array.from({ length: pageCount }, (_, index) => ({
+    id: `p${index}`,
+    title: `Page ${index}`,
+    slug: `page-${index}`,
+    publishedPath: `/page-${index}`
+  }));
+  for (const page of pages) seo.set(page.id, { title: `Old ${page.id}`, description: "" });
+  let refuseRestores = 0;
+  const request = async (url, init = {}) => {
+    const method = init.method || "GET";
+    calls.push(time.now());
+    const recent = calls.filter((at) => at > time.now() - 60_000);
+    if (recent.length > 60) {
+      const wait = Math.ceil((recent[recent.length - 61] + 60_000 - time.now()) / 1000);
+      return Response.json({ message: "Too many requests" }, { status: 429, headers: { "retry-after": String(wait) } });
+    }
+    const headers = { "x-ratelimit-limit": "60", "x-ratelimit-remaining": String(60 - recent.length) };
+    const { pathname } = new URL(url);
+    if (pathname.endsWith("/sites/site1/pages"))
+      return Response.json({ pages, pagination: { total: pages.length } }, { headers });
+    if (pathname.endsWith("/sites/site1/collections")) return Response.json({ collections: [] }, { headers });
+    const id = pathname.match(/\/pages\/(p\d+)$/)?.[1];
+    if (id) {
+      if (method === "PUT") {
+        const next = JSON.parse(init.body).seo;
+        if (refuseRestores > 0 && next.title?.startsWith("Old")) {
+          refuseRestores -= 1;
+          return Response.json({ message: "Too many requests" }, { status: 429, headers: { "retry-after": "1" } });
+        }
+        seo.set(id, { ...seo.get(id), ...next });
+      }
+      return Response.json({ id, seo: seo.get(id), openGraph: {} }, { headers });
+    }
+    return Response.json({ message: `unexpected ${pathname}` }, { status: 404 });
+  };
+  return { request, seo, pages, refuse: (count) => (refuseRestores = count) };
+}
+
+test("a 25-page Webflow batch on a 60-a-minute site finishes, and undo survives a 429", async () => {
+  const time = clock();
+  const site = webflowAt60PerMinute(time, 25);
+  const adapter = createWebflowAdapter({
+    request: rateLimitedRequest(site.request, { now: time.now, sleep: time.sleep })
+  });
+  const connection = { id: "wf1", siteHost: "acme.com", meta: { siteId: "site1" }, credentials: { accessToken: "t" } };
+  const ops = site.pages.map((page) => ({
+    pageUrl: `https://acme.com/page-${page.id.slice(1)}`,
+    key: "title",
+    value: `New title for ${page.id} | Acme`
+  }));
+  const applied = await applyFixes(adapter, connection, ops);
+  assert.equal(applied.ok, true, applied.error);
+  for (const page of site.pages) assert.equal(site.seo.get(page.id).title, `New title for ${page.id} | Acme`);
+  site.refuse(2);
+  const undone = await rollbackFixes(adapter, connection, applied.changes);
+  assert.equal(undone.ok, true, JSON.stringify(undone.failed));
+  for (const page of site.pages) assert.equal(site.seo.get(page.id).title, `Old ${page.id}`);
+});
+
+test("when the limit outlasts every retry, the batch is put back and the owner is told to wait", async () => {
+  const time = clock();
+  let writes = 0;
+  const seo = { p1: { title: "Old 1" }, p2: { title: "Old 2" } };
+  const request = async (url, init = {}) => {
+    const { pathname } = new URL(url);
+    if (pathname.endsWith("/pages"))
+      return Response.json({
+        pages: [
+          { id: "p1", slug: "one", publishedPath: "/one" },
+          { id: "p2", slug: "two", publishedPath: "/two" }
+        ]
+      });
+    if (pathname.endsWith("/collections")) return Response.json({ collections: [] });
+    const id = pathname.split("/").pop();
+    if (init.method === "PUT") {
+      const next = JSON.parse(init.body).seo;
+      if (id === "p2" && !next.title.startsWith("Old"))
+        return Response.json({ message: "Too many requests" }, { status: 429, headers: { "retry-after": "5" } });
+      writes += 1;
+      seo[id] = { ...seo[id], ...next };
+    }
+    return Response.json({ id, seo: seo[id], openGraph: {} });
+  };
+  const adapter = createWebflowAdapter({ request: rateLimitedRequest(request, { now: time.now, sleep: time.sleep }) });
+  const result = await applyFixes(
+    adapter,
+    { id: "wf2", siteHost: "acme.com", meta: { siteId: "site1" }, credentials: {} },
+    [
+      { pageUrl: "https://acme.com/one", key: "title", value: "New one | Acme" },
+      { pageUrl: "https://acme.com/two", key: "title", value: "New two | Acme" }
+    ]
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.rateLimited, true);
+  assert.equal(result.rolledBack, true);
+  assert.match(result.error, /API limit was reached.*put back.*Wait a minute/);
+  assert.equal(seo.p1.title, "Old 1");
+  assert.ok(writes >= 2);
+});

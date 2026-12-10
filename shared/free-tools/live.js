@@ -14,7 +14,12 @@ const result = ({ notes = [], preview = null, code = "", filename = "", language
 
 const waiting = (what) => result({ notes: [info(`Enter a public URL and press Check to ${what}.`)], preview: null });
 
-const failed = (data) => result({ notes: [error(data.error || "We could not fetch that URL.")] });
+const failed = (data) =>
+  result({
+    notes: [
+      data.botWall ? warn("A bot check answered, not the page.") : error(data.error || "We could not fetch that URL.")
+    ]
+  });
 
 const header = (data, name) => data.headers?.[name] ?? "";
 
@@ -49,7 +54,7 @@ const pathOf = (url) => {
 
 export function redirectCheck(_values, _measure, data) {
   if (!data) return waiting("follow its redirects");
-  if (data.error) return failed(data);
+  if (data.error || data.botWall) return failed(data);
   const hops = data.chain || [];
   const notes = [];
   if (hops.length > 1)
@@ -94,11 +99,11 @@ const SHOWN_HEADERS = [
 ];
 
 const joinedNoindexNote = (value) =>
-  `X-Robots-Tag arrived as "${value}". If noindex is its own header line, it applies to every crawler and this URL will be dropped. Check the raw lines with curl -I.`;
+  `X-Robots-Tag is "${value}". If noindex is its own header line, every crawler drops this URL. Check with curl -I.`;
 
 export function headerCheck(_values, _measure, data) {
   if (!data) return waiting("read its response headers");
-  if (data.error) return failed(data);
+  if (data.error || data.botWall) return failed(data);
   const notes = [];
   const robots = header(data, "x-robots-tag");
   if (hasNoindex(robots)) notes.push(error(`X-Robots-Tag says "${robots}", so search engines will drop this URL.`));
@@ -127,7 +132,7 @@ export function headerCheck(_values, _measure, data) {
 
 export function indexabilityCheck(_values, _measure, data) {
   if (!data) return waiting("check whether it can be indexed");
-  if (data.error) return failed(data);
+  if (data.error || data.botWall) return failed(data);
   const page = data.page || {};
   const blockers = [];
   if (data.status !== 200) blockers.push(error(`The URL returns ${data.status}, not 200.`));
@@ -173,7 +178,7 @@ export function indexabilityCheck(_values, _measure, data) {
 
 export function aiCrawlerCheck(_values, _measure, data) {
   if (!data) return waiting("see which AI crawlers may read it");
-  if (data.error) return failed(data);
+  if (data.error || data.botWall) return failed(data);
   const path = pathOf(data.finalUrl);
   const rows = AI_CRAWLERS.map(([agent, label]) => ({
     agent,
@@ -231,7 +236,7 @@ export function aiCrawlerCheck(_values, _measure, data) {
 
 export function structuredDataCheck(_values, _measure, data) {
   if (!data) return waiting("validate its structured data");
-  if (data.error) return failed(data);
+  if (data.error || data.botWall) return failed(data);
   const blocks = data.page?.jsonLd || [];
   const notes = (data.page?.jsonLdProblems || []).map((text) => error(text));
   if (!blocks.length)
@@ -261,7 +266,7 @@ const VITAL = {
 
 export function vitalsCheck(_values, _measure, data) {
   if (!data) return waiting("look up its real-user Core Web Vitals");
-  if (data.error) return failed(data);
+  if (data.error || data.botWall) return failed(data);
   const crux = data.crux;
   if (!crux?.metrics)
     return result({

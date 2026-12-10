@@ -272,22 +272,51 @@ function schemaAddressInText(text, address = {}) {
   return /\d/.test(street) || postal.length < 3 ? addressAppearsInText(text, street) : true;
 }
 
+const LEGAL_SUFFIX =
+  /(\s+(ltd|limited|llc|inc|incorporated|co|company|corp|corporation|plc|gmbh|ag|sa|sarl|bv|pty|llp|lp|and|sons))+$/;
+
 function schemaNapMismatches(pages, input) {
   const texts = new Map(pages.map((page) => [page, pageSearchText(page)]));
   const withText = [...texts.values()].filter(Boolean);
   const brand = normalizeSearchText(input.businessName || "");
-  const schemas = pages.map((page) => page.localSchema).filter(Boolean);
-  const distinct = (values) => new Set(values.filter(Boolean)).size;
-  const severalLocations =
-    distinct(schemas.flatMap((schema) => (schema.names || []).map(normalizeSearchText))) > 1 ||
-    distinct(schemas.flatMap((schema) => (schema.telephones || []).map(lastDigits))) > 1 ||
-    distinct(
-      schemas.flatMap((schema) => (schema.addresses || []).map((address) => compact(address.postalCode || "")))
-    ) > 1;
-  const branchName = (schema) =>
-    severalLocations &&
-    Boolean(brand) &&
-    (schema.names || []).some((name) => normalizeSearchText(name).startsWith(`${brand} `));
+  const branchStyle = (name) => {
+    const bare = normalizeSearchText(name).replace(LEGAL_SUFFIX, "");
+    return brand && bare.startsWith(`${brand} `) ? bare : "";
+  };
+  const branchNames = new Set(
+    pages.flatMap((page) => (page.localSchema?.names || []).map(branchStyle)).filter(Boolean)
+  );
+  const headOfficeMarkup = pages.some((page) => {
+    const schema = page.localSchema;
+    if (!schema || (schema.names || []).some(branchStyle)) return false;
+    const phones = (schema.telephones || []).filter((value) => lastDigits(value).length >= 7);
+    const addresses = schema.addresses || [];
+    if (!phones.length && !addresses.length) return false;
+    return (
+      phones.every((value) => !schemaPhoneDiffers(value, input.phone)) &&
+      addresses.every((value) => !schemaAddressDiffers(value, input.address))
+    );
+  });
+  const listedAddresses = [
+    ...new Map(
+      pages
+        .flatMap((page) => page.localSchema?.addresses || [])
+        .filter((address) => compact(address.postalCode || "").length >= 3)
+        .map((address) => [compact(address.postalCode), address])
+    ).values()
+  ];
+  const listsSeveral = withText.some(
+    (text) =>
+      listedAddresses.filter((address) => schemaAddressInText(text, address)).length +
+        (input.address &&
+        addressAppearsInText(text, input.address) &&
+        !listedAddresses.some((address) => compact(input.address).includes(compact(address.postalCode)))
+          ? 1
+          : 0) >=
+      2
+  );
+  const severalLocations = branchNames.size + (headOfficeMarkup ? 1 : 0) >= 2 || listsSeveral;
+  const branchName = (schema) => severalLocations && (schema.names || []).some(branchStyle);
   const headline = (page) =>
     normalizeSearchText([page.rendered?.title, ...(page.rendered?.h1s || [])].filter(Boolean).join(" "));
   const ownBranch = (page, inText, headOfficeInText) => {

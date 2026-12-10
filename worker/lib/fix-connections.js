@@ -13,6 +13,7 @@ import { createSanityAdapter } from "../../shared/fix-apply/sanity.js";
 import { createShopifyAdapter } from "../../shared/fix-apply/shopify.js";
 import { recordWorkspaceEvent } from "./audit-log.js";
 import { createWebflowAdapter } from "../../shared/fix-apply/webflow.js";
+import { rateLimitedRequest } from "../../shared/fix-apply/rate-limit.js";
 import { createWixAdapter } from "../../shared/fix-apply/wix.js";
 import { WORDPRESS_PLUGIN_VERSION } from "../../shared/fix-apply/wordpress-plugin.js";
 import { connectorOlderThan, createWordPressAdapter } from "../../shared/fix-apply/wordpress.js";
@@ -118,27 +119,29 @@ export async function siteRedirectTarget(url) {
   return redirectChain[0]?.to || "";
 }
 
+const paced = (request) => rateLimitedRequest(request);
+
 export function adapterFor(provider, env = {}) {
-  if (provider === "wordpress") return createWordPressAdapter({ request: customerSiteRequest });
+  if (provider === "wordpress") return createWordPressAdapter({ request: paced(customerSiteRequest) });
   if (provider === "shopify")
     return createShopifyAdapter({
-      request: vendorRequest,
+      request: paced(vendorRequest),
       themeWrites: env?.SHOPIFY_THEME_WRITES === "true",
       translationWrites: env?.SHOPIFY_TRANSLATION_WRITES === "true"
     });
-  if (provider === "webflow") return createWebflowAdapter({ request: vendorRequest });
-  if (provider === "ghost") return createGhostAdapter({ request: customerSiteRequest });
-  if (provider === "contentful") return createContentfulAdapter({ request: vendorRequest });
-  if (provider === "sanity") return createSanityAdapter({ request: vendorRequest, fetchPage: sitePage });
-  if (provider === "hubspot") return createHubSpotAdapter({ request: vendorRequest });
-  if (provider === "wix") return createWixAdapter({ request: vendorRequest });
+  if (provider === "webflow") return createWebflowAdapter({ request: paced(vendorRequest) });
+  if (provider === "ghost") return createGhostAdapter({ request: paced(customerSiteRequest) });
+  if (provider === "contentful") return createContentfulAdapter({ request: paced(vendorRequest) });
+  if (provider === "sanity") return createSanityAdapter({ request: paced(vendorRequest), fetchPage: sitePage });
+  if (provider === "hubspot") return createHubSpotAdapter({ request: paced(vendorRequest) });
+  if (provider === "wix") return createWixAdapter({ request: paced(vendorRequest) });
   if (provider === "bigcommerce") return createBigCommerceAdapter({ request: vendorRequest });
-  if (provider === "magento") return createMagentoAdapter({ request: customerSiteRequest });
-  if (provider === "strapi") return createStrapiAdapter({ request: customerSiteRequest, fetchPage: sitePage });
-  if (provider === "storyblok") return createStoryblokAdapter({ request: vendorRequest });
-  if (provider === "duda") return createDudaAdapter({ request: vendorRequest });
-  if (provider === "payload") return createPayloadAdapter({ request: customerSiteRequest, fetchPage: sitePage });
-  if (provider === "datocms") return createDatoCmsAdapter({ request: vendorRequest });
+  if (provider === "magento") return createMagentoAdapter({ request: paced(customerSiteRequest) });
+  if (provider === "strapi") return createStrapiAdapter({ request: paced(customerSiteRequest), fetchPage: sitePage });
+  if (provider === "storyblok") return createStoryblokAdapter({ request: paced(vendorRequest) });
+  if (provider === "duda") return createDudaAdapter({ request: paced(vendorRequest) });
+  if (provider === "payload") return createPayloadAdapter({ request: paced(customerSiteRequest), fetchPage: sitePage });
+  if (provider === "datocms") return createDatoCmsAdapter({ request: paced(vendorRequest) });
   return null;
 }
 

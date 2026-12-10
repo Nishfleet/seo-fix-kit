@@ -33,7 +33,7 @@ export const READ_ONLY_KEY_TOOLS = new Set([
 ]);
 
 export const READ_ONLY_KEY_NOTE =
-  "This key is read-only: you can read, preview and look things up, but nothing you do changes the site or the account, and write tools are not listed.";
+  "This key is read-only: you can read, preview and look things up, but nothing you do changes the site or the account, and write tools are not listed. Tools that both read and change something are listed with only their read inputs.";
 
 /** @param {string} method @param {string} pathname */
 export function readOnlyKeyAllows(method, pathname) {
@@ -42,7 +42,19 @@ export function readOnlyKeyAllows(method, pathname) {
   return verb === "POST" && READ_ONLY_POSTS.some((pattern) => pattern.test(pathname));
 }
 
+export const READ_ONLY_KEY_VARIANTS = {
+  do_not_contact: {
+    title: "Check the outreach do-not-contact list",
+    drop: ["entries", "reason"],
+    action: ["list", "check"]
+  },
+  competitor_playbook: { title: "Competitor content playbook", drop: ["csv"] },
+  set_tracked_keywords: { title: "Tracked keywords", drop: ["add", "remove", "tags"] },
+  set_rank_devices: { title: "Rank check devices", drop: ["devices"] },
+  set_rank_engines: { title: "Rank check engines, place and market", drop: ["engines", "place", "market"] }
+};
+
 /** @param {{ annotations?: { readOnlyHint?: boolean } } | undefined} config @param {string} name */
 export function readOnlyKeyKeepsTool(name, config) {
-  return config?.annotations?.readOnlyHint !== false || READ_ONLY_KEY_TOOLS.has(name);
+  return config?.annotations?.readOnlyHint !== false || READ_ONLY_KEY_TOOLS.has(name) || name in READ_ONLY_KEY_VARIANTS;
 }

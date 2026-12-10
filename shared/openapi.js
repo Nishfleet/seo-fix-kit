@@ -1282,6 +1282,11 @@ export const OPENAPI = {
                         ok: { type: "boolean", const: true },
                         auditId: { type: "string" },
                         reportId: { type: "string" },
+                        auditedAt: {
+                          type: "string",
+                          format: "date-time",
+                          description: "When the crawl behind this report ran."
+                        },
                         issues: {
                           type: "array",
                           description: "Full issues, or locked summaries when teaser is true.",
@@ -1426,6 +1431,11 @@ export const OPENAPI = {
                         ok: { type: "boolean", const: true },
                         auditId: { type: "string" },
                         reportId: { type: "string" },
+                        auditedAt: {
+                          type: "string",
+                          format: "date-time",
+                          description: "When the crawl behind this report ran."
+                        },
                         paidAds: {
                           type: ["object", "null"],
                           additionalProperties: true,
@@ -4603,6 +4613,11 @@ export const OPENAPI = {
                           type: ["string", "null"],
                           format: "date-time",
                           description: "When this key stops working, or null if it never expires."
+                        },
+                        access: {
+                          type: "string",
+                          enum: ["read_only", "read_write"],
+                          description: "read_only keys may only make calls marked x-read-only-key."
                         }
                       }
                     },
