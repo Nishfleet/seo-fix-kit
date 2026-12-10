@@ -59,7 +59,8 @@ export async function saveWorkspaceSettings(env, ownerEmail, { timeZone, locale,
   await env.WAITLIST_DB.prepare(
     `INSERT INTO workspace_settings (owner_email, time_zone, locale, language, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET time_zone = excluded.time_zone,
-      locale = excluded.locale, language = excluded.language, app_language = NULL, updated_at = excluded.updated_at`
+      locale = excluded.locale, language = excluded.language, app_language = CASE WHEN COALESCE(workspace_settings.language, '') =
+      COALESCE(excluded.language, '') THEN workspace_settings.app_language ELSE NULL END, updated_at = excluded.updated_at`
   )
     .bind(ownerEmail, timeZone || null, locale || null, language || null, now, now)
     .run();
