@@ -10,6 +10,7 @@ const SERPS = "Stored search result checks";
 
 export const COVERAGE_RULES = Object.freeze([
   { match: /^\/v1\/search-console\//, sources: ["Google Search Console"], needs: ["google"] },
+  { match: /^\/v1\/bing\/ai-citations$/, sources: ["Bing AI Performance export you uploaded"], needs: [] },
   { match: /^\/v1\/bing\//, sources: ["Bing Webmaster Tools"], needs: ["bing"] },
   { match: /\/ai-referrals$/, sources: ["Google Analytics 4"], needs: ["google"] },
   {
@@ -55,7 +56,7 @@ export const COVERAGE_RULES = Object.freeze([
 ]);
 
 const READ_POSTS =
-  /^\/v1\/(search-console\/(query|inspect|opportunities|intent)|page-check|draft-check|ai-visibility\/(explore|mentions)|ai-visibility\/sites\/[^/]+\/prompt-volumes|audits\/[^/]+\/(keyword-[a-z]+|serp-results|competitor-ads|competitors|backlink-depth|ask)|links|content-ai-visibility)$/;
+  /^\/v1\/(search-console\/(query|inspect|opportunities|intent)|page-check|draft-check|ai-visibility\/(explore|mentions)|ai-visibility\/sites\/[^/]+\/prompt-volumes|audits\/[^/]+\/(keyword-[a-z]+|serp-results|competitor-ads|competitors|backlink-depth|ask)|audits\/[^/]+\/(post-stacks\/check|gbp-edits\/preview|cms-fixes\/preview)|bing\/(url-info|ai-citations)|content-briefs\/[^/]+\/score|agency\/leads|links|content-ai-visibility)$/;
 
 export function isDataAnswer(method = "GET", path = "") {
   const verb = String(method).toUpperCase();
