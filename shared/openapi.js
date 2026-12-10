@@ -4603,6 +4603,11 @@ export const OPENAPI = {
                           type: ["string", "null"],
                           format: "date-time",
                           description: "When this key stops working, or null if it never expires."
+                        },
+                        access: {
+                          type: "string",
+                          enum: ["read_only", "read_write"],
+                          description: "read_only keys may only make calls marked x-read-only-key."
                         }
                       }
                     },

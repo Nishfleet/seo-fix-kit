@@ -89,7 +89,7 @@ import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { ENGINE_KEYS } from "../../shared/ai-visibility.js";
 import { json } from "../lib/http.js";
 import { apiAccessResponse, apiAccessStatus } from "../lib/auth.js";
-import { READ_ONLY_KEY_NOTE, readOnlyKeyKeepsTool } from "../../shared/read-only-keys.js";
+import { READ_ONLY_KEY_NOTE, READ_ONLY_KEY_VARIANTS, readOnlyKeyKeepsTool } from "../../shared/read-only-keys.js";
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
 import { withCoverage } from "../lib/answer-coverage.js";
 import { registerAgencyTools } from "./mcp-agency.js";
@@ -184,6 +184,22 @@ async function toolResult(response, cover = async (body) => body) {
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const READ_ONLY_WEB = { ...READ_ONLY, openWorldHint: true };
 
+/** @param {string} name @param {any} config */
+function readOnlyVariant(name, config) {
+  const variant = READ_ONLY_KEY_VARIANTS[/** @type {keyof typeof READ_ONLY_KEY_VARIANTS} */ (name)];
+  if (!variant) return config;
+  let inputSchema = config.inputSchema.omit(Object.fromEntries(variant.drop.map((key) => [key, true])));
+  if ("action" in variant)
+    inputSchema = inputSchema.extend({ action: z.enum(variant.action).describe(variant.action.join(" or ")) });
+  return {
+    ...config,
+    title: variant.title,
+    annotations: { ...config.annotations, title: variant.title, ...READ_ONLY },
+    description: `${config.description} This key is read-only, so this tool only reads: ${variant.drop.join(", ")} ${"action" in variant ? `and actions other than ${variant.action.join(" and ")} are` : "are"} not accepted.`,
+    inputSchema: inputSchema.strict()
+  };
+}
+
 function createServer(request, env, ctx, readOnly = false) {
   const server = new McpServer(
     { name: "seofixkit", title: "SEO Fix Kit", version: VERSION },
@@ -192,7 +208,7 @@ function createServer(request, env, ctx, readOnly = false) {
   if (readOnly) {
     const register = server.registerTool.bind(server);
     server.registerTool = (name, config, run) =>
-      readOnlyKeyKeepsTool(name, config) ? register(name, config, run) : undefined;
+      readOnlyKeyKeepsTool(name, config) ? register(name, readOnlyVariant(name, config), run) : undefined;
   }
   const cover = (path, options) => (body) => withCoverage(env, request, path, body, options?.method || "GET");
   const call = (path, handler, options) =>

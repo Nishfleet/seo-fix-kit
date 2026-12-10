@@ -328,7 +328,10 @@ volumes, ask, ad copy, review drafts and post checks). Everything else gets `403
 call the same routes with the same key, so `apply_cms_fixes` and every other write tool are refused too. For a
 read-only key the MCP server doesn't even list them: it keeps tools with `readOnlyHint: true` plus the lookups in
 `READ_ONLY_KEY_TOOLS` (`shared/read-only-keys.js`), and starts its instructions with a line saying the key is
-read-only. `GET /v1/usage` returns `key.access` (`read_only` or `read_write`), and every OpenAPI operation carries
+read-only. Tools that read by default and write only when given extra inputs (`do_not_contact`,
+`competitor_playbook`, `set_tracked_keywords`, `set_rank_devices`, `set_rank_engines`) stay listed for that key with
+their write inputs removed (`READ_ONLY_KEY_VARIANTS`); `do_not_contact` keeps only `list` and `check`, and a write
+input is refused as an unknown argument. `GET /v1/usage` returns `key.access` (`read_only` or `read_write`), and every OpenAPI operation carries
 `x-read-only-key`.
 
 `GET /v1/usage` (MCP `get_usage`) also returns the plan's paid data allowance: `data_allowance.total_usd`,
