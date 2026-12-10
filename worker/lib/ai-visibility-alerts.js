@@ -10,8 +10,7 @@ import { deliverApiWebhooks } from "./webhooks.js";
 
 const LIST_TIMEOUT_MS = 10_000;
 const LIST_BYTES = 600_000;
-const USER_AGENT =
-  "SEOFixKitBot/1.0 (+https://github.com/Nishfleet/seo-fix-kit/blob/main/docs/backlinks.md#our-link-crawler)";
+const USER_AGENT = "SEOFixKitBot/1.0 (+https://seofixkit.com/bot)";
 
 async function readCapped(response, limit) {
   if (!response.body?.getReader) return (await response.text().catch(() => "")).slice(0, limit);

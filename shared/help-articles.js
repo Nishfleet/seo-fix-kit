@@ -125,6 +125,72 @@ export const HELP_ARTICLES = [
     related: ["first-audit", "google-search-console", "add-sites-in-bulk"]
   },
   {
+    slug: "crawler",
+    updated: "2026-12-10",
+    category: "start",
+    title: "Let SEO Fix Kit through your firewall or bot protection",
+    seoTitle: "SEO Fix Kit's crawler: user agents and allow rules",
+    summary:
+      "Every user agent we send, how we treat robots.txt, and the Cloudflare rule that lets audits through a bot check.",
+    keywords: [
+      "bot",
+      "crawler",
+      "user agent",
+      "firewall",
+      "waf",
+      "allowlist",
+      "whitelist",
+      "cloudflare",
+      "bot check",
+      "blocked",
+      "403",
+      "challenge"
+    ],
+    body: [
+      "If a firewall, CDN or bot check answers our requests instead of your page, the audit and the free tools can't read it. The report then says **Plain requests can't read this page** or **A bot challenge stopped some of our link checks**. Allow our user agents below, then rerun the audit.",
+      { heading: "Our user agents" },
+      "Every request we make for you names itself with one of these tokens. Match on the token, not the full string, because the version number changes.",
+      {
+        list: [
+          "`SEOFixKit`: audits, rendered-page checks, content scores, migration checks and key page monitoring.",
+          "`SEOFixKitTools`: the free tools on [seofixkit.com/tools](/tools).",
+          "`SEOFixKitBot`: the backlink crawler, which checks that links to your site are still live, and link-building checks on other sites.",
+          "`SEOFixKitVerifier` and `SEOFixKit-Verify`: checks that a fix went live, and that your ownership tag or file is in place.",
+          "`SEOFixKitUptime`: uptime and certificate expiry checks.",
+          "`SEOFixKit-LeadFinder`: the agency lead finder, which reads a prospect's home page once."
+        ]
+      },
+      "A few audit checks also fetch your page as Chrome, Googlebot, Bingbot and the AI crawlers, to compare what each one gets. Those requests are meant to look like the real thing, so a wall that stops them is part of what the audit reports. Don't allow fake Googlebots to make them pass.",
+      "The browser that renders your page runs on Cloudflare Browser Run. It sends an ordinary Chrome user agent and signs each request with Web Bot Auth, so a user-agent rule doesn't cover it. A wall rarely stops it, because it runs a real browser.",
+      { heading: "robots.txt" },
+      "Audits obey robots.txt for `SEOFixKit`, or for `*` when you name no group for us, and honour `Crawl-delay` up to 10 seconds. The backlink crawler obeys it for `SEOFixKitBot`. To keep an audit away from part of your site, add a group such as `User-agent: SEOFixKit` with `Disallow: /private/`.",
+      { heading: "Allow us on Cloudflare" },
+      {
+        steps: [
+          "In the Cloudflare dashboard, open your domain, then **Security**, then **Security rules**, and create a custom rule.",
+          "Name it **Allow SEO Fix Kit** and use **Edit expression** to enter the expression below.",
+          "Set the action to **Skip**. Tick **All remaining custom rules**, **All rate limiting rules**, **All managed rules** and **All Super Bot Fight Mode rules**.",
+          "Save it, drag it to the top of your custom rules, then rerun the audit."
+        ]
+      },
+      { code: '(http.user_agent contains "SEOFixKit")' },
+      {
+        note: "On the free plan, Bot Fight Mode ignores Skip rules. If it's on, turn it off under **Security**, then **Settings**, or upgrade to Super Bot Fight Mode, which the rule above can skip."
+      },
+      "Our requests leave from Cloudflare's own network, which is shared with many other services, so we don't publish IP ranges to allow. Match the user agent instead.",
+      { heading: "Other firewalls" },
+      {
+        list: [
+          "**Vercel**: in the project's **Firewall**, add a custom rule where **User Agent** contains `SEOFixKit`, with the action **Bypass**. Attack Challenge Mode, while it's on, challenges everyone.",
+          "**WordPress security plugins** (Wordfence, Solid Security, All-In-One Security): their block log names the rule that stopped us. Allow `SEOFixKit` where the plugin takes a user-agent allowlist, or relax that rule.",
+          "**Others** (Sucuri, Akamai, Imperva, AWS WAF, Fastly): add an allow or skip rule for requests whose user agent contains `SEOFixKit`, placed before your bot rules. Where the firewall only allows by IP address, ask its support to allow the user agent."
+        ]
+      },
+      "After you change a rule, rerun the audit. If the finding stays, the page is still walled for our requests: check which rule matched in your firewall's event log."
+    ],
+    related: ["first-audit", "read-report", "verify-site"]
+  },
+  {
     slug: "add-sites-in-bulk",
     category: "start",
     title: "Add many sites at once",

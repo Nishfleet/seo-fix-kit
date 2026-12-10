@@ -792,7 +792,7 @@ async function verifySiteClaimMetaTag(
       fetcher,
       `https://${host}/`,
       {
-        headers: { accept: "text/html", "user-agent": "SEOFixKit-Verify/1.0 (+https://seofixkit.com)" },
+        headers: { accept: "text/html", "user-agent": "SEOFixKit-Verify/1.0 (+https://seofixkit.com/bot)" },
         signal: AbortSignal.timeout(10_000)
       },
       { privateAddressResolver }

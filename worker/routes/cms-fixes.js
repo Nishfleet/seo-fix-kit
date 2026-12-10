@@ -200,7 +200,7 @@ async function robotsOps(report) {
     const url = new URL("/robots.txt", report.origin || report.url || report.pages?.[0]?.url).href;
     const response = await customerSiteRequest(
       url,
-      { headers: { accept: "text/plain", "user-agent": "SEOFixKitVerifier/1.0" } },
+      { headers: { accept: "text/plain", "user-agent": "SEOFixKitVerifier/1.0 (+https://seofixkit.com/bot)" } },
       { followRedirects: true }
     );
     const body = response.ok ? (await response.text()).slice(0, 512_000) : "";
@@ -1070,7 +1070,13 @@ export async function fetchLiveHtml(pageUrl) {
   url.searchParams.set("sfk_verify", String(Date.now()));
   const response = await customerSiteRequest(
     url.href,
-    { headers: { accept: "text/html", "cache-control": "no-cache", "user-agent": "SEOFixKitVerifier/1.0" } },
+    {
+      headers: {
+        accept: "text/html",
+        "cache-control": "no-cache",
+        "user-agent": "SEOFixKitVerifier/1.0 (+https://seofixkit.com/bot)"
+      }
+    },
     { followRedirects: true }
   );
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
