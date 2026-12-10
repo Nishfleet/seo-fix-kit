@@ -1575,3 +1575,74 @@ test("sentiment reaches clients and alerts: report tone, Looker tone columns and
   assert.match(email.text, /ChatGPT: 0% to 40% negative/);
   assert.match(email.text, /Most negative topic: Price/);
 });
+
+test("MCP run_ai_visibility starts a check now through the run route, once per 24 hours", async () => {
+  const { createHash } = await import("node:crypto");
+  const { app } = await import("../worker/index.js");
+  const db = createTestD1();
+  const owner = "pro@acme.dev";
+  const stamp = "2026-12-01T00:00:00.000Z";
+  const site = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+  const secret = "sfk_live_runcheck0000000000000000000000000000";
+  db.insert("api_tokens", {
+    id: "t1",
+    owner_email: owner,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "agent",
+    scopes_json: "[]",
+    status: "active",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    status: "active",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  db.insert("ai_visibility_sites", {
+    id: site,
+    owner_email: owner,
+    target_host: "acme.com",
+    brand_json: JSON.stringify({ name: "Acme", aliases: [] }),
+    competitors_json: "[]",
+    prompts_json: JSON.stringify([{ text: "Best saw?" }]),
+    next_run_at: "2099-01-01T00:00:00.000Z",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  const env = { WAITLIST_DB: db, AI_VISIBILITY_OPENAI_API_KEY: "k" };
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const mcp = async (name, args) => {
+    const response = await app.fetch(
+      new Request("https://seofixkit.com/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${secret}`,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream"
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })
+      }),
+      env,
+      ctx
+    );
+    const text = await response.text();
+    const data = text
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("");
+    return JSON.parse(data || text).result;
+  };
+  const refused = await mcp("run_ai_visibility", { site_id: site });
+  assert.equal(refused.isError, true, "confirm is required");
+  const queued = await mcp("run_ai_visibility", { site_id: site, confirm: true });
+  assert.match(queued.content[0].text, /"queued":\s*true/);
+  assert.ok(
+    Date.parse(db.rows(`SELECT next_run_at FROM ai_visibility_sites`)[0].next_run_at) < Date.parse("2099-01-01")
+  );
+});

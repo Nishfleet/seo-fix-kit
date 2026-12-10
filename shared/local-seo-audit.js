@@ -265,14 +265,32 @@ export function schemaAddressDiffers(schemaAddress = {}, expectedAddress = "") {
 
 const addressLabel = (address = {}) => [address.streetAddress, address.postalCode].filter(Boolean).join(", ");
 
+function schemaAddressInText(text, address = {}) {
+  const postal = compact(address.postalCode || "");
+  if (postal.length >= 3) return text.replace(/\s+/g, "").includes(postal);
+  return addressAppearsInText(text, address.streetAddress || "");
+}
+
 function schemaNapMismatches(pages, input) {
+  const texts = new Map(pages.map((page) => [page, pageSearchText(page)]));
+  const withText = [...texts.values()].filter(Boolean);
+  const branchOnly = (page, inText) => inText(texts.get(page)) && !withText.every((text) => inText(text));
   const rows = [];
   for (const page of pages) {
     const schema = page.localSchema;
     if (!schema) continue;
-    const phone = input.phone && (schema.telephones || []).find((value) => schemaPhoneDiffers(value, input.phone));
+    const phone =
+      input.phone &&
+      (schema.telephones || []).find(
+        (value) =>
+          schemaPhoneDiffers(value, input.phone) && !branchOnly(page, (text) => phoneAppearsInText(text, value))
+      );
     const address =
-      input.address && (schema.addresses || []).find((value) => schemaAddressDiffers(value, input.address));
+      input.address &&
+      (schema.addresses || []).find(
+        (value) =>
+          schemaAddressDiffers(value, input.address) && !branchOnly(page, (text) => schemaAddressInText(text, value))
+      );
     if (phone || address)
       rows.push({
         url: page.url || "",

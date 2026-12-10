@@ -1,7 +1,7 @@
 import { isListingProblem, listingStatusFindings } from "./gbp-status.js";
 import { profileActionChecks, profileActionFindings, profileActions } from "./profile-actions.js";
 import { performanceFindings } from "./gbp-performance.js";
-import { normalizeName, sameBusiness } from "./local-rank-grid.js";
+import { normalizeName, ownTopSpot, sameBusiness } from "./local-rank-grid.js";
 import { isLocalBusinessType } from "./local-business-types.js";
 
 const DAY_MS = 86_400_000;
@@ -65,8 +65,9 @@ export function shareOfLocalVoice(grid) {
     const known = row.cells.filter((cell) => cell.rank !== null);
     const leaders = new Map();
     for (const cell of known) {
-      for (const name of cell.top3 || []) {
-        if (sameBusiness({ title: name }, grid.business)) continue;
+      const own = ownTopSpot(cell);
+      for (const [index, name] of (cell.top3 || []).entries()) {
+        if (index === own) continue;
         leaders.set(name, (leaders.get(name) || 0) + 1);
       }
     }
@@ -82,7 +83,7 @@ export function shareOfLocalVoice(grid) {
           row: cell.row,
           col: cell.col,
           rank: cell.rank,
-          leader: leader && !sameBusiness({ title: leader }, grid.business) ? leader : ""
+          leader: leader && cell.rank !== 1 ? leader : ""
         };
       })
     };

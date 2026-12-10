@@ -914,7 +914,7 @@ test("profile lost links alert strong new losses once, capped weekly, email behi
   assert.deepEqual(
     await alertProfileLostLinks(env, OWNER, "site.com", profile(many), { now: now + 2 * DAY }),
     [],
-    "already-seen links never alert again"
+    "already-alerted links never alert again, and held-back ones wait for next week's slots"
   );
 
   await db.prepare(`UPDATE email_preferences SET lost_link_emails = 'off' WHERE owner_email = ?`).bind(OWNER).run();
@@ -923,9 +923,43 @@ test("profile lost links alert strong new losses once, capped weekly, email behi
   });
   assert.deepEqual(
     later.map((link) => link.domain),
-    ["fresh.net"]
+    ["fresh.net", "new1.net", "new0.net"],
+    "the two held back over the cap go out the next week, strongest first"
   );
   assert.equal(sent.length, 1, "email follows the Lost links switch");
+  assert.deepEqual(
+    await alertProfileLostLinks(env, OWNER, "site.com", profile([...many, ["https://fresh.net/a", 90]]), {
+      now: now + 20 * DAY
+    }),
+    []
+  );
+});
+
+test("a site with no lost links on its first checks still alerts its first real loss", async () => {
+  const { alertProfileLostLinks } = await import("../worker/lib/profile-lost-links.js");
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const profile = (lost) => ({
+    status: "ready",
+    backlinks: {
+      links: [10, 20, 30, 40, 50].map((authority) => ({ source: `https://keep${authority}.net/p`, authority })),
+      lostLinks: lost.map(([source, authority]) => ({ source, authority, reason: "link-removed" })),
+      nofollowedLinks: []
+    }
+  });
+  const now = Date.parse("2026-12-01T00:00:00.000Z");
+  for (let week = 0; week < 4; week += 1)
+    assert.deepEqual(
+      await alertProfileLostLinks(env, OWNER, "clean.com", profile([]), { now: now + week * 7 * DAY }),
+      []
+    );
+  const lost = await alertProfileLostLinks(env, OWNER, "clean.com", profile([["https://bigpaper.com/review", 90]]), {
+    now: now + 28 * DAY
+  });
+  assert.deepEqual(
+    lost.map((link) => link.page),
+    ["https://bigpaper.com/review"]
+  );
 });
 
 test("profile lost-link alerts read as the site's lost links in chat and push", async () => {

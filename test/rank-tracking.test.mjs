@@ -26,7 +26,12 @@ import {
   gridPoints,
   gridSetting,
   localRankGridTeaser,
-  sameBusiness
+  parsePlaces,
+  pickPin,
+  rankAt,
+  rivalProfiles,
+  sameBusiness,
+  topRivals
 } from "../shared/local-rank-grid.js";
 import { parseLocalSeoInput } from "../shared/local-seo-audit.js";
 import { reviewLink, reviewPolicyProblems, reviewRequestKit } from "../shared/review-requests.js";
@@ -761,4 +766,36 @@ test("the rival citation gap finds sites that list two Maps rivals and not you",
     await competitorCitationsForAudit(env, {}, { localSeo, localRankGrid, localCitations: null, fetcher }),
     null
   );
+});
+
+test("the Maps grid counts only the customer's own listing when Google gives place ids", () => {
+  const places = parsePlaces({
+    places: [
+      {
+        position: 1,
+        title: "Smile Dental York",
+        cid: "222",
+        address: "3 Coney Street, York",
+        phoneNumber: "01904 496123"
+      },
+      { position: 2, title: "Smile Dental Care", cid: "333", address: "9 High Street, Leeds" },
+      { position: 3, title: "Smile Dental", cid: "111", address: "12 Park Row, Leeds", phoneNumber: "0113 496 0000" }
+    ]
+  });
+  const business = { name: "Smile Dental", cid: "111" };
+  assert.equal(rankAt(places, business), 3);
+  const cells = [{ rank: 3, top3: places.map((place) => place.title) }];
+  assert.deepEqual(
+    topRivals(cells, business).map((row) => row.name),
+    ["Smile Dental Care", "Smile Dental York"]
+  );
+  assert.deepEqual(
+    rivalProfiles([places], business).map((row) => row.name),
+    ["Smile Dental York", "Smile Dental Care"]
+  );
+  assert.ok(sameBusiness({ title: "Smile Dental York" }, { name: "Smile Dental", cid: "111" }));
+  assert.equal(pickPin(places, { name: "Smile Dental", phone: "+44 113 496 0000" }).cid, "111");
+  assert.equal(pickPin(places, { name: "Smile Dental", address: "12 Park Row, Leeds LS1 5HD" }).cid, "111");
+  assert.equal(pickPin(places, { name: "Smile Dental" }).cid, "222");
+  assert.equal(pickPin([], { name: "Smile Dental" }), null);
 });

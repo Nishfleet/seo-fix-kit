@@ -43,6 +43,10 @@ isn't among the entered address's numbers. A mismatch raises "Your LocalBusiness
 address from your business" with the page, both values and the corrected fields as a snippet. It reaches the client
 report through the local repairs list (`shared/local-seo-audit.js` `schemaNapMismatches`).
 
+Branch pages are left alone: a markup phone or address that the same page also shows in its visible text, but that
+isn't on every crawled page, is that page's own location (a York branch page with its own number and postcode). A
+value shown on every page, like an old number in the footer, is still flagged.
+
 ## Multi-location brands
 
 When two or more Business Profile listings on the connected account link to the audited site, the report adds a Locations table with one row per listing (up to 200):
