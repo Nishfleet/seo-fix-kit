@@ -239,24 +239,51 @@ function buildSiteChecks(report, input) {
       found:
         localSchemaTypes.length > 0 ||
         pages.some(
-          (page) => page.localSchema && (!page.localSchema.partnersOnly || ownLocations(page.localSchema, input))
+          (page) =>
+            page.localSchema &&
+            (!page.localSchema.partnersOnly || ownLocations(page.localSchema, input, pages, report.url).length)
         ),
       organizationSchemaFound,
       types: [...new Set(schemaTypes.filter(Boolean))],
-      napMismatches: schemaNapMismatches(pages, input)
+      napMismatches: schemaNapMismatches(pages, input, report.url)
     }
   };
 }
 
 const lastDigits = (value) => digits(value).slice(-9);
 
-function ownLocations(schema, input) {
-  const brand = normalizeSearchText(input.businessName || "");
-  if (!brand) return false;
-  return (schema.listedNames || []).some((name) => {
-    const bare = normalizeSearchText(name).replace(LEGAL_SUFFIX, "");
-    return bare === brand || bare.startsWith(`${brand} `);
-  });
+const bareBrand = (name = "") =>
+  normalizeSearchText(
+    String(name)
+      .replace(/&amp;/g, "&")
+      .replace(/\s*[&+]\s*/g, " and ")
+  ).replace(LEGAL_SUFFIX, "");
+
+const siteHost = (url, base) => {
+  try {
+    return new URL(url, base).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+
+function ownLocations(schema, input, pages, baseUrl) {
+  const brand = bareBrand(input.businessName || "");
+  if (!brand || !schema.partnersOnly) return [];
+  const entries = (schema.listed || []).filter((entry) => ` ${bareBrand(entry.name)} `.includes(` ${brand} `));
+  const host = siteHost(baseUrl || pages[0]?.url || "");
+  const texts = pages.map(pageSearchText);
+  const phones = pages.flatMap((page) => page.rendered?.phoneHrefs || []).join(" ");
+  const shown = (entry) =>
+    (host && entry.url && siteHost(entry.url, baseUrl) === host) ||
+    (entry.telephones || []).some(
+      (phone) => phoneAppearsInText(phones, phone) || texts.some((text) => phoneAppearsInText(text, phone))
+    ) ||
+    (entry.addresses || []).some(
+      (address) =>
+        compact(address.postalCode || "").length >= 3 && texts.some((text) => schemaAddressInText(text, address))
+    );
+  return entries.some(shown) ? entries : [];
 }
 
 export function schemaPhoneDiffers(schemaPhone = "", expectedPhone = "") {
@@ -288,13 +315,13 @@ function schemaAddressInText(text, address = {}) {
 const LEGAL_SUFFIX =
   /(\s+(ltd|limited|llc|inc|incorporated|co|company|corp|corporation|plc|gmbh|ag|sa|sarl|bv|pty|llp|lp|and|sons))+$/;
 
-function schemaNapMismatches(pages, input) {
+function schemaNapMismatches(pages, input, baseUrl) {
   const current = new Map(pages.map((page) => [page, currentText(page)]));
   const texts = new Map(pages.map((page) => [page, current.get(page).kept]));
   const withText = [...texts.values()].filter(Boolean);
-  const brand = normalizeSearchText(input.businessName || "");
+  const brand = bareBrand(input.businessName || "");
   const branchStyle = (name) => {
-    const bare = normalizeSearchText(name).replace(LEGAL_SUFFIX, "");
+    const bare = bareBrand(name);
     return brand && bare.startsWith(`${brand} `) ? bare : "";
   };
   const branchNames = new Set(
@@ -363,11 +390,28 @@ function schemaNapMismatches(pages, input) {
     if (!units.length || isBusiness(schema.organization) || units.some(isBusiness)) return [];
     return units;
   };
+  const enteredAddress = ` ${normalizeSearchText(input.address || "")} `;
+  const inEnteredAddress = (value) => {
+    const words = normalizeSearchText(value);
+    return Boolean(words) && enteredAddress.includes(` ${words} `);
+  };
+  const homeEntry = (entry) => {
+    const place = bareBrand(entry.name).replace(new RegExp(`^.*?\\b${brand}\\b`), "");
+    return (
+      inEnteredAddress(entry.locality) ||
+      inEnteredAddress(place) ||
+      (entry.addresses || []).some(
+        (address) =>
+          compact(address.postalCode || "").length >= 3 &&
+          compact(input.address || "").includes(compact(address.postalCode))
+      )
+    );
+  };
   const rows = [];
   for (const page of pages) {
     const schema = page.localSchema;
     if (!schema) continue;
-    const units = unitNap(schema);
+    const units = [...unitNap(schema), ...ownLocations(schema, input, pages, baseUrl).filter(homeEntry)];
     const differs = (key, test, inText, headOfficeInText, phone) =>
       (schema[key] || []).find(
         (value) => test(value) && !ownBranch(page, (text) => inText(text, value), headOfficeInText, phone)

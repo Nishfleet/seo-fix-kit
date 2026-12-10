@@ -740,17 +740,19 @@ export function localBusinessSchema(nodes = []) {
       ? {}
       : {
           partnersOnly: true,
-          listedNames: [
-            ...new Set(
-              local.map((item) =>
-                String(item.node.name || "")
-                  .trim()
-                  .slice(0, 120)
-              )
-            )
-          ]
-            .filter(Boolean)
+          listed: local
+            .filter((item) => item.aside === "itemListElement")
             .slice(0, 10)
+            .map((item) => ({
+              name: String(item.node.name || "")
+                .trim()
+                .slice(0, 120),
+              url: typeof item.node.url === "string" ? item.node.url.trim().slice(0, 300) : "",
+              locality: String(listOf(item.node.address)[0]?.addressLocality || "")
+                .trim()
+                .slice(0, 60),
+              ...schemaNap([item])
+            }))
         }),
     ...(units.length ? { units: units.slice(0, 6).map((item) => ({ key: item.aside, ...schemaNap([item]) })) } : {}),
     ...(units.length && organization.length ? { organization: schemaNap(organization) } : {})
