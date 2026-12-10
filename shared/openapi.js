@@ -4677,6 +4677,89 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/link-alerts": {
+      get: {
+        operationId: "getLinkAlerts",
+        summary: "Your lost and new link alert settings",
+        description:
+          "Whether lost and new link emails are on, and which new links alert you: strong (the default) or all. New links are counted once per linking site, up to 20 sites a week per site.",
+        tags: ["Webhooks"],
+        responses: {
+          200: {
+            description: "Link alert settings.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "lostLinkEmails", "newLinkEmails", "newLinkScope"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    lostLinkEmails: { type: "boolean" },
+                    newLinkEmails: { type: "boolean" },
+                    newLinkScope: {
+                      type: "string",
+                      enum: ["strong", "all"],
+                      description:
+                        "strong: only new links from sites at least as strong as your typical linking site. all: every new linking site. Applies to emails, link.gained webhooks and chat alerts."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      },
+      patch: {
+        operationId: "updateLinkAlerts",
+        summary: "Change your lost and new link alerts",
+        description:
+          "Set newLinkScope to all to hear about every new linking site, which helps spot spam bursts, or strong for only strong ones. The scope applies to emails, webhooks and chat whether or not new link emails are on. newLinkEmails and lostLinkEmails turn those emails on or off.",
+        tags: ["Webhooks"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  lostLinkEmails: { type: "boolean" },
+                  newLinkEmails: { type: "boolean" },
+                  newLinkScope: { type: "string", enum: ["strong", "all"] }
+                }
+              },
+              example: { newLinkScope: "all" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The saved settings.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "lostLinkEmails", "newLinkEmails", "newLinkScope"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    lostLinkEmails: { type: "boolean" },
+                    newLinkEmails: { type: "boolean" },
+                    newLinkScope: {
+                      type: "string",
+                      enum: ["strong", "all"],
+                      description:
+                        "strong: only new links from sites at least as strong as your typical linking site. all: every new linking site. Applies to emails, link.gained webhooks and chat alerts."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/usage": {
       get: {
         operationId: "getUsage",

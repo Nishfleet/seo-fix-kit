@@ -694,6 +694,14 @@ class SeoFixKit:
         """Check a draft before it is published. POST /v1/draft-check"""
         return self.request("POST", f"/v1/draft-check", body=body, query=None)
 
+    def get_link_alerts(self):
+        """Your lost and new link alert settings. GET /v1/link-alerts"""
+        return self.request("GET", f"/v1/link-alerts", body=None, query=None)
+
+    def update_link_alerts(self, body=None):
+        """Change your lost and new link alerts. PATCH /v1/link-alerts"""
+        return self.request("PATCH", f"/v1/link-alerts", body=body, query=None)
+
     def get_usage(self):
         """This key's usage and your data allowance, split by feature. GET /v1/usage"""
         return self.request("GET", f"/v1/usage", body=None, query=None)

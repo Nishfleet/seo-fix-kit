@@ -1,5 +1,11 @@
 import { escapeHtml } from "../../shared/html.js";
-import { betaAccessResponse, betaAccessStatus, workspacesFor } from "../lib/auth.js";
+import {
+  apiAccessResponse,
+  apiAccessStatus,
+  betaAccessResponse,
+  betaAccessStatus,
+  workspacesFor
+} from "../lib/auth.js";
 import {
   emailPreferencesFor,
   preferencesForToken,
@@ -67,6 +73,43 @@ async function saveEmailPreferences(request, env) {
   ];
   if (saved.some((item) => !item)) return json({ error: "This account has no email address to send to." }, 400);
   return jsonNoStore(await preferencesView(env, access));
+}
+
+const LinkAlertsBody = body({
+  lostLinkEmails: z.boolean().optional(),
+  newLinkEmails: z.boolean().optional(),
+  newLinkScope: z.enum(["strong", "all"]).optional()
+});
+
+const linkAlertsView = (preferences) => ({
+  ok: true,
+  lostLinkEmails: preferences ? preferences.lostLinkEmails : false,
+  newLinkEmails: preferences ? preferences.newLinkEmails : false,
+  newLinkScope: preferences ? preferences.newLinkScope : "strong"
+});
+
+async function apiGetLinkAlerts(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  return jsonNoStore(linkAlertsView(await emailPreferencesFor(env, access.ownerEmail)));
+}
+
+async function apiUpdateLinkAlerts(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const parsed = await parseJsonBody(request, LinkAlertsBody);
+  if (parsed.error) return json(parsed.error, 400);
+  const { lostLinkEmails, newLinkEmails, newLinkScope } = parsed.data;
+  if (lostLinkEmails === undefined && newLinkEmails === undefined && newLinkScope === undefined)
+    return json({ error: "Pick a setting to change." }, 400);
+  const saved = [
+    lostLinkEmails === undefined ? true : await setLostLinkEmails(env, access.ownerEmail, lostLinkEmails),
+    newLinkEmails === undefined && newLinkScope === undefined
+      ? true
+      : await setNewLinkEmails(env, access.ownerEmail, { enabled: newLinkEmails, scope: newLinkScope })
+  ];
+  if (saved.some((item) => !item)) return json({ error: "This account has no email address to send to." }, 400);
+  return jsonNoStore(linkAlertsView(await emailPreferencesFor(env, access.ownerEmail)));
 }
 
 function maskEmail(value = "") {
@@ -266,6 +309,8 @@ async function confirmTeamDueUnsubscribe(request, env) {
 }
 
 export {
+  apiGetLinkAlerts,
+  apiUpdateLinkAlerts,
   confirmClientUnsubscribe,
   confirmReviewUnsubscribe,
   confirmTeamDueUnsubscribe,

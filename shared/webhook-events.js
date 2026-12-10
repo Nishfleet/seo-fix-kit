@@ -331,7 +331,8 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
         target: SITE.url,
         anchor: "example",
         nofollow: false,
-        authority: 61
+        authority: 61,
+        pages: 1
       }
     ],
     dashboard_url: "https://seofixkit.com/beta/sites"

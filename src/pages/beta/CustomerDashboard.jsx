@@ -1033,7 +1033,7 @@ function EmailUpdatesCard() {
           </button>
         </div>
       )}
-      {preferences.isSuccess && preferences.data?.newLinkEmails !== null && enabled && newEnabled && (
+      {preferences.isSuccess && preferences.data?.newLinkEmails !== null && (
         <div className="email-updates-row">
           <div>
             <h3 id="every-new-link-title">Every new link</h3>
