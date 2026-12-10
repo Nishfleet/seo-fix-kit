@@ -193,7 +193,8 @@ async function finishSso(request, env, params) {
   const session = await createBetaSession(request, env, {
     ownerEmail: email,
     inviteId: null,
-    accessMode: "self-serve"
+    accessMode: "self-serve",
+    signInMethod: "sso"
   });
   await recordAccessEvent(env, {
     step: "session_created",

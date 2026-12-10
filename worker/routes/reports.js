@@ -27,6 +27,7 @@ import {
 import { bareSiteHost, canManageMember, canSeeHost, cleanDueOn, sortByDueOn } from "../../shared/team-access.js";
 import { sha256Hex } from "../lib/security.js";
 import { ipAccessStatus } from "../lib/ip-allowlist.js";
+import { needsPasskeyFor, passkeyRequiredMessage } from "../lib/workspace-security.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner, teamSeatLimitForOwner } from "../lib/offers.js";
 import { teammatesAllowed, workspaceSeats } from "../lib/team-seats.js";
@@ -285,14 +286,21 @@ async function listWorkspaces(request, env) {
       async (owner) => !(await ipAccessStatus(request, env, owner)).ok
     )
   );
+  const passkey = await Promise.all(shared.map((item) => needsPasskeyFor(env, item.owner, access.signInMethod)));
   return jsonNoStore({
     ok: true,
     current: access.memberEmail ? access.ownerEmail : "",
     role: access.teamRole || "owner",
     ...(access.blockedWorkspace ? { blockedWorkspace: access.blockedWorkspace } : {}),
+    ...(access.passkeyRequiredBy ? { passkeyRequiredBy: access.passkeyRequiredBy } : {}),
     workspaces: [
       { owner: "", role: "owner", own: true, ...(ownBlocked ? { blocked: true } : {}) },
-      ...shared.map((item, index) => ({ ...item, own: false, ...(blocked[index] ? { blocked: true } : {}) }))
+      ...shared.map((item, index) => ({
+        ...item,
+        own: false,
+        ...(blocked[index] ? { blocked: true } : {}),
+        ...(passkey[index] ? { needsPasskey: true } : {})
+      }))
     ]
   });
 }
@@ -310,6 +318,8 @@ async function switchWorkspace(request, env) {
     .toLowerCase();
   const ip = await ipAccessStatus(request, env, target);
   if (!ip.ok) return jsonNoStore({ error: ip.error, code: ip.code }, ip.status);
+  if (target !== userEmail && (await needsPasskeyFor(env, target, access.signInMethod)))
+    return jsonNoStore({ error: passkeyRequiredMessage(target), code: "PASSKEY_REQUIRED" }, 403);
   const result = await setSessionWorkspace(env, await sha256Hex(token), userEmail, parsed.data.owner);
   if (!result.ok) return jsonNoStore({ error: result.error }, result.status);
   return jsonNoStore({ ok: true, current: result.workspace });

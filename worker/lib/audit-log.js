@@ -56,7 +56,8 @@ const AUDIT_ACTIONS = Object.freeze({
   "comment.deleted": "Comment deleted",
   "brief.shared": "Content brief shared",
   "brief.share_revoked": "Content brief link turned off",
-  "ip_allowlist.changed": "Allowed networks changed"
+  "ip_allowlist.changed": "Allowed networks changed",
+  "team_sign_in.changed": "Teammate sign-in rule changed"
 });
 
 const AUDITED_ROUTES = new Map(
@@ -126,6 +127,10 @@ const AUDITED_ROUTES = new Map(
         json?.cidrs?.length
           ? `${json.cidrs.length} allowed ${json.cidrs.length === 1 ? "range" : "ranges"}`
           : "Any network"
+    ],
+    "PUT /api/account/team-sign-in": [
+      "team_sign_in.changed",
+      (json) => (json?.requirePasskey ? "Passkey or single sign-on required" : "Any sign-in method")
     ]
   })
 );
