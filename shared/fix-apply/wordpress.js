@@ -1,3 +1,4 @@
+import { seoPluginIdsIn } from "../platform-seo-audit.js";
 import { linkTextTo, setContentLinks } from "./content-links.js";
 import {
   ALT_KEYS,
@@ -64,6 +65,34 @@ async function wpJson(request, connection, method, route, query = {}, body = und
 
 const SITE_KIND = "site";
 const HAND_EDIT_SEO_PLUGINS = { slimseo: "Slim SEO", squirrly: "Squirrly SEO", smartcrawl: "SmartCrawl" };
+const SEO_PLUGINS_SINCE_1_12 = { tsf: "The SEO Framework", ...HAND_EDIT_SEO_PLUGINS };
+const OLD_CONNECTOR_KEYS = ["description", "canonical", "og:title", "og:description", "og:image", "robots"];
+export const CONNECTOR_SEO_PLUGIN_VERSION = "1.12.0";
+
+export function connectorOlderThan(version = "", wanted = CONNECTOR_SEO_PLUGIN_VERSION) {
+  const have = String(version)
+    .split(".")
+    .map((part) => parseInt(part, 10) || 0);
+  const need = String(wanted)
+    .split(".")
+    .map((part) => parseInt(part, 10) || 0);
+  for (let index = 0; index < 3; index += 1) {
+    if ((have[index] || 0) !== (need[index] || 0)) return (have[index] || 0) < (need[index] || 0);
+  }
+  return false;
+}
+
+async function headSeoPlugin(request, pageUrl) {
+  try {
+    const response = await request(pageUrl, { headers: { accept: "text/html" } });
+    if (!response.ok) return "";
+    const html = await response.text();
+    const head = html.slice(0, Math.max(html.search(/<\/head>/i), 0) || 200_000);
+    return seoPluginIdsIn(head).find((id) => SEO_PLUGINS_SINCE_1_12[id]) || "";
+  } catch {
+    return "";
+  }
+}
 
 function redirectPath(pageUrl = "") {
   const url = new URL(pageUrl);
@@ -104,21 +133,38 @@ export function createWordPressAdapter({ request }) {
           : ["redirect"]
         : HAND_EDIT_SEO_PLUGINS[target?.seoPlugin]
           ? ["jsonLd", ALT_KEYS, LINK_KEYS]
-          : [...FIELD_KEYS.filter((key) => !SITE_KEYS.includes(key)), ALT_KEYS, LINK_KEYS],
+          : [
+              ...FIELD_KEYS.filter(
+                (key) => !SITE_KEYS.includes(key) && !(target?.outdatedConnector && OLD_CONNECTOR_KEYS.includes(key))
+              ),
+              ALT_KEYS,
+              LINK_KEYS
+            ],
     handEdit: (op, target) =>
-      HAND_EDIT_SEO_PLUGINS[target?.seoPlugin]
+      target?.outdatedConnector && OLD_CONNECTOR_KEYS.includes(op.key)
         ? {
-            reason: `${HAND_EDIT_SEO_PLUGINS[target.seoPlugin]} prints this page's ${fieldLabel(op.key)}. Change it in ${HAND_EDIT_SEO_PLUGINS[target.seoPlugin]}'s settings for this page, so the page doesn't end up with two.`,
+            reason: `Update the SEO Fix Kit Connector to ${CONNECTOR_SEO_PLUGIN_VERSION} or later first. The version on this site (${target.connectorVersion || "an older one"}) would print a second ${fieldLabel(op.key)} next to ${SEO_PLUGINS_SINCE_1_12[target.seoPlugin]}'s. Until then, change it in ${SEO_PLUGINS_SINCE_1_12[target.seoPlugin]}'s settings for this page.`,
             ...(typeof op.value === "string" ? { copyText: op.value } : {}),
             editUrl: target.adminUrl
           }
-        : null,
+        : HAND_EDIT_SEO_PLUGINS[target?.seoPlugin]
+          ? {
+              reason: `${HAND_EDIT_SEO_PLUGINS[target.seoPlugin]} prints this page's ${fieldLabel(op.key)}. Change it in ${HAND_EDIT_SEO_PLUGINS[target.seoPlugin]}'s settings for this page, so the page doesn't end up with two.`,
+              ...(typeof op.value === "string" ? { copyText: op.value } : {}),
+              editUrl: target.adminUrl
+            }
+          : null,
     async resolve(connection, pageUrl) {
       try {
         const data = await wpJson(request, connection, "GET", `${WORDPRESS_PLUGIN_NAMESPACE}/resolve`, {
           url: pageUrl
         });
         if (!data?.id) return { ok: true, target: siteTarget(pageUrl) };
+        const connectorVersion = String(data.version || "");
+        const outdated = connectorOlderThan(connectorVersion);
+        const reported = String(data.seoPlugin || "");
+        const seenInHead = !reported && outdated ? await headSeoPlugin(request, pageUrl) : "";
+        const seoPlugin = reported || seenInHead;
         return {
           ok: true,
           target: {
@@ -126,7 +172,9 @@ export function createWordPressAdapter({ request }) {
             kind: String(data.type || "post"),
             label: String(data.title || pageUrl).slice(0, 200),
             adminUrl: String(data.editLink || ""),
-            seoPlugin: String(data.seoPlugin || ""),
+            seoPlugin,
+            connectorVersion,
+            ...(seenInHead ? { outdatedConnector: true } : {}),
             pageUrl
           }
         };

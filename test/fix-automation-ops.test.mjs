@@ -21,7 +21,7 @@ import {
   webflowFieldNote
 } from "../shared/fix-apply/webflow.js";
 import { schemaVocabProblems } from "../shared/schema-vocab-rules.js";
-import { createWordPressAdapter } from "../shared/fix-apply/wordpress.js";
+import { connectorOlderThan, createWordPressAdapter } from "../shared/fix-apply/wordpress.js";
 import { WORDPRESS_PLUGIN_PHP } from "../shared/fix-apply/wordpress-plugin.js";
 import { fakeWordPress } from "./support/fake-wordpress.mjs";
 
@@ -733,6 +733,51 @@ test("Webflow Localization: a /fr/ static page's SEO, and the /fr/ home page's, 
   ]);
   assert.equal(item.ok, false);
   assert.match(item.error, /French \(fr\) version.*Localization view/);
+});
+
+test("WordPress connector older than 1.12 on a site running The SEO Framework: description, canonical and OG are hand edits that ask for the update", async () => {
+  const pages = [];
+  const adapter = createWordPressAdapter({
+    request: async (url) => {
+      if (String(url).includes("/resolve"))
+        return Response.json({
+          id: 5,
+          type: "page",
+          title: "About",
+          seoPlugin: "",
+          version: "1.11.0",
+          editLink: `${SITE}/wp-admin/post.php?post=5&action=edit`
+        });
+      if (String(url).startsWith(`${SITE}/about/`)) {
+        pages.push(String(url));
+        return new Response(
+          '<html><head><!-- The SEO Framework by Sybre Waaijer --><meta name="description" content="x"></head><body>squirrly</body></html>'
+        );
+      }
+      return Response.json({ fields: { title: "About", jsonLd: "" } });
+    }
+  });
+  const preview = await previewFixes(adapter, { ...WP, siteHost: "acme-widgets.example" }, [
+    valid({ pageUrl: `${SITE}/about/`, key: "title", value: "About Acme Widgets | Acme" }),
+    valid({ pageUrl: `${SITE}/about/`, key: "description", value: "About Acme Widgets." }),
+    valid({ pageUrl: `${SITE}/about/`, key: "og:title", value: "About Acme Widgets" })
+  ]);
+  assert.deepEqual(
+    preview.rows.map((row) => row.key),
+    ["title"]
+  );
+  assert.equal(preview.rows[0].target.connectorVersion, "1.11.0");
+  assert.equal(preview.unsupported.length, 2);
+  assert.match(
+    preview.unsupported[0].reason,
+    /^Update the SEO Fix Kit Connector to 1\.12\.0.*\(1\.11\.0\).*The SEO Framework/
+  );
+  assert.equal(preview.unsupported[0].copyText, "About Acme Widgets.");
+  assert.equal(pages.length, 1, "the page head is read once, only for an old connector");
+  assert.equal(connectorOlderThan("1.12.0"), false);
+  assert.equal(connectorOlderThan("1.9.4"), true);
+  assert.equal(connectorOlderThan(""), true);
+  assert.equal(connectorOlderThan("1.13.0", "1.13.0"), false);
 });
 
 test("WordPress with an SEO plugin the connector can't write into: description and canonical become hand edits, not a second tag", async () => {
