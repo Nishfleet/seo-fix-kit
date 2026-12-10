@@ -148,7 +148,8 @@ export const BIGQUERY_TABLES = {
       field("engine", "STRING", "REQUIRED"),
       field("sessions", "INTEGER"),
       field("crawls", "INTEGER"),
-      field("ai_impressions", "INTEGER")
+      field("ai_impressions", "INTEGER"),
+      field("ai_clicks", "INTEGER")
     ]
   }
 };
@@ -285,7 +286,7 @@ export function tableResource(destination, tableId) {
   };
 }
 
-const GROWN_TABLES = new Set(["ai_visibility", "ranks"]);
+const GROWN_TABLES = new Set(["ai_visibility", "ranks", "ai_traffic"]);
 
 export async function ensureSchema(call, destination) {
   const dataset = await call("GET", datasetPath(destination));

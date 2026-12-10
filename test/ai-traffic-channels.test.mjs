@@ -28,6 +28,8 @@ const NEW_KEYS = [
   "aiCrawls",
   "aiOverviewImpressions",
   "copilotCitations",
+  "aiOverviewClicks",
+  "aiOverviewCtr",
   "aiColAssistant",
   "aiColVisits",
   "aiColRatio",
@@ -80,20 +82,20 @@ function seedTraffic(db, owner = OWNER, host = "client.example") {
     engine: "ChatGPT",
     views: 6
   });
-  const answers = (back, source, impressions, citations) =>
+  const answers = (back, source, impressions, citations, clicks = 0) =>
     db.insert("gsc_ai_history", {
       owner_email: owner,
       target_host: host,
       source,
       day: day(back),
       impressions,
-      clicks: 0,
+      clicks,
       citations,
       imported_at: iso()
     });
-  answers(5, "google", 1200, 0);
+  answers(5, "google", 1200, 0, 18);
   answers(5, "bing", 0, 17);
-  answers(80, "google", 999, 0);
+  answers(80, "google", 999, 0, 7);
 }
 
 function world({ traffic = true } = {}) {
@@ -172,12 +174,21 @@ function world({ traffic = true } = {}) {
   };
 }
 
+const row = (back, engine, sessions, crawls, aiImpressions, aiClicks = 0) => ({
+  day: day(back),
+  host: "client.example",
+  engine,
+  sessions,
+  crawls,
+  ai_impressions: aiImpressions,
+  ai_clicks: aiClicks
+});
 const EXPECTED_ROWS = [
-  { day: day(80), host: "client.example", engine: "Google AI Overviews", sessions: 0, crawls: 0, ai_impressions: 999 },
-  { day: day(5), host: "client.example", engine: "Copilot", sessions: 0, crawls: 0, ai_impressions: 17 },
-  { day: day(5), host: "client.example", engine: "Google AI Overviews", sessions: 0, crawls: 0, ai_impressions: 1200 },
-  { day: day(3), host: "client.example", engine: "Perplexity", sessions: 0, crawls: 4, ai_impressions: 0 },
-  { day: day(2), host: "client.example", engine: "ChatGPT", sessions: 6, crawls: 30, ai_impressions: 0 }
+  row(80, "Google AI Overviews", 0, 0, 999, 7),
+  row(5, "Copilot", 0, 0, 17),
+  row(5, "Google AI Overviews", 0, 0, 1200, 18),
+  row(3, "Perplexity", 0, 4, 0),
+  row(2, "ChatGPT", 6, 30, 0)
 ];
 
 test("the client report, its link and the portal show AI traffic: GA4 sessions, crawls per visit and AI search", async () => {
@@ -197,6 +208,7 @@ test("the client report, its link and the portal show AI traffic: GA4 sessions, 
   );
   assert.equal(aiTraffic.answers.google.impressions, 1200, "only the latest 28 imported days count");
   assert.equal(aiTraffic.answers.bing.citations, 17);
+  assert.equal(aiTraffic.answers.google.clicks, 18);
 
   const html = buildWhiteLabelReportHtml({ report: REPORT, branding: {}, share: {}, origin: ORIGIN, aiTraffic });
   assert.match(html, /<p class="eyebrow">AI traffic<\/p>\s*<h2>42 visits from AI assistants<\/h2>/);
@@ -205,6 +217,17 @@ test("the client report, its link and the portal show AI traffic: GA4 sessions, 
   assert.match(html, /<td>Perplexity<\/td><td>4<\/td><td>0<\/td><td>–<\/td>/);
   assert.match(html, /<strong>1,200<\/strong><span>AI Overview impressions<\/span>/);
   assert.match(html, /<strong>17<\/strong><span>Copilot citations<\/span>/);
+  assert.match(html, /<strong>18<\/strong><span>AI Overview and AI Mode clicks<\/span>/);
+  assert.match(html, /<strong>1.5%<\/strong><span>AI Overview and AI Mode CTR<\/span>/);
+  const noClicks = {
+    ...aiTraffic,
+    answers: { ...aiTraffic.answers, google: { ...aiTraffic.answers.google, clicks: 0 } }
+  };
+  assert.doesNotMatch(
+    buildWhiteLabelReportHtml({ report: REPORT, aiTraffic: noClicks }),
+    /AI Mode/,
+    "imports from before Search Console reported clicks show no clicks or CTR"
+  );
   assert.match(html, /Source: Google Analytics 4/);
   assert.match(html, /Source: Google Search Console, Bing Webmaster Tools/);
 
@@ -212,6 +235,8 @@ test("the client report, its link and the portal show AI traffic: GA4 sessions, 
   assert.ok(german.includes(clientText("de", "aiTrafficEyebrow")));
   assert.ok(german.includes(clientText("de", "aiTrafficTitle", { count: "42" })));
   assert.ok(german.includes(clientText("de", "aiColRatio")));
+  assert.ok(german.includes(clientText("de", "aiOverviewClicks")));
+  assert.ok(german.includes(clientText("de", "aiOverviewCtr")));
 
   const portalReport = await portal("/reports/client-report-0001");
   assert.match(portalReport, /42 visits from AI assistants/);
@@ -219,6 +244,8 @@ test("the client report, its link and the portal show AI traffic: GA4 sessions, 
   assert.match(home, /<h3>AI traffic<\/h3>/);
   assert.match(home, /<strong>42<\/strong><span>AI assistant sessions<\/span>/);
   assert.match(home, /<strong>43<\/strong><span>AI crawler visits<\/span>/);
+  assert.match(home, /<strong>18<\/strong><span>AI Overview and AI Mode clicks<\/span>/);
+  assert.match(home, /<strong>1.5%<\/strong><span>AI Overview and AI Mode CTR<\/span>/);
   assert.doesNotMatch(home, /Crawls per visit/, "the portal home stays compact");
 
   const email = buildClientReportEmail({
@@ -283,10 +310,7 @@ test("Looker AI traffic rows: one per day, site and engine, scoped to the key's 
   assert.equal((await looker("", "")).status, 401);
   const all = await (await looker()).json();
   assert.equal(all.truncated, false);
-  assert.deepEqual(all.rows, [
-    ...EXPECTED_ROWS,
-    { day: day(0), host: "client.example", engine: "ChatGPT", sessions: 0, crawls: 9, ai_impressions: 0 }
-  ]);
+  assert.deepEqual(all.rows, [...EXPECTED_ROWS, row(0, "ChatGPT", 0, 9, 0)]);
   const ranged = await (await looker(`?site=www.client.example&from=${day(4)}&to=${day(1)}`)).json();
   assert.deepEqual(
     ranged.rows.map((row) => [row.day, row.engine]),
@@ -303,7 +327,7 @@ test("BigQuery exports finished AI traffic days once, with the same rows as Look
   const { env } = world();
   assert.deepEqual(
     BIGQUERY_TABLES.ai_traffic.fields.map((field) => field.name),
-    ["day", "host", "engine", "sessions", "crawls", "ai_impressions"]
+    ["day", "host", "engine", "sessions", "crawls", "ai_impressions", "ai_clicks"]
   );
   assert.equal(BIGQUERY_TABLES.ai_traffic.partitionBy, "day");
   const connection = { owner_email: OWNER, target_host: "client.example" };

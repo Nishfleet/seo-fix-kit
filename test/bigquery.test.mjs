@@ -273,10 +273,14 @@ test("connecting creates the dataset and eight partitioned tables with fixed sch
     datasetId: "seo_fix_kit",
     location: "US"
   });
-  assert.equal(existing.calls.length, 11, "existing ranks and ai_visibility tables get the new columns patched in");
+  assert.equal(
+    existing.calls.length,
+    12,
+    "existing ranks, ai_visibility and ai_traffic tables get the new columns patched in"
+  );
   assert.deepEqual(
     existing.calls.filter((call) => call.method === "PATCH").map((call) => call.url.split("/tables/")[1]),
-    ["ranks", "ai_visibility"]
+    ["ranks", "ai_visibility", "ai_traffic"]
   );
 });
 
@@ -431,10 +435,11 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
   const patches = sent.calls.filter((call) => call.method === "PATCH");
   assert.deepEqual(
     patches.map((call) => call.url.split("/tables/")[1]),
-    ["ranks", "ai_visibility"]
+    ["ranks", "ai_visibility", "ai_traffic"]
   );
   assert.ok(patches[0].body.schema.fields.some((field) => field.name === "device"));
   assert.ok(patches[1].body.schema.fields.some((field) => field.name === "intent"));
+  assert.ok(patches[2].body.schema.fields.some((field) => field.name === "ai_clicks"));
   assert.match(inserts[0].body.rows[0].insertId, /^[a-f0-9]{40}$/);
 
   const again = fakeGoogle({ datasetMissing: false });
