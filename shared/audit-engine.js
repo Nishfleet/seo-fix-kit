@@ -3092,6 +3092,14 @@ async function extractRenderedFacts(browser, url, options = {}) {
         h1s: headings.filter((heading) => heading.level === "h1").map((h) => h.text),
         headings,
         links,
+        phoneHrefs: [
+          ...new Set(
+            [...document.querySelectorAll("a[href]")]
+              .map((node) => node.getAttribute("href") || "")
+              .filter((href) => /^tel:/i.test(href))
+              .map((href) => href.slice(4, 44))
+          )
+        ].slice(0, 10),
         internalLinks: links.filter((link) => new URL(link.href).origin === origin),
         externalLinks: links.filter((link) => new URL(link.href).origin !== origin),
         images,
@@ -3787,6 +3795,9 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     h1s: headings.filter((heading) => heading.level === "h1").map((h) => h.text),
     headings,
     links,
+    phoneHrefs: [
+      ...new Set([...staticMarkup.matchAll(/<a\b[^>]*href=["']tel:([^"']{1,40})["']/gi)].map((match) => match[1]))
+    ].slice(0, 10),
     internalLinks: links.filter((link) => new URL(link.href).origin === page.origin),
     externalLinks: links.filter((link) => new URL(link.href).origin !== page.origin),
     images,
@@ -6417,11 +6428,11 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
   "/docs": "2026-12-10T10:16:47Z",
-  "/docs/api": "2026-12-10T11:26:44Z",
+  "/docs/api": "2026-12-10T11:38:58Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
-  "/docs/crawler": "2026-12-10T11:26:44Z",
+  "/docs/crawler": "2026-12-10T11:26:32Z",
   "/docs/add-sites-in-bulk": "2026-12-06T16:42:04Z",
   "/docs/read-report": "2026-12-07T08:40:52Z",
   "/docs/report-history": "2026-12-08T03:02:44Z",
@@ -6436,7 +6447,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/bing-webmaster-tools": "2026-12-07T08:00:11Z",
   "/docs/ads-accounts": "2026-12-07T17:03:12Z",
   "/docs/competitor-ads": "2026-12-08T03:27:34Z",
-  "/docs/monitoring-and-alerts": "2026-12-10T11:26:44Z",
+  "/docs/monitoring-and-alerts": "2026-12-10T11:26:32Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
   "/docs/ai-visibility": "2026-12-08T03:02:44Z",
   "/docs/content-briefs": "2026-12-10T10:26:04Z",
@@ -6456,7 +6467,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/teammates": "2026-12-06T16:42:04Z",
   "/docs/install-app": "2026-12-10T08:41:28Z",
   "/docs/plans": "2026-12-08T03:02:44Z",
-  "/docs/bigquery-export": "2026-12-10T11:16:34Z",
+  "/docs/bigquery-export": "2026-12-10T11:38:58Z",
   "/docs/callrail": "2026-12-06T17:00:33Z",
   "/docs/privacy-analytics": "2026-12-06T16:42:04Z",
   "/docs/deploy-hooks": "2026-12-10T08:41:28Z",

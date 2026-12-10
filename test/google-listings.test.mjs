@@ -1992,3 +1992,160 @@ test("LocalBusiness nested under about, publisher, provider, subOrganization or 
     assert.equal(stale.siteChecks.schema.napMismatches.length, 2, `${key}: its stale phone and address are checked`);
   }
 });
+
+test("real branches are left alone when their details are on any crawled page, stale ones are flagged", async () => {
+  const { schemaNodes } = await import("../shared/aeo-signals.js");
+  const { localBusinessSchema } = await import("../shared/local-depth.js");
+  const { buildLocalSeoAudit } = await import("../shared/local-seo-audit.js");
+  const business = { businessName: "Acme Plumbing", phone: "0113 496 0000", address: "12 Park Row, Leeds LS1 5HD" };
+  const node = (name, telephone, streetAddress, postalCode) => ({
+    "@type": "Plumber",
+    name,
+    telephone,
+    address: { "@type": "PostalAddress", streetAddress, postalCode }
+  });
+  const hq = node("Acme Plumbing", "0113 496 0000", "12 Park Row", "LS1 5HD");
+  const york = node("Acme Plumbing York", "01904 496 123", "3 Coney Street", "YO1 9QL");
+  const bradford = node("Acme Plumbing Bradford", "01274 496 456", "8 Ivegate", "BD1 1SQ");
+  const graph = (...nodes) => localBusinessSchema(schemaNodes([JSON.stringify({ "@graph": nodes })]));
+  const page = (path, bodyText, localSchema, phoneHrefs = []) => ({
+    url: `https://acme.example${path}`,
+    ...(localSchema ? { localSchema } : {}),
+    rendered: { schemaTypes: localSchema ? ["Plumber"] : [], bodyText, phoneHrefs }
+  });
+  const site = (pages) => buildLocalSeoAudit({ url: "https://acme.example/", pages }, business);
+  const homeText =
+    "Acme Plumbing. Head office 12 Park Row, Leeds LS1 5HD, 0113 496 0000. See our York and Bradford branches.";
+  const yorkText = "Acme Plumbing York, 3 Coney Street, York YO1 9QL. Call 01904 496 123.";
+  const bradfordText = "Acme Plumbing Bradford, 8 Ivegate, Bradford BD1 1SQ. Call 01274 496 456.";
+  const all = graph(hq, york, bradford);
+
+  const homeGraph = await site([
+    page("/", homeText, all),
+    page("/york", yorkText, graph(york)),
+    page("/bradford", bradfordText, graph(bradford))
+  ]);
+  assert.deepEqual(homeGraph.siteChecks.schema.napMismatches, [], "a home page graph of every branch");
+
+  const sitewide = await site(
+    ["/", "/york", "/bradford", "/about", "/services", "/contact"].map((path) =>
+      page(path, path === "/york" ? yorkText : path === "/bradford" ? bradfordText : homeText, all)
+    )
+  );
+  assert.deepEqual(sitewide.siteChecks.schema.napMismatches, [], "the same graph on every page");
+
+  const telOnly = await site([
+    page("/", homeText, graph(hq)),
+    page("/york", "Acme Plumbing York, 3 Coney Street, York YO1 9QL. Call us.", graph(york), ["+441904496123"])
+  ]);
+  assert.deepEqual(telOnly.siteChecks.schema.napMismatches, [], "a phone shown only as a Call us button");
+
+  const spaced = await site([
+    page("/", homeText, graph(hq)),
+    page("/york", "Acme Plumbing York, 3 Coney Street, York YO1 9QL. Call 019 0449 6123.", graph(york))
+  ]);
+  assert.deepEqual(spaced.siteChecks.schema.napMismatches, [], "a phone spaced differently in the text");
+
+  const ghost = node("Acme Plumbing Leeds", "0113 496 1111", "4 Old Road", "LS2 7AA");
+  const stale = await site([
+    page("/", homeText, graph(hq)),
+    page("/about", homeText, graph(hq)),
+    page("/contact", homeText, graph(ghost))
+  ]);
+  assert.deepEqual(
+    stale.siteChecks.schema.napMismatches.map((row) => new URL(row.url).pathname),
+    ["/contact"],
+    "a branch-named node whose details appear on no page is still flagged"
+  );
+});
+
+test("department, member, offer and review nodes under an Organization are not checked as the business", async () => {
+  const { schemaNodes } = await import("../shared/aeo-signals.js");
+  const { localBusinessSchema } = await import("../shared/local-depth.js");
+  const { buildLocalSeoAudit } = await import("../shared/local-seo-audit.js");
+  const business = { businessName: "Acme Motors", phone: "0113 496 0000", address: "12 Park Row, Leeds LS1 5HD" };
+  const dealer = (name, telephone, streetAddress, postalCode) => ({
+    "@type": "AutoDealer",
+    name,
+    ...(telephone ? { telephone } : {}),
+    ...(streetAddress ? { address: { "@type": "PostalAddress", streetAddress, postalCode } } : {})
+  });
+  const text = "Acme Motors, 12 Park Row, Leeds LS1 5HD. Call 0113 496 0000. New and used cars in Leeds.";
+  const run = async (markup, bodyText = text, paths = ["/", "/service", "/contact"]) => {
+    const localSchema = localBusinessSchema(schemaNodes([JSON.stringify(markup)]));
+    const audit = await buildLocalSeoAudit(
+      {
+        url: "https://acme.example/",
+        pages: paths.map((path) => ({
+          url: `https://acme.example${path}`,
+          ...(localSchema ? { localSchema } : {}),
+          rendered: {
+            schemaTypes: [markup["@type"]],
+            bodyText: typeof bodyText === "function" ? bodyText(path) : bodyText
+          }
+        }))
+      },
+      business
+    );
+    return audit.siteChecks.schema;
+  };
+  const org = (extra) => ({ "@type": "Organization", name: "Acme Motors", ...extra });
+  const service = dealer("Acme Motors Service", "0113 496 0700");
+
+  const departments = await run(
+    org({ department: [dealer("Acme Motors Sales", "0113 496 0000", "12 Park Row", "LS1 5HD"), service] })
+  );
+  assert.deepEqual(departments.napMismatches, [], "a service desk beside the sales department");
+  const mainPhone = await run(org({ telephone: "0113 496 0000", department: service }));
+  assert.deepEqual(mainPhone.napMismatches, [], "a service desk under an Organization with the main phone");
+
+  const york = dealer("York", "01904 496 123", "3 Coney Street", "YO1 9QL");
+  const bradford = dealer("Bradford", "01274 496 456", "8 Ivegate", "BD1 1SQ");
+  const branches = await run(
+    org({ telephone: "0113 496 0000", subOrganization: [york, bradford] }),
+    (path) =>
+      path === "/york"
+        ? "York branch, 3 Coney Street, York YO1 9QL, 01904 496 123."
+        : path === "/bradford"
+          ? "Bradford branch, 8 Ivegate, Bradford BD1 1SQ, 01274 496 456."
+          : text,
+    ["/", "/york", "/bradford", "/about", "/contact", "/finance"]
+  );
+  assert.deepEqual(branches.napMismatches, [], "subOrganization branches on every page");
+  const branchesNoHq = await run(org({ subOrganization: [york, bradford] }), (path) =>
+    path === "/service"
+      ? "York 3 Coney Street, York YO1 9QL, 01904 496 123. Bradford 8 Ivegate BD1 1SQ, 01274 496 456."
+      : text
+  );
+  assert.deepEqual(branchesNoHq.napMismatches, [], "branches whose details are on a crawled page");
+
+  const partner = dealer("Partner Garage", "0113 496 9999", "4 Old Road", "LS2 7AA");
+  assert.deepEqual((await run(org({ member: partner }))).napMismatches, [], "a member partner business");
+  assert.deepEqual(
+    (await run(org({ makesOffer: { "@type": "Offer", offeredBy: partner } }))).napMismatches,
+    [],
+    "a partner offering through makesOffer"
+  );
+  const review = {
+    "@type": "BlogPosting",
+    headline: "Our tyre supplier",
+    review: { "@type": "Review", itemReviewed: partner, reviewRating: { "@type": "Rating", ratingValue: 5 } }
+  };
+  assert.deepEqual((await run(review)).napMismatches, [], "a reviewed supplier's shop");
+
+  const partnersOnly = await run({
+    "@type": "ItemList",
+    itemListElement: [{ "@type": "ListItem", position: 1, item: partner }]
+  });
+  assert.equal(partnersOnly.found, false, "a list of partners is not the business's own markup");
+
+  const staleUnit = await run(
+    org({ subOrganization: dealer("Acme Motors", "0113 496 1111", "4 Old Road", "LS2 7AA") })
+  );
+  assert.equal(staleUnit.found, true);
+  assert.equal(staleUnit.napMismatches.length, 3, "a single stale subOrganization node is still checked");
+  const staleDepartment = await run(
+    org({ department: dealer("Acme Motors", "0113 496 1111", "4 Old Road", "LS2 7AA") })
+  );
+  assert.equal(staleDepartment.napMismatches.length, 3, "a single stale department node is still checked");
+});

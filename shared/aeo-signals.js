@@ -23,7 +23,15 @@ const BYLINE = /\b(?:Written by|Reviewed by|Author:?|By)\s+[A-Z][\p{L}'-]+(?:\s+
 
 const PLAN_PRICE = /([$€£])\s?(\d[\d,]*(?:\.\d{1,2})?)\s*(?:\/\s*|per\s+)(mo|month|yr|year|user|seat)\b/gi;
 
-const ASIDE_KEYS = new Set(["department", "subOrganization", "member", "members", "itemListElement", "makesOffer"]);
+const ASIDE_KEYS = new Set([
+  "department",
+  "subOrganization",
+  "member",
+  "members",
+  "itemListElement",
+  "makesOffer",
+  "itemReviewed"
+]);
 const LIST_TYPES = new Set(["collectionpage", "itemlist", "listitem", "searchresultspage", "breadcrumblist"]);
 const ARTICLE_TYPES = new Set(["article", "blogposting", "newsarticle", "techarticle", "report", "scholarlyarticle"]);
 const ARTICLE_PATH = /^\/(blog|news|guides?|articles?|posts?|insights|resources|learn|journal|stories)\/[^/]+/i;
@@ -132,7 +140,7 @@ export function schemaNodes(jsonTexts = []) {
     const lists = listed || types.some((type) => LIST_TYPES.has(type));
     for (const [key, child] of Object.entries(value)) {
       if (child && typeof child === "object")
-        visit(child, depth + 1, lists, top && key === "@graph", aside || ASIDE_KEYS.has(key));
+        visit(child, depth + 1, lists, top && key === "@graph", aside || (ASIDE_KEYS.has(key) ? key : false));
     }
   };
   for (const text of jsonTexts || []) {

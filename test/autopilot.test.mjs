@@ -75,6 +75,9 @@ function installFetch(wp, stale, limited = { on: false }) {
     const url = new URL(String(input instanceof Request ? input.url : input));
     if (url.hostname === "cloudflare-dns.com") return Response.json({ Answer: [{ type: 1, data: "93.184.215.14" }] });
     if (url.hostname !== "acme-widgets.example") throw new Error(`Unexpected fetch to ${url}`);
+    if (limited.onVerify && url.searchParams.has("sfk_verify")) limited.on = true;
+    if (limited.afterWrites !== undefined && init.method === "POST" && url.pathname.startsWith("/wp-json/"))
+      if ((limited.writes = (limited.writes || 0) + 1) > limited.afterWrites) limited.on = true;
     if (limited.on && url.pathname.startsWith("/wp-json/"))
       return Response.json({ code: "rate_limited" }, { status: 429, headers: { "retry-after": "0.25" } });
     if (url.searchParams.has("sfk_verify") && stale.has(url.pathname))
@@ -91,10 +94,10 @@ function installFetch(wp, stale, limited = { on: false }) {
   };
 }
 
-test("Autopilot applies the latest audit's fixes, checks them live, undoes what didn't stick and reports back", async (t) => {
+async function autopilotSite(t, { limitOnVerify = false, limitAfterWrites } = {}) {
   const wp = fakeWordPress();
   const stale = new Set(["/about"]);
-  const limited = { on: false };
+  const limited = { on: false, onVerify: limitOnVerify, afterWrites: limitAfterWrites };
   t.after(installFetch(wp, stale, limited));
   const db = createTestD1();
   const env = { WAITLIST_DB: db, FIX_APPLY_ENCRYPTION_KEY: randomBytes(32).toString("base64url") };
@@ -175,6 +178,11 @@ test("Autopilot applies the latest audit's fixes, checks them live, undoes what 
   ).json();
   assert.equal(on.settings.enabled, true);
   assert.deepEqual(on.settings.kinds, ["descriptions"]);
+  return { wp, db, env, call, path, connectionId, limited };
+}
+
+test("Autopilot applies the latest audit's fixes, checks them live, undoes what didn't stick and reports back", async (t) => {
+  const { wp, call, path, connectionId, env, limited } = await autopilotSite(t);
 
   limited.on = true;
   const [busy] = await runAutopilot(env);
@@ -210,4 +218,70 @@ test("Autopilot applies the latest audit's fixes, checks them live, undoes what 
   assert.deepEqual(pages(view.runs[0].detail.kept), [`${SITE}/`]);
   assert.deepEqual(pages(view.runs[0].detail.rolledBack), [`${SITE}/about`]);
   assert.equal((await runAutopilot(env)).length, 0, "nothing new until the next audit");
+});
+
+test("Autopilot keeps changes it couldn't undo on the record, with Undo, and says so", async (t) => {
+  const { wp, call, path, env, db } = await autopilotSite(t, { limitOnVerify: true });
+  const [result] = await runAutopilot(env);
+  assert.equal(result.status, "partly_kept");
+  assert.equal(result.rolledBack, 0);
+  assert.ok(result.leftChanged >= 1);
+  assert.notEqual(wp.posts[12].fields.description, "Old about text", "the limit kept the undo from landing");
+  const view = await (await call(path)).json();
+  assert.deepEqual(view.runs[0].detail.rolledBack, []);
+  assert.deepEqual(
+    view.runs[0].detail.leftChanged.filter((row) => row.key === "description").map((row) => row.pageUrl),
+    [`${SITE}/about`]
+  );
+  const [application] = db.rows("SELECT status, changes_json, error FROM fix_applications");
+  assert.equal(application.status, "partially_rolled_back");
+  assert.ok(JSON.parse(application.changes_json).some((change) => change.pageUrl === `${SITE}/about`));
+  assert.match(
+    application.error,
+    new RegExp(`${result.leftChanged} changes? didn't show on the live page and couldn't be undone.*API limit`)
+  );
+});
+
+test("Autopilot emails when the CMS stops it part way and pages stay changed", () => {
+  const mail = buildAutopilotEmail(
+    {
+      site: "acme.example",
+      applied: 4,
+      kept: 0,
+      rolledBack: 0,
+      leftChanged: 2,
+      unfinished: true,
+      detail: { error: "WordPress's API limit was reached on /b, even after waiting." },
+      reportUrl: "https://x/r"
+    },
+    { unsubscribeUrl: "https://x/u" }
+  );
+  assert.equal(mail.subject, "Autopilot couldn't finish on acme.example");
+  assert.match(mail.text, /2 pages still have the new values\. Open the report and use Undo what was applied/);
+  const kept = buildAutopilotEmail(
+    {
+      site: "acme.example",
+      applied: 3,
+      kept: 2,
+      rolledBack: 0,
+      leftChanged: 1,
+      detail: { kept: [] },
+      reportUrl: "https://x/r"
+    },
+    { unsubscribeUrl: "https://x/u" }
+  );
+  assert.equal(kept.subject, "Autopilot kept 2 of 3 fixes on acme.example");
+  assert.match(kept.text, /1 change didn't show on the live page and couldn't be undone/);
+});
+
+test("Autopilot says it couldn't finish, instead of 'Didn't run', when a limit leaves pages changed", async (t) => {
+  const { call, path, env, db } = await autopilotSite(t, { limitAfterWrites: 1 });
+  const [result] = await runAutopilot(env);
+  assert.equal(result.status, "left_changed");
+  assert.ok(result.leftChanged >= 1);
+  const view = await (await call(path)).json();
+  assert.equal(view.runs[0].status, "left_changed");
+  assert.match(view.runs[0].detail.error, /API limit was reached/);
+  assert.equal(db.rows("SELECT status FROM fix_applications")[0].status, "partially_applied");
+  assert.equal((await runAutopilot(env)).length, 0, "the report is handled; the owner decides about Undo");
 });

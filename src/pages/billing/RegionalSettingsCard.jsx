@@ -27,17 +27,13 @@ function RegionalForm({ settings }) {
     draft.timeZone !== settings.timeZone ||
     draft.locale !== settings.locale ||
     draft.language !== (settings.clientLanguage || appLanguage);
-  const ownLanguage =
-    settings.appLanguage && settings.appLanguage !== draft.language ? UI_LANGUAGES[settings.appLanguage] : "";
-  const ownSwitches =
-    !settings.appLanguage && settings.clientLanguage && draft.language !== settings.clientLanguage
-      ? UI_LANGUAGES[draft.language]
-      : "";
+  const ownCode = settings.appLanguage || appLanguage;
+  const ownLanguage = ownCode !== draft.language ? UI_LANGUAGES[ownCode] : "";
   const save = useMutation({
     mutationFn: () =>
       apiFetch("/api/account/regional", {
         method: "POST",
-        body: draft,
+        body: { ...draft, appLanguage },
         fallbackError: "Your settings didn’t save. Try again."
       }),
     onSuccess: (payload) => {
@@ -89,9 +85,6 @@ function RegionalForm({ settings }) {
           {ownLanguage && (
             <span className="app-card-subtle">Your own emails follow the app’s Language menu ({ownLanguage}).</span>
           )}
-          {ownSwitches && (
-            <span className="app-card-subtle">Saving also switches your own emails to {ownSwitches}.</span>
-          )}
           <span className="app-card-subtle">Alerts and lead notifications are in English for now.</span>
         </div>
       </div>
@@ -125,8 +118,8 @@ export default function RegionalSettingsCard() {
           <h2 id="regional-title">Language and region</h2>
           <p className="app-card-subtle">
             Weekly checks, client reports and other scheduled emails go out at 8 AM in this time zone. Client reports,
-            the client portal and emails use this language unless a client has its own. An email whose translation isn’t
-            ready yet goes out in English.
+            the client portal and client emails use this language unless a client has its own. An email whose
+            translation isn’t ready yet goes out in English.
           </p>
         </div>
       </div>

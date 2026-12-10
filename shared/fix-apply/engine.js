@@ -307,32 +307,54 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
   const alreadyRestored = [];
   const changedSince = [];
   const failed = [];
-  for (const [, pageChanges] of groupByPage(changes)) {
+  const groups = [...groupByPage(changes).values()];
+  let waited = false;
+  let rateLimited = false;
+  const limitNote = `${adapter.label}'s API limit was reached, even after waiting.`;
+  for (let index = 0; index < groups.length; index += 1) {
+    const pageChanges = groups[index];
+    if (rateLimited) {
+      for (const change of pageChanges) failed.push({ ...change, error: limitNote });
+      continue;
+    }
     const target = pageChanges[0].target;
     let current;
+    let toRestore = [];
     try {
       current = await adapter.read(
         connection,
         target,
         pageChanges.map((change) => change.key)
       );
-    } catch (error) {
-      for (const change of pageChanges) failed.push({ ...change, error: errorMessage(error) });
-      continue;
-    }
-    const toRestore = [];
-    for (const change of pageChanges) {
-      const now = current[change.key] ?? null;
-      if (sameFieldValue(change.key, now, change.before)) alreadyRestored.push(change);
-      else if (sameFieldValue(change.key, now, change.after)) toRestore.push(change);
-      else changedSince.push({ ...change, current: now });
-    }
-    if (!toRestore.length) continue;
-    try {
+      toRestore = [];
+      for (const change of pageChanges) {
+        const now = current[change.key] ?? null;
+        if (sameFieldValue(change.key, now, change.before)) alreadyRestored.push(change);
+        else if (sameFieldValue(change.key, now, change.after)) toRestore.push(change);
+        else changedSince.push({ ...change, current: now });
+      }
+      if (!toRestore.length) continue;
       await adapter.write(connection, target, valuesOf(toRestore, "before"));
       restored.push(...toRestore);
     } catch (error) {
-      for (const change of toRestore) failed.push({ ...change, error: errorMessage(error) });
+      if (isRateLimited(error)) {
+        if (!waited) {
+          waited = true;
+          for (const change of pageChanges) {
+            const at = alreadyRestored.indexOf(change);
+            if (at !== -1) alreadyRestored.splice(at, 1);
+          }
+          for (let at = changedSince.length - 1; at >= 0; at -= 1)
+            if (pageChanges.some((change) => change.pageUrl === changedSince[at].pageUrl)) changedSince.splice(at, 1);
+          await (options.sleep || sleepFor)(restoreWait(adapter));
+          index -= 1;
+          continue;
+        }
+        rateLimited = true;
+        for (const change of current ? toRestore : pageChanges) failed.push({ ...change, error: limitNote });
+        continue;
+      }
+      for (const change of current ? toRestore : pageChanges) failed.push({ ...change, error: errorMessage(error) });
     }
   }
   let afterApply = null;
@@ -348,6 +370,10 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
   }
   return {
     ok: failed.length === 0 && changedSince.length === 0,
+    ...(rateLimited && {
+      rateLimited: true,
+      error: `${limitNote} ${failed.length} change${failed.length === 1 ? " was" : "s were"} not undone yet. Wait a minute, then undo again.`
+    }),
     restored,
     alreadyRestored,
     changedSince,
