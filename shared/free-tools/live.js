@@ -17,7 +17,9 @@ const waiting = (what) => result({ notes: [info(`Enter a public URL and press Ch
 const failed = (data) =>
   result({
     notes: [
-      data.botWall ? warn("A bot check answered, not the page.") : error(data.error || "We could not fetch that URL.")
+      data.botWall
+        ? { ...warn("A bot check answered, not the page. Let us through"), href: "/bot" }
+        : error(data.error || "We could not fetch that URL.")
     ]
   });
 
@@ -156,8 +158,7 @@ export function indexabilityCheck(_values, _measure, data) {
       );
   } else notes.push(warn("No canonical tag. Add one that points at this URL."));
   if (page.canonicalCount > 1) notes.push(error(`${page.canonicalCount} canonical tags. Keep exactly one.`));
-  if (data.chain?.length)
-    notes.push(info(`The URL you entered redirects to ${data.finalUrl}. These results are for that page.`));
+  if (data.chain?.length) notes.push(info(`These results are for ${data.finalUrl}, where the URL redirects.`));
   if (!page.title) notes.push(warn("The page has no title."));
   return result({
     notes,
@@ -215,9 +216,7 @@ export function aiCrawlerCheck(_values, _measure, data) {
       )
     );
   if (!data.robotsTxt) notes.push(info("No robots.txt found, so every crawler is allowed by default."));
-  notes.push(
-    info("A CDN or firewall can still block AI crawlers before robots.txt is read. Check your bot settings too.")
-  );
+  notes.push(info("A CDN or firewall can still block AI crawlers. Check your bot settings too."));
   return result({
     notes,
     preview: {
@@ -288,7 +287,7 @@ export function vitalsCheck(_values, _measure, data) {
       notes.push((rating === "poor" ? error : warn)(`${label} is ${format(value)} at the 75th percentile: ${rating}.`));
   }
   if (crux.scope === "origin")
-    notes.push(info("Not enough data for this exact page, so these numbers are for the whole site."));
+    notes.push(info("Not enough data for this page, so these numbers are for the whole site."));
   return result({
     notes,
     preview: {

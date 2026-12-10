@@ -12,7 +12,7 @@ import { validatePublicCheckUrl } from "./public-check.js";
 export const LIVE_TOOL_LIMITS = { ipHour: 40, ipDay: 150 };
 const MAX_HTML_BYTES = 1_500_000;
 const TIMEOUT_MS = 12_000;
-const UA = "Mozilla/5.0 (compatible; SEOFixKitTools/1.0; +https://seofixkit.com/tools)";
+const UA = "Mozilla/5.0 (compatible; SEOFixKitTools/1.0; +https://seofixkit.com/bot)";
 const KEPT_HEADERS = [
   "content-type",
   "cache-control",
