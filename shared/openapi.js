@@ -370,7 +370,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilityIdeas",
         summary: "Question ideas to track",
         description:
-          "Buyer questions the site isn't tracking yet, from Search Console queries, People also ask boxes and AI fan-out questions, with how many more fit. Fan-out ideas (source fan_out) are the searches ChatGPT actually ran for the site's tracked questions when its app answers carry them, with detail naming the tracked question; otherwise follow-up searches simulated from the latest report. No engine calls. " +
+          "Buyer questions the site isn't tracking yet, from Search Console queries, People also ask boxes and AI fan-out questions, with how many more fit. Fan-out ideas (source fan_out) are the searches ChatGPT actually ran for the site's tracked questions when its app answers carry them, with detail naming the tracked question; otherwise the searches the latest report's AI follow-up search check found. No engine calls. " +
           AI_VISIBILITY_SEARCH_IDEA_NOTE,
         tags: ["AI visibility"],
         responses: {

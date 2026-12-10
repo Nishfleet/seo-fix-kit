@@ -2216,7 +2216,7 @@ function registerAiVisibilityTools(server, call) {
     {
       title: "Question ideas to track in AI answers",
       annotations: { title: "Question ideas to track in AI answers", ...READ_ONLY },
-      description: `Suggests buyer questions a tracked site isn't tracking yet, from its Search Console queries, People also ask boxes and AI fan-out questions (the searches ChatGPT actually ran for tracked questions when available, else simulated follow-ups), with how many more fit. No engine calls. Add the ones the owner picks with update_ai_visibility. ${AI_VISIBILITY_SEARCH_IDEA_NOTE} Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      description: `Suggests buyer questions a tracked site isn't tracking yet, from its Search Console queries, People also ask boxes and AI fan-out questions (the searches ChatGPT actually ran for tracked questions when available, else the searches the latest report's AI follow-up search check found), with how many more fit. No engine calls. Add the ones the owner picks with update_ai_visibility. ${AI_VISIBILITY_SEARCH_IDEA_NOTE} Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
       inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
     },
     ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/ideas`, getAiVisibilityIdeas)
