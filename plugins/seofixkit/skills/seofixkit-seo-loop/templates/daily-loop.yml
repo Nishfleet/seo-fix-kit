@@ -49,8 +49,8 @@ jobs:
           claude_args: >-
             --mcp-config ${{ runner.temp }}/seofixkit-mcp.json
             --max-turns 60
-            --allowedTools "mcp__seofixkit,Read,Edit,Write,Glob,Grep,WebFetch,Bash(git:*),Bash(gh pr:*),Bash(curl:*)"
-            --disallowedTools "mcp__seofixkit__apply_cms_fixes,mcp__seofixkit__rollback_cms_fix,mcp__seofixkit__remove_site"
+            --allowedTools "mcp__seofixkit__list_sites,mcp__seofixkit__gsc_opportunities,mcp__seofixkit__gsc_query,mcp__seofixkit__list_audits,mcp__seofixkit__get_audit,mcp__seofixkit__get_audit_issues,mcp__seofixkit__start_audit,mcp__seofixkit__get_cms_fixes,mcp__seofixkit__get_cms_fix_preview,mcp__seofixkit__content_brief,mcp__seofixkit__compare_reports,mcp__seofixkit__verify_cms_fix,mcp__seofixkit__list_site_notes,mcp__seofixkit__add_site_note,Read,Edit,Write,Glob,Grep,WebFetch,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git switch:*),Bash(git checkout:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh pr:*)"
+            --disallowedTools "mcp__seofixkit__apply_cms_fixes,mcp__seofixkit__rollback_cms_fix,mcp__seofixkit__remove_site,Read(/${{ runner.temp }}/seofixkit-mcp.json),Edit(/${{ runner.temp }}/seofixkit-mcp.json)"
 
       - name: Run summary
         if: always()
