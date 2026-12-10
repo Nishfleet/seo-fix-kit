@@ -60,9 +60,9 @@ test("Google's other crawlers and fetchers are not counted as people", async () 
   const { classifyCrawler } = await import("../shared/log-file-analysis.js");
   assert.equal(
     classifyCrawler("Mozilla/5.0 (compatible; GoogleDocs; apps-spreadsheets; +http://docs.google.com)")?.name,
-    "Google fetchers"
+    "Google special-case crawlers"
   );
-  assert.equal(classifyCrawler("Mozilla/5.0 (Linux; Android 6.0.1) pageburst")?.name, "Google fetchers");
+  assert.equal(classifyCrawler("Mozilla/5.0 (Linux; Android 6.0.1) pageburst")?.name, "Google special-case crawlers");
   assert.equal(classifyCrawler("AdsBot-Google (+http://www.google.com/adsbot.html)")?.name, "Google ads checkers");
   assert.equal(classifyCrawler("Googlebot-Image/1.0")?.name, "Google product crawlers");
   assert.equal(
@@ -70,4 +70,11 @@ test("Google's other crawlers and fetchers are not counted as people", async () 
     "Googlebot"
   );
   assert.equal(classifyCrawler("Mozilla/5.0 (Windows NT 10.0) Chrome/130"), null);
+});
+
+test("Google's special-case crawlers and user-triggered fetchers get their own class", async () => {
+  const { classifyCrawler, CRAWLER_RANGE_SOURCES } = await import("../shared/log-file-analysis.js");
+  for (const agent of ["Google-Calendar-Importer", "Mozilla/5.0 (compatible; Google-Cloud-Tasks)", "Chrome-Lighthouse"])
+    assert.equal(classifyCrawler(agent)?.purpose, "user");
+  assert.ok(CRAWLER_RANGE_SOURCES["google-special-or-user"]);
 });
