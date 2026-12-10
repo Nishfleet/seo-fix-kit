@@ -2315,19 +2315,13 @@ export function createAuditEngine({
       }
     };
     let lastHop = "";
-    let timer;
-    const home = await Promise.race([
-      fetchText(url, {
-        stopRedirect: (target) => {
-          lastHop = target;
-          return false;
-        }
-      }),
-      new Promise((resolve) => {
-        timer = setTimeout(() => resolve(null), SITE_ORIGIN_WAIT_MS);
-      })
-    ]).finally(() => clearTimeout(timer));
-    if (!home) return usable(lastHop) || start;
+    const home = await fetchText(url, {
+      stopRedirect: (target) => {
+        lastHop = target;
+        return false;
+      }
+    });
+    if (home.status == null && /timed? ?out|abort/i.test(home.error || "")) return usable(lastHop) || start;
     if (!home.ok || isBotWall(home)) return start;
     return usable(home.url || url) || start;
   }
@@ -2442,8 +2436,6 @@ function hrefOf(url) {
     return String(url || "");
   }
 }
-
-const SITE_ORIGIN_WAIT_MS = 5_000;
 
 function landedAddress(page) {
   if (!page) return "";
