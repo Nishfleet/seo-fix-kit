@@ -98,3 +98,71 @@ test("/v1 answers and MCP tool results carry the coverage block, errors don't", 
   const result = JSON.parse(JSON.parse(data || text).result.content[0].text);
   assert.match(result.coverage.note, /^Sources: Your SEO Fix Kit account data\./);
 });
+
+test("Agency MCP read tools and POST read answers carry coverage too", async () => {
+  for (const path of [
+    "/v1/bing/url-info",
+    "/v1/bing/ai-citations",
+    "/v1/content-briefs/b1/score",
+    "/v1/audits/a1/post-stacks/check",
+    "/v1/audits/a1/gbp-edits/preview",
+    "/v1/audits/a1/cms-fixes/preview",
+    "/v1/agency/leads"
+  ])
+    assert.ok(isDataAnswer("POST", path), path);
+  assert.deepEqual(coverageRule("/v1/bing/ai-citations").needs, []);
+  assert.ok(!isDataAnswer("POST", "/v1/audits/a1/cms-fixes/apply"));
+
+  const db = createTestD1();
+  const owner = "agency@cover.example";
+  const stamp = new Date().toISOString();
+  const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
+  db.insert("api_tokens", {
+    id: "t1",
+    owner_email: owner,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "agent",
+    scopes_json: "[]",
+    status: "active",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "agency_workspace",
+    status: "active",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  const env = { WAITLIST_DB: db };
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const tool = async (name) => {
+    const response = await app.fetch(
+      new Request("https://seofixkit.com/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${secret}`,
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: {} } })
+      }),
+      env,
+      ctx
+    );
+    const text = await response.text();
+    const data = text
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("");
+    return JSON.parse(data || text).result;
+  };
+  for (const name of ["list_clients", "list_prospects", "list_proposals"]) {
+    const result = await tool(name);
+    assert.ok(!result.isError, `${name}: ${result.content[0].text.slice(0, 200)}`);
+    assert.ok(JSON.parse(result.content[0].text).coverage?.note, `${name} carries coverage`);
+  }
+});

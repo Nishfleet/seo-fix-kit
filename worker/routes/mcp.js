@@ -1989,7 +1989,9 @@ function createServer(request, env, ctx) {
   registerBingTools(server, call);
   registerAiVisibilityTools(server, call);
   registerAgencyTools(server, (path, handler, params, options) =>
-    handler(forwardedRequest(request, path, options), env, params, new URL(request.url).origin, ctx).then(toolResult)
+    handler(forwardedRequest(request, path, options), env, params, new URL(request.url).origin, ctx).then((response) =>
+      toolResult(response, cover(path, options))
+    )
   );
   registerPrompts(server);
   return server;
