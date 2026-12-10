@@ -282,3 +282,45 @@ test("a page whose write was half done when the limit hit is put back too", asyn
     "https://acme.com/b": { title: "Old b", description: "Old b text" }
   });
 });
+
+test("undo waits out a limit once, then stops with a plain message instead of hitting every page", async () => {
+  const time = clock();
+  const store = Object.fromEntries(
+    ["a", "b", "c", "d"].map((id) => [`https://acme.com/${id}`, { title: `New ${id}` }])
+  );
+  let limitedFrom = Infinity;
+  let calls = 0;
+  const guard = () => {
+    calls += 1;
+    if (time.now() >= limitedFrom) throw Object.assign(new Error("Fake: Too Many Requests"), { status: 429 });
+  };
+  const adapter = {
+    label: "Fake",
+    read: async (_connection, target) => (guard(), { title: store[target.pageUrl].title }),
+    async write(_connection, target, values) {
+      guard();
+      Object.assign(store[target.pageUrl], values);
+      if (target.pageUrl.endsWith("/a")) limitedFrom = time.now();
+    }
+  };
+  const changes = Object.keys(store).map((pageUrl) => ({
+    pageUrl,
+    key: "title",
+    before: `Old ${pageUrl.slice(-1)}`,
+    after: `New ${pageUrl.slice(-1)}`,
+    target: { pageUrl }
+  }));
+  const waits = [];
+  const result = await rollbackFixes(adapter, { id: "f2" }, changes, {
+    sleep: async (ms) => (waits.push(ms), time.sleep(ms))
+  });
+  assert.equal(store["https://acme.com/a"].title, "Old a");
+  assert.deepEqual(waits, [60_000]);
+  assert.equal(result.rateLimited, true);
+  assert.equal(result.failed.length, 3);
+  assert.match(
+    result.error,
+    /^Fake's API limit was reached, even after waiting\. 3 changes were not undone yet\. Wait a minute/
+  );
+  assert.ok(calls <= 5, `stopped after the second refusal (${calls} calls)`);
+});
