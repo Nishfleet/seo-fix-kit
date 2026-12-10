@@ -79,6 +79,7 @@ export const EVENTS = [
       site: "example.com",
       source: "daily",
       engine: "google",
+      device: "desktop",
       place: "Leeds, England",
       threshold: 3,
       drops: [
@@ -111,6 +112,7 @@ export const EVENTS = [
       site: "example.com",
       source: "daily",
       engine: "google",
+      device: "desktop",
       entered: [
         {
           keyword: "blue widgets",
@@ -141,6 +143,7 @@ export const EVENTS = [
       site: "example.com",
       source: "daily",
       engine: "google",
+      device: "desktop",
       changes: [
         {
           keyword: "blue widgets",

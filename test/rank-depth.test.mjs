@@ -341,4 +341,63 @@ test("with desktop and mobile chosen, the daily lane checks both and mobile drop
   assert.deepEqual(await collectRankTasks(env, { fetcher, now: dayTwo + 120_000 }), { collected: 4 });
   assert.equal(emails.length, 1, "only the mobile drop alerts");
   assert.match(JSON.stringify(emails[0]), /Google \(mobile\)/);
+
+  const report = {
+    url: "https://site.com/",
+    rankTracking: { status: "ready", market: "US", keywords: [{ keyword: "best crm" }, { keyword: "crm pricing" }] }
+  };
+  const depth = await rankDepthFor(env, { ownerEmail: "pro@x.co", accessMode: "" }, report, dayTwo + 200_000);
+  const [first] = depth.rows;
+  assert.deepEqual([first.position, first.mobile.position, first.mobile.change], [3, 9, -7]);
+  assert.deepEqual(first.dailyDevices, ["desktop", "mobile"]);
+});
+
+test("with desktop and mobile chosen, only keywords the daily run checks are marked daily", async () => {
+  const db = createTestD1();
+  const now = Date.parse("2026-12-05T10:00:00Z");
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: "pro@x.co",
+    offer_key: "proof_monitoring",
+    status: "active",
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-01T00:00:00Z"
+  });
+  db.insert("rank_device_sites", {
+    owner_email: "pro@x.co",
+    site_domain: "site.com",
+    devices: "both",
+    updated_at: "2026-12-01T00:00:00Z"
+  });
+  const env = { DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p", REPORTS: memoryBucket(), WAITLIST_DB: db };
+  const posted = [];
+  const fetcher = async (url, init) => {
+    const tasks = JSON.parse(String(init.body));
+    posted.push(...tasks);
+    return Response.json({
+      tasks: tasks.map((task, index) => ({ id: `t-${posted.length + index}`, status_code: 20100 }))
+    });
+  };
+  const keywords = Array.from({ length: 300 }, (_, i) => `keyword ${i}`);
+  await saveDailyRankSettings(env, {
+    ownerEmail: "pro@x.co",
+    accessMode: "",
+    domain: "site.com",
+    market: "US",
+    enabled: true,
+    keywords
+  });
+  await queueDailyRankChecks(env, { fetcher, now: now + 86_400_000 });
+  const checked = (device) => new Set(posted.filter((task) => task.device === device).map((task) => task.keyword));
+  assert.ok(checked("desktop").size > 0);
+  const report = {
+    url: "https://site.com/",
+    rankTracking: { status: "ready", market: "US", keywords: keywords.map((keyword) => ({ keyword })) }
+  };
+  const depth = await rankDepthFor(env, { ownerEmail: "pro@x.co", accessMode: "" }, report, now + 90_000_000);
+  const marked = depth.rows.filter((row) => row.daily).map((row) => row.keyword);
+  assert.deepEqual(new Set(marked), checked("desktop"), "every keyword marked daily gets a desktop check");
+  assert.deepEqual(new Set(marked), checked("mobile"), "and a mobile check");
+  assert.equal(depth.plan.dailyKeywords, marked.length);
+  assert.ok(depth.plan.dailyKeywords < depth.plan.daily);
 });
