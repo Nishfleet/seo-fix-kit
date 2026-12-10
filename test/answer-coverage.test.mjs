@@ -36,6 +36,28 @@ test("coverage names sources, date range, capped rows and missing connections", 
   assert.match(stated.note, /Bing Webmaster Tools is not connected/);
   assert.match(stated.note, /Newest data is 41 days old/);
 
+  const projects = answerCoverage({
+    path: "/v1/projects",
+    body: { projects: [{ host: "acme.com", createdAt: "2026-02-04T10:00:00Z" }] },
+    now: Date.parse("2026-12-01T00:00:00Z")
+  });
+  assert.equal(projects.dateRange.to, "2026-02-04");
+  assert.equal(projects.staleDays, undefined, "a site's created date is not data age");
+  assert.doesNotMatch(projects.note, /Newest data/);
+  const created = answerCoverage({
+    path: "/v1/search-console/query",
+    body: { rows: [{ query: "q", createdAt: "2026-02-04T10:00:00Z" }] },
+    now: Date.parse("2026-12-01T00:00:00Z")
+  });
+  assert.equal(created.staleDays, undefined, "created dates never set staleness");
+  const notes = answerCoverage({
+    path: "/v1/sites/acme.com/notes",
+    body: { notes: [{ id: "n1", date: "2026-03-01", label: "Launch" }] },
+    now: Date.parse("2026-12-01T00:00:00Z")
+  });
+  assert.equal(notes.dateRange.from, "2026-03-01");
+  assert.equal(notes.staleDays, undefined, "old notes are not stale data");
+
   assert.deepEqual(coverageRule("/v1/audits/abc/issues").sources, ["Your audit crawl"]);
   assert.deepEqual(coverageRule("/v1/ai-visibility/sites/x/trend").sources, [
     "AI answer engines checked by SEO Fix Kit"
@@ -265,4 +287,26 @@ test("AI visibility answers date the last check, flag a 40-day-old one and name 
     .join("");
   const viaMcp = JSON.parse(JSON.parse(data || text).result.content[0].text).coverage;
   assert.ok(viaMcp.staleDays >= 39, "MCP flags the old check too");
+
+  const topics = await (await call(`/v1/ai-visibility/sites/${site}/topics`)).json();
+  assert.equal(topics.checkedAt, old(40));
+  assert.ok(
+    topics.coverage.staleDays >= 39 && topics.coverage.staleDays <= 40,
+    `staleDays ${topics.coverage.staleDays}`
+  );
+  assert.match(topics.coverage.note, /Newest data is (39|40) days old/);
+  const topicsResponse = await call("/mcp", {
+    jsonrpc: "2.0",
+    id: 2,
+    method: "tools/call",
+    params: { name: "get_ai_visibility_topics", arguments: { site_id: site } }
+  });
+  const topicsText = await topicsResponse.text();
+  const topicsData = topicsText
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trim())
+    .join("");
+  const topicsMcp = JSON.parse(JSON.parse(topicsData || topicsText).result.content[0].text).coverage;
+  assert.ok(topicsMcp.staleDays >= 39, "MCP topics flag the old check too");
 });

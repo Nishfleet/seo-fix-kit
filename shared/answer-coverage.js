@@ -64,7 +64,7 @@ export function isDataAnswer(method = "GET", path = "") {
 }
 
 export function coverageRule(path = "") {
-  return COVERAGE_RULES.find((rule) => rule.match.test(path)) || { sources: [ACCOUNT], needs: [] };
+  return COVERAGE_RULES.find((rule) => rule.match.test(path)) || { sources: [ACCOUNT], needs: [], stale: false };
 }
 
 const DATE_KEYS = [
@@ -85,6 +85,7 @@ const STAMP_KEYS = [
   "created_at",
   "finishedAt"
 ];
+const CREATED_KEYS = new Set(["createdAt", "created_at"]);
 const LAST_CHECK_KEYS = ["checkedAt", "finishedAt", "lastRunAt"];
 const ISO = /^\d{4}-\d{2}-\d{2}/;
 const SCAN_ROWS = 500;
@@ -132,22 +133,28 @@ function rowsOf(body, field) {
 function stampedRange(rows) {
   let from = "";
   let to = "";
+  let dataTo = "";
   for (const row of rows.slice(0, SCAN_ROWS)) {
     if (!row || typeof row !== "object") continue;
-    const stamp = STAMP_KEYS.map((key) => day(row[key])).find(Boolean) || lastCheck(row);
+    const dataKey = STAMP_KEYS.find((name) => !CREATED_KEYS.has(name) && day(row[name]));
+    const dataStamp = dataKey ? day(row[dataKey]) : lastCheck(row);
+    const stamp = STAMP_KEYS.map((name) => day(row[name])).find(Boolean) || dataStamp;
     if (!stamp) continue;
     if (!from || stamp < from) from = stamp;
     if (!to || stamp > to) to = stamp;
+    if (dataStamp && (!dataTo || dataStamp > dataTo)) dataTo = dataStamp;
   }
-  return from ? { from, to } : null;
+  return from ? { range: { from, to }, dataTo } : null;
 }
 
 export function answerCoverage({ path = "", query = {}, body = {}, connections = {}, now = Date.now() } = {}) {
   const rule = coverageRule(path);
   const list = rowsOf(body, rule.rowsField);
   const checked = lastCheck(body);
-  const dateRange =
-    statedRange(body) || (list ? stampedRange(list.rows) : null) || (checked ? { from: checked, to: checked } : null);
+  const stated = statedRange(body);
+  const stamped = !stated && list ? stampedRange(list.rows) : null;
+  const dateRange = stated || stamped?.range || (checked ? { from: checked, to: checked } : null);
+  const freshAsOf = stated?.to || (stamped?.range ? stamped.dataTo : checked) || "";
   const cap = Number(query.limit || body.limit || body.rowLimit) || 0;
   const rows = list
     ? { field: list.key, returned: list.rows.length, ...(cap ? { cap, capped: list.rows.length >= cap } : {}) }
@@ -156,7 +163,8 @@ export function answerCoverage({ path = "", query = {}, body = {}, connections =
   const missing = rule.needs
     .map((key) => ({ source: CONNECTION_LABELS[key], state: connections[key] || "not_connected" }))
     .filter((row) => row.state !== "active");
-  const staleDays = dateRange ? Math.floor((now - Date.parse(`${dateRange.to}T23:59:59Z`)) / 86_400_000) : 0;
+  const staleDays =
+    rule.stale !== false && freshAsOf ? Math.floor((now - Date.parse(`${freshAsOf}T23:59:59Z`)) / 86_400_000) : 0;
   const parts = [`Sources: ${rule.sources.join(", ")}.`];
   if (dateRange) parts.push(`Dates ${dateRange.from} to ${dateRange.to}.`);
   if (staleDays > 7) parts.push(`Newest data is ${staleDays} days old.`);

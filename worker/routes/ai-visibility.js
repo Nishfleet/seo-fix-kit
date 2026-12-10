@@ -543,8 +543,8 @@ export async function getAiVisibilityTopics(request, env) {
     readSerpSnapshots(env, access.ownerEmail, domain, { days: TOPIC_DAYS }),
     readTags(env, access.ownerEmail, domain),
     env.WAITLIST_DB.prepare(
-      `SELECT summary_json FROM ai_visibility_runs WHERE site_id = ? AND kind = 'full' AND status = 'done' AND
-        summary_json IS NOT NULL ORDER BY started_at DESC LIMIT 1`
+      `SELECT summary_json, finished_at FROM ai_visibility_runs WHERE site_id = ? AND kind = 'full' AND status = 'done'
+        AND summary_json IS NOT NULL ORDER BY started_at DESC LIMIT 1`
     )
       .bind(row.id)
       .first(),
@@ -559,7 +559,13 @@ export async function getAiVisibilityTopics(request, env) {
     prompts: parseJson(run?.summary_json, null)?.prompts || [],
     domain
   });
-  return jsonNoStore({ ok: true, ranked: latest.length > 0, checked: Boolean(run), ...comparison });
+  return jsonNoStore({
+    ok: true,
+    ranked: latest.length > 0,
+    checked: Boolean(run),
+    checkedAt: run?.finished_at || null,
+    ...comparison
+  });
 }
 
 export async function getAiVisibilitySentiment(request, env) {
