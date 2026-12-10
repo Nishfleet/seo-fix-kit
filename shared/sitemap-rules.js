@@ -292,6 +292,7 @@ export function sitemapFindings({
     slashProbe?.status >= 200 &&
     slashProbe.status < 300 &&
     !slashProbe.redirected &&
+    !slashProbe.challenged &&
     (!slashProbe.canonical || comparableUrl(slashProbe.canonical) === comparableUrl(slashProbe.variant))
   )
     findings.push(
