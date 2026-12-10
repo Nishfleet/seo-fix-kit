@@ -202,9 +202,13 @@ async function keepDraftVersion(env, ownerEmail, id, old, next, { now, always })
   const latest = history[0];
   if (latest?.updatedAt === old.updatedAt) return;
   const words = draftWords(old.body);
-  const sinceKept = latest ? now - Date.parse(latest.keptAt || 0) : Infinity;
-  const gap = shrinksALot(words, draftWords(next.body)) ? CUT_GAP_MS : HISTORY_GAP_MS;
-  if (!always && writerOf(old) === writerOf(next) && sinceKept < gap) return;
+  const writer = writerOf(old);
+  const cut = shrinksALot(words, draftWords(next.body));
+  const since = (item) => (item ? now - Date.parse(item.keptAt || 0) : Infinity);
+  const throttled = cut
+    ? since(history.find((item) => item.cut && writerOf(item) === writer)) < CUT_GAP_MS
+    : since(latest) < HISTORY_GAP_MS;
+  if (!always && writer === writerOf(next) && throttled) return;
   const at = Date.parse(old.updatedAt) || now;
   const version = {
     at,
@@ -213,7 +217,8 @@ async function keepDraftVersion(env, ownerEmail, id, old, next, { now, always })
     by: old.by || "owner",
     ...(old.client ? { client: old.client } : {}),
     title: old.title || "",
-    words
+    words,
+    ...(cut ? { cut: true } : {})
   };
   const versions = [version, ...history.filter((item) => item.at !== at)];
   await putJson(env, await versionKey(ownerEmail, id, at), {
@@ -241,6 +246,8 @@ function trimVersions(versions) {
   const drop = new Set();
   for (let index = versions.length - 1; index >= 0 && versions.length - drop.size > DRAFT_HISTORY_KEEP; index -= 1)
     if (!newestOfWriter.has(versions[index].at)) drop.add(versions[index].at);
+  for (let index = versions.length - 1; index >= 0 && versions.length - drop.size > DRAFT_HISTORY_KEEP; index -= 1)
+    drop.add(versions[index].at);
   return {
     kept: versions.filter((item) => !drop.has(item.at)),
     dropped: versions.filter((item) => drop.has(item.at))

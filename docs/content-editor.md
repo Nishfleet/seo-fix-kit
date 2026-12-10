@@ -57,7 +57,8 @@ The editor lists the site's briefs ("Your briefs") with search term, status
   `X-Seofixkit-Client` header or the User-Agent's first word), when the save cuts 30% or
   more of a draft of 20+ words (at most once per 2 minutes per writer), or when it's a
   "Keep mine" or restore; otherwise at most once per 10 minutes. When the 20 slots are
-  full the oldest go first, but the newest version from each writer or client stays. "Earlier versions" lists them (`GET .../drafts`, `?at=<ms>` for
+  full the oldest go first, but the newest version from each writer or client stays
+  (unless more than 20 writers saved, when the oldest still go). "Earlier versions" lists them (`GET .../drafts`, `?at=<ms>` for
   one; `GET /v1/content-briefs/{id}/drafts` with an API key) and Restore saves that text
   back. Replacing a brief carries its history to the new one; removing a brief removes
   it.
