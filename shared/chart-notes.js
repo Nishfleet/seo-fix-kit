@@ -1,4 +1,4 @@
-import { GOOGLE_UPDATES } from "./google-updates.js";
+import { GOOGLE_UPDATES, updateLastDay } from "./google-updates.js";
 
 export const NOTE_TEXT_MAX = 200;
 export const NOTES_PER_SITE = 200;
@@ -133,9 +133,14 @@ export function userNotes(rows = []) {
   return rows.map((row) => ({ id: row.id, kind: "note", day: row.day, text: row.text, editable: true }));
 }
 
+export function noteLastDay(note) {
+  if (note?.end) return note.end;
+  return note?.kind === "google" ? updateLastDay({ start: note.day }) : note?.day || "";
+}
+
 export function notesBetween(notes, from, to) {
   return (notes || [])
-    .filter((note) => DAY.test(note.day) && (!from || (note.end || note.day) >= from) && (!to || note.day <= to))
+    .filter((note) => DAY.test(note.day) && (!from || noteLastDay(note) >= from) && (!to || note.day <= to))
     .sort((a, b) => a.day.localeCompare(b.day) || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
 }
 

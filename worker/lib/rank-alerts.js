@@ -1,8 +1,17 @@
 import { hasRankMoves } from "../../shared/serp-insights.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 import { sendRankDropEmail } from "./rank-drop-email.js";
+import { loadGoogleUpdates } from "./site-notes.js";
+import { updatesDuring, updateSummary } from "../../shared/google-updates.js";
 
 const CAP = 50;
+
+export async function rankDropUpdates(env, now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  const from = new Date(now.getTime() - 7 * 86_400_000).toISOString().slice(0, 10);
+  const updates = await loadGoogleUpdates(env).catch(() => []);
+  return updatesDuring(updates, from, day).slice(0, 3).map(updateSummary);
+}
 
 export async function deliverRankAlerts(
   env,
@@ -13,13 +22,22 @@ export async function deliverRankAlerts(
   const improved = [...(moves?.entered || []), ...(moves?.gained || [])];
   const pages = moves?.pageChanged || [];
   if (!drops.length && !hasRankMoves(moves)) return;
-  await sendRankDropEmail(env, ownerEmail, { ...email, drops: drops.slice(0, CAP), moves, threshold });
+  const googleUpdates = drops.length || left.length ? await rankDropUpdates(env) : [];
+  await sendRankDropEmail(env, ownerEmail, {
+    ...email,
+    drops: drops.slice(0, CAP),
+    moves,
+    threshold,
+    googleUpdates
+  });
   if (drops.length || left.length) {
     await deliverApiWebhooks(env, ownerEmail, "rank.dropped", {
       ...payload,
       threshold,
       drops: drops.slice(0, CAP),
       left: left.slice(0, CAP),
+      google_update: googleUpdates[0] || null,
+      google_updates: googleUpdates,
       ...dropExtra
     });
   }

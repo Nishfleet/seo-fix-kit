@@ -160,3 +160,28 @@ test("the AI crawler checker notices a stricter block for AI crawlers behind a p
   assert.equal(data.botWall, true);
   assert.match(data.wallText, /AI crawlers get a different block/);
 });
+
+test("behind a plain bot check, AI crawlers sent to another host are reported only when that host refuses them", async () => {
+  const challenge =
+    '<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>';
+  const run = (landing) =>
+    inspectUrl(
+      {},
+      "https://shop.example/",
+      "ai-crawler-checker",
+      uaWeb((url, ua) => {
+        if (AI_UA.test(ua) && url.startsWith("https://shop.example/"))
+          return new Response("", { status: 302, headers: { location: "https://elsewhere.example/" } });
+        if (url.startsWith("https://elsewhere.example/")) return landing();
+        return html(challenge, 403, { "cf-mitigated": "challenge" });
+      })
+    );
+  const denied = await run(() =>
+    html("<!DOCTYPE html><html><head><title>Access denied</title></head><body>Denied</body></html>", 403)
+  );
+  assert.match(denied.wallText, /AI crawlers get a different block/);
+  const fine = await run(() =>
+    html("<!DOCTYPE html><html><head><title>Shop</title></head><body><h1>Shop</h1></body></html>")
+  );
+  assert.doesNotMatch(fine.wallText || "", /different block/);
+});

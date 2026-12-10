@@ -15,6 +15,7 @@ import { statusAlertText } from "../../shared/gbp-status.js";
  *   gained?: Array<{ keyword: string, from: number, to: number }>,
  *   changes?: Array<{ keyword: string, to: number, url: string, from_url: string }>,
  *   google_update?: { name?: string, start?: string, end?: string, url?: string } | null,
+ *   google_updates?: { name?: string, start?: string, end?: string, url?: string }[],
  *   traffic_drop?: SlackTrafficDrop,
  *   site?: { url?: string, host?: string },
  *   kind?: string,
@@ -327,7 +328,14 @@ function rankDropped(data, origin) {
             "",
             data.google_update.end
               ? `Google's ${esc(data.google_update.name)} ran ${esc(data.google_update.start)} to ${esc(data.google_update.end)}.`
-              : `Google's ${esc(data.google_update.name)} has been rolling out since ${esc(data.google_update.start)}.`
+              : `Google's ${esc(data.google_update.name)} has been rolling out since ${esc(data.google_update.start)}.`,
+            ...(data.google_updates || [])
+              .filter((entry) => entry?.name && entry.name !== data.google_update?.name)
+              .map((entry) =>
+                entry.end
+                  ? `Google's ${esc(entry.name)} (${esc(entry.start)} to ${esc(entry.end)}) overlapped too.`
+                  : `Google's ${esc(entry.name)}, rolling out since ${esc(entry.start)}, overlapped too.`
+              )
           ]
         : [])
     ].join("\n"),

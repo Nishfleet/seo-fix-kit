@@ -52,7 +52,7 @@ export const GOOGLE_UPDATES = [
   update("August 2026 spam update", "spam", "2026-08-18", "2026-08-21", `${INCIDENT}LEubPCm2octf2uMqCFKE`),
   update("September 2026 spam update", "spam", "2026-09-24", "2026-10-08", `${INCIDENT}XhUDXP7A67iHCD2kmbVu`),
   update("November 2026 core update", "core", "2026-11-10", "2026-11-24", `${INCIDENT}WLxcJyC6jMWMfryxsKMc`),
-  update("December 2026 spam update", "spam", "2026-12-08", "")
+  update("December 2026 spam update", "spam", "2026-12-08", "2026-12-09", `${INCIDENT}heo3hA3QQ3rnMjqxFW5z`)
 ];
 
 const MONTHS = [
@@ -87,14 +87,36 @@ const isStart = (text) => STARTED.test(text) && !PLANNED.test(text);
 const DAY_MS = 86_400_000;
 const shiftDay = (day, days) => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
-export function updateDuring(updates, fromDay, toDay, { afterDays = 7, openDays = 21 } = {}) {
-  if (!fromDay || !toDay) return null;
-  const hits = (Array.isArray(updates) ? updates : []).filter((entry) => {
-    if (!entry?.start || entry.start > toDay) return false;
-    const last = shiftDay(entry.end || shiftDay(entry.start, openDays), afterDays);
-    return last >= fromDay;
-  });
-  return hits.sort((a, b) => (a.start < b.start ? 1 : -1))[0] || null;
+const KIND_ORDER = ["core", "helpful", "reviews", "spam"];
+const kindRank = (kind) => {
+  const index = KIND_ORDER.indexOf(kind);
+  return index < 0 ? KIND_ORDER.length : index;
+};
+
+export function updateLastDay(entry, openDays = 21) {
+  return entry?.end || (entry?.start ? shiftDay(entry.start, openDays) : "");
+}
+
+export function updatesDuring(updates, fromDay, toDay, { afterDays = 7, openDays = 21 } = {}) {
+  if (!fromDay || !toDay) return [];
+  return (Array.isArray(updates) ? updates : [])
+    .filter(
+      (entry) => entry?.start && entry.start <= toDay && shiftDay(updateLastDay(entry, openDays), afterDays) >= fromDay
+    )
+    .sort(
+      (a, b) =>
+        b.start.localeCompare(a.start) ||
+        kindRank(a.kind) - kindRank(b.kind) ||
+        String(a.id || "").localeCompare(String(b.id || ""))
+    );
+}
+
+export function updateDuring(updates, fromDay, toDay, options) {
+  return updatesDuring(updates, fromDay, toDay, options)[0] || null;
+}
+
+export function updateSummary(entry) {
+  return entry ? { name: entry.name, start: entry.start, end: entry.end || "", url: entry.url } : null;
 }
 
 export function pacificDay(value) {

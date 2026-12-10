@@ -59,7 +59,7 @@ function subjectFor({ drops, lines, engine, site, moves }) {
 }
 
 export function buildRankDropEmail(
-  { site, drops = [], moves = null, threshold, reportUrl, engine = "Google" },
+  { site, drops = [], moves = null, threshold, reportUrl, engine = "Google", googleUpdates = [] },
   { unsubscribeUrl }
 ) {
   const lines = rankMoveLines(drops, moves);
@@ -98,12 +98,22 @@ export function buildRankDropEmail(
       : !lines.down.length && !lines.pages.length
         ? ["Rank win", GOOD]
         : ["Rank changes", INK];
+  const updateLines = (lines.down.length ? googleUpdates : [])
+    .filter((entry) => entry?.name)
+    .map((entry) =>
+      entry.end
+        ? `Google's ${entry.name} ran from ${entry.start} to ${entry.end}. Drops during an update often settle a week or two after it ends.`
+        : `Google's ${entry.name} has been rolling out since ${entry.start}. Wait until it finishes before making big changes.`
+    );
   const why = `You get this because rank tracking is on for ${site}. Choose which rank changes send an alert in the report's Google results section.`;
   const html = [
     `<p style="color:${eyebrow[1]};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">${eyebrow[0]}</p>`,
     `<p style="color:${INK};font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</p>`,
     `<p style="color:${INK};font-size:14px;line-height:21px;margin:0">${escapeHtml(summary)}</p>`,
     ...parts.map((part) => part.html),
+    ...updateLines.map(
+      (line) => `<p style="color:${MUTED};font-size:14px;line-height:21px;margin:12px 0 0">${escapeHtml(line)}</p>`
+    ),
     emailButton(reportUrl, "See what changed"),
     `<p style="color:${MUTED};font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)}` +
       ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">Stop audit emails</a>.` +
@@ -115,6 +125,7 @@ export function buildRankDropEmail(
     summary,
     "",
     ...parts.flatMap((part) => part.text),
+    ...updateLines.flatMap((line) => [line, ""]),
     `See what changed: ${reportUrl}`,
     "",
     why,

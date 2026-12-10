@@ -88,3 +88,21 @@ test("one rank email carries falls, top-N exits, rises and page switches; wins a
     /Ranking page changed\n- "crm" \(#5\) now ranks https:\/\/site\.com\/b instead of https:\/\/site\.com\/a/
   );
 });
+
+test("rank drops from any check name the Google updates that overlap the last week", async () => {
+  const { rankDropUpdates } = await import("../worker/lib/rank-alerts.js");
+  const updates = await rankDropUpdates({}, new Date("2026-12-10T12:00:00Z"));
+  assert.equal(updates[0]?.name, "December 2026 spam update");
+  const email = buildRankDropEmail(
+    { site: "site.com", drops, threshold: 3, reportUrl: "https://seofixkit.com/beta", googleUpdates: updates },
+    { unsubscribeUrl: "https://seofixkit.com/u" }
+  );
+  assert.match(email.text, /Google's December 2026 spam update ran from 2026-12-08 to 2026-12-09/);
+  assert.match(email.html, /December 2026 spam update/);
+  const quiet = buildRankDropEmail(
+    { site: "site.com", drops, threshold: 3, reportUrl: "https://seofixkit.com/beta", googleUpdates: [] },
+    { unsubscribeUrl: "https://seofixkit.com/u" }
+  );
+  assert.doesNotMatch(quiet.text, /Google's/);
+  assert.deepEqual(await rankDropUpdates({}, new Date("2026-12-30T12:00:00Z")), []);
+});

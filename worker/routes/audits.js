@@ -1,6 +1,4 @@
 import { siteMarket } from "../lib/site-market.js";
-import { updateDuring } from "../../shared/google-updates.js";
-import { loadGoogleUpdates } from "../lib/site-notes.js";
 import axeSource from "axe-core/axe.min.js?raw";
 import {
   activeRecipients,
@@ -1137,13 +1135,6 @@ async function failStaleRunningAuditJobs(env, ownerEmail = "") {
   return failedCount;
 }
 
-async function rankDropUpdate(env, now = new Date()) {
-  const day = now.toISOString().slice(0, 10);
-  const updates = await loadGoogleUpdates(env).catch(() => []);
-  const update = updateDuring(updates, new Date(now.getTime() - 7 * 86_400_000).toISOString().slice(0, 10), day);
-  return update ? { name: update.name, start: update.start, end: update.end || "", url: update.url } : null;
-}
-
 const AUDIT_JOB_QUEUED_MAX_AGE_HOURS = 12;
 const QUEUED_RESENDS_PER_TICK = 20;
 const AUDIT_QUEUE_EXPIRED_MESSAGE =
@@ -1624,8 +1615,7 @@ async function runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTrac
             report_id: saved.id,
             url: saved.url,
             device: rankTracking.device === "mobile" ? "mobile" : "desktop"
-          },
-          dropExtra: drops.length || moves?.left?.length ? { google_update: await rankDropUpdate(env) } : {}
+          }
         });
       }
     ],
