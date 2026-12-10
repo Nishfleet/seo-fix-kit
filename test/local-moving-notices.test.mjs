@@ -1973,6 +1973,14 @@ test("sweep 62: branches marked up alone, towns inside the entered address, many
     { footer: `${UK.footer} ${YORKTXT}` }
   );
   await T(
+    "B12",
+    "York node only, no addressLocality, page prints 'York branch: 3 Micklegate, YO1 6JX' (town before the street)",
+    UK,
+    (p) => (p === "/york" ? one(YK("Acme Plumbing York", "")) : one(HQ())),
+    0,
+    { textFor: (p) => (p === "/york" ? "York branch: 3 Micklegate, YO1 6JX, 01904 555 000" : "") }
+  );
+  await T(
     "B11",
     "every page 'Acme Plumbing York' with locality, York NAP in footer (entered Leeds HQ)",
     UK,

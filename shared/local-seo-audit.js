@@ -536,12 +536,19 @@ function schemaNapMismatches(pages, input, ownLocations) {
       const street = foldText(value.streetAddress || "");
       const text = foldText(texts[index] || "");
       const at = street && /\d/.test(street) ? text.indexOf(street) : -1;
-      return at < 0
-        ? []
-        : text
-            .slice(at + street.length, at + street.length + 40)
-            .split(" ")
-            .slice(0, 4);
+      if (at < 0) return [];
+      const before = text
+        .slice(Math.max(0, at - 40), at)
+        .split(" ")
+        .filter(Boolean)
+        .slice(-3);
+      return [
+        ...before,
+        ...text
+          .slice(at + street.length, at + street.length + 40)
+          .split(" ")
+          .slice(0, 4)
+      ];
     });
   const homeIndex = Math.max(
     0,
@@ -553,11 +560,7 @@ function schemaNapMismatches(pages, input, ownLocations) {
       }
     })
   );
-  const homeNames = new Set(
-    pages[homeIndex] && entries.get(pages[homeIndex])
-      ? entries.get(pages[homeIndex]).map((entry) => bareBrand(entry.name || ""))
-      : []
-  );
+  const homeNames = new Set((entries.get(pages[homeIndex]) || []).map((entry) => bareBrand(entry.name || "")));
   const namedForItsTown = (entry, place, index) => {
     if (homeNames.has(bareBrand(entry.name || "")) && !ownPage(entry, index)) return false;
     if (
