@@ -62,8 +62,10 @@ robots.txt obeyed, private addresses refused.
   next run instead of refetching the same pages.
 - **Lost-link alerts for the whole profile** (`worker/lib/profile-lost-links.js`, after each scheduled audit): new
   entries in the profile's lost and now-nofollow links with authority at or above the profile's median send
-  `link.lost` with `source: "profile"`, a push alert and an email. Up to 10 a week per site; the first audit only
-  records what's already lost. Owners can turn the email off with "Lost links" under Email updates
+  `link.lost` with `source: "profile"`, a push alert and an email. Up to 10 a week per site, strongest first; links
+  held back by the cap go out first the next week (`alerted = 0`). The site's first check only records what's
+  already lost (`alerted = -1`, plus an empty-`source_url` marker row so a site with nothing lost still counts as
+  checked and its first real loss alerts). Owners can turn the email off with "Lost links" under Email updates
   (`email_preferences.lost_link_emails`, migration `lost_link_alerts`).
 - **Broken link building** (`report: "broken"` on the backlink report, Research panel "A rival's dead pages that
   still get links", `/v1/audits/:id/backlink-depth` and MCP `backlink_report`): one DataForSEO backlinks call per rival
