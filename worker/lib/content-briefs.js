@@ -33,9 +33,10 @@ const cleanToken = (value) => (/^[a-f0-9]{40}$/.test(String(value || "")) ? Stri
 export const briefIdFor = async (ownerEmail, market, keyword, urls = []) =>
   (await sha256Hex([String(ownerEmail).toLowerCase(), market, keyword.toLowerCase(), ...urls].join("\n"))).slice(0, 20);
 
-export async function readJson(env, key) {
+export async function readJson(env, key, { strict = false } = {}) {
   const object = await env.REPORTS?.get(key);
-  return object ? object.json().catch(() => null) : null;
+  if (!object) return null;
+  return strict ? object.json() : object.json().catch(() => null);
 }
 
 export const putJson = (env, key, body) =>
@@ -150,10 +151,10 @@ export const cleanDraft = (input) => ({
   body: String(input?.body ?? input?.html ?? input?.text ?? "").slice(0, DRAFT_BODY_MAX)
 });
 
-export async function readBriefDraft(env, ownerEmail, id) {
+export async function readBriefDraft(env, ownerEmail, id, { strict = false } = {}) {
   const clean = cleanBriefId(id);
   if (!clean) return null;
-  const draft = await readJson(env, await draftKey(ownerEmail, clean));
+  const draft = await readJson(env, await draftKey(ownerEmail, clean), { strict });
   return draft && typeof draft.body === "string" ? draft : null;
 }
 
@@ -299,7 +300,7 @@ export async function saveBriefOverrides(env, ownerEmail, id, input, now = Date.
   return { brief: customiseBrief(saved) };
 }
 
-export async function carryBriefDraft(env, ownerEmail, fromId, toId, now = Date.now()) {
+export async function carryBriefDraft(env, ownerEmail, fromId, toId, now = Date.now(), { customised = false } = {}) {
   const from = cleanBriefId(fromId);
   const to = cleanBriefId(toId);
   if (!from || !to || from === to) return;
@@ -308,12 +309,19 @@ export async function carryBriefDraft(env, ownerEmail, fromId, toId, now = Date.
     readBriefDraft(env, ownerEmail, to)
   ]);
   await carryDraftHistory(env, ownerEmail, from, to);
-  if (old && !current)
-    await putJson(env, await draftKey(ownerEmail, to), { ...old, updatedAt: new Date(now).toISOString() });
-  else if (old && current && (old.body !== current.body || old.title !== current.title))
+  let draft = current;
+  if (old && !current) {
+    draft = { ...old, updatedAt: new Date(now).toISOString() };
+    await putJson(env, await draftKey(ownerEmail, to), draft);
+  } else if (old && current && (old.body !== current.body || old.title !== current.title))
     await keepDraftVersion(env, ownerEmail, to, old, current, { now, always: true });
   const entry = await findBriefEntry(env, ownerEmail, from);
-  if (entry?.status === "done") await patchEntry(env, ownerEmail, to, { status: "done" }, now);
+  const patch = {
+    ...(entry?.status === "done" ? { status: "done" } : {}),
+    ...(draft?.updatedAt ? { draftAt: draft.updatedAt } : {}),
+    ...(customised ? { customised: true } : {})
+  };
+  if (Object.keys(patch).length) await patchEntry(env, ownerEmail, to, patch, now);
   await removeBrief(env, ownerEmail, from);
 }
 

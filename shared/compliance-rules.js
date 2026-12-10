@@ -73,9 +73,12 @@ function schemaFacts(html) {
     const best = number(String(asList(rating?.bestRating)[0] ?? "").replace(",", ".")) || 5;
     return best > 0 ? (value / best) * 5 : null;
   };
-  const visit = (node, depth = 0) => {
+  const aggregates = [];
+  let paired = null;
+  const roundRating = (value) => Math.round(value * 100) / 100;
+  const visit = (node, depth = 0, hostTypes = []) => {
     if (depth > 12 || !node || typeof node !== "object") return;
-    if (Array.isArray(node)) return node.forEach((item) => visit(item, depth + 1));
+    if (Array.isArray(node)) return node.forEach((item) => visit(item, depth + 1, hostTypes));
     const types = asList(node["@type"]).map(String);
     for (const type of types) facts.types.add(type);
     if (types.some((type) => /^(?:Offer|AggregateOffer)$/.test(type))) {
@@ -84,16 +87,39 @@ function schemaFacts(html) {
         if (value !== null && facts.offerPrices.length < 20) facts.offerPrices.push(value);
       }
     }
-    if (types.includes("AggregateRating") && !types.includes("EmployerAggregateRating") && !facts.aggregate) {
+    if (types.includes("AggregateRating") && !types.includes("EmployerAggregateRating")) {
       const value = scale(node);
       if (value !== null)
-        facts.aggregate = { value, count: number(node.reviewCount) ?? number(node.ratingCount) ?? null };
+        aggregates.push({
+          value,
+          count: number(node.reviewCount) ?? number(node.ratingCount) ?? null,
+          hostTypes
+        });
     }
     if (types.includes("Review") && facts.reviewRatings.length < 200) {
       const value = scale(node.reviewRating);
-      if (value !== null) facts.reviewRatings.push(Math.round(value * 100) / 100);
+      if (value !== null) facts.reviewRatings.push(roundRating(value));
     }
-    for (const [key, value] of Object.entries(node)) if (key !== "@context") visit(value, depth + 1);
+    if (!paired && node.aggregateRating && node.review) {
+      const aggregate = asList(node.aggregateRating)[0];
+      const value = scale(aggregate);
+      const outOf = asList(aggregate?.bestRating)[0];
+      if (value !== null)
+        paired = {
+          aggregate: { value, count: number(aggregate.reviewCount) ?? number(aggregate.ratingCount) ?? null },
+          reviewRatings: asList(node.review)
+            .map((review) => review?.reviewRating)
+            .filter((rating) => rating && typeof rating === "object")
+            .map((rating) =>
+              scale(rating.bestRating === undefined && outOf !== undefined ? { ...rating, bestRating: outOf } : rating)
+            )
+            .filter((rating) => rating !== null)
+            .slice(0, 200)
+            .map(roundRating)
+        };
+    }
+    for (const [key, value] of Object.entries(node))
+      if (key !== "@context") visit(value, depth + 1, types.length ? types : hostTypes);
   };
   for (const text of texts) {
     try {
@@ -101,6 +127,16 @@ function schemaFacts(html) {
     } catch {
       continue;
     }
+  }
+  if (paired) {
+    facts.aggregate = paired.aggregate;
+    facts.reviewRatings = paired.reviewRatings;
+  } else if (
+    aggregates.length === 1 &&
+    !aggregates[0].hostTypes.some((type) => /Organization|LocalBusiness|Brand|Store$/.test(type))
+  ) {
+    const [{ value, count }] = aggregates;
+    facts.aggregate = { value, count };
   }
   return facts;
 }

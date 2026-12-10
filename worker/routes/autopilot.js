@@ -320,9 +320,21 @@ export async function runAutopilotSite(env, settings) {
     ...(leftChanged && !kept.length && { error: leftNote }),
     ...(status === "rolled_back" ? { rolledBackAt: new Date().toISOString() } : {})
   });
+  const ownCheck = (own) => {
+    const fields = new Set(own.map((change) => `${change.pageUrl}\u0000${change.key}`));
+    const results = verify.results.filter((item) => fields.has(`${item.pageUrl}\u0000${item.key}`));
+    return JSON.stringify({ ...verify, ok: results.every((item) => item.ok), results, checkedAt: now });
+  };
   await env.WAITLIST_DB.prepare(`UPDATE fix_applications SET verify_json = ?, verified_at = ? WHERE id = ?`)
-    .bind(JSON.stringify({ ...verify, checkedAt: now }), now, applicationId)
+    .bind(ownCheck(kept.length ? kept : leftChanged ? stillLive : changes), now, applicationId)
     .run();
+  if (leftoverId)
+    await env.WAITLIST_DB.prepare(
+      `UPDATE fix_applications SET verify_json = ?, verified_at = ?, applied_at = (SELECT applied_at FROM
+        fix_applications WHERE id = ?) WHERE id = ?`
+    )
+      .bind(ownCheck(stillLive), now, applicationId, leftoverId)
+      .run();
   const counts = { applicationId, applied: changes.length, kept: kept.length, rolledBack, leftChanged };
   const detail = {
     kept: kept.map(({ pageUrl, key, before, after }) => ({ pageUrl, key, before, after })),

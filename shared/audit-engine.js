@@ -1793,9 +1793,10 @@ export function createAuditEngine({
       })
       .filter((row) => row && row.blocked.length);
     const baseline = { status: home?.status ?? home?.rendered?.status ?? null };
+    const plainWalled = /bot check/.test(home?.rawUnavailable || "");
     const firewall = probes
       .map((probe, position) =>
-        firewallBlocked(baseline, probe)
+        firewallBlocked(baseline, probe) && !(plainWalled && isBotWall(probe))
           ? {
               agent: AI_PROBE_AGENTS[position].agent,
               status: probe.status,
@@ -2317,10 +2318,11 @@ export function createAuditEngine({
 function discoveryFileSummary(file = {}) {
   const body = String(file.body || "");
   const lead = body.replace(/^\s*(?:<!--[\s\S]*?-->\s*|<\?xml[^>]*>\s*)*/, "");
+  const markdownTitle = /^#\s+\S/m.test(body);
   const html =
     Boolean(file.ok) &&
-    (/^<(?:!doctype|html|head|body|meta|script|link|title|style)\b/i.test(lead) ||
-      (/^</.test(lead) && /<\/(?:html|head|body)>/i.test(body)));
+    (/^<(?:!doctype|html)\b/i.test(lead) ||
+      (!markdownTitle && /^<(?:head|body|meta|script|link|title|style)\b/i.test(lead) && /<body[\s>]/i.test(body)));
   return {
     ok: Boolean(file.ok) && !html,
     ...(html ? { html: true } : {}),

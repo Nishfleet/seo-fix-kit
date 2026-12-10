@@ -296,6 +296,8 @@ If the limit outlasts every retry:
 - When Autopilot can't undo a change that didn't show live, the run lists it under `leftChanged` rather than
   `rolledBack`, and the email says so. The leftovers get their own application (status `partially_rolled_back`,
   with Try undo again, `result.undoOf` naming the run's application), so retrying touches only them. The fixes
-  Autopilot kept stay in the original application as `applied`, with their own Undo.
+  Autopilot kept stay in the original application as `applied`, with their own Undo. Each application's live
+  check covers only its own changes, and the leftovers keep the run's applied date, so changes still live show in
+  site notes, Proof, golden pages and the agency view until they are undone.
 
 The UI, `/v1` and MCP `apply_cms_fixes` share this handler, so they all get these fields.

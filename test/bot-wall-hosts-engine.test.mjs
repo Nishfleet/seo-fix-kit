@@ -333,3 +333,29 @@ test("the review-skew check reads percent, fraction and comma ratings on a 5-sta
   assert.equal(facts.aggregate.value, 4.5);
   assert.deepEqual(facts.reviewRatings, [4.5, 2]);
 });
+
+test("a wall every plain request gets is not reported as turning AI crawlers away", async () => {
+  const { report, titles } = await audit((request, response, path) => {
+    if (!request.headers["x-browser"]) return send(response, 200, { "content-type": "text/html" }, sucuriChallenge);
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  assert.match(JSON.stringify(report.findings || report.issues || []), /a Sucuri bot check/);
+  assert.doesNotMatch(titles, /firewall turns AI crawlers away/);
+});
+
+test("a Markdown llms.txt that opens with a tag still counts", async () => {
+  const { report } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    if (path === "/llms.txt")
+      return send(
+        response,
+        200,
+        { "content-type": "text/plain" },
+        '<meta name="robots" content="noindex">\n# Acme\n\n> Hand tools.\n\n<body> tags are fine inside prose.\n'
+      );
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  assert.equal(report.llmsTxt.ok, true);
+  assert.notEqual(report.llmsTxt.html, true);
+});
