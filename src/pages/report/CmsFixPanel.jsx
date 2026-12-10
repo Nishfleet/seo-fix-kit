@@ -176,7 +176,7 @@ function RobotsDiff({ before, after }) {
   );
 }
 
-function Preview({ reportId, connection, preview, onApplied }) {
+function Preview({ reportId, connection, preview, onApplied, onLeftChanged }) {
   const [selected, setSelected] = useState(
     () =>
       new Set(
@@ -206,7 +206,10 @@ function Preview({ reportId, connection, preview, onApplied }) {
       });
     },
     onSuccess: onApplied,
-    onError: (caught) => setError({ text: caught.message, code: caught.payload?.code })
+    onError: (caught) => {
+      setError({ text: caught.message, code: caught.payload?.code });
+      if (caught.payload?.applicationId) onLeftChanged?.();
+    }
   });
   const toggle = (key) =>
     setSelected((current) => {
@@ -521,6 +524,7 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
                 setPreview(null);
                 refresh();
               }}
+              onLeftChanged={refresh}
               preview={preview}
               reportId={reportId}
             />

@@ -54,6 +54,10 @@ Every check reads the top 10 (`WEEKLY_DEPTH`, `DAILY_DEPTH`).
   site's alert threshold send `rank.dropped` (with `source: "daily"`), and gains,
   top 3 / top 10 crossings and ranking-page switches send `rank.improved` and
   `rank.page_changed` (see serp-insights.md).
+  With devices set to both, the daily run splits the plan like an audit does:
+  desktop checks the first half under the plain market, and mobile
+  (`kind = 'daily-mobile'`) checks the busiest of those under `<market>:mobile`.
+  Mobile alerts carry `device: "mobile"` and name the engine "Google (mobile)".
 - **Search Console moves**: on the same daily run, the site's other tracked
   keywords are compared in Search Console (days 3-5 ago against days 6-12
   ago, free). Up to 10 a day whose position moved by 3 or more get an extra

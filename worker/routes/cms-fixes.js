@@ -200,7 +200,7 @@ async function robotsOps(report) {
     const url = new URL("/robots.txt", report.origin || report.url || report.pages?.[0]?.url).href;
     const response = await customerSiteRequest(
       url,
-      { headers: { accept: "text/plain", "user-agent": "SEOFixKitVerifier/1.0" } },
+      { headers: { accept: "text/plain", "user-agent": "SEOFixKitVerifier/1.0 (+https://seofixkit.com/bot)" } },
       { followRedirects: true }
     );
     const body = response.ok ? (await response.text()).slice(0, 512_000) : "";
@@ -852,6 +852,8 @@ export async function previewCmsFixes(request, env, params) {
   } catch (error) {
     return cmsError(error);
   }
+  if (preview.rateLimited)
+    return jsonNoStore({ error: preview.error, code: preview.code, rateLimited: true }, preview.status);
   await refreshWordPressMeta(env, resolved.connection, preview);
   return jsonNoStore({
     ok: true,
@@ -916,7 +918,10 @@ export async function applyCmsFixes(request, env, params) {
         code: result.code,
         conflicts: result.conflicts,
         unsupported: result.unsupported,
-        rolledBack: result.rolledBack
+        rolledBack: result.rolledBack,
+        ...(result.rateLimited && { rateLimited: true }),
+        ...(result.restoreErrors?.length && { restoreErrors: result.restoreErrors }),
+        ...(result.changes && !result.rolledBack && applicationId && { applicationId })
       },
       result.status || 400
     );
@@ -1070,7 +1075,13 @@ export async function fetchLiveHtml(pageUrl) {
   url.searchParams.set("sfk_verify", String(Date.now()));
   const response = await customerSiteRequest(
     url.href,
-    { headers: { accept: "text/html", "cache-control": "no-cache", "user-agent": "SEOFixKitVerifier/1.0" } },
+    {
+      headers: {
+        accept: "text/html",
+        "cache-control": "no-cache",
+        "user-agent": "SEOFixKitVerifier/1.0 (+https://seofixkit.com/bot)"
+      }
+    },
     { followRedirects: true }
   );
   if (!response.ok) throw new Error(`HTTP ${response.status}`);

@@ -258,3 +258,87 @@ test("keywords past the live set are checked weekly in the queue, daily checks f
     "a drop the daily check already reported is not reported again by the next audit"
   );
 });
+
+test("with desktop and mobile chosen, the daily lane checks both and mobile drops alert as mobile", async () => {
+  const db = createTestD1();
+  const now = Date.parse("2026-12-05T10:00:00Z");
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: "pro@x.co",
+    offer_key: "proof_monitoring",
+    status: "active",
+    created_at: "2026-12-01T00:00:00Z",
+    updated_at: "2026-12-01T00:00:00Z"
+  });
+  db.insert("rank_device_sites", {
+    owner_email: "pro@x.co",
+    site_domain: "site.com",
+    devices: "both",
+    updated_at: "2026-12-01T00:00:00Z"
+  });
+  const emails = [];
+  const env = {
+    DATAFORSEO_LOGIN: "l",
+    DATAFORSEO_PASSWORD: "p",
+    REPORTS: memoryBucket(),
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "alerts@seofixkit.com",
+    EMAIL: { send: async (message) => (emails.push(message), { messageId: "m1" }) }
+  };
+  const posted = [];
+  let mobilePosition = 2;
+  const fetcher = async (url, init) => {
+    const href = String(url);
+    if (href.endsWith("/organic/task_post")) {
+      const tasks = JSON.parse(String(init.body));
+      posted.push(...tasks);
+      return Response.json({
+        tasks: tasks.map((task, index) => ({ id: `t-${posted.length - tasks.length + index}`, status_code: 20100 }))
+      });
+    }
+    const task = posted[Number(href.split("/").pop().split("-")[1])];
+    const position = task.device === "mobile" ? mobilePosition : 3;
+    const urls = Array.from({ length: task.depth }, (_, i) =>
+      i + 1 === position ? "https://site.com/landing" : `https://other${i}.com/`
+    );
+    return Response.json(payload(organic(urls)));
+  };
+  await saveDailyRankSettings(env, {
+    ownerEmail: "pro@x.co",
+    accessMode: "",
+    domain: "site.com",
+    market: "US",
+    enabled: true,
+    keywords: ["best crm", "crm pricing"]
+  });
+  const dayOne = now + 86_400_000;
+  assert.equal((await queueDailyRankChecks(env, { fetcher, now: dayOne })).queued, 4);
+  assert.deepEqual(
+    posted.map((task) => [task.keyword, task.device, task.tag]),
+    [
+      ["best crm", "desktop", "daily"],
+      ["crm pricing", "desktop", "daily"],
+      ["best crm", "mobile", "daily-mobile"],
+      ["crm pricing", "mobile", "daily-mobile"]
+    ]
+  );
+  const markets = (await db.prepare("SELECT kind, market FROM rank_tasks ORDER BY task_id").all()).results;
+  assert.deepEqual(
+    markets.map((row) => [row.kind, row.market]),
+    [
+      ["daily", "US"],
+      ["daily", "US"],
+      ["daily-mobile", "US:mobile"],
+      ["daily-mobile", "US:mobile"]
+    ]
+  );
+  assert.deepEqual(await collectRankTasks(env, { fetcher, now: dayOne + 120_000 }), { collected: 4 });
+  assert.equal(emails.length, 0);
+
+  mobilePosition = 9;
+  const dayTwo = dayOne + 86_400_000;
+  assert.equal((await queueDailyRankChecks(env, { fetcher, now: dayTwo })).queued, 4);
+  assert.deepEqual(await collectRankTasks(env, { fetcher, now: dayTwo + 120_000 }), { collected: 4 });
+  assert.equal(emails.length, 1, "only the mobile drop alerts");
+  assert.match(JSON.stringify(emails[0]), /Google \(mobile\)/);
+});

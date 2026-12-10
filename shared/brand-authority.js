@@ -1,7 +1,7 @@
 const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
 const PAGEVIEWS_API = "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article";
 const YOUTUBE_CHANNELS_API = "https://www.googleapis.com/youtube/v3/channels";
-const USER_AGENT = "SEOFixKit/1 (+https://seofixkit.com)";
+const USER_AGENT = "SEOFixKit/1 (+https://seofixkit.com/bot)";
 const DAY_MS = 86_400_000;
 
 const PROFILE_CLAIMS = {

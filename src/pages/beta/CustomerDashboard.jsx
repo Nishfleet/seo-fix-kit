@@ -891,6 +891,8 @@ function EmailUpdatesCard() {
   const enabled = pending.auditEmails ?? Boolean(preferences.data?.auditEmails);
   const dueEnabled = pending.teamDueEmails ?? Boolean(preferences.data?.teamDueEmails);
   const lostEnabled = pending.lostLinkEmails ?? Boolean(preferences.data?.lostLinkEmails);
+  const newEnabled = pending.newLinkEmails ?? Boolean(preferences.data?.newLinkEmails);
+  const everyNewLink = (pending.newLinkScope ?? preferences.data?.newLinkScope) === "all";
   return (
     <section className="app-card email-updates" aria-labelledby="email-updates-title">
       <div className="app-card-head">
@@ -934,6 +936,49 @@ function EmailUpdatesCard() {
             className={`app-switch${lostEnabled ? " on" : ""}`}
             disabled={save.isPending}
             onClick={() => save.mutate({ lostLinkEmails: !lostEnabled })}
+            role="switch"
+            type="button"
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {preferences.isSuccess && preferences.data?.newLinkEmails !== null && enabled && (
+        <div className="email-updates-row">
+          <div>
+            <h3 id="new-links-title">New links</h3>
+            <p className="app-card-subtle">
+              When a scheduled audit finds new links to your site, from sites at least as strong as your typical linking
+              site. Up to 20 a week per site.
+            </p>
+          </div>
+          <button
+            aria-checked={newEnabled}
+            aria-labelledby="new-links-title"
+            className={`app-switch${newEnabled ? " on" : ""}`}
+            disabled={save.isPending}
+            onClick={() => save.mutate({ newLinkEmails: !newEnabled })}
+            role="switch"
+            type="button"
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {preferences.isSuccess && preferences.data?.newLinkEmails !== null && enabled && newEnabled && (
+        <div className="email-updates-row">
+          <div>
+            <h3 id="every-new-link-title">Every new link</h3>
+            <p className="app-card-subtle">
+              Include weaker new links too, in emails, chat and webhooks. Useful for spotting spam bursts.
+            </p>
+          </div>
+          <button
+            aria-checked={everyNewLink}
+            aria-labelledby="every-new-link-title"
+            className={`app-switch${everyNewLink ? " on" : ""}`}
+            disabled={save.isPending}
+            onClick={() => save.mutate({ newLinkScope: everyNewLink ? "strong" : "all" })}
             role="switch"
             type="button"
           >

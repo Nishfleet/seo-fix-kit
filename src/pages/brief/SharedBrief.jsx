@@ -3,9 +3,14 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { scoreDraft } from "../../../shared/content-score.js";
 import { BriefNotes, BriefPlan, LiveScore } from "../report/BriefScore.jsx";
+import { DraftConflict, DraftVersions } from "../report/DraftVersions.jsx";
 import "../../app.css";
 
 const SAVE_DELAY_MS = 1500;
+
+const writerWho = (by) =>
+  by === "writer" ? "Another writer on this link" : by === "api" ? "A plugin or the API" : "The person who shared this";
+const versionWho = (by) => (by === "writer" ? "Writer" : by === "api" ? "Plugin or API" : "Owner");
 
 const tokenFromPath = (pathname) => pathname.match(/^\/beta\/brief\/([a-f0-9]{40})\/?$/)?.[1] || "";
 
@@ -16,6 +21,9 @@ export default function SharedBrief({ pathname }) {
   const [draft, setDraft] = useState({ title: "", body: "" });
   const [saved, setSaved] = useState("");
   const lastSaved = useRef("");
+  const serverAt = useRef(null);
+  const keepPrevious = useRef(false);
+  const [conflict, setConflict] = useState(null);
   const deferred = useDeferredValue(draft);
   const data = state.data;
   const score = useMemo(() => (data ? scoreDraft(data.brief.benchmark, deferred) : null), [data, deferred]);
@@ -34,27 +42,40 @@ export default function SharedBrief({ pathname }) {
       }
       const start = { title: payload.draft?.title || "", body: payload.draft?.body || "" };
       lastSaved.current = JSON.stringify(start);
+      serverAt.current = payload.draft?.updatedAt ?? null;
       setDraft(start);
       setState({ status: "ready", error: "", data: payload });
     });
   }, [base, token]);
 
   useEffect(() => {
-    if (!editable) return undefined;
+    if (!editable || conflict) return undefined;
     const text = JSON.stringify(draft);
     if (text === lastSaved.current) return undefined;
     const timer = setTimeout(async () => {
       setSaved("Saving…");
-      const { ok, payload } = await apiRequest(`${base}/draft`, { method: "PUT", body: draft });
+      const body = {
+        ...draft,
+        baseUpdatedAt: serverAt.current,
+        ...(keepPrevious.current ? { keepPrevious: true } : {})
+      };
+      const { ok, status, payload } = await apiRequest(`${base}/draft`, { method: "PUT", body });
+      if (status === 409 && payload.draft) {
+        setConflict(payload.draft);
+        setSaved("");
+        return;
+      }
       if (!ok || !payload.ok) {
         setSaved(apiErrorMessage(payload, "Not saved. Keep this tab open and we’ll retry when you type."));
         return;
       }
       lastSaved.current = text;
+      keepPrevious.current = false;
+      if (payload.updatedAt) serverAt.current = payload.updatedAt;
       setSaved("Saved. The person who shared this sees it too.");
     }, SAVE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [base, draft, editable]);
+  }, [base, conflict, draft, editable]);
 
   if (state.status === "loading")
     return (
@@ -64,6 +85,27 @@ export default function SharedBrief({ pathname }) {
     );
 
   const field = (name) => (event) => setDraft({ ...draft, [name]: event.target.value });
+
+  function takeTheirs() {
+    const theirs = { title: conflict.title || "", body: conflict.body || "" };
+    serverAt.current = conflict.updatedAt;
+    lastSaved.current = JSON.stringify(theirs);
+    setDraft(theirs);
+    setConflict(null);
+  }
+
+  function keepMine() {
+    serverAt.current = conflict.updatedAt;
+    keepPrevious.current = true;
+    lastSaved.current = "";
+    setConflict(null);
+  }
+
+  function restoreVersion(version) {
+    keepPrevious.current = true;
+    setDraft({ title: version.title || "", body: version.body || "" });
+  }
+
   return (
     <main className="beta-shell shared-brief">
       <header className="shared-brief-head">
@@ -111,6 +153,23 @@ export default function SharedBrief({ pathname }) {
                 />
               </label>
               {editable && <small aria-live="polite">{saved}</small>}
+              {editable && (
+                <>
+                  <DraftConflict
+                    conflict={conflict}
+                    mine={`${draft.title}\n\n${draft.body}`}
+                    onMine={keepMine}
+                    onTheirs={takeTheirs}
+                    who={writerWho}
+                  />
+                  <DraftVersions
+                    disabled={Boolean(conflict)}
+                    onRestore={restoreVersion}
+                    url={`${base}/drafts`}
+                    who={versionWho}
+                  />
+                </>
+              )}
             </div>
             {score?.status === "ready" && <LiveScore benchmark={data.brief.benchmark} score={score} />}
           </div>

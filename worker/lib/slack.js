@@ -36,7 +36,7 @@ import { statusAlertText } from "../../shared/gbp-status.js";
  *   review_ids?: string[],
  *   mode?: string,
  *   dashboard_url?: string,
- *   links?: Array<{ domain?: string, page?: string, reason?: string, contact?: string }>,
+ *   links?: Array<{ domain?: string, page?: string, reason?: string, contact?: string, anchor?: string, nofollow?: boolean }>,
  *   locations?: Array<{ name?: string, title?: string, state?: string, previous?: string }>,
  *   deploy?: SlackDeploy,
  *   client_name?: string,
@@ -751,6 +751,27 @@ function linkLost(data, origin) {
  * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
  */
+function linkGained(data, origin) {
+  const links = data.links || [];
+  const site = data.site?.host || "your site";
+  const header =
+    links.length === 1
+      ? `${site} got a new link from ${links[0].domain || "a site"}`
+      : `${site} got ${links.length} new links`;
+  const body = links
+    .slice(0, 8)
+    .map(
+      (row) =>
+        `• ${esc(row.domain || "")}${row.nofollow ? " (nofollow)" : ""}: ${esc(row.page || "")}${row.anchor ? ` "${esc(row.anchor)}"` : ""}`
+    )
+    .join("\n");
+  return { text: header, header, body, action: { url: `${origin}/beta/sites`, label: "See your links" } };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
 function rankImproved(data, origin) {
   const site = host(data.url);
   /** @type {Array<{ keyword: string, from: number, to: number, band?: number }>} */
@@ -821,6 +842,7 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   if (eventType === "review.low_star") return reviewLowStar(data, base);
   if (eventType === "review.reply_rejected") return reviewReplyRejected(data, base);
   if (eventType === "link.lost") return linkLost(data, base);
+  if (eventType === "link.gained") return linkGained(data, base);
   if (eventType === "listing.status_changed") return listingStatusChanged(data, base);
   if (eventType === "comment.mentioned") return commentMentioned(data, base);
   if (eventType === "page.critical_change") return pageCriticalChange(data, base);

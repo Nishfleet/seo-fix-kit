@@ -7,6 +7,7 @@ const RUN_LABELS = {
   partly_kept: "Some changes undone",
   nothing: "Nothing to change",
   failed: "Didn’t run",
+  rate_limited: "CMS busy, trying again next run",
   waiting: "Waiting for the next audit"
 };
 

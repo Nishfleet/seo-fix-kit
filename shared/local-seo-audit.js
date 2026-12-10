@@ -322,12 +322,12 @@ function schemaNapMismatches(pages, input) {
   const ownBranch = (page, inText, headOfficeInText) => {
     const text = texts.get(page);
     if (!inText(text)) return false;
-    return inText(headline(page)) || !withText.every(inText) || headOfficeInText(text);
+    return branchName(page.localSchema) || inText(headline(page)) || !withText.every(inText) || headOfficeInText(text);
   };
   const rows = [];
   for (const page of pages) {
     const schema = page.localSchema;
-    if (!schema || branchName(schema)) continue;
+    if (!schema) continue;
     const phone =
       input.phone &&
       (schema.telephones || []).find(

@@ -13,6 +13,7 @@ const LOST = new Set(["missing", "page-gone", "nofollow", "noindex"]);
 const INK = "#0b0f0d";
 const MUTED = "#6b6f6c";
 const BAD = "#b42318";
+const GOOD = "#0f7a56";
 
 export function lostWonLinks(before, after) {
   const was = new Map(before.map((row) => [row.prospect_domain, row]));
@@ -69,6 +70,46 @@ export function buildLostLinkEmail(site, lost, { appOrigin, unsubscribeUrl, prof
     `Stop audit emails: ${unsubscribeUrl}`
   ].join("\n");
   return { subject, html, text, preheader: lines[0] || subject, tag: "link-lost" };
+}
+
+export function buildNewLinkEmail(site, gained, { appOrigin, unsubscribeUrl, all = false }) {
+  const subject =
+    gained.length === 1
+      ? `${site} got a new link from ${gained[0].domain}`
+      : `${site} got ${gained.length} new ${all ? "" : "strong "}links`;
+  const lines = gained.map(
+    (row) =>
+      `${row.domain}${row.nofollow ? " (nofollow)" : ""}: ${row.page}${row.anchor ? `, anchor "${row.anchor}"` : ""}${row.target ? ` to ${row.target}` : ""}`
+  );
+  const intro = all
+    ? `Your latest audit of ${site} found these new links to your site.`
+    : `Your latest audit of ${site} found these new links to your site, each from a site at least as strong as your typical linking site. A quick thank-you keeps them there, and a burst you don't recognise is worth a look.`;
+  const link = `${appOrigin}/beta/sites`;
+  const why = "You get this because new link emails are on. Turn them off under Email updates.";
+  const html = [
+    `<p style="color:${GOOD};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">Links</p>`,
+    `<p style="color:${INK};font-size:20px;font-weight:650;letter-spacing:-0.015em;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</p>`,
+    `<p style="color:${INK};font-size:14px;line-height:21px;margin:0">${escapeHtml(intro)}</p>`,
+    `<ul style="color:${INK};font-size:14px;line-height:21px;margin:16px 0 0;padding-left:18px">${lines
+      .map((line) => `<li>${escapeHtml(line)}</li>`)
+      .join("")}</ul>`,
+    emailButton(link, "See your links"),
+    `<p style="color:${MUTED};font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)}` +
+      ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:${MUTED};text-decoration:underline">Stop audit emails</a>.</p>`
+  ].join("");
+  const text = [
+    subject,
+    "",
+    intro,
+    "",
+    ...lines.map((line) => `- ${line}`),
+    "",
+    `See your links: ${link}`,
+    "",
+    why,
+    `Stop audit emails: ${unsubscribeUrl}`
+  ].join("\n");
+  return { subject, html, text, preheader: lines[0] || subject, tag: "link-gained" };
 }
 
 async function alertLost(env, ownerEmail, site, lost) {

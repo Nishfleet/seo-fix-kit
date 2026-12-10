@@ -22,7 +22,7 @@ export async function lookupWikidataEntity(fetchImpl, hostname) {
   });
   try {
     const response = await fetchImpl(`${WIKIDATA_API}?${params}`, {
-      headers: { "user-agent": "SEOFixKit/1 (+https://seofixkit.com)" },
+      headers: { "user-agent": "SEOFixKit/1 (+https://seofixkit.com/bot)" },
       signal: AbortSignal.timeout(5_000)
     });
     if (!response.ok) return null;
