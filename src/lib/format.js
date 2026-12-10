@@ -134,9 +134,20 @@ export function findingAnchor(finding) {
     .replace(/[^a-z0-9]+/g, "-")}`;
 }
 
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
 export function formatShortDate(value) {
   if (!value) return "";
-  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(value));
+  const timeZone = DAY_ONLY.test(String(value)) ? "UTC" : undefined;
+  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone }).format(new Date(value));
+}
+
+export function formatDay(value) {
+  if (!value) return "";
+  const timeZone = DAY_ONLY.test(String(value)) ? "UTC" : undefined;
+  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric", timeZone }).format(
+    new Date(value)
+  );
 }
 
 export function dataAge(value, now = Date.now()) {

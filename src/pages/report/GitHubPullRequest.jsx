@@ -9,6 +9,7 @@ import {
   openFixPullRequest,
   startGitHubConnect
 } from "../../lib/requests.js";
+import { formatDay } from "../../lib/format.js";
 
 const RETURN_MESSAGES = {
   connected: ["", "GitHub is connected. Pick a repository and open the pull request."],
@@ -141,7 +142,7 @@ export function GitHubPullRequest({ reportId }) {
               <a href={pull.url} rel="noreferrer" target="_blank">
                 {pull.repo} #{pull.number}
               </a>{" "}
-              <span>{new Date(pull.createdAt).toLocaleDateString()}</span>
+              <span>{formatDay(pull.createdAt)}</span>
             </li>
           ))}
         </ul>

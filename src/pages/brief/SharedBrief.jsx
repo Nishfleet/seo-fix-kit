@@ -5,6 +5,7 @@ import { scoreDraft } from "../../../shared/content-score.js";
 import { BriefNotes, BriefPlan, LiveScore } from "../report/BriefScore.jsx";
 import { DraftConflict, DraftVersions } from "../report/DraftVersions.jsx";
 import "../../app.css";
+import { formatDay } from "../../lib/format.js";
 
 const SAVE_DELAY_MS = 1500;
 
@@ -130,8 +131,7 @@ export default function SharedBrief({ pathname }) {
               {editable
                 ? "Write the page here. The score updates as you type against the pages that rank for this search term, and your draft saves for the person who shared it."
                 : "The brief and the current draft, scored against the pages that rank for this search term."}{" "}
-              Compared with {data.brief.benchmark.competitors.length} pages, read{" "}
-              {new Date(data.brief.checkedAt).toLocaleDateString()}.
+              Compared with {data.brief.benchmark.competitors.length} pages, read {formatDay(data.brief.checkedAt)}.
             </p>
           </div>
           <BriefNotes notes={data.brief.notes} />

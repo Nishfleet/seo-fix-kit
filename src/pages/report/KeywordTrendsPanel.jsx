@@ -343,7 +343,7 @@ export default function KeywordTrendsPanel({ reportId }) {
           </button>
         ))}
       </div>
-      {trends.status === "ready" ? (
+      {trends.status === "ready" && trends.series.some((row) => row.monthsOfData > 0) ? (
         <>
           <TrendChart
             measure={measure === "position" && !ranked ? "interest" : measure}

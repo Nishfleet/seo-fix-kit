@@ -8124,6 +8124,97 @@
 }
 
 /* Print: reports print light, full width, without app chrome */
+/* Final pass 4: drift on screens added since pass 3. */
+.app-main [class$="-panel"] h4,
+.app-main .content-editor h4 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 20px 0 6px;
+}
+
+.app-main :is(h3, h4) + :is(.quiet-note, .field-note) {
+  margin-top: 4px;
+}
+
+.app-main :is(p, .quiet-note) + :is(form, label) {
+  margin-top: 14px;
+}
+
+.app-main .tag-rule-form > p + label {
+  margin-top: 0;
+}
+
+.app-main h3.table-caption {
+  margin: 20px 0 8px;
+}
+
+.keyword-rank-grid:empty {
+  display: none;
+}
+
+.cms-connect {
+  align-items: start;
+}
+
+.cms-connect > form {
+  align-content: start;
+}
+
+.app-main .invite-form label {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.app-main .invite-form label:has(> input[type="checkbox"]) {
+  align-items: center;
+  display: flex;
+  font-weight: 400;
+  gap: 8px;
+}
+
+.plan-brief-button {
+  justify-self: start;
+  margin-top: 10px;
+}
+
+.app-card > :is(.app-button, .app-button-secondary) {
+  justify-self: start;
+  width: fit-content;
+}
+
+.google-data-site :is(h3, p) {
+  margin: 0;
+}
+
+.google-data-site > p {
+  align-items: baseline;
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  gap: 4px 12px;
+}
+
+.regional-field {
+  align-content: start;
+}
+
+.app-main .section-heading + form {
+  margin-top: 16px;
+}
+
+.split-test-start {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.split-test-start > p {
+  margin: 0;
+}
+
 @media print {
   @page {
     margin: 16mm 14mm;
@@ -8155,6 +8246,7 @@
   .report-language,
   .issue-toolbar,
   .fix-status-panel.new,
+  .paid-panel,
   [role="tablist"],
   [role="search"] {
     display: none !important;

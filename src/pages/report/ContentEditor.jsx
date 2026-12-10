@@ -3,7 +3,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
-import { formatCount } from "../../lib/format.js";
+import { formatCount, formatDay } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { COUNTRY_OPTIONS } from "../../lib/countries.js";
 import { scoreDraft } from "../../../shared/content-score.js";
@@ -161,7 +161,7 @@ function pickDraft(briefId, server) {
   return { title: server.title || "", body: server.body || "" };
 }
 
-const shortDate = (value) => (value ? new Date(value).toLocaleDateString() : "—");
+const shortDate = (value) => (value ? formatDay(value) : "—");
 
 function BriefShare({ entry, onShare, onRevoke, busy }) {
   if (!entry.checkedAt) return <small>Share once it’s opened</small>;
@@ -470,7 +470,7 @@ export default function ContentEditor({ reportId, serpAvailable }) {
   return (
     <div className="content-editor">
       <h3>Write with a live score</h3>
-      <p>
+      <p className="quiet-note">
         Draft here, or paste an existing page. The score updates as you type against the pages that rank for your search
         term. Drafts save to your account, so they follow you to any device, and you can share a brief with a writer or
         client.
@@ -540,7 +540,7 @@ export default function ContentEditor({ reportId, serpAvailable }) {
               <small aria-live="polite">
                 Compared with {brief.benchmark.competitors.length} pages
                 {brief.source === "google-top-results" ? " from Google’s top results" : ""}, read{" "}
-                {new Date(brief.checkedAt).toLocaleDateString()}.{saveNote ? ` ${saveNote}` : ""}
+                {formatDay(brief.checkedAt)}.{saveNote ? ` ${saveNote}` : ""}
               </small>
               <DraftConflict
                 conflict={conflict}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { TAG_RULE_LABELS, TAG_RULE_MATCHES, TAG_RULE_REGEX_MAX } from "../../../shared/rank-tag-rules.js";
 import { Metric } from "../../components/Metric.jsx";
-import { formatCount } from "../../lib/format.js";
+import { formatCount, formatShortDate } from "../../lib/format.js";
 import { fetchSerpInsights, saveSerpSettings } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
@@ -64,6 +64,9 @@ function FeatureCards({ features, labels }) {
 function ShareTable({ rows, caption, filename }) {
   return (
     <div className="scroll-x">
+      <h3 className="table-caption" aria-hidden="true">
+        {caption}
+      </h3>
       <TableExport
         filename={filename}
         label={caption}
@@ -73,7 +76,7 @@ function ShareTable({ rows, caption, filename }) {
         ]}
       />
       <table className="log-bots">
-        <caption>{caption}</caption>
+        <caption className="visually-hidden">{caption}</caption>
         <thead>
           <tr>
             <th scope="col">Site</th>
@@ -517,7 +520,7 @@ export default function SerpInsightsPanel({ reportId }) {
       />
       {trend.length > 1 && (
         <p className="quiet-note">
-          Your share by week: {trend.map((row) => `${row.week.slice(5)} ${row.share}%`).join(" · ")}.
+          Your share by week: {trend.map((row) => `${formatShortDate(row.week)} ${row.share}%`).join(" · ")}.
         </p>
       )}
       {serp.competitors.length > 0 && (
@@ -526,6 +529,9 @@ export default function SerpInsightsPanel({ reportId }) {
 
       {serp.groups.length > 0 && (
         <div className="scroll-x">
+          <h3 className="table-caption" aria-hidden="true">
+            Keyword groups
+          </h3>
           <TableExport
             filename="keyword-groups"
             label="keyword groups"
@@ -535,7 +541,7 @@ export default function SerpInsightsPanel({ reportId }) {
             ]}
           />
           <table className="log-bots">
-            <caption>Keyword groups</caption>
+            <caption className="visually-hidden">Keyword groups</caption>
             <thead>
               <tr>
                 <th scope="col">Group</th>
