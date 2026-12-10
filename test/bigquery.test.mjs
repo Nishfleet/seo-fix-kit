@@ -452,6 +452,7 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
   assert.ok(patches[0].body.schema.fields.some((field) => field.name === "device"));
   assert.ok(patches[1].body.schema.fields.some((field) => field.name === "intent"));
   assert.ok(patches[2].body.schema.fields.some((field) => field.name === "exported_at"));
+  assert.ok(patches[2].body.schema.fields.some((field) => field.name === "ai_clicks"));
   assert.match(inserts[0].body.rows[0].insertId, /^[a-f0-9]{40}$/);
 
   const again = fakeGoogle({ datasetMissing: false });

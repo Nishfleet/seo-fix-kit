@@ -150,6 +150,7 @@ export const BIGQUERY_TABLES = {
       field("sessions", "INTEGER"),
       field("crawls", "INTEGER"),
       field("ai_impressions", "INTEGER"),
+      field("ai_clicks", "INTEGER"),
       field("exported_at", "TIMESTAMP")
     ]
   }
