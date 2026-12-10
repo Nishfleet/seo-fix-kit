@@ -2,7 +2,13 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { jsonNoStore } from "../lib/http.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
-import { HELD_FOR_OWNER, MEMBER_FOR_OWNER, requiresPasskey, saveRequirePasskey } from "../lib/workspace-security.js";
+import {
+  HELD_FOR_OWNER,
+  HOLD_END,
+  MEMBER_FOR_OWNER,
+  requiresPasskey,
+  saveRequirePasskey
+} from "../lib/workspace-security.js";
 import { notifyPasskeyBlocked } from "./passkeys.js";
 
 const TeamSignInBody = body({ requirePasskey: z.boolean() });
@@ -24,8 +30,7 @@ async function teamSignInResponse(env, ownerEmail) {
       .bind(ownerEmail, now)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT p.credential_id, p.owner_email, p.name, p.created_at, MAX(COALESCE(p.held_until, ''),
-        COALESCE(m.passkey_hold_until, '')) AS held_until FROM passkeys p ${MEMBER_FOR_OWNER} WHERE m.id IS NOT NULL AND
+      `SELECT p.credential_id, p.owner_email, p.name, p.created_at, ${HOLD_END} AS held_until FROM passkeys p ${MEMBER_FOR_OWNER} WHERE m.id IS NOT NULL AND
         ${HELD_FOR_OWNER} AND NOT EXISTS (SELECT 1 FROM passkey_approvals a WHERE a.credential_id = p.credential_id AND
         a.owner_email = ?1) ORDER BY p.created_at LIMIT 100`
     )

@@ -31,12 +31,20 @@ export async function requiresPasskey(env, ownerEmail) {
 
 export async function saveRequirePasskey(env, ownerEmail, on, actor) {
   const now = new Date().toISOString();
+  const holdUntil = new Date(Date.now() + PASSKEY_HOLD_HOURS * 3_600_000).toISOString();
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO workspace_security (owner_email, require_passkey, updated_at, updated_by) VALUES (?, ?, ?, ?)
-      ON CONFLICT(owner_email) DO UPDATE SET require_passkey = excluded.require_passkey,
-      updated_at = excluded.updated_at, updated_by = excluded.updated_by`
+    `INSERT INTO workspace_security (owner_email, require_passkey, updated_at, updated_by, require_passkey_since,
+      rule_hold_until) VALUES (?1, ?2, ?3, ?4, CASE WHEN ?2 = 1 THEN ?3 END, CASE WHEN ?2 = 1 THEN ?5 END)
+      ON CONFLICT(owner_email) DO UPDATE SET
+      require_passkey_since = CASE WHEN excluded.require_passkey <> 1 THEN NULL
+        WHEN workspace_security.require_passkey = 1 THEN workspace_security.require_passkey_since
+        ELSE excluded.updated_at END,
+      rule_hold_until = CASE WHEN excluded.require_passkey <> 1 THEN NULL
+        WHEN workspace_security.require_passkey = 1 THEN workspace_security.rule_hold_until
+        ELSE excluded.rule_hold_until END,
+      require_passkey = excluded.require_passkey, updated_at = excluded.updated_at, updated_by = excluded.updated_by`
   )
-    .bind(ownerEmail, on ? 1 : 0, now, actor || ownerEmail)
+    .bind(ownerEmail, on ? 1 : 0, now, actor || ownerEmail, holdUntil)
     .run();
   cacheFor(env).delete(ownerEmail);
 }
@@ -53,10 +61,15 @@ export async function effectiveSignIn(env, row) {
 }
 
 export const HELD_FOR_OWNER = `(COALESCE(p.held_until, '') > ?2 OR (p.weak_origin = 1 AND
-  COALESCE(m.passkey_hold_until, '') > ?2 AND p.created_at < m.passkey_hold_until))`;
+  COALESCE(m.passkey_hold_until, '') > ?2 AND p.created_at < m.passkey_hold_until) OR (p.weak_origin = 1 AND
+  COALESCE(w.rule_hold_until, '') > ?2 AND p.created_at < w.require_passkey_since))`;
+
+export const HOLD_END = `MAX(COALESCE(p.held_until, ''), COALESCE(m.passkey_hold_until, ''),
+  CASE WHEN p.created_at < w.require_passkey_since THEN COALESCE(w.rule_hold_until, '') ELSE '' END)`;
 
 export const MEMBER_FOR_OWNER = `LEFT JOIN team_members m ON m.owner_email = ?1 AND m.member_email = p.owner_email AND
-  m.status = 'active' AND (m.revoked_at IS NULL OR m.revoked_at = '')`;
+  m.status = 'active' AND (m.revoked_at IS NULL OR m.revoked_at = '') LEFT JOIN workspace_security w ON
+  w.owner_email = ?1`;
 
 export async function passkeyStateFor(env, ownerEmail, { signInMethod = "", passkeyId = "" } = {}) {
   if (signInMethod === "sso") return "strong";
@@ -77,8 +90,7 @@ export async function passkeyStateFor(env, ownerEmail, { signInMethod = "", pass
 
 export async function heldPasskeysFor(env, ownerEmail, memberEmail) {
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT p.credential_id, p.name, MAX(COALESCE(p.held_until, ''), COALESCE(m.passkey_hold_until, '')) AS held_until
-      FROM passkeys p ${MEMBER_FOR_OWNER} WHERE p.owner_email = ?3 AND ${HELD_FOR_OWNER}
+    `SELECT p.credential_id, p.name, ${HOLD_END} AS held_until FROM passkeys p ${MEMBER_FOR_OWNER} WHERE p.owner_email = ?3 AND ${HELD_FOR_OWNER}
       AND NOT EXISTS (SELECT 1 FROM passkey_approvals a WHERE a.credential_id = p.credential_id AND a.owner_email = ?1)
       LIMIT 20`
   )
@@ -98,16 +110,15 @@ export async function passkeyHoldsFor(env, memberEmail) {
   return holds;
 }
 
-export async function joinHoldEnd(env, memberEmail, owners) {
-  if (!owners.length) return "";
+export async function passkeyHoldEnd(env, ownerEmail, credentialId) {
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT MAX(passkey_hold_until) AS until FROM team_members WHERE member_email = ? AND status = 'active' AND
-      (revoked_at IS NULL OR revoked_at = '') AND passkey_hold_until > ? AND owner_email IN
-      (${owners.map(() => "?").join(", ")})`
+    `SELECT ${HOLD_END} AS held_until FROM passkeys p ${MEMBER_FOR_OWNER} WHERE p.credential_id = ?3 AND
+      ${HELD_FOR_OWNER} AND NOT EXISTS (SELECT 1 FROM passkey_approvals a WHERE a.credential_id = p.credential_id AND
+      a.owner_email = ?1) LIMIT 1`
   )
-    .bind(memberEmail, new Date().toISOString(), ...owners)
+    .bind(ownerEmail, new Date().toISOString(), credentialId)
     .first();
-  return row?.until ? String(row.until) : "";
+  return row?.held_until ? String(row.held_until) : "";
 }
 
 export async function passkeyGateFor(env, ownerEmail, session) {

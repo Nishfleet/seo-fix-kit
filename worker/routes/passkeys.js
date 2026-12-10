@@ -14,8 +14,8 @@ import { cleanText, hourWindow, isoSecondsFromNow } from "../lib/text.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
 import {
   PASSKEY_HOLD_HOURS,
-  joinHoldEnd,
   ownersRequiringPasskey,
+  passkeyHoldEnd,
   passkeyHoldsFor,
   strongSignIn
 } from "../lib/workspace-security.js";
@@ -193,16 +193,21 @@ async function sendLocalized(env, to, build, tag) {
   }
 }
 
-async function announcePasskeyChange(env, request, { email, name, added, owners, held = false, waitsUntil = null }) {
-  const heldHours = held
-    ? Math.max(1, Math.ceil((Date.parse(waitsUntil || "") - Date.now()) / 3_600_000) || PASSKEY_HOLD_HOURS)
-    : 0;
+const hoursUntil = (until) =>
+  until ? Math.max(1, Math.ceil((Date.parse(until) - Date.now()) / 3_600_000) || PASSKEY_HOLD_HOURS) : 0;
+
+async function announcePasskeyChange(env, request, { email, name, added, owners }) {
+  const notices = owners.map((item) =>
+    typeof item === "string"
+      ? { owner: item, heldHours: 0 }
+      : { owner: item.owner, heldHours: hoursUntil(item.waitsUntil) }
+  );
   await Promise.all(
-    owners.map((ownerEmail) =>
+    notices.map(({ owner, heldHours }) =>
       recordWorkspaceEvent(env, request, {
-        ownerEmail,
+        ownerEmail: owner,
         action: added ? "passkey.added" : "passkey.removed",
-        target: `${name}, by teammate ${email}${held ? `, waiting ${heldHours} h for approval` : ""}`,
+        target: `${name}, by teammate ${email}${heldHours ? `, waiting ${heldHours} h for approval` : ""}`,
         actor: email
       })
     )
@@ -210,10 +215,10 @@ async function announcePasskeyChange(env, request, { email, name, added, owners,
   if (!isEmailConfigured(env)) return;
   await Promise.all([
     sendLocalized(env, email, (t) => passkeyChangeMessage({ name, added, t }), "passkey-change"),
-    ...owners.map((ownerEmail) =>
+    ...notices.map(({ owner, heldHours }) =>
       sendLocalized(
         env,
-        ownerEmail,
+        owner,
         (t) => teammatePasskeyMessage({ teammate: email, name, added, heldHours, t }),
         "teammate-passkey-change"
       )
@@ -308,9 +313,6 @@ async function registerPasskey(request, env) {
   const weak = await weakOrigin(env, access);
   const addHold = owners.length > 0 && !strongSignIn(access.signInMethod);
   const heldUntil = addHold ? new Date(Date.now() + PASSKEY_HOLD_HOURS * 3_600_000).toISOString() : null;
-  const joinHold = weak ? await joinHoldEnd(env, access.ownerEmail, owners).catch(() => "") : "";
-  const waitsUntil = [heldUntil || "", joinHold].sort().at(-1) || null;
-  const held = Boolean(waitsUntil);
   const insert = await env.WAITLIST_DB.prepare(
     `INSERT INTO passkeys (credential_id, owner_email, public_key, algorithm, sign_count, transports, name, created_at,
       held_until, weak_origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(credential_id) DO NOTHING`
@@ -331,7 +333,16 @@ async function registerPasskey(request, env) {
   if (Number(insert?.meta?.changes || 0) !== 1) {
     return jsonNoStore({ error: "This passkey is already saved." }, 409);
   }
-  await announcePasskeyChange(env, request, { email: access.ownerEmail, name, added: true, owners, held, waitsUntil });
+  const holds = await Promise.all(
+    owners.map((owner) => passkeyHoldEnd(env, owner, verified.credentialId).catch(() => heldUntil || ""))
+  );
+  const waitsUntil = holds.slice().sort().at(-1) || null;
+  await announcePasskeyChange(env, request, {
+    email: access.ownerEmail,
+    name,
+    added: true,
+    owners: owners.map((owner, index) => ({ owner, waitsUntil: holds[index] }))
+  });
   return jsonNoStore({
     ok: true,
     passkey: passkeyResponse({
