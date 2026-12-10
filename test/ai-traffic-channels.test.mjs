@@ -335,8 +335,13 @@ test("BigQuery exports finished AI traffic days with the same rows as Looker, re
   const first = await collectRows(env, connection, {}, NOW);
   assert.deepEqual(
     first.tables.ai_traffic,
-    EXPECTED_ROWS.map((row) => ({ ...row, exported_at: iso() })),
-    "today is left for the next export"
+    EXPECTED_ROWS.map((row) => ({
+      ...row,
+      ...(row.day < day(60) ? { sessions: null } : {}),
+      ...(row.day < day(120) ? { crawls: null } : {}),
+      exported_at: iso()
+    })),
+    "today is left for the next export; columns past their source's retention go out empty"
   );
   assert.equal(first.cursors.ai_traffic, day(2));
   const again = await collectRows(env, connection, first.cursors, NOW);
@@ -412,20 +417,49 @@ test("AI search imports for past days reach BigQuery after the first export, and
     false,
     "BigQuery's insert dedupe never drops a replacement"
   );
-  const latest = new Map();
-  for (const row of [...first.tables.ai_traffic, ...second.tables.ai_traffic]) {
-    const key = `${row.day}|${row.host}|${row.engine}`;
-    if (!(latest.get(key)?.exported_at > row.exported_at)) latest.set(key, row);
-  }
+  const latestOf = (rows) => {
+    const latest = new Map();
+    for (const row of [...rows].sort((a, b) => String(b.exported_at).localeCompare(String(a.exported_at)))) {
+      const key = `${row.day}|${row.host}|${row.engine}`;
+      const kept = latest.get(key) || {};
+      for (const [column, value] of Object.entries(row))
+        if (kept[column] == null && value != null) kept[column] = value;
+      latest.set(key, kept);
+    }
+    return latest;
+  };
+  const latest = latestOf([...first.tables.ai_traffic, ...second.tables.ai_traffic]);
   assert.equal(latest.get(`${day(5)}|client.example|Google AI Overviews`).ai_impressions, 1500);
   assert.equal(latest.get(`${day(80)}|client.example|Google AI Overviews`).ai_impressions, 999);
-  assert.match(
-    BIGQUERY_VIEWS.ai_traffic_latest({ projectId: "acme-data", datasetId: "seo" }),
-    /FROM `acme-data\.seo\.ai_traffic`.*QUALIFY ROW_NUMBER\(\) OVER \(PARTITION BY day, host,\s+engine ORDER BY exported_at DESC\) = 1/s
-  );
+  const view = BIGQUERY_VIEWS.ai_traffic_latest({ projectId: "acme-data", datasetId: "seo" });
+  assert.match(view, /FROM `acme-data\.seo\.ai_traffic` GROUP BY day, host, engine/);
+  for (const column of ["sessions", "crawls", "ai_impressions", "ai_clicks"])
+    assert.match(view, new RegExp(`ARRAY_AGG\\(${column} IGNORE NULLS ORDER BY exported_at DESC LIMIT 1\\)`));
 
   const third = await collectRows(env, connection, second.cursors, NOW + 3000);
   assert.equal(sent(third.tables.ai_traffic, 40, "Google AI Overviews"), undefined, "an import is sent once");
+
+  const months = NOW + 70 * DAY;
+  await saveAiSearchImport(
+    env,
+    OWNER,
+    "client.example",
+    "google",
+    { daily: [{ day: day(2), impressions: 40, clicks: 1 }] },
+    new Date(months - 1000).toISOString()
+  );
+  const late = await collectRows(env, connection, third.cursors, months);
+  const resent = late.tables.ai_traffic.find((row) => row.day === day(2) && row.engine === "ChatGPT");
+  assert.equal(resent.sessions, null, "visits past their 60-day keep are not re-sent as 0");
+  assert.equal(resent.crawls, 35, "crawler hits are still kept at 72 days");
+  const before = sent(second.tables.ai_traffic, 2, "ChatGPT");
+  assert.ok(before.sessions > 0);
+  const merged = latestOf([...first.tables.ai_traffic, ...second.tables.ai_traffic, ...late.tables.ai_traffic]);
+  assert.equal(
+    merged.get(`${day(2)}|client.example|ChatGPT`).sessions,
+    before.sessions,
+    "the view keeps the earlier visits"
+  );
 });
 
 test("a capped AI traffic read keeps whole days only, so a paged export never splits a day", async () => {
