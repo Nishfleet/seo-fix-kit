@@ -182,14 +182,17 @@ async function runCompetitors(env, who, report, input, options) {
   const own = registrableDomain(report?.url || "");
   if (!own) return jsonNoStore({ error: "This audit has no site to compare." }, 400);
   const stored = await readSerpSnapshots(env, who.ownerEmail, own, { now: options.now ?? Date.now() });
-  const fromResults = discoveredCompetitors(latestByKeyword(stored), { domain: own, limit: 12 });
+  const latest = latestByKeyword(stored);
+  const fromResults = discoveredCompetitors(latest, { domain: own, limit: 12 });
   if (fromResults.length >= 3 || input?.source === "stored" || !researchOn(env))
     return jsonNoStore({
       ok: true,
       competitors: {
         site: own,
         source: "stored-results",
-        keywordsChecked: latestByKeyword(stored).length,
+        keywordsChecked: latest.length,
+        checkedAt:
+          latest.reduce((newest, row) => (String(row.checkedAt) > newest ? String(row.checkedAt) : newest), "") || null,
         domains: fromResults
       }
     });
@@ -202,7 +205,13 @@ async function runCompetitors(env, who, report, input, options) {
     );
     return jsonNoStore({
       ok: true,
-      competitors: { site: own, source: "keyword-overlap", ...found, domains: found.competitors }
+      competitors: {
+        site: own,
+        source: "keyword-overlap",
+        checkedAt: new Date(options.now ?? Date.now()).toISOString(),
+        ...found,
+        domains: found.competitors
+      }
     });
   } catch (error) {
     return failure(error);

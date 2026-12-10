@@ -233,7 +233,10 @@ async function fetchSitemap(url, fetcher, options = {}) {
       fetcher,
       url,
       {
-        headers: { accept: "application/xml,text/xml,text/plain,*/*", "user-agent": "SEOFixKit/0.9 crawl-inventory" },
+        headers: {
+          accept: "application/xml,text/xml,text/plain,*/*",
+          "user-agent": "SEOFixKit/0.9 (+https://seofixkit.com/bot; crawl-inventory)"
+        },
         signal: controller.signal
       },
       { allowPrivate: options.allowPrivate, privateAddressResolver: options.privateAddressResolver }

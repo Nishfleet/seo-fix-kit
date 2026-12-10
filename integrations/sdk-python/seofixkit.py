@@ -804,6 +804,11 @@ class SeoFixKit:
         """Add a webhook. POST /v1/webhooks"""
         return self.request("POST", f"/v1/webhooks", body=body, query=None)
 
+    def update_webhook(self, params=None, body=None):
+        """Change a webhook's events or sites. PATCH /v1/webhooks/{webhook_id}"""
+        params = params or {}
+        return self.request("PATCH", f"/v1/webhooks/{_need(params, 'webhook_id')}", body=body, query=None)
+
     def delete_webhook(self, params=None):
         """Revoke a webhook. DELETE /v1/webhooks/{webhook_id}"""
         params = params or {}

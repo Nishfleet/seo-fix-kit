@@ -282,10 +282,19 @@ If the limit outlasts every retry:
 - While pages are found or read (preview, or apply before anything is written), the whole batch stops with HTTP 429,
   `code: "CMS_RATE_LIMITED"` and `rateLimited: true`. Nothing is listed as a hand edit and nothing is changed.
 - During the writes, the restore first waits out the vendor's window (its reset header, or 60 seconds when it sends
-  none; at most 60 seconds), then puts the written pages back. The 502 carries `rateLimited: true`, `rolledBack` and
+  none; at most 60 seconds), then puts the written pages back. The page whose write was refused is read first and
+  restored too if any of its fields changed, because many writes take several requests (Webflow schema then SEO,
+  Contentful or Wix save then publish), so a limit can hit half way through. The 502 carries `rateLimited: true`, `rolledBack` and
   `restoreErrors`. If some pages could not be put back, it also carries `applicationId`, and the error says how many
   pages still have the new values and to use Undo.
 - Autopilot records the run as `rate_limited` and tries the same report again on its next run, unless pages were
-  left changed.
+  left changed. Then it records `left_changed` ("Couldn't finish, some pages changed"), marks the report handled and
+  emails the owner that pages still have the new values, with Undo on the report.
+- Undo, "Revert all" and Autopilot's undo of changes that didn't show live wait out the window once (as above), then
+  stop at the next refusal instead of trying every remaining page. The result has `rateLimited: true` and a plain
+  "N changes were not undone yet. Wait a minute, then undo again." error (HTTP 429 from Revert all).
+- When Autopilot can't undo a change that didn't show live, the change stays in the application (status
+  `partially_rolled_back`, with Try undo again), the run lists it under `leftChanged` rather than `rolledBack`, and
+  the email says so.
 
 The UI, `/v1` and MCP `apply_cms_fixes` share this handler, so they all get these fields.
