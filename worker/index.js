@@ -975,6 +975,8 @@ app.post("/v1/content-briefs/:id/score", route(apiScoreContentDraft));
 app.post("/v1/content-briefs/:id/draft", route(apiSaveContentDraft));
 app.post("/v1/draft-check", route(apiDraftCheck));
 app.get("/v1/usage", route(developerApi.apiGetUsage));
+app.get("/v1/link-alerts", route(emailPreferences.apiGetLinkAlerts));
+app.patch("/v1/link-alerts", route(emailPreferences.apiUpdateLinkAlerts));
 app.get("/v1/projects", route(developerApi.apiListProjects));
 app.get("/v1/links", route(developerApi.apiLinkProfile));
 app.get("/v1/sites/:host/notes", route(siteNotes.apiGetSiteNotes));
