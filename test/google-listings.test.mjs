@@ -2138,6 +2138,16 @@ test("department, member, offer and review nodes under an Organization are not c
     itemListElement: [{ "@type": "ListItem", position: 1, item: partner }]
   });
   assert.equal(partnersOnly.found, false, "a list of partners is not the business's own markup");
+  const locator = await run({
+    "@type": "ItemList",
+    itemListElement: ["Leeds", "York", "Bradford"].map((place, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      item: dealer(`Acme Motors ${place}`, `0113 496 000${index}`)
+    }))
+  });
+  assert.equal(locator.found, true, "a store locator list of the brand's own locations is its markup");
+  assert.deepEqual(locator.napMismatches, [], "and its entries are not checked as one business");
 
   const staleUnit = await run(
     org({ subOrganization: dealer("Acme Motors", "0113 496 1111", "4 Old Road", "LS2 7AA") })

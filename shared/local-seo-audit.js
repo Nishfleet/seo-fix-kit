@@ -236,7 +236,11 @@ function buildSiteChecks(report, input) {
     phone: napCheck(input.phone, "phone"),
     address: napCheck(input.address, "address"),
     schema: {
-      found: localSchemaTypes.length > 0 || pages.some((page) => page.localSchema && !page.localSchema.partnersOnly),
+      found:
+        localSchemaTypes.length > 0 ||
+        pages.some(
+          (page) => page.localSchema && (!page.localSchema.partnersOnly || ownLocations(page.localSchema, input))
+        ),
       organizationSchemaFound,
       types: [...new Set(schemaTypes.filter(Boolean))],
       napMismatches: schemaNapMismatches(pages, input)
@@ -245,6 +249,15 @@ function buildSiteChecks(report, input) {
 }
 
 const lastDigits = (value) => digits(value).slice(-9);
+
+function ownLocations(schema, input) {
+  const brand = normalizeSearchText(input.businessName || "");
+  if (!brand) return false;
+  return (schema.listedNames || []).some((name) => {
+    const bare = normalizeSearchText(name).replace(LEGAL_SUFFIX, "");
+    return bare === brand || bare.startsWith(`${brand} `);
+  });
+}
 
 export function schemaPhoneDiffers(schemaPhone = "", expectedPhone = "") {
   const [found, expected] = [lastDigits(schemaPhone), lastDigits(expectedPhone)];
