@@ -420,7 +420,11 @@ export async function rankTrackingForAudit(
     const drops = await rankDropsFor(env, ownerEmail, domain, market, snapshots, now);
     const daily = await dailyRankSettings(env, ownerEmail, domain);
     const dailySet = new Set(
-      daily.enabled ? daily.keywords.slice(0, limits.daily).map((keyword) => String(keyword).toLowerCase()) : []
+      daily.enabled
+        ? daily.keywords
+            .slice(0, devicePlan(chosenDevices, limits.daily).keywords)
+            .map((keyword) => String(keyword).toLowerCase())
+        : []
     );
     const weeklyKeywords = tracked.slice(keywords.length).filter((keyword) => !dailySet.has(keyword.toLowerCase()));
     const weekly =

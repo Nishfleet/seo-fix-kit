@@ -4,6 +4,7 @@ import fc from "fast-check";
 import { devicePlan, mobileMarket } from "../shared/rank-devices.js";
 import { resetLinkGraphCache } from "../worker/lib/link-graph.js";
 import { rankTrackingForAudit, saveRankDevices } from "../worker/lib/rank-tracking.js";
+import { queueDailyRankChecks, saveDailyRankSettings } from "../worker/lib/rank-queue.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 function memoryBucket() {
@@ -120,4 +121,65 @@ test("without DataForSEO a mobile choice falls back to desktop and says so", asy
   assert.equal(result.devices, "desktop");
   assert.match(result.warnings.join(" "), /Mobile positions need the DataForSEO/);
   assert.equal(result.keywords[0].mobile, null);
+});
+
+test("with desktop and mobile, every busy keyword gets a Google check after the audit or each day", async () => {
+  for (const devices of ["desktop", "both"]) {
+    resetLinkGraphCache();
+    const db = createTestD1();
+    const env = {
+      DATAFORSEO_LOGIN: "l",
+      DATAFORSEO_PASSWORD: "p",
+      AI_MODE_TRACKING: "false",
+      REPORTS: memoryBucket(),
+      WAITLIST_DB: db
+    };
+    const at = new Date().toISOString();
+    db.insert("offer_entitlements", {
+      id: "e1",
+      owner_email: "owner@site.com",
+      offer_key: "proof_monitoring",
+      status: "active",
+      created_at: at,
+      updated_at: at
+    });
+    await saveRankDevices(env, "owner@site.com", "site.com", devices);
+    const keywords = Array.from({ length: 120 }, (_, i) => `widget ${i}`);
+    await saveDailyRankSettings(env, {
+      ownerEmail: "owner@site.com",
+      accessMode: "",
+      domain: "site.com",
+      market: "US",
+      enabled: true,
+      keywords
+    });
+    const live = new Set();
+    const posted = [];
+    const fetcher = async (url, init) => {
+      const body = JSON.parse(String(init.body));
+      if (String(url).includes("task_post")) {
+        posted.push(...body);
+        return Response.json({ tasks: body.map((_, i) => ({ status_code: 20100, id: `t${posted.length}-${i}` })) });
+      }
+      live.add(body[0].keyword);
+      return Response.json(organic(["https://site.com/", "https://rival.com/"]));
+    };
+    await rankTrackingForAudit(
+      env,
+      { owner_email: "owner@site.com", access_mode: "", target_url: "https://site.com/" },
+      {
+        keywordRows: keywords.map((keyword, i) => ({ keyword, volume: 1000 - i })),
+        searchConsoleRows: [],
+        competitorUrls: [],
+        fetcher
+      }
+    );
+    await queueDailyRankChecks(env, { fetcher });
+    const checked = new Set([...live, ...posted.map((task) => task.keyword)]);
+    assert.deepEqual(
+      keywords.filter((keyword) => !checked.has(keyword)),
+      [],
+      `${devices}: every tracked keyword is checked somewhere`
+    );
+  }
 });
