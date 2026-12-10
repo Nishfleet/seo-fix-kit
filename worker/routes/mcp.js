@@ -2147,7 +2147,7 @@ function registerAiTrafficTools(server, call) {
       title: "Stored AI search impressions and citations",
       annotations: { title: "Stored AI search impressions and citations", ...READ_ONLY },
       description:
-        "The site's imported AI search history: Search Console's generative AI report (impressions in AI Overviews and AI Mode by day, plus top pages, countries and devices from the latest import) and Bing AI Performance (citations by day, top grounding queries and pages). Kept past Google's 16-month and Bing's own limits, with monthly totals. Use it when the user asks how often Google's or Bing's AI answers showed or cited the site, for example “how did AI Overview impressions change this year?”. Search Console's API has no AI data, so this only shows what was imported. Needs an API key and a paid plan.",
+        "The site's imported AI search history: Search Console's generative AI report (impressions in AI Overviews and AI Mode by day, plus top pages, countries and devices from the latest import) and Bing AI Performance (citations by day, top grounding queries and pages). Kept past Google's 16-month and Bing's own limits, with monthly totals. Daily rows carry estimated: true when they were spread from a weekly or monthly export, and partial: true when they hold only some hours from a 24-hour export; AI share of search leaves part-days out. Use it when the user asks how often Google's or Bing's AI answers showed or cited the site, for example “how did AI Overview impressions change this year?”. Search Console's API has no AI data, so this only shows what was imported. Needs an API key and a paid plan.",
       inputSchema: z.object({ site })
     },
     ({ site: host }) => call(aiSearchPath(host), apiGetAiSearchPerformance)

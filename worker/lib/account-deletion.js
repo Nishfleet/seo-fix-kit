@@ -346,6 +346,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM rum_pages WHERE owner_email = ?`, e),
     run(`DELETE FROM rum_ai_visits WHERE owner_email = ?`, e),
     run(`DELETE FROM gsc_ai_history WHERE owner_email = ?`, e),
+    run(`DELETE FROM gsc_ai_periods WHERE owner_email = ?`, e),
     run(`DELETE FROM gsc_ai_imports WHERE owner_email = ?`, e),
     run(`DELETE FROM rum_missing WHERE owner_email = ?`, e),
     run(`DELETE FROM search_history WHERE owner_email = ?`, e),

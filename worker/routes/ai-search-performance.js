@@ -29,69 +29,235 @@ async function access(request, env, api) {
   return { ownerEmail: status.ownerEmail, host };
 }
 
+const FULL_DAY = 2 ** 24 - 1;
+const DAY_MS = 86_400_000;
+const nextDay = (day) => new Date(Date.parse(day) + DAY_MS).toISOString().slice(0, 10);
+const daysFrom = (from, to) => {
+  const days = [];
+  for (let day = from; day <= to && days.length < 800; day = nextDay(day)) days.push(day);
+  return days;
+};
+const whole = (value) => Math.max(0, Math.round(Number(value) || 0));
+const evenly = (value, parts) => {
+  const base = Math.floor(value / parts);
+  return Array.from({ length: parts }, (_, index) => base + (index < value - base * parts ? 1 : 0));
+};
+
 /** @param {object} env the Worker env
  * @param {string} ownerEmail the owner
  * @param {string} host the site
  * @param {string} source google or bing
  * @param {object} analysis the read export
  * @param {string} [now] the import time
- * @returns {Promise<{ days: number, kept: number }>} days written, and days left as they were because they already
- *   held exact numbers (an estimate never replaces them) or any numbers (part of a day never replaces a stored day)
+ * @returns {Promise<{ days: number, kept: number }>} days written, and days of the export left as they were because
+ *   they already held exact numbers. Exact days replace anything; days an exact Search Console export skips between its
+ *   first and last day are stored as 0. A part-day from a 24-hour export adds only hours it doesn't hold yet, and
+ *   becomes exact once all 24 are in. Weekly, monthly and ranged totals are kept in gsc_ai_periods, and their spread
+ *   days are worked out again: the total less the exact days, part-days and finer periods inside it, spread evenly
+ *   over the remaining days.
  */
 export async function saveAiSearchImport(env, ownerEmail, host, source, analysis, now = new Date().toISOString()) {
   const db = env.WAITLIST_DB;
-  const byDay = new Map();
+  const scope = [ownerEmail, host, source];
+  const exact = new Map();
+  const parts = new Map();
   for (const row of analysis.daily || []) {
     const day = isoDay(row.day);
     if (!day) continue;
-    const entry = byDay.get(day) || { day, impressions: 0, clicks: 0, citations: 0, estimated: false, partial: false };
-    for (const field of ["impressions", "clicks", "citations"]) entry[field] += Number(row[field]) || 0;
-    entry.estimated ||= Boolean(row.estimated);
-    entry.partial ||= Boolean(row.partial);
-    byDay.set(day, entry);
+    if (row.partial) {
+      const hours = parts.get(day) || new Map();
+      for (const [hour, impressions, clicks] of row.hours || []) {
+        const seen = hours.get(hour) || [0, 0];
+        hours.set(hour, [seen[0] + whole(impressions), seen[1] + whole(clicks)]);
+      }
+      parts.set(day, hours);
+    } else if (!row.estimated) {
+      const entry = exact.get(day) || { impressions: 0, clicks: 0, citations: 0 };
+      for (const field of ["impressions", "clicks", "citations"]) entry[field] += whole(row[field]);
+      exact.set(day, entry);
+    }
   }
-  const incoming = [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
-  const stored = new Map();
-  if (incoming.some((row) => row.estimated || row.partial)) {
-    const found = await db
+  const incoming = (analysis.periods || [])
+    .map((period) => ({
+      from: isoDay(period.from),
+      to: isoDay(period.to),
+      impressions: whole(period.impressions),
+      clicks: whole(period.clicks)
+    }))
+    .filter((period) => period.from && period.to && period.from <= period.to);
+  const touched = [...exact.keys(), ...parts.keys(), ...incoming.flatMap((period) => [period.from, period.to])].sort();
+  const statements = [];
+  let written = 0;
+  let kept = 0;
+  if (touched.length) {
+    const periods = new Map(incoming.map((period) => [`${period.from}|${period.to}`, period]));
+    let first = touched[0];
+    let last = touched.at(-1);
+    for (let pass = 0; pass < 4; pass += 1) {
+      const stored = await db
+        .prepare(
+          `SELECT period_from, period_to, impressions, clicks FROM gsc_ai_periods WHERE owner_email = ? AND target_host =
+            ? AND source = ? AND period_to >= ? AND period_from <= ?`
+        )
+        .bind(...scope, first, last)
+        .all();
+      for (const row of stored.results || []) {
+        const key = `${row.period_from}|${row.period_to}`;
+        if (!periods.has(key))
+          periods.set(key, {
+            from: row.period_from,
+            to: row.period_to,
+            impressions: row.impressions,
+            clicks: row.clicks
+          });
+      }
+      const from = [first, ...[...periods.values()].map((period) => period.from)].sort()[0];
+      const to = [last, ...[...periods.values()].map((period) => period.to)].sort().at(-1);
+      if (from === first && to === last) break;
+      [first, last] = [from, to];
+    }
+    const all = [...periods.values()];
+    const rows = await db
       .prepare(
-        `SELECT day, estimated FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day >= ?
-          AND day <= ?`
+        `SELECT day, impressions, clicks, citations, estimated, hours FROM gsc_ai_history WHERE owner_email = ? AND
+          target_host = ? AND source = ? AND day >= ? AND day <= ?`
       )
-      .bind(ownerEmail, host, source, incoming[0].day, incoming.at(-1).day)
+      .bind(...scope, first, last)
       .all();
-    for (const row of found.results || []) stored.set(row.day, Number(row.estimated) === 1);
-  }
-  const days = incoming.filter((row) =>
-    row.partial ? !stored.has(row.day) : row.estimated ? stored.get(row.day) !== false : true
-  );
-  const statements = days.map((row) =>
-    db
-      .prepare(
-        `INSERT INTO gsc_ai_history (owner_email, target_host, source, day, impressions, clicks, citations, estimated,
-          imported_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email, target_host, source, day) ${
-            row.partial
-              ? "DO NOTHING"
-              : `DO UPDATE SET impressions = excluded.impressions, clicks = excluded.clicks, citations =
-          excluded.citations, estimated = excluded.estimated, imported_at = excluded.imported_at WHERE excluded.estimated =
-          0 OR gsc_ai_history.estimated = 1`
-          }`
-      )
-      .bind(
-        ownerEmail,
-        host,
-        source,
+    const state = new Map(
+      (rows.results || []).map((row) => [
         row.day,
-        Math.round(Number(row.impressions) || 0),
-        Math.round(Number(row.clicks) || 0),
-        Math.round(Number(row.citations) || 0),
-        row.estimated || row.partial ? 1 : 0,
-        now
-      )
-  );
+        {
+          kind:
+            Number(row.estimated) !== 1 ? "exact" : row.hours === null || row.hours === undefined ? "spread" : "part",
+          impressions: whole(row.impressions),
+          clicks: whole(row.clicks),
+          citations: whole(row.citations),
+          hours: Number(row.hours) || 0
+        }
+      ])
+    );
+    const changed = new Set();
+    for (const [day, values] of exact) {
+      state.set(day, { kind: "exact", ...values, hours: 0 });
+      changed.add(day);
+    }
+    if (source === "google" && exact.size && !analysis.looksWeekly) {
+      const listed = [...exact.keys()].sort();
+      for (const day of daysFrom(listed[0], listed.at(-1)))
+        if (
+          !exact.has(day) &&
+          state.get(day)?.kind !== "exact" &&
+          (state.has(day) || all.some((period) => period.from <= day && day <= period.to))
+        ) {
+          state.set(day, { kind: "exact", impressions: 0, clicks: 0, citations: 0, hours: 0 });
+          changed.add(day);
+        }
+    }
+    for (const [day, hours] of parts) {
+      const current = state.get(day);
+      if (current?.kind === "exact") {
+        kept += 1;
+        continue;
+      }
+      const base =
+        current?.kind === "part" ? current : { kind: "part", impressions: 0, clicks: 0, citations: 0, hours: 0 };
+      const fresh = [...hours].filter(([hour]) => hour >= 0 && hour < 24 && !(base.hours & (1 << hour)));
+      if (!fresh.length && current?.kind === "part") continue;
+      const mask = fresh.reduce((bits, [hour]) => bits | (1 << hour), base.hours);
+      state.set(day, {
+        kind: mask === FULL_DAY ? "exact" : "part",
+        impressions: base.impressions + fresh.reduce((total, [, [value]]) => total + value, 0),
+        clicks: base.clicks + fresh.reduce((total, [, [, value]]) => total + value, 0),
+        citations: base.citations,
+        hours: mask === FULL_DAY ? 0 : mask
+      });
+      changed.add(day);
+    }
+    const spreads = new Map();
+    const length = (period) => Date.parse(period.to) - Date.parse(period.from);
+    for (const period of all.sort((a, b) => length(a) - length(b) || a.from.localeCompare(b.from))) {
+      const days = daysFrom(period.from, period.to);
+      const fixed = (day) => ["exact", "part"].includes(state.get(day)?.kind);
+      const used = days.reduce(
+        (total, day) => {
+          const known = spreads.get(day) || (fixed(day) ? state.get(day) : null);
+          return known ? [total[0] + known.impressions, total[1] + known.clicks] : total;
+        },
+        [0, 0]
+      );
+      const free = days.filter((day) => !fixed(day) && !spreads.has(day));
+      if (!free.length) continue;
+      const impressions = evenly(Math.max(0, period.impressions - used[0]), free.length);
+      const clicks = evenly(Math.max(0, period.clicks - used[1]), free.length);
+      free.forEach((day, index) => spreads.set(day, { impressions: impressions[index], clicks: clicks[index] }));
+    }
+    for (const [day, row] of state)
+      if (row.kind === "spread" && !spreads.has(day) && all.some((period) => period.from <= day && day <= period.to)) {
+        statements.push(
+          db
+            .prepare(
+              `DELETE FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day = ? AND
+                estimated = 1 AND hours IS NULL`
+            )
+            .bind(...scope, day)
+        );
+        state.delete(day);
+      }
+    for (const [day, values] of spreads) {
+      const before = state.get(day);
+      if (before?.kind === "spread" && before.impressions === values.impressions && before.clicks === values.clicks)
+        continue;
+      state.set(day, { kind: "spread", ...values, citations: 0, hours: 0 });
+      changed.add(day);
+    }
+    const insert = (day, row) =>
+      db
+        .prepare(
+          `INSERT INTO gsc_ai_history (owner_email, target_host, source, day, impressions, clicks, citations, estimated,
+            hours, imported_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email, target_host, source, day)
+            DO UPDATE SET impressions = excluded.impressions, clicks = excluded.clicks, citations = excluded.citations,
+            estimated = excluded.estimated, hours = excluded.hours, imported_at = excluded.imported_at${
+              row.kind === "exact"
+                ? ""
+                : row.kind === "part"
+                  ? " WHERE gsc_ai_history.estimated = 1"
+                  : " WHERE gsc_ai_history.estimated = 1 AND gsc_ai_history.hours IS NULL"
+            }`
+        )
+        .bind(
+          ...scope,
+          day,
+          row.impressions,
+          row.clicks,
+          row.citations,
+          row.kind === "exact" ? 0 : 1,
+          row.kind === "part" ? row.hours : null,
+          now
+        );
+    for (const day of changed) statements.push(insert(day, state.get(day)));
+    for (const period of incoming)
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO gsc_ai_periods (owner_email, target_host, source, period_from, period_to, impressions, clicks,
+              imported_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email, target_host, source, period_from,
+              period_to) DO UPDATE SET impressions = excluded.impressions, clicks = excluded.clicks, imported_at =
+              excluded.imported_at`
+          )
+          .bind(...scope, period.from, period.to, period.impressions, period.clicks, now)
+      );
+    kept += incoming.reduce(
+      (total, period) =>
+        total +
+        daysFrom(period.from, period.to).filter((day) => state.get(day)?.kind === "exact" && !exact.has(day)).length,
+      0
+    );
+    written = changed.size;
+  }
   const summary = { ...analysis };
   delete summary.daily;
-  const kept = incoming.length - days.length;
+  delete summary.periods;
   statements.push(
     db
       .prepare(
@@ -99,10 +265,10 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
           ON CONFLICT(owner_email, target_host, source) DO UPDATE SET imported_at = excluded.imported_at, summary_json =
           excluded.summary_json`
       )
-      .bind(ownerEmail, host, source, now, JSON.stringify({ ...summary, days: days.length, ...(kept ? { kept } : {}) }))
+      .bind(...scope, now, JSON.stringify({ ...summary, days: written, ...(kept ? { kept } : {}) }))
   );
   for (let start = 0; start < statements.length; start += 50) await db.batch(statements.slice(start, start + 50));
-  return { days: days.length, kept };
+  return { days: written, kept };
 }
 
 async function searchConsoleDays(env, ownerEmail, host) {
@@ -125,8 +291,8 @@ async function searchConsoleDays(env, ownerEmail, host) {
 export async function aiSearchHistory(env, ownerEmail, host) {
   const [days, imports] = await Promise.all([
     env.WAITLIST_DB.prepare(
-      `SELECT source, day, impressions, clicks, citations, estimated FROM gsc_ai_history WHERE owner_email = ? AND
-        target_host = ? ORDER BY day DESC LIMIT ?`
+      `SELECT source, day, impressions, clicks, citations, estimated, hours FROM gsc_ai_history WHERE owner_email = ?
+        AND target_host = ? ORDER BY day DESC LIMIT ?`
     )
       .bind(ownerEmail, host, HISTORY_DAYS_LIMIT)
       .all(),
@@ -136,7 +302,9 @@ export async function aiSearchHistory(env, ownerEmail, host) {
       .bind(ownerEmail, host)
       .all()
   ]);
-  const rows = (days.results || []).reverse();
+  const rows = (days.results || [])
+    .reverse()
+    .map((row) => ({ ...row, partial: Number(row.estimated) === 1 && row.hours !== null && row.hours !== undefined }));
   const searchDays = await searchConsoleDays(env, ownerEmail, host);
   return Object.fromEntries(
     AI_SEARCH_SOURCES.map((source) => {
@@ -149,12 +317,14 @@ export async function aiSearchHistory(env, ownerEmail, host) {
           first: own[0]?.day || "",
           last: own.at(-1)?.day || "",
           estimatedDays: own.filter((row) => Number(row.estimated) === 1).length,
-          daily: own.slice(-120).map(({ day, impressions, clicks, citations, estimated }) => ({
+          partDays: own.filter((row) => row.partial).length,
+          daily: own.slice(-120).map(({ day, impressions, clicks, citations, estimated, partial }) => ({
             day,
             impressions,
             clicks,
             citations,
-            ...(Number(estimated) === 1 ? { estimated: true } : {})
+            ...(Number(estimated) === 1 ? { estimated: true } : {}),
+            ...(partial ? { partial: true } : {})
           })),
           monthly: monthlyTotals(own),
           latest: latest ? { importedAt: latest.imported_at, ...parseJson(latest.summary_json, {}) } : null,
@@ -207,9 +377,11 @@ const importExport = (api) => async (request, env) => {
             ? "That file has no citations column. In Bing Webmaster Tools, open AI Performance and export it as CSV."
             : analysis.status === "empty"
               ? "That export has no impressions in it."
-              : analysis.status === "undated"
-                ? "That export's dates have no day or year, so they can't be placed. Switch the report to the daily view and export again."
-                : "That file isn't a Search Console generative AI export. Open Performance, choose Generative AI, pick a date range and use Export (CSV, Excel or the zip of CSVs)."
+              : analysis.status === "ambiguous_dates"
+                ? "Dates like 01/12/2026 in this export can be read two ways. Export the daily view as CSV (its dates are written 2026-12-01) and import that."
+                : analysis.status === "undated"
+                  ? "That export's dates have no day or year, so they can't be placed. Switch the report to the daily view and export again."
+                  : "That file isn't a Search Console generative AI export. Open Performance, choose Generative AI, pick a date range and use Export (CSV, Excel or the zip of CSVs)."
       },
       422
     );
