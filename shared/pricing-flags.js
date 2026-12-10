@@ -185,7 +185,21 @@ export function spendByFeature(rows) {
     totals.set(feature, entry);
   }
   return [...totals.values()]
-    .map((entry) => ({ ...entry, usd: Number(entry.usd.toFixed(2)) }))
+    .map((entry) => ({ ...entry, usd: Number(entry.usd.toFixed(4)) }))
     .filter((entry) => entry.usd > 0)
     .sort((a, b) => b.usd - a.usd || a.feature.localeCompare(b.feature));
+}
+
+export const SPEND_LINES_SHOWN = 6;
+
+/** @param {Array<{ feature: string, usd: number }>} lines @param {number} spentUsd */
+export function spendLinesToShow(lines, spentUsd, max = SPEND_LINES_SHOWN) {
+  const cents = (/** @type {unknown} */ value) => Number((Number(value) || 0).toFixed(2));
+  const named = (Array.isArray(lines) ? lines : []).filter((line) => cents(line.usd) > 0);
+  const shown = (named.length > max ? named.slice(0, max - 1) : named).map((line) => ({
+    feature: line.feature,
+    usd: cents(line.usd)
+  }));
+  const rest = cents(cents(spentUsd) - shown.reduce((sum, line) => sum + line.usd, 0));
+  return rest > 0 ? [...shown, { feature: "Everything else", usd: rest }] : shown;
 }

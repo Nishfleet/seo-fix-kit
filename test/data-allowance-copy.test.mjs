@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { ALLOWANCE_COVERS, spendByFeature, spendFeature } from "../shared/pricing-flags.js";
+import {
+  ALLOWANCE_COVERS,
+  SPEND_LINES_SHOWN,
+  spendByFeature,
+  spendFeature,
+  spendLinesToShow
+} from "../shared/pricing-flags.js";
 import { dataAllowanceForOwner } from "../worker/lib/spend-budget.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -100,5 +106,35 @@ test("the billing allowance splits this month's spend by feature", async () => {
       ["AI drafts", 0.1]
     ]
   );
-  assert.deepEqual(spendByFeature([{ vendor: "mystery", usd: 0.004, calls: 1 }]), []);
+  assert.deepEqual(spendByFeature([{ vendor: "mystery", usd: 0.004, calls: 1 }]), [
+    { feature: "Other lookups", usd: 0.004, calls: 1 }
+  ]);
+});
+
+test("the billing spend lines add up to the spent figure, sub-cent features and all", () => {
+  const rows = [
+    ["dataforseo", 0.42],
+    ["serper-maps", 0.31],
+    ["dataforseo-volume", 0.2],
+    ["dataforseo-labs", 0.15],
+    ["dataforseo-backlinks", 0.12],
+    ["dataforseo-content-score", 0.07],
+    ["anthropic-review-replies", 0.05],
+    ["dataforseo-ai-answers", 0.004],
+    ["serper-citations", 0.004],
+    ["scrapecreators", 0.0]
+  ].map(([vendor, usd]) => ({ vendor, usd, calls: 1 }));
+  const byFeature = spendByFeature(rows);
+  const spent = rows.reduce((sum, row) => sum + row.usd, 0);
+  assert.ok(
+    byFeature.some((row) => row.feature === "AI answers" && row.usd === 0.004),
+    "sub-cent features stay"
+  );
+  const shown = spendLinesToShow(byFeature, Number(spent.toFixed(2)));
+  assert.equal(shown.length, SPEND_LINES_SHOWN);
+  assert.equal(shown.at(-1).feature, "Everything else");
+  const sum = shown.reduce((total, row) => total + row.usd, 0);
+  assert.ok(Math.abs(sum - spent) <= 0.01, `${sum} vs ${spent}`);
+  assert.deepEqual(spendLinesToShow([{ feature: "AI answers", usd: 0.004 }], 0.004), []);
+  assert.deepEqual(spendLinesToShow([{ feature: "Maps grid", usd: 0.5 }], 0.5), [{ feature: "Maps grid", usd: 0.5 }]);
 });
