@@ -78,7 +78,7 @@ const QUESTION_PATTERNS = [
 ];
 
 function firewallRowText(row) {
-  if (row.redirectedTo) return `${row.agent} was redirected to ${row.redirectedTo}`;
+  if (row.redirectedTo) return `${row.agent} got redirected to ${row.redirectedTo}`;
   if (row.wall) return `${row.agent} got ${row.wall} (HTTP ${row.status})`;
   if (!row.status) return `${row.agent} got no answer (the connection was dropped)`;
   if (row.status === 402) return `${row.agent} got 402, a pay-per-crawl charge${row.price ? ` of ${row.price}` : ""}`;

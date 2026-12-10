@@ -50,8 +50,8 @@ export function isPrivateHost(value = "") {
 /** @param {(input: string, init?: RequestInit) => Promise<Response> | Response} fetcher
  * @param {string} url
  * @param {RequestInit} [init]
- * @param {{ maxRedirects?: number, allowPrivate?: boolean, privateAddressResolver?: (hostname: string) => boolean | Promise<boolean> }} [options]
- * @returns {Promise<{ response: Response, finalUrl: string, redirectChain: { status: number, from: string, to: string }[] }>}
+ * @param {{ maxRedirects?: number, allowPrivate?: boolean, privateAddressResolver?: (hostname: string) => boolean | Promise<boolean>, stopRedirect?: (target: string) => boolean }} [options]
+ * @returns {Promise<{ response: Response, finalUrl: string, redirectChain: { status: number, from: string, to: string }[], stoppedAt?: string }>}
  */
 export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {}, options = {}) {
   const maxRedirects = Math.min(Math.max(Number(options.maxRedirects ?? DEFAULT_MAX_REDIRECTS), 0), 10);
@@ -81,6 +81,8 @@ export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {},
     const nextUrl = absoluteUrl(location, currentStatus.url);
     const nextStatus = httpUrlStatus(nextUrl, { allowPrivate });
     if (!nextStatus.ok) throw new Error("Redirect target must be a public website URL.");
+    if (options.stopRedirect?.(nextStatus.url))
+      return { response, finalUrl: currentStatus.url, redirectChain, stoppedAt: nextStatus.url };
     if (nextStatus.url === currentStatus.url || redirectChain.some((step) => step.from === nextStatus.url))
       throw new Error(`Redirect loop: ${nextStatus.url} redirects back to a URL earlier in the chain.`);
     redirectChain.push({ status: response.status, from: currentStatus.url, to: nextStatus.url });
