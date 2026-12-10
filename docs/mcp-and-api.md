@@ -47,8 +47,8 @@ It is served from `/.well-known/agent-skills/index.json`.
 
 To run SEO on a schedule, `seofixkit-seo-loop` ships templates in its `templates/` folder: a daily GitHub Action
 that drafts safe fixes into one rolling pull request, a read-only weekly scoreboard, and cron lines for
-`claude -p` and `codex exec`. Each sends an API key as a bearer token, and the daily one denies
-`apply_cms_fixes` and `rollback_cms_fix`, so a person still publishes.
+`claude -p` and `codex exec`. Each sends a read-only API key as a bearer token (writes answer 403 `READ_ONLY_KEY`), allows
+only named read tools, and denies `apply_cms_fixes` and `rollback_cms_fix`, so a person still publishes.
 
 | Tool | Does |
 | --- | --- |

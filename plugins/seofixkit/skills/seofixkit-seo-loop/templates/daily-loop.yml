@@ -45,11 +45,12 @@ jobs:
             Read ${{ runner.temp }}/seo-loop.md and do its "Daily run" for ${{ env.SITE }}.
             Brand terms to leave out: ${{ env.BRAND_TERMS }}.
             Commit fixes to the branch seofixkit/rolling-fixes and keep one open pull request for it with gh.
+            The SEO Fix Kit key is read-only: never try to apply, roll back, start audits or add notes.
             Write a short run summary in Markdown to ${{ runner.temp }}/seo-loop-summary.md.
           claude_args: >-
             --mcp-config ${{ runner.temp }}/seofixkit-mcp.json
             --max-turns 60
-            --allowedTools "mcp__seofixkit__list_sites,mcp__seofixkit__gsc_opportunities,mcp__seofixkit__gsc_query,mcp__seofixkit__list_audits,mcp__seofixkit__get_audit,mcp__seofixkit__get_audit_issues,mcp__seofixkit__start_audit,mcp__seofixkit__get_cms_fixes,mcp__seofixkit__get_cms_fix_preview,mcp__seofixkit__content_brief,mcp__seofixkit__compare_reports,mcp__seofixkit__verify_cms_fix,mcp__seofixkit__list_site_notes,mcp__seofixkit__add_site_note,Read,Edit,Write,Glob,Grep,WebFetch,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git switch:*),Bash(git checkout:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh pr:*)"
+            --allowedTools "mcp__seofixkit__list_sites,mcp__seofixkit__gsc_opportunities,mcp__seofixkit__gsc_query,mcp__seofixkit__list_audits,mcp__seofixkit__get_audit,mcp__seofixkit__get_audit_issues,mcp__seofixkit__get_cms_fixes,mcp__seofixkit__get_cms_fix_preview,mcp__seofixkit__serp_results,mcp__seofixkit__compare_reports,mcp__seofixkit__list_site_notes,Read,Edit,Write,Glob,Grep,WebFetch,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git fetch:*),Bash(git switch:*),Bash(git checkout:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(gh pr:*)"
             --disallowedTools "mcp__seofixkit__apply_cms_fixes,mcp__seofixkit__rollback_cms_fix,mcp__seofixkit__remove_site,Read(/${{ runner.temp }}/seofixkit-mcp.json),Edit(/${{ runner.temp }}/seofixkit-mcp.json)"
 
       - name: Run summary
