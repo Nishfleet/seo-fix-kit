@@ -1,4 +1,5 @@
 import { emailLayout } from "../../shared/email-layout.js";
+import { SUPPORT_EMAIL, emailHelpLine } from "../../shared/email-layout-text.js";
 import { languageDirection } from "../../shared/report-language.js";
 import { normalizeEmail } from "./text.js";
 
@@ -38,9 +39,10 @@ function allRecipientsMatchInternalDomains(env, to, from) {
 
 const emailSender = (env) => String(env.SEOFIXKIT_EMAIL_FROM || "").trim();
 
-const SUPPORT_EMAIL = "support@seofixkit.com";
+/** @param {string} help */
+const footerText = (help) => `\n\n--\nSEO Fix Kit · https://seofixkit.com\n${help}`;
 
-const EMAIL_FOOTER_TEXT = `\n\n--\nSEO Fix Kit · https://seofixkit.com\nFor help, email ${SUPPORT_EMAIL}.`;
+const EMAIL_FOOTER_TEXT = footerText(emailHelpLine());
 
 function shouldSkipOwnedInternalEmail(env, { to, tag }) {
   const from = emailSender(env);
@@ -63,7 +65,8 @@ async function sendWorkerEmail(
     replyTo: visitorReplyTo = "",
     brand = null,
     sender = null,
-    language = "en"
+    language = "en",
+    layoutText = null
   }
 ) {
   const from = sender?.from || emailSender(env);
@@ -85,9 +88,10 @@ async function sendWorkerEmail(
       body: html || "",
       brand: layoutBrand,
       language,
-      dir: languageDirection(String(language || "en").split("-")[0])
+      dir: languageDirection(String(language || "en").split("-")[0]),
+      layoutText
     }),
-    text: `${text || ""}${layoutBrand ? `\n\n--\n${layoutBrand.footer || layoutBrand.name}` : EMAIL_FOOTER_TEXT}`,
+    text: `${text || ""}${layoutBrand ? `\n\n--\n${layoutBrand.footer || layoutBrand.name}` : layoutText?.help ? footerText(layoutText.help) : EMAIL_FOOTER_TEXT}`,
     ...(replyTo ? { replyTo } : {}),
     ...(Object.keys(headers).length ? { headers } : {})
   });

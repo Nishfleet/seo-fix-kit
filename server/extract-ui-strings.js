@@ -16,6 +16,7 @@ const EXTRA_FILES = [
   "worker/lib/team-emails.js",
   "worker/lib/account-emails.js",
   "shared/fix-pack-emails.js",
+  "shared/email-layout-text.js",
   "shared/agent-jobs.js",
   "shared/ai-access-policy.js",
   "shared/autopilot.js"

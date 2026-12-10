@@ -62,7 +62,7 @@ export function buildPaymentNotificationEmail({
     ]),
     emailText(next, { size: 14 }),
     emailText(stays, { size: 14 }),
-    emailButton(reportUrl, t("Open report")),
+    emailButton(reportUrl, t("Open report"), t),
     emailFootnote(scope)
   ].join("");
 
@@ -183,7 +183,7 @@ export function buildStatusNotificationEmail({
       ...proofRows
     ]),
     emailText(stays, { size: 14 }),
-    emailButton(primary.href, primary.label),
+    emailButton(primary.href, primary.label, t),
     emailFootnote(scope)
   ].join("");
 

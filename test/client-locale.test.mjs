@@ -266,6 +266,7 @@ test("English is the fallback for unknown languages and missing translations", a
 
   const recorded = new Set();
   buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", t: (text) => (recorded.add(text), text) });
+  recorded.add("For help, email {0}.");
   const dictionary = Object.fromEntries([...recorded].map((text) => [text, `DE ${text}`]));
   const german = await localizeEmail(
     (t) => buildWinBack({ appOrigin: ORIGIN, unsubscribeUrl: "u", t }),

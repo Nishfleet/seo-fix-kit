@@ -1,7 +1,6 @@
 // upstream: https://www.campaignmonitor.com/css/ — email clients ignore <style> blocks and external CSS unevenly, so this layout is table-based with inline styles.
 import { escapeHtml } from "./html.js";
-
-const SUPPORT_EMAIL = "support@seofixkit.com";
+import { SUPPORT_EMAIL, emailHelpLine, emailPasteLinkLine } from "./email-layout-text.js";
 const SITE_ORIGIN = "https://seofixkit.com";
 export const EMAIL_FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 export const EMAIL_COLORS = Object.freeze({
@@ -146,9 +145,10 @@ export function emailFootnote(why, { unsubscribeUrl = "", unsubscribeLabel = "St
 
 /** @param {string} href
  * @param {string} label
+ * @param {(text: string) => string} [t] translates the paste-the-link line
  * @returns {string}
  */
-export function emailButton(href, label) {
+export function emailButton(href, label, t) {
   const url = escapeHtml(href);
   return [
     '<table role="presentation" class="sfk-btn-table" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0">',
@@ -158,14 +158,21 @@ export function emailButton(href, label) {
     "</td>",
     "</tr>",
     "</table>",
-    `<p class="sfk-muted" style="color:${MUTED};font-size:12px;line-height:18px;margin:12px 0 0;word-break:break-all">Or paste this link into your browser: <a href="${url}" class="sfk-muted" style="color:${MUTED};text-decoration:none">${url}</a></p>`
+    `<p class="sfk-muted" style="color:${MUTED};font-size:12px;line-height:18px;margin:12px 0 0;word-break:break-all">${escapeHtml(emailPasteLinkLine(t))} <a href="${url}" class="sfk-muted" style="color:${MUTED};text-decoration:none">${url}</a></p>`
   ].join("");
 }
 
-/** @param {{ preheader?: string, body?: string, brand?: { name: string, logoUrl?: string, color?: string, footer?: string } | null, language?: string, dir?: string }} [parts]
+/** @param {{ preheader?: string, body?: string, brand?: { name: string, logoUrl?: string, color?: string, footer?: string } | null, language?: string, dir?: string, layoutText?: { help?: string } | null }} [parts]
  * @returns {string}
  */
-export function emailLayout({ preheader = "", body = "", brand = null, language = "en", dir = "ltr" } = {}) {
+export function emailLayout({
+  preheader = "",
+  body = "",
+  brand = null,
+  language = "en",
+  dir = "ltr",
+  layoutText = null
+} = {}) {
   const lang = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(String(language)) ? language : "en";
   const dirAttribute = dir === "rtl" ? ' dir="rtl"' : "";
   const brandColor = brand?.color && /^#[0-9a-f]{6}$/i.test(brand.color) ? brand.color : ACCENT;
@@ -178,11 +185,15 @@ export function emailLayout({ preheader = "", body = "", brand = null, language 
         '<span class="sfk-brand" style="vertical-align:middle">SEO Fix Kit</span>',
         "</a>"
       ].join("");
+  const help = escapeHtml(layoutText?.help || emailHelpLine()).replace(
+    SUPPORT_EMAIL,
+    `<a href="mailto:${SUPPORT_EMAIL}" class="sfk-muted" style="color:${MUTED};text-decoration:underline">${SUPPORT_EMAIL}</a>`
+  );
   const footer = brand
     ? `<span style="border-top:3px solid ${brandColor};display:inline-block;padding-top:8px">${escapeHtml(brand.footer || brand.name)}</span>`
     : [
         `SEO Fix Kit &middot; <a href="${SITE_ORIGIN}" class="sfk-muted" style="color:${MUTED};text-decoration:underline">seofixkit.com</a><br />`,
-        `For help, email <a href="mailto:${SUPPORT_EMAIL}" class="sfk-muted" style="color:${MUTED};text-decoration:underline">${SUPPORT_EMAIL}</a>.`
+        help
       ].join("");
   const preview = String(preheader || "").trim();
   return [

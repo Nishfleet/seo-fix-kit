@@ -30,7 +30,7 @@ export function accessLinkMessage({ ownerEmail, accessUrl, code, expiresMinutes,
   const html = [
     emailHeading(t("Sign in to SEO Fix Kit")),
     emailText(strongIn(intro, ownerEmail), { html: true }),
-    emailButton(accessUrl, t("Sign in")),
+    emailButton(accessUrl, t("Sign in"), t),
     emailText(strongIn(other, code, "font-weight:600;letter-spacing:0.12em"), { html: true }),
     emailFootnote(t("If you didn’t ask for this, ignore this email. No one can sign in without the link or code."))
   ].join("");
@@ -72,7 +72,7 @@ export function emailChangeConfirmMessage({ origin, newEmail, link, t = same }) 
       emailText(
         t(`Someone asked to make ${newEmail} the sign-in email for an SEO Fix Kit account. Confirm within an hour.`)
       ),
-      emailButton(link, t("Confirm my new email")),
+      emailButton(link, t("Confirm my new email"), t),
       emailFootnote(`${ignore} ${origin}`)
     ].join("")
   };

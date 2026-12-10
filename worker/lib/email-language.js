@@ -2,6 +2,7 @@ import { collapse, lookupText } from "../../shared/ui-language.js";
 import { cleanLocale } from "../../shared/client-locale.js";
 import { readOverlay, readStatic } from "../routes/ui-translation.js";
 import { workspaceSettings } from "./workspace-settings.js";
+import { emailHelpLine } from "../../shared/email-layout-text.js";
 
 export const same = (text) => text;
 
@@ -43,7 +44,8 @@ export async function localizeEmail(build, dictionary, language = "en", locale =
       ? tag
       : cleanLocale(language) || language;
   const message = await build(t);
-  return missing ? english() : { ...message, language };
+  const layoutText = { help: emailHelpLine(t) };
+  return missing ? english() : { ...message, language, layoutText };
 }
 
 export async function dictionaryFor(env, language, cache = new Map()) {
