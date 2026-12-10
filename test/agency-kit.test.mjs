@@ -335,10 +335,13 @@ test("client portal: magic link, session, only the client's own reports, archive
   await portal("POST", `${base}/login`, { form: { email: "boss@client.example" } });
   assert.equal(sent.length, before + 1);
   const link = sent.at(-1).text.match(/https?:\/\/\S+\/verify\/[a-f0-9]+/)[0];
-  const verified = await portal("GET", new URL(link).pathname);
+  const scanned = await portal("GET", new URL(link).pathname);
+  assert.equal(scanned.status, 200, "opening the link only shows a sign-in button, so mail scanners can't use it up");
+  assert.equal(scanned.headers.get("set-cookie"), null);
+  const verified = await portal("POST", new URL(link).pathname);
   assert.equal(verified.status, 303);
   const cookie = verified.headers.get("set-cookie").split(";")[0];
-  assert.equal((await portal("GET", new URL(link).pathname)).status, 401);
+  assert.equal((await portal("POST", new URL(link).pathname)).status, 401);
 
   const home = await (await portal("GET", base, { cookie })).text();
   assert.ok(home.includes("client.example"));

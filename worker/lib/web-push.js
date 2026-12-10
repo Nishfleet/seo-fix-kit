@@ -1,3 +1,4 @@
+import { workspaceSeats } from "./team-seats.js";
 import { alertParts } from "./slack.js";
 import { cleanText, parseJson } from "./text.js";
 import { bareSiteHost, canReachMember } from "../../shared/team-access.js";
@@ -293,16 +294,18 @@ export function alertHost(data = {}) {
 }
 
 async function workspaceEmails(env, ownerEmail, host) {
-  const [rows, hosts] = await Promise.all([
+  const [rows, hosts, seats] = await Promise.all([
     env.WAITLIST_DB.prepare(
-      `SELECT member_email FROM team_members WHERE owner_email = ? AND status = 'active' AND (revoked_at IS NULL OR
+      `SELECT id, member_email FROM team_members WHERE owner_email = ? AND status = 'active' AND (revoked_at IS NULL OR
         revoked_at = '') LIMIT 20`
     )
       .bind(ownerEmail)
       .all(),
-    memberHostsByEmail(env, ownerEmail)
+    memberHostsByEmail(env, ownerEmail),
+    workspaceSeats(env, ownerEmail)
   ]);
   const members = (rows.results || [])
+    .filter((row) => seats.seated.has(String(row.id)))
     .map((row) => String(row.member_email))
     .filter((email) => canReachMember(hosts.get(email), host));
   return [ownerEmail, ...members];
