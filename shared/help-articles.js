@@ -157,9 +157,11 @@ export const HELP_ARTICLES = [
           "`SEOFixKitBot`: the backlink crawler, which checks that links to your site are still live, and link-building checks on other sites.",
           "`SEOFixKitVerifier` and `SEOFixKit-Verify`: checks that a fix went live, and that your ownership tag or file is in place.",
           "`SEOFixKitUptime`: uptime and certificate expiry checks.",
-          "`SEOFixKit-LeadFinder`: the agency lead finder, which reads a prospect's home page once."
+          "`SEOFixKit-LeadFinder`: the agency lead finder, which reads a prospect's home page once.",
+          "`SEOFixKit-Webhooks`: the webhooks we send to your own endpoints."
         ]
       },
+      "If you changed **User agent** in a site's crawl settings to Chrome, Googlebot or Bingbot, audits of that site send that user agent instead, so a rule that matches `SEOFixKit` doesn't cover them. Switch it back to **SEO Fix Kit**, or allow that site's audits another way.",
       "A few audit checks also fetch your page as Chrome, Googlebot, Bingbot and the AI crawlers, to compare what each one gets. Those requests are meant to look like the real thing, so a wall that stops them is part of what the audit reports. Don't allow fake Googlebots to make them pass.",
       "The browser that renders your page runs on Cloudflare Browser Run. It sends an ordinary Chrome user agent and signs each request with Web Bot Auth, so a user-agent rule doesn't cover it. A wall rarely stops it, because it runs a real browser.",
       { heading: "robots.txt" },
@@ -183,6 +185,8 @@ export const HELP_ARTICLES = [
         list: [
           "**Vercel**: in the project's **Firewall**, add a custom rule where **User Agent** contains `SEOFixKit`, with the action **Bypass**. Attack Challenge Mode, while it's on, challenges everyone.",
           "**WordPress security plugins** (Wordfence, Solid Security, All-In-One Security): their block log names the rule that stopped us. Allow `SEOFixKit` where the plugin takes a user-agent allowlist, or relax that rule.",
+          "**SiteGround**: its anti-bot system answers with a captcha page at /.well-known/sgcaptcha/. Open **Site Tools**, then **Security**, then **Blocked Traffic**, and if our requests are listed, ask SiteGround support to allow user agents containing `SEOFixKit`.",
+          "**Anubis**: add a rule to its bot policy file that allows user agents matching `SEOFixKit` (action `ALLOW`), above the rule that challenges browsers.",
           "**Others** (Sucuri, Akamai, Imperva, AWS WAF, Fastly): add an allow or skip rule for requests whose user agent contains `SEOFixKit`, placed before your bot rules. Where the firewall only allows by IP address, ask its support to allow the user agent."
         ]
       },
@@ -610,7 +614,7 @@ export const HELP_ARTICLES = [
       "On **Alerts & API**, the email toggle sends a note when an audit finishes and after each weekly check: what got fixed, what's new and what to do next.",
       "Sign-in, weekly check, audit, billing, Fix Pack, team and account emails go out in your email language. It follows the app's **Language** menu, which asks before changing a different saved one. **Billing** > **Language and region** sets what your clients get and the time zone for the 8 AM send time; it never changes your own emails. Client reports and the client portal use the client's own language, else the one saved under **Language and region**, else English; the app's **Language** menu never changes what your clients get. Uptime, traffic and other alerts, and lead notifications, are in English for now. An email whose translation isn't ready yet goes out in English.",
       { heading: "Chat alerts" },
-      "Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL under **Alerts and webhooks**. By default you hear about finished and failed audits, fixes that are confirmed or that regress, ranking drops, gains and page changes, traffic drops, lost AI citations, silent crawlers, broken connections and expiring domains. Traffic drops, silent crawlers, broken connections and @mentions always reach your chat channel. Any other HTTPS URL gets signed JSON. See [Webhooks](/docs/webhooks)."
+      "Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL under **Alerts and webhooks**. By default you hear about finished and failed audits, fixes that are confirmed or that regress, ranking drops, gains and page changes, traffic drops, AI visibility, citation, topic and tone drops, silent crawlers, broken connections, expiring domains, content grade drops, low-star reviews, rejected review replies, Business Profile status changes, and lost and new links. Alerts we add later reach the channel too. Click **Edit alerts** on a channel to pick only some events, or every event. Traffic drops, silent crawlers, broken connections and @mentions always reach your chat channel. Any other HTTPS URL gets signed JSON. See [Webhooks](/docs/webhooks)."
     ],
     related: ["repair-queue", "webhooks"]
   },

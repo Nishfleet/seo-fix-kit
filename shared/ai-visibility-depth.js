@@ -792,21 +792,83 @@ export function sentimentDrop(previous, current) {
   };
 }
 
-export const VISIBILITY_DROP = Object.freeze({ points: 10, minAnswers: 5 });
+export const VISIBILITY_DROP = Object.freeze({ points: 10, minAnswers: 5, samePrompts: 0.8 });
 
-const brandRow = (summary) => (Array.isArray(summary?.shareOfVoice) ? summary.shareOfVoice : []);
+const promptRows = (summary) => (Array.isArray(summary?.prompts) ? summary.prompts : []);
+
+function likeForLike(summary, prompts, engines) {
+  const rivals = (Array.isArray(summary.shareOfVoice) ? summary.shareOfVoice : []).filter((row) => !row.isBrand);
+  let answers = 0;
+  let named = 0;
+  let cells = 0;
+  let brandCells = 0;
+  const rivalCells = new Map(rivals.map((row) => [row.name, 0]));
+  for (const row of promptRows(summary)) {
+    if (!prompts.has(row.prompt)) continue;
+    for (const [engine, cell] of Object.entries(row.providers || {})) {
+      if (!engines.has(engine) || !cell || cell.error || !(cell.answers > 0)) continue;
+      answers += cell.answers;
+      named += Number(cell.named) || 0;
+      cells += 1;
+      if (cell.mentioned) brandCells += 1;
+      for (const name of Array.isArray(cell.competitors) ? cell.competitors : [])
+        if (rivalCells.has(name)) rivalCells.set(name, rivalCells.get(name) + 1);
+    }
+  }
+  const total = brandCells + [...rivalCells.values()].reduce((sum, count) => sum + count, 0);
+  const share = (count) => (total ? Math.round((count * 100) / total) : 0);
+  return {
+    answers,
+    cells,
+    mentionRate: answers ? Math.round((named * 100) / answers) : 0,
+    shareOfVoice: [
+      { name: "", isBrand: true, mentions: brandCells, share: share(brandCells) },
+      ...rivals.map((row) => ({
+        name: row.name,
+        host: row.host || "",
+        isBrand: false,
+        mentions: rivalCells.get(row.name),
+        share: share(rivalCells.get(row.name))
+      }))
+    ]
+  };
+}
+
+function comparable(previous, current) {
+  const beforePrompts = promptRows(previous);
+  const nowPrompts = promptRows(current);
+  if (!beforePrompts.length || !nowPrompts.length) {
+    const engines = (summary) => [...(summary?.engines || [])].sort().join(",");
+    return engines(previous) === engines(current) ? { before: previous, now: current } : null;
+  }
+  const past = new Set(beforePrompts.map((row) => row.prompt));
+  const shared = new Set(nowPrompts.map((row) => row.prompt).filter((prompt) => past.has(prompt)));
+  const union = new Set([...past, ...nowPrompts.map((row) => row.prompt)]);
+  if (shared.size < union.size * VISIBILITY_DROP.samePrompts) return null;
+  const enginesOf = (rows) => new Set(rows.flatMap((row) => Object.keys(row.providers || {})));
+  const pastEngines = enginesOf(beforePrompts);
+  const engines = new Set([...enginesOf(nowPrompts)].filter((engine) => pastEngines.has(engine)));
+  if (!engines.size) return null;
+  return {
+    before: likeForLike(previous, shared, engines),
+    now: likeForLike(current, shared, engines),
+    engines: [...engines].sort()
+  };
+}
 
 export function visibilityDrop(previous, current) {
-  const beforeAnswers = Number(previous?.answers) || 0;
-  const nowAnswers = Number(current?.answers) || 0;
+  const pair = comparable(previous || {}, current || {});
+  if (!pair) return null;
+  const beforeAnswers = Number(pair.before.answers) || 0;
+  const nowAnswers = Number(pair.now.answers) || 0;
   if (beforeAnswers < VISIBILITY_DROP.minAnswers || nowAnswers < VISIBILITY_DROP.minAnswers) return null;
-  const before = Number(previous.mentionRate) || 0;
-  const now = Number(current.mentionRate) || 0;
+  const before = Number(pair.before.mentionRate) || 0;
+  const now = Number(pair.now.mentionRate) || 0;
   const margin = Math.round(Math.hypot(marginOfError(before, beforeAnswers), marginOfError(now, nowAnswers)) * 10) / 10;
   const fall = before - now;
   const mentionDrop = fall >= VISIBILITY_DROP.points && fall > margin;
-  const pastRows = brandRow(previous);
-  const nowRows = brandRow(current);
+  const pastRows = Array.isArray(pair.before.shareOfVoice) ? pair.before.shareOfVoice : [];
+  const nowRows = Array.isArray(pair.now.shareOfVoice) ? pair.now.shareOfVoice : [];
   const ownBefore = pastRows.find((row) => row.isBrand);
   const ownNow = nowRows.find((row) => row.isBrand);
   const mentions = (rows) => rows.reduce((sum, row) => sum + (Number(row.mentions) || 0), 0);
@@ -838,8 +900,16 @@ export function visibilityDrop(previous, current) {
     margin,
     mentionDrop,
     share: ownBefore && ownNow ? { before: ownBefore.share, now: ownNow.share } : null,
-    overtakenBy
+    overtakenBy,
+    ...(pair.engines ? { engines: pair.engines } : {})
   };
+}
+
+export function visibilityAlertNeeded(summary) {
+  if (!summary?.visibilityDrop) return false;
+  const drops = Array.isArray(summary.areaDrops) ? summary.areaDrops : [];
+  const areas = (Array.isArray(summary.areas) ? summary.areas : []).filter((row) => row.answers);
+  return !drops.length || !areas.length || !areas.every((row) => drops.some((drop) => drop.area === row.area));
 }
 
 export function variantBreakdown(samples) {

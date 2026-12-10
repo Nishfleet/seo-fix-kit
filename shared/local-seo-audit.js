@@ -416,7 +416,7 @@ async function fetchCitation(url, fetcher, privateAddressResolver) {
       {
         headers: {
           accept: "text/html,text/plain,application/xhtml+xml",
-          "user-agent": "SEOFixKit/0.9 local-seo-proof-audit"
+          "user-agent": "SEOFixKit/0.9 (+https://seofixkit.com/bot; local-seo-proof-audit)"
         },
         signal: controller.signal
       },

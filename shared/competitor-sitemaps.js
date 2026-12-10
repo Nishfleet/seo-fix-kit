@@ -13,7 +13,7 @@ async function fetchRobots(origin, fetcher, privateAddressResolver) {
       fetcher,
       new URL("/robots.txt", origin).href,
       {
-        headers: { "user-agent": "SEOFixKit/0.9 competitor-playbook" },
+        headers: { "user-agent": "SEOFixKit/0.9 (+https://seofixkit.com/bot; competitor-playbook)" },
         signal: AbortSignal.timeout(ROBOTS_TIMEOUT_MS)
       },
       { privateAddressResolver }

@@ -11,7 +11,8 @@ import {
 } from "../worker/routes/content-score.js";
 import { pushToTracker } from "../worker/routes/integrations.js";
 import { webhookCoversSite } from "../worker/lib/webhooks.js";
-import { WEBHOOK_EVENT_SAMPLES, webhookEventSite } from "../shared/webhook-events.js";
+import { WEBHOOK_EVENTS, WEBHOOK_EVENT_SAMPLES, webhookEventSite } from "../shared/webhook-events.js";
+import { OPENAPI } from "../shared/openapi.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { VERSION } from "../shared/audit-engine.js";
 import serverJson from "../server.json" with { type: "json" };
@@ -1069,6 +1070,89 @@ test("an API key subscribes a Zapier hook to critical changes and removes it", a
   assert.equal(stranger.status, 404);
   const removed = await call(world, `/v1/webhooks/${webhook.id}`, { method: "DELETE", bearer });
   assert.equal((await removed.json()).status, "revoked");
+});
+
+test("chat hooks made before new alerts follow the chat defaults, and any hook's events can be changed", async () => {
+  const { deliverApiWebhooks } = await import("../worker/lib/webhooks.js");
+  const world = createWorld();
+  world.env.SEOFIXKIT_API_WEBHOOK_SECRET = "test-webhook-seed";
+  const bearer = seedApiKey(world, OWNER);
+  const at = "2026-12-01T00:00:00.000Z";
+  const oldDefaults = [
+    "audit.completed",
+    "audit.failed",
+    "rank.dropped",
+    "rank.improved",
+    "traffic.dropped",
+    "link.lost"
+  ];
+  const rows = {
+    slack: { url: "https://hooks.slack.com/services/T/B/x", events: oldDefaults },
+    everything: { url: "https://hooks.example/all", events: WEBHOOK_EVENTS.filter((event) => event !== "link.gained") },
+    picked: { url: "https://hooks.slack.com/services/T/B/y", events: ["rank.dropped"] }
+  };
+  const ids = {};
+  for (const [name, row] of Object.entries(rows)) {
+    ids[name] = crypto.randomUUID();
+    world.db.insert("api_webhooks", {
+      id: ids[name],
+      owner_email: OWNER,
+      url: row.url,
+      events_json: JSON.stringify(row.events),
+      sites_json: "[]",
+      status: "active",
+      created_at: at,
+      updated_at: at
+    });
+  }
+  const fetcher = async () => new Response("ok");
+  const reached = async (eventType) => {
+    const before = new Set(
+      (await world.db.prepare(`SELECT id FROM api_webhook_events`).all()).results.map((row) => row.id)
+    );
+    await deliverApiWebhooks(world.env, OWNER, eventType, WEBHOOK_EVENT_SAMPLES[eventType], {
+      fetcher,
+      resolvesToPrivateAddress: async () => false
+    });
+    const rowsAfter = (await world.db.prepare(`SELECT id, webhook_id FROM api_webhook_events`).all()).results;
+    return Object.keys(ids)
+      .filter((name) => rowsAfter.some((row) => !before.has(row.id) && row.webhook_id === ids[name]))
+      .sort();
+  };
+  assert.deepEqual(
+    await reached("link.gained"),
+    ["everything", "slack"],
+    "new alerts reach default and all-event hooks"
+  );
+  assert.deepEqual(await reached("ai_visibility.dropped"), ["everything", "slack"]);
+
+  const stranger = await call(world, `/v1/webhooks/${ids.slack}`, {
+    method: "PATCH",
+    bearer: seedApiKey(world, OTHER),
+    body: { events: ["rank.dropped"] }
+  });
+  assert.equal(stranger.status, 404);
+  const narrowed = await call(world, `/v1/webhooks/${ids.slack}`, {
+    method: "PATCH",
+    bearer,
+    body: { events: ["rank.dropped"], sites: ["www.shop.example"] }
+  });
+  assert.equal(narrowed.status, 200);
+  const { webhook } = await narrowed.json();
+  assert.deepEqual(webhook.events, ["rank.dropped"]);
+  assert.equal(webhook.eventsMode, "chosen");
+  assert.deepEqual(webhook.sites, ["shop.example"]);
+  assert.deepEqual(await reached("link.gained"), ["everything"]);
+  const restored = await call(world, `/v1/webhooks/${ids.slack}`, {
+    method: "PATCH",
+    bearer,
+    body: { events: "default" }
+  });
+  assert.equal((await restored.json()).webhook.eventsMode, "default");
+  const all = await call(world, `/v1/webhooks/${ids.picked}`, { method: "PATCH", bearer, body: { events: "all" } });
+  assert.equal((await all.json()).webhook.events.length, WEBHOOK_EVENTS.length);
+  assert.equal((await call(world, `/v1/webhooks/${ids.picked}`, { method: "PATCH", bearer, body: {} })).status, 400);
+  assert.ok(OPENAPI.paths["/v1/webhooks/{webhook_id}"].patch, "the edit route is in OpenAPI");
 });
 
 test("webhook limits follow the plan, and a webhook can be limited to chosen sites", async () => {
