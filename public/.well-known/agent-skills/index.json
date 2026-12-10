@@ -106,6 +106,16 @@
       ]
     },
     {
+      "name": "seofixkit-seo-loop",
+      "description": "Run SEO on a schedule through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): find pages close to page one, draft the safe fixes as one rolling pull request or CMS preview, let a person publish once, then watch each change for 14 days and flag a rollback if traffic falls. Ships cron and GitHub Action templates. Use for \"run my SEO every day\", scheduled agents or self-driving SEO.",
+      "files": [
+        "SKILL.md",
+        "templates/crontab.txt",
+        "templates/daily-loop.yml",
+        "templates/weekly-scoreboard.yml"
+      ]
+    },
+    {
       "name": "seofixkit-seo-vs-ads",
       "description": "Compare paid search with organic results to stop paying for clicks you already win, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): ad tracking and landing page checks, keywords you rank top 3 for, buyer-intent keywords worth bidding on, negative keywords. Use for Google Ads and SEO overlap, or PPC vs SEO budget questions.",
       "files": [

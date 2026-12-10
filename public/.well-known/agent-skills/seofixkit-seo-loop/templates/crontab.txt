@@ -1,0 +1,17 @@
+# SEO Fix Kit scheduled loop for any server with cron.
+# 1. Save the skill: curl -fsSL https://seofixkit.com/.well-known/agent-skills/seofixkit-seo-loop/SKILL.md -o ~/seo-loop/seo-loop.md
+# 2. Put SEOFIXKIT_API_KEY (and ANTHROPIC_API_KEY or OPENAI_API_KEY) in ~/seo-loop/.env, readable only by you (chmod 600).
+# 3. Set SITE and the repo folder below, then add these lines with `crontab -e`.
+
+SITE=example.com
+REPO=/home/you/site
+
+# Claude Code. Write ~/seo-loop/mcp.json once, then chmod 600 it:
+# jq -n --arg key "$SEOFIXKIT_API_KEY" '{mcpServers:{seofixkit:{type:"http",url:"https://seofixkit.com/mcp",headers:{Authorization:("Bearer "+$key)}}}}' > ~/seo-loop/mcp.json
+0 9 * * * cd "$REPO" && set -a && . ~/seo-loop/.env && set +a && claude -p "Read $HOME/seo-loop/seo-loop.md and do its Daily run for $SITE. Commit to seofixkit/rolling-fixes and keep one open pull request." --mcp-config ~/seo-loop/mcp.json --max-turns 60 --allowedTools "mcp__seofixkit,Read,Edit,Write,Glob,Grep,Bash(git:*),Bash(gh pr:*)" --disallowedTools "mcp__seofixkit__apply_cms_fixes,mcp__seofixkit__rollback_cms_fix,mcp__seofixkit__remove_site" >> ~/seo-loop/daily.log 2>&1
+0 9 * * 1 set -a && . ~/seo-loop/.env && set +a && claude -p "Read $HOME/seo-loop/seo-loop.md and do its Weekly scoreboard for $SITE. Change nothing." --mcp-config ~/seo-loop/mcp.json --max-turns 30 --allowedTools "mcp__seofixkit__list_sites,mcp__seofixkit__gsc_query,mcp__seofixkit__gsc_opportunities,mcp__seofixkit__list_audits,mcp__seofixkit__compare_reports,mcp__seofixkit__list_site_notes,Read" >> ~/seo-loop/weekly.md 2>&1
+
+# Codex. Add the server once: codex mcp add seofixkit --url https://seofixkit.com/mcp --bearer-token-env-var SEOFIXKIT_API_KEY
+# Here the publish rule lives only in the prompt, so read the first few runs by hand. If MCP calls are cancelled under exec, check your Codex version's approval settings.
+# 0 9 * * * cd "$REPO" && set -a && . ~/seo-loop/.env && set +a && codex exec --full-auto "Read $HOME/seo-loop/seo-loop.md and do its Daily run for $SITE. Never call apply_cms_fixes or rollback_cms_fix. Commit to seofixkit/rolling-fixes and keep one open pull request." >> ~/seo-loop/daily.log 2>&1
+# 0 9 * * 1 set -a && . ~/seo-loop/.env && set +a && codex exec "Read $HOME/seo-loop/seo-loop.md and do its Weekly scoreboard for $SITE. Change nothing." >> ~/seo-loop/weekly.md 2>&1
