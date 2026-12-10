@@ -2220,6 +2220,45 @@ test("moving notices hide the old address whatever their layout, branch cards ne
     0,
     "M3: a removals firm's branch cards"
   );
+
+  const more = {
+    U1: ["Acme Plumbing is moving! From 4 Old Road, Leeds LS2 7AA to 12 Park Row, Leeds LS1 5HD."],
+    U2: ["Change of address", "4 Old Road, Leeds LS2 7AA is now 12 Park Row, Leeds LS1 5HD."],
+    U3: ["Our Leeds office is relocating from 4 Old Road, Leeds LS2 7AA to 12 Park Row, Leeds LS1 5HD on 1 March."],
+    U4: ["Relocation notice", "Moving from 4 Old Road, Leeds LS2 7AA to 12 Park Row, Leeds LS1 5HD."],
+    U5: ["Our new address is 12 Park Row, Leeds LS1 5HD (we were at 4 Old Road, Leeds LS2 7AA)."],
+    U6: [
+      "We've moved!",
+      "Thank you to all our customers.",
+      "Thirty years on, we needed more space.",
+      "From 4 Old Road, Leeds LS2 7AA to 12 Park Row, Leeds LS1 5HD."
+    ]
+  };
+  for (const [key, notice] of Object.entries(more)) assert.equal(await run(notice), 6, key);
+
+  const yorkCard = (...blocks) => ["Acme Plumbing York", "1 Stonegate, York YO1 8AA", ...blocks];
+  const copy = {
+    N1: [
+      "Our new office is now open",
+      "Find us two minutes' walk from York station at 1 Stonegate, York YO1 8AA.",
+      "Tel 01904 000111"
+    ],
+    N3: yorkCard("Say goodbye to blocked drains - call 01904 000111"),
+    N4: yorkCard("Rather than wait for a callback, ring our York team on 01904 000111."),
+    N5: yorkCard("Boiler service was: £120, now £90 - book on 01904 000111")
+  };
+  for (const [key, blocks] of Object.entries(copy))
+    assert.equal(await branches("Plumber", "Acme Plumbing", blocks, bradfordCard), 0, key);
+  assert.equal(
+    await branches(
+      "MovingCompany",
+      "Acme Removals",
+      ["Moving to a new home?", "Get a free quote from our York team at 1 Stonegate, York YO1 8AA, on 01904 000111"],
+      ["Acme Removals Bradford", "9 Market Street, Bradford BD1 1AA", "01274 000222"]
+    ),
+    0,
+    "N2: a removals firm's quote line"
+  );
 });
 
 test("department, member, offer and review nodes under an Organization are not checked as the business", async () => {
@@ -2410,10 +2449,66 @@ test("only a list of the brand's own locations counts, however the owner typed t
   const graph = (...nodes) => ({ "@context": "https://schema.org", "@graph": nodes });
   const hq = shop("Acme Plumbing", "+44 113 496 0000", "12 Park Row", "LS1 5HD");
   const bradford = shop("Acme Plumbing Bradford", "+44 1274 000222", "9 Market Street", "BD1 1AA");
+  const south = shop("Acme Plumbing Leeds South", "+44 113 496 5555", "7 Dewsbury Road", "LS11 5AA");
+  assert.deepEqual(
+    (await run(list(leeds("Acme Plumbing Leeds North"), south, york()))).napMismatches,
+    [],
+    "Q2: a second branch in the business's own town"
+  );
+  const yorkRoad = await buildLocalSeoAudit(
+    {
+      url: "https://acme.example/",
+      pages: ["/", "/contact"].map((path) => ({
+        url: `https://acme.example${path}`,
+        ...(path === "/contact"
+          ? {
+              localSchema: localBusinessSchema(
+                schemaNodes([
+                  JSON.stringify(
+                    list(shop("Acme Plumbing Leeds", "+44 113 496 0000", "12 York Road", "LS9 7AA"), york())
+                  )
+                ])
+              )
+            }
+          : {}),
+        rendered: { schemaTypes: [], bodyText: "Welcome. 12 York Road, Leeds LS9 7AA. 0113 496 0000" }
+      }))
+    },
+    { businessName: "Acme Plumbing", phone: "0113 496 0000", address: "12 York Road, Leeds LS9 7AA" }
+  );
+  assert.deepEqual(yorkRoad.siteChecks.schema.napMismatches, [], "Q4: a York branch for a business on York Road");
+  assert.equal((await run(own, "The Acme Plumbing Company")).found, true, "Q5: brand typed with The and Company");
+  const wholesale = list(shop("Smith Electrical Wholesale", "+44 113 496 0000", "8 Kirkstall Road", "LS3 1AB"));
+  assert.equal((await run(wholesale, "Smith & Sons")).found, false, "Q3: a one-word brand keeps its & Sons");
+
   for (const businessName of ["Acme Plumbing", "Acme Plumbing Ltd"])
     assert.deepEqual(
       (await run(graph(hq, york(), bradford), businessName, "/")).napMismatches,
       [],
       `P2b: real branch markup with the brand typed as ${businessName}`
     );
+});
+
+test("the local markup check reads each page's text once, so a site-wide store locator stays fast", async () => {
+  const { buildLocalSeoAudit } = await import("../shared/local-seo-audit.js");
+  const words = "plumbing heating boiler repair emergency service leeds york bradford family firm ".repeat(70);
+  const listed = Array.from({ length: 10 }, (_, i) => ({
+    name: `Acme Plumbing Branch ${i}`,
+    url: "",
+    locality: `Town${i}`,
+    telephones: [`+44 113 496 ${1000 + i}`],
+    addresses: [{ streetAddress: `${i} High Street`, postalCode: `LS${i} 1AA` }]
+  }));
+  const pages = Array.from({ length: 300 }, (_, i) => ({
+    url: `https://acme.example/p${i}`,
+    rendered: { title: `Page ${i}`, h1s: [`Page ${i}`], bodyText: `${words} page ${i}`, bodyBreaks: [], links: [] },
+    localSchema: { partnersOnly: true, listed }
+  }));
+  const started = performance.now();
+  const audit = await buildLocalSeoAudit(
+    { url: "https://acme.example/", pages },
+    { businessName: "Acme Plumbing", phone: "0113 496 0000", address: "12 Park Row, Leeds LS1 5HD" }
+  );
+  assert.equal(audit.siteChecks.schema.found, false);
+  assert.ok(performance.now() - started < 1500, `300 pages took ${Math.round(performance.now() - started)} ms`);
 });
