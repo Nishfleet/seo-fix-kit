@@ -464,11 +464,13 @@ export async function apiGscOpportunities(request, env) {
   const data = await searchDataForAudit(env, {
     owner_email: gate.access.ownerEmail,
     access_mode: gate.access.accessMode,
-    target_url: `https://${host}/`
+    target_url: `https://${host}/`,
+    gsc_site_url: site.siteUrl
   });
   return jsonNoStore({
     ok: true,
     siteUrl: site.siteUrl,
+    property_used: data.searchOpportunities ? site.siteUrl : null,
     opportunities: data.searchOpportunities,
     performance: data.searchPerformance,
     warnings: data.warnings,
