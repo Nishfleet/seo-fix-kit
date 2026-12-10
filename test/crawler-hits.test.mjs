@@ -486,6 +486,91 @@ test("Search Console's generative AI export is read from CSV, a zip of CSVs or E
   assert.equal((await analyzeGscAiPerformance("Name,Value\na,b\n")).status, "unrecognized");
 });
 
+test("Search Console AI exports at any granularity and with custom comparisons import the current period per day", async () => {
+  const { analyzeGscAiPerformance } = await import("../shared/ai-search-performance.js");
+  const { saveAiSearchImport } = await import("../worker/routes/ai-search-performance.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const today = "2026-12-10";
+  const read = (csv) => analyzeGscAiPerformance(csv, { today });
+  const hours = Array.from({ length: 24 }, (_, hour) => `2026-12-02 ${String(hour).padStart(2, "0")}:00,1,10`);
+  for (const header of ["Date", "Hour", "Date (hour)"]) {
+    const hourly = await read(`${header},Clicks,Impressions\n${hours.join("\n")}\n`);
+    assert.deepEqual(hourly.daily, [{ day: "2026-12-02", impressions: 240, clicks: 24 }], `${header}: hours add up`);
+    const db = createTestD1();
+    const saved = await saveAiSearchImport({ WAITLIST_DB: db }, "o@acme.com", "acme.com", "google", hourly);
+    assert.equal(saved.days, 1, "one day saved, not 24");
+    const [row] = db.rows("SELECT impressions, clicks FROM gsc_ai_history");
+    assert.deepEqual([row.impressions, row.clicks], [240, 24], "the whole day is stored");
+  }
+  const twice = {
+    daily: [
+      { day: "2026-12-02", impressions: 5, clicks: 1 },
+      { day: "2026-12-02T00:00", impressions: 5 }
+    ]
+  };
+  assert.equal(
+    (await saveAiSearchImport({ WAITLIST_DB: createTestD1() }, "o@acme.com", "acme.com", "google", twice)).days,
+    1
+  );
+  for (const csv of [
+    "Date,Clicks,Impressions\n2026-11-23,70,1400\n2026-11-30,71,1403\n",
+    "Week,Clicks,Impressions\n2026-11-23,70,1400\n2026-11-30,71,1403\n",
+    "Week,Clicks,Impressions\nNov 23 – 29 2026,70,1400\nNov 30 – Dec 6 2026,71,1403\n"
+  ]) {
+    const weekly = await read(csv);
+    assert.equal(weekly.spreadFrom, "week");
+    assert.deepEqual([weekly.impressions, weekly.clicks, weekly.daily.length], [2803, 141, 14]);
+    assert.deepEqual(
+      weekly.daily[0],
+      { day: "2026-11-23", impressions: 200, clicks: 10 },
+      "a week is spread over its days"
+    );
+    assert.equal(weekly.daily.at(-1).day, "2026-12-06");
+    const sum = (field) => weekly.daily.reduce((total, row) => total + row[field], 0);
+    assert.deepEqual([sum("impressions"), sum("clicks")], [2803, 141], "spreading keeps the totals");
+  }
+  const monthly = await read("Month,Clicks,Impressions\nNov 2026,300,6000\nDec 2026,31,310\n");
+  assert.equal(monthly.spreadFrom, "month");
+  assert.deepEqual(
+    [monthly.daily[0].day, monthly.daily[29].day, monthly.daily[0].impressions],
+    ["2026-11-01", "2026-11-30", 200]
+  );
+  assert.equal(monthly.daily.at(-1).day, today, "the current month stops at today");
+  assert.equal(
+    monthly.daily.filter((row) => row.day >= "2026-12-01").reduce((t, row) => t + row.clicks, 0),
+    31
+  );
+  assert.equal((await read("Month,Clicks,Impressions\n2026-11,10,150\n")).daily.length, 30);
+  assert.equal((await read("Date,Clicks,Impressions\n2026-12-01,1,10\n2026-12-02,1,10\n")).spreadFrom, undefined);
+  const periods = {
+    "custom ranges":
+      "Country,Nov 1 - 28 2026 Clicks,Oct 4 - 31 2026 Clicks,Nov 1 - 28 2026 Impressions,Oct 4 - 31 2026 Impressions",
+    "older range first":
+      "Country,Oct 4 - 31 2026 Clicks,Nov 1 - 28 2026 Clicks,Oct 4 - 31 2026 Impressions,Nov 1 - 28 2026 Impressions",
+    "ISO ranges":
+      "Country,2026-10-04 - 2026-10-31 Clicks,2026-11-01 - 2026-11-28 Clicks,2026-10-04 - 2026-10-31 Impressions,2026-11-01 - 2026-11-28 Impressions",
+    "ranges across months":
+      "Country,Oct 26 – Nov 1 2026 Clicks,Nov 2 – 8 2026 Clicks,Oct 26 – Nov 1 2026 Impressions,Nov 2 – 8 2026 Impressions",
+    "this week after last week":
+      "Country,Clicks last week,Clicks this week,Impressions last week,Impressions this week",
+    "same period last year":
+      "Country,Same period last year Clicks,Last 28 days Clicks,Same period last year Impressions,Last 28 days Impressions"
+  };
+  for (const [name, header] of Object.entries(periods)) {
+    const older = !/older|ISO|across|this week|same period/i.test(name);
+    const row = older ? "United Kingdom,10,7,150,120" : "United Kingdom,7,10,120,150";
+    const result = await read(`${header}\n${row}\n`);
+    assert.deepEqual([result.impressions, result.clicks, result.previousPeriodSkipped], [150, 10, true], name);
+  }
+  for (const surface of ["Generated answer", "Integrated results"]) {
+    const result = await read(
+      `Date,AI Overview impressions,${surface} impressions,AI Overview clicks,${surface} clicks,${surface} CTR,Click rate\n2026-12-02,100,50,4,6,12%,5%\n`
+    );
+    assert.deepEqual([result.impressions, result.clicks], [150, 10], `${surface} is a surface, not a rate`);
+    assert.equal(Object.keys(result.daily[0].surfaces).length, 4);
+  }
+});
+
 test("AI search exports are saved per day, replaced on re-import, and readable over the API and MCP", async () => {
   const { createHash } = await import("node:crypto");
   const { app } = await import("../worker/index.js");

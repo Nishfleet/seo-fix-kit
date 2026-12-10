@@ -31,7 +31,15 @@ async function access(request, env, api) {
 
 export async function saveAiSearchImport(env, ownerEmail, host, source, analysis, now = new Date().toISOString()) {
   const db = env.WAITLIST_DB;
-  const days = (analysis.daily || []).map((row) => ({ ...row, day: isoDay(row.day) })).filter((row) => row.day);
+  const byDay = new Map();
+  for (const row of analysis.daily || []) {
+    const day = isoDay(row.day);
+    if (!day) continue;
+    const entry = byDay.get(day) || { day, impressions: 0, clicks: 0, citations: 0 };
+    for (const field of ["impressions", "clicks", "citations"]) entry[field] += Number(row[field]) || 0;
+    byDay.set(day, entry);
+  }
+  const days = [...byDay.values()];
   const statements = days.map((row) =>
     db
       .prepare(
@@ -50,7 +58,8 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
         now
       )
   );
-  const { daily, ...summary } = analysis;
+  const summary = { ...analysis };
+  delete summary.daily;
   statements.push(
     db
       .prepare(
@@ -58,7 +67,7 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
           ON CONFLICT(owner_email, target_host, source) DO UPDATE SET imported_at = excluded.imported_at, summary_json =
           excluded.summary_json`
       )
-      .bind(ownerEmail, host, source, now, JSON.stringify({ ...summary, days: daily?.length || 0 }))
+      .bind(ownerEmail, host, source, now, JSON.stringify({ ...summary, days: days.length }))
   );
   for (let start = 0; start < statements.length; start += 50) await db.batch(statements.slice(start, start + 50));
   return { days: days.length };
