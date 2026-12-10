@@ -465,6 +465,46 @@ test("AI search imports for past days reach BigQuery after the first export, and
   );
 });
 
+test("AI search days removed by a newer weekly total or by clearing reach BigQuery as zero rows", async () => {
+  const { clearAiSearchImports } = await import("../worker/routes/ai-search-performance.js");
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const connection = { owner_email: OWNER, target_host: "client.example" };
+  const at = (ms) => new Date(ms).toISOString();
+  const week = (from, to, impressions) => ({ periods: [{ from: day(from), to: day(to), impressions, clicks: 0 }] });
+  await saveAiSearchImport(env, OWNER, "client.example", "google", week(16, 10, 7000), at(NOW - 3000));
+  const first = await collectRows(env, connection, {}, NOW);
+  const google = (batch, back) =>
+    batch.tables.ai_traffic.find((row) => row.day === day(back) && row.engine === "Google AI Overviews");
+  assert.equal(google(first, 16).ai_impressions, 1000);
+  await saveAiSearchImport(env, OWNER, "client.example", "google", week(15, 9, 1400), at(NOW + 1000));
+  const second = await collectRows(env, connection, first.cursors, NOW + 2000);
+  assert.equal(google(second, 16).ai_impressions, 0, "the old week's first day is sent again as 0");
+  assert.equal(google(second, 15).ai_impressions, 200);
+  await clearAiSearchImports(env, OWNER, "client.example", { source: "google" }, at(NOW + 3000));
+  const third = await collectRows(env, connection, second.cursors, NOW + 4000);
+  assert.deepEqual(
+    third.tables.ai_traffic
+      .filter((row) => row.engine === "Google AI Overviews")
+      .map((row) => [row.day, row.ai_impressions]),
+    [15, 14, 13, 12, 11, 10, 9].map((back) => [day(back), 0]),
+    "every cleared day goes out as 0, so ai_traffic_latest drops the old numbers"
+  );
+  const looker = await aiTrafficRows(env, OWNER, { hosts: ["client.example"], from: day(20), to: day(1) });
+  assert.deepEqual(looker.rows, [], "Looker rows don't list cleared days");
+  await saveAiSearchImport(
+    env,
+    OWNER,
+    "client.example",
+    "google",
+    { daily: [{ day: day(12), impressions: 30, clicks: 1 }] },
+    at(NOW + 5000)
+  );
+  const fourth = await collectRows(env, connection, third.cursors, NOW + 6000);
+  assert.equal(google(fourth, 12).ai_impressions, 30, "a day imported again is sent with its new numbers");
+  assert.equal(db.rows("SELECT * FROM gsc_ai_cleared").length, 8);
+});
+
 test("a capped AI traffic read keeps whole days only, so a paged export never splits a day", async () => {
   const { env } = world();
   const capped = await aiTrafficRows(env, OWNER, { hosts: ["client.example"], limit: 2 });

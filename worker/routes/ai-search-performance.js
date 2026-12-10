@@ -56,17 +56,26 @@ const evenly = (value, parts) => {
  *   days are worked out again: the total less the exact days, part-days and finer periods inside it, spread evenly
  *   over the remaining days.
  */
+const calendarMonth = (from, to) =>
+  from.endsWith("-01") && from.slice(0, 7) === to.slice(0, 7) && nextDay(to).endsWith("-01");
+
 /** @param {{ from: string, to: string }} period a period in this import
  * @param {{ period_from: string, period_to: string, imported_at?: string }} row a stored period
- * @returns {boolean} true when the import replaces the stored period: their ranges cross with neither inside the
- *   other (different week or month edges, so the newer export wins), or the stored one starts on the same day and
- *   stopped at its own import day, which marks a week or month that was still running when it was exported.
+ * @returns {boolean} true when the import replaces the stored period: they are the same kind of period (two weeks,
+ *   two calendar months, or two ranges of one length) and cross with neither inside the other, so they disagree on
+ *   the period edges and the newer export wins; or the stored one starts on the same day and stopped at its own import
+ *   day, which marks a week or month that was still running when it was exported. A week that crosses a month end
+ *   is a different kind of period from the month, so both stay and the finer one is applied first.
  */
 function retires(period, row) {
   const { period_from: from, period_to: to } = row;
   if (to < period.from || from > period.to) return false;
   const inside = period.from <= from && to <= period.to;
-  if (!inside && !(from <= period.from && period.to <= to)) return true;
+  if (!inside && !(from <= period.from && period.to <= to))
+    return (
+      daysFrom(from, to).length === daysFrom(period.from, period.to).length ||
+      (calendarMonth(from, to) && calendarMonth(period.from, period.to))
+    );
   if (!inside || from !== period.from || to === period.to) return false;
   const day = String(row.imported_at || "").slice(0, 10);
   return Boolean(day) && to >= new Date(Date.parse(day) - DAY_MS).toISOString().slice(0, 10);
@@ -250,7 +259,13 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
               `DELETE FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day = ? AND
                 estimated = 1 AND hours IS NULL`
             )
-            .bind(...scope, day)
+            .bind(...scope, day),
+          db
+            .prepare(
+              `INSERT INTO gsc_ai_cleared (owner_email, target_host, source, day, cleared_at) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(owner_email, target_host, source, day) DO UPDATE SET cleared_at = excluded.cleared_at`
+            )
+            .bind(...scope, day, now)
         );
         state.delete(day);
       }
@@ -449,9 +464,11 @@ const importExport = (api) => async (request, env) => {
  *   day when left out
  * @returns {Promise<{ days: number, periods: number }>} how many stored days and period totals were removed. Every
  *   period total that touches the range goes, along with the days it was spread over; exact days outside the range
- *   stay. With no range the import summary goes too.
+ *   stay. With no range the import summary goes too. Removed days are remembered in gsc_ai_cleared so BigQuery gets
+ *   a zero row for each.
+ * @param {string} [now] the time they were cleared
  */
-export async function clearAiSearchImports(env, ownerEmail, host, range = {}) {
+export async function clearAiSearchImports(env, ownerEmail, host, range = {}, now = new Date().toISOString()) {
   const db = env.WAITLIST_DB;
   const sources = range.source ? [range.source] : AI_SEARCH_SOURCES;
   const from = range.from || "0000-01-01";
@@ -468,7 +485,16 @@ export async function clearAiSearchImports(env, ownerEmail, host, range = {}) {
       .bind(...scope, from, to)
       .all();
     const spans = touching.results || [];
+    const remember = (where, ...args) =>
+      db
+        .prepare(
+          `INSERT INTO gsc_ai_cleared (owner_email, target_host, source, day, cleared_at) SELECT owner_email,
+            target_host, source, day, ? FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND
+            ${where} ON CONFLICT(owner_email, target_host, source, day) DO UPDATE SET cleared_at = excluded.cleared_at`
+        )
+        .bind(now, ...scope, ...args);
     const statements = spans.flatMap((span) => [
+      remember("day >= ? AND day <= ? AND estimated = 1 AND hours IS NULL", span.period_from, span.period_to),
       db
         .prepare(
           `DELETE FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?
@@ -491,6 +517,7 @@ export async function clearAiSearchImports(env, ownerEmail, host, range = {}) {
     days += Number(counted?.n) || 0;
     periods += spans.length;
     statements.push(
+      remember("day >= ? AND day <= ?", from, to),
       db
         .prepare(
           "DELETE FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?"

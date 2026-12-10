@@ -480,7 +480,8 @@ function dailyRows(table, today) {
  *   settles it; otherwise the order whose days are in the past wins, then for hours (a 24-hour export is always
  *   recent) the one that ends nearer today, then for a Month column the one whose days are
  *   month starts, then the one whose days follow each other (a day, a week or a calendar month apart). When one reading
- *   is consecutive days and the other consecutive months, the one that ends nearer today wins. Then the shorter span.
+ *   is consecutive days and the other consecutive months, a Month column takes the months and a plain Date or Day
+ *   column is ambiguous (Jan 1-12 and Jan-Dec month starts look the same). Then the shorter span.
  */
 function cellOrder(dates, period, today) {
   const orders = numericOrders(dates);
@@ -516,8 +517,10 @@ function cellOrder(dates, period, today) {
   if (period === "hour" || dates.some((raw) => HAS_TIME.test(raw)))
     if (a.days.at(-1) !== b.days.at(-1)) return a.days.at(-1) > b.days.at(-1) ? a.order : b.order;
   if (steady(a) !== steady(b)) return steady(a) ? a.order : b.order;
-  if (steady(a) && monthly(a) !== monthly(b) && a.days.at(-1) !== b.days.at(-1))
-    return a.days.at(-1) > b.days.at(-1) ? a.order : b.order;
+  if (steady(a) && monthly(a) !== monthly(b)) {
+    if (period === "month") return monthly(a) ? a.order : b.order;
+    if (period === "") return "ambiguous";
+  }
   const span = ({ days }) => daysBetween(days[0], days.at(-1));
   if (span(a) !== span(b)) return span(a) < span(b) ? a.order : b.order;
   return "ambiguous";
