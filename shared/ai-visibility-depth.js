@@ -912,6 +912,10 @@ export function visibilityAlertNeeded(summary) {
   return !drops.length || !areas.length || !areas.every((row) => drops.some((drop) => drop.area === row.area));
 }
 
+export function areaAlertVisibility(summary) {
+  return summary?.visibilityDrop && !visibilityAlertNeeded(summary) ? summary.visibilityDrop : null;
+}
+
 export function variantBreakdown(samples) {
   const tally = (key) => {
     const rows = new Map();

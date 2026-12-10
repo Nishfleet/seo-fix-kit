@@ -1966,6 +1966,7 @@ test("when every area dropped, webhooks that only take the overall drop still ge
   hook("only-dropped", "https://hooks.example/dropped", ["ai_visibility.dropped"]);
   hook("both", "https://hooks.example/both", ["ai_visibility.dropped", "ai_visibility.area_dropped"]);
   hook("slack", "https://hooks.slack.com/services/T0/B0/x", ["ai_visibility.dropped", "ai_visibility.area_dropped"]);
+  hook("discord", "https://discord.com/api/webhooks/1/x", ["ai_visibility.dropped", "ai_visibility.citation_lost"]);
   const delivered = [];
   const options = {
     fetcher: async (url, init) => {
@@ -1987,7 +1988,10 @@ test("when every area dropped, webhooks that only take the overall drop still ge
     overtakenBy: [{ name: "Pipe Pros", host: "pipepros.com", before: 10, now: 100 }]
   };
   await sendVisibilityAlerts(env, run, plan, drop, { ...options, coveredByAreas: true });
-  assert.deepEqual(delivered, [["https://hooks.example/dropped", "ai_visibility.dropped"]]);
+  assert.deepEqual(delivered.map(([url]) => url).sort(), [
+    "https://discord.com/api/webhooks/1/x",
+    "https://hooks.example/dropped"
+  ]);
 
   delivered.length = 0;
   await sendAreaAlerts(env, run, plan, [{ area: "Leeds", before: 90, now: 10 }], options, drop);
@@ -2015,5 +2019,20 @@ test("when every area dropped, webhooks that only take the overall drop still ge
 
   delivered.length = 0;
   await sendVisibilityAlerts(env, run, plan, drop, options);
-  assert.equal(delivered.length, 3, "with no area cover, every subscriber gets the overall alert");
+  assert.equal(delivered.length, 4, "with no area cover, every subscriber gets the overall alert");
+});
+
+test("a partial area drop leaves the rival news to the overall alert", async () => {
+  const { areaAlertVisibility } = await import("../shared/ai-visibility-depth.js");
+  const drop = { before: 90, now: 10, overtakenBy: [{ name: "Pipe Pros", before: 10, now: 100 }] };
+  const areas = [
+    { area: "Leeds", answers: 10 },
+    { area: "York", answers: 10 }
+  ];
+  assert.equal(areaAlertVisibility({ visibilityDrop: drop, areas, areaDrops: [{ area: "Leeds" }] }), null);
+  assert.equal(
+    areaAlertVisibility({ visibilityDrop: drop, areas, areaDrops: [{ area: "Leeds" }, { area: "York" }] }),
+    drop
+  );
+  assert.equal(areaAlertVisibility({ areas, areaDrops: [{ area: "Leeds" }, { area: "York" }] }), null);
 });

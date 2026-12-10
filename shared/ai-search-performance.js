@@ -31,50 +31,71 @@ export const isoDay = (value) => {
   return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : "";
 };
 
+const COMPARED = /\b(previous|prior|compared?|comparison|difference|change|delta|vs\.?)\b/;
+const PERIOD = /\b(last|past|current|this)\s+(\d+\s+)?(days?|weeks?|months?|years?)\b/;
+const NOT_A_COUNT = /ctr|click-?through|rate|position/;
+
+/** @param {string[]} header lower-cased column names
+ * @param {RegExp} metric the metric word, such as clicks or impressions
+ * @returns {{ plain: number, parts: number[], skipped: boolean }} plain is a total column (no surface word), parts are
+ *   the current-period columns to add up when there is none, skipped says a compared period was left out
+ */
+function metricColumns(header, metric) {
+  const columns = header
+    .map((name, index) => ({ name, index }))
+    .filter(({ name }) => metric.test(name) && !NOT_A_COUNT.test(name));
+  const current = columns.filter(({ name }) => !COMPARED.test(name));
+  const bare = (name) =>
+    name
+      .replace(metric, "")
+      .replace(PERIOD, "")
+      .replace(/\b(total|all|ai|sum)\b/g, "")
+      .replace(/[^a-z0-9]+/g, "");
+  const plain = current.find(({ name }) => !bare(name));
+  return {
+    plain: plain ? plain.index : -1,
+    parts: current.map(({ index }) => index),
+    skipped: current.length < columns.length
+  };
+}
+
 function readTable(rows) {
   const headerAt = rows.findIndex((cells) => cells.some((cell) => /impression|click/i.test(String(cell))));
   if (headerAt < 0) return null;
   const header = rows[headerAt].map((name) => String(name).trim().toLowerCase());
-  const impressionColumns = header
-    .map((name, index) => (/impression/.test(name) ? index : -1))
-    .filter((index) => index >= 0);
-  const plainImpressions = header.findIndex((name) => /^(impressions?|total impressions)$/.test(name));
-  const clickColumns = header
-    .map((name, index) => (/click/.test(name) && !/ctr|click-?through|rate/.test(name) ? index : -1))
-    .filter((index) => index >= 0);
-  const plainClicks = header.findIndex((name) => /^(clicks?|total clicks)$/.test(name));
-  const clicksAt = plainClicks >= 0 ? plainClicks : (clickColumns[0] ?? -1);
+  const impressions = metricColumns(header, /impressions?/);
+  const clicks = metricColumns(header, /clicks?/);
+  const clicksAt = clicks.plain >= 0 ? clicks.plain : (clicks.parts[0] ?? -1);
   const dimension = DIMENSIONS.map(([key, patterns]) => [
     key,
     header.findIndex(
       (name) => !/impression|click|ctr|position/.test(name) && patterns.some((pattern) => pattern.test(name))
     )
   ]).find(([, index]) => index >= 0);
-  if (!dimension || (!impressionColumns.length && clicksAt < 0)) return null;
-  const surfaceColumns = [
-    ...(plainImpressions >= 0 || impressionColumns.length < 2 ? [] : impressionColumns),
-    ...(plainClicks >= 0 || clickColumns.length < 2 ? [] : clickColumns)
-  ];
+  if (!dimension || (!impressions.parts.length && clicksAt < 0)) return null;
+  const surfaceColumns = [impressions, clicks].flatMap(({ plain, parts }) => {
+    const split = parts.filter((index) => index !== plain);
+    return split.length > 1 ? split : [];
+  });
   const surfaces = surfaceColumns.map((index) => [index, String(rows[headerAt][index]).trim()]);
   const out = [];
   for (const cells of rows.slice(headerAt + 1)) {
     const raw = String(cells[dimension[1]] ?? "").trim();
     const key = dimension[0] === "date" ? isoDay(raw) : raw;
     if (!key) continue;
-    const impressions =
-      plainImpressions >= 0
-        ? metric(cells[plainImpressions])
-        : impressionColumns.reduce((sum, index) => sum + metric(cells[index]), 0);
-    const clicks =
-      plainClicks >= 0
-        ? metric(cells[plainClicks])
-        : clickColumns.reduce((sum, index) => sum + metric(cells[index]), 0);
-    const row = { key, impressions, clicks };
+    const total = ({ plain, parts }) =>
+      plain >= 0 ? metric(cells[plain]) : parts.reduce((sum, index) => sum + metric(cells[index]), 0);
+    const row = { key, impressions: total(impressions), clicks: total(clicks) };
     if (surfaces.length > 1)
       row.surfaces = Object.fromEntries(surfaces.map(([index, name]) => [name, metric(cells[index])]));
     out.push(row);
   }
-  return { dimension: dimension[0], hasClicks: clicksAt >= 0, rows: out };
+  return {
+    dimension: dimension[0],
+    hasClicks: clicksAt >= 0,
+    previousPeriodSkipped: impressions.skipped || clicks.skipped,
+    rows: out
+  };
 }
 
 async function tablesFrom(input) {
@@ -118,6 +139,7 @@ export async function analyzeGscAiPerformance(input) {
     impressions,
     clicks,
     hasClicks: Object.values(found).some((table) => table.hasClicks),
+    ...(Object.values(found).some((table) => table.previousPeriodSkipped) ? { previousPeriodSkipped: true } : {}),
     range: daily.length ? { start: daily[0].key, end: daily.at(-1).key } : null,
     daily: daily.map((row) => ({
       day: row.key,

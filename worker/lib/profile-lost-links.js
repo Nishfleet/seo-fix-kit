@@ -80,7 +80,7 @@ async function pickDue(env, table, ownerEmail, host, links, cap, now) {
 const REARM_MS = 30 * 86_400_000;
 const isUrl = (value) => /^https?:\/\//i.test(String(value || ""));
 
-async function pickNewLinks(env, ownerEmail, host, groups, now) {
+async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = []) {
   const stamp = new Date(now).toISOString();
   const known = await env.WAITLIST_DB.prepare(
     `SELECT source_url, reason, alerted, alerted_at, created_at FROM new_link_alerts WHERE owner_email = ? AND site = ?`
@@ -100,25 +100,60 @@ async function pickNewLinks(env, ownerEmail, host, groups, now) {
       sites.set(domain, { key: row.source_url, alerted: Number(row.alerted), at, url: isUrl(row.source_url) });
   }
   const lost = await env.WAITLIST_DB.prepare(
-    `SELECT source_url, COALESCE(alerted_at, created_at) AS at FROM lost_link_alerts
-      WHERE owner_email = ? AND site = ? AND alerted = 1`
+    `SELECT source_url, reason, alerted FROM lost_link_alerts WHERE owner_email = ? AND site = ? AND source_url != ''`
   )
     .bind(ownerEmail, host)
     .all()
     .catch(() => ({ results: [] }));
-  const lostAt = new Map();
+  const live = new Map(
+    liveLinks.filter((link) => link?.source && link.verified === "live").map((link) => [String(link.source), link])
+  );
+  const restored = [];
+  const lostDomains = new Set();
   for (const row of lost.results || []) {
-    const domain = linkDomain(row.source_url);
-    if (domain && String(row.at) > (lostAt.get(domain) || "")) lostAt.set(domain, String(row.at));
+    const link = live.get(row.source_url);
+    const back = link && !(row.reason === "now-nofollow" && link.nofollow);
+    if (!back) {
+      if (Number(row.alerted) === 1) lostDomains.add(linkDomain(row.source_url));
+      continue;
+    }
+    await env.WAITLIST_DB.prepare(`DELETE FROM lost_link_alerts WHERE owner_email = ? AND site = ? AND source_url = ?`)
+      .bind(ownerEmail, host, row.source_url)
+      .run();
+    if (Number(row.alerted) !== 1 || first) continue;
+    restored.push({
+      domain: linkDomain(row.source_url),
+      source: row.source_url,
+      target: String(link.target || ""),
+      anchor: String(link.anchor || "").slice(0, 200),
+      nofollow: Boolean(link.nofollow),
+      authority: link.authority ?? link.vendorRank ?? null,
+      pages: 1,
+      regained: true,
+      reason: "restored"
+    });
   }
+  for (const link of restored)
+    await env.WAITLIST_DB.prepare(
+      `INSERT OR IGNORE INTO new_link_alerts (owner_email, site, source_url, reason, alerted, created_at)
+        VALUES (?, ?, ?, 'page', -1, ?)`
+    )
+      .bind(ownerEmail, host, link.source, stamp)
+      .run();
   const due = [];
   for (const group of groups) {
     const site = sites.get(group.domain);
     const fresh = (group.entries || [group]).filter((entry) => !pagesSeen.has(entry.source));
-    const quiet = site?.alerted === 1 && now - Date.parse(site.at) < REARM_MS;
+    const freshPages = new Set(fresh.map((entry) => entry.source));
+    const regained =
+      lostDomains.has(group.domain) &&
+      fresh.length > 0 &&
+      !liveLinks.some(
+        (link) => link?.source && linkDomain(link.source) === group.domain && !freshPages.has(link.source)
+      );
+    const quiet = site?.alerted === 1 && now - Date.parse(site.at) < REARM_MS && !regained;
     if (site && site.alerted !== 0 && (!fresh.length || quiet)) continue;
     const pick = fresh[0] || group;
-    const regained = Boolean(lostAt.get(group.domain) && (!site || lostAt.get(group.domain) > site.at));
     due.push({ ...group, ...pick, reason: pick.nofollow ? "nofollow" : "follow", regained, site, fresh });
   }
   const remember = async (link, alerted) => {
@@ -148,7 +183,7 @@ async function pickNewLinks(env, ownerEmail, host, groups, now) {
     for (const link of due) await remember(link, -1);
     return [];
   }
-  if (!due.length) return [];
+  if (!due.length) return restored;
   const recent = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS sent FROM new_link_alerts WHERE owner_email = ? AND site = ? AND alerted = 1 AND
       COALESCE(alerted_at, created_at) >= ?`
@@ -165,8 +200,16 @@ async function pickNewLinks(env, ownerEmail, host, groups, now) {
         .bind(ownerEmail, host, link.site.key)
         .run();
     await remember(link, index < slots ? 1 : 0);
+    if (link.regained && index < slots)
+      for (const row of lost.results || [])
+        if (Number(row.alerted) === 1 && linkDomain(row.source_url) === link.domain)
+          await env.WAITLIST_DB.prepare(
+            `DELETE FROM lost_link_alerts WHERE owner_email = ? AND site = ? AND source_url = ?`
+          )
+            .bind(ownerEmail, host, row.source_url)
+            .run();
   }
-  return picked;
+  return [...restored, ...picked];
 }
 
 export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, { now = Date.now() } = {}) {
@@ -216,7 +259,14 @@ export async function alertProfileNewLinks(env, ownerEmail, site, linkProfile, {
   if (!host) return [];
   const preferences = await emailPreferencesFor(env, ownerEmail).catch(() => null);
   const all = preferences?.newLinkScope === "all";
-  const picked = await pickNewLinks(env, ownerEmail, host, profileNewLinks(linkProfile, { all }).links, now);
+  const picked = await pickNewLinks(
+    env,
+    ownerEmail,
+    host,
+    profileNewLinks(linkProfile, { all }).links,
+    now,
+    linkProfile?.backlinks?.links || []
+  );
   if (!picked.length) return [];
   const gained = picked.map((link) => ({
     domain: link.domain,
