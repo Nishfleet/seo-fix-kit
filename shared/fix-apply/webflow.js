@@ -486,17 +486,16 @@ export function createWebflowAdapter({ request }) {
         };
       }
       const [first, ...rest] = path.split("/").filter(Boolean);
-      const locale =
-        first && rest.length
-          ? (await secondaryLocales(connection)).find(
-              (entry) =>
-                String(entry.subdirectory)
-                  .replace(/^\/+|\/+$/g, "")
-                  .toLowerCase() === first.toLowerCase()
-            )
-          : null;
+      const locale = first
+        ? (await secondaryLocales(connection)).find(
+            (entry) =>
+              String(entry.subdirectory)
+                .replace(/^\/+|\/+$/g, "")
+                .toLowerCase() === first.toLowerCase()
+          )
+        : null;
       if (locale) {
-        const mainPath = `/${rest.join("/")}`;
+        const mainPath = rest.length ? `/${rest.join("/")}` : "/";
         const mainPage = pages.find((item) => pagePath(item) === mainPath && !item.archived && !item.collectionId);
         if (mainPage)
           return {

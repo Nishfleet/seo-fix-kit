@@ -623,8 +623,9 @@ test("language folders are refused only when the CMS really keeps that locale ap
   assert.equal(lookups.filter((path) => path === "/api/i18n/locales").length, before, "locale list is cached");
 });
 
-test("Webflow Localization: a /fr/ static page's SEO is written to its French locale, undo restores it, and a /fr/ CMS item is a hand edit", async () => {
+test("Webflow Localization: a /fr/ static page's SEO, and the /fr/ home page's, is written to its French locale, undo restores it, and a /fr/ CMS item is a hand edit", async () => {
   const seo = { primary: { title: "About | Acme", description: "" }, fr: { title: "", description: "" } };
+  const home = { primary: { title: "Acme", description: "" }, fr: { title: "", description: "" } };
   const calls = [];
   const adapter = createWebflowAdapter({
     request: async (url, init = {}) => {
@@ -635,18 +636,23 @@ test("Webflow Localization: a /fr/ static page's SEO is written to its French lo
       );
       if (pathname.endsWith("/sites/site1/pages"))
         return Response.json({
-          pages: [{ id: "p1", title: "About", slug: "about", publishedPath: "/about" }],
-          pagination: { total: 1 }
+          pages: [
+            { id: "p0", title: "Home", slug: "", publishedPath: "/" },
+            { id: "p1", title: "About", slug: "about", publishedPath: "/about" }
+          ],
+          pagination: { total: 2 }
         });
       if (pathname.endsWith("/sites/site1"))
         return Response.json({
           locales: { secondary: [{ id: "loc-fr", cmsLocaleId: "cms-fr", subdirectory: "fr", tag: "fr" }] }
         });
       if (pathname.endsWith("/sites/site1/collections")) return Response.json({ collections: [] });
-      if (pathname.endsWith("/pages/p1")) {
+      const pageId = pathname.match(/\/pages\/(p[01])$/)?.[1];
+      if (pageId) {
+        const store = pageId === "p0" ? home : seo;
         const which = searchParams.get("localeId") === "loc-fr" ? "fr" : "primary";
-        if (method === "PUT") seo[which] = { ...JSON.parse(init.body).seo };
-        return Response.json({ id: "p1", seo: seo[which], openGraph: {} });
+        if (method === "PUT") store[which] = { ...JSON.parse(init.body).seo };
+        return Response.json({ id: pageId, seo: store[which], openGraph: {} });
       }
       throw new Error(`unexpected ${method} ${url}`);
     }
@@ -662,6 +668,14 @@ test("Webflow Localization: a /fr/ static page's SEO is written to its French lo
   const undone = await rollbackFixes(adapter, connection, applied.changes);
   assert.equal(undone.ok, true, undone.error);
   assert.equal(seo.fr.title, "");
+  for (const pageUrl of ["https://acme.com/fr/", "https://acme.com/fr"]) {
+    const homeApplied = await applyFixes(adapter, connection, [{ pageUrl, key: "title", value: "Acme | Lin" }]);
+    assert.equal(homeApplied.ok, true, homeApplied.error);
+    assert.equal(home.fr.title, "Acme | Lin");
+    assert.equal(home.primary.title, "Acme", "the main home page is untouched");
+    assert.equal((await rollbackFixes(adapter, connection, homeApplied.changes)).ok, true);
+  }
+  assert.ok(calls.includes("PUT /v2/pages/p0?localeId=loc-fr"));
   const item = await applyFixes(adapter, connection, [
     { pageUrl: "https://acme.com/fr/blog/linen-care", key: "title", value: "Entretien du lin" }
   ]);
