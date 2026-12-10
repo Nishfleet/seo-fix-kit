@@ -623,6 +623,11 @@ export const importAiSearchPerformance = (host, source, file) =>
     },
     fallbackError: "That file didn’t upload. Try again."
   });
+export const clearAiSearchPerformance = (host, source) =>
+  apiFetch(`/api/sites/${enc(host)}/ai-search-performance?source=${enc(source)}`, {
+    init: { method: "DELETE", credentials: "same-origin" },
+    fallbackError: "The imported data wasn’t cleared. Try again."
+  });
 export const fetchAiVisibilityTopics = (id) =>
   apiFetch(`/api/ai-visibility/sites/${enc(id)}/topics`, {
     fallbackError: "The topic comparison didn’t load. Try again."

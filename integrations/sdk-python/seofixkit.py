@@ -763,6 +763,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/sites/{_need(params, 'host')}/ai-search-performance", body=body, query=_pick(params, ['source']))
 
+    def clear_ai_search_performance(self, params=None):
+        """Clear imported AI search data. DELETE /v1/sites/{host}/ai-search-performance"""
+        params = params or {}
+        return self.request("DELETE", f"/v1/sites/{_need(params, 'host')}/ai-search-performance", body=None, query=_pick(params, ['source','from','to']))
+
     def list_site_notes(self, params=None):
         """List a site's chart notes. GET /v1/sites/{host}/notes"""
         params = params or {}

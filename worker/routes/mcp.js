@@ -68,7 +68,11 @@ import {
 import { apiGetCompetitorPlaybook, apiUploadCompetitorPlaybook } from "./competitor-playbook.js";
 import { apiRankImport } from "./rank-import.js";
 import { apiGetAiCrawlers, apiGetAiReferrals } from "./ai-traffic-api.js";
-import { apiGetAiSearchPerformance, apiPostAiSearchPerformance } from "./ai-search-performance.js";
+import {
+  apiDeleteAiSearchPerformance,
+  apiGetAiSearchPerformance,
+  apiPostAiSearchPerformance
+} from "./ai-search-performance.js";
 import { apiGetAgentDesk } from "./agent-desk.js";
 import {
   createAiVisibilitySite,
@@ -2164,7 +2168,7 @@ function registerAiTrafficTools(server, call) {
         openWorldHint: false
       },
       description:
-        "Save a Search Console generative AI report export (source google) or a Bing Webmaster Tools AI Performance export (source bing) into the site's AI search history. Pass CSV text as csv, or an Excel file or zip of CSVs as base64. An exact daily import replaces the same days. Weekly, monthly and 24-hour exports are spread or summed into days marked estimated, and an estimate never replaces exact numbers. Use it when the user hands you one of these exports, for example a Chart.csv from Search Console's Generative AI report. Returns what was read and how many days were saved. Needs an API key and a paid plan.",
+        "Save a Search Console generative AI report export (source google) or a Bing Webmaster Tools AI Performance export (source bing) into the site's AI search history. Pass CSV text as csv, or an Excel file or zip of CSVs as base64. An exact daily import replaces the same days. Weekly, monthly and 24-hour exports are spread or summed into days marked estimated, and an estimate never replaces exact numbers. A newer weekly or monthly total replaces a stored one whose week edges differ. To undo a wrong import, use clear_ai_performance. Use it when the user hands you one of these exports, for example a Chart.csv from Search Console's Generative AI report. Returns what was read and how many days were saved. Needs an API key and a paid plan.",
       inputSchema: z.object({
         site,
         source: z
@@ -2179,6 +2183,41 @@ function registerAiTrafficTools(server, call) {
         method: "POST",
         body: base64 ? { base64 } : { csv: csv || "" }
       })
+  );
+  server.registerTool(
+    "clear_ai_performance",
+    {
+      title: "Clear imported AI search data",
+      annotations: {
+        title: "Clear imported AI search data",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Remove imported AI search history so a wrong or misread export can be undone before importing the right one. Give source to clear only Search Console (google) or Bing (bing), and from and to (YYYY-MM-DD) to clear a range: weekly or monthly totals that touch the range go with the days they were spread over, while exact days outside the range stay. With no range the site's whole AI history for that source is removed. Ask the user before calling it. Returns how many days and period totals were removed. Needs an API key and a paid plan.",
+      inputSchema: z.object({
+        site,
+        source: z.enum(["google", "bing"]).optional().describe("Leave out to clear both"),
+        from: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe("First day to clear, YYYY-MM-DD"),
+        to: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe("Last day to clear, YYYY-MM-DD")
+      })
+    },
+    ({ site: host, source, from, to }) => {
+      const query = new URLSearchParams(Object.entries({ source, from, to }).filter(([, value]) => value)).toString();
+      return call(`${aiSearchPath(host)}${query ? `?${query}` : ""}`, apiDeleteAiSearchPerformance, {
+        method: "DELETE"
+      });
+    }
   );
   server.registerTool(
     "get_ai_crawlers",

@@ -5,7 +5,8 @@ import {
   aiSearchShare,
   analyzeGscAiPerformance,
   isoDay,
-  monthlyTotals
+  monthlyTotals,
+  pacificDayHours
 } from "../../shared/ai-search-performance.js";
 import { analyzeBingAiPerformance } from "../../shared/bing-ai-performance.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -29,7 +30,6 @@ async function access(request, env, api) {
   return { ownerEmail: status.ownerEmail, host };
 }
 
-const FULL_DAY = 2 ** 24 - 1;
 const DAY_MS = 86_400_000;
 const nextDay = (day) => new Date(Date.parse(day) + DAY_MS).toISOString().slice(0, 10);
 const daysFrom = (from, to) => {
@@ -56,6 +56,22 @@ const evenly = (value, parts) => {
  *   days are worked out again: the total less the exact days, part-days and finer periods inside it, spread evenly
  *   over the remaining days.
  */
+/** @param {{ from: string, to: string }} period a period in this import
+ * @param {{ period_from: string, period_to: string, imported_at?: string }} row a stored period
+ * @returns {boolean} true when the import replaces the stored period: their ranges cross with neither inside the
+ *   other (different week or month edges, so the newer export wins), or the stored one starts on the same day and
+ *   stopped at its own import day, which marks a week or month that was still running when it was exported.
+ */
+function retires(period, row) {
+  const { period_from: from, period_to: to } = row;
+  if (to < period.from || from > period.to) return false;
+  const inside = period.from <= from && to <= period.to;
+  if (!inside && !(from <= period.from && period.to <= to)) return true;
+  if (!inside || from !== period.from || to === period.to) return false;
+  const day = String(row.imported_at || "").slice(0, 10);
+  return Boolean(day) && to >= new Date(Date.parse(day) - DAY_MS).toISOString().slice(0, 10);
+}
+
 export async function saveAiSearchImport(env, ownerEmail, host, source, analysis, now = new Date().toISOString()) {
   const db = env.WAITLIST_DB;
   const scope = [ownerEmail, host, source];
@@ -91,18 +107,31 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
   let kept = 0;
   if (touched.length) {
     const periods = new Map(incoming.map((period) => [`${period.from}|${period.to}`, period]));
+    const retired = new Map();
     let first = touched[0];
     let last = touched.at(-1);
     for (let pass = 0; pass < 4; pass += 1) {
       const stored = await db
         .prepare(
-          `SELECT period_from, period_to, impressions, clicks FROM gsc_ai_periods WHERE owner_email = ? AND target_host =
-            ? AND source = ? AND period_to >= ? AND period_from <= ?`
+          `SELECT period_from, period_to, impressions, clicks, imported_at FROM gsc_ai_periods WHERE owner_email = ? AND
+            target_host = ? AND source = ? AND period_to >= ? AND period_from <= ?`
         )
         .bind(...scope, first, last)
         .all();
       for (const row of stored.results || []) {
         const key = `${row.period_from}|${row.period_to}`;
+        if (periods.has(key) || retired.has(key)) continue;
+        if (incoming.some((period) => retires(period, row))) {
+          retired.set(key, { from: row.period_from, to: row.period_to });
+          statements.push(
+            db
+              .prepare(
+                "DELETE FROM gsc_ai_periods WHERE owner_email = ? AND target_host = ? AND source = ? AND period_from = ? AND period_to = ?"
+              )
+              .bind(...scope, row.period_from, row.period_to)
+          );
+          continue;
+        }
         if (!periods.has(key))
           periods.set(key, {
             from: row.period_from,
@@ -111,16 +140,17 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
             clicks: row.clicks
           });
       }
-      const from = [first, ...[...periods.values()].map((period) => period.from)].sort()[0];
-      const to = [last, ...[...periods.values()].map((period) => period.to)].sort().at(-1);
+      const spans = [...periods.values(), ...retired.values()];
+      const from = [first, ...spans.map((period) => period.from)].sort()[0];
+      const to = [last, ...spans.map((period) => period.to)].sort().at(-1);
       if (from === first && to === last) break;
       [first, last] = [from, to];
     }
     const all = [...periods.values()];
     const rows = await db
       .prepare(
-        `SELECT day, impressions, clicks, citations, estimated, hours FROM gsc_ai_history WHERE owner_email = ? AND
-          target_host = ? AND source = ? AND day >= ? AND day <= ?`
+        `SELECT day, impressions, clicks, citations, estimated, hours, hour_values FROM gsc_ai_history WHERE owner_email =
+          ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?`
       )
       .bind(...scope, first, last)
       .all();
@@ -133,7 +163,8 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
           impressions: whole(row.impressions),
           clicks: whole(row.clicks),
           citations: whole(row.citations),
-          hours: Number(row.hours) || 0
+          hours: Number(row.hours) || 0,
+          hourValues: row.hour_values ? parseJson(row.hour_values, null) : null
         }
       ])
     );
@@ -160,17 +191,32 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
         kept += 1;
         continue;
       }
-      const base =
-        current?.kind === "part" ? current : { kind: "part", impressions: 0, clicks: 0, citations: 0, hours: 0 };
-      const fresh = [...hours].filter(([hour]) => hour >= 0 && hour < 24 && !(base.hours & (1 << hour)));
-      if (!fresh.length && current?.kind === "part") continue;
-      const mask = fresh.reduce((bits, [hour]) => bits | (1 << hour), base.hours);
+      const held = current?.kind === "part" ? current : null;
+      const values = new Map(Object.entries(held?.hourValues || {}).map(([hour, pair]) => [Number(hour), pair]));
+      const legacy = held && !held.hourValues ? held : null;
+      let updated = !held;
+      for (const [hour, pair] of hours) {
+        if (hour < 0 || hour > 23 || (legacy && legacy.hours & (1 << hour))) continue;
+        const before = values.get(hour);
+        if (before?.[0] === pair[0] && before?.[1] === pair[1]) continue;
+        values.set(hour, pair);
+        updated = true;
+      }
+      if (!updated) continue;
+      const mask = [...values.keys()].reduce((bits, hour) => bits | (1 << hour), legacy?.hours || 0);
+      const total = (at) =>
+        (legacy ? [legacy.impressions, legacy.clicks][at] : 0) +
+        [...values.values()].reduce((sum, pair) => sum + pair[at], 0);
+      let count = 0;
+      for (let hour = 0; hour < 24; hour += 1) if (mask & (1 << hour)) count += 1;
+      const whole = count >= pacificDayHours(day);
       state.set(day, {
-        kind: mask === FULL_DAY ? "exact" : "part",
-        impressions: base.impressions + fresh.reduce((total, [, [value]]) => total + value, 0),
-        clicks: base.clicks + fresh.reduce((total, [, [, value]]) => total + value, 0),
-        citations: base.citations,
-        hours: mask === FULL_DAY ? 0 : mask
+        kind: whole ? "exact" : "part",
+        impressions: total(0),
+        clicks: total(1),
+        citations: current?.citations || 0,
+        hours: whole ? 0 : mask,
+        hourValues: whole || legacy ? null : Object.fromEntries(values)
       });
       changed.add(day);
     }
@@ -193,7 +239,11 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
       free.forEach((day, index) => spreads.set(day, { impressions: impressions[index], clicks: clicks[index] }));
     }
     for (const [day, row] of state)
-      if (row.kind === "spread" && !spreads.has(day) && all.some((period) => period.from <= day && day <= period.to)) {
+      if (
+        row.kind === "spread" &&
+        !spreads.has(day) &&
+        [...all, ...retired.values()].some((period) => period.from <= day && day <= period.to)
+      ) {
         statements.push(
           db
             .prepare(
@@ -215,9 +265,10 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
       db
         .prepare(
           `INSERT INTO gsc_ai_history (owner_email, target_host, source, day, impressions, clicks, citations, estimated,
-            hours, imported_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email, target_host, source, day)
-            DO UPDATE SET impressions = excluded.impressions, clicks = excluded.clicks, citations = excluded.citations,
-            estimated = excluded.estimated, hours = excluded.hours, imported_at = excluded.imported_at${
+            hours, hour_values, imported_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email, target_host,
+            source, day) DO UPDATE SET impressions = excluded.impressions, clicks = excluded.clicks, citations =
+            excluded.citations, estimated = excluded.estimated, hours = excluded.hours, hour_values = excluded.hour_values,
+            imported_at = excluded.imported_at${
               row.kind === "exact"
                 ? ""
                 : row.kind === "part"
@@ -233,6 +284,7 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
           row.citations,
           row.kind === "exact" ? 0 : 1,
           row.kind === "part" ? row.hours : null,
+          row.kind === "part" && row.hourValues ? JSON.stringify(row.hourValues) : null,
           now
         );
     for (const day of changed) statements.push(insert(day, state.get(day)));
@@ -390,7 +442,90 @@ const importExport = (api) => async (request, env) => {
   return jsonNoStore({ ok: true, site: owned.host, source, saved, analysis });
 };
 
+/** @param {object} env worker env
+ * @param {string} ownerEmail the owner
+ * @param {string} host the site
+ * @param {{ source?: string, from?: string, to?: string }} [range] one source and a day range; both sources and every
+ *   day when left out
+ * @returns {Promise<{ days: number, periods: number }>} how many stored days and period totals were removed. Every
+ *   period total that touches the range goes, along with the days it was spread over; exact days outside the range
+ *   stay. With no range the import summary goes too.
+ */
+export async function clearAiSearchImports(env, ownerEmail, host, range = {}) {
+  const db = env.WAITLIST_DB;
+  const sources = range.source ? [range.source] : AI_SEARCH_SOURCES;
+  const from = range.from || "0000-01-01";
+  const to = range.to || "9999-12-31";
+  let days = 0;
+  let periods = 0;
+  for (const source of sources) {
+    const scope = [ownerEmail, host, source];
+    const touching = await db
+      .prepare(
+        `SELECT period_from, period_to FROM gsc_ai_periods WHERE owner_email = ? AND target_host = ? AND source = ? AND
+          period_to >= ? AND period_from <= ?`
+      )
+      .bind(...scope, from, to)
+      .all();
+    const spans = touching.results || [];
+    const statements = spans.flatMap((span) => [
+      db
+        .prepare(
+          `DELETE FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?
+            AND estimated = 1 AND hours IS NULL`
+        )
+        .bind(...scope, span.period_from, span.period_to),
+      db
+        .prepare(
+          "DELETE FROM gsc_ai_periods WHERE owner_email = ? AND target_host = ? AND source = ? AND period_from = ? AND period_to = ?"
+        )
+        .bind(...scope, span.period_from, span.period_to)
+    ]);
+    const counted = await db
+      .prepare(
+        `SELECT COUNT(DISTINCT day) AS n FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND
+          ((day >= ? AND day <= ?)${spans.map(() => " OR (day >= ? AND day <= ? AND estimated = 1 AND hours IS NULL)").join("")})`
+      )
+      .bind(...scope, from, to, ...spans.flatMap((span) => [span.period_from, span.period_to]))
+      .first();
+    days += Number(counted?.n) || 0;
+    periods += spans.length;
+    statements.push(
+      db
+        .prepare(
+          "DELETE FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?"
+        )
+        .bind(...scope, from, to)
+    );
+    if (!range.from && !range.to)
+      statements.push(
+        db.prepare("DELETE FROM gsc_ai_imports WHERE owner_email = ? AND target_host = ? AND source = ?").bind(...scope)
+      );
+    for (let start = 0; start < statements.length; start += 50) await db.batch(statements.slice(start, start + 50));
+  }
+  return { days, periods };
+}
+
+const clearImports = (api) => async (request, env) => {
+  const owned = await access(request, env, api);
+  if (owned.error) return owned.error;
+  const params = new URL(request.url).searchParams;
+  const source = params.get("source") || "";
+  if (source && !AI_SEARCH_SOURCES.includes(source))
+    return jsonNoStore({ error: "source must be google or bing." }, 400);
+  const from = params.get("from") || "";
+  const to = params.get("to") || "";
+  const bad = (value) =>
+    value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || new Date(`${value}T00:00:00Z`).getUTCDate() !== +value.slice(8));
+  if (bad(from) || bad(to) || (from && to && from > to))
+    return jsonNoStore({ error: "from and to must be dates written YYYY-MM-DD, with from on or before to." }, 400);
+  const cleared = await clearAiSearchImports(env, owned.ownerEmail, owned.host, { source, from, to });
+  return jsonNoStore({ ok: true, site: owned.host, source: source || "all", cleared });
+};
+
 export const getAiSearchPerformance = getHistory(false);
+export const deleteAiSearchPerformance = clearImports(false);
+export const apiDeleteAiSearchPerformance = clearImports(true);
 export const postAiSearchPerformance = importExport(false);
 export const apiGetAiSearchPerformance = getHistory(true);
 export const apiPostAiSearchPerformance = importExport(true);

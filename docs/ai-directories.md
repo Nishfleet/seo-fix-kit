@@ -96,6 +96,7 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 | `bing_ai_citations` | Read a Bing AI Performance export | yes | no | yes | yes |
 | `gsc_ai_performance` | Stored AI search impressions and citations | yes | no | yes | no |
 | `import_ai_performance` | Import an AI search report export | no | no | yes | no |
+| `clear_ai_performance` | Clear imported AI search data | no | yes | yes | no |
 | `get_ai_crawlers` | AI crawler visits to a site | yes | no | yes | no |
 | `get_ai_referrals` | AI referral visits from GA4 | yes | no | yes | yes |
 | `get_ai_visibility` | AI visibility for tracked sites | yes | no | yes | no |
