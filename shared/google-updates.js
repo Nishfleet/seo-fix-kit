@@ -51,7 +51,8 @@ export const GOOGLE_UPDATES = [
   update("June 2026 spam update", "spam", "2026-06-24", "2026-06-26", `${INCIDENT}YUX1peHev5a4fkxLDiUQ`),
   update("August 2026 spam update", "spam", "2026-08-18", "2026-08-21", `${INCIDENT}LEubPCm2octf2uMqCFKE`),
   update("September 2026 spam update", "spam", "2026-09-24", "2026-10-08", `${INCIDENT}XhUDXP7A67iHCD2kmbVu`),
-  update("November 2026 core update", "core", "2026-11-10", "2026-11-24", `${INCIDENT}WLxcJyC6jMWMfryxsKMc`)
+  update("November 2026 core update", "core", "2026-11-10", "2026-11-24", `${INCIDENT}WLxcJyC6jMWMfryxsKMc`),
+  update("December 2026 spam update", "spam", "2026-12-08", "")
 ];
 
 const MONTHS = [
@@ -158,7 +159,16 @@ export function mergeGoogleUpdates(base = GOOGLE_UPDATES, fresh = []) {
   const byId = new Map(base.map((entry) => [entry.id, entry]));
   for (const entry of fresh) {
     const known = byId.get(entry.id);
-    byId.set(entry.id, known ? { ...known, end: known.end || entry.end } : entry);
+    byId.set(
+      entry.id,
+      known
+        ? {
+            ...known,
+            end: known.end || entry.end,
+            url: known.url === GOOGLE_RANKING_HISTORY_URL && entry.url ? entry.url : known.url
+          }
+        : entry
+    );
   }
   return [...byId.values()].sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
 }
