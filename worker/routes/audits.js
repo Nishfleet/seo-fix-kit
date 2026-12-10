@@ -80,7 +80,7 @@ import { openaiAdsAccountForAudit } from "../lib/openai-ads.js";
 import { keywordIdeasForAudit, keywordVolumesForAudit } from "../lib/keyword-volumes.js";
 import { poolSearchTerms } from "../lib/keyword-library.js";
 import { linkProfile } from "../lib/link-graph.js";
-import { alertProfileLostLinks, alertProfileNewLinks } from "../lib/profile-lost-links.js";
+import { alertProfileLostLinks, alertProfileNewLinks, linkStateFor } from "../lib/profile-lost-links.js";
 import { addPaidBacklinks } from "../lib/backlinks.js";
 import { webRiskForAudit } from "../lib/web-risk.js";
 import { competitorCitationsForAudit, localCitationsForAudit } from "../lib/local-citations.js";
@@ -1623,8 +1623,10 @@ async function runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTrac
       "lostLinkAlert",
       async () => {
         if (!fullAccess || !row.schedule_id || saved.linkProfile?.status !== "ready") return;
-        await alertProfileLostLinks(env, row.owner_email, row.target_host || saved.url, saved.linkProfile);
-        await alertProfileNewLinks(env, row.owner_email, row.target_host || saved.url, saved.linkProfile);
+        const site = row.target_host || saved.url;
+        const { sources: checked } = await linkStateFor(env, saved.linkProfile, site);
+        await alertProfileLostLinks(env, row.owner_email, site, saved.linkProfile, { checked });
+        await alertProfileNewLinks(env, row.owner_email, site, saved.linkProfile, { checked });
       }
     ],
     [

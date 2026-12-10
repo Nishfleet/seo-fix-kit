@@ -7,7 +7,7 @@ import {
 } from "../../shared/profile-lost-links.js";
 import { linkKey } from "../../shared/backlinks.js";
 import { emailPreferencesFor } from "./audit-emails.js";
-import { standingSourcesFor } from "./backlinks.js";
+import { checkedSourcesFor } from "./backlinks.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 import { buildLostLinkEmail, buildNewLinkEmail } from "./won-link-watch.js";
@@ -27,17 +27,19 @@ const linkDomain = (url) => {
   }
 };
 
-async function pickDue(env, table, ownerEmail, host, links, cap, now) {
+async function pickDue(env, table, ownerEmail, host, links, cap, now, { removed = null, liveKeys = null } = {}) {
   const stamp = new Date(now).toISOString();
   const known = await env.WAITLIST_DB.prepare(
     `SELECT source_url, alerted FROM ${table} WHERE owner_email = ? AND site = ?`
   )
     .bind(ownerEmail, host)
     .all();
-  const current = new Set(links.map((link) => linkKey(link.source)));
+  const current = new Set([...links.map((link) => linkKey(link.source)), ...(removed || [])]);
   const rows = [];
   for (const row of known.results || []) {
-    if (Number(row.alerted) === RESTORED && !current.has(linkKey(row.source_url))) {
+    const key = linkKey(row.source_url);
+    const settled = Number(row.alerted) === RESTORED || Number(row.alerted) === REGAINED;
+    if (settled && (!current.has(key) || (Number(row.alerted) === RESTORED && liveKeys && !liveKeys.has(key)))) {
       await env.WAITLIST_DB.prepare(`DELETE FROM ${table} WHERE owner_email = ? AND site = ? AND source_url = ?`)
         .bind(ownerEmail, host, row.source_url)
         .run();
@@ -100,6 +102,8 @@ async function pickDue(env, table, ownerEmail, host, links, cap, now) {
 
 const REARM_MS = 30 * 86_400_000;
 const RESTORED = 2;
+const REGAINED = 3;
+const isSettled = (row) => Number(row.alerted) === RESTORED || Number(row.alerted) === REGAINED;
 const isUrl = (value) => /^https?:\/\//i.test(String(value || ""));
 
 async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = [], lostNow = new Set()) {
@@ -133,10 +137,10 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = [], 
   const restored = [];
   const lostDomains = new Set();
   const stillLost = new Set();
-  const settle = (source) =>
+  const settle = (source, state = RESTORED) =>
     env.WAITLIST_DB.prepare(
       lostNow.has(linkKey(source))
-        ? `UPDATE lost_link_alerts SET alerted = ${RESTORED} WHERE owner_email = ? AND site = ? AND source_url = ?`
+        ? `UPDATE lost_link_alerts SET alerted = ${state} WHERE owner_email = ? AND site = ? AND source_url = ?`
         : `DELETE FROM lost_link_alerts WHERE owner_email = ? AND site = ? AND source_url = ?`
     )
       .bind(ownerEmail, host, source)
@@ -144,7 +148,7 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = [], 
   for (const row of lost.results || []) {
     const link = live.get(linkKey(row.source_url));
     const back = link && !(row.reason === "now-nofollow" && link.nofollow);
-    if (Number(row.alerted) === RESTORED) {
+    if (isSettled(row)) {
       if (!back) stillLost.add(linkKey(row.source_url));
       continue;
     }
@@ -244,14 +248,34 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = [], 
     await remember(link, index < slots ? 1 : 0);
     if (link.regained && index < slots)
       for (const row of lost.results || [])
-        if (Number(row.alerted) === 1 && linkDomain(row.source_url) === link.domain) await settle(row.source_url);
+        if (Number(row.alerted) === 1 && linkDomain(row.source_url) === link.domain)
+          await settle(row.source_url, REGAINED);
   }
   return [...restored, ...picked];
 }
 
-export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, { now = Date.now() } = {}) {
+/** @param {any} env @param {any} linkProfile @param {string} host @param {any[] | null | undefined} [checked] */
+export async function linkStateFor(env, linkProfile, host, checked) {
+  const sources =
+    checked === undefined
+      ? await checkedSourcesFor(env, linkProfile?.target?.domain || host).catch(() => null)
+      : checked;
+  const gone = (/** @type {any} */ link) => link.verified === "removed" || link.verified === "page-gone";
+  const liveLinks = [...(sources || []).filter((link) => !gone(link)), ...(linkProfile?.backlinks?.links || [])];
+  const keysOf = (/** @type {any[]} */ links) =>
+    new Set(links.filter((link) => link?.source).map((link) => linkKey(link.source)));
+  return {
+    sources,
+    liveLinks,
+    removed: sources ? keysOf(sources.filter(gone)) : null,
+    liveKeys: sources ? keysOf(liveLinks.filter((link) => link.verified === "live")) : null
+  };
+}
+
+export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, { now = Date.now(), checked } = {}) {
   const host = bare(site);
   if (!host) return [];
+  const state = await linkStateFor(env, linkProfile, host, checked);
   const picked = await pickDue(
     env,
     "lost_link_alerts",
@@ -259,7 +283,8 @@ export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, 
     host,
     profileLostLinks(linkProfile).links,
     LOST_LINK_WEEKLY_CAP,
-    now
+    now,
+    state
   );
   if (!picked.length) return [];
   const lost = picked.map((link) => ({
@@ -291,9 +316,10 @@ export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, 
   return lost;
 }
 
-export async function alertProfileNewLinks(env, ownerEmail, site, linkProfile, { now = Date.now() } = {}) {
+export async function alertProfileNewLinks(env, ownerEmail, site, linkProfile, { now = Date.now(), checked } = {}) {
   const host = bare(site);
   if (!host) return [];
+  const state = await linkStateFor(env, linkProfile, host, checked);
   const preferences = await emailPreferencesFor(env, ownerEmail).catch(() => null);
   const all = preferences?.newLinkScope === "all";
   const picked = await pickNewLinks(
@@ -302,11 +328,8 @@ export async function alertProfileNewLinks(env, ownerEmail, site, linkProfile, {
     host,
     profileNewLinks(linkProfile, { all }).links,
     now,
-    [
-      ...((await standingSourcesFor(env, linkProfile?.target?.domain || host).catch(() => null)) || []),
-      ...(linkProfile?.backlinks?.links || [])
-    ],
-    new Set(profileLostLinks(linkProfile).links.map((link) => linkKey(link.source)))
+    state.liveLinks,
+    new Set([...profileLostLinks(linkProfile).links.map((link) => linkKey(link.source)), ...(state.removed || [])])
   );
   if (!picked.length) return [];
   const gained = picked.map((link) => ({
