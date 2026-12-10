@@ -1188,6 +1188,7 @@ test("new links alert strong new ones once, capped weekly, with every channel an
     "nofollow",
     "page",
     "pages",
+    "regained",
     "target"
   ]);
   assert.equal(sent.length, 1);
@@ -1282,6 +1283,50 @@ test("new links count once per linking site, and the scope can be set over the A
     "more pages on a site already alerted stay quiet"
   );
 
+  const guest = [["https://big.net/guest-post-2", 75]];
+  assert.deepEqual(
+    await alertProfileNewLinks(env, OWNER, "site.com", profile([...burst, ...guest]), { now: now + 20 * DAY }),
+    [],
+    "a new page from a site alerted under 30 days ago waits"
+  );
+  const second = await alertProfileNewLinks(env, OWNER, "site.com", profile([...burst, ...guest]), {
+    now: now + 32 * DAY
+  });
+  assert.deepEqual(
+    second.map((link) => [link.domain, link.page, link.regained]),
+    [["big.net", "https://big.net/guest-post-2", false]],
+    "a second guest post alerts once the site's last alert is 30 days old"
+  );
+  assert.deepEqual(
+    await alertProfileNewLinks(env, OWNER, "site.com", profile([...burst, ...guest]), { now: now + 70 * DAY }),
+    [],
+    "pages already alerted stay quiet"
+  );
+  db.insert("lost_link_alerts", {
+    owner_email: OWNER,
+    site: "site.com",
+    source_url: "https://small.org/a",
+    reason: "link-removed",
+    alerted: 1,
+    alerted_at: iso(now + 40 * DAY),
+    created_at: iso(now + 40 * DAY)
+  });
+  const back = await alertProfileNewLinks(env, OWNER, "site.com", profile([["https://small.org/b", 45]]), {
+    now: now + 45 * DAY
+  });
+  assert.deepEqual(
+    back.map((link) => [link.domain, link.regained]),
+    [["small.org", true]],
+    "a site whose link was lost and that links again is won back"
+  );
+  const { buildNewLinkEmail } = await import("../worker/lib/won-link-watch.js");
+  const { alertParts } = await import("../worker/lib/slack.js");
+  assert.match(
+    buildNewLinkEmail("site.com", back, { appOrigin: ORIGIN, unsubscribeUrl: `${ORIGIN}/u` }).text,
+    /Won back: small\.org/
+  );
+  assert.match(alertParts("link.gained", { site: { host: "site.com" }, links: back }).body, /won back/);
+
   const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
   const stamp = new Date().toISOString();
   db.insert("api_tokens", {
@@ -1332,7 +1377,7 @@ test("new links count once per linking site, and the scope can be set over the A
   });
   assert.equal((await api("/v1/link-alerts", { method: "PATCH", body: {} })).status, 400);
   const spam = await alertProfileNewLinks(env, OWNER, "site.com", profile([["https://spam.biz/x", 1]]), {
-    now: now + 3 * DAY
+    now: now + 50 * DAY
   });
   assert.deepEqual(
     spam.map((link) => link.domain),
