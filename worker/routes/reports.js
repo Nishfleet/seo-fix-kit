@@ -665,21 +665,22 @@ const teamMemberResponse = (row = {}, hosts = []) => ({
   updatedAt: row.updated_at || ""
 });
 
-const membersForHost = (members, host) =>
-  members.filter((member) => member.status === "active" && canSeeHost(member.hosts, host));
+const membersForHost = (members, host, seated) =>
+  members.filter((member) => member.status === "active" && seated.has(member.id) && canSeeHost(member.hosts, host));
 
 async function reportCollaborationResponse(env, access, reportId, report) {
-  const [members, saved, today] = await Promise.all([
+  const [members, saved, today, seats] = await Promise.all([
     teamMembersForOwner(env, access.ownerEmail),
     env.WAITLIST_DB.prepare(`SELECT * FROM issue_collaboration WHERE report_id = ? AND owner_email = ?`)
       .bind(reportId, access.ownerEmail)
       .all(),
-    workspaceToday(env, access.ownerEmail)
+    workspaceToday(env, access.ownerEmail),
+    workspaceSeats(env, access.ownerEmail, access)
   ]);
   const savedByIssue = new Map(saved.results.map((item) => [item.issue_id, item]));
   return {
     ok: true,
-    members: membersForHost(members, report.url),
+    members: membersForHost(members, report.url, seats.seated),
     viewerEmail: access.userEmail || access.ownerEmail,
     today,
     issues: reportIssuesForCollaboration(report).map((finding) =>
@@ -709,7 +710,11 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
   if (!Array.isArray(items)) return { ok: false, error: "Send collaboration items as a JSON array." };
   const issues = reportIssuesForCollaboration(report);
   const issueIds = new Set(issues.map((issue) => issue.id));
-  const members = membersForHost(await teamMembersForOwner(env, access.ownerEmail), report.url);
+  const [allMembers, seats] = await Promise.all([
+    teamMembersForOwner(env, access.ownerEmail),
+    workspaceSeats(env, access.ownerEmail, access)
+  ]);
+  const members = membersForHost(allMembers, report.url, seats.seated);
   const assignees = new Set(members.map((member) => member.email));
   const now = new Date().toISOString();
   const actor = access.userEmail || access.ownerEmail;

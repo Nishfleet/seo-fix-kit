@@ -10,6 +10,7 @@ import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { deliverPushToUser } from "../lib/web-push.js";
 import { memberHostsByEmail } from "../lib/team-sites.js";
 import { canReachMember } from "../../shared/team-access.js";
+import { workspaceSeats } from "../lib/team-seats.js";
 
 const CommentBody = body({
   issueId: z.string().min(1).max(200),
@@ -23,19 +24,20 @@ const reportIdOf = (request) => decodeURIComponent(new URL(request.url).pathname
 const actorOf = (access) => String(access.memberEmail || access.userEmail || access.ownerEmail).toLowerCase();
 
 export async function workspacePeople(env, ownerEmail, host) {
-  const [rows, hosts] = await Promise.all([
+  const [rows, hosts, seats] = await Promise.all([
     env.WAITLIST_DB.prepare(
-      `SELECT member_email, member_name AS name FROM team_members WHERE owner_email = ? AND status = 'active' AND
+      `SELECT id, member_email, member_name AS name FROM team_members WHERE owner_email = ? AND status = 'active' AND
         (revoked_at IS NULL OR revoked_at = '') LIMIT 50`
     )
       .bind(ownerEmail)
       .all(),
-    memberHostsByEmail(env, ownerEmail)
+    memberHostsByEmail(env, ownerEmail),
+    workspaceSeats(env, ownerEmail)
   ]);
   return [
     { email: String(ownerEmail).toLowerCase(), name: "" },
     ...(rows.results || [])
-      .filter((row) => canReachMember(hosts.get(row.member_email), host))
+      .filter((row) => seats.seated.has(String(row.id)) && canReachMember(hosts.get(row.member_email), host))
       .map((row) => ({ email: String(row.member_email).toLowerCase(), name: row.name || "" }))
   ];
 }

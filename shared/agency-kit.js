@@ -238,7 +238,8 @@ export function portalLoginHtml({
   sent = false,
   error = "",
   minutes = 15,
-  locale = null
+  locale = null,
+  confirm = ""
 }) {
   const brand = normalizeBrandingInput(branding);
   const t = clientTranslator(locale?.language);
@@ -251,9 +252,13 @@ export function portalLoginHtml({
     <section class="section">
       <div class="section-title"><p class="eyebrow">${escapeHtml(t("clientPortal"))}</p><h2>${escapeHtml(t("signInTitle"))}</h2></div>
       ${
-        sent
-          ? `<p class="notice">${escapeHtml(t("linkSent", { minutes }))}</p>`
-          : `<form class="portal-form" method="post" action="${escapeHtml(action)}">
+        confirm
+          ? `<form class="portal-form" method="post" action="${escapeHtml(confirm)}">
+        <button type="submit">${escapeHtml(t("loginCta"))}</button>
+      </form>`
+          : sent
+            ? `<p class="notice">${escapeHtml(t("linkSent", { minutes }))}</p>`
+            : `<form class="portal-form" method="post" action="${escapeHtml(action)}">
         <label for="portal-email">${escapeHtml(t("workEmail"))}</label>
         <input id="portal-email" name="email" type="email" autocomplete="email" dir="ltr" required />
         <button type="submit">${escapeHtml(t("emailLink"))}</button>
