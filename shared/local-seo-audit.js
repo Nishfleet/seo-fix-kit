@@ -222,6 +222,7 @@ export function localSeoAuditBriefLines(audit = {}) {
 
 function buildSiteChecks(report, input) {
   const pages = report.pages || [];
+  const ownLocations = ownLocationsFor(pages, input, report.url);
   const napCheck = (expected, mode) => {
     const matches = expected ? pagesMatchingText(pages, expected, mode) : [];
     return { expected, found: !expected || matches.length > 0, pages: matches.map(pageMatchSummary) };
@@ -239,25 +240,26 @@ function buildSiteChecks(report, input) {
       found:
         localSchemaTypes.length > 0 ||
         pages.some(
-          (page) =>
-            page.localSchema &&
-            (!page.localSchema.partnersOnly || ownLocations(page.localSchema, input, pages, report.url).length)
+          (page) => page.localSchema && (!page.localSchema.partnersOnly || ownLocations(page.localSchema).length)
         ),
       organizationSchemaFound,
       types: [...new Set(schemaTypes.filter(Boolean))],
-      napMismatches: schemaNapMismatches(pages, input, report.url)
+      napMismatches: schemaNapMismatches(pages, input, ownLocations)
     }
   };
 }
 
 const lastDigits = (value) => digits(value).slice(-9);
 
-const bareBrand = (name = "") =>
-  normalizeSearchText(
+function bareBrand(name = "") {
+  const words = normalizeSearchText(
     String(name)
       .replace(/&amp;/g, "&")
       .replace(/\s*[&+]\s*/g, " and ")
-  ).replace(LEGAL_SUFFIX, "");
+  ).replace(/^the\s+/, "");
+  const bare = words.replace(LEGAL_SUFFIX, "");
+  return !bare.includes(" ") && words.slice(bare.length).includes(" and ") ? words : bare;
+}
 
 const siteHost = (url, base) => {
   try {
@@ -267,23 +269,35 @@ const siteHost = (url, base) => {
   }
 };
 
-function ownLocations(schema, input, pages, baseUrl) {
+function ownLocationsFor(pages, input, baseUrl) {
   const brand = bareBrand(input.businessName || "");
-  if (!brand || !schema.partnersOnly) return [];
-  const entries = (schema.listed || []).filter((entry) => ` ${bareBrand(entry.name)} `.includes(` ${brand} `));
   const host = siteHost(baseUrl || pages[0]?.url || "");
-  const texts = pages.map(pageSearchText);
-  const phones = pages.flatMap((page) => page.rendered?.phoneHrefs || []).join(" ");
-  const shown = (entry) =>
-    (host && entry.url && siteHost(entry.url, baseUrl) === host) ||
-    (entry.telephones || []).some(
-      (phone) => phoneAppearsInText(phones, phone) || texts.some((text) => phoneAppearsInText(text, phone))
-    ) ||
-    (entry.addresses || []).some(
-      (address) =>
-        compact(address.postalCode || "").length >= 3 && texts.some((text) => schemaAddressInText(text, address))
+  let texts;
+  let phones;
+  const shown = (entry) => {
+    texts ||= pages.map(pageSearchText);
+    phones ||= pages.flatMap((page) => page.rendered?.phoneHrefs || []).join(" ");
+    return (
+      (host && entry.url && siteHost(entry.url, baseUrl) === host) ||
+      (entry.telephones || []).some(
+        (phone) => phoneAppearsInText(phones, phone) || texts.some((text) => phoneAppearsInText(text, phone))
+      ) ||
+      (entry.addresses || []).some(
+        (address) =>
+          compact(address.postalCode || "").length >= 3 && texts.some((text) => schemaAddressInText(text, address))
+      )
     );
-  return entries.some(shown) ? entries : [];
+  };
+  const seen = new Map();
+  return (schema) => {
+    if (!brand || !schema?.partnersOnly) return [];
+    const key = JSON.stringify(schema.listed || []);
+    if (!seen.has(key)) {
+      const entries = (schema.listed || []).filter((entry) => ` ${bareBrand(entry.name)} `.includes(` ${brand} `));
+      seen.set(key, entries.some(shown) ? entries : []);
+    }
+    return seen.get(key);
+  };
 }
 
 export function schemaPhoneDiffers(schemaPhone = "", expectedPhone = "") {
@@ -315,8 +329,8 @@ function schemaAddressInText(text, address = {}) {
 const LEGAL_SUFFIX =
   /(\s+(ltd|limited|llc|inc|incorporated|co|company|corp|corporation|plc|gmbh|ag|sa|sarl|bv|pty|llp|lp|and|sons))+$/;
 
-function schemaNapMismatches(pages, input, baseUrl) {
-  const current = new Map(pages.map((page) => [page, currentText(page)]));
+function schemaNapMismatches(pages, input, ownLocations) {
+  const current = new Map(pages.map((page) => [page, currentText(page, input)]));
   const texts = new Map(pages.map((page) => [page, current.get(page).kept]));
   const withText = [...texts.values()].filter(Boolean);
   const brand = bareBrand(input.businessName || "");
@@ -390,28 +404,50 @@ function schemaNapMismatches(pages, input, baseUrl) {
     if (!units.length || isBusiness(schema.organization) || units.some(isBusiness)) return [];
     return units;
   };
-  const enteredAddress = ` ${normalizeSearchText(input.address || "")} `;
-  const inEnteredAddress = (value) => {
-    const words = normalizeSearchText(value);
-    return Boolean(words) && enteredAddress.includes(` ${words} `);
-  };
-  const homeEntry = (entry) => {
-    const place = bareBrand(entry.name).replace(new RegExp(`^.*?\\b${brand}\\b`), "");
-    return (
-      inEnteredAddress(entry.locality) ||
-      inEnteredAddress(place) ||
+  const enteredTown = ` ${normalizeSearchText(
+    String(input.address || "")
+      .split(",")
+      .slice(1)
+      .join(" ") ||
+      input.address ||
+      ""
+  )} `;
+  const inTown = (value) =>
+    normalizeSearchText(value)
+      .split(" ")
+      .some((word) => word.length > 2 && enteredTown.includes(` ${word} `));
+  const homes = new Map();
+  const homeEntry = (entries) => {
+    const key = JSON.stringify(entries);
+    if (homes.has(key)) return homes.get(key);
+    const place = (entry) => bareBrand(entry.name).replace(new RegExp(`^.*?\\b${brand}\\b`), "");
+    const byPostcode = entries.find((entry) =>
       (entry.addresses || []).some(
         (address) =>
           compact(address.postalCode || "").length >= 3 &&
           compact(input.address || "").includes(compact(address.postalCode))
       )
     );
+    const byPhone = entries.find((entry) =>
+      (entry.telephones || []).some((value) => input.phone && !schemaPhoneDiffers(value, input.phone))
+    );
+    const byStreet = entries.find((entry) =>
+      (entry.addresses || []).some(
+        (address) =>
+          /\d/.test(address.streetAddress || "") &&
+          addressAppearsInText(normalizeSearchText(input.address || ""), address.streetAddress)
+      )
+    );
+    const inEnteredTown = entries.filter((entry) => inTown(entry.locality) || inTown(place(entry)));
+    const home = byPostcode || byPhone || byStreet || (inEnteredTown.length === 1 ? inEnteredTown[0] : null);
+    homes.set(key, home ? [home] : []);
+    return homes.get(key);
   };
   const rows = [];
   for (const page of pages) {
     const schema = page.localSchema;
     if (!schema) continue;
-    const units = [...unitNap(schema), ...ownLocations(schema, input, pages, baseUrl).filter(homeEntry)];
+    const units = [...unitNap(schema), ...homeEntry(ownLocations(schema))];
     const differs = (key, test, inText, headOfficeInText, phone) =>
       (schema[key] || []).find(
         (value) => test(value) && !ownBranch(page, (text) => inText(text, value), headOfficeInText, phone)
@@ -692,9 +728,8 @@ const PAST_LOCATION = wordsPattern([
   "used to be",
   "we left",
   "have left",
-  "goodbye",
-  "farewell",
-  "was\\s*:",
+  "(?:goodbye|farewell)(?: to)?\\s+(?=\\d)",
+  "was\\s*:\\s*(?=\\d)",
   ...FOREIGN_MOVE,
   "früher",
   "ehemal\\p{L}*",
@@ -714,8 +749,11 @@ const PAST_LOCATION = wordsPattern([
 ]);
 
 const MOVE_NOTICE = wordsPattern([
-  "(?:we|we've|we have|we are|we're|we had|has|have|had|has been|have been)\\s+(?:now\\s+|recently\\s+|just\\s+|finally\\s+)?(?:moved|relocated|moving|relocating)(?=\\s*(?:[.!?:,;)]|$|(?:from|to|out|in|into|premises|offices?|shops?|location|address|across|round|around|home|house|over the road)(?![\\p{L}])))",
-  "new (?:premises|home|address|location|office|shop|number|phone number)",
+  "(?:we|we've|we have|we are|we're|we had|has|have|had|has been|have been|is|are|is now|are now)\\s+(?:now\\s+|recently\\s+|just\\s+|finally\\s+)?(?:moved|relocated|moving|relocating)(?=\\s*(?:[.!?:,;)]|$|(?:from|to|out|in|into|premises|offices?|shops?|location|address|across|round|around|home|house|over the road)(?![\\p{L}])))",
+  "new (?:premises|address)",
+  "(?:relocation|moving) notice",
+  "change of address",
+  "we were (?:based )?(?:at|in)",
   ...FOREIGN_MOVE,
   "neuer? (?:adresse|standort)",
   "nouvelle adresse",
@@ -730,17 +768,22 @@ const FROM_OLD = new RegExp(
   `(?<![\\p{L}])from\\s+(?!(?:\\d{1,2}(?:st|nd|rd|th)?\\s+)?(?:${MONTHS})(?![\\p{L}])|today|now|monday|tuesday|wednesday|thursday|friday|saturday|sunday)[^]*?(?=(?<![\\p{L}])to(?![\\p{L}])|$)`,
   "giu"
 );
-const INSTEAD_OF = wordsPattern([
-  "instead of",
-  "rather than",
-  "anstatt",
-  "statt",
-  "au lieu de",
-  "en lugar de",
-  "en vez de",
-  "invece di",
-  "in plaats van"
-]);
+const INSTEAD_OF = wordsPattern(
+  [
+    "instead of",
+    "rather than",
+    "anstatt",
+    "statt",
+    "au lieu de",
+    "en lugar de",
+    "en vez de",
+    "invece di",
+    "in plaats van"
+  ].map((word) => `${word}\\s+(?=\\d)`)
+);
+const NOW_IS = /^[^]*?(?<![\p{L}])(?:is|are) now(?![\p{L}])|^[^]*?(?:\u2192|->)/iu;
+const WERE_AT = /(?<![\p{L}])we were (?:based )?(?:at|in)(?![\p{L}])[^)]*/giu;
+const NOTICE_BLOCKS = 6;
 
 function bodyBlocks(rendered) {
   const text = String(rendered.bodyText || rendered.bodySample || "");
@@ -754,23 +797,23 @@ function bodyBlocks(rendered) {
   return [...blocks, text.slice(from)];
 }
 
-function currentText(page = {}) {
+function currentText(page = {}, input = {}) {
   const rendered = page.rendered || {};
   const kept = [];
   const dropped = [];
-  let notice = 0;
-  const blocks = [
-    rendered.title,
-    rendered.description,
-    ...(rendered.h1s || []),
-    ...(rendered.headings || []).map((heading) => heading.text),
-    ...(rendered.links || []).map((link) => link.text),
-    ...bodyBlocks(rendered)
-  ].filter(Boolean);
-  for (const block of blocks) {
-    const sentences = String(block).split(/(?<=[.!?])\s+/u);
-    notice = sentences.some((sentence) => MOVE_NOTICE.test(sentence)) ? 3 : notice;
-    for (const sentence of sentences) {
+  const headings = new Set(
+    [...(rendered.h1s || []), ...(rendered.headings || []).map((heading) => heading.text)].map(normalizeSearchText)
+  );
+  const namesBusiness = (block) => {
+    const text = normalizeSearchText(block);
+    return Boolean(
+      (input.address && addressAppearsInText(text, input.address)) ||
+      (input.phone && phoneAppearsInText(text, input.phone))
+    );
+  };
+  const readBlock = (block, notice) => {
+    const moving = notice && namesBusiness(block);
+    for (const sentence of String(block).split(/(?<=[.!?])\s+/u)) {
       if (PAST_LOCATION.test(sentence)) {
         dropped.push(sentence);
         continue;
@@ -781,13 +824,27 @@ function currentText(page = {}) {
         dropped.push(rest.slice(instead.index));
         rest = rest.slice(0, instead.index);
       }
-      if (notice)
-        rest = rest.replace(FROM_OLD, (old) => {
-          dropped.push(old);
-          return " ";
-        });
+      if (moving)
+        rest = rest
+          .replace(FROM_OLD, (old) => (dropped.push(old), " "))
+          .replace(WERE_AT, (old) => (dropped.push(old), " "))
+          .replace(NOW_IS, (old) => (dropped.push(old), " "));
       kept.push(rest);
     }
+  };
+  for (const block of [
+    rendered.title,
+    rendered.description,
+    ...(rendered.h1s || []),
+    ...(rendered.headings || []).map((heading) => heading.text),
+    ...(rendered.links || []).map((link) => link.text)
+  ].filter(Boolean))
+    readBlock(block, false);
+  let notice = 0;
+  for (const block of bodyBlocks(rendered).filter(Boolean)) {
+    if (MOVE_NOTICE.test(block)) notice = NOTICE_BLOCKS;
+    else if (headings.has(normalizeSearchText(block))) notice = 0;
+    readBlock(block, notice > 0);
     notice = Math.max(0, notice - 1);
   }
   return { kept: normalizeSearchText(kept.join(" ")), dropped: normalizeSearchText(dropped.join(" ")) };

@@ -45,11 +45,14 @@ report through the local repairs list (`shared/local-seo-audit.js` `schemaNapMis
 
 Text that names a past location doesn't count as showing it. The crawler keeps where the page's blocks break
 (`bodyBreaks`, offsets into `bodyText`), so a sentence never runs into the next card. A sentence is dropped when it
-calls a value old ("Old address:", "our old number", "formerly", "previously", "goodbye", "no longer in use", "we
-left", and the same in German, French, Spanish, Dutch and Italian). After "instead of" the rest of the sentence is
-dropped. A moving notice ("We've moved!", "we moved to", "New premises", "we relocated from") makes its block and the
-next two blocks drop only the "from X" part, never the "to X" part. "We have moved over 5,000 families" or "Office
-relocations" is not a notice. A `tel:` link counts only when its number isn't only in dropped text.
+calls a value old ("Old address:", "our old number", "formerly", "previously", "no longer in use", "we left",
+"Goodbye 4 Old Road", "was: 4 Old Road", and the same in German, French, Spanish, Dutch and Italian). "Instead of" or
+"rather than" followed by a number drops the rest of the sentence. A moving notice ("We've moved!", "X is moving",
+"is relocating", "Relocation notice", "Change of address", "New address", "we were at") stays open until the next
+heading or for 6 blocks. In it, a block that also names the business's entered address or phone drops the old side:
+"from X" (not "from 1 March"), "X is now Y", "X → Y" and "(we were at X)". Marketing copy ("Our new office is now
+open", "Moving to a new home?", "Say goodbye to blocked drains", "Rather than wait", "was: £120") drops nothing. A
+`tel:` link counts only when its number isn't only in dropped text.
 
 Branch pages are left alone. The business name the owner typed and every node name are compared the same way:
 lower case, "&" or "+" read as "and", and a trailing legal suffix such as Ltd, LLC, GmbH or & Sons dropped, so
@@ -73,8 +76,11 @@ partner, a supplier, a reviewed shop) are never the business: a page whose only 
 `department` nodes are checked like branches, unless the Organization or one of them matches the business. A list
 (`itemListElement`, a store locator) counts as the brand's own locations only when an entry's name contains the
 business name and at least one entry's phone or address is shown on a crawled page, or its `url` is on the audited
-site; a partner list with brand-like names stays "missing". In an own list the entry for the business's own town or
-postcode is checked against the business's phone and address, and the other entries are left alone.
+site; a partner list with brand-like names stays "missing". In an own list one entry is
+taken as the head office and checked against the business's phone and address: the one with the business's postcode,
+else its phone, else its street, else the only entry in the town of the entered address (the part after the first
+comma). Other entries, including a second branch in the same town, are left alone. The brand is read without a leading
+"The", and a one-word brand keeps its "& Sons" or "& Co".
 
 ## Multi-location brands
 
