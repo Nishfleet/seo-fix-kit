@@ -60,6 +60,33 @@ const IT = local(
   "Rossi Idraulica, Via del Parco 12, 20121 Milano. Tel. 02 1234 5678.",
   ["Rossi Idraulica Milano", "+39 02 1234 5678", "Via Vecchia 4", "20122"]
 );
+const VICTORIA = local(
+  "Victoria House Dental",
+  "0113 496 0000",
+  "Victoria House, 12 Park Row, Leeds LS1 5HD",
+  "Victoria House Dental, Victoria House, 12 Park Row, Leeds LS1 5HD. 0113 496 0000",
+  ["Victoria House Dental", "+44 113 496 0000", "Victoria House, 4 Old Road", "LS2 7AA"]
+);
+const MILL = { ...UK, stale: ["Acme Plumbing Leeds", "+44 113 496 0000", "The Old Mill, 4 Old Road", "LS2 7AA"] };
+const WELSH = local(
+  "Plymio Acme",
+  "029 2049 0000",
+  "12 Heol y Parc, Caerdydd CF10 1AA",
+  "Plymio Acme, 12 Heol y Parc, Caerdydd CF10 1AA. 029 2049 0000",
+  ["Plymio Acme Caerdydd", "+44 29 2049 0000", "4 Hen Heol", "CF11 2BB"]
+);
+const POLISH = local(
+  "Hydraulik Nowak",
+  "22 123 45 67",
+  "ul. Parkowa 12, 00-001 Warszawa",
+  "Hydraulik Nowak, ul. Parkowa 12, 00-001 Warszawa. Tel. 22 123 45 67",
+  ["Hydraulik Nowak Warszawa", "+48 22 123 45 67", "ul. Stara 4", "00-002"]
+);
+const COUNTY = {
+  ...UK,
+  address: "12 Park Row, Leeds, West Yorkshire LS1 5HD",
+  footer: "Acme Plumbing, 12 Park Row, Leeds, West Yorkshire LS1 5HD. Call 0113 496 0000."
+};
 const node = (name, telephone, streetAddress, postalCode, type = "Plumber", addressLocality = "") => ({
   "@type": type,
   name,
@@ -80,7 +107,6 @@ function rendered(blocks, extra = {}) {
     headings,
     h1s: headings.filter((heading) => heading.level === "h1").map((heading) => heading.text),
     bodyText: lines.join(" "),
-    bodyBreaks: lines.slice(0, -1).reduce((at, line) => [...at, (at.at(-1) || 0) + line.length + 1], []),
     ...extra
   };
 }
@@ -107,10 +133,12 @@ async function noticeSite(notice, { schema, phoneHrefs = [], business = UK } = {
 
 async function branchSite(
   yorkBlocks,
-  { brand = "Acme Plumbing", type = "Plumber", yorkPhone = "+44 1904 000111" } = {}
+  { brand = "Acme Plumbing", type = "Plumber", yorkPhone = "+44 1904 000111", yorkStale = false } = {}
 ) {
   const hq = node(brand, "+44 113 496 0000", "12 Park Row", "LS1 5HD", type);
-  const york = node(`${brand} York`, yorkPhone, "1 Stonegate", "YO1 8AA", type);
+  const york = yorkStale
+    ? node(`${brand} York`, "+44 1904 999999", "4 Old Lane", "YO1 7ZZ", type)
+    : node(`${brand} York`, yorkPhone, "1 Stonegate", "YO1 8AA", type);
   const bradford = node(`${brand} Bradford`, "+44 1274 000222", "9 Market Street", "BD1 1AA", type);
   const page = (path, schema, blocks) => ({
     url: `https://acme.example${path}`,
@@ -323,7 +351,59 @@ const STALE_HIDDEN_ELSEWHERE = [
       footer: "We've moved! From Unit 4, Old Road, Leeds LS2 7AA to 12 Park Row, Leeds LS1 5HD. Call 0113 496 0000."
     }
   ],
-  ["L3it vecchio indirizzo", ["h2:Nuovo indirizzo", "Vecchio indirizzo: Via Vecchia 4, 20122 Milano."], IT]
+  ["L3it vecchio indirizzo", ["h2:Nuovo indirizzo", "Vecchio indirizzo: Via Vecchia 4, 20122 Milano."], IT],
+  ["C1 building name before the old street", ["Previously: The Old Mill, 4 Old Road, Leeds LS2 7AA."], MILL],
+  ["C1b same, markup without the building", ["Previously: The Old Mill, 4 Old Road, Leeds LS2 7AA."], UK],
+  [
+    "C2 no longer at",
+    ["We are no longer at The Old Mill, 4 Old Road, Leeds LS2 7AA. Find us at 12 Park Row, Leeds LS1 5HD."],
+    UK
+  ],
+  ["C3 old unit", ["Our old address was Unit 4, Old Road, Leeds LS2 7AA."], UNIT_BOTH],
+  ["C4 US suite first", ["Formerly at Suite 200, 400 Elm St, Austin, TX 78701."], US],
+  ["C5 en dash label", ["Old address \u2013 4 Old Road, Leeds LS2 7AA"], UK],
+  ["C6 brackets", ["Old address (4 Old Road, Leeds LS2 7AA) closed in May."], UK],
+  ["C7 previous premises", ["Previous premises: Old Mill Yard, 4 Old Road, Leeds LS2 7AA"], UK],
+  ["S1 semicolon", ["We've moved; from 4 Old Road, Leeds LS2 7AA to 12 Park Row, Leeds LS1 5HD."], UK],
+  ["S2 line breaks in one block", ["We've moved!\nFrom 4 Old Road\nLeeds LS2 7AA\nto 12 Park Row\nLeeds LS1 5HD"], UK],
+  [
+    "S3 definition list",
+    ["h2:We've moved", "Old address", "4 Old Road, Leeds LS2 7AA", "New address", "12 Park Row, Leeds LS1 5HD"],
+    UK
+  ],
+  [
+    "S5 Old:/new: pair",
+    ["h2:Change of address", "Old: 4 Old Road, Leeds LS2 7AA; new: 12 Park Row, Leeds LS1 5HD"],
+    UK
+  ],
+  ["S6 we were at", ["We moved on 1 March; we were at 4 Old Road, Leeds LS2 7AA."], UK],
+  [
+    "B1 building named like the business",
+    ["We've moved! From Victoria House, 4 Old Road, Leeds LS2 7AA to Victoria House, 12 Park Row, Leeds LS1 5HD."],
+    VICTORIA
+  ],
+  [
+    "B3 bare-brand node's old address printed with no notice",
+    [`Victoria House Dental, ${VICTORIA.stale[2]}, Leeds LS2 7AA`],
+    VICTORIA
+  ],
+  [
+    "W-cy1 Welsh notice",
+    ["Rydym wedi symud! O 4 Hen Heol, Caerdydd CF11 2BB i 12 Heol y Parc, Caerdydd CF10 1AA."],
+    WELSH
+  ],
+  ["W-pl2 Polish", ["Dawniej: ul. Stara 4, 00-002 Warszawa."], POLISH],
+  [
+    "head office named Head Office",
+    ["Our old address was 4 Old Road, Leeds LS2 7AA."],
+    { ...UK, stale: ["Acme Plumbing Head Office", ...UK.stale.slice(1)] }
+  ],
+  [
+    "name variant 'and Heating'",
+    ["Family run since 1990."],
+    { ...UK, stale: ["Acme Plumbing and Heating", ...UK.stale.slice(1)] }
+  ],
+  ["county in the entered address", ["Family run since 1990."], COUNTY]
 ];
 
 const OLD_PHONE_HIDDEN = [
@@ -335,7 +415,10 @@ const OLD_PHONE_HIDDEN = [
     { schema: MULTI_OLD_PHONE, phoneHrefs: ["+441134961111"] }
   ],
   ["V5", ["h2:New phone number", "Our number has changed from 0113 496 1111 to 0113 496 0000."], {}],
-  ["V5b", ["h2:Our phone number has changed", "Please call 0113 496 0000 instead of 0113 496 1111."], {}]
+  ["V5b", ["h2:Our phone number has changed", "Please call 0113 496 0000 instead of 0113 496 1111."], {}],
+  ["CP1 old number between commas", ["Our old number, 0113 496 1111, no longer works. Call 0113 496 0000."], {}],
+  ["CP2 en dash label", ["Old number \u2013 0113 496 1111"], {}],
+  ["CP3 previously, comma", ["Previously, you could reach us on 0113 496 1111."], {}]
 ];
 
 const york = (...blocks) => ["Acme Plumbing York", "1 Stonegate, York YO1 8AA", ...blocks];
@@ -515,10 +598,91 @@ const BRANCH_KEPT = [
     ["Unsere Filiale York im ehemaligen Bahnhof: 1 Stonegate, York YO1 8AA, Tel. 01904 000111."],
     {}
   ],
-  ["W3c", ["Our showroom at 1 Stonegate, York YO1 8AA is now open late. Call 0113 496 0000."], { yorkPhone: CENTRAL }]
+  ["W3c", ["Our showroom at 1 Stonegate, York YO1 8AA is now open late. Call 0113 496 0000."], { yorkPhone: CENTRAL }],
+  [
+    "D4 press 2 then a past word",
+    york(
+      "Voted No. 1 plumber in York. Call 01904 000111 and press 2. Formerly Smith Plumbing, we joined Acme in 2020."
+    ),
+    {}
+  ],
+  [
+    "D4b Unit 3 then a past word",
+    [
+      "Acme Plumbing York",
+      "Visit 1 Stonegate York YO1 8AA, call 01904 000111 or see Unit 3. Previously the Smith shop."
+    ],
+    {}
+  ],
+  ["No. 3 to No. 1", ["h2:We've moved!", "We moved from No. 3 to No. 1 Stonegate, York YO1 8AA. Tel 01904 000111"], {}],
+  [
+    "FAQ did the branch move",
+    ["h3:Did Acme Plumbing York move?", "No. We are still at 1 Stonegate, York YO1 8AA. 01904 000111"],
+    {}
+  ],
+  [
+    "D2 another branch's notice, brand-and-town old side",
+    [
+      "h2:Our Bradford branch has moved!",
+      "Bradford customers can still get help from Acme Plumbing York, 1 Stonegate, York YO1 8AA, until the new shop opens. Call 01904 000111."
+    ],
+    {}
+  ],
+  [
+    "D2b from our York branch at",
+    [
+      "h2:Our Bradford branch has moved!",
+      "Bradford customers can still get help from our York branch at 1 Stonegate, York YO1 8AA, until the new shop opens. Call 01904 000111."
+    ],
+    {}
+  ],
+  [
+    "Have you moved? customer FAQ",
+    [
+      "h3:Have you moved?",
+      "Call 01904 000111 to move your boiler plan. Our York team at 1 Stonegate, York YO1 8AA can help."
+    ],
+    {}
+  ],
+  [
+    "D2 'Des' as a name",
+    ["h2:Our Bradford team has moved!", "York customers: ask for Des 01904 000111 at 1 Stonegate, York YO1 8AA."],
+    {}
+  ],
+  [
+    "D2 'van' as a van",
+    [
+      "h2:We're on the move!",
+      "Hire a van 1 day ahead from our depot: Acme Plumbing York, 1 Stonegate, York YO1 8AA, 01904 000111."
+    ],
+    {}
+  ],
+  [
+    "'Da' as a name",
+    ["h2:Bradford has moved!", "Da 1 Stonegate, York YO1 8AA crew is now in Bradford two days a week. 01904 000111"],
+    {}
+  ],
+  [
+    "Portuguese branch line",
+    [
+      "h2:Nos mudamos!",
+      "Filial de York: atendimento da 1 Stonegate, York YO1 8AA a partir de segunda. Tel 01904 000111"
+    ],
+    {}
+  ],
+  [
+    "Welsh 'De' (south)",
+    ["h2:We've moved our Bradford office!", "Swyddfa De Efrog, 1 Stonegate, York YO1 8AA. 01904 000111"],
+    {}
+  ],
+  [
+    "accepted miss: a moved branch whose own page still shows its old address",
+    york("01904 000111"),
+    { yorkStale: true }
+  ]
 ];
 
-test("moving notices: stale markup named as old in any notice layout is still flagged", async () => {
+test("moving notices: stale head-office markup is flagged whatever the page text says", async () => {
   for (const [name, notice] of STALE_HIDDEN) assert.equal(await noticeSite(notice), 6, name);
   for (const [name, notice, business] of STALE_HIDDEN_ELSEWHERE)
     assert.equal(await noticeSite(notice, { business }), 6, name);
@@ -526,7 +690,7 @@ test("moving notices: stale markup named as old in any notice layout is still fl
     assert.equal(await noticeSite(notice, { schema: OLD_PHONE, ...options }), 6, name);
 });
 
-test("moving notices: a real branch's details next to moving or marketing words are left alone", async () => {
+test("moving notices: a branch's details are left alone whatever the page text says", async () => {
   for (const [name, blocks, options] of BRANCH_KEPT) assert.equal(await branchSite(blocks, options), 0, name);
 });
 
@@ -616,5 +780,82 @@ test("store locator lists: the head-office entry is the one checked", async () =
     await run(list(fStale, fSouth, fYork), franchise, freeFooter),
     ["4 Old Road, LS2 7AA"],
     "F2: one 0800 number, stale HQ first"
+  );
+  const franchisee = node("Acme Plumbing Leeds", free, "30 Kirkstall Road", "LS3 1AA", "Plumber", "Leeds");
+  const staleAt = (name, postcode = "LS2 7AA") => node(name, free, "4 Old Road", postcode, "Plumber", "Leeds");
+  assert.deepEqual(
+    await run(list(staleAt("Acme Plumbing"), franchisee, fYork), franchise, freeFooter),
+    ["4 Old Road, LS2 7AA"],
+    "sweep 60 F1: a brand-only head office entry beats a franchisee named for the town"
+  );
+  assert.deepEqual(
+    await run(list(staleAt("Acme Plumbing Head Office"), franchisee, fYork), franchise, freeFooter),
+    ["4 Old Road, LS2 7AA"],
+    "sweep 60 F2: a Head Office entry beats a franchisee named for the town"
+  );
+  const harrogate = { ...franchise, address: "12 Park Row, Harrogate HG1 1AA" };
+  assert.deepEqual(
+    await run(
+      list(staleAt("Acme Plumbing Head Office", "HG2 7AA"), fYork, franchisee),
+      harrogate,
+      "12 Park Row, Harrogate HG1 1AA. 0800 000 0000"
+    ),
+    ["4 Old Road, HG2 7AA"],
+    "sweep 60 F4: a Head Office entry in another town than the branches"
+  );
+  const leedsWest = node("Acme Plumbing Leeds West", free, "7 Kirkstall Road", "LS4 2AA", "Plumber", "Leeds");
+  assert.deepEqual(
+    await run(
+      list(staleAt("Acme Plumbing Leeds"), leedsWest, fYork),
+      { ...franchise, address: "12 Park Row, Leeds, West Yorkshire LS1 5HD" },
+      "12 Park Row, Leeds, West Yorkshire LS1 5HD. 0800 000 0000"
+    ),
+    ["4 Old Road, LS2 7AA"],
+    "sweep 60 F5: a county in the entered address doesn't make Leeds West the head office"
+  );
+  assert.deepEqual(
+    await run(list(staleAt("Acme Plumbing Leeds"), leedsWest, fYork), franchise, freeFooter),
+    ["4 Old Road, LS2 7AA"],
+    "sweep 60 F5b: same without the county"
+  );
+  assert.deepEqual(
+    await run(
+      list(node("Acme Plumbing", free, "12 Park Row", "", "Plumber", "Leeds"), franchisee, fYork),
+      franchise,
+      freeFooter
+    ),
+    [],
+    "sweep 60 F7: a correct head office without a postcode, beside a franchisee"
+  );
+});
+
+test("entries named for no branch of the brand are excused only by a site-wide address", async () => {
+  const other = graph(node("Smith Holdings", "+44 113 496 7777", "4 Old Road", "LS2 7AA"));
+  const everywhere = { ...UK, footer: `${UK.footer} Registered office: Smith Holdings, 4 Old Road, Leeds LS2 7AA.` };
+  assert.equal(
+    await noticeSite(["Family run since 1990."], { schema: other, business: everywhere }),
+    0,
+    "a registered office printed in the footer of every page"
+  );
+  assert.equal(
+    await noticeSite(["Registered office: Smith Holdings, 4 Old Road, Leeds LS2 7AA."], { schema: other }),
+    6,
+    "the same address on one page only"
+  );
+  const unnamed = graph({
+    "@type": "Plumber",
+    telephone: "+44 113 496 1111",
+    address: { streetAddress: "12 Park Row", postalCode: "LS1 5HD" }
+  });
+  assert.equal(
+    await noticeSite(["Family run since 1990."], { schema: unnamed }),
+    6,
+    "an unnamed entry at the entered address is the business, so its old phone is flagged"
+  );
+  const branchOnly = graph(node("Acme Plumbing York", "+44 1904 999999", "4 Old Lane", "YO1 7ZZ"));
+  assert.equal(
+    await noticeSite(["Family run since 1990."], { schema: branchOnly }),
+    0,
+    "a branch-named entry is never flagged, even when its details are on no page"
   );
 });

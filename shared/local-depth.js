@@ -736,6 +736,10 @@ export function localBusinessSchema(nodes = []) {
       30
     ),
     ...schemaNap(own),
+    nodes: own.slice(0, 6).map((item) => {
+      const { names = [], ...nap } = schemaNap([item]);
+      return { name: names[0] || "", ...nap };
+    }),
     ...(own.length || units.length
       ? {}
       : {

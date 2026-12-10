@@ -43,59 +43,36 @@ isn't among the entered address's numbers. A mismatch raises "Your LocalBusiness
 address from your business" with the page, both values and the corrected fields as a snippet. It reaches the client
 report through the local repairs list (`shared/local-seo-audit.js` `schemaNapMismatches`).
 
-Text that names a past location doesn't count as showing it. The crawler keeps where the page's blocks break
-(`bodyBreaks`, offsets into `bodyText`), so a sentence never runs into the next card. Words that call a value old
-("Old address:", "our old number", "formerly", "previously", "no longer in use", "we left", "Goodbye 4 Old Road",
-"was: 4 Old Road", and German, French, Spanish, Dutch and Italian ones such as "vorher", "ne sommes plus", "antes en",
-"adres was", "vecchio indirizzo") drop only their own clause, up to the next comma, bracket, colon or dash (a label's
-value after its colon goes too). So "Acme York (formerly Smith Plumbing), 1 Stonegate" keeps the branch's address.
-"Instead of", "rather than", "statt", "in plaats van" and the like drop the rest of the sentence when an address or
-number follows. A moving notice opens for 6 blocks on "We've moved!", "We've officially moved", "We're moving soon",
-"We moved on 1 March", "We're on the move", "Have you moved?", "Did Acme move?", "X is moving!", "Our number has
-changed", "Relocation notice", a heading that is just "Change of address", "New address", "New location" or "New phone
-number", "moved from 4 ...", "we were at 4 ...", and the same in German, French, Spanish, Dutch and Italian ("Wir sind
-umgezogen", "Wir ziehen um", "Nous avons déménagé", "Nos hemos mudado", "We verhuizen", "Ci siamo trasferiti", "Nuova
-sede"). A notice that starts in a heading keeps going through smaller subheadings and ends at the next heading of the
-same or a higher level; one that starts in a paragraph ends at any heading. In it, the old side is dropped only when it
-looks like an address or a phone: "from 4 Old Road", "from Unit 4", "from Suite 200, 400 Elm St", "from The Old Mill,
-4 Old Road" (never "from 1 March" or "from 8am"), "von … nach", "du … au", "de … a", "van … naar", "da … a",
-"(we were at Unit 4 …)", and "4 Old Road is now 12 Park Row" or "4 Old Road → 12 Park Row" only when both sides are
-the same kind (an address to an address, a phone to a phone). Text that names the business's entered address or phone
-is never dropped. Everyday copy opens no notice: "Boiler rules have changed", "Our opening hours have changed", "Prices
-have changed", "Our new premises in York", "Change of address checklist", "Text our new number", "Moving to a new
-home?", "Is moving home stressful?", "We were at the Great Yorkshire Show", and the French word "Déménagement". Every
-case in both directions is in `test/local-moving-notices.test.mjs`. A
-`tel:` link counts only when its number isn't only in dropped text.
+Each node is classified by its `name`, never by the page's text. The business name the owner typed and every node
+name are compared the same way: lower case, "&" or "+" read as "and", a leading "The" and a trailing legal suffix
+such as Ltd, LLC, GmbH or & Sons dropped (a one-word brand keeps its "& Sons" or "& Co").
 
-Branch pages are left alone. The business name the owner typed and every node name are compared the same way:
-lower case, "&" or "+" read as "and", and a trailing legal suffix such as Ltd, LLC, GmbH or & Sons dropped, so
-"Acme Plumbing Ltd" and "Smith & Sons Plumbing" match "Acme Plumbing York" and "Smith and Sons Plumbing York". A site
-has more than one location only on evidence other than the values being checked: two or more distinct branch-style
-node names (the business name plus more words), one branch-style name plus a plain-named node whose phone and address
-match the business's, or one page whose visible text lists two or more addresses. Two phones (a landline and a
-mobile) or an old and a new postcode are never that evidence. On such a site a node whose `name` extends the business
-name ("Smile Dental York") is a branch, and its own phone or address is left alone when any crawled page shows it in
-its visible text or as a `tel:` link; a branch-named node whose values are nowhere on the site is checked like any
-other. On a one-location site a longer name ("Smile Dental Leeds") is still checked, including stale markup left only
-on the contact page. Otherwise a markup phone or address counts as the page's own location when the page shows it in
-its visible text and one of these holds: it is in the page's title or H1, it isn't on every crawled page, or the page
-also shows the business's own phone or address (a footer that lists every branch). A street address needs its house
-number in the text, not just the postcode. A single old number shown on every page, with the business's own number
-nowhere, is still flagged.
+- **Head office**: the bare brand ("Acme Plumbing", "Acme Plumbing Ltd"), the brand plus "Head Office",
+  "Headquarters", "HQ", "Main Office" or "Registered Office", a name variant ("Acme Plumbing and Heating"), or the
+  brand plus the entered town ("Acme Plumbing Leeds"). The towns are the comma parts after the first, read without
+  their postcode, and their endings ("12 Park Row, Leeds, West Yorkshire LS1 5HD" gives Leeds, West Yorkshire and
+  Yorkshire, so "Leeds West" is not one). A head office is always compared with the business's phone and address,
+  whatever the page says, so stale markup next to a moving notice in any language is flagged.
+- **Branch**: the brand plus any other place ("Acme Plumbing York", "Acme Plumbing Leeds South"). A branch is never
+  flagged, whatever its page says or doesn't say. A `subOrganization` or `department` node with a name of its own
+  ("York") is a branch too.
+- **Anything else** (an unbranded name, another business's name, no name): a node whose address is the business's is
+  the head office. Otherwise it is excused only when its address is site-wide: on at least half of the crawled pages
+  with text (and at least two), or on the contact page (a footer or contact block). One mention elsewhere doesn't
+  excuse it.
+
+The one accepted miss is a moved branch whose own markup still has its old address. Every case in both directions is in
+`test/local-moving-notices.test.mjs`.
 
 Only the page's own LocalBusiness nodes are compared. Nodes nested under `member`, `makesOffer` or `itemReviewed` (a
 partner, a supplier, a reviewed shop) are never the business: a page whose only LocalBusiness is one of these gets
 "LocalBusiness schema is missing". When a page has no LocalBusiness node of its own, `subOrganization` and
-`department` nodes are checked like branches, unless the Organization or one of them matches the business. A list
+`department` nodes are checked by the same names, unless the Organization or one of them matches the business. A list
 (`itemListElement`, a store locator) counts as the brand's own locations only when an entry's name contains the
 business name and at least one entry's phone or address is shown on a crawled page, or its `url` is on the audited
-site; a partner list with brand-like names stays "missing". In an own list one entry is
-taken as the head office and checked against the business's phone and address: the one with the business's postcode,
-else the only entry with its phone, else its street (whole words, so "12 High Street" is not "112 High Street"), else
-the only entry with its phone in the town of the entered address (the part after the first comma), else the only entry
-in that town. When two entries share the town, the one named for the town alone ("Acme Plumbing Leeds", not "Acme
-Plumbing Leeds South") is taken. A booking number shared by every branch picks nothing on its own. Other entries, including a second branch in the same town, are left alone. The brand is read without a leading
-"The", and a one-word brand keeps its "& Sons" or "& Co".
+site; a partner list with brand-like names stays "missing". Its entries are classified the same way, except that when
+the list has a bare-brand or Head Office entry, an entry named for the entered town is a franchisee (a branch), so a
+stale head office beside a correct "Acme Plumbing Leeds" franchisee is the one flagged.
 
 ## Multi-location brands
 

@@ -327,7 +327,8 @@ test("service-area businesses: hidden address, area count, markup and area pages
   assert.deepEqual(schema, {
     streetAddress: true,
     areaServed: ["Leeds", "York"],
-    addresses: [{ streetAddress: "1 Main St", postalCode: "" }]
+    addresses: [{ streetAddress: "1 Main St", postalCode: "" }],
+    nodes: [{ name: "", addresses: [{ streetAddress: "1 Main St", postalCode: "" }] }]
   });
   assert.equal(localBusinessSchema([{ types: ["article"], node: {} }]), null);
   const places = (list) => ({ places: { placeInfos: list.map((placeName) => ({ placeName })) } });
@@ -2119,8 +2120,7 @@ test("moving notices hide the old address whatever their layout, branch cards ne
   });
   const graph = (...nodes) => localBusinessSchema(schemaNodes([JSON.stringify({ "@graph": nodes })]));
   const lines = (...blocks) => ({
-    bodyText: blocks.join(" "),
-    bodyBreaks: blocks.slice(0, -1).reduce((at, block) => [...at, (at.at(-1) || 0) + block.length + 1], [])
+    bodyText: blocks.join(" ")
   });
   const footer = "Acme Plumbing, 12 Park Row, Leeds LS1 5HD. Call 0113 496 0000.";
   const paths = ["/", "/services", "/about", "/contact", "/boilers", "/blog"];
@@ -2362,17 +2362,13 @@ test("department, member, offer and review nodes under an Organization are not c
   assert.equal(staleDepartment.napMismatches.length, 3, "a single stale department node is still checked");
 });
 
-test("page text keeps where its blocks break, so a moving notice can't swallow the next card", async () => {
+test("page text puts a space between blocks, so one card's text never runs into the next", async () => {
   const { extractStaticFacts } = await import("../shared/audit-engine.js");
   const facts = extractStaticFacts(
     "<html><body><div><p>Acme York</p><p>1 Stonegate,  York</p></div><p>We have moved over 5,000 families.</p></body></html>",
     "https://acme.example/york"
   );
   assert.equal(facts.bodyText, "Acme York 1 Stonegate, York We have moved over 5,000 families.");
-  assert.deepEqual(
-    facts.bodyBreaks.map((at) => facts.bodyText.slice(at, at + 5)),
-    ["1 Sto", "We ha"]
-  );
 });
 
 test("only a list of the brand's own locations counts, however the owner typed the brand", async () => {
@@ -2501,7 +2497,7 @@ test("the local markup check reads each page's text once, so a site-wide store l
   }));
   const pages = Array.from({ length: 300 }, (_, i) => ({
     url: `https://acme.example/p${i}`,
-    rendered: { title: `Page ${i}`, h1s: [`Page ${i}`], bodyText: `${words} page ${i}`, bodyBreaks: [], links: [] },
+    rendered: { title: `Page ${i}`, h1s: [`Page ${i}`], bodyText: `${words} page ${i}`, links: [] },
     localSchema: { partnersOnly: true, listed }
   }));
   const started = performance.now();

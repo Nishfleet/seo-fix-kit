@@ -3134,12 +3134,6 @@ async function extractRenderedFacts(browser, url, options = {}) {
         .map((line) => line.replace(/\s+/g, " "))
         .filter(Boolean);
       const bodyText = bodyLines.join(" ");
-      const bodyBreaks = [];
-      bodyLines.slice(0, -1).reduce((at, line) => {
-        const next = at + line.length + 1;
-        if (next < 6000 && bodyBreaks.length < 400) bodyBreaks.push(next);
-        return next;
-      }, 0);
       const leadText =
         [...(document.querySelector("main, article, [role=main]") || document.body).querySelectorAll("p")]
           .filter((node) => !node.closest("nav, header, footer, aside, [role=navigation]"))
@@ -3263,7 +3257,6 @@ async function extractRenderedFacts(browser, url, options = {}) {
         })(),
         bodyText: bodyText.slice(0, 6000),
         bodySample: bodyText.slice(0, 280),
-        bodyBreaks,
         leadText: leadText.slice(0, 600),
         tableCount: document.querySelectorAll("table").length,
         firstScreen: (() => {
@@ -3755,7 +3748,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
   const base = new URL(baseTag.href);
   const withoutScripts = stripRawTextBlocks(html);
   const body = withoutScripts.match(/<body[\s\S]*?<\/body>/i)?.[0] || withoutScripts;
-  const { text: bodyText, breaks: bodyBreaks } = textWithBreaks(body);
+  const bodyText = blockText(body);
   const contentMarkup = (body.match(/<main\b[\s\S]*?<\/main>/i)?.[0] || body).replace(
     /<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi,
     ""
@@ -3945,7 +3938,6 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     wordCount: countWords(bodyText),
     bodyText: bodyText.slice(0, 6000),
     bodySample: bodyText.slice(0, 280),
-    bodyBreaks,
     leadText: leadText.slice(0, 600),
     tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
     hygiene: htmlHygiene(html, staticMarkup, page.href, bodyText),
@@ -6393,19 +6385,13 @@ function pathLabel(url, startUrl) {
 const BLOCK_TAG =
   /<\/?(?:p|div|li|ul|ol|dl|dt|dd|tr|table|h[1-6]|br|hr|section|article|header|footer|main|nav|aside|address|blockquote|form|fieldset|figure|figcaption|details|summary)\b[^>]*>/gi;
 
-function textWithBreaks(markup) {
-  const lines = decodeEntities(stripTags(String(markup || "").replace(BLOCK_TAG, "\n")))
+function blockText(markup) {
+  return decodeEntities(stripTags(String(markup || "").replace(BLOCK_TAG, "\n")))
     .trim()
     .split(/\s*\n\s*/)
     .map((line) => line.replace(/\s+/g, " "))
-    .filter(Boolean);
-  const breaks = [];
-  lines.slice(0, -1).reduce((at, line) => {
-    const next = at + line.length + 1;
-    if (next < 6000 && breaks.length < 400) breaks.push(next);
-    return next;
-  }, 0);
-  return { text: lines.join(" "), breaks };
+    .filter(Boolean)
+    .join(" ");
 }
 
 function stripTags(value) {
