@@ -6227,6 +6227,11 @@ export const OPENAPI = {
                   properties: {
                     ok: { type: "boolean", const: true },
                     siteUrl: { type: "string" },
+                    property_used: {
+                      type: ["string", "null"],
+                      description:
+                        "The Search Console property the data came from: always siteUrl, or null when none was read."
+                    },
                     opportunities: { type: ["object", "null"], additionalProperties: true },
                     performance: { type: ["object", "null"], additionalProperties: true },
                     warnings: { type: "array", items: { type: "string" } },

@@ -1365,7 +1365,12 @@ export async function searchDataForAudit(env, job) {
   try {
     const accessToken = await accessTokenFor(env, connection);
     const scopes = grantedScopes(connection.scopes);
-    const link = await siteLinkFor(env, ownerEmail, host, accessToken, scopes);
+    const linked = await siteLinkFor(env, ownerEmail, host, accessToken, scopes);
+    const wanted = String(job.gsc_site_url || "");
+    const link =
+      wanted && wanted !== linked.gscSiteUrl
+        ? { ...linked, gscSiteUrl: wanted, ga4PropertyId: "", ga4PropertyName: "" }
+        : linked;
     if (!link.gscSiteUrl && !link.ga4PropertyId) {
       if (privacy) return privacyOnly();
       return {
