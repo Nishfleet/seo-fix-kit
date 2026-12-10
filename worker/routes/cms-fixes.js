@@ -35,7 +35,8 @@ import {
 import {
   WORDPRESS_PLUGIN_PHP,
   WORDPRESS_PLUGIN_README,
-  WORDPRESS_PLUGIN_SLUG
+  WORDPRESS_PLUGIN_SLUG,
+  WORDPRESS_PLUGIN_VERSION
 } from "../../shared/fix-apply/wordpress-plugin.js";
 import { WORDPRESS_PLUGIN_UNINSTALL_PHP } from "../../shared/fix-apply/wordpress-uninstall.js";
 import { rerunReportProvesIssue, repairProofIssueForAction } from "../../shared/repair-action-rules.js";
@@ -743,6 +744,24 @@ export async function shopifyWebhook(request, env) {
   return json({ ok: true });
 }
 
+export function wordPressPluginUpdateInfo() {
+  return new Response(
+    JSON.stringify({
+      slug: WORDPRESS_PLUGIN_SLUG,
+      version: WORDPRESS_PLUGIN_VERSION,
+      package: `https://seofixkit.com/downloads/${WORDPRESS_PLUGIN_SLUG}.zip`,
+      tested: WORDPRESS_PLUGIN_README.match(/^Tested up to: (.+)$/m)?.[1] || "",
+      requires_php: "7.4"
+    }),
+    {
+      headers: secureHeaders({
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "public, max-age=3600"
+      })
+    }
+  );
+}
+
 export function downloadWordPressPlugin() {
   const folder = WORDPRESS_PLUGIN_SLUG;
   const archive = zipFiles([
@@ -852,11 +871,17 @@ export async function previewCmsFixes(request, env, params) {
 
 async function refreshWordPressMeta(env, connection, preview) {
   if (connection.provider !== "wordpress") return;
-  const seoPlugin = preview.rows.find((row) => row.target?.seoPlugin !== undefined)?.target?.seoPlugin;
+  const target = preview.rows.find((row) => row.target?.seoPlugin !== undefined)?.target;
+  const seoPlugin = target?.seoPlugin ?? "";
+  const pluginVersion = target ? String(target.connectorVersion || "") : connection.meta.pluginVersion;
   const pluginInstalled =
     preview.rows.length > 0 || !preview.unsupported.some((item) => /Connector plugin/.test(item.reason));
-  if (pluginInstalled !== connection.meta.pluginInstalled || (seoPlugin ?? "") !== (connection.meta.seoPlugin ?? "")) {
-    await touchConnection(env, connection.id, { ...connection.meta, pluginInstalled, seoPlugin: seoPlugin ?? "" });
+  if (
+    pluginInstalled !== connection.meta.pluginInstalled ||
+    seoPlugin !== (connection.meta.seoPlugin ?? "") ||
+    pluginVersion !== connection.meta.pluginVersion
+  ) {
+    await touchConnection(env, connection.id, { ...connection.meta, pluginInstalled, seoPlugin, pluginVersion });
   }
 }
 

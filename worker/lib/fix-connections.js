@@ -14,7 +14,8 @@ import { createShopifyAdapter } from "../../shared/fix-apply/shopify.js";
 import { recordWorkspaceEvent } from "./audit-log.js";
 import { createWebflowAdapter } from "../../shared/fix-apply/webflow.js";
 import { createWixAdapter } from "../../shared/fix-apply/wix.js";
-import { createWordPressAdapter } from "../../shared/fix-apply/wordpress.js";
+import { WORDPRESS_PLUGIN_VERSION } from "../../shared/fix-apply/wordpress-plugin.js";
+import { connectorOlderThan, createWordPressAdapter } from "../../shared/fix-apply/wordpress.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
 import { SHOPIFY_HOST, shopifyEgressFetch } from "./shopify-egress.js";
@@ -181,6 +182,12 @@ export function publicConnection(row = {}) {
     accountLabel: row.account_label || "",
     pluginInstalled: row.provider === "wordpress" ? Boolean(meta.pluginInstalled) : undefined,
     seoPlugin: meta.seoPlugin || undefined,
+    ...(row.provider === "wordpress" && meta.pluginInstalled && typeof meta.pluginVersion === "string"
+      ? {
+          pluginVersion: meta.pluginVersion,
+          pluginUpdate: connectorOlderThan(meta.pluginVersion, WORDPRESS_PLUGIN_VERSION) ? WORDPRESS_PLUGIN_VERSION : ""
+        }
+      : {}),
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at || ""
   };

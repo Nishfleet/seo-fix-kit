@@ -17,3 +17,20 @@ To submit:
 
 Bump `Tested up to` when a new major WordPress version ships. 7.2 is due on
 8 December 2026.
+
+## Updates before the listing exists
+
+From 1.13.0 the zip carries `Update URI: https://seofixkit.com/` and answers WordPress's
+`update_plugins_seofixkit.com` filter (and `pre_set_site_transient_update_plugins` on
+WordPress before 5.8). It reads `https://seofixkit.com/downloads/seo-fix-kit-connector.json`
+twice a day and offers one-click updates on the Plugins screen. It only accepts a package
+URL on seofixkit.com.
+
+WordPress.org doesn't allow plugins that update themselves from elsewhere. Before
+uploading to WordPress.org, remove the `Update URI` header line and the two update
+filters. Installs from the zip keep updating from seofixkit.com.
+
+Sites on 1.12 or older can't update themselves, so the report's CMS panel shows the
+installed version with an update link. On 1.11 or older, when pages show The SEO Framework,
+Slim SEO, Squirrly or SmartCrawl in the head, the app keeps description, canonical, social
+tags and robots as hand edits that ask for the update.

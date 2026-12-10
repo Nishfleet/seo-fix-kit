@@ -24,6 +24,7 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 }
 
 delete_option('seofixkit_last_check');
+delete_site_transient('seofixkit_update_info');
 delete_metadata('user', 0, 'seofixkit_api_key', '', true);
 
 foreach (${JSON.stringify(WORDPRESS_UNINSTALLED_META).replace(/^\[/, "array(").replace(/\]$/, ")")} as $seofixkit_key) {

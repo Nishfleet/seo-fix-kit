@@ -1139,6 +1139,7 @@ app.get("/shopify", route(launchShopifyApp));
 app.get("/api/shopify/callback", route(finishShopifyInstall));
 app.get("/api/shopify/billing/return", route(finishShopifyCharge));
 app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
+app.get("/downloads/seo-fix-kit-connector.json", route(cmsFixes.wordPressPluginUpdateInfo));
 app.get("/api/reports/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
 app.on(["GET", "PUT"], "/api/reports/:id/autopilot", paramRoute(autopilotSettings));
 app.get("/api/reports/:id/wordpress-site", paramRoute(wordpressSite.getWordPressSite));

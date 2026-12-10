@@ -466,6 +466,20 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
               Disconnect
             </button>
           </p>
+          {connection.pluginVersion !== undefined && (
+            <p className="cms-site-meta">
+              SEO Fix Kit Connector {connection.pluginVersion || "(an older version)"}
+              {connection.pluginUpdate ? (
+                <>
+                  {" "}
+                  · <a href="/downloads/seo-fix-kit-connector.zip">Update to {connection.pluginUpdate}</a>. Older
+                  versions can print a second description or canonical next to some SEO plugins.
+                </>
+              ) : (
+                " · up to date"
+              )}
+            </p>
+          )}
           <Suspense fallback={null}>
             <AutopilotSettings connectionId={connection.id} reportId={reportId} />
           </Suspense>

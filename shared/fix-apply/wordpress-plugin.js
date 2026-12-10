@@ -1,4 +1,5 @@
-export const WORDPRESS_PLUGIN_VERSION = "1.12.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.13.0";
+export const WORDPRESS_PLUGIN_UPDATE_URL = "https://seofixkit.com/downloads/seo-fix-kit-connector.json";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
 export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
@@ -9,6 +10,7 @@ export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
  * Version: ${WORDPRESS_PLUGIN_VERSION}
  * Requires at least: 5.6
  * Requires PHP: 7.4
+ * Update URI: https://seofixkit.com/
  * Author: SEO Fix Kit
  * Author URI: https://seofixkit.com/
  * License: GPLv2 or later
@@ -39,6 +41,7 @@ final class SEOFixKit_Connector {
 	const CONTENT_SIGNAL = 'seofixkit_content_signal';
 	const DASHBOARD = 'seofixkit_dashboard';
 	const GA4_ID = 'seofixkit_ga4_id';
+	const UPDATE_INFO = 'seofixkit_update_info';
 	private static $old_links = array();
 
 	public static function boot() {
@@ -49,6 +52,8 @@ final class SEOFixKit_Connector {
 		add_action('admin_post_seofixkit_check', array(__CLASS__, 'run_check'));
 		add_action('enqueue_block_editor_assets', array(__CLASS__, 'editor_assets'));
 		add_filter('plugin_action_links_' . plugin_basename(__FILE__), array(__CLASS__, 'action_links'));
+		add_filter('update_plugins_seofixkit.com', array(__CLASS__, 'update_check'), 10, 3);
+		add_filter('pre_set_site_transient_update_plugins', array(__CLASS__, 'update_transient'));
 		add_action('wp_head', array(__CLASS__, 'head'), 1);
 		add_action('send_headers', array(__CLASS__, 'agent_headers'));
 		add_action('template_redirect', array(__CLASS__, 'markdown'), 0);
@@ -1440,6 +1445,67 @@ JS;
 		);
 	}
 
+	private static function update_info() {
+		$info = get_site_transient(self::UPDATE_INFO);
+		if (false === $info) {
+			$info = array();
+			$response = wp_remote_get(self::SERVICE . '/downloads/seo-fix-kit-connector.json', array('timeout' => 5));
+			if (!is_wp_error($response) && 200 === (int) wp_remote_retrieve_response_code($response)) {
+				$data = json_decode(wp_remote_retrieve_body($response), true);
+				if (is_array($data) && !empty($data['version']) && is_string($data['version']) && !empty($data['package']) && 0 === strpos((string) $data['package'], self::SERVICE . '/')) {
+					$info = array(
+						'version' => sanitize_text_field($data['version']),
+						'package' => esc_url_raw($data['package']),
+						'tested' => isset($data['tested']) ? sanitize_text_field((string) $data['tested']) : '',
+						'requires_php' => isset($data['requires_php']) ? sanitize_text_field((string) $data['requires_php']) : '',
+					);
+				}
+			}
+			set_site_transient(self::UPDATE_INFO, $info, 12 * HOUR_IN_SECONDS);
+		}
+		return is_array($info) ? $info : array();
+	}
+
+	private static function update_offer() {
+		$info = self::update_info();
+		if (empty($info['version']) || !version_compare($info['version'], self::VERSION_TAG, '>')) {
+			return null;
+		}
+		return array(
+			'id' => self::SERVICE . '/',
+			'slug' => 'seo-fix-kit-connector',
+			'plugin' => plugin_basename(__FILE__),
+			'version' => $info['version'],
+			'new_version' => $info['version'],
+			'url' => self::SERVICE . '/',
+			'package' => $info['package'],
+			'tested' => $info['tested'],
+			'requires_php' => $info['requires_php'],
+		);
+	}
+
+	public static function update_check($update, $plugin_data, $plugin_file) {
+		if ($plugin_file !== plugin_basename(__FILE__)) {
+			return $update;
+		}
+		$offer = self::update_offer();
+		return $offer ? $offer : $update;
+	}
+
+	public static function update_transient($transient) {
+		if (version_compare(get_bloginfo('version'), '5.8', '>=') || !is_object($transient)) {
+			return $transient;
+		}
+		$offer = self::update_offer();
+		if ($offer) {
+			if (!isset($transient->response) || !is_array($transient->response)) {
+				$transient->response = array();
+			}
+			$transient->response[plugin_basename(__FILE__)] = (object) $offer;
+		}
+		return $transient;
+	}
+
 	public static function action_links($links) {
 		$url = admin_url('tools.php?page=' . self::PAGE);
 		array_unshift($links, '<a href="' . esc_url($url) . '">' . esc_html__('Check my site', 'seo-fix-kit-connector') . '</a>');
@@ -1737,6 +1803,9 @@ Yes. It writes into Yoast SEO, Rank Math, SEOPress, All in One SEO and The SEO F
 Only your home page address, and only when you press the button. See External services above.
 
 == Changelog ==
+
+= 1.13.0 =
+* New: WordPress offers updates to this plugin on the Plugins screen, so you get fixes like 1.12's without downloading the zip again.
 
 = 1.12.0 =
 * Fix: with The SEO Framework, fixes now go into its own fields. With Slim SEO, Squirrly SEO or SmartCrawl, the plugin no longer prints a second description, canonical or social tag next to theirs.

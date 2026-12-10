@@ -412,6 +412,27 @@ test("an agent with an API key can list, preview, apply, verify and undo CMS fix
   assert.equal(listed.applications[0].status, "rolled_back");
 });
 
+test("the WordPress connector offers its own updates from seofixkit.com", async () => {
+  const response = await app.fetch(
+    new Request("https://seofixkit.com/downloads/seo-fix-kit-connector.json"),
+    {},
+    { waitUntil() {}, passThroughOnException() {} }
+  );
+  assert.equal(response.status, 200);
+  const info = await response.json();
+  assert.equal(info.version, WORDPRESS_PLUGIN_VERSION);
+  assert.equal(info.package, "https://seofixkit.com/downloads/seo-fix-kit-connector.zip");
+  assert.match(info.tested, /^\d+\.\d+$/);
+  const header = WORDPRESS_PLUGIN_PHP.slice(0, WORDPRESS_PLUGIN_PHP.indexOf("*/"));
+  assert.match(header, /Update URI: https:\/\/seofixkit\.com\/\n/);
+  assert.match(WORDPRESS_PLUGIN_PHP, /add_filter\('update_plugins_seofixkit\.com'/);
+  assert.match(
+    WORDPRESS_PLUGIN_PHP,
+    /strpos\(\(string\) \$data\['package'\], self::SERVICE \. '\/'\)/,
+    "only our own zip"
+  );
+});
+
 test("the WordPress plugin zip meets the WordPress.org readme and header rules", async () => {
   const response = await app.fetch(
     new Request("https://seofixkit.com/downloads/seo-fix-kit-connector.zip"),
