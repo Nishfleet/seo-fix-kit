@@ -239,7 +239,7 @@ test("only a real service account key is accepted", () => {
   assert.equal(parseServiceAccountKey(KEY_FILE).key.projectId, "acme-analytics");
 });
 
-test("connecting creates the dataset and eight partitioned tables with fixed schemas", async () => {
+test("connecting creates the dataset, eight partitioned tables with fixed schemas and the latest AI traffic view", async () => {
   const google = fakeGoogle();
   await ensureSchema(bigQueryClient("tok", google.fetcher), {
     projectId: "acme-analytics",
@@ -254,8 +254,20 @@ test("connecting creates the dataset and eight partitioned tables with fixed sch
   });
   assert.deepEqual(
     tables.map((call) => call.body.tableReference.tableId),
-    ["audits", "issues", "ranks", "local", "business_profile", "review_themes", "ai_visibility", "ai_traffic"]
+    [
+      "audits",
+      "issues",
+      "ranks",
+      "local",
+      "business_profile",
+      "review_themes",
+      "ai_visibility",
+      "ai_traffic",
+      "ai_traffic_latest"
+    ]
   );
+  assert.equal(tables.at(-1).body.view.useLegacySql, false);
+  assert.match(tables.at(-1).body.view.query, /`acme-analytics\.seo_fix_kit\.ai_traffic`/);
   const audits = tables[0].body;
   assert.deepEqual(
     audits.schema.fields.map((field) => field.name),
@@ -275,7 +287,7 @@ test("connecting creates the dataset and eight partitioned tables with fixed sch
   });
   assert.equal(
     existing.calls.length,
-    12,
+    13,
     "existing ranks, ai_visibility and ai_traffic tables get the new columns patched in"
   );
   assert.deepEqual(
@@ -439,6 +451,7 @@ test("connect stores a sealed key, exports new rows once, and never returns the 
   );
   assert.ok(patches[0].body.schema.fields.some((field) => field.name === "device"));
   assert.ok(patches[1].body.schema.fields.some((field) => field.name === "intent"));
+  assert.ok(patches[2].body.schema.fields.some((field) => field.name === "exported_at"));
   assert.ok(patches[2].body.schema.fields.some((field) => field.name === "ai_clicks"));
   assert.match(inserts[0].body.rows[0].insertId, /^[a-f0-9]{40}$/);
 

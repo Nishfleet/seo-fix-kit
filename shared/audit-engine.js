@@ -6467,7 +6467,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/teammates": "2026-12-06T16:42:04Z",
   "/docs/install-app": "2026-12-10T08:41:28Z",
   "/docs/plans": "2026-12-08T03:02:44Z",
-  "/docs/bigquery-export": "2026-12-10T11:42:54Z",
+  "/docs/bigquery-export": "2026-12-10T11:51:22Z",
   "/docs/callrail": "2026-12-06T17:00:33Z",
   "/docs/privacy-analytics": "2026-12-06T16:42:04Z",
   "/docs/deploy-hooks": "2026-12-10T08:41:28Z",
