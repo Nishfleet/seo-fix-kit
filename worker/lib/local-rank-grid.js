@@ -10,7 +10,7 @@ import {
   parsePlaces,
   rankAt,
   rivalProfiles,
-  sameBusiness,
+  pickPin,
   topRivals
 } from "../../shared/local-rank-grid.js";
 import { sameAddressBusinesses } from "../../shared/local-depth.js";
@@ -126,9 +126,11 @@ export async function localRankGridForAudit(
       else throw error;
       return finish({ status: "skipped" });
     }
-    const pin =
-      located.find((place) => sameBusiness(place, { name: localSeo.businessName })) ||
-      (localSeo.address ? located[0] : null);
+    const pin = pickPin(located, {
+      name: localSeo.businessName,
+      phone: localSeo.phone,
+      address: localSeo.address
+    });
     if (!pin || !Number.isFinite(pin.lat) || !Number.isFinite(pin.lng)) {
       warnings.push(`Google Maps has no listing that matches "${cleanText(localSeo.businessName, 80)}".`);
       return finish({ status: "skipped" });
