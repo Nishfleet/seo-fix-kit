@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import worker from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { workspacePeople } from "../worker/routes/comments.js";
 
 const ORIGIN = "https://seofixkit.test";
 const OWNER = "owner@example.com";
@@ -87,6 +88,9 @@ test("only the first teammates by join date keep a seat, and the owner sees who 
   assert.equal(team.json.seatLimit, 10);
   const over = team.json.members.filter((member) => member.overLimit).map((member) => member.email);
   assert.deepEqual(over.sort(), [emails[10], emails[11]]);
+  const people = (await workspacePeople(env, OWNER, "")).map((person) => person.email);
+  assert.ok(people.includes(emails[9]));
+  assert.ok(!people.includes(emails[10]), "a teammate without a seat can't be mentioned");
 });
 
 test("after a cancellation with paid plans required, no teammate keeps workspace access", async () => {
