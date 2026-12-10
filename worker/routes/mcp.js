@@ -90,6 +90,7 @@ import { ENGINE_KEYS } from "../../shared/ai-visibility.js";
 import { json } from "../lib/http.js";
 import { apiAccessResponse, apiAccessStatus } from "../lib/auth.js";
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
+import { withCoverage } from "../lib/answer-coverage.js";
 import { registerAgencyTools } from "./mcp-agency.js";
 import { mcpUnauthorized } from "./mcp-oauth.js";
 import { sitemapScopeReady } from "../lib/google.js";
@@ -133,6 +134,8 @@ Search Console: call gsc_list_properties first and match the repo's production d
 - For custom cuts use gsc_query (dimensions query/page/date/country/device/searchAppearance/brandedClassification, filters incl. branded vs non-branded, filterLists for several countries or devices, period 7d/28d/90d/12m/16m or startDate/endDate, filters, up to 5000 rows, paginate with next_offset), gsc_inspect_url (up to 25 URLs) and gsc_list_sitemaps.
 Map every URL to its file in the codebase before editing, use exact numbers and queries from the results, and never commit raw query dumps to a public repo.
 
+Coverage: data answers carry a coverage block (sources used, date range, rows returned and whether the row cap was hit, sampling, and connected sources that are missing or need reconnecting). When you report numbers from an answer, quote its coverage.note alongside them, and say plainly when a source it lists as missing would change the picture.
+
 Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix; compare_reports shows what changed between two kept reports of a site. Without a paid plan results are a preview with an upgrade_url. ask_audit answers a question about one saved report; check_draft scores a draft before it is published.
 
 Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), remove_site (stops its scheduled work; confirm the domain with the owner first), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
@@ -168,8 +171,9 @@ function forwardedRequest(request, path, { method = "GET", body } = {}) {
   });
 }
 
-async function toolResult(response) {
-  const result = await response.json().catch(() => ({ error: `Request failed with status ${response.status}.` }));
+async function toolResult(response, cover = async (body) => body) {
+  const parsed = await response.json().catch(() => ({ error: `Request failed with status ${response.status}.` }));
+  const result = response.ok ? await cover(parsed).catch(() => parsed) : parsed;
   return {
     content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
     isError: !response.ok || Boolean(result?.error)
@@ -184,9 +188,15 @@ function createServer(request, env, ctx) {
     { name: "seofixkit", title: "SEO Fix Kit", version: VERSION },
     { instructions: MCP_INSTRUCTIONS }
   );
-  const call = (path, handler, options) => handler(forwardedRequest(request, path, options), env, ctx).then(toolResult);
+  const cover = (path, options) => (body) => withCoverage(env, request, path, body, options?.method || "GET");
+  const call = (path, handler, options) =>
+    handler(forwardedRequest(request, path, options), env, ctx).then((response) =>
+      toolResult(response, cover(path, options))
+    );
   const callWith = (path, handler, params, options) =>
-    handler(forwardedRequest(request, path, options), env, params, ctx).then(toolResult);
+    handler(forwardedRequest(request, path, options), env, params, ctx).then((response) =>
+      toolResult(response, cover(path, options))
+    );
   const cmsPath = (auditId, rest = "") => `/v1/audits/${encodeURIComponent(auditId)}/cms-fixes${rest}`;
   const fixOp = z.object({
     pageUrl: z.string().max(2048).describe("The page to change, from a candidate"),

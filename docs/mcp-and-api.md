@@ -137,6 +137,8 @@ and can be revoked there. Signing in again from the same app replaces its key.
 
 ## HTTP API
 
+Every successful data answer, over the API and from MCP tools, carries a `coverage` block: `sources`, `dateRange`, `rows` (`returned`, plus `cap` and `capped` when a row limit applies), `sampled`, `missing` (Google or Bing connections the answer needs that are not connected or need reconnecting), `staleDays` when the newest data is over a week old, and `note`, one sentence to quote alongside the numbers. The MCP instructions ask agents to quote it. Actions (submits, applies, deletes) don't carry one. Rules live in `shared/answer-coverage.js`.
+
 ```sh
 curl -X POST https://seofixkit.com/v1/page-check \
   -H "Authorization: Bearer $SEOFIXKIT_API_KEY" -H "content-type: application/json" \

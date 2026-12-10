@@ -1,0 +1,134 @@
+export const CONNECTION_LABELS = Object.freeze({
+  google: "Google (Search Console, Analytics, Business Profile)",
+  bing: "Bing Webmaster Tools"
+});
+
+const ACCOUNT = "Your SEO Fix Kit account data";
+const AUDIT = "Your audit crawl";
+const ENGINES = "AI answer engines checked by SEO Fix Kit";
+const SERPS = "Stored search result checks";
+
+export const COVERAGE_RULES = Object.freeze([
+  { match: /^\/v1\/search-console\//, sources: ["Google Search Console"], needs: ["google"] },
+  { match: /^\/v1\/bing\//, sources: ["Bing Webmaster Tools"], needs: ["bing"] },
+  { match: /\/ai-referrals$/, sources: ["Google Analytics 4"], needs: ["google"] },
+  {
+    match: /\/ai-search-performance$/,
+    sources: ["Google Search Console generative AI import", "Bing AI Performance import"],
+    needs: ["google", "bing"]
+  },
+  { match: /\/ai-crawlers$/, sources: ["SEO Fix Kit crawler beacon", "Server logs you uploaded"], needs: [] },
+  { match: /\/(mentions|prompt-volumes)$/, sources: ["DataForSEO AI Optimization"], needs: [] },
+  { match: /^\/v1\/(ai-visibility|looker\/ai-visibility|content-ai-visibility)/, sources: [ENGINES], needs: [] },
+  { match: /\/ai-fix-verdicts$/, sources: [ENGINES, "Your fix history and site notes"], needs: [] },
+  { match: /\/keyword-(research|metrics|gap|trends)$/, sources: ["Keyword data providers (pay-per-call)"], needs: [] },
+  { match: /\/(rank-[a-z]+|serp-[a-z]+)$|^\/v1\/looker\/rankings$/, sources: [SERPS], needs: [] },
+  {
+    match: /\/(backlink-depth|link-opportunities)$|^\/v1\/links$/,
+    sources: ["SEO Fix Kit link graph (Common Crawl and own crawler)"],
+    needs: []
+  },
+  {
+    match: /\/(reviews|review-[a-z-]+)(\/|$)|^\/v1\/looker\/review-themes$/,
+    sources: ["Review sources you connected"],
+    needs: []
+  },
+  {
+    match: /\/(gbp-[a-z-]+|local-grid)(\/|$)|^\/v1\/looker\/(business-profile|local)$/,
+    sources: ["Google Business Profile", "Local map rank checks"],
+    needs: ["google"]
+  },
+  { match: /\/competitor-ads$/, sources: ["Public ad libraries"], needs: [] },
+  { match: /\/(paid-ads|ads-changes|ad-copy|ad-drafts)$/, sources: ["Ad accounts you connected"], needs: [] },
+  { match: /^\/v1\/(page-check|draft-check)$/, sources: ["Live page check"], needs: [] },
+  { match: /^\/v1\/(audits|large-crawls|looker\/audits)(\/|$)/, sources: [AUDIT], needs: [] }
+]);
+
+const READ_POSTS =
+  /^\/v1\/(search-console\/(query|inspect|opportunities|intent)|page-check|draft-check|ai-visibility\/(explore|mentions)|ai-visibility\/sites\/[^/]+\/prompt-volumes|audits\/[^/]+\/(keyword-[a-z]+|serp-results|competitor-ads|competitors|backlink-depth|ask)|links|content-ai-visibility)$/;
+
+export function isDataAnswer(method = "GET", path = "") {
+  const verb = String(method).toUpperCase();
+  return verb === "GET" || (verb === "POST" && READ_POSTS.test(path));
+}
+
+export function coverageRule(path = "") {
+  return COVERAGE_RULES.find((rule) => rule.match.test(path)) || { sources: [ACCOUNT], needs: [] };
+}
+
+const DATE_KEYS = [
+  ["startDate", "endDate"],
+  ["start", "end"],
+  ["from", "to"],
+  ["since", "until"]
+];
+const STAMP_KEYS = ["date", "day", "checkedAt", "checked_at", "generatedAt", "createdAt", "created_at", "finishedAt"];
+const ISO = /^\d{4}-\d{2}-\d{2}/;
+const SCAN_ROWS = 500;
+
+const day = (value) => (typeof value === "string" && ISO.test(value) ? value.slice(0, 10) : "");
+
+function statedRange(body) {
+  for (const holder of [body, body?.dateRange, body?.range, body?.period].filter(Boolean)) {
+    for (const [a, b] of DATE_KEYS) {
+      const from = day(holder[a]);
+      const to = day(holder[b]);
+      if (from && to) return { from, to };
+    }
+  }
+  return null;
+}
+
+function rowsOf(body) {
+  let best = null;
+  for (const [key, value] of Object.entries(body)) {
+    if (Array.isArray(value) && (!best || value.length > best.rows.length)) best = { key, rows: value };
+  }
+  return best;
+}
+
+function stampedRange(rows) {
+  let from = "";
+  let to = "";
+  for (const row of rows.slice(0, SCAN_ROWS)) {
+    if (!row || typeof row !== "object") continue;
+    const stamp = STAMP_KEYS.map((key) => day(row[key])).find(Boolean);
+    if (!stamp) continue;
+    if (!from || stamp < from) from = stamp;
+    if (!to || stamp > to) to = stamp;
+  }
+  return from ? { from, to } : null;
+}
+
+export function answerCoverage({ path = "", query = {}, body = {}, connections = {}, now = Date.now() } = {}) {
+  const rule = coverageRule(path);
+  const list = rowsOf(body);
+  const dateRange = statedRange(body) || (list ? stampedRange(list.rows) : null);
+  const cap = Number(query.limit || body.limit || body.rowLimit) || 0;
+  const rows = list
+    ? { field: list.key, returned: list.rows.length, ...(cap ? { cap, capped: list.rows.length >= cap } : {}) }
+    : null;
+  const sampled = Boolean(body.sampled || body.truncated || body.partial);
+  const missing = rule.needs
+    .map((key) => ({ source: CONNECTION_LABELS[key], state: connections[key] || "not_connected" }))
+    .filter((row) => row.state !== "active");
+  const staleDays = dateRange ? Math.floor((now - Date.parse(`${dateRange.to}T23:59:59Z`)) / 86_400_000) : 0;
+  const parts = [`Sources: ${rule.sources.join(", ")}.`];
+  if (dateRange) parts.push(`Dates ${dateRange.from} to ${dateRange.to}.`);
+  if (staleDays > 7) parts.push(`Newest data is ${staleDays} days old.`);
+  if (rows?.capped) parts.push(`${rows.returned} rows, the most this answer returns; more may exist.`);
+  if (sampled) parts.push("This answer is a sample or was cut short.");
+  for (const row of missing)
+    parts.push(
+      `${row.source} ${row.state === "needs_reconnect" ? "needs reconnecting" : "is not connected"}, so its data is missing.`
+    );
+  return {
+    sources: rule.sources,
+    dateRange,
+    rows,
+    sampled,
+    missing,
+    ...(staleDays > 7 ? { staleDays } : {}),
+    note: parts.join(" ")
+  };
+}
