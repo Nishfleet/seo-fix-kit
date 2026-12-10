@@ -1,7 +1,6 @@
 import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
-async function signIn(page, request, testInfo) {
-  const email = uniqueEmail(testInfo, "bulk");
+async function signIn(page, request, testInfo, email = uniqueEmail(testInfo, "bulk")) {
   await page.goto("/beta");
   await page.getByLabel("Email").fill(email);
   await typeLikeAPerson(page);
@@ -12,6 +11,7 @@ async function signIn(page, request, testInfo) {
 }
 
 test("select repair board items, then assign, date and set status for all of them at once", async ({
+  browser,
   page,
   request
 }, testInfo) => {
@@ -19,6 +19,12 @@ test("select repair board items, then assign, date and set status for all of the
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   const mate = `mate-${Date.now()}@example.com`;
   expect((await page.request.post("/api/team/members", { data: { email: mate, name: "Mia Mate" } })).ok()).toBe(true);
+  const mateContext = await browser.newContext();
+  const matePage = await mateContext.newPage();
+  await signIn(matePage, request, testInfo, mate);
+  await matePage.getByRole("button", { name: "Join" }).click();
+  await expect(matePage.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await mateContext.close();
 
   await page.goto(`/beta/reports/${id}`);
   await page.getByRole("tab", { name: "Repair board" }).click();

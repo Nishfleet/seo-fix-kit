@@ -27,7 +27,15 @@ import {
 import { bareSiteHost, canManageMember, canSeeHost, cleanDueOn, sortByDueOn } from "../../shared/team-access.js";
 import { sha256Hex } from "../lib/security.js";
 import { ipAccessStatus } from "../lib/ip-allowlist.js";
-import { passkeyGateFor, passkeyRequiredMessage } from "../lib/workspace-security.js";
+import {
+  PASSKEY_HOLD_HOURS,
+  heldPasskeysFor,
+  passkeyGateFor,
+  passkeyRequiredMessage,
+  requiresPasskey
+} from "../lib/workspace-security.js";
+import { recordWorkspaceEvent } from "../lib/audit-log.js";
+import { notifyTeammateJoined } from "./passkeys.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner, teamSeatLimitForOwner } from "../lib/offers.js";
 import { teammatesAllowed, workspaceSeats } from "../lib/team-seats.js";
@@ -172,7 +180,7 @@ async function createTeamMember(request, env) {
   if (Number(count?.count || 0) >= seatLimit) {
     return jsonNoStore(
       {
-        error: `This workspace already has ${seatLimit} active teammates.`,
+        error: `This workspace already has ${seatLimit} teammates and open invites. Cancel an open invite to free its seat.`,
         code: "AGENCY_TEAM_SEAT_LIMIT",
         agencyWorkspace: agency
       },
@@ -349,14 +357,41 @@ async function answerTeamInvite(request, env) {
     .trim()
     .toLowerCase();
   const now = new Date().toISOString();
+  const accept = parsed.data.accept;
+  const holdUntil = new Date(Date.now() + PASSKEY_HOLD_HOURS * 3_600_000).toISOString();
   const update = await env.WAITLIST_DB.prepare(
-    `UPDATE team_members SET status = ?, updated_at = ?, revoked_at = ? WHERE owner_email = ? AND member_email = ? AND
-      status = 'invited'`
+    `UPDATE team_members SET status = ?, updated_at = ?, revoked_at = ?, joined_at = ?, passkey_hold_until = ?
+      WHERE owner_email = ? AND member_email = ? AND status = 'invited'`
   )
-    .bind(parsed.data.accept ? "active" : "declined", now, parsed.data.accept ? null : now, owner, userEmail)
+    .bind(
+      accept ? "active" : "declined",
+      now,
+      accept ? null : now,
+      accept ? now : null,
+      accept ? holdUntil : null,
+      owner,
+      userEmail
+    )
     .run();
   if (Number(update?.meta?.changes || 0) !== 1) return jsonNoStore({ error: "That invite isn't open any more." }, 404);
-  return jsonNoStore({ ok: true, owner, accepted: parsed.data.accept });
+  await recordWorkspaceEvent(env, request, {
+    ownerEmail: owner,
+    action: accept ? "team.invite_accepted" : "team.invite_declined",
+    target: userEmail,
+    actor: userEmail
+  });
+  if (accept) {
+    const held = (await requiresPasskey(env, owner)) ? (await heldPasskeysFor(env, owner, userEmail)).length : 0;
+    await notifyTeammateJoined(env, owner, userEmail, held);
+  } else {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE issue_collaboration SET assignee_email = NULL, updated_at = ?, updated_by_email = ? WHERE owner_email = ?
+        AND assignee_email = ?`
+    )
+      .bind(now, userEmail, owner, userEmail)
+      .run();
+  }
+  return jsonNoStore({ ok: true, owner, accepted: accept });
 }
 
 async function revokeTeamMember(request, env) {
@@ -630,7 +665,8 @@ const teamMemberResponse = (row = {}, hosts = []) => ({
   updatedAt: row.updated_at || ""
 });
 
-const membersForHost = (members, host) => members.filter((member) => canSeeHost(member.hosts, host));
+const membersForHost = (members, host) =>
+  members.filter((member) => member.status === "active" && canSeeHost(member.hosts, host));
 
 async function reportCollaborationResponse(env, access, reportId, report) {
   const [members, saved, today] = await Promise.all([
@@ -685,7 +721,7 @@ async function saveIssueCollaborations(env, access, reportId, report, items = []
       return { ok: false, error: "That problem is no longer in this report. Refresh the report." };
     const assigneeEmail = normalizeEmail(item?.assigneeEmail || item?.assignee_email || "");
     if (assigneeEmail && !assignees.has(assigneeEmail)) {
-      return { ok: false, error: "Pick an active teammate who can see this site." };
+      return { ok: false, error: "Pick a teammate who has joined and can see this site." };
     }
     const dueInput = item?.dueOn ?? item?.due_on;
     const due = cleanDueOn(dueInput);

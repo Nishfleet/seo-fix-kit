@@ -112,13 +112,26 @@ export function teammatePasskeyMessage({ teammate, name, added, heldHours = 0, t
   const body = added
     ? heldHours
       ? t(
-          `Your teammate ${teammate} added a passkey called "${name}" after signing in with an email link. It can open your workspace in ${heldHours} hours, or as soon as you approve it under Billing, Sign-in and security. If you didn't expect this, choose Block there: that removes the passkey and signs out its sessions.`
+          `Your teammate ${teammate} added a passkey called "${name}" after signing in with an email link. It can open your workspace in ${heldHours} hours, or as soon as you approve it under Billing, Sign-in and security. If you didn't expect this, choose Block there: that keeps the passkey out of your workspace.`
         )
       : t(
           `Your teammate ${teammate} added a passkey called "${name}" while signed in with a passkey or single sign-on. If you didn't expect this, check with them, and remove them from the workspace if needed.`
         )
     : t(
         `Your teammate ${teammate} removed the passkey called "${name}". Its sessions were signed out. If they add a new one from an email link, it waits for your approval before it opens your workspace.`
+      );
+  return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
+}
+
+/** @param {{ teammate: string, held: number, heldHours?: number, t?: (text: string) => string }} options */
+export function teammateJoinedMessage({ teammate, held, heldHours = 0, t = same }) {
+  const subject = t(`${teammate} joined your workspace`);
+  const body = held
+    ? t(
+        `${teammate} accepted your invite and joined your workspace. Their passkeys can open it once you approve them under Billing, Sign-in and security, or in ${heldHours} hours. If you didn't expect this, choose Block there and remove them from the workspace.`
+      )
+    : t(
+        `${teammate} accepted your invite and joined your workspace. If you didn't expect this, remove them under Team.`
       );
   return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
 }

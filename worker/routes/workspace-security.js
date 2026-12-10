@@ -2,13 +2,13 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { jsonNoStore } from "../lib/http.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
-import { requiresPasskey, saveRequirePasskey } from "../lib/workspace-security.js";
+import { HELD_FOR_OWNER, MEMBER_FOR_OWNER, requiresPasskey, saveRequirePasskey } from "../lib/workspace-security.js";
 import { notifyPasskeyBlocked } from "./passkeys.js";
 
 const TeamSignInBody = body({ requirePasskey: z.boolean() });
 const HeldPasskeyBody = body({ decision: z.enum(["approve", "block"]) });
 
-const ACTIVE_TEAMMATES = `SELECT member_email FROM team_members WHERE owner_email = ? AND status = 'active' AND
+const ACTIVE_TEAMMATES = `SELECT member_email FROM team_members WHERE owner_email = ?1 AND status = 'active' AND
   (revoked_at IS NULL OR revoked_at = '')`;
 
 async function teamSignInResponse(env, ownerEmail) {
@@ -16,19 +16,20 @@ async function teamSignInResponse(env, ownerEmail) {
   const [on, rows, held] = await Promise.all([
     requiresPasskey(env, ownerEmail),
     env.WAITLIST_DB.prepare(
-      `SELECT t.member_email, (SELECT COUNT(*) FROM passkeys p LEFT JOIN passkey_approvals a ON
-        a.credential_id = p.credential_id AND a.owner_email = ? WHERE p.owner_email = t.member_email AND
-        (a.decision = 'approved' OR (a.decision IS NULL AND (p.held_until IS NULL OR p.held_until <= ?)))) AS passkeys
+      `SELECT t.member_email, (SELECT COUNT(*) FROM passkeys p ${MEMBER_FOR_OWNER} LEFT JOIN passkey_approvals a ON
+        a.credential_id = p.credential_id AND a.owner_email = ?1 WHERE p.owner_email = t.member_email AND
+        (a.decision = 'approved' OR (a.decision IS NULL AND NOT ${HELD_FOR_OWNER}))) AS passkeys
         FROM (${ACTIVE_TEAMMATES}) t ORDER BY t.member_email LIMIT 500`
     )
-      .bind(ownerEmail, now, ownerEmail)
+      .bind(ownerEmail, now)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT p.credential_id, p.owner_email, p.name, p.created_at, p.held_until FROM passkeys p WHERE
-        p.held_until > ? AND p.owner_email IN (${ACTIVE_TEAMMATES}) AND NOT EXISTS (SELECT 1 FROM passkey_approvals a
-        WHERE a.credential_id = p.credential_id AND a.owner_email = ?) ORDER BY p.created_at LIMIT 100`
+      `SELECT p.credential_id, p.owner_email, p.name, p.created_at, MAX(COALESCE(p.held_until, ''),
+        COALESCE(m.passkey_hold_until, '')) AS held_until FROM passkeys p ${MEMBER_FOR_OWNER} WHERE m.id IS NOT NULL AND
+        ${HELD_FOR_OWNER} AND NOT EXISTS (SELECT 1 FROM passkey_approvals a WHERE a.credential_id = p.credential_id AND
+        a.owner_email = ?1) ORDER BY p.created_at LIMIT 100`
     )
-      .bind(now, ownerEmail, ownerEmail)
+      .bind(ownerEmail, now)
       .all()
   ]);
   const teammates = (rows.results || []).map((row) => ({
@@ -76,11 +77,11 @@ async function decideHeldPasskey(request, env) {
   const id = decodeURIComponent(new URL(request.url).pathname.split("/").at(-1) || "");
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT p.credential_id, p.owner_email, p.name FROM passkeys p WHERE p.credential_id = ? AND p.held_until > ? AND
-      p.owner_email IN (${ACTIVE_TEAMMATES}) AND NOT EXISTS (SELECT 1 FROM passkey_approvals a
-      WHERE a.credential_id = p.credential_id AND a.owner_email = ?) LIMIT 1`
+    `SELECT p.credential_id, p.owner_email, p.name FROM passkeys p ${MEMBER_FOR_OWNER} WHERE p.credential_id = ?3 AND
+      m.id IS NOT NULL AND ${HELD_FOR_OWNER} AND NOT EXISTS (SELECT 1 FROM passkey_approvals a
+      WHERE a.credential_id = p.credential_id AND a.owner_email = ?1) LIMIT 1`
   )
-    .bind(id, now, access.ownerEmail, access.ownerEmail)
+    .bind(access.ownerEmail, now, id)
     .first();
   if (!row) return jsonNoStore({ error: "That passkey isn't waiting for approval any more." }, 404);
   const block = parsed.data.decision === "block";

@@ -6,6 +6,8 @@ const AUDIT_KEEP_DAYS = 400;
 const AUDIT_ACTIONS = Object.freeze({
   "team.member_added": "Teammate added",
   "team.member_removed": "Teammate removed",
+  "team.invite_accepted": "Teammate joined",
+  "team.invite_declined": "Teammate declined the invite",
   "api_key.created": "API key created",
   "api_key.revoked": "API key revoked",
   "webhook.added": "Webhook added",

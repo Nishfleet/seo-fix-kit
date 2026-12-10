@@ -14,7 +14,12 @@ import { cleanText, hourWindow, isoSecondsFromNow } from "../lib/text.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
 import { PASSKEY_HOLD_HOURS, ownersRequiringPasskey, strongSignIn } from "../lib/workspace-security.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
-import { passkeyBlockedMessage, passkeyChangeMessage, teammatePasskeyMessage } from "../lib/account-emails.js";
+import {
+  passkeyBlockedMessage,
+  passkeyChangeMessage,
+  teammateJoinedMessage,
+  teammatePasskeyMessage
+} from "../lib/account-emails.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
@@ -205,6 +210,16 @@ async function announcePasskeyChange(env, request, { email, name, added, owners,
   ]);
 }
 
+export async function notifyTeammateJoined(env, ownerEmail, teammate, held) {
+  if (isEmailConfigured(env))
+    await sendLocalized(
+      env,
+      ownerEmail,
+      (t) => teammateJoinedMessage({ teammate, held, heldHours: PASSKEY_HOLD_HOURS, t }),
+      "teammate-joined"
+    );
+}
+
 export async function notifyPasskeyBlocked(env, email, name, ownerEmail) {
   if (isEmailConfigured(env))
     await sendLocalized(env, email, (t) => passkeyBlockedMessage({ name, ownerEmail, t }), "passkey-change");
@@ -250,6 +265,15 @@ async function passkeyRegisterOptions(request, env) {
   });
 }
 
+async function weakOrigin(env, access) {
+  if (access.signInMethod === "sso") return false;
+  if (access.signInMethod !== "passkey" || !access.passkeyId) return true;
+  const parent = await env.WAITLIST_DB.prepare(`SELECT weak_origin FROM passkeys WHERE credential_id = ?`)
+    .bind(access.passkeyId)
+    .first();
+  return !parent || Number(parent.weak_origin) !== 0;
+}
+
 async function registerPasskey(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -272,9 +296,10 @@ async function registerPasskey(request, env) {
   const owners = await ownersRequiringPasskey(env, access.ownerEmail).catch(() => []);
   const held = owners.length > 0 && !strongSignIn(access.signInMethod);
   const heldUntil = held ? new Date(Date.now() + PASSKEY_HOLD_HOURS * 3_600_000).toISOString() : null;
+  const weak = await weakOrigin(env, access);
   const insert = await env.WAITLIST_DB.prepare(
     `INSERT INTO passkeys (credential_id, owner_email, public_key, algorithm, sign_count, transports, name, created_at,
-      held_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(credential_id) DO NOTHING`
+      held_until, weak_origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(credential_id) DO NOTHING`
   )
     .bind(
       verified.credentialId,
@@ -285,7 +310,8 @@ async function registerPasskey(request, env) {
       verified.transports.join(","),
       name,
       now,
-      heldUntil
+      heldUntil,
+      weak ? 1 : 0
     )
     .run();
   if (Number(insert?.meta?.changes || 0) !== 1) {
