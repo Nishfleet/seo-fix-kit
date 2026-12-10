@@ -200,8 +200,8 @@ test("the free AI crawler checker asks as four AI search bots and names the fire
     undefined,
     await inspectUrl({}, "https://shop.example/", "ai-crawler-checker", walledEverywhere)
   );
-  assert.equal(asked.length, 1, "a page walled for everyone gets no AI-only verdict");
-  assert.doesNotMatch(JSON.stringify(walled), /AI search crawler/);
+  assert.equal(asked.length, 5, "the AI bots are asked too, to spot a stricter AI-only block");
+  assert.doesNotMatch(JSON.stringify(walled), /AI search crawler|different block/);
   assert.match(renderOutput(walled), /href="\/bot#cloudflare"/);
 });
 

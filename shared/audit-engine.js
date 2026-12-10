@@ -86,6 +86,7 @@ import {
   TRAINING_USAGE_TOKEN,
   describeBlocked,
   firewallBlocked,
+  probeRedirectedAway,
   regionalCrawlersFor,
   robotsAccess,
   rslLicenseOf,
@@ -583,7 +584,10 @@ export function createAuditEngine({
       pageSummaries,
       findings,
       llmsTxt: discoveryFileSummary(llmsTxt),
-      crawlerAccess: robotsAccess(robots, pages[0]?.url || startUrl),
+      crawlerAccess: robotsAccess(
+        robots,
+        pages[0]?.rendered?.finalUrl || pages[0]?.finalUrl || pages[0]?.url || startUrl
+      ),
       repairPlan,
       repairBrief: "",
       fixPack
@@ -601,7 +605,7 @@ export function createAuditEngine({
         .map(({ from, to }) => `${pathLabel(from, startUrl)} → ${pathLabel(to, startUrl)}`);
       report.warnings.push({
         title: "Some links redirect to pages robots.txt blocks",
-        body: `${robotsRedirects.length} crawled ${robotsRedirects.length === 1 ? "link redirects" : "links redirect"} to a page robots.txt disallows, so we stopped there and search engines won't crawl the target either: ${hops.join(", ")}.`,
+        body: `${robotsRedirects.length} crawled ${robotsRedirects.length === 1 ? "link redirects" : "links redirect"} to a page robots.txt disallows, so the target was left out of this audit, and search engines won't crawl it either: ${hops.join(", ")}.`,
         detail:
           "Point these links at the final, crawlable URL, or allow the redirect target in robots.txt if it should be indexed."
       });
@@ -1814,7 +1818,11 @@ export function createAuditEngine({
           : null;
       })
       .filter((row) => row && row.blocked.length);
-    const baseline = { status: home?.status ?? home?.rendered?.status ?? null };
+    const baseline = {
+      status: home?.status ?? home?.rendered?.status ?? null,
+      url: homeUrl,
+      plainFailed: /^the plain request failed/.test(home?.rawUnavailable || "")
+    };
     const plainWall = home?.plainWall || "";
     const firewall = probes
       .map((probe, position) =>
@@ -1823,7 +1831,11 @@ export function createAuditEngine({
               agent: AI_PROBE_AGENTS[position].agent,
               status: probe.status,
               url: homeUrl,
-              ...(isBotWall(probe) ? { wall: aBotCheck(probe) } : {})
+              ...(isBotWall(probe) ? { wall: aBotCheck(probe) } : {}),
+              ...(probeRedirectedAway(baseline, probe) ? { redirectedTo: new URL(probe.url).hostname } : {}),
+              ...(probe.status === 402 && probe.headers?.["crawler-price"]
+                ? { price: String(probe.headers["crawler-price"]).slice(0, 40) }
+                : {})
             }
           : null
       )
@@ -6492,10 +6504,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-10T16:40:34Z",
-  "/docs/api": "2026-12-10T16:40:34Z",
+  "/docs": "2026-12-10T16:53:46Z",
+  "/docs/api": "2026-12-10T16:53:46Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
-  "/docs/sign-in": "2026-12-10T16:40:34Z",
+  "/docs/sign-in": "2026-12-10T16:53:46Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
   "/docs/crawler": "2026-12-10T14:28:42Z",
   "/docs/add-sites-in-bulk": "2026-12-06T16:42:04Z",
@@ -6515,7 +6527,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/monitoring-and-alerts": "2026-12-10T11:26:32Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
   "/docs/ai-visibility": "2026-12-08T03:02:44Z",
-  "/docs/ai-search-history": "2026-12-10T16:40:34Z",
+  "/docs/ai-search-history": "2026-12-10T16:53:46Z",
   "/docs/content-briefs": "2026-12-10T15:37:08Z",
   "/docs/content-inventory": "2026-12-07T10:14:02Z",
   "/docs/rank-tracking": "2026-12-10T10:10:38Z",
@@ -6525,13 +6537,13 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/maps-rankings": "2026-12-07T10:14:02Z",
   "/docs/business-profile": "2026-12-07T08:40:52Z",
   "/docs/get-reviews": "2026-12-10T08:41:28Z",
-  "/docs/agency-white-label": "2026-12-10T16:40:34Z",
+  "/docs/agency-white-label": "2026-12-10T16:53:46Z",
   "/docs/report-domains": "2026-12-06T16:42:04Z",
   "/docs/audit-widget": "2026-12-06T16:42:04Z",
   "/docs/client-reporting": "2026-12-06T22:11:57Z",
   "/docs/win-clients": "2026-12-06T22:11:57Z",
-  "/docs/teammates": "2026-12-10T16:40:34Z",
-  "/docs/install-app": "2026-12-10T16:40:34Z",
+  "/docs/teammates": "2026-12-10T16:53:46Z",
+  "/docs/install-app": "2026-12-10T16:53:46Z",
   "/docs/plans": "2026-12-08T03:02:44Z",
   "/docs/bigquery-export": "2026-12-10T12:53:34Z",
   "/docs/callrail": "2026-12-06T17:00:33Z",
@@ -6540,8 +6552,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/send-to-trackers": "2026-12-06T16:42:04Z",
   "/docs/site-migration": "2026-12-06T16:42:04Z",
   "/docs/key-page-watch": "2026-12-10T08:41:28Z",
-  "/docs/ip-allowlist": "2026-12-10T16:40:34Z",
-  "/docs/company-sso": "2026-12-10T16:40:34Z",
+  "/docs/ip-allowlist": "2026-12-10T16:53:46Z",
+  "/docs/company-sso": "2026-12-10T16:53:46Z",
   "/docs/meta-templates": "2026-12-10T06:02:48Z",
   "/docs/index-now": "2026-12-10T06:02:48Z",
   "/docs/excel-export": "2026-12-06T16:42:04Z",
@@ -6551,7 +6563,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/referrals": "2026-12-08T03:02:44Z",
   "/docs/delete-account": "2026-12-10T11:12:00Z",
   "/docs/api-keys": "2026-12-10T07:17:19Z",
-  "/docs/webhooks": "2026-12-10T16:40:34Z",
+  "/docs/webhooks": "2026-12-10T16:53:46Z",
   "/docs/mcp": "2026-12-10T09:08:57Z",
   "/changelog": "2026-12-06T16:42:04Z",
   "/checks": "2026-12-10T08:10:06Z",
@@ -6612,14 +6624,14 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/tools/meta-tags": "2026-12-06T16:42:04Z",
   "/tools/serp-preview": "2026-12-06T16:42:04Z",
   "/tools/open-graph": "2026-12-06T16:42:04Z",
-  "/tools/schema": "2026-12-10T16:40:34Z",
+  "/tools/schema": "2026-12-10T16:53:46Z",
   "/tools/robots-txt": "2026-12-07T07:13:00Z",
   "/tools/robots-txt-tester": "2026-12-06T16:42:04Z",
   "/tools/llms-txt": "2026-12-06T16:42:04Z",
   "/tools/hreflang": "2026-12-06T16:42:04Z",
   "/tools/redirects": "2026-12-06T16:42:04Z",
   "/tools/sitemap-generator": "2026-12-06T16:42:04Z",
-  "/tools/utm-builder": "2026-12-10T16:40:34Z",
+  "/tools/utm-builder": "2026-12-10T16:53:46Z",
   "/tools/word-counter": "2026-12-06T16:42:04Z",
   "/tools/keyword-density": "2026-12-06T16:42:04Z",
   "/tools/disavow": "2026-12-06T16:42:04Z",
@@ -6627,7 +6639,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/tools/redirect-checker": "2026-12-06T16:42:04Z",
   "/tools/http-header-checker": "2026-12-06T16:42:04Z",
   "/tools/indexability-checker": "2026-12-06T16:42:04Z",
-  "/tools/ai-crawler-checker": "2026-12-10T16:40:34Z",
+  "/tools/ai-crawler-checker": "2026-12-10T16:53:46Z",
   "/tools/structured-data-validator": "2026-12-06T16:42:04Z",
   "/tools/core-web-vitals": "2026-12-06T16:42:04Z",
   "/integrations": "2026-12-07T15:28:19Z",

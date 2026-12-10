@@ -81,7 +81,7 @@ so the site's CI and preview deploys run on that pull request.
 | `set_tag_rule` | Add or delete an automatic group rule; rules apply when groups are read, so they stay current |
 | `content_brief` | Reads the pages ranking for a search term and returns the terms, sections and length to match (one paid results call per new term, reused for 7 days) |
 | `get_content_score` | Scores a draft out of 100 against a brief, with no data calls |
-| `get_brief_draft` | Reads a brief's saved draft and its last 20 earlier versions, or one version's text |
+| `get_brief_draft` | Reads a brief's saved draft and up to 20 earlier versions (each writer's newest stays), or one version's text |
 | `restore_brief_draft` | Brings an earlier version of a brief's draft back, keeping the current one (write tool) |
 | `get_rank_positions` | Latest position to 100 per tracked keyword, depth checked, change and 14 checks of history |
 | `set_daily_rank_checks` | Turn daily top-30 rank checks with drop alerts on or off (Pro, Agency) |

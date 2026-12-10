@@ -1980,7 +1980,13 @@ function createServer(request, env, ctx, readOnly = false) {
         save_draft: z
           .boolean()
           .optional()
-          .describe("Also save draft to the brief, so it shows in the app's Your briefs and on its share link"),
+          .describe(
+            "Also save draft to the brief, so it shows in the app's Your briefs and on its share link. The draft it replaces is kept in the brief's history when another writer or client saved it, when this cuts 30% or more of a draft of 20+ words (at most once per 2 minutes per writer), when keep_previous is true, or otherwise at most every 10 minutes"
+          ),
+        keep_previous: z
+          .boolean()
+          .optional()
+          .describe("With save_draft, keep the draft this save replaces in the brief's history whatever the timing"),
         status: z.enum(["planned", "writing", "done"]).optional().describe("Set the brief's status in Your briefs"),
         notes: z
           .string()
@@ -2010,6 +2016,7 @@ function createServer(request, env, ctx, readOnly = false) {
       title,
       draft,
       save_draft,
+      keep_previous,
       status,
       notes,
       exclude_terms,
@@ -2027,6 +2034,7 @@ function createServer(request, env, ctx, readOnly = false) {
           ...(competitor_urls ? { competitorUrls: competitor_urls } : {}),
           ...(draft !== undefined ? { title: title || "", html: draft } : {}),
           ...(save_draft ? { saveDraft: true } : {}),
+          ...(save_draft && keep_previous ? { keepPrevious: true } : {}),
           ...(status ? { status } : {}),
           ...(notes !== undefined ? { notes } : {}),
           ...(exclude_terms ? { excludedTerms: exclude_terms } : {}),
@@ -2044,7 +2052,7 @@ function createServer(request, env, ctx, readOnly = false) {
       title: "Read a brief's draft and earlier versions",
       annotations: { title: "Read a brief's draft and earlier versions", ...READ_ONLY },
       description:
-        "Read the draft saved on a content brief (title, body, updatedAt, and by: owner, writer or api, with client) and the last 20 earlier versions that later saves replaced, newest first (at, updatedAt, by, client, title, words). Pass at to get one version's full text. No data calls. Needs an API key. Use it before editing a saved draft, to see who changed it, or to find a version to bring back with restore_brief_draft. Example: brief_id from content_brief.",
+        "Read the draft saved on a content brief (title, body, updatedAt, and by: owner, writer or api, with client) and up to 20 earlier versions that later saves replaced, newest first (at, updatedAt, by, client, title, words); the oldest go first, but the newest from each writer or client stays unless more than 20 have saved. Pass at to get one version's full text. No data calls. Needs an API key. Use it before editing a saved draft, to see who changed it, or to find a version to bring back with restore_brief_draft. Example: brief_id from content_brief.",
       inputSchema: z.object({
         brief_id: z
           .string()
