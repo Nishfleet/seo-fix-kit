@@ -6,7 +6,6 @@ import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safet
 import { emailPreferencesFor } from "./audit-emails.js";
 import { runBounded } from "./bounded.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
-import { chatWebhookKind } from "./slack.js";
 import { deliverApiWebhooks, webhookEventList } from "./webhooks.js";
 
 const LIST_TIMEOUT_MS = 10_000;
@@ -264,8 +263,7 @@ export async function sendVisibilityAlerts(env, run, plan, drop, { coveredByArea
       ? {
           ...webhookOptions,
           skipPush: true,
-          skipWebhook: (row) =>
-            Boolean(chatWebhookKind(row.url)) || webhookEventList(row).includes("ai_visibility.area_dropped")
+          skipWebhook: (row) => webhookEventList(row).includes("ai_visibility.area_dropped")
         }
       : webhookOptions
   ).catch(() => {});
