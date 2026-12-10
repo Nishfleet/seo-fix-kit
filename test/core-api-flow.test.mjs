@@ -578,13 +578,20 @@ test("Search Console opportunities read the property asked for, not the one the 
   Object.assign(world.env, {
     GOOGLE_OAUTH_CLIENT_ID: "client",
     GOOGLE_OAUTH_CLIENT_SECRET: "secret",
-    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url")
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
+    FIX_APPLY_ENCRYPTION_KEY: randomBytes(32).toString("base64url")
   });
   const { saveGoogleConnection } = await import("../worker/lib/google.js");
   await saveGoogleConnection(world.env, OWNER, {
     refreshToken: "refresh",
     scope: "https://www.googleapis.com/auth/webmasters.readonly",
     googleEmail: "owner@gmail.example"
+  });
+  const { saveAnalyticsSource } = await import("../worker/lib/analytics-sources.js");
+  await saveAnalyticsSource(world.env, OWNER, "example.com", "plausible", {
+    baseUrl: "https://plausible.io",
+    siteId: "example.com",
+    apiKey: "pk"
   });
   const now = new Date().toISOString();
   world.db.insert("offer_entitlements", {
@@ -598,11 +605,21 @@ test("Search Console opportunities read the property asked for, not the one the 
   });
   const key = seedApiKey(world, OWNER);
   const queried = new Set();
+  let plausibleCalls = 0;
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const href = String(url);
     const reply = (value) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
     if (href.startsWith("https://oauth2.googleapis.com/token")) return reply({ access_token: "ya29" });
+    if (href.startsWith("https://plausible.io/")) {
+      plausibleCalls += 1;
+      return reply({
+        results: [
+          { dimensions: ["/shop/x"], metrics: [400, 450] },
+          { dimensions: ["/blog/post"], metrics: [30, 40] }
+        ]
+      });
+    }
     if (href.endsWith("/webmasters/v3/sites")) {
       return reply({
         siteEntry: [
@@ -629,7 +646,12 @@ test("Search Console opportunities read the property asked for, not the one the 
     assert.equal(answer.siteUrl, "https://example.com/blog/");
     assert.equal(answer.property_used, "https://example.com/blog/");
     assert.deepEqual([...queried], ["https://example.com/blog/"], "only the asked-for property is read");
-    assert.ok(!JSON.stringify(answer).includes("/shop/x"));
+    assert.ok(plausibleCalls > 0, "the host has a Plausible source");
+    assert.ok(!JSON.stringify(answer).includes("/shop/x"), "host-wide Plausible pages stay out of a /blog/ answer");
+    assert.notEqual(answer.performance?.totals?.sessions, 490);
+    assert.ok(
+      answer.warnings.some((line) => /host-wide, so it's left out for https:\/\/example\.com\/blog\/\./.test(line))
+    );
   } finally {
     globalThis.fetch = realFetch;
   }
