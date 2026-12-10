@@ -9,9 +9,10 @@ import {
 } from "../../shared/autopilot.js";
 import { previewFixes, rollbackFixes, verifyLive } from "../../shared/fix-apply/engine.js";
 import { comparableHost } from "../../shared/fix-apply/ops.js";
-import { escapeHtml } from "../../shared/html.js";
-import { emailButton } from "../../shared/email-layout.js";
 import { emailPreferencesFor } from "../lib/audit-emails.js";
+import { AUTOPILOT_PAUSED, buildAutopilotEmail } from "../lib/autopilot-emails.js";
+import { dictionaryFor, localizeEmail } from "../lib/email-language.js";
+import { workspaceSettings } from "../lib/workspace-settings.js";
 import { emailSender, sendWorkerEmail } from "../lib/email.js";
 import { siteRedirectTarget } from "../lib/fix-connections.js";
 import { jsonNoStore } from "../lib/http.js";
@@ -270,9 +271,7 @@ export async function runAutopilotSite(env, settings) {
     skipped: skipped.length
   };
   await recordRun(env, settings, context.reportId, failed.length ? "partly_kept" : "kept", counts, detail);
-  const pause = shouldPause(counts)
-    ? "More than half of last run's changes didn't show on the live site, so Autopilot paused. Check your cache or theme, then turn it on again."
-    : null;
+  const pause = shouldPause(counts) ? AUTOPILOT_PAUSED : null;
   await mark(pause);
   await sendAutopilotEmail(env, settings, { ...counts, detail, paused: pause, reportId: context.reportId });
   return { status: failed.length ? "partly_kept" : "kept", ...counts };
@@ -298,46 +297,6 @@ export async function runAutopilot(env, { limit = SITES_PER_TICK } = {}) {
   return results;
 }
 
-const label = (key = "") => (key.startsWith("alt:") ? "image alt text" : key === "jsonLd" ? "structured data" : key);
-
-export function buildAutopilotEmail(
-  { site, applied, kept, rolledBack, detail, paused, reportUrl },
-  { unsubscribeUrl }
-) {
-  const subject = rolledBack
-    ? `Autopilot kept ${kept} of ${applied} fixes on ${site}`
-    : `Autopilot fixed ${kept} thing${kept === 1 ? "" : "s"} on ${site}`;
-  const summary = rolledBack
-    ? `${rolledBack} change${rolledBack === 1 ? "" : "s"} didn't show on the live page, so Autopilot put the old value back.`
-    : "Every change was checked on the live page.";
-  const lines = (detail.kept || []).slice(0, 8).map((row) => `${label(row.key)} on ${row.pageUrl}`);
-  const html = [
-    `<p style="color:#0b0f0d;font-size:20px;font-weight:650;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</p>`,
-    `<p style="color:#0b0f0d;font-size:14px;line-height:21px;margin:0">${escapeHtml(summary)}</p>`,
-    lines.length
-      ? `<ul style="color:#0b0f0d;font-size:14px;line-height:21px;margin:12px 0 0;padding-left:18px">${lines
-          .map((line) => `<li>${escapeHtml(line)}</li>`)
-          .join("")}</ul>`
-      : "",
-    paused ? `<p style="color:#b42318;font-size:14px;line-height:21px;margin:12px 0 0">${escapeHtml(paused)}</p>` : "",
-    emailButton(reportUrl, "See every change"),
-    `<p style="color:#6b6f6c;font-size:12px;line-height:18px;margin:16px 0 0">You get this because Autopilot is on for ${escapeHtml(site)}. Any change can be undone from the report. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c;text-decoration:underline">Stop audit emails</a>.</p>`
-  ].join("");
-  const text = [
-    subject,
-    "",
-    summary,
-    "",
-    ...lines.map((line) => `- ${line}`),
-    ...(paused ? ["", paused] : []),
-    "",
-    `See every change: ${reportUrl}`,
-    "",
-    `Stop audit emails: ${unsubscribeUrl}`
-  ].join("\n");
-  return { subject, html, text, preheader: summary, tag: "autopilot" };
-}
-
 async function sendAutopilotEmail(env, settings, run) {
   if (!env.EMAIL || !emailSender(env)) return "skipped";
   try {
@@ -345,9 +304,17 @@ async function sendAutopilotEmail(env, settings, run) {
     if (!preferences?.auditEmails) return "skipped";
     const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
     const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-    const message = buildAutopilotEmail(
-      { site: settings.site_host, ...run, reportUrl: `${appOrigin}/beta/reports/${run.reportId}` },
-      { unsubscribeUrl }
+    const { language: chosen, locale } = await workspaceSettings(env, preferences.ownerEmail);
+    const language = chosen || "en";
+    const message = await localizeEmail(
+      (t) =>
+        buildAutopilotEmail(
+          { site: settings.site_host, ...run, reportUrl: `${appOrigin}/beta/reports/${run.reportId}` },
+          { unsubscribeUrl, t }
+        ),
+      await dictionaryFor(env, language),
+      language,
+      locale
     );
     await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
     return "sent";

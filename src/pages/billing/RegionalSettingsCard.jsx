@@ -77,7 +77,7 @@ function RegionalForm({ settings }) {
               </option>
             ))}
           </select>
-          <span className="app-card-subtle">Alerts are in English for now.</span>
+          <span className="app-card-subtle">Alerts and lead notifications are in English for now.</span>
         </div>
       </div>
       <p className="regional-preview" aria-live="polite">
@@ -110,8 +110,8 @@ export default function RegionalSettingsCard() {
           <h2 id="regional-title">Language and region</h2>
           <p className="app-card-subtle">
             Weekly checks, client reports and other scheduled emails go out at 8 AM in this time zone. Client reports,
-            the client portal and emails use this language unless a client has its own. Lifecycle emails use it where a
-            translation exists.
+            the client portal and emails use this language unless a client has its own. An email whose translation isn’t
+            ready yet goes out in English.
           </p>
         </div>
       </div>

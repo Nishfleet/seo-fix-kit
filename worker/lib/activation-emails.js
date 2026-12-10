@@ -9,6 +9,8 @@ import {
 import { emailPreferencesFor } from "./audit-emails.js";
 import { teaserReportsOn } from "./plan-access.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
+import { dictionaryFor, localizeEmail, same } from "./email-language.js";
+import { workspaceSettings } from "./workspace-settings.js";
 
 const NUDGE_KIND = "first-audit-nudge";
 const NUDGE_AFTER_HOURS = 20;
@@ -22,49 +24,58 @@ function isNudgeableEmail(value = "") {
   );
 }
 
-function buildFirstAuditNudge({ appOrigin = "https://seofixkit.com", unsubscribeUrl = "", teaser = false } = {}) {
+function buildFirstAuditNudge({
+  appOrigin = "https://seofixkit.com",
+  unsubscribeUrl = "",
+  teaser = false,
+  t = same
+} = {}) {
   const auditUrl = `${appOrigin}/beta#new-audit`;
-  const subject = "Your first SEO check takes about a minute";
-  const headline = "Paste your homepage and see your score.";
-  const gets = teaser
-    ? [
-        ["A score out of 100", "from your real pages, rendered in a browser."],
-        ["How many problems we found", "by severity and area, so you know where you stand."],
-        ["Every fix, when you want it", "unlock the report to see each problem, its proof and the code to fix it."]
-      ]
-    : [
-        ["A score out of 100", "and every problem we found, with proof from your real page."],
-        ["The 3 fixes to do first", "each with code you can copy and paste."],
-        ["A weekly check", "that emails you what you fixed and what’s new."]
-      ];
-  const why = "You get this once because you signed in to SEO Fix Kit but haven’t run an audit yet.";
+  const headline = t("Paste your homepage and see your score.");
+  const gets = (
+    teaser
+      ? [
+          ["A score out of 100", "from your real pages, rendered in a browser."],
+          ["How many problems we found", "by severity and area, so you know where you stand."],
+          ["Every fix, when you want it", "unlock the report to see each problem, its proof and the code to fix it."]
+        ]
+      : [
+          ["A score out of 100", "and every problem we found, with proof from your real page."],
+          ["The 3 fixes to do first", "each with code you can copy and paste."],
+          ["A weekly check", "that emails you what you fixed and what’s new."]
+        ]
+  ).map(([title, detail]) => [t(title), t(detail)]);
+  const intro = t("You signed in but haven’t checked a site yet. Here’s what you get back:");
+  const why = t("You get this once because you signed in to SEO Fix Kit but haven’t run an audit yet.");
+  const cta = t("Run my first audit");
+  const stop = t("Stop these emails");
 
   const html = [
-    emailEyebrow("Get started"),
+    emailEyebrow(t("Get started")),
     emailHeading(headline),
-    emailText("You signed in but haven’t checked a site yet. Here’s what you get back:"),
+    emailText(intro),
     emailList(gets, { mark: "✓" }),
-    emailButton(auditUrl, "Run my first audit"),
-    emailFootnote(why, { unsubscribeUrl })
+    emailButton(auditUrl, cta),
+    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: stop })
   ].join("");
 
   const text = [
     headline,
     "",
-    "You signed in but haven’t checked a site yet. Here’s what you get back:",
+    intro,
     ...gets.map(([title, detail]) => `- ${title} ${detail}`),
     "",
-    `Run my first audit: ${auditUrl}`,
+    `${cta}: ${auditUrl}`,
     "",
     why,
-    ...(unsubscribeUrl ? [`Stop these emails: ${unsubscribeUrl}`] : [])
+    ...(unsubscribeUrl ? [`${stop}: ${unsubscribeUrl}`] : [])
   ].join("\n");
 
   return {
-    subject,
+    subject: t("Your first SEO check takes about a minute"),
     html,
     text,
-    preheader: "A score, the 3 fixes to do first, and the code to paste.",
+    preheader: t("A score, the 3 fixes to do first, and the code to paste."),
     tag: NUDGE_KIND
   };
 }
@@ -87,6 +98,7 @@ async function dueFirstAuditNudges(env, { now = new Date(), limit = 25 } = {}) {
 
 async function sendFirstAuditNudges(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
   const sent = [];
+  const dictionaries = new Map();
   try {
     if (!env.EMAIL || !emailSender(env)) return sent;
     for (const row of await dueFirstAuditNudges(env, { now })) {
@@ -100,11 +112,15 @@ async function sendFirstAuditNudges(env, { now = new Date(), appOrigin = "https:
         const preferences = await emailPreferencesFor(env, row.owner_email);
         if (!preferences?.auditEmails) continue;
         const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-        await sendWorkerEmail(env, {
-          to: preferences.ownerEmail,
-          unsubscribeUrl,
-          ...buildFirstAuditNudge({ appOrigin, unsubscribeUrl, teaser: teaserReportsOn(env) })
-        });
+        const { language: chosen, locale } = await workspaceSettings(env, preferences.ownerEmail);
+        const language = chosen || "en";
+        const message = await localizeEmail(
+          (t) => buildFirstAuditNudge({ appOrigin, unsubscribeUrl, teaser: teaserReportsOn(env), t }),
+          await dictionaryFor(env, language, dictionaries),
+          language,
+          locale
+        );
+        await sendWorkerEmail(env, { to: preferences.ownerEmail, unsubscribeUrl, ...message });
         sent.push(preferences.ownerEmail);
       } catch (error) {
         console.error("First-audit nudge failed", error);

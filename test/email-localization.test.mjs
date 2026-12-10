@@ -35,6 +35,12 @@ import {
   localizedAccessLinkMessage
 } from "../worker/lib/account-emails.js";
 import { buildPaymentNotificationEmail, buildStatusNotificationEmail } from "../shared/fulfillment.js";
+import { buildAuditEmail, sendAuditCompletedEmail } from "../worker/lib/audit-emails.js";
+import { buildFirstAuditNudge } from "../worker/lib/activation-emails.js";
+import { AUTOPILOT_PAUSED, buildAutopilotEmail } from "../worker/lib/autopilot-emails.js";
+import { buildFeedbackAsk } from "../worker/lib/feedback-emails.js";
+import { buildDeletionEmail, deleteAccount } from "../worker/lib/account-deletion.js";
+import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
 const strings = JSON.parse(readFileSync(new URL("../shared/ui-strings.json", import.meta.url), "utf8"));
@@ -369,4 +375,206 @@ test("the sign-in email keeps the code bold, and adds an English line when it go
     english.html,
     /sign in as <strong style="font-weight:600">sam@acme\.dev<\/strong>\. The link works once/
   );
+});
+
+const FINDINGS = [
+  { title: "Missing meta description", severity: "critical", fix: "Write one sentence.", pageUrl: "https://acme.dev/" },
+  { title: "Missing meta description", severity: "critical", fix: "", pageUrl: "https://acme.dev/pricing" },
+  { title: "Broken internal links", severity: "warning", fix: "Update the links.", pageUrl: "https://acme.dev/" },
+  { title: "Slow images over HTTPS", severity: "notice", fix: "", pageUrl: "https://acme.dev/" }
+];
+const CHANGE = { title: "/pricing now says noindex", after: "Robots meta tag says noindex" };
+const delta = ({ scoreDelta = 0, fixed = 0, added = 0, critical = [], criticalCount = critical.length } = {}) => ({
+  status: "ready",
+  summary: { scoreDelta, fixedIssuesCount: fixed, newIssuesCount: added, persistentIssuesCount: 3 },
+  fixedIssues: fixed ? [{ title: "Broken internal links" }, { title: "Missing meta description" }] : [],
+  newIssues: added ? [{ title: "Slow images over HTTPS" }] : [],
+  pageChanges: { critical, criticalCount }
+});
+const audit =
+  ({ score = 82, findings = FINDINGS, reportDelta = null, scheduled = true, locked = false, ...rest } = {}) =>
+  (t) =>
+    buildAuditEmail({
+      report: { id: "r1", url: "https://acme.dev/", score, findings, summary: { pagesScanned: 4 }, reportDelta },
+      job: { schedule_id: scheduled ? "s1" : null, target_url: "https://acme.dev/" },
+      appOrigin: ORIGIN,
+      unsubscribeUrl: "u",
+      locked,
+      t,
+      ...rest
+    });
+const autopilot = (run) => (t) =>
+  buildAutopilotEmail(
+    { site: "acme.dev", detail: { kept: [] }, reportUrl: `${ORIGIN}/beta/reports/r1`, ...run },
+    { unsubscribeUrl: "u", t }
+  );
+
+const OWNER_BUILDS = {
+  buildAuditEmail: [
+    audit({ scheduled: false, autoSchedule: { next_run_at: WHEN }, regional: { timeZone: "Europe/Berlin" } }),
+    audit({ scheduled: false, findings: [], score: 100, summary: undefined, autoSchedule: { next_run_at: WHEN } }),
+    audit({ findings: [], score: 100 }),
+    audit({ locked: true }),
+    audit({ reportDelta: delta({ critical: [CHANGE] }), overdueCount: 1 }),
+    audit({ reportDelta: delta({ critical: [CHANGE, CHANGE], criticalCount: 2 }), overdueCount: 3 }),
+    audit({ reportDelta: delta({ critical: [CHANGE] }), locked: true }),
+    audit({ reportDelta: delta({ critical: [CHANGE, CHANGE], criticalCount: 2 }), locked: true }),
+    audit({ score: 100, reportDelta: delta({ scoreDelta: 5, fixed: 2 }) }),
+    audit({ score: 91, reportDelta: delta({ scoreDelta: 3, fixed: 1 }) }),
+    audit({ reportDelta: delta({ scoreDelta: 4, fixed: 1 }) }),
+    audit({ reportDelta: delta({ scoreDelta: 6, fixed: 2, added: 1 }) }),
+    audit({ reportDelta: delta({ scoreDelta: -2, added: 1 }) }),
+    audit({ reportDelta: delta({ scoreDelta: -3, added: 2 }) }),
+    audit({ reportDelta: delta() }),
+    audit({ reportDelta: delta(), scheduled: false, findings: [] })
+  ],
+  buildFirstAuditNudge: [
+    (t) => buildFirstAuditNudge({ appOrigin: ORIGIN, unsubscribeUrl: "u", t }),
+    (t) => buildFirstAuditNudge({ appOrigin: ORIGIN, teaser: true, t })
+  ],
+  buildAutopilotEmail: [
+    autopilot({ applied: 1, kept: 1, rolledBack: 0, detail: { kept: [{ pageUrl: "/a", key: "title" }] } }),
+    autopilot({
+      applied: 6,
+      kept: 6,
+      rolledBack: 0,
+      detail: {
+        kept: ["title", "og:title", "description", "og:description", "alt:/x.png", "jsonLd"].map((key) => ({
+          pageUrl: "/a",
+          key
+        }))
+      }
+    }),
+    autopilot({ applied: 3, kept: 2, rolledBack: 1, detail: { kept: [{ pageUrl: "/b", key: "alt:/y.png" }] } }),
+    autopilot({ applied: 4, kept: 1, rolledBack: 3, paused: AUTOPILOT_PAUSED })
+  ],
+  buildFeedbackAsk: [
+    (t) =>
+      buildFeedbackAsk({
+        appOrigin: ORIGIN,
+        host: "acme.dev",
+        firstScore: 61,
+        latestScore: 84,
+        token: "tok",
+        unsubscribeUrl: "u",
+        t
+      })
+  ],
+  buildDeletionEmail: [
+    (t) => buildDeletionEmail({ paymentRecordsKept: 0, storedFilesFailed: 0, t }),
+    (t) => buildDeletionEmail({ paymentRecordsKept: 1, storedFilesFailed: 0, t }),
+    (t) => buildDeletionEmail({ paymentRecordsKept: 3, storedFilesFailed: 2, t })
+  ]
+};
+
+const REPORT_CONTENT =
+  /^(- |\d\. )(\/pricing now says noindex|Missing meta description|Broken internal links|Slow images)/;
+const ENGLISH_DATES =
+  /\b(January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/;
+
+for (const [name, builds] of Object.entries(OWNER_BUILDS)) {
+  test(`${name} goes out in German when every string has a German entry`, async () => {
+    for (const [index, build] of builds.entries()) {
+      const label = `${name} #${index + 1}`;
+      const english = await localizeEmail(build, null, "de");
+      assert.equal(english.language, undefined, label);
+      assert.doesNotMatch(english.text, /DE /, label);
+      const german = await localizeEmail(build, GERMAN, "de", "de-DE");
+      assert.equal(german.language, "de", `${label} resolves every string from ui-strings.json`);
+      assert.ok(german.subject.startsWith("DE "), `${label} subject: ${german.subject}`);
+      assert.ok(german.preheader.startsWith("DE "), `${label} preheader: ${german.preheader}`);
+      for (const line of german.text.split("\n")) {
+        if (!line || REPORT_CONTENT.test(line)) continue;
+        assert.match(line, /^(- |\d\. )?DE /, `${label} line is German: ${line}`);
+        assert.doesNotMatch(line, ENGLISH_DATES, `${label} date is German: ${line}`);
+      }
+    }
+  });
+}
+
+test("the report email keeps findings as written, translates locked areas, and dates the next check in the locale", async () => {
+  const first = await localizeEmail(
+    audit({ scheduled: false, autoSchedule: { next_run_at: WHEN }, regional: { timeZone: "Europe/Berlin" } }),
+    GERMAN,
+    "de",
+    "de-DE"
+  );
+  assert.equal(first.subject, "DE Your acme.dev report is ready: score 82");
+  assert.match(first.text, /^1\. Missing meta description$/m);
+  assert.match(first.text, /Samstag, 12\. Dezember, 11:00 MEZ/);
+  assert.match(first.html, /· DE 2 pages/);
+  const locked = await localizeEmail(audit({ locked: true }), GERMAN, "de", "de-DE");
+  assert.match(locked.text, /^\d\. DE \d+ problems? in DE \S/m);
+  assert.doesNotMatch(locked.text, /Missing meta description/);
+  const critical = await localizeEmail(audit({ reportDelta: delta({ critical: [CHANGE] }) }), GERMAN, "de");
+  assert.match(critical.text, /^- \/pricing now says noindex \(Robots meta tag says noindex\)$/m);
+
+  const english = await localizeEmail(
+    audit({ scheduled: false, autoSchedule: { next_run_at: WHEN }, regional: { timeZone: "Europe/Berlin" } }),
+    null,
+    "en",
+    "en-GB"
+  );
+  assert.match(english.text, /again on Saturday 12 December, 11:00 CET/);
+
+  const partial = { ...GERMAN };
+  delete partial["Your {0} report is ready: score {1}"];
+  const fallback = await localizeEmail(audit({ scheduled: false }), partial, "de", "de-DE");
+  assert.equal(fallback.language, undefined, "one missing pattern sends the whole email in English");
+  assert.equal(fallback.subject, "Your acme.dev report is ready: score 82");
+  const reordered = { ...GERMAN, "Your {0} report is ready: score {1}": "Bericht für {0}: {1} Punkte" };
+  assert.equal(
+    (await localizeEmail(audit({ scheduled: false }), reordered, "de")).subject,
+    "Bericht für acme.dev: 82 Punkte"
+  );
+});
+
+function germanEnv(db, sent) {
+  const overlay = JSON.stringify(GERMAN);
+  return {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "hello@seofixkit.com",
+    EMAIL: { send: async (message) => sent.push(message) },
+    REPORTS: {
+      get: async (key) => (key === "ui-translations/de.json" ? { text: async () => overlay } : null),
+      head: async () => null,
+      put: async () => {},
+      delete: async () => {}
+    }
+  };
+}
+
+test("a German workspace gets its weekly check in German, with lang=de", async () => {
+  const db = createTestD1();
+  const sent = [];
+  const env = germanEnv(db, sent);
+  const now = new Date().toISOString();
+  db.insert("workspace_settings", { owner_email: "sam@acme.dev", language: "de", created_at: now, updated_at: now });
+  const result = await sendAuditCompletedEmail(env, {
+    job: { owner_email: "sam@acme.dev", schedule_id: "s1", target_url: "https://acme.dev/" },
+    report: { id: "r1", url: "https://acme.dev/", score: 82, findings: FINDINGS },
+    appOrigin: ORIGIN
+  });
+  assert.equal(result.sent, true, JSON.stringify(result));
+  assert.equal(sent[0].subject, "DE Your acme.dev report is ready: score 82");
+  assert.match(sent[0].html, /<html lang="de"/);
+});
+
+test("the account-deleted email uses the language read before the settings are deleted", async () => {
+  const db = createTestD1();
+  const sent = [];
+  const now = new Date().toISOString();
+  db.insert("workspace_settings", {
+    owner_email: "leaving@acme.dev",
+    language: "de",
+    created_at: now,
+    updated_at: now
+  });
+  db.seed("site_claims", { id: "claim-1", owner_email: "leaving@acme.dev", host: "acme.dev" });
+  const result = await deleteAccount(germanEnv(db, sent), "leaving@acme.dev");
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.confirmationSent, true);
+  assert.equal(db.rows(`SELECT 1 FROM workspace_settings WHERE owner_email = ?`, "leaving@acme.dev").length, 0);
+  assert.equal(sent.at(-1).subject, "DE Your SEO Fix Kit account was deleted");
+  assert.match(sent.at(-1).html, /<html lang="de"/);
 });
