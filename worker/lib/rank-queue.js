@@ -201,6 +201,11 @@ async function alertDailyDrops(env, group, fresh, now) {
     const near = placeCodeOfMarket(group.market);
     const place = near ? await rankPlaceFor(env, group.ownerEmail, group.domain) : null;
     const mobile = String(group.market).endsWith(mobileMarket(""));
+    const google = engineOfMarket(group.market) === "google" && !near;
+    const device =
+      mobile || (google && (await rankDevicesFor(env, group.ownerEmail, group.domain)) === "mobile")
+        ? "mobile"
+        : "desktop";
     const engineLabel = ENGINE_LABELS[engineOfMarket(group.market)];
     const label = place?.code === near ? placeLabel(place.name) : mobile ? `${engineLabel} (mobile)` : engineLabel;
     await deliverRankAlerts(env, group.ownerEmail, {
@@ -217,7 +222,7 @@ async function alertDailyDrops(env, group, fresh, now) {
         site: group.domain,
         source: "daily",
         engine: engineOfMarket(group.market),
-        ...(mobile ? { device: "mobile" } : {}),
+        device,
         ...(place?.code === near ? { place: place.name } : {})
       }
     });

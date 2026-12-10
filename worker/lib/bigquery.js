@@ -5,6 +5,7 @@ import { profilePerformanceRow } from "../../shared/gbp-performance.js";
 import { localSnapshotRows } from "../../shared/local-depth.js";
 import { reviewThemeRows } from "../../shared/review-themes.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
+import { CRAWLER_HITS_KEEP_DAYS, RUM_KEEP_DAYS } from "../../shared/real-visitors.js";
 import { cleanText } from "../../shared/text.js";
 import { placeName, splitRankMarket } from "../../shared/rank-market.js";
 import { aiTrafficRows } from "./ai-traffic.js";
@@ -156,11 +157,23 @@ export const BIGQUERY_TABLES = {
   }
 };
 
+const newest = (column) =>
+  `ARRAY_AGG(${column} IGNORE NULLS ORDER BY exported_at DESC LIMIT 1)[SAFE_OFFSET(0)] AS ${column}`;
+
 export const BIGQUERY_VIEWS = {
   ai_traffic_latest: ({ projectId, datasetId }) =>
-    `SELECT * FROM \`${projectId}.${datasetId}.ai_traffic\` WHERE TRUE QUALIFY ROW_NUMBER() OVER (PARTITION BY day, host,
-      engine ORDER BY exported_at DESC) = 1`
+    `SELECT day, host, engine, ${["sessions", "crawls", "ai_impressions", "ai_clicks"].map(newest).join(", ")},
+      MAX(exported_at) AS exported_at FROM \`${projectId}.${datasetId}.ai_traffic\` GROUP BY day, host, engine`
 };
+
+export const AI_TRAFFIC_KEEP_DAYS = Object.freeze({ sessions: RUM_KEEP_DAYS, crawls: CRAWLER_HITS_KEEP_DAYS });
+
+export function keptTrafficRow(row, now) {
+  const kept = { ...row };
+  for (const [column, days] of Object.entries(AI_TRAFFIC_KEEP_DAYS))
+    if (row.day < new Date(now - days * DAY_MS).toISOString().slice(0, 10)) kept[column] = null;
+  return kept;
+}
 
 export const sealContext = (ownerEmail) => `bigquery:${ownerEmail}`;
 
@@ -314,12 +327,16 @@ export async function ensureSchema(call, destination) {
     } else if (made.status >= 300 && made.status !== 409) throw googleError(`Creating the ${tableId} table`, made);
   }
   for (const [tableId, query] of Object.entries(BIGQUERY_VIEWS)) {
+    const view = { query: query(destination), useLegacySql: false };
     const made = await call("POST", `${datasetPath(destination)}/tables`, {
       tableReference: { projectId: destination.projectId, datasetId: destination.datasetId, tableId },
       description: `SEO Fix Kit ${tableId.replaceAll("_", " ")}`,
-      view: { query: query(destination), useLegacySql: false }
+      view
     });
-    if (made.status >= 300 && made.status !== 409) throw googleError(`Creating the ${tableId} view`, made);
+    if (made.status === 409) {
+      const patched = await call("PATCH", `${datasetPath(destination)}/tables/${tableId}`, { view });
+      if (patched.status >= 300) throw googleError(`Updating the ${tableId} view`, patched);
+    } else if (made.status >= 300) throw googleError(`Creating the ${tableId} view`, made);
   }
 }
 
@@ -556,7 +573,7 @@ export async function collectRows(env, connection, cursors = {}, now = Date.now(
       local: localBatch.rows.flatMap(localRows),
       business_profile: localBatch.rows.flatMap(businessProfileRows),
       review_themes: themeBatch.rows.flatMap(reviewThemeTableRows),
-      ai_traffic: traffic.rows.map((row) => ({ ...row, exported_at: new Date(now).toISOString() }))
+      ai_traffic: traffic.rows.map((row) => ({ ...keptTrafficRow(row, now), exported_at: new Date(now).toISOString() }))
     },
     cursors: {
       audits: auditBatch.cursor || cursors.audits || "",

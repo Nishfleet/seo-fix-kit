@@ -58,7 +58,8 @@ export async function workspaceSettingsFor(env, ownerEmails = []) {
 /** @param {any} env
  * @param {string} ownerEmail
  * @param {{ timeZone?: string, locale?: string, language?: string, appLanguage?: string }} settings appLanguage is the
- *   app menu's language, kept as the owner's own email language only when none is saved yet
+ *   app menu's language, kept as the owner's own email language only when none is saved yet; an older row whose
+ *   only saved language came from this card keeps that one for the owner
  */
 export async function saveWorkspaceSettings(env, ownerEmail, { timeZone, locale, language, appLanguage }) {
   const now = new Date().toISOString();
@@ -66,7 +67,8 @@ export async function saveWorkspaceSettings(env, ownerEmail, { timeZone, locale,
     `INSERT INTO workspace_settings (owner_email, time_zone, locale, language, app_language, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET time_zone = excluded.time_zone,
       locale = excluded.locale, language = excluded.language, app_language = CASE
-      WHEN COALESCE(workspace_settings.app_language, '') = '' THEN excluded.app_language ELSE workspace_settings.app_language END,
+      WHEN COALESCE(workspace_settings.app_language, '') <> '' THEN workspace_settings.app_language
+      WHEN COALESCE(workspace_settings.language, '') <> '' THEN workspace_settings.language ELSE excluded.app_language END,
       updated_at = excluded.updated_at`
   )
     .bind(ownerEmail, timeZone || null, locale || null, language || null, appLanguage || null, now, now)
