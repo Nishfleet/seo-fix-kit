@@ -458,6 +458,31 @@ test("Search Console's generative AI export is read from CSV, a zip of CSVs or E
   });
   const plain = await analyzeGscAiPerformance("Date,Impressions,Clicks,AI Overviews clicks\n2026-12-02,150,10,4\n");
   assert.equal(plain.daily[0].clicks, 10, "a plain Clicks column is the total");
+  const totals = await analyzeGscAiPerformance(
+    "Date,AI Overviews impressions,AI Mode impressions,Total AI impressions,AI Overviews clicks,AI Mode clicks,Total AI clicks\n2026-12-02,100,50,150,4,6,10\n"
+  );
+  assert.deepEqual(
+    [
+      totals.impressions,
+      totals.clicks,
+      totals.daily[0].surfaces["AI Mode clicks"],
+      totals.daily[0].surfaces["Total AI clicks"]
+    ],
+    [150, 10, 6, undefined],
+    "a total column is read once, not added to its surfaces"
+  );
+  const compared = await analyzeGscAiPerformance(
+    "Country,Last 28 days Clicks,Previous 28 days Clicks,Last 28 days Impressions,Previous 28 days Impressions,Last 28 days CTR,Previous 28 days CTR\nUnited Kingdom,10,7,150,120,6.7%,5.8%\nUnited States,2,1,40,30,5%,3.3%\n"
+  );
+  assert.deepEqual(
+    [compared.impressions, compared.clicks, compared.previousPeriodSkipped],
+    [190, 12, true],
+    "a comparison export imports only the current period"
+  );
+  const changed = await analyzeGscAiPerformance(
+    "Date,Clicks,Clicks change,Impressions,Impressions change\n2026-12-02,10,3,150,20\n"
+  );
+  assert.deepEqual([changed.impressions, changed.clicks], [150, 10]);
   assert.equal((await analyzeGscAiPerformance("Name,Value\na,b\n")).status, "unrecognized");
 });
 
