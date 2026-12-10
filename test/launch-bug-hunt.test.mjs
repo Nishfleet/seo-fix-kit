@@ -343,6 +343,32 @@ test("a busy browser puts the audit back in the queue with a delay instead of wa
   assert.equal(sent.length, 1);
   assert.equal(sent[0].message.jobId, jobId);
   assert.ok(sent[0].options.delaySeconds > 0);
+  assert.ok(sent[0].message.busySince, "the retry remembers when the browsers first got busy");
+
+  const longCrawl = "4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a";
+  seedRunningJob(db, longCrawl, { webhook: false });
+  db.rows(
+    "UPDATE audit_jobs SET created_at = ? WHERE id = ? RETURNING id",
+    new Date(Date.now() - 5 * 3_600_000).toISOString(),
+    longCrawl
+  );
+  const busy = async (context) =>
+    processAuditJob({ WAITLIST_DB: db, AUDIT_QUEUE: queue }, longCrawl, {
+      ...context,
+      privateAddressResolver: async () => false,
+      runAudit: async () => {
+        throw Object.assign(new Error("Audit capacity is busy right now."), { code: "BROWSER_BUSY" });
+      }
+    });
+  await busy({});
+  assert.equal(
+    db.rows("SELECT status FROM audit_jobs WHERE id = ?", longCrawl)[0].status,
+    "queued",
+    "a crawl that started hours ago still waits out a short busy spell"
+  );
+  db.rows("UPDATE audit_jobs SET status = 'queued' WHERE id = ? RETURNING id", longCrawl);
+  await busy({ busySince: new Date(Date.now() - 3 * 3_600_000).toISOString() });
+  assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", longCrawl)[0].status, "failed");
 });
 
 test("requests ride out a D1 overload instead of failing the user", async () => {
