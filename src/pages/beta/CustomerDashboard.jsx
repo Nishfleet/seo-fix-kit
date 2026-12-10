@@ -110,6 +110,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
       {status === "error" && <LoadError message={message} onRetry={onRetry} />}
       {loaded && (
         <Suspense fallback={null}>
+          <TeamInviteCard />
           <PasskeyRequiredCard>
             <PasskeyNudge />
           </PasskeyRequiredCard>
@@ -202,6 +203,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
 
 const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
 const PasskeyRequiredCard = lazy(() => import("./PasskeyRequiredCard.jsx"));
+const TeamInviteCard = lazy(() => import("./TeamInviteCard.jsx"));
 const MyFixes = lazy(() => import("./MyFixes.jsx"));
 const SparkNotes = lazy(() => import("./SparkNotes.jsx"));
 const SparkNotesList = lazy(() => import("./SparkNotes.jsx").then((module) => ({ default: module.SparkNotesList })));

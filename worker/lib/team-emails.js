@@ -23,18 +23,20 @@ export function dueLabel(dueOn) {
 const labelled = (t, label, value) => `${t(label)}: ${value}`;
 
 export function teamInviteMessage({ ownerEmail, role = "editor", appOrigin, hosts = [], t = same }) {
-  const subject = t("You were added to an SEO Fix Kit workspace");
+  const subject = t("You're invited to an SEO Fix Kit workspace");
   const lead = t(ROLE_LEADS[role] || ROLE_LEADS.editor);
   const details = [
     labelled(t, "Workspace owner", ownerEmail),
     labelled(t, "Sites", hosts.length ? hosts.join(", ") : t("All sites"))
   ];
   const how = t(
-    "Sign in with this email address. You land in the shared workspace, and the switcher at the top takes you back to your own."
+    "Sign in with this email address and choose Join on your Overview. Until you do, nobody can use this invite to act as you. The switcher at the top takes you back to your own workspace."
   );
   const href = `${appOrigin}/beta`;
-  const label = t("Open the workspace");
-  const why = t("You get this because a workspace owner added your email as a teammate.");
+  const label = t("Review the invite");
+  const why = t(
+    "You get this because a workspace owner invited your email as a teammate. Ignore it if you don't know them."
+  );
   const html = [
     emailEyebrow(t("Team invite")),
     emailHeading(subject),

@@ -117,7 +117,8 @@ test("a teammate signs in to the shared workspace, can switch back, and loses it
 
 test("invite and assignment emails say who, what and where", () => {
   const invite = teamInviteMessage({ ownerEmail: "owner@example.com", role: "editor", appOrigin: ORIGIN });
-  assert.equal(invite.subject, "You were added to an SEO Fix Kit workspace");
+  assert.equal(invite.subject, "You're invited to an SEO Fix Kit workspace");
+  assert.match(invite.text, /choose Join/);
   assert.match(invite.text, /Workspace owner: owner@example.com/);
   assert.match(invite.text, /run audits, assign problems/);
   assert.match(invite.text, new RegExp(`${ORIGIN}/beta`));

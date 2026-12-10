@@ -8,7 +8,7 @@ import { siteClaimInstructions, siteClaimResponse } from "./serializers.js";
 import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, safeHostname } from "./text.js";
 import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
 import { teamAccessDecision } from "../../shared/team-access.js";
-import { effectiveSignIn, needsPasskeyFor } from "./workspace-security.js";
+import { effectiveSignIn, passkeyGateFor } from "./workspace-security.js";
 import { READ_ONLY_SCOPE, readOnlyKeyAllows } from "../../shared/read-only-keys.js";
 import { ipAccessStatus } from "./ip-allowlist.js";
 import { memberHostsFor, siteScopeBlock } from "./team-sites.js";
@@ -213,7 +213,7 @@ async function betaAccessStatus(request, env) {
     member = null;
   }
   let passkeyRequiredBy = "";
-  if (member && (await needsPasskeyFor(env, row.workspace_owner, signInMethod))) {
+  if (member && (await passkeyGateFor(env, row.workspace_owner, { signInMethod, passkeyId: row.passkey_id }))) {
     passkeyRequiredBy = String(row.workspace_owner);
     member = null;
   }
@@ -236,6 +236,7 @@ async function betaAccessStatus(request, env) {
     sessionHash: row.token_hash,
     expiresAt: row.expires_at,
     signInMethod,
+    passkeyId: row.passkey_id || null,
     ...(blockedWorkspace ? { blockedWorkspace } : {}),
     ...(passkeyRequiredBy ? { passkeyRequiredBy } : {})
   };

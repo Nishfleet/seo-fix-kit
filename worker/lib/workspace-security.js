@@ -52,13 +52,33 @@ export async function effectiveSignIn(env, row) {
   return key?.held_until && key.held_until > new Date().toISOString() ? "passkey-held" : method;
 }
 
-export async function needsPasskeyFor(env, ownerEmail, method) {
-  return !strongSignIn(method) && (await requiresPasskey(env, ownerEmail));
+export async function passkeyStateFor(env, ownerEmail, { signInMethod = "", passkeyId = "" } = {}) {
+  if (signInMethod === "sso") return "strong";
+  if (signInMethod !== "passkey" && signInMethod !== "passkey-held") return "weak";
+  if (!passkeyId) return "strong";
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT p.held_until, a.decision FROM passkeys p LEFT JOIN passkey_approvals a ON a.credential_id = p.credential_id
+      AND a.owner_email = ? WHERE p.credential_id = ? LIMIT 1`
+  )
+    .bind(ownerEmail, passkeyId)
+    .first();
+  if (!row) return "weak";
+  if (row.decision === "blocked") return "blocked";
+  if (row.decision === "approved") return "strong";
+  return row.held_until && row.held_until > new Date().toISOString() ? "held" : "strong";
 }
 
-export function passkeyRequiredMessage(ownerEmail, method = "") {
-  if (method === "passkey-held")
+export async function passkeyGateFor(env, ownerEmail, session) {
+  if (!(await requiresPasskey(env, ownerEmail))) return "";
+  const state = await passkeyStateFor(env, ownerEmail, session);
+  return state === "strong" ? "" : state;
+}
+
+export function passkeyRequiredMessage(ownerEmail, gate = "") {
+  if (gate === "held")
     return `Your new passkey can open ${ownerEmail}'s workspace once they approve it, or ${PASSKEY_HOLD_HOURS} hours after you added it.`;
+  if (gate === "blocked")
+    return `${ownerEmail} blocked this passkey for their workspace. Sign in with another passkey, or ask them.`;
   return `${ownerEmail} asks teammates to sign in with a passkey. Add one under Billing, Sign-in and security, then sign in with it to open this workspace.`;
 }
 

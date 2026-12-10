@@ -572,6 +572,7 @@ app.delete("/api/team/members/:id", route(reports.revokeTeamMember));
 app.get("/api/team/my-fixes", route(reports.listMyFixes));
 app.get("/api/team/workspaces", route(reports.listWorkspaces));
 app.post("/api/team/workspace", route(reports.switchWorkspace));
+app.post("/api/team/invites", route(reports.answerTeamInvite));
 app.get("/api/branding", route(shares.getReportBranding));
 app.post("/api/branding", route(shares.saveReportBranding));
 app.get("/api/report-domains", route(shares.listReportDomains));

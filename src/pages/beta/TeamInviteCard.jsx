@@ -1,0 +1,63 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import StatusMessage from "../../StatusMessage.jsx";
+import { apiFetch } from "../../api.js";
+import { fetchWorkspaces, switchWorkspace } from "../../lib/requests.js";
+
+const ROLE_LABELS = { admin: "an admin", editor: "an editor", viewer: "a viewer" };
+
+/** @param {{ owner: string, accept: boolean }} choice */
+const answer = ({ owner, accept }) =>
+  apiFetch("/api/team/invites", {
+    method: "POST",
+    body: { owner, accept },
+    fallbackError: "That didn’t save. Try again."
+  });
+
+export default function TeamInviteCard() {
+  const queryClient = useQueryClient();
+  const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: fetchWorkspaces });
+  const reply = useMutation({
+    /** @param {{ owner: string, accept: boolean }} choice */
+    mutationFn: async (choice) => {
+      await answer(choice);
+      if (choice.accept) await switchWorkspace(choice.owner).catch(() => {});
+      return choice;
+    },
+    onSuccess: (choice) =>
+      choice.accept ? window.location.assign("/beta") : queryClient.invalidateQueries({ queryKey: ["workspaces"] })
+  });
+  const invites = workspaces.data?.invites || [];
+  if (!invites.length) return null;
+  return invites.map((invite) => (
+    <section className="app-card" aria-labelledby={`invite-${invite.owner}`} key={invite.owner}>
+      <div className="app-card-head">
+        <div>
+          <h2 id={`invite-${invite.owner}`}>{invite.owner} invited you to their workspace</h2>
+          <p className="app-card-subtle">
+            Join as {ROLE_LABELS[invite.role] || "an editor"} to work on their sites. Don’t know them? Decline, and
+            nothing changes.
+          </p>
+        </div>
+        <div className="app-card-actions">
+          <button
+            className="app-button"
+            disabled={reply.isPending}
+            onClick={() => reply.mutate({ owner: invite.owner, accept: true })}
+            type="button"
+          >
+            Join
+          </button>
+          <button
+            className="text-button"
+            disabled={reply.isPending}
+            onClick={() => reply.mutate({ owner: invite.owner, accept: false })}
+            type="button"
+          >
+            Decline
+          </button>
+        </div>
+      </div>
+      {reply.isError && <StatusMessage tone="error">{reply.error.message}</StatusMessage>}
+    </section>
+  ));
+}
