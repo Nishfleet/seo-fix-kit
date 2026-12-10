@@ -1045,6 +1045,7 @@ async function apiGetAuditIssues(request, env) {
       ok: true,
       auditId: resolved.job?.id || "",
       reportId: resolved.report.id,
+      auditedAt: resolved.report.createdAt || "",
       ...teaserLock(request),
       issues: locked.locked,
       total: locked.total
@@ -1056,6 +1057,7 @@ async function apiGetAuditIssues(request, env) {
     ok: true,
     auditId: resolved.job?.id || "",
     reportId: resolved.report.id,
+    auditedAt: resolved.report.createdAt || "",
     issues: findings.map((finding) => apiIssueResponse(finding, queue.byIssue.get(finding.id))),
     total: findings.length
   });
@@ -1152,6 +1154,7 @@ async function apiGetPaidAds(request, env) {
     ok: true,
     auditId: resolved.job?.id || "",
     reportId: resolved.report.id,
+    auditedAt: resolved.report.createdAt || "",
     paidAds,
     issues,
     appliedChanges: applied
