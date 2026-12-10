@@ -314,6 +314,22 @@ export function inPropertyScope(siteUrl, url) {
   return Boolean(site) && String(url).startsWith(site);
 }
 
+export function propertyIsSubsection(siteUrl, host) {
+  const site = String(siteUrl || "");
+  const wanted = hostKey(host);
+  if (!site || !wanted) return false;
+  if (site.startsWith("sc-domain:")) {
+    const domain = hostKey(site.slice("sc-domain:".length));
+    return !(wanted === domain || wanted.endsWith(`.${domain}`));
+  }
+  try {
+    const url = new URL(site);
+    return hostKey(url.hostname) !== wanted || url.pathname !== "/";
+  } catch {
+    return true;
+  }
+}
+
 export function inspectionCandidates(input) {
   const limit = input.limit ?? INSPECTION_LIMIT;
   const host = hostKey(input.host);

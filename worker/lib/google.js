@@ -15,6 +15,7 @@ import {
   buildSearchOpportunities,
   inspectionCandidates,
   isBrandQuery,
+  propertyIsSubsection,
   vanishedPages
 } from "../../shared/search-opportunities.js";
 import { pickListing } from "../../shared/google-listing-rules.js";
@@ -1367,12 +1368,13 @@ export async function searchDataForAudit(env, job) {
     const scopes = grantedScopes(connection.scopes);
     const linked = await siteLinkFor(env, ownerEmail, host, accessToken, scopes);
     const wanted = String(job.gsc_site_url || "");
-    const link =
-      wanted && wanted !== linked.gscSiteUrl
-        ? { ...linked, gscSiteUrl: wanted, ga4PropertyId: "", ga4PropertyName: "" }
-        : linked;
-    const hostWideLeftOut = Boolean(privacy && link !== linked);
-    if (hostWideLeftOut) privacy = null;
+    const gscSiteUrl = wanted || linked.gscSiteUrl;
+    const narrower = propertyIsSubsection(gscSiteUrl, host);
+    const hostWideLeftOut = Boolean(narrower && (privacy || linked.ga4PropertyId));
+    const link = narrower
+      ? { ...linked, gscSiteUrl, ga4PropertyId: "", ga4PropertyName: "" }
+      : { ...linked, gscSiteUrl };
+    if (narrower) privacy = null;
     if (!link.gscSiteUrl && !link.ga4PropertyId) {
       if (privacy) return privacyOnly();
       return {
