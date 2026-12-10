@@ -748,6 +748,10 @@ export class SeoFixKit {
     return this.request("POST", `/v1/webhooks`, { body });
   }
 
+  updateWebhook(params = {}, body) {
+    return this.request("PATCH", `/v1/webhooks/${encodeURIComponent(need(params, "webhook_id"))}`, { body });
+  }
+
   deleteWebhook(params = {}) {
     return this.request("DELETE", `/v1/webhooks/${encodeURIComponent(need(params, "webhook_id"))}`);
   }

@@ -5617,7 +5617,7 @@ export const OPENAPI = {
         operationId: "createWebhook",
         summary: "Add a webhook",
         description:
-          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, rank.improved, rank.page_changed, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.dropped, ai_visibility.area_dropped, ai_visibility.sentiment_dropped, connection.broken, review.low_star, review.reply_rejected, link.lost and link.gained. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
+          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. Pass events all to get every event, now and later, or default for the chat defaults, which follow new chat alerts as they are added. With no events, your own URL gets audit.completed and audit.failed, and chat URLs follow the chat defaults: audit.completed, audit.failed, rank.dropped, rank.improved, rank.page_changed, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.dropped, ai_visibility.area_dropped, ai_visibility.sentiment_dropped, connection.broken, review.low_star, review.reply_rejected, link.lost and link.gained. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,
@@ -5628,11 +5628,7 @@ export const OPENAPI = {
                 required: ["url"],
                 properties: {
                   url: { type: "string", format: "uri" },
-                  events: {
-                    type: "array",
-                    items: { $ref: "#/components/schemas/WebhookEvent" },
-                    description: "Unknown event names are dropped."
-                  },
+                  events: { $ref: "#/components/schemas/WebhookEventsInput" },
                   sites: {
                     type: "array",
                     maxItems: 50,
@@ -5685,6 +5681,48 @@ export const OPENAPI = {
           schema: { type: "string", format: "uuid" }
         }
       ],
+      patch: {
+        operationId: "updateWebhook",
+        summary: "Change a webhook's events or sites",
+        description:
+          'Changes which events and sites an active webhook gets, without removing it. Pass events as a list, "all" for every event now and later, or "default" for the chat defaults, which follow new chat alerts as they are added. Pass sites as domains, or an empty list for every site.',
+        tags: ["Webhooks"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  events: { $ref: "#/components/schemas/WebhookEventsInput" },
+                  sites: { type: "array", maxItems: 50, items: { type: "string" } }
+                }
+              },
+              example: { events: "default" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The updated webhook.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "webhook"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    webhook: { $ref: "#/components/schemas/Webhook" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      },
       delete: {
         operationId: "deleteWebhook",
         summary: "Revoke a webhook",
@@ -7322,13 +7360,31 @@ export const OPENAPI = {
         type: "string",
         enum: [...WEBHOOK_EVENTS]
       },
+      WebhookEventsInput: {
+        description:
+          'A list of event names (unknown ones are dropped), "all" for every event now and later, or "default" for the chat defaults.',
+        oneOf: [
+          { type: "array", items: { $ref: "#/components/schemas/WebhookEvent" } },
+          { type: "string", enum: ["all", "default"] }
+        ]
+      },
       Webhook: {
         type: "object",
         properties: {
           id: { type: "string", format: "uuid" },
           url: { type: "string" },
           kind: { type: "string", description: "webhook, or the chat app the URL belongs to." },
-          events: { type: "array", items: { $ref: "#/components/schemas/WebhookEvent" } },
+          events: {
+            type: "array",
+            items: { $ref: "#/components/schemas/WebhookEvent" },
+            description: "The events this webhook gets today."
+          },
+          eventsMode: {
+            type: "string",
+            enum: ["default", "all", "chosen"],
+            description:
+              "default follows the chat defaults and all gets every event, both including events added later; chosen gets only events."
+          },
           sites: { type: "array", items: { type: "string" }, description: "Empty means every site." },
           status: { type: "string" },
           createdAt: { type: "string" },

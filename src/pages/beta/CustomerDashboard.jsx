@@ -22,6 +22,7 @@ import {
   uptimeDetail
 } from "../../lib/labels.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENTS } from "../../../shared/webhook-events.js";
 
 const GoogleDataCard = lazy(() =>
   import("./GoogleDataCard.jsx").then((module) => ({ default: module.GoogleDataCard }))
@@ -880,6 +881,73 @@ const SecretBox = ({ title, value }) => (
 
 const API_KEY_LIMIT = 5;
 
+function webhookEventsSummary(webhook) {
+  if (webhook.eventsMode === "default") return "Default chat alerts, new ones included";
+  if (webhook.eventsMode === "all") return "Every event, new ones included";
+  const events = webhook.events || [];
+  return events.length === 1 ? WEBHOOK_EVENT_DETAILS[events[0]]?.[0] || events[0] : `${events.length} chosen events`;
+}
+
+function WebhookEventsEditor({ busy, onCancel, onSave, webhook }) {
+  const chat = webhook.kind && webhook.kind !== "webhook";
+  const [mode, setMode] = useState(webhook.eventsMode || "chosen");
+  const [picked, setPicked] = useState(webhook.events || []);
+  const choices = [
+    ...(chat ? [["default", "Default chat alerts", "Alerts we add later reach this channel too."]] : []),
+    ["all", "Every event", "Includes every event we add later."],
+    ["chosen", "Only these events", "Pick from the list below."]
+  ];
+  return (
+    <form
+      className="webhook-events-editor"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(mode === "chosen" ? picked : mode);
+      }}
+    >
+      <fieldset className="webhook-sites">
+        <legend>Which alerts go here</legend>
+        {choices.map(([value, label, hint]) => (
+          <label key={value} title={hint}>
+            <input
+              checked={mode === value}
+              name={`events-${webhook.id}`}
+              onChange={() => setMode(value)}
+              type="radio"
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      {mode === "chosen" && (
+        <fieldset className="webhook-sites">
+          <legend>Events</legend>
+          {WEBHOOK_EVENTS.map((event) => (
+            <label key={event} title={WEBHOOK_EVENT_DETAILS[event]?.[1] || event}>
+              <input
+                checked={picked.includes(event)}
+                onChange={(change) =>
+                  setPicked(change.target.checked ? [...picked, event] : picked.filter((item) => item !== event))
+                }
+                type="checkbox"
+              />
+              {WEBHOOK_EVENT_DETAILS[event]?.[0] || event}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <div className="webhook-events-actions">
+        <button className="app-button" disabled={busy || (mode === "chosen" && !picked.length)} type="submit">
+          Save alerts
+        </button>
+        <button className="app-button-secondary" disabled={busy} onClick={onCancel} type="button">
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function EmailUpdatesCard() {
   const queryClient = useQueryClient();
   const preferences = useQuery({ queryKey: queryKeys.emailPreferences, queryFn: fetchEmailPreferences });
@@ -1095,6 +1163,7 @@ export function DeveloperApiPanel({
   onRetry,
   onWebhookCreate,
   onWebhookRevoke,
+  onWebhookUpdate,
   onWebhookSitesChange,
   onWebhookUrlChange,
   webhookSecret,
@@ -1110,6 +1179,7 @@ export function DeveloperApiPanel({
   const liveKeys = tokens.filter((token) => !expired(token)).length;
   const webhooks = developerData?.webhooks || [];
   const busy = developerStatus === "loading";
+  const [editingHook, setEditingHook] = useState("");
   const origin = typeof window === "undefined" ? "https://seofixkit.com" : window.location.origin;
   const quickStart = [
     `curl -X POST ${origin}/v1/audits \\`,
@@ -1318,10 +1388,19 @@ export function DeveloperApiPanel({
                   </span>
                 </span>
                 <span role="cell" className="app-table-muted">
-                  {(webhook.events || []).join(", ")}
+                  {webhookEventsSummary(webhook)}
                   {webhook.lastDeliveryStatus ? <> · last delivery: {webhook.lastDeliveryStatus}</> : ""}
                 </span>
                 <span role="cell" className="app-table-action">
+                  <button
+                    aria-expanded={editingHook === webhook.id}
+                    className="text-button"
+                    disabled={busy}
+                    onClick={() => setEditingHook(editingHook === webhook.id ? "" : webhook.id)}
+                    type="button"
+                  >
+                    Edit alerts
+                  </button>
                   <ConfirmButton
                     confirmLabel="Remove endpoint"
                     disabled={busy}
@@ -1329,6 +1408,16 @@ export function DeveloperApiPanel({
                     onConfirm={() => onWebhookRevoke(webhook.id)}
                   />
                 </span>
+                {editingHook === webhook.id && (
+                  <WebhookEventsEditor
+                    busy={busy}
+                    onCancel={() => setEditingHook("")}
+                    onSave={async (events) => {
+                      if (await onWebhookUpdate?.(webhook.id, { events })) setEditingHook("");
+                    }}
+                    webhook={webhook}
+                  />
+                )}
               </div>
             ))}
           </div>
