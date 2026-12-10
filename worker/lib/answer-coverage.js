@@ -32,6 +32,27 @@ async function connectionStates(env, request, needs) {
   return states;
 }
 
+const AUDIT_PATH = /^\/v1\/audits\/([^/]+)(\/|$)/;
+
+async function auditedAt(env, request, path) {
+  const id = decodeURIComponent(AUDIT_PATH.exec(path)?.[1] || "");
+  if (!id) return "";
+  const owner = await ownerFor(env, request);
+  if (!owner) return "";
+  const db = env.WAITLIST_DB;
+  const job = await db
+    .prepare(`SELECT report_id, completed_at FROM audit_jobs WHERE id = ? AND owner_email = ? LIMIT 1`)
+    .bind(id, owner)
+    .first()
+    .catch(() => null);
+  const report = await db
+    .prepare(`SELECT created_at FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`)
+    .bind(job?.report_id || id, owner)
+    .first()
+    .catch(() => null);
+  return report?.created_at || job?.completed_at || "";
+}
+
 export async function withCoverage(env, request, path, body, method = request.method) {
   if (!body || typeof body !== "object" || Array.isArray(body) || body.error || body.coverage) return body;
   const url = new URL(path, "https://x");
@@ -43,7 +64,8 @@ export async function withCoverage(env, request, path, body, method = request.me
       path: url.pathname,
       query: Object.fromEntries(url.searchParams),
       body,
-      connections
+      connections,
+      auditedAt: await auditedAt(env, request, url.pathname)
     })
   };
 }
