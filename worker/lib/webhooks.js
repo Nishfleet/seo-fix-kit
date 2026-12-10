@@ -11,6 +11,7 @@ import {
   webhookEventSite
 } from "../../shared/webhook-events.js";
 import { runBounded } from "./bounded.js";
+import { LEGACY_ALL_EVENT_LISTS, LEGACY_CHAT_DEFAULT_LISTS } from "../../shared/legacy-webhook-lists.js";
 
 const WEBHOOK_DELIVERY_TIMEOUT_MS = 5000;
 const WEBHOOK_DELIVERY_MAX_ATTEMPTS = 2;
@@ -25,22 +26,18 @@ function cleanWebhookEvents(events) {
 }
 
 const SLACK_ALERT_EVENTS = [...CHAT_DEFAULT_EVENTS];
-const LEGACY_ALL_EVENTS_MIN = 20;
+const LEGACY_DEFAULTS = new Set(LEGACY_CHAT_DEFAULT_LISTS);
+const LEGACY_ALL = new Set(LEGACY_ALL_EVENT_LISTS);
+const listKey = (list) => [...new Set(list.map(String))].sort().join(" ");
 
 /** @param {{ url?: string, events_json?: string, events_mode?: string | null }} row */
 function webhookEventsMode(row = {}) {
   if (row.events_mode === "default" || row.events_mode === "all" || row.events_mode === "chosen")
     return row.events_mode;
   const stored = parseJson(row.events_json, []);
-  const list = Array.isArray(stored) ? stored : [];
-  if (list.length >= LEGACY_ALL_EVENTS_MIN) return "all";
-  if (
-    chatWebhookKind(row.url) &&
-    list.includes("audit.completed") &&
-    list.every((event) => CHAT_DEFAULT_EVENTS.includes(event))
-  )
-    return "default";
-  return "chosen";
+  const key = listKey(Array.isArray(stored) ? stored : []);
+  if (chatWebhookKind(row.url)) return LEGACY_DEFAULTS.has(key) || LEGACY_ALL.has(key) ? "default" : "chosen";
+  return LEGACY_ALL.has(key) ? "all" : "chosen";
 }
 
 /** @param {{ url?: string, events_json?: string, events_mode?: string | null }} row */
