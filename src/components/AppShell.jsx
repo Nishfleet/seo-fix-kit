@@ -6,6 +6,7 @@ import { Icon } from "./Icon.jsx";
 import { KeyboardShortcuts } from "./KeyboardShortcuts.jsx";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher.jsx";
+import { saveEmailLanguage } from "../lib/requests.js";
 
 const BillingNotice = lazy(() => import("./BillingNotice.jsx").then((module) => ({ default: module.BillingNotice })));
 
@@ -62,7 +63,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
             </span>
           )}
           <span className="app-account-actions">
-            <UiLanguagePicker />
+            <UiLanguagePicker onEmailLanguage={ownerEmail ? saveEmailLanguage : null} />
             <a href="mailto:support@seofixkit.com">
               <Icon name="help" size={16} />
               <span className="app-account-label">Help</span>

@@ -66,6 +66,24 @@ export async function saveWorkspaceSettings(env, ownerEmail, { timeZone, locale,
   return workspaceSettings(env, ownerEmail);
 }
 
+/** @param {any} env
+ * @param {string} ownerEmail
+ * @param {unknown} language
+ * @param {{ replace?: boolean }} [options] without replace, only an empty language is filled
+ */
+export async function fillWorkspaceLanguage(env, ownerEmail, language, { replace = false } = {}) {
+  if (!ownerEmail || typeof language !== "string" || !isUiLanguage(language)) return "";
+  const now = new Date().toISOString();
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO workspace_settings (owner_email, language, created_at, updated_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(owner_email) DO UPDATE SET language = excluded.language, updated_at = excluded.updated_at
+      WHERE ? = 1 OR COALESCE(workspace_settings.language, '') = ''`
+  )
+    .bind(ownerEmail, language, now, now, replace ? 1 : 0)
+    .run();
+  return (await workspaceSettings(env, ownerEmail)).language;
+}
+
 async function agencyClientRow(env, ownerEmail, host) {
   if (!ownerEmail || !host) return null;
   const [first, second] = hostVariants(host);

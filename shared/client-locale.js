@@ -1,6 +1,7 @@
 import { languageDirection } from "./report-language.js";
 import { UI_LANGUAGES, isUiLanguage } from "./ui-language.js";
 import { PAGE_EN, PAGE_STRINGS } from "./client-page-strings.js";
+import { emailPasteLinkLine } from "./email-layout-text.js";
 
 export const CLIENT_LANGUAGES = UI_LANGUAGES;
 export const SEND_HOUR = 8;
@@ -119,6 +120,7 @@ const EN = {
   reviewTheme_booking: "booking and availability",
   reviewTheme_location: "location and parking",
   openTheReport: "Open the report",
+  pasteLink: "Or paste this link into your browser:",
   downloadThePdf: "Download the PDF",
   sentBy: "Sent by {agency}. Reply to this email to reach them.",
   stopReports: "Stop these reports",
@@ -244,6 +246,7 @@ const STRINGS = {
     reviewTheme_booking: "las reservas y la disponibilidad",
     reviewTheme_location: "la ubicación y el aparcamiento",
     openTheReport: "Abrir el informe",
+    pasteLink: "O pega este enlace en tu navegador:",
     downloadThePdf: "Descargar el PDF",
     sentBy: "Enviado por {agency}. Responde a este correo para contactar con ellos.",
     stopReports: "Dejar de recibir estos informes",
@@ -362,6 +365,7 @@ const STRINGS = {
     reviewTheme_booking: "Buchung und Verfügbarkeit",
     reviewTheme_location: "Lage und Parken",
     openTheReport: "Bericht öffnen",
+    pasteLink: "Oder fügen Sie diesen Link in Ihren Browser ein:",
     downloadThePdf: "PDF herunterladen",
     sentBy: "Gesendet von {agency}. Antworten Sie auf diese E-Mail, um sie zu erreichen.",
     stopReports: "Diese Berichte abbestellen",
@@ -480,6 +484,7 @@ const STRINGS = {
     reviewTheme_booking: "la réservation et la disponibilité",
     reviewTheme_location: "l’emplacement et le stationnement",
     openTheReport: "Ouvrir le rapport",
+    pasteLink: "Ou collez ce lien dans votre navigateur :",
     downloadThePdf: "Télécharger le PDF",
     sentBy: "Envoyé par {agency}. Répondez à cet e-mail pour les joindre.",
     stopReports: "Ne plus recevoir ces rapports",
@@ -598,6 +603,7 @@ const STRINGS = {
     reviewTheme_booking: "o agendamento e a disponibilidade",
     reviewTheme_location: "a localização e o estacionamento",
     openTheReport: "Abrir o relatório",
+    pasteLink: "Ou cole este link no seu navegador:",
     downloadThePdf: "Baixar o PDF",
     sentBy: "Enviado por {agency}. Responda a este e-mail para falar com eles.",
     stopReports: "Parar de receber estes relatórios",
@@ -716,6 +722,7 @@ const STRINGS = {
     reviewTheme_booking: "la prenotazione e la disponibilità",
     reviewTheme_location: "la posizione e il parcheggio",
     openTheReport: "Apri il report",
+    pasteLink: "Oppure incolla questo link nel browser:",
     downloadThePdf: "Scarica il PDF",
     sentBy: "Inviato da {agency}. Rispondi a questa email per contattarli.",
     stopReports: "Non ricevere più questi report",
@@ -834,6 +841,7 @@ const STRINGS = {
     reviewTheme_booking: "boeken en beschikbaarheid",
     reviewTheme_location: "locatie en parkeren",
     openTheReport: "Rapport openen",
+    pasteLink: "Of plak deze link in je browser:",
     downloadThePdf: "PDF downloaden",
     sentBy: "Verstuurd door {agency}. Beantwoord deze e-mail om hen te bereiken.",
     stopReports: "Stop deze rapporten",
@@ -951,6 +959,7 @@ const STRINGS = {
     reviewTheme_booking: "予約と空き状況",
     reviewTheme_location: "立地と駐車場",
     openTheReport: "レポートを開く",
+    pasteLink: "または、このリンクをブラウザに貼り付けてください：",
     downloadThePdf: "PDFをダウンロード",
     sentBy: "{agency}から送信。このメールに返信すると担当者に届きます。",
     stopReports: "このレポートの配信を停止",
@@ -1068,6 +1077,7 @@ const STRINGS = {
     reviewTheme_booking: "बुकिंग और उपलब्धता",
     reviewTheme_location: "जगह और पार्किंग",
     openTheReport: "रिपोर्ट खोलें",
+    pasteLink: "या यह लिंक अपने ब्राउज़र में पेस्ट करें:",
     downloadThePdf: "PDF डाउनलोड करें",
     sentBy: "{agency} द्वारा भेजा गया। उनसे संपर्क करने के लिए इस ईमेल का जवाब दें।",
     stopReports: "ये रिपोर्ट बंद करें",
@@ -1186,6 +1196,7 @@ const STRINGS = {
     reviewTheme_booking: "rezerwacje i dostępność",
     reviewTheme_location: "lokalizacja i parking",
     openTheReport: "Otwórz raport",
+    pasteLink: "Lub wklej ten link w przeglądarce:",
     downloadThePdf: "Pobierz PDF",
     sentBy: "Wysłane przez {agency}. Odpowiedz na tę wiadomość, aby się z nimi skontaktować.",
     stopReports: "Wyłącz te raporty",
@@ -1304,6 +1315,7 @@ const STRINGS = {
     reviewTheme_booking: "bokning och tillgänglighet",
     reviewTheme_location: "läge och parkering",
     openTheReport: "Öppna rapporten",
+    pasteLink: "Eller klistra in den här länken i webbläsaren:",
     downloadThePdf: "Ladda ned PDF:en",
     sentBy: "Skickat av {agency}. Svara på det här mejlet för att nå dem.",
     stopReports: "Sluta skicka de här rapporterna",
@@ -1422,6 +1434,7 @@ const STRINGS = {
     reviewTheme_booking: "rezervasyon ve uygunluk",
     reviewTheme_location: "konum ve otopark",
     openTheReport: "Raporu aç",
+    pasteLink: "Ya da bu bağlantıyı tarayıcınıza yapıştırın:",
     downloadThePdf: "PDF’i indir",
     sentBy: "{agency} tarafından gönderildi. Onlara ulaşmak için bu e-postayı yanıtlayın.",
     stopReports: "Bu raporları durdur",
@@ -1540,6 +1553,7 @@ const STRINGS = {
     reviewTheme_booking: "pemesanan dan ketersediaan",
     reviewTheme_location: "lokasi dan parkir",
     openTheReport: "Buka laporan",
+    pasteLink: "Atau tempel tautan ini di browser Anda:",
     downloadThePdf: "Unduh PDF",
     sentBy: "Dikirim oleh {agency}. Balas email ini untuk menghubungi mereka.",
     stopReports: "Hentikan laporan ini",
@@ -1655,6 +1669,7 @@ const STRINGS = {
     reviewTheme_booking: "예약과 이용 가능 여부",
     reviewTheme_location: "위치와 주차",
     openTheReport: "보고서 열기",
+    pasteLink: "또는 이 링크를 브라우저에 붙여 넣으세요:",
     downloadThePdf: "PDF 다운로드",
     sentBy: "{agency}에서 보냈습니다. 이 이메일에 답장하면 담당자에게 전달됩니다.",
     stopReports: "이 보고서 수신 중지",
@@ -1769,6 +1784,7 @@ const STRINGS = {
     reviewTheme_booking: "预约与可用时间",
     reviewTheme_location: "位置与停车",
     openTheReport: "打开报告",
+    pasteLink: "或将此链接粘贴到浏览器中：",
     downloadThePdf: "下载 PDF",
     sentBy: "由 {agency} 发送。回复此邮件即可联系他们。",
     stopReports: "停止接收这些报告",
@@ -1884,6 +1900,7 @@ const STRINGS = {
     reviewTheme_booking: "الحجز والتوفر",
     reviewTheme_location: "الموقع ومواقف السيارات",
     openTheReport: "فتح التقرير",
+    pasteLink: "أو الصق هذا الرابط في متصفحك:",
     downloadThePdf: "تنزيل ملف PDF",
     sentBy: "أرسلته {agency}. ردّ على هذه الرسالة للتواصل معهم.",
     stopReports: "إيقاف هذه التقارير",
@@ -1927,6 +1944,10 @@ export function clientText(code, key, vars = {}) {
   const context = { hello: table.hello || "Hi", ...vars };
   return typeof value === "function" ? value(context) : fill(value, context);
 }
+
+/** @param {(key: string) => string} t */
+export const clientLayoutText = (t) => (/** @type {string} */ text) =>
+  text === emailPasteLinkLine() ? t("pasteLink") : text;
 
 export function clientTranslator(code) {
   const language = clientLanguage(code);
