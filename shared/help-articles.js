@@ -677,6 +677,39 @@ export const HELP_ARTICLES = [
     related: ["rank-tracking", "backlinks"]
   },
   {
+    slug: "ai-search-history",
+    updated: "2026-12-10",
+    category: "growth",
+    title: "Import Google AI Mode and Bing AI reports",
+    summary:
+      "Keep Search Console's generative AI report (AI Overviews and AI Mode) and Bing's AI Performance report past their own limits, and see AI's share of your search traffic.",
+    keywords: [
+      "ai mode report",
+      "ai overviews",
+      "generative ai report",
+      "search console",
+      "ai performance",
+      "bing",
+      "copilot",
+      "export",
+      "import",
+      "ai search history",
+      "ai share"
+    ],
+    body: [
+      "Search Console and Bing Webmaster Tools show AI search numbers in their own reports but have no API for them, so you import their exports. On **Sites**, open the **AI search history** card on a verified site.",
+      "**Google.** In Search Console, open **Performance**, then **Generative AI**, pick a date range and choose **Export**. The CSV, the Excel file and the zip of CSVs all work. We read impressions and clicks by day, plus the top pages, countries, devices and queries in the export. When the chart splits AI Overviews and AI Mode into separate columns, each is kept and they are added up.",
+      "**Bing.** In Bing Webmaster Tools, open **AI Performance** and export it as CSV. We read how often Copilot and Bing's AI answers cited your site each day, and the top grounding queries and pages.",
+      "**Daily exports are exact.** Importing the same days again replaces them, so you can re-import a longer range at any time. Days are kept after Google's 16-month cutoff.",
+      "**Weekly and monthly exports.** Each total is spread evenly over the days it covers, using the date range in the export, up to the next row and never past today. Those days are marked as estimates in the card, the API, Looker Studio and BigQuery, and they never replace days that already have exact numbers. If a daily export's dates fall exactly a week apart, they are kept as single days and the card asks whether the export was weekly. Switch the report to daily before exporting for exact days.",
+      "**24-hour exports.** The 24-hour view covers the last 24 hours in your browser's time zone, so it holds parts of two days. Hours are added up per day, and a day without all 24 hours is only saved when nothing is stored for it yet. Export the daily view for whole days.",
+      "**Comparison exports.** When you compare two periods, only the current one is imported, and the card says so. That works for the built-in comparisons, for custom dates in any date style (for example 28/11/2026, 11/28/2026 or 1–28 Nov 2026) and for this week against last week. If the current period can't be told apart, the first column is imported and the card says so.",
+      "**AI share of search.** For Google imports, the card compares the AI days with your site's own Search Console totals for the same days: AI's share of impressions and clicks, and the AI click rate against your overall click rate, by month. It needs the site's Google connection to have stored daily totals.",
+      "**API and agents.** `GET` and `POST /v1/sites/{host}/ai-search-performance` read and import (send the file as the body, or JSON with `csv` or `base64`, and `?source=google` or `bing`). Agents use the MCP tools `gsc_ai_performance` and `import_ai_performance`. The AI traffic rows for Looker Studio and BigQuery carry the same numbers, with `ai_estimated` on spread days. Paid plans."
+    ],
+    related: ["ai-visibility", "google-search-console"]
+  },
+  {
     slug: "content-briefs",
     category: "growth",
     title: "Save, plan and share content briefs",

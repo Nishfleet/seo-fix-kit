@@ -29,23 +29,53 @@ async function access(request, env, api) {
   return { ownerEmail: status.ownerEmail, host };
 }
 
+/** @param {object} env the Worker env
+ * @param {string} ownerEmail the owner
+ * @param {string} host the site
+ * @param {string} source google or bing
+ * @param {object} analysis the read export
+ * @param {string} [now] the import time
+ * @returns {Promise<{ days: number, kept: number }>} days written, and days left as they were because they already
+ *   held exact numbers (an estimate never replaces them) or any numbers (part of a day never replaces a stored day)
+ */
 export async function saveAiSearchImport(env, ownerEmail, host, source, analysis, now = new Date().toISOString()) {
   const db = env.WAITLIST_DB;
   const byDay = new Map();
   for (const row of analysis.daily || []) {
     const day = isoDay(row.day);
     if (!day) continue;
-    const entry = byDay.get(day) || { day, impressions: 0, clicks: 0, citations: 0 };
+    const entry = byDay.get(day) || { day, impressions: 0, clicks: 0, citations: 0, estimated: false, partial: false };
     for (const field of ["impressions", "clicks", "citations"]) entry[field] += Number(row[field]) || 0;
+    entry.estimated ||= Boolean(row.estimated);
+    entry.partial ||= Boolean(row.partial);
     byDay.set(day, entry);
   }
-  const days = [...byDay.values()];
+  const incoming = [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
+  const stored = new Map();
+  if (incoming.some((row) => row.estimated || row.partial)) {
+    const found = await db
+      .prepare(
+        `SELECT day, estimated FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day >= ?
+          AND day <= ?`
+      )
+      .bind(ownerEmail, host, source, incoming[0].day, incoming.at(-1).day)
+      .all();
+    for (const row of found.results || []) stored.set(row.day, Number(row.estimated) === 1);
+  }
+  const days = incoming.filter((row) =>
+    row.partial ? !stored.has(row.day) : row.estimated ? stored.get(row.day) !== false : true
+  );
   const statements = days.map((row) =>
     db
       .prepare(
-        `INSERT INTO gsc_ai_history (owner_email, target_host, source, day, impressions, clicks, citations, imported_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email, target_host, source, day) DO UPDATE SET impressions =
-          excluded.impressions, clicks = excluded.clicks, citations = excluded.citations, imported_at = excluded.imported_at`
+        `INSERT INTO gsc_ai_history (owner_email, target_host, source, day, impressions, clicks, citations, estimated,
+          imported_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email, target_host, source, day) ${
+            row.partial
+              ? "DO NOTHING"
+              : `DO UPDATE SET impressions = excluded.impressions, clicks = excluded.clicks, citations =
+          excluded.citations, estimated = excluded.estimated, imported_at = excluded.imported_at WHERE excluded.estimated =
+          0 OR gsc_ai_history.estimated = 1`
+          }`
       )
       .bind(
         ownerEmail,
@@ -55,11 +85,13 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
         Math.round(Number(row.impressions) || 0),
         Math.round(Number(row.clicks) || 0),
         Math.round(Number(row.citations) || 0),
+        row.estimated || row.partial ? 1 : 0,
         now
       )
   );
   const summary = { ...analysis };
   delete summary.daily;
+  const kept = incoming.length - days.length;
   statements.push(
     db
       .prepare(
@@ -67,10 +99,10 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
           ON CONFLICT(owner_email, target_host, source) DO UPDATE SET imported_at = excluded.imported_at, summary_json =
           excluded.summary_json`
       )
-      .bind(ownerEmail, host, source, now, JSON.stringify({ ...summary, days: days.length }))
+      .bind(ownerEmail, host, source, now, JSON.stringify({ ...summary, days: days.length, ...(kept ? { kept } : {}) }))
   );
   for (let start = 0; start < statements.length; start += 50) await db.batch(statements.slice(start, start + 50));
-  return { days: days.length };
+  return { days: days.length, kept };
 }
 
 async function searchConsoleDays(env, ownerEmail, host) {
@@ -93,8 +125,8 @@ async function searchConsoleDays(env, ownerEmail, host) {
 export async function aiSearchHistory(env, ownerEmail, host) {
   const [days, imports] = await Promise.all([
     env.WAITLIST_DB.prepare(
-      `SELECT source, day, impressions, clicks, citations FROM gsc_ai_history WHERE owner_email = ? AND target_host = ?
-        ORDER BY day DESC LIMIT ?`
+      `SELECT source, day, impressions, clicks, citations, estimated FROM gsc_ai_history WHERE owner_email = ? AND
+        target_host = ? ORDER BY day DESC LIMIT ?`
     )
       .bind(ownerEmail, host, HISTORY_DAYS_LIMIT)
       .all(),
@@ -116,9 +148,14 @@ export async function aiSearchHistory(env, ownerEmail, host) {
           days: own.length,
           first: own[0]?.day || "",
           last: own.at(-1)?.day || "",
-          daily: own
-            .slice(-120)
-            .map(({ day, impressions, clicks, citations }) => ({ day, impressions, clicks, citations })),
+          estimatedDays: own.filter((row) => Number(row.estimated) === 1).length,
+          daily: own.slice(-120).map(({ day, impressions, clicks, citations, estimated }) => ({
+            day,
+            impressions,
+            clicks,
+            citations,
+            ...(Number(estimated) === 1 ? { estimated: true } : {})
+          })),
           monthly: monthlyTotals(own),
           latest: latest ? { importedAt: latest.imported_at, ...parseJson(latest.summary_json, {}) } : null,
           share: source === "google" ? aiSearchShare(own, searchDays) : null
@@ -170,7 +207,9 @@ const importExport = (api) => async (request, env) => {
             ? "That file has no citations column. In Bing Webmaster Tools, open AI Performance and export it as CSV."
             : analysis.status === "empty"
               ? "That export has no impressions in it."
-              : "That file isn't a Search Console generative AI export. Open Performance, choose Generative AI, pick a date range and use Export (CSV, Excel or the zip of CSVs)."
+              : analysis.status === "undated"
+                ? "That export's dates have no day or year, so they can't be placed. Switch the report to the daily view and export again."
+                : "That file isn't a Search Console generative AI export. Open Performance, choose Generative AI, pick a date range and use Export (CSV, Excel or the zip of CSVs)."
       },
       422
     );

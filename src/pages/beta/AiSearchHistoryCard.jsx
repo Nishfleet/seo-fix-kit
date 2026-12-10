@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { HelpLink } from "../../components/HelpLink.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, hostKey } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
@@ -33,6 +34,7 @@ function SourceBlock({ host, source, history }) {
   const id = `ai-search-${source.key}-file`;
   const latest = history?.latest;
   const months = (history?.monthly || []).slice(-12);
+  const notes = upload.isSuccess ? { ...upload.data.analysis, kept: upload.data.saved.kept } : latest;
   return (
     <div className="ai-search-source">
       <h3>{source.label}</h3>
@@ -56,22 +58,14 @@ function SourceBlock({ host, source, history }) {
       {upload.isSuccess && (
         <StatusMessage tone="success">{`Saved ${formatCount(upload.data.saved.days)} days.`}</StatusMessage>
       )}
-      {upload.isSuccess && upload.data.analysis?.previousPeriodSkipped && (
-        <p className="app-card-subtle">This export compares two periods, so only the current one was imported.</p>
-      )}
-      {upload.isSuccess && upload.data.analysis?.spreadFrom && (
-        <p className="app-card-subtle">
-          {upload.data.analysis.spreadFrom === "month"
-            ? "This export has one total per month, so each month was spread evenly over its days. Switch the report to daily before exporting for exact days."
-            : "This export has one total per week, so each week was spread evenly over its days. Switch the report to daily before exporting for exact days."}
-        </p>
-      )}
+      {notes && <ImportNotes analysis={notes} />}
       {history?.days > 0 && (
         <>
           <div className="performance-grid">
             <Metric label="Days kept" value={formatCount(history.days)} />
             <Metric label="From" value={history.first} />
             <Metric label="To" value={history.last} />
+            {history.estimatedDays > 0 && <Metric label="Estimated days" value={formatCount(history.estimatedDays)} />}
           </div>
           <p className="app-card-subtle">
             {`AI ${source.metric} by month: `}
@@ -134,6 +128,47 @@ function SourceBlock({ host, source, history }) {
   );
 }
 
+const SPREAD = {
+  week: "This export has one total per week, so each week was spread evenly over its days and marked as estimated. Switch the report to daily before exporting for exact days.",
+  month:
+    "This export has one total per month, so each month was spread evenly over its days and marked as estimated. Switch the report to daily before exporting for exact days.",
+  range:
+    "This export has one total per date range, so each range was spread evenly over its days and marked as estimated. Switch the report to daily before exporting for exact days."
+};
+
+function ImportNotes({ analysis }) {
+  const lines = [];
+  if (analysis.periodUnclear)
+    lines.push(
+      "This export compares periods, but which one is current couldn't be told, so the first column was imported. Export a single period to be sure."
+    );
+  else if (analysis.previousPeriodSkipped)
+    lines.push("This export compares two periods, so only the current one was imported.");
+  if (analysis.partialDays)
+    lines.push(
+      "A 24-hour export covers parts of two days, so only days with no data yet were saved. Export the daily view for whole days."
+    );
+  if (SPREAD[analysis.spreadFrom]) lines.push(SPREAD[analysis.spreadFrom]);
+  if (analysis.looksWeekly)
+    lines.push(
+      "These dates fall whole weeks apart, so this may be a weekly export. Each row was saved as one day. If it is weekly, switch the report to daily and export again."
+    );
+  return (
+    <>
+      {lines.map((line) => (
+        <p className="app-card-subtle" key={line}>
+          {line}
+        </p>
+      ))}
+      {analysis.kept > 0 && !analysis.partialDays && (
+        <p className="app-card-subtle">
+          {formatCount(analysis.kept)} days already had exact numbers, so they were kept.
+        </p>
+      )}
+    </>
+  );
+}
+
 const shareText = (value) => (value === null || value === undefined ? "—" : `${value}%`);
 
 export function AiSearchHistoryCard({ sites = [] }) {
@@ -152,10 +187,13 @@ export function AiSearchHistoryCard({ sites = [] }) {
     <section className="app-card" aria-labelledby="ai-search-history-title">
       <div className="app-card-head">
         <div>
-          <h2 id="ai-search-history-title">AI search history</h2>
+          <h2 id="ai-search-history-title">
+            AI search history <HelpLink article="ai-search-history" label="AI search history" />
+          </h2>
           <p className="app-card-subtle">
             Google’s Search Console API and Bing’s API don’t include their AI reports, so import the exports here. Each
-            day is kept after Google drops it at 16 months, and importing the same days again replaces them.
+            day is kept after Google drops it at 16 months. A daily export replaces the same days; weekly, monthly and
+            24-hour exports only fill days that have no exact numbers yet.
           </p>
         </div>
         {hosts.length > 1 && (
