@@ -523,6 +523,7 @@ export function TeamRepairBoard({ report }) {
                     <strong>
                       {member.name || member.email}
                       {member.overLimit && <em className="team-seat-tag">No seat</em>}
+                      {member.status === "invited" && <em className="team-seat-tag">Invited, not joined yet</em>}
                     </strong>
                     <span>
                       {member.email} · {teamRoleLabel(member.role)} · {sitesSummary(member.hosts)}

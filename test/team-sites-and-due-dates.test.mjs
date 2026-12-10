@@ -108,6 +108,14 @@ async function setup() {
   });
   assert.equal(added.status, 200, added.text);
   assert.deepEqual(added.json.member.hosts, ["alpha.dev"]);
+  assert.equal(added.json.member.status, "invited");
+  const invitee = await signIn(env, sent, MATE);
+  const joined = await call(env, "/api/team/invites", {
+    method: "POST",
+    cookie: invitee,
+    body: { owner: OWNER, accept: true }
+  });
+  assert.equal(joined.status, 200, joined.text);
   const mate = await signIn(env, sent, MATE);
   return { env, db, sent, owner, mate, memberId: added.json.member.id };
 }

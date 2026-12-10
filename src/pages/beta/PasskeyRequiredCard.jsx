@@ -26,7 +26,7 @@ export default function PasskeyRequiredCard({ children = null }) {
   });
   if (!workspaces.isSuccess) return null;
   if (!gate) return children;
-  if (workspaces.data.passkeyHeld)
+  if (gate.passkeyHeld)
     return (
       <section className="app-card" aria-labelledby="passkey-required-title">
         <h2 id="passkey-required-title">Your new passkey is waiting for {gate.owner}</h2>

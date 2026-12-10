@@ -76,7 +76,7 @@ async function agencySignInAllowed(env, email) {
   const row = await env.WAITLIST_DB.prepare(
     `SELECT 1 AS ok FROM (${AGENCY_WORKSPACE_OWNERS_SQL}) w WHERE w.owner_email = ?
      UNION ALL SELECT 1 FROM team_members t JOIN (${AGENCY_WORKSPACE_OWNERS_SQL}) a ON a.owner_email = t.owner_email
-       WHERE t.member_email = ? AND t.status = 'active'
+       WHERE t.member_email = ? AND t.status IN ('active', 'invited')
      UNION ALL SELECT 1 FROM sso_domains d JOIN (${AGENCY_WORKSPACE_OWNERS_SQL}) a ON a.owner_email = d.owner_email
        WHERE d.domain = ? AND d.verified_at IS NOT NULL
      LIMIT 1`

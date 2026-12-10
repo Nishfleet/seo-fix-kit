@@ -62,6 +62,7 @@ const OWNER_TABLES = [
   "oauth_codes",
   "workspace_ip_allowlist",
   "workspace_security",
+  "passkey_approvals",
   "site_profiles",
   "saved_views",
   "local_snapshots",

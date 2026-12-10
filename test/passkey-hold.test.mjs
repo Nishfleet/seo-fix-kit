@@ -210,7 +210,7 @@ test("a passkey added after an email-link sign-in waits for the owner before it 
   const held = await enter(env, signedIn);
   assert.deepEqual([held.status, held.code, held.inside], [403, "PASSKEY_REQUIRED", "mate@example.com"]);
   const list = await call(env, "/api/team/workspaces", { cookie: signedIn });
-  assert.equal(list.json.passkeyHeld, true);
+  assert.equal(list.json.workspaces.find((item) => item.owner === OWNER).passkeyHeld, true);
   const more = await call(env, "/api/passkeys/register/options", { method: "POST", body: {}, cookie: signedIn });
   assert.equal(more.json.code, "PASSKEY_STEP_UP", "a held passkey can't vouch for another one");
 
@@ -237,10 +237,11 @@ test("a passkey added after an email-link sign-in waits for the owner before it 
   assert.ok(log.json.events.some((event) => event.action === "passkey.approved"));
 });
 
-test("an owner can block a held passkey, and the hold ends by itself after 24 hours", async () => {
+test("an owner's block keeps a held passkey out of their workspace only, and a hold ends by itself", async () => {
   const { env, db, sent } = makeEnv();
   grantPlan(db, OWNER);
   addMate(db, "mate@example.com");
+  addMate(db, "late@example.com");
   const owner = await requireOn(env, sent);
   const link = await signInByEmail(env, sent, "mate@example.com");
   const key = await makeAuthenticator();
@@ -251,17 +252,127 @@ test("an owner can block a held passkey, and the hold ends by itself after 24 ho
     body: { decision: "block" },
     cookie: owner
   });
-  assert.equal(blocked.status, 200);
-  assert.equal((await call(env, "/api/beta/session", { cookie: session })).status, 401, "its session ends");
-  assert.equal((await passkeySignIn(env, key)).status, 401, "the passkey is gone");
-  assert.match(sent.at(-1).subject, /passkey was removed/);
+  assert.deepEqual([blocked.status, blocked.json.heldPasskeys.length], [200, 0]);
+  assert.match(sent.at(-1).subject, /blocked one of your passkeys/);
+  assert.equal((await passkeySignIn(env, key)).status, 200, "the passkey still signs in to their own account");
+  db.prepare(`UPDATE passkeys SET held_until = ? WHERE credential_id = ?`)
+    .bind(new Date(Date.now() - 1000).toISOString(), key.id)
+    .run();
+  const out = await enter(env, session);
+  assert.deepEqual([out.code, out.inside], ["PASSKEY_REQUIRED", "mate@example.com"], "a block outlasts the hold");
 
+  const lateLink = await signInByEmail(env, sent, "late@example.com");
   const later = await makeAuthenticator();
-  assert.ok((await addPasskey(env, link, later)).json.passkey.heldUntil);
+  assert.ok((await addPasskey(env, lateLink, later)).json.passkey.heldUntil);
   db.prepare(`UPDATE passkeys SET held_until = ? WHERE credential_id = ?`)
     .bind(new Date(Date.now() - 1000).toISOString(), later.id)
     .run();
   assert.equal((await enter(env, (await passkeySignIn(env, later)).cookie)).inside, OWNER);
+});
+
+test("another account can't approve or block a teammate's held passkey for someone else's workspace", async () => {
+  const { env, db, sent } = makeEnv();
+  const STRANGER = "stranger@example.net";
+  const OTHER = "other-owner@example.org";
+  grantPlan(db, OWNER);
+  grantPlan(db, STRANGER);
+  grantPlan(db, OTHER);
+  addMate(db, "mate@example.com");
+  await requireOn(env, sent);
+  const stranger = await signInByEmail(env, sent, STRANGER);
+  const invited = await call(env, "/api/team/members", {
+    method: "POST",
+    cookie: stranger,
+    body: { email: "mate@example.com", role: "viewer" }
+  });
+  assert.equal(invited.json.member.status, "invited", "an invite isn't a membership");
+
+  const link = await signInByEmail(env, sent, "mate@example.com");
+  const key = await makeAuthenticator();
+  assert.ok((await addPasskey(env, link, key)).json.passkey.heldUntil);
+  const path = `/api/account/team-sign-in/passkeys/${encodeURIComponent(key.id)}`;
+  for (const decision of ["approve", "block"]) {
+    const tried = await call(env, path, { method: "POST", body: { decision }, cookie: stranger });
+    assert.notEqual(tried.status, 200, `a stranger can't ${decision}`);
+  }
+
+  const other = await signInByEmail(env, sent, OTHER);
+  const now = new Date().toISOString();
+  db.insert("team_members", {
+    id: crypto.randomUUID(),
+    owner_email: OTHER,
+    member_email: "mate@example.com",
+    role: "editor",
+    status: "active",
+    created_at: now,
+    updated_at: now
+  });
+  assert.equal(
+    (await call(env, path, { method: "POST", body: { decision: "approve" }, cookie: other })).status,
+    409,
+    "an owner who doesn't require passkeys can't decide"
+  );
+  assert.equal(
+    (await call(env, "/api/account/team-sign-in", { method: "PUT", body: { requirePasskey: true }, cookie: other }))
+      .json.requirePasskey,
+    true
+  );
+  assert.equal((await call(env, path, { method: "POST", body: { decision: "approve" }, cookie: other })).status, 200);
+  const session = (await passkeySignIn(env, key)).cookie;
+  const blockedOut = await enter(env, session);
+  assert.equal(blockedOut.code, "PASSKEY_REQUIRED", "another owner's approval doesn't open this workspace");
+  const intoOther = await call(env, "/api/team/workspace", { method: "POST", body: { owner: OTHER }, cookie: session });
+  assert.equal(intoOther.status, 200, "but it opens theirs");
+  assert.equal((await passkeySignIn(env, key)).status, 200, "and nobody else can delete it");
+});
+
+test("a teammate invite waits until the invitee joins, and they can decline it", async () => {
+  const { env, db, sent } = makeEnv();
+  grantPlan(db, OWNER);
+  const owner = await signInByEmail(env, sent, OWNER);
+  for (const email of ["join@example.com", "no@example.com"])
+    assert.equal(
+      (await call(env, "/api/team/members", { method: "POST", cookie: owner, body: { email, role: "editor" } })).json
+        .member.status,
+      "invited"
+    );
+  assert.match(sent.at(-1).subject, /invited to an SEO Fix Kit workspace/);
+  const joiner = await signInByEmail(env, sent, "join@example.com");
+  assert.equal((await call(env, "/api/beta/session", { cookie: joiner })).json.ownerEmail, "join@example.com");
+  const early = await call(env, "/api/team/workspace", { method: "POST", body: { owner: OWNER }, cookie: joiner });
+  assert.equal(early.status, 403, "no access before joining");
+  const list = await call(env, "/api/team/workspaces", { cookie: joiner });
+  assert.deepEqual(list.json.invites, [{ owner: OWNER, role: "editor" }]);
+  const join = await call(env, "/api/team/invites", {
+    method: "POST",
+    body: { owner: OWNER, accept: true },
+    cookie: joiner
+  });
+  assert.equal(join.status, 200);
+  assert.equal(
+    (await call(env, "/api/team/workspace", { method: "POST", body: { owner: OWNER }, cookie: joiner })).status,
+    200
+  );
+  assert.equal((await call(env, "/api/beta/session", { cookie: joiner })).json.ownerEmail, OWNER);
+
+  const decliner = await signInByEmail(env, sent, "no@example.com");
+  const no = await call(env, "/api/team/invites", {
+    method: "POST",
+    body: { owner: OWNER, accept: false },
+    cookie: decliner
+  });
+  assert.equal(no.status, 200);
+  assert.equal(
+    (await call(env, "/api/team/invites", { method: "POST", body: { owner: OWNER, accept: true }, cookie: decliner }))
+      .status,
+    404,
+    "a declined invite can't be joined later"
+  );
+  const team = await call(env, "/api/team", { cookie: owner });
+  assert.deepEqual(
+    team.json.members.map((member) => [member.email, member.status]),
+    [["join@example.com", "active"]]
+  );
 });
 
 test("removing a passkey signs out the sessions it started, and the alert says to sign out other sessions", async () => {

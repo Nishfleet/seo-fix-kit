@@ -27,7 +27,7 @@ import {
 import { bareSiteHost, canManageMember, canSeeHost, cleanDueOn, sortByDueOn } from "../../shared/team-access.js";
 import { sha256Hex } from "../lib/security.js";
 import { ipAccessStatus } from "../lib/ip-allowlist.js";
-import { needsPasskeyFor, passkeyRequiredMessage } from "../lib/workspace-security.js";
+import { passkeyGateFor, passkeyRequiredMessage } from "../lib/workspace-security.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner, teamSeatLimitForOwner } from "../lib/offers.js";
 import { teammatesAllowed, workspaceSeats } from "../lib/team-seats.js";
@@ -113,7 +113,10 @@ async function getTeamMembers(request, env) {
   ]);
   return jsonNoStore({
     ok: true,
-    members: members.map((member) => ({ ...member, overLimit: !seats.seated.has(member.id) })),
+    members: members.map((member) => ({
+      ...member,
+      overLimit: member.status !== "invited" && !seats.seated.has(member.id)
+    })),
     seatLimit: seats.limit,
     sites: filterVisible(access, sites, (host) => host),
     viewerEmail: access.userEmail || access.ownerEmail
@@ -150,14 +153,14 @@ async function createTeamMember(request, env) {
   if (!scope.ok) return jsonNoStore({ error: scope.error }, 400);
 
   const existing = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM team_members WHERE owner_email = ? AND member_email = ? AND status = 'active' LIMIT 1`
+    `SELECT * FROM team_members WHERE owner_email = ? AND member_email = ? AND status IN ('active', 'invited') LIMIT 1`
   )
     .bind(access.ownerEmail, memberEmail)
     .first();
   if (existing?.id) return jsonNoStore({ ok: true, member: teamMemberResponse(existing), deduped: true });
 
   const count = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS count FROM team_members WHERE owner_email = ? AND status = 'active'`
+    `SELECT COUNT(*) AS count FROM team_members WHERE owner_email = ? AND status IN ('active', 'invited')`
   )
     .bind(access.ownerEmail)
     .first();
@@ -184,7 +187,7 @@ async function createTeamMember(request, env) {
     member_email: memberEmail,
     member_name: body.name || body.memberName,
     role: cleanTeamRole(body.role),
-    status: "active",
+    status: "invited",
     created_at: now,
     updated_at: now,
     revoked_at: ""
@@ -224,7 +227,7 @@ async function updateTeamMember(request, env) {
   const parsed = await parseJsonBody(request, TeamMemberBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const existing = await env.WAITLIST_DB.prepare(
-    `SELECT * FROM team_members WHERE id = ? AND owner_email = ? AND status = 'active' LIMIT 1`
+    `SELECT * FROM team_members WHERE id = ? AND owner_email = ? AND status IN ('active', 'invited') LIMIT 1`
   )
     .bind(id, access.ownerEmail)
     .first();
@@ -286,21 +289,29 @@ async function listWorkspaces(request, env) {
       async (owner) => !(await ipAccessStatus(request, env, owner)).ok
     )
   );
-  const passkey = await Promise.all(shared.map((item) => needsPasskeyFor(env, item.owner, access.signInMethod)));
+  const passkey = await Promise.all(shared.map((item) => passkeyGateFor(env, item.owner, access)));
+  const invites = await env.WAITLIST_DB.prepare(
+    `SELECT owner_email, role FROM team_members WHERE member_email = ? AND status = 'invited' AND
+      (revoked_at IS NULL OR revoked_at = '') ORDER BY created_at DESC LIMIT 20`
+  )
+    .bind(userEmail)
+    .all();
   return jsonNoStore({
     ok: true,
+    invites: (invites.results || []).map((row) => ({ owner: String(row.owner_email), role: String(row.role) })),
     current: access.memberEmail ? access.ownerEmail : "",
     role: access.teamRole || "owner",
     ...(access.blockedWorkspace ? { blockedWorkspace: access.blockedWorkspace } : {}),
     ...(access.passkeyRequiredBy ? { passkeyRequiredBy: access.passkeyRequiredBy } : {}),
-    ...(access.signInMethod === "passkey-held" ? { passkeyHeld: true } : {}),
     workspaces: [
       { owner: "", role: "owner", own: true, ...(ownBlocked ? { blocked: true } : {}) },
       ...shared.map((item, index) => ({
         ...item,
         own: false,
         ...(blocked[index] ? { blocked: true } : {}),
-        ...(passkey[index] ? { needsPasskey: true } : {})
+        ...(passkey[index] ? { needsPasskey: true } : {}),
+        ...(passkey[index] === "held" ? { passkeyHeld: true } : {}),
+        ...(passkey[index] === "blocked" ? { passkeyBlocked: true } : {})
       }))
     ]
   });
@@ -319,11 +330,33 @@ async function switchWorkspace(request, env) {
     .toLowerCase();
   const ip = await ipAccessStatus(request, env, target);
   if (!ip.ok) return jsonNoStore({ error: ip.error, code: ip.code }, ip.status);
-  if (target !== userEmail && (await needsPasskeyFor(env, target, access.signInMethod)))
-    return jsonNoStore({ error: passkeyRequiredMessage(target, access.signInMethod), code: "PASSKEY_REQUIRED" }, 403);
+  const gate = target !== userEmail ? await passkeyGateFor(env, target, access) : "";
+  if (gate) return jsonNoStore({ error: passkeyRequiredMessage(target, gate), code: "PASSKEY_REQUIRED" }, 403);
   const result = await setSessionWorkspace(env, await sha256Hex(token), userEmail, parsed.data.owner);
   if (!result.ok) return jsonNoStore({ error: result.error }, result.status);
   return jsonNoStore({ ok: true, current: result.workspace });
+}
+
+const InviteBody = body({ owner: text(254), accept: z.boolean() });
+
+async function answerTeamInvite(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const parsed = await parseJsonBody(request, InviteBody);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const userEmail = access.userEmail || access.ownerEmail;
+  const owner = String(parsed.data.owner || "")
+    .trim()
+    .toLowerCase();
+  const now = new Date().toISOString();
+  const update = await env.WAITLIST_DB.prepare(
+    `UPDATE team_members SET status = ?, updated_at = ?, revoked_at = ? WHERE owner_email = ? AND member_email = ? AND
+      status = 'invited'`
+  )
+    .bind(parsed.data.accept ? "active" : "declined", now, parsed.data.accept ? null : now, owner, userEmail)
+    .run();
+  if (Number(update?.meta?.changes || 0) !== 1) return jsonNoStore({ error: "That invite isn't open any more." }, 404);
+  return jsonNoStore({ ok: true, owner, accepted: parsed.data.accept });
 }
 
 async function revokeTeamMember(request, env) {
@@ -332,7 +365,8 @@ async function revokeTeamMember(request, env) {
   const id = decodeURIComponent(new URL(request.url).pathname.slice("/api/team/members/".length));
   if (!isSafeUuid(id)) return json({ error: "Teammate not found." }, 404);
   const existing = await env.WAITLIST_DB.prepare(
-    `SELECT id, member_email FROM team_members WHERE id = ? AND owner_email = ? AND status = 'active' LIMIT 1`
+    `SELECT id, member_email FROM team_members WHERE id = ? AND owner_email = ? AND status IN ('active', 'invited')
+      LIMIT 1`
   )
     .bind(id, access.ownerEmail)
     .first();
@@ -575,7 +609,8 @@ async function logRepairProposalEvent(
 async function teamMembersForOwner(env, ownerEmail) {
   const [rows, hostsByEmail] = await Promise.all([
     env.WAITLIST_DB.prepare(
-      `SELECT * FROM team_members WHERE owner_email = ? AND status = 'active' ORDER BY member_email ASC LIMIT 50`
+      `SELECT * FROM team_members WHERE owner_email = ? AND status IN ('active', 'invited') ORDER BY member_email ASC
+        LIMIT 50`
     )
       .bind(ownerEmail)
       .all(),
@@ -976,6 +1011,7 @@ function summarizeIssuePatterns(rows) {
 }
 
 export {
+  answerTeamInvite,
   changeIgnoredIssue,
   compareReports,
   contentPolicy,

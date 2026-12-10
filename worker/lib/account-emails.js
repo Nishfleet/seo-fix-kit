@@ -122,3 +122,12 @@ export function teammatePasskeyMessage({ teammate, name, added, heldHours = 0, t
       );
   return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
 }
+
+/** @param {{ name: string, ownerEmail: string, t?: (text: string) => string }} options */
+export function passkeyBlockedMessage({ name, ownerEmail, t = same }) {
+  const subject = t(`${ownerEmail} blocked one of your passkeys`);
+  const body = t(
+    `${ownerEmail} blocked the passkey called "${name}" for their workspace, so it can't open that workspace. It still signs you in to your own account. If you added it yourself, ask them about it. If you didn't, remove it under Billing, Sign-in and security, sign out your other sessions, and secure your email inbox.`
+  );
+  return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
+}

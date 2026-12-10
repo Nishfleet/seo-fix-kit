@@ -14,7 +14,7 @@ import { cleanText, hourWindow, isoSecondsFromNow } from "../lib/text.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
 import { PASSKEY_HOLD_HOURS, ownersRequiringPasskey, strongSignIn } from "../lib/workspace-security.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
-import { passkeyChangeMessage, teammatePasskeyMessage } from "../lib/account-emails.js";
+import { passkeyBlockedMessage, passkeyChangeMessage, teammatePasskeyMessage } from "../lib/account-emails.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
@@ -205,16 +205,17 @@ async function announcePasskeyChange(env, request, { email, name, added, owners,
   ]);
 }
 
-export async function notifyPasskeyRemoved(env, email, name) {
+export async function notifyPasskeyBlocked(env, email, name, ownerEmail) {
   if (isEmailConfigured(env))
-    await sendLocalized(env, email, (t) => passkeyChangeMessage({ name, added: false, t }), "passkey-change");
+    await sendLocalized(env, email, (t) => passkeyBlockedMessage({ name, ownerEmail, t }), "passkey-change");
 }
 
 export async function endPasskeySessions(env, credentialId, ownerEmail) {
   await env.WAITLIST_DB.prepare(
-    `UPDATE beta_sessions SET revoked_at = ? WHERE passkey_id = ? AND owner_email = ? AND revoked_at IS NULL`
+    `UPDATE beta_sessions SET revoked_at = ? WHERE owner_email = ? AND revoked_at IS NULL AND (passkey_id = ? OR
+      (sign_in_method = 'passkey' AND passkey_id IS NULL))`
   )
-    .bind(new Date().toISOString(), credentialId, ownerEmail)
+    .bind(new Date().toISOString(), ownerEmail, credentialId)
     .run();
 }
 
@@ -331,6 +332,7 @@ async function deletePasskey(request, env) {
     .run();
   if (Number(removed?.meta?.changes || 0) !== 1) return jsonNoStore({ error: "Passkey not found." }, 404);
   await endPasskeySessions(env, id, access.ownerEmail);
+  await env.WAITLIST_DB.prepare(`DELETE FROM passkey_approvals WHERE credential_id = ?`).bind(id).run();
   await announcePasskeyChange(env, request, {
     email: access.ownerEmail,
     name: row?.name || "Passkey",

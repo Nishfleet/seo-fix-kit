@@ -2,7 +2,7 @@ const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 const ALWAYS = [
   /^\/api\/beta\/(session|logout)$/,
-  /^\/api\/team\/workspaces?$/,
+  /^\/api\/team\/(workspaces?|invites)$/,
   /^\/api\/push(\/|$)/,
   /^\/api\/saved-views(\/|$)/,
   /^\/api\/tours(\/|$)/,
