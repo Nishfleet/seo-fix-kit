@@ -1646,3 +1646,35 @@ test("MCP run_ai_visibility starts a check now through the run route, once per 2
     Date.parse(db.rows(`SELECT next_run_at FROM ai_visibility_sites`)[0].next_run_at) < Date.parse("2099-01-01")
   );
 });
+
+test("lost-citation chat alerts name each engine and who replaced the site, grouped by question, with the true count", async () => {
+  const { alertParts } = await import("../worker/lib/slack.js");
+  const { citationAlertEmail } = await import("../worker/lib/ai-visibility-alerts.js");
+  const lost = [
+    { source: "openai", prompt: "Best running shop?", replacedBy: ["rival.de"] },
+    { source: "anthropic", prompt: "Best running shop?", replacedBy: ["rival.de", "other.de"] },
+    { source: "google_aio", prompt: "trail shoes", replacedBy: [] }
+  ];
+  const parts = alertParts("ai_visibility.citation_lost", { site: { host: "laufwerk.de" }, lost, lost_count: 24 });
+  assert.equal(parts.header, "laufwerk.de lost 24 AI citations");
+  const lines = parts.body.split("\n");
+  assert.equal(lines.length, 2, "one line per question");
+  assert.match(
+    lines[0],
+    /ChatGPT and Claude no longer cite laufwerk\.de for “Best running shop\?”; now cites rival\.de, other\.de/
+  );
+  assert.match(lines[1], /Google AI Overviews no longer cites laufwerk\.de for “trail shoes”$/);
+  const many = Array.from({ length: 7 }, (_, index) => ({ source: "openai", prompt: `Q${index}` }));
+  assert.match(
+    alertParts("ai_visibility.citation_lost", { site: { host: "a.de" }, lost: many }).body,
+    /and 2 more questions$/
+  );
+  const email = citationAlertEmail({
+    host: "laufwerk.de",
+    lost,
+    count: 24,
+    appOrigin: "https://x",
+    unsubscribeUrl: "https://x/u"
+  });
+  assert.equal(email.subject, "laufwerk.de lost 24 AI citations");
+});

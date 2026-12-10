@@ -1,3 +1,4 @@
+import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../shared/ai-visibility.js";
 import { statusAlertText } from "../../shared/gbp-status.js";
 
 /** @typedef {{
@@ -427,14 +428,31 @@ function leadCreated(data, origin) {
 function aiCitationLost(data, origin) {
   const site = esc(data.site?.host || "your site");
   const lost = Array.isArray(data.lost) ? data.lost : [];
-  const header = `${data.site?.host || "Your site"} lost ${lost.length} AI citation${lost.length === 1 ? "" : "s"}`;
+  const count = Math.max(Number(data.lost_count) || 0, lost.length);
+  const header = `${data.site?.host || "Your site"} lost ${count} AI citation${count === 1 ? "" : "s"}`;
+  const byPrompt = new Map();
+  for (const row of lost) {
+    const group = byPrompt.get(row.prompt) || { sources: [], replacedBy: new Set() };
+    const label = CITATION_SOURCE_LABELS[row.source] || PROVIDER_LABELS[row.source] || row.source;
+    if (label && !group.sources.includes(label)) group.sources.push(label);
+    for (const host of row.replacedBy || []) group.replacedBy.add(host);
+    byPrompt.set(row.prompt, group);
+  }
+  const groups = [...byPrompt.entries()];
+  const lines = groups.slice(0, 5).map(([prompt, group]) => {
+    const names =
+      group.sources.length > 1
+        ? `${group.sources.slice(0, -1).join(", ")} and ${group.sources.at(-1)}`
+        : group.sources[0] || "AI";
+    const verb = group.sources.length > 1 ? "no longer cite" : "no longer cites";
+    const now = [...group.replacedBy].slice(0, 3);
+    return `• ${esc(names)} ${verb} ${site} for “${esc(prompt)}”${now.length ? `; now cites ${esc(now.join(", "))}` : ""}`;
+  });
+  if (groups.length > 5) lines.push(`• and ${groups.length - 5} more question${groups.length - 5 === 1 ? "" : "s"}`);
   return {
     text: header,
     header,
-    body: lost
-      .slice(0, 5)
-      .map((row) => `• ${esc(row.prompt)}: no longer cites ${site}`)
-      .join("\n"),
+    body: lines.join("\n"),
     action: { url: `${origin}/beta/ai-visibility`, label: "Open AI visibility" }
   };
 }
