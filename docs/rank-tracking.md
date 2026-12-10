@@ -45,7 +45,8 @@ Every check reads the top 10 (`WEEKLY_DEPTH`, `DAILY_DEPTH`).
 - **Live**: the busiest keywords (`live`) are checked during the audit, with
   top results, difficulty, competitors and AI Overviews.
 - **Weekly**: the other tracked keywords are posted to the queue after each
-  audit (`kind = 'weekly'`), skipping those on daily checks. The 15-minute
+  audit (`kind = 'weekly'`), skipping those on daily checks (with both devices,
+  only the half of the daily cap the daily run checks). The 15-minute
   cron collects them into `serp_snapshots`.
 - **Daily**: the owner ticks "Check my busiest keywords every day" in the
   report's "Google rankings" panel (or `PUT /v1/audits/{id}/rank-depth`
