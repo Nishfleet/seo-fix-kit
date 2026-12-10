@@ -5,6 +5,7 @@ import { storageRemove, storageSet } from "../storage.js";
 import { fixPackCheckoutBody } from "../fix-pack-checkout.js";
 import { trackingPayload } from "./browser.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY } from "./constants.js";
+import { currentUiLanguage } from "./ui-language.js";
 
 const enc = encodeURIComponent;
 const send = (method, path, body, fallbackError) => apiFetch(path, { method, body, fallbackError });
@@ -30,6 +31,11 @@ export async function fetchSession() {
   return { ownerEmail: payload.ownerEmail || "", userEmail: payload.userEmail || payload.ownerEmail || "" };
 }
 
+export const saveEmailLanguage = (language, replace = false) =>
+  send("POST", "/api/account/email-language", { language, replace }, "Couldn’t save the email language.").then(
+    (payload) => payload.language
+  );
+
 export const fetchWorkspaces = () => apiFetch("/api/team/workspaces", { fallbackError: "Couldn’t load workspaces." });
 
 export const switchWorkspace = (owner) => send("POST", "/api/team/workspace", { owner }, "Couldn’t switch workspace.");
@@ -42,6 +48,7 @@ export async function postAccessRequest({ email, company = "", source, formStart
       email,
       company,
       source,
+      uiLanguage: currentUiLanguage(),
       ...(returnTo ? { returnTo } : {}),
       ...(funnelKey ? { funnelKey } : {}),
       ...trackingPayload(formStartedAt)
@@ -55,7 +62,7 @@ export async function verifyAccessToken(token, funnelKey) {
   return apiFetch("/api/access/verify", {
     method: "POST",
     headers: funnelKey ? { "x-seofixkit-funnel-key": funnelKey } : {},
-    body: { token, ...(funnelKey ? { funnelKey } : {}) },
+    body: { token, uiLanguage: currentUiLanguage(), ...(funnelKey ? { funnelKey } : {}) },
     fallbackError: "This sign-in link expired or was already used. Send yourself a new one."
   });
 }
@@ -64,7 +71,7 @@ export async function verifyAccessCode(email, code, funnelKey) {
   return apiFetch("/api/access/verify-code", {
     method: "POST",
     headers: funnelKey ? { "x-seofixkit-funnel-key": funnelKey } : {},
-    body: { email, code, ...(funnelKey ? { funnelKey } : {}) },
+    body: { email, code, uiLanguage: currentUiLanguage(), ...(funnelKey ? { funnelKey } : {}) },
     fallbackError: "That code didn’t work. Check it, or send yourself a new one."
   });
 }

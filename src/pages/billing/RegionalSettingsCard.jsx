@@ -6,24 +6,27 @@ import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect.jsx";
 import { UI_LANGUAGES } from "../../../shared/ui-language.js";
 import { DATE_LOCALES, browserLocale, browserTimeZone, localeName, sampleDate } from "../../lib/regional.js";
+import { currentUiLanguage } from "../../lib/ui-language.js";
 
 const KEY = ["regional-settings"];
 
 function RegionalForm({ settings }) {
   const queryClient = useQueryClient();
   const detectedLocale = browserLocale();
+  const [appLanguage] = useState(currentUiLanguage);
   const [draft, setDraft] = useState(() => ({
     timeZone: settings.timeZone || browserTimeZone(),
     locale: settings.locale || detectedLocale,
-    language: settings.language || "en"
+    language: settings.language || appLanguage
   }));
+  const prefilled = !settings.timeZone || (!settings.language && appLanguage !== "en");
   const [savedNote, setSavedNote] = useState(false);
   const locales = [...new Set([...DATE_LOCALES, detectedLocale, draft.locale])];
   const dirty =
-    !settings.saved ||
+    prefilled ||
     draft.timeZone !== settings.timeZone ||
     draft.locale !== settings.locale ||
-    draft.language !== (settings.language || "en");
+    draft.language !== (settings.language || appLanguage);
   const save = useMutation({
     mutationFn: () =>
       apiFetch("/api/account/regional", {
@@ -88,7 +91,7 @@ function RegionalForm({ settings }) {
         <button className="app-button" disabled={!dirty || save.isPending} type="submit">
           {save.isPending ? "Saving…" : "Save"}
         </button>
-        {!settings.saved && <span className="app-card-subtle">Filled in from this browser. Save to use it.</span>}
+        {prefilled && <span className="app-card-subtle">Filled in from this browser. Save to use it.</span>}
       </div>
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
       {savedNote && !dirty && (

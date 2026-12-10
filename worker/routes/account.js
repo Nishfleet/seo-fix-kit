@@ -2,7 +2,7 @@ import { hasAgencyExtras } from "../lib/paid-features.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { cleanLocale, cleanTimeZone } from "../../shared/client-locale.js";
 import { isUiLanguage } from "../../shared/ui-language.js";
-import { saveWorkspaceSettings, workspaceSettings } from "../lib/workspace-settings.js";
+import { fillWorkspaceLanguage, saveWorkspaceSettings, workspaceSettings } from "../lib/workspace-settings.js";
 import { setShareSearchTerms, shareSearchTermsOn } from "../lib/keyword-library.js";
 import { normalizeEmail, parseJson, safeHostname } from "../lib/text.js";
 import { betaAccessResponse, betaAccessStatus, clearSessionCookies } from "../lib/auth.js";
@@ -10,7 +10,7 @@ import { hostInClause } from "../lib/team-sites.js";
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
 import { exportAccountData } from "../lib/account-export.js";
 import { listWorkspaceEvents, workspaceEventsCsv } from "../lib/audit-log.js";
-import { body, parseJsonBody, text } from "../lib/validation.js";
+import { body, flag, parseJsonBody, text } from "../lib/validation.js";
 import {
   agencyWorkspaceAccessForOwner,
   monitoringAccessForOwner,
@@ -449,6 +449,19 @@ async function saveRegionalSettings(request, env) {
   return jsonNoStore({ ok: true, ...saved });
 }
 
+const EmailLanguageBody = body({ language: text(8), replace: flag() });
+
+async function saveEmailLanguage(request, env) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const parsed = await parseJsonBody(request, EmailLanguageBody);
+  if (parsed.error) return json(parsed.error, 400);
+  const { language, replace } = parsed.data;
+  if (!isUiLanguage(language)) return json({ error: "Pick a supported language." }, 400);
+  const saved = await fillWorkspaceLanguage(env, access.userEmail || access.ownerEmail, language, { replace });
+  return jsonNoStore({ ok: true, language: saved });
+}
+
 async function getSearchTermSharing(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -472,6 +485,7 @@ export {
   getRegionalSettings,
   getSearchTermSharing,
   listReports,
+  saveEmailLanguage,
   saveRegionalSettings,
   saveSearchTermSharing
 };

@@ -6,7 +6,7 @@ const ALWAYS = [
   /^\/api\/push(\/|$)/,
   /^\/api\/saved-views(\/|$)/,
   /^\/api\/tours(\/|$)/,
-  /^\/api\/account\/email-preferences$/
+  /^\/api\/account\/email-(preferences|language)$/
 ];
 
 const OWNER_ONLY = [
