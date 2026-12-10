@@ -62,7 +62,7 @@ const hasFindingTitle = (report, pattern) =>
 const rootFileNeeded = {
   "robots.txt": (report) => hasFindingTitle(report, /^Robots\.txt not found/),
   "sitemap.xml": (report) => hasFindingTitle(report, /^Sitemap not found/),
-  "llms.txt": (report) => report.llmsTxt?.ok === false && report.llmsTxt.status === 404
+  "llms.txt": (report) => report.llmsTxt?.ok === false && (report.llmsTxt.status === 404 || report.llmsTxt.html)
 };
 
 const mdText = (value) =>

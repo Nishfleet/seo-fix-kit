@@ -321,6 +321,7 @@ function discoveryFilesCheck(inventory = {}, llmsTxt = {}) {
       status: llmsTxt.status || null,
       url: llmsTxt.url || "",
       contentLength: llmsTxt.contentLength || 0,
+      ...(llmsTxt.html ? { html: true } : {}),
       error: llmsTxt.error || ""
     }
   };
@@ -755,7 +756,7 @@ function aiReadinessRepairOpportunities(checks, trafficIndex) {
       severity: "notice",
       title: "AI Answer Readiness: optional llms.txt is not reachable",
       affectedPages: [],
-      proof: `GET /llms.txt returned ${checks.discoveryFiles.llmsTxt.status || checks.discoveryFiles.llmsTxt.error || "no usable text"}. This is advisory only; it is not a ranking, visibility, or citation failure.`,
+      proof: `GET /llms.txt returned ${checks.discoveryFiles.llmsTxt.html ? "an HTML page, not a text file" : checks.discoveryFiles.llmsTxt.status || checks.discoveryFiles.llmsTxt.error || "no usable text"}. This is advisory only; it is not a ranking, visibility, or citation failure.`,
       why: "llms.txt is an optional file that points AI tools to your key pages. It is not required and does not make AI tools mention you.",
       fix: "If you want one, publish a short /llms.txt that links to your main product, pricing, support and docs pages and says what you don't offer.",
       acceptance:
@@ -1160,6 +1161,7 @@ const normalizeSchemaTypes = (types) =>
 
 const normalizeDiscoveryFile = (file = {}) => ({
   ok: Boolean(file.ok),
+  ...(file.html ? { html: true } : {}),
   status: file.status ?? null,
   url: cleanText(file.url || "", 600),
   contentType: cleanText(file.contentType || file.content_type || "", 120),

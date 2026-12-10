@@ -320,7 +320,7 @@ const whereFound = (item) =>
 function sitemapProblem(item = {}) {
   const status = Number(item.status || 0);
 
-  if (SKIPPED_STATUSES.has(status)) return "";
+  if (SKIPPED_STATUSES.has(status) || item.challenged) return "";
   if (status < 200 || status >= 300) return `returned HTTP ${status}`;
   if (item.html) return "returned an HTML page, not XML";
   if (item.type === "empty") return "returned an empty body";

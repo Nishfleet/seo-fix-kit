@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+import http from "node:http";
+import { after, test } from "node:test";
+import { createAuditEngine, extractStaticFacts, isBotWall, isChallenged } from "../shared/audit-engine.js";
+import { structuredDataProblems } from "../shared/site-audit-rules.js";
+import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
+import { inspectUrl } from "../worker/routes/live-tools.js";
+
+const words = "Plain words about hand tools and how to use them in a small workshop. ".repeat(30);
+const head =
+  '<meta name="description" content="Hand tools for small workshops, tested and explained."><meta name="viewport" content="width=device-width, initial-scale=1">';
+const awsSdk = '<script src="https://3a1b2c.edge.sdk.awswaf.com/3a1b2c/9f8e7d/challenge.js" defer></script>';
+const htmlPage = (title, extra = "", body = "") =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title>${head}${extra}</head><body><h1>${title}</h1>${body}<p>${words}</p></body></html>`;
+const s3Error =
+  '<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>8GZ1</RequestId></Error>';
+const sgCaptcha = (path) =>
+  `<html><head><meta http-equiv="refresh" content="0;/.well-known/sgcaptcha/?r=${encodeURIComponent(path)}"></head><body></body></html>`;
+const anubis =
+  '<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title><script id="anubis_challenge" type="application/json">{}</script></head><body><h1>Making sure you&#39;re not a bot!</h1><p>Loading...</p></body></html>';
+
+const servers = [];
+const serve = async (handler) => {
+  const server = http.createServer((request, response) =>
+    handler(request, response, new URL(request.url, "http://x").pathname)
+  );
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  servers.push(server);
+  return `http://127.0.0.1:${server.address().port}`;
+};
+after(() => servers.forEach((server) => server.close()));
+
+const send = (response, status, headers, body) => {
+  response.writeHead(status, headers);
+  response.end(body);
+};
+
+const engine = createAuditEngine({
+  launchBrowser: async () => ({
+    newPage: async () => {
+      let body = "";
+      let finalUrl = "";
+      return {
+        async goto(url) {
+          const response = await fetch(url, { headers: { "x-browser": "1" } });
+          body = await response.text();
+          finalUrl = response.url;
+          return { status: () => response.status };
+        },
+        async evaluate(fn, ...args) {
+          if (args.length) return true;
+          return { source: "rendered-dom", ...extractStaticFacts(body, finalUrl) };
+        },
+        async close() {}
+      };
+    },
+    close: async () => {}
+  }),
+  pagespeedDisabled: true,
+  allowLocalAudits: true,
+  clock: { now: () => Date.UTC(2026, 0, 1), sleep: async () => {} }
+});
+
+const audit = async (handler) => {
+  const site = await serve(handler);
+  const report = await engine.auditUrl(`${site}/`, { maxPages: 3, skipCompetitors: true });
+  const findings = report.findings || report.issues || [];
+  const titles = findings.map((item) => item.title).join("\n");
+  return { report, titles, findings };
+};
+
+test("bot markers in page scripts, inline JSON or S3 error XML are not walls", () => {
+  assert.ok(!isBotWall({ status: 200, body: `<html><head>${awsSdk}</head><body><div id="root"></div></body></html>` }));
+  assert.ok(
+    !isBotWall({
+      status: 200,
+      body: '<html><body><div id="root"></div><script id="__NEXT_DATA__">{"errors":{"403":"Access denied"}}</script></body></html>'
+    })
+  );
+  assert.ok(!isChallenged({ status: 403, headers: { "content-type": "application/xml" }, body: s3Error }));
+  assert.ok(!isChallenged({ status: 403, headers: { server: "AmazonS3" }, challengeBody: true }));
+  assert.ok(isChallenged({ status: 202, headers: { "sg-captcha": "challenge" } }));
+  assert.ok(isBotWall({ status: 200, body: anubis }));
+});
+
+test("a site with the AWS WAF script tag still gets its sitemap, soft 404 and slash findings", async () => {
+  const { titles } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    if (path === "/sitemap.xml") return send(response, 200, { "content-type": "text/html" }, htmlPage("Acme", awsSdk));
+    return send(
+      response,
+      200,
+      { "content-type": "text/html; charset=utf-8" },
+      `<html><head><title>Acme</title>${awsSdk}</head><body><p>Shop ${path}</p><a href="/a">A</a></body></html>`
+    );
+  });
+  assert.match(titles, /Sitemap not found/);
+  assert.match(titles, /soft 404/);
+  assert.match(titles, /trailing slash/);
+  assert.doesNotMatch(titles, /Plain requests can't read this page/);
+});
+
+test("S3's 403 for a missing file stays a broken link and a missing sitemap", async () => {
+  const { titles, findings } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    if (path === "/" || path === "/a")
+      return send(
+        response,
+        200,
+        { "content-type": "text/html", server: "AmazonS3" },
+        htmlPage(`Acme ${path}`, "", '<a href="/a">A</a> <a href="/old-page">Old</a>')
+      );
+    return send(response, 403, { "content-type": "application/xml", server: "AmazonS3" }, s3Error);
+  });
+  assert.match(JSON.stringify(findings.filter((item) => /^Broken/.test(item.title))), /old-page/);
+  assert.match(titles, /Sitemap not found/);
+  assert.doesNotMatch(titles, /bot challenge/i);
+});
+
+test("SiteGround's captcha answer is a wall, and an HTML /llms.txt is not a published llms.txt", async () => {
+  const { report, titles } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    if (!request.headers["x-browser"])
+      return send(response, 202, { "content-type": "text/html", "sg-captcha": "challenge" }, sgCaptcha(path));
+    return send(
+      response,
+      200,
+      { "content-type": "text/html; charset=utf-8" },
+      htmlPage(`Acme ${path}`, "", '<a href="/a">A</a>')
+    );
+  });
+  assert.match(titles, /Plain requests can't read this page/);
+  assert.doesNotMatch(titles, /Sitemap can't be read|Meta refresh|trailing slash/);
+  assert.equal(report.llmsTxt.ok, false);
+  assert.equal(report.llmsTxt.html, true);
+});
+
+test("a review rating outside its scale is flagged", () => {
+  const [problem] = structuredDataProblems([
+    JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: "Saw",
+      review: {
+        "@type": "Review",
+        author: { "@type": "Person", name: "Ann" },
+        reviewRating: { "@type": "Rating", ratingValue: 9 }
+      }
+    })
+  ]).filter((item) => item.type === "Review");
+  assert.match(problem.invalid.join(" "), /reviewRating ratingValue 9 outside its 1-5 scale \(add bestRating 10\)/);
+});
+
+test("the free tools name SiteGround and Anubis walls instead of judging them", async () => {
+  const tool = FREE_TOOLS.find((item) => item.slug === "indexability-checker");
+  for (const answer of [
+    () =>
+      new Response(sgCaptcha("/"), {
+        status: 202,
+        headers: { "content-type": "text/html", "sg-captcha": "challenge" }
+      }),
+    () => new Response(anubis, { status: 200, headers: { "content-type": "text/html" } })
+  ]) {
+    const fetcher = async (input) => {
+      const url = String(input);
+      if (url.startsWith("https://cloudflare-dns.com/"))
+        return Response.json({ Answer: [{ type: 1, data: "93.184.216.34" }] });
+      if (url.endsWith("/robots.txt")) return new Response("", { status: 404 });
+      return answer();
+    };
+    const out = JSON.stringify(
+      tool.generate({}, undefined, await inspectUrl({}, "https://shop.example/", "indexability-checker", fetcher))
+    );
+    assert.match(out, /bot check answered, not the page/);
+    assert.doesNotMatch(out, /Not indexable/);
+  }
+});
