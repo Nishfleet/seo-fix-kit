@@ -852,6 +852,8 @@ export async function previewCmsFixes(request, env, params) {
   } catch (error) {
     return cmsError(error);
   }
+  if (preview.rateLimited)
+    return jsonNoStore({ error: preview.error, code: preview.code, rateLimited: true }, preview.status);
   await refreshWordPressMeta(env, resolved.connection, preview);
   return jsonNoStore({
     ok: true,
@@ -916,7 +918,10 @@ export async function applyCmsFixes(request, env, params) {
         code: result.code,
         conflicts: result.conflicts,
         unsupported: result.unsupported,
-        rolledBack: result.rolledBack
+        rolledBack: result.rolledBack,
+        ...(result.rateLimited && { rateLimited: true }),
+        ...(result.restoreErrors?.length && { restoreErrors: result.restoreErrors }),
+        ...(result.changes && !result.rolledBack && applicationId && { applicationId })
       },
       result.status || 400
     );

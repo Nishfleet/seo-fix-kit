@@ -164,6 +164,7 @@ export async function runAutopilotSite(env, settings) {
   if (!latest) return { status: "waiting" };
   const mark = async (paused = null) =>
     touch().bind(now, latest.row.created_at, paused, paused, now, settings.owner_email, settings.site_host).run();
+  const retryLater = () => touch().bind(now, null, null, null, now, settings.owner_email, settings.site_host).run();
   if (!(await hasSubscriptionPlan(env, settings.owner_email, access))) {
     await mark("Your Pro or Agency plan ended, so Autopilot stopped.");
     return { status: "paused" };
@@ -197,6 +198,11 @@ export async function runAutopilotSite(env, settings) {
     await mark();
     return { status: "failed" };
   }
+  if (preview.rateLimited) {
+    await recordRun(env, settings, context.reportId, "rate_limited", {}, { error: preview.error });
+    await retryLater();
+    return { status: "rate_limited" };
+  }
   const { picks, skipped } = autopilotPicks(preview.rows, { kinds, maxChanges: settings.max_changes });
   if (!picks.length) {
     await recordRun(env, settings, context.reportId, "nothing", {}, { skipped: skipped.length });
@@ -228,6 +234,11 @@ export async function runAutopilotSite(env, settings) {
     return { status: "failed" };
   }
   const { result, applicationId } = applied;
+  if (result.rateLimited && (result.rolledBack || !result.changes)) {
+    await recordRun(env, settings, context.reportId, "rate_limited", { applicationId }, { error: result.error });
+    await retryLater();
+    return { status: "rate_limited" };
+  }
   if (!result.ok || result.noop) {
     await recordRun(
       env,
