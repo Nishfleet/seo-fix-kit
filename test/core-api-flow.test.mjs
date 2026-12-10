@@ -573,6 +573,68 @@ test("a paid owner's Search Console answers the MCP tools from their own Google 
   }
 });
 
+test("Search Console opportunities read the property asked for, not the one the host is linked to", async () => {
+  const world = createWorld();
+  Object.assign(world.env, {
+    GOOGLE_OAUTH_CLIENT_ID: "client",
+    GOOGLE_OAUTH_CLIENT_SECRET: "secret",
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url")
+  });
+  const { saveGoogleConnection } = await import("../worker/lib/google.js");
+  await saveGoogleConnection(world.env, OWNER, {
+    refreshToken: "refresh",
+    scope: "https://www.googleapis.com/auth/webmasters.readonly",
+    googleEmail: "owner@gmail.example"
+  });
+  const now = new Date().toISOString();
+  world.db.insert("offer_entitlements", {
+    id: "ent-pro",
+    owner_email: OWNER,
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    created_at: now,
+    updated_at: now
+  });
+  const key = seedApiKey(world, OWNER);
+  const queried = new Set();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const href = String(url);
+    const reply = (value) => new Response(JSON.stringify(value), { headers: { "content-type": "application/json" } });
+    if (href.startsWith("https://oauth2.googleapis.com/token")) return reply({ access_token: "ya29" });
+    if (href.endsWith("/webmasters/v3/sites")) {
+      return reply({
+        siteEntry: [
+          { siteUrl: "sc-domain:example.com", permissionLevel: "siteOwner" },
+          { siteUrl: "https://example.com/blog/", permissionLevel: "siteOwner" }
+        ]
+      });
+    }
+    const property = decodeURIComponent(href.match(/\/webmasters\/v3\/sites\/([^/]+)\//)?.[1] || "");
+    if (property) queried.add(property);
+    if (href.includes("/searchAnalytics/query")) {
+      const page =
+        property === "sc-domain:example.com" ? "https://example.com/shop/x" : "https://example.com/blog/post";
+      return reply({ rows: [{ keys: ["crm tips", page], clicks: 3, impressions: 900, position: 7.4 }] });
+    }
+    return reply({});
+  };
+  try {
+    const result = await mcpCall(world, key, "tools/call", {
+      name: "gsc_opportunities",
+      arguments: { site: "https://example.com/blog/" }
+    });
+    const answer = JSON.parse(result.body.result.content[0].text);
+    assert.equal(answer.siteUrl, "https://example.com/blog/");
+    assert.equal(answer.property_used, "https://example.com/blog/");
+    assert.deepEqual([...queried], ["https://example.com/blog/"], "only the asked-for property is read");
+    assert.ok(!JSON.stringify(answer).includes("/shop/x"));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test("an owner ignores a problem, the report drops it from the score, and stop ignoring brings it back", async () => {
   const world = createWorld();
   const session = signIn(world, OWNER);

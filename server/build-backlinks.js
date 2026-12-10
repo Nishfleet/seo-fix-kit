@@ -224,6 +224,12 @@ export function crawlOrder(count) {
   return Array.from({ length: count }, (_, index) => (index * step) % count);
 }
 
+export function r2ErrorText(key, status) {
+  if (status === 401 || status === 403)
+    return `${key}: HTTP ${status}. The CLOUDFLARE_API_TOKEN secret can't read this R2 bucket: give the token "Workers R2 Storage: Edit" for this account, and check CLOUDFLARE_ACCOUNT_ID.`;
+  return `${key}: HTTP ${status}`;
+}
+
 export function r2Api({ accountId, token, bucket }) {
   const url = (key) =>
     `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${bucket}/objects/${encodeURIComponent(key)}`;
@@ -233,7 +239,7 @@ export function r2Api({ accountId, token, bucket }) {
       // eslint-disable-next-line no-restricted-globals -- fixed host: api.cloudflare.com
       const response = await fetch(url(key), { headers });
       if (response.status === 404) return null;
-      if (!response.ok) throw new Error(`${key}: HTTP ${response.status}`);
+      if (!response.ok) throw new Error(r2ErrorText(key, response.status));
       return Buffer.from(await response.arrayBuffer());
     },
     put: (key, body, type = "application/octet-stream") =>

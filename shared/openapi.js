@@ -6227,6 +6227,11 @@ export const OPENAPI = {
                   properties: {
                     ok: { type: "boolean", const: true },
                     siteUrl: { type: "string" },
+                    property_used: {
+                      type: ["string", "null"],
+                      description:
+                        "The Search Console property the data came from: always siteUrl, or null when none was read."
+                    },
                     opportunities: { type: ["object", "null"], additionalProperties: true },
                     performance: { type: ["object", "null"], additionalProperties: true },
                     warnings: { type: "array", items: { type: "string" } },
@@ -6537,7 +6542,7 @@ export const OPENAPI = {
         type: "http",
         scheme: "bearer",
         description:
-          "An API key from Alerts & API in the app (starts with sfk_live_), or an MCP OAuth token. Send it as Authorization: Bearer YOUR_API_KEY."
+          "An API key from Alerts & API in the app (starts with sfk_live_), or an MCP OAuth token. Send it as Authorization: Bearer YOUR_API_KEY. A read-only key can call every GET and the lookups (previews, research, page and draft checks, Search Console queries); any other write, such as applying or rolling back fixes, starting audits or changing sites, gets 403 with code READ_ONLY_KEY, over REST and MCP alike."
       }
     },
     parameters: {

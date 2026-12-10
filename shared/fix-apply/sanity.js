@@ -58,7 +58,7 @@ const query = (connection, groq, params = {}) => {
   return `query/${encodeURIComponent(connection.meta.dataset)}?${search}`;
 };
 
-export function createSanityAdapter({ request }) {
+export function createSanityAdapter({ request, fetchPage }) {
   const load = async (connection, id) =>
     (await sanityJson(request, connection, "GET", query(connection, "*[_id == $id][0]", { id })))?.result || null;
   return {
@@ -75,7 +75,8 @@ export function createSanityAdapter({ request }) {
           const groq = 'array::unique(*[defined(language) && !(_id in path("drafts.**"))].language)';
           const found = (await sanityJson(request, connection, "GET", query(connection, groq)))?.result;
           return { locales: (Array.isArray(found) ? found : []).filter((code) => typeof code === "string") };
-        }
+        },
+        fetchPage
       );
       if (translated) return translated;
       const slug = lastPathSegment(pageUrl);

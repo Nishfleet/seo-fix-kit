@@ -102,6 +102,8 @@ export async function customerSiteRequest(url, init = {}, options = {}) {
   return response;
 }
 
+const sitePage = (url) => customerSiteRequest(url, { headers: { accept: "text/html" } }, { followRedirects: true });
+
 export async function siteRedirectTarget(url) {
   const { redirectChain } = await fetchPublicUrl(
     runtimeFetch,
@@ -127,15 +129,15 @@ export function adapterFor(provider, env = {}) {
   if (provider === "webflow") return createWebflowAdapter({ request: vendorRequest });
   if (provider === "ghost") return createGhostAdapter({ request: customerSiteRequest });
   if (provider === "contentful") return createContentfulAdapter({ request: vendorRequest });
-  if (provider === "sanity") return createSanityAdapter({ request: vendorRequest });
+  if (provider === "sanity") return createSanityAdapter({ request: vendorRequest, fetchPage: sitePage });
   if (provider === "hubspot") return createHubSpotAdapter({ request: vendorRequest });
   if (provider === "wix") return createWixAdapter({ request: vendorRequest });
   if (provider === "bigcommerce") return createBigCommerceAdapter({ request: vendorRequest });
   if (provider === "magento") return createMagentoAdapter({ request: customerSiteRequest });
-  if (provider === "strapi") return createStrapiAdapter({ request: customerSiteRequest });
+  if (provider === "strapi") return createStrapiAdapter({ request: customerSiteRequest, fetchPage: sitePage });
   if (provider === "storyblok") return createStoryblokAdapter({ request: vendorRequest });
   if (provider === "duda") return createDudaAdapter({ request: vendorRequest });
-  if (provider === "payload") return createPayloadAdapter({ request: customerSiteRequest });
+  if (provider === "payload") return createPayloadAdapter({ request: customerSiteRequest, fetchPage: sitePage });
   if (provider === "datocms") return createDatoCmsAdapter({ request: vendorRequest });
   return null;
 }

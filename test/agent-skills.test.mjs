@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { readOnlyKeyAllows } from "../worker/lib/auth.js";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -60,4 +61,76 @@ test("every file an agent skill lists ships in both copies and its templates cal
   }
   const daily = read("public/.well-known/agent-skills/seofixkit-seo-loop/templates/daily-loop.yml");
   assert.match(daily, /--disallowedTools "[^"]*mcp__seofixkit__apply_cms_fixes/);
+});
+
+test("the scheduled loop templates name every MCP tool they allow, and each works with a read-only key", () => {
+  const mcp = read("worker/routes/mcp.js");
+  const readOnly = new Set();
+  const destructive = new Set();
+  const starts = [...mcp.matchAll(/(?:registerTool|[a-z]+Tool)\(\s*"([a-z]+_[a-z_]+)"/g)];
+  starts.forEach((match, index) => {
+    const body = mcp.slice(match.index, starts[index + 1]?.index ?? mcp.length);
+    const annotations = body.match(/annotations:\s*(\{[^}]*\})/)?.[1] || "";
+    if (/\.\.\.READ_ONLY(_WEB)?\b|readOnlyHint:\s*true/.test(annotations)) readOnly.add(match[1]);
+    if (/destructiveHint:\s*true/.test(annotations)) destructive.add(match[1]);
+  });
+  assert.ok(readOnly.has("gsc_query") && readOnly.has("list_sites"));
+  const toolRoutes = new Map(
+    starts.map((match, index) => {
+      const body = mcp.slice(match.index, starts[index + 1]?.index ?? mcp.length);
+      const calls = [...body.matchAll(/call\(\s*[`"]([^`"]+)[`"]/g)];
+      const routes = calls.map((call, at) => {
+        const tail = body.slice(call.index, calls[at + 1]?.index ?? call.index + 400).slice(0, 400);
+        return {
+          path: call[1].replace(/\$\{[^}]+\}/g, "x").split("?")[0],
+          method: tail.match(/method:\s*"([A-Z]+)"/)?.[1] || "GET"
+        };
+      });
+      return [match[1], routes];
+    })
+  );
+  assert.ok(toolRoutes.get("serp_results").some((route) => route.method === "POST"));
+  assert.ok(!readOnlyKeyAllows("POST", "/v1/content-briefs"));
+  const vettedWrites = new Set(["serp_results"]);
+  const folder = "public/.well-known/agent-skills/seofixkit-seo-loop/templates";
+  for (const file of ["daily-loop.yml", "weekly-scoreboard.yml", "crontab.txt"]) {
+    const text = read(`${folder}/${file}`);
+    const allowLists = [...text.matchAll(/--allowedTools "([^"]+)"/g)].map((match) => match[1].split(","));
+    assert.ok(allowLists.length >= 1, `${file} has an allowlist`);
+    for (const list of allowLists) {
+      assert.ok(!list.includes("mcp__seofixkit"), `${file} never allows the whole server`);
+      for (const entry of list.filter((item) => item.startsWith("Bash("))) {
+        assert.match(
+          entry,
+          /^Bash\((git (status|diff|log|fetch|switch|checkout|add|commit|push)|gh pr):\*\)$/,
+          `${file} allows ${entry}`
+        );
+      }
+      for (const entry of list.filter((item) => item.startsWith("mcp__seofixkit__"))) {
+        const tool = entry.slice("mcp__seofixkit__".length);
+        assert.ok(toolNames.has(tool), `${file} allows ${tool}, which isn't an MCP tool`);
+        assert.ok(!destructive.has(tool), `${file} allows destructive ${tool}`);
+        assert.ok(readOnly.has(tool) || vettedWrites.has(tool), `${file} allows write tool ${tool}`);
+        for (const route of toolRoutes.get(tool) || []) {
+          assert.ok(
+            readOnlyKeyAllows(route.method, route.path),
+            `${file} allows ${tool}, which a read-only key can't call`
+          );
+        }
+      }
+    }
+    const denyLists = [...text.matchAll(/--disallowedTools "([^"]+)"/g)].map((match) => match[1].split(","));
+    assert.equal(denyLists.length, allowLists.length, `${file} pairs each allowlist with a deny list`);
+    for (const deny of denyLists) {
+      assert.ok(
+        deny.some((entry) => /^Read\(.*(seofixkit-mcp|mcp)\.json\)$/.test(entry)),
+        `${file} denies reading the file that holds the API key`
+      );
+    }
+    for (const enabled of text.matchAll(/enabled_tools = \[([^\]]+)\]/g)) {
+      for (const [, tool] of enabled[1].matchAll(/"([a-z_]+)"/g)) {
+        assert.ok(readOnly.has(tool) || vettedWrites.has(tool), `${file} enables write tool ${tool}`);
+      }
+    }
+  }
 });

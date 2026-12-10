@@ -10,6 +10,7 @@ const SERPS = "Stored search result checks";
 
 export const COVERAGE_RULES = Object.freeze([
   { match: /^\/v1\/search-console\//, sources: ["Google Search Console"], needs: ["google"] },
+  { match: /^\/v1\/bing\/ai-citations$/, sources: ["Bing AI Performance export you uploaded"], needs: [] },
   { match: /^\/v1\/bing\//, sources: ["Bing Webmaster Tools"], needs: ["bing"] },
   { match: /\/ai-referrals$/, sources: ["Google Analytics 4"], needs: ["google"] },
   {
@@ -19,6 +20,16 @@ export const COVERAGE_RULES = Object.freeze([
   },
   { match: /\/ai-crawlers$/, sources: ["SEO Fix Kit crawler beacon", "Server logs you uploaded"], needs: [] },
   { match: /\/(mentions|prompt-volumes)$/, sources: ["DataForSEO AI Optimization"], needs: [] },
+  { match: /^\/v1\/ai-visibility\/sites$/, sources: [ENGINES], needs: [], rowsField: "sites" },
+  { match: /^\/v1\/ai-visibility\/sites\/[^/]+$/, sources: [ENGINES], needs: [], rowsField: "site.trend" },
+  { match: /^\/v1\/ai-visibility\/sites\/[^/]+\/trend$/, sources: [ENGINES], needs: [], rowsField: "trend" },
+  {
+    match: /^\/v1\/ai-visibility\/sites\/[^/]+\/topics$/,
+    sources: [ENGINES, SERPS],
+    needs: [],
+    rowsField: "topics"
+  },
+  { match: /^\/v1\/ai-visibility\/sites\/[^/]+\/sentiment$/, sources: [ENGINES], needs: [], rowsField: false },
   { match: /^\/v1\/(ai-visibility|looker\/ai-visibility|content-ai-visibility)/, sources: [ENGINES], needs: [] },
   { match: /\/ai-fix-verdicts$/, sources: [ENGINES, "Your fix history and site notes"], needs: [] },
   { match: /\/keyword-(research|metrics|gap|trends)$/, sources: ["Keyword data providers (pay-per-call)"], needs: [] },
@@ -45,7 +56,7 @@ export const COVERAGE_RULES = Object.freeze([
 ]);
 
 const READ_POSTS =
-  /^\/v1\/(search-console\/(query|inspect|opportunities|intent)|page-check|draft-check|ai-visibility\/(explore|mentions)|ai-visibility\/sites\/[^/]+\/prompt-volumes|audits\/[^/]+\/(keyword-[a-z]+|serp-results|competitor-ads|competitors|backlink-depth|ask)|links|content-ai-visibility)$/;
+  /^\/v1\/(search-console\/(query|inspect|opportunities|intent)|page-check|draft-check|ai-visibility\/(explore|mentions)|ai-visibility\/sites\/[^/]+\/prompt-volumes|audits\/[^/]+\/(keyword-[a-z]+|serp-results|competitor-ads|competitors|backlink-depth|ask)|audits\/[^/]+\/(post-stacks\/check|gbp-edits\/preview|cms-fixes\/preview)|bing\/(url-info|ai-citations)|content-briefs\/[^/]+\/score|agency\/leads|links|content-ai-visibility)$/;
 
 export function isDataAnswer(method = "GET", path = "") {
   const verb = String(method).toUpperCase();
@@ -62,7 +73,19 @@ const DATE_KEYS = [
   ["from", "to"],
   ["since", "until"]
 ];
-const STAMP_KEYS = ["date", "day", "checkedAt", "checked_at", "generatedAt", "createdAt", "created_at", "finishedAt"];
+const STAMP_KEYS = [
+  "date",
+  "day",
+  "at",
+  "checkedAt",
+  "checked_at",
+  "lastRunAt",
+  "generatedAt",
+  "createdAt",
+  "created_at",
+  "finishedAt"
+];
+const LAST_CHECK_KEYS = ["checkedAt", "finishedAt", "lastRunAt"];
 const ISO = /^\d{4}-\d{2}-\d{2}/;
 const SCAN_ROWS = 500;
 
@@ -79,7 +102,26 @@ function statedRange(body) {
   return null;
 }
 
-function rowsOf(body) {
+const pick = (value, path) => path.split(".").reduce((node, key) => (node == null ? undefined : node[key]), value);
+
+const holders = (value) =>
+  [value, value?.latest, value?.site, value?.site?.latest].filter((node) => node && typeof node === "object");
+
+function lastCheck(value) {
+  for (const holder of holders(value))
+    for (const key of LAST_CHECK_KEYS) {
+      const stamp = day(holder[key]);
+      if (stamp) return stamp;
+    }
+  return "";
+}
+
+function rowsOf(body, field) {
+  if (field === false) return null;
+  if (field) {
+    const named = pick(body, field);
+    if (Array.isArray(named)) return { key: field, rows: named };
+  }
   let best = null;
   for (const [key, value] of Object.entries(body)) {
     if (Array.isArray(value) && (!best || value.length > best.rows.length)) best = { key, rows: value };
@@ -92,7 +134,7 @@ function stampedRange(rows) {
   let to = "";
   for (const row of rows.slice(0, SCAN_ROWS)) {
     if (!row || typeof row !== "object") continue;
-    const stamp = STAMP_KEYS.map((key) => day(row[key])).find(Boolean);
+    const stamp = STAMP_KEYS.map((key) => day(row[key])).find(Boolean) || lastCheck(row);
     if (!stamp) continue;
     if (!from || stamp < from) from = stamp;
     if (!to || stamp > to) to = stamp;
@@ -102,8 +144,10 @@ function stampedRange(rows) {
 
 export function answerCoverage({ path = "", query = {}, body = {}, connections = {}, now = Date.now() } = {}) {
   const rule = coverageRule(path);
-  const list = rowsOf(body);
-  const dateRange = statedRange(body) || (list ? stampedRange(list.rows) : null);
+  const list = rowsOf(body, rule.rowsField);
+  const checked = lastCheck(body);
+  const dateRange =
+    statedRange(body) || (list ? stampedRange(list.rows) : null) || (checked ? { from: checked, to: checked } : null);
   const cap = Number(query.limit || body.limit || body.rowLimit) || 0;
   const rows = list
     ? { field: list.key, returned: list.rows.length, ...(cap ? { cap, capped: list.rows.length >= cap } : {}) }

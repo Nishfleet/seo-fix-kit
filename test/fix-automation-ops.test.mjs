@@ -538,14 +538,15 @@ test("headless CMSs, Magento and Wix ?lang= never write a translated page's SEO 
 });
 
 test("language folders are refused only when the CMS really keeps that locale apart, so /en/ sites still get fixes", async () => {
-  assert.equal(translatedLocale("https://acme.com/en/about"), null, "an English-first site with an /en/ prefix");
+  assert.equal(translatedLocale("https://acme.com/en/about", "en"), null, "an English-first site with an /en/ prefix");
+  assert.equal(translatedLocale("https://acme.com/en/about"), "en", "with no known main language, never guess English");
   assert.equal(translatedLocale("https://acme.com/ai/tools"), null, "/ai/ is not a language");
   assert.equal(translatedLocale("https://acme.com/us/stores"), null);
   assert.equal(translatedLocale("https://acme.com/uk/contact", { locales: ["en-US"] }), null, "single-locale space");
   assert.equal(translatedLocale("https://acme.com/uk/contact", { locales: ["en-US", "uk"] }), "uk");
   assert.equal(translatedLocale("https://acme.com/de/about", { locales: ["en", "fr"] }), null);
-  assert.equal(translatedLocale("https://acme.com/en/about", { locales: ["fr", "en"] }), null, "English is main");
-  assert.equal(translatedLocale("https://acme.com/fr/about", { locales: ["fr", "de"] }), null, "first locale is main");
+  assert.equal(translatedLocale("https://acme.com/en/about", { locales: ["de", "en"] }), "en", "no default: no guess");
+  assert.equal(translatedLocale("https://acme.com/de/about", { defaultLocale: "de", locales: ["en", "de"] }), null);
   assert.equal(
     translatedLocale("https://acme.com/fr/about", { defaults: ["fr", "en"], locales: ["en", "fr", "de"] }),
     null
@@ -587,12 +588,17 @@ test("language folders are refused only when the CMS really keeps that locale ap
     credentials: {}
   });
   const refused = (result) => /version of the page/.test(result?.reason || "");
+  const homeIn = (lang) => async (url) => {
+    assert.equal(url, "https://acme.com/");
+    return new Response(`<!doctype html><html class="x" lang="${lang}"><head></head></html>`);
+  };
+  const fetchPage = homeIn("en-GB");
   for (const [name, adapter] of [
     ["Contentful", createContentfulAdapter({ request })],
-    ["Strapi", createStrapiAdapter({ request })],
-    ["Payload", createPayloadAdapter({ request })],
+    ["Strapi", createStrapiAdapter({ request, fetchPage })],
+    ["Payload", createPayloadAdapter({ request, fetchPage })],
     ["DatoCMS", createDatoCmsAdapter({ request })],
-    ["Sanity", createSanityAdapter({ request })],
+    ["Sanity", createSanityAdapter({ request, fetchPage })],
     ["Magento", createMagentoAdapter({ request })]
   ]) {
     const connection = site(`locales-${name}`);
@@ -602,9 +608,9 @@ test("language folders are refused only when the CMS really keeps that locale ap
   const contentful = createContentfulAdapter({ request });
   assert.equal(refused(await contentful.resolve(site("cf-uk"), "https://acme.com/uk/contact")), false, "single locale");
   for (const [name, adapter] of [
-    ["Strapi", createStrapiAdapter({ request })],
+    ["Strapi", createStrapiAdapter({ request, fetchPage })],
     ["DatoCMS", createDatoCmsAdapter({ request })],
-    ["Sanity", createSanityAdapter({ request })],
+    ["Sanity", createSanityAdapter({ request, fetchPage })],
     ["Magento", createMagentoAdapter({ request })]
   ]) {
     const connection = site(`fr-${name}`);
@@ -622,6 +628,34 @@ test("language folders are refused only when the CMS really keeps that locale ap
   const before = lookups.filter((path) => path === "/api/i18n/locales").length;
   await createStrapiAdapter({ request }).resolve(site("fr-Strapi"), "https://acme.com/fr/team/jo");
   assert.equal(lookups.filter((path) => path === "/api/i18n/locales").length, before, "locale list is cached");
+
+  const germanFirst = homeIn("de");
+  const forbidden = async (url) => {
+    const { pathname } = new URL(url);
+    if (pathname === "/api/i18n/locales") return Response.json({ error: { message: "Forbidden" } }, { status: 403 });
+    return Response.json({ data: [], docs: [] });
+  };
+  for (const [name, adapter] of [
+    ["Payload", createPayloadAdapter({ request: forbidden, fetchPage: germanFirst })],
+    ["Strapi", createStrapiAdapter({ request: forbidden, fetchPage: germanFirst })]
+  ]) {
+    const connection = site(`de-${name}`);
+    assert.equal(refused(await adapter.resolve(connection, "https://acme.com/de/ueber-uns")), false, `${name} /de/`);
+    assert.match(
+      (await adapter.resolve(connection, "https://acme.com/en/ueber-uns")).reason,
+      /English \(en\) version/,
+      `${name} /en/ is the translation on a German-first site`
+    );
+  }
+  const unknown = createPayloadAdapter({
+    request: forbidden,
+    fetchPage: async () => new Response("", { status: 500 })
+  });
+  assert.match(
+    (await unknown.resolve(site("none-Payload"), "https://acme.com/de/ueber-uns")).reason,
+    /German \(de\) version/,
+    "no main language known: refuse rather than write into the wrong locale"
+  );
 });
 
 test("Ghost: /tag/ pages write the tag's own SEO, /author/ and paged lists are hand edits, and none fall through to a same-slug post", async () => {

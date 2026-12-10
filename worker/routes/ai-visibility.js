@@ -52,7 +52,7 @@ import {
 import { aiVisibilityPlan, runSamples, siteFromRow } from "../lib/ai-visibility.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
-import { ownerReportRow } from "../lib/report-data.js";
+import { latestSavedReportForDelta, ownerReportRow } from "../lib/report-data.js";
 import { isSafeUuid, parseJson } from "../lib/text.js";
 import { filterVisible } from "../lib/team-sites.js";
 
@@ -539,7 +539,7 @@ export async function getAiVisibilityTopics(request, env) {
   const row = await ownedSite(env, access, siteIdFrom(request));
   if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const domain = registrableDomain(row.target_host);
-  const [history, tagRows, run] = await Promise.all([
+  const [history, tagRows, run, report] = await Promise.all([
     readSerpSnapshots(env, access.ownerEmail, domain, { days: TOPIC_DAYS }),
     readTags(env, access.ownerEmail, domain),
     env.WAITLIST_DB.prepare(
@@ -547,13 +547,15 @@ export async function getAiVisibilityTopics(request, env) {
         summary_json IS NOT NULL ORDER BY started_at DESC LIMIT 1`
     )
       .bind(row.id)
-      .first()
+      .first(),
+    latestSavedReportForDelta(env, access, row.target_host, new Date().toISOString()).catch(() => null)
   ]);
   const latest = latestByKeyword(history);
+  const volumes = report?.keywordVolumes?.keywords || [];
   const comparison = topicComparison({
     latest,
     tagRows,
-    clusters: tagRows.length ? [] : topicClusters(latest),
+    clusters: tagRows.length ? [] : topicClusters(latest, { volumes }),
     prompts: parseJson(run?.summary_json, null)?.prompts || [],
     domain
   });

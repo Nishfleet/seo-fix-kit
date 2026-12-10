@@ -20,20 +20,43 @@ const ROBOTS_SETTINGS = new Set([
   "ai-training"
 ]);
 
+const ANSWER_CRAWLERS = [
+  ["bingbot", "Bing and Copilot (Bingbot)"],
+  ["oai-searchbot", "ChatGPT search (OAI-SearchBot)"],
+  ["chatgpt-user", "ChatGPT browsing (ChatGPT-User)"],
+  ["claude-searchbot", "Claude search (Claude-SearchBot)"],
+  ["claude-user", "Claude browsing (Claude-User)"],
+  ["perplexitybot", "Perplexity (PerplexityBot)"],
+  ["google-extended", "Gemini grounding (Google-Extended)"]
+];
+
+const headerEntries = (value) =>
+  String(value || "")
+    .split(/\n/)
+    .flatMap((line) => {
+      let target = "";
+      return line.split(",").map((part) => {
+        let token = part.trim().toLowerCase();
+        let carried = Boolean(target);
+        const prefix = token.match(/^([a-z][\w-]*)\s*:\s*(.+)$/);
+        if (prefix && !ROBOTS_SETTINGS.has(prefix[1])) {
+          target = prefix[1];
+          token = prefix[2].trim();
+          carried = false;
+        }
+        return { target, token, carried };
+      });
+    });
+
+const isNoindexToken = (token) => token === "noindex" || token === "none";
+
+export function headerMayNoindex(value, agent = "googlebot") {
+  if (headerNoindex(value, agent)) return false;
+  return headerEntries(value).some((entry) => entry.carried && entry.target !== agent && isNoindexToken(entry.token));
+}
+
 export function headerNoindex(value, agent = "googlebot") {
-  for (const line of String(value || "").split(/\n/)) {
-    let target = "";
-    for (const part of line.split(",")) {
-      let token = part.trim().toLowerCase();
-      const prefix = token.match(/^([a-z][\w-]*)\s*:\s*(.+)$/);
-      if (prefix && !ROBOTS_SETTINGS.has(prefix[1])) {
-        target = prefix[1];
-        token = prefix[2].trim();
-      }
-      if ((!target || target === agent) && (token === "noindex" || token === "none")) return true;
-    }
-  }
-  return false;
+  return headerEntries(value).some((entry) => (!entry.target || entry.target === agent) && isNoindexToken(entry.token));
 }
 
 const robotsPattern = (path) =>
@@ -65,7 +88,7 @@ export function robotsTxtBlocks(text, url, agent = "googlebot") {
         current.rules.push({ allow: field === "allow", path: value });
     }
   }
-  const named = groups.filter((group) => group.agents.some((name) => name !== "*" && agent.startsWith(name)));
+  const named = groups.filter((group) => group.agents.some((name) => name !== "*" && agent === name));
   const chosen = named.length ? named : groups.filter((group) => group.agents.includes("*"));
   let path;
   try {
@@ -96,6 +119,28 @@ export function pageChecks(facts) {
     add("bad", "The server's X-Robots-Tag header tells search engines not to index this page", facts.xRobotsTag);
   const blockedBy = robotsTxtBlocks(facts.robotsTxt, facts.url);
   if (blockedBy) add("bad", "robots.txt stops Googlebot from crawling this page", `Disallow: ${blockedBy}`);
+  else if (headerMayNoindex(facts.xRobotsTag))
+    add("warn", "The X-Robots-Tag header may say noindex to every crawler", facts.xRobotsTag);
+  if (typeof facts.robotsTxt === "string") {
+    const blockedAnswers = ANSWER_CRAWLERS.map(([agent, name]) => [
+      name,
+      robotsTxtBlocks(facts.robotsTxt, facts.url, agent)
+    ])
+      .filter(([, rule]) => rule)
+      .map(([name, rule]) => `${name} (Disallow: ${rule})`);
+    if (blockedAnswers.length)
+      add(
+        "bad",
+        `robots.txt stops ${blockedAnswers.length === 1 ? "an AI or search engine" : `${blockedAnswers.length} AI and search engines`} from reading this page`,
+        blockedAnswers.join(", ")
+      );
+    else
+      add(
+        "good",
+        "AI answer and search crawlers may read this page",
+        ANSWER_CRAWLERS.map(([, name]) => name).join(", ")
+      );
+  }
   const title = facts.title.trim();
   if (!title) add("bad", "No title tag");
   else if (title.length > 60) add("warn", `Title is ${title.length} characters, Google usually cuts it near 60`, title);

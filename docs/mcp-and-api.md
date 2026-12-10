@@ -47,8 +47,8 @@ It is served from `/.well-known/agent-skills/index.json`.
 
 To run SEO on a schedule, `seofixkit-seo-loop` ships templates in its `templates/` folder: a daily GitHub Action
 that drafts safe fixes into one rolling pull request, a read-only weekly scoreboard, and cron lines for
-`claude -p` and `codex exec`. Each sends an API key as a bearer token, and the daily one denies
-`apply_cms_fixes` and `rollback_cms_fix`, so a person still publishes.
+`claude -p` and `codex exec`. Each sends a read-only API key as a bearer token (writes answer 403 `READ_ONLY_KEY`), allows
+only named read tools, and denies `apply_cms_fixes` and `rollback_cms_fix`, so a person still publishes.
 
 | Tool | Does |
 | --- | --- |
@@ -317,6 +317,13 @@ cap gets `429` with code `API_KEY_MONTHLY_LIMIT` and `reset_at`, which is the fi
 A key can expire after 30, 90 or 365 days (`expires_in_days` when you create it; leave it out for a key that never
 expires). An expired key gets `401` with code `API_KEY_EXPIRED`, `GET /v1/usage` returns `key.expires_at`, and the
 owner gets an email a week before the date.
+
+A key can be read-only (`"access": "read_only"` when you create it, or **Read only** in Alerts & API). It gets the read
+scopes plus `read_only`, and `apiAccessStatus` (`worker/lib/auth.js`) refuses it any request that isn't a GET, apart
+from `/mcp` itself and the lookup POSTs in `READ_ONLY_POSTS` (fix and profile-edit previews, fix verify, research,
+page and draft checks, Search Console query and inspect, Bing lookups, AI visibility explore, mentions and prompt
+volumes, ask, ad copy, review drafts and post checks). Everything else gets `403` with code `READ_ONLY_KEY`. MCP tools
+call the same routes with the same key, so `apply_cms_fixes` and every other write tool are refused too.
 
 `GET /v1/usage` (MCP `get_usage`) also returns the plan's paid data allowance: `data_allowance.total_usd`,
 `spent_usd`, `left_usd`, `percent` and `by_feature`, which lists what used it this month (AI answers, rank checks and

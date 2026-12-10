@@ -1093,7 +1093,7 @@ export function siteRuleFindings({
   return findings;
 }
 
-export function hreflangProbeTargets(pages = [], limit = 10) {
+export function hreflangProbeTargets(pages = [], limit = 20) {
   const hostOf = (value) => {
     try {
       return new URL(value).hostname.toLowerCase();
@@ -1102,12 +1102,11 @@ export function hreflangProbeTargets(pages = [], limit = 10) {
     }
   };
   const crawled = new Set(pages.flatMap((page) => pageAliases(page)));
-  const ownHosts = new Set(pages.map((page) => hostOf(page.finalUrl || page.url)));
   const targets = [];
   for (const page of pages)
     for (const entry of page.rendered?.hreflangs || page.static?.hreflangs || []) {
       const target = comparableUrl(entry.href);
-      if (!target || crawled.has(target) || ownHosts.has(hostOf(entry.href)) || targets.includes(entry.href)) continue;
+      if (!target || crawled.has(target) || !hostOf(entry.href) || targets.includes(entry.href)) continue;
       targets.push(entry.href);
       if (targets.length >= limit) return targets;
     }

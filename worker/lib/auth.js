@@ -306,6 +306,33 @@ function extensionOnlyKey(scopesJson) {
   }
 }
 
+export const READ_ONLY_SCOPE = "read_only";
+
+const READ_ONLY_POSTS = [
+  /^\/v1\/ai-visibility\/(explore|mentions|sites\/[^/]+\/prompt-volumes)$/,
+  /^\/v1\/search-console\/(query|inspect)$/,
+  /^\/v1\/bing\/(url-info|ai-citations)$/,
+  /^\/v1\/(page-check|draft-check|agency\/leads)$/,
+  /^\/v1\/content-briefs\/[^/]+\/score$/,
+  /^\/v1\/audits\/[^/]+\/(ask|ad-copy|keyword-research|backlink-depth|keyword-gap|competitors|keyword-metrics|serp-results|competitor-ads|review-drafts|post-stacks\/check|cms-fixes\/preview|gbp-edits\/preview)$/,
+  /^\/v1\/audits\/[^/]+\/cms-fixes\/[^/]+\/verify$/
+];
+
+function readOnlyKey(scopesJson) {
+  try {
+    const scopes = JSON.parse(scopesJson || "[]");
+    return Array.isArray(scopes) && scopes.includes(READ_ONLY_SCOPE);
+  } catch {
+    return false;
+  }
+}
+
+export function readOnlyKeyAllows(method, pathname) {
+  const verb = String(method || "GET").toUpperCase();
+  if (verb === "GET" || verb === "HEAD" || verb === "OPTIONS" || pathname === "/mcp") return true;
+  return verb === "POST" && READ_ONLY_POSTS.some((pattern) => pattern.test(pathname));
+}
+
 async function apiAccessStatus(request, env) {
   const bearer = bearerToken(request);
   if (!bearer)
@@ -339,6 +366,14 @@ async function apiAccessStatus(request, env) {
       ok: false,
       status: 403,
       error: "This key belongs to the Chrome extension and only works there. Create an API key for other uses."
+    };
+  if (readOnlyKey(row.scopes_json) && !readOnlyKeyAllows(request.method, pathname))
+    return {
+      ok: false,
+      status: 403,
+      code: "READ_ONLY_KEY",
+      error:
+        "This API key is read-only, so it can't change anything: no fixes, rollbacks, audits, site changes or posts. Use a read-write key for this."
     };
   if (seenLongAgo(row.last_used_at, now))
     await env.WAITLIST_DB.prepare(`UPDATE api_tokens SET last_used_at = ?, updated_at = ? WHERE id = ?`)

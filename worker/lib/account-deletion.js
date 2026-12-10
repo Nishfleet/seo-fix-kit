@@ -8,6 +8,8 @@ import { cancelShopifySubscription, shopifyBilledConnection, shopifyCharge } fro
 import { disconnectGoogle } from "./google.js";
 import { cancelDodoNow, dodoRetentionReady, fetchDodoSubscription } from "./retention.js";
 import { sha256Hex } from "./security.js";
+import { dictionaryFor, localizeEmail, same } from "./email-language.js";
+import { workspaceSettings } from "./workspace-settings.js";
 import { DELETED_ACCOUNT_PREFIX, cleanText, isoSecondsFromNow, normalizeEmail } from "./text.js";
 
 const LIVE_DODO_PLAN = `source = 'dodo_subscription' AND (revoked_at IS NULL OR status IN ('paused', 'on_hold',
@@ -574,43 +576,57 @@ async function recordDeletion(env, { deletionId, actor, now, summary }) {
   }
 }
 
-function buildDeletionEmail({ paymentRecordsKept, storedFilesFailed }) {
-  const records = paymentRecordsKept === 1 ? "1 payment record" : `${paymentRecordsKept} payment records`;
-  const kept = paymentRecordsKept
-    ? `We kept the ${records} we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy.`
-    : "";
+function buildDeletionEmail({ paymentRecordsKept, storedFilesFailed, t = same }) {
+  const kept = !paymentRecordsKept
+    ? ""
+    : paymentRecordsKept === 1
+      ? t(
+          "We kept the 1 payment record we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy."
+        )
+      : t(
+          `We kept the ${paymentRecordsKept} payment records we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy.`
+        );
   const files = storedFilesFailed
-    ? `We could not remove ${storedFilesFailed} stored report file(s) just now. Email ${SUPPORT_EMAIL} and we will remove them for you.`
+    ? t(
+        `We could not remove ${storedFilesFailed} stored report file(s) just now. Email ${SUPPORT_EMAIL} and we will remove them for you.`
+      )
     : "";
-  const text = [
-    "Your SEO Fix Kit account and its data were deleted: reports, sites, checks, alerts, API keys, settings and sign-in records.",
-    files,
-    kept,
-    "If you did not ask for this, reply to this email."
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  const deleted = t(
+    "Your SEO Fix Kit account and its data were deleted: reports, sites, checks, alerts, API keys, settings and sign-in records."
+  );
+  const why = t("If you did not ask for this, reply to this email.");
+  const text = [deleted, files, kept, why].filter(Boolean).join("\n\n");
   const html = [
-    emailHeading("Your account was deleted"),
-    emailText(
-      "Your SEO Fix Kit account and its data were deleted: reports, sites, checks, alerts, API keys, settings and sign-in records."
-    ),
+    emailHeading(t("Your account was deleted")),
+    emailText(deleted),
     files ? emailText(files) : "",
     kept ? emailText(kept, { size: 14, tone: "muted" }) : "",
-    emailFootnote("If you did not ask for this, reply to this email.")
+    emailFootnote(why)
   ].join("");
   return {
-    subject: "Your SEO Fix Kit account was deleted",
+    subject: t("Your SEO Fix Kit account was deleted"),
     text,
     html,
-    preheader: "Your account and its data were deleted."
+    preheader: t("Your account and its data were deleted.")
   };
 }
 
-async function sendDeletionConfirmation(env, ownerEmail, details) {
+/** @param {any} env
+ * @param {string} ownerEmail
+ * @param {{ paymentRecordsKept: number, storedFilesFailed: number }} details
+ * @param {{ language?: string, locale?: string }} regional read before the account's settings are deleted
+ */
+async function sendDeletionConfirmation(env, ownerEmail, details, { language = "", locale = "" } = {}) {
   if (!isEmailConfigured(env)) return false;
   try {
-    await sendWorkerEmail(env, { to: ownerEmail, ...buildDeletionEmail(details), tag: "account-deleted" });
+    const chosen = language || "en";
+    const message = await localizeEmail(
+      (t) => buildDeletionEmail({ ...details, t }),
+      await dictionaryFor(env, chosen),
+      chosen,
+      locale
+    );
+    await sendWorkerEmail(env, { to: ownerEmail, ...message, tag: "account-deleted" });
     return true;
   } catch (error) {
     console.error("Account deletion confirmation email failed", error?.message || "");
@@ -643,6 +659,7 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
     .first();
   if (!known.count) return { ok: false, blockers: ["no_account"] };
 
+  const regional = await workspaceSettings(env, ownerEmail);
   await disconnectGoogle(env, ownerEmail).catch((error) =>
     console.error("Google revoke on account deletion failed", error)
   );
@@ -693,10 +710,12 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
     paymentRecordsKept
   };
   const auditRecorded = await recordDeletion(env, { deletionId, actor: cleanText(actor, 254), now, summary });
-  const confirmationSent = await sendDeletionConfirmation(env, ownerEmail, {
-    paymentRecordsKept,
-    storedFilesFailed: blobs.failed
-  });
+  const confirmationSent = await sendDeletionConfirmation(
+    env,
+    ownerEmail,
+    { paymentRecordsKept, storedFilesFailed: blobs.failed },
+    regional
+  );
   return { ok: true, deletionId, deletedAt: now, confirmationSent, auditRecorded, ...summary };
 }
 

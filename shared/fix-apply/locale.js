@@ -42,11 +42,10 @@ export function translatedLocale(pageUrl, options = {}) {
   if (locales) {
     const match = locales.find((item) => item === code || (!code.includes("-") && baseLanguage(item) === code));
     if (!match) return null;
-    const mains = defaults.length ? defaults : [locales.find((item) => baseLanguage(item) === "en") || locales[0]];
-    return mains.some((main) => main === match || isMain(main)) ? null : code;
+    return defaults.some((main) => main === match || isMain(main)) ? null : code;
   }
   if (!isLanguage(code)) return null;
-  return (defaults.length ? defaults : ["en"]).some(isMain) ? null : code;
+  return defaults.some(isMain) ? null : code;
 }
 
 export function translatedRefusal(pageUrl, platform, where, options = "") {
@@ -54,23 +53,46 @@ export function translatedRefusal(pageUrl, platform, where, options = "") {
   return locale ? { ok: false, reason: translatedPageReason(platform, locale, where) } : null;
 }
 
+const HTML_LANG = /<html\b[^>]*?\blang\s*=\s*["']?([a-z]{2,3}(?:[-_][a-z0-9]{2,8})*)/i;
+
+export async function homePageLanguage(fetchPage, siteHost) {
+  if (!fetchPage || !siteHost) return "";
+  try {
+    const response = await fetchPage(`https://${siteHost}/`);
+    if (!response?.ok) return "";
+    return (
+      String(await response.text())
+        .slice(0, 50_000)
+        .match(HTML_LANG)?.[1] || ""
+    ).toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
 const LOCALE_CACHE = new Map();
 const LOCALE_TTL_MS = 10 * 60 * 1000;
-export async function translatedRefusalFor(pageUrl, connection, platform, where, loadLocales) {
-  if (!localeCandidate(pageUrl)) return null;
+
+export async function siteLocales(connection, platform, loadLocales, fetchPage) {
   const key = `${platform}:${connection?.id ?? ""}`;
   const cached = LOCALE_CACHE.get(key);
-  let loaded = cached && Date.now() - cached.at < LOCALE_TTL_MS ? cached.value : null;
-  if (!loaded) {
-    loaded = await Promise.resolve()
-      .then(loadLocales)
-      .catch(() => null);
-    if (loaded && connection?.id != null) {
-      if (LOCALE_CACHE.size > 500) LOCALE_CACHE.clear();
-      LOCALE_CACHE.set(key, { at: Date.now(), value: loaded });
-    }
-  }
+  if (cached && Date.now() - cached.at < LOCALE_TTL_MS) return cached.value;
+  const loaded = await Promise.resolve()
+    .then(loadLocales)
+    .catch(() => null);
   const options = { ...(loaded || {}) };
   if (!options.defaultLocale) options.defaultLocale = connection?.meta?.locale || "";
-  return translatedRefusal(pageUrl, platform, where, options);
+  if (!options.defaultLocale && !options.defaults?.length) {
+    options.defaultLocale = await homePageLanguage(fetchPage, connection?.siteHost);
+  }
+  if ((loaded || options.defaultLocale) && connection?.id != null) {
+    if (LOCALE_CACHE.size > 500) LOCALE_CACHE.clear();
+    LOCALE_CACHE.set(key, { at: Date.now(), value: options });
+  }
+  return options;
+}
+
+export async function translatedRefusalFor(pageUrl, connection, platform, where, loadLocales, fetchPage) {
+  if (!localeCandidate(pageUrl)) return null;
+  return translatedRefusal(pageUrl, platform, where, await siteLocales(connection, platform, loadLocales, fetchPage));
 }

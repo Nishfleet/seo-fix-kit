@@ -760,9 +760,21 @@ function schemaNap(local) {
     )
       addresses.push(row);
   }
+  const names = [
+    ...new Set(
+      local.map((item) =>
+        String(item.node.name || "")
+          .trim()
+          .slice(0, 120)
+      )
+    )
+  ]
+    .filter(Boolean)
+    .slice(0, 3);
   return {
     ...(telephones.length ? { telephones } : {}),
-    ...(addresses.length ? { addresses: addresses.slice(0, 3) } : {})
+    ...(addresses.length ? { addresses: addresses.slice(0, 3) } : {}),
+    ...(names.length ? { names } : {})
   };
 }
 

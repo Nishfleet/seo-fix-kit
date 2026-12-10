@@ -1,15 +1,17 @@
-import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { isNudgeableEmail } from "../lib/activation-emails.js";
 import { emailPreferencesFor } from "../lib/audit-emails.js";
 import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.js";
 import { emailSender, sendWorkerEmail } from "../lib/email.js";
+import { dictionaryFor, localizeEmail } from "../lib/email-language.js";
+import { buildFeedbackAsk, FEEDBACK_ASK_KIND } from "../lib/feedback-emails.js";
 import { jsonNoStore, secureHeaders } from "../lib/http.js";
 import { cleanText, randomHex } from "../lib/text.js";
 import { publicAssetHead, siteFooter, siteHeader } from "./pages.js";
 import { supportStats } from "./support.js";
+import { workspaceSettings } from "../lib/workspace-settings.js";
 
-const ASK_KIND = "feedback-ask";
+const ASK_KIND = FEEDBACK_ASK_KIND;
 const MIN_GAIN = 5;
 const RECENT_DAYS = 3;
 
@@ -41,36 +43,9 @@ async function dueFeedbackAsks(env, now) {
   });
 }
 
-function buildFeedbackAsk({ appOrigin, host, firstScore, latestScore, token, unsubscribeUrl }) {
-  const subject = `${host} went from ${firstScore} to ${latestScore}. How did it go?`;
-  const href = `${appOrigin}/feedback/${token}`;
-  const html = [
-    emailEyebrow("Quick question"),
-    emailHeading(subject),
-    emailText("Your fixes are showing up in the score. Nice work."),
-    emailText(
-      "I'm the founder, and I read every answer. Two questions, about a minute: would you recommend SEO Fix Kit, and what changed for you? If you're happy for me to quote you, there's a box for that. Nothing is published without it."
-    ),
-    emailButton(href, "Answer two questions"),
-    emailFootnote("You get this once. Or just reply to this email.", { unsubscribeUrl })
-  ].join("");
-  const text = [
-    subject,
-    "",
-    "Your fixes are showing up in the score. Nice work.",
-    "",
-    "I'm the founder, and I read every answer. Two questions, about a minute: would you recommend SEO Fix Kit, and what changed for you? If you're happy for me to quote you, there's a box for that. Nothing is published without it.",
-    "",
-    `Answer: ${href}`,
-    "",
-    "You get this once. Or just reply to this email.",
-    `Stop these emails: ${unsubscribeUrl}`
-  ].join("\n");
-  return { subject, html, text, preheader: "Two questions, about a minute.", tag: ASK_KIND };
-}
-
 async function sendFeedbackAsks(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
   const sent = [];
+  const dictionaries = new Map();
   if (!env.EMAIL || !emailSender(env)) return sent;
   try {
     for (const row of await dueFeedbackAsks(env, now)) {
@@ -91,18 +66,24 @@ async function sendFeedbackAsks(env, { now = new Date(), appOrigin = "https://se
           .bind(token, row.owner_email, row.target_host, row.first_score, row.latest_score, now.toISOString())
           .run();
         const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-        await sendWorkerEmail(env, {
-          to: preferences.ownerEmail,
-          ...buildFeedbackAsk({
-            appOrigin,
-            host: row.target_host,
-            firstScore: row.first_score,
-            latestScore: row.latest_score,
-            token,
-            unsubscribeUrl
-          }),
-          unsubscribeUrl
-        });
+        const { language: chosen, locale } = await workspaceSettings(env, preferences.ownerEmail);
+        const language = chosen || "en";
+        const message = await localizeEmail(
+          (t) =>
+            buildFeedbackAsk({
+              appOrigin,
+              host: row.target_host,
+              firstScore: row.first_score,
+              latestScore: row.latest_score,
+              token,
+              unsubscribeUrl,
+              t
+            }),
+          await dictionaryFor(env, language, dictionaries),
+          language,
+          locale
+        );
+        await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
         sent.push(preferences.ownerEmail);
       } catch (error) {
         console.error("Feedback ask failed", error);
