@@ -17,6 +17,7 @@ import { hasAnyPaidPlan } from "./paid-features.js";
 import { siteActivityFor } from "./site-watch.js";
 
 const POINTER_TTL_MS = 10 * 60_000;
+const STANDING_LINKS_KEPT = 500;
 
 let state = { at: 0, pointer: null, bucket: null };
 
@@ -87,8 +88,15 @@ export async function backlinksFor(env, domain, refs = []) {
         };
       })
       .filter((link) => link.verified !== "removed" && link.verified !== "page-gone")
-      .sort((a, b) => (b.authority ?? -1) - (a.authority ?? -1))
-      .slice(0, BACKLINKS_SHOWN);
+      .sort((a, b) => (b.authority ?? -1) - (a.authority ?? -1));
+    const standingLinks = links.slice(0, STANDING_LINKS_KEPT).map((link) => ({
+      source: link.source,
+      target: link.target || "",
+      anchor: String(link.anchor || "").slice(0, 200),
+      nofollow: Boolean(link.nofollow),
+      authority: link.authority,
+      verified: link.verified
+    }));
     return {
       crawl: pointer.crawl,
       previousCrawl: before ? pointer.previous : "",
@@ -115,7 +123,8 @@ export async function backlinksFor(env, domain, refs = []) {
         .map((link) => ({ ...link, status: "live", reason: "now-nofollow", checkedAt: checks[link.source].checkedAt })),
       sourceDomains: Number(file.sourceDomains || 0),
       assetLinksFiltered: Number(file.assetLinks || 0),
-      links,
+      links: links.slice(0, BACKLINKS_SHOWN),
+      standingLinks,
       lostSourceDomains: before ? [...before].filter((source) => !now.has(source)).slice(0, 20) : [],
       topTargets: linkTargets(
         [...file.links, ...discovered, ...fresh].filter(

@@ -132,6 +132,7 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = []) 
       regained: true,
       reason: "restored"
     });
+    pagesSeen.add(row.source_url);
   }
   for (const link of restored)
     await env.WAITLIST_DB.prepare(
@@ -143,6 +144,7 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = []) 
   const due = [];
   for (const group of groups) {
     const site = sites.get(group.domain);
+    if ((group.entries || [group]).every((entry) => restored.some((link) => link.source === entry.source))) continue;
     const fresh = (group.entries || [group]).filter((entry) => !pagesSeen.has(entry.source));
     const freshPages = new Set(fresh.map((entry) => entry.source));
     const regained =
@@ -265,7 +267,7 @@ export async function alertProfileNewLinks(env, ownerEmail, site, linkProfile, {
     host,
     profileNewLinks(linkProfile, { all }).links,
     now,
-    linkProfile?.backlinks?.links || []
+    linkProfile?.backlinks?.standingLinks || linkProfile?.backlinks?.links || []
   );
   if (!picked.length) return [];
   const gained = picked.map((link) => ({

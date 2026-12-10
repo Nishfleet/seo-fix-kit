@@ -1740,7 +1740,8 @@ async function apiLinkProfile(request, env) {
     return jsonNoStore({ ok: true, ...teaserLock(request), links: linkProfileTeaser(profile) });
   }
   const backlinks = await backlinksFor(env, profile.target.domain, refPairs(profile));
-  return jsonNoStore({ ok: true, links: backlinks ? { ...profile, backlinks } : profile });
+  const shown = backlinks && Object.fromEntries(Object.entries(backlinks).filter(([key]) => key !== "standingLinks"));
+  return jsonNoStore({ ok: true, links: shown ? { ...profile, backlinks: shown } : profile });
 }
 
 const teaserLock = (request) => ({
