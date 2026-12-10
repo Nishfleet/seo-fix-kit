@@ -3000,6 +3000,7 @@ async function handleDodoWebhook(request, env, ctx) {
     payloadText
   });
   if (reserved.duplicate) return jsonNoStore({ received: true, duplicate: true });
+  if (reserved.conflict) return jsonNoStore({ error: "This webhook id was already used for another event." }, 409);
   if (reserved.inFlight) return jsonNoStore({ error: "This webhook is already being processed. Retry later." }, 503);
 
   try {
@@ -3078,14 +3079,8 @@ async function reserveDodoWebhookEvent(env, { webhookId, eventType, payment, pay
     .bind(webhookId)
     .first();
   if (existing?.payload_hash && existing.payload_hash !== payloadHash) {
-    await markDodoWebhookProcessed(
-      env,
-      webhookId,
-      "error",
-      "Webhook id replayed with a different payload.",
-      fixRequestId
-    );
-    throw new Error("Webhook id replayed with a different payload.");
+    console.error("Dodo webhook id replayed with a different payload", webhookId);
+    return { duplicate: false, conflict: true };
   }
   if (existing?.status === "processed" || existing?.status === "ignored") return { duplicate: true };
   if (existing?.status === "received" && existing.last_received_at > isoSecondsFromNow(-60)) {
