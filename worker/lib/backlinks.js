@@ -197,6 +197,7 @@ export async function addPaidBacklinks(env, job, competitorUrls, profile, { bing
   const backlinks = withLinkSources(mergeVendorBacklinks(crawled, withAuthority(vendor, profile), gone), {
     vendorLinks: vendor?.links,
     bingRows,
+    gone,
     authority: new Map(refPairs(profile))
   });
   if (backlinks) {

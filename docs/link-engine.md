@@ -78,8 +78,9 @@ robots.txt obeyed, private addresses refused.
   discovered and news links (`standingSourcesFor`, read at alert time, never stored in the report), plus the report's
   shown links (which include DataForSEO's), so a small site's link is found when it returns and a site still linking
   from another page or a news mention is not called won back. A page the live check found removed or gone never counts
-  as the site's other link, and DataForSEO's copy of it (its index lags, and it is cached for 7 days) is left out of the
-  report's live links. A restored page is
+  as the site's other link, and DataForSEO's or Bing Webmaster's copy of it (their indexes lag, and DataForSEO's answer is cached for 7
+  days) is left out of the report's live links. Pages are matched however each source spells them: http or https,
+  with or without www or a trailing slash, in any letter case. A restored page is
   never also announced as a new link in the same alert. Up to 20 domains a week
   per site, with the same first-check baseline and held-back rows (`new_link_alerts`, migration 0227; rows written
   since this change hold the domain in `source_url`). "New links" under Email updates turns the email off

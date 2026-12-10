@@ -197,3 +197,63 @@ test("a news link outside the shown 50 still counts as the site linking", async 
     ["https://bigblog.com/old-review"]
   );
 });
+
+const keep = ["https://keep10.net/p", "https://keep20.net/p"];
+const partnerSources = (profile) =>
+  profile.backlinks.links.filter((link) => linkDomainOf(link.source) === "partner.io");
+const linkDomainOf = (url) => new URL(url).hostname.replace(/^www\./, "");
+
+for (const [label, crawlUrl, vendorUrl] of [
+  ["a trailing slash", "https://partner.io/guest-post/", "https://partner.io/guest-post"],
+  ["http and https", "http://partner.io/guest-post", "https://partner.io/guest-post"],
+  ["www and bare", "https://www.partner.io/guest-post", "https://partner.io/guest-post"],
+  ["path case", "https://partner.io/Guest-Post", "https://partner.io/guest-post"]
+])
+  test(`a removed page DataForSEO spells with ${label} is still left out and won back`, async () => {
+    const env = world([...keep, crawlUrl], [...keep, crawlUrl]);
+    const vendor = [vlink(vendorUrl, 60)];
+    await paidAudit(env, t0, partnerRefs, { vendorLinks: vendor });
+    const removed = { [new URL(crawlUrl).href]: "removed" };
+    const r1 = await paidAudit(env, t0 + 7 * DAY, partnerRefs, { pages: removed, vendorLinks: vendor });
+    assert.equal(r1.lost.length, 1);
+    assert.deepEqual(partnerSources(r1.profile), []);
+    const r2 = await paidAudit(env, t0 + 20 * DAY, partnerRefs, {
+      pages: removed,
+      discovered: [roundup],
+      vendorLinks: vendor
+    });
+    assert.deepEqual(r2.gained, ["partner.io (won back) https://partner.io/2027-roundup"]);
+    const rows = await env.WAITLIST_DB.prepare("SELECT source_url FROM lost_link_alerts WHERE source_url != ''").all();
+    assert.deepEqual(rows.results, []);
+  });
+
+for (const bingUrl of ["https://partner.io/guest-post", "http://partner.io/guest-post/"])
+  test(`Bing Webmaster listing the removed page as ${bingUrl} doesn't bring it back`, async () => {
+    const env = world([...keep, "https://partner.io/guest-post"], [...keep, "https://partner.io/guest-post"]);
+    const bingRows = [{ sourceUrl: bingUrl, targetUrl: "https://site.com/", anchorText: "site" }];
+    const audit = async (at, pages = {}, discovered = []) => {
+      setLive(env, at, pages, discovered);
+      const profile = {
+        status: "ready",
+        target: {
+          domain: "site.com",
+          topReferringDomains: partnerRefs.map(([domain, authority]) => ({ domain, authority }))
+        }
+      };
+      await addPaidBacklinks(
+        env,
+        { owner_email: OWNER, access_mode: "founder-override", target_url: "https://site.com/" },
+        [],
+        profile,
+        { bingRows }
+      );
+      return { profile, ...(await alerts(env, at, profile)) };
+    };
+    await audit(t0);
+    const removed = { "https://partner.io/guest-post": "removed" };
+    const r1 = await audit(t0 + 7 * DAY, removed);
+    assert.deepEqual(r1.lost, ["https://partner.io/guest-post"]);
+    assert.deepEqual(partnerSources(r1.profile), []);
+    const r2 = await audit(t0 + 20 * DAY, removed, [roundup]);
+    assert.deepEqual(r2.gained, ["partner.io (won back) https://partner.io/2027-roundup"]);
+  });
