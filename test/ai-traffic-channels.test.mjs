@@ -182,7 +182,8 @@ const row = (back, engine, sessions, crawls, aiImpressions, aiClicks = 0) => ({
   sessions,
   crawls,
   ai_impressions: aiImpressions,
-  ai_clicks: aiClicks
+  ai_clicks: aiClicks,
+  ai_estimated: false
 });
 const EXPECTED_ROWS = [
   row(80, "Google AI Overviews", 0, 0, 999, 7),
@@ -328,7 +329,7 @@ test("BigQuery exports finished AI traffic days with the same rows as Looker, re
   const { env } = world();
   assert.deepEqual(
     BIGQUERY_TABLES.ai_traffic.fields.map((field) => field.name),
-    ["day", "host", "engine", "sessions", "crawls", "ai_impressions", "ai_clicks", "exported_at"]
+    ["day", "host", "engine", "sessions", "crawls", "ai_impressions", "ai_clicks", "exported_at", "ai_estimated"]
   );
   assert.equal(BIGQUERY_TABLES.ai_traffic.partitionBy, "day");
   const connection = { owner_email: OWNER, target_host: "client.example" };
@@ -400,6 +401,7 @@ test("AI search imports for past days reach BigQuery after the first export, and
     crawls: 0,
     ai_impressions: 50,
     ai_clicks: 2,
+    ai_estimated: false,
     exported_at: later
   });
   assert.equal(sent(second.tables.ai_traffic, 5, "Google AI Overviews").ai_impressions, 1500);
@@ -433,7 +435,7 @@ test("AI search imports for past days reach BigQuery after the first export, and
   assert.equal(latest.get(`${day(80)}|client.example|Google AI Overviews`).ai_impressions, 999);
   const view = BIGQUERY_VIEWS.ai_traffic_latest({ projectId: "acme-data", datasetId: "seo" });
   assert.match(view, /FROM `acme-data\.seo\.ai_traffic` GROUP BY day, host, engine/);
-  for (const column of ["sessions", "crawls", "ai_impressions", "ai_clicks"])
+  for (const column of ["sessions", "crawls", "ai_impressions", "ai_clicks", "ai_estimated"])
     assert.match(view, new RegExp(`ARRAY_AGG\\(${column} IGNORE NULLS ORDER BY exported_at DESC LIMIT 1\\)`));
 
   const third = await collectRows(env, connection, second.cursors, NOW + 3000);

@@ -2156,7 +2156,7 @@ function registerAiTrafficTools(server, call) {
         openWorldHint: false
       },
       description:
-        "Save a Search Console generative AI report export (source google) or a Bing Webmaster Tools AI Performance export (source bing) into the site's AI search history. Pass CSV text as csv, or an Excel file or zip of CSVs as base64. Importing the same days again replaces them. Use it when the user hands you one of these exports, for example a Chart.csv from Search Console's Generative AI report. Returns what was read and how many days were saved. Needs an API key and a paid plan.",
+        "Save a Search Console generative AI report export (source google) or a Bing Webmaster Tools AI Performance export (source bing) into the site's AI search history. Pass CSV text as csv, or an Excel file or zip of CSVs as base64. An exact daily import replaces the same days. Weekly, monthly and 24-hour exports are spread or summed into days marked estimated, and an estimate never replaces exact numbers. Use it when the user hands you one of these exports, for example a Chart.csv from Search Console's Generative AI report. Returns what was read and how many days were saved. Needs an API key and a paid plan.",
       inputSchema: z.object({
         site,
         source: z
