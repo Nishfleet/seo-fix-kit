@@ -98,3 +98,103 @@ test("/v1 answers and MCP tool results carry the coverage block, errors don't", 
   const result = JSON.parse(JSON.parse(data || text).result.content[0].text);
   assert.match(result.coverage.note, /^Sources: Your SEO Fix Kit account data\./);
 });
+
+test("AI visibility answers date the last check, flag a 40-day-old one and name the real list", async () => {
+  const db = createTestD1();
+  const owner = "pro@cover.example";
+  const now = Date.now();
+  const stamp = new Date(now).toISOString();
+  const old = (days) => new Date(now - days * 86_400_000).toISOString();
+  const site = "7a1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+  const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
+  db.insert("api_tokens", {
+    id: "t1",
+    owner_email: owner,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "agent",
+    scopes_json: "[]",
+    status: "active",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    status: "active",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  db.insert("ai_visibility_sites", {
+    id: site,
+    owner_email: owner,
+    target_host: "acme.com",
+    brand_json: JSON.stringify({ name: "Acme", aliases: [] }),
+    competitors_json: "[]",
+    prompts_json: JSON.stringify([{ text: "Best saw?" }]),
+    next_run_at: "2099-01-01T00:00:00.000Z",
+    created_at: old(60),
+    updated_at: old(60)
+  });
+  const summary = JSON.stringify({ mentionRate: 50, citationRate: 20, shareOfVoice: [], sentiment: null });
+  for (const [id, days] of [
+    ["r1", 47],
+    ["r2", 40]
+  ])
+    db.insert("ai_visibility_runs", {
+      id,
+      site_id: site,
+      owner_email: owner,
+      status: "done",
+      plan_json: "{}",
+      total: 1,
+      cursor: 1,
+      summary_json: summary,
+      started_at: old(days),
+      finished_at: old(days)
+    });
+  const env = { WAITLIST_DB: db, AI_VISIBILITY_OPENAI_API_KEY: "k" };
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const call = (path, body) =>
+    app.fetch(
+      new Request(`https://seofixkit.com${path}`, {
+        method: body ? "POST" : "GET",
+        headers: {
+          authorization: `Bearer ${secret}`,
+          accept: "application/json, text/event-stream",
+          ...(body ? { "content-type": "application/json" } : {})
+        },
+        body: body ? JSON.stringify(body) : undefined
+      }),
+      env,
+      ctx
+    );
+  const trend = (await (await call(`/v1/ai-visibility/sites/${site}/trend`)).json()).coverage;
+  assert.equal(trend.rows.field, "trend");
+  assert.equal(trend.dateRange.to, old(40).slice(0, 10));
+  assert.ok(trend.staleDays >= 39 && trend.staleDays <= 40, `staleDays ${trend.staleDays}`);
+  assert.match(trend.note, /Newest data is (39|40) days old/);
+  const sentiment = (await (await call(`/v1/ai-visibility/sites/${site}/sentiment`)).json()).coverage;
+  assert.equal(sentiment.rows, null, "sentiment has no answer list");
+  assert.equal(sentiment.dateRange.to, old(40).slice(0, 10));
+  const sites = (await (await call("/v1/ai-visibility/sites")).json()).coverage;
+  assert.equal(sites.rows.field, "sites");
+  assert.equal(sites.rows.returned, 1);
+  assert.ok(sites.staleDays >= 39);
+
+  const response = await call("/mcp", {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name: "get_ai_visibility_trend", arguments: { site_id: site } }
+  });
+  const text = await response.text();
+  const data = text
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trim())
+    .join("");
+  const viaMcp = JSON.parse(JSON.parse(data || text).result.content[0].text).coverage;
+  assert.ok(viaMcp.staleDays >= 39, "MCP flags the old check too");
+});
