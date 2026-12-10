@@ -74,7 +74,9 @@ robots.txt obeyed, private addresses refused.
   old (a second guest post); a link that had a `link.lost` alert and is live again on the same page is sent at once as
   `link.gained` with `regained: true` (shown as "won back"), and its lost row is cleared so a second loss alerts again.
   A new page from a site whose lost link is not back counts as won back too, at once, but only when that site has no
-  other live link. Up to 20 domains a week
+  other live link. Both checks read `backlinks.standingLinks` (up to 500 crawled links not removed, with their live-check
+  status), not just the 50 shown in the report, so a small site's link is found when it returns. A restored page is
+  never also announced as a new link in the same alert. Up to 20 domains a week
   per site, with the same first-check baseline and held-back rows (`new_link_alerts`, migration 0227; rows written
   since this change hold the domain in `source_url`). "New links" under Email updates turns the email off
   (`email_preferences.new_link_emails`); "Every new link" (`new_link_scope = 'all'`) drops the authority floor for
