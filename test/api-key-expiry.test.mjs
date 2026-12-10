@@ -93,3 +93,76 @@ test("the owner gets one email a week before a key expires", async () => {
   assert.equal(expiring.length, 1);
   assert.match(expiring[0].subject, /“Zapier” expires on/);
 });
+
+test("a read-only key reads and looks things up but is refused every write over REST and MCP", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const token = `session-${randomBytes(16).toString("hex")}`;
+  const now = new Date().toISOString();
+  db.insert("beta_sessions", {
+    token_hash: await sha256Hex(token),
+    owner_email: OWNER,
+    access_mode: "self-serve",
+    created_at: now,
+    last_seen_at: now,
+    expires_at: days(1)
+  });
+  const made = await fetchWith(env, "/api/developer/tokens", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-beta-session": token },
+    body: JSON.stringify({ expires_in_days: 90, access: "read_only" })
+  });
+  assert.equal(made.status, 200);
+  const created = await made.json();
+  assert.equal(created.token.readOnly, true);
+  assert.ok(!created.token.scopes.some((scope) => scope.endsWith(":write")));
+  const auth = { authorization: `Bearer ${created.tokenSecret}`, "content-type": "application/json" };
+  const send = (path, method = "POST", body = {}) =>
+    fetchWith(env, path, { method, headers: auth, body: method === "GET" ? undefined : JSON.stringify(body) });
+
+  assert.equal((await send("/v1/usage", "GET")).status, 200);
+  for (const [path, method] of [
+    ["/v1/audits/r1/cms-fixes/apply", "POST"],
+    ["/v1/audits/r1/cms-fixes/app1/rollback", "POST"],
+    ["/v1/audits", "POST"],
+    ["/v1/projects", "POST"],
+    ["/v1/projects/p1", "DELETE"],
+    ["/v1/sites/example.com/settings", "PATCH"],
+    ["/v1/audits/r1/gbp-edits/apply", "POST"]
+  ]) {
+    const refused = await send(path, method);
+    assert.equal(refused.status, 403, `${method} ${path}`);
+    assert.equal((await refused.json()).code, "READ_ONLY_KEY");
+  }
+  for (const path of ["/v1/audits/r1/cms-fixes/preview", "/v1/audits/r1/keyword-research", "/v1/page-check"]) {
+    assert.notEqual((await send(path)).status, 403, `${path} is a lookup, so a read-only key reaches the route`);
+  }
+
+  const response = await fetchWith(env, "/mcp", {
+    method: "POST",
+    headers: { ...auth, accept: "application/json, text/event-stream" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "apply_cms_fixes",
+        arguments: {
+          audit_id: "r1",
+          connection_id: "c1",
+          ops: [{ pageUrl: "https://example.com/", key: "title", value: "New" }],
+          confirm: true
+        }
+      }
+    })
+  });
+  const text = await response.text();
+  const data = text
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trim())
+    .join("");
+  const result = JSON.parse(data || text).result;
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /READ_ONLY_KEY/);
+});

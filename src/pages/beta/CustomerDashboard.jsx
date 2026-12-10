@@ -1059,6 +1059,7 @@ export function DeveloperApiPanel({
 }) {
   const tokens = developerData?.tokens || [];
   const [keyExpiry, setKeyExpiry] = useState("365");
+  const [keyAccess, setKeyAccess] = useState("read_write");
   const now = new Date().toISOString();
   const expired = (token) => Boolean(token.expiresAt) && token.expiresAt <= now;
   const liveKeys = tokens.filter((token) => !expired(token)).length;
@@ -1092,7 +1093,8 @@ export function DeveloperApiPanel({
             </h2>
             <p className="app-card-subtle">
               Run audits and read results from your own code. Each API or MCP call uses one unit; cap a key to keep a
-              client or script within budget.
+              client or script within budget. A read-only key can read and look things up but can never apply fixes or
+              change anything, so use one for scheduled agents.
             </p>
           </div>
           <div className="app-card-actions">
@@ -1115,10 +1117,22 @@ export function DeveloperApiPanel({
               <option value="365">Expires in 1 year</option>
               <option value="">Never expires</option>
             </select>
+            <label className="visually-hidden" htmlFor="api-key-access">
+              New key can
+            </label>
+            <select
+              disabled={busy || loading}
+              id="api-key-access"
+              onChange={(event) => setKeyAccess(event.target.value)}
+              value={keyAccess}
+            >
+              <option value="read_write">Read and write</option>
+              <option value="read_only">Read only</option>
+            </select>
             <button
               className="app-button"
               disabled={busy || loading || liveKeys >= API_KEY_LIMIT}
-              onClick={() => onApiTokenCreate(keyExpiry ? Number(keyExpiry) : null)}
+              onClick={() => onApiTokenCreate(keyExpiry ? Number(keyExpiry) : null, keyAccess === "read_only")}
               type="button"
             >
               Create API key
@@ -1145,6 +1159,7 @@ export function DeveloperApiPanel({
               <div className="app-table-row app-table-row-keys" role="row" key={token.id}>
                 <span role="cell" className="app-table-primary">
                   {token.label || "API key"}
+                  {token.readOnly && <small className="app-table-muted"> Read only</small>}
                   {token.expiresAt && (
                     <small className="app-table-muted">
                       {" "}

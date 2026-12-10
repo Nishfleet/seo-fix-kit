@@ -35,7 +35,8 @@ import {
   auditAuthorizationStatus,
   betaAccessResponse,
   betaAccessStatus,
-  revokeOwnedRoute
+  revokeOwnedRoute,
+  READ_ONLY_SCOPE
 } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { deleteReportRowsWithBlobs, protectedFixRequestForReport, reportJsonForRow } from "../lib/report-data.js";
@@ -101,6 +102,7 @@ export const API_KEY_EXPIRY_DAYS = [30, 90, 365];
 
 const DeveloperApiTokenBody = body({
   label: text(80),
+  access: z.enum(["read_write", "read_only"]).nullish(),
   expires_in_days: z
     .number()
     .int()
@@ -305,6 +307,8 @@ const API_TOKEN_SCOPES = [
   "search_console:read"
 ];
 
+const READ_ONLY_TOKEN_SCOPES = [...API_TOKEN_SCOPES.filter((scope) => scope.endsWith(":read")), READ_ONLY_SCOPE];
+
 async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only = false, expiresInDays = null } = {}) {
   const now = new Date().toISOString();
   const expiresAt = expiresInDays ? new Date(Date.now() + expiresInDays * 86_400_000).toISOString() : null;
@@ -362,15 +366,22 @@ async function createDeveloperApiToken(request, env) {
     return jsonNoStore({ error: "You already have 5 active API keys. Revoke one before creating another." }, 429);
   }
 
-  const { row, tokenSecret } = await insertApiToken(env, access.ownerEmail, body.label || "API key", [], {
-    expiresInDays: body.expires_in_days || null
-  });
+  const readOnly = body.access === "read_only";
+  const { row, tokenSecret } = await insertApiToken(
+    env,
+    access.ownerEmail,
+    body.label || (readOnly ? "Read-only key" : "API key"),
+    readOnly ? READ_ONLY_TOKEN_SCOPES : [],
+    { only: readOnly, expiresInDays: body.expires_in_days || null }
+  );
 
   return jsonNoStore({
     ok: true,
     token: apiTokenResponse(row),
     tokenSecret,
-    message: "Copy this API key now. You will not be able to see it again."
+    message: readOnly
+      ? "Copy this read-only key now. You will not be able to see it again. It can read and look things up, but it can't apply fixes or change anything."
+      : "Copy this API key now. You will not be able to see it again."
   });
 }
 
@@ -1454,6 +1465,7 @@ const apiTokenResponse = (row = {}, unitsThisMonth = 0) => ({
   label: row.label || "API key",
   tokenPrefix: row.token_prefix || "",
   scopes: parseJson(row.scopes_json, []),
+  readOnly: parseJson(row.scopes_json, []).includes(READ_ONLY_SCOPE),
   status: row.status || "active",
   createdAt: row.created_at || "",
   updatedAt: row.updated_at || "",
