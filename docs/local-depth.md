@@ -43,9 +43,13 @@ isn't among the entered address's numbers. A mismatch raises "Your LocalBusiness
 address from your business" with the page, both values and the corrected fields as a snippet. It reaches the client
 report through the local repairs list (`shared/local-seo-audit.js` `schemaNapMismatches`).
 
-Branch pages are left alone. On a site whose crawled LocalBusiness markup shows more than one location (two or more
-distinct names, phones or postcodes), a node whose `name` extends the business name ("Smile Dental York") is a
-branch. On a one-location site a longer name ("Smile Dental Ltd", "Smile Dental Leeds") is still checked. Otherwise a markup phone or address counts as the page's own location when the page shows it in its visible
+Branch pages are left alone. A site has more than one location only on evidence other than the values being
+checked: two or more distinct branch-style node names (the business name plus more words, once a trailing legal
+suffix such as Ltd, LLC, GmbH or & Sons is dropped), one branch-style name plus a plain-named node whose phone and
+address match the business's, or one page whose visible text lists two or more addresses. Two phones (a landline and
+a mobile) or an old and a new postcode are never that evidence. On such a site a node whose `name` extends the
+business name ("Smile Dental York") is a branch. On a one-location site a longer name ("Smile Dental Ltd", "Smile
+Dental Leeds") is still checked, including stale markup left only on the contact page. Otherwise a markup phone or address counts as the page's own location when the page shows it in its visible
 text and one of these holds: it is in the page's title or H1, it isn't on every crawled page, or the page also shows
 the business's own phone or address (a footer that lists every branch). A street address needs its house number in
 the text, not just the postcode. A single old number shown on every page, with the business's own number nowhere,
