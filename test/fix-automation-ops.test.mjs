@@ -571,6 +571,11 @@ test("language folders are refused only when the CMS really keeps that locale ap
         { id: 2, code: "fr" }
       ]);
     if (pathname.endsWith("/store/storeGroups")) return Response.json([{ id: 1, default_store_id: 1 }]);
+    if (pathname.endsWith("/store/websites"))
+      return Response.json([
+        { id: 0, code: "admin", default_group_id: 0 },
+        { id: 1, code: "base", default_group_id: 1 }
+      ]);
     if (/array::unique/.test(searchParams.get("query") || "")) return Response.json({ result: ["en", "fr"] });
     if (pathname.endsWith("/locales")) return Response.json({ items: [{ code: "en-US", default: true }] });
     return Response.json({ items: [], data: [], docs: [], result: [] });
@@ -709,6 +714,41 @@ test("Sanity with a document per language: each URL resolves to its own language
 
   const unknown = createSanityAdapter({ request, fetchPage: async () => new Response("", { status: 404 }) });
   assert.match((await unknown.resolve(site("sanity-unknown"), "https://acme.com/about")).reason, /main language/);
+});
+
+test("Magento with one website per country on one domain: only the default website's store view is main", async () => {
+  const writes = [];
+  const request = async (url, init = {}) => {
+    const { pathname } = new URL(url);
+    if (init.method && init.method !== "GET") writes.push(`${init.method} ${pathname}`);
+    if (pathname.endsWith("/store/storeViews"))
+      return Response.json([
+        { id: 0, code: "admin", website_id: 0 },
+        { id: 1, code: "uk", website_id: 1, store_group_id: 1 },
+        { id: 2, code: "fr", website_id: 2, store_group_id: 2 }
+      ]);
+    if (pathname.endsWith("/store/storeGroups"))
+      return Response.json([
+        { id: 1, website_id: 1, default_store_id: 1 },
+        { id: 2, website_id: 2, default_store_id: 2 }
+      ]);
+    if (pathname.endsWith("/store/websites"))
+      return Response.json([
+        { id: 0, code: "admin", default_group_id: 0 },
+        { id: 2, code: "france", default_group_id: 2 },
+        { id: 1, code: "base", default_group_id: 1 }
+      ]);
+    if (pathname.endsWith("/products")) return Response.json({ items: [{ sku: "S1", name: "Shirt" }] });
+    return Response.json({ items: [] });
+  };
+  const adapter = createMagentoAdapter({ request });
+  const connection = { id: "mg-2sites", siteHost: "acme.com", meta: { baseUrl: "https://acme.com" }, credentials: {} };
+  const french = await adapter.resolve(connection, "https://acme.com/fr/chemise.html");
+  assert.equal(french.ok, false);
+  assert.match(french.reason, /French \(fr\) version.*Magento/);
+  const uk = await adapter.resolve(connection, "https://acme.com/uk/shirt.html");
+  assert.equal(uk.ok, true, uk.reason);
+  assert.deepEqual(writes, []);
 });
 
 test("Ghost: /tag/ pages write the tag's own SEO, /author/ and paged lists are hand edits, and none fall through to a same-slug post", async () => {

@@ -238,15 +238,19 @@ export function createMagentoAdapter({ request }) {
         "Magento",
         "that store view's scope in the Magento admin",
         async () => {
-          const [views, groups] = await Promise.all([
+          const [views, groups, websites] = await Promise.all([
             magentoJson(request, connection, "GET", "/store/storeViews"),
-            magentoJson(request, connection, "GET", "/store/storeGroups")
+            magentoJson(request, connection, "GET", "/store/storeGroups"),
+            magentoJson(request, connection, "GET", "/store/websites")
           ]);
           const stores = (views || []).filter((view) => view.code && view.code !== "admin");
-          const defaults = (groups || [])
-            .map((group) => stores.find((view) => view.id === group.default_store_id)?.code)
-            .filter(Boolean);
-          return { locales: stores.map((view) => view.code), defaults };
+          const sites = (websites || []).filter((site) => Number(site.id) > 0);
+          const website =
+            sites.find((site) => site.code === "base") || sites.sort((a, b) => Number(a.id) - Number(b.id))[0];
+          const group = (groups || []).find((item) => item.id === website?.default_group_id);
+          const main = stores.find((view) => view.id === group?.default_store_id)?.code;
+          if (!main) throw new Error("Magento did not say which store view is the default.");
+          return { locales: stores.map((view) => view.code), defaultLocale: main };
         }
       );
       if (translated) return translated;
