@@ -239,6 +239,25 @@ export async function runAutopilotSite(env, settings) {
     await retryLater();
     return { status: "rate_limited" };
   }
+  if (!result.ok && result.code === "CMS_WRITE_FAILED" && !result.rolledBack && result.changes?.length) {
+    const left = new Set((result.restoreErrors || []).map((item) => item.pageUrl));
+    const leftChanged = result.changes.filter((change) => left.has(change.pageUrl));
+    const counts = {
+      applicationId,
+      applied: result.changes.length,
+      kept: 0,
+      rolledBack: 0,
+      leftChanged: leftChanged.length
+    };
+    const detail = {
+      error: result.error,
+      leftChanged: leftChanged.map(({ pageUrl, key, after }) => ({ pageUrl, key, after }))
+    };
+    await recordRun(env, settings, context.reportId, "left_changed", counts, detail);
+    await mark();
+    await sendAutopilotEmail(env, settings, { ...counts, detail, unfinished: true, reportId: context.reportId });
+    return { status: "left_changed", ...counts };
+  }
   if (!result.ok || result.noop) {
     await recordRun(
       env,
@@ -256,33 +275,45 @@ export async function runAutopilotSite(env, settings) {
   const changes = result.changes || [];
   const verify = await verifyLive(fetchLiveHtml, changes, { redirectTarget: siteRedirectTarget });
   const { kept, failed } = splitVerified(changes, verify);
-  let rolledBack = 0;
+  let undone = [];
+  let stillLive = [];
+  let undoError = "";
   if (failed.length) {
     const undo = await rollbackFixes(adapter, connection, failed, { publish: Boolean(settings.publish) });
-    rolledBack = undo.restored.length + undo.alreadyRestored.length;
+    undone = [...undo.restored, ...undo.alreadyRestored];
+    const back = new Set(undone);
+    stillLive = failed.filter((change) => !back.has(change));
+    undoError = undo.error || undo.failed[0]?.error || "";
     await setQueueStatus(
       env,
       context,
-      [...undo.restored, ...undo.alreadyRestored].flatMap((change) => change.issueIds || []),
+      undone.flatMap((change) => change.issueIds || []),
       "open"
     );
   }
-  await finishApplication(env, applicationId, failed.length ? (kept.length ? "applied" : "rolled_back") : "applied", {
-    result: { autopilot: true, kept: kept.length, rolledBack },
-    changes: kept.length ? kept : changes,
-    ...(failed.length && !kept.length ? { rolledBackAt: new Date().toISOString() } : {})
+  const rolledBack = undone.length;
+  const leftChanged = stillLive.length;
+  const status = leftChanged ? "partially_rolled_back" : failed.length && !kept.length ? "rolled_back" : "applied";
+  await finishApplication(env, applicationId, status, {
+    result: { autopilot: true, kept: kept.length, rolledBack, leftChanged },
+    changes: kept.length || leftChanged ? [...kept, ...stillLive] : changes,
+    ...(leftChanged && {
+      error: `${leftChanged} change${leftChanged === 1 ? "" : "s"} didn't show on the live page and couldn't be undone${undoError ? ` (${undoError})` : ""}. Use Try undo again.`
+    }),
+    ...(status === "rolled_back" ? { rolledBackAt: new Date().toISOString() } : {})
   });
   await env.WAITLIST_DB.prepare(`UPDATE fix_applications SET verify_json = ?, verified_at = ? WHERE id = ?`)
     .bind(JSON.stringify({ ...verify, checkedAt: now }), now, applicationId)
     .run();
-  const counts = { applicationId, applied: changes.length, kept: kept.length, rolledBack };
+  const counts = { applicationId, applied: changes.length, kept: kept.length, rolledBack, leftChanged };
   const detail = {
     kept: kept.map(({ pageUrl, key, before, after }) => ({ pageUrl, key, before, after })),
-    rolledBack: failed.map(({ pageUrl, key, after }) => ({ pageUrl, key, after })),
+    rolledBack: undone.map(({ pageUrl, key, after }) => ({ pageUrl, key, after })),
+    ...(leftChanged && { leftChanged: stillLive.map(({ pageUrl, key, after }) => ({ pageUrl, key, after })) }),
     skipped: skipped.length
   };
   await recordRun(env, settings, context.reportId, failed.length ? "partly_kept" : "kept", counts, detail);
-  const pause = shouldPause(counts) ? AUTOPILOT_PAUSED : null;
+  const pause = shouldPause({ ...counts, rolledBack: failed.length }) ? AUTOPILOT_PAUSED : null;
   await mark(pause);
   await sendAutopilotEmail(env, settings, { ...counts, detail, paused: pause, reportId: context.reportId });
   return { status: failed.length ? "partly_kept" : "kept", ...counts };

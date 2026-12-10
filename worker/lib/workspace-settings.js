@@ -55,15 +55,21 @@ export async function workspaceSettingsFor(env, ownerEmails = []) {
   return map;
 }
 
-export async function saveWorkspaceSettings(env, ownerEmail, { timeZone, locale, language }) {
+/** @param {any} env
+ * @param {string} ownerEmail
+ * @param {{ timeZone?: string, locale?: string, language?: string, appLanguage?: string }} settings appLanguage is the
+ *   app menu's language, kept as the owner's own email language only when none is saved yet
+ */
+export async function saveWorkspaceSettings(env, ownerEmail, { timeZone, locale, language, appLanguage }) {
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO workspace_settings (owner_email, time_zone, locale, language, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET time_zone = excluded.time_zone,
-      locale = excluded.locale, language = excluded.language,
+    `INSERT INTO workspace_settings (owner_email, time_zone, locale, language, app_language, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET time_zone = excluded.time_zone,
+      locale = excluded.locale, language = excluded.language, app_language = CASE
+      WHEN COALESCE(workspace_settings.app_language, '') = '' THEN excluded.app_language ELSE workspace_settings.app_language END,
       updated_at = excluded.updated_at`
   )
-    .bind(ownerEmail, timeZone || null, locale || null, language || null, now, now)
+    .bind(ownerEmail, timeZone || null, locale || null, language || null, appLanguage || null, now, now)
     .run();
   await realignSchedules(env, ownerEmail);
   return workspaceSettings(env, ownerEmail);

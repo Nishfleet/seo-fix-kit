@@ -17,18 +17,28 @@ const bare = (site) =>
     .replace(/^www\./, "");
 
 const BASELINE = "";
+const linkDomain = (url) => {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
 
-async function pickDue(env, table, ownerEmail, host, links, cap, now) {
+/** @param {(value: string) => string} [keyOf] */
+async function pickDue(env, table, ownerEmail, host, links, cap, now, keyOf = (value) => value) {
   const stamp = new Date(now).toISOString();
   const known = await env.WAITLIST_DB.prepare(
     `SELECT source_url, alerted FROM ${table} WHERE owner_email = ? AND site = ?`
   )
     .bind(ownerEmail, host)
     .all();
-  const rows = known.results || [];
+  const rows = (known.results || []).map((row) => ({ ...row, key: row.source_url && keyOf(row.source_url) }));
   const first = !rows.length;
-  const seen = new Set(rows.map((row) => row.source_url));
-  const held = new Set(rows.filter((row) => Number(row.alerted) === 0).map((row) => row.source_url));
+  const seen = new Set(rows.map((row) => row.key));
+  const heldRows = new Map(rows.filter((row) => Number(row.alerted) === 0).map((row) => [row.key, row.source_url]));
+  const held = new Set(heldRows.keys());
+  links = links.map((link) => ({ ...link, key: keyOf(link.source) }));
   if (first)
     await env.WAITLIST_DB.prepare(
       `INSERT OR IGNORE INTO ${table} (owner_email, site, source_url, reason, alerted, created_at) VALUES
@@ -36,7 +46,7 @@ async function pickDue(env, table, ownerEmail, host, links, cap, now) {
     )
       .bind(ownerEmail, host, BASELINE, stamp)
       .run();
-  const due = links.filter((link) => link.source && (!seen.has(link.source) || held.has(link.source)));
+  const due = links.filter((link) => link.key && (!seen.has(link.key) || held.has(link.key)));
   if (!due.length) return [];
   const recent = first
     ? null
@@ -48,15 +58,15 @@ async function pickDue(env, table, ownerEmail, host, links, cap, now) {
         .first();
   const slots = first ? 0 : Math.max(0, cap - Number(recent?.sent || 0));
   const picked = due.slice(0, slots);
-  const alerted = new Set(picked.map((link) => link.source));
+  const alerted = new Set(picked.map((link) => link.key));
   for (const link of due) {
-    const state = first ? -1 : alerted.has(link.source) ? 1 : 0;
-    if (held.has(link.source)) {
+    const state = first ? -1 : alerted.has(link.key) ? 1 : 0;
+    if (held.has(link.key)) {
       if (state === 1)
         await env.WAITLIST_DB.prepare(
           `UPDATE ${table} SET alerted = 1, alerted_at = ? WHERE owner_email = ? AND site = ? AND source_url = ?`
         )
-          .bind(stamp, ownerEmail, host, link.source)
+          .bind(stamp, ownerEmail, host, heldRows.get(link.key))
           .run();
       continue;
     }
@@ -64,7 +74,7 @@ async function pickDue(env, table, ownerEmail, host, links, cap, now) {
       `INSERT OR IGNORE INTO ${table} (owner_email, site, source_url, reason, alerted, alerted_at, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(ownerEmail, host, link.source, link.reason, state, state === 1 ? stamp : null, stamp)
+      .bind(ownerEmail, host, link.key, link.reason, state, state === 1 ? stamp : null, stamp)
       .run();
   }
   return picked;
@@ -124,7 +134,8 @@ export async function alertProfileNewLinks(env, ownerEmail, site, linkProfile, {
     host,
     profileNewLinks(linkProfile, { all }).links,
     NEW_LINK_WEEKLY_CAP,
-    now
+    now,
+    (value) => (/^https?:\/\//i.test(value) ? linkDomain(value) : value)
   );
   if (!picked.length) return [];
   const gained = picked.map((link) => ({
@@ -133,7 +144,8 @@ export async function alertProfileNewLinks(env, ownerEmail, site, linkProfile, {
     target: link.target,
     anchor: link.anchor,
     nofollow: link.nofollow,
-    authority: link.authority
+    authority: link.authority,
+    pages: link.pages
   }));
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
   await deliverApiWebhooks(env, ownerEmail, "link.gained", {

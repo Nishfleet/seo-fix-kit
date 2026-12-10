@@ -7409,6 +7409,32 @@
   overflow-wrap: anywhere;
 }
 
+.webhook-events-editor {
+  border-top: 1px solid var(--line);
+  grid-column: 1 / -1;
+  padding: 4px 0 12px;
+}
+
+.webhook-events-editor .webhook-sites label {
+  align-items: center;
+  color: var(--ink);
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 6px;
+  margin: 0;
+}
+
+.webhook-events-editor .webhook-sites input {
+  min-height: 0;
+}
+
+.webhook-events-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
 .webhook-sites-hint {
   color: var(--ink-muted);
   flex-basis: 100%;

@@ -235,7 +235,7 @@ test("pages that can't be put back are counted, and the owner is told to use Und
   });
   assert.deepEqual(waits, [60_000], "the restore wait is capped at a minute");
   assert.equal(result.rolledBack, false);
-  assert.equal(result.restoreErrors.length, 2);
+  assert.equal(result.restoreErrors.length, 3, "the half-written page is counted when it cannot be read");
   assert.equal(site.seo.p0.title, "New 0");
   assert.match(
     result.error,
@@ -247,4 +247,80 @@ test("HubSpot's window and Contentful's reset header set the wait when Retry-Aft
   const response = (headers) => new Response("", { status: 429, headers });
   assert.equal(retryAfterMs(response({ "x-hubspot-ratelimit-interval-milliseconds": "10000" })), 10_000);
   assert.equal(retryAfterMs(response({ "x-contentful-ratelimit-reset": "2" })), 2_000);
+});
+
+test("a page whose write was half done when the limit hit is put back too", async () => {
+  const time = clock();
+  const store = {
+    "https://acme.com/a": { title: "Old a", description: "Old a text" },
+    "https://acme.com/b": { title: "Old b", description: "Old b text" }
+  };
+  let limitedUntil = 0;
+  const adapter = {
+    label: "Fake",
+    resolve: async (_connection, pageUrl) => ({ ok: true, target: { pageUrl } }),
+    supportedKeys: () => ["title", "description"],
+    read: async (_connection, target, keys) => Object.fromEntries(keys.map((key) => [key, store[target.pageUrl][key]])),
+    async write(_connection, target, values) {
+      for (const [key, value] of Object.entries(values)) {
+        if (time.now() < limitedUntil) throw Object.assign(new Error("Too Many Requests"), { status: 429 });
+        store[target.pageUrl][key] = value;
+        if (target.pageUrl.endsWith("/b") && key === "title" && value.startsWith("New"))
+          limitedUntil = time.now() + 30_000;
+      }
+    }
+  };
+  const ops = ["a", "b"].flatMap((page) => [
+    { pageUrl: `https://acme.com/${page}`, key: "title", value: `New ${page}` },
+    { pageUrl: `https://acme.com/${page}`, key: "description", value: `New ${page} text` }
+  ]);
+  const result = await applyFixes(adapter, { id: "f1", siteHost: "acme.com" }, ops, { sleep: time.sleep });
+  assert.equal(result.rateLimited, true);
+  assert.equal(result.rolledBack, true, JSON.stringify(result.restoreErrors));
+  assert.deepEqual(store, {
+    "https://acme.com/a": { title: "Old a", description: "Old a text" },
+    "https://acme.com/b": { title: "Old b", description: "Old b text" }
+  });
+});
+
+test("undo waits out a limit once, then stops with a plain message instead of hitting every page", async () => {
+  const time = clock();
+  const store = Object.fromEntries(
+    ["a", "b", "c", "d"].map((id) => [`https://acme.com/${id}`, { title: `New ${id}` }])
+  );
+  let limitedFrom = Infinity;
+  let calls = 0;
+  const guard = () => {
+    calls += 1;
+    if (time.now() >= limitedFrom) throw Object.assign(new Error("Fake: Too Many Requests"), { status: 429 });
+  };
+  const adapter = {
+    label: "Fake",
+    read: async (_connection, target) => (guard(), { title: store[target.pageUrl].title }),
+    async write(_connection, target, values) {
+      guard();
+      Object.assign(store[target.pageUrl], values);
+      if (target.pageUrl.endsWith("/a")) limitedFrom = time.now();
+    }
+  };
+  const changes = Object.keys(store).map((pageUrl) => ({
+    pageUrl,
+    key: "title",
+    before: `Old ${pageUrl.slice(-1)}`,
+    after: `New ${pageUrl.slice(-1)}`,
+    target: { pageUrl }
+  }));
+  const waits = [];
+  const result = await rollbackFixes(adapter, { id: "f2" }, changes, {
+    sleep: async (ms) => (waits.push(ms), time.sleep(ms))
+  });
+  assert.equal(store["https://acme.com/a"].title, "Old a");
+  assert.deepEqual(waits, [60_000]);
+  assert.equal(result.rateLimited, true);
+  assert.equal(result.failed.length, 3);
+  assert.match(
+    result.error,
+    /^Fake's API limit was reached, even after waiting\. 3 changes were not undone yet\. Wait a minute/
+  );
+  assert.ok(calls <= 5, `stopped after the second refusal (${calls} calls)`);
 });

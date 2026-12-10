@@ -43,6 +43,7 @@ export const COVERAGE_RULES = Object.freeze([
   { match: /^\/v1\/(ai-visibility|looker\/ai-visibility|content-ai-visibility)/, sources: [ENGINES], needs: [] },
   { match: /\/ai-fix-verdicts$/, sources: [ENGINES, "Your fix history and site notes"], needs: [] },
   { match: /\/keyword-(research|metrics|gap|trends)$/, sources: ["Keyword data providers (pay-per-call)"], needs: [] },
+  { match: /^\/v1\/audits\/[^/]+\/competitors$/, sources: [SERPS, "Keyword data providers (pay-per-call)"], needs: [] },
   { match: /\/(rank-[a-z]+|serp-[a-z]+)$|^\/v1\/looker\/rankings$/, sources: [SERPS], needs: [] },
   {
     match: /\/(backlink-depth|link-opportunities)$|^\/v1\/links$/,
