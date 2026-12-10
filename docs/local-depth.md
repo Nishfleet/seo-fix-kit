@@ -51,23 +51,30 @@ dropped. A moving notice ("We've moved!", "we moved to", "New premises", "we rel
 next two blocks drop only the "from X" part, never the "to X" part. "We have moved over 5,000 families" or "Office
 relocations" is not a notice. A `tel:` link counts only when its number isn't only in dropped text.
 
-Branch pages are left alone. A site has more than one location only on evidence other than the values being
-checked: two or more distinct branch-style node names (the business name plus more words, once a trailing legal
-suffix such as Ltd, LLC, GmbH or & Sons is dropped), one branch-style name plus a plain-named node whose phone and
-address match the business's, or one page whose visible text lists two or more addresses. Two phones (a landline and
-a mobile) or an old and a new postcode are never that evidence. On such a site a node whose `name` extends the
-business name ("Smile Dental York") is a branch, and its own phone or address is left alone when the page shows it
-in its visible text; a branch-named node whose values are nowhere on its page is checked like any other. On a one-location site a longer name ("Smile Dental Ltd", "Smile
-Dental Leeds") is still checked, including stale markup left only on the contact page. Otherwise a markup phone or address counts as the page's own location when the page shows it in its visible
-text and one of these holds: it is in the page's title or H1, it isn't on every crawled page, or the page also shows
-the business's own phone or address (a footer that lists every branch). A street address needs its house number in
-the text, not just the postcode. A single old number shown on every page, with the business's own number nowhere,
-is still flagged. Only the page's own LocalBusiness nodes are compared: nodes nested under
-`department`, `subOrganization`, `member`, `itemListElement` or `makesOffer` (a store's pharmacy desk, a dealer's
-service centre, a partner business) keep their own phone and address and are left out. When a page has no LocalBusiness node of its own, a
-non-listed nested one (under `about`, `publisher`, `provider`, `subOrganization` or `department`) is checked instead,
-and any LocalBusiness node `schemaNodes` finds counts as found, so nested markup no longer gets "LocalBusiness schema
-is missing".
+Branch pages are left alone. The business name the owner typed and every node name are compared the same way:
+lower case, "&" or "+" read as "and", and a trailing legal suffix such as Ltd, LLC, GmbH or & Sons dropped, so
+"Acme Plumbing Ltd" and "Smith & Sons Plumbing" match "Acme Plumbing York" and "Smith and Sons Plumbing York". A site
+has more than one location only on evidence other than the values being checked: two or more distinct branch-style
+node names (the business name plus more words), one branch-style name plus a plain-named node whose phone and address
+match the business's, or one page whose visible text lists two or more addresses. Two phones (a landline and a
+mobile) or an old and a new postcode are never that evidence. On such a site a node whose `name` extends the business
+name ("Smile Dental York") is a branch, and its own phone or address is left alone when any crawled page shows it in
+its visible text or as a `tel:` link; a branch-named node whose values are nowhere on the site is checked like any
+other. On a one-location site a longer name ("Smile Dental Leeds") is still checked, including stale markup left only
+on the contact page. Otherwise a markup phone or address counts as the page's own location when the page shows it in
+its visible text and one of these holds: it is in the page's title or H1, it isn't on every crawled page, or the page
+also shows the business's own phone or address (a footer that lists every branch). A street address needs its house
+number in the text, not just the postcode. A single old number shown on every page, with the business's own number
+nowhere, is still flagged.
+
+Only the page's own LocalBusiness nodes are compared. Nodes nested under `member`, `makesOffer` or `itemReviewed` (a
+partner, a supplier, a reviewed shop) are never the business: a page whose only LocalBusiness is one of these gets
+"LocalBusiness schema is missing". When a page has no LocalBusiness node of its own, `subOrganization` and
+`department` nodes are checked like branches, unless the Organization or one of them matches the business. A list
+(`itemListElement`, a store locator) counts as the brand's own locations only when an entry's name contains the
+business name and at least one entry's phone or address is shown on a crawled page, or its `url` is on the audited
+site; a partner list with brand-like names stays "missing". In an own list the entry for the business's own town or
+postcode is checked against the business's phone and address, and the other entries are left alone.
 
 ## Multi-location brands
 

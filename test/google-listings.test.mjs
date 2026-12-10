@@ -2335,3 +2335,85 @@ test("page text keeps where its blocks break, so a moving notice can't swallow t
     ["1 Sto", "We ha"]
   );
 });
+
+test("only a list of the brand's own locations counts, however the owner typed the brand", async () => {
+  const { schemaNodes } = await import("../shared/aeo-signals.js");
+  const { localBusinessSchema } = await import("../shared/local-depth.js");
+  const { buildLocalSeoAudit } = await import("../shared/local-seo-audit.js");
+  const shop = (name, telephone, streetAddress, postalCode) => ({
+    "@type": "Plumber",
+    name,
+    telephone,
+    address: { "@type": "PostalAddress", streetAddress, postalCode }
+  });
+  const list = (...items) => ({
+    "@type": "ItemList",
+    itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, item }))
+  });
+  const leeds = (name = "Acme Plumbing Leeds") => shop(name, "+44 113 496 0000", "12 Park Row", "LS1 5HD");
+  const york = (name = "Acme Plumbing York") => shop(name, "+44 1904 000111", "1 Stonegate", "YO1 8AA");
+  const footer = "12 Park Row, Leeds LS1 5HD. 0113 496 0000";
+  const yorkText =
+    "York branch: 1 Stonegate, York YO1 8AA. Tel 01904 000111. Bradford branch: 9 Market Street, Bradford BD1 1AA. Tel 01274 000222";
+  const run = async (markup, businessName = "Acme Plumbing", listOn = "/contact") => {
+    const audit = await buildLocalSeoAudit(
+      {
+        url: "https://acme.example/",
+        pages: ["/", "/contact", "/york"].map((path) => {
+          const localSchema = path === listOn ? localBusinessSchema(schemaNodes([JSON.stringify(markup)])) : null;
+          return {
+            url: `https://acme.example${path}`,
+            ...(localSchema ? { localSchema } : {}),
+            rendered: {
+              schemaTypes: localSchema ? [markup["@type"]] : [],
+              bodyText: `${path === "/york" ? yorkText : "Welcome."} ${footer}`
+            }
+          };
+        })
+      },
+      { businessName, phone: "0113 496 0000", address: "12 Park Row, Leeds LS1 5HD" }
+    );
+    return audit.siteChecks.schema;
+  };
+
+  const partners = list(
+    shop("Acme Plumbing Supplies Ltd", "+44 113 222 3333", "8 Kirkstall Road", "LS3 1AB"),
+    shop("Acme Plumbing & Heating Merchants", "+44 1904 222 444", "2 Foss Islands Road", "YO31 7UL")
+  );
+  assert.equal((await run(partners)).found, false, "P1: a partner list whose names start like the brand");
+  const apex = list(
+    shop("Apex Glazing", "+44 113 222 3333", "8 Kirkstall Road", "LS3 1AB"),
+    shop("Apex Scaffolding Ltd", "+44 1904 222 444", "2 Foss Islands Road", "YO31 7UL")
+  );
+  assert.equal((await run(apex, "Apex")).found, false, "P1b: a short brand");
+  const reviewed = {
+    "@type": "Review",
+    reviewRating: { "@type": "Rating", ratingValue: 5 },
+    itemReviewed: shop("Acme Plumbing", "+44 113 496 1111", "4 Old Road", "LS2 7AA")
+  };
+  assert.equal((await run(reviewed)).found, false, "P6: the business inside Review.itemReviewed");
+
+  const own = list(leeds(), york());
+  assert.equal((await run(own)).found, true, "Z1: the brand's own store locator");
+  assert.equal((await run(own, "Acme Plumbing Ltd")).found, true, "P2: brand typed with Ltd");
+  const smith = list(leeds("Smith and Sons Plumbing Leeds"), york("Smith and Sons Plumbing York"));
+  assert.equal((await run(smith, "Smith & Sons Plumbing")).found, true, "P5: & typed, and in the markup");
+
+  const staleHq = await run(list(shop("Acme Plumbing Leeds", "+44 113 496 1111", "4 Old Road", "LS2 7AA"), york()));
+  assert.equal(staleHq.found, true);
+  assert.deepEqual(
+    staleHq.napMismatches.map((row) => [new URL(row.url).pathname, row.phone?.markup, row.address?.markup]),
+    [["/contact", "+44 113 496 1111", "4 Old Road, LS2 7AA"]],
+    "P7: the stale entry for the business's own town is checked"
+  );
+
+  const graph = (...nodes) => ({ "@context": "https://schema.org", "@graph": nodes });
+  const hq = shop("Acme Plumbing", "+44 113 496 0000", "12 Park Row", "LS1 5HD");
+  const bradford = shop("Acme Plumbing Bradford", "+44 1274 000222", "9 Market Street", "BD1 1AA");
+  for (const businessName of ["Acme Plumbing", "Acme Plumbing Ltd"])
+    assert.deepEqual(
+      (await run(graph(hq, york(), bradford), businessName, "/")).napMismatches,
+      [],
+      `P2b: real branch markup with the brand typed as ${businessName}`
+    );
+});
