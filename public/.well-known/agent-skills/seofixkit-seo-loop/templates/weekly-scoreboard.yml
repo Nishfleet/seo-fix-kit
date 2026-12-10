@@ -38,6 +38,7 @@ jobs:
             --mcp-config ${{ runner.temp }}/seofixkit-mcp.json
             --max-turns 30
             --allowedTools "mcp__seofixkit__list_sites,mcp__seofixkit__gsc_query,mcp__seofixkit__gsc_opportunities,mcp__seofixkit__list_audits,mcp__seofixkit__compare_reports,mcp__seofixkit__list_site_notes,Read,Write"
+            --disallowedTools "Read(/${{ runner.temp }}/seofixkit-mcp.json)"
 
       - name: Scoreboard
         if: always()

@@ -82,12 +82,27 @@ test("the scheduled loop templates name every MCP tool they allow, and each is r
     assert.ok(allowLists.length >= 1, `${file} has an allowlist`);
     for (const list of allowLists) {
       assert.ok(!list.includes("mcp__seofixkit"), `${file} never allows the whole server`);
+      for (const entry of list.filter((item) => item.startsWith("Bash("))) {
+        assert.match(
+          entry,
+          /^Bash\((git (status|diff|log|fetch|switch|checkout|add|commit|push)|gh pr):\*\)$/,
+          `${file} allows ${entry}`
+        );
+      }
       for (const entry of list.filter((item) => item.startsWith("mcp__seofixkit__"))) {
         const tool = entry.slice("mcp__seofixkit__".length);
         assert.ok(toolNames.has(tool), `${file} allows ${tool}, which isn't an MCP tool`);
         assert.ok(!destructive.has(tool), `${file} allows destructive ${tool}`);
         assert.ok(readOnly.has(tool) || vettedWrites.has(tool), `${file} allows write tool ${tool}`);
       }
+    }
+    const denyLists = [...text.matchAll(/--disallowedTools "([^"]+)"/g)].map((match) => match[1].split(","));
+    assert.equal(denyLists.length, allowLists.length, `${file} pairs each allowlist with a deny list`);
+    for (const deny of denyLists) {
+      assert.ok(
+        deny.some((entry) => /^Read\(.*(seofixkit-mcp|mcp)\.json\)$/.test(entry)),
+        `${file} denies reading the file that holds the API key`
+      );
     }
     for (const enabled of text.matchAll(/enabled_tools = \[([^\]]+)\]/g)) {
       for (const [, tool] of enabled[1].matchAll(/"([a-z_]+)"/g)) {
