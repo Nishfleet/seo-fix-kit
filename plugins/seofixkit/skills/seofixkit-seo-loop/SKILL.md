@@ -56,6 +56,7 @@ Monday, last 7 complete days (ending 3 days ago) against the 7 before: non-brand
 ## Rules
 
 - Never edit `robots.txt`, delete or redirect live URLs, change hreflang or another language's copy, or move analytics and ad tags. Put those in the summary for a person.
+- The templates allow only the tools in the table above, by name, and still deny `apply_cms_fixes` and `rollback_cms_fix`. Keep it that way: the run reads outside pages and search queries, so any other write tool (review replies, ads changes, Business Profile edits, settings) must stay out of reach.
 - One rolling pull request per site. Keep it under 20 files; leave the rest for the next run.
 - A source that fails shows as `failed: <reason>` in the summary, never as 0. Missing or incomplete Search Console days are "waiting for data".
 - If a tool returns `connect_url` or `upgrade_url`, put it in the summary and stop.
