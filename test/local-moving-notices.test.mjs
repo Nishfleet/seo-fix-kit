@@ -862,8 +862,8 @@ test("entries named for no branch of the brand are excused only by a site-wide a
   );
   assert.equal(
     await noticeSite(["Family run since 1990."], { schema: merchant }),
-    0,
-    "a merchant whose name starts with the brand is not the head office"
+    6,
+    "on a one-location site a name that starts with the brand is the business itself"
   );
   const correct = graph(node("Acme Plumbing", "+44 113 496 0000", "12 Park Row", "LS1 5HD"));
   assert.equal(
@@ -882,7 +882,553 @@ test("entries named for no branch of the brand are excused only by a site-wide a
   const branchOnly = graph(node("Acme Plumbing York", "+44 1904 999999", "4 Old Lane", "YO1 7ZZ"));
   assert.equal(
     await noticeSite(["Family run since 1990."], { schema: branchOnly }),
-    0,
-    "a branch-named entry is never flagged, even when its details are on no page"
+    6,
+    "on a one-location site a brand + place name is the business itself, so it is checked"
   );
+});
+
+test("sweep 61: the head office is told apart from branches by name, town and how many places the site marks up", async () => {
+  const node = (name, telephone, streetAddress, postalCode, addressLocality = "", type = "Plumber") => ({
+    "@type": type,
+    ...(name ? { name } : {}),
+    ...(telephone ? { telephone } : {}),
+    address: {
+      "@type": "PostalAddress",
+      streetAddress,
+      ...(postalCode ? { postalCode } : {}),
+      ...(addressLocality ? { addressLocality } : {})
+    }
+  });
+  const schema = (json) => localBusinessSchema(schemaNodes([JSON.stringify(json)]));
+  const graph = (...nodes) => ({ "@context": "https://schema.org", "@graph": nodes });
+  const list = (...items) => ({
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    itemListElement: items.map((item, i) => ({ "@type": "ListItem", position: i + 1, item }))
+  });
+  const rendered = (text) => ({ headings: [], h1s: [], bodyText: text, schemaTypes: ["Plumber"] });
+  const PATHS = ["/", "/services", "/about", "/contact", "/york", "/blog"];
+  async function site(biz, markupFor, { footer = biz.footer, textFor = () => "" } = {}) {
+    const pages = PATHS.map((p) => {
+      const m = markupFor(p);
+      return {
+        url: `https://acme.example${p}`,
+        ...(m ? { localSchema: schema(m) } : {}),
+        rendered: rendered(`Welcome. ${textFor(p)} ${footer}`.trim())
+      };
+    });
+    const audit = await buildLocalSeoAudit({ url: "https://acme.example/", pages }, biz);
+    const rows = audit.siteChecks.schema.napMismatches;
+    return `${rows.length}${rows.length ? " " + [...new Set(rows.map((r) => [r.phone && "ph " + r.phone.markup, r.address && "ad " + r.address.markup].filter(Boolean).join("+")))].join("|") : ""}`;
+  }
+  const T = async (key, label, biz, markupFor, want, opts) => {
+    const got = await site(biz, markupFor, opts);
+    const count = Number(String(got).split(" ")[0]);
+    if (want === "0 or 1") assert.ok(count <= 1, `${key} ${label}: ${got}`);
+    else assert.equal(count, Number(String(want).split(" ")[0]), `${key} ${label}: ${got}`);
+  };
+  const every = (n) => () => n;
+
+  const UK = {
+    businessName: "Acme Plumbing",
+    phone: "0113 496 0000",
+    address: "12 Park Row, Leeds LS1 5HD",
+    footer: "Acme Plumbing, 12 Park Row, Leeds LS1 5HD. Call 0113 496 0000."
+  };
+  const OLDPH = "+44 113 496 1111";
+  const ok = (name, ph = OLDPH) => node(name, ph, "12 Park Row", "LS1 5HD", "Leeds");
+
+  for (const [k, name, biz] of [
+    ["T0", "Acme Plumbing (control: bare brand)"],
+    ["T1", "Acme Plumbing Services"],
+    ["T2", "Acme Plumbing & Heating Services"],
+    ["T3", "Acme Plumbing UK"],
+    ["T4", "Acme Plumbing Ltd"],
+    ["T5", "The Acme Plumbing Company"],
+    ["T6", "Acme Plumbing & Heating", { ...UK, businessName: "Acme" }],
+    ["T7", "Acme Plumbing (Leeds) Limited", { ...UK, businessName: "Acme Plumbing Ltd" }],
+    ["T8", "Acme Plumbing North"],
+    ["T9", "Acme Express", { ...UK, businessName: "Acme" }],
+    ["T10", "Acme Plumbing Group"],
+    ["T11", "Acme Plumbing of Leeds"],
+    ["T12", "Acme Plumbing in Leeds"],
+    ["T13", "Acme Plumbing & Heating Ltd"],
+    ["T14", "Acme Plumbing and Heating Engineers"],
+    [
+      "T15",
+      "Acme Dental Practice",
+      { ...UK, businessName: "Acme Dental", footer: "Acme Dental, 12 Park Row, Leeds LS1 5HD. Call 0113 496 0000." }
+    ],
+    ["T16", "Acme Plumbers", null]
+  ])
+    await T(
+      k,
+      `single site, markup name '${name.replace(/ \(.*/, name.includes("(Leeds)") ? " (Leeds) Limited" : "")}'${biz ? ` entered '${biz.businessName}'` : ""}, stale phone`,
+      biz || UK,
+      every(graph(ok(name.replace(/ \(control.*/, "")))),
+      6
+    );
+  await T(
+    "TA1",
+    "single site 'Acme Plumbing Services', stale address 4 Old Road LS2 7AA (not printed)",
+    UK,
+    every(graph(node("Acme Plumbing Services", "+44 113 496 0000", "4 Old Road", "LS2 7AA", "Leeds"))),
+    6
+  );
+
+  const A = (k, label, address, town, phone) =>
+    T(
+      k,
+      label,
+      { businessName: "Acme Plumbing", phone, address, footer: `Acme Plumbing, ${address}. ${phone}` },
+      every(graph(node(`Acme Plumbing ${town}`, "+1 999 555 0199", address.match(/^\d+ \S+ \S+/)[0], "", town))),
+      6
+    );
+  await A(
+    "A1",
+    "US '1200 Main St, Austin, TX 78702' + 'Acme Plumbing Austin' (control)",
+    "1200 Main St, Austin, TX 78702",
+    "Austin",
+    "(512) 555-0100"
+  );
+  await A(
+    "A2",
+    "US '1200 Main St, Austin TX 78702' (no comma before state)",
+    "1200 Main St, Austin TX 78702",
+    "Austin",
+    "(512) 555-0100"
+  );
+  await A(
+    "A3",
+    "US '1200 Main St Austin TX 78702' (no comma)",
+    "1200 Main St Austin TX 78702",
+    "Austin",
+    "(512) 555-0100"
+  );
+  await A("A4", "AU '12 George St, Sydney NSW 2000'", "12 George St, Sydney NSW 2000", "Sydney", "(02) 9999 0000");
+  await A(
+    "A5",
+    "CA '100 King St W, Toronto ON M5H 1A1'",
+    "100 King St W, Toronto ON M5H 1A1",
+    "Toronto",
+    "(416) 555-0100"
+  );
+  await A("A6", "UK '12 Park Row Leeds LS1 5HD' (no comma)", "12 Park Row Leeds LS1 5HD", "Leeds", "0113 496 0000");
+  await A(
+    "A7",
+    "UK '12 Park Row, Leeds West Yorkshire LS1 5HD' (county, no comma)",
+    "12 Park Row, Leeds West Yorkshire LS1 5HD",
+    "Leeds",
+    "0113 496 0000"
+  );
+  await A(
+    "A8",
+    "IE '12 Main Street, Dublin 2, D02 X285'",
+    "12 Main Street, Dublin 2, D02 X285",
+    "Dublin",
+    "01 555 0100"
+  );
+  await A(
+    "A9",
+    "US '1200 Main St, Suite 4, Austin, TX 78702' + 'Acme Plumbing Austin TX'",
+    "1200 Main St, Suite 4, Austin, TX 78702",
+    "Austin TX",
+    "(512) 555-0100"
+  );
+
+  const PL = {
+    businessName: "Hydraulik Nowak",
+    phone: "12 123 45 67",
+    address: "ul. Floriańska 12, 31-019 Kraków",
+    footer: "Hydraulik Nowak, ul. Floriańska 12, 31-019 Kraków. Tel. 12 123 45 67"
+  };
+  await T(
+    "X1",
+    "PL entered town 'Kraków', markup 'Hydraulik Nowak Kraków' stale phone (control)",
+    PL,
+    every(graph(node("Hydraulik Nowak Kraków", "+48 12 999 99 99", "ul. Floriańska 12", "31-019", "Kraków"))),
+    6
+  );
+  await T(
+    "X2",
+    "PL entered 'Kraków', markup 'Hydraulik Nowak Krakow' (no accent) stale phone",
+    PL,
+    every(graph(node("Hydraulik Nowak Krakow", "+48 12 999 99 99", "ul. Floriańska 12", "31-019", "Krakow"))),
+    6
+  );
+  const CH = {
+    businessName: "Acme Sanitär",
+    phone: "044 123 45 67",
+    address: "Bahnhofstrasse 1, 8001 Zürich",
+    footer: "Acme Sanitär, Bahnhofstrasse 1, 8001 Zürich. 044 123 45 67"
+  };
+  await T(
+    "X3",
+    "CH entered 'Zürich', markup 'Acme Sanitär Zurich' stale phone",
+    CH,
+    every(graph(node("Acme Sanitär Zurich", "+41 44 999 99 99", "Bahnhofstrasse 1", "8001", "Zurich"))),
+    6
+  );
+  await T(
+    "X4",
+    "CH entered brand 'Acme Sanitär', markup 'Acme Sanitaer' (ae) stale phone",
+    CH,
+    every(graph(node("Acme Sanitaer", "+41 44 999 99 99", "Bahnhofstrasse 1", "8001", "Zürich"))),
+    6
+  );
+  const QC = {
+    businessName: "Plomberie Lefèvre",
+    phone: "514 555 0100",
+    address: "100 rue Sainte-Catherine, Montréal QC H2X 1L4",
+    footer: "Plomberie Lefèvre, 100 rue Sainte-Catherine, Montréal QC H2X 1L4. 514 555 0100"
+  };
+  await T(
+    "X5",
+    "QC entered 'Plomberie Lefèvre', markup 'Plomberie Lefevre Montreal' stale phone",
+    QC,
+    every(
+      graph(node("Plomberie Lefevre Montreal", "+1 514 555 0199", "100 rue Sainte-Catherine", "H2X 1L4", "Montreal"))
+    ),
+    6
+  );
+  await T(
+    "X6",
+    "QC markup 'Plomberie Lefèvre Montréal' (same accents) stale phone",
+    QC,
+    every(
+      graph(node("Plomberie Lefèvre Montréal", "+1 514 555 0199", "100 rue Sainte-Catherine", "H2X 1L4", "Montréal"))
+    ),
+    6
+  );
+  const JP = {
+    businessName: "山田歯科",
+    phone: "03-1234-5678",
+    address: "東京都千代田区丸の内1-1-1",
+    footer: "山田歯科 東京都千代田区丸の内1-1-1 03-1234-5678"
+  };
+  await T(
+    "X7",
+    "JP non-Latin brand, markup bare '山田歯科' stale phone",
+    JP,
+    every(graph(node("山田歯科", "+81 3-9999-9999", "丸の内1-1-1", "100-0005", "千代田区", "Dentist"))),
+    6
+  );
+  await T(
+    "X8",
+    "JP branch '山田歯科 新宿院' on /york only, own address/phone",
+    JP,
+    (p) =>
+      p === "/"
+        ? graph(node("山田歯科", "+81 3-1234-5678", "丸の内1-1-1", "", "千代田区", "Dentist"))
+        : p === "/york"
+          ? graph(node("山田歯科 新宿院", "+81 3-5555-5555", "新宿3-3-3", "160-0022", "新宿区", "Dentist"))
+          : null,
+    0
+  );
+
+  const YD = {
+    businessName: "York Dental",
+    phone: "01904 000111",
+    address: "1 Stonegate, York YO1 8AA",
+    footer: "York Dental, 1 Stonegate, York YO1 8AA. 01904 000111"
+  };
+  await T(
+    "Y1",
+    "'York Dental' bare, stale phone",
+    YD,
+    every(graph(node("York Dental", "+44 1904 999999", "1 Stonegate", "YO1 8AA", "York", "Dentist"))),
+    6
+  );
+  await T(
+    "Y2",
+    "'York Dental Harrogate' real branch on /york page only",
+    YD,
+    (p) =>
+      p === "/york"
+        ? graph(node("York Dental Harrogate", "+44 1423 000222", "5 Parliament St", "HG1 2QU", "Harrogate", "Dentist"))
+        : graph(node("York Dental", "+44 1904 000111", "1 Stonegate", "YO1 8AA", "York", "Dentist")),
+    0
+  );
+  await T(
+    "Y3",
+    "'York Dental York' stale phone",
+    YD,
+    every(graph(node("York Dental York", "+44 1904 999999", "1 Stonegate", "YO1 8AA", "York", "Dentist"))),
+    6
+  );
+  const LG = {
+    businessName: "London Grill",
+    phone: "0161 000 0000",
+    address: "5 Deansgate, Manchester M3 2AA",
+    footer: "London Grill, 5 Deansgate, Manchester M3 2AA. 0161 000 0000"
+  };
+  await T(
+    "Y4",
+    "'London Grill' in Manchester, markup 'London Grill Manchester' stale phone",
+    LG,
+    every(
+      graph(node("London Grill Manchester", "+44 161 999 9999", "5 Deansgate", "M3 2AA", "Manchester", "Restaurant"))
+    ),
+    6
+  );
+  await T(
+    "Y5",
+    "'London Grill' entered, markup 'The London Grill' (The) stale phone",
+    LG,
+    every(graph(node("The London Grill", "+44 161 999 9999", "5 Deansgate", "M3 2AA", "Manchester", "Restaurant"))),
+    6
+  );
+  await T(
+    "Y6",
+    "entered 'Leeds Plumbing Co', markup 'Leeds Plumbing Company Limited' stale phone",
+    { ...UK, businessName: "Leeds Plumbing Co" },
+    every(graph(ok("Leeds Plumbing Company Limited"))),
+    6
+  );
+
+  const YK = {
+    businessName: "Acme Plumbing",
+    phone: "01904 000111",
+    address: "1 Stonegate, York YO1 8AA",
+    footer: "Acme Plumbing, 1 Stonegate, York YO1 8AA. 01904 000111"
+  };
+  await T(
+    "M1",
+    "moved Leeds->York, single site; markup on every page 'Acme Plumbing Leeds' 12 Park Row LS1 5HD +44 113 496 0000 (old)",
+    YK,
+    every(graph(node("Acme Plumbing Leeds", "+44 113 496 0000", "12 Park Row", "LS1 5HD", "Leeds"))),
+    6
+  );
+  await T(
+    "M2",
+    "same, markup name 'Acme Plumbing - Leeds' on home only",
+    YK,
+    (p) =>
+      p === "/" ? graph(node("Acme Plumbing - Leeds", "+44 113 496 0000", "12 Park Row", "LS1 5HD", "Leeds")) : null,
+    1
+  );
+  await T(
+    "M3",
+    "control: real HQ in York + 'Acme Plumbing Leeds' branch on /york (no move)",
+    YK,
+    (p) =>
+      p === "/york"
+        ? graph(node("Acme Plumbing Leeds", "+44 113 496 0000", "12 Park Row", "LS1 5HD", "Leeds"))
+        : graph(node("Acme Plumbing", "+44 1904 000111", "1 Stonegate", "YO1 8AA", "York")),
+    0
+  );
+  await T(
+    "M4",
+    "closed former HQ still listed: home graph 'Acme Plumbing' (correct) + 'Acme Plumbing Bradford' (closed) [accepted miss]",
+    UK,
+    every(
+      graph(
+        ok("Acme Plumbing", "+44 113 496 0000"),
+        node("Acme Plumbing Bradford", "+44 1274 000222", "9 Market Street", "BD1 1AA", "Bradford")
+      )
+    ),
+    "0 (accepted)"
+  );
+
+  const NEW = {
+    ...UK,
+    businessName: "Northern Plumbing",
+    footer: "Northern Plumbing, 12 Park Row, Leeds LS1 5HD. Call 0113 496 0000."
+  };
+  await T(
+    "R1",
+    "renamed Acme->Northern; markup 'Acme Plumbing' correct address, stale phone",
+    NEW,
+    every(graph(ok("Acme Plumbing"))),
+    6
+  );
+  await T(
+    "R2",
+    "renamed; markup 'Acme Plumbing' stale address 4 Old Road (not printed), correct phone",
+    NEW,
+    every(graph(node("Acme Plumbing", "+44 113 496 0000", "4 Old Road", "LS2 7AA", "Leeds"))),
+    6
+  );
+  await T(
+    "R3",
+    "renamed; markup 'Acme Plumbing', all NAP correct (name only differs)",
+    NEW,
+    every(graph(ok("Acme Plumbing", "+44 113 496 0000"))),
+    "0 (name not checked)"
+  );
+  await T(
+    "R4",
+    "renamed to longer 'Acme Plumbing & Gas Engineers' in markup; entered still 'Acme Plumbing'; stale phone",
+    UK,
+    every(graph(ok("Acme Plumbing & Gas Engineers"))),
+    6
+  );
+
+  const EL = { ...UK, businessName: "Acme Plumbing Leeds" };
+  const hq = node("Acme Plumbing", "+44 113 496 0000", "12 Park Row", "LS1 5HD", "Leeds");
+  const yorkN = node("Acme Plumbing York", "+44 1904 000111", "1 Stonegate", "YO1 8AA", "York");
+  await T(
+    "E1",
+    "entered 'Acme Plumbing Leeds'; HQ 'Acme Plumbing' everywhere, branch 'Acme Plumbing York' on /york (its page prints it)",
+    EL,
+    (p) => (p === "/york" ? graph(yorkN) : graph(hq)),
+    0,
+    { textFor: (p) => (p === "/york" ? "Acme Plumbing York, 1 Stonegate, York YO1 8AA. 01904 000111" : "") }
+  );
+  await T(
+    "E1c",
+    "control: same site entered 'Acme Plumbing'",
+    UK,
+    (p) => (p === "/york" ? graph(yorkN) : graph(hq)),
+    0,
+    { textFor: (p) => (p === "/york" ? "Acme Plumbing York, 1 Stonegate, York YO1 8AA. 01904 000111" : "") }
+  );
+  await T(
+    "E2",
+    "entered 'Acme Plumbing - Leeds'; same site",
+    { ...UK, businessName: "Acme Plumbing - Leeds" },
+    (p) => (p === "/york" ? graph(yorkN) : graph(hq)),
+    0,
+    { textFor: (p) => (p === "/york" ? "Acme Plumbing York, 1 Stonegate, York YO1 8AA. 01904 000111" : "") }
+  );
+  await T(
+    "E3",
+    "entered 'Acme Plumbing Leeds'; home graph lists HQ + York + Bradford branches",
+    EL,
+    every(
+      graph(hq, yorkN, node("Acme Plumbing Bradford", "+44 1274 000222", "9 Market Street", "BD1 1AA", "Bradford"))
+    ),
+    0
+  );
+
+  await T(
+    "C1",
+    "unbranded 'Head Office' node, address copied from York branch; contact page lists every branch",
+    UK,
+    (p) => (p === "/" ? graph(node("Head Office", "+44 113 496 0000", "1 Stonegate", "YO1 8AA", "York")) : null),
+    1,
+    {
+      textFor: (p) =>
+        p === "/contact"
+          ? "Leeds: 12 Park Row, Leeds LS1 5HD. York: 1 Stonegate, York YO1 8AA. Bradford: 9 Market Street, Bradford BD1 1AA."
+          : ""
+    }
+  );
+  await T(
+    "C2",
+    "unbranded 'Leeds office' node, stale address 4 Old Road printed on contact page under 'Branches'",
+    UK,
+    (p) => (p === "/" ? graph(node("Leeds office", "+44 113 496 0000", "4 Old Road", "LS2 7AA", "Leeds")) : null),
+    "0 or 1",
+    { textFor: (p) => (p === "/contact" ? "Branches: 4 Old Road, Leeds LS2 7AA. 1 Stonegate, York YO1 8AA." : "") }
+  );
+  await T(
+    "C3",
+    "no-name node, stale phone, correct address",
+    UK,
+    every(graph(node("", OLDPH, "12 Park Row", "LS1 5HD", "Leeds"))),
+    6
+  );
+
+  const IMG = { ...UK, footer: "" };
+  await T(
+    "I1",
+    "NAP only in footer image; markup bare brand correct",
+    IMG,
+    every(graph(ok("Acme Plumbing", "+44 113 496 0000"))),
+    0
+  );
+  await T(
+    "I2",
+    "NAP only in footer image; unbranded 'Plumber' node, correct NAP, postcode with no space",
+    IMG,
+    every(graph(node("Plumbers Leeds", "+441134960000", "12 Park Row", "LS15HD", "Leeds"))),
+    0
+  );
+  await T(
+    "I3",
+    "NAP only in image; unbranded node with stale address (not printed)",
+    IMG,
+    every(graph(node("Plumbers Leeds", "+44 113 496 0000", "4 Old Road", "LS2 7AA", "Leeds"))),
+    6
+  );
+
+  const br = (i) =>
+    node(
+      `Acme Plumbing Town${String.fromCharCode(65 + i)}`,
+      `+44 1${i}00 000${i}00`,
+      `${i + 1} High Street`,
+      `AB${i} 1AA`,
+      `Town${String.fromCharCode(65 + i)}`
+    );
+  await T(
+    "L1",
+    "home graph: 7 branches then bare-brand HQ (8th node) with stale phone",
+    UK,
+    (p) => (p === "/" ? graph(...[0, 1, 2, 3, 4, 5, 6].map(br), ok("Acme Plumbing")) : null),
+    1
+  );
+  await T(
+    "L2",
+    "home graph: bare-brand HQ (1st) with stale phone, then 7 branches",
+    UK,
+    (p) => (p === "/" ? graph(ok("Acme Plumbing"), ...[0, 1, 2, 3, 4, 5, 6].map(br)) : null),
+    1
+  );
+  const MK = node("Acme Plumbing", "+44 1908 000000", "1 Franchise Way", "MK9 1AA", "Milton Keynes");
+  await T(
+    "L3",
+    "franchisee site, entered 'Acme Plumbing Leeds'; graph has franchisor node 'Acme Plumbing' (MK national HQ) + own 'Acme Plumbing Leeds'",
+    EL,
+    every(graph(MK, node("Acme Plumbing Leeds", "+44 113 496 0000", "12 Park Row", "LS1 5HD", "Leeds"))),
+    "0 (franchisor)"
+  );
+  await T(
+    "L4",
+    "franchisee site, entered 'Acme Plumbing' (brand only); franchisor 'Acme Plumbing' MK node + own 'Acme Plumbing Leeds'",
+    UK,
+    every(graph(MK, node("Acme Plumbing Leeds", "+44 113 496 0000", "12 Park Row", "LS1 5HD", "Leeds"))),
+    "0 (franchisor)"
+  );
+  await T(
+    "L5",
+    "own store list on /contact: 'Acme Plumbing Leeds' (HQ stale phone) + York + Bradford, no bare-brand entry",
+    UK,
+    (p) =>
+      p === "/contact"
+        ? list(
+            node("Acme Plumbing Leeds", OLDPH, "12 Park Row", "LS1 5HD", "Leeds"),
+            yorkN,
+            node("Acme Plumbing Bradford", "+44 1274 000222", "9 Market Street", "BD1 1AA", "Bradford")
+          )
+        : null,
+    1,
+    { textFor: (p) => (p === "/contact" ? "York 01904 000111. Bradford 01274 000222." : "") }
+  );
+});
+
+test("sweep 61 D3: 1,000 pages that each mark up six unbranded businesses stay well inside the audit's CPU budget", async () => {
+  const filler = (i) =>
+    Array.from({ length: 700 }, (_, k) => `word${(i * 31 + k) % 997}`)
+      .join(" ")
+      .slice(0, 5900);
+  const pages = Array.from({ length: 1000 }, (_, i) => ({
+    url: `https://acme.example/p${i}`,
+    localSchema: graph(
+      ...Array.from({ length: 6 }, (_, k) =>
+        node(
+          `Supplier ${i}-${k}`,
+          `+44 1${String(i).padStart(3, "0")} ${k}00000`,
+          `${i + k + 3} Mill Lane`,
+          `BD${k} ${i % 9}ZZ`
+        )
+      )
+    ),
+    rendered: rendered([`${filler(i)} ${UK.footer}`], { schemaTypes: ["Plumber"] })
+  }));
+  const started = performance.now();
+  const audit = await buildLocalSeoAudit({ url: "https://acme.example/", pages }, BUSINESS);
+  const took = performance.now() - started;
+  assert.equal(audit.siteChecks.schema.napMismatches.length, 20);
+  assert.ok(took < 8000, `${Math.round(took)} ms`);
 });
