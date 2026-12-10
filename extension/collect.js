@@ -1,4 +1,4 @@
-export function collectPageFacts() {
+export async function collectPageFacts() {
   const text = (node) => (node?.textContent || "").replace(/\s+/g, " ").trim();
   const meta = (selector) => document.querySelector(selector)?.getAttribute("content")?.trim() ?? null;
   const schemaTypes = [];
@@ -27,7 +27,28 @@ export function collectPageFacts() {
   });
   const images = [...document.querySelectorAll("img")];
   const main = document.querySelector("main, article") || document.body;
+  const read = async (url, method) => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      const response = await fetch(url, { method, credentials: "omit", cache: "no-store", signal: controller.signal });
+      clearTimeout(timer);
+      return response;
+    } catch {
+      return null;
+    }
+  };
+  const [headResponse, robotsResponse] = await Promise.all([
+    read(location.href, "HEAD"),
+    read(`${location.origin}/robots.txt`, "GET")
+  ]);
+  const robotsTxt =
+    robotsResponse?.ok && !/html/i.test(robotsResponse.headers.get("content-type") || "")
+      ? (await robotsResponse.text().catch(() => "")).slice(0, 500000)
+      : null;
   return {
+    xRobotsTag: headResponse?.headers.get("x-robots-tag") || "",
+    robotsTxt,
     url: location.href,
     title: document.title || "",
     titleCount: document.querySelectorAll("head title").length,

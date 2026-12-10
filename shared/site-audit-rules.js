@@ -1,4 +1,4 @@
-import { hasNoindex } from "./robots-directives.js";
+import { hasNoindex, robotsDirectives, robotsSetting } from "./robots-directives.js";
 import robotsParser from "robots-parser";
 import { canonicalHeader } from "./site-signal-rules.js";
 import { userPageFindings } from "./user-pages.js";
@@ -111,9 +111,11 @@ function bingAiNotes(bing, legacy, now) {
 }
 
 export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", header = "", now = Date.now() } = {}) {
-  const general = `${robots || ""} ${header || ""}`.toLowerCase();
-  const google = `${general} ${googlebot || ""}`.toLowerCase();
-  const bing = `${general} ${bingbot || ""}`.toLowerCase();
+  const general = [robots, header].filter(Boolean).join(", ");
+  const googleText = [general, googlebot].filter(Boolean).join(", ");
+  const google = robotsDirectives(googleText, "googlebot");
+  const bingText = [general, bingbot].filter(Boolean).join(", ");
+  const bing = robotsDirectives(bingText, "bingbot");
   const notes = [];
   if (hasNoindex(googlebot) && !hasNoindex(general))
     notes.push({
@@ -124,7 +126,9 @@ export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", hea
       fix: "If the page should be in Google, remove noindex from the googlebot meta tag.",
       source: ROBOTS_META_DOC
     });
-  const after = google.match(/unavailable_after\s*:\s*([^,]+?)(?=\s*(?:,|$))/i)?.[1]?.trim() || "";
+  const after =
+    robotsSetting(googleText, "unavailable_after", "googlebot") ||
+    robotsSetting(googleText, "unavailable-after", "googlebot");
   const afterMs = after ? Date.parse(after) : NaN;
   if (Number.isFinite(afterMs))
     notes.push({
@@ -136,7 +140,7 @@ export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", hea
       fix: "Remove unavailable_after if the page should stay in search, or update the date.",
       source: ROBOTS_META_DOC
     });
-  if (/\bnoimageindex\b/.test(google))
+  if (google.has("noimageindex"))
     notes.push({
       severity: "notice",
       title: "noimageindex keeps this page's images out of Google Images",
@@ -145,7 +149,7 @@ export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", hea
       fix: "Remove noimageindex unless you deliberately want these images out of Google Images.",
       source: ROBOTS_META_DOC
     });
-  if (/\bindexifembedded\b/.test(google) && !hasNoindex(google))
+  if (google.has("indexifembedded") && !google.has("noindex") && !google.has("none"))
     notes.push({
       severity: "notice",
       title: "indexifembedded does nothing without noindex",
@@ -154,7 +158,7 @@ export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", hea
       fix: "Add noindex alongside indexifembedded if this is an embeddable widget or media page, or remove indexifembedded.",
       source: ROBOTS_META_DOC
     });
-  const copilot = [/\bnoarchive\b/.test(bing) && "noarchive", /\bnocache\b/.test(bing) && "nocache"].filter(Boolean);
+  const copilot = [bing.has("noarchive") && "noarchive", bing.has("nocache") && "nocache"].filter(Boolean);
   if (copilot.length && now < BING_LEGACY_AI_END)
     notes.push({
       severity: "notice",
@@ -164,7 +168,7 @@ export function robotsMetaNotes({ robots = "", googlebot = "", bingbot = "", hea
       fix: "Remove noarchive and nocache unless you mean to keep this page out of Copilot answers.",
       source: BING_AI_DOC
     });
-  notes.push(...bingAiNotes(bing, copilot, now));
+  notes.push(...bingAiNotes(bingText, copilot, now));
   return notes;
 }
 
@@ -557,6 +561,14 @@ function invalidValues(type, node) {
     if (count !== null && !(count > 0)) invalid.push(`${field} ${asList(node[field])[0]}, which must be above 0`);
   }
   return [...invalid, ...formats];
+}
+
+export function describeSchemaProblem(problem = {}) {
+  const parts = [
+    problem.missing?.length ? `is missing ${problem.missing.join(", ")}` : "",
+    problem.invalid?.length ? `has ${problem.invalid.join(", ")}` : ""
+  ].filter(Boolean);
+  return `${problem.type} ${parts.join(" and ")}`;
 }
 
 export function structuredDataProblems(jsonTexts = []) {
@@ -1160,7 +1172,9 @@ function hreflangFindings(pages = [], rules = null, probes = []) {
   for (const page of pages) for (const alias of pageAliases(page)) if (!byUrl.has(alias)) byUrl.set(alias, page);
   const probed = new Set();
   for (const probe of probes)
-    for (const alias of [comparableUrl(probe.url), comparableUrl(probe.finalUrl)].filter(Boolean))
+    for (const alias of [comparableUrl(probe.url), probe.redirected ? "" : comparableUrl(probe.finalUrl)].filter(
+      Boolean
+    ))
       if (!byUrl.has(alias)) {
         byUrl.set(alias, { ...probe, rendered: { ...probe.rendered, hreflangs: probe.static?.hreflangs || [] } });
         probed.add(alias);
