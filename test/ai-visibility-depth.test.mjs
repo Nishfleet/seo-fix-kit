@@ -4,6 +4,7 @@ import {
   DAILY_ANSWER_CAP,
   EXPLORE_DAILY_ANSWERS,
   buildRunItems,
+  dailyRunItems,
   dailyView,
   citationFormat,
   findObjections,
@@ -1574,6 +1575,30 @@ test("sentiment reaches clients and alerts: report tone, Looker tone columns and
   assert.match(email.text, /30% of answers that name you are negative or mixed, up from 10%/);
   assert.match(email.text, /ChatGPT: 0% to 40% negative/);
   assert.match(email.text, /Most negative topic: Price/);
+});
+
+test("daily checks stay inside the daily answer cap and rotate engines by day", () => {
+  const eight = engines("openai", "anthropic", "perplexity", "gemini", "xai", "meta", "brave", "google_ai_mode");
+  for (const [prompts, cap] of [
+    [3, DAILY_ANSWER_CAP.proof_monitoring],
+    [5, DAILY_ANSWER_CAP.agency_workspace],
+    [2, 12],
+    [1, 12]
+  ]) {
+    const seen = new Set();
+    for (let day = 0; day < 8; day += 1) {
+      const items = dailyRunItems({ prompts, engines: eight, cap, day });
+      assert.ok(items.length <= cap, `${prompts} questions ask ${items.length} answers, cap ${cap}`);
+      assert.ok(items.length >= Math.min(cap - prompts + 1, prompts * eight.length));
+      const perPrompt = new Set(items.filter((item) => item.p === 0).map((item) => item.e));
+      for (let p = 0; p < prompts; p += 1)
+        assert.deepEqual(new Set(items.filter((item) => item.p === p).map((item) => item.e)), perPrompt);
+      for (const e of perPrompt) seen.add(e);
+    }
+    assert.equal(seen.size, eight.length, "every engine is asked within a week and a day");
+  }
+  assert.equal(dailyRunItems({ prompts: 3, engines: engines("openai"), cap: 12, day: 4 }).length, 3);
+  assert.deepEqual(dailyRunItems({ prompts: 3, engines: eight, cap: 0, day: 0 }), []);
 });
 
 test("MCP run_ai_visibility starts a check now through the run route, once per 24 hours", async () => {
