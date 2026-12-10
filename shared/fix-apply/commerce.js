@@ -1,5 +1,5 @@
 import { lastPathSegment, nullable } from "./head-html.js";
-import { translatedRefusal } from "./locale.js";
+import { translatedRefusalFor } from "./locale.js";
 import { comparableHost } from "./ops.js";
 
 const pathOf = (url = "") => {
@@ -232,11 +232,22 @@ export function createMagentoAdapter({ request }) {
     label: "Magento",
     supportedKeys: () => ["title", "description"],
     async resolve(connection, pageUrl) {
-      const translated = translatedRefusal(
+      const translated = await translatedRefusalFor(
         pageUrl,
+        connection,
         "Magento",
         "that store view's scope in the Magento admin",
-        connection.meta.locale
+        async () => {
+          const [views, groups] = await Promise.all([
+            magentoJson(request, connection, "GET", "/store/storeViews"),
+            magentoJson(request, connection, "GET", "/store/storeGroups")
+          ]);
+          const stores = (views || []).filter((view) => view.code && view.code !== "admin");
+          const defaults = (groups || [])
+            .map((group) => stores.find((view) => view.id === group.default_store_id)?.code)
+            .filter(Boolean);
+          return { locales: stores.map((view) => view.code), defaults };
+        }
       );
       if (translated) return translated;
       const slug = lastPathSegment(pageUrl).replace(/\.html$/, "") || "home";

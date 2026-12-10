@@ -72,6 +72,7 @@ export function createContentfulAdapter({ request }) {
     ]);
     const value = {
       locale: (locales?.items || []).find((item) => item.default)?.code || "en-US",
+      locales: (locales?.items || []).map((item) => item.code).filter(Boolean),
       types: new Map((types?.items || []).map((type) => [type.sys.id, contentfulFieldMap(type)]))
     };
     cache.set(connection.id, value);
@@ -93,13 +94,11 @@ export function createContentfulAdapter({ request }) {
     supportedKeys: (connection, target) => target?.keys || [],
     async resolve(connection, pageUrl) {
       const slug = lastPathSegment(pageUrl) || "home";
-      const { types, locale } = await schema(connection);
-      const translated = translatedRefusal(
-        pageUrl,
-        "Contentful",
-        "the entry's fields for that locale in Contentful",
-        locale
-      );
+      const { types, locale, locales } = await schema(connection);
+      const translated = translatedRefusal(pageUrl, "Contentful", "the entry's fields for that locale in Contentful", {
+        defaultLocale: locale,
+        locales
+      });
       if (translated) return translated;
       for (const [typeId, map] of types) {
         if (!map.slug) continue;
