@@ -1599,6 +1599,7 @@ test("daily checks stay inside the daily answer cap and rotate engines by day", 
   }
   assert.equal(dailyRunItems({ prompts: 3, engines: engines("openai"), cap: 12, day: 4 }).length, 3);
   assert.deepEqual(dailyRunItems({ prompts: 3, engines: eight, cap: 0, day: 0 }), []);
+});
 
 test("MCP run_ai_visibility starts a check now through the run route, once per 24 hours", async () => {
   const { createHash } = await import("node:crypto");
