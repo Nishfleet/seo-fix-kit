@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 env:
   SITE: example.com
@@ -17,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+
       - name: Load the skill and the MCP config
         env:
           SEOFIXKIT_API_KEY: ${{ secrets.SEOFIXKIT_API_KEY }}
@@ -33,11 +36,12 @@ jobs:
           prompt: |
             Read ${{ runner.temp }}/seo-loop.md and do its "Weekly scoreboard" for ${{ env.SITE }}.
             Brand terms to leave out: ${{ env.BRAND_TERMS }}.
+            Read what shipped from merged pull requests on seofixkit/rolling-fixes with gh pr list and gh pr view.
             Write the scoreboard in Markdown to ${{ runner.temp }}/seo-scoreboard.md and change nothing else.
           claude_args: >-
             --mcp-config ${{ runner.temp }}/seofixkit-mcp.json
             --max-turns 30
-            --allowedTools "mcp__seofixkit__list_sites,mcp__seofixkit__gsc_query,mcp__seofixkit__gsc_opportunities,mcp__seofixkit__list_audits,mcp__seofixkit__compare_reports,mcp__seofixkit__list_site_notes,Read,Write"
+            --allowedTools "mcp__seofixkit__list_sites,mcp__seofixkit__gsc_query,mcp__seofixkit__gsc_opportunities,mcp__seofixkit__list_audits,mcp__seofixkit__compare_reports,mcp__seofixkit__list_site_notes,Read,Write,Bash(gh pr list:*),Bash(gh pr view:*)"
             --disallowedTools "Read(/${{ runner.temp }}/seofixkit-mcp.json)"
 
       - name: Scoreboard

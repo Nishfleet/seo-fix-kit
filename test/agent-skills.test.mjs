@@ -63,6 +63,25 @@ test("every file an agent skill lists ships in both copies and its templates cal
   assert.match(daily, /--disallowedTools "[^"]*mcp__seofixkit__apply_cms_fixes/);
 });
 
+test("the weekly scoreboard can read which pull requests shipped, and can't change them", () => {
+  const folder = "public/.well-known/agent-skills/seofixkit-seo-loop/templates";
+  const workflow = read(`${folder}/weekly-scoreboard.yml`);
+  assert.match(workflow, /permissions:\n(?:\s+[a-z-]+: [a-z]+\n)*\s+pull-requests: read\n/);
+  assert.doesNotMatch(workflow, /: write\n/);
+  assert.match(workflow, /uses: actions\/checkout@v\d/);
+  const cron = read(`${folder}/crontab.txt`);
+  const weeklyLine = cron.split("\n").find((line) => line.startsWith("0 9 * * 1 "));
+  assert.match(weeklyLine, /^0 9 \* \* 1 cd "\$REPO" && /);
+  for (const text of [workflow, weeklyLine]) {
+    const allowed = text.match(/--allowedTools "([^"]+)"/)[1].split(",");
+    const gh = allowed.filter((entry) => entry.startsWith("Bash("));
+    assert.deepEqual(gh.sort(), ["Bash(gh pr list:*)", "Bash(gh pr view:*)"]);
+  }
+  for (const file of ["daily-loop.yml", "weekly-scoreboard.yml", "crontab.txt"]) {
+    assert.doesNotMatch(read(`${folder}/${file}`), /Bash\(gh pr( merge)?:\*\)/, `${file} can't merge pull requests`);
+  }
+});
+
 test("the scheduled loop templates name every MCP tool they allow, and each works with a read-only key", () => {
   const mcp = read("worker/routes/mcp.js");
   const readOnly = new Set();
@@ -102,7 +121,7 @@ test("the scheduled loop templates name every MCP tool they allow, and each work
       for (const entry of list.filter((item) => item.startsWith("Bash("))) {
         assert.match(
           entry,
-          /^Bash\((git (status|diff|log|fetch|switch|checkout|add|commit|push)|gh pr):\*\)$/,
+          /^Bash\((git (status|diff|log|fetch|switch|checkout|add|commit|push)|gh pr (list|view|create|edit|comment)):\*\)$/,
           `${file} allows ${entry}`
         );
       }
