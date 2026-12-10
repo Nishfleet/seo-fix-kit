@@ -6,6 +6,7 @@ import {
   profileNewLinks
 } from "../../shared/profile-lost-links.js";
 import { emailPreferencesFor } from "./audit-emails.js";
+import { standingSourcesFor } from "./backlinks.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 import { buildLostLinkEmail, buildNewLinkEmail } from "./won-link-watch.js";
@@ -261,14 +262,10 @@ export async function alertProfileNewLinks(env, ownerEmail, site, linkProfile, {
   if (!host) return [];
   const preferences = await emailPreferencesFor(env, ownerEmail).catch(() => null);
   const all = preferences?.newLinkScope === "all";
-  const picked = await pickNewLinks(
-    env,
-    ownerEmail,
-    host,
-    profileNewLinks(linkProfile, { all }).links,
-    now,
-    linkProfile?.backlinks?.standingLinks || linkProfile?.backlinks?.links || []
-  );
+  const picked = await pickNewLinks(env, ownerEmail, host, profileNewLinks(linkProfile, { all }).links, now, [
+    ...((await standingSourcesFor(env, linkProfile?.target?.domain || host).catch(() => null)) || []),
+    ...(linkProfile?.backlinks?.links || [])
+  ]);
   if (!picked.length) return [];
   const gained = picked.map((link) => ({
     domain: link.domain,
