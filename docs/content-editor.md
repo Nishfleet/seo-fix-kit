@@ -44,6 +44,16 @@ The editor lists the site's briefs ("Your briefs") with search term, status
   scored on the server for the list. Opening a brief on any device loads the newer of
   the server draft and that browser's copy. The first text moves a planned brief to
   writing.
+- **Conflicts and history:** the editor and writer page send `baseUpdatedAt` (the
+  draft's `updatedAt` when they last read or saved it). If the stored draft changed
+  since, nothing is saved: the answer is 409 with the stored draft, and the page offers
+  "Use their version", "Keep mine" or "Copy mine". `POST /v1/content-briefs/{id}/draft`
+  takes the same check as `base_updated_at`; clients that send none (the Docs add-on,
+  WordPress) still overwrite. Before any overwrite the old draft is kept as
+  `<id>.draft.<ms>.json`, listed in `<id>.history.json` (last 20): always when a
+  different writer saves or the save is a "Keep mine" or restore, otherwise at most
+  once per 10 minutes. "Earlier versions" lists them (`GET .../drafts`, `?at=<ms>` for
+  one) and Restore saves that text back. Removing a brief removes its history.
 - **Share links:** "Share to write" or "Share to view" makes a no-login link,
   `/beta/brief/<token>` (40 hex characters). Writers get the brief's plan, the live score
   and an editable draft that saves back to the owner (`PUT /api/brief-shares/:token/draft`);

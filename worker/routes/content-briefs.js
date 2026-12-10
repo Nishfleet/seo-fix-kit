@@ -7,6 +7,8 @@ import {
   cleanBriefId,
   planBrief,
   readBriefDraft,
+  readDraftHistory,
+  readDraftVersion,
   findBriefEntry,
   readBriefIndex,
   removeBrief,
@@ -25,7 +27,7 @@ const SHARE_LAPSED = "This brief is not available right now. Ask the sender to c
 
 const pathParts = (request) => {
   const match = new URL(request.url).pathname.match(
-    /^\/api\/reports\/([^/]+)\/content-briefs(?:\/([^/]+))?(?:\/(draft|share))?$/
+    /^\/api\/reports\/([^/]+)\/content-briefs(?:\/([^/]+))?(?:\/(draft|drafts|share))?$/
   );
   return match ? { reportId: decodeURIComponent(match[1]), briefId: match[2] || "", tail: match[3] || "" } : null;
 };
@@ -45,6 +47,38 @@ async function load(request, env) {
     briefId,
     origin: new URL(request.url).origin
   };
+}
+
+const conflict = (result) =>
+  jsonNoStore(
+    {
+      error: result.error,
+      draft: {
+        title: result.draft.title,
+        body: result.draft.body,
+        updatedAt: result.draft.updatedAt,
+        by: result.draft.by || "owner"
+      }
+    },
+    409
+  );
+
+async function draftHistory(request, env, ownerEmail, id) {
+  const at = new URL(request.url).searchParams.get("at");
+  if (at) {
+    const draft = await readDraftVersion(env, ownerEmail, id, at);
+    return draft
+      ? jsonNoStore({
+          ok: true,
+          draft: { title: draft.title, body: draft.body, updatedAt: draft.updatedAt, by: draft.by || "owner" }
+        })
+      : jsonNoStore({ error: "That version is no longer kept." }, 404);
+  }
+  const versions = await readDraftHistory(env, ownerEmail, id);
+  return jsonNoStore({
+    ok: true,
+    versions: versions.map(({ at: stamp, updatedAt, by, title, words }) => ({ at: stamp, updatedAt, by, title, words }))
+  });
 }
 
 const failed = (result) => jsonNoStore({ error: result.error }, result.status || 400);
@@ -101,8 +135,16 @@ export async function saveSiteBriefDraft(request, env) {
   const input = await request.json().catch(() => ({}));
   const score = scoreBriefDraft(brief, input);
   const saved = await saveBriefDraft(env, loaded.ownerEmail, loaded.briefId, { ...input, score: score?.score });
+  if (saved.status === 409) return conflict(saved);
   if (saved.error) return failed(saved);
   return jsonNoStore({ ok: true, updatedAt: saved.draft.updatedAt, score: saved.score, status: saved.status });
+}
+
+export async function getSiteBriefDrafts(request, env) {
+  const loaded = await load(request, env);
+  if (loaded.response) return loaded.response;
+  if (!(await ownedEntry(env, loaded))) return jsonNoStore({ error: "Brief not found." }, 404);
+  return draftHistory(request, env, loaded.ownerEmail, loaded.briefId);
 }
 
 export async function updateSiteBrief(request, env) {
@@ -155,7 +197,7 @@ export async function shareSiteBrief(request, env) {
 }
 
 const tokenFrom = (request) =>
-  new URL(request.url).pathname.match(/^\/api\/brief-shares\/([a-f0-9]{40})(?:\/draft|\/score)?$/)?.[1] || "";
+  new URL(request.url).pathname.match(/^\/api\/brief-shares\/([a-f0-9]{40})(?:\/draft|\/drafts|\/score)?$/)?.[1] || "";
 
 async function openShare(request, env) {
   const share = await resolveBriefShare(env, tokenFrom(request));
@@ -187,7 +229,7 @@ export async function getSharedBrief(request, env) {
       notes: brief.overrides?.notes || "",
       targetWords: brief.overrides?.targetWords || null
     },
-    draft: draft ? { title: draft.title, body: draft.body, updatedAt: draft.updatedAt } : null
+    draft: draft ? { title: draft.title, body: draft.body, updatedAt: draft.updatedAt, by: draft.by || "owner" } : null
   });
 }
 
@@ -205,8 +247,16 @@ export async function saveSharedBriefDraft(request, env) {
     { ...input, score: score?.score },
     { by: "writer" }
   );
+  if (saved.status === 409) return conflict(saved);
   if (saved.error) return failed(saved);
   return jsonNoStore({ ok: true, updatedAt: saved.draft.updatedAt, score: saved.score, details: score });
+}
+
+export async function getSharedBriefDrafts(request, env) {
+  const opened = await openShare(request, env);
+  if (opened.response) return opened.response;
+  if (opened.share.mode !== "edit") return jsonNoStore({ error: "This link can view the brief but not edit it." }, 403);
+  return draftHistory(request, env, opened.share.ownerEmail, opened.share.id);
 }
 
 export async function scoreSharedBrief(request, env) {
