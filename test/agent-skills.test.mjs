@@ -61,6 +61,12 @@ test("every file an agent skill lists ships in both copies and its templates cal
   }
   const daily = read("public/.well-known/agent-skills/seofixkit-seo-loop/templates/daily-loop.yml");
   assert.match(daily, /--disallowedTools "[^"]*mcp__seofixkit__apply_cms_fixes/);
+  assert.doesNotMatch(
+    daily,
+    /github\.token|secrets\.GITHUB_TOKEN/,
+    "the daily pull request isn't opened with GITHUB_TOKEN"
+  );
+  assert.match(daily, /permissions:\n(?:\s+[a-z-]+: [a-z]+\n)*\s+id-token: write\n/);
 });
 
 test("the weekly scoreboard can read which pull requests shipped, and can't change them", () => {
