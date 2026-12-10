@@ -12,6 +12,12 @@ import { PasskeyError, clientChallenge, newChallenge, verifyAssertion, verifyReg
 import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { cleanText, hourWindow, isoSecondsFromNow } from "../lib/text.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
+import { ownersRequiringPasskey, strongSignIn } from "../lib/workspace-security.js";
+import { recordWorkspaceEvent } from "../lib/audit-log.js";
+import { passkeyChangeMessage } from "../lib/account-emails.js";
+import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
+import { sendWorkerEmail } from "../lib/email.js";
+import { isEmailConfigured } from "../../shared/fulfillment.js";
 
 const CHALLENGE_TTL_SECONDS = 5 * 60;
 const MAX_PASSKEYS = 10;
@@ -146,6 +152,47 @@ async function getAccountSecurity(request, env) {
   });
 }
 
+const STEP_UP = {
+  error:
+    "To add another passkey, sign in with one you already have. Lost it? Remove it below, then add a new one. We email you about every change.",
+  code: "PASSKEY_STEP_UP"
+};
+
+const needsStepUp = (access, count) => count > 0 && !strongSignIn(access.signInMethod);
+
+async function passkeyCount(env, ownerEmail) {
+  const row = await env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS n FROM passkeys WHERE owner_email = ?`)
+    .bind(ownerEmail)
+    .first();
+  return Number(row?.n || 0);
+}
+
+async function announcePasskeyChange(env, request, { email, name, added }) {
+  const owners = await ownersRequiringPasskey(env, email).catch(() => []);
+  await Promise.all(
+    owners.map((ownerEmail) =>
+      recordWorkspaceEvent(env, request, {
+        ownerEmail,
+        action: added ? "passkey.added" : "passkey.removed",
+        target: `${name}, by teammate ${email}`,
+        actor: email
+      })
+    )
+  );
+  if (!isEmailConfigured(env)) return;
+  try {
+    const language = await recipientLanguage(env, email).catch(() => "en");
+    const message = await localizeEmail(
+      (t) => passkeyChangeMessage({ name, added, t }),
+      await dictionaryFor(env, language),
+      language
+    );
+    await sendWorkerEmail(env, { to: email, ...message, tag: "passkey-change" });
+  } catch (error) {
+    console.error("Passkey change email failed", error?.message || "");
+  }
+}
+
 async function passkeyRegisterOptions(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -155,6 +202,7 @@ async function passkeyRegisterOptions(request, env) {
   if (existing.results.length >= MAX_PASSKEYS) {
     return jsonNoStore({ error: `You can add up to ${MAX_PASSKEYS} passkeys. Remove one first.` }, 400);
   }
+  if (needsStepUp(access, existing.results.length)) return jsonNoStore(STEP_UP, 403);
   const rp = rpOf(request);
   const challenge = await issueChallenge(env, "register", access.ownerEmail);
   return jsonNoStore({
@@ -181,6 +229,7 @@ async function registerPasskey(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, RegisterBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
+  if (needsStepUp(access, await passkeyCount(env, access.ownerEmail))) return jsonNoStore(STEP_UP, 403);
   const challenge = clientChallenge(parsed.data);
   if (!(await consumeChallenge(env, challenge, "register", access.ownerEmail))) {
     return jsonNoStore({ error: "This passkey request expired. Try again." }, 400);
@@ -212,6 +261,7 @@ async function registerPasskey(request, env) {
   if (Number(insert?.meta?.changes || 0) !== 1) {
     return jsonNoStore({ error: "This passkey is already saved." }, 409);
   }
+  await announcePasskeyChange(env, request, { email: access.ownerEmail, name, added: true });
   return jsonNoStore({
     ok: true,
     passkey: passkeyResponse({ credential_id: verified.credentialId, name, created_at: now, last_used_at: null })
@@ -238,10 +288,14 @@ async function deletePasskey(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const id = pathId(request, "/api/passkeys/");
+  const row = await env.WAITLIST_DB.prepare(`SELECT name FROM passkeys WHERE credential_id = ? AND owner_email = ?`)
+    .bind(id, access.ownerEmail)
+    .first();
   const removed = await env.WAITLIST_DB.prepare(`DELETE FROM passkeys WHERE credential_id = ? AND owner_email = ?`)
     .bind(id, access.ownerEmail)
     .run();
   if (Number(removed?.meta?.changes || 0) !== 1) return jsonNoStore({ error: "Passkey not found." }, 404);
+  await announcePasskeyChange(env, request, { email: access.ownerEmail, name: row?.name || "Passkey", added: false });
   return jsonNoStore({ ok: true });
 }
 

@@ -194,7 +194,7 @@ async function finishSso(request, env, params) {
     ownerEmail: email,
     inviteId: null,
     accessMode: "self-serve",
-    signInMethod: "sso"
+    signInMethod: domainRule ? "sso" : provider.id
   });
   await recordAccessEvent(env, {
     step: "session_created",

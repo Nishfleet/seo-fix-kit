@@ -152,7 +152,7 @@ const LIVE_TOOLS = [
     short: "See whether ChatGPT, Claude, Perplexity and Gemini crawlers may read a page.",
     title: "Free AI crawler access checker",
     description:
-      "Check whether GPTBot, ClaudeBot, PerplexityBot and other AI crawlers may read a page under your robots.txt, and whether its content is in the raw HTML.",
+      "Check whether GPTBot, ClaudeBot, PerplexityBot and other AI crawlers may read a page, by robots.txt and a live request, and whether its content is in the raw HTML.",
     lead: "AI answer engines can only cite pages their crawlers may read. This checks your robots.txt for each one and whether the content is there without JavaScript.",
     generate: aiCrawlerCheck,
     example: "https://seofixkit.com/",
@@ -358,7 +358,7 @@ export const FREE_TOOLS = [
     title: "Free schema markup generator (JSON-LD)",
     description:
       "Generate JSON-LD for organizations, local businesses, articles, products, FAQs, breadcrumbs, events and more, checked against Google’s required fields.",
-    lead: "This schema markup generator writes JSON-LD structured data, which tells search engines and AI assistants exactly what a page is about. Pick a type, fill in what’s true, and paste the block into the page.",
+    lead: "This schema markup generator writes JSON-LD structured data, which tells search engines and AI assistants what a page is about. Pick a type, fill in what’s true, and paste the block into the page.",
     generate: schemaMarkup,
     fields: [
       select("schemaType", "Type", SCHEMA_TYPES, "LocalBusiness", { wide: true }),
@@ -787,7 +787,7 @@ export const FREE_TOOLS = [
     faq: [
       {
         q: "Should I use UTM tags on links within my own site?",
-        a: "No. Tagging internal links starts a new session in analytics and hides where visitors really came from."
+        a: "No. Tagging internal links starts a new session in analytics and hides where visitors came from."
       }
     ],
     related: ["open-graph", "meta-tags", "keyword-density"]

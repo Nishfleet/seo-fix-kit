@@ -476,7 +476,16 @@ async function logAdminAction(request, env, action, success, actorEmail = "", de
   }
 }
 
-const SIGN_IN_METHODS = new Set(["email-link", "passkey", "sso", "invite-code", "founder", "shopify"]);
+const SIGN_IN_METHODS = new Set([
+  "email-link",
+  "passkey",
+  "sso",
+  "google",
+  "microsoft",
+  "invite-code",
+  "founder",
+  "shopify"
+]);
 
 const requestCountry = (request) => {
   const country = String(request.cf?.country || request.headers.get("cf-ipcountry") || "").toUpperCase();

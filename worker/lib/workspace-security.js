@@ -48,3 +48,15 @@ export async function needsPasskeyFor(env, ownerEmail, method) {
 export function passkeyRequiredMessage(ownerEmail) {
   return `${ownerEmail} asks teammates to sign in with a passkey. Add one under Billing, Sign-in and security, then sign in with it to open this workspace.`;
 }
+
+export async function ownersRequiringPasskey(env, memberEmail) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT owner_email FROM team_members WHERE member_email = ? AND status = 'active' AND
+      (revoked_at IS NULL OR revoked_at = '') LIMIT 50`
+  )
+    .bind(memberEmail)
+    .all();
+  const owners = (rows.results || []).map((row) => String(row.owner_email));
+  const on = await Promise.all(owners.map((owner) => requiresPasskey(env, owner)));
+  return owners.filter((_, index) => on[index]);
+}

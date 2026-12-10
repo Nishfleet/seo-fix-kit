@@ -30,7 +30,7 @@ export default function TeamSignInPanel() {
           <h3 id="team-sign-in-title">Require a passkey for teammates</h3>
           <p className="app-card-subtle">
             {on
-              ? "On. Teammates open this workspace only after signing in with a passkey or single sign-on. With an email link they stay in their own workspace and are shown how to add a passkey."
+              ? "On. Teammates open this workspace only after signing in with a passkey, or with single sign-on from a company domain you verified. With an email link they stay in their own workspace and are shown how to add a passkey. You see every passkey they add or remove in Account activity."
               : "Off. Teammates can open this workspace after signing in with an email link."}
           </p>
           {data.teammates > 0 && (
