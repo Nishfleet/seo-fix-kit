@@ -116,8 +116,8 @@ test("AWS WAF, Imperva, PerimeterX and Cloudflare block pages are bot walls", ()
   assert.ok(isChallenged({ status: 405, headers: { "x-amzn-waf-action": "captcha" } }));
   assert.ok(isChallenged({ status: 202, headers: { "x-amzn-waf-action": "challenge" } }));
   assert.ok(!isChallenged({ status: 202, headers: {} }));
-  assert.ok(isChallenged({ status: 403, headers: { "x-iinfo": "1" } }));
-  assert.ok(isChallenged({ status: 403, headers: { "set-cookie": "_pxhd=abc; path=/" } }));
+  assert.ok(isChallenged({ status: 403, headers: { "x-iinfo": "1" }, body: "Incapsula incident ID: 1" }));
+  assert.ok(isChallenged({ status: 403, headers: { "set-cookie": "_pxhd=abc; path=/" }, challengeBody: true }));
   assert.ok(isChallenged({ status: 403, headers: { server: "cloudflare" }, body: "Sorry, you have been blocked" }));
   assert.ok(!isChallenged({ status: 403, headers: { server: "cloudflare" }, body: "Members only" }));
   assert.ok(isBotWall({ status: 200, body: challenge }));

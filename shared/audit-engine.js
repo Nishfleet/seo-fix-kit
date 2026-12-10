@@ -1,3 +1,4 @@
+import { BOT_CHALLENGE, isBotWall, isChallenged } from "./bot-walls.js";
 import { hasNoindex, mayBeGeneralNoindex } from "./robots-directives.js";
 import { presenceFindings } from "./presence-rules.js";
 import { videoSourcesFromMarkup } from "./video-sources.js";
@@ -1462,7 +1463,27 @@ export function createAuditEngine({
             anyType: true
           })
         : null,
-      Promise.all(hreflangTargets.map((url) => fetchText(url))),
+      Promise.all(hreflangTargets.map((url) => fetchText(url))).then(async (results) => {
+        const origins = [
+          ...new Set(
+            hreflangTargets
+              .map((url) => safeOrigin(url))
+              .filter((value) => value && new URL(value).hostname !== hostname)
+          )
+        ].slice(0, 3);
+        const robotsByOrigin = new Map(
+          await Promise.all(
+            origins.map(async (value) => {
+              const robots = await fetchText(`${value}/robots.txt`, { anyType: true });
+              return [value, robotsRules({ ...robots, url: `${value}/robots.txt` })];
+            })
+          )
+        );
+        return results.map((result, position) => ({
+          ...result,
+          offHostRobots: robotsByOrigin.get(safeOrigin(hreflangTargets[position])) || null
+        }));
+      }),
       Promise.all(platformTargets.map((host) => fetchText(`https://${host}/`))),
       Promise.all(videoTargets.map((video) => fetchText(youtubeOembedUrl(video.id), { anyType: true }))),
       Promise.all(appTargets.map((id) => fetchText(appLookupUrl(id), { anyType: true }))),
@@ -1553,6 +1574,7 @@ export function createAuditEngine({
         url,
         finalUrl: result.url,
         redirected: Boolean(result.url) && hrefOf(result.url) !== hrefOf(url),
+        robotsBlocked: Boolean(result.offHostRobots) && !robotsAllows(result.offHostRobots, url),
         status: result.status,
         headers: result.headers,
         static: facts,
@@ -2100,6 +2122,8 @@ export function createAuditEngine({
         }
       );
 
+      const blocked = method !== "HEAD" && [403, 405, 429, 503].includes(response.status);
+      const body = blocked ? await readBlockedSample(response) : "";
       return {
         ok: response.ok,
         status: response.status,
@@ -2108,6 +2132,7 @@ export function createAuditEngine({
         contentLength: Number(response.headers.get("content-length")) || 0,
         headers: headersToObject(response.headers),
         redirectChain,
+        ...(body && BOT_CHALLENGE.test(body) ? { challengeBody: true } : {}),
         error: ""
       };
     } catch (error) {
@@ -5723,35 +5748,22 @@ export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
     .sort((a, b) => b.pages - a.pages || a.check.url.localeCompare(b.check.url));
 }
 
-export function isChallenged(check) {
-  if (!check?.status || ![202, 403, 405, 429, 503].includes(check.status)) return false;
-  const headers = Object.fromEntries(
-    Object.entries(check.headers || {}).map(([key, value]) => [key.toLowerCase(), String(value || "")])
-  );
-  if (/^(?:challenge|captcha)$/i.test(headers["x-amzn-waf-action"] || "")) return true;
-  if (check.status === 202 || check.status === 405) return false;
-  return Boolean(
-    /challenge/i.test(headers["cf-mitigated"] || "") ||
-    /challenge|deny/i.test(headers["x-vercel-mitigated"] || "") ||
-    headers["x-datadome"] ||
-    headers["x-sucuri-block"] ||
-    headers["x-iinfo"] ||
-    Object.keys(headers).some((key) => key.startsWith("x-px-")) ||
-    /\b(?:incap_ses|visid_incap|_px\w*)=/i.test(headers["set-cookie"] || "") ||
-    /^AkamaiGHost/i.test(headers.server || "") ||
-    (/^cloudflare/i.test(headers.server || "") && BOT_CHALLENGE.test(String(check.body || "").slice(0, 20_000)))
-  );
-}
-
-export function isBotWall(result) {
-  if (!result?.status) return false;
-  if (isChallenged(result)) return true;
-  const body = String(result.body || "").slice(0, 20_000);
-  const words = body
-    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/gi, " ")
-    .split(/\s+/)
-    .filter(Boolean).length;
-  return words < 80 && BOT_CHALLENGE.test(body);
+async function readBlockedSample(response) {
+  try {
+    const reader = response.body?.getReader?.();
+    if (!reader) return "";
+    const decoder = new TextDecoder();
+    let text = "";
+    while (text.length < 8192) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+    await reader.cancel().catch(() => {});
+    return text.slice(0, 8192);
+  } catch {
+    return "";
+  }
 }
 
 export function isSlowResource(check) {
@@ -5872,9 +5884,6 @@ function formatBytes(bytes = 0) {
 function isLocalhost(hostname = "") {
   return ["localhost", "127.0.0.1", "::1"].includes(hostname) || hostname.endsWith(".local");
 }
-
-const BOT_CHALLENGE =
-  /cf-chl-|challenge-platform|just a moment\.\.\.|attention required|access denied|pardon our interruption|_incapsula_|incapsula incident|px-captcha|client challenge|are you a robot|verify you are human|awswaf|captcha-delivery\.com|vercel security checkpoint|you have been blocked/i;
 
 export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered = null) {
   const renderedStatus = Number(rendered?.status || 0);
@@ -6697,3 +6706,5 @@ export function rootSitemap(origin) {
 export { escapeHtml };
 
 export { hreflangSlip };
+
+export { isBotWall, isChallenged };
