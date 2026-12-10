@@ -17,7 +17,6 @@ import { hasAnyPaidPlan } from "./paid-features.js";
 import { siteActivityFor } from "./site-watch.js";
 
 const POINTER_TTL_MS = 10 * 60_000;
-const STANDING_LINKS_KEPT = 500;
 
 let state = { at: 0, pointer: null, bucket: null };
 
@@ -47,6 +46,26 @@ export function comparableSamples(pointer) {
 }
 
 const sourceDomainOf = (url) => registrableDomain(url);
+
+export async function standingSourcesFor(env, domain) {
+  const pointer = await currentPointer(env);
+  if (!pointer || !domain) return null;
+  const [crawled, live] = await Promise.all([
+    readDomainFile(env, pointer.crawl, domain),
+    readGzip(env, backlinksLiveKey(domain)).catch(() => null)
+  ]);
+  const checks = live?.pages || {};
+  const known = new Set((crawled?.links || []).map((link) => link.source));
+  return [
+    ...(crawled?.links || []).map((link) => {
+      const check = checks[link.source];
+      return check?.status === "live"
+        ? { ...link, anchor: check.anchor ?? link.anchor, nofollow: check.nofollow ?? link.nofollow, verified: "live" }
+        : { ...link, verified: check?.status || null };
+    }),
+    ...(live?.discovered || []).filter((link) => !known.has(link.source)).map((link) => ({ ...link, verified: "live" }))
+  ].filter((link) => link.verified !== "removed" && link.verified !== "page-gone");
+}
 
 export async function backlinksFor(env, domain, refs = []) {
   try {
@@ -89,14 +108,7 @@ export async function backlinksFor(env, domain, refs = []) {
       })
       .filter((link) => link.verified !== "removed" && link.verified !== "page-gone")
       .sort((a, b) => (b.authority ?? -1) - (a.authority ?? -1));
-    const standingLinks = links.slice(0, STANDING_LINKS_KEPT).map((link) => ({
-      source: link.source,
-      target: link.target || "",
-      anchor: String(link.anchor || "").slice(0, 200),
-      nofollow: Boolean(link.nofollow),
-      authority: link.authority,
-      verified: link.verified
-    }));
+
     return {
       crawl: pointer.crawl,
       previousCrawl: before ? pointer.previous : "",
@@ -124,7 +136,6 @@ export async function backlinksFor(env, domain, refs = []) {
       sourceDomains: Number(file.sourceDomains || 0),
       assetLinksFiltered: Number(file.assetLinks || 0),
       links: links.slice(0, BACKLINKS_SHOWN),
-      standingLinks,
       lostSourceDomains: before ? [...before].filter((source) => !now.has(source)).slice(0, 20) : [],
       topTargets: linkTargets(
         [...file.links, ...discovered, ...fresh].filter(
