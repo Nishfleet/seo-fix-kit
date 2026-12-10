@@ -61,6 +61,7 @@ const OWNER_TABLES = [
   "vendor_spend",
   "oauth_codes",
   "workspace_ip_allowlist",
+  "workspace_security",
   "site_profiles",
   "saved_views",
   "local_snapshots",
