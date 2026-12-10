@@ -340,6 +340,11 @@ test("DataForSEO backlinks are paid per call, cached a week, and merged by sourc
     null,
     "unpaid owners never trigger a call"
   );
+  assert.equal(
+    await vendorBacklinksFor(env, { owner_email: "free@site.com" }, "site.com", { fetcher, now }),
+    null,
+    "a cached paid result is never shown to an owner whose plan doesn't cover the site"
+  );
   assert.equal(await vendorBacklinksFor({ ...env, PAID_BACKLINKS: "false" }, paid, "x.com", { fetcher, now }), null);
   assert.equal(calls.length, 1);
 });

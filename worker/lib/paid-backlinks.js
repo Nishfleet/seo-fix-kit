@@ -42,15 +42,15 @@ async function askBacklinks(env, domain, fetcher) {
 
 export async function vendorBacklinksFor(env, job, domain, { fetcher = vendorFetch, now = Date.now() } = {}) {
   if (!vendorBacklinksOn(env) || !env.REPORTS || !domain) return null;
+  const ownerEmail = String(job?.owner_email || "");
+  const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""), jobScope(job));
+  if (!plan) return null;
   const key = vendorBacklinksKey(domain);
   const cached = await env.REPORTS.get(key);
   if (cached) {
     const body = await cached.json().catch(() => null);
     if (body && now - Date.parse(body.checkedAt) < CACHE_MS) return { ...body, cached: true };
   }
-  const ownerEmail = String(job?.owner_email || "");
-  const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""), jobScope(job));
-  if (!plan) return null;
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
   if (!allowance.take(BACKLINKS_CALL_COST_USD)) return null;
   try {

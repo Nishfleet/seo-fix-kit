@@ -13,7 +13,7 @@ import {
 } from "../../shared/backlinks.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { vendorBacklinksFor } from "./paid-backlinks.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
+import { jobScope, paidPlanKey } from "./spend-budget.js";
 import { siteActivityFor } from "./site-watch.js";
 
 const POINTER_TTL_MS = 10 * 60_000;
@@ -187,7 +187,8 @@ export async function rememberBacklinkTargets(env, urls, today = new Date().toIS
 
 export async function addPaidBacklinks(env, job, competitorUrls, profile, { bingRows = [] } = {}) {
   try {
-    if (!env.REPORTS || !(await hasAnyPaidPlan(env, job.owner_email || "", { accessMode: job.access_mode }))) return;
+    if (!env.REPORTS) return;
+    if (!(await paidPlanKey(env, String(job.owner_email || ""), String(job.access_mode || ""), jobScope(job)))) return;
   } catch {
     return;
   }
