@@ -52,7 +52,7 @@ export function strapiJson(request, connection, method, path, body = undefined) 
   );
 }
 
-export function createStrapiAdapter({ request }) {
+export function createStrapiAdapter({ request, fetchPage }) {
   const load = async (connection, target) =>
     (await strapiJson(request, connection, "GET", `/${target.kind}/${encodeURIComponent(target.id)}?populate=seo`))
       ?.data || {};
@@ -70,7 +70,8 @@ export function createStrapiAdapter({ request }) {
           const list = await strapiJson(request, connection, "GET", "/i18n/locales");
           const rows = Array.isArray(list) ? list : list?.data || [];
           return { locales: rows.map((row) => row.code), defaultLocale: rows.find((row) => row.isDefault)?.code || "" };
-        }
+        },
+        fetchPage
       );
       if (translated) return translated;
       const slug = lastPathSegment(pageUrl);
@@ -268,7 +269,7 @@ const payloadSeo = (doc = {}) =>
     ? { holder: "meta", map: { title: "title", description: "description", ...seoObjectKeys(doc.meta) } }
     : { holder: "", map: seoObjectKeys(doc) };
 
-export function createPayloadAdapter({ request }) {
+export function createPayloadAdapter({ request, fetchPage }) {
   const load = (connection, target) =>
     payloadJson(request, connection, "GET", `/${target.kind}/${encodeURIComponent(target.id)}?depth=0`);
   const holderOf = (doc, target) => (target.holder ? doc[target.holder] || {} : doc);
@@ -282,7 +283,8 @@ export function createPayloadAdapter({ request }) {
         connection,
         "Payload",
         "the document's fields for that locale in the Payload admin",
-        () => null
+        () => null,
+        fetchPage
       );
       if (translated) return translated;
       const slug = lastPathSegment(pageUrl);
