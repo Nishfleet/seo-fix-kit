@@ -233,7 +233,9 @@ test("Autopilot keeps changes it couldn't undo on the record, with Undo, and say
     view.runs[0].detail.leftChanged.filter((row) => row.key === "description").map((row) => row.pageUrl),
     [`${SITE}/about`]
   );
-  const applications = db.rows("SELECT id, status, changes_json, error FROM fix_applications");
+  const applications = db.rows(
+    "SELECT id, status, changes_json, error, applied_at, verify_json, verified_at FROM fix_applications"
+  );
   const pages = (row) => JSON.parse(row.changes_json).map((change) => change.pageUrl);
   const keptRow = applications.find((row) => row.status === "applied");
   const leftover = applications.find((row) => row.status === "partially_rolled_back");
@@ -247,6 +249,16 @@ test("Autopilot keeps changes it couldn't undo on the record, with Undo, and say
     leftover.error,
     new RegExp(`${result.leftChanged} changes? didn't show on the live page and couldn't be undone.*API limit`)
   );
+
+  const checked = (row) => JSON.parse(row.verify_json);
+  const checkedFields = (row) => checked(row).results.map((item) => `${item.pageUrl} ${item.key}`);
+  assert.deepEqual(checkedFields(keptRow), fields(keptRow), "each record's live check covers only its own changes");
+  assert.deepEqual(checkedFields(leftover), fields(leftover));
+  assert.equal(checked(keptRow).ok, true, "the kept fixes all show live");
+  assert.equal(checked(leftover).ok, false);
+  assert.ok(keptRow.applied_at, "kept fixes keep their applied date");
+  assert.equal(leftover.applied_at, keptRow.applied_at, "leftovers still live share the applied date");
+  assert.ok(leftover.verified_at);
 
   limited.on = false;
   const keptBefore = wp.posts[11].fields.description;
