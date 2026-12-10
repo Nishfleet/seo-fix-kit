@@ -518,10 +518,15 @@ function aiAreaDropped(data, origin) {
   return {
     text: header,
     header,
-    body: areas
-      .slice(0, 5)
-      .map((row) => `• ${esc(row.area)}: ${row.before}% → ${row.now}% of answers`)
-      .join("\n"),
+    body: [
+      ...areas.slice(0, 5).map((row) => `• ${esc(row.area)}: ${row.before}% → ${row.now}% of answers`),
+      ...(Array.isArray(data.visibility?.overtakenBy) ? data.visibility.overtakenBy : [])
+        .slice(0, 3)
+        .map(
+          (row) =>
+            `• ${esc(row.name || "")} overtook you: ${row.before}% → ${row.now}% share of voice (you: ${data.visibility?.share?.now ?? 0}%)`
+        )
+    ].join("\n"),
     action: { url: `${origin}/beta/ai-visibility`, label: "Open AI visibility" }
   };
 }

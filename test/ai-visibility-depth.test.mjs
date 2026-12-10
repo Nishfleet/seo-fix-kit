@@ -1947,3 +1947,73 @@ test("overall AI visibility drop alerts without local mode: named rate and a riv
   assert.match(email.text, /Named in 0% of AI answers, down from 100% at the last full check/);
   assert.match(email.text, /Rival now has 100% share of voice \(was 9%\), ahead of your 0%/);
 });
+
+test("when every area dropped, webhooks that only take the overall drop still get it, with the rival who overtook", async () => {
+  const { alertParts } = await import("../worker/lib/slack.js");
+  const { sendAreaAlerts, sendVisibilityAlerts, areaDropEmail } = await import("../worker/lib/ai-visibility-alerts.js");
+  const db = createTestD1();
+  const at = "2026-12-01T00:00:00.000Z";
+  const hook = (id, url, events) =>
+    db.insert("api_webhooks", {
+      id,
+      owner_email: "pro@acme.dev",
+      url,
+      events_json: JSON.stringify(events),
+      status: "active",
+      created_at: at,
+      updated_at: at
+    });
+  hook("only-dropped", "https://hooks.example/dropped", ["ai_visibility.dropped"]);
+  hook("both", "https://hooks.example/both", ["ai_visibility.dropped", "ai_visibility.area_dropped"]);
+  hook("slack", "https://hooks.slack.com/services/T0/B0/x", ["ai_visibility.dropped", "ai_visibility.area_dropped"]);
+  const delivered = [];
+  const options = {
+    fetcher: async (url, init) => {
+      delivered.push([String(url), JSON.parse(init.body).event || "chat"]);
+      return new Response("ok");
+    },
+    resolvesToPrivateAddress: async () => false
+  };
+  const env = { WAITLIST_DB: db, SEOFIXKIT_API_WEBHOOK_SECRET: "test-secret" };
+  const run = { id: "r1", site_id: "s1", owner_email: "pro@acme.dev" };
+  const plan = { brand: { host: "acme.com" } };
+  const drop = {
+    before: 90,
+    now: 10,
+    answers: 20,
+    margin: 20,
+    mentionDrop: true,
+    share: { before: 80, now: 10 },
+    overtakenBy: [{ name: "Pipe Pros", host: "pipepros.com", before: 10, now: 100 }]
+  };
+  await sendVisibilityAlerts(env, run, plan, drop, { ...options, coveredByAreas: true });
+  assert.deepEqual(delivered, [["https://hooks.example/dropped", "ai_visibility.dropped"]]);
+
+  delivered.length = 0;
+  await sendAreaAlerts(env, run, plan, [{ area: "Leeds", before: 90, now: 10 }], options, drop);
+  assert.deepEqual(delivered.map(([url]) => url).sort(), [
+    "https://hooks.example/both",
+    "https://hooks.slack.com/services/T0/B0/x"
+  ]);
+  const areaPayload = {
+    site: { host: "acme.com" },
+    areas: [{ area: "Leeds", before: 90, now: 10 }],
+    visibility: drop
+  };
+  assert.match(
+    alertParts("ai_visibility.area_dropped", areaPayload).body,
+    /Pipe Pros overtook you: 10% → 100% share of voice \(you: 10%\)/
+  );
+  const email = areaDropEmail({
+    host: "acme.com",
+    areas: areaPayload.areas,
+    visibility: drop,
+    appOrigin: "https://x",
+    unsubscribeUrl: "https://x/u"
+  });
+  assert.match(email.text, /Pipe Pros now has 100% share of voice \(was 10%\), ahead of your 10%/);
+
+  delivered.length = 0;
+  await sendVisibilityAlerts(env, run, plan, drop, options);
+  assert.equal(delivered.length, 3, "with no area cover, every subscriber gets the overall alert");
+});

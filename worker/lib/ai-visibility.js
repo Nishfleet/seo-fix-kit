@@ -623,11 +623,14 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
       if (realLosses.length)
         await sendCitationAlerts(env, run, plan, realLosses, webhookOptions, summary.lostCount).catch(() => {});
       if (summary.areaDrops?.length)
-        await sendAreaAlerts(env, run, plan, summary.areaDrops, webhookOptions).catch(() => {});
+        await sendAreaAlerts(env, run, plan, summary.areaDrops, webhookOptions, summary.visibilityDrop).catch(() => {});
       if (summary.sentimentDrop)
         await sendSentimentAlerts(env, run, plan, summary.sentimentDrop, webhookOptions).catch(() => {});
-      if (visibilityAlertNeeded(summary))
-        await sendVisibilityAlerts(env, run, plan, summary.visibilityDrop, webhookOptions).catch(() => {});
+      if (summary.visibilityDrop)
+        await sendVisibilityAlerts(env, run, plan, summary.visibilityDrop, {
+          ...webhookOptions,
+          coveredByAreas: !visibilityAlertNeeded(summary)
+        }).catch(() => {});
     }
   }
   return finished;
