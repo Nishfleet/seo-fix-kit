@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
+import { applyFixes, previewFixes, rollbackFixes } from "../shared/fix-apply/engine.js";
 import { rateLimitedRequest, retryAfterMs } from "../shared/fix-apply/rate-limit.js";
 import { createWebflowAdapter } from "../shared/fix-apply/webflow.js";
 
@@ -145,7 +145,8 @@ test("when the limit outlasts every retry, the batch is put back and the owner i
     [
       { pageUrl: "https://acme.com/one", key: "title", value: "New one | Acme" },
       { pageUrl: "https://acme.com/two", key: "title", value: "New two | Acme" }
-    ]
+    ],
+    { sleep: time.sleep }
   );
   assert.equal(result.ok, false);
   assert.equal(result.rateLimited, true);
@@ -153,4 +154,97 @@ test("when the limit outlasts every retry, the batch is put back and the owner i
   assert.match(result.error, /API limit was reached.*put back.*Wait a minute/);
   assert.equal(seo.p1.title, "Old 1");
   assert.ok(writes >= 2);
+});
+
+function webflowLimitedFor(time, { refuseFrom = Infinity, windowMs = 60_000, header = false } = {}) {
+  const seo = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`p${i}`, { title: `Old ${i}` }]));
+  let calls = 0;
+  let blockedUntil = 0;
+  const request = async (url, init = {}) => {
+    calls += 1;
+    if (calls >= refuseFrom && !blockedUntil) blockedUntil = time.now() + windowMs;
+    if (blockedUntil && time.now() < blockedUntil)
+      return Response.json(
+        { message: "Too many requests" },
+        { status: 429, headers: header ? { "retry-after": String((blockedUntil - time.now()) / 1000) } : {} }
+      );
+    const { pathname } = new URL(url);
+    if (pathname.endsWith("/pages"))
+      return Response.json({ pages: Object.keys(seo).map((id) => ({ id, slug: id, publishedPath: `/${id}` })) });
+    if (pathname.endsWith("/collections")) return Response.json({ collections: [] });
+    const id = pathname.split("/").pop();
+    if (init.method === "PUT") seo[id] = { ...seo[id], ...JSON.parse(init.body).seo };
+    return Response.json({ id, seo: seo[id], openGraph: {} });
+  };
+  return { request, seo, calls: () => calls };
+}
+
+const connection = { id: "wf3", siteHost: "acme.com", meta: { siteId: "site1" }, credentials: {} };
+const opsFor = (count) =>
+  Array.from({ length: count }, (_, i) => ({ pageUrl: `https://acme.com/p${i}`, key: "title", value: `New ${i}` }));
+
+test("a limit while pages are found or read stops the whole batch instead of listing hand edits", async () => {
+  const time = clock();
+  const site = webflowLimitedFor(time, { refuseFrom: 1 });
+  const adapter = createWebflowAdapter({ request: rateLimitedRequest(site.request, time) });
+  const preview = await previewFixes(adapter, connection, opsFor(2));
+  assert.equal(preview.rateLimited, true);
+  assert.equal(preview.status, 429);
+  assert.deepEqual(preview.unsupported, []);
+  assert.match(preview.error, /Webflow's API limit was reached.*Nothing was changed.*preview again/);
+
+  const reading = webflowLimitedFor(time, { refuseFrom: 3 });
+  const applied = await applyFixes(
+    createWebflowAdapter({ request: rateLimitedRequest(reading.request, time) }),
+    connection,
+    opsFor(2),
+    { sleep: time.sleep }
+  );
+  assert.equal(applied.status, 429);
+  assert.equal(applied.code, "CMS_RATE_LIMITED");
+  assert.equal(applied.rateLimited, true);
+  assert.deepEqual(
+    Object.values(reading.seo).map((page) => page.title),
+    Array.from({ length: 8 }, (_, i) => `Old ${i}`)
+  );
+});
+
+test("after a limit mid-batch with no Retry-After, the restore waits a minute and puts every page back", async () => {
+  const time = clock();
+  const site = webflowLimitedFor(time, { refuseFrom: 15 });
+  const adapter = createWebflowAdapter({ request: rateLimitedRequest(site.request, time) });
+  const waits = [];
+  const result = await applyFixes(adapter, connection, opsFor(6), {
+    sleep: async (ms) => (waits.push(ms), time.sleep(ms))
+  });
+  assert.equal(result.rateLimited, true);
+  assert.equal(result.rolledBack, true, JSON.stringify(result.restoreErrors));
+  assert.deepEqual(waits, [60_000]);
+  for (let i = 0; i < 8; i += 1) assert.equal(site.seo[`p${i}`].title, `Old ${i}`);
+});
+
+test("pages that can't be put back are counted, and the owner is told to use Undo", async () => {
+  const time = clock();
+  const site = webflowLimitedFor(time, { refuseFrom: 15, windowMs: 600_000, header: true });
+  const limits = {};
+  const adapter = createWebflowAdapter({ request: rateLimitedRequest(site.request, { ...time, limits }) });
+  adapter.rateLimitWaitMs = () => limits.waitMs;
+  const waits = [];
+  const result = await applyFixes(adapter, connection, opsFor(6), {
+    sleep: async (ms) => (waits.push(ms), time.sleep(ms))
+  });
+  assert.deepEqual(waits, [60_000], "the restore wait is capped at a minute");
+  assert.equal(result.rolledBack, false);
+  assert.equal(result.restoreErrors.length, 2);
+  assert.equal(site.seo.p0.title, "New 0");
+  assert.match(
+    result.error,
+    new RegExp(`${result.restoreErrors.length} pages? still ha(s|ve) the new values; use Undo`)
+  );
+});
+
+test("HubSpot's window and Contentful's reset header set the wait when Retry-After is missing", () => {
+  const response = (headers) => new Response("", { status: 429, headers });
+  assert.equal(retryAfterMs(response({ "x-hubspot-ratelimit-interval-milliseconds": "10000" })), 10_000);
+  assert.equal(retryAfterMs(response({ "x-contentful-ratelimit-reset": "2" })), 2_000);
 });
