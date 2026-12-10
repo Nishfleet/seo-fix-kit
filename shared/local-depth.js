@@ -729,9 +729,14 @@ export function localBusinessSchema(nodes = []) {
       0,
       30
     ),
-    ...schemaNap(local.filter((item) => !item.aside))
+    ...schemaNap(napNodes(local))
   };
 }
+
+const napNodes = (local) => {
+  const own = local.filter((item) => !item.aside);
+  return own.length ? own : local.filter((item) => !item.listed);
+};
 
 const listOf = (value) => (Array.isArray(value) ? value : value ? [value] : []);
 
