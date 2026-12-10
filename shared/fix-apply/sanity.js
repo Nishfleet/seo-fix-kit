@@ -1,5 +1,5 @@
 import { lastPathSegment, nullable } from "./head-html.js";
-import { translatedRefusalFor } from "./locale.js";
+import { languageName, localeCandidate, matchLocale, siteLocales, translatedRefusal } from "./locale.js";
 
 export const SANITY_API_VERSION = "v2025-02-19";
 export const SANITY_PROJECT = /^[a-z0-9]{6,16}$/;
@@ -66,11 +66,9 @@ export function createSanityAdapter({ request, fetchPage }) {
     label: "Sanity",
     supportedKeys: (connection, target) => Object.keys(target?.paths || {}),
     async resolve(connection, pageUrl) {
-      const translated = await translatedRefusalFor(
-        pageUrl,
+      const info = await siteLocales(
         connection,
         "Sanity",
-        "that language's document in Sanity Studio",
         async () => {
           const groq = 'array::unique(*[defined(language) && !(_id in path("drafts.**"))].language)';
           const found = (await sanityJson(request, connection, "GET", query(connection, groq)))?.result;
@@ -78,18 +76,41 @@ export function createSanityAdapter({ request, fetchPage }) {
         },
         fetchPage
       );
-      if (translated) return translated;
+      const languages = info.locales || [];
       const slug = lastPathSegment(pageUrl);
-      const groq = slug
-        ? '*[slug.current == $slug && !(_id in path("drafts.**"))][0...2]'
-        : '*[_type in ["home", "homePage", "homepage", "frontpage"] && !(_id in path("drafts.**"))][0...2]';
-      const found = (await sanityJson(request, connection, "GET", query(connection, groq, slug ? { slug } : {})))
-        ?.result?.[0];
-      if (!found?._id)
+      const base = slug
+        ? 'slug.current == $slug && !(_id in path("drafts.**"))'
+        : '_type in ["home", "homePage", "homepage", "frontpage"] && !(_id in path("drafts.**"))';
+      let groq = `*[${base}][0...2]`;
+      const params = slug ? { slug } : {};
+      let language = "";
+      if (languages.length) {
+        const folder = matchLocale(localeCandidate(pageUrl), languages);
+        language = folder || matchLocale(info.defaultLocale, languages);
+        if (!language)
+          return {
+            ok: false,
+            reason:
+              "This Sanity dataset keeps one document per language, and the site's main language couldn't be read from its home page. Change it in that language's document in Sanity Studio."
+          };
+        groq = folder
+          ? `*[${base} && language == $lang][0...2]`
+          : `*[${base} && (language == $lang || !defined(language))][0...2]`;
+        params.lang = language;
+      } else {
+        const translated = translatedRefusal(pageUrl, "Sanity", "that language's document in Sanity Studio", info);
+        if (translated) return translated;
+      }
+      const found = (await sanityJson(request, connection, "GET", query(connection, groq, params)))?.result?.[0];
+      if (!found?._id) {
+        const where = language ? ` in ${languageName(language)}` : "";
         return {
           ok: false,
-          reason: slug ? `No Sanity document has the slug "${slug}".` : "No Sanity home page document found."
+          reason: slug
+            ? `No Sanity document${where} has the slug "${slug}".`
+            : `No Sanity home page document${where} found.`
         };
+      }
       return {
         ok: true,
         target: {
@@ -97,6 +118,7 @@ export function createSanityAdapter({ request, fetchPage }) {
           kind: found._type,
           label: String(found.title || found.name || slug || "Home").slice(0, 200),
           adminUrl: "",
+          ...(language ? { language } : {}),
           paths: sanityFieldPaths(found)
         }
       };

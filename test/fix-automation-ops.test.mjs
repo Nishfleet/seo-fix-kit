@@ -610,7 +610,6 @@ test("language folders are refused only when the CMS really keeps that locale ap
   for (const [name, adapter] of [
     ["Strapi", createStrapiAdapter({ request, fetchPage })],
     ["DatoCMS", createDatoCmsAdapter({ request })],
-    ["Sanity", createSanityAdapter({ request, fetchPage })],
     ["Magento", createMagentoAdapter({ request })]
   ]) {
     const connection = site(`fr-${name}`);
@@ -656,6 +655,60 @@ test("language folders are refused only when the CMS really keeps that locale ap
     /German \(de\) version/,
     "no main language known: refuse rather than write into the wrong locale"
   );
+});
+
+test("Sanity with a document per language: each URL resolves to its own language's document, even when slugs are shared", async () => {
+  const docs = [
+    {
+      _id: "0f3",
+      _type: "page",
+      title: "À propos",
+      language: "fr",
+      slug: { current: "about" },
+      seo: { metaTitle: "" }
+    },
+    { _id: "9ab", _type: "page", title: "About", language: "en", slug: { current: "about" }, seo: { metaTitle: "" } },
+    { _id: "d1", _type: "page", title: "Kontakt", language: "de", slug: { current: "kontakt" }, seo: { metaTitle: "" } }
+  ];
+  const queries = [];
+  const request = async (url) => {
+    const params = new URL(url).searchParams;
+    const groq = params.get("query") || "";
+    queries.push(groq);
+    if (/array::unique/.test(groq)) return Response.json({ result: [...new Set(docs.map((doc) => doc.language))] });
+    const slug = JSON.parse(params.get("$slug") || "null");
+    const lang = JSON.parse(params.get("$lang") || "null");
+    const result = docs.filter((doc) => doc.slug.current === slug && (!lang || doc.language === lang));
+    return Response.json({ result });
+  };
+  const home = (lang) => async () => new Response(`<html lang="${lang}"><head></head></html>`);
+  const site = (id) => ({
+    id,
+    siteHost: "acme.com",
+    meta: { projectId: "abc123", dataset: "production" },
+    credentials: {}
+  });
+  const english = createSanityAdapter({ request, fetchPage: home("en") });
+  for (const [url, id] of [
+    ["https://acme.com/about", "9ab"],
+    ["https://acme.com/en/about", "9ab"],
+    ["https://acme.com/fr/about", "0f3"]
+  ]) {
+    const result = await english.resolve(site("sanity-en"), url);
+    assert.equal(result.ok, true, result.reason);
+    assert.equal(result.target.id, id, url);
+  }
+  assert.ok(queries.some((groq) => /language == \$lang/.test(groq)));
+  const missing = await english.resolve(site("sanity-en"), "https://acme.com/de/about");
+  assert.match(missing.reason, /No Sanity document in German \(de\) has the slug "about"/);
+
+  const german = createSanityAdapter({ request, fetchPage: home("de-DE") });
+  const kontakt = await german.resolve(site("sanity-de"), "https://acme.com/de/kontakt");
+  assert.equal(kontakt.target?.id, "d1", "a German-first dataset's main pages are found, not refused");
+  assert.equal((await german.resolve(site("sanity-de"), "https://acme.com/kontakt")).target?.id, "d1");
+
+  const unknown = createSanityAdapter({ request, fetchPage: async () => new Response("", { status: 404 }) });
+  assert.match((await unknown.resolve(site("sanity-unknown"), "https://acme.com/about")).reason, /main language/);
 });
 
 test("Ghost: /tag/ pages write the tag's own SEO, /author/ and paged lists are hand edits, and none fall through to a same-slug post", async () => {

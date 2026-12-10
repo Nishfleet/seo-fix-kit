@@ -32,6 +32,17 @@ export function localeCandidate(pageUrl) {
   return found.toLowerCase();
 }
 
+export function matchLocale(code, locales = []) {
+  const want = norm(code);
+  if (!want) return "";
+  return (
+    locales.find((item) => norm(item) === want) ||
+    locales.find((item) => !want.includes("-") && baseLanguage(item) === want) ||
+    locales.find((item) => !norm(item).includes("-") && baseLanguage(want) === norm(item)) ||
+    ""
+  );
+}
+
 export function translatedLocale(pageUrl, options = {}) {
   const opts = typeof options === "string" || options == null ? { defaultLocale: options || "" } : options;
   const code = localeCandidate(pageUrl);
