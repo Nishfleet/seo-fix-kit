@@ -19,7 +19,7 @@ export function buildFeedbackAsk({ appOrigin, host, firstScore, latestScore, tok
     emailEyebrow(t("Quick question")),
     emailHeading(subject),
     ...paragraphs.map((text) => emailText(text)),
-    emailButton(href, cta),
+    emailButton(href, cta, t),
     emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: stop })
   ].join("");
   const text = [

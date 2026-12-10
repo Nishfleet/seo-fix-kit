@@ -244,7 +244,9 @@ test("team emails translate every sentence and fall back to English when one is 
       return text;
     });
     for (const text of used) assert.ok(known.has(text), `"${text}" is extracted for translation`);
-    const dictionary = Object.fromEntries(used.map((text) => [text, `[de] ${text}`]));
+    const layout = ["For help, email {0}."];
+    for (const text of layout) assert.ok(known.has(text), `"${text}" is extracted for translation`);
+    const dictionary = Object.fromEntries([...used, ...layout].map((text) => [text, `[de] ${text}`]));
     const german = await localizeEmail(build, dictionary, "de");
     assert.equal(german.language, "de");
     assert.match(german.subject, /^\[de\] /);

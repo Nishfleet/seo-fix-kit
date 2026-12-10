@@ -76,7 +76,7 @@ function render({
     emailHeading(copy.headline),
     ...copy.paragraphs.map((text) => emailText(text)),
     copy.bullets.length ? emailList(copy.bullets, { mark: "✓" }) : "",
-    emailButton(cta.href, copy.label),
+    emailButton(cta.href, copy.label, t),
     emailFootnote(copy.why, { unsubscribeUrl, unsubscribeLabel: copy.stop })
   ].join("");
   const text = [
@@ -617,7 +617,7 @@ function buildSupportCsat({ appOrigin, token, t = same }) {
     emailEyebrow(t("SEO Fix Kit support")),
     emailHeading(subject),
     emailText(intro),
-    emailButton(href("yes"), yes),
+    emailButton(href("yes"), yes, t),
     emailText(emailLink(href("no"), no), { html: true }),
     emailFootnote(why)
   ].join("");

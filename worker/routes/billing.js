@@ -4680,6 +4680,8 @@ async function sendFixRequestEmail({ env, fixRequest, event, tag, recipientType,
       text: email.text,
       html: email.html,
       preheader: email.preheader,
+      language: email.language,
+      layoutText: email.layoutText,
       tag
     });
     const providerMessageId = payload.messageId;

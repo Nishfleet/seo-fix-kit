@@ -35,6 +35,10 @@ import {
   localizedAccessLinkMessage
 } from "../worker/lib/account-emails.js";
 import { buildPaymentNotificationEmail, buildStatusNotificationEmail } from "../shared/fulfillment.js";
+import { sendWorkerEmail } from "../worker/lib/email.js";
+import { notifyPaymentSucceeded } from "../worker/routes/billing.js";
+import { sendTeamEmail } from "../worker/lib/team-emails.js";
+import { requestEmailChange } from "../worker/lib/email-change.js";
 import { buildAuditEmail, sendAuditCompletedEmail } from "../worker/lib/audit-emails.js";
 import { buildFirstAuditNudge } from "../worker/lib/activation-emails.js";
 import { AUTOPILOT_PAUSED, buildAutopilotEmail } from "../worker/lib/autopilot-emails.js";
@@ -375,6 +379,148 @@ test("the sign-in email keeps the code bold, and adds an English line when it go
     english.html,
     /sign in as <strong style="font-weight:600">sam@acme\.dev<\/strong>\. The link works once/
   );
+});
+
+const ARABIC = Object.fromEntries(strings.map((text) => [text, `AR ${text}`]));
+const ENGLISH_LAYOUT = /(?<![A-Z]{2} )(Or paste this link into your browser|For help, email)/;
+
+/** @param {string} language
+ * @param {Record<string, string>} dictionary
+ */
+function senderEnv(language, dictionary) {
+  /** @type {any[]} */
+  const sent = [];
+  const env = {
+    SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <hello@seofixkit.com>",
+    EMAIL: {
+      send: async (/** @type {any} */ message) => {
+        sent.push(message);
+        return { messageId: `m${sent.length}` };
+      }
+    },
+    REPORTS: {
+      get: async (/** @type {string} */ key) =>
+        key === `ui-translations/${language}.json` ? { text: async () => JSON.stringify(dictionary) } : null
+    },
+    WAITLIST_DB: {
+      prepare: (/** @type {string} */ sql) => {
+        const statement = {
+          bind: () => statement,
+          first: async () =>
+            /FROM workspace_settings/.test(sql) ? { language } : /COUNT\(\*\)/.test(sql) ? { n: 0 } : null,
+          all: async () => ({ results: [] }),
+          run: async () => ({ meta: { changes: 1 } })
+        };
+        return statement;
+      }
+    }
+  };
+  return { env, sent };
+}
+
+/** @param {{ html: string, text: string }} message
+ * @param {string} prefix
+ * @param {string} label
+ */
+function assertLayoutTranslated(message, prefix, label) {
+  assert.doesNotMatch(message.html, ENGLISH_LAYOUT, `${label} HTML has no English layout line`);
+  assert.doesNotMatch(message.text, ENGLISH_LAYOUT, `${label} text has no English footer`);
+  assert.ok(
+    message.html.includes(`${prefix} For help, email <a href="mailto:support@seofixkit.com"`),
+    `${label} HTML footer is translated and keeps the support link`
+  );
+  assert.ok(message.text.endsWith(`\n${prefix} For help, email support@seofixkit.com.`), `${label} text footer`);
+  if (message.html.includes('class="sfk-btn-a"')) {
+    assert.ok(message.html.includes(`${prefix} Or paste this link into your browser: <a`), `${label} button line`);
+  }
+}
+
+test("the layout's own lines go out in the recipient's language for every localized email", async () => {
+  const builds = [
+    ...Object.entries({ ...BUILDS, ...OWNER_BUILDS }).flatMap(([name, list]) =>
+      list.map((build, index) => [`${name} #${index + 1}`, build])
+    ),
+    ...Object.entries(ACCOUNT_BUILDS)
+  ];
+  for (const [label, build] of builds) {
+    const { env, sent } = senderEnv("de", GERMAN);
+    const german = await localizeEmail(build, GERMAN, "de", "de-DE");
+    assert.equal(german.language, "de", label);
+    await sendWorkerEmail(env, { to: "sam@acme.dev", ...german });
+    assert.match(sent[0].html, /^<!doctype html><html lang="de" xmlns=/, label);
+    assertLayoutTranslated(sent[0], "DE", label);
+
+    const english = await localizeEmail(build, null, "de");
+    await sendWorkerEmail(env, { to: "sam@acme.dev", ...english });
+    assert.match(sent[1].html, /<html lang="en" xmlns=/, label);
+    assert.doesNotMatch(sent[1].html, /DE /, `${label} English email has no German layout line`);
+    assert.ok(sent[1].text.endsWith("\nFor help, email support@seofixkit.com."), label);
+  }
+});
+
+test("a dictionary without the layout lines sends the whole email in English", async () => {
+  const build = ACCOUNT_BUILDS.accessLinkMessage;
+  for (const key of ["For help, email {0}.", "Or paste this link into your browser:"]) {
+    const partial = { ...GERMAN };
+    delete partial[key];
+    const message = await localizeEmail(build, partial, "de");
+    assert.equal(message.language, undefined, key);
+    const { env, sent } = senderEnv("de", partial);
+    await sendWorkerEmail(env, { to: "sam@acme.dev", ...message });
+    assert.match(sent[0].html, /<html lang="en" xmlns=/);
+    assert.doesNotMatch(sent[0].html, /DE /);
+  }
+});
+
+for (const offerKey of [OFFER_KEYS.FIX_PACK, OFFER_KEYS.REPAIR_SPRINT]) {
+  test(`the ${offerKey} payment email to an Arabic account is right-to-left and fully Arabic`, async () => {
+    const { env, sent } = senderEnv("ar", ARABIC);
+    await notifyPaymentSucceeded(
+      env,
+      { ...FIX_REQUEST, report_id: "", owner_email: "sam@acme.dev", is_test: 1 },
+      { amount: 4900, currency: "eur", paymentId: "pay_1" },
+      { offerKey }
+    );
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].html, /^<!doctype html><html lang="ar" dir="rtl" xmlns=/);
+    assert.match(sent[0].html, /class="sfk-card" dir="rtl"/);
+    assert.ok(sent[0].subject.startsWith("AR "), sent[0].subject);
+    assertLayoutTranslated(sent[0], "AR", offerKey);
+  });
+}
+
+test("team, email-change and sign-in emails to an Arabic account are right-to-left and fully Arabic", async () => {
+  const team = senderEnv("ar", ARABIC);
+  assert.equal(
+    await sendTeamEmail(
+      team.env,
+      "kim@acme.dev",
+      (t) => teamDueMessage({ overdue: [{ title: "Fix it", dueOn: "2026-12-01" }], appOrigin: ORIGIN, t }),
+      "sam@acme.dev"
+    ),
+    true
+  );
+  const change = senderEnv("ar", ARABIC);
+  const result = await requestEmailChange(change.env, {
+    userEmail: "sam@acme.dev",
+    newEmail: "new@acme.dev",
+    origin: ORIGIN
+  });
+  assert.equal(result.ok, true);
+  assert.equal(change.sent.length, 2);
+  const signIn = senderEnv("ar", ARABIC);
+  const message = await localizedAccessLinkMessage(signIn.env, {
+    ownerEmail: "sam@acme.dev",
+    accessUrl: "https://x/a",
+    code: "123456",
+    expiresMinutes: 15
+  });
+  await sendWorkerEmail(signIn.env, { to: "sam@acme.dev", ...message });
+  for (const [index, sent] of [...team.sent, ...change.sent, ...signIn.sent].entries()) {
+    assert.match(sent.html, /^<!doctype html><html lang="ar" dir="rtl" xmlns=/, `email ${index + 1}`);
+    assert.ok(sent.subject.startsWith("AR "), sent.subject);
+    assertLayoutTranslated(sent, "AR", `email ${index + 1}`);
+  }
 });
 
 const FINDINGS = [

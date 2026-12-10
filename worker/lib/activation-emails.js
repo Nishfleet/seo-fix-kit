@@ -55,7 +55,7 @@ function buildFirstAuditNudge({
     emailHeading(headline),
     emailText(intro),
     emailList(gets, { mark: "✓" }),
-    emailButton(auditUrl, cta),
+    emailButton(auditUrl, cta, t),
     emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: stop })
   ].join("");
 

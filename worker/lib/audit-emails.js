@@ -394,7 +394,7 @@ function buildAuditEmail({
       items.length ? emailSubheading(title) + emailList(items, { mark, tone }) : ""
     ),
     fixBlock,
-    emailButton(reportUrl, copy.open),
+    emailButton(reportUrl, copy.open, t),
     autoNote ? emailCallout(`${escapeHtml(autoNote)} ${emailLink(`${appOrigin}/beta/sites`, copy.change)}.`) : "",
     emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: copy.stop })
   ].join("");

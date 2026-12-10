@@ -41,7 +41,7 @@ export function teamInviteMessage({ ownerEmail, role = "editor", appOrigin, host
     emailText(lead),
     ...details.map((line) => emailText(line, { size: 14 })),
     emailText(how),
-    emailButton(href, label),
+    emailButton(href, label, t),
     emailFootnote(why)
   ].join("");
   const text = [subject, "", lead, "", ...details, "", how, "", `${label}: ${href}`, "", why].join("\n");
@@ -65,7 +65,7 @@ export function teamAssignedMessage({ assignerEmail, items = [], reportId, appOr
     emailHeading(subject),
     emailText(lead),
     ...lines.map((line) => emailText(line, { size: 14 })),
-    emailButton(href, label),
+    emailButton(href, label, t),
     emailFootnote(why)
   ].join("");
   const text = [subject, "", lead, "", ...lines, "", `${label}: ${href}`, "", why].join("\n");
@@ -106,7 +106,7 @@ export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOri
       ([title, lines, tone, mark]) =>
         emailSubheading(title) + emailList(lines.slice(0, 15), { tone: /** @type {any} */ (tone), mark })
     ),
-    emailButton(href, label),
+    emailButton(href, label, t),
     emailFootnote(why, unsubscribeUrl ? { unsubscribeUrl, unsubscribeLabel: stop } : {})
   ].join("");
   const text = [
@@ -144,7 +144,7 @@ function commentMessage({ eyebrow, subject, from, body, link, why, tag, t }) {
     emailHeading(subject),
     emailText(sender, { size: 14 }),
     emailText(quote, { tone: "muted" }),
-    emailButton(link, label),
+    emailButton(link, label, t),
     emailFootnote(why)
   ].join("");
   const text = [subject, "", sender, "", quote, "", `${label}: ${link}`, "", why].join("\n");

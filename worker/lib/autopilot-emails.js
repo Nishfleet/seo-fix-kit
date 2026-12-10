@@ -48,7 +48,7 @@ export function buildAutopilotEmail(
     pausedNote
       ? `<p style="color:#b42318;font-size:14px;line-height:21px;margin:12px 0 0">${escapeHtml(pausedNote)}</p>`
       : "",
-    emailButton(reportUrl, cta),
+    emailButton(reportUrl, cta, t),
     `<p style="color:#6b6f6c;font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)} <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c;text-decoration:underline">${escapeHtml(stop)}</a>.</p>`
   ].join("");
   const text = [
