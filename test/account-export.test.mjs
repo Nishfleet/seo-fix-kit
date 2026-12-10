@@ -3,7 +3,13 @@ import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import { exportAccountData } from "../worker/lib/account-export.js";
-import { briefIndexKey, planBrief, saveBriefDraft } from "../worker/lib/content-briefs.js";
+import {
+  briefIndexKey,
+  contentBriefKey,
+  planBrief,
+  saveBriefDraft,
+  saveBriefOverrides
+} from "../worker/lib/content-briefs.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} };
@@ -97,6 +103,11 @@ async function briefAccount() {
 
 test("the export includes content briefs with the current draft and its history, without share tokens", async () => {
   const { env, id, token } = await briefAccount();
+  env.REPORTS.store.set(
+    await contentBriefKey(OWNER, id),
+    JSON.stringify({ keyword: "trail shoes", benchmark: { pages: ["scraped top page"] } })
+  );
+  await saveBriefOverrides(env, OWNER, id, { notes: "Mention our grip test", extraHeadings: ["Grip on wet rock"] });
   const body = await exportAccountData(env, OWNER);
   assert.match(body.note, /content briefs/);
   assert.equal(body.contentBriefs.truncated, false);
@@ -107,6 +118,10 @@ test("the export includes content briefs with the current draft and its history,
   assert.equal(brief.draft.body, "second draft words");
   assert.equal(brief.history.length, 1);
   assert.equal(brief.history[0].draft.body, "first draft words");
+  assert.equal(brief.customised, true);
+  assert.equal(brief.customisations.notes, "Mention our grip test");
+  assert.deepEqual(brief.customisations.extraHeadings, ["Grip on wet rock"]);
+  assert.doesNotMatch(JSON.stringify(body), /scraped top page/);
   assert.doesNotMatch(JSON.stringify(body), new RegExp(token));
   assert.doesNotMatch(JSON.stringify(body), /"token"/);
 });

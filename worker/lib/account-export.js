@@ -1,4 +1,11 @@
-import { readBriefDraft, readBriefIndex, readDraftHistory, readDraftVersion } from "./content-briefs.js";
+import {
+  contentBriefKey,
+  readBriefDraft,
+  readBriefIndex,
+  readDraftHistory,
+  readDraftVersion,
+  readJson
+} from "./content-briefs.js";
 import { normalizeEmail } from "./text.js";
 
 const OWNER_COLUMNS = ["owner_email", "email", "user_email", "member_email"];
@@ -39,6 +46,11 @@ async function exportContentBriefs(env, email, maxBytes) {
     const brief = { ...scrub(entry), shared: share?.mode || null, draft: null, history: [] };
     briefs.push(brief);
     if (truncated) continue;
+    if (entry.customised) {
+      const overrides = (await readJson(env, await contentBriefKey(email, entry.id)))?.overrides;
+      if (fits(overrides)) brief.customisations = overrides ? scrub(overrides) : null;
+      if (truncated) continue;
+    }
     const draft = await readBriefDraft(env, email, entry.id);
     if (fits(draft)) brief.draft = draft && scrub(draft);
     if (truncated) continue;
@@ -92,7 +104,7 @@ export async function exportAccountData(
   return {
     exportedAt: now,
     account: email,
-    note: `Every row stored under your email, plus your content briefs with their current drafts and draft history. The latest ${BRIEF_VERSION_BODIES} earlier versions of each draft include their text, up to ${BRIEF_EXPORT_BYTES / 1_000_000} MB of draft text in all; past that, briefs are listed without text. Sign-in tokens, share links, key hashes and other secrets are withheld. Full report files open from your dashboard.`,
+    note: `Every row stored under your email, plus your content briefs with your changes to them, their current drafts and draft history. The latest ${BRIEF_VERSION_BODIES} earlier versions of each draft include their text, up to ${BRIEF_EXPORT_BYTES / 1_000_000} MB of draft text in all; past that, briefs are listed without text. Sign-in tokens, share links, key hashes and other secrets are withheld. Full report files open from your dashboard.`,
     truncated,
     tables: data,
     contentBriefs: await exportContentBriefs(env, email, briefBytes)
