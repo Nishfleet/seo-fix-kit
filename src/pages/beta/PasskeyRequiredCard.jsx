@@ -32,8 +32,8 @@ export default function PasskeyRequiredCard({ children = null }) {
         <h2 id="passkey-required-title">Your new passkey is waiting for {gate.owner}</h2>
         <p className="app-card-subtle">
           Passkeys added after an email-link sign-in, or before you joined, open a team workspace once the owner
-          approves them, or 24 hours after they were added or you joined, whichever is later. We’ve emailed the owner.
-          Your own workspace works as usual.
+          approves them, or 24 hours after they were added, you joined or the owner turned the rule on, whichever is
+          latest. We’ve emailed the owner. Your own workspace works as usual.
         </p>
       </section>
     );

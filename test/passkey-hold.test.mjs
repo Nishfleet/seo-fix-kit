@@ -384,8 +384,20 @@ test("removing a passkey signs out the sessions it started, and the alert says t
   const key = await makeAuthenticator();
   assert.equal((await addPasskey(env, link, key)).status, 200);
   assert.match(sent.at(-1).text, /sign out your other sessions/);
-  await requireOn(env, sent);
+  const owner = await requireOn(env, sent);
   const viaKey = (await passkeySignIn(env, key)).cookie;
+  assert.equal((await enter(env, viaKey)).status, 403, "a passkey from before the rule waits for the owner");
+  const panel = await call(env, "/api/account/team-sign-in", { cookie: owner });
+  assert.deepEqual(
+    panel.json.heldPasskeys.map((item) => item.id),
+    [key.id]
+  );
+  const approved = await call(env, `/api/account/team-sign-in/passkeys/${encodeURIComponent(key.id)}`, {
+    method: "POST",
+    body: { decision: "approve" },
+    cookie: owner
+  });
+  assert.equal(approved.status, 200);
   assert.equal((await enter(env, viaKey)).inside, OWNER);
   const real = await signInByEmail(env, sent, "mate@example.com");
   assert.equal((await remove(env, real, key.id)).status, 200);
@@ -509,4 +521,121 @@ test("only joined teammates take assignments, open invites take seats, and an in
   assert.equal((await answerInvite(env, mate, false)).status, 200);
   const after = await call(env, `/api/reports/${id}/collaboration`, { cookie: owner });
   assert.equal(after.json.issues[0].assigneeEmail, "", "declining clears assignments");
+});
+
+test("turning the rule on holds earlier email-link passkeys, and each owner hears their own hold", async () => {
+  const { env, db, sent } = makeEnv();
+  grantPlan(db, OWNER);
+  grantPlan(db, "other@example.com");
+  addMate(db, "mate@example.com");
+  const link = await signInByEmail(env, sent, "mate@example.com");
+  await call(env, "/api/team/workspace", { method: "POST", body: { owner: "" }, cookie: link });
+  const early = await makeAuthenticator();
+  assert.equal((await addPasskey(env, link, early)).status, 200);
+  const owner = await requireOn(env, sent);
+  const panel = await call(env, "/api/account/team-sign-in", { cookie: owner });
+  assert.deepEqual(
+    panel.json.heldPasskeys.map((item) => item.id),
+    [early.id]
+  );
+  const blocked = await call(env, `/api/account/team-sign-in/passkeys/${encodeURIComponent(early.id)}`, {
+    method: "POST",
+    body: { decision: "block" },
+    cookie: owner
+  });
+  assert.equal(blocked.status, 200);
+  assert.equal((await enter(env, (await passkeySignIn(env, early)).cookie)).status, 403);
+  await call(env, "/api/account/team-sign-in", { method: "PUT", body: { requirePasskey: true }, cookie: owner });
+  const again = await call(env, "/api/account/team-sign-in", { cookie: owner });
+  assert.equal(again.json.heldPasskeys.length, 0, "saving the rule again doesn't restart holds");
+
+  const other = await signInByEmail(env, sent, "other@example.com");
+  await call(env, "/api/account/team-sign-in", { method: "PUT", body: { requirePasskey: true }, cookie: other });
+  assert.equal((await invite(env, other, "mate@example.com")).status, 200);
+  assert.equal(
+    (
+      await call(env, "/api/team/invites", {
+        method: "POST",
+        body: { owner: "other@example.com", accept: true },
+        cookie: link
+      })
+    ).status,
+    200
+  );
+  await db
+    .prepare(`UPDATE workspace_security SET rule_hold_until = ? WHERE owner_email = ?`)
+    .bind(new Date(Date.now() - 1000).toISOString(), OWNER)
+    .run();
+  const approve = await call(env, `/api/account/team-sign-in/passkeys/${encodeURIComponent(early.id)}`, {
+    method: "POST",
+    body: { decision: "approve" },
+    cookie: other
+  });
+  assert.equal(approve.status, 200);
+  const before = sent.length;
+  const next = await makeAuthenticator();
+  const viaEarly = (await passkeySignIn(env, early)).cookie;
+  await call(env, "/api/team/workspace", { method: "POST", body: { owner: "" }, cookie: viaEarly });
+  await db
+    .prepare(`UPDATE team_members SET passkey_hold_until = ? WHERE owner_email = ? AND member_email = ?`)
+    .bind(new Date(Date.now() - 1000).toISOString(), OWNER, "mate@example.com")
+    .run();
+  assert.equal((await addPasskey(env, viaEarly, next)).status, 200);
+  const mails = Object.fromEntries(sent.slice(before).map((mail) => [mail.to, mail.text]));
+  assert.match(mails["other@example.com"], /waits for your approval/);
+  assert.doesNotMatch(mails[OWNER], /waits for your approval/, "this owner's hold already ended");
+});
+
+test("old single sign-on sessions from personal accounts stop counting as company sign-on", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { env, db } = makeEnv();
+  const at = "2026-12-09T10:00:00.000Z";
+  await db
+    .prepare(
+      `INSERT INTO sso_domains (domain, owner_email, require_sso, verify_token, verified_at, created_at, updated_at)
+        VALUES ('corp.example', 'boss@corp.example', 0, 't', ?1, ?1, ?1)`
+    )
+    .bind(at)
+    .run();
+  for (const [hash, email] of [
+    ["s1", "me@gmail.example"],
+    ["s2", "me@corp.example"]
+  ])
+    await db
+      .prepare(
+        `INSERT INTO beta_sessions (token_hash, owner_email, created_at, last_seen_at, expires_at, sign_in_method)
+          VALUES (?, ?, ?, ?, ?, 'sso')`
+      )
+      .bind(hash, email, at, at, "2026-12-16T10:00:00.000Z")
+      .run();
+  for (const [id, email] of [
+    ["k1", "me@gmail.example"],
+    ["k2", "me@corp.example"]
+  ])
+    await db
+      .prepare(
+        `INSERT INTO passkeys (credential_id, owner_email, public_key, algorithm, sign_count, transports, name,
+          created_at, weak_origin) VALUES (?, ?, 'x', -7, 0, '', 'Key', ?, 0)`
+      )
+      .bind(id, email, at)
+      .run();
+  const sql = await readFile(new URL("../migrations/0235_passkey_rule_hold.sql", import.meta.url), "utf8");
+  for (const statement of sql.split(";").filter((part) => /^\s*(--[^\n]*\n\s*)*UPDATE/.test(part)))
+    await env.WAITLIST_DB.prepare(statement).run();
+  const sessions = await db.prepare(`SELECT token_hash, sign_in_method FROM beta_sessions ORDER BY token_hash`).all();
+  assert.deepEqual(
+    sessions.results.map((row) => [row.token_hash, row.sign_in_method]),
+    [
+      ["s1", "google"],
+      ["s2", "sso"]
+    ]
+  );
+  const keys = await db.prepare(`SELECT credential_id, weak_origin FROM passkeys ORDER BY credential_id`).all();
+  assert.deepEqual(
+    keys.results.map((row) => [row.credential_id, Number(row.weak_origin)]),
+    [
+      ["k1", 1],
+      ["k2", 0]
+    ]
+  );
 });
