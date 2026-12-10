@@ -152,7 +152,8 @@ export const BIGQUERY_TABLES = {
       field("crawls", "INTEGER"),
       field("ai_impressions", "INTEGER"),
       field("ai_clicks", "INTEGER"),
-      field("exported_at", "TIMESTAMP")
+      field("exported_at", "TIMESTAMP"),
+      field("ai_estimated", "BOOLEAN")
     ]
   }
 };
@@ -162,7 +163,7 @@ const newest = (column) =>
 
 export const BIGQUERY_VIEWS = {
   ai_traffic_latest: ({ projectId, datasetId }) =>
-    `SELECT day, host, engine, ${["sessions", "crawls", "ai_impressions", "ai_clicks"].map(newest).join(", ")},
+    `SELECT day, host, engine, ${["sessions", "crawls", "ai_impressions", "ai_clicks", "ai_estimated"].map(newest).join(", ")},
       MAX(exported_at) AS exported_at FROM \`${projectId}.${datasetId}.ai_traffic\` GROUP BY day, host, engine`
 };
 

@@ -94,3 +94,69 @@ test("the AI crawler checker and robots tester read a __usage_ai-training group 
   const tested = robotsTest({ robots, userAgent: "ClaudeBot", path: "/" });
   assert.ok(tested.notes.some((note) => /__usage_ai-training/.test(note.text)));
 });
+
+const AI_UA = /OAI-SearchBot|ChatGPT-User|PerplexityBot|Claude-SearchBot/;
+function uaWeb(handler) {
+  return async (input, init = {}) => {
+    const url = String(input?.url || input);
+    if (url.startsWith("https://cloudflare-dns.com/"))
+      return Response.json({ Answer: [{ type: 1, data: "93.184.216.34" }] });
+    const headers = new Headers(init.headers || input?.headers || {});
+    return handler(url, headers.get("user-agent") || "");
+  };
+}
+const html = (body, status = 200, headers = {}) =>
+  new Response(body, { status, headers: { "content-type": "text/html", ...headers } });
+
+test("the AI crawler checker reports dropped connections and redirects away, and not timeouts", async () => {
+  const page = "<!doctype html><html><head><title>Shop</title></head><body><h1>Shop</h1></body></html>";
+  const dropped = await inspectUrl(
+    {},
+    "https://shop.example/",
+    "ai-crawler-checker",
+    uaWeb((url, ua) => {
+      if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /", { status: 200 });
+      if (AI_UA.test(ua)) throw new TypeError("socket hang up");
+      return html(page);
+    })
+  );
+  assert.ok(dropped.aiNotes.some((note) => note.level === "error" && /connection dropped/.test(note.text)));
+  const slow = await inspectUrl(
+    {},
+    "https://shop.example/",
+    "ai-crawler-checker",
+    uaWeb((url, ua) => {
+      if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /", { status: 200 });
+      if (AI_UA.test(ua)) throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+      return html(page);
+    })
+  );
+  assert.ok(!slow.aiNotes.some((note) => note.level === "error"));
+  const away = await inspectUrl(
+    {},
+    "https://shop.example/",
+    "ai-crawler-checker",
+    uaWeb((url, ua) => {
+      if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /", { status: 200 });
+      if (AI_UA.test(ua) && url.startsWith("https://shop.example/"))
+        return new Response("", { status: 302, headers: { location: "https://elsewhere.example/" } });
+      return html(page);
+    })
+  );
+  assert.ok(away.aiNotes.some((note) => note.level === "error" && /sent to elsewhere\.example/.test(note.text)));
+});
+
+test("the AI crawler checker notices a stricter block for AI crawlers behind a plain bot check", async () => {
+  const challenge =
+    '<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>';
+  const block =
+    "<!DOCTYPE html><html><head><title>Attention Required! | Cloudflare</title></head><body><h1>Sorry, you have been blocked</h1></body></html>";
+  const data = await inspectUrl(
+    {},
+    "https://shop.example/",
+    "ai-crawler-checker",
+    uaWeb((url, ua) => (AI_UA.test(ua) ? html(block, 403) : html(challenge, 403, { "cf-mitigated": "challenge" })))
+  );
+  assert.equal(data.botWall, true);
+  assert.match(data.wallText, /AI crawlers get a different block/);
+});

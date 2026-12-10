@@ -513,16 +513,17 @@ test("Search Console AI exports at any granularity and with custom comparisons i
     1
   );
   for (const csv of [
-    "Date,Clicks,Impressions\n2026-11-23,70,1400\n2026-11-30,71,1403\n",
+    "Date,Clicks,Impressions\n2026-11-16,0,0\n2026-11-23,70,1400\n2026-11-30,71,1403\n",
     "Week,Clicks,Impressions\n2026-11-23,70,1400\n2026-11-30,71,1403\n",
     "Week,Clicks,Impressions\nNov 23 – 29 2026,70,1400\nNov 30 – Dec 6 2026,71,1403\n"
   ]) {
     const weekly = await read(csv);
     assert.equal(weekly.spreadFrom, "week");
-    assert.deepEqual([weekly.impressions, weekly.clicks, weekly.daily.length], [2803, 141, 14]);
+    const days = weekly.daily.filter((row) => row.day >= "2026-11-23");
+    assert.deepEqual([weekly.impressions, weekly.clicks, days.length], [2803, 141, 14]);
     assert.deepEqual(
-      weekly.daily[0],
-      { day: "2026-11-23", impressions: 200, clicks: 10 },
+      days[0],
+      { day: "2026-11-23", impressions: 200, clicks: 10, estimated: true },
       "a week is spread over its days"
     );
     assert.equal(weekly.daily.at(-1).day, "2026-12-06");
@@ -569,6 +570,150 @@ test("Search Console AI exports at any granularity and with custom comparisons i
     assert.deepEqual([result.impressions, result.clicks], [150, 10], `${surface} is a surface, not a rate`);
     assert.equal(Object.keys(result.daily[0].surfaces).length, 4);
   }
+});
+
+test("Search Console AI imports never let part-days or spread estimates replace exact days, and read day-first ranges", async () => {
+  const { analyzeGscAiPerformance } = await import("../shared/ai-search-performance.js");
+  const { saveAiSearchImport, aiSearchHistory } = await import("../worker/routes/ai-search-performance.js");
+  const { aiTrafficRows } = await import("../worker/lib/ai-traffic.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const today = "2026-12-10";
+  const read = (csv) => analyzeGscAiPerformance(csv, { today });
+  const addDays = (day, count) => new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
+  const owner = "o@acme.com";
+  const save = (db, analysis) => saveAiSearchImport({ WAITLIST_DB: db }, owner, "acme.com", "google", analysis);
+  const stored = (db, from, to) =>
+    db
+      .rows(
+        "SELECT day, impressions, clicks, estimated FROM gsc_ai_history WHERE day >= ? AND day <= ? ORDER BY day",
+        from,
+        to
+      )
+      .map((row) => `${row.day.slice(5)}:${row.impressions}/${row.clicks}${row.estimated ? "~" : ""}`)
+      .join(" ");
+  const exactCsv = `Date,Clicks,Impressions\n${Array.from(
+    { length: 38 },
+    (_, index) => `${addDays("2026-11-01", index)},${index % 5},${100 + index * 10}`
+  ).join("\n")}\n`;
+
+  const hours = Array.from({ length: 24 }, (_, hour) => {
+    const at = new Date(Date.parse("2026-12-08T14:00:00Z") + hour * 3_600_000).toISOString();
+    return `${at.slice(0, 10)} ${at.slice(11, 16)},1,10`;
+  });
+  const hourly = await read(`Hour,Clicks,Impressions\n${hours.join("\n")}\n`);
+  assert.equal(hourly.partialDays, 2);
+  assert.deepEqual(
+    hourly.daily.map((row) => [row.day, row.impressions, row.partial]),
+    [
+      ["2026-12-08", 100, true],
+      ["2026-12-09", 140, true]
+    ]
+  );
+  const db = createTestD1();
+  await save(db, await read(exactCsv));
+  assert.deepEqual(await save(db, hourly), { days: 1, kept: 1 }, "only the day with no data is saved");
+  assert.equal(stored(db, "2026-12-08", "2026-12-09"), "12-08:470/2 12-09:140/14~", "the exact day is kept");
+
+  const weekly = await read("Week,Clicks,Impressions\n2026-11-23,70,1400\n2026-12-07,40,400\n");
+  assert.deepEqual(await save(db, weekly), { days: 2, kept: 9 }, "an estimate fills only days with no exact numbers");
+  assert.equal(stored(db, "2026-11-23", "2026-11-24"), "11-23:320/2 11-24:330/3", "exact days are kept");
+  assert.equal(stored(db, "2026-12-09", "2026-12-09"), "12-09:100/10~", "an estimate replaces an estimate");
+  await save(db, await read("Date,Clicks,Impressions\n2026-12-09,3,300\n"));
+  assert.equal(stored(db, "2026-12-09", "2026-12-09"), "12-09:300/3", "an exact day replaces an estimate");
+  const empty = createTestD1();
+  await save(empty, weekly);
+  const history = (await aiSearchHistory({ WAITLIST_DB: empty }, owner, "acme.com")).google;
+  assert.equal(history.estimatedDays, 11);
+  assert.equal(history.daily[0].estimated, true);
+  assert.equal(history.latest.spreadFrom, "week", "the card can show the note after a reload");
+  const traffic = await aiTrafficRows({ WAITLIST_DB: empty }, owner, { hosts: ["acme.com"] });
+  assert.equal(traffic.rows[0].ai_estimated, true, "Looker and BigQuery rows say the day is an estimate");
+
+  const pacific = await read(
+    "Hour,Clicks,Impressions\n2026-12-09T06:00:00Z,1,10\n2026-12-09T07:00:00Z,1,10\n2026-12-09T08:00:00Z,1,10\n"
+  );
+  assert.deepEqual(
+    pacific.daily.map((row) => [row.day, row.impressions]),
+    [
+      ["2026-12-08", 20],
+      ["2026-12-09", 10]
+    ],
+    "times with an offset are moved to Pacific time"
+  );
+  const noYear = await read("Hour,Clicks,Impressions\nDec 8 10:00 PM,1,10\nDec 9 12:00 AM,1,10\n");
+  assert.deepEqual(
+    noYear.daily.map((row) => row.day),
+    ["2026-12-08", "2026-12-09"]
+  );
+  assert.equal((await read("Hour,Clicks,Impressions\n10:00 PM,1,10\n")).status, "undated");
+
+  const spans = async (csv) => {
+    const result = await read(csv);
+    return [result.daily[0].day, result.daily.at(-1).day, result.daily.length, result.impressions];
+  };
+  assert.deepEqual(
+    await spans("Week,Clicks,Impressions\nNov 12 – 15 2026,40,800\nNov 16 – 22 2026,70,1400\n"),
+    ["2026-11-12", "2026-11-22", 11, 2200],
+    "a partial week keeps its own range"
+  );
+  assert.deepEqual(await spans("Week,Clicks,Impressions\n2026-11-12,40,800\n2026-11-16,70,1400\n"), [
+    "2026-11-12",
+    "2026-11-22",
+    11,
+    2200
+  ]);
+  assert.deepEqual(await spans("Week,Clicks,Impressions\nNov 23 – 29 2026,70,1400\nNov 30 – Dec 2 2026,30,600\n"), [
+    "2026-11-23",
+    "2026-12-02",
+    10,
+    2000
+  ]);
+  assert.deepEqual(await spans("Week,Clicks,Impressions\n2026-W48,70,1400\n"), ["2026-11-23", "2026-11-29", 7, 1400]);
+  assert.deepEqual(await spans('Week,Clicks,Impressions\n"Week of Nov 23, 2026",70,1400\n'), [
+    "2026-11-23",
+    "2026-11-29",
+    7,
+    1400
+  ]);
+  assert.deepEqual(await spans("Month,Clicks,Impressions\n11/2026,300,6000\n"), ["2026-11-01", "2026-11-30", 30, 6000]);
+  for (const csv of [
+    "Date,Clicks,Impressions\n2026-11-03,1,12\n2026-11-10,0,9\n",
+    "Date,Clicks,Impressions\n2026-11-12,40,800\n2026-11-16,70,1400\n2026-11-23,70,1400\n"
+  ]) {
+    const sparse = await read(csv);
+    assert.equal(sparse.spreadFrom, undefined, "a Date column needs 3 rows a week apart to be read as weeks");
+    assert.equal(sparse.looksWeekly, true);
+    assert.equal(sparse.daily.length, csv.trim().split("\n").length - 1);
+  }
+  assert.equal((await read("Date,Clicks,Impressions\n2026-10-01,1,12\n2026-11-01,0,9\n")).daily.length, 2);
+
+  const pairs = {
+    "d/m/yyyy": ["1/11/2026 - 28/11/2026", "4/10/2026 - 31/10/2026"],
+    "dd/mm/yyyy, mid-month": ["15/11/2026 - 28/11/2026", "18/10/2026 - 31/10/2026"],
+    "dd/mm/yy": ["01/11/26 - 28/11/26", "04/10/26 - 31/10/26"],
+    "dd.mm.yyyy": ["01.11.2026 - 28.11.2026", "04.10.2026 - 31.10.2026"],
+    "m/d/yy": ["11/1/26 - 11/28/26", "10/4/26 - 10/31/26"],
+    "1–28 Nov 2026": ["1–28 Nov 2026", "4–31 Oct 2026"],
+    "1 Nov - 28 Nov 2026": ["1 Nov - 28 Nov 2026", "4 Oct - 31 Oct 2026"],
+    "across a year end": ["Jan 1 - 28 2027", "Dec 4 - 31 2026"],
+    months: ["Nov 2026", "Oct 2026"]
+  };
+  for (const [name, [current, previous]] of Object.entries(pairs))
+    for (const columns of [
+      [current, previous],
+      [previous, current]
+    ]) {
+      const values = columns[0] === current ? "10,7,150,120" : "7,10,120,150";
+      const result = await read(
+        `Country,"${columns[0]} Clicks","${columns[1]} Clicks","${columns[0]} Impressions","${columns[1]} Impressions"\nUK,${values}\n`
+      );
+      assert.deepEqual([result.impressions, result.clicks, result.previousPeriodSkipped], [150, 10, true], name);
+      assert.equal(result.periodUnclear, undefined, name);
+    }
+  const windows = await read(
+    "Country,Clicks last 7 days,Clicks last 28 days,Impressions last 7 days,Impressions last 28 days\nUK,3,10,40,150\n"
+  );
+  assert.deepEqual([windows.impressions, windows.periodUnclear], [40, true], "no rule decides: first column, said so");
 });
 
 test("AI search exports are saved per day, replaced on re-import, and readable over the API and MCP", async () => {

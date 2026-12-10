@@ -118,7 +118,7 @@ export async function aiTrafficRows(env, owner, { hosts = [], from = "", to = ""
         target_host, engine ORDER BY day LIMIT ?`
     ),
     read(
-      `SELECT day, target_host, source AS engine, impressions, clicks, citations FROM gsc_ai_history WHERE ${where}
+      `SELECT day, target_host, source AS engine, impressions, clicks, citations, estimated FROM gsc_ai_history WHERE ${where}
         ORDER BY day LIMIT ?`
     )
   ]);
@@ -136,18 +136,22 @@ export async function aiTrafficRows(env, owner, { hosts = [], from = "", to = ""
       sessions: 0,
       crawls: 0,
       ai_impressions: 0,
-      ai_clicks: 0
+      ai_clicks: 0,
+      ai_estimated: false
     };
     for (const [name, value] of Object.entries(values)) entry[name] += int(value);
     merged.set(key, entry);
+    return entry;
   };
   for (const row of sources[0]) add(row, CRAWLER_ENGINES[row.engine], { crawls: row.crawls });
   for (const row of sources[1]) add(row, row.engine, { sessions: row.sessions });
-  for (const row of sources[2])
-    add(row, AI_ANSWER_ENGINES[row.engine], {
+  for (const row of sources[2]) {
+    const entry = add(row, AI_ANSWER_ENGINES[row.engine], {
       ai_impressions: row.engine === "bing" ? row.citations : row.impressions,
       ai_clicks: row.clicks
     });
+    if (entry && Number(row.estimated) === 1) entry.ai_estimated = true;
+  }
   const all = [...merged.values()].sort(
     (a, b) => a.day.localeCompare(b.day) || a.host.localeCompare(b.host) || a.engine.localeCompare(b.engine)
   );
