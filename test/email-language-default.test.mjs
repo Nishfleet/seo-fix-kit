@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import { requestAccessLink, verifyAccessCode } from "../worker/routes/access.js";
+import { recipientLanguage } from "../worker/lib/email-language.js";
+import { clientLocaleFor } from "../worker/lib/workspace-settings.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -62,7 +64,12 @@ function world({ settings = null } = {}) {
       ctx
     );
   const row = () =>
-    db.prepare(`SELECT time_zone, locale, language FROM workspace_settings WHERE owner_email = ?`).bind(OWNER).first();
+    db
+      .prepare(
+        `SELECT time_zone, locale, COALESCE(app_language, language) AS language FROM workspace_settings WHERE owner_email = ?`
+      )
+      .bind(OWNER)
+      .first();
   return { db, env, sent, call, row };
 }
 
@@ -139,7 +146,9 @@ test("a new account's sign-in email uses the app language, and the first sign-in
   );
   assert.equal(response.status, 200, await response.clone().text());
   const saved = await context.db
-    .prepare(`SELECT time_zone, locale, language FROM workspace_settings WHERE owner_email = ?`)
+    .prepare(
+      `SELECT time_zone, locale, COALESCE(app_language, language) AS language FROM workspace_settings WHERE owner_email = ?`
+    )
     .bind(email)
     .first();
   assert.deepEqual({ ...saved }, { time_zone: null, locale: null, language: "de" });
@@ -178,4 +187,25 @@ test("the first sign-in fills only an empty language and keeps a saved time zone
   const { code } = await signInEmail(context, OWNER, { uiLanguage: "fr" });
   await verifyAccessCode(post("/api/access/verify-code", { email: OWNER, code, uiLanguage: "fr" }), context.env);
   assert.deepEqual({ ...(await context.row()) }, { time_zone: "Europe/Paris", locale: "fr-FR", language: "fr" });
+});
+
+test("client reports and the portal ignore the app menu's language and follow the one saved in Billing", async () => {
+  const context = world();
+  await context.call("/api/account/email-language", { language: "de" });
+  assert.equal((await context.row()).language, "de");
+  assert.equal(await recipientLanguage(context.env, OWNER), "de", "the owner's own emails follow the menu");
+  assert.equal((await clientLocaleFor(context.env, OWNER, "client.example")).language, "en");
+
+  await context.call("/api/account/regional", { timeZone: "Europe/Berlin", locale: "de-DE", language: "de" });
+  const saved = await clientLocaleFor(context.env, OWNER, "client.example");
+  assert.equal(saved.language, "de", "an explicit Billing save still sets the clients' default");
+  assert.equal(saved.locale, "de-DE");
+
+  await context.call("/api/account/email-language", { language: "fr", replace: true });
+  assert.equal(await recipientLanguage(context.env, OWNER), "fr", "the menu can still switch the owner's emails");
+  assert.equal(
+    (await clientLocaleFor(context.env, OWNER, "client.example")).language,
+    "de",
+    "clients keep the language saved in Billing"
+  );
 });

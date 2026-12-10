@@ -278,7 +278,7 @@ export async function listAgencyClients(request, env) {
     areas: WIDGET_AREAS,
     intakeUrl: intakeUrl(linkByHost.get("")),
     newIntake: access.allowedHosts?.length ? [] : newIntake,
-    workspace: { language: workspace.language || "en", timeZone: workspace.timeZone || "UTC" },
+    workspace: { language: workspace.clientLanguage || "en", timeZone: workspace.timeZone || "UTC" },
     clients: list.map((client) => Object.fromEntries(Object.entries(client).filter(([key]) => key !== "clientReports")))
   });
 }

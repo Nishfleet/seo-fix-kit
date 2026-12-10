@@ -18,7 +18,8 @@ function settingsView(row) {
   return {
     timeZone: cleanTimeZone(row?.time_zone),
     locale: cleanLocale(row?.locale),
-    language: isUiLanguage(row?.language) ? row.language : "",
+    language: [row?.app_language, row?.language].find((code) => isUiLanguage(code)) || "",
+    clientLanguage: isUiLanguage(row?.language) ? row.language : "",
     saved: Boolean(row)
   };
 }
@@ -26,7 +27,7 @@ function settingsView(row) {
 export async function workspaceSettings(env, ownerEmail) {
   if (!ownerEmail) return settingsView(null);
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT time_zone, locale, language FROM workspace_settings WHERE owner_email = ?`
+    `SELECT time_zone, locale, language, app_language FROM workspace_settings WHERE owner_email = ?`
   )
     .bind(ownerEmail)
     .first()
@@ -43,7 +44,7 @@ export async function workspaceSettingsFor(env, ownerEmails = []) {
   const map = new Map();
   if (!list.length) return map;
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, time_zone, locale, language FROM workspace_settings WHERE owner_email IN
+    `SELECT owner_email, time_zone, locale, language, app_language FROM workspace_settings WHERE owner_email IN
       (SELECT value FROM json_each(?))`
   )
     .bind(JSON.stringify(list))
@@ -58,7 +59,7 @@ export async function saveWorkspaceSettings(env, ownerEmail, { timeZone, locale,
   await env.WAITLIST_DB.prepare(
     `INSERT INTO workspace_settings (owner_email, time_zone, locale, language, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET time_zone = excluded.time_zone,
-      locale = excluded.locale, language = excluded.language, updated_at = excluded.updated_at`
+      locale = excluded.locale, language = excluded.language, app_language = NULL, updated_at = excluded.updated_at`
   )
     .bind(ownerEmail, timeZone || null, locale || null, language || null, now, now)
     .run();
@@ -75,9 +76,9 @@ export async function fillWorkspaceLanguage(env, ownerEmail, language, { replace
   if (!ownerEmail || typeof language !== "string" || !isUiLanguage(language)) return "";
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO workspace_settings (owner_email, language, created_at, updated_at) VALUES (?, ?, ?, ?)
-      ON CONFLICT(owner_email) DO UPDATE SET language = excluded.language, updated_at = excluded.updated_at
-      WHERE ? = 1 OR COALESCE(workspace_settings.language, '') = ''`
+    `INSERT INTO workspace_settings (owner_email, app_language, created_at, updated_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(owner_email) DO UPDATE SET app_language = excluded.app_language, updated_at = excluded.updated_at
+      WHERE ? = 1 OR (COALESCE(workspace_settings.language, '') = '' AND COALESCE(workspace_settings.app_language, '') = '')`
   )
     .bind(ownerEmail, language, now, now, replace ? 1 : 0)
     .run();
@@ -98,8 +99,9 @@ async function agencyClientRow(env, ownerEmail, host) {
 
 export function resolveClientLocale(workspace = {}, client = null) {
   const clientLang = isUiLanguage(client?.language) ? client.language : "";
-  const language = clientLanguage(clientLang, workspace.language);
-  const locale = clientLang || (workspace.language === language && workspace.locale) || language;
+  const workspaceLanguage = "clientLanguage" in workspace ? workspace.clientLanguage : workspace.language;
+  const language = clientLanguage(clientLang, workspaceLanguage);
+  const locale = clientLang || (workspaceLanguage === language && workspace.locale) || language;
   return {
     language,
     locale,
