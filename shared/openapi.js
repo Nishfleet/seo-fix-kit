@@ -1282,6 +1282,11 @@ export const OPENAPI = {
                         ok: { type: "boolean", const: true },
                         auditId: { type: "string" },
                         reportId: { type: "string" },
+                        auditedAt: {
+                          type: "string",
+                          format: "date-time",
+                          description: "When the crawl behind this report ran."
+                        },
                         issues: {
                           type: "array",
                           description: "Full issues, or locked summaries when teaser is true.",
@@ -1426,6 +1431,11 @@ export const OPENAPI = {
                         ok: { type: "boolean", const: true },
                         auditId: { type: "string" },
                         reportId: { type: "string" },
+                        auditedAt: {
+                          type: "string",
+                          format: "date-time",
+                          description: "When the crawl behind this report ran."
+                        },
                         paidAds: {
                           type: ["object", "null"],
                           additionalProperties: true,
