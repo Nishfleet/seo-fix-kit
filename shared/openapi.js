@@ -2447,7 +2447,7 @@ export const OPENAPI = {
         operationId: "getRankDepth",
         summary: "Get rank positions with daily history",
         description:
-          "Latest Google position per tracked keyword: the busiest checked live during each audit and the rest within a few hours, every day for keywords on daily checks, with the depth each check looked to, the ranking URL, the Search Console position, change and up to 14 checks of history. Also returns the plan's limits and whether daily checks are on. No new data calls. Needs a paid plan.",
+          "Latest Google position per tracked keyword: the busiest checked live during each audit and the rest within a few hours, every day for keywords on daily checks, with the depth each check looked to, the ranking URL, the Search Console position, change and up to 14 checks of history. Also returns the plan's limits and whether daily checks are on. With devices set to both, the daily limit is split: plan.dailyKeywords keywords are checked every day on desktop and on mobile, rows on daily checks list dailyDevices, and each row's mobile holds its latest mobile position. No new data calls. Needs a paid plan.",
         tags: ["Audits"],
         responses: {
           200: {
@@ -2474,7 +2474,7 @@ export const OPENAPI = {
         operationId: "setDailyRankChecks",
         summary: "Turn daily rank checks on or off",
         description:
-          "When on, the site's busiest tracked keywords (up to the plan's daily limit) are checked every day in the top 10, and drops past the alert threshold send rank.dropped. Each check comes from the plan's monthly data allowance. Pro and Agency Workspace.",
+          "When on, the site's busiest tracked keywords (up to the plan's daily limit, or half of it on each device when devices are both) are checked every day in the top 10, and drops past the alert threshold send rank.dropped. Each check comes from the plan's monthly data allowance. Pro and Agency Workspace.",
         tags: ["Audits"],
         requestBody: {
           required: true,
@@ -4761,11 +4761,29 @@ export const OPENAPI = {
               "application/json": {
                 schema: {
                   type: "object",
-                  required: ["ok", "lostLinkEmails", "newLinkEmails", "newLinkScope"],
+                  required: [
+                    "ok",
+                    "auditEmails",
+                    "lostLinkEmails",
+                    "newLinkEmails",
+                    "lostLinkEmailsActive",
+                    "newLinkEmailsActive",
+                    "newLinkScope"
+                  ],
                   properties: {
                     ok: { type: "boolean", const: true },
+                    auditEmails: { type: "boolean", description: "Link emails are only sent while this is on." },
                     lostLinkEmails: { type: "boolean" },
                     newLinkEmails: { type: "boolean" },
+                    lostLinkEmailsActive: {
+                      type: "boolean",
+                      description: "lostLinkEmails and auditEmails are both on."
+                    },
+                    newLinkEmailsActive: { type: "boolean", description: "newLinkEmails and auditEmails are both on." },
+                    note: {
+                      type: "string",
+                      description: "Present when link emails are on but paused by audit emails."
+                    },
                     newLinkScope: {
                       type: "string",
                       enum: ["strong", "all"],
@@ -4784,7 +4802,7 @@ export const OPENAPI = {
         operationId: "updateLinkAlerts",
         summary: "Change your lost and new link alerts",
         description:
-          "Set newLinkScope to all to hear about every new linking site, which helps spot spam bursts, or strong for only strong ones. The scope applies to emails, webhooks and chat whether or not new link emails are on. newLinkEmails and lostLinkEmails turn those emails on or off.",
+          "Set newLinkScope to all to hear about every new linking site, which helps spot spam bursts, or strong for only strong ones. The scope applies to emails, webhooks and chat whether or not new link emails are on. newLinkEmails and lostLinkEmails turn those emails on or off; they are sent only while auditEmails is on, which the response's *Active fields and note show.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,
@@ -4793,10 +4811,13 @@ export const OPENAPI = {
               schema: {
                 type: "object",
                 properties: {
+                  auditEmails: { type: "boolean" },
                   lostLinkEmails: { type: "boolean" },
                   newLinkEmails: { type: "boolean" },
                   newLinkScope: { type: "string", enum: ["strong", "all"] }
-                }
+                },
+                description:
+                  "snake_case names (audit_emails, lost_link_emails, new_link_emails, new_link_scope) are accepted too."
               },
               example: { newLinkScope: "all" }
             }
@@ -4809,11 +4830,29 @@ export const OPENAPI = {
               "application/json": {
                 schema: {
                   type: "object",
-                  required: ["ok", "lostLinkEmails", "newLinkEmails", "newLinkScope"],
+                  required: [
+                    "ok",
+                    "auditEmails",
+                    "lostLinkEmails",
+                    "newLinkEmails",
+                    "lostLinkEmailsActive",
+                    "newLinkEmailsActive",
+                    "newLinkScope"
+                  ],
                   properties: {
                     ok: { type: "boolean", const: true },
+                    auditEmails: { type: "boolean", description: "Link emails are only sent while this is on." },
                     lostLinkEmails: { type: "boolean" },
                     newLinkEmails: { type: "boolean" },
+                    lostLinkEmailsActive: {
+                      type: "boolean",
+                      description: "lostLinkEmails and auditEmails are both on."
+                    },
+                    newLinkEmailsActive: { type: "boolean", description: "newLinkEmails and auditEmails are both on." },
+                    note: {
+                      type: "string",
+                      description: "Present when link emails are on but paused by audit emails."
+                    },
                     newLinkScope: {
                       type: "string",
                       enum: ["strong", "all"],
@@ -5770,7 +5809,7 @@ export const OPENAPI = {
         operationId: "createWebhook",
         summary: "Add a webhook",
         description:
-          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. Pass events all to get every event, now and later, or default for the chat defaults, which follow new chat alerts as they are added. With no events, your own URL gets audit.completed and audit.failed, and chat URLs follow the chat defaults: audit.completed, audit.failed, rank.dropped, rank.improved, rank.page_changed, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.dropped, ai_visibility.area_dropped, ai_visibility.sentiment_dropped, connection.broken, review.low_star, review.reply_rejected, link.lost and link.gained. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
+          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. Pass events all to get every event, now and later, or default for the chat defaults, which follow new chat alerts as they are added. With no events, your own URL gets audit.completed and audit.failed, and chat URLs follow the chat defaults: audit.completed, audit.failed, rank.dropped, rank.improved, rank.page_changed, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.dropped, ai_visibility.area_dropped, ai_visibility.sentiment_dropped, connection.broken, review.low_star, review.reply_rejected, link.lost and link.gained. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned. An event name that isn't on the list (names are lowercase), or an empty list for your own URL, is refused with 400, and unknown lists the names it didn't recognise.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,
@@ -5838,7 +5877,7 @@ export const OPENAPI = {
         operationId: "updateWebhook",
         summary: "Change a webhook's events or sites",
         description:
-          'Changes which events and sites an active webhook gets, without removing it. Pass events as a list, "all" for every event now and later, or "default" for the chat defaults, which follow new chat alerts as they are added. Pass sites as domains, or an empty list for every site.',
+          'Changes which events and sites an active webhook gets, without removing it. Pass events as a list, "all" for every event now and later, or "default" for the chat defaults, which follow new chat alerts as they are added. Pass sites as domains, or an empty list for every site. An event name that is not on the list (names are lowercase), or an empty list for your own URL, is refused with 400, and unknown lists the names it did not recognise.',
         tags: ["Webhooks"],
         requestBody: {
           required: true,

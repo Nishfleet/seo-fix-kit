@@ -1,4 +1,4 @@
-import { BOT_CHALLENGE, isBotWall, isChallenged, looksLikeChallenge, wallVendor } from "./bot-walls.js";
+import { aBotCheck, BOT_CHALLENGE, isBotWall, isChallenged, looksLikeChallenge } from "./bot-walls.js";
 import { hasNoindex, mayBeGeneralNoindex } from "./robots-directives.js";
 import { presenceFindings } from "./presence-rules.js";
 import { videoSourcesFromMarkup } from "./video-sources.js";
@@ -1796,7 +1796,12 @@ export function createAuditEngine({
     const firewall = probes
       .map((probe, position) =>
         firewallBlocked(baseline, probe)
-          ? { agent: AI_PROBE_AGENTS[position].agent, status: probe.status, url: homeUrl }
+          ? {
+              agent: AI_PROBE_AGENTS[position].agent,
+              status: probe.status,
+              url: homeUrl,
+              ...(isBotWall(probe) ? { wall: aBotCheck(probe) } : {})
+            }
           : null
       )
       .filter(Boolean);
@@ -1804,7 +1809,9 @@ export function createAuditEngine({
       .map((probe, position) => ({
         agent: AI_PROBE_AGENTS[position].agent,
         status: probe.status,
-        ...(probe.status === 200 && /html/i.test(probe.contentType || "") ? headMetadata(probe.body) : {})
+        ...(probe.status === 200 && /html/i.test(probe.contentType || "") && !isBotWall(probe)
+          ? headMetadata(probe.body)
+          : {})
       }))
       .filter((probe) => probe.head);
     return { sections, subdomains, firewall, firewallBaselineStatus: baseline.status, agents, aiHeads };
@@ -2309,7 +2316,11 @@ export function createAuditEngine({
 
 function discoveryFileSummary(file = {}) {
   const body = String(file.body || "");
-  const html = Boolean(file.ok) && /^\s*<(?:!doctype|html|head|body)\b/i.test(body);
+  const lead = body.replace(/^\s*(?:<!--[\s\S]*?-->\s*|<\?xml[^>]*>\s*)*/, "");
+  const html =
+    Boolean(file.ok) &&
+    (/^<(?:!doctype|html|head|body|meta|script|link|title|style)\b/i.test(lead) ||
+      (/^</.test(lead) && /<\/(?:html|head|body)>/i.test(body)));
   return {
     ok: Boolean(file.ok) && !html,
     ...(html ? { html: true } : {}),
@@ -5909,13 +5920,13 @@ export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered 
   const renderedStatus = Number(rendered?.status || 0);
   if (!rendered || renderedStatus < 200 || renderedStatus >= 400) return "";
   if (!staticFetch.status) return `the plain request failed${staticFetch.error ? `: ${staticFetch.error}` : ""}`;
+  if (isChallenged(staticFetch))
+    return `the plain request got ${aBotCheck(staticFetch)} (HTTP ${staticFetch.status}) instead of the page`;
   if (staticFetch.status >= 400) return `the server refused the plain request with HTTP ${staticFetch.status}`;
   const thinRaw = Number(staticFacts.wordCount || 0) < 50;
   const sample = String(staticFetch.body || "").slice(0, 20_000);
-  if (thinRaw && looksLikeChallenge(sample) && !BOT_CHALLENGE.test(String(rendered.title || ""))) {
-    const vendor = wallVendor(staticFetch);
-    return `the plain request got ${vendor ? `${/^[AEIOU]/.test(vendor) ? "an" : "a"} ${vendor} bot check` : "a bot check"} instead of the page`;
-  }
+  if (thinRaw && looksLikeChallenge(sample) && !BOT_CHALLENGE.test(String(rendered.title || "")))
+    return `the plain request got ${aBotCheck(staticFetch)} instead of the page`;
   return "";
 }
 
@@ -6428,7 +6439,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
   "/docs": "2026-12-10T10:16:47Z",
-  "/docs/api": "2026-12-10T12:10:11Z",
+  "/docs/api": "2026-12-10T12:41:17Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
@@ -6467,7 +6478,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/teammates": "2026-12-06T16:42:04Z",
   "/docs/install-app": "2026-12-10T08:41:28Z",
   "/docs/plans": "2026-12-08T03:02:44Z",
-  "/docs/bigquery-export": "2026-12-10T11:51:22Z",
+  "/docs/bigquery-export": "2026-12-10T12:53:34Z",
   "/docs/callrail": "2026-12-06T17:00:33Z",
   "/docs/privacy-analytics": "2026-12-06T16:42:04Z",
   "/docs/deploy-hooks": "2026-12-10T08:41:28Z",

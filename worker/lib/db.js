@@ -1,7 +1,7 @@
 import { SCORE_HISTORY_DAYS, deleteReportRowsWithBlobs, reconcileReportRetention } from "./report-data.js";
 import { AUDIT_KEEP_DAYS } from "./audit-log.js";
 import { isoSecondsFromNow } from "./text.js";
-import { RUM_KEEP_DAYS } from "../../shared/real-visitors.js";
+import { CRAWLER_HITS_KEEP_DAYS, RUM_KEEP_DAYS } from "../../shared/real-visitors.js";
 
 async function runD1BatchChunks(env, statements = [], chunkSize = 100) {
   for (let index = 0; index < statements.length; index += chunkSize) {
@@ -49,7 +49,7 @@ async function cleanupExpiredRows(env) {
     ["rank_tasks", "status != 'posted' AND posted_at < ?", [isoSecondsFromNow(-14 * day)]],
     ["support_answer_views", "created_at < ?", [isoSecondsFromNow(-180 * day)]],
     ["agent_desk_questions", "created_at < ?", [isoSecondsFromNow(-120 * day)]],
-    ["crawler_hits", "day < ?", [isoSecondsFromNow(-120 * day).slice(0, 10)]],
+    ["crawler_hits", "day < ?", [isoSecondsFromNow(-CRAWLER_HITS_KEEP_DAYS * day).slice(0, 10)]],
     ...["rum_days", "rum_buckets", "rum_pages", "rum_ai_visits", "rum_missing"].map((table) => [
       table,
       "day < ?",
