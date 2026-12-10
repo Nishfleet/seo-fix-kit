@@ -472,7 +472,7 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
               {connection.pluginUpdate ? (
                 <>
                   {" "}
-                  · <a href="/downloads/seo-fix-kit-connector.zip">Update to {connection.pluginUpdate}</a>{" "}
+                  · <a href="/downloads/seo-fix-kit-connector.zip">Update to {connection.pluginUpdate}</a>.{" "}
                   <span>Older versions can print a second description or canonical next to some SEO plugins.</span>
                 </>
               ) : (
