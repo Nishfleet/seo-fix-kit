@@ -275,16 +275,20 @@ function ownLocationsFor(pages, input, baseUrl) {
   let texts;
   let phones;
   const shown = (entry) => {
-    texts ||= pages.map(pageSearchText);
-    phones ||= pages.flatMap((page) => page.rendered?.phoneHrefs || []).join(" ");
+    texts ||= pages.map((page) => {
+      const text = pageSearchText(page);
+      return { text, digits: digits(text), squashed: text.replace(/\s+/g, "") };
+    });
+    phones ||= digits(pages.flatMap((page) => page.rendered?.phoneHrefs || []).join(" "));
     return (
       (host && entry.url && siteHost(entry.url, baseUrl) === host) ||
       (entry.telephones || []).some(
-        (phone) => phoneAppearsInText(phones, phone) || texts.some((text) => phoneAppearsInText(text, phone))
+        (phone) => phoneInDigits(phones, phone) || texts.some((page) => phoneInDigits(page.digits, phone))
       ) ||
       (entry.addresses || []).some(
         (address) =>
-          compact(address.postalCode || "").length >= 3 && texts.some((text) => schemaAddressInText(text, address))
+          compact(address.postalCode || "").length >= 3 &&
+          texts.some((page) => schemaAddressInText(page.text, address, page.squashed))
       )
     );
   };
@@ -319,10 +323,10 @@ export function schemaAddressDiffers(schemaAddress = {}, expectedAddress = "") {
 
 const addressLabel = (address = {}) => [address.streetAddress, address.postalCode].filter(Boolean).join(", ");
 
-function schemaAddressInText(text, address = {}) {
+function schemaAddressInText(text, address = {}, squashed = text.replace(/\s+/g, "")) {
   const postal = compact(address.postalCode || "");
   const street = address.streetAddress || "";
-  if (postal.length >= 3 && !text.replace(/\s+/g, "").includes(postal)) return false;
+  if (postal.length >= 3 && !squashed.includes(postal)) return false;
   return /\d/.test(street) || postal.length < 3 ? addressAppearsInText(text, street) : true;
 }
 
@@ -428,18 +432,25 @@ function schemaNapMismatches(pages, input, ownLocations) {
           compact(input.address || "").includes(compact(address.postalCode))
       )
     );
-    const byPhone = entries.find((entry) =>
+    const withPhone = entries.filter((entry) =>
       (entry.telephones || []).some((value) => input.phone && !schemaPhoneDiffers(value, input.phone))
     );
+    const enteredStreet = ` ${normalizeSearchText(input.address || "")} `;
     const byStreet = entries.find((entry) =>
       (entry.addresses || []).some(
         (address) =>
           /\d/.test(address.streetAddress || "") &&
-          addressAppearsInText(normalizeSearchText(input.address || ""), address.streetAddress)
+          enteredStreet.includes(` ${normalizeSearchText(address.streetAddress)} `)
       )
     );
     const inEnteredTown = entries.filter((entry) => inTown(entry.locality) || inTown(place(entry)));
-    const home = byPostcode || byPhone || byStreet || (inEnteredTown.length === 1 ? inEnteredTown[0] : null);
+    const phoneInTown = withPhone.filter((entry) => inEnteredTown.includes(entry));
+    const home =
+      byPostcode ||
+      (withPhone.length === 1 ? withPhone[0] : null) ||
+      byStreet ||
+      (phoneInTown.length === 1 ? phoneInTown[0] : null) ||
+      (inEnteredTown.length === 1 ? inEnteredTown[0] : null);
     homes.set(key, home ? [home] : []);
     return homes.get(key);
   };
@@ -749,11 +760,13 @@ const PAST_LOCATION = wordsPattern([
 ]);
 
 const MOVE_NOTICE = wordsPattern([
-  "(?:we|we've|we have|we are|we're|we had|has|have|had|has been|have been|is|are|is now|are now)\\s+(?:now\\s+|recently\\s+|just\\s+|finally\\s+)?(?:moved|relocated|moving|relocating)(?=\\s*(?:[.!?:,;)]|$|(?:from|to|out|in|into|premises|offices?|shops?|location|address|across|round|around|home|house|over the road)(?![\\p{L}])))",
-  "new (?:premises|address)",
+  "(?:we|we've|we have|we are|we're|we had|has|have|had|has been|have been|is now|are now)\\s+(?:now\\s+|recently\\s+|just\\s+|finally\\s+)?(?:moved|relocated|moving|relocating)(?=\\s*(?:[.!:,;)]|$|(?:from|to|out|in|into|premises|offices?|shops?|location|address|across|round|around|over the road)(?![\\p{L}])))",
+  "(?:is|are)\\s+(?:now\\s+)?(?:moving|relocating)(?=\\s*(?:[.!]|$|(?:from|to)\\s+(?=\\d)))",
+  "(?:has|have) changed(?=\\s*(?:[.!:]|$|from\\s+(?=\\d)))",
+  "new (?:premises|address|phone number|telephone number|number)",
   "(?:relocation|moving) notice",
-  "change of address",
-  "we were (?:based )?(?:at|in)",
+  "change of (?:address|number)",
+  "we were (?:based )?(?:at|in)\\s+(?=\\d)",
   ...FOREIGN_MOVE,
   "neuer? (?:adresse|standort)",
   "nouvelle adresse",
@@ -765,7 +778,7 @@ const MOVE_NOTICE = wordsPattern([
 const MONTHS =
   "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december";
 const FROM_OLD = new RegExp(
-  `(?<![\\p{L}])from\\s+(?!(?:\\d{1,2}(?:st|nd|rd|th)?\\s+)?(?:${MONTHS})(?![\\p{L}])|today|now|monday|tuesday|wednesday|thursday|friday|saturday|sunday)[^]*?(?=(?<![\\p{L}])to(?![\\p{L}])|$)`,
+  `(?<![\\p{L}])from\\s+(?=\\d)(?!(?:\\d{1,2}(?:st|nd|rd|th)?\\s+)?(?:${MONTHS})(?![\\p{L}])|today|now|monday|tuesday|wednesday|thursday|friday|saturday|sunday)[^]*?(?=(?<![\\p{L}])to(?![\\p{L}])|$)`,
   "giu"
 );
 const INSTEAD_OF = wordsPattern(
@@ -781,8 +794,8 @@ const INSTEAD_OF = wordsPattern(
     "in plaats van"
   ].map((word) => `${word}\\s+(?=\\d)`)
 );
-const NOW_IS = /^[^]*?(?<![\p{L}])(?:is|are) now(?![\p{L}])|^[^]*?(?:\u2192|->)/iu;
-const WERE_AT = /(?<![\p{L}])we were (?:based )?(?:at|in)(?![\p{L}])[^)]*/giu;
+const NOW_IS = /^[^]*?(?<![\p{L}])(?:is|are) now\s+(?=\d)|^[^]*?(?:\u2192|->)\s*(?=\d)/iu;
+const WERE_AT = /(?<![\p{L}])we were (?:based )?(?:at|in)\s+(?=\d)[^)]*/giu;
 const NOTICE_BLOCKS = 6;
 
 function bodyBlocks(rendered) {
@@ -801,18 +814,28 @@ function currentText(page = {}, input = {}) {
   const rendered = page.rendered || {};
   const kept = [];
   const dropped = [];
-  const headings = new Set(
-    [...(rendered.h1s || []), ...(rendered.headings || []).map((heading) => heading.text)].map(normalizeSearchText)
-  );
-  const namesBusiness = (block) => {
-    const text = normalizeSearchText(block);
+  const headings = new Map();
+  for (const heading of [
+    ...(rendered.h1s || []).map((text) => ({ text, level: "h1" })),
+    ...(rendered.headings || [])
+  ]) {
+    const key = normalizeSearchText(heading.text);
+    const level = Number(String(heading.level || "").replace(/\D/g, "")) || 6;
+    if (key) headings.set(key, Math.min(level, headings.get(key) || 9));
+  }
+  const namesBusiness = (text) => {
+    const value = normalizeSearchText(text);
     return Boolean(
-      (input.address && addressAppearsInText(text, input.address)) ||
-      (input.phone && phoneAppearsInText(text, input.phone))
+      (input.address && addressAppearsInText(value, input.address)) ||
+      (input.phone && phoneAppearsInText(value, input.phone))
     );
   };
+  const drop = (old) => {
+    if (namesBusiness(old)) return old;
+    dropped.push(old);
+    return " ";
+  };
   const readBlock = (block, notice) => {
-    const moving = notice && namesBusiness(block);
     for (const sentence of String(block).split(/(?<=[.!?])\s+/u)) {
       if (PAST_LOCATION.test(sentence)) {
         dropped.push(sentence);
@@ -824,11 +847,7 @@ function currentText(page = {}, input = {}) {
         dropped.push(rest.slice(instead.index));
         rest = rest.slice(0, instead.index);
       }
-      if (moving)
-        rest = rest
-          .replace(FROM_OLD, (old) => (dropped.push(old), " "))
-          .replace(WERE_AT, (old) => (dropped.push(old), " "))
-          .replace(NOW_IS, (old) => (dropped.push(old), " "));
+      if (notice) rest = rest.replace(FROM_OLD, drop).replace(WERE_AT, drop).replace(NOW_IS, drop);
       kept.push(rest);
     }
   };
@@ -841,9 +860,13 @@ function currentText(page = {}, input = {}) {
   ].filter(Boolean))
     readBlock(block, false);
   let notice = 0;
+  let noticeLevel = 0;
   for (const block of bodyBlocks(rendered).filter(Boolean)) {
-    if (MOVE_NOTICE.test(block)) notice = NOTICE_BLOCKS;
-    else if (headings.has(normalizeSearchText(block))) notice = 0;
+    const level = headings.get(normalizeSearchText(block));
+    if (MOVE_NOTICE.test(block)) {
+      notice = NOTICE_BLOCKS;
+      noticeLevel = level || 7;
+    } else if (level && level <= noticeLevel) notice = 0;
     readBlock(block, notice > 0);
     notice = Math.max(0, notice - 1);
   }
@@ -875,9 +898,12 @@ function textIncludesPhrase(normalizedText = "", expected = "") {
 }
 
 function phoneAppearsInText(normalizedText = "", expectedPhone = "") {
+  return phoneInDigits(digits(normalizedText), expectedPhone);
+}
+
+function phoneInDigits(textDigits = "", expectedPhone = "") {
   const expectedDigits = digits(expectedPhone);
   if (expectedDigits.length < 7) return false;
-  const textDigits = digits(normalizedText);
   if (textDigits.includes(expectedDigits)) return true;
   const localExpected = expectedDigits.slice(-10);
   return localExpected.length >= 7 && textDigits.includes(localExpected);

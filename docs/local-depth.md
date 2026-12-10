@@ -47,11 +47,16 @@ Text that names a past location doesn't count as showing it. The crawler keeps w
 (`bodyBreaks`, offsets into `bodyText`), so a sentence never runs into the next card. A sentence is dropped when it
 calls a value old ("Old address:", "our old number", "formerly", "previously", "no longer in use", "we left",
 "Goodbye 4 Old Road", "was: 4 Old Road", and the same in German, French, Spanish, Dutch and Italian). "Instead of" or
-"rather than" followed by a number drops the rest of the sentence. A moving notice ("We've moved!", "X is moving",
-"is relocating", "Relocation notice", "Change of address", "New address", "we were at") stays open until the next
-heading or for 6 blocks. In it, a block that also names the business's entered address or phone drops the old side:
-"from X" (not "from 1 March"), "X is now Y", "X → Y" and "(we were at X)". Marketing copy ("Our new office is now
-open", "Moving to a new home?", "Say goodbye to blocked drains", "Rather than wait", "was: £120") drops nothing. A
+"rather than" followed by a number drops the rest of the sentence. A moving notice ("We've moved!", "X is moving!",
+"is relocating from 4 ...", "Our number has changed", "Relocation notice", "Change of address", "New address", "New
+phone number", "we were at 4 ...") stays open for 6 blocks. A notice that starts in a heading keeps going through
+smaller subheadings and ends at the next heading of the same or a higher level; one that starts in a paragraph ends at
+any heading. In it, the old side is dropped only when a number follows: "from 4 Old Road" (not "from 1 March"), "4 Old
+Road is now 12 Park Row", "4 Old Road → 12 Park Row" and "(we were at 4 Old Road)". Text that names the business's
+entered address or phone is never dropped. Marketing copy drops nothing: "Our new office is now open", "Moving to a new
+home?", "Is moving home stressful?", "Your family is moving to York?", "We were at the Great Yorkshire Show", "We run
+moves from our York depot at ...", "Say goodbye to blocked drains", "Rather than wait", "was: £120". Every case in both
+directions is in `test/local-moving-notices.test.mjs`. A
 `tel:` link counts only when its number isn't only in dropped text.
 
 Branch pages are left alone. The business name the owner typed and every node name are compared the same way:
@@ -78,8 +83,9 @@ partner, a supplier, a reviewed shop) are never the business: a page whose only 
 business name and at least one entry's phone or address is shown on a crawled page, or its `url` is on the audited
 site; a partner list with brand-like names stays "missing". In an own list one entry is
 taken as the head office and checked against the business's phone and address: the one with the business's postcode,
-else its phone, else its street, else the only entry in the town of the entered address (the part after the first
-comma). Other entries, including a second branch in the same town, are left alone. The brand is read without a leading
+else the only entry with its phone, else its street (whole words, so "12 High Street" is not "112 High Street"), else
+the only entry with its phone in the town of the entered address (the part after the first comma), else the only entry
+in that town. A booking number shared by every branch picks nothing on its own. Other entries, including a second branch in the same town, are left alone. The brand is read without a leading
 "The", and a one-word brand keeps its "& Sons" or "& Co".
 
 ## Multi-location brands
