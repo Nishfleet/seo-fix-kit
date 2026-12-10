@@ -2,11 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, hostKey } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
-import { fetchAiSearchPerformance, importAiSearchPerformance } from "../../lib/requests.js";
+import { clearAiSearchPerformance, fetchAiSearchPerformance, importAiSearchPerformance } from "../../lib/requests.js";
 
 const SOURCES = [
   {
@@ -29,7 +30,17 @@ function SourceBlock({ host, source, history }) {
   const queryClient = useQueryClient();
   const upload = useMutation({
     mutationFn: (/** @type {File} */ file) => importAiSearchPerformance(host, source.key, file),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.aiSearchPerformance(host) })
+    onSuccess: () => {
+      clear.reset();
+      return queryClient.invalidateQueries({ queryKey: queryKeys.aiSearchPerformance(host) });
+    }
+  });
+  const clear = useMutation({
+    mutationFn: () => clearAiSearchPerformance(host, source.key),
+    onSuccess: () => {
+      upload.reset();
+      return queryClient.invalidateQueries({ queryKey: queryKeys.aiSearchPerformance(host) });
+    }
   });
   const id = `ai-search-${source.key}-file`;
   const latest = history?.latest;
@@ -54,7 +65,19 @@ function SourceBlock({ host, source, history }) {
       <label className="app-button-secondary" htmlFor={id}>
         {upload.isPending ? "Reading…" : latest ? "Import a newer export" : "Import an export"}
       </label>
+      {(history?.days > 0 || latest) && (
+        <ConfirmButton
+          confirmLabel={`Clear all ${source.key === "bing" ? "Bing" : "Search Console"} AI data for ${host}`}
+          disabled={clear.isPending || upload.isPending}
+          label="Clear imported data"
+          onConfirm={() => clear.mutate()}
+        />
+      )}
       {upload.error && <StatusMessage tone="error">{upload.error.message}</StatusMessage>}
+      {clear.error && <StatusMessage tone="error">{clear.error.message}</StatusMessage>}
+      {clear.isSuccess && (
+        <StatusMessage tone="success">{`Cleared ${formatCount(clear.data.cleared.days)} days. Import the right export to start again.`}</StatusMessage>
+      )}
       {upload.isSuccess && (
         <StatusMessage tone="success">{`Saved ${formatCount(upload.data.saved.days)} days.`}</StatusMessage>
       )}

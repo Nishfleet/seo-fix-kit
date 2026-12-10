@@ -5394,7 +5394,7 @@ export const OPENAPI = {
         operationId: "importAiSearchPerformance",
         summary: "Import an AI search report export",
         description:
-          "Send a Search Console generative AI export (CSV, .xlsx or the zip of CSVs) or a Bing AI Performance CSV as the raw body, or JSON with csv or base64. An exact daily export replaces the days already stored. Weekly, monthly and ranged rows are spread evenly over their days and a 24-hour export is summed per day; those days are marked estimated and never replace exact ones, so saved.kept counts the days left as they were. A weekly or monthly total is kept and spread only over its days without exact numbers, less the exact days inside it; a 24-hour export adds only hours a stored part-day doesn't hold yet; days an exact export skips between its first and last day are saved as 0. Up to 5 MB.",
+          "Send a Search Console generative AI export (CSV, .xlsx or the zip of CSVs) or a Bing AI Performance CSV as the raw body, or JSON with csv or base64. An exact daily export replaces the days already stored. Weekly, monthly and ranged rows are spread evenly over their days and a 24-hour export is summed per day; those days are marked estimated and never replace exact ones, so saved.kept counts the days left as they were. A weekly or monthly total is kept and spread only over its days without exact numbers, less the exact days inside it; a 24-hour export replaces the hours it covers, and a part-day becomes exact once its hours cover the local day (23 or 25 hours on clock-change days). A stored weekly or monthly total that this import's periods cross (different week edges) is dropped, and so is one cut short at the day it was imported when the full period arrives; days an exact export skips between its first and last day are saved as 0. Up to 5 MB.",
         tags: ["Sites"],
         parameters: [
           {
@@ -5445,6 +5445,61 @@ export const OPENAPI = {
           402: { $ref: "#/components/responses/PlanRequired" },
           413: { description: "The export is over 5 MB." },
           422: { description: "The file isn't a recognised export." }
+        }
+      },
+      delete: {
+        operationId: "clearAiSearchPerformance",
+        summary: "Clear imported AI search data",
+        description:
+          "Removes stored AI search history so a wrong or misread import can be undone. Give source to clear one tool only, and from and to (YYYY-MM-DD) to clear a range: every weekly or monthly total that touches the range goes with the days it was spread over, while exact days outside the range stay. With no range the whole history and the last import summary go.",
+        tags: ["Sites"],
+        parameters: [
+          {
+            name: "source",
+            in: "query",
+            required: false,
+            description: "google or bing. Both when left out.",
+            schema: { type: "string", enum: ["google", "bing"] }
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            description: "First day to clear, YYYY-MM-DD.",
+            schema: { type: "string", format: "date" }
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            description: "Last day to clear, YYYY-MM-DD.",
+            schema: { type: "string", format: "date" }
+          }
+        ],
+        responses: {
+          200: {
+            description: "What was removed.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "source", "cleared"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    source: { type: "string" },
+                    cleared: {
+                      type: "object",
+                      properties: { days: { type: "integer" }, periods: { type: "integer" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" }
         }
       }
     },

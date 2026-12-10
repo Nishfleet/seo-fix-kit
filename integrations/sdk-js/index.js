@@ -713,6 +713,12 @@ export class SeoFixKit {
     });
   }
 
+  clearAiSearchPerformance(params = {}) {
+    return this.request("DELETE", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-search-performance`, {
+      query: pick(params, ["source", "from", "to"])
+    });
+  }
+
   listSiteNotes(params = {}) {
     return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/notes`, {
       query: pick(params, ["from", "to"])

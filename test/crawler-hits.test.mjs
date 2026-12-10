@@ -843,6 +843,100 @@ test("Search Console AI periods keep their real totals around exact days, and pa
   assert.ok(aiTrafficBody(traffic, clientTranslator("de")).includes(clientText("de", "aiIncludesEstimates")));
 });
 
+test("Search Console AI imports read US month starts, retire superseded periods and update part-day hours", async () => {
+  const { analyzeGscAiPerformance, pacificDayHours } = await import("../shared/ai-search-performance.js");
+  const { saveAiSearchImport } = await import("../worker/routes/ai-search-performance.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const today = "2026-12-10";
+  const read = (csv, day = today) => analyzeGscAiPerformance(csv, { today: day });
+  const save = (db, analysis, now) =>
+    saveAiSearchImport({ WAITLIST_DB: db }, "o@acme.com", "acme.com", "google", analysis, now);
+  const months = (db) =>
+    Object.fromEntries(
+      db
+        .rows("SELECT substr(day, 1, 7) AS m, SUM(impressions) AS i FROM gsc_ai_history GROUP BY m ORDER BY m")
+        .map((row) => [row.m, row.i])
+    );
+  for (const csv of [
+    "Month,Clicks,Impressions\n10/01/2026,10,3100\n11/01/2026,10,3000\n12/01/2026,10,900\n",
+    "Date,Clicks,Impressions\n10/1/2026,10,3100\n11/1/2026,10,3000\n12/1/2026,10,900\n",
+    "Month,Clicks,Impressions\n01/10/2026,10,3100\n01/11/2026,10,3000\n01/12/2026,10,900\n"
+  ]) {
+    const db = createTestD1();
+    await save(db, await read(csv));
+    assert.deepEqual(months(db), { "2026-10": 3100, "2026-11": 3000, "2026-12": 900 }, csv.split("\n")[1]);
+  }
+  for (const csv of [
+    "Week,Clicks,Impressions\n10/05/2026,1,70\n10/12/2026,1,70\n",
+    "Week,Clicks,Impressions\n05/10/2026,1,70\n12/10/2026,1,70\n"
+  ])
+    assert.deepEqual(
+      (await read(csv)).daily.map((row) => row.day).filter((_, index, all) => index === 0 || index === all.length - 1),
+      ["2026-10-05", "2026-10-18"],
+      "weeks still read as weeks"
+    );
+  const sum = (db, from, to) =>
+    db.rows("SELECT SUM(impressions) AS i FROM gsc_ai_history WHERE day >= ? AND day <= ?", from, to)[0].i;
+  const wrong = createTestD1();
+  await save(wrong, await read("Week,Clicks,Impressions\nNov 22 – 28 2026,70,7000\n"));
+  await save(wrong, await read("Week,Clicks,Impressions\nNov 23 – 29 2026,70,1400\nNov 30 – Dec 6 2026,70,1400\n"));
+  assert.equal(sum(wrong, "2026-11-23", "2026-11-29"), 1400, "the later export's week edges win");
+  assert.equal(sum(wrong, "2026-11-22", "2026-11-22"), null, "the old week's spread days go");
+  assert.deepEqual(
+    wrong.rows("SELECT period_from FROM gsc_ai_periods ORDER BY period_from").map((row) => row.period_from),
+    ["2026-11-23", "2026-11-30"]
+  );
+  const running = createTestD1();
+  await save(
+    running,
+    await read("Week,Clicks,Impressions\nNov 30 – Dec 6 2026,20,400\n", "2026-12-03"),
+    "2026-12-03T09:00:00Z"
+  );
+  await save(running, await read("Week,Clicks,Impressions\nNov 30 – Dec 6 2026,70,1400\n"));
+  assert.equal(sum(running, "2026-11-30", "2026-11-30"), 200, "the cut-short week no longer shapes the full one");
+  assert.equal(running.rows("SELECT * FROM gsc_ai_periods").length, 1);
+  assert.equal(pacificDayHours("2027-03-14"), 23);
+  assert.equal(pacificDayHours("2026-11-01"), 24, "a 25-hour day is whole at 24 hours");
+  const wall = (hours, impressions = 10) =>
+    "Hour,Clicks,Impressions\n" +
+    hours.map((hour) => `2027-03-14 ${String(hour).padStart(2, "0")}:00,1,${impressions}`).join("\n");
+  const spring = createTestD1();
+  await save(spring, await read(wall([0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]), "2027-03-16"));
+  await save(spring, await read(wall([14, 15, 16, 17, 18, 19, 20, 21, 22, 23]), "2027-03-16"));
+  assert.deepEqual(
+    spring.rows("SELECT impressions, estimated, hours FROM gsc_ai_history")[0],
+    { impressions: 230, estimated: 0, hours: null },
+    "23 hours make the spring-forward day whole"
+  );
+  const fresher = createTestD1();
+  const hourly = (rows) =>
+    read("Hour,Clicks,Impressions\n" + rows.map(([hour, value]) => `2026-12-09 ${hour}:00,1,${value}`).join("\n"));
+  await save(
+    fresher,
+    await hourly([
+      ["10", 10],
+      ["11", 10],
+      ["12", 10]
+    ])
+  );
+  await save(
+    fresher,
+    await hourly([
+      ["10", 30],
+      ["11", 30],
+      ["12", 30],
+      ["13", 30]
+    ])
+  );
+  assert.equal(
+    fresher.rows("SELECT impressions FROM gsc_ai_history")[0].impressions,
+    120,
+    "fresher hours replace held ones"
+  );
+  await save(fresher, await hourly([["14", 5]]));
+  assert.equal(fresher.rows("SELECT impressions FROM gsc_ai_history")[0].impressions, 125);
+});
+
 test("AI search exports are saved per day, replaced on re-import, and readable over the API and MCP", async () => {
   const { createHash } = await import("node:crypto");
   const { app } = await import("../worker/index.js");
@@ -909,6 +1003,24 @@ test("AI search exports are saved per day, replaced on re-import, and readable o
     body: JSON.stringify({ csv: "Date,Impressions\n2026-11-02,5\n" })
   });
   assert.equal((await viaJson.json()).saved.days, 1);
+  const week = "Week,Clicks,Impressions\nNov 23 – 29 2026,70,1400\n";
+  assert.equal((await post(week)).status, 200);
+  assert.equal((await send(`${path}?from=2026-11-31`, { method: "DELETE" })).status, 400, "bad dates are refused");
+  const ranged = await (await send(`${path}?source=google&from=2026-11-25&to=2026-11-25`, { method: "DELETE" })).json();
+  assert.deepEqual(ranged.cleared, { days: 7, periods: 1 }, "a week touching the range goes with its spread days");
+  const left = await (await send(path)).json();
+  assert.deepEqual(
+    left.google.daily.map((row) => row.day),
+    ["2025-01-01", "2026-11-01", "2026-11-02"],
+    "exact days outside the range stay"
+  );
+  assert.equal(db.rows("SELECT * FROM gsc_ai_periods").length, 0);
+  const all = await (await send(`${path}?source=google`, { method: "DELETE" })).json();
+  assert.equal(all.cleared.days, 3);
+  const cleared = await (await send(path)).json();
+  assert.equal(cleared.google.days || 0, 0, "the whole Google history is gone");
+  assert.equal(cleared.google.latest ?? null, null, "and so is its import summary");
+  assert.equal(cleared.bing.daily[0].citations, 7, "Bing is left alone");
 });
 
 test("the editor's AI card matches tracked questions to the search term and checks the page and AI Overview", async () => {

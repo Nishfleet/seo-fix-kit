@@ -294,6 +294,25 @@ const PACIFIC = new Intl.DateTimeFormat("en-US", {
   hour: "2-digit"
 });
 
+/** @param {number} at a time
+ * @returns {number} Pacific time's offset from UTC at that time, in hours (-8 or -7)
+ */
+function pacificOffset(at) {
+  const parts = Object.fromEntries(PACIFIC.formatToParts(new Date(at)).map(({ type, value }) => [type, value]));
+  return Math.round((Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour % 24) - at) / 3_600_000);
+}
+
+/** @param {string} day YYYY-MM-DD
+ * @returns {number} how many hours that day has in Pacific time, the time zone of Search Console's daily totals: 23 on
+ *   the spring-forward day, 25 on the fall-back day, otherwise 24. A part-day is whole once it holds that many hours
+ *   (at most 24, as a repeated hour shares its label).
+ */
+export function pacificDayHours(day) {
+  const start = Date.parse(`${day}T00:00:00Z`);
+  if (!Number.isFinite(start)) return 24;
+  return Math.min(24, 24 - (pacificOffset(start + DAY_MS) - pacificOffset(start)));
+}
+
 /** @param {string} raw an hourly cell such as "2026-12-08 14:00", "12/8/2026 2:00 PM" or "2026-12-08T22:00:00-08:00"
  * @param {string} order dmy or mdy
  * @param {string} today YYYY-MM-DD
@@ -447,7 +466,7 @@ function dailyRows(table, today) {
   const days = [...byDay.values()]
     .sort((a, b) => a.key.localeCompare(b.key))
     .map(({ hours, ...row }) =>
-      hourly && hours.size < 24
+      hourly && hours.size < pacificDayHours(row.key)
         ? { ...row, partial: true, hours: [...hours].sort((a, b) => a[0] - b[0]).map(([hour, [i, c]]) => [hour, i, c]) }
         : row
     );
@@ -458,8 +477,10 @@ function dailyRows(table, today) {
  * @param {string} period hour, week, month or "" from the column name
  * @param {string} today YYYY-MM-DD
  * @returns {string} dmy, mdy, or ambiguous when both orders give different, equally plausible days. A part over 12
- *   settles it; otherwise the order whose days are in the past and follow each other (a day or a week apart), or span
- *   the shorter time, wins.
+ *   settles it; otherwise the order whose days are in the past wins, then for hours (a 24-hour export is always
+ *   recent) the one that ends nearer today, then for a Month column the one whose days are
+ *   month starts, then the one whose days follow each other (a day, a week or a calendar month apart). When one reading
+ *   is consecutive days and the other consecutive months, the one that ends nearer today wins. Then the shorter span.
  */
 function cellOrder(dates, period, today) {
   const orders = numericOrders(dates);
@@ -480,9 +501,23 @@ function cellOrder(dates, period, today) {
   if (fits.length < 2) return fits[0]?.order || orders[0];
   const [a, b] = fits;
   if (a.days.join() === b.days.join()) return a.order;
-  const steady = ({ days }) =>
-    days.length > 1 && days.slice(1).every((day, at) => [1, 7].includes(daysBetween(days[at], day)));
+  const monthStarts = ({ days }) => days.every((day) => day.endsWith("-01"));
+  const monthly = (fit) =>
+    monthStarts(fit) &&
+    fit.days.slice(1).every((day, at) => {
+      const [y1, m1] = fit.days[at].split("-").map(Number);
+      const [y2, m2] = day.split("-").map(Number);
+      return y2 * 12 + m2 - (y1 * 12 + m1) === 1;
+    });
+  if (period === "month" && monthStarts(a) !== monthStarts(b)) return monthStarts(a) ? a.order : b.order;
+  const steady = (fit) =>
+    fit.days.length > 1 &&
+    (monthly(fit) || fit.days.slice(1).every((day, at) => [1, 7].includes(daysBetween(fit.days[at], day))));
+  if (period === "hour" || dates.some((raw) => HAS_TIME.test(raw)))
+    if (a.days.at(-1) !== b.days.at(-1)) return a.days.at(-1) > b.days.at(-1) ? a.order : b.order;
   if (steady(a) !== steady(b)) return steady(a) ? a.order : b.order;
+  if (steady(a) && monthly(a) !== monthly(b) && a.days.at(-1) !== b.days.at(-1))
+    return a.days.at(-1) > b.days.at(-1) ? a.order : b.order;
   const span = ({ days }) => daysBetween(days[0], days.at(-1));
   if (span(a) !== span(b)) return span(a) < span(b) ? a.order : b.order;
   return "ambiguous";

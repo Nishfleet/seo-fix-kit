@@ -117,6 +117,7 @@ so the site's CI and preview deploys run on that pull request.
 | `bing_ai_citations` | Read a Bing AI Performance CSV export (the API has no AI citations data) |
 | `gsc_ai_performance` | Imported Search Console generative AI and Bing AI Performance history: daily impressions or citations, monthly totals, top pages and countries |
 | `import_ai_performance` | Import a Search Console generative AI export (CSV, Excel or zip) or a Bing AI Performance CSV into that history |
+| `clear_ai_performance` | Clear a site's imported AI search history, or one date range of it, to undo a wrong import |
 | `get_ai_crawlers` | AI and search crawler visits from the site's beacon, and crawls per visit for each AI engine |
 | `get_agent_desk` | Questions AI agents asked the site's hosted agent desk, which ones no page answers, and its endpoints |
 | `get_ai_referrals` | GA4 visits from AI assistants, key events per session against organic, and Google pages with no AI visits |
