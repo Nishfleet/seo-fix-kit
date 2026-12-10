@@ -451,6 +451,28 @@ test("audit answers carry the crawl date and flag a 120-day-old crawl over /v1 a
     assert.equal(coverage.staleDays, undefined, `${path} is not dated by the old crawl`);
   }
 
+  for (const keyword of ["pipes", "drains"])
+    db.insert("serp_snapshots", {
+      owner_email: owner,
+      site_domain: "example.com",
+      keyword,
+      market: "US",
+      checked_at: stamp,
+      position: 3,
+      url: "https://shop.example.com/",
+      results_json: JSON.stringify([[1, "https://rival.com/"]])
+    });
+  const found = await call(`/v1/audits/${job}/competitors`, { source: "stored" });
+  assert.equal(found.status, 200);
+  const competitors = await found.json();
+  assert.equal(competitors.competitors.checkedAt, stamp);
+  assert.deepEqual(competitors.coverage.sources, [
+    "Stored search result checks",
+    "Keyword data providers (pay-per-call)"
+  ]);
+  assert.equal(competitors.coverage.dateRange.to, stamp.slice(0, 10), "dated by today's checks, not the crawl");
+  assert.equal(competitors.coverage.staleDays, undefined);
+
   const response = await call("/mcp", {
     jsonrpc: "2.0",
     id: 1,
