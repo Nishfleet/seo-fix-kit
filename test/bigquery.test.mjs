@@ -239,7 +239,7 @@ test("only a real service account key is accepted", () => {
   assert.equal(parseServiceAccountKey(KEY_FILE).key.projectId, "acme-analytics");
 });
 
-test("connecting creates the dataset and seven partitioned tables with fixed schemas", async () => {
+test("connecting creates the dataset and eight partitioned tables with fixed schemas", async () => {
   const google = fakeGoogle();
   await ensureSchema(bigQueryClient("tok", google.fetcher), {
     projectId: "acme-analytics",
@@ -254,7 +254,7 @@ test("connecting creates the dataset and seven partitioned tables with fixed sch
   });
   assert.deepEqual(
     tables.map((call) => call.body.tableReference.tableId),
-    ["audits", "issues", "ranks", "local", "business_profile", "review_themes", "ai_visibility"]
+    ["audits", "issues", "ranks", "local", "business_profile", "review_themes", "ai_visibility", "ai_traffic"]
   );
   const audits = tables[0].body;
   assert.deepEqual(
@@ -273,7 +273,7 @@ test("connecting creates the dataset and seven partitioned tables with fixed sch
     datasetId: "seo_fix_kit",
     location: "US"
   });
-  assert.equal(existing.calls.length, 10, "existing ranks and ai_visibility tables get the new columns patched in");
+  assert.equal(existing.calls.length, 11, "existing ranks and ai_visibility tables get the new columns patched in");
   assert.deepEqual(
     existing.calls.filter((call) => call.method === "PATCH").map((call) => call.url.split("/tables/")[1]),
     ["ranks", "ai_visibility"]

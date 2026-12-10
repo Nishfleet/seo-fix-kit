@@ -147,7 +147,9 @@ export default function BigQueryPanel({ host }) {
             {connection.lastExportAt ? <> ({connection.lastRows} rows)</> : ""}. Writes as{" "}
             <code>{connection.serviceAccount}</code>.
           </p>
-          <small>Tables: audits, issues, ranks, local, business_profile, review_themes and ai_visibility.</small>
+          <small>
+            Tables: audits, issues, ranks, local, business_profile, review_themes, ai_visibility and ai_traffic.
+          </small>
           {connection.lastError && <StatusMessage tone="error">{connection.lastError}</StatusMessage>}
         </div>
       )}

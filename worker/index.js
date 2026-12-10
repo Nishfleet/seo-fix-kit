@@ -996,6 +996,7 @@ app.delete("/v1/projects/:id", route(access.apiRemoveSite));
 app.get("/v1/audits", route(developerApi.apiListAudits));
 app.get("/v1/looker/audits", route(developerApi.apiLookerAudits));
 app.get("/v1/looker/ai-visibility", route(developerApi.apiLookerAiVisibility));
+app.get("/v1/looker/ai-traffic", route(developerApi.apiLookerAiTraffic));
 app.get("/v1/looker/rankings", route(developerApi.apiLookerRankings));
 app.get("/v1/looker/local", route(developerApi.apiLookerLocal));
 app.get("/v1/looker/business-profile", route(developerApi.apiLookerBusinessProfile));

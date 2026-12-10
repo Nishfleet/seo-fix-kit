@@ -2,8 +2,8 @@ import { analyzeBingAiPerformance, MAX_BING_EXPORT_BYTES } from "../../shared/bi
 import { aiAccessPolicy } from "../../shared/ai-access-policy.js";
 import { siteKey } from "../../shared/chart-notes.js";
 import { saveAiSearchImport } from "./ai-search-performance.js";
-import { crawlToVisit } from "../../shared/crawl-referral.js";
 import { beaconSnippets, cleanBeaconHits, summarizeCrawlerHits } from "../../shared/crawler-beacon.js";
+import { crawlToVisitFor } from "../lib/ai-traffic.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
@@ -58,30 +58,17 @@ export async function crawlerHitsView(env, ownerEmail, host, report = {}) {
     .first();
   if (!beacon) return { ok: true, connected: false };
   const since = new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 10);
-  const [rows, dailyHits, visits, citedUrls] = await Promise.all([
+  const [rows, value, citedUrls] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT day, crawler, path, status, hits FROM crawler_hits WHERE owner_email = ? AND target_host = ? AND day >= ?
         ORDER BY hits DESC LIMIT 5000`
     )
       .bind(ownerEmail, host, since)
       .all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT day, crawler, SUM(hits) AS hits FROM crawler_hits WHERE owner_email = ? AND target_host = ? AND day >= ?
-        GROUP BY day, crawler LIMIT 2000`
-    )
-      .bind(ownerEmail, host, since)
-      .all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT day, engine, SUM(views) AS views FROM rum_ai_visits WHERE owner_email = ? AND target_host = ? AND day >= ?
-        GROUP BY day, engine LIMIT 2000`
-    )
-      .bind(ownerEmail, host, since)
-      .all()
-      .catch(() => ({ results: [] })),
+    crawlToVisitFor(env, ownerEmail, [host], since),
     citedSiteUrls(env, ownerEmail, host)
   ]);
   const summary = summarizeCrawlerHits(rows.results || [], { pages: report.pages || [], citedUrls });
-  const value = crawlToVisit(dailyHits.results || [], visits.results || []);
   return {
     ok: true,
     connected: true,

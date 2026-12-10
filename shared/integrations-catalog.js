@@ -817,7 +817,7 @@ export const INTEGRATIONS = [
     summary:
       "Send audits, problems, rankings, Google Maps and Business Profile results, review topics and AI answers to your own BigQuery dataset every day.",
     does: [
-      "Fills seven day-partitioned tables: audits, issues, ranks, local, business_profile, review_themes and ai_visibility.",
+      "Fills eight day-partitioned tables: audits, issues, ranks, local, business_profile, review_themes, ai_visibility and ai_traffic.",
       "Exports daily, or on demand with Export now.",
       "Works for one site or all your sites."
     ],
