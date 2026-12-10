@@ -1190,6 +1190,10 @@ function hreflangFindings(pages = [], rules = null, probes = []) {
       const other = byUrl.get(target);
       if (!other) continue;
       const verdict = indexabilityOf(other, probed.has(target) && !ownHosts.has(hostnameOf(target)) ? null : rules);
+      if (other.robotsBlocked && verdict.indexable) {
+        notIndexable.push(`${self} → ${target} (Blocked for Googlebot by robots.txt)`);
+        continue;
+      }
       if (!verdict.indexable) {
         notIndexable.push(`${self} → ${target} (${verdict.reasons[0].label})`);
         continue;
