@@ -1,4 +1,4 @@
-import { hasNoindex } from "../robots-directives.js";
+import { hasNoindex, mayBeGeneralNoindex } from "../robots-directives.js";
 import { agentDecision, parseRobots } from "./generators.js";
 
 const warn = (text) => ({ level: "warn", text });
@@ -93,12 +93,16 @@ const SHOWN_HEADERS = [
   "server"
 ];
 
+const joinedNoindexNote = (value) =>
+  `X-Robots-Tag arrived as "${value}". If noindex is its own header line, it applies to every crawler and this URL will be dropped. Check the raw lines with curl -I.`;
+
 export function headerCheck(_values, _measure, data) {
   if (!data) return waiting("read its response headers");
   if (data.error) return failed(data);
   const notes = [];
   const robots = header(data, "x-robots-tag");
   if (hasNoindex(robots)) notes.push(error(`X-Robots-Tag says "${robots}", so search engines will drop this URL.`));
+  else if (mayBeGeneralNoindex(robots)) notes.push(warn(joinedNoindexNote(robots)));
   if (/text\/html/i.test(header(data, "content-type")) && !header(data, "content-encoding"))
     notes.push(warn("The HTML is not compressed. Turn on Brotli or gzip."));
   if (!header(data, "cache-control"))
@@ -131,9 +135,11 @@ export function indexabilityCheck(_values, _measure, data) {
   if (hasNoindex(metaRobots)) blockers.push(error(`The robots meta tag says "${metaRobots}".`));
   if (hasNoindex(header(data, "x-robots-tag")))
     blockers.push(error(`The X-Robots-Tag header says "${header(data, "x-robots-tag")}".`));
+  const headerMaybe = mayBeGeneralNoindex(header(data, "x-robots-tag"));
   const googlebot = robotsAllows(data.robotsTxt || "", "Googlebot", pathOf(data.finalUrl));
   if (!googlebot.allowed) blockers.push(error(`robots.txt blocks Googlebot with "Disallow: ${googlebot.rule.path}".`));
   const notes = [...blockers];
+  if (!blockers.length && headerMaybe) notes.push(warn(joinedNoindexNote(header(data, "x-robots-tag"))));
   let canonicalNote = "None";
   if (page.canonical) {
     canonicalNote = page.canonical;
@@ -153,7 +159,7 @@ export function indexabilityCheck(_values, _measure, data) {
     preview: {
       kind: "verdict",
       ok: !blockers.length,
-      headline: blockers.length ? "Not indexable" : "Indexable",
+      headline: blockers.length ? "Not indexable" : headerMaybe ? "Probably indexable, check the header" : "Indexable",
       details: [
         { label: "Status", value: String(data.status) },
         { label: "Canonical", value: canonicalNote },

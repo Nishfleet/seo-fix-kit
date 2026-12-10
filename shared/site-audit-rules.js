@@ -1178,6 +1178,7 @@ function hreflangFindings(pages = [], rules = null, probes = []) {
         byUrl.set(alias, { ...probe, rendered: { ...probe.rendered, hreflangs: probe.static?.hreflangs || [] } });
         probed.add(alias);
       }
+  const ownHosts = new Set(pages.map((page) => hostnameOf(page.finalUrl || page.url)));
   const missingReturn = [];
   const notIndexable = [];
   for (const page of pages) {
@@ -1188,7 +1189,7 @@ function hreflangFindings(pages = [], rules = null, probes = []) {
       if (!target || selfAliases.has(target)) continue;
       const other = byUrl.get(target);
       if (!other) continue;
-      const verdict = indexabilityOf(other, probed.has(target) ? null : rules);
+      const verdict = indexabilityOf(other, probed.has(target) && !ownHosts.has(hostnameOf(target)) ? null : rules);
       if (!verdict.indexable) {
         notIndexable.push(`${self} → ${target} (${verdict.reasons[0].label})`);
         continue;
@@ -1373,4 +1374,12 @@ export function indexabilitySummary(pages = []) {
     nonIndexable: pages.filter((page) => page.indexability && !page.indexability.indexable).length,
     byReason
   };
+}
+
+function hostnameOf(value) {
+  try {
+    return new URL(value).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
 }
