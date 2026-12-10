@@ -1,3 +1,4 @@
+import { isBotWall } from "./bot-walls.js";
 import robotsParser from "robots-parser";
 
 export const SEARCH_CRAWLERS = [
@@ -171,6 +172,7 @@ export function firewallBlocked(baseline, probe) {
   const ok = (status) => Number(status) >= 200 && Number(status) < 400;
   if (!ok(baseline?.status) || !probe || probe.status == null) return false;
   if ([401, 403, 406, 429, 451, 503].includes(Number(probe.status))) return true;
+  if (isBotWall(probe) && !isBotWall(baseline)) return true;
   const mitigated = String(probe.headers?.["cf-mitigated"] || "").toLowerCase();
   if (mitigated === "challenge") return true;
   const head = String(probe.body || "").slice(0, 4000);
