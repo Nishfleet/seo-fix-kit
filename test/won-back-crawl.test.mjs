@@ -108,7 +108,7 @@ test("a link put back and picked up by the next Common Crawl release (domain new
     env,
     { crawl: "C3", previous: "C2" },
     base,
-    base.filter((s) => !s.includes("partner.io"))
+    base.filter((s) => s !== "https://partner.io/guest-post")
   );
   const r2 = await audit(env, t0 + 35 * DAY, refs, { pages: { "https://partner.io/guest-post": "live" } });
   assert.deepEqual(r1.lost, ["https://partner.io/guest-post"]);
