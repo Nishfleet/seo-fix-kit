@@ -602,3 +602,72 @@ test("a pasted article deleted a minute later is kept, and many clients still st
   );
   assert.equal(files.length, 20);
 });
+
+test("MCP content_brief with save_draft and keep_previous keeps the draft it replaces", async () => {
+  const db = createTestD1();
+  const env = { REPORTS: memoryR2(), WAITLIST_DB: db };
+  const made = await createContentBrief(
+    env,
+    {
+      ownerEmail: OWNER,
+      accessMode: "invite",
+      input: { keyword: "trail running shoes", competitorUrls: URLS, site: "shop.example.com" },
+      host: "shop.example.com"
+    },
+    { fetcher, privateAddressResolver: async () => false }
+  );
+  assert.ok(made.brief, made.error);
+  const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
+  const at = new Date().toISOString();
+  db.insert("api_tokens", {
+    id: crypto.randomUUID(),
+    owner_email: OWNER.toLowerCase(),
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "agent",
+    scopes_json: "[]",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const mcp = async (name, args) => {
+    const response = await app.fetch(
+      new Request("https://seofixkit.com/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${secret}`,
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })
+      }),
+      env,
+      { waitUntil() {}, passThroughOnException() {} }
+    );
+    const text = await response.text();
+    const data = text
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("");
+    return JSON.parse(JSON.parse(data || text).result.content[0].text);
+  };
+  const brief = {
+    keyword: "trail running shoes",
+    site: "shop.example.com",
+    competitor_urls: URLS,
+    title: "Shoes",
+    save_draft: true
+  };
+  const first = await mcp("content_brief", { ...brief, draft: filler(300, "one") });
+  assert.equal(first.brief.id, made.brief.id);
+  await mcp("content_brief", { ...brief, draft: filler(310, "two") });
+  await mcp("content_brief", { ...brief, draft: filler(320, "three"), keep_previous: true });
+  const read = await mcp("get_brief_draft", { brief_id: made.brief.id });
+  assert.equal(read.draft.body, filler(320, "three"));
+  assert.deepEqual(
+    read.versions.map((item) => item.words),
+    [310, 300],
+    "keep_previous keeps the replaced draft even within 10 minutes of the same client's last save"
+  );
+});
