@@ -1,4 +1,4 @@
-import { BOT_CHALLENGE, isBotWall, isChallenged } from "./bot-walls.js";
+import { BOT_CHALLENGE, isBotWall, isChallenged, looksLikeChallenge } from "./bot-walls.js";
 import { hasNoindex, mayBeGeneralNoindex } from "./robots-directives.js";
 import { presenceFindings } from "./presence-rules.js";
 import { videoSourcesFromMarkup } from "./video-sources.js";
@@ -2122,7 +2122,7 @@ export function createAuditEngine({
         }
       );
 
-      const blocked = method !== "HEAD" && [403, 405, 429, 503].includes(response.status);
+      const blocked = method !== "HEAD" && [202, 403, 405, 429, 503].includes(response.status);
       const body = blocked ? await readBlockedSample(response) : "";
       return {
         ok: response.ok,
@@ -2132,7 +2132,7 @@ export function createAuditEngine({
         contentLength: Number(response.headers.get("content-length")) || 0,
         headers: headersToObject(response.headers),
         redirectChain,
-        ...(body && BOT_CHALLENGE.test(body) ? { challengeBody: true } : {}),
+        ...(body && looksLikeChallenge(body) ? { challengeBody: true } : {}),
         error: ""
       };
     } catch (error) {
@@ -2301,8 +2301,10 @@ export function createAuditEngine({
 
 function discoveryFileSummary(file = {}) {
   const body = String(file.body || "");
+  const html = Boolean(file.ok) && (/text\/html/i.test(file.contentType || "") || /^\s*<(?:!doctype|html)/i.test(body));
   return {
-    ok: Boolean(file.ok),
+    ok: Boolean(file.ok) && !html,
+    ...(html ? { html: true } : {}),
     status: file.status ?? null,
     url: file.url || "",
     contentType: file.contentType || "",
@@ -5892,7 +5894,7 @@ export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered 
   if (staticFetch.status >= 400) return `the server refused the plain request with HTTP ${staticFetch.status}`;
   const thinRaw = Number(staticFacts.wordCount || 0) < 50;
   const sample = String(staticFetch.body || "").slice(0, 20_000);
-  if (thinRaw && BOT_CHALLENGE.test(sample) && !BOT_CHALLENGE.test(String(rendered.title || "")))
+  if (thinRaw && looksLikeChallenge(sample, { pageWide: false }) && !BOT_CHALLENGE.test(String(rendered.title || "")))
     return "the plain request got a bot check instead of the page";
   return "";
 }

@@ -546,16 +546,24 @@ function formatProblems(type, node) {
   return invalid;
 }
 
-function invalidValues(type, node) {
-  const formats = formatProblems(type, node);
-  if (type !== "AggregateRating" && type !== "EmployerAggregateRating") return formats;
+function ratingProblems(node, prefix = "") {
+  if (!node || typeof node !== "object" || Array.isArray(node)) return [];
   const value = ratingNumber(node.ratingValue);
   const best = ratingNumber(node.bestRating) ?? 5;
   const worst = ratingNumber(node.worstRating) ?? 1;
-  const invalid = [];
-  if (Number.isNaN(value)) invalid.push(`ratingValue "${asList(node.ratingValue)[0]}" that isn't a number`);
-  else if (value !== null && Number.isFinite(best) && Number.isFinite(worst) && (value > best || value < worst))
-    invalid.push(`ratingValue ${value} outside its ${worst}-${best} scale`);
+  if (Number.isNaN(value)) return [`${prefix}ratingValue "${asList(node.ratingValue)[0]}" that isn't a number`];
+  if (value !== null && Number.isFinite(best) && Number.isFinite(worst) && (value > best || value < worst))
+    return [
+      `${prefix}ratingValue ${value} outside its ${worst}-${best} scale${node.bestRating === undefined && value > best ? ` (add bestRating ${value <= 10 ? 10 : 100})` : ""}`
+    ];
+  return [];
+}
+
+function invalidValues(type, node) {
+  const formats = formatProblems(type, node);
+  if (type === "Review") return [...ratingProblems(asList(node.reviewRating)[0], "reviewRating "), ...formats];
+  if (type !== "AggregateRating" && type !== "EmployerAggregateRating") return formats;
+  const invalid = ratingProblems(node);
   for (const field of ["ratingCount", "reviewCount"]) {
     const count = ratingNumber(node[field]);
     if (count !== null && !(count > 0)) invalid.push(`${field} ${asList(node[field])[0]}, which must be above 0`);
