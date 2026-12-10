@@ -445,12 +445,21 @@ function schemaNapMismatches(pages, input, ownLocations) {
     );
     const inEnteredTown = entries.filter((entry) => inTown(entry.locality) || inTown(place(entry)));
     const phoneInTown = withPhone.filter((entry) => inEnteredTown.includes(entry));
+    const namedForTown = (entry) => {
+      const words = normalizeSearchText(place(entry)).split(" ").filter(Boolean);
+      return words.length > 0 && words.every((word) => enteredTown.includes(` ${word} `));
+    };
+    const onlyOne = (list) => {
+      if (list.length < 2) return list[0] || null;
+      const named = list.filter(namedForTown);
+      return named.length === 1 ? named[0] : null;
+    };
     const home =
       byPostcode ||
       (withPhone.length === 1 ? withPhone[0] : null) ||
       byStreet ||
-      (phoneInTown.length === 1 ? phoneInTown[0] : null) ||
-      (inEnteredTown.length === 1 ? inEnteredTown[0] : null);
+      onlyOne(phoneInTown) ||
+      onlyOne(inEnteredTown);
     homes.set(key, home ? [home] : []);
     return homes.get(key);
   };
@@ -728,7 +737,27 @@ function pagesMatchingText(pages = [], expected = "", mode = "phrase") {
 
 const wordsPattern = (words) => new RegExp(words.map((word) => `(?<![\\p{L}])${word}(?![\\p{L}])`).join("|"), "iu");
 
-const FOREIGN_MOVE = ["umgezogen", "déménag\\p{L}*", "nos (?:hemos )?mud\\p{L}*", "verhuisd", "trasferit\\p{L}*"];
+const MONTH_NAMES = [
+  "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec",
+  "january|february|march|april|june|july|august|september|october|november|december",
+  "januar|februar|märz|mai|juni|juli|oktober|dezember",
+  "janvier|février|mars|avril|juin|juillet|août|septembre|octobre|novembre|décembre",
+  "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre",
+  "januari|februari|maart|mei|augustus",
+  "gennaio|febbraio|aprile|maggio|giugno|luglio|settembre|ottobre|dicembre"
+].join("|");
+const DATE_AHEAD = `(?!(?:\\d{1,2}(?:st|nd|rd|th|er|e|\\.|º)?\\s+)?(?:${MONTH_NAMES})(?![\\p{L}])|today|now|monday|tuesday|wednesday|thursday|friday|saturday|sunday)`;
+const ARTICLE = "(?:(?:the|der|die|dem|den|la|le|l'|el|het|il|lo)\\s+)?";
+const OLD_START = `${DATE_AHEAD}(?:${[
+  "(?:unit|units|suite|ste\\.?|flat|apt\\.?|apartment|no\\.?|number|nr\\.?|nº|n°|building|bldg\\.?)\\s*\\d",
+  "\\+?\\(?\\d[\\d\\s().-]{6,}\\d",
+  "\\d{1,5}[a-z]?(?:[-–/]\\d{1,5}[a-z]?)?,?\\s+\\p{L}",
+  "[\\p{Lu}][\\p{L}'’.&-]*(?:\\s+[\\p{L}][\\p{L}'’.&-]*){0,4},\\s*(?:(?:unit|suite|no\\.?)\\s*)?\\d",
+  "[\\p{Lu}][\\p{L}'’.-]*(?:\\s+(?!(?:at|in|on|by|near|of|for|and|our|to|from|with|we|is|are)(?![\\p{L}]))[\\p{L}][\\p{L}'’.-]*){0,3}\\s+\\d{1,5}[a-z]?(?![\\p{L}\\d])"
+].join("|")})`;
+const OLD_AHEAD = `(?=${ARTICLE}${OLD_START})`;
+const OLD_AT_START = new RegExp(`^\\s*${ARTICLE}${OLD_START}`, "iu");
+const OLD_ANYWHERE = new RegExp(`(?:^|[\\s,(:])${OLD_START}`, "iu");
 
 const PAST_LOCATION = wordsPattern([
   "formerly",
@@ -739,64 +768,111 @@ const PAST_LOCATION = wordsPattern([
   "used to be",
   "we left",
   "have left",
+  "dejamos",
+  "abbiamo lasciato",
+  "avons quitté",
   "(?:goodbye|farewell)(?: to)?\\s+(?=\\d)",
   "was\\s*:\\s*(?=\\d)",
-  ...FOREIGN_MOVE,
   "früher",
-  "ehemal\\p{L}*",
+  "vorher",
+  "zuvor",
+  "ehemalige[nrs]? (?:adresse|standort|sitz|nummer|telefonnummer|geschäftsräume)",
   "bisherig\\p{L}*",
   "alten? (?:adresse|nummer|telefonnummer|standort)",
   "nicht mehr (?:gültig|erreichbar|aktiv)",
+  "sind nicht mehr",
   "anciennement",
   "ancienne adresse",
   "ancien (?:numéro|local|site)",
+  "ne sommes plus",
   "adieu",
   "anteriormente",
+  "antes (?:en|estábamos)",
   "antigu[oa] (?:dirección|local|número)",
   "voorheen",
+  "adres was",
   "oude? (?:adres|nummer|locatie)",
   "precedente (?:sede|indirizzo)",
   "vecchi[oa] (?:sede|indirizzo|numero)"
 ]);
 
 const MOVE_NOTICE = wordsPattern([
-  "(?:we|we've|we have|we are|we're|we had|has|have|had|has been|have been|is now|are now)\\s+(?:now\\s+|recently\\s+|just\\s+|finally\\s+)?(?:moved|relocated|moving|relocating)(?=\\s*(?:[.!:,;)]|$|(?:from|to|out|in|into|premises|offices?|shops?|location|address|across|round|around|over the road)(?![\\p{L}])))",
-  "(?:is|are)\\s+(?:now\\s+)?(?:moving|relocating)(?=\\s*(?:[.!]|$|(?:from|to)\\s+(?=\\d)))",
-  "(?:has|have) changed(?=\\s*(?:[.!:]|$|from\\s+(?=\\d)))",
-  "new (?:premises|address|phone number|telephone number|number)",
+  `(?:we|we've|we have|we are|we're|we had|has|have|had|has been|have been|is now|are now|have you)\\s+(?:(?:now|recently|just|finally|officially|successfully|soon|\\p{L}+ly)\\s+)?(?:moved|relocated|moving|relocating)(?:\\s+(?:soon|officially|recently|again))?(?=\\s*(?:[.!?:,;)]|$|(?:from|to|out|in|into|premises|offices?|shops?|location|address|across|round|around|over the road|on\\s+(?:\\d|${MONTH_NAMES}|the\\s+\\d))(?![\\p{L}])))`,
+  `(?:is|are)\\s+(?:now\\s+)?(?:moving|relocating)(?=\\s*(?:[.!]|$|(?:from|to)\\s+${OLD_AHEAD}))`,
+  "(?:we|we're|we are) on the move(?=\\s*(?:[.!]|$))",
+  "did\\s+(?:you|we|[\\p{L}&'’ ]{1,40}?)\\s+(?:move|relocate)(?=\\s*\\?)",
+  "(?:our |the )?(?:phone |telephone )?number (?:has|have) changed",
+  "(?:our |the )?address (?:has|have) changed",
+  "we(?:'ve| have) changed (?:our )?(?:address|number|phone number|premises)",
   "(?:relocation|moving) notice",
-  "change of (?:address|number)",
-  "we were (?:based )?(?:at|in)\\s+(?=\\d)",
-  ...FOREIGN_MOVE,
+  `(?:moved|relocated)\\s+from\\s+${OLD_AHEAD}`,
+  `we were (?:based )?(?:at|in)\\s+${OLD_AHEAD}`,
+  "umgezogen",
+  "(?:wir )?ziehen (?:bald )?um",
   "neuer? (?:adresse|standort)",
+  "déménag(?:é|ée|és|ées|eons|eront|era|e)",
   "nouvelle adresse",
+  "nos (?:hemos )?(?:mudado|trasladado)",
+  "nos (?:mudamos|trasladamos)",
   "nueva dirección",
+  "verhuisd",
+  "verhuizen",
   "nieuw adres",
+  "trasferit[aie]",
+  "ci trasferiamo",
+  "ci siamo spostati",
+  "nuova sede",
   "nuovo indirizzo"
 ]);
+const NOTICE_LABEL =
+  /^\s*(?:please note:?\s+)?(?:(?:our|the)\s+)?(?:new\s+(?:premises|address|location|phone number|telephone number|number)|change of (?:address|number)|moved)(?=\s*[!.:]|\s*$|\s+is(?![\p{L}]))/iu;
 
-const MONTHS =
-  "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december";
+const FROM_CUES = "from|von|vom|du|de|des|desde|van|vanaf|da|dal|dalla|dallo";
+const TO_CUES = "to|nach|in die|zur|zum|au|aux|à|a|al|alla|hasta|naar";
 const FROM_OLD = new RegExp(
-  `(?<![\\p{L}])from\\s+(?=\\d)(?!(?:\\d{1,2}(?:st|nd|rd|th)?\\s+)?(?:${MONTHS})(?![\\p{L}])|today|now|monday|tuesday|wednesday|thursday|friday|saturday|sunday)[^]*?(?=(?<![\\p{L}])to(?![\\p{L}])|$)`,
+  `(?<![\\p{L}])(?:${FROM_CUES})\\s+${OLD_AHEAD}[^]*?(?=(?<![\\p{L}])(?:${TO_CUES})(?![\\p{L}])|$)`,
   "giu"
 );
-const INSTEAD_OF = wordsPattern(
-  [
-    "instead of",
-    "rather than",
-    "anstatt",
-    "statt",
-    "au lieu de",
-    "en lugar de",
-    "en vez de",
-    "invece di",
-    "in plaats van"
-  ].map((word) => `${word}\\s+(?=\\d)`)
+const INSTEAD_OF = new RegExp(
+  `(?<![\\p{L}])(?:instead of|rather than|anstatt|statt|au lieu de|en lugar de|en vez de|invece di|in plaats van)\\s+(?:(?:in|im|am|an|bei|du|de|en|op)\\s+)?${OLD_AHEAD}`,
+  "iu"
 );
-const NOW_IS = /^[^]*?(?<![\p{L}])(?:is|are) now\s+(?=\d)|^[^]*?(?:\u2192|->)\s*(?=\d)/iu;
-const WERE_AT = /(?<![\p{L}])we were (?:based )?(?:at|in)\s+(?=\d)[^)]*/giu;
+const NOW_IS =
+  /(?<![\p{L}])(?:is|are) now(?![\p{L}])|\u2192|->|(?<![\p{L}])(?:is nu|ist jetzt|ist nun|est désormais|est maintenant|ahora es|ahora está en|ora è)(?![\p{L}])/iu;
+const WERE_AT = new RegExp(`(?<![\\p{L}])we were (?:based )?(?:at|in)\\s+${OLD_AHEAD}[^)]*`, "giu");
+const CLAUSE_BREAK = /[,;:()\u2013\u2014]|\s-\s/gu;
+const SENTENCE_BREAK = /(?<=[.!?])(?<!(?:^|[\s(])(?:no|st|nr|ste|apt|bldg|tel|tél|\d{1,2})\.)\s+/iu;
 const NOTICE_BLOCKS = 6;
+
+const napKind = (text, atStart = false) => {
+  const value = String(text).trim();
+  if (/^\+?\(?\d[\d\s().-]{6,}\d[.,]?$/u.test(value)) return "phone";
+  return (atStart ? OLD_AT_START : OLD_ANYWHERE).test(value) ? "address" : "";
+};
+
+function pastClauses(sentence) {
+  const parts = [];
+  let last = 0;
+  for (const match of sentence.matchAll(new RegExp(PAST_LOCATION.source, "giu"))) {
+    if (match.index < last) continue;
+    let from = 0;
+    let to = sentence.length;
+    let end = match.index + match[0].length;
+    const colon = /^\s*[:\t]/u.exec(sentence.slice(end));
+    if (colon || /:\s*$/u.test(match[0])) end += colon ? colon[0].length : 0;
+    for (const edge of sentence.matchAll(CLAUSE_BREAK)) {
+      if (edge.index + edge[0].length <= match.index) from = edge.index + edge[0].length;
+      else if (edge.index >= end) {
+        to = edge.index;
+        break;
+      }
+    }
+    from = Math.max(from, last);
+    parts.push([from, to]);
+    last = to;
+  }
+  return parts;
+}
 
 function bodyBlocks(rendered) {
   const text = String(rendered.bodyText || rendered.bodySample || "");
@@ -835,19 +911,32 @@ function currentText(page = {}, input = {}) {
     dropped.push(old);
     return " ";
   };
+  const nowIs = (sentence) => {
+    const cue = NOW_IS.exec(sentence);
+    if (!cue) return sentence;
+    const before = sentence.slice(0, cue.index);
+    const after = sentence.slice(cue.index + cue[0].length);
+    const kind = napKind(before);
+    if (!kind || kind !== napKind(after.split(/[,;(]|\s-\s/u)[0], true) || namesBusiness(before)) return sentence;
+    dropped.push(before);
+    return ` ${after}`;
+  };
   const readBlock = (block, notice) => {
-    for (const sentence of String(block).split(/(?<=[.!?])\s+/u)) {
-      if (PAST_LOCATION.test(sentence)) {
-        dropped.push(sentence);
-        continue;
+    for (const sentence of String(block).split(SENTENCE_BREAK)) {
+      let rest = "";
+      let at = 0;
+      for (const [from, to] of pastClauses(sentence)) {
+        rest += `${sentence.slice(at, from)} `;
+        dropped.push(sentence.slice(from, to));
+        at = to;
       }
-      let rest = sentence;
+      rest += sentence.slice(at);
       const instead = rest.match(INSTEAD_OF);
       if (instead) {
         dropped.push(rest.slice(instead.index));
         rest = rest.slice(0, instead.index);
       }
-      if (notice) rest = rest.replace(FROM_OLD, drop).replace(WERE_AT, drop).replace(NOW_IS, drop);
+      if (notice) rest = nowIs(rest.replace(FROM_OLD, drop).replace(WERE_AT, drop));
       kept.push(rest);
     }
   };
@@ -863,7 +952,7 @@ function currentText(page = {}, input = {}) {
   let noticeLevel = 0;
   for (const block of bodyBlocks(rendered).filter(Boolean)) {
     const level = headings.get(normalizeSearchText(block));
-    if (MOVE_NOTICE.test(block)) {
+    if (MOVE_NOTICE.test(block) || NOTICE_LABEL.test(block)) {
       notice = NOTICE_BLOCKS;
       noticeLevel = level || 7;
     } else if (level && level <= noticeLevel) notice = 0;

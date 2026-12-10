@@ -44,19 +44,27 @@ address from your business" with the page, both values and the corrected fields 
 report through the local repairs list (`shared/local-seo-audit.js` `schemaNapMismatches`).
 
 Text that names a past location doesn't count as showing it. The crawler keeps where the page's blocks break
-(`bodyBreaks`, offsets into `bodyText`), so a sentence never runs into the next card. A sentence is dropped when it
-calls a value old ("Old address:", "our old number", "formerly", "previously", "no longer in use", "we left",
-"Goodbye 4 Old Road", "was: 4 Old Road", and the same in German, French, Spanish, Dutch and Italian). "Instead of" or
-"rather than" followed by a number drops the rest of the sentence. A moving notice ("We've moved!", "X is moving!",
-"is relocating from 4 ...", "Our number has changed", "Relocation notice", "Change of address", "New address", "New
-phone number", "we were at 4 ...") stays open for 6 blocks. A notice that starts in a heading keeps going through
-smaller subheadings and ends at the next heading of the same or a higher level; one that starts in a paragraph ends at
-any heading. In it, the old side is dropped only when a number follows: "from 4 Old Road" (not "from 1 March"), "4 Old
-Road is now 12 Park Row", "4 Old Road → 12 Park Row" and "(we were at 4 Old Road)". Text that names the business's
-entered address or phone is never dropped. Marketing copy drops nothing: "Our new office is now open", "Moving to a new
-home?", "Is moving home stressful?", "Your family is moving to York?", "We were at the Great Yorkshire Show", "We run
-moves from our York depot at ...", "Say goodbye to blocked drains", "Rather than wait", "was: £120". Every case in both
-directions is in `test/local-moving-notices.test.mjs`. A
+(`bodyBreaks`, offsets into `bodyText`), so a sentence never runs into the next card. Words that call a value old
+("Old address:", "our old number", "formerly", "previously", "no longer in use", "we left", "Goodbye 4 Old Road",
+"was: 4 Old Road", and German, French, Spanish, Dutch and Italian ones such as "vorher", "ne sommes plus", "antes en",
+"adres was", "vecchio indirizzo") drop only their own clause, up to the next comma, bracket, colon or dash (a label's
+value after its colon goes too). So "Acme York (formerly Smith Plumbing), 1 Stonegate" keeps the branch's address.
+"Instead of", "rather than", "statt", "in plaats van" and the like drop the rest of the sentence when an address or
+number follows. A moving notice opens for 6 blocks on "We've moved!", "We've officially moved", "We're moving soon",
+"We moved on 1 March", "We're on the move", "Have you moved?", "Did Acme move?", "X is moving!", "Our number has
+changed", "Relocation notice", a heading that is just "Change of address", "New address", "New location" or "New phone
+number", "moved from 4 ...", "we were at 4 ...", and the same in German, French, Spanish, Dutch and Italian ("Wir sind
+umgezogen", "Wir ziehen um", "Nous avons déménagé", "Nos hemos mudado", "We verhuizen", "Ci siamo trasferiti", "Nuova
+sede"). A notice that starts in a heading keeps going through smaller subheadings and ends at the next heading of the
+same or a higher level; one that starts in a paragraph ends at any heading. In it, the old side is dropped only when it
+looks like an address or a phone: "from 4 Old Road", "from Unit 4", "from Suite 200, 400 Elm St", "from The Old Mill,
+4 Old Road" (never "from 1 March" or "from 8am"), "von … nach", "du … au", "de … a", "van … naar", "da … a",
+"(we were at Unit 4 …)", and "4 Old Road is now 12 Park Row" or "4 Old Road → 12 Park Row" only when both sides are
+the same kind (an address to an address, a phone to a phone). Text that names the business's entered address or phone
+is never dropped. Everyday copy opens no notice: "Boiler rules have changed", "Our opening hours have changed", "Prices
+have changed", "Our new premises in York", "Change of address checklist", "Text our new number", "Moving to a new
+home?", "Is moving home stressful?", "We were at the Great Yorkshire Show", and the French word "Déménagement". Every
+case in both directions is in `test/local-moving-notices.test.mjs`. A
 `tel:` link counts only when its number isn't only in dropped text.
 
 Branch pages are left alone. The business name the owner typed and every node name are compared the same way:
@@ -85,7 +93,8 @@ site; a partner list with brand-like names stays "missing". In an own list one e
 taken as the head office and checked against the business's phone and address: the one with the business's postcode,
 else the only entry with its phone, else its street (whole words, so "12 High Street" is not "112 High Street"), else
 the only entry with its phone in the town of the entered address (the part after the first comma), else the only entry
-in that town. A booking number shared by every branch picks nothing on its own. Other entries, including a second branch in the same town, are left alone. The brand is read without a leading
+in that town. When two entries share the town, the one named for the town alone ("Acme Plumbing Leeds", not "Acme
+Plumbing Leeds South") is taken. A booking number shared by every branch picks nothing on its own. Other entries, including a second branch in the same town, are left alone. The brand is read without a leading
 "The", and a one-word brand keeps its "& Sons" or "& Co".
 
 ## Multi-location brands
