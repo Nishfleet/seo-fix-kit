@@ -3,24 +3,74 @@ const SETTINGS = new Set([
   "max-image-preview",
   "max-video-preview",
   "unavailable_after",
-  "unavailable-after"
+  "unavailable-after",
+  "ai-grounding",
+  "ai-training"
 ]);
 
-export function robotsDirectives(value = "", agent = "googlebot") {
-  const wanted = String(agent || "").toLowerCase();
-  const found = new Set();
+const DIRECTIVES = new Set([
+  "all",
+  "index",
+  "noindex",
+  "follow",
+  "nofollow",
+  "none",
+  "noarchive",
+  "nocache",
+  "nosnippet",
+  "notranslate",
+  "noimageindex",
+  "indexifembedded",
+  "noodp",
+  "noydir"
+]);
+
+const isRule = (token) => {
+  const name = token.split(":")[0].trim().toLowerCase();
+  return DIRECTIVES.has(name) || SETTINGS.has(name);
+};
+
+export function robotsEntries(value = "") {
+  const entries = [];
+  for (const line of String(value || "").split(/\r?\n/)) entries.push(...lineEntries(line));
+  return entries;
+}
+
+function lineEntries(line) {
+  const entries = [];
   let current = "";
-  for (const raw of String(value || "").split(",")) {
-    let token = raw.trim().toLowerCase();
-    const prefixed = token.match(/^([a-z0-9_.-]+)\s*:\s*(.*)$/);
-    if (prefixed && !SETTINGS.has(prefixed[1])) {
-      current = prefixed[1];
+  for (const raw of line.split(",")) {
+    let token = raw.trim();
+    const last = entries[entries.length - 1];
+    if (last?.name.startsWith("unavailable") && /^\d/.test(token)) {
+      last.value = `${last.value}, ${token}`;
+      continue;
+    }
+    const prefixed = token.match(/^([a-z0-9_.-]+)\s*:\s*(.*)$/i);
+    if (prefixed && !SETTINGS.has(prefixed[1].toLowerCase()) && isRule(prefixed[2])) {
+      current = prefixed[1].toLowerCase();
       token = prefixed[2].trim();
     }
-    if (!token || SETTINGS.has(token.split(":")[0].trim())) continue;
-    if (!current || current === wanted) found.add(token);
+    if (!token) continue;
+    const setting = token.match(/^([a-z_-]+)\s*:\s*(.*)$/i);
+    const name = (setting ? setting[1] : token).toLowerCase();
+    entries.push({ agent: current, name, value: setting ? setting[2].trim() : "" });
   }
-  return found;
+  return entries;
+}
+
+const applies = (entry, agent) => !entry.agent || entry.agent === String(agent || "").toLowerCase();
+
+export function robotsDirectives(value = "", agent = "googlebot") {
+  return new Set(
+    robotsEntries(value)
+      .filter((entry) => applies(entry, agent) && !SETTINGS.has(entry.name))
+      .map((entry) => entry.name)
+  );
+}
+
+export function robotsSetting(value = "", name = "", agent = "googlebot") {
+  return robotsEntries(value).find((entry) => applies(entry, agent) && entry.name === name)?.value || "";
 }
 
 export function hasNoindex(value = "", agent = "googlebot") {

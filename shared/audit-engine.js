@@ -1125,12 +1125,13 @@ export function createAuditEngine({
         if (!page?.isHtml) continue;
         if (pages.length && Number(page.status) >= 400) continue;
         const finalKey = page.rendered?.finalUrl ? crawlKey(withoutHash(page.rendered.finalUrl)) : nextKey;
-        if (finalKey !== nextKey && !page.redirected && clientRedirectKind(page, nextUrl)) {
-          const hop = {
-            from: nextUrl,
-            to: withoutHash(page.rendered.finalUrl),
-            kind: clientRedirectKind(page, nextUrl)
-          };
+        const served = withoutHash(page.finalUrl || nextUrl);
+        const clientKind =
+          page.rendered?.finalUrl && hrefOf(withoutHash(page.rendered.finalUrl)) !== hrefOf(served)
+            ? clientRedirectKind(page, served)
+            : "";
+        if (clientKind) {
+          const hop = { from: served, to: withoutHash(page.rendered.finalUrl), kind: clientKind };
           if (clientRedirects.length < 200) clientRedirects.push(hop);
           page.clientRedirect = hop;
         }
@@ -1550,6 +1551,7 @@ export function createAuditEngine({
       return {
         url,
         finalUrl: result.url,
+        redirected: Boolean(result.url) && crawlKey(result.url) !== crawlKey(url),
         status: result.status,
         headers: result.headers,
         static: facts,
@@ -2291,13 +2293,23 @@ function localAuditUrlStatus(value) {
 
 const CANONICAL_HEAD_BYTES = 65_536;
 
+function hrefOf(url) {
+  try {
+    return new URL(url).href;
+  } catch {
+    return String(url || "");
+  }
+}
+
 function clientRedirectKind(page, requested) {
   if (page.static?.metaRefresh || page.rendered?.metaRefresh) return "meta refresh";
   if (Object.keys(page.headers || {}).some((key) => key.toLowerCase() === "refresh")) return "Refresh header";
   try {
     const from = new URL(requested);
     const to = new URL(page.rendered?.finalUrl || "");
-    return from.origin === to.origin && from.pathname === to.pathname ? "" : "JavaScript";
+    const samePath = from.origin === to.origin && from.pathname === to.pathname;
+    const sameTitle = (page.static?.title || "").trim() === (page.rendered?.title || "").trim();
+    return samePath && sameTitle ? "" : "JavaScript";
   } catch {
     return "";
   }
@@ -3820,11 +3832,37 @@ function buildFindings({
   const externalUnreachable =
     externalNoAnswer >= EXTERNAL_UNREACHABLE_MIN &&
     externalNoAnswer >= externalChecks.length * EXTERNAL_UNREACHABLE_SHARE;
+  const crawledOk = new Set(
+    pages
+      .filter((page) => Number(page.status) >= 200 && Number(page.status) < 300)
+      .flatMap((page) => [page.url, page.finalUrl, page.rendered?.finalUrl].filter(Boolean).map(crawlKey))
+  );
+  const challenged = pages.flatMap((page) =>
+    (page.linkChecks || []).filter((check) => check.kind === "internal" && isChallenged(check))
+  );
   const isBrokenInternal = (check) =>
     check.kind === "internal" &&
     isBrokenResource(check) &&
     !refusedByBotWall(check) &&
+    !isChallenged(check) &&
+    !(!check.status && crawledOk.has(crawlKey(check.url))) &&
     !isEmailProtectionUrl(check.url);
+  if (challenged.length && !plainRequestsBlocked) {
+    const urls = [...new Set(challenged.map((check) => formatResourceUrl(check.url)))];
+    add({
+      type: "issue",
+      severity: "notice",
+      title: "A bot challenge stopped some of our link checks",
+      why: "Your CDN or firewall answered some requests with a challenge page instead of the page itself. Those links weren't checked, and search and AI crawlers that hit the same rule can be blocked too.",
+      evidence: `${urls.length} URL${urls.length === 1 ? "" : "s"} challenged, including ${urls.slice(0, 3).join(", ")}.`,
+      fix: "Check the firewall, rate-limit or bot rules that match these paths, and make sure verified search and AI crawlers are allowed through.",
+      source:
+        "https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/",
+      confidence: "needs-review",
+      effort: "15-30 min",
+      workType: "technical"
+    });
+  }
   const sitewideBroken = sitewideBrokenLinks(
     pages.filter((page) => !isPrivateSignInPage(page)),
     isBrokenInternal
@@ -3839,7 +3877,7 @@ function buildFindings({
         .slice(0, 5)
         .map(
           ({ check, pages: count, region }) =>
-            `${formatResourceUrl(check.url)} returned ${check.status || check.error || "no response"} on ${count} pages${region ? ` (in the ${region})` : ""}`
+            `${formatResourceUrl(check.url)} returned ${check.status || resourceErrorText(check.error)} on ${count} pages${region ? ` (in the ${region})` : ""}`
         )
         .join("; "),
       fix: "Fix the link once in the shared menu, footer or sidebar template: point it at a page that loads, add a redirect, or remove it.",
@@ -5628,6 +5666,18 @@ export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
     .sort((a, b) => b.pages - a.pages || a.check.url.localeCompare(b.check.url));
 }
 
+export function isChallenged(check) {
+  const mitigated = Object.entries(check?.headers || {}).find(([key]) => key.toLowerCase() === "cf-mitigated")?.[1];
+  return Boolean(check?.status && [403, 429, 503].includes(check.status) && /challenge/i.test(String(mitigated || "")));
+}
+
+function resourceErrorText(error) {
+  if (!error) return "no response";
+  return /timeout|timed out|aborted/i.test(String(error))
+    ? `no response within ${RESOURCE_LIMITS.timeoutMs / 1000} s`
+    : String(error);
+}
+
 function isBrokenResource(check) {
   if (isThrottledResource(check)) return false;
   if (isSameOriginInfraFailure(check)) return false;
@@ -5636,7 +5686,7 @@ function isBrokenResource(check) {
 
 function formatResourceEvidence(resources = []) {
   const shown = resources.slice(0, 5).map((resource) => {
-    const status = resource.status || resource.error || "no response";
+    const status = resource.status || resourceErrorText(resource.error);
     const destination =
       resource.redirected && resource.finalUrl && resource.finalUrl !== resource.url
         ? ` -> ${formatResourceUrl(resource.finalUrl)}`
@@ -6252,15 +6302,15 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/proof": "2026-12-06T09:28:08Z",
   "/support": "2026-12-06T02:02:22Z",
   "/terms": "2026-12-07T08:40:52Z",
-  "/dpa": "2026-12-08T04:16:32Z",
+  "/dpa": "2026-12-10T06:20:18Z",
   "/about": "2026-12-06T16:42:04Z",
   "/agencies": "2026-12-06T16:42:04Z",
-  "/security": "2026-12-08T04:16:32Z",
+  "/security": "2026-12-10T06:20:18Z",
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-08T03:27:34Z",
-  "/docs/api": "2026-12-08T04:16:32Z",
+  "/docs": "2026-12-10T06:02:48Z",
+  "/docs/api": "2026-12-10T06:20:18Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
@@ -6268,10 +6318,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/read-report": "2026-12-07T08:40:52Z",
   "/docs/report-history": "2026-12-08T03:02:44Z",
   "/docs/share-report": "2026-12-06T16:42:04Z",
-  "/docs/fix-files": "2026-12-08T03:02:44Z",
-  "/docs/github-pull-requests": "2026-12-08T03:02:44Z",
-  "/docs/cms-fixes": "2026-12-08T04:16:32Z",
-  "/docs/repair-queue": "2026-12-08T03:02:44Z",
+  "/docs/fix-files": "2026-12-10T06:02:48Z",
+  "/docs/github-pull-requests": "2026-12-10T06:02:48Z",
+  "/docs/cms-fixes": "2026-12-10T06:02:48Z",
+  "/docs/repair-queue": "2026-12-10T06:02:48Z",
   "/docs/keyboard-shortcuts": "2026-12-06T16:42:04Z",
   "/docs/google-search-console": "2026-12-06T16:42:04Z",
   "/docs/search-console-numbers": "2026-12-06T16:42:04Z",
@@ -6307,8 +6357,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/key-page-watch": "2026-12-06T17:00:33Z",
   "/docs/ip-allowlist": "2026-12-06T16:42:04Z",
   "/docs/company-sso": "2026-12-06T16:42:04Z",
-  "/docs/meta-templates": "2026-12-08T03:02:44Z",
-  "/docs/index-now": "2026-12-08T03:02:44Z",
+  "/docs/meta-templates": "2026-12-10T06:02:48Z",
+  "/docs/index-now": "2026-12-10T06:02:48Z",
   "/docs/excel-export": "2026-12-06T16:42:04Z",
   "/docs/n8n": "2026-12-07T12:44:29Z",
   "/docs/billing": "2026-12-08T03:02:44Z",
@@ -6317,10 +6367,10 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/delete-account": "2026-12-08T03:02:44Z",
   "/docs/api-keys": "2026-12-06T18:01:48Z",
   "/docs/webhooks": "2026-12-07T08:40:52Z",
-  "/docs/mcp": "2026-12-06T21:34:59Z",
+  "/docs/mcp": "2026-12-10T06:20:18Z",
   "/changelog": "2026-12-06T16:42:04Z",
-  "/checks": "2026-12-08T03:27:34Z",
-  "/issues": "2026-12-08T03:27:34Z",
+  "/checks": "2026-12-10T06:20:18Z",
+  "/issues": "2026-12-10T06:20:18Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",
@@ -6420,7 +6470,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/integrations/google-ads": "2026-12-06T16:42:04Z",
   "/integrations/microsoft-advertising": "2026-12-06T16:42:04Z",
   "/integrations/openai-ads": "2026-12-06T16:42:04Z",
-  "/integrations/mcp": "2026-12-06T21:34:59Z",
+  "/integrations/mcp": "2026-12-10T06:20:18Z",
   "/integrations/api-webhooks": "2026-12-06T16:42:04Z",
   "/integrations/ghost": "2026-12-07T15:28:19Z",
   "/integrations/contentful": "2026-12-07T15:28:19Z",

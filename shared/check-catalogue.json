@@ -2828,6 +2828,13 @@
     "issue": ""
   },
   {
+    "title": "A bot challenge stopped some of our link checks",
+    "severity": "notice",
+    "area": "links",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
     "title": "Anchor text over-optimization risk: \"…\"",
     "severity": "notice",
     "area": "links",

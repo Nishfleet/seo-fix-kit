@@ -10,6 +10,80 @@ const sameUrl = (a, b) => {
   }
 };
 
+const ROBOTS_SETTINGS = new Set([
+  "max-snippet",
+  "max-image-preview",
+  "max-video-preview",
+  "unavailable_after",
+  "unavailable-after",
+  "ai-grounding",
+  "ai-training"
+]);
+
+export function headerNoindex(value, agent = "googlebot") {
+  for (const line of String(value || "").split(/\n/)) {
+    let target = "";
+    for (const part of line.split(",")) {
+      let token = part.trim().toLowerCase();
+      const prefix = token.match(/^([a-z][\w-]*)\s*:\s*(.+)$/);
+      if (prefix && !ROBOTS_SETTINGS.has(prefix[1])) {
+        target = prefix[1];
+        token = prefix[2].trim();
+      }
+      if ((!target || target === agent) && (token === "noindex" || token === "none")) return true;
+    }
+  }
+  return false;
+}
+
+const robotsPattern = (path) =>
+  new RegExp(
+    `^${path
+      .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, ".*")
+      .replace(/\\\$$/, "$")}`
+  );
+
+export function robotsTxtBlocks(text, url, agent = "googlebot") {
+  if (typeof text !== "string") return null;
+  const groups = [];
+  let current = null;
+  let lastWasAgent = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, "").trim();
+    const match = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
+    if (!match) continue;
+    const field = match[1].toLowerCase();
+    const value = match[2].trim();
+    if (field === "user-agent") {
+      if (!lastWasAgent) groups.push((current = { agents: [], rules: [] }));
+      current.agents.push(value.toLowerCase());
+      lastWasAgent = true;
+    } else {
+      lastWasAgent = false;
+      if (current && (field === "allow" || field === "disallow") && value)
+        current.rules.push({ allow: field === "allow", path: value });
+    }
+  }
+  const named = groups.filter((group) => group.agents.some((name) => name !== "*" && agent.startsWith(name)));
+  const chosen = named.length ? named : groups.filter((group) => group.agents.includes("*"));
+  let path;
+  try {
+    const parsed = new URL(url);
+    path = parsed.pathname + parsed.search;
+  } catch {
+    return null;
+  }
+  let best = null;
+  for (const rule of chosen.flatMap((group) => group.rules)) {
+    if (!robotsPattern(rule.path).test(path)) continue;
+    const length = rule.path.length;
+    if (!best || length > best.length || (length === best.length && rule.allow && !best.allow))
+      best = { ...rule, length };
+  }
+  return best && !best.allow ? best.path : null;
+}
+
 export function pageChecks(facts) {
   const checks = [];
   const add = (status, label, detail = "") => checks.push({ status, label, detail });
@@ -18,6 +92,10 @@ export function pageChecks(facts) {
     .map((token) => token.trim().toLowerCase())
     .some((token) => token === "noindex" || token === "none");
   if (noindex) add("bad", "This page tells search engines not to index it", facts.robots);
+  else if (headerNoindex(facts.xRobotsTag))
+    add("bad", "The server's X-Robots-Tag header tells search engines not to index this page", facts.xRobotsTag);
+  const blockedBy = robotsTxtBlocks(facts.robotsTxt, facts.url);
+  if (blockedBy) add("bad", "robots.txt stops Googlebot from crawling this page", `Disallow: ${blockedBy}`);
   const title = facts.title.trim();
   if (!title) add("bad", "No title tag");
   else if (title.length > 60) add("warn", `Title is ${title.length} characters, Google usually cuts it near 60`, title);

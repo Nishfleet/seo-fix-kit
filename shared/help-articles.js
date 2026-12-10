@@ -271,7 +271,11 @@ export const HELP_ARTICLES = [
       "rank math",
       "translated",
       "multilingual",
-      "translate and adapt"
+      "translate and adapt",
+      "contentful",
+      "magento",
+      "webflow localization",
+      "locale"
     ],
     body: [
       "The **Apply the fixes in your CMS** panel appears on unlocked reports.",
@@ -296,7 +300,14 @@ export const HELP_ARTICLES = [
           "Changed your mind? Click **Undo**."
         ]
       },
-      "Translated pages, meaning pages under a language folder such as /fr/ or /en-ca/ on Shopify and Wix, are never written into your main-language SEO fields, so your main language is never overwritten. The preview lists them under **need a hand edit** with the text to copy and a link to Shopify's Translate & Adapt or Wix Multilingual's Translation Manager. Where it is switched on for Shopify, the SEO title and description of a page under a plain language folder (like /fr/) are saved as that language's translation instead, and **Undo** removes it.",
+      "Translated pages are pages under a language folder such as /fr/ or /en-ca/, or a Wix page with ?lang=fr. Fixes never overwrite your main language with them. What happens depends on the CMS:",
+      {
+        list: [
+          "**Shopify and Wix:** the preview lists translated pages under **need a hand edit** with the text to copy and a link to Shopify's Translate & Adapt or Wix Multilingual's Translation Manager. Where it is switched on for Shopify, the SEO title and description of a page under a plain language folder (like /fr/) are saved as that language's translation instead, and **Undo** removes it.",
+          "**Contentful, Strapi, Payload, DatoCMS, Sanity and Magento:** a translated page is a hand edit that names where that language is edited in your CMS. A folder for the CMS's own default language (such as /en/ on an English Contentful space) is still written as normal.",
+          "**Webflow with Localization:** a static page under a language folder (such as /fr/about) gets its SEO and Open Graph title and description written to that language, and **Undo** puts the language's own text back. Translated CMS item pages and schema on translated pages are hand edits in the Designer's Localization view."
+        ]
+      },
       "Links on your site that return a 404 or 410 come with a suggested 301 redirect to the closest live page. Tick it in the preview to apply it. It works on WordPress, Shopify (as a URL redirect), HubSpot (as a URL redirect) and the edge worker, and **Undo** removes the redirect or puts back the one that was there before. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once.",
       "AI assistants can do the same through the MCP tools `get_cms_fixes`, `get_cms_fix_preview`, `apply_cms_fixes`, `verify_cms_fix` and `rollback_cms_fix`, or the `/v1/audits/{id}/cms-fixes` API. They show you the preview and apply only what you approve."
     ],
@@ -1579,7 +1590,7 @@ export const HELP_ARTICLES = [
       { heading: "Tools" },
       "Audits (page_check, start_audit, get_audit_issues, get_audit_report and more), links, paid ads, local (the Maps rank grid, Business Profile performance, review replies, posts and profile edits), and with Search Console connected the `gsc_` tools for striking-distance pages, CTR leaks, comparison and question searches and URL inspection. Tools that change anything outside your account ask you to confirm first.",
       { heading: "Skills" },
-      "`npx skills add seofixkit.com` installs 18 skills that tell your assistant how to use the tools: site audit and fix, fixes applied straight in your CMS, Search Console, a weekly what-moved check-in, keyword gap and money pages, competitor strategy, link prospecting, ranking in AI answers, a free no-account AI search audit, AI answer readiness, content briefs, pre-publish and deploy checks, backlink audits, Bing and Copilot, SEO vs paid search, international SEO, and local SEO with your Business Profile. Add `--skill seofixkit-weekly-check` for just one.",
+      "`npx skills add seofixkit.com` installs 19 skills that tell your assistant how to use the tools: site audit and fix, a scheduled Find, Draft, Publish, Watch loop with cron and GitHub Action templates, fixes applied straight in your CMS, Search Console, a weekly what-moved check-in, keyword gap and money pages, competitor strategy, link prospecting, ranking in AI answers, a free no-account AI search audit, AI answer readiness, content briefs, pre-publish and deploy checks, backlink audits, Bing and Copilot, SEO vs paid search, international SEO, and local SEO with your Business Profile. Add `--skill seofixkit-weekly-check` for just one.",
       "In Claude Code you can also install them with the MCP server in one step: `/plugin marketplace add Nishfleet/seo-fix-kit`, then `/plugin install seofixkit@seofixkit`."
     ],
     related: ["api-keys", "google-search-console"]

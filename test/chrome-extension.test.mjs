@@ -17,12 +17,16 @@ test("the extension reads a live page and lists what to fix, worst first", async
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    await page.route("https://shop.example.com/shoes", (route) =>
-      route.fulfill({ contentType: "text/html", body: PAGE })
+    await page.route("https://shop.example.com/**", (route) =>
+      route.request().url().endsWith("/robots.txt")
+        ? route.fulfill({ contentType: "text/plain", body: "User-agent: *\nDisallow: /shoes\n" })
+        : route.fulfill({ contentType: "text/html", headers: { "x-robots-tag": "googlebot: noindex" }, body: PAGE })
     );
     await page.goto("https://shop.example.com/shoes");
     const facts = await page.evaluate(collectPageFacts);
     assert.equal(facts.robots, "noindex,follow");
+    assert.equal(facts.xRobotsTag, "googlebot: noindex");
+    assert.match(facts.robotsTxt, /Disallow: \/shoes/);
     assert.deepEqual(facts.schemaTypes, ["Product", "BreadcrumbList"]);
     assert.equal(facts.schemaErrors, 1);
     assert.equal(facts.imagesWithoutAlt, 1);
@@ -32,6 +36,7 @@ test("the extension reads a live page and lists what to fix, worst first", async
     const labels = checks.map((check) => check.label);
     assert.ok(labels.includes("This page tells search engines not to index it"));
     assert.ok(labels.includes("Canonical points to another URL"));
+    assert.ok(labels.includes("robots.txt stops Googlebot from crawling this page"));
     assert.ok(labels.includes("2 H1 headings"));
     assert.ok(labels.includes("No viewport meta tag, the page won't fit phones"));
   } finally {

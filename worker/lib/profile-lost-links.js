@@ -10,34 +10,58 @@ const bare = (site) =>
     .toLowerCase()
     .replace(/^www\./, "");
 
+const BASELINE = "";
+
 export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, { now = Date.now() } = {}) {
   const host = bare(site);
+  if (!host) return [];
   const { links } = profileLostLinks(linkProfile);
-  if (!host || !links.length) return [];
   const stamp = new Date(now).toISOString();
   const known = await env.WAITLIST_DB.prepare(
-    `SELECT source_url FROM lost_link_alerts WHERE owner_email = ? AND site = ?`
+    `SELECT source_url, alerted FROM lost_link_alerts WHERE owner_email = ? AND site = ?`
   )
     .bind(ownerEmail, host)
     .all();
-  const seen = new Set((known.results || []).map((row) => row.source_url));
-  const first = !seen.size;
-  const fresh = links.filter((link) => !seen.has(link.source));
-  if (!fresh.length) return [];
-  const recent = await env.WAITLIST_DB.prepare(
-    `SELECT COUNT(*) AS sent FROM lost_link_alerts WHERE owner_email = ? AND site = ? AND alerted = 1 AND created_at >= ?`
-  )
-    .bind(ownerEmail, host, new Date(now - WEEK_MS).toISOString())
-    .first();
-  const slots = first ? 0 : Math.max(0, LOST_LINK_WEEKLY_CAP - Number(recent?.sent || 0));
-  const picked = fresh.slice(0, slots);
-  const alerted = new Set(picked.map((link) => link.source));
-  for (const link of fresh) {
+  const rows = known.results || [];
+  const first = !rows.length;
+  const seen = new Set(rows.map((row) => row.source_url));
+  const held = new Set(rows.filter((row) => Number(row.alerted) === 0).map((row) => row.source_url));
+  if (first)
     await env.WAITLIST_DB.prepare(
       `INSERT OR IGNORE INTO lost_link_alerts (owner_email, site, source_url, reason, alerted, created_at) VALUES
-        (?, ?, ?, ?, ?, ?)`
+        (?, ?, ?, 'baseline', -1, ?)`
     )
-      .bind(ownerEmail, host, link.source, link.reason, alerted.has(link.source) ? 1 : 0, stamp)
+      .bind(ownerEmail, host, BASELINE, stamp)
+      .run();
+  const due = links.filter((link) => link.source && (!seen.has(link.source) || held.has(link.source)));
+  if (!due.length) return [];
+  const recent = first
+    ? null
+    : await env.WAITLIST_DB.prepare(
+        `SELECT COUNT(*) AS sent FROM lost_link_alerts WHERE owner_email = ? AND site = ? AND alerted = 1 AND
+          COALESCE(alerted_at, created_at) >= ?`
+      )
+        .bind(ownerEmail, host, new Date(now - WEEK_MS).toISOString())
+        .first();
+  const slots = first ? 0 : Math.max(0, LOST_LINK_WEEKLY_CAP - Number(recent?.sent || 0));
+  const picked = due.slice(0, slots);
+  const alerted = new Set(picked.map((link) => link.source));
+  for (const link of due) {
+    const state = first ? -1 : alerted.has(link.source) ? 1 : 0;
+    if (held.has(link.source)) {
+      if (state === 1)
+        await env.WAITLIST_DB.prepare(
+          `UPDATE lost_link_alerts SET alerted = 1, alerted_at = ? WHERE owner_email = ? AND site = ? AND source_url = ?`
+        )
+          .bind(stamp, ownerEmail, host, link.source)
+          .run();
+      continue;
+    }
+    await env.WAITLIST_DB.prepare(
+      `INSERT OR IGNORE INTO lost_link_alerts (owner_email, site, source_url, reason, alerted, alerted_at, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(ownerEmail, host, link.source, link.reason, state, state === 1 ? stamp : null, stamp)
       .run();
   }
   if (!picked.length) return [];

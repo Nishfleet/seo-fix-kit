@@ -63,9 +63,15 @@ export function normalizeName(value) {
     .trim();
 }
 
+function listingIds(row) {
+  return [row?.cid, row?.placeId].map((value) => String(value || "")).filter(Boolean);
+}
+
 export function sameBusiness(place, business) {
   if (!place) return false;
-  if (business.cid && place.cid && String(place.cid) === String(business.cid)) return true;
+  const theirs = listingIds(place);
+  const mine = listingIds(business);
+  if (theirs.length && mine.length) return theirs.some((id) => mine.includes(id));
   const a = normalizeName(place.title);
   const b = normalizeName(business.name);
   return Boolean(a && b && (a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `)));
@@ -93,6 +99,22 @@ export function parsePlaces(payload) {
     .slice(0, 20);
 }
 
+function phoneDigits(value) {
+  return String(value || "")
+    .replace(/\D/g, "")
+    .slice(-9);
+}
+
+export function pickPin(places, { name, phone, address }) {
+  const digits = phoneDigits(phone);
+  const named = places.filter((place) => sameBusiness(place, { name }));
+  const byPhone = digits.length === 9 ? places.filter((place) => phoneDigits(place.phone) === digits) : [];
+  const pool = byPhone.length ? byPhone : named;
+  const street = normalizeName(String(address || "").split(",")[0]);
+  const onStreet = (place) => street && normalizeName(place.address).includes(street);
+  return pool.find(onStreet) || named.find(onStreet) || pool[0] || (address ? places[0] : null) || null;
+}
+
 export function rankAt(places, business) {
   const hit = places.find((place) => sameBusiness(place, business));
   return hit ? hit.position : 0;
@@ -114,11 +136,17 @@ export function keywordGridSummary(cells) {
   };
 }
 
+export function ownTopSpot(cell) {
+  const rank = Number(cell?.rank);
+  return rank >= 1 && rank <= 3 ? rank - 1 : -1;
+}
+
 export function topRivals(cells, business, limit = 5) {
   const counts = new Map();
   for (const cell of cells) {
-    for (const name of cell.top3 || []) {
-      if (sameBusiness({ title: name }, { name: business.name })) continue;
+    const own = ownTopSpot(cell);
+    for (const [index, name] of (cell.top3 || []).entries()) {
+      if (index === own) continue;
       counts.set(name, (counts.get(name) || 0) + 1);
     }
   }

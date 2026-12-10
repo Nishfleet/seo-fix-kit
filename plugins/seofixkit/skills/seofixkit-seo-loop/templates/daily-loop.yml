@@ -1,0 +1,61 @@
+name: SEO loop (daily)
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: seofixkit-seo-loop
+  cancel-in-progress: false
+
+env:
+  SITE: example.com
+  BRAND_TERMS: "example, exmaple, example app"
+
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Load the skill and the MCP config
+        env:
+          SEOFIXKIT_API_KEY: ${{ secrets.SEOFIXKIT_API_KEY }}
+        run: |
+          curl -fsSL https://seofixkit.com/.well-known/agent-skills/seofixkit-seo-loop/SKILL.md -o "$RUNNER_TEMP/seo-loop.md"
+          jq -n --arg key "$SEOFIXKIT_API_KEY" \
+            '{mcpServers: {seofixkit: {type: "http", url: "https://seofixkit.com/mcp", headers: {Authorization: ("Bearer " + $key)}}}}' \
+            > "$RUNNER_TEMP/seofixkit-mcp.json"
+
+      - uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: |
+            Read ${{ runner.temp }}/seo-loop.md and do its "Daily run" for ${{ env.SITE }}.
+            Brand terms to leave out: ${{ env.BRAND_TERMS }}.
+            Commit fixes to the branch seofixkit/rolling-fixes and keep one open pull request for it with gh.
+            Write a short run summary in Markdown to ${{ runner.temp }}/seo-loop-summary.md.
+          claude_args: >-
+            --mcp-config ${{ runner.temp }}/seofixkit-mcp.json
+            --max-turns 60
+            --allowedTools "mcp__seofixkit,Read,Edit,Write,Glob,Grep,WebFetch,Bash(git:*),Bash(gh pr:*),Bash(curl:*)"
+            --disallowedTools "mcp__seofixkit__apply_cms_fixes,mcp__seofixkit__rollback_cms_fix,mcp__seofixkit__remove_site"
+
+      - name: Run summary
+        if: always()
+        run: cat "$RUNNER_TEMP/seo-loop-summary.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "No summary written." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the MCP config
+        if: always()
+        run: rm -f "$RUNNER_TEMP/seofixkit-mcp.json"

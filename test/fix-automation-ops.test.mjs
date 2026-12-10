@@ -502,7 +502,7 @@ test("headless CMSs, Magento and Wix ?lang= never write a translated page's SEO 
   const request = async (url, init = {}) => {
     const path = new URL(url).pathname;
     if (init.method && init.method !== "GET") writes.push(`${init.method} ${url}`);
-    if (path.endsWith("/locales")) return Response.json({ items: [{ code: "en-US", default: true }] });
+    if (path.endsWith("/locales")) return Response.json({ items: [{ code: "en-US", default: true }, { code: "fr" }] });
     if (path.endsWith("/content_types")) return Response.json({ items: [] });
     throw new Error(`looked up ${url}`);
   };
@@ -534,6 +534,93 @@ test("headless CMSs, Magento and Wix ?lang= never write a translated page's SEO 
     assert.match(result.error, /French \(fr\) version.*Translation Manager/);
   }
   assert.deepEqual(writes, []);
+});
+
+test("language folders are refused only when the CMS really keeps that locale apart, so /en/ sites still get fixes", async () => {
+  assert.equal(translatedLocale("https://acme.com/en/about"), null, "an English-first site with an /en/ prefix");
+  assert.equal(translatedLocale("https://acme.com/ai/tools"), null, "/ai/ is not a language");
+  assert.equal(translatedLocale("https://acme.com/us/stores"), null);
+  assert.equal(translatedLocale("https://acme.com/uk/contact", { locales: ["en-US"] }), null, "single-locale space");
+  assert.equal(translatedLocale("https://acme.com/uk/contact", { locales: ["en-US", "uk"] }), "uk");
+  assert.equal(translatedLocale("https://acme.com/de/about", { locales: ["en", "fr"] }), null);
+  assert.equal(translatedLocale("https://acme.com/en/about", { locales: ["fr", "en"] }), null, "English is main");
+  assert.equal(translatedLocale("https://acme.com/fr/about", { locales: ["fr", "de"] }), null, "first locale is main");
+  assert.equal(
+    translatedLocale("https://acme.com/fr/about", { defaults: ["fr", "en"], locales: ["en", "fr", "de"] }),
+    null
+  );
+  assert.equal(
+    translatedLocale("https://acme.com/de/about", { defaults: ["fr", "en"], locales: ["en", "fr", "de"] }),
+    "de"
+  );
+
+  const lookups = [];
+  const request = async (url, init = {}) => {
+    assert.equal(init.method || "GET", "GET");
+    const { pathname, searchParams } = new URL(url);
+    lookups.push(pathname);
+    if (pathname === "/api/i18n/locales")
+      return Response.json([{ code: "en", isDefault: true }, { code: "fr" }, { code: "es" }]);
+    if (pathname === "/site") return Response.json({ data: { attributes: { locales: ["en", "fr"] } } });
+    if (pathname.endsWith("/store/storeViews"))
+      return Response.json([
+        { id: 0, code: "admin" },
+        { id: 1, code: "en" },
+        { id: 2, code: "fr" }
+      ]);
+    if (pathname.endsWith("/store/storeGroups")) return Response.json([{ id: 1, default_store_id: 1 }]);
+    if (/array::unique/.test(searchParams.get("query") || "")) return Response.json({ result: ["en", "fr"] });
+    if (pathname.endsWith("/locales")) return Response.json({ items: [{ code: "en-US", default: true }] });
+    return Response.json({ items: [], data: [], docs: [], result: [] });
+  };
+  const site = (id) => ({
+    id,
+    siteHost: "acme.com",
+    meta: {
+      baseUrl: "https://cms.acme.com",
+      collections: ["pages"],
+      models: [],
+      projectId: "abc123",
+      dataset: "production"
+    },
+    credentials: {}
+  });
+  const refused = (result) => /version of the page/.test(result?.reason || "");
+  for (const [name, adapter] of [
+    ["Contentful", createContentfulAdapter({ request })],
+    ["Strapi", createStrapiAdapter({ request })],
+    ["Payload", createPayloadAdapter({ request })],
+    ["DatoCMS", createDatoCmsAdapter({ request })],
+    ["Sanity", createSanityAdapter({ request })],
+    ["Magento", createMagentoAdapter({ request })]
+  ]) {
+    const connection = site(`locales-${name}`);
+    assert.equal(refused(await adapter.resolve(connection, "https://acme.com/en/about")), false, `${name} /en/`);
+    assert.equal(refused(await adapter.resolve(connection, "https://acme.com/ai/about")), false, `${name} /ai/`);
+  }
+  const contentful = createContentfulAdapter({ request });
+  assert.equal(refused(await contentful.resolve(site("cf-uk"), "https://acme.com/uk/contact")), false, "single locale");
+  for (const [name, adapter] of [
+    ["Strapi", createStrapiAdapter({ request })],
+    ["DatoCMS", createDatoCmsAdapter({ request })],
+    ["Sanity", createSanityAdapter({ request })],
+    ["Magento", createMagentoAdapter({ request })]
+  ]) {
+    const connection = site(`fr-${name}`);
+    assert.match(
+      (await adapter.resolve(connection, "https://acme.com/fr/about")).reason,
+      /French \(fr\) version/,
+      name
+    );
+    assert.equal(
+      refused(await adapter.resolve(connection, "https://acme.com/de/about")),
+      false,
+      `${name} /de/ unknown`
+    );
+  }
+  const before = lookups.filter((path) => path === "/api/i18n/locales").length;
+  await createStrapiAdapter({ request }).resolve(site("fr-Strapi"), "https://acme.com/fr/team/jo");
+  assert.equal(lookups.filter((path) => path === "/api/i18n/locales").length, before, "locale list is cached");
 });
 
 test("Webflow Localization: a /fr/ static page's SEO is written to its French locale, undo restores it, and a /fr/ CMS item is a hand edit", async () => {

@@ -1,7 +1,7 @@
 import { metaFacts } from "./ai-page-fixes.js";
 import { canonicalJsonLd } from "./fix-apply/ops.js";
 import { microdataItems } from "./inline-markup.js";
-import { RICH_RESULT_RULES, structuredDataProblems } from "./site-audit-rules.js";
+import { RICH_RESULT_RULES, describeSchemaProblem, structuredDataProblems } from "./site-audit-rules.js";
 
 export const SCHEMA_FROM_URL_USD = 0.08;
 const TEMPLATE_CHARS = 12_000;
@@ -81,7 +81,7 @@ export function checkRemixedSchema(payload, { pageUrl, sourceUrl }) {
   return {
     ok: true,
     value,
-    problems: problems.map((problem) => `${problem.type} is missing ${problem.missing.join(", ")}`).slice(0, 10),
+    problems: problems.map(describeSchemaProblem).slice(0, 10),
     leftOut: (Array.isArray(payload?.left_out) ? payload.left_out : []).map(String).slice(0, 20)
   };
 }

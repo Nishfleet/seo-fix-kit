@@ -524,7 +524,7 @@ function trustSignalsCheck(pages = [], now = Date.now()) {
   for (const { page, meta } of articles) {
     const summary = pageSummary(page);
     if (!meta.author && !hasByline(page.bodyText)) noAuthor.push(summary);
-    if (!meta.newestDate && !hasVisibleDate(page.bodyText)) noDate.push(summary);
+    if (!meta.newestDate && !meta.unreadableDate && !hasVisibleDate(page.bodyText)) noDate.push(summary);
     if (meta.newestDate && now - meta.newestDate > AEO_LIMITS.staleArticleDays * DAY_MS) {
       stale.push({ ...summary, lastDate: new Date(meta.newestDate).toISOString().slice(0, 10) });
     }

@@ -414,7 +414,7 @@ export const INTEGRATIONS = [
     steps: [
       "Run: claude mcp add --transport http seofixkit https://seofixkit.com/mcp (or add that URL in Cursor, Codex or Windsurf).",
       "Sign in in the browser window that opens.",
-      "Optional: npx skills add seofixkit.com installs 18 skills, from audit and fix (in code or straight in your CMS) to AI answers, content briefs and deploy checks."
+      "Optional: npx skills add seofixkit.com installs 19 skills, from audit and fix (in code or straight in your CMS) to AI answers, content briefs, deploy checks and a scheduled daily SEO loop."
     ],
     plan: "The page check works on any account. Full results and Search Console tools need a paid plan.",
     docs: "/docs#api"

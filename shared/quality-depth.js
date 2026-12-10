@@ -357,7 +357,7 @@ export function buildQualityDepth({
         "warning",
         "Key pages have no button in the first screen",
         "Visitors decide in the first screen. Without a visible primary button there (Start, Book, Buy, Get a quote), most leave before scrolling to find one.",
-        `${plural(noCta.length, "page")} show no button or call to action above the fold on a ${noCta[0].firstScreen.fold}px-tall screen: ${listed(noCta.map((item) => item.path))}.`,
+        `${plural(noCta.length, "page")} ${noCta.length === 1 ? "shows" : "show"} no button or call to action above the fold on a ${noCta[0].firstScreen.fold}px-tall screen: ${listed(noCta.map((item) => item.path))}.`,
         "Put one primary button with a specific verb next to the headline, and keep secondary actions visually quieter.",
         {
           acceptance: "Each listed page shows a primary button without scrolling.",

@@ -1,5 +1,5 @@
 import { lastPathSegment, nullable } from "./head-html.js";
-import { translatedRefusal } from "./locale.js";
+import { translatedRefusalFor } from "./locale.js";
 
 async function json(request, url, init, label) {
   const response = await request(url, init);
@@ -61,11 +61,16 @@ export function createStrapiAdapter({ request }) {
     label: "Strapi",
     supportedKeys: (connection, target) => Object.keys(target?.fields || {}),
     async resolve(connection, pageUrl) {
-      const translated = translatedRefusal(
+      const translated = await translatedRefusalFor(
         pageUrl,
+        connection,
         "Strapi",
         "that locale's version of the entry in Strapi",
-        connection.meta.locale
+        async () => {
+          const list = await strapiJson(request, connection, "GET", "/i18n/locales");
+          const rows = Array.isArray(list) ? list : list?.data || [];
+          return { locales: rows.map((row) => row.code), defaultLocale: rows.find((row) => row.isDefault)?.code || "" };
+        }
       );
       if (translated) return translated;
       const slug = lastPathSegment(pageUrl);
@@ -272,11 +277,12 @@ export function createPayloadAdapter({ request }) {
     label: "Payload",
     supportedKeys: (connection, target) => Object.keys(target?.fields || {}),
     async resolve(connection, pageUrl) {
-      const translated = translatedRefusal(
+      const translated = await translatedRefusalFor(
         pageUrl,
+        connection,
         "Payload",
         "the document's fields for that locale in the Payload admin",
-        connection.meta.locale
+        () => null
       );
       if (translated) return translated;
       const slug = lastPathSegment(pageUrl);
@@ -378,11 +384,15 @@ export function createDatoCmsAdapter({ request }) {
     label: "DatoCMS",
     supportedKeys: () => Object.keys(DATO_FIELDS),
     async resolve(connection, pageUrl) {
-      const translated = translatedRefusal(
+      const translated = await translatedRefusalFor(
         pageUrl,
+        connection,
         "DatoCMS",
         "the record's SEO field for that locale in DatoCMS",
-        connection.meta.locale || "en"
+        async () => {
+          const locales = (await datoJson(request, connection, "GET", "/site"))?.data?.attributes?.locales || [];
+          return { locales, defaultLocale: locales[0] || "" };
+        }
       );
       if (translated) return translated;
       const slug = lastPathSegment(pageUrl);
