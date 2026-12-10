@@ -18,7 +18,8 @@ import { issuePatternKey } from "../../shared/fix-patterns.js";
 import { escapeHtml } from "../../shared/html.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { normalizeEmail, randomHex } from "./text.js";
-import { plural, signed } from "../../shared/text.js";
+import { signed } from "../../shared/text.js";
+import { dictionaryFor, localizeEmail, same } from "./email-language.js";
 
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
 const { ink: INK, muted: MUTED, accent: GOOD, bad: BAD, line: LINE, tint: TINT } = EMAIL_COLORS;
@@ -143,15 +144,15 @@ function topFixes(report) {
     }));
 }
 
-const lockedAreaLines = (report) =>
-  teaserSummary(report).areas.map((row) => {
-    const count = row.critical + row.warning + row.notice;
-    return {
-      title: `${plural(count, "problem")} in ${row.area}${row.critical ? ` (${row.critical} critical)` : ""}`,
-      pageCount: 1,
-      fix: ""
-    };
-  });
+/** @param {(text: string) => string} t */
+function lockedAreaLine({ area, critical, warning, notice }, t) {
+  const count = critical + warning + notice;
+  if (count === 1) return critical ? t(`1 problem in ${area} (1 critical)`) : t(`1 problem in ${area}`);
+  return critical ? t(`${count} problems in ${area} (${critical} critical)`) : t(`${count} problems in ${area}`);
+}
+
+const lockedAreaLines = (report, t) =>
+  teaserSummary(report).areas.map((row) => ({ title: lockedAreaLine(row, t), pageCount: 1, fix: "" }));
 
 function uniqueTitles(issues = []) {
   const seen = new Set();
@@ -183,21 +184,51 @@ async function overdueFixCount(env, ownerEmail, host, today = zonedDay()) {
   }
 }
 
-function formatNextCheck(value, { locale = "", timeZone = "" } = {}) {
+/** @param {string} value
+ * @param {{ locale?: string, timeZone?: string }} regional
+ * @param {{ locale?: string }} [t] the email's translator, which carries the recipient's locale
+ */
+function formatNextCheck(value, { locale = "", timeZone = "" } = {}, t = same) {
   const zone = cleanTimeZone(timeZone);
-  const tag = /^en(-|$)/.test(locale) ? locale : "en-US";
+  const tag = t.locale || (/^en(-|$)/.test(locale) ? locale : "en-US");
   const date = new Date(value);
-  if (!zone) {
-    return date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+  const format = (lang) => {
+    const day = date.toLocaleDateString(lang, {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      timeZone: zone || "UTC"
+    });
+    if (!zone) return day;
+    const time = new Intl.DateTimeFormat(lang, {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: zone,
+      timeZoneName: "short"
+    }).format(date);
+    return `${day}, ${time}`;
+  };
+  try {
+    return format(tag);
+  } catch {
+    return format("en-US");
   }
-  const day = date.toLocaleDateString(tag, { weekday: "long", month: "long", day: "numeric", timeZone: zone });
-  const time = new Intl.DateTimeFormat(tag, {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: zone,
-    timeZoneName: "short"
-  }).format(date);
-  return `${day}, ${time}`;
+}
+
+/** @param {{ critical: number, host: string, title?: string, locked: boolean }} change
+ * @param {(text: string) => string} t
+ */
+function criticalCopy({ critical, host, title = "", locked }, t) {
+  const subject =
+    critical === 1
+      ? t(`${host}: 1 critical change since the last check`)
+      : t(`${host}: ${critical} critical changes since the last check`);
+  if (!locked) return { subject, headline: t(`${title}. Check it before Google recrawls.`) };
+  const headline =
+    critical === 1
+      ? t(`1 page on ${host} changed in a way that can drop it from Google.`)
+      : t(`${critical} pages on ${host} changed in a way that can drop it from Google.`);
+  return { subject, headline };
 }
 
 function buildAuditEmail({
@@ -208,7 +239,8 @@ function buildAuditEmail({
   unsubscribeUrl,
   locked,
   overdueCount = 0,
-  regional = {}
+  regional = {},
+  t = same
 }) {
   const host = reportHost(report, job);
   const scheduled = Boolean(job.schedule_id);
@@ -218,15 +250,16 @@ function buildAuditEmail({
   const scoreDelta = Number(summary.scoreDelta || 0);
   const fixedCount = Number(summary.fixedIssuesCount || 0);
   const newCount = Number(summary.newIssuesCount || 0);
+  const stillOpen = Number(summary.persistentIssuesCount || 0);
   const openCount = (report.findings || []).filter(
     (finding) => finding?.severity && finding.severity !== "good"
   ).length;
   const pagesScanned = Number(report.summary?.pagesScanned || report.pages?.length || 1);
   const reportUrl = `${appOrigin}${report.reportPath || `/beta/reports/${report.id || ""}`}`;
-  const fixes = locked ? lockedAreaLines(report) : topFixes(report);
+  const fixes = locked ? lockedAreaLines(report, t) : topFixes(report);
   const fixedTitles = locked ? [] : uniqueTitles(delta?.fixedIssues);
   const newTitles = locked ? [] : uniqueTitles(delta?.newIssues);
-  const fixHeading = locked ? "Where the problems are" : delta ? "Fix next" : "Fix these first";
+  const fixHeading = t(locked ? "Where the problems are" : delta ? "Fix next" : "Fix these first");
 
   const criticalChanges = delta?.pageChanges?.critical || [];
   const criticalCount = Number(delta?.pageChanges?.criticalCount || criticalChanges.length);
@@ -235,49 +268,58 @@ function buildAuditEmail({
     : criticalChanges.slice(0, 5).map((change) => `${change.title}${change.after ? ` (${change.after})` : ""}`);
 
   const milestone = delta && scoreDelta > 0 ? [100, 90].find((mark) => score >= mark && score - scoreDelta < mark) : 0;
+  const change = signed(scoreDelta);
 
   let subject;
   let headline;
   if (criticalCount) {
-    subject = `${host}: ${plural(criticalCount, "critical change")} since the last check`;
-    headline = locked
-      ? `${plural(criticalCount, "page")} on ${host} changed in a way that can drop it from Google.`
-      : `${criticalChanges[0].title}. Check it before Google recrawls.`;
+    ({ subject, headline } = criticalCopy(
+      { critical: criticalCount, host, title: criticalChanges[0]?.title, locked },
+      t
+    ));
   } else if (milestone) {
-    subject = milestone === 100 ? `${host} scored a perfect 100` : `${host} crossed 90: score ${score}`;
+    subject = milestone === 100 ? t(`${host} scored a perfect 100`) : t(`${host} crossed 90: score ${score}`);
     headline =
       milestone === 100
-        ? `A perfect 100 on ${host}. Every check passes.`
-        : `${host} crossed 90. That puts it in top shape.`;
+        ? t(`A perfect 100 on ${host}. Every check passes.`)
+        : t(`${host} crossed 90. That puts it in top shape.`);
   } else if (delta && fixedCount > 0) {
-    subject = `${host}: ${plural(fixedCount, "problem")} fixed, score ${score}`;
-    headline = `Nice work. You fixed ${plural(fixedCount, "problem")} on ${host}.`;
+    subject =
+      fixedCount === 1
+        ? t(`${host}: 1 problem fixed, score ${score}`)
+        : t(`${host}: ${fixedCount} problems fixed, score ${score}`);
+    headline =
+      fixedCount === 1
+        ? t(`Nice work. You fixed 1 problem on ${host}.`)
+        : t(`Nice work. You fixed ${fixedCount} problems on ${host}.`);
   } else if (delta && newCount > 0) {
-    subject = `${host}: ${plural(newCount, "new problem")} found`;
-    headline = `${plural(newCount, "new problem")} showed up on ${host}.`;
+    subject = newCount === 1 ? t(`${host}: 1 new problem found`) : t(`${host}: ${newCount} new problems found`);
+    headline =
+      newCount === 1 ? t(`1 new problem showed up on ${host}.`) : t(`${newCount} new problems showed up on ${host}.`);
   } else if (delta) {
-    subject = scheduled ? `${host}: scheduled check done, score ${score}` : `${host}: rerun done, score ${score}`;
-    headline = openCount ? `No change on ${host} since the last check.` : `${host} is still clean.`;
+    subject = scheduled ? t(`${host}: scheduled check done, score ${score}`) : t(`${host}: rerun done, score ${score}`);
+    headline = openCount ? t(`No change on ${host} since the last check.`) : t(`${host} is still clean.`);
   } else {
-    subject = `Your ${host} report is ready: score ${score}`;
+    subject = t(`Your ${host} report is ready: score ${score}`);
     headline = openCount
-      ? `${host} scored ${score}. Here’s what to fix first.`
-      : `${host} scored ${score}. We found nothing to fix.`;
+      ? t(`${host} scored ${score}. Here’s what to fix first.`)
+      : t(`${host} scored ${score}. We found nothing to fix.`);
   }
 
-  const kicker = scheduled ? "Scheduled check" : "Audit finished";
-  const scoreNote = delta && scoreDelta ? ` (${signed(scoreDelta)} since last check)` : "";
+  const kicker = t(scheduled ? "Scheduled check" : "Audit finished");
+  const kickerLine = scheduled ? t(`Scheduled check: ${host}`) : t(`Audit finished: ${host}`);
+  const scoreLine = delta && scoreDelta ? t(`Score: ${score} (${change} since last check)`) : t(`Score: ${score}`);
   const stats = delta
     ? [
-        ["Score", `${score}`, scoreDelta > 0 ? GOOD : scoreDelta < 0 ? BAD : INK, scoreDelta ? signed(scoreDelta) : ""],
-        ["Fixed", String(fixedCount), fixedCount ? GOOD : INK, ""],
-        ["New", String(newCount), newCount ? BAD : INK, ""],
-        ["Still open", String(Number(summary.persistentIssuesCount || 0)), INK, ""]
+        [t("Score"), `${score}`, scoreDelta > 0 ? GOOD : scoreDelta < 0 ? BAD : INK, scoreDelta ? change : ""],
+        [t("Fixed"), String(fixedCount), fixedCount ? GOOD : INK, ""],
+        [t("New"), String(newCount), newCount ? BAD : INK, ""],
+        [t("Still open"), String(stillOpen), INK, ""]
       ]
     : [
-        ["Score", `${score}`, INK, "out of 100"],
-        ["Problems", String(openCount), openCount ? BAD : GOOD, ""],
-        ["Pages checked", String(pagesScanned), INK, ""]
+        [t("Score"), `${score}`, INK, t("out of 100")],
+        [t("Problems"), String(openCount), openCount ? BAD : GOOD, ""],
+        [t("Pages checked"), String(pagesScanned), INK, ""]
       ];
 
   const statCells = stats
@@ -293,8 +335,11 @@ function buildAuditEmail({
     )
     .join("");
 
-  const listBlock = (title, items, tone, mark) =>
-    items.length ? emailSubheading(title) + emailList(items, { mark, tone }) : "";
+  const lists = [
+    [t("Critical changes since last check"), criticalLines, "bad", "!"],
+    [t("Fixed since last check"), fixedTitles, "accent", "✓"],
+    [t("New since last check"), newTitles, "bad", "!"]
+  ];
 
   const fixBlock = fixes.length
     ? emailSubheading(fixHeading) +
@@ -304,7 +349,7 @@ function buildAuditEmail({
             `<div class="sfk-rule" style="border-top:1px solid ${LINE};padding:12px 0">` +
             `<p style="color:${INK};margin:0;font-size:15px;line-height:22px;font-weight:600">${index + 1}. ${escapeHtml(fix.title)}` +
             (fix.pageCount > 1
-              ? ` <span class="sfk-muted" style="color:${MUTED};font-weight:400">· ${fix.pageCount} pages</span>`
+              ? ` <span class="sfk-muted" style="color:${MUTED};font-weight:400">· ${escapeHtml(t(`${fix.pageCount} pages`))}</span>`
               : "") +
             "</p>" +
             (fix.fix
@@ -315,18 +360,28 @@ function buildAuditEmail({
         .join("")
     : "";
 
-  const nextCheck = autoSchedule?.next_run_at ? formatNextCheck(autoSchedule.next_run_at, regional) : "";
+  const nextCheck = autoSchedule?.next_run_at ? formatNextCheck(autoSchedule.next_run_at, regional, t) : "";
   const autoNote = nextCheck
-    ? `Weekly checks are now on. We’ll check ${host} again on ${nextCheck} and email you what you fixed and what’s new.`
+    ? t(
+        `Weekly checks are now on. We’ll check ${host} again on ${nextCheck} and email you what you fixed and what’s new.`
+      )
     : "";
 
-  const overdueNote = overdueCount
-    ? `${overdueCount === 1 ? "1 assigned fix is" : `${overdueCount} assigned fixes are`} overdue on ${host}.`
-    : "";
+  const overdueNote = !overdueCount
+    ? ""
+    : overdueCount === 1
+      ? t(`1 assigned fix is overdue on ${host}.`)
+      : t(`${overdueCount} assigned fixes are overdue on ${host}.`);
 
   const why = scheduled
-    ? `You get this because scheduled checks are on for ${host}.`
-    : "You get this when an audit you started finishes.";
+    ? t(`You get this because scheduled checks are on for ${host}.`)
+    : t("You get this when an audit you started finishes.");
+  const copy = {
+    open: t("Open report"),
+    openText: t("Open the report"),
+    change: t("Change this"),
+    stop: t("Stop audit emails")
+  };
 
   const html = [
     emailEyebrow(kicker),
@@ -335,44 +390,44 @@ function buildAuditEmail({
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${statCells}</tr></table>`,
     "</td></tr></table>",
     overdueNote ? emailCallout(escapeHtml(overdueNote)) : "",
-    listBlock("Critical changes since last check", criticalLines, "bad", "!"),
-    listBlock("Fixed since last check", fixedTitles, "accent", "✓"),
-    listBlock("New since last check", newTitles, "bad", "!"),
+    ...lists.map(([title, items, tone, mark]) =>
+      items.length ? emailSubheading(title) + emailList(items, { mark, tone }) : ""
+    ),
     fixBlock,
-    emailButton(reportUrl, "Open report"),
-    autoNote ? emailCallout(`${escapeHtml(autoNote)} ${emailLink(`${appOrigin}/beta/sites`, "Change this")}.`) : "",
-    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: "Stop audit emails" })
+    emailButton(reportUrl, copy.open),
+    autoNote ? emailCallout(`${escapeHtml(autoNote)} ${emailLink(`${appOrigin}/beta/sites`, copy.change)}.`) : "",
+    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: copy.stop })
   ].join("");
 
   const text = [
-    `${kicker}: ${host}`,
+    kickerLine,
     "",
     headline,
     "",
-    `Score: ${score}${scoreNote}`,
+    scoreLine,
     delta
-      ? `Fixed: ${fixedCount} · New: ${newCount} · Still open: ${Number(summary.persistentIssuesCount || 0)}`
-      : `Problems: ${openCount} · Pages checked: ${pagesScanned}`,
+      ? t(`Fixed: ${fixedCount} · New: ${newCount} · Still open: ${stillOpen}`)
+      : t(`Problems: ${openCount} · Pages checked: ${pagesScanned}`),
     ...(overdueNote ? ["", overdueNote] : []),
-    ...(criticalLines.length
-      ? ["", "Critical changes since last check:", ...criticalLines.map((line) => `- ${line}`)]
-      : []),
-    ...(fixedTitles.length ? ["", "Fixed since last check:", ...fixedTitles.map((title) => `- ${title}`)] : []),
-    ...(newTitles.length ? ["", "New since last check:", ...newTitles.map((title) => `- ${title}`)] : []),
+    ...lists.flatMap(([title, items]) => (items.length ? ["", `${title}:`, ...items.map((item) => `- ${item}`)] : [])),
     ...(fixes.length ? ["", `${fixHeading}:`, ...fixes.map((fix, index) => `${index + 1}. ${fix.title}`)] : []),
     "",
-    `Open the report: ${reportUrl}`,
+    `${copy.openText}: ${reportUrl}`,
     "",
-    ...(autoNote ? [autoNote, `Change this: ${appOrigin}/beta/sites`, ""] : []),
+    ...(autoNote ? [autoNote, `${copy.change}: ${appOrigin}/beta/sites`, ""] : []),
     why,
-    `Stop audit emails: ${unsubscribeUrl}`
+    `${copy.stop}: ${unsubscribeUrl}`
   ].join("\n");
 
   const preheader = delta
-    ? `Score ${score}${scoreNote}. ${plural(fixedCount, "fixed problem")}, ${plural(newCount, "new one")}.`
+    ? scoreDelta
+      ? t(`Score ${score} (${change} since last check). Fixed: ${fixedCount} · New: ${newCount}`)
+      : t(`Score ${score}. Fixed: ${fixedCount} · New: ${newCount}`)
     : fixes.length
-      ? `First fix: ${fixes[0].title}`
-      : `Score ${score} across ${plural(pagesScanned, "page")}.`;
+      ? t(`First fix: ${fixes[0].title}`)
+      : pagesScanned === 1
+        ? t(`Score ${score} across 1 page.`)
+        : t(`Score ${score} across ${pagesScanned} pages.`);
 
   return { subject, html, text, preheader, tag: scheduled ? "weekly-check" : "audit-ready" };
 }
@@ -390,16 +445,14 @@ async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrig
     const overdueCount = job.schedule_id
       ? await overdueFixCount(env, job.owner_email, reportHost(report, job), zonedDay(new Date(), regional.timeZone))
       : 0;
-    const message = buildAuditEmail({
-      report,
-      job,
-      autoSchedule,
-      appOrigin,
-      unsubscribeUrl,
-      locked,
-      overdueCount,
-      regional
-    });
+    const language = regional.language || "en";
+    const message = await localizeEmail(
+      (t) =>
+        buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked, overdueCount, regional, t }),
+      await dictionaryFor(env, language),
+      language,
+      regional.locale
+    );
     await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
     return { sent: true, tag: message.tag };
   } catch (error) {

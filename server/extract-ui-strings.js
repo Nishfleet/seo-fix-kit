@@ -18,7 +18,13 @@ const EXTRA_FILES = [
   "shared/fix-pack-emails.js",
   "shared/agent-jobs.js",
   "shared/ai-access-policy.js",
-  "shared/autopilot.js"
+  "shared/autopilot.js",
+  "shared/report-teaser.js",
+  "worker/lib/audit-emails.js",
+  "worker/lib/activation-emails.js",
+  "worker/lib/autopilot-emails.js",
+  "worker/lib/feedback-emails.js",
+  "worker/lib/account-deletion.js"
 ];
 const SQL = /^(SELECT|INSERT|UPDATE|DELETE|WHERE|AND|OR|FROM|ORDER|GROUP|LIMIT|EXISTS|NOT)\b|\bIS (NOT )?NULL\b|= \?/;
 const SKIP = /(^|\/)(admin|entry-server\.jsx|env\.d\.ts)/;
