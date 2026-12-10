@@ -20,6 +20,7 @@ import {
   latestSamples,
   lostCitations,
   sentimentDrop,
+  visibilityDrop,
   lostOverviewCitations,
   parseJudgeReply,
   parseWinBack,
@@ -55,7 +56,13 @@ import {
   postAnswerTask,
   scrapedEngine
 } from "./ai-answer-engines.js";
-import { checkListPages, sendAreaAlerts, sendCitationAlerts, sendSentimentAlerts } from "./ai-visibility-alerts.js";
+import {
+  checkListPages,
+  sendAreaAlerts,
+  sendCitationAlerts,
+  sendSentimentAlerts,
+  sendVisibilityAlerts
+} from "./ai-visibility-alerts.js";
 import { runBounded } from "./bounded.js";
 import { hydrateReportRow } from "./report-data.js";
 import { monthlyAllowance, paidPlanKey, recordSpend, refundSpend } from "./spend-budget.js";
@@ -587,6 +594,7 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
       if (!daily) summary.areaDrops = areaDrops(previous.areas || [], summary.areas);
     }
     if (!daily) summary.sentimentDrop = sentimentDrop(previous, summary);
+    if (!daily) summary.visibilityDrop = visibilityDrop(previous, summary);
     if (daily) summary.kind = "daily";
     else if (plan.products?.length) summary.products = productSummary(samples, plan.products);
     summary.listPages = daily ? [] : await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
@@ -617,6 +625,8 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
         await sendAreaAlerts(env, run, plan, summary.areaDrops, webhookOptions).catch(() => {});
       if (summary.sentimentDrop)
         await sendSentimentAlerts(env, run, plan, summary.sentimentDrop, webhookOptions).catch(() => {});
+      if (summary.visibilityDrop)
+        await sendVisibilityAlerts(env, run, plan, summary.visibilityDrop, webhookOptions).catch(() => {});
     }
   }
   return finished;

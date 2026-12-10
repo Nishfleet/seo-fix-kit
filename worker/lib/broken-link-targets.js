@@ -6,8 +6,7 @@ export const TARGETS_CHECKED = 30;
 const ARCHIVE_LOOKUPS = 10;
 const TIMEOUT_MS = 10_000;
 const TITLE_BYTES = 200_000;
-const USER_AGENT =
-  "SEOFixKitBot/1.0 (+https://github.com/Nishfleet/seo-fix-kit/blob/main/docs/backlinks.md#our-link-crawler)";
+const USER_AGENT = "SEOFixKitBot/1.0 (+https://seofixkit.com/bot)";
 
 const quietly = (worker) => async (item) => {
   try {

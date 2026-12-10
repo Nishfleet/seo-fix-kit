@@ -25,6 +25,7 @@ import { statusAlertText } from "../../shared/gbp-status.js";
  *   lost?: { prompt?: string, label?: string, source?: string, replacedBy?: string[] }[],
  *   lost_count?: number,
  *   areas?: { area?: string, before?: number, now?: number }[],
+ *   visibility?: { before?: number, now?: number, mentionDrop?: boolean, share?: { before?: number, now?: number } | null, overtakenBy?: { name?: string, before?: number, now?: number }[] },
  *   sentiment?: { before?: number, now?: number, engines?: { engine?: string, label?: string, before?: number, now?: number }[], topNegativeAspect?: { label?: string } },
  *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string },
  *   comment?: { author?: string, mentioned?: string[], issue_title?: string, body?: string, url?: string },
@@ -483,6 +484,34 @@ function aiSentimentDropped(data, origin) {
  * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
  */
+function aiVisibilityDropped(data, origin) {
+  const drop = data.visibility || {};
+  const rivals = Array.isArray(drop.overtakenBy) ? drop.overtakenBy : [];
+  const host = data.site?.host || "your site";
+  const header =
+    drop.mentionDrop || !rivals.length
+      ? `AI answers name ${host} less often`
+      : `${rivals[0].name || "A competitor"} overtook ${host} in AI answers`;
+  const lines = [
+    ...(drop.mentionDrop ? [`• Named in ${drop.before}% → ${drop.now}% of answers`] : []),
+    ...rivals
+      .slice(0, 3)
+      .map(
+        (row) => `• ${esc(row.name || "")}: ${row.before}% → ${row.now}% share of voice (you: ${drop.share?.now ?? 0}%)`
+      )
+  ];
+  return {
+    text: header,
+    header,
+    body: lines.join("\n"),
+    action: { url: `${origin}/beta/ai-visibility`, label: "See what changed" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
 function aiAreaDropped(data, origin) {
   const areas = Array.isArray(data.areas) ? data.areas : [];
   const header = `AI answers name ${data.site?.host || "your site"} less in ${areas.length} area${areas.length === 1 ? "" : "s"}`;
@@ -800,6 +829,7 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   const base = String(origin).replace(/\/+$/, "");
   if (eventType === "lead.created") return leadCreated(data, base);
   if (eventType === "ai_visibility.citation_lost") return aiCitationLost(data, base);
+  if (eventType === "ai_visibility.dropped") return aiVisibilityDropped(data, base);
   if (eventType === "ai_visibility.area_dropped") return aiAreaDropped(data, base);
   if (eventType === "ai_visibility.sentiment_dropped") return aiSentimentDropped(data, base);
   if (eventType === "rank.dropped") return rankDropped(data, base);

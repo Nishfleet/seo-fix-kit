@@ -1,3 +1,4 @@
+import { isBotWall } from "./bot-walls.js";
 import { CRAWLRAVEN_ENTERPRISE_CRAWL_PAGES, CRAWLRAVEN_PUBLIC_CRAWL_PAGES } from "./crawl-depth.js";
 import { fetchPublicUrl } from "./url-safety.js";
 import { cleanText } from "./text.js";
@@ -78,6 +79,7 @@ export async function buildCrawlInventory(startUrl = "", options = {}) {
       ...(origin.parent ? { parent: origin.parent } : {}),
       ...(fetched.contentType ? { contentType: fetched.contentType } : {}),
       ...(html ? { html: true } : {}),
+      ...(html && isBotWall(fetched) ? { challenged: true } : {}),
       ...(nestedIndex ? { nestedIndex: true } : {}),
       ...(origin.ignoredVia ? { ignoredVia: origin.ignoredVia } : {}),
       type: parsed.type,
@@ -238,7 +240,8 @@ async function fetchSitemap(url, fetcher, options = {}) {
     );
     const contentType = response.headers?.get?.("content-type") || "";
     const body = await sitemapBody(response, contentType, url);
-    return { ok: response.ok, status: response.status, body, contentType };
+    const headers = Object.fromEntries(response.headers?.entries?.() || []);
+    return { ok: response.ok, status: response.status, body, contentType, headers };
   } catch (error) {
     return { ok: false, status: 0, body: "", error: error?.message || "Could not fetch sitemap." };
   } finally {

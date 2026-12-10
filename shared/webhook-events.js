@@ -16,6 +16,7 @@ export const WEBHOOK_EVENTS = Object.freeze([
   "traffic.dropped",
   "site.expiring",
   "ai_visibility.citation_lost",
+  "ai_visibility.dropped",
   "ai_visibility.area_dropped",
   "ai_visibility.sentiment_dropped",
   "crawlers.silent",
@@ -46,6 +47,7 @@ export const CHAT_DEFAULT_EVENTS = Object.freeze([
   "site.expiring",
   "crawlers.silent",
   "ai_visibility.citation_lost",
+  "ai_visibility.dropped",
   "ai_visibility.area_dropped",
   "ai_visibility.sentiment_dropped",
   "connection.broken",
@@ -91,9 +93,13 @@ export const WEBHOOK_EVENT_DETAILS = Object.freeze({
   ],
   "site.expiring": ["Domain or Certificate Expiring", "A domain or TLS certificate expires soon."],
   "ai_visibility.citation_lost": ["AI Citation Lost", "An AI assistant stopped citing your site for a prompt."],
-  "ai_visibility.area_dropped": [
+  "ai_visibility.dropped": [
     "AI Visibility Dropped",
-    "AI answers name your site less often in a topic area than last week."
+    "AI answers name your brand less often, or a competitor overtook it, since the last full check."
+  ],
+  "ai_visibility.area_dropped": [
+    "AI Visibility Dropped in an Area",
+    "AI answers name your business less often in a city or service area than last week."
   ],
   "ai_visibility.sentiment_dropped": [
     "AI Tone Turned Negative",
@@ -249,10 +255,23 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     lost_count: 1,
     lost: [{ source: "openai", label: "ChatGPT", prompt: "best blue widgets", replacedBy: ["rival.example"] }]
   },
+  "ai_visibility.dropped": {
+    site: { host: SITE.host, id: "site_1" },
+    run_id: "run_1",
+    visibility: {
+      before: 60,
+      now: 25,
+      answers: 40,
+      margin: 20.1,
+      mentionDrop: true,
+      share: { before: 55, now: 20 },
+      overtakenBy: [{ name: "Rival", host: "rival.example", before: 30, now: 60 }]
+    }
+  },
   "ai_visibility.area_dropped": {
     site: { host: SITE.host, id: "site_1" },
     run_id: "run_1",
-    areas: [{ area: "Pricing", before: 40, now: 15 }]
+    areas: [{ area: "Leeds", before: 40, now: 15 }]
   },
   "ai_visibility.sentiment_dropped": {
     site: { host: SITE.host, id: "site_1" },

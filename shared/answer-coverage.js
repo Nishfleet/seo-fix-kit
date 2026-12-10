@@ -52,7 +52,8 @@ export const COVERAGE_RULES = Object.freeze([
   { match: /\/competitor-ads$/, sources: ["Public ad libraries"], needs: [] },
   { match: /\/(paid-ads|ads-changes|ad-copy|ad-drafts)$/, sources: ["Ad accounts you connected"], needs: [] },
   { match: /^\/v1\/(page-check|draft-check)$/, sources: ["Live page check"], needs: [] },
-  { match: /^\/v1\/(audits|large-crawls|looker\/audits)(\/|$)/, sources: [AUDIT], needs: [] }
+  { match: /^\/v1\/audits\/[^/]+\/(tag-rules|shares)$/, sources: [ACCOUNT], needs: [], stale: false },
+  { match: /^\/v1\/(audits|large-crawls|looker\/audits)(\/|$)/, sources: [AUDIT], needs: [], crawlDated: true }
 ]);
 
 const READ_POSTS =
@@ -118,9 +119,15 @@ function statedRange(body) {
 const pick = (value, path) => path.split(".").reduce((node, key) => (node == null ? undefined : node[key]), value);
 
 const holders = (value) =>
-  [value, value?.latest, value?.site, value?.site?.latest, value?.audit, value?.report].filter(
-    (node) => node && typeof node === "object"
-  );
+  [
+    value,
+    value?.latest,
+    value?.site,
+    value?.site?.latest,
+    value?.audit,
+    value?.report,
+    ...Object.values(value && typeof value === "object" && !Array.isArray(value) ? value : {})
+  ].filter((node) => node && typeof node === "object" && !Array.isArray(node));
 
 function lastCheck(value) {
   for (const holder of holders(value))
@@ -171,7 +178,7 @@ export function answerCoverage({
 } = {}) {
   const rule = coverageRule(path);
   const list = rowsOf(body, rule.rowsField);
-  const checked = lastCheck(body) || day(auditedAt);
+  const checked = lastCheck(body) || (rule.crawlDated ? day(auditedAt) : "");
   const stated = statedRange(body);
   const stamped = !stated && list ? stampedRange(list.rows) : null;
   const dateRange = stated || stamped?.range || (checked ? { from: checked, to: checked } : null);

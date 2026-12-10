@@ -82,7 +82,7 @@ fetches up to 300 linking pages per target that are due (one per source
 domain first), from Common Crawl, the news links below and its own earlier
 finds, and up to 2 links pages one hop away on
 each (URLs or anchors like resources, partners, sponsors, links, directory).
-It sends `SEOFixKitBot/1.0` with a link to this page and is polite:
+It sends `SEOFixKitBot/1.0` with a link to https://seofixkit.com/bot and is polite:
 
 - reads `robots.txt` once per site and obeys it for `SEOFixKitBot` (else
   `*`); an unreachable `robots.txt` (5xx, 429, timeout) means stay out,

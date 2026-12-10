@@ -25,7 +25,7 @@ const SITE_CONCURRENCY = 4;
 const PAGE_CONCURRENCY = 3;
 const TIMEOUT_MS = 10_000;
 const MAX_HTML_BYTES = 1_500_000;
-const USER_AGENT = "SEOFixKit/1.0 (+https://seofixkit.com; key page monitor)";
+const USER_AGENT = "SEOFixKit/1.0 (+https://seofixkit.com/bot; key page monitor)";
 
 const ENTITLED = (offer) =>
   `EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email = s.owner_email AND e.offer_key = '${offer}' AND e.status = 'active' AND e.revoked_at IS NULL)`;

@@ -52,7 +52,9 @@ test("rating values outside their scale or zero counts are flagged as values Goo
       JSON.stringify({ "@type": "Product", name: "Lamp", aggregateRating: { "@type": "AggregateRating", ...extra } })
     ]).find((problem) => problem.type === "AggregateRating");
   assert.equal(rating({ ratingValue: "4.6", reviewCount: 12 }), undefined);
-  assert.deepEqual(rating({ ratingValue: 9, reviewCount: 12 }).invalid, ["ratingValue 9 outside its 1-5 scale"]);
+  assert.deepEqual(rating({ ratingValue: 9, reviewCount: 12 }).invalid, [
+    "ratingValue 9 outside its 1-5 scale (add bestRating 10)"
+  ]);
   assert.equal(rating({ ratingValue: 9, bestRating: 10, reviewCount: 3 }), undefined);
   assert.deepEqual(rating({ ratingValue: 4, ratingCount: 0 }).invalid, ["ratingCount 0, which must be above 0"]);
 });

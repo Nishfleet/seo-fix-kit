@@ -224,6 +224,24 @@ test("saving the Billing card for a new time zone after a menu switch keeps the 
   assert.equal((await clientLocaleFor(context.env, OWNER, "client.example")).timeZone, "Europe/London");
 
   await context.call("/api/account/regional", { timeZone: "Europe/London", locale: "de-DE", language: "es" });
+  assert.equal(
+    (await clientLocaleFor(context.env, OWNER, "client.example")).language,
+    "es",
+    "the card governs clients"
+  );
+  assert.equal(await recipientLanguage(context.env, OWNER), "fr", "the menu still governs the owner's own emails");
+  const after = await (await context.call("/api/account/regional")).json();
+  assert.equal(after.clientLanguage, "es");
+  assert.equal(after.language, "fr", "the card's note stays true after the save");
+  assert.equal(after.appLanguage, "fr");
+});
+
+test("with no menu language saved, a language change on the Billing card also moves the owner's emails", async () => {
+  const context = world();
+  await context.call("/api/account/regional", { timeZone: "Europe/Berlin", locale: "de-DE", language: "de" });
+  const shown = await (await context.call("/api/account/regional")).json();
+  assert.equal(shown.appLanguage, "", "no menu language, so the card says saving switches the owner's emails too");
+  await context.call("/api/account/regional", { timeZone: "Europe/Berlin", locale: "de-DE", language: "es" });
   assert.equal((await clientLocaleFor(context.env, OWNER, "client.example")).language, "es");
-  assert.equal(await recipientLanguage(context.env, OWNER), "es", "a real language change on the card wins everywhere");
+  assert.equal(await recipientLanguage(context.env, OWNER), "es");
 });

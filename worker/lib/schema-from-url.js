@@ -27,7 +27,7 @@ export async function schemaFromUrl(
   try {
     const response = await siteRequest(
       sourceUrl,
-      { headers: { accept: "text/html", "user-agent": "SEOFixKitVerifier/1.0" } },
+      { headers: { accept: "text/html", "user-agent": "SEOFixKitVerifier/1.0 (+https://seofixkit.com/bot)" } },
       { followRedirects: true }
     );
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
