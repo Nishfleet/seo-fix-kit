@@ -53,7 +53,9 @@ Dental Leeds") is still checked, including stale markup left only on the contact
 text and one of these holds: it is in the page's title or H1, it isn't on every crawled page, or the page also shows
 the business's own phone or address (a footer that lists every branch). A street address needs its house number in
 the text, not just the postcode. A single old number shown on every page, with the business's own number nowhere,
-is still flagged.
+is still flagged. Only the page's own LocalBusiness nodes are compared: nodes nested under
+`department`, `subOrganization`, `member`, `itemListElement` or `makesOffer` (a store's pharmacy desk, a dealer's
+service centre, a partner business) keep their own phone and address and are left out.
 
 ## Multi-location brands
 

@@ -23,6 +23,7 @@ const BYLINE = /\b(?:Written by|Reviewed by|Author:?|By)\s+[A-Z][\p{L}'-]+(?:\s+
 
 const PLAN_PRICE = /([$€£])\s?(\d[\d,]*(?:\.\d{1,2})?)\s*(?:\/\s*|per\s+)(mo|month|yr|year|user|seat)\b/gi;
 
+const ASIDE_KEYS = new Set(["department", "subOrganization", "member", "members", "itemListElement", "makesOffer"]);
 const LIST_TYPES = new Set(["collectionpage", "itemlist", "listitem", "searchresultspage", "breadcrumblist"]);
 const ARTICLE_TYPES = new Set(["article", "blogposting", "newsarticle", "techarticle", "report", "scholarlyarticle"]);
 const ARTICLE_PATH = /^\/(blog|news|guides?|articles?|posts?|insights|resources|learn|journal|stories)\/[^/]+/i;
@@ -112,18 +113,26 @@ export function planPrices(text) {
 
 export function schemaNodes(jsonTexts = []) {
   const nodes = [];
-  const visit = (value, depth, listed = false, top = false) => {
+  const visit = (value, depth, listed = false, top = false, aside = false) => {
     if (!value || typeof value !== "object" || depth > 6 || nodes.length > 200) return;
     if (Array.isArray(value)) {
-      for (const item of value) visit(item, depth + 1, listed, top);
+      for (const item of value) visit(item, depth + 1, listed, top, aside);
       return;
     }
     const raw = value["@type"];
     const types = (Array.isArray(raw) ? raw : raw ? [raw] : []).map((type) => String(type).toLowerCase());
-    if (types.length) nodes.push({ types, node: value, ...(listed ? { listed } : {}), ...(top ? { top } : {}) });
+    if (types.length)
+      nodes.push({
+        types,
+        node: value,
+        ...(listed ? { listed } : {}),
+        ...(top ? { top } : {}),
+        ...(aside ? { aside } : {})
+      });
     const lists = listed || types.some((type) => LIST_TYPES.has(type));
     for (const [key, child] of Object.entries(value)) {
-      if (child && typeof child === "object") visit(child, depth + 1, lists, top && key === "@graph");
+      if (child && typeof child === "object")
+        visit(child, depth + 1, lists, top && key === "@graph", aside || ASIDE_KEYS.has(key));
     }
   };
   for (const text of jsonTexts || []) {

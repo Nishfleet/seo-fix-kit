@@ -729,7 +729,7 @@ export function localBusinessSchema(nodes = []) {
       0,
       30
     ),
-    ...schemaNap(local)
+    ...schemaNap(local.filter((item) => !item.aside))
   };
 }
 
