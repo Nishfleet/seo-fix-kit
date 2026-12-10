@@ -276,8 +276,18 @@ function schemaNapMismatches(pages, input) {
   const texts = new Map(pages.map((page) => [page, pageSearchText(page)]));
   const withText = [...texts.values()].filter(Boolean);
   const brand = normalizeSearchText(input.businessName || "");
+  const schemas = pages.map((page) => page.localSchema).filter(Boolean);
+  const distinct = (values) => new Set(values.filter(Boolean)).size;
+  const severalLocations =
+    distinct(schemas.flatMap((schema) => (schema.names || []).map(normalizeSearchText))) > 1 ||
+    distinct(schemas.flatMap((schema) => (schema.telephones || []).map(lastDigits))) > 1 ||
+    distinct(
+      schemas.flatMap((schema) => (schema.addresses || []).map((address) => compact(address.postalCode || "")))
+    ) > 1;
   const branchName = (schema) =>
-    Boolean(brand) && (schema.names || []).some((name) => normalizeSearchText(name).startsWith(`${brand} `));
+    severalLocations &&
+    Boolean(brand) &&
+    (schema.names || []).some((name) => normalizeSearchText(name).startsWith(`${brand} `));
   const headline = (page) =>
     normalizeSearchText([page.rendered?.title, ...(page.rendered?.h1s || [])].filter(Boolean).join(" "));
   const ownBranch = (page, inText, headOfficeInText) => {
