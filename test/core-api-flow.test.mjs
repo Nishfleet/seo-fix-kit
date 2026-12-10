@@ -649,7 +649,9 @@ test("Search Console opportunities read the property asked for, not the one the 
     assert.ok(plausibleCalls > 0, "the host has a Plausible source");
     assert.ok(!JSON.stringify(answer).includes("/shop/x"), "host-wide Plausible pages stay out of a /blog/ answer");
     assert.notEqual(answer.performance?.totals?.sessions, 490);
-    assert.ok(answer.warnings.some((line) => /host-wide/.test(line) && line.includes("https://example.com/blog/")));
+    assert.ok(
+      answer.warnings.some((line) => /host-wide, so it's left out for https:\/\/example\.com\/blog\/\./.test(line))
+    );
   } finally {
     globalThis.fetch = realFetch;
   }
