@@ -4617,7 +4617,7 @@ export const OPENAPI = {
                         by_feature: {
                           type: "array",
                           description:
-                            "What used the data allowance this month, largest first: one row per feature (such as AI answers, rank checks and AI Overviews, or keyword and traffic research) with its US dollar spend and call count.",
+                            "What used the data allowance this month, largest first: one row per feature (such as AI answers, rank checks and AI Overviews, or keyword and traffic research) with its US dollar spend (unrounded, so the rows add up to spent_usd before rounding; sub-cent features are included) and call count.",
                           items: {
                             type: "object",
                             properties: {

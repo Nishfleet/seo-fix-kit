@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { ALLOWANCE_COVERS, spendByFeature, spendFeature } from "../shared/pricing-flags.js";
+import {
+  ALLOWANCE_COVERS,
+  allowanceSummary,
+  spendByFeature,
+  spendFeature,
+  spendLinesShown
+} from "../shared/pricing-flags.js";
 import { dataAllowanceForOwner } from "../worker/lib/spend-budget.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -100,5 +106,35 @@ test("the billing allowance splits this month's spend by feature", async () => {
       ["AI drafts", 0.1]
     ]
   );
-  assert.deepEqual(spendByFeature([{ vendor: "mystery", usd: 0.004, calls: 1 }]), []);
+  assert.deepEqual(spendByFeature([{ vendor: "mystery", usd: 0.004, calls: 1 }]), [
+    { feature: "Other lookups", usd: 0.004, calls: 1 }
+  ]);
+});
+
+test("the Billing spend lines add up to the spent figure, sub-cent features and the long tail included", () => {
+  const rows = [
+    ["dataforseo", 0.412],
+    ["dataforseo-rank-queue", 0.1],
+    ["serper-maps", 0.24],
+    ["dataforseo-volume", 0.181],
+    ["dataforseo-labs", 0.15],
+    ["dataforseo-backlinks", 0.122],
+    ["dataforseo-content-score", 0.065],
+    ["anthropic-review-replies", 0.06],
+    ["dataforseo-ai-answers", 0.004],
+    ["local-citation", 0.004]
+  ].map(([vendor, usd]) => ({ vendor, usd, calls: 1 }));
+  const lines = spendByFeature(rows);
+  const spent = allowanceSummary({ budgetUsd: 5, spentUsd: rows.reduce((sum, row) => sum + row.usd, 0) }).spentUsd;
+  assert.equal(spent, 1.34);
+  assert.ok(lines.some((line) => line.feature === "AI answers" && line.usd === 0.004));
+  assert.ok(Math.abs(lines.reduce((sum, line) => sum + line.usd, 0) - spent) <= 0.01);
+  const shown = spendLinesShown(lines, spent);
+  assert.equal(shown.length, 6);
+  assert.equal(shown.at(-1).feature, "Everything else");
+  assert.equal(Number(shown.reduce((sum, line) => sum + line.usd, 0).toFixed(2)), spent);
+  const few = spendLinesShown(spendByFeature(rows.slice(0, 2)), 0.51);
+  assert.deepEqual(few, [{ feature: "Rank checks and AI Overviews", usd: 0.51 }]);
+  const tiny = spendLinesShown(spendByFeature([{ vendor: "mystery", usd: 0.004, calls: 1 }]), 0.01);
+  assert.deepEqual(tiny, [{ feature: "Everything else", usd: 0.01 }]);
 });
