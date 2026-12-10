@@ -143,7 +143,7 @@ async function recordDeliveryOutcome(env, { eventId, webhookId, delivery, attemp
 
 async function deliverApiWebhooks(env, ownerEmail, eventType, data = {}, options = {}) {
   const push = Promise.resolve()
-    .then(() => deliverPushAlerts(env, ownerEmail, eventType, data))
+    .then(() => (options.skipPush ? null : deliverPushAlerts(env, ownerEmail, eventType, data)))
     .catch((error) => console.error("Push alerts failed", eventType, error));
   try {
     await deliverWebhookRows(env, ownerEmail, eventType, data, options);
@@ -185,7 +185,8 @@ async function deliverWebhookRows(env, ownerEmail, eventType, data, options) {
     (row) =>
       (webhookEventList(row).includes(eventType) ||
         (CHAT_ALWAYS_EVENTS.includes(eventType) && Boolean(chatWebhookKind(row.url)))) &&
-      webhookCoversSite(row, site, eventType)
+      webhookCoversSite(row, site, eventType) &&
+      !options.skipWebhook?.(row)
   );
   for (const webhook of webhooks) {
     const now = new Date().toISOString();

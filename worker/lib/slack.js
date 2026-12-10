@@ -36,7 +36,7 @@ import { statusAlertText } from "../../shared/gbp-status.js";
  *   review_ids?: string[],
  *   mode?: string,
  *   dashboard_url?: string,
- *   links?: Array<{ domain?: string, page?: string, reason?: string, contact?: string, anchor?: string, nofollow?: boolean, pages?: number }>,
+ *   links?: Array<{ domain?: string, page?: string, reason?: string, contact?: string, anchor?: string, nofollow?: boolean, pages?: number, regained?: boolean }>,
  *   locations?: Array<{ name?: string, title?: string, state?: string, previous?: string }>,
  *   deploy?: SlackDeploy,
  *   client_name?: string,
@@ -518,10 +518,15 @@ function aiAreaDropped(data, origin) {
   return {
     text: header,
     header,
-    body: areas
-      .slice(0, 5)
-      .map((row) => `• ${esc(row.area)}: ${row.before}% → ${row.now}% of answers`)
-      .join("\n"),
+    body: [
+      ...areas.slice(0, 5).map((row) => `• ${esc(row.area)}: ${row.before}% → ${row.now}% of answers`),
+      ...(Array.isArray(data.visibility?.overtakenBy) ? data.visibility.overtakenBy : [])
+        .slice(0, 3)
+        .map(
+          (row) =>
+            `• ${esc(row.name || "")} overtook you: ${row.before}% → ${row.now}% share of voice (you: ${data.visibility?.share?.now ?? 0}%)`
+        )
+    ].join("\n"),
     action: { url: `${origin}/beta/ai-visibility`, label: "Open AI visibility" }
   };
 }
@@ -762,7 +767,7 @@ function linkGained(data, origin) {
     .slice(0, 8)
     .map(
       (row) =>
-        `• ${esc(row.domain || "")}${row.nofollow ? " (nofollow)" : ""}: ${esc(row.page || "")}${row.anchor ? ` "${esc(row.anchor)}"` : ""}${Number(row.pages) > 1 ? ` (+${Number(row.pages) - 1} more pages)` : ""}`
+        `• ${esc(row.domain || "")}${row.regained ? " (won back)" : ""}${row.nofollow ? " (nofollow)" : ""}: ${esc(row.page || "")}${row.anchor ? ` "${esc(row.anchor)}"` : ""}${Number(row.pages) > 1 ? ` (+${Number(row.pages) - 1} more pages)` : ""}`
     )
     .join("\n");
   return { text: header, header, body, action: { url: `${origin}/beta/sites`, label: "See your links" } };

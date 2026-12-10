@@ -79,7 +79,7 @@ export function buildNewLinkEmail(site, gained, { appOrigin, unsubscribeUrl, all
       : `${site} got ${gained.length} new ${all ? "" : "strong "}links`;
   const lines = gained.map(
     (row) =>
-      `${row.domain}${row.nofollow ? " (nofollow)" : ""}: ${row.page}${row.anchor ? `, anchor "${row.anchor}"` : ""}${row.target ? ` to ${row.target}` : ""}${row.pages > 1 ? `, and ${row.pages - 1} more ${row.pages === 2 ? "page" : "pages"} on that site` : ""}`
+      `${row.regained ? "Won back: " : ""}${row.domain}${row.nofollow ? " (nofollow)" : ""}: ${row.page}${row.anchor ? `, anchor "${row.anchor}"` : ""}${row.target ? ` to ${row.target}` : ""}${row.pages > 1 ? `, and ${row.pages - 1} more ${row.pages === 2 ? "page" : "pages"} on that site` : ""}`
   );
   const intro = all
     ? `Your latest audit of ${site} found these new links to your site.`

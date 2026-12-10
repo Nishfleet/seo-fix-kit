@@ -60,9 +60,17 @@ function schemaFacts(html) {
   ];
   const facts = { types: new Set(), offerPrices: [], aggregate: null, reviewRatings: [] };
   const scale = (rating) => {
-    const value = number(rating?.ratingValue);
-    if (value === null) return null;
-    const best = number(rating?.bestRating) || 5;
+    const raw = String(asList(rating?.ratingValue)[0] ?? "").trim();
+    const percent = /^(\d+(?:[.,]\d+)?)\s*%$/.exec(raw);
+    if (percent) return (Number(percent[1].replace(",", ".")) / 100) * 5;
+    const fraction = /^(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)$/.exec(raw);
+    if (fraction) {
+      const outOf = Number(fraction[2].replace(",", "."));
+      return outOf > 0 ? (Number(fraction[1].replace(",", ".")) / outOf) * 5 : null;
+    }
+    if (!/^\d+(?:[.,]\d+)?$/.test(raw)) return null;
+    const value = Number(raw.replace(",", "."));
+    const best = number(String(asList(rating?.bestRating)[0] ?? "").replace(",", ".")) || 5;
     return best > 0 ? (value / best) * 5 : null;
   };
   const visit = (node, depth = 0) => {

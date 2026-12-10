@@ -432,7 +432,26 @@ export const EVENTS = [
           before: 40,
           now: 15
         }
-      ]
+      ],
+      visibility: {
+        before: 40,
+        now: 15,
+        answers: 20,
+        margin: 25.4,
+        mentionDrop: true,
+        share: {
+          before: 50,
+          now: 20
+        },
+        overtakenBy: [
+          {
+            name: "Rival",
+            host: "rival.example",
+            before: 30,
+            now: 60
+          }
+        ]
+      }
     }
   },
   {
@@ -588,7 +607,8 @@ export const EVENTS = [
           anchor: "example",
           nofollow: false,
           authority: 61,
-          pages: 1
+          pages: 1,
+          regained: false
         }
       ],
       dashboard_url: "https://seofixkit.com/beta/sites"
