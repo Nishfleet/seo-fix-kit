@@ -466,3 +466,26 @@ test("replacing a brief carries its draft history, and the API lists and opens i
   assert.equal(opened.draft.body, filler(300, "a"));
   assert.equal((await get("?at=1")).status, 404);
 });
+
+test("a morning of cut-and-paste moves can't push another writer's draft out of the history", async () => {
+  const env = { REPORTS: memoryR2() };
+  const brief = await madeBrief(env);
+  const start = Date.parse("2026-12-07T12:00:00Z");
+  await saveBriefDraft(env, OWNER, brief.id, { body: filler(800, "w") }, { by: "writer", now: start });
+  await saveBriefDraft(env, OWNER, brief.id, { body: filler(1000, "o") }, { now: start + 60_000 });
+  for (let move = 0; move < 40; move += 1) {
+    const at = start + 120_000 + move * 45_000;
+    const words = move % 2 ? 1000 : 600;
+    await saveBriefDraft(env, OWNER, brief.id, { body: filler(words, `o${move}`) }, { now: at });
+  }
+  const history = await readDraftHistory(env, OWNER, brief.id);
+  assert.ok(history.length <= 20);
+  assert.ok(
+    history.some((item) => item.by === "writer" && item.words === 800),
+    "the writer's only kept draft stays"
+  );
+  const cuts = history.filter((item) => item.by === "owner");
+  assert.ok(cuts.length <= 16, `cut versions are throttled, kept ${cuts.length}`);
+  const keptFiles = [...env.REPORTS.store.keys()].filter((key) => /\.draft\.\d+\.json$/.test(key));
+  assert.equal(keptFiles.length, history.length, "dropped versions lose their files");
+});

@@ -9,6 +9,7 @@ const DRAFT_TITLE_MAX = 300;
 export const DRAFT_BODY_MAX = 400_000;
 export const DRAFT_HISTORY_KEEP = 20;
 const HISTORY_GAP_MS = 10 * 60000;
+const CUT_GAP_MS = 2 * 60000;
 const SHRINK_SHARE = 0.3;
 const SHRINK_MIN_WORDS = 20;
 
@@ -193,9 +194,9 @@ async function keepDraftVersion(env, ownerEmail, id, old, next, { now, always })
   const latest = history[0];
   if (latest?.updatedAt === old.updatedAt) return;
   const words = draftWords(old.body);
-  const recent = latest && now - Date.parse(latest.keptAt || 0) < HISTORY_GAP_MS;
-  const sameWriter = writerOf(old) === writerOf(next);
-  if (!always && recent && sameWriter && !shrinksALot(words, draftWords(next.body))) return;
+  const sinceKept = latest ? now - Date.parse(latest.keptAt || 0) : Infinity;
+  const gap = shrinksALot(words, draftWords(next.body)) ? CUT_GAP_MS : HISTORY_GAP_MS;
+  if (!always && writerOf(old) === writerOf(next) && sinceKept < gap) return;
   const at = Date.parse(old.updatedAt) || now;
   const version = {
     at,
@@ -214,12 +215,28 @@ async function keepDraftVersion(env, ownerEmail, id, old, next, { now, always })
     by: old.by,
     ...(old.client ? { client: old.client } : {})
   });
-  await putJson(env, await historyKey(ownerEmail, id), { versions: versions.slice(0, DRAFT_HISTORY_KEEP) });
-  await Promise.all(
-    versions
-      .slice(DRAFT_HISTORY_KEEP)
-      .map(async (item) => env.REPORTS?.delete(await versionKey(ownerEmail, id, item.at)))
-  );
+  const { kept, dropped } = trimVersions(versions);
+  await putJson(env, await historyKey(ownerEmail, id), { versions: kept });
+  await Promise.all(dropped.map(async (item) => env.REPORTS?.delete(await versionKey(ownerEmail, id, item.at))));
+}
+
+function trimVersions(versions) {
+  if (versions.length <= DRAFT_HISTORY_KEEP) return { kept: versions, dropped: [] };
+  const newestOfWriter = new Set();
+  const seen = new Set();
+  for (const item of versions) {
+    const writer = writerOf(item);
+    if (seen.has(writer)) continue;
+    seen.add(writer);
+    newestOfWriter.add(item.at);
+  }
+  const drop = new Set();
+  for (let index = versions.length - 1; index >= 0 && versions.length - drop.size > DRAFT_HISTORY_KEEP; index -= 1)
+    if (!newestOfWriter.has(versions[index].at)) drop.add(versions[index].at);
+  return {
+    kept: versions.filter((item) => !drop.has(item.at)),
+    dropped: versions.filter((item) => drop.has(item.at))
+  };
 }
 
 const cleanScore = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Math.round(value))) : null);
@@ -293,7 +310,7 @@ async function carryDraftHistory(env, ownerEmail, from, to) {
   if (!older.length) return;
   const taken = new Set(newer.map((item) => item.at));
   const moved = older.filter((item) => !taken.has(item.at));
-  const versions = [...newer, ...moved].sort((a, b) => b.at - a.at).slice(0, DRAFT_HISTORY_KEEP);
+  const versions = trimVersions([...newer, ...moved].sort((a, b) => b.at - a.at)).kept;
   const kept = new Set(versions.map((item) => item.at));
   await Promise.all(
     moved
