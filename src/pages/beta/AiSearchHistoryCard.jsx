@@ -56,6 +56,9 @@ function SourceBlock({ host, source, history }) {
       {upload.isSuccess && (
         <StatusMessage tone="success">{`Saved ${formatCount(upload.data.saved.days)} days.`}</StatusMessage>
       )}
+      {upload.isSuccess && upload.data.analysis?.previousPeriodSkipped && (
+        <p className="app-card-subtle">This export compares two periods, so only the current one was imported.</p>
+      )}
       {history?.days > 0 && (
         <>
           <div className="performance-grid">
