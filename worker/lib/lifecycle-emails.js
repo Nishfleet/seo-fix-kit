@@ -13,7 +13,7 @@ import { distinctFixes } from "../../shared/fix-patterns.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { ownerCanFix } from "../../shared/platform-limits.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
-import { dictionaryFor, localizeEmail, same } from "./email-language.js";
+import { dictionaryFor, emailLocale, localizeEmail, same } from "./email-language.js";
 import { isNudgeableEmail } from "./activation-emails.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
@@ -52,11 +52,21 @@ const WELCOME_WITHIN_DAYS = 3;
 const LAUNCH_BATCH = 40;
 const PLAN_NAMES = { [OFFER_KEYS.MONITORING]: "Pro", [OFFER_KEYS.AGENCY_WORKSPACE]: "Agency Workspace" };
 
-function render({ eyebrow, headline, paragraphs, bullets = [], cta, why, unsubscribeUrl = "", t = same }) {
+function render({
+  eyebrow,
+  headline,
+  paragraphs,
+  bullets = [],
+  cta,
+  why,
+  unsubscribeUrl = "",
+  t = same,
+  translateBullets = true
+}) {
   const copy = {
     headline: t(headline),
     paragraphs: paragraphs.map((text) => t(text)),
-    bullets: bullets.map(([title, detail]) => [t(title), t(detail)]),
+    bullets: translateBullets ? bullets.map(([title, detail]) => [t(title), t(detail)]) : bullets,
     label: t(cta.label),
     why: t(why),
     stop: t("Stop these emails")
@@ -102,7 +112,9 @@ function buildCheckoutReminder({
     headline: subject,
     paragraphs: [
       fixPack
-        ? `You started a ${name} checkout${host ? ` for ${host}` : ""} but didn't finish. Your report is saved, and every problem it found is waiting with its fix.`
+        ? host
+          ? `You started a ${name} checkout for ${host} but didn't finish. Your report is saved, and every problem it found is waiting with its fix.`
+          : `You started a ${name} checkout but didn't finish. Your report is saved, and every problem it found is waiting with its fix.`
         : `You started a ${name} checkout but didn't finish. Nothing was charged.`,
       "If something went wrong at checkout, or you have a question first, just reply to this email."
     ],
@@ -178,11 +190,25 @@ function buildLaunchAnnouncement({ appOrigin, launchDate, now = new Date(), unsu
   };
 }
 
-function dateLabel(iso) {
+/** @param {string} iso
+ * @param {{ locale?: string }} [t] the email's translator, which carries the recipient's locale
+ */
+function dateLabel(iso, t) {
   const time = Date.parse(iso || "");
-  return Number.isFinite(time)
-    ? new Date(time).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })
-    : "";
+  if (!Number.isFinite(time)) return "";
+  const options = /** @type {const} */ ({ month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  try {
+    return new Date(time).toLocaleDateString(emailLocale(t), options);
+  } catch {
+    return new Date(time).toLocaleDateString("en-US", options);
+  }
+}
+
+/** @param {{ amount?: string, amountMinor?: number, currency?: string }} price
+ * @param {{ locale?: string }} [t]
+ */
+function priceLabel({ amount = "", amountMinor = 0, currency = "" }, t) {
+  return amountMinor && currency ? formatMinorCurrency(amountMinor, currency, emailLocale(t)) : amount;
 }
 
 function buildPaymentFailed({ appOrigin, offerKey, stillActive = false, followUpDay = 0, shopify = false, t = same }) {
@@ -253,7 +279,7 @@ function buildRecovered({ appOrigin, offerKey, resumed = false, t = same }) {
 
 function buildPaused({ appOrigin, offerKey, resumeAt = "", t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
-  const until = dateLabel(resumeAt);
+  const until = dateLabel(resumeAt, t);
   const subject = until ? `${name} is paused until ${until}` : `${name} is paused`;
   const body = render({
     t,
@@ -278,14 +304,14 @@ function buildPaused({ appOrigin, offerKey, resumeAt = "", t = same }) {
 
 function buildPauseEnding({ appOrigin, offerKey, resumeAt, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
-  const until = dateLabel(resumeAt);
+  const until = dateLabel(resumeAt, t);
   const subject = `${name} resumes on ${until}`;
   const body = render({
     t,
     eyebrow: "Heads up",
     headline: subject,
     paragraphs: [
-      `Your pause ends on ${until}. ${name} then turns back on and billing restarts at your usual price.`,
+      `Your pause ends on ${until}. Then ${name} turns back on and billing restarts at your usual price.`,
       "Nothing to do if you want to carry on. To cancel instead, open Billing before then."
     ],
     cta: { href: `${appOrigin}/beta/billing`, label: "Manage my plan" },
@@ -294,12 +320,22 @@ function buildPauseEnding({ appOrigin, offerKey, resumeAt, t = same }) {
   return { subject: t(subject), ...body, preheader: t("Billing restarts when the pause ends."), tag: "pause-ending" };
 }
 
-function buildRenewalNotice({ appOrigin, offerKey, interval = "month", renewsAt = "", amount = "", t = same }) {
+function buildRenewalNotice({
+  appOrigin,
+  offerKey,
+  interval = "month",
+  renewsAt = "",
+  amount = "",
+  amountMinor = 0,
+  currency = "",
+  t = same
+}) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const yearly = interval === "year";
-  const on = dateLabel(renewsAt);
+  const on = dateLabel(renewsAt, t);
   const subject = yearly ? `Your yearly ${name} plan renews on ${on}` : `A yearly reminder about your ${name} plan`;
-  const price = amount ? `${amount} (plus any tax shown at checkout)` : "the price shown under Billing";
+  const cost = priceLabel({ amount, amountMinor, currency }, t);
+  const price = cost ? t(`${cost} (plus any tax shown at checkout)`) : t("the price shown under Billing");
   const body = render({
     t,
     eyebrow: "Renewal notice",
@@ -307,7 +343,9 @@ function buildRenewalNotice({ appOrigin, offerKey, interval = "month", renewsAt 
     paragraphs: [
       yearly
         ? `Your ${name} plan renews automatically on ${on} for ${price}, for another year.`
-        : `Your ${name} plan renews automatically every month for ${price}${on ? `. The next renewal is on ${on}` : ""}.`,
+        : on
+          ? `Your ${name} plan renews automatically every month for ${price}. The next renewal is on ${on}.`
+          : `Your ${name} plan renews automatically every month for ${price}.`,
       "To stop it renewing, open Billing and choose Cancel plan. It takes one step and you keep the plan until the end of the period you paid for."
     ],
     cta: { href: `${appOrigin}/beta/billing`, label: "Review or cancel my plan" },
@@ -328,21 +366,27 @@ function buildTrialEnding({
   endsAt = "",
   amount = "",
   interval = "month",
+  amountMinor = 0,
+  currency = "",
   plan = "Pro",
   shopify = false,
   t = same
 }) {
-  const on = dateLabel(endsAt);
+  const on = dateLabel(endsAt, t);
   const subject = `Your free ${plan} trial ends on ${on}`;
-  const price = amount
-    ? `${amount} a ${interval === "year" ? "year" : "month"} (plus any tax shown at checkout)`
-    : "the price shown under Billing";
+  const cost = priceLabel({ amount, amountMinor, currency }, t);
+  const price = cost
+    ? interval === "year"
+      ? t(`${cost} a year (plus any tax shown at checkout)`)
+      : t(`${cost} a month (plus any tax shown at checkout)`)
+    : t("the price shown under Billing");
+  const charged = shopify ? t("added to your Shopify bill") : t("charged to the card you added");
   const body = render({
     t,
     eyebrow: "Trial ending",
     headline: subject,
     paragraphs: [
-      `Your free ${plan} trial ends on ${on}. ${plan} then renews automatically for ${price}, ${shopify ? "added to your Shopify bill" : "charged to the card you added"}.`,
+      `Your free ${plan} trial ends on ${on}. After that, ${plan} renews automatically for ${price}, ${charged}.`,
       `Want to stop? Open Billing and choose Cancel plan before then, and you won't be charged. Keep going and nothing changes, except your data allowance and AI visibility sites grow to the full ${plan} amounts.`
     ],
     cta: { href: `${appOrigin}/beta/billing`, label: "Review or cancel my trial" },
@@ -357,7 +401,7 @@ function buildTrialEnding({
 }
 
 function buildApiKeyExpiring({ appOrigin, label = "API key", expiresAt = "", t = same }) {
-  const on = dateLabel(expiresAt);
+  const on = dateLabel(expiresAt, t);
   const subject = `Your API key “${label}” expires on ${on}`;
   const body = render({
     t,
@@ -375,7 +419,7 @@ function buildApiKeyExpiring({ appOrigin, label = "API key", expiresAt = "", t =
 
 function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = false, t = same }) {
   const name = PLAN_NAMES[offerKey] || "plan";
-  const until = dateLabel(endsAt);
+  const until = dateLabel(endsAt, t);
   const subject = `Your ${name} cancellation is confirmed`;
   const body = render({
     t,
@@ -384,7 +428,9 @@ function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = fal
     paragraphs: [
       endedNow
         ? `${name} has ended and you won't be charged again.`
-        : `${name} won't renew and you won't be charged again.${until ? ` Everything stays on until ${until}.` : ""}`,
+        : until
+          ? `${name} won't renew and you won't be charged again. Everything stays on until ${until}.`
+          : `${name} won't renew and you won't be charged again.`,
       `After that, reports you made on the plan stay readable for ${READ_ONLY_GRACE_DAYS} days and are kept for ${REPORT_RETENTION_DAYS} days, then deleted. ${endedNow ? "You can start a plan again any time under Billing." : "Changed your mind? Keep your plan under Billing any time before it ends."}`
     ],
     cta: { href: `${appOrigin}/beta/billing`, label: endedNow ? "Open billing" : "Keep my plan" },
@@ -398,18 +444,23 @@ function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = fal
   };
 }
 
-function buildDiscountDecision({ appOrigin, approved, organisation = "" }) {
+function buildDiscountDecision({ appOrigin, approved, organisation = "", t = same }) {
   const subject = approved ? "Your nonprofit discount is approved" : "About your nonprofit discount request";
   const body = render({
+    t,
     eyebrow: approved ? "Discount approved" : "Discount request",
     headline: approved ? "You're approved." : "We couldn't approve this one.",
     paragraphs: approved
       ? [
-          `Your student and nonprofit discount${organisation ? ` for ${organisation}` : ""} is ready.`,
+          organisation
+            ? `Your student and nonprofit discount for ${organisation} is ready.`
+            : "Your student and nonprofit discount is ready.",
           "Choose Pro under Billing and the discount is already applied at checkout. There's no code to enter."
         ]
       : [
-          `We couldn't confirm the request${organisation ? ` for ${organisation}` : ""} as a school, student or nonprofit.`,
+          organisation
+            ? `We couldn't confirm the request for ${organisation} as a school, student or nonprofit.`
+            : "We couldn't confirm the request as a school, student or nonprofit.",
           "If we got it wrong, reply to this email with a link that shows your organisation, and we'll look again."
         ],
     cta: approved
@@ -418,9 +469,9 @@ function buildDiscountDecision({ appOrigin, approved, organisation = "" }) {
     why: "You get this once, because you asked for a student or nonprofit discount."
   });
   return {
-    subject,
+    subject: t(subject),
     ...body,
-    preheader: approved ? "It's applied at checkout, no code needed." : "Reply if we got it wrong.",
+    preheader: t(approved ? "It's applied at checkout, no code needed." : "Reply if we got it wrong."),
     tag: "discount-decision"
   };
 }
@@ -484,7 +535,7 @@ function buildWinBack({ appOrigin, unsubscribeUrl, reason = "", discount = null,
   const paragraphs = discount
     ? [
         lead,
-        `If price was the problem, here's ${discount.percent}% off your first month back. There's no code to type: it's applied at checkout when you're signed in with this email, until ${dateLabel(discount.expiresAt)}.`
+        `If price was the problem, here's ${discount.percent}% off your first month back. There's no code to type: it's applied at checkout when you're signed in with this email, until ${dateLabel(discount.expiresAt, t)}.`
       ]
     : reason === "missing"
       ? [
@@ -635,9 +686,10 @@ function buildWeeklyTasks({ appOrigin, host = "", reportId = "", tasks = [], uns
     paragraphs: [
       "These are the fixes from your latest report that should raise your score the most. Do these first and leave the rest for later."
     ],
+    translateBullets: false,
     bullets: tasks.map((task, index) => [
       `${index + 1}. ${task.title}.`,
-      [task.fix, task.scoreGain > 0 ? `About +${task.scoreGain} points.` : ""].filter(Boolean).join(" ")
+      [task.fix, task.scoreGain > 0 ? t(`About +${task.scoreGain} points.`) : ""].filter(Boolean).join(" ")
     ]),
     cta: {
       href: reportId ? `${appOrigin}/beta/reports/${encodeURIComponent(reportId)}` : `${appOrigin}/beta`,
@@ -715,7 +767,10 @@ async function dueWeeklyTasks(env, now) {
   return due;
 }
 
-const usd = (value) => `$${Number(value || 0).toFixed(2)}`;
+/** @param {number} value
+ * @param {{ locale?: string }} [t]
+ */
+const usd = (value, t) => formatMinorCurrency(Math.round(Number(value || 0) * 100), "USD", emailLocale(t));
 
 function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd, t = same }) {
   const full = threshold >= 100;
@@ -727,7 +782,7 @@ function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd, t =
     eyebrow: full ? "Paid data used up" : "Heads up",
     headline: subject,
     paragraphs: [
-      `Paid data this month: ${usd(spentUsd)} of ${usd(totalUsd)}. It covers ${ALLOWANCE_COVERS}.`,
+      `Paid data this month: ${usd(spentUsd, t)} of ${usd(totalUsd, t)}. It covers ${t(ALLOWANCE_COVERS)}.`,
       full
         ? "Those pause until the 1st of next month, unless you add a top-up. Your audits, fixes and Search Console data keep working."
         : "When it runs out, those pause until the 1st of next month. Your audits, fixes and Search Console data keep working."
@@ -738,7 +793,7 @@ function buildDataAllowanceAlert({ appOrigin, threshold, spentUsd, totalUsd, t =
   return {
     subject: t(subject),
     ...body,
-    preheader: t(`${usd(spentUsd)} of ${usd(totalUsd)} used this month.`),
+    preheader: t(`${usd(spentUsd, t)} of ${usd(totalUsd, t)} used this month.`),
     tag: "data-allowance"
   };
 }
@@ -797,7 +852,7 @@ async function claimAndSend(
         : "";
     const language = settings.language || "en";
     const dictionary = await dictionaryFor(env, language, dictionaries);
-    const message = await localizeEmail((t) => build(unsubscribeUrl, t), dictionary, language);
+    const message = await localizeEmail((t) => build(unsubscribeUrl, t), dictionary, language, settings.locale);
     await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
     return true;
   } catch (error) {
@@ -997,7 +1052,8 @@ async function dueTrialEndings(env, now) {
     due.push({
       ...row,
       interval: intervalForProduct(env, row.offer_key, row.product_id),
-      amount: live?.amountMinor && live?.currency ? formatMinorCurrency(live.amountMinor, live.currency) : ""
+      amountMinor: live?.amountMinor || 0,
+      currency: live?.currency || ""
     });
   }
   return due;
@@ -1061,7 +1117,8 @@ async function dueRenewalNotices(env, now) {
       kind,
       interval,
       renewsAt: live.nextBillingDate || row.current_period_end || "",
-      amount: live.amountMinor && live.currency ? formatMinorCurrency(live.amountMinor, live.currency) : ""
+      amountMinor: live.amountMinor || 0,
+      currency: live.currency || ""
     });
     if (due.length >= 25) break;
   }
@@ -1342,7 +1399,8 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
           buildTrialEnding({
             appOrigin,
             endsAt: row.trial_ends_at,
-            amount: row.amount,
+            amountMinor: row.amountMinor,
+            currency: row.currency,
             interval: row.interval,
             plan: row.offer_key === OFFER_KEYS.AGENCY_WORKSPACE ? "Agency" : "Pro",
             shopify: row.provider === "shopify",
@@ -1368,7 +1426,8 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
             offerKey: row.offer_key,
             interval: row.interval,
             renewsAt: row.renewsAt,
-            amount: row.amount,
+            amountMinor: row.amountMinor,
+            currency: row.currency,
             t
           })
       })),

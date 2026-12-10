@@ -77,6 +77,7 @@ function RegionalForm({ settings }) {
               </option>
             ))}
           </select>
+          <span className="app-card-subtle">Alerts are in English for now.</span>
         </div>
       </div>
       <p className="regional-preview" aria-live="polite">

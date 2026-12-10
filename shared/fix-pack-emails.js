@@ -1,0 +1,256 @@
+import {
+  emailButton,
+  emailDetails,
+  emailEyebrow,
+  emailFootnote,
+  emailHeading,
+  emailLink,
+  emailText
+} from "./email-layout.js";
+import { normalizeFixRequestStatus } from "./fulfillment.js";
+import { OFFER_KEYS } from "./offers.js";
+import { hostname } from "./url.js";
+
+const FIX_PACK_SCOPE =
+  "This covers one guided repair pass on the problems in this report, plus one rerun to check the fixes. We don't promise rankings.";
+
+/** @param {string} text */
+const same = (text) => text;
+
+export function buildPaymentNotificationEmail({
+  appOrigin,
+  fixRequest,
+  report,
+  payment,
+  offerKey,
+  recipientType,
+  t = same
+}) {
+  const offer = paymentNotificationOffer(offerKey);
+  const reportUrl = `${appOrigin}/beta/reports/${encodeURIComponent(fixRequest.report_id)}`;
+  const target = fixRequest.target_host || hostname(fixRequest.target_url) || "site";
+  const subject = t(
+    recipientType === "admin" ? `Paid: ${offer.name} for ${target}` : `Payment received: ${offer.name} for ${target}`
+  );
+  const amount = payment?.amount && payment?.currency ? formatMoneyMinorUnits(payment.currency, payment.amount) : "";
+  const intro = t(recipientType === "admin" ? offer.adminIntro : offer.ownerIntro);
+  const next = t(offer.next);
+  const scope = t(offer.scope);
+  const stays = t("Your report stays in your workspace. It does not expire.");
+  const text = [
+    intro,
+    "",
+    t(`Site: ${fixRequest.target_url}`),
+    t(`Report: ${reportUrl}`),
+    amount ? t(`Amount: ${amount}`) : "",
+    payment?.paymentId ? t(`Payment ID: ${payment.paymentId}`) : "",
+    "",
+    next,
+    stays,
+    scope
+  ]
+    .filter((line) => line !== "")
+    .join("\n");
+
+  const html = [
+    emailEyebrow(t(recipientType === "admin" ? "New payment" : "Payment received")),
+    emailHeading(intro),
+    emailDetails([
+      [t("Site"), fixRequest.target_url],
+      [t("Amount"), amount],
+      [t("Payment ID"), payment?.paymentId || ""]
+    ]),
+    emailText(next, { size: 14 }),
+    emailText(stays, { size: 14 }),
+    emailButton(reportUrl, t("Open report")),
+    emailFootnote(scope)
+  ].join("");
+
+  return {
+    subject,
+    text,
+    html,
+    preheader: `${intro} ${t(`Site: ${target}`)}.`,
+    reportUrl,
+    reportTitle: report?.title || target
+  };
+}
+
+function paymentNotificationOffer(offerKey) {
+  if (offerKey === OFFER_KEYS.REPAIR_SPRINT) {
+    return {
+      name: "Repair Sprint",
+      adminIntro: "Repair Sprint payment received.",
+      ownerIntro: "We received your Repair Sprint payment.",
+      next: "Next: we start the repair and email you when work begins.",
+      scope:
+        "This covers carrying out the repairs you approved for this report, with delivery proof for each one. We don't promise rankings."
+    };
+  }
+  return {
+    name: "Fix Pack",
+    adminIntro: "Fix Pack payment received.",
+    ownerIntro: "We received your Fix Pack payment.",
+    next: "Next: apply the fixes in your report. We re-check your site every 3 days and email you the before-and-after once they land.",
+    scope: FIX_PACK_SCOPE
+  };
+}
+
+export function buildStatusNotificationEmail({
+  appOrigin,
+  fixRequest,
+  report,
+  recipientType,
+  status,
+  beforeAfter = null,
+  t = same
+}) {
+  const normalizedStatus = normalizeFixRequestStatus(status, fixRequest.status || "new");
+  const reportUrl = `${appOrigin}/beta/reports/${encodeURIComponent(fixRequest.report_id)}`;
+  const deliveryUrl = fixRequest.delivery_url || "";
+  const finalReportUrl = fixRequest.final_report_id
+    ? `${appOrigin}/beta/reports/${encodeURIComponent(fixRequest.final_report_id)}`
+    : "";
+  const target = fixRequest.target_host || hostname(fixRequest.target_url) || "site";
+  const customerNote = String(fixRequest.customer_note || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const subject = t(
+    normalizedStatus === "delivered"
+      ? recipientType === "admin"
+        ? `Fix Pack marked delivered: ${target}`
+        : `Fix Pack delivered: ${target}`
+      : recipientType === "admin"
+        ? `Fix Pack marked in progress: ${target}`
+        : `Fix Pack started: ${target}`
+  );
+  const intro = t(
+    normalizedStatus === "delivered"
+      ? recipientType === "admin"
+        ? "Fix Pack marked delivered."
+        : "Your Fix Pack is done."
+      : recipientType === "admin"
+        ? "Fix Pack marked in progress."
+        : "We've started work on your Fix Pack."
+  );
+  const locale = /** @type {{ locale?: string }} */ (t).locale;
+  const dueOn = fixRequest.due_at ? formatEmailDate(fixRequest.due_at, locale) : "";
+  const nextOn = fixRequest.next_update_at ? formatEmailDate(fixRequest.next_update_at, locale) : "";
+  const timeline = [dueOn ? t(`Expected by: ${dueOn}`) : "", nextOn ? t(`Next update by: ${nextOn}`) : ""].filter(
+    Boolean
+  );
+  const proofRows = beforeAfterRows(beforeAfter, t);
+  const proof = proofRows.map(([label, value]) => `${label}: ${value.replace(" → ", " -> ")}`);
+  const stays = t("Your reports stay in your workspace. They do not expire.");
+  const scope = t(FIX_PACK_SCOPE);
+  const text = [
+    intro,
+    "",
+    t(`Site: ${fixRequest.target_url}`),
+    t(`Original report: ${reportUrl}`),
+    deliveryUrl ? t(`Delivery: ${deliveryUrl}`) : "",
+    finalReportUrl ? t(`Final rerun: ${finalReportUrl}`) : "",
+    customerNote ? `${t("Note")}: ${customerNote}` : "",
+    ...timeline,
+    ...proof,
+    "",
+    stays,
+    scope
+  ]
+    .filter((line) => line !== "")
+    .join("\n");
+
+  const openReport = t("Open report");
+  const openDelivery = t("Open delivery notes");
+  const openRerun = t("Open final rerun");
+  const primary = deliveryUrl
+    ? { href: deliveryUrl, label: openDelivery }
+    : finalReportUrl
+      ? { href: finalReportUrl, label: openRerun }
+      : { href: reportUrl, label: openReport };
+  const delivered = normalizedStatus === "delivered";
+  const html = [
+    emailEyebrow(t(delivered ? "Delivered" : "In progress")),
+    emailHeading(intro),
+    emailDetails([
+      [t("Site"), fixRequest.target_url],
+      [t("Original report"), emailLink(reportUrl, openReport), { html: true }],
+      deliveryUrl ? [t("Delivery"), emailLink(deliveryUrl, openDelivery), { html: true }] : null,
+      finalReportUrl ? [t("Final rerun"), emailLink(finalReportUrl, openRerun), { html: true }] : null,
+      [t("Note"), customerNote],
+      [t("Expected by"), dueOn],
+      [t("Next update by"), nextOn],
+      ...proofRows
+    ]),
+    emailText(stays, { size: 14 }),
+    emailButton(primary.href, primary.label),
+    emailFootnote(scope)
+  ].join("");
+
+  return {
+    subject,
+    text,
+    html,
+    preheader: `${intro} ${t(`Site: ${target}`)}.`,
+    reportUrl,
+    reportTitle: report?.title || target
+  };
+}
+
+export function formatEmailDate(value, locale = "en-GB") {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value || "");
+  const options = /** @type {const} */ ({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  let label;
+  try {
+    label = date.toLocaleDateString(locale || "en-GB", options);
+  } catch {
+    label = date.toLocaleDateString("en-GB", options);
+  }
+  return `${label} (UTC)`;
+}
+
+/** @param {any} summary
+ * @param {(text: string) => string} [t]
+ * @returns {Array<[string, string]>}
+ */
+function beforeAfterRows(summary, t = same) {
+  if (!summary || typeof summary !== "object") return [];
+  /** @type {Array<[string, string]>} */
+  const rows = [];
+  if (Number.isFinite(Number(summary.beforeScore)) && Number.isFinite(Number(summary.afterScore))) {
+    const delta = Number(summary.afterScore) - Number(summary.beforeScore);
+    rows.push([t("Score"), `${summary.beforeScore} → ${summary.afterScore} (${delta >= 0 ? "+" : ""}${delta})`]);
+  }
+  if (Number.isFinite(Number(summary.beforeFindings)) && Number.isFinite(Number(summary.afterFindings))) {
+    const fixed = Math.max(0, Number(summary.beforeFindings) - Number(summary.afterFindings));
+    rows.push([t("Problems"), `${summary.beforeFindings} → ${summary.afterFindings} (${t(`${fixed} fewer`)})`]);
+  }
+  return rows;
+}
+
+function formatMoneyMinorUnits(currency, amount) {
+  const code = String(currency || "").toUpperCase();
+  const value = Number(amount || 0);
+  if (!code || !Number.isFinite(value)) return "";
+  const zeroDecimalCurrencies = new Set([
+    "BIF",
+    "CLP",
+    "DJF",
+    "GNF",
+    "JPY",
+    "KMF",
+    "KRW",
+    "MGA",
+    "PYG",
+    "RWF",
+    "UGX",
+    "VND",
+    "VUV",
+    "XAF",
+    "XOF",
+    "XPF"
+  ]);
+  const divisor = zeroDecimalCurrencies.has(code) ? 1 : 100;
+  return `${code} ${(value / divisor).toFixed(divisor === 1 ? 0 : 2)}`;
+}

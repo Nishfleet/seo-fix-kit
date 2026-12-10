@@ -2,16 +2,12 @@ import {
   emailButton,
   emailDetails,
   emailEyebrow,
-  emailFootnote,
   emailHeading,
-  emailLink,
   emailList,
   emailSubheading,
   emailText
 } from "./email-layout.js";
-import { OFFER_KEYS } from "./offers.js";
 import { supportStatsLine } from "./support-metrics.js";
-import { hostname } from "./url.js";
 
 export const FIX_REQUEST_STATUSES = new Set([
   "new",
@@ -122,166 +118,6 @@ export function isEmailConfigured(env) {
 
 export function adminNotificationEmail(env) {
   return normalizeEmail(env?.SEOFIXKIT_ADMIN_EMAIL || "");
-}
-
-const FIX_PACK_SCOPE =
-  "This covers one guided repair pass on the problems in this report, plus one rerun to check the fixes. We don't promise rankings.";
-
-export function buildPaymentNotificationEmail({ appOrigin, fixRequest, report, payment, offerKey, recipientType }) {
-  const offer = paymentNotificationOffer(offerKey);
-  const reportUrl = `${appOrigin}/beta/reports/${encodeURIComponent(fixRequest.report_id)}`;
-  const target = fixRequest.target_host || hostname(fixRequest.target_url) || "site";
-  const subject =
-    recipientType === "admin" ? `Paid: ${offer.name} for ${target}` : `Payment received: ${offer.name} for ${target}`;
-  const amount = payment?.amount && payment?.currency ? formatMoneyMinorUnits(payment.currency, payment.amount) : "";
-  const intro = recipientType === "admin" ? offer.adminIntro : offer.ownerIntro;
-  const text = [
-    intro,
-    "",
-    `Site: ${fixRequest.target_url}`,
-    `Report: ${reportUrl}`,
-    amount ? `Amount: ${amount}` : "",
-    payment?.paymentId ? `Payment ID: ${payment.paymentId}` : "",
-    "",
-    offer.next,
-    "Your report stays in your workspace. It does not expire.",
-    offer.scope
-  ]
-    .filter((line) => line !== "")
-    .join("\n");
-
-  const html = [
-    emailEyebrow(recipientType === "admin" ? "New payment" : "Payment received"),
-    emailHeading(intro),
-    emailDetails([
-      ["Site", fixRequest.target_url],
-      ["Amount", amount],
-      ["Payment ID", payment?.paymentId || ""]
-    ]),
-    emailText(offer.next, { size: 14 }),
-    emailText("Your report stays in your workspace. It does not expire.", { size: 14 }),
-    emailButton(reportUrl, "Open report"),
-    emailFootnote(offer.scope)
-  ].join("");
-
-  return {
-    subject,
-    text,
-    html,
-    preheader: `${intro} Site: ${target}.`,
-    reportUrl,
-    reportTitle: report?.title || target
-  };
-}
-
-function paymentNotificationOffer(offerKey) {
-  if (offerKey === OFFER_KEYS.REPAIR_SPRINT) {
-    return {
-      name: "Repair Sprint",
-      adminIntro: "Repair Sprint payment received.",
-      ownerIntro: "We received your Repair Sprint payment.",
-      next: "Next: we start the repair and email you when work begins.",
-      scope:
-        "This covers carrying out the repairs you approved for this report, with delivery proof for each one. We don't promise rankings."
-    };
-  }
-  return {
-    name: "Fix Pack",
-    adminIntro: "Fix Pack payment received.",
-    ownerIntro: "We received your Fix Pack payment.",
-    next: "Next: apply the fixes in your report. We re-check your site every 3 days and email you the before-and-after once they land.",
-    scope: FIX_PACK_SCOPE
-  };
-}
-
-export function buildStatusNotificationEmail({
-  appOrigin,
-  fixRequest,
-  report,
-  recipientType,
-  status,
-  beforeAfter = null
-}) {
-  const normalizedStatus = normalizeFixRequestStatus(status, fixRequest.status || "new");
-  const reportUrl = `${appOrigin}/beta/reports/${encodeURIComponent(fixRequest.report_id)}`;
-  const deliveryUrl = fixRequest.delivery_url || "";
-  const finalReportUrl = fixRequest.final_report_id
-    ? `${appOrigin}/beta/reports/${encodeURIComponent(fixRequest.final_report_id)}`
-    : "";
-  const target = fixRequest.target_host || hostname(fixRequest.target_url) || "site";
-  const customerNote = String(fixRequest.customer_note || "")
-    .replace(/\s+/g, " ")
-    .trim();
-  const subject =
-    normalizedStatus === "delivered"
-      ? recipientType === "admin"
-        ? `Fix Pack marked delivered: ${target}`
-        : `Fix Pack delivered: ${target}`
-      : recipientType === "admin"
-        ? `Fix Pack marked in progress: ${target}`
-        : `Fix Pack started: ${target}`;
-  const intro =
-    normalizedStatus === "delivered"
-      ? recipientType === "admin"
-        ? "Fix Pack marked delivered."
-        : "Your Fix Pack is done."
-      : recipientType === "admin"
-        ? "Fix Pack marked in progress."
-        : "We've started work on your Fix Pack.";
-  const timeline = [
-    fixRequest.due_at ? `Expected by: ${formatEmailDate(fixRequest.due_at)}` : "",
-    fixRequest.next_update_at ? `Next update by: ${formatEmailDate(fixRequest.next_update_at)}` : ""
-  ].filter(Boolean);
-  const proof = beforeAfterSummaryLines(beforeAfter);
-  const text = [
-    intro,
-    "",
-    `Site: ${fixRequest.target_url}`,
-    `Original report: ${reportUrl}`,
-    deliveryUrl ? `Delivery: ${deliveryUrl}` : "",
-    finalReportUrl ? `Final rerun: ${finalReportUrl}` : "",
-    customerNote ? `Note: ${customerNote}` : "",
-    ...timeline,
-    ...proof,
-    "",
-    "Your reports stay in your workspace. They do not expire.",
-    FIX_PACK_SCOPE
-  ]
-    .filter((line) => line !== "")
-    .join("\n");
-
-  const primary = deliveryUrl
-    ? { href: deliveryUrl, label: "Open delivery notes" }
-    : finalReportUrl
-      ? { href: finalReportUrl, label: "Open final rerun" }
-      : { href: reportUrl, label: "Open report" };
-  const delivered = normalizedStatus === "delivered";
-  const html = [
-    emailEyebrow(delivered ? "Delivered" : "In progress"),
-    emailHeading(intro),
-    emailDetails([
-      ["Site", fixRequest.target_url],
-      ["Original report", emailLink(reportUrl, "Open report"), { html: true }],
-      deliveryUrl ? ["Delivery", emailLink(deliveryUrl, "Open delivery notes"), { html: true }] : null,
-      finalReportUrl ? ["Final rerun", emailLink(finalReportUrl, "Open final rerun"), { html: true }] : null,
-      ["Note", customerNote],
-      ["Expected by", fixRequest.due_at ? formatEmailDate(fixRequest.due_at) : ""],
-      ["Next update by", fixRequest.next_update_at ? formatEmailDate(fixRequest.next_update_at) : ""],
-      ...beforeAfterRows(beforeAfter)
-    ]),
-    emailText("Your reports stay in your workspace. They do not expire.", { size: 14 }),
-    emailButton(primary.href, primary.label),
-    emailFootnote(FIX_PACK_SCOPE)
-  ].join("");
-
-  return {
-    subject,
-    text,
-    html,
-    preheader: `${intro} Site: ${target}.`,
-    reportUrl,
-    reportTitle: report?.title || target
-  };
 }
 
 function sourceLines(sources = []) {
@@ -443,19 +279,6 @@ function senderEmail(value) {
   return match ? match[1] : raw;
 }
 
-export function formatEmailDate(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value || "");
-  return `${date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })} (UTC)`;
-}
-
-function beforeAfterRows(summary) {
-  return beforeAfterSummaryLines(summary).map((line) => {
-    const [label, ...rest] = line.split(": ");
-    return [label, rest.join(": ").replace(" -> ", " → ")];
-  });
-}
-
 export function buildBillingAlertEmail({ text }) {
   const [first = "", ...rest] = String(text || "").split("\n");
   const rows = [];
@@ -491,42 +314,4 @@ export function buildOpsAlertEmail({ appOrigin, line }) {
   };
 }
 
-function beforeAfterSummaryLines(summary) {
-  if (!summary || typeof summary !== "object") return [];
-  const lines = [];
-  if (Number.isFinite(Number(summary.beforeScore)) && Number.isFinite(Number(summary.afterScore))) {
-    const delta = Number(summary.afterScore) - Number(summary.beforeScore);
-    lines.push(`Score: ${summary.beforeScore} -> ${summary.afterScore} (${delta >= 0 ? "+" : ""}${delta})`);
-  }
-  if (Number.isFinite(Number(summary.beforeFindings)) && Number.isFinite(Number(summary.afterFindings))) {
-    const fixed = Math.max(0, Number(summary.beforeFindings) - Number(summary.afterFindings));
-    lines.push(`Problems: ${summary.beforeFindings} -> ${summary.afterFindings} (${fixed} fewer)`);
-  }
-  return lines;
-}
-
-function formatMoneyMinorUnits(currency, amount) {
-  const code = String(currency || "").toUpperCase();
-  const value = Number(amount || 0);
-  if (!code || !Number.isFinite(value)) return "";
-  const zeroDecimalCurrencies = new Set([
-    "BIF",
-    "CLP",
-    "DJF",
-    "GNF",
-    "JPY",
-    "KMF",
-    "KRW",
-    "MGA",
-    "PYG",
-    "RWF",
-    "UGX",
-    "VND",
-    "VUV",
-    "XAF",
-    "XOF",
-    "XPF"
-  ]);
-  const divisor = zeroDecimalCurrencies.has(code) ? 1 : 100;
-  return `${code} ${(value / divisor).toFixed(divisor === 1 ? 0 : 2)}`;
-}
+export { buildPaymentNotificationEmail, buildStatusNotificationEmail, formatEmailDate } from "./fix-pack-emails.js";

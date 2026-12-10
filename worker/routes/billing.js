@@ -83,6 +83,8 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { EMAIL_PROVIDER, sendWorkerEmail, shouldSkipOwnedInternalEmail } from "../lib/email.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
+import { dictionaryFor, localizeEmail, same } from "../lib/email-language.js";
+import { workspaceSettings } from "../lib/workspace-settings.js";
 import { dodoListedProductPrice, formatMinorCurrency, listedPlanPrice, loadPublicPlans } from "../lib/plan-pricing.js";
 import { signState, verifyState } from "../lib/secret-box.js";
 import {
@@ -4600,14 +4602,15 @@ async function notifyPaymentSucceeded(env, fixRequest, payment, options = {}) {
         tag: offerKey === OFFER_KEYS.REPAIR_SPRINT ? "repair-sprint-payment" : "fix-pack-payment",
         recipientType: recipient.type,
         recipientEmail: recipient.email,
-        buildEmail: () =>
+        buildEmail: (t) =>
           buildPaymentNotificationEmail({
             appOrigin,
             fixRequest,
             report,
             payment,
             offerKey,
-            recipientType: recipient.type
+            recipientType: recipient.type,
+            t
           })
       })
     );
@@ -4628,6 +4631,18 @@ async function notifyPaymentSucceeded(env, fixRequest, payment, options = {}) {
   )
     .bind(now, errors, now, fixRequest.id)
     .run();
+}
+
+/** @param {any} env
+ * @param {string} recipientType
+ * @param {string} recipientEmail
+ * @param {(t: (text: string) => string) => any} build
+ */
+async function fixRequestEmailFor(env, recipientType, recipientEmail, build) {
+  if (recipientType !== "owner") return build(same);
+  const settings = await workspaceSettings(env, recipientEmail).catch(() => null);
+  const language = settings?.language || "en";
+  return localizeEmail(build, await dictionaryFor(env, language).catch(() => null), language, settings?.locale || "");
 }
 
 async function sendFixRequestEmail({ env, fixRequest, event, tag, recipientType, recipientEmail, buildEmail }) {
@@ -4653,7 +4668,7 @@ async function sendFixRequestEmail({ env, fixRequest, event, tag, recipientType,
     await log("skipped", { error: "missing_email_config" });
     return { recipientType, status: "skipped", error: "missing_email_config" };
   }
-  const email = buildEmail();
+  const email = await fixRequestEmailFor(env, recipientType, recipientEmail, buildEmail);
   if (shouldSkipOwnedInternalEmail(env, { to: recipientEmail, tag })) {
     await log("skipped", { error: "owned_internal_email" });
     return { recipientType, status: "skipped", reason: "owned_internal_email" };
@@ -4703,14 +4718,15 @@ async function notifyFixRequestStatus(env, fixRequest, status) {
         tag: event === "delivery_ready" ? "fix-pack-delivery" : "fix-pack-status",
         recipientType: recipient.type,
         recipientEmail: recipient.email,
-        buildEmail: () =>
+        buildEmail: (t) =>
           buildStatusNotificationEmail({
             appOrigin,
             fixRequest,
             report,
             status,
             beforeAfter,
-            recipientType: recipient.type
+            recipientType: recipient.type,
+            t
           })
       })
     );

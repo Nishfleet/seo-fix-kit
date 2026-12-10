@@ -1,0 +1,92 @@
+import { emailButton, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
+import { escapeHtml } from "../../shared/html.js";
+import { dictionaryFor, localizeEmail, recipientLanguage, same } from "./email-language.js";
+
+/** @param {string} sentence
+ * @param {string} value
+ * @param {string} [style]
+ */
+function strongIn(sentence, value, style = "font-weight:600") {
+  const safe = escapeHtml(value);
+  return escapeHtml(sentence).split(safe).join(`<strong style="${style}">${safe}</strong>`);
+}
+
+/** @param {{ ownerEmail: string, accessUrl: string, code: string, expiresMinutes: number, t?: (text: string) => string }} options */
+export function accessLinkMessage({ ownerEmail, accessUrl, code, expiresMinutes, t = same }) {
+  const subject = t("Your sign-in link for SEO Fix Kit");
+  const ask = t(`You asked to sign in to SEO Fix Kit as ${ownerEmail}. Open this link to sign in:`);
+  const enter = t(`Or enter this code on the sign-in page: ${code}`);
+  const expiry = t(
+    `The link and code work once and expire in ${expiresMinutes} minutes. If it expires, request a new one on the sign-in page.`
+  );
+  const ignore = t("If you didn't ask for this, ignore this email. No one can sign in without the link.");
+  const intro = t(
+    `You asked to sign in as ${ownerEmail}. The link works once and expires in ${expiresMinutes} minutes.`
+  );
+  const other = t(
+    `Signing in on another device, or in the installed app? Enter this code on the sign-in page instead: ${code}`
+  );
+  const text = [ask, "", accessUrl, "", enter, "", expiry, ignore].join("\n");
+  const html = [
+    emailHeading(t("Sign in to SEO Fix Kit")),
+    emailText(strongIn(intro, ownerEmail), { html: true }),
+    emailButton(accessUrl, t("Sign in")),
+    emailText(strongIn(other, code, "font-weight:600;letter-spacing:0.12em"), { html: true }),
+    emailFootnote(t("If you didn’t ask for this, ignore this email. No one can sign in without the link or code."))
+  ].join("");
+  return {
+    subject,
+    text,
+    html,
+    preheader: t(`Your code is ${code}. It works once and expires in ${expiresMinutes} minutes.`),
+    tag: "access-link"
+  };
+}
+
+/** @param {any} env
+ * @param {{ ownerEmail: string, accessUrl: string, code: string, expiresMinutes: number }} options
+ */
+export async function localizedAccessLinkMessage(env, options) {
+  const language = await recipientLanguage(env, options.ownerEmail).catch(() => "en");
+  const dictionary = await dictionaryFor(env, language);
+  const message = await localizeEmail((t) => accessLinkMessage({ ...options, t }), dictionary, language);
+  if (!message.language) return message;
+  const english = `In English: your sign-in code is ${options.code}. Open the link above, or enter the code on the sign-in page. Both expire in ${options.expiresMinutes} minutes.`;
+  return {
+    ...message,
+    text: `${message.text}\n\n${english}`,
+    html: `${message.html}${emailText(english, { size: 14, tone: "muted" })}`
+  };
+}
+
+/** @param {{ origin: string, newEmail: string, link: string, t?: (text: string) => string }} options */
+export function emailChangeConfirmMessage({ origin, newEmail, link, t = same }) {
+  const subject = t("Confirm your new SEO Fix Kit sign-in email");
+  const ignore = t("If this wasn't you, ignore this email and nothing changes.");
+  return {
+    subject,
+    preheader: t("The link works for one hour."),
+    text: `${t(`Someone asked to make ${newEmail} the sign-in email for an SEO Fix Kit account. Confirm the change here within an hour: ${link}`)}\n\n${ignore}`,
+    html: [
+      emailHeading(subject),
+      emailText(
+        t(`Someone asked to make ${newEmail} the sign-in email for an SEO Fix Kit account. Confirm within an hour.`)
+      ),
+      emailButton(link, t("Confirm my new email")),
+      emailFootnote(`${ignore} ${origin}`)
+    ].join("")
+  };
+}
+
+/** @param {{ oldEmail: string, newEmail: string, done: boolean, t?: (text: string) => string }} options */
+export function emailChangeNoticeMessage({ oldEmail, newEmail, done, t = same }) {
+  const subject = t(done ? "Your SEO Fix Kit sign-in email changed" : "Someone asked to change your sign-in email");
+  const body = done
+    ? t(
+        `Your SEO Fix Kit account now signs in with ${newEmail} instead of ${oldEmail}. Reports, sites, plans and connections moved with it. If you didn't do this, reply to this email straight away.`
+      )
+    : t(
+        `Someone signed in to your SEO Fix Kit account asked to change its sign-in email to ${newEmail}. Nothing changes until that address confirms. If this wasn't you, reply to this email and sign out your other sessions under Billing, Security.`
+      );
+  return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
+}

@@ -1,5 +1,6 @@
-import { emailButton, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
+import { emailChangeConfirmMessage, emailChangeNoticeMessage } from "./account-emails.js";
+import { dictionaryFor, localizeEmail, recipientLanguage } from "./email-language.js";
 import { sendWorkerEmail } from "./email.js";
 import { openSecret, sealSecret, tokenContext as googleTokenContext } from "./google.js";
 import { tokenContext as microsoftTokenContext } from "./microsoft-ads.js";
@@ -152,34 +153,16 @@ export async function currentAccountEmail(env, email) {
   return current;
 }
 
-function changeEmail({ origin, newEmail, link }) {
-  const subject = "Confirm your new SEO Fix Kit sign-in email";
-  return {
-    subject,
-    preheader: "The link works for one hour.",
-    text: `Someone asked to make ${newEmail} the sign-in email for an SEO Fix Kit account. Confirm the change here within an hour: ${link}\n\nIf this wasn't you, ignore this email and nothing changes.`,
-    html: [
-      emailHeading(subject),
-      emailText(
-        `Someone asked to make ${newEmail} the sign-in email for an SEO Fix Kit account. Confirm within an hour.`
-      ),
-      emailButton(link, "Confirm my new email"),
-      emailFootnote(`If this wasn't you, ignore this email and nothing changes. ${origin}`)
-    ].join("")
-  };
-}
-
-function noticeEmail({ oldEmail, newEmail, done }) {
-  const subject = done ? "Your SEO Fix Kit sign-in email changed" : "Someone asked to change your sign-in email";
-  const body = done
-    ? `Your SEO Fix Kit account now signs in with ${newEmail} instead of ${oldEmail}. Reports, sites, plans and connections moved with it. If you didn't do this, reply to this email straight away.`
-    : `Someone signed in to your SEO Fix Kit account asked to change its sign-in email to ${newEmail}. Nothing changes until that address confirms. If this wasn't you, reply to this email and sign out your other sessions under Billing, Security.`;
-  return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
-}
-
-async function send(env, to, message, tag) {
+/** @param {any} env
+ * @param {string} to
+ * @param {(t: (text: string) => string) => any} build
+ * @param {string} tag
+ * @param {string} language
+ */
+async function send(env, to, build, tag, language) {
   if (!isEmailConfigured(env)) return false;
   try {
+    const message = await localizeEmail(build, await dictionaryFor(env, language), language);
     await sendWorkerEmail(env, { to, ...message, tag });
     return true;
   } catch (error) {
@@ -227,9 +210,22 @@ export async function requestEmailChange(env, { userEmail, newEmail, origin, now
     )
     .run();
   const link = `${origin}/account/email-change?token=${token}`;
-  const sent = await send(env, to, changeEmail({ origin, newEmail: to, link }), "email-change-confirm");
+  const language = await recipientLanguage(env, from).catch(() => "en");
+  const sent = await send(
+    env,
+    to,
+    (t) => emailChangeConfirmMessage({ origin, newEmail: to, link, t }),
+    "email-change-confirm",
+    language
+  );
   if (!sent) return { ok: false, status: 503, error: "The confirmation email didn't send. Try again in a minute." };
-  await send(env, from, noticeEmail({ oldEmail: from, newEmail: to, done: false }), "email-change-requested");
+  await send(
+    env,
+    from,
+    (t) => emailChangeNoticeMessage({ oldEmail: from, newEmail: to, done: false, t }),
+    "email-change-requested",
+    language
+  );
   return { ok: true, newEmail: to };
 }
 
@@ -372,12 +368,14 @@ export async function confirmEmailChange(env, token, now = new Date()) {
       error: "That address got its own SEO Fix Kit account in the meantime, so we didn't move yours."
     };
   }
+  const language = await recipientLanguage(env, pending.user_email).catch(() => "en");
   const moved = await moveAccountEmail(env, pending.user_email, pending.new_email, now);
   await send(
     env,
     pending.user_email,
-    noticeEmail({ oldEmail: pending.user_email, newEmail: pending.new_email, done: true }),
-    "email-changed"
+    (t) => emailChangeNoticeMessage({ oldEmail: pending.user_email, newEmail: pending.new_email, done: true, t }),
+    "email-changed",
+    language
   );
   return { ok: true, oldEmail: pending.user_email, newEmail: pending.new_email, ...moved };
 }

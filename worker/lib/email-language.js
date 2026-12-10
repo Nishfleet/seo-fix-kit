@@ -1,20 +1,49 @@
-import { collapse } from "../../shared/ui-language.js";
+import { collapse, lookupText } from "../../shared/ui-language.js";
+import { cleanLocale } from "../../shared/client-locale.js";
 import { readOverlay, readStatic } from "../routes/ui-translation.js";
 import { workspaceSettings } from "./workspace-settings.js";
 
 export const same = (text) => text;
 
-export async function localizeEmail(build, dictionary, language = "en") {
-  if (language === "en" || !dictionary || !Object.keys(dictionary).length) return build(same);
+/** @param {string} locale */
+export function englishFor(locale = "") {
+  const tag = cleanLocale(locale);
+  const t = (text) => text;
+  if (/^en\b/i.test(tag)) t.locale = tag;
+  return t;
+}
+
+/** @param {{ locale?: string } | undefined} t */
+export const emailLocale = (t) => t?.locale || "en-US";
+
+/** @param {(t: ((text: string) => string) & { locale?: string }) => any} build
+ * @param {Record<string, string> | null | undefined} dictionary
+ * @param {string} [language]
+ * @param {string} [locale] the workspace locale, used for dates and amounts when it matches the language
+ */
+export async function localizeEmail(build, dictionary, language = "en", locale = "") {
+  const english = () => build(englishFor(locale));
+  if (language === "en" || !dictionary || !Object.keys(dictionary).length) return english();
   let missing = false;
   const t = (text) => {
-    const key = collapse(text);
+    const raw = String(text ?? "");
+    const match = raw.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    const key = collapse(match?.[2] || "");
     if (!key) return text;
-    if (!Object.hasOwn(dictionary, key)) missing = true;
-    return dictionary[key] || text;
+    const hit = lookupText(key, dictionary);
+    if (!hit) {
+      missing = true;
+      return text;
+    }
+    return `${match?.[1] || ""}${hit}${match?.[3] || ""}`;
   };
+  const tag = cleanLocale(locale);
+  t.locale =
+    tag && tag.split("-")[0].toLowerCase() === language.split("-")[0].toLowerCase()
+      ? tag
+      : cleanLocale(language) || language;
   const message = await build(t);
-  return missing ? build(same) : { ...message, language };
+  return missing ? english() : { ...message, language };
 }
 
 export async function dictionaryFor(env, language, cache = new Map()) {

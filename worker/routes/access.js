@@ -8,10 +8,9 @@ import {
   clearSessionCookies,
   createBetaSession
 } from "../lib/auth.js";
-import { emailButton, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
-import { escapeHtml } from "../../shared/html.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { dnsRecordCheck } from "../lib/dns.js";
+import { localizedAccessLinkMessage } from "../lib/account-emails.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex } from "../lib/security.js";
@@ -407,40 +406,9 @@ function safeBetaReturnPath(value) {
 }
 
 async function sendAccessLinkEmail(env, { ownerEmail, accessUrl, code }) {
-  const subject = "Your sign-in link for SEO Fix Kit";
   const expiresMinutes = Math.max(1, Math.round(ACCESS_LINK_TTL_SECONDS / 60));
-  const text = [
-    `You asked to sign in to SEO Fix Kit as ${ownerEmail}. Open this link to sign in:`,
-    "",
-    accessUrl,
-    "",
-    `Or enter this code on the sign-in page: ${code}`,
-    "",
-    `The link and code work once and expire in ${expiresMinutes} minutes. If it expires, request a new one on the sign-in page.`,
-    "If you didn't ask for this, ignore this email. No one can sign in without the link."
-  ].join("\n");
-  const html = [
-    emailHeading("Sign in to SEO Fix Kit"),
-    emailText(
-      `You asked to sign in as <strong style="font-weight:600">${escapeHtml(ownerEmail)}</strong>. The link works once and expires in ${expiresMinutes} minutes.`,
-      { html: true }
-    ),
-    emailButton(accessUrl, "Sign in"),
-    emailText(
-      `Signing in on another device, or in the installed app? Enter this code on the sign-in page instead: <strong style="font-weight:600;letter-spacing:0.12em">${code}</strong>`,
-      { html: true }
-    ),
-    emailFootnote("If you didn’t ask for this, ignore this email. No one can sign in without the link or code.")
-  ].join("");
-
-  return sendWorkerEmail(env, {
-    to: ownerEmail,
-    subject,
-    text,
-    html,
-    preheader: `Your code is ${code}. It works once and expires in ${expiresMinutes} minutes.`,
-    tag: "access-link"
-  });
+  const message = await localizedAccessLinkMessage(env, { ownerEmail, accessUrl, code, expiresMinutes });
+  return sendWorkerEmail(env, { to: ownerEmail, ...message });
 }
 
 async function recordWaitlistLead(

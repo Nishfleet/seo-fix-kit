@@ -19,6 +19,7 @@ import {
 } from "../lib/auth.js";
 import { nonprofitRequestFor } from "../lib/discount-requests.js";
 import { buildDiscountDecision } from "../lib/lifecycle-emails.js";
+import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "../lib/email.js";
 import { jsonNoStore } from "../lib/http.js";
 import { offerEntitlementsForOwner } from "../lib/offers.js";
@@ -258,11 +259,18 @@ function decideDiscountRequest(status) {
 
 async function emailDiscountDecision(env, row, appOrigin) {
   if (!row?.owner_email || !env?.EMAIL || !emailSender(env)) return;
-  const email = buildDiscountDecision({
-    appOrigin,
-    approved: row.status === "approved",
-    organisation: row.organisation || ""
-  });
+  const language = await recipientLanguage(env, row.owner_email).catch(() => "en");
+  const email = await localizeEmail(
+    (t) =>
+      buildDiscountDecision({
+        appOrigin,
+        approved: row.status === "approved",
+        organisation: row.organisation || "",
+        t
+      }),
+    await dictionaryFor(env, language).catch(() => null),
+    language
+  );
   await sendWorkerEmail(env, { to: row.owner_email, ...email }).catch((error) =>
     console.error("Discount decision email failed", error?.message)
   );
