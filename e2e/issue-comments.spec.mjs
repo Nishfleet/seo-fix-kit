@@ -1,7 +1,6 @@
 import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
-async function signIn(page, request, testInfo) {
-  const email = uniqueEmail(testInfo, "comments");
+async function signIn(page, request, testInfo, email = uniqueEmail(testInfo, "comments")) {
   await page.goto("/beta");
   await page.getByLabel("Email").fill(email);
   await typeLikeAPerson(page);
@@ -12,6 +11,7 @@ async function signIn(page, request, testInfo) {
 }
 
 test("a comment on a repair board item mentions a teammate picked from the @ menu", async ({
+  browser,
   page,
   request
 }, testInfo) => {
@@ -22,6 +22,12 @@ test("a comment on a repair board item mentions a teammate picked from the @ men
     data: { email: mate, name: "Mia Mate", role: "editor" }
   });
   expect(added.ok()).toBe(true);
+  const mateContext = await browser.newContext();
+  const matePage = await mateContext.newPage();
+  await signIn(matePage, request, testInfo, mate);
+  await matePage.getByRole("button", { name: "Join" }).click();
+  await expect(matePage.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await mateContext.close();
 
   await page.goto(`/beta/reports/${id}`);
   await page.getByRole("tab", { name: "Repair board" }).click();
