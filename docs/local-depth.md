@@ -43,9 +43,12 @@ isn't among the entered address's numbers. A mismatch raises "Your LocalBusiness
 address from your business" with the page, both values and the corrected fields as a snippet. It reaches the client
 report through the local repairs list (`shared/local-seo-audit.js` `schemaNapMismatches`).
 
-Branch pages are left alone: a markup phone or address that the same page also shows in its visible text, but that
-isn't on every crawled page, is that page's own location (a York branch page with its own number and postcode). A
-value shown on every page, like an old number in the footer, is still flagged.
+Branch pages are left alone. A LocalBusiness node whose `name` extends the business name ("Smile Dental York") is a
+branch. Otherwise a markup phone or address counts as the page's own location when the page shows it in its visible
+text and one of these holds: it is in the page's title or H1, it isn't on every crawled page, or the page also shows
+the business's own phone or address (a footer that lists every branch). A street address needs its house number in
+the text, not just the postcode. A single old number shown on every page, with the business's own number nowhere,
+is still flagged.
 
 ## Multi-location brands
 

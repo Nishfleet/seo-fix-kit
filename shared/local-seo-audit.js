@@ -267,29 +267,49 @@ const addressLabel = (address = {}) => [address.streetAddress, address.postalCod
 
 function schemaAddressInText(text, address = {}) {
   const postal = compact(address.postalCode || "");
-  if (postal.length >= 3) return text.replace(/\s+/g, "").includes(postal);
-  return addressAppearsInText(text, address.streetAddress || "");
+  const street = address.streetAddress || "";
+  if (postal.length >= 3 && !text.replace(/\s+/g, "").includes(postal)) return false;
+  return /\d/.test(street) || postal.length < 3 ? addressAppearsInText(text, street) : true;
 }
 
 function schemaNapMismatches(pages, input) {
   const texts = new Map(pages.map((page) => [page, pageSearchText(page)]));
   const withText = [...texts.values()].filter(Boolean);
-  const branchOnly = (page, inText) => inText(texts.get(page)) && !withText.every((text) => inText(text));
+  const brand = normalizeSearchText(input.businessName || "");
+  const branchName = (schema) =>
+    Boolean(brand) && (schema.names || []).some((name) => normalizeSearchText(name).startsWith(`${brand} `));
+  const headline = (page) =>
+    normalizeSearchText([page.rendered?.title, ...(page.rendered?.h1s || [])].filter(Boolean).join(" "));
+  const ownBranch = (page, inText, headOfficeInText) => {
+    const text = texts.get(page);
+    if (!inText(text)) return false;
+    return inText(headline(page)) || !withText.every(inText) || headOfficeInText(text);
+  };
   const rows = [];
   for (const page of pages) {
     const schema = page.localSchema;
-    if (!schema) continue;
+    if (!schema || branchName(schema)) continue;
     const phone =
       input.phone &&
       (schema.telephones || []).find(
         (value) =>
-          schemaPhoneDiffers(value, input.phone) && !branchOnly(page, (text) => phoneAppearsInText(text, value))
+          schemaPhoneDiffers(value, input.phone) &&
+          !ownBranch(
+            page,
+            (text) => phoneAppearsInText(text, value),
+            (text) => phoneAppearsInText(text, input.phone)
+          )
       );
     const address =
       input.address &&
       (schema.addresses || []).find(
         (value) =>
-          schemaAddressDiffers(value, input.address) && !branchOnly(page, (text) => schemaAddressInText(text, value))
+          schemaAddressDiffers(value, input.address) &&
+          !ownBranch(
+            page,
+            (text) => schemaAddressInText(text, value),
+            (text) => addressAppearsInText(text, input.address)
+          )
       );
     if (phone || address)
       rows.push({
