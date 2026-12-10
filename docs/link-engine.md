@@ -74,8 +74,10 @@ robots.txt obeyed, private addresses refused.
   old (a second guest post); a link that had a `link.lost` alert and is live again on the same page is sent at once as
   `link.gained` with `regained: true` (shown as "won back"), and its lost row is cleared so a second loss alerts again.
   When the crawl's spelling of that page is still marked removed (the page came back under another spelling, or the
-  site was won back from a new page), the row is kept as settled (`alerted = 2`) instead, so no weekly lost alert
-  repeats; it is cleared once the page leaves the lost list.
+  site was won back from a new page), the row is kept as settled instead (`alerted = 2` when the same page came back
+  under another spelling, `3` when the site was won back from a new page), so no weekly lost alert repeats. It is
+  cleared once the page is no longer marked removed in the crawl file (every removed page counts, not only the 20 the
+  report lists), and a `2` row is also cleared, so the loss is alerted again, once the returned copy is no longer live.
   A new page from a site whose lost link is not back counts as won back too, at once, but only when that site has no
   other live link. Both checks read every link in the site's current crawl file with its live-check status, plus
   discovered and news links (`standingSourcesFor`, read at alert time, never stored in the report), plus the report's

@@ -48,6 +48,11 @@ export function comparableSamples(pointer) {
 const sourceDomainOf = (url) => registrableDomain(url);
 
 export async function standingSourcesFor(env, domain) {
+  const sources = await checkedSourcesFor(env, domain);
+  return sources && sources.filter((link) => link.verified !== "removed" && link.verified !== "page-gone");
+}
+
+export async function checkedSourcesFor(env, domain) {
   const pointer = await currentPointer(env);
   if (!pointer || !domain) return null;
   const [crawled, live, news] = await Promise.all([
@@ -70,7 +75,7 @@ export async function standingSourcesFor(env, domain) {
     ...(news?.links || [])
       .filter((link) => !known.has(link.source))
       .map((link) => ({ ...link, news: true, verified: checks[link.source]?.status || null }))
-  ].filter((link) => link.verified !== "removed" && link.verified !== "page-gone");
+  ];
 }
 
 export async function goneSourcesFor(env, domain) {
