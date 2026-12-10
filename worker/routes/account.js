@@ -424,7 +424,7 @@ async function getAuditLog(request, env) {
   return jsonNoStore({ ok: true, events, nextBefore: events.length === 50 ? events.at(-1).at : "" });
 }
 
-const RegionalBody = body({ timeZone: text(64), locale: text(35), language: text(8) });
+const RegionalBody = body({ timeZone: text(64), locale: text(35), language: text(8), appLanguage: text(8) });
 
 async function getRegionalSettings(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -437,14 +437,15 @@ async function saveRegionalSettings(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, RegionalBody);
   if (parsed.error) return json(parsed.error, 400);
-  const { timeZone, locale, language } = parsed.data;
+  const { timeZone, locale, language, appLanguage } = parsed.data;
   if (timeZone && !cleanTimeZone(timeZone)) return json({ error: "Pick a time zone from the list." }, 400);
   if (locale && !cleanLocale(locale)) return json({ error: "Pick a date format from the list." }, 400);
   if (language && !isUiLanguage(language)) return json({ error: "Pick a supported language." }, 400);
   const saved = await saveWorkspaceSettings(env, access.ownerEmail, {
     timeZone: cleanTimeZone(timeZone),
     locale: cleanLocale(locale),
-    language
+    language,
+    appLanguage: isUiLanguage(appLanguage) ? appLanguage : ""
   });
   return jsonNoStore({ ok: true, ...saved });
 }

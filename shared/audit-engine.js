@@ -6427,7 +6427,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/bing-webmaster-tools": "2026-12-07T08:00:11Z",
   "/docs/ads-accounts": "2026-12-07T17:03:12Z",
   "/docs/competitor-ads": "2026-12-08T03:27:34Z",
-  "/docs/monitoring-and-alerts": "2026-12-10T08:41:28Z",
+  "/docs/monitoring-and-alerts": "2026-12-10T11:11:51Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
   "/docs/ai-visibility": "2026-12-08T03:02:44Z",
   "/docs/content-briefs": "2026-12-10T10:26:04Z",
