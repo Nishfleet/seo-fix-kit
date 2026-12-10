@@ -288,6 +288,13 @@ If the limit outlasts every retry:
   `restoreErrors`. If some pages could not be put back, it also carries `applicationId`, and the error says how many
   pages still have the new values and to use Undo.
 - Autopilot records the run as `rate_limited` and tries the same report again on its next run, unless pages were
-  left changed.
+  left changed. Then it records `left_changed` ("Couldn't finish, some pages changed"), marks the report handled and
+  emails the owner that pages still have the new values, with Undo on the report.
+- Undo, "Revert all" and Autopilot's undo of changes that didn't show live wait out the window once (as above), then
+  stop at the next refusal instead of trying every remaining page. The result has `rateLimited: true` and a plain
+  "N changes were not undone yet. Wait a minute, then undo again." error (HTTP 429 from Revert all).
+- When Autopilot can't undo a change that didn't show live, the change stays in the application (status
+  `partially_rolled_back`, with Try undo again), the run lists it under `leftChanged` rather than `rolledBack`, and
+  the email says so.
 
 The UI, `/v1` and MCP `apply_cms_fixes` share this handler, so they all get these fields.

@@ -1957,7 +1957,8 @@ export const OPENAPI = {
           401: { $ref: "#/components/responses/Unauthorized" },
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" },
-          409: { $ref: "#/components/responses/Conflict" }
+          409: { $ref: "#/components/responses/Conflict" },
+          429: { $ref: "#/components/responses/CmsRateLimited" }
         }
       }
     },
@@ -2022,7 +2023,9 @@ export const OPENAPI = {
           401: { $ref: "#/components/responses/Unauthorized" },
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" },
-          409: { $ref: "#/components/responses/Conflict" }
+          409: { $ref: "#/components/responses/Conflict" },
+          429: { $ref: "#/components/responses/CmsRateLimited" },
+          502: { $ref: "#/components/responses/CmsWriteFailed" }
         }
       }
     },
@@ -6943,6 +6946,16 @@ export const OPENAPI = {
       },
       Conflict: {
         description: "The request conflicts with the current state, such as an audit that is still running.",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+      },
+      CmsRateLimited: {
+        description:
+          "The CMS's own API limit was still reached after retrying, while pages were found or read. Nothing was changed. code is CMS_RATE_LIMITED and rateLimited is true; wait a minute, then try again.",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+      },
+      CmsWriteFailed: {
+        description:
+          "The CMS refused a write part way through (code CMS_WRITE_FAILED). rolledBack says whether the pages written so far were put back, and restoreErrors lists any that weren't. rateLimited is true when the CMS's API limit caused it. When pages were left changed, applicationId names the change to roll back.",
         content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
       },
       RateLimited: {
