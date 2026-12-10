@@ -460,7 +460,7 @@ export async function apiCreateContentBrief(request, env, options = {}) {
       env,
       access.ownerEmail,
       brief.id,
-      { ...input, score: score.score },
+      { ...input, keepPrevious: (input?.keepPrevious ?? input?.keep_previous) === true, score: score.score },
       { by: "api", client: apiClient(request, input) }
     );
   if (input?.status !== undefined) {

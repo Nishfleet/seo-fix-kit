@@ -4210,6 +4210,11 @@ export const OPENAPI = {
                     type: "boolean",
                     description: "Also save html as the brief's draft, shown in the app and on its share link."
                   },
+                  keepPrevious: {
+                    type: "boolean",
+                    description:
+                      "With saveDraft, keep the draft it replaces in the brief's history whatever the timing (keep_previous also works)."
+                  },
                   status: { type: "string", enum: ["planned", "writing", "done"] },
                   notes: {
                     type: "string",
