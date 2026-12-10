@@ -43,6 +43,14 @@ isn't among the entered address's numbers. A mismatch raises "Your LocalBusiness
 address from your business" with the page, both values and the corrected fields as a snippet. It reaches the client
 report through the local repairs list (`shared/local-seo-audit.js` `schemaNapMismatches`).
 
+Text that names a past location doesn't count as showing it. The crawler keeps where the page's blocks break
+(`bodyBreaks`, offsets into `bodyText`), so a sentence never runs into the next card. A sentence is dropped when it
+calls a value old ("Old address:", "our old number", "formerly", "previously", "goodbye", "no longer in use", "we
+left", and the same in German, French, Spanish, Dutch and Italian). After "instead of" the rest of the sentence is
+dropped. A moving notice ("We've moved!", "we moved to", "New premises", "we relocated from") makes its block and the
+next two blocks drop only the "from X" part, never the "to X" part. "We have moved over 5,000 families" or "Office
+relocations" is not a notice. A `tel:` link counts only when its number isn't only in dropped text.
+
 Branch pages are left alone. A site has more than one location only on evidence other than the values being
 checked: two or more distinct branch-style node names (the business name plus more words, once a trailing legal
 suffix such as Ltd, LLC, GmbH or & Sons is dropped), one branch-style name plus a plain-named node whose phone and

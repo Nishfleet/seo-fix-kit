@@ -3035,11 +3035,20 @@ async function extractRenderedFacts(browser, url, options = {}) {
         .filter((node) => !/^(?:SLOT|STYLE|SCRIPT|TEMPLATE)$/.test(node.tagName))
         .map((node) => (typeof node.innerText === "string" ? node.innerText : text(node)))
         .join(" ");
-      const bodyText = `${
+      const bodyLines = `${
         typeof document.body?.innerText === "string" ? document.body.innerText : text(document.body)
       } ${shadowText}`
         .trim()
-        .replace(/\s+/g, " ");
+        .split(/\s*\n\s*/)
+        .map((line) => line.replace(/\s+/g, " "))
+        .filter(Boolean);
+      const bodyText = bodyLines.join(" ");
+      const bodyBreaks = [];
+      bodyLines.slice(0, -1).reduce((at, line) => {
+        const next = at + line.length + 1;
+        if (next < 6000 && bodyBreaks.length < 400) bodyBreaks.push(next);
+        return next;
+      }, 0);
       const leadText =
         [...(document.querySelector("main, article, [role=main]") || document.body).querySelectorAll("p")]
           .filter((node) => !node.closest("nav, header, footer, aside, [role=navigation]"))
@@ -3163,6 +3172,7 @@ async function extractRenderedFacts(browser, url, options = {}) {
         })(),
         bodyText: bodyText.slice(0, 6000),
         bodySample: bodyText.slice(0, 280),
+        bodyBreaks,
         leadText: leadText.slice(0, 600),
         tableCount: document.querySelectorAll("table").length,
         firstScreen: (() => {
@@ -3654,7 +3664,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
   const base = new URL(baseTag.href);
   const withoutScripts = stripRawTextBlocks(html);
   const body = withoutScripts.match(/<body[\s\S]*?<\/body>/i)?.[0] || withoutScripts;
-  const bodyText = decodeEntities(stripTags(body)).replace(/\s+/g, " ").trim();
+  const { text: bodyText, breaks: bodyBreaks } = textWithBreaks(body);
   const contentMarkup = (body.match(/<main\b[\s\S]*?<\/main>/i)?.[0] || body).replace(
     /<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi,
     ""
@@ -3844,6 +3854,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     wordCount: countWords(bodyText),
     bodyText: bodyText.slice(0, 6000),
     bodySample: bodyText.slice(0, 280),
+    bodyBreaks,
     leadText: leadText.slice(0, 600),
     tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
     hygiene: htmlHygiene(html, staticMarkup, page.href, bodyText),
@@ -6286,6 +6297,24 @@ function pathLabel(url, startUrl) {
   const parsed = new URL(url);
   if (crawlKey(url) === crawlKey(startUrl)) return "home";
   return parsed.pathname || "page";
+}
+
+const BLOCK_TAG =
+  /<\/?(?:p|div|li|ul|ol|dl|dt|dd|tr|table|h[1-6]|br|hr|section|article|header|footer|main|nav|aside|address|blockquote|form|fieldset|figure|figcaption|details|summary)\b[^>]*>/gi;
+
+function textWithBreaks(markup) {
+  const lines = decodeEntities(stripTags(String(markup || "").replace(BLOCK_TAG, "\n")))
+    .trim()
+    .split(/\s*\n\s*/)
+    .map((line) => line.replace(/\s+/g, " "))
+    .filter(Boolean);
+  const breaks = [];
+  lines.slice(0, -1).reduce((at, line) => {
+    const next = at + line.length + 1;
+    if (next < 6000 && breaks.length < 400) breaks.push(next);
+    return next;
+  }, 0);
+  return { text: lines.join(" "), breaks };
 }
 
 function stripTags(value) {

@@ -289,7 +289,8 @@ const LEGAL_SUFFIX =
   /(\s+(ltd|limited|llc|inc|incorporated|co|company|corp|corporation|plc|gmbh|ag|sa|sarl|bv|pty|llp|lp|and|sons))+$/;
 
 function schemaNapMismatches(pages, input) {
-  const texts = new Map(pages.map((page) => [page, currentSearchText(page)]));
+  const current = new Map(pages.map((page) => [page, currentText(page)]));
+  const texts = new Map(pages.map((page) => [page, current.get(page).kept]));
   const withText = [...texts.values()].filter(Boolean);
   const brand = normalizeSearchText(input.businessName || "");
   const branchStyle = (name) => {
@@ -333,7 +334,13 @@ function schemaNapMismatches(pages, input) {
   const headline = (page) =>
     normalizeSearchText([page.rendered?.title, ...(page.rendered?.h1s || [])].filter(Boolean).join(" "));
   const phoneTexts = new Map(
-    pages.map((page) => [page, [texts.get(page), ...(page.rendered?.phoneHrefs || [])].join(" ")])
+    pages.map((page) => {
+      const { kept, dropped } = current.get(page);
+      const hrefs = (page.rendered?.phoneHrefs || []).filter(
+        (href) => !phoneAppearsInText(dropped, href) || phoneAppearsInText(kept, href)
+      );
+      return [page, [kept, ...hrefs].join(" ")];
+    })
   );
   const shownAnywhere = (inText, phone) => pages.some((page) => inText((phone ? phoneTexts : texts).get(page)));
   const ownBranch = (page, inText, headOfficeInText, phone) => {
@@ -628,59 +635,118 @@ function pagesMatchingText(pages = [], expected = "", mode = "phrase") {
     });
 }
 
-const PAST_LOCATION = new RegExp(
-  [
-    "moved",
-    "relocat\\p{L}*",
-    "formerly",
-    "previously",
-    "previous (?:address|number|location|premises)",
-    "(?:our|the) old (?:address|number|phone|location|premises|office|shop|site)",
-    "no longer",
-    "used to be",
-    "we left",
-    "have left",
-    "umgezogen",
-    "fr\u00fcher",
-    "ehemal\\p{L}*",
-    "bisherig\\p{L}*",
-    "alten? (?:adresse|nummer|telefonnummer|standort)",
-    "d\u00e9m\u00e9nag\\p{L}*",
-    "anciennement",
-    "ancienne adresse",
-    "ancien (?:num\u00e9ro|local|site)",
-    "nos (?:hemos )?mud\\p{L}*",
-    "anteriormente",
-    "antigu[oa] (?:direcci\u00f3n|local|n\u00famero)",
-    "verhuisd",
-    "voorheen",
-    "oude? (?:adres|nummer|locatie)",
-    "trasferit\\p{L}*",
-    "precedente (?:sede|indirizzo)",
-    "vecchi[oa] (?:sede|indirizzo|numero)"
-  ]
-    .map((word) => `(?<![\\p{L}])${word}(?![\\p{L}])`)
-    .join("|"),
-  "iu"
-);
+const wordsPattern = (words) => new RegExp(words.map((word) => `(?<![\\p{L}])${word}(?![\\p{L}])`).join("|"), "iu");
 
-function currentSearchText(page = {}) {
+const FOREIGN_MOVE = ["umgezogen", "déménag\\p{L}*", "nos (?:hemos )?mud\\p{L}*", "verhuisd", "trasferit\\p{L}*"];
+
+const PAST_LOCATION = wordsPattern([
+  "formerly",
+  "previously",
+  "previous (?:address|number|phone number|location|premises)",
+  "(?:our |the )?old (?:address|number|phone number|phone|location|premises|office|shop|site)",
+  "no longer (?:in use|used|valid|active|works?|working|at|located|based|trading|open|available|in service|reachable)",
+  "used to be",
+  "we left",
+  "have left",
+  "goodbye",
+  "farewell",
+  "was\\s*:",
+  ...FOREIGN_MOVE,
+  "früher",
+  "ehemal\\p{L}*",
+  "bisherig\\p{L}*",
+  "alten? (?:adresse|nummer|telefonnummer|standort)",
+  "nicht mehr (?:gültig|erreichbar|aktiv)",
+  "anciennement",
+  "ancienne adresse",
+  "ancien (?:numéro|local|site)",
+  "adieu",
+  "anteriormente",
+  "antigu[oa] (?:dirección|local|número)",
+  "voorheen",
+  "oude? (?:adres|nummer|locatie)",
+  "precedente (?:sede|indirizzo)",
+  "vecchi[oa] (?:sede|indirizzo|numero)"
+]);
+
+const MOVE_NOTICE = wordsPattern([
+  "(?:we|we've|we have|we are|we're|we had|has|have|had|has been|have been)\\s+(?:now\\s+|recently\\s+|just\\s+|finally\\s+)?(?:moved|relocated|moving|relocating)(?=\\s*(?:[.!?:,;)]|$|(?:from|to|out|in|into|premises|offices?|shops?|location|address|across|round|around|home|house|over the road)(?![\\p{L}])))",
+  "new (?:premises|home|address|location|office|shop|number|phone number)",
+  ...FOREIGN_MOVE,
+  "neuer? (?:adresse|standort)",
+  "nouvelle adresse",
+  "nueva dirección",
+  "nieuw adres",
+  "nuovo indirizzo"
+]);
+
+const MONTHS =
+  "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december";
+const FROM_OLD = new RegExp(
+  `(?<![\\p{L}])from\\s+(?!(?:\\d{1,2}(?:st|nd|rd|th)?\\s+)?(?:${MONTHS})(?![\\p{L}])|today|now|monday|tuesday|wednesday|thursday|friday|saturday|sunday)[^]*?(?=(?<![\\p{L}])to(?![\\p{L}])|$)`,
+  "giu"
+);
+const INSTEAD_OF = wordsPattern([
+  "instead of",
+  "rather than",
+  "anstatt",
+  "statt",
+  "au lieu de",
+  "en lugar de",
+  "en vez de",
+  "invece di",
+  "in plaats van"
+]);
+
+function bodyBlocks(rendered) {
+  const text = String(rendered.bodyText || rendered.bodySample || "");
+  const blocks = [];
+  let from = 0;
+  for (const at of rendered.bodyText ? rendered.bodyBreaks || [] : []) {
+    if (at <= from || at >= text.length) continue;
+    blocks.push(text.slice(from, at));
+    from = at;
+  }
+  return [...blocks, text.slice(from)];
+}
+
+function currentText(page = {}) {
   const rendered = page.rendered || {};
-  return normalizeSearchText(
-    [
-      rendered.title,
-      rendered.description,
-      ...(rendered.h1s || []),
-      ...(rendered.headings || []).map((heading) => heading.text),
-      ...(rendered.links || []).map((link) => link.text),
-      rendered.bodyText,
-      rendered.bodySample
-    ]
-      .filter(Boolean)
-      .flatMap((part) => String(part).split(/(?<=[.!?])\s+|\n+/u))
-      .filter((sentence) => !PAST_LOCATION.test(sentence))
-      .join(" ")
-  );
+  const kept = [];
+  const dropped = [];
+  let notice = 0;
+  const blocks = [
+    rendered.title,
+    rendered.description,
+    ...(rendered.h1s || []),
+    ...(rendered.headings || []).map((heading) => heading.text),
+    ...(rendered.links || []).map((link) => link.text),
+    ...bodyBlocks(rendered)
+  ].filter(Boolean);
+  for (const block of blocks) {
+    const sentences = String(block).split(/(?<=[.!?])\s+/u);
+    notice = sentences.some((sentence) => MOVE_NOTICE.test(sentence)) ? 3 : notice;
+    for (const sentence of sentences) {
+      if (PAST_LOCATION.test(sentence)) {
+        dropped.push(sentence);
+        continue;
+      }
+      let rest = sentence;
+      const instead = rest.match(INSTEAD_OF);
+      if (instead) {
+        dropped.push(rest.slice(instead.index));
+        rest = rest.slice(0, instead.index);
+      }
+      if (notice)
+        rest = rest.replace(FROM_OLD, (old) => {
+          dropped.push(old);
+          return " ";
+        });
+      kept.push(rest);
+    }
+    notice = Math.max(0, notice - 1);
+  }
+  return { kept: normalizeSearchText(kept.join(" ")), dropped: normalizeSearchText(dropped.join(" ")) };
 }
 
 function pageSearchText(page = {}) {
