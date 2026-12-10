@@ -118,6 +118,7 @@ import {
   apiListContentBriefs,
   apiScoreContentDraft,
   apiSaveContentDraft,
+  apiContentDraftHistory,
   getContentScores,
   postReportContentBrief,
   scoreContent
@@ -973,6 +974,7 @@ app.get("/v1/content-briefs/:id", route(apiGetContentBrief));
 app.patch("/v1/content-briefs/:id", route(apiCustomiseContentBrief));
 app.post("/v1/content-briefs/:id/score", route(apiScoreContentDraft));
 app.post("/v1/content-briefs/:id/draft", route(apiSaveContentDraft));
+app.get("/v1/content-briefs/:id/drafts", route(apiContentDraftHistory));
 app.post("/v1/draft-check", route(apiDraftCheck));
 app.get("/v1/usage", route(developerApi.apiGetUsage));
 app.get("/v1/link-alerts", route(emailPreferences.apiGetLinkAlerts));

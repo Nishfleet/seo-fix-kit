@@ -12,7 +12,9 @@ function properties() {
   };
 }
 
-function addOn() {
+const briefReply = () => ({ code: 200, body: { brief: { id: "b1" } } });
+
+function addOn(reply = briefReply) {
   const user = properties();
   const sent = [];
   const documents = [properties()];
@@ -24,8 +26,9 @@ function addOn() {
     },
     UrlFetchApp: {
       fetch: (url, init) => {
-        sent.push({ url, body: JSON.parse(init.payload) });
-        return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ brief: { id: "b1" } }) };
+        sent.push({ url, method: init.method, body: init.payload ? JSON.parse(init.payload) : null });
+        const { code, body } = reply(url, init);
+        return { getResponseCode: () => code, getContentText: () => JSON.stringify(body) };
       }
     }
   };
@@ -50,4 +53,20 @@ test("the Docs add-on sends the site and country with a brief and remembers them
   context.startBrief({ keyword: "crm", title: "CRM", site: "", country: "gb; drop" });
   assert.deepEqual([sent[2].body.site, sent[2].body.country], [undefined, undefined]);
   assert.equal(context.sidebarState().site, "", "clearing the site sticks for this document");
+});
+
+test("the Docs add-on saves a writer link draft only over the version it opened", () => {
+  const token = "c".repeat(40);
+  const replies = [
+    { code: 200, body: { mode: "edit", brief: { keyword: "crm", plan: null }, draft: { updatedAt: "T1" } } },
+    { code: 200, body: { ok: true, updatedAt: "T2", details: { score: 40 } } },
+    { code: 409, body: { error: "This draft changed since you opened it.", draft: { updatedAt: "T3" } } }
+  ];
+  const { context, sent } = addOn(() => replies.shift());
+  context.openSavedBrief(token);
+  assert.equal(context.scoreSavedBrief({ title: "CRM", mode: "edit" }).score, 40);
+  assert.equal(sent[1].url, `https://seofixkit.com/api/brief-shares/${token}/draft`);
+  assert.deepEqual([sent[1].body.baseUpdatedAt, sent[1].body.client], ["T1", "docs"]);
+  assert.throws(() => context.scoreSavedBrief({ title: "CRM", mode: "edit" }), /changed this draft/);
+  assert.equal(sent[2].body.baseUpdatedAt, "T2", "the next save checks against what this document saved");
 });

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import {
   BRIEF_INDEX_KEEP,
@@ -21,6 +22,7 @@ import { createContentBrief } from "../worker/routes/content-score.js";
 import { getSharedBrief, getSharedBriefDrafts, saveSharedBriefDraft } from "../worker/routes/content-briefs.js";
 import { moveAccountEmail } from "../worker/lib/email-change.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { app } from "../worker/index.js";
 
 function memoryR2() {
   const store = new Map();
@@ -323,4 +325,144 @@ test("one person's autosaves keep a version every 10 minutes, not one per keystr
   assert.equal(capped.length, 20);
   const versionFiles = [...env.REPORTS.store.keys()].filter((key) => /\.draft\.\d+\.json$/.test(key));
   assert.equal(versionFiles.length, 20, "evicted versions are deleted");
+});
+
+test("a Docs add-on save, another API client or a big cut always keeps the version it replaces", async () => {
+  const env = { REPORTS: memoryR2() };
+  const brief = await madeBrief(env);
+  const { share } = await shareBrief(env, OWNER, brief.id, "edit");
+  const start = Date.parse("2026-12-07T10:00:00Z");
+  const put = (body, extra, minute) =>
+    saveSharedBriefDraft(
+      shareRequest(share.token, { method: "PUT", body: JSON.stringify({ title: "Shoes", body, ...extra }) }),
+      { ...env, NOW: start }
+    ).then(async (response) => {
+      assert.equal(response.status, 200, `save at minute ${minute}`);
+      return response.json();
+    });
+  const minute = (n) => start + n * 60_000;
+  let base = null;
+  for (const [at, words] of [
+    [0, 1500],
+    [1, 1600],
+    [4, 1800],
+    [7, 1900]
+  ]) {
+    const saved = await saveBriefDraft(
+      env,
+      OWNER,
+      brief.id,
+      { title: "Shoes", body: filler(words, "w"), baseUpdatedAt: base },
+      { by: "writer", now: minute(at) }
+    );
+    base = saved.draft.updatedAt;
+  }
+  assert.equal((await readDraftHistory(env, OWNER, brief.id)).length, 1, "one web writer's own autosaves");
+  await saveBriefDraft(
+    env,
+    OWNER,
+    brief.id,
+    { title: "Shoes", body: filler(1880, "w") },
+    { by: "writer", client: "docs", now: minute(8) }
+  );
+  let history = await readDraftHistory(env, OWNER, brief.id);
+  assert.deepEqual([history[0].words, history[0].client], [1900, undefined], "the web writer's 1,900 words are kept");
+
+  await saveBriefDraft(
+    env,
+    OWNER,
+    brief.id,
+    { title: "Shoes", body: filler(1890, "w") },
+    { by: "writer", client: "docs", now: minute(9) }
+  );
+  await saveBriefDraft(
+    env,
+    OWNER,
+    brief.id,
+    { title: "Outline", body: filler(40, "o") },
+    {
+      by: "writer",
+      client: "docs",
+      now: minute(10)
+    }
+  );
+  history = await readDraftHistory(env, OWNER, brief.id);
+  assert.equal(history[0].words, 1890, "cutting most of the draft keeps what was cut, even from the same writer");
+  assert.equal(history[0].client, "docs");
+
+  await saveBriefDraft(
+    env,
+    OWNER,
+    brief.id,
+    { body: filler(500, "a") },
+    { by: "api", client: "wordpress", now: minute(11) }
+  );
+  await saveBriefDraft(
+    env,
+    OWNER,
+    brief.id,
+    { body: filler(510, "b") },
+    { by: "api", client: "python-requests", now: minute(12) }
+  );
+  history = await readDraftHistory(env, OWNER, brief.id);
+  assert.deepEqual(
+    [history[0].client, history[0].words],
+    ["wordpress", 500],
+    "two API clients don't overwrite each other unkept"
+  );
+  assert.equal((await put(filler(30, "d"), { client: "docs" }, 13)).ok, true);
+  assert.equal((await readBriefDraft(env, OWNER, brief.id)).client, "docs", "the writer link tags Docs add-on saves");
+});
+
+test("replacing a brief carries its draft history, and the API lists and opens it", async () => {
+  const db = createTestD1();
+  const env = { REPORTS: memoryR2(), WAITLIST_DB: db };
+  const brief = await madeBrief(env);
+  const start = Date.parse("2026-12-07T11:00:00Z");
+  await saveBriefDraft(env, OWNER, brief.id, { body: filler(300, "a") }, { now: start });
+  await saveBriefDraft(env, OWNER, brief.id, { body: filler(310, "b") }, { by: "writer", now: start + 60_000 });
+  assert.equal((await readDraftHistory(env, OWNER, brief.id)).length, 1);
+
+  const replaced = await madeBrief(env, { keyword: "trail shoes", replaces: brief.id });
+  assert.notEqual(replaced.id, brief.id);
+  const carried = await readDraftHistory(env, OWNER, replaced.id);
+  assert.deepEqual(
+    carried.map((item) => item.words),
+    [300]
+  );
+  assert.equal((await readDraftVersion(env, OWNER, replaced.id, carried[0].at)).body, filler(300, "a"));
+  assert.ok(![...env.REPORTS.store.keys()].some((key) => key.includes(`${brief.id}.`)), "the old brief's files go");
+
+  const at = new Date().toISOString();
+  const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
+  db.insert("api_tokens", {
+    id: crypto.randomUUID(),
+    owner_email: OWNER.toLowerCase(),
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "agent",
+    scopes_json: "[]",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const get = (path) =>
+    app.fetch(
+      new Request(`https://seofixkit.com/v1/content-briefs/${replaced.id}/drafts${path}`, {
+        headers: { authorization: `Bearer ${secret}` }
+      }),
+      env,
+      ctx
+    );
+  const listed = await get("");
+  assert.equal(listed.status, 200);
+  const { versions } = await listed.json();
+  assert.deepEqual(
+    versions.map((item) => [item.words, item.by]),
+    [[300, "owner"]]
+  );
+  const opened = await (await get(`?at=${versions[0].at}`)).json();
+  assert.equal(opened.draft.body, filler(300, "a"));
+  assert.equal((await get("?at=1")).status, 404);
 });
