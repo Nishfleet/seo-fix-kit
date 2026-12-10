@@ -65,6 +65,9 @@ export const AI_FAN_OUT_GOOGLE_DATA = {
   modules: ["worker/routes/fan-out.js"]
 };
 
+export const AI_FAN_OUT_CLAUSE =
+  "or when you run the AI follow-up search check on a report (the top Search Console query of up to 5 report pages)";
+
 export const AI_VISIBILITY_GOOGLE_DATA_SENTENCE = `AI visibility suggests questions from your Search Console queries. If you add one as a question, it is sent like any other tracked question to the AI answer engines you check: ${AI_ANSWER_PROVIDER_NAMES}. ChatGPT and Gemini can get it through their public apps via DataForSEO, under consumer terms that can let them use questions to improve their models, so it is sent only after you choose to add it. When you run the AI follow-up search check on a report, the top Search Console query of up to 5 report pages goes to one engine as each page's seed question: the ChatGPT app via DataForSEO when that is on, otherwise Perplexity, Gemini, ChatGPT or Claude through its API. Nothing is sent until you run the check.`;
 
 export const AI_VISIBILITY_SEARCH_IDEA_NOTE =
@@ -127,8 +130,7 @@ export const SEARCH_DATA_SUBPROCESSORS = [
 export const AI_SUBPROCESSORS = [
   {
     name: AI_ANSWER_PROVIDER_NAMES,
-    purpose:
-      "answering the AI visibility questions you track. They receive the questions plus brand, site and competitor names, never personal data. A question can be one of your Search Console queries if you add it as a question; ChatGPT and Gemini may receive it through their public apps via DataForSEO."
+    purpose: `answering the AI visibility questions you track. They receive the questions plus brand, site and competitor names, never personal data. A question can be one of your Search Console queries if you add it as a question, ${AI_FAN_OUT_CLAUSE}; ChatGPT and Gemini may receive it through their public apps via DataForSEO.`
   },
   {
     name: "Anthropic (Claude)",
