@@ -570,3 +570,35 @@ test("a morning of cut-and-paste moves can't push another writer's draft out of 
   const keptFiles = [...env.REPORTS.store.keys()].filter((key) => /\.draft\.\d+\.json$/.test(key));
   assert.equal(keptFiles.length, history.length, "dropped versions lose their files");
 });
+
+test("a pasted article deleted a minute later is kept, and many clients still stay within 20 versions", async () => {
+  const env = { REPORTS: memoryR2() };
+  const brief = await madeBrief(env);
+  const start = Date.parse("2026-12-10T10:00:00Z");
+  const save = (body, now) => saveBriefDraft(env, OWNER, brief.id, { title: "CRM", body }, { by: "writer", now });
+  await save(filler(60, "outline"), start - 3_600_000);
+  await save(filler(80, "outline"), start);
+  await save(filler(1800, "article"), start + 40_000);
+  await save("oops", start + 90_000);
+  const history = await readDraftHistory(env, OWNER, brief.id);
+  assert.ok(
+    history.some((item) => item.words === 1800),
+    "a select-all delete soon after a kept version still keeps the article"
+  );
+
+  const crowded = await madeBrief(env, { keyword: "crm tools" });
+  for (let client = 0; client < 25; client += 1)
+    await saveBriefDraft(
+      env,
+      OWNER,
+      crowded.id,
+      { body: filler(100 + client, `c${client}`) },
+      { by: "api", client: `zap-${client}`, now: start + client * 1000 }
+    );
+  const capped = await readDraftHistory(env, OWNER, crowded.id);
+  assert.equal(capped.length, 20);
+  const files = [...env.REPORTS.store.keys()].filter(
+    (key) => key.includes(crowded.id) && /\.draft\.\d+\.json$/.test(key)
+  );
+  assert.equal(files.length, 20);
+});

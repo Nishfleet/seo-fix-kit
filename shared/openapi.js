@@ -4370,7 +4370,7 @@ export const OPENAPI = {
         operationId: "saveContentDraft",
         summary: "Save a draft or status on a brief",
         description:
-          "Saves a draft on a brief, where the app's Your briefs list, the editor on any device and the brief's share link pick it up, and returns its score. Send base_updated_at to save only if nobody changed the draft since you read it. The draft it replaces is kept in the brief's history when another writer or client saved it, when the save cuts 30% or more of it, when keep_previous is true, or otherwise at most every 10 minutes. Send restore_at (a version's at from GET .../drafts) instead of html to bring that version back; the current draft is always kept. Send status (planned, writing or done) to move the brief along, with or without a draft. No data calls.",
+          "Saves a draft on a brief, where the app's Your briefs list, the editor on any device and the brief's share link pick it up, and returns its score. Send base_updated_at to save only if nobody changed the draft since you read it. The draft it replaces is kept in the brief's history when another writer or client saved it, when the save cuts 30% or more of it (at most once per 2 minutes per writer and client), when keep_previous is true, or otherwise at most every 10 minutes. Send restore_at (a version's at from GET .../drafts) instead of html to bring that version back; the current draft is always kept. Send status (planned, writing or done) to move the brief along, with or without a draft. No data calls.",
         tags: ["Content"],
         requestBody: {
           required: true,
