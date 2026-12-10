@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -137,4 +138,39 @@ test("the Billing spend lines add up to the spent figure, sub-cent features and 
   assert.deepEqual(few, [{ feature: "Rank checks and AI Overviews", usd: 0.51 }]);
   const tiny = spendLinesShown(spendByFeature([{ vendor: "mystery", usd: 0.004, calls: 1 }]), 0.01);
   assert.deepEqual(tiny, [{ feature: "Everything else", usd: 0.01 }]);
+});
+
+test("the Billing spend lines always add up to the spent figure to the cent", () => {
+  const vendors = [
+    "dataforseo",
+    "serper-maps",
+    "dataforseo-volume",
+    "dataforseo-labs",
+    "dataforseo-backlinks",
+    "dataforseo-content-score",
+    "anthropic-review-replies",
+    "dataforseo-ai-answers",
+    "local-citation",
+    "dataforseo-ads",
+    "mystery"
+  ];
+  fc.assert(
+    fc.property(
+      fc.array(fc.record({ vendor: fc.constantFrom(...vendors), usd: fc.double({ min: 0, max: 5, noNaN: true }) }), {
+        maxLength: 30
+      }),
+      (rows) => {
+        const spent = allowanceSummary({
+          budgetUsd: 50,
+          spentUsd: rows.reduce((sum, row) => sum + row.usd, 0)
+        }).spentUsd;
+        const shown = spendLinesShown(spendByFeature(rows.map((row) => ({ ...row, calls: 1 }))), spent);
+        const cents = shown.reduce((sum, line) => sum + Math.round(line.usd * 100), 0);
+        assert.equal(cents, Math.round(spent * 100));
+        assert.ok(shown.length <= 6);
+        assert.ok(shown.every((line) => line.usd > 0 && Number.isInteger(Math.round(line.usd * 100))));
+      }
+    ),
+    { numRuns: 2000 }
+  );
 });
