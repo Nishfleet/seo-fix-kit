@@ -11,6 +11,7 @@ import { VAT_INVOICE_LINE } from "../../shared/pricing-flags.js";
 import {
   AI_ANSWER_PROVIDER_NAMES,
   AI_DRAFT_USES,
+  AI_FAN_OUT_CLAUSE,
   AI_GOOGLE_DATA_SENTENCE,
   AI_VISIBILITY_GOOGLE_DATA_SENTENCE,
   GOOGLE_DATA_VENDOR_SENTENCE,
@@ -141,7 +142,7 @@ Current product boundary:
 - 100,000+ enterprise rendered crawls and browser-container fleet autoscaling are not live yet.
 - Does not provide full-site rank, index, or orphan discovery beyond rendered crawl proof and sitemap inventory samples.
 - Backlinks come from Common Crawl's public monthly web graph for paid accounts' sites and competitors, plus imported rows and the customer's own Bing Webmaster Tools account. Paid plans can also look up any domain's backlink summary and 12-month history from DataForSEO, one paid lookup per new domain. It is not an Ahrefs-scale live index.
-- Keyword volumes come from Bing keyword data, Google Ads Keyword Planner or DataForSEO, calibrated with the customer's own Search Console. Search Console query text (never clicks, pages or account details) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts for rank checks and volumes, and to the AI answer engines (including the ChatGPT and Gemini apps via DataForSEO) only when the owner adds one as an AI visibility question; see /privacy#google-user-data. Paid plans can also run keyword research from DataForSEO Labs (related keywords and what a domain ranks for, with volume, difficulty, CPC and estimated traffic), one paid lookup per new keyword or domain. Rank tracking checks a set number of keywords per plan on Google, shown on the pricing page; it is not unlimited.
+- Keyword volumes come from Bing keyword data, Google Ads Keyword Planner or DataForSEO, calibrated with the customer's own Search Console. Search Console query text (never clicks, pages or account details) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts for rank checks and volumes, and to the AI answer engines (including the ChatGPT and Gemini apps via DataForSEO) when the owner adds one as an AI visibility question, ${AI_FAN_OUT_CLAUSE}; see /privacy#google-user-data. Paid plans can also run keyword research from DataForSEO Labs (related keywords and what a domain ranks for, with volume, difficulty, CPC and estimated traffic), one paid lookup per new keyword or domain. Rank tracking checks a set number of keywords per plan on Google, shown on the pricing page; it is not unlimited.
 - AI Answer Readiness in reports is site-proof only. Pro and Agency Workspace add AI visibility tracking: share of voice, citations and gaps across ChatGPT, Claude, Perplexity and Gemini.
 - Does not auto-publish growth content or promise rankings/traffic from growth briefs. Fixes reach a site only when the owner opens a GitHub pull request or applies a previewed CMS change (WordPress, Shopify, Webflow) with undo.
 - Does not claim Repair Sprint checkout is active unless the Dodo one-time product is configured and the report has approved executable proposals.
@@ -1698,7 +1699,7 @@ const dpaHtml = (origin) =>
 ${[...SEARCH_DATA_SUBPROCESSORS, ...AI_SUBPROCESSORS].map((row) => `        <li>${row.name}: ${row.purpose}</li>`).join("\n")}
       </ul>
       <p>Transfers outside your country rely on the Standard Contractual Clauses each subprocessor offers. SEO Fix Kit is operated from India.</p>
-      <p>Last updated: December 7, 2026.</p>
+      <p>Last updated: December 8, 2026.</p>
     `
   });
 

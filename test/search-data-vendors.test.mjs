@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import {
+  AI_FAN_OUT_CLAUSE,
   AI_FAN_OUT_GOOGLE_DATA,
   AI_VISIBILITY_GOOGLE_DATA,
   AI_VISIBILITY_GOOGLE_DATA_SENTENCE,
@@ -113,17 +114,22 @@ test("Search Console queries offered as AI visibility questions are disclosed wh
   assert.doesNotMatch(fs.readFileSync("docs/ai-directories.md", "utf8"), /no AI provider trains on what we send/);
 });
 
-test("/dpa, /security, llms.txt and the agent tools say an added Search Console question reaches the AI engines", async () => {
+test("/dpa, /security, llms.txt and the agent tools say an added Search Console question or the AI follow-up check reaches the AI engines", async () => {
   const env = { WAITLIST_DB: createTestD1() };
   const ctx = { waitUntil() {}, passThroughOnException() {} };
   const get = async (path) => (await app.fetch(new Request(`https://seofixkit.com${path}`), env, ctx)).text();
-  const [dpa, security, llms] = await Promise.all(["/dpa", "/security", "/llms.txt"].map(get));
+  const [privacy, dpa, security, llms] = await Promise.all(["/privacy", "/dpa", "/security", "/llms.txt"].map(get));
   assert.match(dpa, /answering the AI visibility questions you track[^<]*Search Console queries if you add it/);
   assert.match(security, /one of your Search Console queries if you add it as one/);
-  assert.match(
-    llms,
-    /AI answer engines \(including the ChatGPT and Gemini apps via DataForSEO\) only when the owner adds/
-  );
+  assert.match(llms, /AI answer engines \(including the ChatGPT and Gemini apps via DataForSEO\) when the owner adds/);
+  for (const [name, page] of Object.entries({ dpa, security, llms })) {
+    assert.ok(page.includes(AI_FAN_OUT_CLAUSE), `${name} names the AI follow-up search check`);
+    assert.doesNotMatch(page, /only when the owner adds/, `${name} has no "only when added" claim`);
+  }
+  assert.ok(privacy.includes("run the AI follow-up search check on a report"));
+  for (const file of ["shared/openapi.js", "worker/routes/mcp.js"]) {
+    assert.doesNotMatch(fs.readFileSync(file, "utf8"), /simulated (?:from the latest report|follow-ups)/, file);
+  }
   const mcp = fs.readFileSync("worker/routes/mcp.js", "utf8");
   assert.match(mcp, /Add the ones the owner picks with update_ai_visibility\. \$\{AI_VISIBILITY_SEARCH_IDEA_NOTE\}/);
   assert.match(fs.readFileSync("shared/openapi.js", "utf8"), /AI_VISIBILITY_SEARCH_IDEA_NOTE,/);
