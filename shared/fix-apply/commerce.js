@@ -1,5 +1,5 @@
 import { lastPathSegment, nullable } from "./head-html.js";
-import { translatedRefusalFor } from "./locale.js";
+import { languageName } from "./locale.js";
 import { comparableHost } from "./ops.js";
 
 const pathOf = (url = "") => {
@@ -217,6 +217,76 @@ const search = (field, value) =>
   }).toString();
 const attribute = (row, code) => (row?.custom_attributes || []).find((item) => item.attribute_code === code)?.value;
 
+const STORE_CACHE = new Map();
+const STORE_TTL_MS = 10 * 60 * 1000;
+
+async function magentoStores(request, connection) {
+  const cached = STORE_CACHE.get(connection.id);
+  if (cached && Date.now() - cached.at < STORE_TTL_MS) return cached.value;
+  try {
+    const [configs, groups, websites] = await Promise.all([
+      magentoJson(request, connection, "GET", "/store/storeConfigs"),
+      magentoJson(request, connection, "GET", "/store/storeGroups"),
+      magentoJson(request, connection, "GET", "/store/websites")
+    ]);
+    const views = (Array.isArray(configs) ? configs : []).filter((item) => item.code && item.code !== "admin");
+    const sites = (Array.isArray(websites) ? websites : []).filter((site) => Number(site.id) > 0);
+    const website =
+      sites.find((site) => site.code === "base") || [...sites].sort((a, b) => Number(a.id) - Number(b.id))[0];
+    const group = (Array.isArray(groups) ? groups : []).find((item) => item.id === website?.default_group_id);
+    const main = views.find((item) => item.id === group?.default_store_id)?.code;
+    if (!main) return null;
+    const value = { views, main };
+    if (connection.id != null) {
+      if (STORE_CACHE.size > 500) STORE_CACHE.clear();
+      STORE_CACHE.set(connection.id, { at: Date.now(), value });
+    }
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+const baseOf = (url) => {
+  try {
+    const parsed = new URL(url);
+    return { host: comparableHost(parsed.href), path: `${parsed.pathname.replace(/\/+$/, "")}/` };
+  } catch {
+    return null;
+  }
+};
+
+export function magentoStoreViewFor({ views, main }, pageUrl) {
+  const page = baseOf(pageUrl);
+  if (!page) return null;
+  const pagePath = page.path.toLowerCase();
+  const matches = (field) =>
+    views
+      .flatMap((view) => [view[`secure_${field}`], view[field]].map((url) => ({ view, base: baseOf(url) })))
+      .filter(({ base }) => base && base.host === page.host && pagePath.startsWith(base.path.toLowerCase()));
+  const longest = (found) => {
+    const depth = Math.max(...found.map(({ base }) => base.path.length));
+    return [...new Set(found.filter(({ base }) => base.path.length === depth).map(({ view }) => view))];
+  };
+  const linked = matches("base_link_url");
+  const folder = pagePath.split("/").filter(Boolean)[0] || "";
+  const coded = views.filter((view) => view.code.toLowerCase() === folder);
+  if (
+    coded.length === 1 &&
+    page.host &&
+    views.some((view) => baseOf(view.secure_base_url || view.base_url)?.host === page.host)
+  )
+    return coded[0];
+  for (const found of [linked, matches("base_url")]) {
+    if (!found.length) continue;
+    const best = longest(found);
+    if (best.length === 1) return best[0];
+    const preferred = best.find((view) => view.code === main);
+    return preferred || null;
+  }
+  return null;
+}
+
 export function createMagentoAdapter({ request }) {
   async function load(connection, target) {
     if (target.kind === "page") return magentoJson(request, connection, "GET", `/cmsPage/${target.id}`);
@@ -232,28 +302,19 @@ export function createMagentoAdapter({ request }) {
     label: "Magento",
     supportedKeys: () => ["title", "description"],
     async resolve(connection, pageUrl) {
-      const translated = await translatedRefusalFor(
-        pageUrl,
-        connection,
-        "Magento",
-        "that store view's scope in the Magento admin",
-        async () => {
-          const [views, groups, websites] = await Promise.all([
-            magentoJson(request, connection, "GET", "/store/storeViews"),
-            magentoJson(request, connection, "GET", "/store/storeGroups"),
-            magentoJson(request, connection, "GET", "/store/websites")
-          ]);
-          const stores = (views || []).filter((view) => view.code && view.code !== "admin");
-          const sites = (websites || []).filter((site) => Number(site.id) > 0);
-          const website =
-            sites.find((site) => site.code === "base") || sites.sort((a, b) => Number(a.id) - Number(b.id))[0];
-          const group = (groups || []).find((item) => item.id === website?.default_group_id);
-          const main = stores.find((view) => view.id === group?.default_store_id)?.code;
-          if (!main) throw new Error("Magento did not say which store view is the default.");
-          return { locales: stores.map((view) => view.code), defaultLocale: main };
-        }
-      );
-      if (translated) return translated;
+      const stores = await magentoStores(request, connection);
+      const view = stores && magentoStoreViewFor(stores, pageUrl);
+      if (!view)
+        return {
+          ok: false,
+          reason:
+            "We couldn't tell which Magento store view serves this address, so nothing was changed. Change it in the right store view's scope in the Magento admin."
+        };
+      if (view.code !== stores.main)
+        return {
+          ok: false,
+          reason: `This page belongs to the "${view.code}" store view${view.locale ? ` (${languageName(String(view.locale).replace("_", "-"))})` : ""}. Applying it here would overwrite the default store view's SEO, so change it in that store view's scope in the Magento admin.`
+        };
       const slug = lastPathSegment(pageUrl).replace(/\.html$/, "") || "home";
       const attempts = [
         ["product", `/products?${search("url_key", slug)}`, (row) => row.sku],

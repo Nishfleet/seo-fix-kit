@@ -305,7 +305,9 @@ export const HELP_ARTICLES = [
       {
         list: [
           "**Shopify and Wix:** the preview lists translated pages under **need a hand edit** with the text to copy and a link to Shopify's Translate & Adapt or Wix Multilingual's Translation Manager. Where it is switched on for Shopify, the SEO title and description of a page under a plain language folder (like /fr/) are saved as that language's translation instead, and **Undo** removes it.",
-          "**Contentful, Strapi, Payload, DatoCMS, Sanity and Magento:** a translated page is a hand edit that names where that language is edited in your CMS. A folder for the CMS's own default language (such as /en/ on an English Contentful space) is still written as normal.",
+          "**Contentful, Strapi, Payload and DatoCMS:** a translated page is a hand edit that names where that language is edited in your CMS. A folder for the CMS's own default language (such as /en/ on an English Contentful space) is still written as normal. When the CMS doesn't say which language is its main one, we read it from your home page.",
+          "**Sanity:** when each language is its own document (the document internationalization plugin), every page is matched to the document in its own language, so translated pages are fixed in their own document and never overwrite another language.",
+          "**Magento:** each address is matched to its store view, whether by store code in the URL (such as /fr_fr/) or by a country domain (such as acme.fr). Fixes are written to the default store view only; a page from any other store view is a hand edit for that store view's scope in the Magento admin. If we can't tell which store view serves an address, nothing is changed.",
           "**Webflow with Localization:** a static page under a language folder (such as /fr/about) gets its SEO and Open Graph title and description written to that language, and **Undo** puts the language's own text back. Translated CMS item pages and schema on translated pages are hand edits in the Designer's Localization view."
         ]
       },
