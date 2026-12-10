@@ -35,6 +35,7 @@ import { createTestD1 } from "./support/d1.mjs";
 const ORIGIN = "https://seofixkit.com";
 const OWNER = "owner@example.com";
 const DAY = 86_400_000;
+const iso = (ms) => new Date(ms).toISOString();
 const HOUR = 3_600_000;
 
 const domainArb = fc
@@ -520,6 +521,13 @@ test("outreach sends from the connected Gmail, schedules follow-ups, then cancel
   assert.equal(due.sent, 1, "the first follow-up goes on day 3, in the same thread");
   const followUp = JSON.parse(String(calls.filter(([url]) => url.endsWith("/messages/send")).at(-1)[1].body));
   assert.equal(followUp.threadId, "t1");
+  const firstId = Buffer.from(raw, "base64url")
+    .toString()
+    .match(/Message-ID: (<[^>]+@site\.com>)/)?.[1];
+  assert.ok(firstId, "the first email carries its own Message-ID");
+  const followUpRaw = Buffer.from(followUp.raw, "base64url").toString();
+  assert.ok(followUpRaw.includes(`In-Reply-To: ${firstId}`), "the follow-up replies to the first email");
+  assert.ok(followUpRaw.includes(`References: ${firstId}`));
   replied = true;
   const reply = await runOutreachMail(env, { fetcher, now: now + 9 * DAY });
   assert.deepEqual(reply, { sent: 0, replies: 1 });
@@ -534,6 +542,151 @@ test("outreach sends from the connected Gmail, schedules follow-ups, then cancel
   );
   const after = await db.prepare(`SELECT status FROM outreach_prospects WHERE prospect_domain = 'blog.net'`).first();
   assert.equal(after.status, "replied");
+});
+
+test("Outlook follow-ups reply in the first email's conversation, so a reply to follow-up 1 stops follow-up 2", async () => {
+  const db = createTestD1();
+  const env = {
+    WAITLIST_DB: db,
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
+    MAIL_MICROSOFT_CLIENT_ID: "id",
+    MAIL_MICROSOFT_CLIENT_SECRET: "secret"
+  };
+  const posts = [];
+  const conversation = [];
+  let drafts = 0;
+  const fetcher = async (url, init = {}) => {
+    const target = String(url);
+    if (target.endsWith("/token")) return Response.json({ access_token: "token", refresh_token: "r" });
+    if (target.includes("/messages?$filter=")) {
+      return Response.json({ value: target.includes("conv1") ? conversation : [] });
+    }
+    if (init.method === "POST")
+      posts.push([target, init.headers?.prefer || "", init.body ? JSON.parse(init.body) : null]);
+    if (target.endsWith("/me/messages")) {
+      drafts += 1;
+      return Response.json({
+        id: `draft${drafts}`,
+        conversationId: `conv${drafts}`,
+        internetMessageId: `<m${drafts}@out>`
+      });
+    }
+    if (target.endsWith("/createReply")) {
+      drafts += 1;
+      return Response.json({ id: `reply${drafts}`, conversationId: "conv1", internetMessageId: `<m${drafts}@out>` });
+    }
+    if (target.endsWith("/send")) {
+      conversation.push({ from: { emailAddress: { address: "me@site.com" } }, subject: "Hi", bodyPreview: "x" });
+      return new Response(null, { status: 202 });
+    }
+    return new Response("{}", { status: 404 });
+  };
+  await saveMailConnection(env, OWNER, "microsoft", { refreshToken: "r", email: "me@site.com", canRead: true });
+  subscribe(db, OWNER);
+  const now = Date.parse("2026-12-01T10:00:00.000Z");
+  const sent = await sendOutreach(
+    env,
+    OWNER,
+    "site.com",
+    {
+      domain: "blog.net",
+      to: "ed@blog.net",
+      subject: "Hi",
+      body: "Hello",
+      followUps: [
+        { days: 3, body: "Bump" },
+        { days: 5, body: "Last" }
+      ]
+    },
+    { fetcher, now }
+  );
+  assert.equal(sent.ok, true);
+  assert.equal(posts[0][1], 'IdType="ImmutableId"', "the first email keeps an id that survives the move to Sent");
+  const first = await db
+    .prepare(`SELECT provider_message_id, rfc_message_id FROM outreach_messages WHERE step = 0`)
+    .first();
+  assert.deepEqual({ ...first }, { provider_message_id: "draft1", rfc_message_id: "<m1@out>" });
+
+  assert.equal((await runOutreachMail(env, { fetcher, now: now + 3 * DAY + 1000 })).sent, 1);
+  const reply = posts.find(([target]) => target.endsWith("/messages/draft1/createReply"));
+  assert.ok(reply, "follow-up 1 is a reply to the first email");
+  assert.deepEqual(reply[2].message.toRecipients, [{ emailAddress: { address: "ed@blog.net" } }]);
+  assert.equal(reply[2].message.body.content, "Bump");
+  assert.equal(posts.filter(([target]) => target.endsWith("/me/messages")).length, 1, "no new conversation");
+  const followUp = await db
+    .prepare(`SELECT thread_id, provider_message_id FROM outreach_messages WHERE step = 1`)
+    .first();
+  assert.deepEqual({ ...followUp }, { thread_id: "conv1", provider_message_id: "reply2" });
+
+  conversation.push({ from: { emailAddress: { address: "ed@blog.net" } }, subject: "RE: Hi", bodyPreview: "Sure!" });
+  const later = await runOutreachMail(env, { fetcher, now: now + 8 * DAY + 1000 });
+  assert.deepEqual(later, { sent: 0, replies: 1 });
+  const rows = await db.prepare(`SELECT step, status FROM outreach_messages ORDER BY step`).all();
+  assert.deepEqual(
+    rows.results.map((row) => [row.step, row.status]),
+    [
+      [0, "sent"],
+      [1, "sent"],
+      [2, "cancelled"]
+    ]
+  );
+  assert.equal((await db.prepare(`SELECT status FROM outreach_prospects`).first()).status, "replied");
+});
+
+test("a follow-up that landed in its own conversation is still checked for a reply before the next one", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db, GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url") };
+  await saveMailConnection(env, OWNER, "microsoft", { refreshToken: "r", email: "me@site.com", canRead: true });
+  subscribe(db, OWNER);
+  const now = Date.parse("2026-12-10T10:00:00.000Z");
+  db.insert("outreach_prospects", {
+    owner_email: OWNER,
+    site_domain: "site.com",
+    prospect_domain: "blog.net",
+    status: "contacted",
+    note: "",
+    link_url: "",
+    contacted_at: iso(now - 8 * DAY),
+    created_at: iso(now - 8 * DAY),
+    updated_at: iso(now - 8 * DAY)
+  });
+  const row = (id, step, status, thread, sendAt) => ({
+    id,
+    owner_email: OWNER,
+    site_domain: "site.com",
+    prospect_domain: "blog.net",
+    to_email: "ed@blog.net",
+    subject: "Hi",
+    body: "Hello",
+    step,
+    provider: "microsoft",
+    provider_message_id: `${id}-old`,
+    thread_id: thread,
+    status,
+    send_at: sendAt,
+    sent_at: status === "sent" ? sendAt : null,
+    created_at: iso(now - 8 * DAY)
+  });
+  db.insert("outreach_messages", row("a", 0, "sent", "conv1", iso(now - 8 * DAY)));
+  db.insert("outreach_messages", row("b", 1, "sent", "conv2", iso(now - 5 * DAY)));
+  db.insert("outreach_messages", row("c", 2, "scheduled", "conv1", iso(now - 1000)));
+  const sends = [];
+  const fetcher = async (url, init = {}) => {
+    const target = String(url);
+    if (target.endsWith("/token")) return Response.json({ access_token: "token", refresh_token: "r" });
+    if (target.includes("/messages?$filter=")) {
+      const mine = { from: { emailAddress: { address: "me@site.com" } }, subject: "Hi", bodyPreview: "x" };
+      const theirs = { from: { emailAddress: { address: "ed@blog.net" } }, subject: "RE: Hi", bodyPreview: "Yes" };
+      return Response.json({ value: target.includes("conv2") ? [mine, theirs] : [mine] });
+    }
+    if (init.method === "POST") sends.push(target);
+    return Response.json({ id: "x", conversationId: "conv9" });
+  };
+  const result = await runOutreachMail(env, { fetcher, now });
+  assert.equal(result.sent, 0);
+  assert.equal(result.replies >= 1, true);
+  assert.deepEqual(sends, []);
+  assert.equal((await db.prepare(`SELECT status FROM outreach_messages WHERE id = 'c'`).first()).status, "cancelled");
 });
 
 test("follow-ups are fair across mailboxes, check for a reply first, and a broken mailbox raises an alert", async () => {
