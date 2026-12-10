@@ -58,7 +58,7 @@ import { auditUrl } from "./audits.js";
 import { commentResponse, reportComments } from "./comments.js";
 import { clientCommentMessage, sendTeamEmail } from "../lib/team-emails.js";
 import { auditWhenBrowserFrees, friendlyCheckError } from "./public-check.js";
-import { cleanTimeZone, clientText, clientTranslator } from "../../shared/client-locale.js";
+import { cleanTimeZone, clientLayoutText, clientText, clientTranslator } from "../../shared/client-locale.js";
 import { isUiLanguage } from "../../shared/ui-language.js";
 import { clientLocaleFor, realignSchedules, workspaceSettings } from "../lib/workspace-settings.js";
 import { translatorConfigured } from "./report-translation.js";
@@ -524,7 +524,7 @@ export async function addPortalUser(request, env, params) {
         preheader: t("invitePreheader", { host }),
         tag: "client-portal-invite",
         text: `${bodyLine}\n\n${t("inviteSignIn")} ${portalUrl}`,
-        html: `${emailText(bodyHtml, { html: true })}${emailButton(portalUrl, t("inviteCta"))}${emailText(t("inviteSignIn"), { size: 14, tone: "muted" })}`
+        html: `${emailText(bodyHtml, { html: true })}${emailButton(portalUrl, t("inviteCta"), clientLayoutText(t))}${emailText(t("inviteSignIn"), { size: 14, tone: "muted" })}`
       }).then(
         () => true,
         () => false
@@ -1390,7 +1390,7 @@ export async function clientPortal(request, env, _params, origin, ctx) {
         preheader: t("loginPreheader", { minutes: LOGIN_MINUTES }),
         tag: "client-portal-login",
         text: `${t("loginCta")}: ${link}\n\n${note}`,
-        html: `${emailButton(link, t("loginCta"))}${emailText(note, { size: 14, tone: "muted" })}`
+        html: `${emailButton(link, t("loginCta"), clientLayoutText(t))}${emailText(note, { size: 14, tone: "muted" })}`
       }).catch((error) => console.error("Client portal sign-in email failed", owner, error?.message || error));
     }
     return htmlResponse(login({ sent: true }));

@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import {
+  CLIENT_LANGUAGES,
   clientText,
   formatClientDate,
   htmlLangAttributes,
@@ -10,6 +11,7 @@ import {
   localSendTime
 } from "../shared/client-locale.js";
 import { buildWhiteLabelReportHtml } from "../shared/white-label-report.js";
+import { emailPasteLinkLine } from "../shared/email-layout-text.js";
 import { buildClientReportEmail } from "../worker/lib/client-reports.js";
 import { buildWinBack, localizeEmail, sendLifecycleEmails } from "../worker/lib/lifecycle-emails.js";
 import {
@@ -124,7 +126,7 @@ function portalWorld({ clientLanguage = null, clientZone = null, workspace = nul
 }
 
 test("an Arabic client gets an RTL portal, report and invite email", async () => {
-  const { portal, call, sent } = portalWorld({ clientLanguage: "ar" });
+  const { portal, call, sent, env } = portalWorld({ clientLanguage: "ar" });
   const home = await portal("");
   assert.match(home, /<html lang="ar" dir="rtl">/);
   assert.ok(home.includes(clientText("ar", "yourReports")));
@@ -140,6 +142,48 @@ test("an Arabic client gets an RTL portal, report and invite email", async () =>
   const invite = sent.find((message) => message.to === "cfo@client.example");
   assert.match(invite.html, /<html lang="ar" dir="rtl"/);
   assert.equal(invite.subject, clientText("ar", "inviteSubject", { agency: "SEO Fix Kit" }));
+  assert.ok(invite.html.includes(clientText("ar", "pasteLink")), "invite button line is in Arabic");
+  assert.ok(!invite.html.includes(emailPasteLinkLine()), "no English button line in the invite");
+
+  const form = new URLSearchParams({ email: "cfo@client.example" });
+  await app.fetch(
+    new Request(`${ORIGIN}/portal/${PORTAL_ID}/login`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: form
+    }),
+    env,
+    ctx
+  );
+  const login = sent.filter((message) => message.to === "cfo@client.example").at(-1);
+  assert.notEqual(login, invite, "the portal sign-in email was sent");
+  assert.match(login.html, /<html lang="ar" dir="rtl"/);
+  assert.ok(login.html.includes(clientText("ar", "pasteLink")), "sign-in button line is in Arabic");
+  assert.ok(!login.html.includes(emailPasteLinkLine()), "no English button line in the sign-in email");
+});
+
+test("every client report email puts the button's paste-link line in the client's language", () => {
+  const report = {
+    id: "rep-1",
+    url: "https://client.example/",
+    score: 81,
+    findings: [{ severity: "critical" }],
+    reportDelta: { status: "ready", summary: { scoreDelta: 6, fixedIssuesCount: 3 } }
+  };
+  for (const language of Object.keys(CLIENT_LANGUAGES)) {
+    const message = buildClientReportEmail({
+      report,
+      branding: { agencyName: "Bright Agency" },
+      clientName: "Sam",
+      shareUrl: "https://reports.bright.example/r/s1",
+      pdfUrl: "https://reports.bright.example/r/s1.pdf",
+      unsubscribeUrl: "https://seofixkit.com/email/client-unsubscribe/t",
+      language
+    });
+    const line = clientText(language, "pasteLink");
+    assert.ok(message.html.includes(line), language);
+    if (line !== emailPasteLinkLine()) assert.ok(!message.html.includes(emailPasteLinkLine()), language);
+  }
 });
 
 test("a client language and time zone saved in the agency page drive the report", async () => {
