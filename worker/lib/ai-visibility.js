@@ -13,6 +13,7 @@ import {
   answerDepth,
   askedPrompt,
   buildRunItems,
+  dailyRunItems,
   combinedFacts,
   dailyTopFor,
   judgePrompt,
@@ -255,11 +256,11 @@ async function startDailyRuns(env, engines, now) {
     const areas = all.areas ? all.areas.slice(0, prompts.length) : null;
     if (!prompts.length) continue;
     const siteEngines = enginesForSite(engines, site.engines);
-    const items = buildRunItems({
+    const items = dailyRunItems({
       prompts: prompts.length,
       engines: siteEngines,
-      repeats: 1,
-      cap: DAILY_ANSWER_CAP[tier] || 0
+      cap: DAILY_ANSWER_CAP[tier] || 0,
+      day: Math.floor(Date.parse(now) / 86_400_000)
     });
     if (!items.length) continue;
     await db

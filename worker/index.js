@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { coverageResponse } from "./lib/answer-coverage.js";
 import { useShopifyEgress } from "./lib/shopify-egress.js";
 import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { isEmailConfigured } from "../shared/fulfillment.js";
@@ -379,6 +380,14 @@ app.use("/v1/*", async (c, next) => {
   const limited = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
   c.res = undefined;
   c.res = limited;
+});
+
+app.use("/v1/*", async (c, next) => {
+  await next();
+  const covered = await coverageResponse(c.env, c.req.raw, c.res).catch(() => c.res);
+  if (covered === c.res) return;
+  c.res = undefined;
+  c.res = covered;
 });
 
 app.use("/api/*", async (c, next) => {

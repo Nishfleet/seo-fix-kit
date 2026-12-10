@@ -142,16 +142,21 @@ function parseJson(text) {
 
 export function articleMeta(nodes = []) {
   const articles = nodes.filter((item) => !item.listed && item.types.some((type) => ARTICLE_TYPES.has(type)));
-  const dates = articles
+  const raw = articles
     .flatMap((item) => [item.node.dateModified, item.node.datePublished])
-    .map((value) => Date.parse(String(value || "")))
-    .filter(Number.isFinite);
+    .filter((value) => String(value || "").trim());
+  const dates = raw.map((value) => Date.parse(String(value))).filter(Number.isFinite);
   const author = articles.some((item) => {
     const value = item.node.author;
     const list = Array.isArray(value) ? value : value ? [value] : [];
     return list.some((entry) => (typeof entry === "string" ? entry.trim() : String(entry?.name || "").trim()));
   });
-  return { isArticle: articles.length > 0, author, newestDate: dates.length ? Math.max(...dates) : null };
+  return {
+    isArticle: articles.length > 0,
+    author,
+    newestDate: dates.length ? Math.max(...dates) : null,
+    ...(raw.length && !dates.length ? { unreadableDate: true } : {})
+  };
 }
 
 export function looksLikeArticle(path, types = []) {

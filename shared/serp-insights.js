@@ -170,34 +170,40 @@ function weekOf(value) {
     .slice(0, 10);
 }
 
-export function topicClusters(latest, { minShared = 3, volumes = [] } = {}) {
+export const CLUSTER_LIMITS = Object.freeze({ minShared: 3, maxShared: 7, maxSize: 50 });
+
+export function topicClusters(
+  latest,
+  { minShared = CLUSTER_LIMITS.minShared, volumes = [], maxSize = CLUSTER_LIMITS.maxSize } = {}
+) {
+  const needed = Math.min(CLUSTER_LIMITS.maxShared, Math.max(1, Math.round(Number(minShared)) || 1));
   const rows = latest.filter((row) => (row.results || []).length);
-  const parent = rows.map((_, index) => index);
-  const find = (index) => {
-    while (parent[index] !== index) {
-      parent[index] = parent[parent[index]];
-      index = parent[index];
-    }
-    return index;
-  };
-  const urlSets = rows.map((row) => new Set(row.results.map((hit) => urlKey(hit.url)).filter(Boolean)));
-  for (let a = 0; a < rows.length; a += 1) {
-    for (let b = a + 1; b < rows.length; b += 1) {
-      let shared = 0;
-      for (const url of urlSets[a]) if (urlSets[b].has(url)) shared += 1;
-      if (shared >= minShared) parent[find(a)] = find(b);
-    }
-  }
   const weights = volumeIndex(
     volumes,
     rows.map((row) => row.keyword)
   );
+  const urlSets = new Map(rows.map((row) => [row, new Set(row.results.map((hit) => urlKey(hit.url)).filter(Boolean))]));
+  const order = [...rows].sort(
+    (a, b) => (weights.get(b.keyword) || 0) - (weights.get(a.keyword) || 0) || a.keyword.localeCompare(b.keyword)
+  );
+  const taken = new Set();
   const groups = new Map();
-  rows.forEach((row, index) => {
-    const root = find(index);
-    if (!groups.has(root)) groups.set(root, []);
-    groups.get(root).push(row);
-  });
+  for (const hub of order) {
+    if (taken.has(hub)) continue;
+    taken.add(hub);
+    const hubUrls = urlSets.get(hub);
+    const group = [hub];
+    for (const row of order) {
+      if (group.length >= maxSize) break;
+      if (taken.has(row)) continue;
+      let shared = 0;
+      for (const url of urlSets.get(row)) if (hubUrls.has(url)) shared += 1;
+      if (shared < needed) continue;
+      taken.add(row);
+      group.push(row);
+    }
+    groups.set(hub, group);
+  }
   return [...groups.values()]
     .filter((group) => group.length >= 2)
     .map((group) => {

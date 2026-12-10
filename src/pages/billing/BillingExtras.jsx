@@ -5,6 +5,7 @@ import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, PanelLoadError } from "../../components/AppStates.jsx";
 import { DataAllowanceBar } from "../../components/DataAllowanceMeter.jsx";
+import { spendLinesShown } from "../../../shared/pricing-flags.js";
 
 const extrasKey = ["billing-extras"];
 
@@ -27,11 +28,12 @@ const sendNonprofitRequest = (body) =>
     fallbackError: "Your request wasn’t sent. Try again."
   });
 
-function SpendLines({ lines }) {
-  if (!lines?.length) return null;
+function SpendLines({ lines: allLines, spentUsd }) {
+  const lines = spendLinesShown(allLines, spentUsd);
+  if (!lines.length) return null;
   return (
     <ul aria-label="What used paid data this month" className="billing-spend-lines">
-      {lines.slice(0, 6).map((line) => (
+      {lines.map((line) => (
         <li key={line.feature}>
           <span>{line.feature}</span>
           <span>${line.usd.toFixed(2)}</span>
@@ -158,7 +160,7 @@ export default function BillingExtras({ checkoutReturn = "" }) {
             <h2 id="paid-data-title">Paid data</h2>
           </div>
           <DataAllowanceBar allowance={allowance} />
-          <SpendLines lines={allowance.byFeature} />
+          <SpendLines lines={allowance.byFeature} spentUsd={allowance.spentUsd} />
           <p className="app-footnote">
             Covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from ChatGPT, Gemini and Google
             AI Mode, keyword, traffic and backlink research, content scores, local citation checks, competitor ads and

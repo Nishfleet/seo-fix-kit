@@ -81,7 +81,7 @@ export const OPENAPI = {
     title: "SEO Fix Kit API",
     version: VERSION,
     description:
-      "REST API for SEO Fix Kit. Start audits, read issues and reports, work the repair queue, manage sites, webhooks, large crawls and Search Console data. Send your API key as a bearer token on every request. Without a paid plan, report endpoints return a teaser: the response has teaser: true, code PLAN_REQUIRED, message and upgrade_url, and the detailed fields are locked."
+      "REST API for SEO Fix Kit. Start audits, read issues and reports, work the repair queue, manage sites, webhooks, large crawls and Search Console data. Send your API key as a bearer token on every request. Without a paid plan, report endpoints return a teaser: the response has teaser: true, code PLAN_REQUIRED, message and upgrade_url, and the detailed fields are locked. Every successful data answer (GET, and POST lookups such as Search Console queries, keyword data and page checks) also carries coverage: sources (where the data came from), dateRange (from and to), rows (the list returned, its length, and cap and capped when a row limit applies), sampled (true when the answer is a sample or was cut short), missing (connected sources this answer needs that are not connected or need reconnecting), staleDays (when the newest data is over a week old) and note, one sentence to quote with the numbers. Actions such as submits, applies and deletes have no coverage block."
   },
   servers: [{ url: "https://seofixkit.com" }],
   security: [{ bearerAuth: [] }],
@@ -4617,7 +4617,7 @@ export const OPENAPI = {
                         by_feature: {
                           type: "array",
                           description:
-                            "What used the data allowance this month, largest first: one row per feature (such as AI answers, rank checks and AI Overviews, or keyword and traffic research) with its US dollar spend and call count.",
+                            "What used the data allowance this month, largest first: one row per feature (such as AI answers, rank checks and AI Overviews, or keyword and traffic research) with its US dollar spend (unrounded, so the rows add up to spent_usd before rounding; sub-cent features are included) and call count.",
                           items: {
                             type: "object",
                             properties: {
