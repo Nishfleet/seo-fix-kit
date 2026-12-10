@@ -245,3 +245,34 @@ test("with no menu language saved, a language change on the Billing card also mo
   assert.equal((await clientLocaleFor(context.env, OWNER, "client.example")).language, "es");
   assert.equal(await recipientLanguage(context.env, OWNER), "es");
 });
+
+test("the first Billing card save on a new account keeps the owner's emails on the app menu's language", async () => {
+  const context = world();
+  await context.call("/api/account/regional", {
+    timeZone: "Europe/Berlin",
+    locale: "de-DE",
+    language: "de",
+    appLanguage: "en"
+  });
+  assert.equal(
+    (await clientLocaleFor(context.env, OWNER, "client.example")).language,
+    "de",
+    "clients get the card's language"
+  );
+  assert.equal(await recipientLanguage(context.env, OWNER), "en", "the owner's own emails stay on the menu's language");
+  const shown = await (await context.call("/api/account/regional")).json();
+  assert.equal(shown.appLanguage, "en");
+
+  await context.call("/api/account/regional", {
+    timeZone: "Europe/Berlin",
+    locale: "de-DE",
+    language: "es",
+    appLanguage: "fr"
+  });
+  assert.equal(
+    await recipientLanguage(context.env, OWNER),
+    "en",
+    "a later card save never replaces a saved menu language"
+  );
+  assert.equal((await clientLocaleFor(context.env, OWNER, "client.example")).language, "es");
+});

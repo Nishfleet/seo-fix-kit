@@ -648,6 +648,14 @@ export class SeoFixKit {
     return this.request("POST", `/v1/draft-check`, { body });
   }
 
+  getLinkAlerts() {
+    return this.request("GET", `/v1/link-alerts`);
+  }
+
+  updateLinkAlerts(body) {
+    return this.request("PATCH", `/v1/link-alerts`, { body });
+  }
+
   getUsage() {
     return this.request("GET", `/v1/usage`);
   }
@@ -752,6 +760,10 @@ export class SeoFixKit {
 
   createWebhook(body) {
     return this.request("POST", `/v1/webhooks`, { body });
+  }
+
+  updateWebhook(params = {}, body) {
+    return this.request("PATCH", `/v1/webhooks/${encodeURIComponent(need(params, "webhook_id"))}`, { body });
   }
 
   deleteWebhook(params = {}) {

@@ -41,6 +41,7 @@ import {
   patchDeveloperTokenCap,
   postDeveloperWebhook,
   deleteDeveloperWebhook,
+  patchDeveloperWebhook,
   fetchReport,
   pollAuditJob,
   loadAdmin
@@ -541,6 +542,22 @@ export function BetaApp() {
     }
   }
 
+  async function updateWebhook(webhookId, changes) {
+    setDeveloperStatus("loading");
+    setDeveloperMessage("Saving alert settings…");
+    try {
+      await patchDeveloperWebhook(webhookId, changes);
+      setDeveloperStatus("success");
+      setDeveloperMessage("Alert settings saved.");
+      await refreshDeveloper();
+      return true;
+    } catch (error) {
+      setDeveloperStatus("error");
+      setDeveloperMessage(error.message || "The alert settings weren’t saved. Try again.");
+      return false;
+    }
+  }
+
   async function revokeWebhook(webhookId) {
     setDeveloperStatus("loading");
     setDeveloperMessage("Removing endpoint…");
@@ -862,6 +879,7 @@ export function BetaApp() {
           onRetry={() => developerQuery.refetch()}
           onWebhookCreate={createWebhook}
           onWebhookRevoke={revokeWebhook}
+          onWebhookUpdate={updateWebhook}
           onWebhookSitesChange={setWebhookSites}
           onWebhookUrlChange={setWebhookUrl}
           webhookSecret={webhookSecret}

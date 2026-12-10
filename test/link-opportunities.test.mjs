@@ -1181,7 +1181,15 @@ test("new links alert strong new ones once, capped weekly, with every channel an
   const first = await alertProfileNewLinks(env, OWNER, "site.com", profile(many), { now: now + DAY });
   assert.equal(first.length, 20, "capped at 20 a week");
   assert.equal(first[0].domain, "new21.net", "strongest first");
-  assert.deepEqual(Object.keys(first[0]).sort(), ["anchor", "authority", "domain", "nofollow", "page", "target"]);
+  assert.deepEqual(Object.keys(first[0]).sort(), [
+    "anchor",
+    "authority",
+    "domain",
+    "nofollow",
+    "page",
+    "pages",
+    "target"
+  ]);
   assert.equal(sent.length, 1);
   assert.match(sent[0].subject, /site\.com got 20 new strong links/);
   assert.deepEqual(
@@ -1230,6 +1238,125 @@ test("new links alert strong new ones once, capped weekly, with every channel an
   const chat = alertParts("link.gained", WEBHOOK_EVENT_SAMPLES["link.gained"]);
   assert.equal(chat.header, "example.com got a new link from news.example");
   assert.match(chat.body, /news\.example: https:\/\/news\.example\/best-tools "example"/);
+});
+
+test("new links count once per linking site, and the scope can be set over the API and MCP", async () => {
+  const { alertProfileNewLinks } = await import("../worker/lib/profile-lost-links.js");
+  const { profileNewLinks } = await import("../shared/profile-lost-links.js");
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const profile = (fresh) => ({
+    status: "ready",
+    backlinks: {
+      links: [
+        ...[10, 20, 30].map((authority) => ({ source: `https://keep${authority}.net/p`, authority })),
+        ...fresh.map(([source, authority]) => ({ source, target: "https://site.com/", authority, isNew: true }))
+      ]
+    }
+  });
+  const burst = Array.from({ length: 25 }, (_, index) => [`https://www.big.net/post-${index}`, 60 + (index % 3)]);
+  const picked = profileNewLinks(profile([...burst, ["https://small.org/a", 40]])).links;
+  assert.deepEqual(
+    picked.map((link) => [link.domain, link.pages, link.authority]),
+    [
+      ["big.net", 25, 62],
+      ["small.org", 1, 40]
+    ],
+    "25 pages on one site are one alert, shown by its strongest page"
+  );
+
+  const now = Date.parse("2026-12-01T00:00:00.000Z");
+  await alertProfileNewLinks(env, OWNER, "site.com", profile([["https://old.net/a", 60]]), { now });
+  const first = await alertProfileNewLinks(env, OWNER, "site.com", profile([...burst, ["https://small.org/a", 40]]), {
+    now: now + DAY
+  });
+  assert.deepEqual(
+    first.map((link) => link.domain),
+    ["big.net", "small.org"],
+    "a burst from one site leaves room for others"
+  );
+  const more = Array.from({ length: 5 }, (_, index) => [`https://big.net/later-${index}`, 70]);
+  assert.deepEqual(
+    await alertProfileNewLinks(env, OWNER, "site.com", profile([...burst, ...more]), { now: now + 2 * DAY }),
+    [],
+    "more pages on a site already alerted stay quiet"
+  );
+
+  const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
+  const stamp = new Date().toISOString();
+  db.insert("api_tokens", {
+    id: crypto.randomUUID(),
+    owner_email: OWNER,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "agent",
+    scopes_json: "[]",
+    status: "active",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  db.insert("offer_entitlements", {
+    id: "ent-links",
+    owner_email: OWNER,
+    offer_key: "agency_workspace",
+    status: "active",
+    created_at: stamp,
+    updated_at: stamp
+  });
+  const api = (path, { method = "GET", body, headers = {} } = {}) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${secret}`,
+          ...(body ? { "content-type": "application/json" } : {}),
+          ...headers
+        },
+        body: body ? JSON.stringify(body) : undefined
+      }),
+      env,
+      { waitUntil() {}, passThroughOnException() {} }
+    );
+  const read = await (await api("/v1/link-alerts")).json();
+  assert.equal(read.newLinkScope, "strong");
+  const patched = await api("/v1/link-alerts", {
+    method: "PATCH",
+    body: { newLinkEmails: false, newLinkScope: "all" }
+  });
+  assert.equal(patched.status, 200);
+  assert.deepEqual(await patched.json(), {
+    ok: true,
+    lostLinkEmails: true,
+    newLinkEmails: false,
+    newLinkScope: "all"
+  });
+  assert.equal((await api("/v1/link-alerts", { method: "PATCH", body: {} })).status, 400);
+  const spam = await alertProfileNewLinks(env, OWNER, "site.com", profile([["https://spam.biz/x", 1]]), {
+    now: now + 3 * DAY
+  });
+  assert.deepEqual(
+    spam.map((link) => link.domain),
+    ["spam.biz"],
+    "Every new link works with new link emails off"
+  );
+
+  const tool = async (name, args) => {
+    const response = await api("/mcp", {
+      method: "POST",
+      headers: { accept: "application/json, text/event-stream" },
+      body: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }
+    });
+    const text = await response.text();
+    const data = text
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("");
+    return JSON.parse(JSON.parse(data || text).result.content[0].text);
+  };
+  assert.equal((await tool("set_link_alerts", { new_link_scope: "strong" })).newLinkScope, "strong");
+  assert.equal((await tool("get_link_alerts", {})).newLinkScope, "strong");
+  assert.equal((await tool("get_link_alerts", {})).newLinkEmails, false);
 });
 
 test("a broken-link prospect gets a pitch that names its dead link", async () => {

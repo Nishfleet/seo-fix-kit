@@ -151,6 +151,7 @@ function fieldsFor_(dataset) {
     metric_(fields, "sessions", "Visits from AI assistants", types.NUMBER, agg.SUM);
     metric_(fields, "crawls", "AI crawler visits", types.NUMBER, agg.SUM);
     metric_(fields, "aiImpressions", "AI Overview impressions and Copilot citations", types.NUMBER, agg.SUM);
+    metric_(fields, "aiClicks", "AI Overview and AI Mode clicks", types.NUMBER, agg.SUM);
     fields.setDefaultDimension("date");
     fields.setDefaultMetric("sessions");
     return fields;
@@ -320,7 +321,8 @@ function aiTrafficRecords_(site, range) {
       engine: row.engine,
       sessions: row.sessions,
       crawls: row.crawls,
-      aiImpressions: row.ai_impressions
+      aiImpressions: row.ai_impressions,
+      aiClicks: row.ai_clicks
     };
   });
 }

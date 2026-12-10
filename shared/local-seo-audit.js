@@ -236,7 +236,7 @@ function buildSiteChecks(report, input) {
     phone: napCheck(input.phone, "phone"),
     address: napCheck(input.address, "address"),
     schema: {
-      found: localSchemaTypes.length > 0 || pages.some((page) => page.localSchema),
+      found: localSchemaTypes.length > 0 || pages.some((page) => page.localSchema && !page.localSchema.partnersOnly),
       organizationSchemaFound,
       types: [...new Set(schemaTypes.filter(Boolean))],
       napMismatches: schemaNapMismatches(pages, input)
@@ -319,36 +319,59 @@ function schemaNapMismatches(pages, input) {
   const branchName = (schema) => severalLocations && (schema.names || []).some(branchStyle);
   const headline = (page) =>
     normalizeSearchText([page.rendered?.title, ...(page.rendered?.h1s || [])].filter(Boolean).join(" "));
-  const ownBranch = (page, inText, headOfficeInText) => {
+  const phoneTexts = new Map(
+    pages.map((page) => [page, [texts.get(page), ...(page.rendered?.phoneHrefs || [])].join(" ")])
+  );
+  const shownAnywhere = (inText, phone) => pages.some((page) => inText((phone ? phoneTexts : texts).get(page)));
+  const ownBranch = (page, inText, headOfficeInText, phone) => {
+    if (branchName(page.localSchema)) return shownAnywhere(inText, phone);
     const text = texts.get(page);
     if (!inText(text)) return false;
-    return branchName(page.localSchema) || inText(headline(page)) || !withText.every(inText) || headOfficeInText(text);
+    return inText(headline(page)) || !withText.every(inText) || headOfficeInText(text);
+  };
+  const isBusiness = (nap = {}) => {
+    const phones = (nap.telephones || []).filter((value) => lastDigits(value).length >= 7);
+    const addresses = nap.addresses || [];
+    return (
+      (phones.length > 0 || addresses.length > 0) &&
+      phones.every((value) => !schemaPhoneDiffers(value, input.phone)) &&
+      addresses.every((value) => !schemaAddressDiffers(value, input.address))
+    );
+  };
+  const unitNap = (schema) => {
+    const units = schema.units || [];
+    if (!units.length || isBusiness(schema.organization) || units.some(isBusiness)) return [];
+    return units;
   };
   const rows = [];
   for (const page of pages) {
     const schema = page.localSchema;
     if (!schema) continue;
+    const units = unitNap(schema);
+    const differs = (key, test, inText, headOfficeInText, phone) =>
+      (schema[key] || []).find(
+        (value) => test(value) && !ownBranch(page, (text) => inText(text, value), headOfficeInText, phone)
+      ) ||
+      units
+        .flatMap((unit) => unit[key] || [])
+        .find((value) => test(value) && !shownAnywhere((text) => inText(text, value), phone));
     const phone =
       input.phone &&
-      (schema.telephones || []).find(
-        (value) =>
-          schemaPhoneDiffers(value, input.phone) &&
-          !ownBranch(
-            page,
-            (text) => phoneAppearsInText(text, value),
-            (text) => phoneAppearsInText(text, input.phone)
-          )
+      differs(
+        "telephones",
+        (value) => schemaPhoneDiffers(value, input.phone),
+        phoneAppearsInText,
+        (text) => phoneAppearsInText(text, input.phone),
+        true
       );
     const address =
       input.address &&
-      (schema.addresses || []).find(
-        (value) =>
-          schemaAddressDiffers(value, input.address) &&
-          !ownBranch(
-            page,
-            (text) => schemaAddressInText(text, value),
-            (text) => addressAppearsInText(text, input.address)
-          )
+      differs(
+        "addresses",
+        (value) => schemaAddressDiffers(value, input.address),
+        schemaAddressInText,
+        (text) => addressAppearsInText(text, input.address),
+        false
       );
     if (phone || address)
       rows.push({
@@ -416,7 +439,7 @@ async function fetchCitation(url, fetcher, privateAddressResolver) {
       {
         headers: {
           accept: "text/html,text/plain,application/xhtml+xml",
-          "user-agent": "SEOFixKit/0.9 local-seo-proof-audit"
+          "user-agent": "SEOFixKit/0.9 (+https://seofixkit.com/bot; local-seo-proof-audit)"
         },
         signal: controller.signal
       },

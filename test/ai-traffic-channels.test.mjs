@@ -6,8 +6,9 @@ import { CLIENT_LANGUAGES, clientText, hasClientStrings } from "../shared/client
 import { buildWhiteLabelReportHtml } from "../shared/white-label-report.js";
 import { reportInsights } from "../worker/lib/agency-insights.js";
 import { aiTrafficRows } from "../worker/lib/ai-traffic.js";
-import { BIGQUERY_TABLES, collectRows } from "../worker/lib/bigquery.js";
+import { BIGQUERY_TABLES, BIGQUERY_VIEWS, collectRows, insertRequests } from "../worker/lib/bigquery.js";
 import { buildClientReportEmail } from "../worker/lib/client-reports.js";
+import { saveAiSearchImport } from "../worker/routes/ai-search-performance.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -28,6 +29,8 @@ const NEW_KEYS = [
   "aiCrawls",
   "aiOverviewImpressions",
   "copilotCitations",
+  "aiOverviewClicks",
+  "aiOverviewCtr",
   "aiColAssistant",
   "aiColVisits",
   "aiColRatio",
@@ -80,20 +83,20 @@ function seedTraffic(db, owner = OWNER, host = "client.example") {
     engine: "ChatGPT",
     views: 6
   });
-  const answers = (back, source, impressions, citations) =>
+  const answers = (back, source, impressions, citations, clicks = 0) =>
     db.insert("gsc_ai_history", {
       owner_email: owner,
       target_host: host,
       source,
       day: day(back),
       impressions,
-      clicks: 0,
+      clicks,
       citations,
       imported_at: iso()
     });
-  answers(5, "google", 1200, 0);
+  answers(5, "google", 1200, 0, 18);
   answers(5, "bing", 0, 17);
-  answers(80, "google", 999, 0);
+  answers(80, "google", 999, 0, 7);
 }
 
 function world({ traffic = true } = {}) {
@@ -172,12 +175,21 @@ function world({ traffic = true } = {}) {
   };
 }
 
+const row = (back, engine, sessions, crawls, aiImpressions, aiClicks = 0) => ({
+  day: day(back),
+  host: "client.example",
+  engine,
+  sessions,
+  crawls,
+  ai_impressions: aiImpressions,
+  ai_clicks: aiClicks
+});
 const EXPECTED_ROWS = [
-  { day: day(80), host: "client.example", engine: "Google AI Overviews", sessions: 0, crawls: 0, ai_impressions: 999 },
-  { day: day(5), host: "client.example", engine: "Copilot", sessions: 0, crawls: 0, ai_impressions: 17 },
-  { day: day(5), host: "client.example", engine: "Google AI Overviews", sessions: 0, crawls: 0, ai_impressions: 1200 },
-  { day: day(3), host: "client.example", engine: "Perplexity", sessions: 0, crawls: 4, ai_impressions: 0 },
-  { day: day(2), host: "client.example", engine: "ChatGPT", sessions: 6, crawls: 30, ai_impressions: 0 }
+  row(80, "Google AI Overviews", 0, 0, 999, 7),
+  row(5, "Copilot", 0, 0, 17),
+  row(5, "Google AI Overviews", 0, 0, 1200, 18),
+  row(3, "Perplexity", 0, 4, 0),
+  row(2, "ChatGPT", 6, 30, 0)
 ];
 
 test("the client report, its link and the portal show AI traffic: GA4 sessions, crawls per visit and AI search", async () => {
@@ -197,6 +209,7 @@ test("the client report, its link and the portal show AI traffic: GA4 sessions, 
   );
   assert.equal(aiTraffic.answers.google.impressions, 1200, "only the latest 28 imported days count");
   assert.equal(aiTraffic.answers.bing.citations, 17);
+  assert.equal(aiTraffic.answers.google.clicks, 18);
 
   const html = buildWhiteLabelReportHtml({ report: REPORT, branding: {}, share: {}, origin: ORIGIN, aiTraffic });
   assert.match(html, /<p class="eyebrow">AI traffic<\/p>\s*<h2>42 visits from AI assistants<\/h2>/);
@@ -205,6 +218,17 @@ test("the client report, its link and the portal show AI traffic: GA4 sessions, 
   assert.match(html, /<td>Perplexity<\/td><td>4<\/td><td>0<\/td><td>–<\/td>/);
   assert.match(html, /<strong>1,200<\/strong><span>AI Overview impressions<\/span>/);
   assert.match(html, /<strong>17<\/strong><span>Copilot citations<\/span>/);
+  assert.match(html, /<strong>18<\/strong><span>AI Overview and AI Mode clicks<\/span>/);
+  assert.match(html, /<strong>1.5%<\/strong><span>AI Overview and AI Mode CTR<\/span>/);
+  const noClicks = {
+    ...aiTraffic,
+    answers: { ...aiTraffic.answers, google: { ...aiTraffic.answers.google, clicks: 0 } }
+  };
+  assert.doesNotMatch(
+    buildWhiteLabelReportHtml({ report: REPORT, aiTraffic: noClicks }),
+    /AI Mode/,
+    "imports from before Search Console reported clicks show no clicks or CTR"
+  );
   assert.match(html, /Source: Google Analytics 4/);
   assert.match(html, /Source: Google Search Console, Bing Webmaster Tools/);
 
@@ -212,6 +236,8 @@ test("the client report, its link and the portal show AI traffic: GA4 sessions, 
   assert.ok(german.includes(clientText("de", "aiTrafficEyebrow")));
   assert.ok(german.includes(clientText("de", "aiTrafficTitle", { count: "42" })));
   assert.ok(german.includes(clientText("de", "aiColRatio")));
+  assert.ok(german.includes(clientText("de", "aiOverviewClicks")));
+  assert.ok(german.includes(clientText("de", "aiOverviewCtr")));
 
   const portalReport = await portal("/reports/client-report-0001");
   assert.match(portalReport, /42 visits from AI assistants/);
@@ -219,6 +245,8 @@ test("the client report, its link and the portal show AI traffic: GA4 sessions, 
   assert.match(home, /<h3>AI traffic<\/h3>/);
   assert.match(home, /<strong>42<\/strong><span>AI assistant sessions<\/span>/);
   assert.match(home, /<strong>43<\/strong><span>AI crawler visits<\/span>/);
+  assert.match(home, /<strong>18<\/strong><span>AI Overview and AI Mode clicks<\/span>/);
+  assert.match(home, /<strong>1.5%<\/strong><span>AI Overview and AI Mode CTR<\/span>/);
   assert.doesNotMatch(home, /Crawls per visit/, "the portal home stays compact");
 
   const email = buildClientReportEmail({
@@ -283,10 +311,7 @@ test("Looker AI traffic rows: one per day, site and engine, scoped to the key's 
   assert.equal((await looker("", "")).status, 401);
   const all = await (await looker()).json();
   assert.equal(all.truncated, false);
-  assert.deepEqual(all.rows, [
-    ...EXPECTED_ROWS,
-    { day: day(0), host: "client.example", engine: "ChatGPT", sessions: 0, crawls: 9, ai_impressions: 0 }
-  ]);
+  assert.deepEqual(all.rows, [...EXPECTED_ROWS, row(0, "ChatGPT", 0, 9, 0)]);
   const ranged = await (await looker(`?site=www.client.example&from=${day(4)}&to=${day(1)}`)).json();
   assert.deepEqual(
     ranged.rows.map((row) => [row.day, row.engine]),
@@ -299,24 +324,108 @@ test("Looker AI traffic rows: one per day, site and engine, scoped to the key's 
   assert.equal((await looker("?from=1/11/2026")).status, 400);
 });
 
-test("BigQuery exports finished AI traffic days once, with the same rows as Looker", async () => {
+test("BigQuery exports finished AI traffic days with the same rows as Looker, re-sending the last 3 days", async () => {
   const { env } = world();
   assert.deepEqual(
     BIGQUERY_TABLES.ai_traffic.fields.map((field) => field.name),
-    ["day", "host", "engine", "sessions", "crawls", "ai_impressions"]
+    ["day", "host", "engine", "sessions", "crawls", "ai_impressions", "ai_clicks", "exported_at"]
   );
   assert.equal(BIGQUERY_TABLES.ai_traffic.partitionBy, "day");
   const connection = { owner_email: OWNER, target_host: "client.example" };
   const first = await collectRows(env, connection, {}, NOW);
-  assert.deepEqual(first.tables.ai_traffic, EXPECTED_ROWS, "today is left for the next export");
+  assert.deepEqual(
+    first.tables.ai_traffic,
+    EXPECTED_ROWS.map((row) => ({ ...row, exported_at: iso() })),
+    "today is left for the next export"
+  );
   assert.equal(first.cursors.ai_traffic, day(2));
   const again = await collectRows(env, connection, first.cursors, NOW);
-  assert.deepEqual(again.tables.ai_traffic, []);
+  assert.deepEqual(
+    again.tables.ai_traffic.map((row) => [row.day, row.engine]),
+    [
+      [day(3), "Perplexity"],
+      [day(2), "ChatGPT"]
+    ],
+    "late crawler and visitor hits for the last 3 finished days are picked up"
+  );
   const tomorrow = await collectRows(env, connection, first.cursors, NOW + DAY);
   assert.deepEqual(
     tomorrow.tables.ai_traffic.map((row) => [row.day, row.crawls]),
-    [[day(0), 9]]
+    [
+      [day(2), 30],
+      [day(0), 9]
+    ]
   );
+});
+
+test("AI search imports for past days reach BigQuery after the first export, and a re-sent day replaces the old one", async () => {
+  const { db, env } = world();
+  const connection = { owner_email: OWNER, target_host: "client.example" };
+  const first = await collectRows(env, connection, {}, NOW);
+  const later = new Date(NOW + 2000).toISOString();
+  await saveAiSearchImport(
+    env,
+    OWNER,
+    "client.example",
+    "google",
+    {
+      daily: [
+        { day: day(40), impressions: 50, clicks: 2 },
+        { day: day(5), impressions: 1500, clicks: 9 }
+      ]
+    },
+    new Date(NOW + 1000).toISOString()
+  );
+  db.insert("crawler_hits", {
+    owner_email: OWNER,
+    target_host: "client.example",
+    day: day(2),
+    crawler: "GPTBot",
+    path: "/late",
+    status: 200,
+    hits: 5
+  });
+  const second = await collectRows(env, connection, first.cursors, NOW + 2000);
+  const sent = (rows, back, engine) => rows.find((row) => row.day === day(back) && row.engine === engine);
+  assert.deepEqual(sent(second.tables.ai_traffic, 40, "Google AI Overviews"), {
+    day: day(40),
+    host: "client.example",
+    engine: "Google AI Overviews",
+    sessions: 0,
+    crawls: 0,
+    ai_impressions: 50,
+    ai_clicks: 2,
+    exported_at: later
+  });
+  assert.equal(sent(second.tables.ai_traffic, 5, "Google AI Overviews").ai_impressions, 1500);
+  assert.equal(sent(second.tables.ai_traffic, 5, "Copilot").ai_impressions, 17, "the whole day is sent again");
+  assert.equal(sent(second.tables.ai_traffic, 2, "ChatGPT").crawls, 35);
+  assert.equal(sent(second.tables.ai_traffic, 80, "Google AI Overviews"), undefined, "older days stay as they were");
+
+  const ids = async (rows) =>
+    (await insertRequests({ projectId: "acme-data", datasetId: "seo" }, "ai_traffic", rows))[0].body.rows.map(
+      (row) => row.insertId
+    );
+  const firstIds = new Set(await ids(first.tables.ai_traffic));
+  assert.equal(
+    (await ids(second.tables.ai_traffic)).some((id) => firstIds.has(id)),
+    false,
+    "BigQuery's insert dedupe never drops a replacement"
+  );
+  const latest = new Map();
+  for (const row of [...first.tables.ai_traffic, ...second.tables.ai_traffic]) {
+    const key = `${row.day}|${row.host}|${row.engine}`;
+    if (!(latest.get(key)?.exported_at > row.exported_at)) latest.set(key, row);
+  }
+  assert.equal(latest.get(`${day(5)}|client.example|Google AI Overviews`).ai_impressions, 1500);
+  assert.equal(latest.get(`${day(80)}|client.example|Google AI Overviews`).ai_impressions, 999);
+  assert.match(
+    BIGQUERY_VIEWS.ai_traffic_latest({ projectId: "acme-data", datasetId: "seo" }),
+    /FROM `acme-data\.seo\.ai_traffic`.*QUALIFY ROW_NUMBER\(\) OVER \(PARTITION BY day, host,\s+engine ORDER BY exported_at DESC\) = 1/s
+  );
+
+  const third = await collectRows(env, connection, second.cursors, NOW + 3000);
+  assert.equal(sent(third.tables.ai_traffic, 40, "Google AI Overviews"), undefined, "an import is sent once");
 });
 
 test("a capped AI traffic read keeps whole days only, so a paged export never splits a day", async () => {

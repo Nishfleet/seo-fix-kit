@@ -8,6 +8,7 @@ const RUN_LABELS = {
   nothing: "Nothing to change",
   failed: "Didn’t run",
   rate_limited: "CMS busy, trying again next run",
+  left_changed: "Couldn’t finish, some pages changed",
   waiting: "Waiting for the next audit"
 };
 
@@ -92,6 +93,9 @@ export default function AutopilotSettings({ reportId, connectionId }) {
                 </>
               )}
               {run.rolledBack > 0 && <>, undid {run.rolledBack} that didn’t show on the live page</>}
+              {run.detail?.leftChanged?.length > 0 && (
+                <>, {run.detail.leftChanged.length} still changed in your CMS (use Try undo again on that change)</>
+              )}
             </li>
           ))}
         </ul>

@@ -42,17 +42,25 @@ export function profileNewLinks(linkProfile, { all = false } = {}) {
   const authorityOf = (link) => link.authority ?? link.vendorRank ?? null;
   const known = (backlinks.links || []).filter((link) => !link?.isNew);
   const floor = all ? null : median((known.length ? known : backlinks.links || []).map(authorityOf));
-  const seen = new Set();
-  const links = (backlinks.links || [])
-    .filter((link) => link?.isNew && link.source && !seen.has(link.source) && seen.add(link.source))
-    .map((link) => ({
-      source: String(link.source),
-      target: String(link.target || ""),
-      domain: domainOf(link.source),
-      anchor: String(link.anchor || "").slice(0, 200),
-      nofollow: Boolean(link.nofollow),
-      reason: link.nofollow ? "nofollow" : "follow",
-      authority: authorityOf(link)
+  const domains = new Map();
+  for (const link of backlinks.links || []) {
+    const domain = link?.isNew && link.source ? domainOf(link.source) : "";
+    if (!domain) continue;
+    const row = domains.get(domain) || { pages: new Set(), best: null };
+    row.pages.add(String(link.source));
+    if (!row.best || (authorityOf(link) ?? -1) > (authorityOf(row.best) ?? -1)) row.best = link;
+    domains.set(domain, row);
+  }
+  const links = [...domains]
+    .map(([domain, { pages, best }]) => ({
+      source: String(best.source),
+      target: String(best.target || ""),
+      domain,
+      pages: pages.size,
+      anchor: String(best.anchor || "").slice(0, 200),
+      nofollow: Boolean(best.nofollow),
+      reason: best.nofollow ? "nofollow" : "follow",
+      authority: authorityOf(best)
     }))
     .filter((link) => floor === null || (link.authority !== null && link.authority >= floor))
     .sort((a, b) => (b.authority ?? -1) - (a.authority ?? -1));

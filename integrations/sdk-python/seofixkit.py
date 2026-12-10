@@ -699,6 +699,14 @@ class SeoFixKit:
         """Check a draft before it is published. POST /v1/draft-check"""
         return self.request("POST", f"/v1/draft-check", body=body, query=None)
 
+    def get_link_alerts(self):
+        """Your lost and new link alert settings. GET /v1/link-alerts"""
+        return self.request("GET", f"/v1/link-alerts", body=None, query=None)
+
+    def update_link_alerts(self, body=None):
+        """Change your lost and new link alerts. PATCH /v1/link-alerts"""
+        return self.request("PATCH", f"/v1/link-alerts", body=body, query=None)
+
     def get_usage(self):
         """This key's usage and your data allowance, split by feature. GET /v1/usage"""
         return self.request("GET", f"/v1/usage", body=None, query=None)
@@ -808,6 +816,11 @@ class SeoFixKit:
     def create_webhook(self, body=None):
         """Add a webhook. POST /v1/webhooks"""
         return self.request("POST", f"/v1/webhooks", body=body, query=None)
+
+    def update_webhook(self, params=None, body=None):
+        """Change a webhook's events or sites. PATCH /v1/webhooks/{webhook_id}"""
+        params = params or {}
+        return self.request("PATCH", f"/v1/webhooks/{_need(params, 'webhook_id')}", body=body, query=None)
 
     def delete_webhook(self, params=None):
         """Revoke a webhook. DELETE /v1/webhooks/{webhook_id}"""

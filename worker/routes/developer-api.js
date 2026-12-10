@@ -81,6 +81,8 @@ import {
   apiWebhookSigningSecret,
   cleanWebhookEvents,
   publicWebhookUrlStatus,
+  webhookEventList,
+  webhookEventsMode,
   webhookLimitFor
 } from "../lib/webhooks.js";
 import { CHAT_LABELS, chatConnectedMessage, chatWebhookKind } from "../lib/slack.js";
@@ -115,11 +117,39 @@ const DeveloperApiTokenCapBody = body({
   monthly_limit: z.number().int().min(0).max(API_KEY_MONTHLY_LIMIT_MAX).nullable()
 });
 
+const WebhookEventsInput = z.union([z.array(z.unknown()), z.enum(["default", "all"])]).optional();
+
 const DeveloperWebhookBody = body({
   url: z.string().nullish(),
-  events: z.array(z.unknown()).optional(),
+  events: WebhookEventsInput,
   sites: z.array(z.string().max(300)).max(50).optional()
 });
+
+const WebhookUpdateBody = body({
+  events: WebhookEventsInput,
+  sites: z.array(z.string().max(300)).max(50).optional()
+});
+
+/** @param {unknown} events @param {boolean} chat @param {boolean} [everything] */
+function webhookEventChoice(events, chat, everything = false) {
+  const none = !Array.isArray(events) || !events.length;
+  if (events === "all" || (everything && !chat && none && events !== "default"))
+    return { mode: "all", events: [...WEBHOOK_EVENTS] };
+  if (events === "default" || (chat && (!Array.isArray(events) || !events.length)))
+    return { mode: "default", events: [...SLACK_ALERT_EVENTS] };
+  return { mode: "chosen", events: cleanWebhookEvents(events) };
+}
+
+/** @param {string[] | undefined} inputs */
+function webhookSiteHosts(inputs) {
+  const sites = [];
+  for (const input of inputs || []) {
+    const host = claimHostFromInput(input).replace(/^www\./, "");
+    if (!host) return { error: `“${input}” isn't a domain. Pass sites like example.com.` };
+    if (!sites.includes(host)) sites.push(host);
+  }
+  return { sites };
+}
 
 const ApiAdCopyBody = body({
   landing_url: z.string().max(2000).nullish(),
@@ -422,12 +452,9 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
   const body = parsed.data;
   const urlCheck = publicWebhookUrlStatus(body.url || "");
   if (!urlCheck.ok) return jsonNoStore({ error: urlCheck.error }, 400);
-  const sites = [];
-  for (const input of body.sites || []) {
-    const host = claimHostFromInput(input).replace(/^www\./, "");
-    if (!host) return jsonNoStore({ error: `“${input}” isn't a domain. Pass sites like example.com.` }, 400);
-    if (!sites.includes(host)) sites.push(host);
-  }
+  const picked = webhookSiteHosts(body.sites);
+  if (picked.error) return jsonNoStore({ error: picked.error }, 400);
+  const sites = picked.sites;
   const [count, limit] = await Promise.all([
     env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS count FROM api_webhooks WHERE owner_email = ? AND status = 'active'`)
       .bind(access.ownerEmail)
@@ -446,7 +473,8 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
   }
 
   const chat = chatWebhookKind(urlCheck.url);
-  const events = !body.events?.length && chat ? SLACK_ALERT_EVENTS : cleanWebhookEvents(body.events);
+  const choice = webhookEventChoice(body.events, Boolean(chat), !api);
+  const events = choice.events;
   const id = crypto.randomUUID();
   if (chat) {
     const hello = await deliverApiWebhook(
@@ -479,6 +507,7 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
     owner_email: access.ownerEmail,
     url: urlCheck.url,
     events_json: JSON.stringify(events),
+    events_mode: choice.mode,
     sites_json: JSON.stringify(sites),
     status: "active",
     created_at: now,
@@ -489,14 +518,16 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
     revoked_at: ""
   };
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO api_webhooks (id, owner_email, url, events_json, sites_json, status, created_at, updated_at,
-      last_delivery_at, last_delivery_status, last_error, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO api_webhooks (id, owner_email, url, events_json, events_mode, sites_json, status, created_at,
+      updated_at, last_delivery_at, last_delivery_status, last_error, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+      ?, ?, ?)`
   )
     .bind(
       row.id,
       row.owner_email,
       row.url,
       row.events_json,
+      row.events_mode,
       row.sites_json,
       row.status,
       row.created_at,
@@ -523,6 +554,51 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
   });
 }
 
+async function updateDeveloperWebhook(request, env, { api = false } = {}) {
+  const parsed = await parseJsonBody(request, WebhookUpdateBody);
+  const access = api ? await apiAccessStatus(request, env) : await betaAccessStatus(request, env);
+  if (!access.ok) return api ? apiAccessResponse(access) : betaAccessResponse(access);
+  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  const prefix = api ? "/v1/webhooks/" : "/api/developer/webhooks/";
+  const id = decodeURIComponent(new URL(request.url).pathname.slice(prefix.length));
+  if (!isSafeUuid(id)) return jsonNoStore({ error: "Webhook not found." }, 404);
+  const body = parsed.data;
+  if (body.events === undefined && body.sites === undefined)
+    return jsonNoStore({ error: "Pass events, sites or both." }, 400);
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM api_webhooks WHERE id = ? AND owner_email = ? AND status = 'active' AND revoked_at IS NULL LIMIT 1`
+  )
+    .bind(id, access.ownerEmail)
+    .first();
+  if (!row) return jsonNoStore({ error: "Webhook not found." }, 404);
+  const next = { ...row, updated_at: new Date().toISOString() };
+  if (body.events !== undefined) {
+    const choice = webhookEventChoice(body.events, Boolean(chatWebhookKind(row.url)));
+    next.events_json = JSON.stringify(choice.events);
+    next.events_mode = choice.mode;
+  }
+  if (body.sites !== undefined) {
+    const picked = webhookSiteHosts(body.sites);
+    if (picked.error) return jsonNoStore({ error: picked.error }, 400);
+    next.sites_json = JSON.stringify(picked.sites);
+  }
+  await env.WAITLIST_DB.prepare(
+    `UPDATE api_webhooks SET events_json = ?, events_mode = ?, sites_json = ?, updated_at = ? WHERE id = ? AND
+      owner_email = ?`
+  )
+    .bind(
+      next.events_json,
+      next.events_mode ?? webhookEventsMode(row),
+      next.sites_json,
+      next.updated_at,
+      id,
+      access.ownerEmail
+    )
+    .run();
+  return jsonNoStore({ ok: true, webhook: apiWebhookResponse(next) });
+}
+
+const apiUpdateWebhook = (request, env) => updateDeveloperWebhook(request, env, { api: true });
 const revokeDeveloperWebhook = revokeOwnedRoute("/api/developer/webhooks/", "api_webhooks", "Webhook not found.");
 const apiCreateWebhook = (request, env) => createDeveloperWebhook(request, env, { api: true });
 const apiRevokeWebhook = revokeOwnedRoute("/v1/webhooks/", "api_webhooks", "Webhook not found.", { api: true });
@@ -1498,7 +1574,8 @@ const apiWebhookResponse = (row = {}) => ({
   id: row.id || "",
   url: row.url || "",
   kind: chatWebhookKind(row.url) || "webhook",
-  events: parseJson(row.events_json, []),
+  events: webhookEventList(row),
+  eventsMode: webhookEventsMode(row),
   sites: parseJson(row.sites_json, []) || [],
   status: row.status || "active",
   createdAt: row.created_at || "",
@@ -1695,7 +1772,9 @@ export {
   apiWebhookResponse,
   createDeveloperApiToken,
   createDeveloperWebhook,
+  updateDeveloperWebhook,
   apiCreateWebhook,
+  apiUpdateWebhook,
   apiRevokeWebhook,
   getDeveloperApiSummary,
   insertApiToken,

@@ -382,7 +382,7 @@ export async function revertAllFixes(request, env, params) {
     totals.changedSince += result.changedSince.length;
     totals.failed += result.failed.length;
     await finishApplication(env, row.id, result.ok ? "rolled_back" : "partially_rolled_back", {
-      error: result.failed[0]?.error || "",
+      error: result.error || result.failed[0]?.error || "",
       result: {
         restored: result.restored.length,
         changedSince: result.changedSince.length,
@@ -396,6 +396,7 @@ export async function revertAllFixes(request, env, params) {
       [...result.restored, ...result.alreadyRestored].flatMap((change) => change.issueIds || []),
       "open"
     );
+    if (result.rateLimited) return jsonNoStore({ ok: false, ...totals, rateLimited: true, error: result.error }, 429);
   }
   return jsonNoStore({ ok: totals.failed === 0, ...totals });
 }
@@ -1054,9 +1055,11 @@ export async function rollbackCmsFix(request, env, params) {
   }
   const status = result.ok ? "rolled_back" : "partially_rolled_back";
   await finishApplication(env, row.id, status, {
-    error: result.changedSince.length
-      ? `${result.changedSince.length} field(s) were edited in your CMS after we applied them, so we left those as they are.`
-      : result.failed[0]?.error || "",
+    error: result.rateLimited
+      ? result.error
+      : result.changedSince.length
+        ? `${result.changedSince.length} field(s) were edited in your CMS after we applied them, so we left those as they are.`
+        : result.failed[0]?.error || "",
     result: {
       restored: result.restored.length,
       alreadyRestored: result.alreadyRestored.length,
@@ -1067,7 +1070,11 @@ export async function rollbackCmsFix(request, env, params) {
   });
   const restoredIssues = [...result.restored, ...result.alreadyRestored].flatMap((change) => change.issueIds || []);
   await setQueueStatus(env, context, restoredIssues, "open");
-  return jsonNoStore({ ok: result.ok, application: publicApplication(await loadApplication(env, context, row.id)) });
+  return jsonNoStore({
+    ok: result.ok,
+    ...(result.rateLimited && { rateLimited: true, error: result.error }),
+    application: publicApplication(await loadApplication(env, context, row.id))
+  });
 }
 
 export async function fetchLiveHtml(pageUrl) {

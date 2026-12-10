@@ -83,6 +83,8 @@ so the site's CI and preview deploys run on that pull request.
 | `get_content_score` | Scores a draft out of 100 against a brief, with no data calls |
 | `get_rank_positions` | Latest position to 100 per tracked keyword, depth checked, change and 14 checks of history |
 | `set_daily_rank_checks` | Turn daily top-30 rank checks with drop alerts on or off (Pro, Agency) |
+| `get_link_alerts` | Read lost and new link alert settings, including the new-link scope |
+| `set_link_alerts` | Set new-link alerts to strong sites or every new site, and turn link emails on or off |
 | `set_rank_devices` | Track Google positions on desktop, mobile or both (half the keywords on each when both) |
 | `get_content_inventory` | Monthly 0-100 content grades for the site's busiest Search Console pages, with last month's grade and drops |
 | `set_rank_engines` | Also track Bing and/or Yahoo top-10 positions for the tracked keywords (queued after each audit, from the data allowance) |
