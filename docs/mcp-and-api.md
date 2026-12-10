@@ -48,7 +48,9 @@ It is served from `/.well-known/agent-skills/index.json`.
 To run SEO on a schedule, `seofixkit-seo-loop` ships templates in its `templates/` folder: a daily GitHub Action
 that drafts safe fixes into one rolling pull request, a read-only weekly scoreboard, and cron lines for
 `claude -p` and `codex exec`. Each sends a read-only API key as a bearer token (writes answer 403 `READ_ONLY_KEY`), allows
-only named read tools, and denies `apply_cms_fixes` and `rollback_cms_fix`, so a person still publishes.
+only named read tools, and denies `apply_cms_fixes` and `rollback_cms_fix`, so a person still publishes. The daily
+Action pushes and opens its pull request as the Claude GitHub App (install it on the repo), not with `GITHUB_TOKEN`,
+so the site's CI and preview deploys run on that pull request.
 
 | Tool | Does |
 | --- | --- |
