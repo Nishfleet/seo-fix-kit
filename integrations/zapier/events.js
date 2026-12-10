@@ -374,7 +374,8 @@ export const EVENTS = [
       lost_count: 1,
       lost: [
         {
-          source: "chatgpt",
+          source: "openai",
+          label: "ChatGPT",
           prompt: "best blue widgets",
           replacedBy: ["rival.example"]
         }

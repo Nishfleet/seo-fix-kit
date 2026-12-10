@@ -113,7 +113,7 @@ export async function sendCitationAlerts(env, run, plan, lost, webhookOptions = 
       site: { host, id: run.site_id },
       run_id: run.id,
       lost_count: Math.max(count, lost.length),
-      lost: lost.slice(0, 20)
+      lost: lost.slice(0, 20).map((row) => ({ ...row, label: sourceLabel(row.source) }))
     },
     webhookOptions
   ).catch(() => {});

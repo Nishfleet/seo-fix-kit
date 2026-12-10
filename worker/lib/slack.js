@@ -1,4 +1,3 @@
-import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../shared/ai-visibility.js";
 import { statusAlertText } from "../../shared/gbp-status.js";
 
 /** @typedef {{
@@ -23,7 +22,8 @@ import { statusAlertText } from "../../shared/gbp-status.js";
  *   expires_at?: string,
  *   days_left?: number,
  *   crawlers?: Array<{ crawler?: string, daily_before?: number, last_day?: string, snippet_still_sending?: boolean }>,
- *   lost?: { prompt?: string }[],
+ *   lost?: { prompt?: string, label?: string, source?: string, replacedBy?: string[] }[],
+ *   lost_count?: number,
  *   areas?: { area?: string, before?: number, now?: number }[],
  *   sentiment?: { before?: number, now?: number, engines?: { engine?: string, label?: string, before?: number, now?: number }[], topNegativeAspect?: { label?: string } },
  *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string },
@@ -433,7 +433,7 @@ function aiCitationLost(data, origin) {
   const byPrompt = new Map();
   for (const row of lost) {
     const group = byPrompt.get(row.prompt) || { sources: [], replacedBy: new Set() };
-    const label = CITATION_SOURCE_LABELS[row.source] || PROVIDER_LABELS[row.source] || row.source;
+    const label = row.label || row.source;
     if (label && !group.sources.includes(label)) group.sources.push(label);
     for (const host of row.replacedBy || []) group.replacedBy.add(host);
     byPrompt.set(row.prompt, group);

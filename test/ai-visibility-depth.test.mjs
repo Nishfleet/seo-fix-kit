@@ -420,7 +420,11 @@ test("a scheduled run asks as personas, repeats within the Pro cap, judges named
   ]);
   assert.equal(hooks.length, 1);
   assert.equal(hooks[0].event, "ai_visibility.citation_lost");
-  assert.deepEqual(hooks[0].data.lost, summary.lostCitations);
+  assert.deepEqual(
+    hooks[0].data.lost,
+    summary.lostCitations.map((row) => ({ ...row, label: "ChatGPT" }))
+  );
+  assert.equal(hooks[0].data.lost_count, 1);
 });
 
 test("suggested questions include People also ask from saved results pages and skip what is tracked", async () => {
@@ -1651,9 +1655,9 @@ test("lost-citation chat alerts name each engine and who replaced the site, grou
   const { alertParts } = await import("../worker/lib/slack.js");
   const { citationAlertEmail } = await import("../worker/lib/ai-visibility-alerts.js");
   const lost = [
-    { source: "openai", prompt: "Best running shop?", replacedBy: ["rival.de"] },
-    { source: "anthropic", prompt: "Best running shop?", replacedBy: ["rival.de", "other.de"] },
-    { source: "google_aio", prompt: "trail shoes", replacedBy: [] }
+    { source: "openai", label: "ChatGPT", prompt: "Best running shop?", replacedBy: ["rival.de"] },
+    { source: "anthropic", label: "Claude", prompt: "Best running shop?", replacedBy: ["rival.de", "other.de"] },
+    { source: "google_aio", label: "Google AI Overviews", prompt: "trail shoes", replacedBy: [] }
   ];
   const parts = alertParts("ai_visibility.citation_lost", { site: { host: "laufwerk.de" }, lost, lost_count: 24 });
   assert.equal(parts.header, "laufwerk.de lost 24 AI citations");
