@@ -826,10 +826,12 @@ app.get("/api/reports/:id/content-briefs/:briefId", route(contentBriefs.getSiteB
 app.patch("/api/reports/:id/content-briefs/:briefId", route(contentBriefs.updateSiteBrief));
 app.delete("/api/reports/:id/content-briefs/:briefId", route(contentBriefs.deleteSiteBrief));
 app.put("/api/reports/:id/content-briefs/:briefId/draft", route(contentBriefs.saveSiteBriefDraft));
+app.get("/api/reports/:id/content-briefs/:briefId/drafts", route(contentBriefs.getSiteBriefDrafts));
 app.post("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs.shareSiteBrief));
 app.delete("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs.shareSiteBrief));
 app.get("/api/brief-shares/:token", route(contentBriefs.getSharedBrief));
 app.put("/api/brief-shares/:token/draft", route(contentBriefs.saveSharedBriefDraft));
+app.get("/api/brief-shares/:token/drafts", route(contentBriefs.getSharedBriefDrafts));
 app.post("/api/brief-shares/:token/score", route(contentBriefs.scoreSharedBrief));
 app.get("/api/reports/:id/content-ai-visibility", route(editorAiVisibility.getEditorAiVisibility));
 app.post("/api/reports/:id/migration", route(buildSiteMigration));
@@ -1434,6 +1436,7 @@ app.get("/wordpress-seo-audit", (c) =>
 );
 app.get("/webflow-seo-audit", (c) => textResponse(webflowSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8"));
 app.get("/refunds", (c) => c.redirect("/terms#refunds", 301));
+app.get("/bot", (c) => c.redirect("/docs/crawler", 301));
 app.get("/report/:id", (c) => c.redirect(`/beta/reports/${encodeURIComponent(c.req.param("id"))}`, 301));
 app.get("/refund-policy", (c) => c.redirect("/terms#refunds", 301));
 app.get("/rendered-vs-static-seo-audit", htmlPage(pages.renderedVsStaticAuditHtml));

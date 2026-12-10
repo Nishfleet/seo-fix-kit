@@ -4,6 +4,8 @@ import { after, before, test } from "node:test";
 import { createAuditEngine, extractStaticFacts, isBotWall, isChallenged } from "../shared/audit-engine.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import { inspectUrl } from "../worker/routes/live-tools.js";
+import { renderOutput } from "../shared/free-tools/render.js";
+import { readFile } from "node:fs/promises";
 
 const words = "Plain words about hand tools and how to use them in a small workshop. ".repeat(30);
 const head =
@@ -146,4 +148,36 @@ test("the free tools say a bot check answered instead of judging the page", asyn
   );
   assert.match(JSON.stringify(out), /bot check answered, not the page/);
   assert.doesNotMatch(JSON.stringify(out), /Not indexable/);
+  assert.match(renderOutput(out), /<a href="\/bot">A bot check answered, not the page\. Let us through<\/a>/);
+});
+
+test("our user agents link to a /bot page that lists them with a Cloudflare skip rule", async () => {
+  const { app } = await import("../worker/index.js");
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const get = (path) => app.fetch(new Request(`https://seofixkit.com${path}`), {}, ctx);
+  const bot = await get("/bot");
+  assert.equal(bot.status, 301);
+  assert.equal(new URL(bot.headers.get("location"), "https://seofixkit.com").pathname, "/docs/crawler");
+  const page = await (await get("/docs/crawler")).text();
+  for (const token of ["SEOFixKit", "SEOFixKitTools", "SEOFixKitBot", "SEOFixKitVerifier", "SEOFixKitUptime"])
+    assert.ok(page.includes(`<code>${token}</code>`), token);
+  assert.ok(page.includes("(http.user_agent contains &quot;SEOFixKit&quot;)"));
+  const sources = await Promise.all(
+    [
+      "shared/audit-engine.js",
+      "shared/link-check.js",
+      "worker/lib/uptime.js",
+      "worker/lib/expiry.js",
+      "worker/lib/key-page-watch.js",
+      "worker/routes/live-tools.js",
+      "worker/routes/agency-leads.js",
+      "worker/routes/content-score.js",
+      "worker/routes/site-migration.js"
+    ].map((file) => readFile(new URL(`../${file}`, import.meta.url), "utf8"))
+  );
+  const links = sources.flatMap((text) =>
+    [...text.matchAll(/SEOFixKit[\w-]*\/[\w.${}]+[^"`]*?\(\+([^;) ]+)/g)].map((m) => m[1])
+  );
+  assert.ok(links.length >= 9);
+  assert.deepEqual([...new Set(links)], ["https://seofixkit.com/bot"]);
 });

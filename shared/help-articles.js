@@ -125,6 +125,72 @@ export const HELP_ARTICLES = [
     related: ["first-audit", "google-search-console", "add-sites-in-bulk"]
   },
   {
+    slug: "crawler",
+    updated: "2026-12-10",
+    category: "start",
+    title: "Let SEO Fix Kit through your firewall or bot protection",
+    seoTitle: "SEO Fix Kit's crawler: user agents and allow rules",
+    summary:
+      "Every user agent we send, how we treat robots.txt, and the Cloudflare rule that lets audits through a bot check.",
+    keywords: [
+      "bot",
+      "crawler",
+      "user agent",
+      "firewall",
+      "waf",
+      "allowlist",
+      "whitelist",
+      "cloudflare",
+      "bot check",
+      "blocked",
+      "403",
+      "challenge"
+    ],
+    body: [
+      "If a firewall, CDN or bot check answers our requests instead of your page, the audit and the free tools can't read it. The report then says **Plain requests can't read this page** or **A bot challenge stopped some of our link checks**. Allow our user agents below, then rerun the audit.",
+      { heading: "Our user agents" },
+      "Every request we make for you names itself with one of these tokens. Match on the token, not the full string, because the version number changes.",
+      {
+        list: [
+          "`SEOFixKit`: audits, rendered-page checks, content scores, migration checks and key page monitoring.",
+          "`SEOFixKitTools`: the free tools on [seofixkit.com/tools](/tools).",
+          "`SEOFixKitBot`: the backlink crawler, which checks that links to your site are still live, and link-building checks on other sites.",
+          "`SEOFixKitVerifier` and `SEOFixKit-Verify`: checks that a fix went live, and that your ownership tag or file is in place.",
+          "`SEOFixKitUptime`: uptime and certificate expiry checks.",
+          "`SEOFixKit-LeadFinder`: the agency lead finder, which reads a prospect's home page once."
+        ]
+      },
+      "A few audit checks also fetch your page as Chrome, Googlebot, Bingbot and the AI crawlers, to compare what each one gets. Those requests are meant to look like the real thing, so a wall that stops them is part of what the audit reports. Don't allow fake Googlebots to make them pass.",
+      "The browser that renders your page runs on Cloudflare Browser Run. It sends an ordinary Chrome user agent and signs each request with Web Bot Auth, so a user-agent rule doesn't cover it. A wall rarely stops it, because it runs a real browser.",
+      { heading: "robots.txt" },
+      "Audits obey robots.txt for `SEOFixKit`, or for `*` when you name no group for us, and honour `Crawl-delay` up to 10 seconds. The backlink crawler obeys it for `SEOFixKitBot`. To keep an audit away from part of your site, add a group such as `User-agent: SEOFixKit` with `Disallow: /private/`.",
+      { heading: "Allow us on Cloudflare" },
+      {
+        steps: [
+          "In the Cloudflare dashboard, open your domain, then **Security**, then **Security rules**, and create a custom rule.",
+          "Name it **Allow SEO Fix Kit** and use **Edit expression** to enter the expression below.",
+          "Set the action to **Skip**. Tick **All remaining custom rules**, **All rate limiting rules**, **All managed rules** and **All Super Bot Fight Mode rules**.",
+          "Save it, drag it to the top of your custom rules, then rerun the audit."
+        ]
+      },
+      { code: '(http.user_agent contains "SEOFixKit")' },
+      {
+        note: "On the free plan, Bot Fight Mode ignores Skip rules. If it's on, turn it off under **Security**, then **Settings**, or upgrade to Super Bot Fight Mode, which the rule above can skip."
+      },
+      "Our requests leave from Cloudflare's own network, which is shared with many other services, so we don't publish IP ranges to allow. Match the user agent instead.",
+      { heading: "Other firewalls" },
+      {
+        list: [
+          "**Vercel**: in the project's **Firewall**, add a custom rule where **User Agent** contains `SEOFixKit`, with the action **Bypass**. Attack Challenge Mode, while it's on, challenges everyone.",
+          "**WordPress security plugins** (Wordfence, Solid Security, All-In-One Security): their block log names the rule that stopped us. Allow `SEOFixKit` where the plugin takes a user-agent allowlist, or relax that rule.",
+          "**Others** (Sucuri, Akamai, Imperva, AWS WAF, Fastly): add an allow or skip rule for requests whose user agent contains `SEOFixKit`, placed before your bot rules. Where the firewall only allows by IP address, ask its support to allow the user agent."
+        ]
+      },
+      "After you change a rule, rerun the audit. If the finding stays, the page is still walled for our requests: check which rule matched in your firewall's event log."
+    ],
+    related: ["first-audit", "read-report", "verify-site"]
+  },
+  {
     slug: "add-sites-in-bulk",
     category: "start",
     title: "Add many sites at once",
@@ -616,7 +682,7 @@ export const HELP_ARTICLES = [
       "In a report's **Content score** panel, **Your briefs** lists every brief for the site with its status (planned, writing, done), the draft's score and when it last changed. Click a search term to reopen it.",
       "Drafts save to your account a moment after you stop typing, so they follow you to another computer and to your team. This browser keeps a copy too, in case you lose your connection.",
       "**Plan a brief** sits on search opportunity rows, keyword research and keyword gap rows, and topic clusters. Planning costs nothing; the top pages are read when you first open the brief.",
-      "**Share to write** makes a link a writer can open without an account: they see the brief, the outline and the live score, and their draft saves straight back to you. **Share to view** is read-only, for clients. A new link replaces the old one, and **Turn off** stops it at once.",
+      "**Share to write** makes a link a writer can open without an account: they see the brief, the outline and the live score, and their draft saves straight back to you. **Share to view** is read-only, for clients. A new link replaces the old one, and **Turn off** stops it at once. If someone saves the draft while you have it open, the editor stops and asks whether to use their version or keep yours, so nobody's work is overwritten. **Earlier versions** under the draft keeps the last 20 versions, with who saved each, and **Restore** brings one back.",
       "**Customise this brief** adds notes for the writer, a word target, terms to add or drop, and your own sections and questions. The live score follows your changes, and writers see the notes on a shared link. Paste other competing pages and press **Re-read these pages** to rebuild the brief from them: notes, changes and the draft carry over, and you make a new share link.",
       "Writers in Google Docs or WordPress can work from the same brief. In Google Docs, paste the writer link (no account or API key needed) or the brief ID from **Copy ID for Docs or WordPress** into the add-on. In WordPress, pick the brief under **Or use a saved brief** in the content score sidebar. Both show your notes, word target and added sections, and a writer link saves the draft back to you.",
       "Agents and the API can save drafts and statuses too: `POST /v1/content-briefs/{id}/draft`, or MCP `content_brief` with `save_draft`. `PATCH /v1/content-briefs/{id}` and the `content_brief` notes, exclude_terms, add_terms, add_headings, add_questions and target_words options change a brief."
@@ -661,7 +727,7 @@ export const HELP_ARTICLES = [
       `Google checks read the top ${DAILY_DEPTH}. Past that, positions come free from your Search Console, and with daily checks on, a keyword whose Search Console position moves by ${SEARCH_CONSOLE_MOVE} or more gets an extra Google check that day.`,
       "Once there are two checks, **Over time** charts your visibility (the share of clicks you'd get across your keywords, where #1 everywhere is 100%), your average position (keywords you don't rank for count as just past the deepest position checked) and how many keywords sit in the top 3, 10 and 20. It follows the 30-day, 90-day or 12-month range and marks Google updates and your own notes, which you can add under the chart. With keyword groups set up, pick one under **Keyword group** to see the chart and the period numbers for just those keywords. Client reports show the visibility line above the rankings table, then each group's keywords, average position, top 10 count and change. Looker Studio's keyword rankings carry a **Keyword groups** field and a **Keyword group** filter.",
       "Under **Your keywords** in the rankings panel, add the keywords you want checked on every audit, even ones you don't rank for yet, and remove ones you no longer care about. Keywords you paste when starting an audit are saved there too. Your top Search Console searches fill the rest of your plan's keyword limit.",
-      "Pick **Desktop**, **Mobile** or **Desktop and mobile** above the keyword list. Both checks half as many keywords on each device, so your plan's checks stay the same, and mobile positions keep their own history.",
+      "Pick **Desktop**, **Mobile** or **Desktop and mobile** above the keyword list. Both checks half as many keywords on each device, so your plan's checks stay the same, and mobile positions keep their own history. Daily checks split the same way, and a mobile drop alert says **Google (mobile)**.",
       "Turn on **Also Bing** or **Also Yahoo** to check your tracked keywords' top 10 there too after each audit. Bing feeds Copilot and ChatGPT search. Each engine gets its own list, history and drop alerts, and the checks come from your plan's data allowance.",
       "Pick the **Search country** above the device buttons when your site's domain doesn't say where your customers are, such as a UK business on a .com. Rank checks, search volumes, keyword research and content briefs then use Google in that country. Positions from before the change stay in the old country's history.",
       "Type a city or ZIP code under **Also check from a city or ZIP code** to see where you rank in Google for searches made there. If more than one place has that name, pick the right one from the list. It has its own list, history and drop alerts, and uses your data allowance like other checks. With Business Profile connected, its town is offered as a one-click choice, and client reports show the place as its own column.",
@@ -1550,7 +1616,7 @@ export const HELP_ARTICLES = [
       "You can have 5 active endpoints, 25 on Pro and 100 on Agency. Zaps and n8n workflows count too, since each one adds an endpoint. Remove one to add another.",
       { heading: "Events" },
       "`audit.completed`, `audit.failed` (the default pair), `page.critical_change`, `large_crawl.created`, `large_crawl.ready_to_merge` (sent when every page is crawled and the site summary is ready), and `repair_action.drafted`, `.approved`, `.applied`, `.fixed`, `.regressed`, `.client_approved` and `.client_rejected` (a client decided on a fix in your portal).",
-      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions, or left the top 3 or top 10, listed in `left`), `rank.improved` (rose by that many places, or entered the top 3 or top 10), `rank.page_changed` (a different page now ranks), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.dropped` (AI answers name the brand 10 or more points less often than at the last full check and beyond the margin of error, or a competitor overtook its share of voice, listed in `overtakenBy`), `ai_visibility.area_dropped` (named less in a city or service area in local mode), `ai_visibility.sentiment_dropped` (the share of AI answers that are negative or mixed about the brand rose 15 or more points since the last full check), `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star review on Google, Facebook, Tripadvisor or Trustpilot, named in `source`), `review.reply_rejected` (Google rejected an automatic review reply, so automatic replies were paused), `listing.status_changed` (Google suspended, disabled or unverified a Business Profile, marked it a duplicate, or restored it; each entry in `locations` has `state` and `previous`), `link.lost` (a link you won, or a strong link a scheduled audit found, was removed or made nofollow; `source` is `profile` for the second), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
+      "Alerts: `rank.dropped` (a tracked keyword fell more than its allowed positions, or left the top 3 or top 10, listed in `left`), `rank.improved` (rose by that many places, or entered the top 3 or top 10), `rank.page_changed` (a different page now ranks), `traffic.dropped`, `ai_visibility.citation_lost`, `ai_visibility.dropped` (AI answers name the brand 10 or more points less often than at the last full check and beyond the margin of error, or a competitor overtook its share of voice, listed in `overtakenBy`), `ai_visibility.area_dropped` (named less in a city or service area in local mode), `ai_visibility.sentiment_dropped` (the share of AI answers that are negative or mixed about the brand rose 15 or more points since the last full check), `crawlers.silent`, `connection.broken`, `review.low_star` (a new 1 or 2 star review on Google, Facebook, Tripadvisor or Trustpilot, named in `source`), `review.reply_rejected` (Google rejected an automatic review reply, so automatic replies were paused), `listing.status_changed` (Google suspended, disabled or unverified a Business Profile, marked it a duplicate, or restored it; each entry in `locations` has `state` and `previous`), `link.lost` (a link you won, or a strong link a scheduled audit found, was removed or made nofollow; `source` is `profile` for the second), `link.gained` (a scheduled audit found new links to your site, by default only from sites at least as strong as your typical linking site; `scope` is `all` when Every new link is on), `site.expiring`, `lead.created` (a new audit-widget lead), `comment.mentioned` (a teammate was @mentioned), `content.grade_dropped` (a page's monthly content grade fell 10 or more points), and for agencies `client_report.sent` (a scheduled report reached a client), `proposal.viewed` (a client first opened a proposal) and `portal.comment` (a client commented in the portal).",
       { heading: "Verify the signature" },
       "Each request carries `x-seofixkit-event` and `x-seofixkit-signature: t=<unix time>,v1=<hex>`. The `v1` value is an HMAC-SHA256 of `<t>.<raw body>` keyed with your endpoint's `whsec_` secret, shown once when you create it.",
       {

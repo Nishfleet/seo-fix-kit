@@ -1,8 +1,14 @@
-import { LOST_LINK_WEEKLY_CAP, LOST_REASON_LABELS, profileLostLinks } from "../../shared/profile-lost-links.js";
+import {
+  LOST_LINK_WEEKLY_CAP,
+  LOST_REASON_LABELS,
+  NEW_LINK_WEEKLY_CAP,
+  profileLostLinks,
+  profileNewLinks
+} from "../../shared/profile-lost-links.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { deliverApiWebhooks } from "./webhooks.js";
-import { buildLostLinkEmail } from "./won-link-watch.js";
+import { buildLostLinkEmail, buildNewLinkEmail } from "./won-link-watch.js";
 
 const WEEK_MS = 7 * 86_400_000;
 const bare = (site) =>
@@ -12,13 +18,10 @@ const bare = (site) =>
 
 const BASELINE = "";
 
-export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, { now = Date.now() } = {}) {
-  const host = bare(site);
-  if (!host) return [];
-  const { links } = profileLostLinks(linkProfile);
+async function pickDue(env, table, ownerEmail, host, links, cap, now) {
   const stamp = new Date(now).toISOString();
   const known = await env.WAITLIST_DB.prepare(
-    `SELECT source_url, alerted FROM lost_link_alerts WHERE owner_email = ? AND site = ?`
+    `SELECT source_url, alerted FROM ${table} WHERE owner_email = ? AND site = ?`
   )
     .bind(ownerEmail, host)
     .all();
@@ -28,7 +31,7 @@ export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, 
   const held = new Set(rows.filter((row) => Number(row.alerted) === 0).map((row) => row.source_url));
   if (first)
     await env.WAITLIST_DB.prepare(
-      `INSERT OR IGNORE INTO lost_link_alerts (owner_email, site, source_url, reason, alerted, created_at) VALUES
+      `INSERT OR IGNORE INTO ${table} (owner_email, site, source_url, reason, alerted, created_at) VALUES
         (?, ?, ?, 'baseline', -1, ?)`
     )
       .bind(ownerEmail, host, BASELINE, stamp)
@@ -38,12 +41,12 @@ export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, 
   const recent = first
     ? null
     : await env.WAITLIST_DB.prepare(
-        `SELECT COUNT(*) AS sent FROM lost_link_alerts WHERE owner_email = ? AND site = ? AND alerted = 1 AND
+        `SELECT COUNT(*) AS sent FROM ${table} WHERE owner_email = ? AND site = ? AND alerted = 1 AND
           COALESCE(alerted_at, created_at) >= ?`
       )
         .bind(ownerEmail, host, new Date(now - WEEK_MS).toISOString())
         .first();
-  const slots = first ? 0 : Math.max(0, LOST_LINK_WEEKLY_CAP - Number(recent?.sent || 0));
+  const slots = first ? 0 : Math.max(0, cap - Number(recent?.sent || 0));
   const picked = due.slice(0, slots);
   const alerted = new Set(picked.map((link) => link.source));
   for (const link of due) {
@@ -51,19 +54,34 @@ export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, 
     if (held.has(link.source)) {
       if (state === 1)
         await env.WAITLIST_DB.prepare(
-          `UPDATE lost_link_alerts SET alerted = 1, alerted_at = ? WHERE owner_email = ? AND site = ? AND source_url = ?`
+          `UPDATE ${table} SET alerted = 1, alerted_at = ? WHERE owner_email = ? AND site = ? AND source_url = ?`
         )
           .bind(stamp, ownerEmail, host, link.source)
           .run();
       continue;
     }
     await env.WAITLIST_DB.prepare(
-      `INSERT OR IGNORE INTO lost_link_alerts (owner_email, site, source_url, reason, alerted, alerted_at, created_at)
+      `INSERT OR IGNORE INTO ${table} (owner_email, site, source_url, reason, alerted, alerted_at, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(ownerEmail, host, link.source, link.reason, state, state === 1 ? stamp : null, stamp)
       .run();
   }
+  return picked;
+}
+
+export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, { now = Date.now() } = {}) {
+  const host = bare(site);
+  if (!host) return [];
+  const picked = await pickDue(
+    env,
+    "lost_link_alerts",
+    ownerEmail,
+    host,
+    profileLostLinks(linkProfile).links,
+    LOST_LINK_WEEKLY_CAP,
+    now
+  );
   if (!picked.length) return [];
   const lost = picked.map((link) => ({
     domain: link.domain,
@@ -92,4 +110,46 @@ export async function alertProfileLostLinks(env, ownerEmail, site, linkProfile, 
     }
   }
   return lost;
+}
+
+export async function alertProfileNewLinks(env, ownerEmail, site, linkProfile, { now = Date.now() } = {}) {
+  const host = bare(site);
+  if (!host) return [];
+  const preferences = await emailPreferencesFor(env, ownerEmail).catch(() => null);
+  const all = preferences?.newLinkScope === "all";
+  const picked = await pickDue(
+    env,
+    "new_link_alerts",
+    ownerEmail,
+    host,
+    profileNewLinks(linkProfile, { all }).links,
+    NEW_LINK_WEEKLY_CAP,
+    now
+  );
+  if (!picked.length) return [];
+  const gained = picked.map((link) => ({
+    domain: link.domain,
+    page: link.source,
+    target: link.target,
+    anchor: link.anchor,
+    nofollow: link.nofollow,
+    authority: link.authority
+  }));
+  const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
+  await deliverApiWebhooks(env, ownerEmail, "link.gained", {
+    site: { host },
+    scope: all ? "all" : "strong",
+    links: gained,
+    dashboard_url: `${appOrigin}/beta/sites`
+  }).catch((error) => console.error("New link webhook failed", error));
+  if (env.EMAIL && emailSender(env) && preferences?.auditEmails && preferences.newLinkEmails) {
+    try {
+      const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
+      const message = buildNewLinkEmail(host, gained, { appOrigin, unsubscribeUrl, all });
+      await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
+    } catch (error) {
+      console.error("New link email failed", error);
+    }
+  }
+  return gained;
 }

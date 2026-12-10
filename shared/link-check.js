@@ -3,7 +3,7 @@ import { pageBacklinks } from "./backlinks.js";
 import { registrableDomain } from "./link-graph.js";
 
 export const CRAWLER_AGENT_TOKEN = "SEOFixKitBot";
-export const CRAWLER_USER_AGENT = `${CRAWLER_AGENT_TOKEN}/1.0 (+https://github.com/Nishfleet/seo-fix-kit/blob/main/docs/backlinks.md#our-link-crawler)`;
+export const CRAWLER_USER_AGENT = `${CRAWLER_AGENT_TOKEN}/1.0 (+https://seofixkit.com/bot)`;
 export const LIVE_DISCOVERED_CAP = 300;
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'", "#x27": "'", "#x2F": "/" };

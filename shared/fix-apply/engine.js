@@ -1,4 +1,4 @@
-import { isRateLimited } from "./rate-limit.js";
+import { isRateLimited, RESTORE_WAIT_MS } from "./rate-limit.js";
 import {
   ALT_KEYS,
   altSource,
@@ -30,6 +30,26 @@ function groupByPage(items = []) {
 
 const errorMessage = (error) => String(error?.message || error || "Unknown error").slice(0, 500);
 export const signInRefused = (error) => [401, 403].includes(Number(error?.status));
+const sleepFor = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+class BatchRateLimited extends Error {}
+
+const rateLimitedBatch = (adapter, step) => ({
+  ok: false,
+  status: 429,
+  code: "CMS_RATE_LIMITED",
+  rateLimited: true,
+  error: `${adapter.label}'s API limit was reached, even after waiting. Nothing was changed. Wait a minute, then ${step} again.`
+});
+
+async function batchStep(work) {
+  try {
+    return await work();
+  } catch (error) {
+    if (isRateLimited(error)) throw new BatchRateLimited();
+    throw error;
+  }
+}
 
 async function resolvePages(adapter, connection, ops) {
   const resolved = [];
@@ -40,6 +60,7 @@ async function resolvePages(adapter, connection, ops) {
     try {
       result = await adapter.resolve(connection, pageUrl);
     } catch (error) {
+      if (isRateLimited(error)) throw new BatchRateLimited();
       refused ||= signInRefused(error);
       result = { ok: false, reason: errorMessage(error) };
     }
@@ -83,6 +104,16 @@ export function validateOps(ops = [], siteHost = "") {
 }
 
 export async function previewFixes(adapter, connection, ops = []) {
+  try {
+    return await previewBatch(adapter, connection, ops);
+  } catch (error) {
+    if (error instanceof BatchRateLimited)
+      return { ...rateLimitedBatch(adapter, "preview"), rows: [], unsupported: [] };
+    throw error;
+  }
+}
+
+async function previewBatch(adapter, connection, ops) {
   const { valid, invalid } = validateOps(ops, connection.siteHost);
   const { resolved, unsupported } = await resolvePages(adapter, connection, valid);
   const rows = [];
@@ -95,6 +126,7 @@ export async function previewFixes(adapter, connection, ops = []) {
         page.ops.map((op) => op.key)
       );
     } catch (error) {
+      if (isRateLimited(error)) throw new BatchRateLimited();
       for (const op of page.ops) unsupported.push({ ...op, reason: `Could not read the page: ${errorMessage(error)}` });
       continue;
     }
@@ -116,6 +148,15 @@ export async function previewFixes(adapter, connection, ops = []) {
 }
 
 export async function applyFixes(adapter, connection, ops = [], options = {}) {
+  try {
+    return await applyBatch(adapter, connection, ops, options);
+  } catch (error) {
+    if (error instanceof BatchRateLimited) return rateLimitedBatch(adapter, "apply");
+    throw error;
+  }
+}
+
+async function applyBatch(adapter, connection, ops, options) {
   const { valid, invalid } = validateOps(ops, connection.siteHost);
   if (invalid.length) return { ok: false, status: 400, error: invalid[0].reason, invalid };
   const resolvedPages = await resolvePages(adapter, connection, valid);
@@ -133,10 +174,12 @@ export async function applyFixes(adapter, connection, ops = [], options = {}) {
   const pages = [];
   const conflicts = [];
   for (const page of resolved) {
-    const current = await adapter.read(
-      connection,
-      page.target,
-      page.ops.map((op) => op.key)
+    const current = await batchStep(() =>
+      adapter.read(
+        connection,
+        page.target,
+        page.ops.map((op) => op.key)
+      )
     );
     const changes = [];
     for (const op of page.ops) {
@@ -170,10 +213,12 @@ export async function applyFixes(adapter, connection, ops = [], options = {}) {
   const changes = pages.flatMap((page) => page.changes);
   if (!changes.length) return { ok: true, changes: [], noop: true };
   if (adapter.precheck) {
-    const check = await adapter.precheck(
-      connection,
-      options,
-      pages.map((page) => page.target)
+    const check = await batchStep(() =>
+      adapter.precheck(
+        connection,
+        options,
+        pages.map((page) => page.target)
+      )
     );
     if (!check.ok) return { ok: false, status: 409, code: check.code, error: check.error };
   }
@@ -181,9 +226,11 @@ export async function applyFixes(adapter, connection, ops = [], options = {}) {
 
   const written = [];
   for (const page of pages) {
+    let wrote = false;
     try {
       written.push(page);
       await adapter.write(connection, page.target, valuesOf(page.changes, "after"));
+      wrote = true;
       const stored = await adapter.read(
         connection,
         page.target,
@@ -197,15 +244,22 @@ export async function applyFixes(adapter, connection, ops = [], options = {}) {
         }
       }
     } catch (error) {
+      const limited = isRateLimited(error);
+      if (limited && !wrote) written.pop();
+      if (limited && written.length) await (options.sleep || sleepFor)(restoreWait(adapter));
       const restore = await restorePages(adapter, connection, written);
+      const left = restore.errors.length;
+      const leftNote = restore.ok
+        ? ""
+        : `${left} page${left === 1 ? " still has" : "s still have"} the new values; use Undo on this change to put ${left === 1 ? "it" : "them"} back. `;
       return {
         ok: false,
         status: 502,
         code: "CMS_WRITE_FAILED",
-        error: isRateLimited(error)
-          ? `${adapter.label}'s API limit was reached on ${page.changes[0].pageUrl}, even after waiting. ${restore.ok ? "The pages written so far were put back. " : ""}Wait a minute, then apply again.`
-          : `${adapter.label} refused the change on ${page.changes[0].pageUrl}: ${errorMessage(error)}`,
-        ...(isRateLimited(error) && { rateLimited: true }),
+        error: limited
+          ? `${adapter.label}'s API limit was reached on ${page.changes[0].pageUrl}, even after waiting. ${restore.ok ? "The pages written so far were put back. " : leftNote}Wait a minute, then apply again.`
+          : `${adapter.label} refused the change on ${page.changes[0].pageUrl}: ${errorMessage(error)}${restore.ok ? "" : `. ${leftNote.trim()}`}`,
+        ...(limited && { rateLimited: true }),
         ...(signInRefused(error) && { signInRefused: true }),
         changes,
         rolledBack: restore.ok,
@@ -227,6 +281,8 @@ export async function applyFixes(adapter, connection, ops = [], options = {}) {
   }
   return { ok: true, changes, afterApply };
 }
+
+const restoreWait = (adapter) => Math.min(RESTORE_WAIT_MS, adapter.rateLimitWaitMs?.() || RESTORE_WAIT_MS);
 
 const valuesOf = (changes, side) => Object.fromEntries(changes.map((change) => [change.key, change[side]]));
 

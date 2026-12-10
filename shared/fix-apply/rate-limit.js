@@ -2,6 +2,7 @@ const sleepFor = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const RATE_LIMIT_TRIES = 3;
 export const MAX_RATE_WAIT_MS = 30_000;
+export const RESTORE_WAIT_MS = 60_000;
 
 const PACING = [
   { host: /(^|\.)storyblok\.com$/, minGapMs: 350 },
@@ -21,6 +22,10 @@ export function retryAfterMs(response, now = Date.now()) {
   }
   const reset = Number(header("x-ratelimit-reset"));
   if (reset > 0) return reset > 1e9 ? reset * 1000 - now : reset * 1000;
+  const contentfulReset = Number(header("x-contentful-ratelimit-reset"));
+  if (contentfulReset > 0) return contentfulReset * 1000;
+  const hubspotWindow = Number(header("x-hubspot-ratelimit-interval-milliseconds"));
+  if (hubspotWindow > 0) return hubspotWindow;
   return 0;
 }
 
@@ -38,7 +43,7 @@ export function isRateLimited(error) {
 
 export function rateLimitedRequest(
   request,
-  { sleep = sleepFor, now = () => Date.now(), tries = RATE_LIMIT_TRIES } = {}
+  { sleep = sleepFor, now = () => Date.now(), tries = RATE_LIMIT_TRIES, limits = {} } = {}
 ) {
   const lastCall = new Map();
   const budget = new Map();
@@ -62,8 +67,11 @@ export function rateLimitedRequest(
       const limit = Number(response?.headers?.get?.("x-ratelimit-limit"));
       if (Number.isFinite(remaining) && response?.headers?.get?.("x-ratelimit-remaining") !== null)
         budget.set(host, { remaining, limit: limit > 0 ? limit : budget.get(host)?.limit });
-      if (response?.status !== 429 || attempt + 1 >= tries) return response;
-      const wait = retryAfterMs(response, now()) || 1000 * 2 ** attempt;
+      if (response?.status !== 429) return response;
+      const told = retryAfterMs(response, now());
+      limits.waitMs = told;
+      const wait = told || 1000 * 2 ** attempt;
+      if (attempt + 1 >= tries) return response;
       await sleep(Math.min(MAX_RATE_WAIT_MS, Math.max(250, wait)));
     }
   };

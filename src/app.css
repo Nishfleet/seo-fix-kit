@@ -8266,3 +8266,38 @@
 .report-delta-compare select {
   max-width: 100%;
 }
+
+.draft-conflict {
+  border: 1px solid var(--gold);
+  border-radius: var(--radius);
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-12);
+}
+
+.draft-conflict p {
+  margin: 0;
+}
+
+.draft-conflict-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+.draft-versions ul {
+  display: grid;
+  gap: var(--space-8);
+  list-style: none;
+  margin: var(--space-8) 0 0;
+  padding: 0;
+}
+
+.draft-versions li {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  justify-content: space-between;
+}

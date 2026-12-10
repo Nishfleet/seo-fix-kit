@@ -11,8 +11,12 @@ import { BriefPlan, LiveScore } from "./BriefScore.jsx";
 import BriefCustomise from "./BriefCustomise.jsx";
 import { useBriefCustomise } from "./useBriefCustomise.js";
 import { BRIEF_PLANNED_EVENT } from "./PlanBriefButton.jsx";
+import { DraftConflict, DraftVersions } from "./DraftVersions.jsx";
 
 const draftKey = (briefId) => `seofixkit:draft:${briefId}`;
+
+const ownerWho = (by) =>
+  by === "writer" ? "Your writer" : by === "api" ? "A plugin or the API" : "You, in another tab,";
 
 const ENGINE_NAMES = {
   openai: "ChatGPT",
@@ -262,6 +266,9 @@ export default function ContentEditor({ reportId, serpAvailable }) {
   const plannedId = useRef("");
   const [openPlanned, setOpenPlanned] = useState("");
   const lastSaved = useRef("");
+  const serverAt = useRef(null);
+  const keepPrevious = useRef(false);
+  const [conflict, setConflict] = useState(null);
   const deferred = useDeferredValue(draft);
   const score = useMemo(() => (brief ? scoreDraft(brief.benchmark, deferred) : null), [brief, deferred]);
   const customise = useBriefCustomise(base, brief || { id: "" }, (next) => setBrief(next));
@@ -302,15 +309,27 @@ export default function ContentEditor({ reportId, serpAvailable }) {
       }
     }, 400);
     const blank = !draft.title && !draft.body && !lastSaved.current;
-    if (text === lastSaved.current || blank) return () => clearTimeout(cache);
+    if (text === lastSaved.current || blank || conflict) return () => clearTimeout(cache);
     const save = setTimeout(async () => {
       setSaved({ status: "saving", at: "" });
-      const { ok, payload } = await apiRequest(`${base}/${brief.id}/draft`, { method: "PUT", body: draft });
+      const body = {
+        ...draft,
+        baseUpdatedAt: serverAt.current,
+        ...(keepPrevious.current ? { keepPrevious: true } : {})
+      };
+      const { ok, status, payload } = await apiRequest(`${base}/${brief.id}/draft`, { method: "PUT", body });
+      if (status === 409 && payload.draft) {
+        setConflict(payload.draft);
+        setSaved({ status: "idle", at: "" });
+        return;
+      }
       if (!ok || !payload.ok) {
         setSaved({ status: "error", at: "" });
         return;
       }
       lastSaved.current = text;
+      keepPrevious.current = false;
+      if (payload.updatedAt) serverAt.current = payload.updatedAt;
       if (payload.stored === false) {
         setSaved({ status: "idle", at: "" });
         return;
@@ -328,11 +347,35 @@ export default function ContentEditor({ reportId, serpAvailable }) {
       clearTimeout(cache);
       clearTimeout(save);
     };
-  }, [base, brief, draft, setBriefs]);
+  }, [base, brief, conflict, draft, setBriefs]);
+
+  function takeTheirs() {
+    const theirs = { title: conflict.title || "", body: conflict.body || "" };
+    serverAt.current = conflict.updatedAt;
+    lastSaved.current = JSON.stringify(theirs);
+    setDraft(theirs);
+    setConflict(null);
+    setSaved({ status: "saved", at: conflict.updatedAt });
+  }
+
+  function keepMine() {
+    serverAt.current = conflict.updatedAt;
+    keepPrevious.current = true;
+    lastSaved.current = "";
+    setConflict(null);
+  }
+
+  function restoreVersion(version) {
+    keepPrevious.current = true;
+    setDraft({ title: version.title || "", body: version.body || "" });
+  }
 
   function showBrief(next, serverDraft) {
     const picked = pickDraft(next.id, serverDraft);
     lastSaved.current = serverDraft ? JSON.stringify({ title: serverDraft.title, body: serverDraft.body }) : "";
+    serverAt.current = serverDraft?.updatedAt ?? null;
+    keepPrevious.current = false;
+    setConflict(null);
     setBrief(next);
     setDraft({ title: picked.title || "", body: picked.body || "" });
     setSaved({ status: serverDraft ? "saved" : "idle", at: serverDraft?.updatedAt || "" });
@@ -499,6 +542,20 @@ export default function ContentEditor({ reportId, serpAvailable }) {
                 {brief.source === "google-top-results" ? " from Google’s top results" : ""}, read{" "}
                 {new Date(brief.checkedAt).toLocaleDateString()}.{saveNote ? ` ${saveNote}` : ""}
               </small>
+              <DraftConflict
+                conflict={conflict}
+                mine={`${draft.title}\n\n${draft.body}`}
+                onMine={keepMine}
+                onTheirs={takeTheirs}
+                who={ownerWho}
+              />
+              <DraftVersions
+                disabled={Boolean(conflict)}
+                key={brief.id}
+                onRestore={restoreVersion}
+                url={`${base}/${brief.id}/drafts`}
+                who={(by) => (by === "writer" ? "Your writer" : by === "api" ? "A plugin or the API" : "You")}
+              />
             </div>
             <LiveScore
               benchmark={brief.benchmark}

@@ -10,6 +10,7 @@ import { ENGINE_LABELS, EXTRA_ENGINES, engineMarket, engineOfMarket, enginePages
 import { PLACE_KIND, matchPlace, placeCodeOfMarket, placeLabel, placeMarket } from "../../shared/rank-places.js";
 import { languageCode, positionOf } from "../../shared/rank-tracking.js";
 import { hasRankMoves, rankDrops, rankMoves } from "../../shared/serp-insights.js";
+import { devicePlan, mobileMarket } from "../../shared/rank-devices.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
 import { siteMarket } from "./site-market.js";
@@ -21,6 +22,7 @@ import { deliverRankAlerts } from "./rank-alerts.js";
 import { parseJson } from "./text.js";
 
 const SERP_API = "https://api.dataforseo.com/v3/serp";
+const DAILY_MOBILE_KIND = "daily-mobile";
 const apiFor = (engine) => `${SERP_API}/${EXTRA_ENGINES.includes(engine) ? engine : "google"}/organic`;
 export const engineCost = (engine, depth) => Number((enginePages(engine, depth) * QUEUED_PAGE_COST_USD).toFixed(6));
 const POST_BATCH = 100;
@@ -71,7 +73,19 @@ async function recentlyQueued(env, ownerEmail, domain, kind, now) {
 
 export async function queueRankChecks(
   env,
-  { ownerEmail, domain, market, keywords, depth, kind, allowance, device = "desktop", engine = "google", place = null },
+  {
+    ownerEmail,
+    domain,
+    market,
+    keywords,
+    depth,
+    kind,
+    allowance,
+    device = "desktop",
+    engine = "google",
+    place = null,
+    mobileShare = false
+  },
   { fetcher = vendorFetch, now = Date.now() } = {}
 ) {
   if (!rankQueueOn(env) || !env.WAITLIST_DB || !ownerEmail || !domain || !allowance) return { queued: 0 };
@@ -87,7 +101,11 @@ export async function queueRankChecks(
   const cost = engineCost(engine, depth);
   const google = !EXTRA_ENGINES.includes(engine);
   const near = google && place?.code ? Number(place.code) : 0;
-  const storedMarket = near ? placeMarket(market, near) : engineMarket(market, google ? "google" : engine);
+  const storedMarket = near
+    ? placeMarket(market, near)
+    : google && mobileShare
+      ? mobileMarket(market)
+      : engineMarket(market, google ? "google" : engine);
   const affordable = [];
   let budgetSpent = false;
   for (const keyword of wanted) {
@@ -182,7 +200,9 @@ async function alertDailyDrops(env, group, fresh, now) {
     if (!drops.length && !hasRankMoves(moves)) return;
     const near = placeCodeOfMarket(group.market);
     const place = near ? await rankPlaceFor(env, group.ownerEmail, group.domain) : null;
-    const label = place?.code === near ? placeLabel(place.name) : ENGINE_LABELS[engineOfMarket(group.market)];
+    const mobile = String(group.market).endsWith(mobileMarket(""));
+    const engineLabel = ENGINE_LABELS[engineOfMarket(group.market)];
+    const label = place?.code === near ? placeLabel(place.name) : mobile ? `${engineLabel} (mobile)` : engineLabel;
     await deliverRankAlerts(env, group.ownerEmail, {
       drops,
       moves,
@@ -197,6 +217,7 @@ async function alertDailyDrops(env, group, fresh, now) {
         site: group.domain,
         source: "daily",
         engine: engineOfMarket(group.market),
+        ...(mobile ? { device: "mobile" } : {}),
         ...(place?.code === near ? { place: place.name } : {})
       }
     });
@@ -255,6 +276,7 @@ export async function collectRankTasks(env, { fetcher = vendorFetch, now = Date.
     };
     group.daily ||=
       row.kind === "daily" ||
+      row.kind === DAILY_MOBILE_KIND ||
       row.kind === "search-console" ||
       EXTRA_ENGINES.includes(row.kind) ||
       row.kind === PLACE_KIND;
@@ -295,17 +317,33 @@ export async function queueDailyRankChecks(env, { fetcher = vendorFetch, now = D
     if (!limit) continue;
     const allowance = await monthlyAllowance(env, site.owner_email, plan, now);
     const all = parseJson(site.keywords_json, []);
-    const device = (await rankDevicesFor(env, site.owner_email, site.site_domain)) === "mobile" ? "mobile" : "desktop";
+    const devices = devicePlan(await rankDevicesFor(env, site.owner_email, site.site_domain), limit);
+    const device = devices.primary;
     const market = await siteMarket(env, site.owner_email, site.site_domain);
     if (market !== site.market) await saveDailyMarket(env, site.owner_email, site.site_domain, market);
     const base = { ownerEmail: site.owner_email, domain: site.site_domain, market, allowance, device };
     const result = await queueRankChecks(
       env,
-      { ...base, keywords: all.slice(0, limit), depth: DAILY_DEPTH, kind: "daily" },
+      { ...base, keywords: all.slice(0, devices.keywords), depth: DAILY_DEPTH, kind: "daily" },
       { fetcher, now }
     );
     queued += result.queued;
-    const rest = all.slice(limit);
+    if (devices.mobile && !result.budgetSpent) {
+      const mobile = await queueRankChecks(
+        env,
+        {
+          ...base,
+          device: "mobile",
+          mobileShare: true,
+          keywords: all.slice(0, devices.mobile),
+          depth: DAILY_DEPTH,
+          kind: DAILY_MOBILE_KIND
+        },
+        { fetcher, now }
+      );
+      queued += mobile.queued;
+    }
+    const rest = all.slice(devices.keywords);
     const moved =
       rest.length && !result.budgetSpent
         ? await searchConsoleKeywordMoves(env, site.owner_email, site.site_domain, rest, {

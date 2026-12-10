@@ -19,7 +19,7 @@ const MAX_BATCHES_PER_TICK = 12;
 const TICK_BUDGET_MS = 5 * 60_000;
 const CHECK_TIMEOUT_MS = 10_000;
 const FAILS_BEFORE_DOWN = 2;
-const USER_AGENT = "SEOFixKitUptime/1.0 (+https://seofixkit.com)";
+const USER_AGENT = "SEOFixKitUptime/1.0 (+https://seofixkit.com/bot)";
 
 const PAID_OWNER_SQL = (owner) => `(
   EXISTS (SELECT 1 FROM (${SUBSCRIPTION_OWNERS_SQL}) s WHERE s.owner_email = ${owner})

@@ -200,6 +200,7 @@ import { safeOrigin, withoutHash } from "./url.js";
 import { hreflangSlip } from "./iso-codes.js";
 
 const DOCS = {
+  ourCrawler: "https://seofixkit.com/bot",
   javascript: "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics",
   title: "https://developers.google.com/search/docs/appearance/title-link",
   snippets: "https://developers.google.com/search/docs/appearance/snippet",
@@ -1914,7 +1915,7 @@ export function createAuditEngine({
       }
       return fetchImpl(endpoint.href, {
         headers: {
-          "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; PageSpeed proof audit)`
+          "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; PageSpeed proof audit)`
         },
         signal: AbortSignal.timeout(45_000)
       });
@@ -1997,7 +1998,7 @@ export function createAuditEngine({
         fetchImpl,
         url,
         {
-          headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)` },
+          headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)` },
           signal: AbortSignal.timeout(RESOURCE_LIMITS.timeoutMs)
         },
         { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard, maxRedirects: 0 }
@@ -2112,7 +2113,7 @@ export function createAuditEngine({
         url,
         {
           method,
-          headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)` },
+          headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)` },
           signal: AbortSignal.timeout(RESOURCE_LIMITS.timeoutMs)
         },
         {
@@ -2146,7 +2147,7 @@ export function createAuditEngine({
       fetchImpl,
       url,
       {
-        headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)` },
+        headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)` },
         signal: AbortSignal.timeout(15_000)
       },
       { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard }
@@ -2203,7 +2204,7 @@ export function createAuditEngine({
             {
               headers: {
                 range: `bytes=0-${IMAGE_PROBE_BYTES - 1}`,
-                "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)`
+                "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)`
               },
               signal: AbortSignal.timeout(8000)
             },
@@ -2262,7 +2263,7 @@ export function createAuditEngine({
         {
           headers: {
             ...headers,
-            "user-agent": userAgent || `SEOFixKit/${VERSION} (+https://seofixkit.com; evidence-backed SEO audit)`
+            "user-agent": userAgent || `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)`
           },
           signal: AbortSignal.timeout(15_000)
         },
@@ -3927,9 +3928,8 @@ function buildFindings({
       title: "A bot challenge stopped some of our link checks",
       why: "Your CDN or firewall answered some requests with a challenge page instead of the page itself. Those links weren't checked, and search and AI crawlers that hit the same rule can be blocked too.",
       evidence: `${urls.length} URL${urls.length === 1 ? "" : "s"} challenged, including ${urls.slice(0, 3).join(", ")}.`,
-      fix: "Check the firewall, rate-limit or bot rules that match these paths, and make sure verified search and AI crawlers are allowed through.",
-      source:
-        "https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/",
+      fix: "Check the firewall, rate-limit or bot rules that match these paths, and make sure verified search and AI crawlers are allowed through. Also allow user agents containing SEOFixKit so these links can be checked; the linked guide has a Cloudflare rule.",
+      source: DOCS.ourCrawler,
       confidence: "needs-review",
       effort: "15-30 min",
       workType: "technical"
@@ -4188,8 +4188,8 @@ function buildFindings({
         "Plain requests can't read this page",
         "A browser loaded this page, but a plain HTTP request did not get its HTML. Search and AI crawlers that skip JavaScript fetch pages the same plain way, so a firewall or bot check may be turning some of them away too. Checks that compare the raw HTML with the browser, and internal links refused the same way, were left out.",
         `A browser loaded the page with HTTP ${page.status}, but ${page.rawUnavailable}.`,
-        "Check your CDN, firewall or bot-protection settings and make sure they let in the search and AI crawlers you want (Googlebot, Bingbot, OAI-SearchBot, PerplexityBot, Claude-SearchBot). Then rerun the audit.",
-        { source: DOCS.javascript, confidence: "needs-review" }
+        "Check your CDN, firewall or bot-protection settings and make sure they let in the search and AI crawlers you want (Googlebot, Bingbot, OAI-SearchBot, PerplexityBot, Claude-SearchBot). Also allow user agents containing SEOFixKit so the audit can read the page; the linked guide has a Cloudflare rule. Then rerun the audit.",
+        { source: DOCS.ourCrawler, confidence: "needs-review" }
       );
 
     if (Number(page.status) >= 400)
@@ -6407,11 +6407,12 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/accessibility": "2026-12-06T16:42:04Z",
   "/press": "2026-12-06T16:42:04Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-10T08:41:28Z",
-  "/docs/api": "2026-12-10T06:20:18Z",
+  "/docs": "2026-12-10T10:16:47Z",
+  "/docs/api": "2026-12-10T10:26:04Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
+  "/docs/crawler": "2026-12-10T10:16:47Z",
   "/docs/add-sites-in-bulk": "2026-12-06T16:42:04Z",
   "/docs/read-report": "2026-12-07T08:40:52Z",
   "/docs/report-history": "2026-12-08T03:02:44Z",
@@ -6429,9 +6430,9 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/monitoring-and-alerts": "2026-12-10T08:41:28Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
   "/docs/ai-visibility": "2026-12-08T03:02:44Z",
-  "/docs/content-briefs": "2026-12-07T15:28:19Z",
+  "/docs/content-briefs": "2026-12-10T10:26:04Z",
   "/docs/content-inventory": "2026-12-07T10:14:02Z",
-  "/docs/rank-tracking": "2026-12-08T03:27:34Z",
+  "/docs/rank-tracking": "2026-12-10T10:10:38Z",
   "/docs/backlinks": "2026-12-08T03:27:34Z",
   "/docs/keyword-research": "2026-12-08T03:27:34Z",
   "/docs/post-stack": "2026-12-07T08:00:11Z",

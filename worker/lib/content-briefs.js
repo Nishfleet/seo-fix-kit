@@ -7,6 +7,8 @@ export const BRIEF_STATUSES = ["planned", "writing", "done"];
 export const BRIEF_SHARE_MODES = ["edit", "view"];
 const DRAFT_TITLE_MAX = 300;
 export const DRAFT_BODY_MAX = 400_000;
+export const DRAFT_HISTORY_KEEP = 20;
+const HISTORY_GAP_MS = 10 * 60000;
 
 export async function sha256Hex(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -17,6 +19,8 @@ export const briefFolder = async (ownerEmail) =>
   `content-briefs/${(await sha256Hex(String(ownerEmail).toLowerCase())).slice(0, 32)}`;
 export const contentBriefKey = async (ownerEmail, id) => `${await briefFolder(ownerEmail)}/${id}.json`;
 const draftKey = async (ownerEmail, id) => `${await briefFolder(ownerEmail)}/${id}.draft.json`;
+const historyKey = async (ownerEmail, id) => `${await briefFolder(ownerEmail)}/${id}.history.json`;
+const versionKey = async (ownerEmail, id, at) => `${await briefFolder(ownerEmail)}/${id}.draft.${at}.json`;
 const entryKey = async (ownerEmail, id) => `${await briefFolder(ownerEmail)}/${id}.entry.json`;
 export const briefIndexKey = async (ownerEmail) => `${await briefFolder(ownerEmail)}/index.json`;
 const shareKey = async (token) => `content-briefs/shares/${await sha256Hex(token)}.json`;
@@ -150,13 +154,74 @@ export async function readBriefDraft(env, ownerEmail, id) {
   return draft && typeof draft.body === "string" ? draft : null;
 }
 
+const draftWords = (body) =>
+  String(body || "")
+    .replace(/<[^>]*>/g, " ")
+    .split(/\s+/)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+
+export async function readDraftHistory(env, ownerEmail, id) {
+  const clean = cleanBriefId(id);
+  const versions = clean ? (await readJson(env, await historyKey(ownerEmail, clean)))?.versions : null;
+  return Array.isArray(versions) ? versions : [];
+}
+
+export async function readDraftVersion(env, ownerEmail, id, at) {
+  const clean = cleanBriefId(id);
+  const stamp = /^\d{1,15}$/.test(String(at || "")) ? String(at) : "";
+  if (!clean || !stamp) return null;
+  if (!(await readDraftHistory(env, ownerEmail, clean)).some((version) => String(version.at) === stamp)) return null;
+  const draft = await readJson(env, await versionKey(ownerEmail, clean, stamp));
+  return draft && typeof draft.body === "string" ? draft : null;
+}
+
+async function keepDraftVersion(env, ownerEmail, id, old, { by, now, always }) {
+  const history = await readDraftHistory(env, ownerEmail, id);
+  const latest = history[0];
+  if (latest?.updatedAt === old.updatedAt) return;
+  const recent = latest && now - Date.parse(latest.keptAt || 0) < HISTORY_GAP_MS;
+  if (!always && recent && (old.by || "owner") === by) return;
+  const at = Date.parse(old.updatedAt) || now;
+  const version = {
+    at,
+    updatedAt: old.updatedAt || new Date(at).toISOString(),
+    keptAt: new Date(now).toISOString(),
+    by: old.by || "owner",
+    title: old.title || "",
+    words: draftWords(old.body)
+  };
+  const versions = [version, ...history.filter((item) => item.at !== at)];
+  await putJson(env, await versionKey(ownerEmail, id, at), {
+    title: old.title,
+    body: old.body,
+    updatedAt: old.updatedAt,
+    by: old.by
+  });
+  await putJson(env, await historyKey(ownerEmail, id), { versions: versions.slice(0, DRAFT_HISTORY_KEEP) });
+  await Promise.all(
+    versions
+      .slice(DRAFT_HISTORY_KEEP)
+      .map(async (item) => env.REPORTS?.delete(await versionKey(ownerEmail, id, item.at)))
+  );
+}
+
 const cleanScore = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Math.round(value))) : null);
 
 export async function saveBriefDraft(env, ownerEmail, id, input, { by = "owner", now = Date.now() } = {}) {
   const clean = cleanBriefId(id);
   const entry = await findBriefEntry(env, ownerEmail, clean);
   if (!entry) return { status: 404, error: "Brief not found." };
+  const current = await readBriefDraft(env, ownerEmail, clean);
+  const base = input?.baseUpdatedAt;
+  if (base !== undefined && current && current.updatedAt !== base)
+    return {
+      status: 409,
+      error: "This draft changed since you opened it.",
+      draft: current
+    };
   const draft = { ...cleanDraft(input), updatedAt: new Date(now).toISOString(), by };
+  if (current && (current.body !== draft.body || current.title !== draft.title))
+    await keepDraftVersion(env, ownerEmail, clean, current, { by, now, always: input?.keepPrevious === true });
   await putJson(env, await draftKey(ownerEmail, clean), draft);
   const score = input?.score === undefined ? entry.score : cleanScore(input.score);
   const status = entry.status === "planned" && draft.body.trim() ? "writing" : entry.status;
@@ -210,7 +275,10 @@ export async function removeBrief(env, ownerEmail, id) {
     ownerEmail,
     index.filter((item) => item.id !== clean)
   );
+  const versions = await readDraftHistory(env, ownerEmail, clean);
   await Promise.all([
+    ...versions.map(async (item) => env.REPORTS?.delete(await versionKey(ownerEmail, clean, item.at))),
+    env.REPORTS?.delete(await historyKey(ownerEmail, clean)),
     env.REPORTS?.delete(await entryKey(ownerEmail, clean)),
     entry.share?.token ? env.REPORTS?.delete(await shareKey(entry.share.token)) : null,
     env.REPORTS?.delete(await draftKey(ownerEmail, clean)),
