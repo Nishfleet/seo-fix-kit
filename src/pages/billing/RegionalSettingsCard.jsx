@@ -27,7 +27,7 @@ function RegionalForm({ settings }) {
     draft.timeZone !== settings.timeZone ||
     draft.locale !== settings.locale ||
     draft.language !== (settings.clientLanguage || appLanguage);
-  const ownCode = settings.appLanguage || appLanguage;
+  const ownCode = settings.language || appLanguage;
   const ownLanguage = ownCode !== draft.language ? UI_LANGUAGES[ownCode] : "";
   const save = useMutation({
     mutationFn: () =>
