@@ -7,6 +7,7 @@ import { reviewThemeRows } from "../../shared/review-themes.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { cleanText } from "../../shared/text.js";
 import { placeName, splitRankMarket } from "../../shared/rank-market.js";
+import { aiTrafficRows } from "./ai-traffic.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { rankPlaceNames } from "./rank-place-names.js";
 import { rankTagIndex, rankTagsFor } from "./rank-tag-index.js";
@@ -137,6 +138,17 @@ export const BIGQUERY_TABLES = {
       field("negative_aspects", "STRING", "REPEATED"),
       field("positive_aspects", "STRING", "REPEATED"),
       field("market", "STRING")
+    ]
+  },
+  ai_traffic: {
+    partitionBy: "day",
+    fields: [
+      field("day", "DATE", "REQUIRED"),
+      field("host", "STRING", "REQUIRED"),
+      field("engine", "STRING", "REQUIRED"),
+      field("sessions", "INTEGER"),
+      field("crawls", "INTEGER"),
+      field("ai_impressions", "INTEGER")
     ]
   }
 };
@@ -427,7 +439,9 @@ export function aiVisibilityRow(row, tagger = siteTagger(row)) {
 
 const inClause = (values) => values.map(() => "?").join(", ");
 
-export async function collectRows(env, connection, cursors = {}) {
+const dayAfter = (day) => (day ? new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10) : "");
+
+export async function collectRows(env, connection, cursors = {}, now = Date.now()) {
   const db = env.WAITLIST_DB;
   const owner = connection.owner_email;
   const hosts = hostVariants(connection.target_host);
@@ -474,6 +488,11 @@ export async function collectRows(env, connection, cursors = {}) {
     )
     .bind(owner, ...cursorParts(cursors.review_themes), ...hosts, LOCAL_PER_RUN)
     .all();
+  const traffic = await aiTrafficRows(env, owner, {
+    hosts,
+    from: dayAfter(cursors.ai_traffic),
+    to: new Date(now - DAY_MS).toISOString().slice(0, 10)
+  });
   const localBatch = nextBatch(local.results || [], "checked_at", LOCAL_PER_RUN);
   const themeBatch = nextBatch(themes.results || [], "checked_at", LOCAL_PER_RUN);
   const placeNames = await rankPlaceNames(env, owner, rankBatch.rows);
@@ -503,16 +522,18 @@ export async function collectRows(env, connection, cursors = {}) {
       }),
       local: localBatch.rows.flatMap(localRows),
       business_profile: localBatch.rows.flatMap(businessProfileRows),
-      review_themes: themeBatch.rows.flatMap(reviewThemeTableRows)
+      review_themes: themeBatch.rows.flatMap(reviewThemeTableRows),
+      ai_traffic: traffic.rows
     },
     cursors: {
       audits: auditBatch.cursor || cursors.audits || "",
       ranks: rankBatch.cursor || cursors.ranks || "",
       ai_visibility: aiBatch.cursor || cursors.ai_visibility || "",
       local: localBatch.cursor || cursors.local || "",
-      review_themes: themeBatch.cursor || cursors.review_themes || ""
+      review_themes: themeBatch.cursor || cursors.review_themes || "",
+      ai_traffic: traffic.rows.at(-1)?.day || cursors.ai_traffic || ""
     },
-    more: auditBatch.more || rankBatch.more || aiBatch.more || localBatch.more || themeBatch.more
+    more: auditBatch.more || rankBatch.more || aiBatch.more || localBatch.more || themeBatch.more || traffic.truncated
   };
 }
 
@@ -523,7 +544,8 @@ const INSERT_KEYS = {
   ai_visibility: ["host", "engine", "prompt", "checked_at"],
   local: ["host", "keyword", "checked_at"],
   business_profile: ["host", "checked_at"],
-  review_themes: ["host", "checked_at", "theme"]
+  review_themes: ["host", "checked_at", "theme"],
+  ai_traffic: ["host", "day", "engine"]
 };
 
 export async function insertRequests(destination, tableId, rows) {
@@ -578,7 +600,7 @@ export async function exportConnection(env, row, { fetcher = vendorFetch, now = 
   const call = bigQueryClient(await mintAccessToken(key, fetcher, now), fetcher);
   const destination = destinationOf(row);
   await ensureSchema(call, destination);
-  const collected = await collectRows(env, row, parseJson(row.cursors_json, {}));
+  const collected = await collectRows(env, row, parseJson(row.cursors_json, {}), now);
   let sent = 0;
   for (const [tableId, rows] of Object.entries(collected.tables)) {
     if (!rows.length) continue;

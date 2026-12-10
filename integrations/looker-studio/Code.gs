@@ -51,6 +51,7 @@ function getConfig() {
     .addOption(config.newOptionBuilder().setLabel("Issues from the latest audit in the date range").setValue("issues"))
     .addOption(config.newOptionBuilder().setLabel("Search Console clicks and impressions by day").setValue("search"))
     .addOption(config.newOptionBuilder().setLabel("AI visibility by check and engine").setValue("ai"))
+    .addOption(config.newOptionBuilder().setLabel("AI traffic by day and engine").setValue("aitraffic"))
     .addOption(config.newOptionBuilder().setLabel("Keyword rankings by day").setValue("rankings"))
     .addOption(config.newOptionBuilder().setLabel("Google Maps local results by check").setValue("local"))
     .addOption(config.newOptionBuilder().setLabel("Review topics by check").setValue("reviews"))
@@ -93,6 +94,7 @@ function getData(request) {
   if (dataset === "issues") records = issueRecords_(site, range);
   else if (dataset === "search") records = searchRecords_(site, range);
   else if (dataset === "ai") records = aiRecords_(site, range);
+  else if (dataset === "aitraffic") records = aiTrafficRecords_(site, range);
   else if (dataset === "rankings") records = rankRecords_(site, range, tagParam_(request));
   else if (dataset === "local") records = localRecords_(site, range);
   else if (dataset === "reviews") records = reviewThemeRecords_(site, range);
@@ -141,6 +143,16 @@ function fieldsFor_(dataset) {
     metric_(fields, "brandedMentionRate", "Named, branded questions", types.PERCENT, agg.AVG);
     fields.setDefaultDimension("date");
     fields.setDefaultMetric("mentionRate");
+    return fields;
+  }
+  if (dataset === "aitraffic") {
+    fields.getFieldById("date").setName("Date");
+    dimension_(fields, "engine", "AI engine", types.TEXT);
+    metric_(fields, "sessions", "Visits from AI assistants", types.NUMBER, agg.SUM);
+    metric_(fields, "crawls", "AI crawler visits", types.NUMBER, agg.SUM);
+    metric_(fields, "aiImpressions", "AI Overview impressions and Copilot citations", types.NUMBER, agg.SUM);
+    fields.setDefaultDimension("date");
+    fields.setDefaultMetric("sessions");
     return fields;
   }
   if (dataset === "local") {
@@ -288,6 +300,27 @@ function aiRecords_(site, range) {
       nonBrandedCitationRate: fraction(row.non_branded_citation_rate),
       nonBrandedShareOfVoice: fraction(row.non_branded_share_of_voice),
       brandedMentionRate: fraction(row.branded_mention_rate)
+    };
+  });
+}
+
+function aiTrafficRecords_(site, range) {
+  var query = "?from=" + encodeURIComponent(range.startDate || "") + "&to=" + encodeURIComponent(range.endDate || "");
+  if (site) query += "&site=" + encodeURIComponent(site);
+  var body = apiJson_("/v1/looker/ai-traffic" + query);
+  if (body.truncated) {
+    throwUserError_(
+      "This date range has more than 5,000 AI traffic rows. Pick one site or a shorter range so no days are left out."
+    );
+  }
+  return (body.rows || []).map(function (row) {
+    return {
+      date: compactDate_(row.day),
+      site: row.host,
+      engine: row.engine,
+      sessions: row.sessions,
+      crawls: row.crawls,
+      aiImpressions: row.ai_impressions
     };
   });
 }

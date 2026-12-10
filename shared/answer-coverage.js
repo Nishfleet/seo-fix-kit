@@ -19,6 +19,16 @@ export const COVERAGE_RULES = Object.freeze([
     needs: ["google", "bing"]
   },
   { match: /\/ai-crawlers$/, sources: ["SEO Fix Kit crawler beacon", "Server logs you uploaded"], needs: [] },
+  {
+    match: /^\/v1\/looker\/ai-traffic$/,
+    sources: [
+      "SEO Fix Kit real-visitor snippet",
+      "SEO Fix Kit crawler beacon",
+      "Google Search Console generative AI import",
+      "Bing AI Performance import"
+    ],
+    needs: []
+  },
   { match: /\/(mentions|prompt-volumes)$/, sources: ["DataForSEO AI Optimization"], needs: [] },
   { match: /^\/v1\/ai-visibility\/sites$/, sources: [ENGINES], needs: [], rowsField: "sites" },
   { match: /^\/v1\/ai-visibility\/sites\/[^/]+$/, sources: [ENGINES], needs: [], rowsField: "site.trend" },

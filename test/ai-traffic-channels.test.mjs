@@ -1,0 +1,339 @@
+import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
+import test from "node:test";
+import { app } from "../worker/index.js";
+import { CLIENT_LANGUAGES, clientText, hasClientStrings } from "../shared/client-locale.js";
+import { buildWhiteLabelReportHtml } from "../shared/white-label-report.js";
+import { reportInsights } from "../worker/lib/agency-insights.js";
+import { aiTrafficRows } from "../worker/lib/ai-traffic.js";
+import { BIGQUERY_TABLES, collectRows } from "../worker/lib/bigquery.js";
+import { buildClientReportEmail } from "../worker/lib/client-reports.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const ORIGIN = "https://seofixkit.com";
+const OWNER = "agency@acme.dev";
+const PORTAL_ID = "0123456789abcdef";
+const DAY = 86_400_000;
+const NOW = Date.now();
+const day = (back) => new Date(NOW - back * DAY).toISOString().slice(0, 10);
+const iso = (ahead = 0) => new Date(NOW + ahead * DAY).toISOString();
+const sha = (value) => createHash("sha256").update(value).digest("hex");
+const ctx = { waitUntil() {}, passThroughOnException() {} };
+const NEW_KEYS = [
+  "aiTrafficEyebrow",
+  "aiTrafficTitle",
+  "aiTrafficTitleNoVisits",
+  "aiSessions",
+  "aiKeyEvents",
+  "aiCrawls",
+  "aiOverviewImpressions",
+  "copilotCitations",
+  "aiColAssistant",
+  "aiColVisits",
+  "aiColRatio",
+  "aiCrawlsTitle",
+  "aiCrawlerSource",
+  "aiTrafficLine"
+];
+
+const REPORT = {
+  url: "https://client.example/",
+  score: 62,
+  summary: { critical: 0, warnings: 0, notices: 0, pagesScanned: 1 },
+  findings: [],
+  repairPlan: [],
+  searchPerformance: {
+    status: "ready",
+    range: { startDate: day(29), endDate: day(1) },
+    aiReferrals: {
+      sessions: 42,
+      keyEvents: 5,
+      sources: [
+        { source: "ChatGPT", sessions: 30, keyEvents: 4 },
+        { source: "Perplexity", sessions: 12, keyEvents: 1 }
+      ]
+    }
+  }
+};
+const BARE_REPORT = { ...REPORT, searchPerformance: null };
+
+function seedTraffic(db, owner = OWNER, host = "client.example") {
+  const hit = (back, crawler, hits) =>
+    db.insert("crawler_hits", {
+      owner_email: owner,
+      target_host: host,
+      day: day(back),
+      crawler,
+      path: "/",
+      status: 200,
+      hits
+    });
+  hit(2, "GPTBot", 30);
+  hit(2, "Googlebot", 50);
+  hit(3, "PerplexityBot", 4);
+  hit(0, "GPTBot", 9);
+  db.insert("rum_ai_visits", {
+    owner_email: owner,
+    target_host: host,
+    day: day(2),
+    path: "/",
+    engine: "ChatGPT",
+    views: 6
+  });
+  const answers = (back, source, impressions, citations) =>
+    db.insert("gsc_ai_history", {
+      owner_email: owner,
+      target_host: host,
+      source,
+      day: day(back),
+      impressions,
+      clicks: 0,
+      citations,
+      imported_at: iso()
+    });
+  answers(5, "google", 1200, 0);
+  answers(5, "bing", 0, 17);
+  answers(80, "google", 999, 0);
+}
+
+function world({ traffic = true } = {}) {
+  const db = createTestD1();
+  const lookerToken = `sfk_live_${randomBytes(24).toString("hex")}`;
+  const portalToken = randomBytes(32).toString("hex");
+  db.insert("api_tokens", {
+    id: "key-1",
+    owner_email: OWNER,
+    token_hash: sha(lookerToken),
+    token_prefix: lookerToken.slice(0, 12),
+    label: "test",
+    scopes_json: "[]",
+    status: "active",
+    created_at: iso(),
+    updated_at: iso()
+  });
+  db.insert("offer_entitlements", {
+    id: "ent-1",
+    owner_email: OWNER,
+    offer_key: "agency_workspace",
+    status: "active",
+    created_at: iso(),
+    updated_at: iso()
+  });
+  db.insert("audit_reports", {
+    id: "client-report-0001",
+    url: REPORT.url,
+    origin: "https://client.example",
+    score: REPORT.score,
+    summary_json: "{}",
+    report_json: JSON.stringify(traffic ? REPORT : BARE_REPORT),
+    created_at: iso(-1),
+    updated_at: iso(),
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    target_host: "client.example",
+    expires_at: iso(30)
+  });
+  db.insert("agency_clients", {
+    owner_email: OWNER,
+    host: "client.example",
+    name: "Client Co",
+    created_at: iso(),
+    updated_at: iso()
+  });
+  db.insert("agency_portals", { owner_email: OWNER, id: PORTAL_ID, created_at: iso() });
+  db.insert("client_portal_users", {
+    id: "pu-1",
+    owner_email: OWNER,
+    host: "client.example",
+    email: "boss@client.example",
+    created_at: iso()
+  });
+  db.insert("client_portal_tokens", {
+    token_hash: sha(portalToken),
+    owner_email: OWNER,
+    email: "boss@client.example",
+    kind: "session",
+    expires_at: iso(1),
+    created_at: iso()
+  });
+  if (traffic) {
+    seedTraffic(db);
+    seedTraffic(db, "rival@other.example", "rival.example");
+  }
+  const env = { WAITLIST_DB: db };
+  const fetch = (path, headers) => app.fetch(new Request(`${ORIGIN}${path}`, { headers }), env, ctx);
+  return {
+    db,
+    env,
+    portal: async (path) =>
+      (await fetch(`/portal/${PORTAL_ID}${path}`, { cookie: `sfk_portal=${portalToken}` })).text(),
+    looker: (query = "", bearer = lookerToken) =>
+      fetch(`/v1/looker/ai-traffic${query}`, bearer ? { authorization: `Bearer ${bearer}` } : {})
+  };
+}
+
+const EXPECTED_ROWS = [
+  { day: day(80), host: "client.example", engine: "Google AI Overviews", sessions: 0, crawls: 0, ai_impressions: 999 },
+  { day: day(5), host: "client.example", engine: "Copilot", sessions: 0, crawls: 0, ai_impressions: 17 },
+  { day: day(5), host: "client.example", engine: "Google AI Overviews", sessions: 0, crawls: 0, ai_impressions: 1200 },
+  { day: day(3), host: "client.example", engine: "Perplexity", sessions: 0, crawls: 4, ai_impressions: 0 },
+  { day: day(2), host: "client.example", engine: "ChatGPT", sessions: 6, crawls: 30, ai_impressions: 0 }
+];
+
+test("the client report, its link and the portal show AI traffic: GA4 sessions, crawls per visit and AI search", async () => {
+  const { env, portal } = world();
+  const { aiTraffic } = await reportInsights(env, OWNER, REPORT);
+  assert.deepEqual(aiTraffic.referrals.engines, [
+    { engine: "ChatGPT", sessions: 30, keyEvents: 4 },
+    { engine: "Perplexity", sessions: 12, keyEvents: 1 }
+  ]);
+  assert.deepEqual(
+    aiTraffic.crawlers.engines.map((row) => [row.engine, row.crawls, row.visits, row.ratio]),
+    [
+      ["ChatGPT", 39, 6, 6.5],
+      ["Perplexity", 4, 0, null]
+    ],
+    "Googlebot is not an AI engine"
+  );
+  assert.equal(aiTraffic.answers.google.impressions, 1200, "only the latest 28 imported days count");
+  assert.equal(aiTraffic.answers.bing.citations, 17);
+
+  const html = buildWhiteLabelReportHtml({ report: REPORT, branding: {}, share: {}, origin: ORIGIN, aiTraffic });
+  assert.match(html, /<p class="eyebrow">AI traffic<\/p>\s*<h2>42 visits from AI assistants<\/h2>/);
+  assert.match(html, /<td>ChatGPT<\/td><td>30<\/td><td>4<\/td>/);
+  assert.match(html, /<td>ChatGPT<\/td><td>39<\/td><td>6<\/td><td>6.5<\/td>/);
+  assert.match(html, /<td>Perplexity<\/td><td>4<\/td><td>0<\/td><td>–<\/td>/);
+  assert.match(html, /<strong>1,200<\/strong><span>AI Overview impressions<\/span>/);
+  assert.match(html, /<strong>17<\/strong><span>Copilot citations<\/span>/);
+  assert.match(html, /Source: Google Analytics 4/);
+  assert.match(html, /Source: Google Search Console, Bing Webmaster Tools/);
+
+  const german = buildWhiteLabelReportHtml({ report: REPORT, share: { locale: { language: "de" } }, aiTraffic });
+  assert.ok(german.includes(clientText("de", "aiTrafficEyebrow")));
+  assert.ok(german.includes(clientText("de", "aiTrafficTitle", { count: "42" })));
+  assert.ok(german.includes(clientText("de", "aiColRatio")));
+
+  const portalReport = await portal("/reports/client-report-0001");
+  assert.match(portalReport, /42 visits from AI assistants/);
+  const home = await portal("");
+  assert.match(home, /<h3>AI traffic<\/h3>/);
+  assert.match(home, /<strong>42<\/strong><span>AI assistant sessions<\/span>/);
+  assert.match(home, /<strong>43<\/strong><span>AI crawler visits<\/span>/);
+  assert.doesNotMatch(home, /Crawls per visit/, "the portal home stays compact");
+
+  const email = buildClientReportEmail({
+    report: REPORT,
+    branding: { agencyName: "Acme" },
+    clientName: "Sam",
+    shareUrl: "https://r.example/s",
+    pdfUrl: "https://r.example/s.pdf",
+    unsubscribeUrl: "https://r.example/u",
+    aiTraffic
+  });
+  assert.match(email.text, /AI assistants sent 42 visits, with 5 key events\./);
+});
+
+test("a client link carries the AI traffic section", async () => {
+  const { db, env } = world();
+  const id = crypto.randomUUID();
+  db.insert("report_share_links", {
+    id,
+    report_id: "client-report-0001",
+    owner_email: OWNER,
+    client_name: "Client Co",
+    status: "active",
+    expires_at: iso(30),
+    created_at: iso(),
+    updated_at: iso()
+  });
+  const html = await (await app.fetch(new Request(`${ORIGIN}/r/${id}`), env, ctx)).text();
+  assert.match(html, /42 visits from AI assistants/);
+  assert.match(html, /AI crawler visits, last 28 days/);
+});
+
+test("without AI traffic data no section, block, email line or rows appear", async () => {
+  const { env, portal, looker } = world({ traffic: false });
+  const { aiTraffic } = await reportInsights(env, OWNER, BARE_REPORT);
+  assert.equal(aiTraffic, null);
+  const html = buildWhiteLabelReportHtml({ report: BARE_REPORT, aiTraffic });
+  assert.doesNotMatch(html, /AI traffic|AI assistant sessions|AI crawler visits/);
+  assert.doesNotMatch(await portal(""), /AI traffic/);
+  assert.doesNotMatch(await portal("/reports/client-report-0001"), /AI traffic/);
+  assert.doesNotMatch(
+    buildClientReportEmail({
+      report: BARE_REPORT,
+      branding: {},
+      shareUrl: "s",
+      pdfUrl: "p",
+      unsubscribeUrl: "u",
+      aiTraffic
+    }).text,
+    /AI assistants/
+  );
+  const empty = await (await looker()).json();
+  assert.deepEqual([empty.rows, empty.truncated], [[], false]);
+  assert.ok(empty.coverage.sources.includes("SEO Fix Kit crawler beacon"));
+  const batch = await collectRows(env, { owner_email: OWNER, target_host: "client.example" }, {}, NOW);
+  assert.deepEqual(batch.tables.ai_traffic, []);
+  assert.equal(batch.cursors.ai_traffic, "");
+});
+
+test("Looker AI traffic rows: one per day, site and engine, scoped to the key's owner", async () => {
+  const { looker } = world();
+  assert.equal((await looker("", "")).status, 401);
+  const all = await (await looker()).json();
+  assert.equal(all.truncated, false);
+  assert.deepEqual(all.rows, [
+    ...EXPECTED_ROWS,
+    { day: day(0), host: "client.example", engine: "ChatGPT", sessions: 0, crawls: 9, ai_impressions: 0 }
+  ]);
+  const ranged = await (await looker(`?site=www.client.example&from=${day(4)}&to=${day(1)}`)).json();
+  assert.deepEqual(
+    ranged.rows.map((row) => [row.day, row.engine]),
+    [
+      [day(3), "Perplexity"],
+      [day(2), "ChatGPT"]
+    ]
+  );
+  assert.deepEqual((await (await looker("?site=rival.example")).json()).rows, []);
+  assert.equal((await looker("?from=1/11/2026")).status, 400);
+});
+
+test("BigQuery exports finished AI traffic days once, with the same rows as Looker", async () => {
+  const { env } = world();
+  assert.deepEqual(
+    BIGQUERY_TABLES.ai_traffic.fields.map((field) => field.name),
+    ["day", "host", "engine", "sessions", "crawls", "ai_impressions"]
+  );
+  assert.equal(BIGQUERY_TABLES.ai_traffic.partitionBy, "day");
+  const connection = { owner_email: OWNER, target_host: "client.example" };
+  const first = await collectRows(env, connection, {}, NOW);
+  assert.deepEqual(first.tables.ai_traffic, EXPECTED_ROWS, "today is left for the next export");
+  assert.equal(first.cursors.ai_traffic, day(2));
+  const again = await collectRows(env, connection, first.cursors, NOW);
+  assert.deepEqual(again.tables.ai_traffic, []);
+  const tomorrow = await collectRows(env, connection, first.cursors, NOW + DAY);
+  assert.deepEqual(
+    tomorrow.tables.ai_traffic.map((row) => [row.day, row.crawls]),
+    [[day(0), 9]]
+  );
+});
+
+test("a capped AI traffic read keeps whole days only, so a paged export never splits a day", async () => {
+  const { env } = world();
+  const capped = await aiTrafficRows(env, OWNER, { hosts: ["client.example"], limit: 2 });
+  assert.equal(capped.truncated, true);
+  assert.deepEqual(
+    capped.rows.map((row) => [row.day, row.engine]),
+    [[day(80), "Google AI Overviews"]]
+  );
+});
+
+test("AI traffic strings are written for every client language, not left in English", () => {
+  for (const language of Object.keys(CLIENT_LANGUAGES).filter((code) => code !== "en" && hasClientStrings(code))) {
+    for (const key of NEW_KEYS) {
+      const vars = { count: "7", days: 28, sessions: "7", events: "2" };
+      assert.notEqual(clientText(language, key, vars), clientText("en", key, vars), `${language} ${key}`);
+    }
+  }
+});

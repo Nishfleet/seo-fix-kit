@@ -57,6 +57,7 @@ import {
   randomHex
 } from "../lib/text.js";
 import { aiVisibilityRows } from "../../shared/ai-visibility-report.js";
+import { aiTrafficRows } from "../lib/ai-traffic.js";
 import { aiVisibilityForReport, ownerAiVisibilityHosts } from "../lib/ai-visibility-report.js";
 import { placeName, splitRankMarket } from "../../shared/rank-market.js";
 import { rankPlaceNames } from "../lib/rank-place-names.js";
@@ -812,6 +813,21 @@ async function apiLookerAiVisibility(request, env) {
   );
   const rows = views.flatMap(aiVisibilityRows).filter((row) => (!from || row.date >= from) && (!to || row.date <= to));
   return jsonNoStore({ ok: true, rows });
+}
+
+async function apiLookerAiTraffic(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const params = new URL(request.url).searchParams;
+  const siteInput = String(params.get("site") || "").trim();
+  const site = siteInput ? claimHostFromInput(siteInput).replace(/^www\./, "") : "";
+  if (siteInput && !site) return jsonNoStore({ error: "Pass site as a domain, like example.com." }, 400);
+  const from = String(params.get("from") || "");
+  const to = String(params.get("to") || "");
+  if ((from && !LOOKER_DAY.test(from)) || (to && !LOOKER_DAY.test(to)))
+    return jsonNoStore({ error: "Pass from and to as YYYY-MM-DD." }, 400);
+  const hosts = site ? [site, `www.${site}`] : [];
+  return jsonNoStore({ ok: true, ...(await aiTrafficRows(env, access.ownerEmail, { hosts, from, to })) });
 }
 
 const LOOKER_RANK_ROWS = 5000;
@@ -1669,6 +1685,7 @@ export {
   apiListAudits,
   apiLookerAudits,
   apiLookerAiVisibility,
+  apiLookerAiTraffic,
   apiLookerRankings,
   apiLookerLocal,
   apiLookerBusinessProfile,

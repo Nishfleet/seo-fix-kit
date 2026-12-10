@@ -836,6 +836,74 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/looker/ai-traffic": {
+      get: {
+        operationId: "listLookerAiTrafficRows",
+        summary: "AI traffic by day for Looker Studio",
+        description:
+          "Returns one flat row per day, site and AI engine, oldest first, for Looker Studio, Sheets or any BI tool: visits from AI assistants counted by the real-visitor snippet (sessions), AI crawler visits from the crawler beacon (crawls), and imported AI search numbers (ai_impressions: Search Console AI Overview impressions, or the citations Bing AI Performance reports for Copilot). Filter by site and by a from and to day. Up to 5,000 rows per source; truncated is true when more matched, so narrow the range.",
+        tags: ["AI visibility"],
+        parameters: [
+          {
+            name: "site",
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+            description: "A domain, like example.com."
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "First day, YYYY-MM-DD."
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date" },
+            description: "Last day, YYYY-MM-DD."
+          }
+        ],
+        responses: {
+          200: {
+            description: "AI traffic rows.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "rows", "truncated"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    truncated: { type: "boolean" },
+                    rows: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          day: { type: "string", format: "date" },
+                          host: { type: "string" },
+                          engine: {
+                            type: "string",
+                            description: "ChatGPT, Perplexity, Google AI Overviews, Copilot and so on."
+                          },
+                          sessions: { type: "integer" },
+                          crawls: { type: "integer" },
+                          ai_impressions: { type: "integer" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/looker/local": {
       get: {
         operationId: "listLookerLocalRows",

@@ -31,6 +31,7 @@ import { REPORT_LANGUAGES } from "../../shared/report-language.js";
 import { buildWhiteLabelReportHtml } from "../../shared/white-label-report.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { implementationByHost, reportInsights } from "../lib/agency-insights.js";
+import { aiTrafficForReport } from "../lib/ai-traffic.js";
 import { clientEmailBrand, clientEmailSender } from "../lib/agency-sender.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { sendWorkerEmail, sendWorkerEmailWithRetry } from "../lib/email.js";
@@ -1474,9 +1475,19 @@ export async function clientPortal(request, env, _params, origin, ctx) {
         .bind(owner, host)
         .all()
     ]);
+    const latest = reports.results[0]
+      ? await env.WAITLIST_DB.prepare(
+          `SELECT id, report_json FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`
+        )
+          .bind(reports.results[0].id, owner)
+          .first()
+          .then(async (row) => parseJson(row ? await reportJsonForRow(env, row) : "", {}))
+          .catch(() => ({}))
+      : {};
     clients.push({
       host,
       name,
+      aiTraffic: await aiTrafficForReport(env, owner, host, latest),
       reports: reports.results.map((row) => ({
         id: row.id,
         score: row.score,

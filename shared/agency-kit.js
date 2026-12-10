@@ -3,6 +3,7 @@ import { clientTranslator, formatClientDate } from "./client-locale.js";
 import { escapeHtml } from "./html.js";
 import { TEASER_AREAS, teaserArea } from "./report-teaser.js";
 import {
+  aiTrafficBody,
   brandHeader,
   fullHtml,
   implementationLine,
@@ -267,11 +268,16 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
   const brand = normalizeBrandingInput(branding);
   const t = clientTranslator(locale?.language);
   const dateOptions = { locale: locale?.locale || t.language, timeZone: locale?.timeZone || "UTC", time: false };
+  const aiTraffic = (traffic) => {
+    const body = aiTrafficBody(traffic, t, { tables: false });
+    return body ? `<h3>${escapeHtml(t("aiTrafficEyebrow"))}</h3>${body}` : "";
+  };
   const sections = clients.map(
     (client) => `
     <section class="section">
       <div class="section-title"><p class="eyebrow">${escapeHtml(client.host)}</p><h2>${escapeHtml(client.name || client.host)}</h2></div>
       ${implementationLine(client.implementation)}
+      ${aiTraffic(client.aiTraffic)}
       ${
         client.reports.length
           ? `<ul class="portal-list">${client.reports

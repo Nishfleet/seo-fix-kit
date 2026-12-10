@@ -7,6 +7,7 @@ import { normalizeEmail, parseJson, safeHostname } from "./text.js";
 import { emailSender, sendWorkerEmail, sendWorkerEmailWithRetry } from "./email.js";
 import { hasAgencyExtras } from "./paid-features.js";
 import { clientEmailBrand, clientEmailSender } from "./agency-sender.js";
+import { aiTrafficForReport } from "./ai-traffic.js";
 import { aiVisibilityForReport } from "./ai-visibility-report.js";
 import { latestReviewThemes } from "./review-themes.js";
 import { reportReviewThemes, reviewThemesHeadline } from "../../shared/review-themes.js";
@@ -85,6 +86,7 @@ export function buildClientReportEmail({
   language = "en",
   intervalDays = 7,
   aiVisibility = null,
+  aiTraffic = null,
   reviewThemes = null,
   summary = null
 }) {
@@ -115,6 +117,12 @@ export function buildClientReportEmail({
           mention: aiVisibility.mentionRate,
           citation: aiVisibility.citationRate,
           share: aiVisibility.share
+        })
+      : "",
+    aiTraffic?.referrals
+      ? t("aiTrafficLine", {
+          sessions: aiTraffic.referrals.sessions.toLocaleString("en"),
+          events: aiTraffic.referrals.keyEvents.toLocaleString("en")
         })
       : "",
     localVoice ? t("mapsLine", { share: localVoice.share }) : "",
@@ -271,6 +279,12 @@ export async function sendClientReports(
     schedule.owner_email,
     schedule.target_host || safeHostname(report.url || "")
   );
+  const aiTraffic = await aiTrafficForReport(
+    env,
+    schedule.owner_email,
+    schedule.target_host || safeHostname(report.url || ""),
+    report
+  );
   let sent = 0;
   const failed = [];
   for (const recipient of recipients) {
@@ -286,6 +300,7 @@ export async function sendClientReports(
       language: locale.language,
       intervalDays: Number(schedule.interval_days || 7),
       aiVisibility,
+      aiTraffic,
       reviewThemes,
       summary
     });

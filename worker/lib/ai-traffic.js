@@ -1,0 +1,148 @@
+import { CRAWLER_ENGINES, crawlToVisit } from "../../shared/crawl-referral.js";
+
+const DAY_MS = 86_400_000;
+const ANSWER_WINDOW_DAYS = 28;
+const ANSWER_LOOKBACK_DAYS = 90;
+export const AI_TRAFFIC_ROWS = 5000;
+export const AI_ANSWER_ENGINES = Object.freeze({ google: "Google AI Overviews", bing: "Copilot" });
+
+const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+const bare = (host) =>
+  String(host || "")
+    .toLowerCase()
+    .replace(/^www\./, "");
+const marks = (list) => list.map(() => "?").join(", ");
+const int = (value) => Math.round(Number(value) || 0);
+
+export async function crawlToVisitFor(env, owner, hosts, since, now = Date.now()) {
+  const [hits, visits] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT day, crawler, SUM(hits) AS hits FROM crawler_hits WHERE owner_email = ? AND target_host IN (${marks(hosts)})
+        AND day >= ? GROUP BY day, crawler LIMIT 2000`
+    )
+      .bind(owner, ...hosts, since)
+      .all(),
+    env.WAITLIST_DB.prepare(
+      `SELECT day, engine, SUM(views) AS views FROM rum_ai_visits WHERE owner_email = ? AND target_host IN
+        (${marks(hosts)}) AND day >= ? GROUP BY day, engine LIMIT 2000`
+    )
+      .bind(owner, ...hosts, since)
+      .all()
+      .catch(() => ({ results: [] }))
+  ]);
+  return crawlToVisit(hits.results || [], visits.results || [], { now });
+}
+
+function referralView(search) {
+  const ai = search?.aiReferrals;
+  if (!(Number(ai?.sessions) > 0)) return null;
+  return {
+    sessions: int(ai.sessions),
+    keyEvents: int(ai.keyEvents),
+    engines: (ai.sources || [])
+      .filter((row) => Number(row?.sessions) > 0)
+      .map((row) => ({ engine: String(row.source), sessions: int(row.sessions), keyEvents: int(row.keyEvents) })),
+    range: search.range || null
+  };
+}
+
+async function answerTotals(env, owner, hosts, now) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT source, day, impressions, clicks, citations FROM gsc_ai_history WHERE owner_email = ? AND target_host IN
+      (${marks(hosts)}) AND day >= ? ORDER BY day`
+  )
+    .bind(owner, ...hosts, isoDay(now - ANSWER_LOOKBACK_DAYS * DAY_MS))
+    .all();
+  const answers = {};
+  for (const source of Object.keys(AI_ANSWER_ENGINES)) {
+    const own = results.filter((row) => row.source === source);
+    if (!own.length) continue;
+    const to = own.at(-1).day;
+    const from = isoDay(Date.parse(`${to}T00:00:00Z`) - (ANSWER_WINDOW_DAYS - 1) * DAY_MS);
+    const days = own.filter((row) => row.day >= from);
+    const sum = (key) => days.reduce((total, row) => total + int(row[key]), 0);
+    const totals = {
+      from: days[0].day,
+      to,
+      impressions: sum("impressions"),
+      clicks: sum("clicks"),
+      citations: sum("citations")
+    };
+    if (source === "google" ? totals.impressions : totals.citations) answers[source] = totals;
+  }
+  return Object.keys(answers).length ? answers : null;
+}
+
+export async function aiTrafficForReport(env, owner, host, report = {}, now = Date.now()) {
+  const name = bare(host);
+  if (!env.WAITLIST_DB || !owner || !name) return null;
+  try {
+    const hosts = [name, `www.${name}`];
+    const [crawls, answers] = await Promise.all([
+      crawlToVisitFor(env, owner, hosts, isoDay(now - 31 * DAY_MS), now),
+      answerTotals(env, owner, hosts, now)
+    ]);
+    const referrals = referralView(report?.searchPerformance);
+    const crawlers = crawls.engines.length
+      ? {
+          windowDays: crawls.windowDays,
+          engines: crawls.engines.map(({ engine, crawls: total, visits, ratio }) => ({
+            engine,
+            crawls: total,
+            visits,
+            ratio
+          }))
+        }
+      : null;
+    return referrals || crawlers || answers ? { referrals, crawlers, answers } : null;
+  } catch (error) {
+    console.error("ai traffic report", error);
+    return null;
+  }
+}
+
+export async function aiTrafficRows(env, owner, { hosts = [], from = "", to = "", limit = AI_TRAFFIC_ROWS } = {}) {
+  const where = `owner_email = ?${hosts.length ? ` AND target_host IN (${marks(hosts)})` : ""} AND day >= ? AND day <= ?`;
+  const read = (sql) =>
+    env.WAITLIST_DB.prepare(sql)
+      .bind(owner, ...hosts, from || "0000", to || "9999", limit + 1)
+      .all()
+      .then((found) => found.results || []);
+  const sources = await Promise.all([
+    read(
+      `SELECT day, target_host, crawler AS engine, SUM(hits) AS crawls FROM crawler_hits WHERE ${where} GROUP BY day,
+        target_host, crawler ORDER BY day LIMIT ?`
+    ),
+    read(
+      `SELECT day, target_host, engine, SUM(views) AS sessions FROM rum_ai_visits WHERE ${where} GROUP BY day,
+        target_host, engine ORDER BY day LIMIT ?`
+    ),
+    read(
+      `SELECT day, target_host, source AS engine, impressions, citations FROM gsc_ai_history WHERE ${where} ORDER BY
+        day LIMIT ?`
+    )
+  ]);
+  const cut = sources.filter((rows) => rows.length > limit).map((rows) => rows[limit - 1].day);
+  const before = cut.length ? cut.sort()[0] : "";
+  const merged = new Map();
+  const add = (row, engine, values) => {
+    if (!engine) return;
+    const host = bare(row.target_host);
+    const key = `${row.day}|${host}|${engine}`;
+    const entry = merged.get(key) || { day: row.day, host, engine, sessions: 0, crawls: 0, ai_impressions: 0 };
+    for (const [name, value] of Object.entries(values)) entry[name] += int(value);
+    merged.set(key, entry);
+  };
+  for (const row of sources[0]) add(row, CRAWLER_ENGINES[row.engine], { crawls: row.crawls });
+  for (const row of sources[1]) add(row, row.engine, { sessions: row.sessions });
+  for (const row of sources[2])
+    add(row, AI_ANSWER_ENGINES[row.engine], {
+      ai_impressions: row.engine === "bing" ? row.citations : row.impressions
+    });
+  const all = [...merged.values()].sort(
+    (a, b) => a.day.localeCompare(b.day) || a.host.localeCompare(b.host) || a.engine.localeCompare(b.engine)
+  );
+  const whole = before ? all.filter((row) => row.day < before) : all;
+  const rows = whole.length ? whole : all.filter((row) => row.day <= before);
+  return { rows, truncated: Boolean(before) };
+}

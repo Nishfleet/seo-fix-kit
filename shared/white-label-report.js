@@ -81,6 +81,7 @@ export function buildWhiteLabelReportHtml({
   implementation = null,
   peerBenchmark = null,
   aiVisibility = null,
+  aiTraffic = null,
   reviewThemes = null,
   extraSection = "",
   locale = share.locale || null
@@ -233,6 +234,8 @@ export function buildWhiteLabelReportHtml({
         ${crawled(aiAnswerReadinessSection(aiAnswerReadiness, Boolean(aiVisibility)))}
 
         ${withSource(aiVisibilitySection(aiVisibility), "Answers sampled from AI engines", dayLabel(aiVisibility?.at || ""))}
+
+        ${aiTrafficSection(aiTraffic, t)}
 
         ${crawled(growthOpportunitiesSection(growthOpportunities), "Audit data")}
 
@@ -1307,6 +1310,77 @@ function aiVisibilitySection(ai) {
       ${rivals}
       ${tone}
       ${steps}
+    </section>
+  `;
+}
+
+export function aiTrafficBody(traffic, t = clientTranslator("en"), { tables = true } = {}) {
+  const { referrals = null, crawlers = null, answers = null } = traffic || {};
+  const crawls = (crawlers?.engines || []).reduce((total, row) => total + row.crawls, 0);
+  const metrics = [
+    referrals ? metric(t("aiSessions"), count(referrals.sessions)) : "",
+    referrals ? metric(t("aiKeyEvents"), count(referrals.keyEvents)) : "",
+    crawls ? metric(t("aiCrawls"), count(crawls)) : "",
+    answers?.google ? metric(t("aiOverviewImpressions"), count(answers.google.impressions)) : "",
+    answers?.bing ? metric(t("copilotCitations"), count(answers.bing.citations)) : ""
+  ].join("");
+  if (!metrics) return "";
+  const table = (heads, rows) =>
+    `<table><thead><tr>${heads.map((head) => `<th>${escapeHtml(head)}</th>`).join("")}</tr></thead><tbody>${rows
+      .map((row) => `<tr>${row.map(cell).join("")}</tr>`)
+      .join("")}</tbody></table>`;
+  const sources = answers ? Object.values(answers) : [];
+  return `
+      <div class="meta-grid">${metrics}</div>
+      ${
+        tables && referrals?.engines.length
+          ? table(
+              [t("aiColAssistant"), t("aiSessions"), t("aiKeyEvents")],
+              referrals.engines.map((row) => [row.engine, count(row.sessions), count(row.keyEvents)])
+            )
+          : ""
+      }
+      ${referrals ? sourceNote("Google Analytics 4", rangeLabel(referrals.range?.startDate, referrals.range?.endDate)) : ""}
+      ${
+        tables && crawls
+          ? `<h3>${escapeHtml(t("aiCrawlsTitle", { days: crawlers.windowDays }))}</h3>${table(
+              [t("aiColAssistant"), t("aiCrawls"), t("aiColVisits"), t("aiColRatio")],
+              crawlers.engines.map((row) => [row.engine, count(row.crawls), count(row.visits), row.ratio ?? "\u2013"])
+            )}`
+          : ""
+      }
+      ${crawls ? sourceNote(t("aiCrawlerSource"), rangeLabel(...crawlWindow(crawlers.windowDays))) : ""}
+      ${
+        sources.length
+          ? sourceNote(
+              [answers.google && "Google Search Console", answers.bing && "Bing Webmaster Tools"]
+                .filter(Boolean)
+                .join(", "),
+              rangeLabel(
+                sources.map((row) => row.from).sort()[0],
+                sources
+                  .map((row) => row.to)
+                  .sort()
+                  .at(-1)
+              )
+            )
+          : ""
+      }`;
+}
+
+const crawlWindow = (days, now = Date.now()) => [new Date(now - (days - 1) * 86_400_000), new Date(now)];
+
+function aiTrafficSection(traffic, t) {
+  const body = aiTrafficBody(traffic, t);
+  if (!body) return "";
+  const sessions = traffic.referrals?.sessions;
+  return `
+    <section class="section">
+      <div class="section-title">
+        <p class="eyebrow">${escapeHtml(t("aiTrafficEyebrow"))}</p>
+        <h2>${escapeHtml(sessions ? t("aiTrafficTitle", { count: count(sessions) }) : t("aiTrafficTitleNoVisits"))}</h2>
+      </div>
+      ${body}
     </section>
   `;
 }

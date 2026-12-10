@@ -213,6 +213,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/looker/ai-visibility`, { query: pick(params, ["site", "from", "to"]) });
   }
 
+  listLookerAiTrafficRows(params = {}) {
+    return this.request("GET", `/v1/looker/ai-traffic`, { query: pick(params, ["site", "from", "to"]) });
+  }
+
   listLookerLocalRows(params = {}) {
     return this.request("GET", `/v1/looker/local`, { query: pick(params, ["site", "from", "to"]) });
   }
