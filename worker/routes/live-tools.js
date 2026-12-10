@@ -1,5 +1,5 @@
 import { LIVE_TOOL_SLUGS } from "../../shared/free-tools/live-slugs.js";
-import { structuredDataProblems } from "../../shared/site-audit-rules.js";
+import { describeSchemaProblem, structuredDataProblems } from "../../shared/site-audit-rules.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { cruxKey } from "../lib/crux-history.js";
 import { jsonNoStore } from "../lib/http.js";
@@ -80,7 +80,7 @@ export function readPage(html, baseUrl) {
       }
     });
   const problems = structuredDataProblems(jsonLd.filter((block) => !block.invalid).map((block) => block.text)).map(
-    (problem) => `${problem.type} is missing ${problem.missing.join(", ")} (see ${problem.doc}).`
+    (problem) => `${describeSchemaProblem(problem)} (see ${problem.doc}).`
   );
   jsonLd.forEach((block, index) => {
     if (block.invalid) problems.unshift(`JSON-LD block ${index + 1} is not valid JSON, so search engines ignore it.`);

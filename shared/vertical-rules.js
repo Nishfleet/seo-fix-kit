@@ -920,7 +920,7 @@ function paywallChecks({ rows }) {
         "warning",
         "Paywall has no paywall markup",
         "These pages show a subscription wall but say nothing about it in structured data. If Google sees more text than readers do, it can treat the page as cloaking.",
-        `${listed(unmarked.map((row) => row.label))} show a subscribe-to-read wall.`,
+        `${listed(unmarked.map((row) => row.label))} ${unmarked.length === 1 ? "shows" : "show"} a subscribe-to-read wall.`,
         'Add "isAccessibleForFree": false and a hasPart WebPageElement with the cssSelector of the gated section to the article markup.',
         { source: SOURCES.paywall, confidence: "needs-review" }
       )

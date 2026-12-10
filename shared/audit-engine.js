@@ -1125,12 +1125,13 @@ export function createAuditEngine({
         if (!page?.isHtml) continue;
         if (pages.length && Number(page.status) >= 400) continue;
         const finalKey = page.rendered?.finalUrl ? crawlKey(withoutHash(page.rendered.finalUrl)) : nextKey;
-        if (finalKey !== nextKey && !page.redirected && clientRedirectKind(page, nextUrl)) {
-          const hop = {
-            from: nextUrl,
-            to: withoutHash(page.rendered.finalUrl),
-            kind: clientRedirectKind(page, nextUrl)
-          };
+        const served = withoutHash(page.finalUrl || nextUrl);
+        const clientKind =
+          page.rendered?.finalUrl && hrefOf(withoutHash(page.rendered.finalUrl)) !== hrefOf(served)
+            ? clientRedirectKind(page, served)
+            : "";
+        if (clientKind) {
+          const hop = { from: served, to: withoutHash(page.rendered.finalUrl), kind: clientKind };
           if (clientRedirects.length < 200) clientRedirects.push(hop);
           page.clientRedirect = hop;
         }
@@ -1550,6 +1551,7 @@ export function createAuditEngine({
       return {
         url,
         finalUrl: result.url,
+        redirected: Boolean(result.url) && crawlKey(result.url) !== crawlKey(url),
         status: result.status,
         headers: result.headers,
         static: facts,
@@ -2291,13 +2293,23 @@ function localAuditUrlStatus(value) {
 
 const CANONICAL_HEAD_BYTES = 65_536;
 
+function hrefOf(url) {
+  try {
+    return new URL(url).href;
+  } catch {
+    return String(url || "");
+  }
+}
+
 function clientRedirectKind(page, requested) {
   if (page.static?.metaRefresh || page.rendered?.metaRefresh) return "meta refresh";
   if (Object.keys(page.headers || {}).some((key) => key.toLowerCase() === "refresh")) return "Refresh header";
   try {
     const from = new URL(requested);
     const to = new URL(page.rendered?.finalUrl || "");
-    return from.origin === to.origin && from.pathname === to.pathname ? "" : "JavaScript";
+    const samePath = from.origin === to.origin && from.pathname === to.pathname;
+    const sameTitle = (page.static?.title || "").trim() === (page.rendered?.title || "").trim();
+    return samePath && sameTitle ? "" : "JavaScript";
   } catch {
     return "";
   }
@@ -3820,11 +3832,37 @@ function buildFindings({
   const externalUnreachable =
     externalNoAnswer >= EXTERNAL_UNREACHABLE_MIN &&
     externalNoAnswer >= externalChecks.length * EXTERNAL_UNREACHABLE_SHARE;
+  const crawledOk = new Set(
+    pages
+      .filter((page) => Number(page.status) >= 200 && Number(page.status) < 300)
+      .flatMap((page) => [page.url, page.finalUrl, page.rendered?.finalUrl].filter(Boolean).map(crawlKey))
+  );
+  const challenged = pages.flatMap((page) =>
+    (page.linkChecks || []).filter((check) => check.kind === "internal" && isChallenged(check))
+  );
   const isBrokenInternal = (check) =>
     check.kind === "internal" &&
     isBrokenResource(check) &&
     !refusedByBotWall(check) &&
+    !isChallenged(check) &&
+    !(!check.status && crawledOk.has(crawlKey(check.url))) &&
     !isEmailProtectionUrl(check.url);
+  if (challenged.length && !plainRequestsBlocked) {
+    const urls = [...new Set(challenged.map((check) => formatResourceUrl(check.url)))];
+    add({
+      type: "issue",
+      severity: "notice",
+      title: "A bot challenge stopped some of our link checks",
+      why: "Your CDN or firewall answered some requests with a challenge page instead of the page itself. Those links weren't checked, and search and AI crawlers that hit the same rule can be blocked too.",
+      evidence: `${urls.length} URL${urls.length === 1 ? "" : "s"} challenged, including ${urls.slice(0, 3).join(", ")}.`,
+      fix: "Check the firewall, rate-limit or bot rules that match these paths, and make sure verified search and AI crawlers are allowed through.",
+      source:
+        "https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/",
+      confidence: "needs-review",
+      effort: "15-30 min",
+      workType: "technical"
+    });
+  }
   const sitewideBroken = sitewideBrokenLinks(
     pages.filter((page) => !isPrivateSignInPage(page)),
     isBrokenInternal
@@ -3839,7 +3877,7 @@ function buildFindings({
         .slice(0, 5)
         .map(
           ({ check, pages: count, region }) =>
-            `${formatResourceUrl(check.url)} returned ${check.status || check.error || "no response"} on ${count} pages${region ? ` (in the ${region})` : ""}`
+            `${formatResourceUrl(check.url)} returned ${check.status || resourceErrorText(check.error)} on ${count} pages${region ? ` (in the ${region})` : ""}`
         )
         .join("; "),
       fix: "Fix the link once in the shared menu, footer or sidebar template: point it at a page that loads, add a redirect, or remove it.",
@@ -5628,6 +5666,18 @@ export function sitewideBrokenLinks(pages = [], isBroken = () => false) {
     .sort((a, b) => b.pages - a.pages || a.check.url.localeCompare(b.check.url));
 }
 
+export function isChallenged(check) {
+  const mitigated = Object.entries(check?.headers || {}).find(([key]) => key.toLowerCase() === "cf-mitigated")?.[1];
+  return Boolean(check?.status && [403, 429, 503].includes(check.status) && /challenge/i.test(String(mitigated || "")));
+}
+
+function resourceErrorText(error) {
+  if (!error) return "no response";
+  return /timeout|timed out|aborted/i.test(String(error))
+    ? `no response within ${RESOURCE_LIMITS.timeoutMs / 1000} s`
+    : String(error);
+}
+
 function isBrokenResource(check) {
   if (isThrottledResource(check)) return false;
   if (isSameOriginInfraFailure(check)) return false;
@@ -5636,7 +5686,7 @@ function isBrokenResource(check) {
 
 function formatResourceEvidence(resources = []) {
   const shown = resources.slice(0, 5).map((resource) => {
-    const status = resource.status || resource.error || "no response";
+    const status = resource.status || resourceErrorText(resource.error);
     const destination =
       resource.redirected && resource.finalUrl && resource.finalUrl !== resource.url
         ? ` -> ${formatResourceUrl(resource.finalUrl)}`
