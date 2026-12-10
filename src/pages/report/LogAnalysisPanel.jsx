@@ -123,6 +123,9 @@ export function LogAnalysisPanel({ reportId }) {
             </div>
           )}
           <div className="scroll-x">
+            <h3 className="table-caption" aria-hidden="true">
+              Crawlers in this log
+            </h3>
             <TableExport
               filename="log-crawlers"
               label="crawlers in this log"
@@ -141,7 +144,7 @@ export function LogAnalysisPanel({ reportId }) {
               ]}
             />
             <table className="log-bots">
-              <caption>Crawlers in this log</caption>
+              <caption className="visually-hidden">Crawlers in this log</caption>
               <thead>
                 <tr>
                   <th scope="col">Crawler</th>

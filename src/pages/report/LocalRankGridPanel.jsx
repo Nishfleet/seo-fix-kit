@@ -1,5 +1,6 @@
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { formatDay } from "../../lib/format.js";
 
 function cellTone(rank) {
   if (rank === null) return "is-unknown";
@@ -51,7 +52,7 @@ export default function LocalRankGridPanel({ grid }) {
         <p>
           We searched Google Maps from {grid.size * grid.size} points in a {span} km by {span} km square around your
           listing, {grid.spacingKm} km apart. The centre square is your business. Green is the top 3 (the local pack),
-          amber is 4 to 10, red is lower or not listed. Checked {new Date(grid.checkedAt).toLocaleDateString()}.
+          amber is 4 to 10, red is lower or not listed. Checked {formatDay(grid.checkedAt)}.
         </p>
       </div>
       <DataAllowanceMeter />

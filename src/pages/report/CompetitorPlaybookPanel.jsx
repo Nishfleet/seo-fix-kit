@@ -47,9 +47,12 @@ function PatternTable({ entry }) {
   ];
   return (
     <div className="scroll-x">
+      <h3 className="table-caption" aria-hidden="true">
+        Page groups on {entry.domain}
+      </h3>
       <TableExport filename={`${entry.domain}-page-groups`} label={`page groups on ${entry.domain}`} rows={rows} />
       <table className="log-bots playbook-table">
-        <caption>Page groups on {entry.domain}</caption>
+        <caption className="visually-hidden">Page groups on {entry.domain}</caption>
         <thead>
           <tr>
             <th scope="col">Group</th>

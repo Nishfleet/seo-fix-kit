@@ -2,6 +2,7 @@ import { positionChange } from "../../../shared/rank-history.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { ChangeBadge } from "./RankTrackingPanel.jsx";
+import { formatDay } from "../../lib/format.js";
 
 const where = (position) => (position ? `#${position}` : "not in top 10");
 
@@ -33,7 +34,7 @@ export default function EngineRankings({ engines, domain, queued = 0 }) {
                 {rows.slice(0, 20).map((row) => (
                   <div className="rank-row-wrap" key={row.keyword}>
                     <KeywordRankRow
-                      label={new Date(row.checkedAt).toLocaleDateString()}
+                      label={formatDay(row.checkedAt)}
                       title={row.keyword}
                       detail={<>You: {where(row.position)}</>}
                       proof={row.url ? <>Ranking page: {row.url}</> : <>No page of yours in the top 10.</>}

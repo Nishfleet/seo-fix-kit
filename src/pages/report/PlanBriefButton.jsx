@@ -27,7 +27,7 @@ export function PlanBriefButton({ reportId, keyword, from }) {
     );
   return (
     <button
-      className="text-button plan-brief-button"
+      className="app-button-secondary plan-brief-button"
       disabled={state.status === "saving"}
       onClick={plan}
       title={state.message || `Plan a content brief for “${keyword}”`}

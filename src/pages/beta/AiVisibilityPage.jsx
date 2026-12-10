@@ -60,12 +60,14 @@ export function AiVisibilityPage() {
           )}
           {data.ready && (
             <p className="app-card-subtle aiv-engines">
-              Asking{" "}
-              {engines
-                .filter((engine) => !engine.optIn)
-                .map((engine) => PROVIDER_LABELS[engine.key])
-                .join(", ")}
-              , with live web search on.
+              We ask{" "}
+              {new Intl.ListFormat("en", { type: "conjunction" }).format(
+                engines
+                  .filter((engine) => !engine.optIn)
+                  .map((engine) => PROVIDER_LABELS[engine.key])
+                  .filter(Boolean)
+              )}{" "}
+              with live web search on.
             </p>
           )}
           <AddSiteCard full={data.sites.length >= data.plan.siteLimit} limit={data.plan.siteLimit} />
