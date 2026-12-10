@@ -137,6 +137,20 @@ function webhookEventChoice(events, chat, everything = false) {
     return { mode: "all", events: [...WEBHOOK_EVENTS] };
   if (events === "default" || (chat && (!Array.isArray(events) || !events.length)))
     return { mode: "default", events: [...SLACK_ALERT_EVENTS] };
+  if (Array.isArray(events)) {
+    if (!events.length)
+      return {
+        error: 'Pick at least one event, or pass "all" for every event.',
+        status: 400
+      };
+    const unknown = [...new Set(events.filter((event) => !WEBHOOK_EVENTS.includes(/** @type {any} */ (event))))];
+    if (unknown.length)
+      return {
+        error: `Unknown event${unknown.length === 1 ? "" : "s"}: ${unknown.map(String).join(", ")}. Event names are lowercase, like rank.dropped; the full list is in the API reference.`,
+        unknown,
+        status: 400
+      };
+  }
   return { mode: "chosen", events: cleanWebhookEvents(events) };
 }
 
@@ -474,6 +488,8 @@ async function createDeveloperWebhook(request, env, { api = false } = {}) {
 
   const chat = chatWebhookKind(urlCheck.url);
   const choice = webhookEventChoice(body.events, Boolean(chat), !api);
+  if (choice.error)
+    return jsonNoStore({ error: choice.error, ...(choice.unknown && { unknown: choice.unknown }) }, 400);
   const events = choice.events;
   const id = crypto.randomUUID();
   if (chat) {
@@ -574,6 +590,8 @@ async function updateDeveloperWebhook(request, env, { api = false } = {}) {
   const next = { ...row, updated_at: new Date().toISOString() };
   if (body.events !== undefined) {
     const choice = webhookEventChoice(body.events, Boolean(chatWebhookKind(row.url)));
+    if (choice.error)
+      return jsonNoStore({ error: choice.error, ...(choice.unknown && { unknown: choice.unknown }) }, 400);
     next.events_json = JSON.stringify(choice.events);
     next.events_mode = choice.mode;
   }

@@ -1152,6 +1152,29 @@ test("chat hooks made before new alerts follow the chat defaults, and any hook's
   const all = await call(world, `/v1/webhooks/${ids.picked}`, { method: "PATCH", bearer, body: { events: "all" } });
   assert.equal((await all.json()).webhook.events.length, WEBHOOK_EVENTS.length);
   assert.equal((await call(world, `/v1/webhooks/${ids.picked}`, { method: "PATCH", bearer, body: {} })).status, 400);
+  const eventsOf = (id) =>
+    JSON.parse(world.db.rows("SELECT events_json FROM api_webhooks WHERE id = ?", id)[0].events_json);
+  const before = eventsOf(ids.everything);
+  for (const events of [["ai_visiblity.dropped"], ["rank.dropped", "link.gaind"], ["RANK.DROPPED"], []]) {
+    const typo = await call(world, `/v1/webhooks/${ids.everything}`, { method: "PATCH", bearer, body: { events } });
+    assert.equal(typo.status, 400, JSON.stringify(events));
+    const refusal = await typo.json();
+    if (events.length) {
+      assert.deepEqual(
+        refusal.unknown,
+        events.filter((event) => !WEBHOOK_EVENTS.includes(event))
+      );
+      assert.match(refusal.error, /^Unknown events?: /);
+    } else assert.match(refusal.error, /Pick at least one event/);
+  }
+  assert.deepEqual(eventsOf(ids.everything), before, "a refused edit leaves the hook's events alone");
+  const created = await call(world, "/v1/webhooks", {
+    method: "POST",
+    bearer,
+    body: { url: "https://hooks.zapier.com/hooks/standard/1/typo/", events: ["audit.complete"] }
+  });
+  assert.equal(created.status, 400);
+  assert.deepEqual((await created.json()).unknown, ["audit.complete"]);
   assert.ok(OPENAPI.paths["/v1/webhooks/{webhook_id}"].patch, "the edit route is in OpenAPI");
 });
 
