@@ -68,6 +68,7 @@ import { apiGetAgentDesk } from "./agent-desk.js";
 import {
   createAiVisibilitySite,
   deleteAiVisibilitySite,
+  runAiVisibilitySiteNow,
   exploreAiVisibility,
   getAiVisibility,
   getAiVisibilityIdeas,
@@ -135,7 +136,7 @@ Map every URL to its file in the codebase before editing, use exact numbers and 
 Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix; compare_reports shows what changed between two kept reports of a site. Without a paid plan results are a preview with an upgrade_url. ask_audit answers a question about one saved report; check_draft scores a draft before it is published.
 
 Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), remove_site (stops its scheduled work; confirm the domain with the owner first), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
-AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), ai_prompt_volumes (AI search demand for questions), ai_mentions_lookup (any brand or domain in AI answers; shows the cost first), get_ai_crawlers and get_ai_referrals.
+AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), run_ai_visibility (checks a site now, once per 24 hours), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), ai_prompt_volumes (AI search demand for questions), ai_mentions_lookup (any brand or domain in AI answers; shows the cost first), get_ai_crawlers and get_ai_referrals.
 Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities, record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
@@ -2210,6 +2211,26 @@ function registerAiVisibilityTools(server, call) {
     },
     ({ site_id }) =>
       call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}`, deleteAiVisibilitySite, { method: "DELETE" })
+  );
+  server.registerTool(
+    "run_ai_visibility",
+    {
+      title: "Check a tracked site in AI answers now",
+      annotations: {
+        title: "Check a tracked site in AI answers now",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description: `Starts a full AI visibility check of a tracked site now instead of waiting for its weekly check. Use it when the owner just added questions with update_ai_visibility or shipped a fix and wants fresh answers, for example before get_ai_fix_verdict. It is included in the plan at no extra cost, runs at most once per 24 hours per site, and usually finishes within an hour. Returns queued: true, or COOLDOWN when the site was checked in the last 24 hours, or RUNNING when a check is already going. Read the results with get_ai_visibility once it finishes. Pass confirm: true once the owner wants the check. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({
+        site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility"),
+        confirm: z.literal(true).describe("true once the owner wants a check now")
+      })
+    },
+    ({ site_id }) =>
+      call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/run`, runAiVisibilitySiteNow, { method: "POST" })
   );
   server.registerTool(
     "get_ai_visibility_ideas",

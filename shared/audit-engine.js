@@ -6270,7 +6270,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/share-report": "2026-12-06T16:42:04Z",
   "/docs/fix-files": "2026-12-08T03:02:44Z",
   "/docs/github-pull-requests": "2026-12-08T03:02:44Z",
-  "/docs/cms-fixes": "2026-12-08T03:02:44Z",
+  "/docs/cms-fixes": "2026-12-08T04:16:13Z",
   "/docs/repair-queue": "2026-12-08T03:02:44Z",
   "/docs/keyboard-shortcuts": "2026-12-06T16:42:04Z",
   "/docs/google-search-console": "2026-12-06T16:42:04Z",
