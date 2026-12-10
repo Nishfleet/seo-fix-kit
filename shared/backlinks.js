@@ -205,9 +205,9 @@ const emptyBacklinks = () => ({
 export function mergeVendorBacklinks(backlinks, vendor, gone = new Set()) {
   if (!vendor?.links) return backlinks;
   const base = backlinks || emptyBacklinks();
-  const known = new Set([...base.links, ...(base.lostLinks || [])].map((link) => link.source));
-  for (const source of gone) known.add(source);
-  const added = vendor.links.filter((link) => !known.has(link.source));
+  const known = new Set([...base.links, ...(base.lostLinks || [])].map((link) => linkKey(link.source)));
+  for (const source of gone) known.add(linkKey(source));
+  const added = vendor.links.filter((link) => !known.has(linkKey(link.source)));
   return {
     ...base,
     links: [...base.links, ...added].sort((a, b) => rankOf(b) - rankOf(a)).slice(0, BACKLINKS_SHOWN),
@@ -231,9 +231,11 @@ export const LINK_SOURCES = Object.freeze({
 });
 export const BING_LINKS_SHOWN = 50;
 
-const linkKey = (url) => {
+export const linkKey = (url) => {
   const clean = cleanUrl(url);
-  return clean ? `${clean.host.replace(/^www\./, "")}${clean.pathname.replace(/\/+$/, "")}${clean.search}` : "";
+  return clean
+    ? `${clean.host.replace(/^www\./, "")}${clean.pathname.replace(/\/+$/, "")}${clean.search}`.toLowerCase()
+    : "";
 };
 
 function firstSources(link) {
@@ -244,8 +246,14 @@ function firstSources(link) {
   return link.verified === "live" ? ["common-crawl", "crawler"] : ["common-crawl"];
 }
 
-export function withLinkSources(backlinks, { vendorLinks = [], bingRows = [], authority = new Map() } = {}) {
-  const extra = (bingRows || []).filter((row) => cleanUrl(row?.sourceUrl) && cleanUrl(row?.targetUrl));
+export function withLinkSources(
+  backlinks,
+  { vendorLinks = [], bingRows = [], authority = new Map(), gone = new Set() } = {}
+) {
+  const goneKeys = new Set([...gone, ...(backlinks?.lostLinks || []).map((link) => link.source)].map(linkKey));
+  const extra = (bingRows || []).filter(
+    (row) => cleanUrl(row?.sourceUrl) && cleanUrl(row?.targetUrl) && !goneKeys.has(linkKey(row.sourceUrl))
+  );
   if (!backlinks && !extra.length) return backlinks;
   const base = backlinks || emptyBacklinks();
   const vendorKeys = new Set((vendorLinks || []).map((link) => linkKey(link.source)).filter(Boolean));

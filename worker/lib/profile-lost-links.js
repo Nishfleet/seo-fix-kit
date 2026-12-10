@@ -5,6 +5,7 @@ import {
   profileLostLinks,
   profileNewLinks
 } from "../../shared/profile-lost-links.js";
+import { linkKey } from "../../shared/backlinks.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { standingSourcesFor } from "./backlinks.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
@@ -107,16 +108,16 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = []) 
     .all()
     .catch(() => ({ results: [] }));
   const live = new Map(
-    liveLinks.filter((link) => link?.source && link.verified === "live").map((link) => [String(link.source), link])
+    liveLinks.filter((link) => link?.source && link.verified === "live").map((link) => [linkKey(link.source), link])
   );
   const restored = [];
   const lostDomains = new Set();
   const stillLost = new Set();
   for (const row of lost.results || []) {
-    const link = live.get(row.source_url);
+    const link = live.get(linkKey(row.source_url));
     const back = link && !(row.reason === "now-nofollow" && link.nofollow);
     if (!back) {
-      stillLost.add(row.source_url);
+      stillLost.add(linkKey(row.source_url));
       if (Number(row.alerted) === 1) lostDomains.add(linkDomain(row.source_url));
       continue;
     }
@@ -149,7 +150,7 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = []) 
     const site = sites.get(group.domain);
     if ((group.entries || [group]).every((entry) => restored.some((link) => link.source === entry.source))) continue;
     const fresh = (group.entries || [group]).filter((entry) => !pagesSeen.has(entry.source));
-    const freshPages = new Set(fresh.map((entry) => entry.source));
+    const freshPages = new Set(fresh.map((entry) => linkKey(entry.source)));
     const regained =
       lostDomains.has(group.domain) &&
       fresh.length > 0 &&
@@ -157,8 +158,8 @@ async function pickNewLinks(env, ownerEmail, host, groups, now, liveLinks = []) 
         (link) =>
           link?.source &&
           linkDomain(link.source) === group.domain &&
-          !freshPages.has(link.source) &&
-          !stillLost.has(link.source)
+          !freshPages.has(linkKey(link.source)) &&
+          !stillLost.has(linkKey(link.source))
       );
     const quiet = site?.alerted === 1 && now - Date.parse(site.at) < REARM_MS && !regained;
     if (site && site.alerted !== 0 && (!fresh.length || quiet)) continue;
