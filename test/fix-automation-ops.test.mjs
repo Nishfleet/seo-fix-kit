@@ -519,8 +519,7 @@ test("headless CMSs, Magento and Wix ?lang= never write a translated page's SEO 
     ["Strapi", createStrapiAdapter({ request })],
     ["Payload", createPayloadAdapter({ request })],
     ["DatoCMS", createDatoCmsAdapter({ request })],
-    ["Sanity", createSanityAdapter({ request })],
-    ["Magento", createMagentoAdapter({ request })]
+    ["Sanity", createSanityAdapter({ request })]
   ]) {
     const result = await applyFixes(adapter, site, [op]);
     assert.equal(result.ok, false, name);
@@ -603,8 +602,7 @@ test("language folders are refused only when the CMS really keeps that locale ap
     ["Strapi", createStrapiAdapter({ request, fetchPage })],
     ["Payload", createPayloadAdapter({ request, fetchPage })],
     ["DatoCMS", createDatoCmsAdapter({ request })],
-    ["Sanity", createSanityAdapter({ request, fetchPage })],
-    ["Magento", createMagentoAdapter({ request })]
+    ["Sanity", createSanityAdapter({ request, fetchPage })]
   ]) {
     const connection = site(`locales-${name}`);
     assert.equal(refused(await adapter.resolve(connection, "https://acme.com/en/about")), false, `${name} /en/`);
@@ -614,8 +612,7 @@ test("language folders are refused only when the CMS really keeps that locale ap
   assert.equal(refused(await contentful.resolve(site("cf-uk"), "https://acme.com/uk/contact")), false, "single locale");
   for (const [name, adapter] of [
     ["Strapi", createStrapiAdapter({ request, fetchPage })],
-    ["DatoCMS", createDatoCmsAdapter({ request })],
-    ["Magento", createMagentoAdapter({ request })]
+    ["DatoCMS", createDatoCmsAdapter({ request })]
   ]) {
     const connection = site(`fr-${name}`);
     assert.match(
@@ -716,38 +713,74 @@ test("Sanity with a document per language: each URL resolves to its own language
   assert.match((await unknown.resolve(site("sanity-unknown"), "https://acme.com/about")).reason, /main language/);
 });
 
-test("Magento with one website per country on one domain: only the default website's store view is main", async () => {
+test("Magento: each URL is matched to its store view by folder, store code or country domain, and only the default view is written", async () => {
   const writes = [];
+  const view = (id, code, website, base, link = base, locale = "en_GB") => ({
+    id,
+    code,
+    website_id: website,
+    locale,
+    base_url: base.replace("https:", "http:"),
+    secure_base_url: base,
+    base_link_url: link.replace("https:", "http:"),
+    secure_base_link_url: link
+  });
   const request = async (url, init = {}) => {
     const { pathname } = new URL(url);
     if (init.method && init.method !== "GET") writes.push(`${init.method} ${pathname}`);
-    if (pathname.endsWith("/store/storeViews"))
+    if (pathname.endsWith("/store/storeConfigs"))
       return Response.json([
-        { id: 0, code: "admin", website_id: 0 },
-        { id: 1, code: "uk", website_id: 1, store_group_id: 1 },
-        { id: 2, code: "fr", website_id: 2, store_group_id: 2 }
+        view(1, "en_gb", 1, "https://acme.com/", "https://acme.com/en_gb/"),
+        view(2, "fr_fr", 2, "https://acme.com/", "https://acme.com/fr_fr/", "fr_FR"),
+        view(3, "french", 3, "https://acme.com/", "https://acme.com/french/"),
+        view(4, "fr", 4, "https://acme.fr/", "https://acme.fr/", "fr_FR"),
+        view(5, "uk", 1, "https://acme.com/", "https://acme.com/uk/")
       ]);
     if (pathname.endsWith("/store/storeGroups"))
       return Response.json([
         { id: 1, website_id: 1, default_store_id: 1 },
-        { id: 2, website_id: 2, default_store_id: 2 }
+        { id: 2, website_id: 2, default_store_id: 2 },
+        { id: 3, website_id: 3, default_store_id: 3 },
+        { id: 4, website_id: 4, default_store_id: 4 }
       ]);
     if (pathname.endsWith("/store/websites"))
       return Response.json([
         { id: 0, code: "admin", default_group_id: 0 },
-        { id: 2, code: "france", default_group_id: 2 },
-        { id: 1, code: "base", default_group_id: 1 }
+        { id: 4, code: "france_site", default_group_id: 4 },
+        { id: 2, code: "fr_site", default_group_id: 2 },
+        { id: 1, code: "base", default_group_id: 1 },
+        { id: 3, code: "legacy", default_group_id: 3 }
       ]);
     if (pathname.endsWith("/products")) return Response.json({ items: [{ sku: "S1", name: "Shirt" }] });
     return Response.json({ items: [] });
   };
   const adapter = createMagentoAdapter({ request });
-  const connection = { id: "mg-2sites", siteHost: "acme.com", meta: { baseUrl: "https://acme.com" }, credentials: {} };
-  const french = await adapter.resolve(connection, "https://acme.com/fr/chemise.html");
-  assert.equal(french.ok, false);
-  assert.match(french.reason, /French \(fr\) version.*Magento/);
-  const uk = await adapter.resolve(connection, "https://acme.com/uk/shirt.html");
-  assert.equal(uk.ok, true, uk.reason);
+  const connection = { id: "mg-views", siteHost: "acme.com", meta: { baseUrl: "https://acme.com" }, credentials: {} };
+  for (const [url, code] of [
+    ["https://acme.com/fr_fr/chemise.html", "fr_fr"],
+    ["https://acme.com/french/chemise.html", "french"],
+    ["https://acme.fr/chemise.html", "fr"],
+    ["https://acme.com/uk/shirt.html", "uk"]
+  ]) {
+    const result = await adapter.resolve(connection, url);
+    assert.equal(result.ok, false, url);
+    assert.match(result.reason, new RegExp(`"${code}" store view.*default store view`), url);
+  }
+  assert.match((await adapter.resolve(connection, "https://acme.fr/chemise.html")).reason, /French \(France\)/);
+  for (const url of ["https://acme.com/en_gb/shirt.html", "https://acme.com/shirt.html"]) {
+    const result = await adapter.resolve(connection, url);
+    assert.equal(result.ok, true, `${url}: ${result.reason}`);
+  }
+  assert.match(
+    (await adapter.resolve(connection, "https://acme.de/hemd.html")).reason,
+    /couldn't tell which Magento store view/
+  );
+  const offline = createMagentoAdapter({ request: async () => Response.json({ message: "down" }, { status: 503 }) });
+  assert.match(
+    (await offline.resolve({ ...connection, id: "mg-down" }, "https://acme.com/shirt.html")).reason,
+    /couldn't tell which Magento store view/,
+    "when unsure, refuse"
+  );
   assert.deepEqual(writes, []);
 });
 
