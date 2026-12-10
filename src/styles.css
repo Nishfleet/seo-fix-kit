@@ -245,6 +245,16 @@ a {
   min-height: 32px;
 }
 
+.ui-language-ask {
+  align-items: center;
+  color: var(--ink-muted);
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 4px 8px;
+}
+
 @media (max-width: 860px) {
   .app-account-actions .ui-language {
     flex: none;

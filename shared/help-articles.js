@@ -513,6 +513,7 @@ export const HELP_ARTICLES = [
   {
     slug: "monitoring-and-alerts",
     category: "connect",
+    updated: "2026-12-10",
     title: "Weekly checks, uptime and alerts",
     summary:
       "Re-audit verified sites every week, watch uptime, and get alerts by email, Slack, Teams, Discord or Google Chat.",
@@ -527,7 +528,9 @@ export const HELP_ARTICLES = [
       "teams",
       "discord",
       "google chat",
-      "email"
+      "email",
+      "language",
+      "time zone"
     ],
     body: [
       { heading: "Weekly checks" },
@@ -537,6 +540,7 @@ export const HELP_ARTICLES = [
       "Every site with weekly checks on is checked about every 15 minutes. After two failed checks in a row we email you that the site is down, and again when it's back. A Down badge shows on Sites.",
       { heading: "Email" },
       "On **Alerts & API**, the email toggle sends a note when an audit finishes and after each weekly check: what got fixed, what's new and what to do next.",
+      "Sign-in, weekly check, audit, billing, Fix Pack, team and account emails go out in your email language. It starts as the language you pick in the app's **Language** menu, and the menu asks before changing a different saved one. Change it on **Billing** under **Language and region**, along with the time zone that sets the 8 AM send time. Client reports and the client portal use it too, unless a client has its own. Uptime, traffic and other alerts, and lead notifications, are in English for now. An email whose translation isn't ready yet goes out in English.",
       { heading: "Chat alerts" },
       "Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL under **Alerts and webhooks**. By default you hear about finished and failed audits, fixes that are confirmed or that regress, ranking drops, gains and page changes, traffic drops, lost AI citations, silent crawlers, broken connections and expiring domains. Traffic drops, silent crawlers, broken connections and @mentions always reach your chat channel. Any other HTTPS URL gets signed JSON. See [Webhooks](/docs/webhooks)."
     ],

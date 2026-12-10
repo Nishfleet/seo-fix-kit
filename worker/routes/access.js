@@ -34,8 +34,9 @@ import { ssoRequiredForEmail } from "./sso.js";
 import { body, email, number, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
 import { filterVisible } from "../lib/team-sites.js";
 import { stopHostWork } from "../lib/site-lifecycle.js";
+import { fillWorkspaceLanguage } from "../lib/workspace-settings.js";
 
-const trackingFields = { funnelKey: text(64), landingPath: text(500), source: text(80) };
+const trackingFields = { funnelKey: text(64), landingPath: text(500), source: text(80), uiLanguage: text(8) };
 const firstTouchFields = { ref: text(120), firstReferrer: text(500) };
 const trackingAliases = { funnel_key: "funnelKey", landing_path: "landingPath" };
 
@@ -214,7 +215,7 @@ async function requestAccessLink(request, env) {
   const returnTo = safeBetaReturnPath(body.returnTo);
   const accessUrl = `${origin}${returnTo}?access=${encodeURIComponent(token)}&email=${encodeURIComponent(ownerEmail)}`;
   try {
-    await sendAccessLinkEmail(env, { ownerEmail, accessUrl, code });
+    await sendAccessLinkEmail(env, { ownerEmail, accessUrl, code, uiLanguage: body.uiLanguage });
   } catch (error) {
     await env.WAITLIST_DB.prepare("DELETE FROM access_tokens WHERE token_hash = ?").bind(tokenHash).run();
     return jsonNoStore({ error: error?.message || "Access email could not be sent." }, 503);
@@ -302,6 +303,8 @@ async function signInWithToken(request, env, body, row) {
     request,
     metadata: { accessMode: "self-serve", expiresAt: session.expiresAt }
   });
+  if (body.uiLanguage && body.uiLanguage !== "en")
+    await fillWorkspaceLanguage(env, row.owner_email, body.uiLanguage).catch(() => "");
   const response = jsonNoStore({
     ok: true,
     status: "unlocked",
@@ -405,9 +408,9 @@ function safeBetaReturnPath(value) {
   return path;
 }
 
-async function sendAccessLinkEmail(env, { ownerEmail, accessUrl, code }) {
+async function sendAccessLinkEmail(env, { ownerEmail, accessUrl, code, uiLanguage = "" }) {
   const expiresMinutes = Math.max(1, Math.round(ACCESS_LINK_TTL_SECONDS / 60));
-  const message = await localizedAccessLinkMessage(env, { ownerEmail, accessUrl, code, expiresMinutes });
+  const message = await localizedAccessLinkMessage(env, { ownerEmail, accessUrl, code, expiresMinutes, uiLanguage });
   return sendWorkerEmail(env, { to: ownerEmail, ...message });
 }
 

@@ -44,10 +44,10 @@ export function accessLinkMessage({ ownerEmail, accessUrl, code, expiresMinutes,
 }
 
 /** @param {any} env
- * @param {{ ownerEmail: string, accessUrl: string, code: string, expiresMinutes: number }} options
+ * @param {{ ownerEmail: string, accessUrl: string, code: string, expiresMinutes: number, uiLanguage?: string }} options
  */
 export async function localizedAccessLinkMessage(env, options) {
-  const language = await recipientLanguage(env, options.ownerEmail).catch(() => "en");
+  const language = await recipientLanguage(env, options.ownerEmail, "", options.uiLanguage).catch(() => "en");
   const dictionary = await dictionaryFor(env, language);
   const message = await localizeEmail((t) => accessLinkMessage({ ...options, t }), dictionary, language);
   if (!message.language) return message;

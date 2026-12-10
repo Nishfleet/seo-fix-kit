@@ -1,4 +1,4 @@
-import { collapse, lookupText } from "../../shared/ui-language.js";
+import { collapse, isUiLanguage, lookupText } from "../../shared/ui-language.js";
 import { cleanLocale } from "../../shared/client-locale.js";
 import { readOverlay, readStatic } from "../routes/ui-translation.js";
 import { workspaceSettings } from "./workspace-settings.js";
@@ -61,10 +61,17 @@ export async function dictionaryFor(env, language, cache = new Map()) {
   return cache.get(language);
 }
 
-export async function recipientLanguage(env, recipientEmail, ownerEmail) {
+/** @param {any} env
+ * @param {string} recipientEmail
+ * @param {string} [ownerEmail]
+ * @param {unknown} [fallback] used only when neither account has a saved language; never saved here
+ */
+export async function recipientLanguage(env, recipientEmail, ownerEmail = "", fallback = "") {
   const [own, workspace] = await Promise.all([
     workspaceSettings(env, recipientEmail),
     ownerEmail && ownerEmail !== recipientEmail ? workspaceSettings(env, ownerEmail) : null
   ]);
-  return own.language || workspace?.language || "en";
+  return (
+    own.language || workspace?.language || (typeof fallback === "string" && isUiLanguage(fallback) ? fallback : "en")
+  );
 }
