@@ -1309,6 +1309,13 @@
     "issue": "multiple-h1"
   },
   {
+    "title": "Some internal pages took too long to respond",
+    "severity": "warning",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
     "title": "The <base> tag is broken, duplicated or points elsewhere",
     "severity": "warning",
     "area": "content",
@@ -1993,6 +2000,13 @@
     "area": "indexing",
     "source": "coverage-rules.js",
     "issue": "accessibility"
+  },
+  {
+    "title": "Noindex header may apply to every crawler",
+    "severity": "warning",
+    "area": "indexing",
+    "source": "audit-engine.js",
+    "issue": ""
   },
   {
     "title": "Organization sameAs entries are not full URLs",
