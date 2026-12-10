@@ -104,7 +104,11 @@ export async function aiTrafficForReport(env, owner, host, report = {}, now = Da
   }
 }
 
-export async function aiTrafficRows(env, owner, { hosts = [], from = "", to = "", limit = AI_TRAFFIC_ROWS } = {}) {
+export async function aiTrafficRows(
+  env,
+  owner,
+  { hosts = [], from = "", to = "", limit = AI_TRAFFIC_ROWS, cleared = false } = {}
+) {
   const where = `owner_email = ?${hosts.length ? ` AND target_host IN (${marks(hosts)})` : ""} AND day >= ? AND day <= ?`;
   const read = (sql) =>
     env.WAITLIST_DB.prepare(sql)
@@ -123,7 +127,14 @@ export async function aiTrafficRows(env, owner, { hosts = [], from = "", to = ""
     read(
       `SELECT day, target_host, source AS engine, impressions, clicks, citations, estimated FROM gsc_ai_history WHERE ${where}
         ORDER BY day LIMIT ?`
-    )
+    ),
+    cleared
+      ? read(
+          `SELECT day, target_host, source AS engine FROM gsc_ai_cleared c WHERE ${where} AND NOT EXISTS (SELECT 1 FROM
+            gsc_ai_history h WHERE h.owner_email = c.owner_email AND h.target_host = c.target_host AND h.source =
+            c.source AND h.day = c.day) ORDER BY day LIMIT ?`
+        ).catch(() => [])
+      : []
   ]);
   const cut = sources.filter((rows) => rows.length > limit).map((rows) => rows[limit - 1].day);
   const before = cut.length ? cut.sort()[0] : "";
@@ -155,6 +166,7 @@ export async function aiTrafficRows(env, owner, { hosts = [], from = "", to = ""
     });
     if (entry && Number(row.estimated) === 1) entry.ai_estimated = true;
   }
+  for (const row of sources[3]) add(row, AI_ANSWER_ENGINES[row.engine], { ai_impressions: 0, ai_clicks: 0 });
   const all = [...merged.values()].sort(
     (a, b) => a.day.localeCompare(b.day) || a.host.localeCompare(b.host) || a.engine.localeCompare(b.engine)
   );

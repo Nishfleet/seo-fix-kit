@@ -479,14 +479,20 @@ const dayAfter = (day) => (day ? new Date(Date.parse(`${day}T00:00:00Z`) + DAY_M
 async function aiTrafficFrom(db, owner, hosts, cursors, now) {
   const cursor = cursors.ai_traffic || "";
   if (!cursor || cursors.ai_traffic_pass) return dayAfter(cursor);
-  const changed = await db
-    .prepare(
-      `SELECT MIN(day) AS day FROM gsc_ai_history WHERE owner_email = ? AND imported_at > ?${
-        hosts.length ? ` AND target_host IN (${inClause(hosts)})` : ""
-      }`
-    )
-    .bind(owner, cursors.ai_traffic_at || "", ...hosts)
-    .first();
+  const since = (table, column) =>
+    db
+      .prepare(
+        `SELECT MIN(day) AS day FROM ${table} WHERE owner_email = ? AND ${column} > ?${
+          hosts.length ? ` AND target_host IN (${inClause(hosts)})` : ""
+        }`
+      )
+      .bind(owner, cursors.ai_traffic_at || "", ...hosts)
+      .first();
+  const [imported, cleared] = await Promise.all([
+    since("gsc_ai_history", "imported_at"),
+    since("gsc_ai_cleared", "cleared_at").catch(() => null)
+  ]);
+  const changed = { day: [imported?.day, cleared?.day].filter(Boolean).sort()[0] };
   const refresh = new Date(now - AI_TRAFFIC_REFRESH_DAYS * DAY_MS).toISOString().slice(0, 10);
   return [dayAfter(cursor), refresh, changed?.day].filter(Boolean).sort()[0];
 }
@@ -542,6 +548,7 @@ export async function collectRows(env, connection, cursors = {}, now = Date.now(
   const traffic = await aiTrafficRows(env, owner, {
     hosts,
     from: await aiTrafficFrom(db, owner, hosts, cursors, now),
+    cleared: true,
     to: new Date(now - DAY_MS).toISOString().slice(0, 10)
   });
   const localBatch = nextBatch(local.results || [], "checked_at", LOCAL_PER_RUN);

@@ -859,13 +859,34 @@ test("Search Console AI imports read US month starts, retire superseded periods 
     );
   for (const csv of [
     "Month,Clicks,Impressions\n10/01/2026,10,3100\n11/01/2026,10,3000\n12/01/2026,10,900\n",
-    "Date,Clicks,Impressions\n10/1/2026,10,3100\n11/1/2026,10,3000\n12/1/2026,10,900\n",
     "Month,Clicks,Impressions\n01/10/2026,10,3100\n01/11/2026,10,3000\n01/12/2026,10,900\n"
   ]) {
     const db = createTestD1();
     await save(db, await read(csv));
     assert.deepEqual(months(db), { "2026-10": 3100, "2026-11": 3000, "2026-12": 900 }, csv.split("\n")[1]);
   }
+  for (const csv of [
+    "Date,Clicks,Impressions\n10/1/2026,10,3100\n11/1/2026,10,3000\n12/1/2026,10,900\n",
+    "Date,Clicks,Impressions\n" +
+      Array.from({ length: 12 }, (_, at) => `01/${String(at + 1).padStart(2, "0")}/2026,1,10`).join("\n"),
+    "Day,Clicks,Impressions\n" + Array.from({ length: 7 }, (_, at) => `1/${at + 1}/2026,1,10`).join("\n"),
+    "Date,Clicks,Impressions\n01/01/2026,1,10\n01/02/2026,1,10\n",
+    "Date,Clicks,Impressions\n" + Array.from({ length: 7 }, (_, at) => `0${at + 1}/01/2026,1,10`).join("\n")
+  ])
+    assert.equal(
+      (await read(csv)).status,
+      "ambiguous_dates",
+      `${csv.split("\n")[1]}: Jan days and month starts can't be told apart under a Date or Day header`
+    );
+  assert.deepEqual(
+    (
+      await read("Date,Clicks,Impressions\n" + Array.from({ length: 7 }, (_, at) => `2/${at + 1}/2026,1,10`).join("\n"))
+    ).daily
+      .map((row) => row.day)
+      .slice(0, 2),
+    ["2026-02-01", "2026-02-02"],
+    "February days are still read as days"
+  );
   for (const csv of [
     "Week,Clicks,Impressions\n10/05/2026,1,70\n10/12/2026,1,70\n",
     "Week,Clicks,Impressions\n05/10/2026,1,70\n12/10/2026,1,70\n"
@@ -886,6 +907,23 @@ test("Search Console AI imports read US month starts, retire superseded periods 
     wrong.rows("SELECT period_from FROM gsc_ai_periods ORDER BY period_from").map((row) => row.period_from),
     ["2026-11-23", "2026-11-30"]
   );
+  const novemberWeeks = "Week,Clicks,Impressions\nNov 23 – 29 2026,70,1400\nNov 30 – Dec 6 2026,70,1400\n";
+  const monthThenWeeks = createTestD1();
+  await save(monthThenWeeks, await read("Month,Clicks,Impressions\n2026-11-01,300,6000\n"));
+  await save(monthThenWeeks, await read(novemberWeeks));
+  assert.equal(sum(monthThenWeeks, "2026-11-01", "2026-11-30"), 6000, "a week crossing the month end keeps the month");
+  assert.equal(sum(monthThenWeeks, "2026-11-23", "2026-11-29"), 1400);
+  assert.equal(monthThenWeeks.rows("SELECT * FROM gsc_ai_periods").length, 3);
+  const weeksThenMonth = createTestD1();
+  const sixWeeks = Array.from({ length: 6 }, (_, at) => {
+    const start = new Date(Date.parse("2026-10-26") + at * 7 * 86_400_000).toISOString().slice(0, 10);
+    return `${start},70,1400`;
+  });
+  await save(weeksThenMonth, await read(`Week,Clicks,Impressions\n${sixWeeks.join("\n")}\n`));
+  await save(weeksThenMonth, await read("Month,Clicks,Impressions\n2026-11-01,300,6000\n"));
+  assert.equal(sum(weeksThenMonth, "2026-10-26", "2026-10-31"), 1200, "the weeks either side of November stay");
+  assert.equal(sum(weeksThenMonth, "2026-12-01", "2026-12-06"), 1200);
+  assert.equal(sum(weeksThenMonth, "2026-11-01", "2026-11-30"), 6000);
   const running = createTestD1();
   await save(
     running,
