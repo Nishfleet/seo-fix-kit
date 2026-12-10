@@ -271,8 +271,21 @@ If more than half of a run's changes (4 or more) have to be undone, Autopilot pa
 
 Every CMS adapter except BigCommerce (which has its own retry in `commerce.js`) gets its request function through
 `rateLimitedRequest` (`shared/fix-apply/rate-limit.js`, wired in `adapterFor`). A 429 is retried up to three tries,
-waiting for `Retry-After`, `X-RateLimit-Reset` or `X-Rate-Limit-Time-Reset-Ms` (at most 30 seconds each). Storyblok
+waiting for `Retry-After`, `X-RateLimit-Reset`, `X-Rate-Limit-Time-Reset-Ms`, `X-Contentful-RateLimit-Reset` or
+HubSpot's `X-HubSpot-RateLimit-Interval-Milliseconds` (at most 30 seconds each). Storyblok
 calls are spaced 350 ms apart (3 a second on free spaces). Webflow calls slow to one per `60 s / X-RateLimit-Limit`
 once `X-RateLimit-Remaining` runs low. Undo and the automatic restore after a failed batch go through the same
-request function, so they wait too. If the limit outlasts every retry, the batch is put back and the error says to
-wait a minute (`rateLimited: true` on the result).
+request function, so they wait too.
+
+If the limit outlasts every retry:
+
+- While pages are found or read (preview, or apply before anything is written), the whole batch stops with HTTP 429,
+  `code: "CMS_RATE_LIMITED"` and `rateLimited: true`. Nothing is listed as a hand edit and nothing is changed.
+- During the writes, the restore first waits out the vendor's window (its reset header, or 60 seconds when it sends
+  none; at most 60 seconds), then puts the written pages back. The 502 carries `rateLimited: true`, `rolledBack` and
+  `restoreErrors`. If some pages could not be put back, it also carries `applicationId`, and the error says how many
+  pages still have the new values and to use Undo.
+- Autopilot records the run as `rate_limited` and tries the same report again on its next run, unless pages were
+  left changed.
+
+The UI, `/v1` and MCP `apply_cms_fixes` share this handler, so they all get these fields.

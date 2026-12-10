@@ -119,9 +119,15 @@ export async function siteRedirectTarget(url) {
   return redirectChain[0]?.to || "";
 }
 
-const paced = (request) => rateLimitedRequest(request);
-
 export function adapterFor(provider, env = {}) {
+  const limits = {};
+  const paced = (request) => rateLimitedRequest(request, { limits });
+  const adapter = buildAdapter(provider, env, paced);
+  if (adapter) adapter.rateLimitWaitMs = () => limits.waitMs || 0;
+  return adapter;
+}
+
+function buildAdapter(provider, env, paced) {
   if (provider === "wordpress") return createWordPressAdapter({ request: paced(customerSiteRequest) });
   if (provider === "shopify")
     return createShopifyAdapter({

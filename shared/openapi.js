@@ -4366,7 +4366,7 @@ export const OPENAPI = {
         operationId: "saveContentDraft",
         summary: "Save a draft or status on a brief",
         description:
-          "Saves a draft on a brief, where the app's Your briefs list, the editor on any device and the brief's share link pick it up, and returns its score. Send status (planned, writing or done) to move the brief along, with or without a draft. No data calls.",
+          "Saves a draft on a brief, where the app's Your briefs list, the editor on any device and the brief's share link pick it up, and returns its score. Send base_updated_at to save only if nobody changed the draft since you read it. The previous draft is kept in the brief's history. Send status (planned, writing or done) to move the brief along, with or without a draft. No data calls.",
         tags: ["Content"],
         requestBody: {
           required: true,
@@ -4377,7 +4377,12 @@ export const OPENAPI = {
                 properties: {
                   title: { type: "string", maxLength: 300 },
                   html: { type: "string", description: "HTML or Markdown." },
-                  status: { type: "string", enum: ["planned", "writing", "done"] }
+                  status: { type: "string", enum: ["planned", "writing", "done"] },
+                  base_updated_at: {
+                    type: ["string", "null"],
+                    description:
+                      "The draft's updatedAt when you read it (null if it had none). If the stored draft changed since, nothing is saved and the answer is 409 with the stored draft."
+                  }
                 }
               },
               example: {
@@ -4404,7 +4409,28 @@ export const OPENAPI = {
           },
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
-          404: { $ref: "#/components/responses/NotFound" }
+          404: { $ref: "#/components/responses/NotFound" },
+          409: {
+            description: "The draft changed since base_updated_at. The stored draft is returned and nothing was saved.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    error: { type: "string" },
+                    draft: {
+                      type: "object",
+                      properties: {
+                        title: { type: "string" },
+                        html: { type: "string" },
+                        updated_at: { type: "string", format: "date-time" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -5591,7 +5617,7 @@ export const OPENAPI = {
         operationId: "createWebhook",
         summary: "Add a webhook",
         description:
-          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, rank.improved, rank.page_changed, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.dropped, ai_visibility.area_dropped, ai_visibility.sentiment_dropped, connection.broken, review.low_star, review.reply_rejected and link.lost. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
+          "Adds a public HTTPS URL that receives event posts: up to 5 active webhooks with a Fix Pack or no plan, 25 on Pro and 100 on Agency Workspace (each switched-on Zap or n8n workflow uses one). Pass sites to send only events for those sites; events that aren't about one site still arrive, except connection.broken, which arrives only when the broken connection is for one of those sites (account-wide breaks, like Google, go only to webhooks with no sites). For your own URL, the response includes the signing secret once. For Slack, Discord, Teams or Google Chat URLs, a test message is sent first and no secret is returned. With no events, your own URL gets audit.completed and audit.failed, and chat URLs get audit.completed, audit.failed, rank.dropped, rank.improved, rank.page_changed, repair_action.fixed, repair_action.regressed, traffic.dropped, site.expiring, crawlers.silent, ai_visibility.citation_lost, ai_visibility.dropped, ai_visibility.area_dropped, ai_visibility.sentiment_dropped, connection.broken, review.low_star, review.reply_rejected, link.lost and link.gained. Chat URLs also always get traffic.dropped, crawlers.silent, connection.broken and comment.mentioned.",
         tags: ["Webhooks"],
         requestBody: {
           required: true,

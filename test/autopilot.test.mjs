@@ -69,12 +69,14 @@ test("Autopilot picks only safe, allowed changes and pauses when most don't stic
   assert.match(mail.text, /image alt text on \/a/);
 });
 
-function installFetch(wp, stale) {
+function installFetch(wp, stale, limited = { on: false }) {
   const original = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     if (url.hostname === "cloudflare-dns.com") return Response.json({ Answer: [{ type: 1, data: "93.184.215.14" }] });
     if (url.hostname !== "acme-widgets.example") throw new Error(`Unexpected fetch to ${url}`);
+    if (limited.on && url.pathname.startsWith("/wp-json/"))
+      return Response.json({ code: "rate_limited" }, { status: 429, headers: { "retry-after": "0.25" } });
     if (url.searchParams.has("sfk_verify") && stale.has(url.pathname))
       return new Response(
         `<html><head><title>Cached</title><meta name="description" content="Old about text"></head></html>`,
@@ -92,7 +94,8 @@ function installFetch(wp, stale) {
 test("Autopilot applies the latest audit's fixes, checks them live, undoes what didn't stick and reports back", async (t) => {
   const wp = fakeWordPress();
   const stale = new Set(["/about"]);
-  t.after(installFetch(wp, stale));
+  const limited = { on: false };
+  t.after(installFetch(wp, stale, limited));
   const db = createTestD1();
   const env = { WAITLIST_DB: db, FIX_APPLY_ENCRYPTION_KEY: randomBytes(32).toString("base64url") };
   const report = JSON.parse(fs.readFileSync(new URL("../e2e/fixtures/report.json", import.meta.url), "utf8"));
@@ -173,6 +176,24 @@ test("Autopilot applies the latest audit's fixes, checks them live, undoes what 
   assert.equal(on.settings.enabled, true);
   assert.deepEqual(on.settings.kinds, ["descriptions"]);
 
+  limited.on = true;
+  const [busy] = await runAutopilot(env);
+  assert.equal(busy.status, "rate_limited", "a CMS limit is not a report with nothing to fix");
+  const cms = (step, body) =>
+    call(`/api/reports/${REPORT}/cms-fixes/${step}`, { method: "POST", body: { connectionId, ...body } });
+  const preview = await cms("preview");
+  assert.equal(preview.status, 429);
+  assert.deepEqual(await preview.json(), {
+    error:
+      "WordPress's API limit was reached, even after waiting. Nothing was changed. Wait a minute, then preview again.",
+    code: "CMS_RATE_LIMITED",
+    rateLimited: true
+  });
+  const apply = await cms("apply", { ops: [{ pageUrl: `${SITE}/about`, key: "title", value: "About | Acme" }] });
+  assert.equal(apply.status, 429);
+  assert.equal((await apply.json()).rateLimited, true);
+  limited.on = false;
+
   const [result] = await runAutopilot(env);
   assert.equal(result.status, "partly_kept");
   assert.ok(result.kept >= 1);
@@ -181,8 +202,10 @@ test("Autopilot applies the latest audit's fixes, checks them live, undoes what 
   assert.equal(wp.posts[12].fields.description, "Old about text", "the change that didn't show live is undone");
 
   const view = await (await call(path)).json();
-  assert.equal(view.runs.length, 1);
-  assert.equal(view.runs[0].status, "partly_kept");
+  assert.deepEqual(
+    view.runs.map((run) => run.status),
+    ["partly_kept", "rate_limited"]
+  );
   const pages = (rows) => rows.filter((row) => row.key === "description").map((row) => row.pageUrl);
   assert.deepEqual(pages(view.runs[0].detail.kept), [`${SITE}/`]);
   assert.deepEqual(pages(view.runs[0].detail.rolledBack), [`${SITE}/about`]);
