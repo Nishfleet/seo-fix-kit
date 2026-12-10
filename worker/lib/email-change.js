@@ -44,7 +44,7 @@ const IN_USE_SQL = `SELECT 1 AS used FROM beta_sessions WHERE owner_email = ?1
   UNION ALL SELECT 1 FROM audit_jobs WHERE owner_email = ?1
   UNION ALL SELECT 1 FROM offer_entitlements WHERE owner_email = ?1
   UNION ALL SELECT 1 FROM fix_requests WHERE owner_email = ?1
-  UNION ALL SELECT 1 FROM team_members WHERE member_email = ?1
+  UNION ALL SELECT 1 FROM team_members WHERE member_email = ?1 AND status = 'active'
   UNION ALL SELECT 1 FROM account_email_moves WHERE old_email = ?1
   LIMIT 1`;
 
@@ -339,6 +339,10 @@ export async function moveAccountEmail(env, oldEmail, newEmail, now = new Date()
   const [oldHash, newHash] = await Promise.all([sha256Hex(oldEmail), sha256Hex(newEmail)]);
   await env.WAITLIST_DB.batch([
     ...reseal.statements,
+    env.WAITLIST_DB.prepare(
+      `DELETE FROM team_members WHERE member_email = ?1 AND status <> 'active' AND owner_email IN (SELECT owner_email
+        FROM team_members WHERE member_email = ?2 AND status IN ('active', 'invited'))`
+    ).bind(newEmail, oldEmail),
     ...identity,
     env.WAITLIST_DB.prepare("UPDATE search_term_pool SET owner_hash = ? WHERE owner_hash = ?").bind(newHash, oldHash),
     env.WAITLIST_DB.prepare(

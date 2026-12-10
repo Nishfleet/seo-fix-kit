@@ -52,20 +52,38 @@ export async function effectiveSignIn(env, row) {
   return key?.held_until && key.held_until > new Date().toISOString() ? "passkey-held" : method;
 }
 
+export const HELD_FOR_OWNER = `(COALESCE(p.held_until, '') > ?2 OR (p.weak_origin = 1 AND
+  COALESCE(m.passkey_hold_until, '') > ?2 AND p.created_at < m.passkey_hold_until))`;
+
+export const MEMBER_FOR_OWNER = `LEFT JOIN team_members m ON m.owner_email = ?1 AND m.member_email = p.owner_email AND
+  m.status = 'active' AND (m.revoked_at IS NULL OR m.revoked_at = '')`;
+
 export async function passkeyStateFor(env, ownerEmail, { signInMethod = "", passkeyId = "" } = {}) {
   if (signInMethod === "sso") return "strong";
   if (signInMethod !== "passkey" && signInMethod !== "passkey-held") return "weak";
   if (!passkeyId) return "strong";
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT p.held_until, a.decision FROM passkeys p LEFT JOIN passkey_approvals a ON a.credential_id = p.credential_id
-      AND a.owner_email = ? WHERE p.credential_id = ? LIMIT 1`
+    `SELECT a.decision, CASE WHEN ${HELD_FOR_OWNER} THEN 1 ELSE 0 END AS held FROM passkeys p ${MEMBER_FOR_OWNER}
+      LEFT JOIN passkey_approvals a ON a.credential_id = p.credential_id AND a.owner_email = ?1
+      WHERE p.credential_id = ?3 LIMIT 1`
   )
-    .bind(ownerEmail, passkeyId)
+    .bind(ownerEmail, new Date().toISOString(), passkeyId)
     .first();
   if (!row) return "weak";
   if (row.decision === "blocked") return "blocked";
   if (row.decision === "approved") return "strong";
-  return row.held_until && row.held_until > new Date().toISOString() ? "held" : "strong";
+  return Number(row.held) === 1 ? "held" : "strong";
+}
+
+export async function heldPasskeysFor(env, ownerEmail, memberEmail) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT p.credential_id, p.name FROM passkeys p ${MEMBER_FOR_OWNER} WHERE p.owner_email = ?3 AND ${HELD_FOR_OWNER}
+      AND NOT EXISTS (SELECT 1 FROM passkey_approvals a WHERE a.credential_id = p.credential_id AND a.owner_email = ?1)
+      LIMIT 20`
+  )
+    .bind(ownerEmail, new Date().toISOString(), memberEmail)
+    .all();
+  return rows.results || [];
 }
 
 export async function passkeyGateFor(env, ownerEmail, session) {
@@ -76,7 +94,7 @@ export async function passkeyGateFor(env, ownerEmail, session) {
 
 export function passkeyRequiredMessage(ownerEmail, gate = "") {
   if (gate === "held")
-    return `Your new passkey can open ${ownerEmail}'s workspace once they approve it, or ${PASSKEY_HOLD_HOURS} hours after you added it.`;
+    return `Your new passkey can open ${ownerEmail}'s workspace once they approve it, or ${PASSKEY_HOLD_HOURS} hours after you added it or joined.`;
   if (gate === "blocked")
     return `${ownerEmail} blocked this passkey for their workspace. Sign in with another passkey, or ask them.`;
   return `${ownerEmail} asks teammates to sign in with a passkey. Add one under Billing, Sign-in and security, then sign in with it to open this workspace.`;
