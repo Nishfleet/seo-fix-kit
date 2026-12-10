@@ -79,6 +79,9 @@ function RegionalForm({ settings }) {
           </select>
         </div>
       </div>
+      <p className="app-footnote">
+        Billing and account emails follow this language. Alerts and sign-in codes are in English for now.
+      </p>
       <p className="regional-preview" aria-live="polite">
         <span>Dates look like</span>
         <strong translate="no">{sampleDate(draft.locale, draft.timeZone)}</strong>
