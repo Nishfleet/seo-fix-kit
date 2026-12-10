@@ -175,7 +175,21 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
     place: "Leeds, England",
     threshold: 3,
     drops: [{ keyword: "blue widgets", from: 4, to: 11, depth: 100, url: "https://example.com/widgets" }],
-    left: [{ keyword: "red widgets", from: 3, to: 4, depth: 100, band: 3, url: "https://example.com/red" }]
+    left: [{ keyword: "red widgets", from: 3, to: 4, depth: 100, band: 3, url: "https://example.com/red" }],
+    google_update: {
+      name: "December 2026 spam update",
+      start: "2026-12-08",
+      end: "2026-12-09",
+      url: "https://status.search.google.com/incidents/heo3hA3QQ3rnMjqxFW5z"
+    },
+    google_updates: [
+      {
+        name: "December 2026 spam update",
+        start: "2026-12-08",
+        end: "2026-12-09",
+        url: "https://status.search.google.com/incidents/heo3hA3QQ3rnMjqxFW5z"
+      }
+    ]
   },
   "rank.improved": {
     url: SITE.url,
@@ -241,7 +255,9 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
       click_drop_percent: 60,
       likely_causes: ["/pricing returns 500 since 3 Dec"],
       top_pages: [{ page: "https://example.com/pricing", clicks_before: 90, clicks_after: 10 }],
-      top_queries: [{ query: "example pricing", clicks_before: 60, clicks_after: 5 }]
+      top_queries: [{ query: "example pricing", clicks_before: 60, clicks_after: 5 }],
+      google_update: null,
+      google_updates: []
     }
   },
   "site.expiring": {

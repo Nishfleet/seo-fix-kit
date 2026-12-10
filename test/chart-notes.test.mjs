@@ -401,18 +401,21 @@ test("the daily refresh stores the dashboard feed once a day and keeps the old l
   assert.equal(stored.updates.length, 2);
 });
 
-test("the December 2026 spam update is dated from the dashboard and named on drops in its window", async () => {
+test("the December 2026 spam update is open until the dashboard posts its end, and named on drops in its window", async () => {
   const { updateDuring } = await import("../shared/google-updates.js");
   const spam = GOOGLE_UPDATES.find((entry) => entry.id === "december-2026-spam-update");
   assert.ok(spam);
   assert.equal(spam.kind, "spam");
   assert.equal(spam.start, "2026-12-08");
-  assert.equal(spam.end, "2026-12-09");
+  assert.equal(spam.end, "");
   assert.match(spam.url, /^https:\/\/status\.search\.google\.com\/incidents\/[A-Za-z0-9]+$/);
   for (const day of ["2026-12-08", "2026-12-11", "2026-12-15"]) {
     assert.equal(updateDuring(GOOGLE_UPDATES, "2026-12-01", day)?.name, "December 2026 spam update", day);
   }
-  assert.equal(updateDuring(GOOGLE_UPDATES, "2026-12-17", "2026-12-24"), null);
+  assert.equal(updateDuring(GOOGLE_UPDATES, "2027-01-06", "2027-01-12"), null);
+  const ended = mergeGoogleUpdates(GOOGLE_UPDATES, [{ ...spam, end: "2026-12-12" }]);
+  assert.equal(ended.find((entry) => entry.id === spam.id).end, "2026-12-12");
+  assert.equal(updateDuring(ended, "2026-12-20", "2026-12-26"), null);
   assert.equal(updateDuring(GOOGLE_UPDATES, "2026-11-25", "2026-12-07")?.name, "November 2026 core update");
 });
 

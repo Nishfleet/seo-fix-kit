@@ -577,3 +577,18 @@ test("a home page that only rewrites its address in the browser is judged by the
   });
   assert.doesNotMatch(titles, /Robots\.txt blocks search engines/);
 });
+
+test("a home page that moves host and answers slowly is still judged by the new host's robots.txt", async () => {
+  const target = await serve(async (request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    if (path === "/" && !request.headers["x-browser"]) await new Promise((resolve) => setTimeout(resolve, 6_000));
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  const { titles } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nDisallow: /\n");
+    return send(response, 301, { location: `${target.replace("127.0.0.1", "localhost")}${path}` }, "");
+  });
+  assert.doesNotMatch(titles, /Robots\.txt blocks search engines/);
+});
