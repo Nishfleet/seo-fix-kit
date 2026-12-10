@@ -1371,10 +1371,29 @@ test("new links count once per linking site, and the scope can be set over the A
   assert.equal(patched.status, 200);
   assert.deepEqual(await patched.json(), {
     ok: true,
+    auditEmails: true,
     lostLinkEmails: true,
     newLinkEmails: false,
+    lostLinkEmailsActive: true,
+    newLinkEmailsActive: false,
     newLinkScope: "all"
   });
+  const snake = await (await api("/v1/link-alerts", { method: "PATCH", body: { new_link_scope: "strong" } })).json();
+  assert.equal(snake.newLinkScope, "strong", "snake_case names work like the rest of /v1");
+  const paused = await (
+    await api("/v1/link-alerts", { method: "PATCH", body: { audit_emails: false, new_link_emails: true } })
+  ).json();
+  assert.equal(paused.newLinkEmails, true);
+  assert.equal(paused.newLinkEmailsActive, false, "link emails are not sent while audit emails are off");
+  assert.match(paused.note, /Audit emails are off/);
+  const resumed = await (
+    await api("/v1/link-alerts", {
+      method: "PATCH",
+      body: { auditEmails: true, newLinkScope: "all", newLinkEmails: false }
+    })
+  ).json();
+  assert.equal(resumed.auditEmails, true);
+  assert.equal(resumed.note, undefined);
   assert.equal((await api("/v1/link-alerts", { method: "PATCH", body: {} })).status, 400);
   const spam = await alertProfileNewLinks(env, OWNER, "site.com", profile([["https://spam.biz/x", 1]]), {
     now: now + 50 * DAY
@@ -1402,6 +1421,9 @@ test("new links count once per linking site, and the scope can be set over the A
   assert.equal((await tool("set_link_alerts", { new_link_scope: "strong" })).newLinkScope, "strong");
   assert.equal((await tool("get_link_alerts", {})).newLinkScope, "strong");
   assert.equal((await tool("get_link_alerts", {})).newLinkEmails, false);
+  const viaTool = await tool("set_link_alerts", { audit_emails: false, lost_link_emails: true });
+  assert.equal(viaTool.lostLinkEmailsActive, false);
+  assert.match(viaTool.note, /Audit emails are off/);
 });
 
 test("a broken-link prospect gets a pitch that names its dead link", async () => {
