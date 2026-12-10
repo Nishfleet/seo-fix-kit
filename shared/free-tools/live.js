@@ -18,7 +18,7 @@ const failed = (data) =>
   result({
     notes: [
       data.botWall
-        ? { ...warn("A bot check answered, not the page. Let us through"), href: "/bot" }
+        ? { ...warn(data.wallText), href: data.wallHref }
         : error(data.error || "We could not fetch that URL.")
     ]
   });
@@ -186,6 +186,7 @@ export function aiCrawlerCheck(_values, _measure, data) {
     label,
     ...robotsAllows(data.robotsTxt || "", agent, path)
   }));
+  const fw = data.aiFirewall || {};
   const blocked = rows.filter((row) => !row.allowed);
   const notes = [];
   const search = blocked.filter((row) => /search|asks|Bing|Google Search/.test(row.label));
@@ -216,18 +217,18 @@ export function aiCrawlerCheck(_values, _measure, data) {
       )
     );
   if (!data.robotsTxt) notes.push(info("No robots.txt found, so every crawler is allowed by default."));
-  notes.push(info("A CDN or firewall can still block AI crawlers. Check your bot settings too."));
+  notes.push(...(data.aiNotes || []));
   return result({
     notes,
     preview: {
       kind: "verdict",
-      ok: !search.length,
+      ok: !search.length && !data.aiWalled,
       headline: search.length
         ? `${search.length} search or answer crawler${search.length === 1 ? "" : "s"} blocked`
-        : "AI search crawlers may read this page",
+        : data.aiWalled || "AI search crawlers may read this page",
       details: rows.map((row) => ({
         label: `${row.agent} (${row.label})`,
-        value: row.allowed ? "Allowed" : `Blocked by Disallow: ${row.rule.path}`
+        value: (row.allowed ? "Allowed" : `Blocked by Disallow: ${row.rule.path}`) + (fw[row.agent] || "")
       }))
     }
   });

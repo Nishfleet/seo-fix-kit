@@ -60,6 +60,10 @@ export function wallVendor(result = {}) {
   );
 }
 
+const WALL_ANCHORS = { Cloudflare: "cloudflare", Vercel: "vercel", SiteGround: "siteground", Anubis: "anubis" };
+
+export const wallHelpAnchor = (vendor = "") => WALL_ANCHORS[vendor] || "firewalls";
+
 export const aBotCheck = (result = {}) => {
   const vendor = wallVendor(result);
   return vendor ? `${/^[AEIOU]/.test(vendor) ? "an" : "a"} ${vendor} bot check` : "a bot check";

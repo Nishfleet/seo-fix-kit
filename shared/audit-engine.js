@@ -6443,7 +6443,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-07T00:10:29Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
-  "/docs/crawler": "2026-12-10T11:26:32Z",
+  "/docs/crawler": "2026-12-10T14:28:42Z",
   "/docs/add-sites-in-bulk": "2026-12-06T16:42:04Z",
   "/docs/read-report": "2026-12-07T08:40:52Z",
   "/docs/report-history": "2026-12-08T03:02:44Z",

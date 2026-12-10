@@ -166,7 +166,7 @@ export const HELP_ARTICLES = [
       "The browser that renders your page runs on Cloudflare Browser Run. It sends an ordinary Chrome user agent and signs each request with Web Bot Auth, so a user-agent rule doesn't cover it. A wall rarely stops it, because it runs a real browser.",
       { heading: "robots.txt" },
       "Audits obey robots.txt for `SEOFixKit`, or for `*` when you name no group for us, and honour `Crawl-delay` up to 10 seconds. The backlink crawler obeys it for `SEOFixKitBot`. To keep an audit away from part of your site, add a group such as `User-agent: SEOFixKit` with `Disallow: /private/`.",
-      { heading: "Allow us on Cloudflare" },
+      { heading: "Allow us on Cloudflare", id: "cloudflare" },
       {
         steps: [
           "In the Cloudflare dashboard, open your domain, then **Security**, then **Security rules**, and create a custom rule.",
@@ -180,8 +180,9 @@ export const HELP_ARTICLES = [
         note: "On the free plan, Bot Fight Mode ignores Skip rules. If it's on, turn it off under **Security**, then **Settings**, or upgrade to Super Bot Fight Mode, which the rule above can skip."
       },
       "Our requests leave from Cloudflare's own network, which is shared with many other services, so we don't publish IP ranges to allow. Match the user agent instead.",
-      { heading: "Other firewalls" },
+      { heading: "Other firewalls", id: "firewalls" },
       {
+        anchors: true,
         list: [
           "**Vercel**: in the project's **Firewall**, add a custom rule where **User Agent** contains `SEOFixKit`, with the action **Bypass**. Attack Challenge Mode, while it's on, challenges everyone.",
           "**WordPress security plugins** (Wordfence, Solid Security, All-In-One Security): their block log names the rule that stopped us. Allow `SEOFixKit` where the plugin takes a user-agent allowlist, or relax that rule.",

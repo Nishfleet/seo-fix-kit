@@ -148,7 +148,61 @@ test("the free tools say a bot check answered instead of judging the page", asyn
   );
   assert.match(JSON.stringify(out), /bot check answered, not the page/);
   assert.doesNotMatch(JSON.stringify(out), /Not indexable/);
-  assert.match(renderOutput(out), /<a href="\/bot">A bot check answered, not the page\. Let us through<\/a>/);
+  assert.match(
+    renderOutput(out),
+    /<a href="\/bot#cloudflare">Cloudflare&#39;s bot check answered, not the page\. Let us through<\/a>/
+  );
+});
+
+test("the free AI crawler checker asks as four AI search bots and names the firewall that turns them away", async () => {
+  const asked = [];
+  const page = `<html><head><title>Shop</title></head><body><main>${"word ".repeat(200)}</main></body></html>`;
+  const fetcher = async (input, init = {}) => {
+    const url = String(input);
+    if (url.startsWith("https://cloudflare-dns.com/"))
+      return Response.json({ Answer: [{ type: 1, data: "93.184.216.34" }] });
+    if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /", { status: 200 });
+    const agent = new Headers(init.headers).get("user-agent") || "";
+    asked.push(agent);
+    if (/PerplexityBot|Claude-SearchBot/.test(agent))
+      return new Response("<html><title>Just a moment...</title><body></body></html>", {
+        status: 403,
+        headers: { "content-type": "text/html", "cf-mitigated": "challenge" }
+      });
+    return new Response(page, { status: 200, headers: { "content-type": "text/html" } });
+  };
+  const tool = FREE_TOOLS.find((item) => item.slug === "ai-crawler-checker");
+  const out = tool.generate(
+    {},
+    undefined,
+    await inspectUrl({}, "https://shop.example/", "ai-crawler-checker", fetcher)
+  );
+  assert.equal(asked.length, 5, "one plain request and one per AI search bot");
+  const text = JSON.stringify(out);
+  assert.match(text, /PerplexityBot \(Cloudflare\), Claude-SearchBot \(Cloudflare\)/);
+  assert.match(text, /A firewall turns away 2 AI search crawlers/);
+  assert.match(text, /OAI-SearchBot \(ChatGPT search\)","value":"Allowed\. Firewall: let in/);
+  assert.match(text, /PerplexityBot \(Perplexity search\)","value":"Allowed\. Firewall: blocked \(Cloudflare\)/);
+  assert.equal(out.preview.ok, false);
+
+  asked.length = 0;
+  const walledEverywhere = async (input, init) => {
+    const url = String(input);
+    if (url.startsWith("https://cloudflare-dns.com/") || url.endsWith("/robots.txt")) return fetcher(input, init);
+    asked.push(url);
+    return new Response("<html><title>Just a moment...</title><body></body></html>", {
+      status: 403,
+      headers: { "content-type": "text/html", "cf-mitigated": "challenge" }
+    });
+  };
+  const walled = tool.generate(
+    {},
+    undefined,
+    await inspectUrl({}, "https://shop.example/", "ai-crawler-checker", walledEverywhere)
+  );
+  assert.equal(asked.length, 1, "a page walled for everyone gets no AI-only verdict");
+  assert.doesNotMatch(JSON.stringify(walled), /AI search crawler/);
+  assert.match(renderOutput(walled), /href="\/bot#cloudflare"/);
 });
 
 test("our user agents link to a /bot page that lists them with a Cloudflare skip rule", async () => {

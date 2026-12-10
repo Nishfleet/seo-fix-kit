@@ -1,5 +1,6 @@
 import { LIVE_TOOL_SLUGS } from "../../shared/free-tools/live-slugs.js";
-import { isBotWall } from "../../shared/bot-walls.js";
+import { isBotWall, wallHelpAnchor, wallVendor } from "../../shared/bot-walls.js";
+import { AI_PROBE_AGENTS, firewallBlocked } from "../../shared/robots-access.js";
 import { describeSchemaProblem, structuredDataProblems } from "../../shared/site-audit-rules.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { cruxKey } from "../lib/crux-history.js";
@@ -103,19 +104,19 @@ export function readPage(html, baseUrl) {
   };
 }
 
-async function readBody(response) {
+async function readBody(response, limit = MAX_HTML_BYTES) {
   const reader = response.body?.getReader();
   if (!reader) return "";
   const chunks = [];
   let size = 0;
-  while (size < MAX_HTML_BYTES) {
+  while (size < limit) {
     const { done, value } = await reader.read();
     if (done) break;
     chunks.push(value);
     size += value.byteLength;
   }
   await reader.cancel().catch(() => {});
-  const all = new Uint8Array(Math.min(size, MAX_HTML_BYTES));
+  const all = new Uint8Array(Math.min(size, limit));
   let offset = 0;
   for (const chunk of chunks) {
     const piece = chunk.subarray(0, all.length - offset);
@@ -124,6 +125,55 @@ async function readBody(response) {
     if (offset >= all.length) break;
   }
   return new TextDecoder().decode(all);
+}
+
+async function aiProbe(fetcher, url, { agent, userAgent }, baseline) {
+  try {
+    const { response } = await fetchPublicUrl(
+      fetcher,
+      url,
+      {
+        headers: { "user-agent": userAgent, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" },
+        signal: AbortSignal.timeout(TIMEOUT_MS)
+      },
+      { maxRedirects: 5, privateAddressResolver: (host) => resolvesToPrivateAddress(host, fetcher) }
+    );
+    const headers = Object.fromEntries(response.headers.entries());
+    const body = /html/i.test(headers["content-type"] || "") ? await readBody(response, 20_000) : "";
+    if (!body) await response.body?.cancel().catch(() => {});
+    const probe = { status: response.status, headers, body };
+    const blocked = firewallBlocked(baseline, probe);
+    return { agent, status: response.status, blocked, ...(blocked ? { vendor: wallVendor(probe) } : {}) };
+  } catch {
+    return { agent, status: 0, blocked: false };
+  }
+}
+
+export function aiFirewall(probes) {
+  const answered = probes.filter((probe) => probe.status);
+  const walled = answered.filter((probe) => probe.blocked);
+  const why = (probe) => probe.vendor || `HTTP ${probe.status}`;
+  const aiNotes = [];
+  if (walled.length)
+    aiNotes.push({
+      level: "error",
+      text: `Your CDN or firewall turns away ${walled.map((probe) => `${probe.agent} (${why(probe)})`).join(", ")}, even where robots.txt allows ${walled.length === 1 ? "it" : "them"}. Allow verified AI search crawlers in its bot settings.`
+    });
+  aiNotes.push({
+    level: "info",
+    text: answered.length
+      ? `We also requested this page as ${answered.map((probe) => probe.agent).join(", ")} from our own network. Firewalls that check a crawler's IP address can still treat the real bots differently, so confirm in your CDN's bot log.`
+      : "A CDN or firewall can still block AI crawlers. Check your bot settings too."
+  });
+  return {
+    aiFirewall: Object.fromEntries(
+      answered.map((probe) => [probe.agent, `. Firewall: ${probe.blocked ? `blocked (${why(probe)})` : "let in"}`])
+    ),
+    aiNotes,
+    ...(walled.length
+      ? { aiWalled: `A firewall turns away ${walled.length} AI search crawler${walled.length === 1 ? "" : "s"}` }
+      : {})
+  };
 }
 
 async function robotsTxtFor(fetcher, url) {
@@ -195,13 +245,22 @@ export async function inspectUrl(env, url, tool, fetcher = networkFetch) {
     isHtml && (needsHtml || response.status >= 400 || response.status === 202) ? await readBody(response) : null;
   if (body === null) await response.body?.cancel().catch(() => {});
   const allHeaders = Object.fromEntries(response.headers.entries());
-  if (tool !== "core-web-vitals" && isBotWall({ status: response.status, headers: allHeaders, body: body || "" })) {
+  const baseline = { status: response.status, headers: allHeaders, body: body || "" };
+  if (tool !== "core-web-vitals" && isBotWall(baseline)) {
     data.botWall = true;
+    const vendor = wallVendor(baseline);
+    data.wallText = `${vendor ? `${vendor}'s bot check` : "A bot check"} answered, not the page. Let us through`;
+    data.wallHref = `/bot#${wallHelpAnchor(vendor)}`;
     return data;
   }
   if (needsHtml && body !== null) data.page = readPage(body, finalUrl);
   if (["indexability-checker", "ai-crawler-checker"].includes(tool))
     data.robotsTxt = await robotsTxtFor(fetcher, finalUrl);
+  if (tool === "ai-crawler-checker")
+    Object.assign(
+      data,
+      aiFirewall(await Promise.all(AI_PROBE_AGENTS.map((agent) => aiProbe(fetcher, finalUrl, agent, baseline))))
+    );
   if (tool === "core-web-vitals") data.crux = await cruxFor(env, fetcher, finalUrl);
   return data;
 }
