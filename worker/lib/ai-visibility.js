@@ -21,6 +21,7 @@ import {
   lostCitations,
   sentimentDrop,
   visibilityDrop,
+  visibilityAlertNeeded,
   lostOverviewCitations,
   parseJudgeReply,
   parseWinBack,
@@ -625,7 +626,7 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
         await sendAreaAlerts(env, run, plan, summary.areaDrops, webhookOptions).catch(() => {});
       if (summary.sentimentDrop)
         await sendSentimentAlerts(env, run, plan, summary.sentimentDrop, webhookOptions).catch(() => {});
-      if (summary.visibilityDrop)
+      if (visibilityAlertNeeded(summary))
         await sendVisibilityAlerts(env, run, plan, summary.visibilityDrop, webhookOptions).catch(() => {});
     }
   }
