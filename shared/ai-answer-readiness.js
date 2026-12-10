@@ -837,7 +837,7 @@ function addAeoRepairs(checks = {}, add) {
       title: "AI Answer Readiness: CDN or firewall turns AI crawlers away",
       affectedPages: [{ url: access.firewall[0].url, label: "home" }],
       proof: `A normal request got ${access.firewallBaselineStatus ?? "a 2xx/3xx"}, but requests as ${access.firewall
-        .map((row) => `${row.agent} got ${row.status}`)
+        .map((row) => `${row.agent} got ${row.wall ? `${row.wall} (HTTP ${row.status})` : row.status}`)
         .join(", ")}. robots.txt allows them, so the block comes from the CDN or firewall.`,
       why: "Bot protection (Cloudflare's AI bot setting, a WAF rule, rate limiting) can block AI crawlers that robots.txt welcomes, so AI answers can't read the site at all.",
       fix: "In your CDN or firewall bot settings, allow verified AI search crawlers (OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot). Our probe sends their user agent from our own IP, and CDNs verify real bots by IP, so check the CDN's bot log before changing anything.",

@@ -236,14 +236,15 @@ test("saving the Billing card for a new time zone after a menu switch keeps the 
   assert.equal(after.appLanguage, "fr");
 });
 
-test("with no menu language saved, a language change on the Billing card also moves the owner's emails", async () => {
+test("a save without a menu language sets the owner's language once, and later card saves keep it", async () => {
   const context = world();
   await context.call("/api/account/regional", { timeZone: "Europe/Berlin", locale: "de-DE", language: "de" });
   const shown = await (await context.call("/api/account/regional")).json();
-  assert.equal(shown.appLanguage, "", "no menu language, so the card says saving switches the owner's emails too");
+  assert.equal(shown.appLanguage, "");
+  assert.equal(await recipientLanguage(context.env, OWNER), "de", "with nothing else saved the owner follows the card");
   await context.call("/api/account/regional", { timeZone: "Europe/Berlin", locale: "de-DE", language: "es" });
   assert.equal((await clientLocaleFor(context.env, OWNER, "client.example")).language, "es");
-  assert.equal(await recipientLanguage(context.env, OWNER), "es");
+  assert.equal(await recipientLanguage(context.env, OWNER), "de", "a later card save only changes what clients get");
 });
 
 test("the first Billing card save on a new account keeps the owner's emails on the app menu's language", async () => {
@@ -275,4 +276,27 @@ test("the first Billing card save on a new account keeps the owner's emails on t
     "a later card save never replaces a saved menu language"
   );
   assert.equal((await clientLocaleFor(context.env, OWNER, "client.example")).language, "es");
+});
+
+test("an older account whose only language came from the card keeps it for its own emails after a time-zone save", async () => {
+  const context = world({ settings: { time_zone: "Europe/Berlin", locale: "de-DE", language: "de" } });
+  assert.equal(await recipientLanguage(context.env, OWNER), "de");
+  const shown = await (await context.call("/api/account/regional")).json();
+  assert.equal(shown.language, "de", "the card's note names the language the owner's emails use today");
+
+  await context.call("/api/account/regional", {
+    timeZone: "Europe/Paris",
+    locale: "de-DE",
+    language: "de",
+    appLanguage: "en"
+  });
+  assert.equal(
+    await recipientLanguage(context.env, OWNER),
+    "de",
+    "a browser in English doesn't move the owner's emails"
+  );
+  assert.equal((await context.row()).language, "de");
+  const after = await (await context.call("/api/account/regional")).json();
+  assert.equal(after.appLanguage, "de");
+  assert.equal(after.clientLanguage, "de");
 });

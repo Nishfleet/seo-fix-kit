@@ -154,3 +154,82 @@ test("the brief export keeps text for the latest 5 versions and stops at its byt
   assert.equal(brief.history[2].draft, undefined);
   assert.ok(JSON.stringify(brief.draft).length + JSON.stringify(brief.history[0].draft).length <= 200);
 });
+
+function throwingR2(base, fails) {
+  return {
+    ...base,
+    async get(key) {
+      if (fails(key)) throw new Error("R2 unavailable");
+      return base.get(key);
+    }
+  };
+}
+
+test("a failed read of the brief index keeps the tables and says the briefs couldn't be read", async () => {
+  const { env } = await briefAccount();
+  env.WAITLIST_DB.insert("waitlist_leads", { email: OWNER, created_at: now(), updated_at: now() });
+  env.REPORTS = throwingR2(env.REPORTS, (key) => key.endsWith("/index.json"));
+  const body = await exportAccountData(env, OWNER);
+  assert.equal(body.tables.waitlist_leads.length, 1);
+  assert.deepEqual(body.contentBriefs.briefs, []);
+  assert.match(body.contentBriefs.error, /couldn't be read/);
+  assert.match(body.note, /couldn't be read/);
+});
+
+test("a failed read of one brief's draft keeps the other briefs and marks that brief", async () => {
+  const { env, id } = await briefAccount();
+  const { entry } = await planBrief(env, OWNER, { keyword: "road shoes", market: "US" });
+  await saveBriefDraft(env, OWNER, entry.id, { title: "Road shoes", body: "road draft" });
+  env.REPORTS = throwingR2(env.REPORTS, (key) => key.endsWith(`/${id}.draft.json`));
+  const body = await exportAccountData(env, OWNER);
+  assert.equal(body.contentBriefs.error, undefined);
+  const byId = Object.fromEntries(body.contentBriefs.briefs.map((brief) => [brief.id, brief]));
+  assert.equal(byId[entry.id].draft.body, "road draft");
+  assert.equal(byId[entry.id].error, undefined);
+  assert.equal(byId[id].keyword, "trail shoes");
+  assert.match(byId[id].error, /couldn't read/);
+  assert.match(body.note, /couldn't be read/);
+});
+
+test("1,000 briefs with drafts and history stay within the R2 read budget", async () => {
+  const env = { WAITLIST_DB: createTestD1(), REPORTS: memoryR2() };
+  const start = Date.parse("2026-12-01T08:00:00Z");
+  const folder = (await briefIndexKey(OWNER)).replace(/index\.json$/, "");
+  const briefs = [];
+  for (let n = 0; n < 1000; n += 1) {
+    const id = n.toString(16).padStart(20, "0");
+    const versions = Array.from({ length: 7 }, (_, step) => ({ at: start + step, title: "", words: 2 }));
+    briefs.push({ id, keyword: `term ${n}`, status: "writing", draftAt: new Date(start).toISOString() });
+    env.REPORTS.store.set(`${folder}${id}.draft.json`, JSON.stringify({ title: "", body: `draft ${n}` }));
+    env.REPORTS.store.set(`${folder}${id}.history.json`, JSON.stringify({ versions }));
+    for (const { at } of versions)
+      env.REPORTS.store.set(`${folder}${id}.draft.${at}.json`, JSON.stringify({ body: `old ${n}` }));
+  }
+  env.REPORTS.store.set(await briefIndexKey(OWNER), JSON.stringify({ briefs }));
+  let gets = 0;
+  const base = env.REPORTS;
+  env.REPORTS = { ...base, get: (key) => ((gets += 1), base.get(key)) };
+
+  const full = await exportAccountData(env, OWNER);
+  assert.ok(gets <= 6000, `${gets} R2 reads`);
+  assert.equal(full.contentBriefs.truncated, true);
+  assert.equal(full.contentBriefs.briefs.length, 1000);
+  assert.equal(full.contentBriefs.briefs[0].history[0].draft.body, "old 0");
+
+  gets = 0;
+  const small = await exportAccountData(env, OWNER, undefined, { briefReads: 50 });
+  assert.ok(gets <= 50, `${gets} R2 reads`);
+  assert.equal(small.contentBriefs.truncated, true);
+  assert.equal(small.contentBriefs.briefs.length, 1000);
+  assert.equal(small.contentBriefs.briefs[999].draft, null);
+
+  env.REPORTS.store.set(
+    await briefIndexKey(OWNER),
+    JSON.stringify({ briefs: briefs.map(({ id, keyword }) => ({ id, keyword, status: "planned" })) })
+  );
+  gets = 0;
+  const planned = await exportAccountData(env, OWNER);
+  assert.equal(gets, 1);
+  assert.equal(planned.contentBriefs.truncated, false);
+  assert.equal(planned.contentBriefs.briefs.length, 1000);
+});

@@ -46,23 +46,34 @@ export function profileNewLinks(linkProfile, { all = false } = {}) {
   for (const link of backlinks.links || []) {
     const domain = link?.isNew && link.source ? domainOf(link.source) : "";
     if (!domain) continue;
-    const row = domains.get(domain) || { pages: new Set(), best: null };
-    row.pages.add(String(link.source));
-    if (!row.best || (authorityOf(link) ?? -1) > (authorityOf(row.best) ?? -1)) row.best = link;
+    const row = domains.get(domain) || new Map();
+    if (!row.has(String(link.source))) row.set(String(link.source), link);
     domains.set(domain, row);
   }
+  const entry = (link) => ({
+    source: String(link.source),
+    target: String(link.target || ""),
+    anchor: String(link.anchor || "").slice(0, 200),
+    nofollow: Boolean(link.nofollow),
+    authority: authorityOf(link)
+  });
   const links = [...domains]
-    .map(([domain, { pages, best }]) => ({
-      source: String(best.source),
-      target: String(best.target || ""),
-      domain,
-      pages: pages.size,
-      anchor: String(best.anchor || "").slice(0, 200),
-      nofollow: Boolean(best.nofollow),
-      reason: best.nofollow ? "nofollow" : "follow",
-      authority: authorityOf(best)
-    }))
-    .filter((link) => floor === null || (link.authority !== null && link.authority >= floor))
+    .map(([domain, pages]) => {
+      const entries = [...pages.values()]
+        .map(entry)
+        .filter((link) => floor === null || (link.authority !== null && link.authority >= floor))
+        .sort((a, b) => (b.authority ?? -1) - (a.authority ?? -1));
+      return entries.length
+        ? {
+            ...entries[0],
+            domain,
+            pages: pages.size,
+            reason: entries[0].nofollow ? "nofollow" : "follow",
+            entries: entries.slice(0, 50)
+          }
+        : null;
+    })
+    .filter((link) => link !== null)
     .sort((a, b) => (b.authority ?? -1) - (a.authority ?? -1));
   return { floor, links };
 }

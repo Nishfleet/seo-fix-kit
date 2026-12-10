@@ -289,7 +289,7 @@ const LEGAL_SUFFIX =
   /(\s+(ltd|limited|llc|inc|incorporated|co|company|corp|corporation|plc|gmbh|ag|sa|sarl|bv|pty|llp|lp|and|sons))+$/;
 
 function schemaNapMismatches(pages, input) {
-  const texts = new Map(pages.map((page) => [page, pageSearchText(page)]));
+  const texts = new Map(pages.map((page) => [page, currentSearchText(page)]));
   const withText = [...texts.values()].filter(Boolean);
   const brand = normalizeSearchText(input.businessName || "");
   const branchStyle = (name) => {
@@ -626,6 +626,61 @@ function pagesMatchingText(pages = [], expected = "", mode = "phrase") {
       if (mode === "address") return addressAppearsInText(text, expected);
       return textIncludesPhrase(text, expected);
     });
+}
+
+const PAST_LOCATION = new RegExp(
+  [
+    "moved",
+    "relocat\\p{L}*",
+    "formerly",
+    "previously",
+    "previous (?:address|number|location|premises)",
+    "(?:our|the) old (?:address|number|phone|location|premises|office|shop|site)",
+    "no longer",
+    "used to be",
+    "we left",
+    "have left",
+    "umgezogen",
+    "fr\u00fcher",
+    "ehemal\\p{L}*",
+    "bisherig\\p{L}*",
+    "alten? (?:adresse|nummer|telefonnummer|standort)",
+    "d\u00e9m\u00e9nag\\p{L}*",
+    "anciennement",
+    "ancienne adresse",
+    "ancien (?:num\u00e9ro|local|site)",
+    "nos (?:hemos )?mud\\p{L}*",
+    "anteriormente",
+    "antigu[oa] (?:direcci\u00f3n|local|n\u00famero)",
+    "verhuisd",
+    "voorheen",
+    "oude? (?:adres|nummer|locatie)",
+    "trasferit\\p{L}*",
+    "precedente (?:sede|indirizzo)",
+    "vecchi[oa] (?:sede|indirizzo|numero)"
+  ]
+    .map((word) => `(?<![\\p{L}])${word}(?![\\p{L}])`)
+    .join("|"),
+  "iu"
+);
+
+function currentSearchText(page = {}) {
+  const rendered = page.rendered || {};
+  return normalizeSearchText(
+    [
+      rendered.title,
+      rendered.description,
+      ...(rendered.h1s || []),
+      ...(rendered.headings || []).map((heading) => heading.text),
+      ...(rendered.links || []).map((link) => link.text),
+      rendered.bodyText,
+      rendered.bodySample
+    ]
+      .filter(Boolean)
+      .flatMap((part) => String(part).split(/(?<=[.!?])\s+|\n+/u))
+      .filter((sentence) => !PAST_LOCATION.test(sentence))
+      .join(" ")
+  );
 }
 
 function pageSearchText(page = {}) {
