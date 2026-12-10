@@ -2106,6 +2106,122 @@ test("a moving notice that names the old address doesn't hide stale markup", asy
   assert.equal(await run("Nous avons déménagé du 4 Old Road, Leeds LS2 7AA.", leeds), 6, "a moving notice in French");
 });
 
+test("moving notices hide the old address whatever their layout, branch cards next to moving words stay", async () => {
+  const { schemaNodes } = await import("../shared/aeo-signals.js");
+  const { localBusinessSchema } = await import("../shared/local-depth.js");
+  const { buildLocalSeoAudit } = await import("../shared/local-seo-audit.js");
+  const business = { businessName: "Acme Plumbing", phone: "0113 496 0000", address: "12 Park Row, Leeds LS1 5HD" };
+  const node = (name, telephone, streetAddress, postalCode, type = "Plumber") => ({
+    "@type": type,
+    name,
+    telephone,
+    address: { "@type": "PostalAddress", streetAddress, postalCode }
+  });
+  const graph = (...nodes) => localBusinessSchema(schemaNodes([JSON.stringify({ "@graph": nodes })]));
+  const lines = (...blocks) => ({
+    bodyText: blocks.join(" "),
+    bodyBreaks: blocks.slice(0, -1).reduce((at, block) => [...at, (at.at(-1) || 0) + block.length + 1], [])
+  });
+  const footer = "Acme Plumbing, 12 Park Row, Leeds LS1 5HD. Call 0113 496 0000.";
+  const paths = ["/", "/services", "/about", "/contact", "/boilers", "/blog"];
+  const run = (
+    notice,
+    { schema = graph(node("Acme Plumbing Leeds", "0113 496 0000", "4 Old Road", "LS2 7AA")), phoneHrefs = [] } = {}
+  ) =>
+    buildLocalSeoAudit(
+      {
+        url: "https://acme.example/",
+        pages: paths.map((path) => ({
+          url: `https://acme.example${path}`,
+          localSchema: schema,
+          rendered: {
+            schemaTypes: ["Plumber"],
+            ...lines(...(path === "/about" ? notice : ["Plumbers in Leeds."]), footer),
+            ...(path === "/about" ? { phoneHrefs } : {})
+          }
+        }))
+      },
+      business
+    ).then((audit) => audit.siteChecks.schema.napMismatches.length);
+  const notices = {
+    Z4: ["We have moved! From 4 Old Road, Leeds LS2 7AA to 12 Park Row, Leeds LS1 5HD."],
+    H1: ["We've moved!", "Old address: 4 Old Road, Leeds LS2 7AA.", "New address: 12 Park Row, Leeds LS1 5HD."],
+    H2: [
+      "New premises! From 1 March you will find us at 12 Park Row, Leeds LS1 5HD instead of 4 Old Road, Leeds LS2 7AA."
+    ],
+    H3: ["New address", "Old address\t4 Old Road, Leeds LS2 7AA.", "New address\t12 Park Row, Leeds LS1 5HD."],
+    H4: ["Our new home! Goodbye 4 Old Road, Leeds LS2 7AA. Hello 12 Park Row, Leeds LS1 5HD."]
+  };
+  for (const [key, notice] of Object.entries(notices)) assert.equal(await run(notice), 6, key);
+  assert.equal(await run(["Family run since 1990."]), 6, "no notice");
+
+  const york = node("Acme Plumbing York", "01904 000111", "1 Stonegate", "YO1 8AA");
+  const bradford = node("Acme Plumbing Bradford", "01274 000222", "9 Market Street", "BD1 1AA");
+  const oldPhone = {
+    schema: graph(node("Acme Plumbing Leeds", "0113 496 1111", "12 Park Row", "LS1 5HD"), york, bradford)
+  };
+  assert.equal(await run(["Our old number 0113 496 1111 no longer works."], oldPhone), 6, "H5c");
+  assert.equal(
+    await run(["Our old number 0113 496 1111 no longer works."], { ...oldPhone, phoneHrefs: ["+441134961111"] }),
+    6,
+    "H5: a tel: link to the old number"
+  );
+
+  const branches = (type, brand, yorkText, bradfordText) => {
+    const hq = node(brand, "0113 496 0000", "12 Park Row", "LS1 5HD", type);
+    const y = node(`${brand} York`, "01904 000111", "1 Stonegate", "YO1 8AA", type);
+    const b = node(`${brand} Bradford`, "01274 000222", "9 Market Street", "BD1 1AA", type);
+    const page = (path, schema, blocks) => ({
+      url: `https://acme.example${path}`,
+      localSchema: schema,
+      rendered: { schemaTypes: [type], ...lines(...blocks, `${brand}, 12 Park Row, Leeds LS1 5HD. 0113 496 0000`) }
+    });
+    return buildLocalSeoAudit(
+      {
+        url: "https://acme.example/",
+        pages: [
+          page("/", graph(hq, y, b), ["Welcome."]),
+          page("/about", graph(hq), ["Family firm since 1990."]),
+          page("/york", graph(y), yorkText),
+          page("/bradford", graph(b), bradfordText)
+        ]
+      },
+      { ...business, businessName: brand }
+    ).then((audit) => audit.siteChecks.schema.napMismatches.length);
+  };
+  const bradfordCard = ["Acme Plumbing Bradford", "9 Market Street, Bradford BD1 1AA", "01274 000222"];
+  assert.equal(
+    await branches(
+      "Plumber",
+      "Acme Plumbing",
+      ["York branch: Tel 01904 000111. In 2021 we moved to 1 Stonegate, York YO1 8AA."],
+      bradfordCard
+    ),
+    0,
+    "M1: a branch that says where it moved to"
+  );
+  assert.equal(
+    await branches(
+      "MovingCompany",
+      "Acme Removals",
+      [
+        "Acme Removals York",
+        "1 Stonegate, York YO1 8AA",
+        "01904 000111",
+        "We have moved over 5,000 families since 1990."
+      ],
+      [
+        "Acme Removals Bradford",
+        "9 Market Street, Bradford BD1 1AA",
+        "01274 000222",
+        "Office relocations and house moves."
+      ]
+    ),
+    0,
+    "M3: a removals firm's branch cards"
+  );
+});
+
 test("department, member, offer and review nodes under an Organization are not checked as the business", async () => {
   const { schemaNodes } = await import("../shared/aeo-signals.js");
   const { localBusinessSchema } = await import("../shared/local-depth.js");
@@ -2205,4 +2321,17 @@ test("department, member, offer and review nodes under an Organization are not c
     org({ department: dealer("Acme Motors", "0113 496 1111", "4 Old Road", "LS2 7AA") })
   );
   assert.equal(staleDepartment.napMismatches.length, 3, "a single stale department node is still checked");
+});
+
+test("page text keeps where its blocks break, so a moving notice can't swallow the next card", async () => {
+  const { extractStaticFacts } = await import("../shared/audit-engine.js");
+  const facts = extractStaticFacts(
+    "<html><body><div><p>Acme York</p><p>1 Stonegate,  York</p></div><p>We have moved over 5,000 families.</p></body></html>",
+    "https://acme.example/york"
+  );
+  assert.equal(facts.bodyText, "Acme York 1 Stonegate, York We have moved over 5,000 families.");
+  assert.deepEqual(
+    facts.bodyBreaks.map((at) => facts.bodyText.slice(at, at + 5)),
+    ["1 Sto", "We ha"]
+  );
 });
