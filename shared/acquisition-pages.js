@@ -289,10 +289,85 @@ export const COMPARISONS = [
 
 export const CHANGELOG = [
   {
+    date: "2026-12-10",
+    items: [
+      "Read-only API keys: a key that can look things up but is refused every write, over the API and MCP.",
+      "Owners can require a passkey or single sign-on for teammates, and approve new teammate passkeys.",
+      "Alerts when you win a new backlink, when a won-back link is lost again, and when overall AI visibility drops or a rival overtakes you.",
+      "Daily rank checks on mobile as well as desktop when a site tracks both, with the device named in rank alerts.",
+      "AI Overview and AI Mode clicks, AI traffic and AI visibility in client reports, the client portal, Looker Studio and BigQuery.",
+      "Search Console AI report imports read hourly, weekly and monthly exports, keep exact days and count each click once.",
+      "Clearer bot-wall findings: we name the firewall (Cloudflare, AWS WAF, Imperva, Sucuri, PerimeterX and more), stop false alarms, and explain our crawlers at /bot.",
+      'LocalBusiness markup checks tell head offices from branches and catch stale details hidden behind a "we\'ve moved" notice.',
+      "Content brief drafts keep their history, can't be overwritten by an older save, and are included in Download my data.",
+      "Fixes for translated pages write to the right language on Shopify, Wix, Webflow, Sanity, Magento and headless CMSs.",
+      "Every email, from sign-in to Fix Pack receipts, goes out in your account's language.",
+      "Every API and MCP answer says how fresh its data is, and old crawls are flagged.",
+      "A scheduled Find, Draft, Publish, Watch skill for Claude Code, with cron and GitHub Action templates."
+    ]
+  },
+  {
+    date: "2026-12-08",
+    items: [
+      "See the searches ChatGPT actually ran for a question, the pages it read but didn't cite, and the brands it named.",
+      "Worldwide keyword volume with a per-country breakdown.",
+      "The WordPress connector no longer adds a second description or canonical next to other SEO plugins.",
+      "New checks for client-side redirects, canonicals that point at unindexable pages, malformed schema values and LocalBusiness phone or address mismatches.",
+      "Gzipped and feed sitemaps, robots rules per crawler and every hreflang source are read in full.",
+      "BigCommerce fixes find products past the first 2,000, and Wix product fixes work on Catalog V3 stores.",
+      "The billing page splits this month's data spend by feature."
+    ]
+  },
+  {
+    date: "2026-12-07",
+    items: [
+      "Light and system appearance for the app, and reports that print cleanly.",
+      "Sign in with a 6-digit code from the email as well as the link.",
+      "Keyword research for Amazon, YouTube, the App Store and Google Play, volumes from several sources, and traffic estimates for up to 20 sites at once.",
+      "See competitors' ads on Google, Meta, TikTok and ChatGPT.",
+      "Each site picks its search country for ranks, volumes, research and briefs, and rank tracking from a city or ZIP code.",
+      "Keyword groups: tag tracked keywords in bulk, by rule or on import, and carry the groups into trends, reports, Looker and BigQuery.",
+      "Save, reopen and share content briefs, and open them in the Google Docs add-on and the WordPress sidebar.",
+      "Google Business Profile: offer and event posts, holiday hours, attributes, extra categories and profile status.",
+      "Reviews from Facebook, Tripadvisor and Trustpilot with low-star alerts, review themes against map-pack rivals, and review requests by email or text.",
+      "Pro and Agency reports are kept for 12 months, and you can compare any two.",
+      "Upgrade from Pro to Agency on the same subscription, paying only the difference.",
+      "Structured data is validated against the Schema.org vocabulary, and Webflow schema and CMS item fixes are written for you.",
+      "Agency clients, prospects, proposals, local tools and review requests on the API, MCP, Zapier and n8n."
+    ]
+  },
+  {
+    date: "2026-12-06",
+    items: [
+      "A 7-day free Pro trial.",
+      "Autopilot applies safe fixes after each audit, checks them live and undoes any that fail.",
+      "A live content editor with WordPress and Google Docs sidebars, and monthly grades for your busiest pages.",
+      "Rank checks down to position 100, your top keywords daily and the rest weekly, on desktop, mobile or both, with Bing and Yahoo alongside Google.",
+      "Keyword ideas, questions, top pages and traffic overviews, plus per-call backlink reports: best links, referring domains, anchors, new and lost.",
+      "AI visibility by place, per-site AI engines, Meta AI, sentiment, how strongly answers recommend you, and daily checks of your top questions.",
+      "Teammates work in your workspace with roles, chosen sites, due dates, comment threads and @mentions.",
+      "Large crawls of up to 10,000 pages on Pro and 50,000 on Agency.",
+      "Bulk actions, saved views, keyboard shortcuts and a Cmd+K menu on the repair board.",
+      "Fixes in Ghost, Contentful, Sanity, HubSpot and Wix, and Gmail or Outlook outreach with follow-ups that stop on a reply.",
+      "A site migration kit: a 301 map from every old address and a staging versus live comparison.",
+      "The app and reports in Hebrew, Persian and Urdu, right to left.",
+      "An installable app with push alerts, and the seofixkit command-line tool.",
+      "Hundreds of new checks, from cookie consent and exposed secret keys to AI agent readiness, and fewer false alarms across the audit."
+    ]
+  },
+  {
     date: "2026-12-05",
     items: [
       "Your Search Console in Claude Code, Cursor and Codex: one command, a browser sign-in, no Google Cloud setup. Striking distance, CTR leaks, unindexed pages and more, fixed against your codebase.",
-      "Search Console reports now find comparison searches (vs, alternatives, switch from) and unanswered questions, with a page outline or FAQ fix for each."
+      "Search Console reports now find comparison searches (vs, alternatives, switch from) and unanswered questions, with a page outline or FAQ fix for each.",
+      "AI-written titles, descriptions, alt text and schema, approved and applied in bulk with undo.",
+      "The Agency kit: prospect audits, proposals, a client portal, a work log and white-labelled client reports.",
+      "Google AI Overviews and AI Mode tracking, a Maps rank grid and a local SEO pack.",
+      "Paid ads: audit your Google Ads and Microsoft Advertising accounts and approve pauses, budget moves and negatives.",
+      "Passkeys, active sessions and sign out everywhere.",
+      "The app and reports in 15 languages.",
+      "A public page for every audit check, a searchable help center and an API reference with JavaScript and Python SDKs.",
+      "Alerts when Google clicks drop, a page turns noindex, or a domain or SSL certificate is about to expire, in email, Teams, Discord or Google Chat."
     ]
   },
   {
