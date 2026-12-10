@@ -1,6 +1,6 @@
 import { LIVE_TOOL_SLUGS } from "../../shared/free-tools/live-slugs.js";
-import { isBotWall, wallHelpAnchor, wallVendor } from "../../shared/bot-walls.js";
-import { AI_PROBE_AGENTS, firewallBlocked } from "../../shared/robots-access.js";
+import { isBotWall, wallFingerprint, wallHelpAnchor, wallVendor } from "../../shared/bot-walls.js";
+import { AI_PROBE_AGENTS, firewallBlocked, probeDropped, probeRedirectedAway } from "../../shared/robots-access.js";
 import { describeSchemaProblem, structuredDataProblems } from "../../shared/site-audit-rules.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { cruxKey } from "../lib/crux-history.js";
@@ -129,7 +129,7 @@ async function readBody(response, limit = MAX_HTML_BYTES) {
 
 async function aiProbe(fetcher, url, { agent, userAgent }, baseline) {
   try {
-    const { response } = await fetchPublicUrl(
+    const { response, finalUrl } = await fetchPublicUrl(
       fetcher,
       url,
       {
@@ -141,18 +141,26 @@ async function aiProbe(fetcher, url, { agent, userAgent }, baseline) {
     const headers = Object.fromEntries(response.headers.entries());
     const body = /html/i.test(headers["content-type"] || "") ? await readBody(response, 20_000) : "";
     if (!body) await response.body?.cancel().catch(() => {});
-    const probe = { status: response.status, headers, body };
+    const probe = { status: response.status, headers, body, url: finalUrl };
     const blocked = firewallBlocked(baseline, probe);
-    return { agent, status: response.status, blocked, ...(blocked ? { vendor: wallVendor(probe) } : {}) };
-  } catch {
-    return { agent, status: 0, blocked: false };
+    const away = probeRedirectedAway(baseline, probe);
+    return {
+      agent,
+      status: response.status,
+      blocked,
+      fingerprint: isBotWall(probe) ? wallFingerprint(probe) : "",
+      ...(blocked ? { vendor: away ? `sent to ${new URL(finalUrl).hostname}` : wallVendor(probe) } : {})
+    };
+  } catch (error) {
+    const dropped = probeDropped(error?.message);
+    return { agent, status: 0, blocked: dropped, ...(dropped ? { vendor: "connection dropped" } : {}) };
   }
 }
 
 export function aiFirewall(probes) {
-  const answered = probes.filter((probe) => probe.status);
+  const answered = probes.filter((probe) => probe.status || probe.blocked);
   const walled = answered.filter((probe) => probe.blocked);
-  const why = (probe) => probe.vendor || `HTTP ${probe.status}`;
+  const why = (probe) => probe.vendor || (probe.status === 402 ? "HTTP 402, pay per crawl" : `HTTP ${probe.status}`);
   const aiNotes = [];
   if (walled.length)
     aiNotes.push({
@@ -245,11 +253,20 @@ export async function inspectUrl(env, url, tool, fetcher = networkFetch) {
     isHtml && (needsHtml || response.status >= 400 || response.status === 202) ? await readBody(response) : null;
   if (body === null) await response.body?.cancel().catch(() => {});
   const allHeaders = Object.fromEntries(response.headers.entries());
-  const baseline = { status: response.status, headers: allHeaders, body: body || "" };
+  const baseline = { status: response.status, headers: allHeaders, body: body || "", url: finalUrl };
   if (tool !== "core-web-vitals" && isBotWall(baseline)) {
     data.botWall = true;
     const vendor = wallVendor(baseline);
     data.wallText = `${vendor ? `${vendor}'s bot check` : "A bot check"} answered, not the page. Let us through`;
+    if (tool === "ai-crawler-checker") {
+      const plain = wallFingerprint(baseline);
+      const probes = await Promise.all(
+        AI_PROBE_AGENTS.map((agent) => aiProbe(fetcher, finalUrl, agent, { ...baseline, status: 200, url: finalUrl }))
+      );
+      const stricter = probes.filter((probe) => probe.blocked && probe.fingerprint !== plain);
+      if (stricter.length)
+        data.wallText = `${data.wallText}. AI crawlers get a different block (${stricter.map((probe) => probe.agent).join(", ")}), so check your AI bot settings too`;
+    }
     data.wallHref = `/bot#${wallHelpAnchor(vendor)}`;
     return data;
   }

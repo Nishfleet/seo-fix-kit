@@ -77,6 +77,14 @@ const QUESTION_PATTERNS = [
   /\bwhen (should|do|does|is)\b/i
 ];
 
+function firewallRowText(row) {
+  if (row.redirectedTo) return `${row.agent} was redirected to ${row.redirectedTo}`;
+  if (row.wall) return `${row.agent} got ${row.wall} (HTTP ${row.status})`;
+  if (!row.status) return `${row.agent} got no answer (the connection was dropped)`;
+  if (row.status === 402) return `${row.agent} got 402, a pay-per-crawl charge${row.price ? ` of ${row.price}` : ""}`;
+  return `${row.agent} got ${row.status}`;
+}
+
 export function buildAiAnswerReadiness(report = {}, options = {}) {
   const pages = pageEvidenceRows(report.pages || []);
   if (!pages.length) {
@@ -837,13 +845,10 @@ function addAeoRepairs(checks = {}, add) {
       title: "AI Answer Readiness: CDN or firewall turns AI crawlers away",
       affectedPages: [{ url: access.firewall[0].url, label: "home" }],
       proof: `A normal request got ${access.firewallBaselineStatus ?? "a 2xx/3xx"}, but requests as ${access.firewall
-        .map(
-          (row) =>
-            `${row.agent} got ${row.wall ? `${row.wall} (HTTP ${row.status})` : row.status == null ? "no answer (the connection was dropped)" : row.status}`
-        )
+        .map(firewallRowText)
         .join(", ")}. robots.txt allows them, so the block comes from the CDN or firewall.`,
       why: "Bot protection (Cloudflare's AI bot setting, a WAF rule, rate limiting) can block AI crawlers that robots.txt welcomes, so AI answers can't read the site at all.",
-      fix: "In your CDN or firewall bot settings, allow verified AI search crawlers (OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot). Our probe sends their user agent from our own IP, and CDNs verify real bots by IP, so check the CDN's bot log before changing anything.",
+      fix: `${access.firewall.some((row) => row.status === 402) ? "A 402 means your CDN charges AI crawlers per page (for example Cloudflare's pay per crawl), and AI search engines that don't pay can't read or cite you. If you want to appear in AI answers, set those crawlers to Allow in the pay-per-crawl settings. " : ""}In your CDN or firewall bot settings, allow verified AI search crawlers (OAI-SearchBot, ChatGPT-User, PerplexityBot, Claude-SearchBot). Our probe sends their user agent from our own IP, and CDNs verify real bots by IP, so check the CDN's bot log before changing anything.`,
       acceptance: "The CDN's bot or firewall log shows the listed crawlers served 200, not blocked or challenged.",
       estimatedEffort: "15-30 min",
       workType: "config"
