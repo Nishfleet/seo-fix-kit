@@ -183,9 +183,13 @@ export function topicClusters(
     rows.map((row) => row.keyword)
   );
   const urlSets = new Map(rows.map((row) => [row, new Set(row.results.map((hit) => urlKey(hit.url)).filter(Boolean))]));
-  const order = [...rows].sort(
-    (a, b) => (weights.get(b.keyword) || 0) - (weights.get(a.keyword) || 0) || a.keyword.localeCompare(b.keyword)
-  );
+  const words = (row) => row.keyword.trim().split(/\s+/).length;
+  const byPull = (a, b) =>
+    (weights.get(b.keyword) || 0) - (weights.get(a.keyword) || 0) ||
+    words(a) - words(b) ||
+    a.keyword.length - b.keyword.length ||
+    a.keyword.localeCompare(b.keyword);
+  const order = [...rows].sort(byPull);
   const taken = new Set();
   const groups = new Map();
   for (const hub of order) {
@@ -207,9 +211,7 @@ export function topicClusters(
   return [...groups.values()]
     .filter((group) => group.length >= 2)
     .map((group) => {
-      const sorted = [...group].sort(
-        (a, b) => (weights.get(b.keyword) || 0) - (weights.get(a.keyword) || 0) || a.keyword.localeCompare(b.keyword)
-      );
+      const sorted = [...group].sort(byPull);
       const ranked = group.filter((row) => row.position > 0).map((row) => row.position);
       const pages = new Set(group.filter((row) => row.url).map((row) => urlKey(row.url)));
       return {

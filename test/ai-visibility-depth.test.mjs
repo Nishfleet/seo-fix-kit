@@ -1707,3 +1707,105 @@ test("lost-citation chat alerts name each engine and who replaced the site, grou
   });
   assert.equal(email.subject, "laufwerk.de lost 24 AI citations");
 });
+
+test("AI visibility topics group keywords like the Rank tab: around the head term, with or without volumes", async () => {
+  const { createHash, randomBytes } = await import("node:crypto");
+  const { app } = await import("../worker/index.js");
+  const { latestByKeyword, topicClusters } = await import("../shared/serp-insights.js");
+  const { readSerpSnapshots } = await import("../worker/lib/serp-snapshots.js");
+  const db = createTestD1();
+  const owner = "topics@acme.dev";
+  const at = new Date().toISOString();
+  const token = randomBytes(32).toString("hex");
+  db.insert("beta_sessions", {
+    token_hash: createHash("sha256").update(token).digest("hex"),
+    owner_email: owner,
+    created_at: at,
+    expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    last_seen_at: at,
+    access_mode: "self-serve"
+  });
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const site = "7a1c2b0e-8d4a-4c3b-9e2f-1a2b3c4d5e6f";
+  db.insert("ai_visibility_sites", {
+    id: site,
+    owner_email: owner,
+    target_host: "acme.com",
+    brand_json: JSON.stringify({ name: "Acme", aliases: [] }),
+    next_run_at: at,
+    created_at: at,
+    updated_at: at
+  });
+  const head = ["a", "b", "c", "d", "e"].map((name) => `https://hub.com/${name}`);
+  const tails = [
+    "affordable crm software",
+    "best crm software",
+    "crm software for teams",
+    "free crm software",
+    "simple crm software"
+  ];
+  const results = (urls) => JSON.stringify(urls.map((url, index) => [index + 1, url]));
+  const snapshot = (keyword, urls) =>
+    db.insert("serp_snapshots", {
+      owner_email: owner,
+      site_domain: "acme.com",
+      keyword,
+      market: "us",
+      checked_at: at,
+      position: 0,
+      results_json: results(urls)
+    });
+  snapshot("crm software", head);
+  tails.forEach((keyword, index) => {
+    const own = [head[index], head[(index + 1) % 5], head[(index + 2) % 5]];
+    snapshot(keyword, [...own, `https://tail.com/${index}/1`, `https://tail.com/${index}/2`]);
+  });
+  const topics = async () => {
+    const response = await app.fetch(
+      new Request(`https://seofixkit.com/api/ai-visibility/sites/${site}/topics`, {
+        headers: { cookie: `sfk_beta_session=${token}` }
+      }),
+      { WAITLIST_DB: db },
+      { waitUntil() {}, passThroughOnException() {} }
+    );
+    assert.equal(response.status, 200);
+    return (await response.json()).topics.map((row) => [row.name, row.google.keywords]);
+  };
+  const latest = latestByKeyword(await readSerpSnapshots({ WAITLIST_DB: db }, owner, "acme.com"));
+  const withoutVolumes = topicClusters(latest);
+  assert.deepEqual(
+    withoutVolumes.map((row) => [row.name, row.keywords.length]),
+    [["crm software", 6]],
+    "with no volumes the head term, which overlaps every other keyword, is the hub"
+  );
+  assert.deepEqual(await topics(), [["crm software", 6]]);
+
+  const volumes = [
+    { keyword: "best crm software", monthly: 9000 },
+    { keyword: "crm software", monthly: 5000 }
+  ];
+  db.insert("audit_reports", {
+    id: "1b6e1f2a-3c4d-4e5f-8a9b-0c1d2e3f4a5b",
+    url: "https://acme.com/",
+    origin: "https://acme.com",
+    score: 80,
+    summary_json: "{}",
+    report_json: JSON.stringify({ url: "https://acme.com/", pages: [], keywordVolumes: { keywords: volumes } }),
+    created_at: at,
+    updated_at: at,
+    owner_email: owner,
+    owner_session_hash: "s",
+    target_host: "acme.com"
+  });
+  const expected = topicClusters(latest, { volumes }).map((row) => [row.name, row.keywords.length]);
+  assert.equal(expected[0][0], "best crm software");
+  assert.deepEqual(await topics(), expected, "the Topics route uses the report's volumes, like the Rank tab");
+});
