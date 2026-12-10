@@ -4370,7 +4370,7 @@ export const OPENAPI = {
         operationId: "saveContentDraft",
         summary: "Save a draft or status on a brief",
         description:
-          "Saves a draft on a brief, where the app's Your briefs list, the editor on any device and the brief's share link pick it up, and returns its score. Send base_updated_at to save only if nobody changed the draft since you read it. The previous draft is kept in the brief's history. Send status (planned, writing or done) to move the brief along, with or without a draft. No data calls.",
+          "Saves a draft on a brief, where the app's Your briefs list, the editor on any device and the brief's share link pick it up, and returns its score. Send base_updated_at to save only if nobody changed the draft since you read it. The draft it replaces is kept in the brief's history when another writer or client saved it, when the save cuts 30% or more of it, when keep_previous is true, or otherwise at most every 10 minutes. Send restore_at (a version's at from GET .../drafts) instead of html to bring that version back; the current draft is always kept. Send status (planned, writing or done) to move the brief along, with or without a draft. No data calls.",
         tags: ["Content"],
         requestBody: {
           required: true,
@@ -4382,6 +4382,15 @@ export const OPENAPI = {
                   title: { type: "string", maxLength: 300 },
                   html: { type: "string", description: "HTML or Markdown." },
                   status: { type: "string", enum: ["planned", "writing", "done"] },
+                  keep_previous: {
+                    type: "boolean",
+                    description: "Always keep the draft this save replaces in the history."
+                  },
+                  restore_at: {
+                    type: "integer",
+                    description:
+                      "A version's at from GET /v1/content-briefs/{brief_id}/drafts. Saves that version as the draft (no html needed) and keeps the current one. 404 if the version is no longer kept."
+                  },
                   client: {
                     type: "string",
                     maxLength: 40,
@@ -4459,7 +4468,7 @@ export const OPENAPI = {
         operationId: "listContentDraftVersions",
         summary: "List or open earlier versions of a brief's draft",
         description:
-          "The last 20 drafts that a later save replaced, newest first: at, updatedAt, by (owner, writer or api), client, title and words. With at, returns that version as draft (title, body, updatedAt, by). Save one back with POST /v1/content-briefs/{brief_id}/draft to restore it. No data calls.",
+          "The last 20 drafts that a later save replaced, newest first: at, updatedAt, by (owner, writer or api), client, title and words. With at, returns that version as draft (title, body, updatedAt, by). Also returns the current draft. Restore one with POST /v1/content-briefs/{brief_id}/draft and restore_at, which keeps the current draft. No data calls.",
         tags: ["Content"],
         responses: {
           200: {

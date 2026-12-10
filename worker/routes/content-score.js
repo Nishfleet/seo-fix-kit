@@ -545,9 +545,13 @@ export async function apiContentDraftHistory(request, env) {
       ? jsonNoStore({ ok: true, draft: apiDraft(draft) })
       : jsonNoStore({ error: "That version is no longer kept." }, 404);
   }
-  const versions = await readDraftHistory(env, access.ownerEmail, id);
+  const [versions, current] = await Promise.all([
+    readDraftHistory(env, access.ownerEmail, id),
+    readBriefDraft(env, access.ownerEmail, id)
+  ]);
   return jsonNoStore({
     ok: true,
+    draft: current ? apiDraft(current) : null,
     versions: versions.map((version) => ({
       at: version.at,
       updatedAt: version.updatedAt,
@@ -566,12 +570,22 @@ export async function apiSaveContentDraft(request, env) {
   const brief = await readContentBrief(env, access.ownerEmail, id);
   if (!brief) return jsonNoStore({ error: "Brief not found. Create one with POST /v1/content-briefs." }, 404);
   if (!(await findBriefEntry(env, access.ownerEmail, brief.id))) await indexBrief(env, access.ownerEmail, brief);
-  const input = await request.json().catch(() => ({}));
+  const sent = await request.json().catch(() => ({}));
+  const restoreAt = sent?.restore_at ?? sent?.restoreAt;
+  const version =
+    restoreAt !== undefined && restoreAt !== null
+      ? await readDraftVersion(env, access.ownerEmail, id, restoreAt)
+      : null;
+  if (restoreAt !== undefined && restoreAt !== null && !version)
+    return jsonNoStore({ error: "That version is no longer kept. List versions with GET .../drafts." }, 404);
+  const input = version
+    ? { ...sent, title: version.title || "", html: undefined, text: undefined, body: version.body, keepPrevious: true }
+    : { ...sent, keepPrevious: (sent?.keepPrevious ?? sent?.keep_previous) === true };
   let score = null;
   let draftUpdatedAt = null;
-  if (input?.html !== undefined || input?.text !== undefined || input?.body !== undefined) {
+  if (input.html !== undefined || input.text !== undefined || input.body !== undefined) {
     score = scoreBriefDraft(brief, input);
-    const base = input?.baseUpdatedAt ?? input?.base_updated_at;
+    const base = input.baseUpdatedAt ?? input.base_updated_at;
     const saved = await saveBriefDraft(
       env,
       access.ownerEmail,
@@ -590,11 +604,11 @@ export async function apiSaveContentDraft(request, env) {
     if (saved.error) return jsonNoStore({ error: saved.error }, saved.status);
     draftUpdatedAt = saved.draft.updatedAt;
   }
-  if (input?.status !== undefined) {
+  if (input.status !== undefined) {
     const set = await setBriefStatus(env, access.ownerEmail, id, input.status);
     if (set.error) return jsonNoStore({ error: set.error }, set.status);
   }
-  if (score === null && input?.status === undefined)
+  if (score === null && input.status === undefined)
     return jsonNoStore({ error: "Send html (the draft) or status (planned, writing or done)." }, 400);
   const entry = await findBriefEntry(env, access.ownerEmail, id);
   return jsonNoStore({

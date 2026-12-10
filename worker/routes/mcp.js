@@ -1,5 +1,10 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
-import { apiCreateContentBrief, apiScoreContentDraft } from "./content-score.js";
+import {
+  apiContentDraftHistory,
+  apiCreateContentBrief,
+  apiSaveContentDraft,
+  apiScoreContentDraft
+} from "./content-score.js";
 import { apiGetRankDepth, apiSaveRankDepth } from "./rank-depth.js";
 import { AI_VISIBILITY_SEARCH_IDEA_NOTE } from "../../shared/subprocessors.js";
 import { z } from "zod";
@@ -2027,6 +2032,56 @@ function createServer(request, env, ctx, readOnly = false) {
           ...(target_words ? { targetWords: target_words } : {})
         }
       })
+  );
+
+  server.registerTool(
+    "get_brief_draft",
+    {
+      title: "Read a brief's draft and earlier versions",
+      annotations: { title: "Read a brief's draft and earlier versions", ...READ_ONLY },
+      description:
+        "Read the draft saved on a content brief (title, body, updatedAt, and by: owner, writer or api, with client) and the last 20 earlier versions that later saves replaced, newest first (at, updatedAt, by, client, title, words). Pass at to get one version's full text. No data calls. Needs an API key. Use it before editing a saved draft, to see who changed it, or to find a version to bring back with restore_brief_draft. Example: brief_id from content_brief.",
+      inputSchema: z.object({
+        brief_id: z
+          .string()
+          .regex(/^[a-f0-9]{20}$/)
+          .describe("Brief id returned by content_brief"),
+        at: z
+          .string()
+          .regex(/^\d{1,15}$/)
+          .optional()
+          .describe("A version's at, to read that version's text")
+      })
+    },
+    ({ brief_id, at }) => call(`/v1/content-briefs/${brief_id}/drafts${at ? `?at=${at}` : ""}`, apiContentDraftHistory)
+  );
+
+  server.registerTool(
+    "restore_brief_draft",
+    {
+      title: "Bring back an earlier version of a brief's draft",
+      annotations: {
+        title: "Bring back an earlier version of a brief's draft",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false
+      },
+      description:
+        "Save an earlier version of a content brief's draft back as the current draft. The draft it replaces is kept in the brief's history every time, so this can be undone the same way. Returns the new score and draft_updated_at. No data calls. Needs an API key. Use it when the user wants an older version back or to undo an overwrite. Get at from get_brief_draft.",
+      inputSchema: z.object({
+        brief_id: z
+          .string()
+          .regex(/^[a-f0-9]{20}$/)
+          .describe("Brief id returned by content_brief"),
+        at: z
+          .string()
+          .regex(/^\d{1,15}$/)
+          .describe("The version's at, from get_brief_draft")
+      })
+    },
+    ({ brief_id, at }) =>
+      call(`/v1/content-briefs/${brief_id}/draft`, apiSaveContentDraft, { method: "POST", body: { restore_at: at } })
   );
 
   server.registerTool(
