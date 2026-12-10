@@ -49,7 +49,7 @@ checks the live page afterwards, re-audits, and can be undone.
 
 | CMS | How it connects | What it can set |
 | --- | --- | --- |
-| Ghost | Admin API key + admin URL pasted in the report (signed 5-minute JWT per call) | meta/OG title and description, canonical, OG image, JSON-LD in a marked block of the post's code injection, feature image alt |
+| Ghost | Admin API key + admin URL pasted in the report (signed 5-minute JWT per call) | meta/OG title and description, canonical, OG image, JSON-LD in a marked block of the post's code injection, feature image alt. Tag pages (`/tag/<slug>/`) write the tag's own SEO fields; author pages and paged lists (`/page/2/`) are hand edits |
 | Contentful | Personal access token + space + environment | fields found by name (`seoTitle`, `metaDescription`, …) on the entry or a linked SEO entry; republished only when the entry had no other pending edits |
 | Sanity | Editor token + project + dataset | `seo.metaTitle`-style paths found on the document; patches the published document |
 | HubSpot | OAuth app (`HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET`, scope `content`) | site pages, landing pages and blog posts: HTML title, meta description, canonical, JSON-LD in a marked block of head HTML |

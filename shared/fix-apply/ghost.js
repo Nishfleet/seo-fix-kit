@@ -1,4 +1,4 @@
-import { headWithJsonLd, jsonLdFromHead, lastPathSegment, nullable } from "./head-html.js";
+import { headWithJsonLd, jsonLdFromHead, nullable } from "./head-html.js";
 import { ALT_KEYS, altSource, comparableHost, imageSrcKey, isAltKey } from "./ops.js";
 
 const FIELDS = {
@@ -10,6 +10,21 @@ const FIELDS = {
   "og:image": "og_image"
 };
 const KEYS = [...Object.keys(FIELDS), "jsonLd", ALT_KEYS];
+const TAG_KEYS = [...Object.keys(FIELDS), "jsonLd"];
+
+export function ghostRoute(pageUrl = "") {
+  let parts;
+  try {
+    parts = new URL(pageUrl).pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return { kind: "none" };
+  }
+  const paged = parts.length >= 2 && parts.at(-2) === "page" && /^\d+$/.test(parts.at(-1));
+  if (paged) return { kind: "paged", page: Number(parts.at(-1)) };
+  const at = parts.findIndex((part) => part === "tag" || part === "author");
+  if (at >= 0 && parts.length === at + 2) return { kind: parts[at], slug: parts[at + 1] };
+  return { kind: "content", slug: parts.at(-1) || "" };
+}
 
 const base64Url = (bytes) =>
   btoa(String.fromCharCode(...new Uint8Array(bytes)))
@@ -87,9 +102,39 @@ export function createGhostAdapter({ request }) {
   return {
     provider: "ghost",
     label: "Ghost",
-    supportedKeys: () => KEYS,
+    supportedKeys: (connection, target) => (target?.kind === "tag" ? TAG_KEYS : KEYS),
     async resolve(connection, pageUrl) {
-      const slug = lastPathSegment(pageUrl);
+      const route = ghostRoute(pageUrl);
+      if (route.kind === "paged")
+        return {
+          ok: false,
+          reason: `This is page ${route.page} of a Ghost list. Fix the list's first page instead; later pages share its SEO.`
+        };
+      if (route.kind === "author")
+        return {
+          ok: false,
+          reason: `Set this author's meta title and description in Ghost under Settings, Staff, ${route.slug}. Ghost doesn't let integrations edit staff profiles.`
+        };
+      if (route.kind === "tag") {
+        try {
+          const data = await ghostJson(request, connection, "GET", `/tags/slug/${encodeURIComponent(route.slug)}/`);
+          const tag = data?.tags?.[0];
+          if (tag?.id)
+            return {
+              ok: true,
+              target: {
+                id: String(tag.id),
+                kind: "tag",
+                label: `Tag: ${String(tag.name || route.slug).slice(0, 190)}`,
+                adminUrl: `${connection.meta.adminUrl}/ghost/#/tags/${encodeURIComponent(route.slug)}`
+              }
+            };
+        } catch (error) {
+          if (error.status !== 404) throw error;
+        }
+        return { ok: false, reason: `Ghost has no tag with the slug "${route.slug}".` };
+      }
+      const slug = route.slug || "";
       if (!slug)
         return { ok: false, reason: "Set the home page's title and description in Ghost under Settings, General." };
       for (const kind of ["post", "page"]) {
@@ -130,9 +175,10 @@ export function createGhostAdapter({ request }) {
     async write(connection, target, values) {
       const item = await readItem(connection, target);
       if (!item) throw new Error("Ghost could not find that item any more.");
-      const update = { updated_at: item.updated_at };
+      const update = target.kind === "tag" ? {} : { updated_at: item.updated_at };
       for (const [key, value] of Object.entries(values)) {
         if (key === "jsonLd") update.codeinjection_head = headWithJsonLd(item.codeinjection_head, value);
+        else if (isAltKey(key) && target.kind === "tag") throw new Error("Ghost tags have no image alt text.");
         else if (isAltKey(key)) update.feature_image_alt = value ?? null;
         else update[FIELDS[key]] = value ?? null;
       }
