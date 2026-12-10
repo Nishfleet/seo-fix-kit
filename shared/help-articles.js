@@ -157,9 +157,11 @@ export const HELP_ARTICLES = [
           "`SEOFixKitBot`: the backlink crawler, which checks that links to your site are still live, and link-building checks on other sites.",
           "`SEOFixKitVerifier` and `SEOFixKit-Verify`: checks that a fix went live, and that your ownership tag or file is in place.",
           "`SEOFixKitUptime`: uptime and certificate expiry checks.",
-          "`SEOFixKit-LeadFinder`: the agency lead finder, which reads a prospect's home page once."
+          "`SEOFixKit-LeadFinder`: the agency lead finder, which reads a prospect's home page once.",
+          "`SEOFixKit-Webhooks`: the webhooks we send to your own endpoints."
         ]
       },
+      "If you changed **User agent** in a site's crawl settings to Chrome, Googlebot or Bingbot, audits of that site send that user agent instead, so a rule that matches `SEOFixKit` doesn't cover them. Switch it back to **SEO Fix Kit**, or allow that site's audits another way.",
       "A few audit checks also fetch your page as Chrome, Googlebot, Bingbot and the AI crawlers, to compare what each one gets. Those requests are meant to look like the real thing, so a wall that stops them is part of what the audit reports. Don't allow fake Googlebots to make them pass.",
       "The browser that renders your page runs on Cloudflare Browser Run. It sends an ordinary Chrome user agent and signs each request with Web Bot Auth, so a user-agent rule doesn't cover it. A wall rarely stops it, because it runs a real browser.",
       { heading: "robots.txt" },
@@ -183,6 +185,8 @@ export const HELP_ARTICLES = [
         list: [
           "**Vercel**: in the project's **Firewall**, add a custom rule where **User Agent** contains `SEOFixKit`, with the action **Bypass**. Attack Challenge Mode, while it's on, challenges everyone.",
           "**WordPress security plugins** (Wordfence, Solid Security, All-In-One Security): their block log names the rule that stopped us. Allow `SEOFixKit` where the plugin takes a user-agent allowlist, or relax that rule.",
+          "**SiteGround**: its anti-bot system answers with a captcha page at /.well-known/sgcaptcha/. Open **Site Tools**, then **Security**, then **Blocked Traffic**, and if our requests are listed, ask SiteGround support to allow user agents containing `SEOFixKit`.",
+          "**Anubis**: add a rule to its bot policy file that allows user agents matching `SEOFixKit` (action `ALLOW`), above the rule that challenges browsers.",
           "**Others** (Sucuri, Akamai, Imperva, AWS WAF, Fastly): add an allow or skip rule for requests whose user agent contains `SEOFixKit`, placed before your bot rules. Where the firewall only allows by IP address, ask its support to allow the user agent."
         ]
       },

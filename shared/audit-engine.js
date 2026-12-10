@@ -1,4 +1,4 @@
-import { BOT_CHALLENGE, isBotWall, isChallenged, looksLikeChallenge } from "./bot-walls.js";
+import { BOT_CHALLENGE, isBotWall, isChallenged, looksLikeChallenge, wallVendor } from "./bot-walls.js";
 import { hasNoindex, mayBeGeneralNoindex } from "./robots-directives.js";
 import { presenceFindings } from "./presence-rules.js";
 import { videoSourcesFromMarkup } from "./video-sources.js";
@@ -601,6 +601,13 @@ export function createAuditEngine({
     if (customExtraction) report.customExtraction = customExtraction;
     const crawlSettingsUsed = crawlSettingsSummary(crawlSettings, Boolean(options.crawlAuthUsed));
     if (crawlSettingsUsed.length) report.crawlSettings = { ...crawlSettings, summary: crawlSettingsUsed };
+    const sentAs = CRAWL_USER_AGENTS[crawlSettings.userAgent]?.value
+      ? CRAWL_USER_AGENTS[crawlSettings.userAgent].label
+      : "";
+    if (sentAs)
+      for (const finding of findings)
+        if (/^Plain requests can't read this page/.test(finding.title || ""))
+          finding.fix = `${finding.fix} This site's crawl settings send audits as ${sentAs}, so a rule that allows SEOFixKit doesn't cover them: switch User agent back to SEO Fix Kit in crawl settings, or allow that agent too.`;
     for (const page of pages) delete page.extraction;
 
     const [backlinkAudit, localSeoAudit] = await Promise.all([
@@ -2302,7 +2309,7 @@ export function createAuditEngine({
 
 function discoveryFileSummary(file = {}) {
   const body = String(file.body || "");
-  const html = Boolean(file.ok) && (/text\/html/i.test(file.contentType || "") || /^\s*<(?:!doctype|html)/i.test(body));
+  const html = Boolean(file.ok) && /^\s*<(?:!doctype|html|head|body)\b/i.test(body);
   return {
     ok: Boolean(file.ok) && !html,
     ...(html ? { html: true } : {}),
@@ -5894,8 +5901,10 @@ export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered 
   if (staticFetch.status >= 400) return `the server refused the plain request with HTTP ${staticFetch.status}`;
   const thinRaw = Number(staticFacts.wordCount || 0) < 50;
   const sample = String(staticFetch.body || "").slice(0, 20_000);
-  if (thinRaw && looksLikeChallenge(sample, { pageWide: false }) && !BOT_CHALLENGE.test(String(rendered.title || "")))
-    return "the plain request got a bot check instead of the page";
+  if (thinRaw && looksLikeChallenge(sample) && !BOT_CHALLENGE.test(String(rendered.title || ""))) {
+    const vendor = wallVendor(staticFetch);
+    return `the plain request got ${vendor ? `${/^[AEIOU]/.test(vendor) ? "an" : "a"} ${vendor} bot check` : "a bot check"} instead of the page`;
+  }
   return "";
 }
 
