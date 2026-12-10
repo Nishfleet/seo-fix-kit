@@ -796,7 +796,8 @@ function rankImproved(data, origin) {
     (row) => !entered.some((item) => item.keyword === row.keyword)
   );
   const from = (/** @type {{ from: number }} */ row) => (row.from ? `#${row.from}` : "unranked");
-  const header = `${plural(entered.length + gained.length, "keyword")} moved up on Google for ${site}`;
+  const engine = data.engine === "bing" ? "Bing" : data.engine === "yahoo" ? "Yahoo" : "Google";
+  const header = `${plural(entered.length + gained.length, "keyword")} moved up on ${engine} for ${site}`;
   return {
     text: header,
     header,
