@@ -111,7 +111,7 @@ export async function siteRedirectTarget(url) {
     url,
     {
       method: "GET",
-      headers: { "user-agent": "SEOFixKitVerifier/1.0" },
+      headers: { "user-agent": "SEOFixKitVerifier/1.0 (+https://seofixkit.com/bot)" },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     },
     { maxRedirects: 1, privateAddressResolver: (host) => resolvesToPrivateAddress(host, runtimeFetch) }

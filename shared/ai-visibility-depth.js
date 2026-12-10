@@ -792,6 +792,56 @@ export function sentimentDrop(previous, current) {
   };
 }
 
+export const VISIBILITY_DROP = Object.freeze({ points: 10, minAnswers: 5 });
+
+const brandRow = (summary) => (Array.isArray(summary?.shareOfVoice) ? summary.shareOfVoice : []);
+
+export function visibilityDrop(previous, current) {
+  const beforeAnswers = Number(previous?.answers) || 0;
+  const nowAnswers = Number(current?.answers) || 0;
+  if (beforeAnswers < VISIBILITY_DROP.minAnswers || nowAnswers < VISIBILITY_DROP.minAnswers) return null;
+  const before = Number(previous.mentionRate) || 0;
+  const now = Number(current.mentionRate) || 0;
+  const margin = Math.round(Math.hypot(marginOfError(before, beforeAnswers), marginOfError(now, nowAnswers)) * 10) / 10;
+  const fall = before - now;
+  const mentionDrop = fall >= VISIBILITY_DROP.points && fall > margin;
+  const pastRows = brandRow(previous);
+  const nowRows = brandRow(current);
+  const ownBefore = pastRows.find((row) => row.isBrand);
+  const ownNow = nowRows.find((row) => row.isBrand);
+  const mentions = (rows) => rows.reduce((sum, row) => sum + (Number(row.mentions) || 0), 0);
+  const shareMargin = Math.hypot(
+    marginOfError(ownBefore?.share || 0, mentions(pastRows)),
+    marginOfError(ownNow?.share || 0, mentions(nowRows))
+  );
+  const overtakenBy =
+    ownBefore && ownNow
+      ? nowRows
+          .filter((row) => !row.isBrand)
+          .map((row) => ({ row, was: pastRows.find((past) => !past.isBrand && past.name === row.name) }))
+          .filter(
+            ({ row, was }) =>
+              was &&
+              was.share <= ownBefore.share &&
+              row.share > ownNow.share &&
+              row.share - ownNow.share - (was.share - ownBefore.share) >= VISIBILITY_DROP.points &&
+              row.share - ownNow.share - (was.share - ownBefore.share) > shareMargin
+          )
+          .map(({ row, was }) => ({ name: row.name, host: row.host || "", before: was.share, now: row.share }))
+          .sort((a, b) => b.now - a.now)
+      : [];
+  if (!mentionDrop && !overtakenBy.length) return null;
+  return {
+    before,
+    now,
+    answers: nowAnswers,
+    margin,
+    mentionDrop,
+    share: ownBefore && ownNow ? { before: ownBefore.share, now: ownNow.share } : null,
+    overtakenBy
+  };
+}
+
 export function variantBreakdown(samples) {
   const tally = (key) => {
     const rows = new Map();

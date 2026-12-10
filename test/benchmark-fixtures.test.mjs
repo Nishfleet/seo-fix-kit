@@ -478,7 +478,11 @@ function assertFaultReported(report, fault) {
   const issues = reportIssues(report);
   const hit = issues.find((finding) => {
     if (fault.expectIssue) return finding.type === "issue";
-    return fault.title.test(finding.title) && (!fault.evidence || fault.evidence.test(finding.evidence || ""));
+    return (
+      fault.title.test(finding.title) &&
+      (!fault.evidence || fault.evidence.test(finding.evidence || "")) &&
+      (!fault.source || fault.source === finding.source)
+    );
   });
   assert.ok(
     hit,
@@ -728,7 +732,8 @@ const FIXTURES = [
       {
         describe: "plain requests get a 403 bot check while a browser gets the page",
         title: /^Plain requests can't read this page on/,
-        evidence: /HTTP 403/
+        evidence: /HTTP 403/,
+        source: "https://seofixkit.com/bot"
       }
     ],
     nonFaults: [

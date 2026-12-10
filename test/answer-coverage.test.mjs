@@ -58,6 +58,33 @@ test("coverage names sources, date range, capped rows and missing connections", 
   assert.equal(notes.dateRange.from, "2026-03-01");
   assert.equal(notes.staleDays, undefined, "old notes are not stale data");
 
+  const old = "2026-08-03T10:00:00Z";
+  const serp = answerCoverage({
+    path: "/v1/audits/abc/serp-results",
+    body: { ok: true, serp: { keyword: "saw", checkedAt: "2026-11-30T23:00:00Z", rows: [] } },
+    auditedAt: old,
+    now: Date.parse("2026-12-01T00:00:00Z")
+  });
+  assert.equal(serp.dateRange.to, "2026-11-30", "a live lookup is dated by its own check");
+  assert.equal(serp.staleDays, undefined, "the old crawl never ages a live lookup");
+  const research = answerCoverage({
+    path: "/v1/audits/abc/keyword-research",
+    body: { ok: true, keywords: [{ keyword: "saw" }] },
+    auditedAt: old,
+    now: Date.parse("2026-12-01T00:00:00Z")
+  });
+  assert.equal(research.dateRange, null);
+  assert.equal(research.staleDays, undefined);
+  const issues = answerCoverage({
+    path: "/v1/audits/abc/issues",
+    body: { ok: true, issues: [{ id: "x" }] },
+    auditedAt: old,
+    now: Date.parse("2026-12-01T00:00:00Z")
+  });
+  assert.equal(issues.dateRange.to, "2026-08-03", "crawl answers keep the crawl date");
+  assert.ok(issues.staleDays > 100);
+  assert.equal(coverageRule("/v1/audits/abc/tag-rules").stale, false);
+
   assert.deepEqual(coverageRule("/v1/audits/abc/issues").sources, ["Your audit crawl"]);
   assert.deepEqual(coverageRule("/v1/ai-visibility/sites/x/trend").sources, [
     "AI answer engines checked by SEO Fix Kit"
@@ -415,6 +442,13 @@ test("audit answers carry the crawl date and flag a 120-day-old crawl over /v1 a
     assert.equal(coverage.dateRange?.to, day, `${path} dates the crawl`);
     assert.ok(coverage.staleDays >= 119 && coverage.staleDays <= 120, `${path} staleDays ${coverage.staleDays}`);
     assert.match(coverage.note, /Newest data is (119|120) days old/);
+  }
+
+  for (const path of [`/v1/audits/${job}/rank-keywords`, `/v1/audits/${job}/link-opportunities`]) {
+    const response = await call(path);
+    assert.equal(response.status, 200, path);
+    const { coverage } = await response.json();
+    assert.equal(coverage.staleDays, undefined, `${path} is not dated by the old crawl`);
   }
 
   const response = await call("/mcp", {

@@ -14,7 +14,7 @@ import { agencyAccess } from "./agency.js";
 
 const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 const OVERPASS = "https://overpass-api.de/api/interpreter";
-const USER_AGENT = "SEOFixKit-LeadFinder/1.0 (+https://seofixkit.com)";
+const USER_AGENT = "SEOFixKit-LeadFinder/1.0 (+https://seofixkit.com/bot)";
 const CACHE_DAYS = 7;
 const SEARCHES_PER_DAY = 25;
 const LeadBody = body({ category: text(40), city: text(160) });
