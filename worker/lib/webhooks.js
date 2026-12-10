@@ -340,7 +340,7 @@ async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            "user-agent": "SEO Fix Kit Webhooks",
+            "user-agent": "SEOFixKit-Webhooks/1.0 (+https://seofixkit.com/bot)",
             "x-seofixkit-event": eventType,
             ...(options.unsigned
               ? {}

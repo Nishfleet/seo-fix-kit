@@ -292,7 +292,10 @@ async function fetchSource(url, fetcher, privateAddressResolver) {
       fetcher,
       url,
       {
-        headers: { accept: "text/html,application/xhtml+xml", "user-agent": "SEOFixKit/0.9 backlink-proof-audit" },
+        headers: {
+          accept: "text/html,application/xhtml+xml",
+          "user-agent": "SEOFixKit/0.9 (+https://seofixkit.com/bot; backlink-proof-audit)"
+        },
         signal: controller.signal
       },
       { privateAddressResolver }
