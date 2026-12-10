@@ -4,6 +4,8 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatCount } from "../../lib/format.js";
 import StatusMessage from "../../StatusMessage.jsx";
 
+const where = (draft) => (draft?.client === "docs" ? " in Google Docs" : "");
+
 const when = (value) =>
   value ? new Date(value).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "an earlier time";
 
@@ -12,7 +14,8 @@ export function DraftConflict({ conflict, mine, who, onTheirs, onMine }) {
   return (
     <div className="draft-conflict" role="alert">
       <p>
-        {who(conflict.by)} changed this draft at {when(conflict.updatedAt)}, after you opened it. Your latest typing
+        {who(conflict.by)}
+        {where(conflict)} changed this draft at {when(conflict.updatedAt)}, after you opened it. Your latest typing
         isn’t saved yet.
       </p>
       <div className="draft-conflict-actions">
@@ -74,7 +77,8 @@ export function DraftVersions({ url, who, onRestore, disabled = false }) {
           {state.versions.map((version) => (
             <li key={version.at}>
               <span>
-                {when(version.updatedAt)} · {who(version.by)} · {formatCount(version.words)} words
+                {when(version.updatedAt)} · {who(version.by)}
+                {where(version)} · {formatCount(version.words)} words
               </span>
               <button
                 className="text-button"

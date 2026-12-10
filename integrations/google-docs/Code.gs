@@ -3,6 +3,7 @@ var KEY_PROPERTY = "SEOFIXKIT_API_KEY";
 var SITE_PROPERTY = "SEOFIXKIT_SITE";
 var COUNTRY_PROPERTY = "SEOFIXKIT_COUNTRY";
 var BRIEF_PROPERTY = "SEOFIXKIT_BRIEF";
+var BASE_PROPERTY = "SEOFIXKIT_DRAFT_BASE";
 
 function onOpen() {
   DocumentApp.getUi().createAddonMenu().addItem("Check this draft", "showSidebar").addToUi();
@@ -133,6 +134,10 @@ function checkDraft(form) {
   } catch (error) {
     data = {};
   }
+  if (response.getResponseCode() === 409 && data.draft)
+    throw new Error(
+      "Someone changed this draft on SEO Fix Kit since you opened the brief here. Open the writer link to compare, or paste the link here again to save over it (their version stays in Earlier versions)."
+    );
   if (response.getResponseCode() >= 400) throw new Error(data.error || "SEO Fix Kit didn't answer. Try again.");
   return data;
 }
@@ -153,6 +158,10 @@ function callApi(path, body) {
   } catch (error) {
     data = {};
   }
+  if (response.getResponseCode() === 409 && data.draft)
+    throw new Error(
+      "Someone changed this draft on SEO Fix Kit since you opened the brief here. Open the writer link to compare, or paste the link here again to save over it (their version stays in Earlier versions)."
+    );
   if (response.getResponseCode() >= 400) throw new Error(data.error || "SEO Fix Kit didn't answer. Try again.");
   return data;
 }
@@ -203,6 +212,10 @@ function requestJson(method, path, body, withKey) {
   } catch (error) {
     data = {};
   }
+  if (response.getResponseCode() === 409 && data.draft)
+    throw new Error(
+      "Someone changed this draft on SEO Fix Kit since you opened the brief here. Open the writer link to compare, or paste the link here again to save over it (their version stays in Earlier versions)."
+    );
   if (response.getResponseCode() >= 400) throw new Error(data.error || "SEO Fix Kit didn't answer. Try again.");
   return data;
 }
@@ -225,6 +238,7 @@ function openSavedBrief(value) {
   var summary;
   if (ref.token) {
     var shared = requestJson("get", "/api/brief-shares/" + ref.token, null, false);
+    rememberDraftBase(shared.draft ? shared.draft.updatedAt : null);
     summary = {
       keyword: shared.brief.keyword,
       mode: shared.mode,
@@ -247,8 +261,23 @@ function openSavedBrief(value) {
   return summary;
 }
 
+function rememberDraftBase(updatedAt) {
+  PropertiesService.getDocumentProperties().setProperty(BASE_PROPERTY, JSON.stringify({ at: updatedAt || null }));
+}
+
+function draftBase() {
+  var stored = PropertiesService.getDocumentProperties().getProperty(BASE_PROPERTY);
+  if (!stored) return undefined;
+  try {
+    return JSON.parse(stored).at;
+  } catch (error) {
+    return undefined;
+  }
+}
+
 function forgetSavedBrief() {
   PropertiesService.getDocumentProperties().deleteProperty(BRIEF_PROPERTY);
+  PropertiesService.getDocumentProperties().deleteProperty(BASE_PROPERTY);
   return sidebarState();
 }
 
@@ -279,12 +308,11 @@ function scoreSavedBrief(form) {
   var title = String(form.title || "").slice(0, 300);
   if (ref.id) return callApi("/v1/content-briefs/" + ref.id + "/score", { title: title, html: draftHtml() }).score;
   if (form.mode === "edit") {
-    var saved = requestJson(
-      "put",
-      "/api/brief-shares/" + ref.token + "/draft",
-      { title: title, html: draftHtml(), body: draftMarkdown() },
-      false
-    );
+    var payload = { title: title, html: draftHtml(), body: draftMarkdown(), client: "docs" };
+    var base = draftBase();
+    if (base !== undefined) payload.baseUpdatedAt = base;
+    var saved = requestJson("put", "/api/brief-shares/" + ref.token + "/draft", payload, false);
+    rememberDraftBase(saved.updatedAt);
     return saved.details;
   }
   return requestJson("post", "/api/brief-shares/" + ref.token + "/score", { title: title, html: draftHtml() }, false)

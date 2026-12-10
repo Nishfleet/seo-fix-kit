@@ -15,6 +15,7 @@ import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { fetchPublicUrl, publicUrlStatus, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { MCP_TOOL_HEADER } from "../lib/product-events.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess } from "../lib/plan-access.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { BudgetSpentError, googleSerp, serpProvider, storedOverviewText } from "../lib/rank-tracking.js";
@@ -28,10 +29,13 @@ import {
   briefIdFor,
   carryBriefDraft,
   cleanBriefId,
+  cleanDraftClient,
   cleanKeyword,
   contentBriefKey,
   putJson,
   readBriefDraft,
+  readDraftHistory,
+  readDraftVersion,
   findBriefEntry,
   readBriefIndex,
   readJson,
@@ -452,7 +456,13 @@ export async function apiCreateContentBrief(request, env, options = {}) {
   const draft = input?.html ?? input?.text;
   const score = draft !== undefined ? scoreBriefDraft(brief, input) : null;
   if (score && input?.saveDraft === true)
-    await saveBriefDraft(env, access.ownerEmail, brief.id, { ...input, score: score.score }, { by: "api" });
+    await saveBriefDraft(
+      env,
+      access.ownerEmail,
+      brief.id,
+      { ...input, score: score.score },
+      { by: "api", client: apiClient(request, input) }
+    );
   if (input?.status !== undefined) {
     const set = await setBriefStatus(env, access.ownerEmail, brief.id, input.status);
     if (set.error) return jsonNoStore({ error: set.error }, set.status);
@@ -502,7 +512,50 @@ export async function apiGetContentBrief(request, env) {
       status: entry ? apiBriefEntry(entry).status : "writing",
       score: entry?.score ?? null
     },
-    draft: draft ? { title: draft.title, body: draft.body, updatedAt: draft.updatedAt, by: draft.by } : null
+    draft: draft ? apiDraft(draft) : null
+  });
+}
+
+const apiClient = (request, input) =>
+  request.headers.get(MCP_TOOL_HEADER)
+    ? "mcp"
+    : cleanDraftClient(
+        input?.client ||
+          request.headers.get("x-seofixkit-client") ||
+          String(request.headers.get("user-agent") || "").split(/[\s/]/)[0]
+      ) || "api";
+
+const apiDraft = (draft) => ({
+  title: draft.title,
+  body: draft.body,
+  updatedAt: draft.updatedAt,
+  by: draft.by || "owner",
+  ...(draft.client ? { client: draft.client } : {})
+});
+
+export async function apiContentDraftHistory(request, env) {
+  const access = await apiAccessStatus(request, env);
+  if (!access.ok) return apiAccessResponse(access);
+  const id = briefIdFrom(request);
+  if (!(await findBriefEntry(env, access.ownerEmail, id))) return jsonNoStore({ error: "Brief not found." }, 404);
+  const at = new URL(request.url).searchParams.get("at");
+  if (at) {
+    const draft = await readDraftVersion(env, access.ownerEmail, id, at);
+    return draft
+      ? jsonNoStore({ ok: true, draft: apiDraft(draft) })
+      : jsonNoStore({ error: "That version is no longer kept." }, 404);
+  }
+  const versions = await readDraftHistory(env, access.ownerEmail, id);
+  return jsonNoStore({
+    ok: true,
+    versions: versions.map((version) => ({
+      at: version.at,
+      updatedAt: version.updatedAt,
+      by: version.by,
+      ...(version.client ? { client: version.client } : {}),
+      title: version.title,
+      words: version.words
+    }))
   });
 }
 
@@ -524,7 +577,7 @@ export async function apiSaveContentDraft(request, env) {
       access.ownerEmail,
       id,
       { ...input, baseUpdatedAt: base, score: score?.score },
-      { by: "api" }
+      { by: "api", client: apiClient(request, input) }
     );
     if (saved.status === 409)
       return jsonNoStore(

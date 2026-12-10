@@ -57,7 +57,8 @@ const conflict = (result) =>
         title: result.draft.title,
         body: result.draft.body,
         updatedAt: result.draft.updatedAt,
-        by: result.draft.by || "owner"
+        by: result.draft.by || "owner",
+        ...(result.draft.client ? { client: result.draft.client } : {})
       }
     },
     409
@@ -70,14 +71,27 @@ async function draftHistory(request, env, ownerEmail, id) {
     return draft
       ? jsonNoStore({
           ok: true,
-          draft: { title: draft.title, body: draft.body, updatedAt: draft.updatedAt, by: draft.by || "owner" }
+          draft: {
+            title: draft.title,
+            body: draft.body,
+            updatedAt: draft.updatedAt,
+            by: draft.by || "owner",
+            ...(draft.client ? { client: draft.client } : {})
+          }
         })
       : jsonNoStore({ error: "That version is no longer kept." }, 404);
   }
   const versions = await readDraftHistory(env, ownerEmail, id);
   return jsonNoStore({
     ok: true,
-    versions: versions.map(({ at: stamp, updatedAt, by, title, words }) => ({ at: stamp, updatedAt, by, title, words }))
+    versions: versions.map(({ at: stamp, updatedAt, by, client, title, words }) => ({
+      at: stamp,
+      updatedAt,
+      by,
+      ...(client ? { client } : {}),
+      title,
+      words
+    }))
   });
 }
 
@@ -245,7 +259,7 @@ export async function saveSharedBriefDraft(request, env) {
     share.ownerEmail,
     share.id,
     { ...input, score: score?.score },
-    { by: "writer" }
+    { by: "writer", client: input?.client === "docs" ? "docs" : "" }
   );
   if (saved.status === 409) return conflict(saved);
   if (saved.error) return failed(saved);

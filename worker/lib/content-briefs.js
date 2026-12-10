@@ -9,6 +9,8 @@ const DRAFT_TITLE_MAX = 300;
 export const DRAFT_BODY_MAX = 400_000;
 export const DRAFT_HISTORY_KEEP = 20;
 const HISTORY_GAP_MS = 10 * 60000;
+const SHRINK_SHARE = 0.3;
+const SHRINK_MIN_WORDS = 20;
 
 export async function sha256Hex(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -175,27 +177,42 @@ export async function readDraftVersion(env, ownerEmail, id, at) {
   return draft && typeof draft.body === "string" ? draft : null;
 }
 
-async function keepDraftVersion(env, ownerEmail, id, old, { by, now, always }) {
+export const cleanDraftClient = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "")
+    .slice(0, 40);
+
+const writerOf = (draft) => `${draft?.by || "owner"}:${draft?.client || ""}`;
+
+const shrinksALot = (oldWords, newWords) =>
+  oldWords >= SHRINK_MIN_WORDS && oldWords - newWords >= oldWords * SHRINK_SHARE;
+
+async function keepDraftVersion(env, ownerEmail, id, old, next, { now, always }) {
   const history = await readDraftHistory(env, ownerEmail, id);
   const latest = history[0];
   if (latest?.updatedAt === old.updatedAt) return;
+  const words = draftWords(old.body);
   const recent = latest && now - Date.parse(latest.keptAt || 0) < HISTORY_GAP_MS;
-  if (!always && recent && (old.by || "owner") === by) return;
+  const sameWriter = writerOf(old) === writerOf(next);
+  if (!always && recent && sameWriter && !shrinksALot(words, draftWords(next.body))) return;
   const at = Date.parse(old.updatedAt) || now;
   const version = {
     at,
     updatedAt: old.updatedAt || new Date(at).toISOString(),
     keptAt: new Date(now).toISOString(),
     by: old.by || "owner",
+    ...(old.client ? { client: old.client } : {}),
     title: old.title || "",
-    words: draftWords(old.body)
+    words
   };
   const versions = [version, ...history.filter((item) => item.at !== at)];
   await putJson(env, await versionKey(ownerEmail, id, at), {
     title: old.title,
     body: old.body,
     updatedAt: old.updatedAt,
-    by: old.by
+    by: old.by,
+    ...(old.client ? { client: old.client } : {})
   });
   await putJson(env, await historyKey(ownerEmail, id), { versions: versions.slice(0, DRAFT_HISTORY_KEEP) });
   await Promise.all(
@@ -207,7 +224,7 @@ async function keepDraftVersion(env, ownerEmail, id, old, { by, now, always }) {
 
 const cleanScore = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Math.round(value))) : null);
 
-export async function saveBriefDraft(env, ownerEmail, id, input, { by = "owner", now = Date.now() } = {}) {
+export async function saveBriefDraft(env, ownerEmail, id, input, { by = "owner", client = "", now = Date.now() } = {}) {
   const clean = cleanBriefId(id);
   const entry = await findBriefEntry(env, ownerEmail, clean);
   if (!entry) return { status: 404, error: "Brief not found." };
@@ -219,9 +236,15 @@ export async function saveBriefDraft(env, ownerEmail, id, input, { by = "owner",
       error: "This draft changed since you opened it.",
       draft: current
     };
-  const draft = { ...cleanDraft(input), updatedAt: new Date(now).toISOString(), by };
+  const writer = cleanDraftClient(client);
+  const draft = {
+    ...cleanDraft(input),
+    updatedAt: new Date(now).toISOString(),
+    by,
+    ...(writer ? { client: writer } : {})
+  };
   if (current && (current.body !== draft.body || current.title !== draft.title))
-    await keepDraftVersion(env, ownerEmail, clean, current, { by, now, always: input?.keepPrevious === true });
+    await keepDraftVersion(env, ownerEmail, clean, current, draft, { now, always: input?.keepPrevious === true });
   await putJson(env, await draftKey(ownerEmail, clean), draft);
   const score = input?.score === undefined ? entry.score : cleanScore(input.score);
   const status = entry.status === "planned" && draft.body.trim() ? "writing" : entry.status;
@@ -252,11 +275,40 @@ export async function carryBriefDraft(env, ownerEmail, fromId, toId, now = Date.
     readBriefDraft(env, ownerEmail, from),
     readBriefDraft(env, ownerEmail, to)
   ]);
+  await carryDraftHistory(env, ownerEmail, from, to);
   if (old && !current)
     await putJson(env, await draftKey(ownerEmail, to), { ...old, updatedAt: new Date(now).toISOString() });
+  else if (old && current && (old.body !== current.body || old.title !== current.title))
+    await keepDraftVersion(env, ownerEmail, to, old, current, { now, always: true });
   const entry = await findBriefEntry(env, ownerEmail, from);
   if (entry?.status === "done") await patchEntry(env, ownerEmail, to, { status: "done" }, now);
   await removeBrief(env, ownerEmail, from);
+}
+
+async function carryDraftHistory(env, ownerEmail, from, to) {
+  const [older, newer] = await Promise.all([
+    readDraftHistory(env, ownerEmail, from),
+    readDraftHistory(env, ownerEmail, to)
+  ]);
+  if (!older.length) return;
+  const taken = new Set(newer.map((item) => item.at));
+  const moved = older.filter((item) => !taken.has(item.at));
+  const versions = [...newer, ...moved].sort((a, b) => b.at - a.at).slice(0, DRAFT_HISTORY_KEEP);
+  const kept = new Set(versions.map((item) => item.at));
+  await Promise.all(
+    moved
+      .filter((item) => kept.has(item.at))
+      .map(async (item) => {
+        const draft = await readJson(env, await versionKey(ownerEmail, from, item.at));
+        if (draft) await putJson(env, await versionKey(ownerEmail, to, item.at), draft);
+      })
+  );
+  await Promise.all(
+    newer
+      .filter((item) => !kept.has(item.at))
+      .map(async (item) => env.REPORTS?.delete(await versionKey(ownerEmail, to, item.at)))
+  );
+  await putJson(env, await historyKey(ownerEmail, to), { versions });
 }
 
 export async function setBriefStatus(env, ownerEmail, id, status, now) {
