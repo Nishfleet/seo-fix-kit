@@ -53,6 +53,8 @@ const engine = createAuditEngine({
           const response = await fetch(url, { headers: { "x-browser": "1" } });
           body = await response.text();
           finalUrl = response.url;
+          const rewritten = body.match(/history\.replaceState\(null,"","([^"]+)"\)/)?.[1];
+          if (rewritten) finalUrl = new URL(rewritten, finalUrl).href;
           return { status: () => response.status };
         },
         async evaluate(fn, ...args) {
@@ -517,4 +519,61 @@ test("AI probes that follow a home page's normal cross-host redirect are not rep
     send(response, 301, { location: `${target.replace("127.0.0.1", "localhost")}${path}` }, "")
   );
   assert.doesNotMatch(titles, /firewall turns AI crawlers away/);
+});
+
+test("a link that only gains a trailing slash on its way into a blocked folder doesn't break the audit", async () => {
+  const hits = [];
+  const { report } = await audit((request, response, path) => {
+    if (path.startsWith("/account") && request.headers["x-browser"]) hits.push(path);
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nDisallow: /account/\n");
+    if (path === "/account") return send(response, 301, { location: "/account/" }, "");
+    return send(
+      response,
+      200,
+      { "content-type": "text/html; charset=utf-8" },
+      htmlPage(`Acme ${path}`, "", '<a href="/account">Account</a> <a href="/a">A</a>')
+    );
+  });
+  assert.ok(!report.pages.some((page) => /\/account/.test(page.url)));
+  assert.match(JSON.stringify(report), /Some links redirect to pages robots\.txt blocks/);
+  assert.ok(!hits.includes("/account/"), JSON.stringify(hits));
+});
+
+test("a consent bounce through another host keeps the site's own robots.txt", async () => {
+  let site = "";
+  const consent = await serve((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nDisallow: /\n");
+    return send(response, 302, { location: `${site}/?c=1` }, "");
+  });
+  const consentHost = consent.replace("127.0.0.1", "localhost");
+  const { report, titles } = await audit((request, response, path) => {
+    if (!site) site = `http://${request.headers.host}`;
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nDisallow: /b\n");
+    if (path === "/" && !request.url.includes("c=1")) return send(response, 302, { location: `${consentHost}/` }, "");
+    return send(
+      response,
+      200,
+      { "content-type": "text/html; charset=utf-8" },
+      htmlPage(`Acme ${path}`, "", '<a href="/a">A</a> <a href="/b">B</a>')
+    );
+  });
+  assert.doesNotMatch(titles, /Robots\.txt blocks search engines/);
+  assert.ok(!report.pages.some((page) => /\/b$/.test(page.url)));
+});
+
+test("a home page that only rewrites its address in the browser is judged by the address it was fetched at", async () => {
+  const { titles } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nDisallow: /*?\n");
+    return send(
+      response,
+      200,
+      { "content-type": "text/html; charset=utf-8" },
+      htmlPage(`Acme ${path}`, path === "/" ? '<script>history.replaceState(null,"","/?lang=en")</script>' : "")
+    );
+  });
+  assert.doesNotMatch(titles, /Robots\.txt blocks search engines/);
 });

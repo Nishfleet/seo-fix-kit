@@ -401,29 +401,82 @@ test("the daily refresh stores the dashboard feed once a day and keeps the old l
   assert.equal(stored.updates.length, 2);
 });
 
-test("the December 2026 spam update is listed open-ended, named on drops while it rolls out and takes the dashboard link", async () => {
-  const { updateDuring, GOOGLE_RANKING_HISTORY_URL } = await import("../shared/google-updates.js");
+test("the December 2026 spam update is dated from the dashboard and named on drops in its window", async () => {
+  const { updateDuring } = await import("../shared/google-updates.js");
   const spam = GOOGLE_UPDATES.find((entry) => entry.id === "december-2026-spam-update");
   assert.ok(spam);
   assert.equal(spam.kind, "spam");
   assert.equal(spam.start, "2026-12-08");
-  assert.equal(spam.end, "");
-  assert.equal(spam.url, GOOGLE_RANKING_HISTORY_URL);
+  assert.equal(spam.end, "2026-12-09");
+  assert.match(spam.url, /^https:\/\/status\.search\.google\.com\/incidents\/[A-Za-z0-9]+$/);
   for (const day of ["2026-12-08", "2026-12-11", "2026-12-15"]) {
     assert.equal(updateDuring(GOOGLE_UPDATES, "2026-12-01", day)?.name, "December 2026 spam update", day);
   }
+  assert.equal(updateDuring(GOOGLE_UPDATES, "2026-12-17", "2026-12-24"), null);
   assert.equal(updateDuring(GOOGLE_UPDATES, "2026-11-25", "2026-12-07")?.name, "November 2026 core update");
-  const fresh = {
-    ...spam,
-    end: "2026-12-15",
-    url: "https://status.search.google.com/incidents/dec26spam"
+});
+
+test("dashboard links replace only the generic history link on merge", async () => {
+  const { GOOGLE_RANKING_HISTORY_URL } = await import("../shared/google-updates.js");
+  const generic = {
+    id: "x-update",
+    name: "January 2027 core update",
+    kind: "core",
+    start: "2027-01-05",
+    end: "",
+    url: GOOGLE_RANKING_HISTORY_URL
   };
-  const merged = mergeGoogleUpdates(GOOGLE_UPDATES, [fresh]).find((entry) => entry.id === spam.id);
-  assert.equal(merged.end, "2026-12-15");
-  assert.equal(merged.url, "https://status.search.google.com/incidents/dec26spam");
+  const fresh = { ...generic, end: "2027-01-19", url: "https://status.search.google.com/incidents/jan27" };
+  const merged = mergeGoogleUpdates([generic], [fresh])[0];
+  assert.equal(merged.end, "2027-01-19");
+  assert.equal(merged.url, "https://status.search.google.com/incidents/jan27");
   const november = GOOGLE_UPDATES.find((entry) => entry.id === "november-2026-core-update");
   const kept = mergeGoogleUpdates(GOOGLE_UPDATES, [
     { ...november, url: "https://status.search.google.com/incidents/other" }
   ]);
   assert.equal(kept.find((entry) => entry.id === november.id).url, november.url);
+});
+
+test("overlapping updates are all listed, newest first, core before spam on the same day", async () => {
+  const { updatesDuring, updateDuring } = await import("../shared/google-updates.js");
+  const spam = { id: "s", name: "December 2026 spam update", kind: "spam", start: "2026-12-08", end: "" };
+  const core = { id: "c", name: "December 2026 core update", kind: "core", start: "2026-12-15", end: "" };
+  assert.deepEqual(
+    updatesDuring([spam, core], "2026-12-09", "2026-12-15").map((entry) => entry.name),
+    ["December 2026 core update", "December 2026 spam update"]
+  );
+  const sameDay = [
+    { id: "a", name: "A spam", kind: "spam", start: "2024-03-05", end: "2024-03-20" },
+    { id: "b", name: "B core", kind: "core", start: "2024-03-05", end: "2024-04-19" }
+  ];
+  assert.equal(updateDuring(sameDay, "2024-03-06", "2024-03-12").name, "B core");
+  assert.equal(updateDuring([...sameDay].reverse(), "2024-03-06", "2024-03-12").name, "B core");
+  assert.equal(updateDuring(GOOGLE_UPDATES, "2024-03-06", "2024-03-12").name, "March 2024 core update");
+});
+
+test("an update still rolling out stays in note windows that start after its first day", async () => {
+  const { notesBetween, googleNotes } = await import("../shared/chart-notes.js");
+  const open = googleNotes([
+    {
+      id: "o",
+      name: "December 2026 spam update",
+      kind: "spam",
+      start: "2026-12-08",
+      end: "",
+      url: "https://status.search.google.com/"
+    }
+  ]);
+  assert.equal(notesBetween(open, "2026-12-09", "2026-12-10").length, 1);
+  assert.equal(notesBetween(open, "2027-01-05", "2027-01-10").length, 0);
+  const closed = googleNotes([
+    {
+      id: "c",
+      name: "November 2026 core update",
+      kind: "core",
+      start: "2026-11-10",
+      end: "2026-11-24",
+      url: "https://status.search.google.com/"
+    }
+  ]);
+  assert.equal(notesBetween(closed, "2026-11-25", "2026-11-30").length, 0);
 });

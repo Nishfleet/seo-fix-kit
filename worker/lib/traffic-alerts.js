@@ -16,7 +16,7 @@ import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { accessTokenFor, grantedScopes, googleConfigured, querySearchAnalytics } from "./google.js";
 import { hasSubscriptionPlan } from "./paid-features.js";
-import { updateDuring } from "../../shared/google-updates.js";
+import { updatesDuring, updateSummary } from "../../shared/google-updates.js";
 import { loadGoogleUpdates } from "./site-notes.js";
 import { hydrateReportRow } from "./report-data.js";
 import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
@@ -168,6 +168,7 @@ function webhookPayload(alert, origin) {
       impression_drop_percent: Math.round(alert.impressionsDrop * 100),
       likely_causes: trafficAlertCauseLines(alert),
       google_update: alert.googleUpdate || null,
+      google_updates: alert.googleUpdates || [],
       top_pages: (alert.topPages || []).map((row) => ({
         page: row.key,
         clicks_before: row.before,
@@ -285,7 +286,7 @@ async function checkSite(env, site, accessToken, now, appOrigin) {
     losers(accessToken, site.gsc_site_url, metrics),
     loadGoogleUpdates(env).catch(() => [])
   ]);
-  const googleUpdate = updateDuring(updates, metrics.startDay, metrics.day);
+  const googleUpdates = updatesDuring(updates, metrics.startDay, metrics.day).slice(0, 3).map(updateSummary);
   const alert = {
     site: hostKey(site.target_host),
     siteUrl: site.gsc_site_url,
@@ -299,9 +300,8 @@ async function checkSite(env, site, accessToken, now, appOrigin) {
     impressionsDrop: metrics.impressionsDrop,
     pageChanges,
     downtime,
-    googleUpdate: googleUpdate
-      ? { name: googleUpdate.name, start: googleUpdate.start, end: googleUpdate.end || "", url: googleUpdate.url }
-      : null,
+    googleUpdate: googleUpdates[0] || null,
+    googleUpdates,
     ...lost
   };
   const alertedAt = new Date(now).toISOString();

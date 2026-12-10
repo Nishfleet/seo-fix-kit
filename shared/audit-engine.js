@@ -320,7 +320,14 @@ export function createAuditEngine({
     }
     const startedAt = Number(options.crawlResume?.startedAt || 0) || clock.now();
     const startUrl = normalizeUrl(inputUrl);
-    const origin = await siteOriginFor(startUrl);
+    let tabs = shared.tabs;
+    let browserPending = null;
+    if (!tabs) {
+      browserPending = launchAuditBrowser();
+      browserPending.catch(() => {});
+      tabs = createTabPool(browserPending, RENDER_TABS, { relaunch: launchAuditBrowser });
+    }
+    const origin = await siteOriginFor(startUrl).catch(() => new URL(startUrl).origin);
     const maxPages = clampPageLimit(options.maxPages || 10);
 
     const isAppOrigin = origin === (options.appOrigin || appOrigin);
@@ -343,14 +350,6 @@ export function createAuditEngine({
     const variantProbesPending = skipSiteProbes
       ? null
       : Promise.all(hostVariantProbes(startUrl).map((variant) => fetchText(variant.url)));
-
-    let tabs = shared.tabs;
-    let browserPending = null;
-    if (!tabs) {
-      browserPending = launchAuditBrowser();
-      browserPending.catch(() => {});
-      tabs = createTabPool(browserPending, RENDER_TABS, { relaunch: launchAuditBrowser });
-    }
 
     const pageSpeedOptions = {
       pageSpeed: options.pageSpeed,
@@ -584,10 +583,7 @@ export function createAuditEngine({
       pageSummaries,
       findings,
       llmsTxt: discoveryFileSummary(llmsTxt),
-      crawlerAccess: robotsAccess(
-        robots,
-        pages[0]?.rendered?.finalUrl || pages[0]?.finalUrl || pages[0]?.url || startUrl
-      ),
+      crawlerAccess: robotsAccess(robots, landedAddress(pages[0]) || startUrl),
       repairPlan,
       repairBrief: "",
       fixPack
@@ -1168,6 +1164,11 @@ export function createAuditEngine({
           page.clientRedirect = hop;
         }
         const landed = withoutHash(page.rendered?.finalUrl || page.finalUrl || nextUrl);
+        if (page.robotsStopped) {
+          visited.add(finalKey);
+          if (robotsRedirects.length < 50) robotsRedirects.push({ from: nextUrl, to: landed });
+          continue;
+        }
         if (pages.length && finalKey !== nextKey && landed.startsWith(crawlOrigin) && !allowedByRobots(landed)) {
           visited.add(finalKey);
           if (robotsRedirects.length < 50) robotsRedirects.push({ from: nextUrl, to: landed });
@@ -1251,6 +1252,7 @@ export function createAuditEngine({
         url,
         finalUrl: staticFetch.stoppedAt,
         isHtml: true,
+        robotsStopped: true,
         status: staticFetch.status,
         rendered: { finalUrl: staticFetch.stoppedAt, internalLinks: [] }
       };
@@ -1770,7 +1772,7 @@ export function createAuditEngine({
 
   async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
     const home = pages[0];
-    const homeUrl = home?.rendered?.finalUrl || home?.finalUrl || home?.url || startUrl;
+    const homeUrl = landedAddress(home) || startUrl;
     const sections = sectionBlocks(robots, [
       ...pages.flatMap((page) => [page.finalUrl || page.url]),
       ...(home?.rendered?.internalLinks || []).map((link) => link.href),
@@ -2303,31 +2305,16 @@ export function createAuditEngine({
 
   async function siteOriginFor(url) {
     const start = new URL(url).origin;
-    let moved = "";
-    try {
-      const { response } = await fetchPublicUrl(
-        fetchImpl,
-        url,
-        {
-          headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)` },
-          signal: AbortSignal.timeout(10_000)
-        },
-        {
-          allowPrivate: allowLocalAudits,
-          privateAddressResolver: privateDnsGuard,
-          stopRedirect: (target) => {
-            const next = new URL(target).origin;
-            if (next === start || !urlGuard(target).ok) return false;
-            moved = next;
-            return true;
-          }
-        }
-      );
-      await response.body?.cancel?.().catch(() => {});
-    } catch {
-      return start;
-    }
-    return moved || start;
+    let timer;
+    const home = await Promise.race([
+      fetchText(url),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve({ ok: false }), SITE_ORIGIN_WAIT_MS);
+      })
+    ]).finally(() => clearTimeout(timer));
+    const landed = home.url || url;
+    if (!home.ok || isBotWall(home) || !(allowLocalAudits || urlGuard(landed).ok)) return start;
+    return new URL(landed).origin;
   }
 
   async function fetchText(url, { userAgent = "", headers = null, anyType = false, stopRedirect = null } = {}) {
@@ -2438,6 +2425,24 @@ function hrefOf(url) {
     return new URL(url).href;
   } catch {
     return String(url || "");
+  }
+}
+
+const SITE_ORIGIN_WAIT_MS = 5_000;
+
+function landedAddress(page) {
+  if (!page) return "";
+  const served = page.finalUrl || page.url || "";
+  const rendered = page.rendered?.finalUrl || "";
+  if (rendered && (page.clientRedirect || originOf(rendered) !== originOf(served))) return rendered;
+  return served;
+}
+
+function originOf(url) {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "";
   }
 }
 
@@ -4864,7 +4869,7 @@ function buildFindings({
       source: "https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt#file-format"
     });
 
-  const access = robotsAccess(robots, pages[0]?.rendered?.finalUrl || pages[0]?.finalUrl || pages[0]?.url || startUrl);
+  const access = robotsAccess(robots, landedAddress(pages[0]) || startUrl);
   const usage = contentUsageOf(robots, pages[0]?.headers);
   const trainingAllowed = (access?.ai || []).filter((bot) => bot.purpose === "training" && bot.allowed);
   const contentSignalNo = usage.signals.some((group) => group.signal?.["ai-train"] === false);
