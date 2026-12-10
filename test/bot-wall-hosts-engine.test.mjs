@@ -428,3 +428,39 @@ test("a link that redirects into a robots.txt-blocked path is not audited and is
   assert.ok(!report.pages.some((page) => /members/.test(page.url)));
   assert.match(JSON.stringify(report.warnings), /redirects to a page robots\.txt disallows/);
 });
+
+test("slow AI probes and failed plain requests are not reported as dropped connections", () => {
+  assert.ok(!firewallBlocked({ status: 200 }, { status: null, error: "The operation was aborted due to timeout" }));
+  assert.ok(!firewallBlocked({ status: 200, plainFailed: true }, { status: null, error: "socket hang up" }));
+  assert.ok(
+    firewallBlocked(
+      { status: 200, url: "https://www.shop.example/" },
+      { status: 200, url: "https://elsewhere.example/" }
+    )
+  );
+  assert.ok(
+    !firewallBlocked({ status: 200, url: "https://www.shop.example/" }, { status: 200, url: "https://shop.example/" })
+  );
+});
+
+test("a 402 proof names pay per crawl and the price, and the fix says how to allow AI search", async () => {
+  const { findings } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    if (aiAgent(request)) return send(response, 402, { "content-type": "text/plain", "crawler-price": "USD 0.01" }, "");
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  const finding = findings.find((item) => /firewall turns AI crawlers away/.test(item.title));
+  assert.match(finding.proof || finding.evidence || "", /402, a pay-per-crawl charge of USD 0\.01/);
+  assert.match(finding.fix || "", /pay-per-crawl settings/);
+});
+
+test("a home page that redirects into a robots.txt-blocked path gets the robots finding", async () => {
+  const { report } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nDisallow: /members/\n");
+    if (path === "/") return send(response, 301, { location: "/members/home" }, "");
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  assert.ok(report.crawlerAccess?.blockedSearch?.length);
+});

@@ -168,10 +168,29 @@ export function contentSubdomains(startUrl, hrefs = [], limit = 2) {
   return [...origins];
 }
 
+const siteHost = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+
+export const probeDropped = (error) =>
+  /socket|reset|hang up|closed|terminated|connection lost|fetch failed|network/i.test(String(error || "")) &&
+  !/time ?out|timed out|abort/i.test(String(error));
+
+export function probeRedirectedAway(baseline, probe) {
+  const home = siteHost(baseline?.url);
+  const landed = siteHost(probe?.url);
+  return Boolean(home && landed && home !== landed);
+}
+
 export function firewallBlocked(baseline, probe) {
   const ok = (status) => Number(status) >= 200 && Number(status) < 400;
   if (!ok(baseline?.status) || !probe) return false;
-  if (probe.status == null) return Boolean(probe.error);
+  if (!probe.status) return !baseline.plainFailed && probeDropped(probe.error);
+  if (probeRedirectedAway(baseline, probe)) return true;
   if ([401, 402, 403, 406, 429, 451, 503].includes(Number(probe.status))) return true;
   if (Number(probe.status) === 0 && probe.error) return true;
   if (isBotWall(probe) && !isBotWall(baseline)) return true;

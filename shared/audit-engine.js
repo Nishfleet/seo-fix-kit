@@ -86,6 +86,7 @@ import {
   TRAINING_USAGE_TOKEN,
   describeBlocked,
   firewallBlocked,
+  probeRedirectedAway,
   regionalCrawlersFor,
   robotsAccess,
   rslLicenseOf,
@@ -583,7 +584,10 @@ export function createAuditEngine({
       pageSummaries,
       findings,
       llmsTxt: discoveryFileSummary(llmsTxt),
-      crawlerAccess: robotsAccess(robots, pages[0]?.url || startUrl),
+      crawlerAccess: robotsAccess(
+        robots,
+        pages[0]?.rendered?.finalUrl || pages[0]?.finalUrl || pages[0]?.url || startUrl
+      ),
       repairPlan,
       repairBrief: "",
       fixPack
@@ -601,7 +605,7 @@ export function createAuditEngine({
         .map(({ from, to }) => `${pathLabel(from, startUrl)} → ${pathLabel(to, startUrl)}`);
       report.warnings.push({
         title: "Some links redirect to pages robots.txt blocks",
-        body: `${robotsRedirects.length} crawled ${robotsRedirects.length === 1 ? "link redirects" : "links redirect"} to a page robots.txt disallows, so we stopped there and search engines won't crawl the target either: ${hops.join(", ")}.`,
+        body: `${robotsRedirects.length} crawled ${robotsRedirects.length === 1 ? "link redirects" : "links redirect"} to a page robots.txt disallows, so the target was left out of this audit, and search engines won't crawl it either: ${hops.join(", ")}.`,
         detail:
           "Point these links at the final, crawlable URL, or allow the redirect target in robots.txt if it should be indexed."
       });
@@ -1814,7 +1818,11 @@ export function createAuditEngine({
           : null;
       })
       .filter((row) => row && row.blocked.length);
-    const baseline = { status: home?.status ?? home?.rendered?.status ?? null };
+    const baseline = {
+      status: home?.status ?? home?.rendered?.status ?? null,
+      url: homeUrl,
+      plainFailed: /^the plain request failed/.test(home?.rawUnavailable || "")
+    };
     const plainWall = home?.plainWall || "";
     const firewall = probes
       .map((probe, position) =>
@@ -1823,7 +1831,11 @@ export function createAuditEngine({
               agent: AI_PROBE_AGENTS[position].agent,
               status: probe.status,
               url: homeUrl,
-              ...(isBotWall(probe) ? { wall: aBotCheck(probe) } : {})
+              ...(isBotWall(probe) ? { wall: aBotCheck(probe) } : {}),
+              ...(probeRedirectedAway(baseline, probe) ? { redirectedTo: new URL(probe.url).hostname } : {}),
+              ...(probe.status === 402 && probe.headers?.["crawler-price"]
+                ? { price: String(probe.headers["crawler-price"]).slice(0, 40) }
+                : {})
             }
           : null
       )
