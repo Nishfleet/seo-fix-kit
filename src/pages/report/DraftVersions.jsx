@@ -68,8 +68,8 @@ export function DraftVersions({ url, who, onRestore, disabled = false }) {
       {state.error && <StatusMessage tone="error">{state.error}</StatusMessage>}
       {state.status !== "loading" && !state.error && !state.versions.length && (
         <p>
-          None yet. When someone else saves over this draft, or after 10 minutes of edits, the version before is kept
-          here.
+          None yet. When someone else saves over this draft, when a save removes 30% or more of it, or after 10 minutes
+          of edits, the version before is kept here.
         </p>
       )}
       {state.versions.length > 0 && (
