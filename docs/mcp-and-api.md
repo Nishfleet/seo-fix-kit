@@ -314,7 +314,8 @@ owner gets an email a week before the date.
 `GET /v1/usage` (MCP `get_usage`) also returns the plan's paid data allowance: `data_allowance.total_usd`,
 `spent_usd`, `left_usd`, `percent` and `by_feature`, which lists what used it this month (AI answers, rank checks and
 AI Overviews, keyword and traffic research, competitor ads, AI drafts and so on), largest first, with dollars and
-calls. It's the same split the Billing page shows.
+calls. Every feature is listed, even under a cent, with `usd` to four decimals. Billing shows the same split in cents:
+its top lines plus an "Everything else" line, so the lines add up to the spent figure.
 
 ## Search Console filters
 
