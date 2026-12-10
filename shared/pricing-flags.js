@@ -195,11 +195,25 @@ export function spendByFeature(rows) {
  * @param {number} [max]
  */
 export function spendLinesShown(lines, spentUsd, max = 6) {
-  const all = (Array.isArray(lines) ? lines : []).filter((line) => line.usd >= 0.005);
-  const shown = (all.length > max ? all.slice(0, max - 1) : all).map((line) => ({
-    feature: line.feature,
-    usd: Number(line.usd.toFixed(2))
-  }));
-  const rest = Number(((Number(spentUsd) || 0) - shown.reduce((sum, line) => sum + line.usd, 0)).toFixed(2));
-  return rest >= 0.01 ? [...shown, { feature: "Everything else", usd: rest }] : shown;
+  const all = (Array.isArray(lines) ? lines : []).filter((line) => Number(line.usd) > 0);
+  const big = all.filter((line) => line.usd >= 0.005);
+  const named = big.length > max ? big.slice(0, max - 1) : big;
+  const other = all.filter((line) => !named.includes(line)).reduce((sum, line) => sum + line.usd, 0);
+  const parts = [...named.map((line) => ({ feature: line.feature, usd: line.usd }))];
+  if (other > 0) parts.push({ feature: "Everything else", usd: other });
+  const target = Math.max(0, Math.round((Number(spentUsd) || 0) * 100));
+  const raw = parts.reduce((sum, part) => sum + part.usd, 0);
+  if (!target) return [];
+  if (!raw) return [{ feature: "Everything else", usd: target / 100 }];
+  const exact = parts.map((part) => (part.usd / raw) * target);
+  const cents = exact.map(Math.floor);
+  const order = exact
+    .map((value, index) => ({ index, remainder: value - cents[index] }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (let left = target - cents.reduce((sum, value) => sum + value, 0), i = 0; left > 0; left -= 1, i += 1) {
+    cents[order[i % order.length].index] += 1;
+  }
+  return parts
+    .map((part, index) => ({ feature: part.feature, usd: cents[index] / 100 }))
+    .filter((part) => part.usd > 0);
 }
