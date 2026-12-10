@@ -6,6 +6,7 @@ import { createShopifyAdapter, shopifyPathTarget } from "../shared/fix-apply/sho
 import { createWixAdapter } from "../shared/fix-apply/wix.js";
 import { createMagentoAdapter } from "../shared/fix-apply/commerce.js";
 import { createContentfulAdapter } from "../shared/fix-apply/contentful.js";
+import { createGhostAdapter } from "../shared/fix-apply/ghost.js";
 import { createDatoCmsAdapter, createPayloadAdapter, createStrapiAdapter } from "../shared/fix-apply/headless.js";
 import { translatedLocale } from "../shared/fix-apply/locale.js";
 import { createSanityAdapter } from "../shared/fix-apply/sanity.js";
@@ -621,6 +622,57 @@ test("language folders are refused only when the CMS really keeps that locale ap
   const before = lookups.filter((path) => path === "/api/i18n/locales").length;
   await createStrapiAdapter({ request }).resolve(site("fr-Strapi"), "https://acme.com/fr/team/jo");
   assert.equal(lookups.filter((path) => path === "/api/i18n/locales").length, before, "locale list is cached");
+});
+
+test("Ghost: /tag/ pages write the tag's own SEO, /author/ and paged lists are hand edits, and none fall through to a same-slug post", async () => {
+  const tag = { id: "t1", name: "News", slug: "news", meta_title: null, codeinjection_head: null };
+  const calls = [];
+  const adapter = createGhostAdapter({
+    request: async (url, init = {}) => {
+      const { pathname } = new URL(url);
+      const method = init.method || "GET";
+      calls.push(`${method} ${pathname}`);
+      if (pathname === "/ghost/api/admin/tags/slug/news/") return Response.json({ tags: [tag] });
+      if (pathname === "/ghost/api/admin/tags/t1/") {
+        if (method === "PUT") {
+          const body = JSON.parse(init.body).tags[0];
+          assert.equal(body.updated_at, undefined);
+          Object.assign(tag, body);
+        }
+        return Response.json({ tags: [tag] });
+      }
+      if (/\/(posts|pages)\//.test(pathname)) throw new Error(`fell through to ${pathname}`);
+      return Response.json({ errors: [{ message: "Resource not found" }] }, { status: 404 });
+    }
+  });
+  const connection = {
+    id: "g1",
+    siteHost: "acme.com",
+    meta: { adminUrl: "https://acme.ghost.io" },
+    credentials: { adminKey: `${"a".repeat(24)}:${"b".repeat(64)}` }
+  };
+  const applied = await applyFixes(adapter, connection, [
+    { pageUrl: "https://acme.com/tag/news/", key: "title", value: "Acme news and updates" },
+    { pageUrl: "https://acme.com/tag/news/", key: "description", value: "Every Acme announcement in one place." }
+  ]);
+  assert.equal(applied.ok, true, applied.error);
+  assert.equal(tag.meta_title, "Acme news and updates");
+  assert.equal(tag.meta_description, "Every Acme announcement in one place.");
+  assert.equal((await rollbackFixes(adapter, connection, applied.changes)).ok, true);
+  assert.equal(tag.meta_title, null);
+
+  for (const [pageUrl, reason] of [
+    ["https://acme.com/author/jo/", /Settings, Staff, jo/],
+    ["https://acme.com/tag/news/page/2/", /page 2 of a Ghost list/],
+    ["https://acme.com/page/3/", /page 3 of a Ghost list/],
+    ["https://acme.com/tag/missing/", /no tag with the slug "missing"/]
+  ]) {
+    const result = await adapter.resolve(connection, pageUrl);
+    assert.equal(result.ok, false, pageUrl);
+    assert.match(result.reason, reason, pageUrl);
+  }
+  assert.equal(calls.filter((call) => /posts|pages/.test(call)).length, 0, "never looked up a post or page");
+  assert.deepEqual(adapter.supportedKeys(connection, { kind: "tag" }).includes("title"), true);
 });
 
 test("Webflow Localization: a /fr/ static page's SEO, and the /fr/ home page's, is written to its French locale, undo restores it, and a /fr/ CMS item is a hand edit", async () => {
