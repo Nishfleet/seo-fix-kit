@@ -1726,4 +1726,32 @@ test("a branch page's own phone and address in its LocalBusiness markup is not f
     business
   );
   assert.equal(stale.siteChecks.schema.napMismatches.length, 3, "an old number on every page is still stale");
+
+  const allBranches = `${footer} York: 3 Coney Street, York YO1 9QL, 01904 496 123.`;
+  const footerPage = (path, text, node) => ({
+    ...page(path, text, node),
+    rendered: { schemaTypes: node ? ["Dentist"] : [], bodyText: `${text} ${allBranches}` }
+  });
+  const unnamed = { telephone: york.telephone, address: york.address };
+  const footerSite = await buildLocalSeoAudit(
+    {
+      url: "https://smile.example/",
+      pages: [
+        footerPage("/", "Smile Dental in Leeds and York.", null),
+        footerPage("/about", "About Smile Dental.", null),
+        footerPage("/locations/york", "Book in York.", unnamed)
+      ]
+    },
+    business
+  );
+  assert.deepEqual(
+    footerSite.siteChecks.schema.napMismatches,
+    [],
+    "a footer that lists every branch, head office included, keeps the York page's own markup"
+  );
+  const named = await buildLocalSeoAudit(
+    { url: "https://smile.example/", pages: [page("/locations/york", "Book now.", york)] },
+    business
+  );
+  assert.deepEqual(named.siteChecks.schema.napMismatches, [], "a node named for the branch is that branch");
 });
