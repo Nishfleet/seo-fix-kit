@@ -442,6 +442,22 @@ test("Search Console's generative AI export is read from CSV, a zip of CSVs or E
     surfaces: { "AI Overviews impressions": 50, "AI Mode impressions": 25 }
   });
   assert.equal(excel.devices[0].key, "Mobile");
+  const split = await analyzeGscAiPerformance(
+    "Date,AI Overviews impressions,AI Mode impressions,AI Overviews clicks,AI Mode clicks,AI Overviews CTR\n2026-12-02,100,50,4,6,4%\n"
+  );
+  assert.deepEqual(split.daily[0], {
+    day: "2026-12-02",
+    impressions: 150,
+    clicks: 10,
+    surfaces: {
+      "AI Overviews impressions": 100,
+      "AI Mode impressions": 50,
+      "AI Overviews clicks": 4,
+      "AI Mode clicks": 6
+    }
+  });
+  const plain = await analyzeGscAiPerformance("Date,Impressions,Clicks,AI Overviews clicks\n2026-12-02,150,10,4\n");
+  assert.equal(plain.daily[0].clicks, 10, "a plain Clicks column is the total");
   assert.equal((await analyzeGscAiPerformance("Name,Value\na,b\n")).status, "unrecognized");
 });
 

@@ -39,7 +39,11 @@ function readTable(rows) {
     .map((name, index) => (/impression/.test(name) ? index : -1))
     .filter((index) => index >= 0);
   const plainImpressions = header.findIndex((name) => /^(impressions?|total impressions)$/.test(name));
-  const clicksAt = header.findIndex((name) => /click/.test(name));
+  const clickColumns = header
+    .map((name, index) => (/click/.test(name) && !/ctr|click-?through|rate/.test(name) ? index : -1))
+    .filter((index) => index >= 0);
+  const plainClicks = header.findIndex((name) => /^(clicks?|total clicks)$/.test(name));
+  const clicksAt = plainClicks >= 0 ? plainClicks : (clickColumns[0] ?? -1);
   const dimension = DIMENSIONS.map(([key, patterns]) => [
     key,
     header.findIndex(
@@ -47,7 +51,11 @@ function readTable(rows) {
     )
   ]).find(([, index]) => index >= 0);
   if (!dimension || (!impressionColumns.length && clicksAt < 0)) return null;
-  const surfaces = plainImpressions >= 0 ? [] : impressionColumns.map((index) => [index, rows[headerAt][index].trim()]);
+  const surfaceColumns = [
+    ...(plainImpressions >= 0 || impressionColumns.length < 2 ? [] : impressionColumns),
+    ...(plainClicks >= 0 || clickColumns.length < 2 ? [] : clickColumns)
+  ];
+  const surfaces = surfaceColumns.map((index) => [index, String(rows[headerAt][index]).trim()]);
   const out = [];
   for (const cells of rows.slice(headerAt + 1)) {
     const raw = String(cells[dimension[1]] ?? "").trim();
@@ -57,7 +65,11 @@ function readTable(rows) {
       plainImpressions >= 0
         ? metric(cells[plainImpressions])
         : impressionColumns.reduce((sum, index) => sum + metric(cells[index]), 0);
-    const row = { key, impressions, clicks: clicksAt >= 0 ? metric(cells[clicksAt]) : 0 };
+    const clicks =
+      plainClicks >= 0
+        ? metric(cells[plainClicks])
+        : clickColumns.reduce((sum, index) => sum + metric(cells[index]), 0);
+    const row = { key, impressions, clicks };
     if (surfaces.length > 1)
       row.surfaces = Object.fromEntries(surfaces.map(([index, name]) => [name, metric(cells[index])]));
     out.push(row);
