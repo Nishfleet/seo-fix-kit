@@ -467,6 +467,87 @@ test("replacing a brief carries its draft history, and the API lists and opens i
   assert.equal((await get("?at=1")).status, 404);
 });
 
+test("an API or MCP restore keeps the draft it replaces, and keep_previous works in the API's naming", async () => {
+  const db = createTestD1();
+  const env = { REPORTS: memoryR2(), WAITLIST_DB: db };
+  const brief = await madeBrief(env);
+  const at = new Date().toISOString();
+  const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
+  db.insert("api_tokens", {
+    id: crypto.randomUUID(),
+    owner_email: OWNER.toLowerCase(),
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "agent",
+    scopes_json: "[]",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const call = (path, { method = "GET", body, headers = {} } = {}) =>
+    app.fetch(
+      new Request(`https://seofixkit.com${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${secret}`,
+          "user-agent": "wordpress/6.7",
+          ...(body ? { "content-type": "application/json" } : {}),
+          ...headers
+        },
+        body: body ? JSON.stringify(body) : undefined
+      }),
+      env,
+      ctx
+    );
+  const path = `/v1/content-briefs/${brief.id}`;
+  const save = (html, extra = {}) =>
+    call(`${path}/draft`, { method: "POST", body: { title: "Shoes", html, ...extra } });
+  assert.equal((await save(filler(300, "one"))).status, 200);
+  assert.equal((await save(filler(310, "two"))).status, 200);
+  assert.equal((await save(filler(320, "three"), { keep_previous: true })).status, 200);
+  let listed = await (await call(`${path}/drafts`)).json();
+  assert.deepEqual(
+    listed.versions.map((item) => item.words),
+    [310, 300],
+    "keep_previous keeps the draft even from the same client within 10 minutes"
+  );
+  assert.equal(listed.draft.body, filler(320, "three"));
+
+  const oldest = listed.versions.at(-1).at;
+  const restored = await call(`${path}/draft`, { method: "POST", body: { restore_at: oldest } });
+  assert.equal(restored.status, 200);
+  listed = await (await call(`${path}/drafts`)).json();
+  assert.equal(listed.draft.body, filler(300, "one"));
+  assert.equal(listed.versions[0].words, 320, "the draft a restore replaces is kept");
+  assert.equal((await call(`${path}/draft`, { method: "POST", body: { restore_at: 5 } })).status, 404);
+
+  const mcp = async (name, args) => {
+    const response = await call("/mcp", {
+      method: "POST",
+      headers: { accept: "application/json, text/event-stream" },
+      body: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }
+    });
+    const text = await response.text();
+    const data = text
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("");
+    return JSON.parse(JSON.parse(data || text).result.content[0].text);
+  };
+  const read = await mcp("get_brief_draft", { brief_id: brief.id });
+  assert.equal(read.draft.body, filler(300, "one"));
+  const target = read.versions.find((item) => item.words === 320);
+  const one = await mcp("get_brief_draft", { brief_id: brief.id, at: String(target.at) });
+  assert.equal(one.draft.body, filler(320, "three"));
+  const back = await mcp("restore_brief_draft", { brief_id: brief.id, at: String(target.at) });
+  assert.ok(back.ok);
+  const after = await mcp("get_brief_draft", { brief_id: brief.id });
+  assert.equal(after.draft.body, filler(320, "three"));
+  assert.equal(after.versions[0].words, 300, "an MCP restore keeps what it replaced too");
+});
+
 test("a morning of cut-and-paste moves can't push another writer's draft out of the history", async () => {
   const env = { REPORTS: memoryR2() };
   const brief = await madeBrief(env);
