@@ -736,10 +736,16 @@ export function localBusinessSchema(nodes = []) {
       30
     ),
     ...schemaNap(own),
-    nodes: own.slice(0, 6).map((item) => {
-      const { names = [], ...nap } = schemaNap([item]);
-      return { name: names[0] || "", ...nap };
-    }),
+    nodes: [...own]
+      .sort((a, b) => String(a.node.name || "").length - String(b.node.name || "").length)
+      .slice(0, 10)
+      .map((item) => {
+        const { names = [], ...nap } = schemaNap([item]);
+        const locality = String(listOf(item.node.address)[0]?.addressLocality || "")
+          .trim()
+          .slice(0, 60);
+        return { name: names[0] || "", ...(locality ? { locality } : {}), ...nap };
+      }),
     ...(own.length || units.length
       ? {}
       : {

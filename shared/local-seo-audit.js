@@ -252,7 +252,7 @@ function buildSiteChecks(report, input) {
 const lastDigits = (value) => digits(value).slice(-9);
 
 function bareBrand(name = "") {
-  const words = normalizeSearchText(
+  const words = foldText(
     String(name)
       .replace(/&amp;/g, "&")
       .replace(/\s*[&+]\s*/g, " and ")
@@ -270,7 +270,7 @@ const siteHost = (url, base) => {
 };
 
 function ownLocationsFor(pages, input, baseUrl) {
-  const brand = bareBrand(input.businessName || "");
+  const brands = brandsFor(input.businessName || "", input.address || "");
   const host = siteHost(baseUrl || pages[0]?.url || "");
   let texts;
   let phones;
@@ -294,10 +294,12 @@ function ownLocationsFor(pages, input, baseUrl) {
   };
   const seen = new Map();
   return (schema) => {
-    if (!brand || !schema?.partnersOnly) return [];
+    if (!brands.length || !schema?.partnersOnly) return [];
     const key = JSON.stringify(schema.listed || []);
     if (!seen.has(key)) {
-      const entries = (schema.listed || []).filter((entry) => ` ${bareBrand(entry.name)} `.includes(` ${brand} `));
+      const entries = (schema.listed || []).filter((entry) =>
+        brands.some((brand) => ` ${bareBrand(entry.name)} `.includes(` ${brand} `))
+      );
       seen.set(key, entries.some(shown) ? entries : []);
     }
     return seen.get(key);
@@ -311,14 +313,17 @@ export function schemaPhoneDiffers(schemaPhone = "", expectedPhone = "") {
 
 const compact = (value) => normalizeSearchText(value).replace(/\s+/g, "");
 
+const POSTCODE_SHAPE =
+  /^(\d{3}-\d{4}|\d{4}-\d{3}|\d{2}-\d{3}|\d{5}-\d{4}|\d{4,6}|\d{4}[a-z]{2}|[a-z]{1,2}\d[a-z\d]?|\d[a-z]{2}|[a-z]\d[a-z]|\d[a-z]\d)$/i;
+
 export function schemaAddressDiffers(schemaAddress = {}, expectedAddress = "") {
   const expected = normalizeSearchText(expectedAddress);
   if (!expected) return false;
   const postal = compact(schemaAddress.postalCode || "");
-  const [first, ...rest] = String(expectedAddress).split(",");
-  const enteredPostcode = rest.length
-    ? /\d/.test(rest.join(" "))
-    : (normalizeSearchText(first).match(/\d+/g) || []).length > 1;
+  const [first, ...rest] = String(expectedAddress).replace(/〒/g, " ").split(",");
+  const tokens = rest.length ? rest.join(" ").trim().split(/\s+/) : first.trim().split(/\s+/);
+  if (!rest.length && /^\d{1,5}[a-z]?$/i.test(tokens[0] || "")) tokens.shift();
+  const enteredPostcode = tokens.some((token) => POSTCODE_SHAPE.test(token.replace(/[.;]$/, "")));
   if (postal.length >= 3 && enteredPostcode && !compact(expectedAddress).includes(postal)) return true;
   const number = normalizeSearchText(schemaAddress.streetAddress || "").match(/\b\d+[a-z]?\b/)?.[0];
   const expectedNumbers = expected.match(/\b\d+[a-z]?\b/g) || [];
@@ -339,32 +344,66 @@ const LEGAL_SUFFIX =
 
 const HEAD_OFFICE = /^(head office|headquarters|head quarters|hq|main office|registered office)$/;
 const CONTACT_PATH = /(^|\/)(contact|contact-us|kontakt|contacto|contatti|contactez-nous|find-us|visit-us)(\/|\.|$)/i;
+const REGION_CODE = /^[A-Z]{2,3}$/;
+const OTHER_ADDRESS_CAP = 50;
+
+const foldText = (value = "") =>
+  String(value)
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .replace(/ß/g, "ss")
+    .replace(/[^\p{L}\p{N}+]+/gu, " ")
+    .trim();
 
 function enteredTowns(address = "") {
   const parts = String(address).split(",");
-  const endings = (part) => {
-    const words = normalizeSearchText(part)
-      .split(" ")
-      .filter((word) => word && !/\d/.test(word));
-    return words.map((_, index) => words.slice(index).join(" "));
-  };
-  if (parts.length > 1) return new Set(parts.slice(1).flatMap(endings));
-  const words = normalizeSearchText(address).split(" ");
+  const placeWords = (part) =>
+    part
+      .trim()
+      .split(/\s+/)
+      .filter((word) => word && !/\d/.test(word) && !REGION_CODE.test(word))
+      .map(foldText)
+      .filter(Boolean);
+  const endings = (words) => words.map((_, index) => words.slice(index).join(" "));
+  if (parts.length > 1)
+    return new Set(
+      parts.slice(1).flatMap((part) => {
+        const words = placeWords(part);
+        return [...endings(words), ...words.slice(0, 1)];
+      })
+    );
+  const words = String(address).trim().split(/\s+/);
+  while (words.length && (/\d/.test(words.at(-1)) || REGION_CODE.test(words.at(-1)))) words.pop();
   const tail = [];
-  while (words.length && /\d/.test(words.at(-1))) words.pop();
   while (words.length && !/\d/.test(words.at(-1)) && tail.length < 3) tail.unshift(words.pop());
-  return new Set(tail.map((_, index) => tail.slice(index).join(" ")));
+  return new Set(endings(placeWords(tail.join(" "))));
 }
 
+function brandsFor(businessName = "", address = "") {
+  const full = bareBrand(businessName);
+  const towns = enteredTowns(address);
+  for (const town of towns)
+    for (const tail of [` ${town}`, ` of ${town}`, ` in ${town}`])
+      if (full.endsWith(tail) && full.length > tail.length) return [full, full.slice(0, -tail.length)];
+  return full ? [full] : [];
+}
+
+const napKey = (address = {}) =>
+  compact(address.postalCode || "").length >= 3 ? compact(address.postalCode) : foldText(address.streetAddress || "");
+
 function schemaNapMismatches(pages, input, ownLocations) {
-  const brand = bareBrand(input.businessName || "");
+  const brands = brandsFor(input.businessName || "", input.address || "");
   const towns = enteredTowns(input.address || "");
   const placeOf = (name) => {
     const bare = bareBrand(name || "");
-    if (!brand || !bare) return null;
-    if (bare === brand) return "";
-    if (bare.startsWith(`${brand} `)) return bare.slice(brand.length + 1);
-    return bare.endsWith(` ${brand}`) ? bare.slice(0, -brand.length - 1) : null;
+    if (!bare) return null;
+    for (const brand of brands) {
+      if (bare === brand) return "";
+      if (bare.startsWith(`${brand} `)) return bare.slice(brand.length + 1);
+      if (bare.endsWith(` ${brand}`)) return bare.slice(0, -brand.length - 1);
+    }
+    return null;
   };
   const namedHead = (name) => {
     const place = placeOf(name);
@@ -384,9 +423,17 @@ function schemaNapMismatches(pages, input, ownLocations) {
     if (!units.length || isBusiness(schema.organization) || units.some(isBusiness)) return [];
     return units;
   };
-  const listed = (list) => {
+  const group = (list, extra = {}) => {
+    const branded = list.map((entry) => placeOf(entry.name) !== null);
+    const business = list.map((entry, index) => branded[index] && isBusiness(entry));
     const besideHead = list.some((entry) => namedHead(entry.name));
-    return list.map((entry) => ({ ...entry, besideHead }));
+    const besideBusiness = business.some(Boolean);
+    return list.map((entry, index) => ({
+      ...entry,
+      ...extra,
+      besideHead: extra.list ? besideHead : false,
+      franchise: besideBusiness && branded[index] && !business[index]
+    }));
   };
   const ownNodes = (schema) =>
     schema.nodes ||
@@ -405,21 +452,25 @@ function schemaNapMismatches(pages, input, ownLocations) {
       .map((page) => [
         page,
         [
-          ...ownNodes(page.localSchema),
-          ...unitNap(page.localSchema).map((unit) => ({ ...unit, name: (unit.names || [])[0] || "", unit: true })),
-          ...listed(ownLocations(page.localSchema))
+          ...group(ownNodes(page.localSchema)),
+          ...group(
+            unitNap(page.localSchema).map((unit) => ({ ...unit, name: (unit.names || [])[0] || "" })),
+            { unit: true }
+          ),
+          ...group(ownLocations(page.localSchema), { list: true })
         ]
       ])
   );
-  const kind = (entry) => {
-    const place = placeOf(entry.name);
-    if (namedHead(entry.name) || (place !== null && !entry.besideHead && towns.has(place))) return "head";
-    if (place !== null || (entry.unit && entry.name)) return "branch";
-    const addresses = entry.addresses || [];
-    if (addresses.some((value) => !schemaAddressDiffers(value, input.address))) return "head";
-    return addresses.some(siteWide) ? "excused" : "other";
-  };
+  const ownAddresses = new Set(
+    [...entries.values()]
+      .flat()
+      .filter((entry) => entry.unit || placeOf(entry.name) !== null)
+      .flatMap((entry) => (entry.addresses || []).map(napKey))
+      .filter(Boolean)
+  );
+  const severalPlaces = ownAddresses.size >= 2;
   const texts = pages.map((page) => pageSearchText(page));
+  const squashed = texts.map((text) => text.replace(/\s+/g, ""));
   const withText = texts.map((text, index) => (text ? index : -1)).filter((index) => index >= 0);
   const contact = withText.filter((index) => {
     try {
@@ -432,15 +483,48 @@ function schemaNapMismatches(pages, input, ownLocations) {
   const siteWide = (value) => {
     const key = JSON.stringify(value);
     if (!siteWideSeen.has(key)) {
-      const shown = (index) => schemaAddressInText(texts[index], value);
-      const count = withText.filter(shown).length;
-      siteWideSeen.set(key, (count >= 2 && count * 2 >= withText.length) || contact.some(shown));
+      if (siteWideSeen.size >= OTHER_ADDRESS_CAP) return false;
+      const shown = (index) => schemaAddressInText(texts[index], value, squashed[index]);
+      const needed = Math.max(2, Math.ceil(withText.length / 2));
+      let count = 0;
+      for (const index of withText) if (shown(index) && ++count >= needed) break;
+      siteWideSeen.set(key, count >= needed || contact.some(shown));
     }
     return siteWideSeen.get(key);
   };
+  const ownPage = (entry, index) =>
+    (entry.addresses || []).some((value) => schemaAddressInText(texts[index], value, squashed[index])) ||
+    (entry.telephones || []).some((value) =>
+      phoneAppearsInText([texts[index], ...(pages[index].rendered?.phoneHrefs || [])].join(" "), value)
+    );
+  const townNamed = (place) =>
+    towns.has(place) || (/ \S{2,3}$/.test(place) && towns.has(place.replace(/ \S{2,3}$/, "")));
+  const namedForItsTown = (entry, place, index) => {
+    const town = [...enteredTowns(`, ${entry.locality || ""}`)][0] || "";
+    return Boolean(town) && !towns.has(town) && ` ${place} `.includes(` ${town} `) && ownPage(entry, index);
+  };
+  const kinds = new Map();
+  const kind = (entry, index) => {
+    if (kinds.has(entry)) return kinds.get(entry);
+    const place = placeOf(entry.name);
+    let result;
+    if (place === null) {
+      const addresses = entry.addresses || [];
+      if (HEAD_OFFICE.test(bareBrand(entry.name || ""))) result = "head";
+      else if (entry.unit && entry.name && severalPlaces) result = "branch";
+      else if (addresses.some((value) => !schemaAddressDiffers(value, input.address))) result = "head";
+      else result = addresses.some(siteWide) ? "excused" : "other";
+    } else if (!entry.besideHead && townNamed(place)) result = "head";
+    else if (entry.franchise) result = "branch";
+    else if (namedHead(entry.name)) result = "head";
+    else result = severalPlaces || namedForItsTown(entry, place, index) ? "branch" : "head";
+    kinds.set(entry, result);
+    return result;
+  };
   const rows = [];
   for (const [page, list] of entries) {
-    const checked = list.filter((entry) => ["head", "other"].includes(kind(entry)));
+    const index = pages.indexOf(page);
+    const checked = list.filter((entry) => ["head", "other"].includes(kind(entry, index)));
     const differs = (key, test) => checked.flatMap((entry) => entry[key] || []).find(test);
     const phone = input.phone && differs("telephones", (value) => schemaPhoneDiffers(value, input.phone));
     const address = input.address && differs("addresses", (value) => schemaAddressDiffers(value, input.address));

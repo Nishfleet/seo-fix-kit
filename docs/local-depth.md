@@ -44,22 +44,37 @@ address from your business" with the page, both values and the corrected fields 
 report through the local repairs list (`shared/local-seo-audit.js` `schemaNapMismatches`).
 
 Each node is classified by its `name`, never by the page's text. The business name the owner typed and every node
-name are compared the same way: lower case, "&" or "+" read as "and", a leading "The" and a trailing legal suffix
-such as Ltd, LLC, GmbH or & Sons dropped (a one-word brand keeps its "& Sons" or "& Co").
+name are compared the same way: lower case, accents folded ("Zürich" matches "Zurich"), letters of any script kept,
+"&" or "+" read as "and", a leading "The" and a trailing legal suffix such as Ltd, LLC, GmbH or & Sons dropped (a
+one-word brand keeps its "& Sons" or "& Co"). When the typed name ends with the entered town, as Business Profile
+titles often do ("Acme Plumbing Leeds", "Acme Plumbing - Leeds"), the brand without the town counts too. Up to 10 own
+nodes are kept per page, shortest names first, so a plain-named head office is kept wherever it sits in a graph.
 
 - **Head office**: the bare brand ("Acme Plumbing", "Acme Plumbing Ltd"), the brand plus "Head Office",
   "Headquarters", "HQ", "Main Office" or "Registered Office", the brand and one more word ("Smile Dental &
-  Hygiene", but not "Acme Plumbing & Heating Merchants"), or the brand plus the entered town ("Acme Plumbing Leeds"). The towns are the comma parts after the first, read without
-  their postcode, and their endings ("12 Park Row, Leeds, West Yorkshire LS1 5HD" gives Leeds, West Yorkshire and
-  Yorkshire, so "Leeds West" is not one). A head office is always compared with the business's phone and address,
-  whatever the page says, so stale markup next to a moving notice in any language is flagged.
-- **Branch**: the brand plus any other place ("Acme Plumbing York", "Acme Plumbing Leeds South"). A branch is never
-  flagged, whatever its page says or doesn't say. A `subOrganization` or `department` node with a name of its own
-  ("York") is a branch too.
+  Hygiene"), the brand plus the entered town ("Acme Plumbing Leeds"), or an unbranded node named "Head Office". The
+  towns are the comma parts after the first, read without postcodes and state or province codes, with their endings
+  and first word ("12 Park Row, Leeds West Yorkshire LS1 5HD" gives Leeds; "Austin TX 78702" and "Sydney NSW 2000"
+  give Austin and Sydney; "Leeds West" is not a town). A head office is always compared with the business's phone and
+  address, whatever the page says, so stale markup next to a moving notice in any language is flagged.
+- **One-location sites**: when every brand-named node, unit and list entry on the site carries the same address,
+  any name that starts with the brand ("Acme Plumbing Services", "Acme Plumbing UK", "Acme Plumbing of Leeds", or a
+  business that moved but still says "Acme Plumbing Leeds") is the business and is compared. The exception is a
+  node named for its own `addressLocality`, a town other than the entered one, whose page shows its phone or address
+  (a branch page on a site that marks up only that branch).
+- **Branch**: on a site whose markup holds two or more addresses, the brand plus any other words ("Acme Plumbing
+  York", "Acme Plumbing Leeds South"). A branch is never flagged, whatever its page says. A `subOrganization` or
+  `department` node with a name of its own ("York") is a branch too. When a page's graph or a list holds a brand-named
+  node that matches the business, its other brand-named nodes (a franchisor's national office, say) are branches,
+  unless they are named for the entered town.
 - **Anything else** (an unbranded name, another business's name, no name): a node whose address is the business's is
   the head office. Otherwise it is excused only when its address is site-wide: on at least half of the crawled pages
   with text (and at least two), or on the contact page (a footer or contact block). One mention elsewhere doesn't
-  excuse it.
+  excuse it. The first 50 distinct such addresses are looked up; any more are compared, which keeps 1,000-page crawls
+  of directory-style sites under a second.
+
+The postcode test is skipped when the entered address has no postcode, judged by a postcode-shaped token (so a
+Japanese "丸の内1-1-1" typed without its 〒 code has none).
 
 The one accepted miss is a moved branch whose own markup still has its old address. Every case in both directions is in
 `test/local-moving-notices.test.mjs`.
