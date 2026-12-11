@@ -975,6 +975,67 @@ test("Search Console AI imports read US month starts, retire superseded periods 
   assert.equal(fresher.rows("SELECT impressions FROM gsc_ai_history")[0].impressions, 125);
 });
 
+test("Search Console AI range clears keep the weeks they don't touch, and a month so far isn't taken for a week", async () => {
+  const { analyzeGscAiPerformance } = await import("../shared/ai-search-performance.js");
+  const { saveAiSearchImport, clearAiSearchImports } = await import("../worker/routes/ai-search-performance.js");
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const read = (csv, today = "2026-12-10") => analyzeGscAiPerformance(csv, { today });
+  const save = (db, analysis, now) =>
+    saveAiSearchImport({ WAITLIST_DB: db }, "o@acme.com", "acme.com", "google", analysis, now);
+  const sum = (db, from, to) =>
+    db.rows("SELECT SUM(impressions) AS i FROM gsc_ai_history WHERE day >= ? AND day <= ?", from, to)[0].i || 0;
+  const layered = async () => {
+    const db = createTestD1();
+    await save(db, await read("Month,Clicks,Impressions\n2026-11-01,300,6000\n"), "2026-12-10T07:00:00Z");
+    await save(
+      db,
+      await read(
+        "Week,Clicks,Impressions\nNov 2 – 8 2026,70,1400\nNov 23 – 29 2026,70,1400\nNov 30 – Dec 6 2026,70,1400\n"
+      ),
+      "2026-12-10T08:00:00Z"
+    );
+    return db;
+  };
+  const clear = (db, from, to) =>
+    clearAiSearchImports(
+      { WAITLIST_DB: db },
+      "o@acme.com",
+      "acme.com",
+      { source: "google", from, to },
+      "2026-12-10T09:00:00Z"
+    );
+  let db = await layered();
+  assert.deepEqual(await clear(db, "2026-11-01", "2026-11-01"), { days: 15, periods: 1 });
+  assert.deepEqual(
+    [sum(db, "2026-11-02", "2026-11-08"), sum(db, "2026-11-23", "2026-11-29"), sum(db, "2026-11-30", "2026-12-06")],
+    [1400, 1400, 1400],
+    "weeks the clear didn't touch keep their totals"
+  );
+  assert.equal(sum(db, "2026-11-09", "2026-11-22"), 0, "the month's own days go");
+  db = await layered();
+  assert.deepEqual(await clear(db, "2026-11-23", "2026-11-29"), { days: 22, periods: 2 });
+  assert.deepEqual(
+    [sum(db, "2026-11-02", "2026-11-08"), sum(db, "2026-11-23", "2026-11-29"), sum(db, "2026-11-30", "2026-12-06")],
+    [1400, 0, 1400]
+  );
+  const weeks = "Week,Clicks,Impressions\nNov 23 – 29 2026,70,1400\nNov 30 – Dec 6 2026,70,1400\n";
+  const months = "Month,Clicks,Impressions\nNovember 2026,300,6000\nDecember 2026,35,700\n";
+  for (const order of [
+    [weeks, months],
+    [months, weeks]
+  ]) {
+    db = createTestD1();
+    await save(db, await read(order[0], "2026-12-07"), "2026-12-07T08:00:00Z");
+    await save(db, await read(order[1], "2026-12-07"), "2026-12-07T09:00:00Z");
+    assert.deepEqual(
+      [sum(db, "2026-11-30", "2026-12-06"), sum(db, "2026-12-01", "2026-12-07"), sum(db, "2026-11-01", "2026-11-30")],
+      [1400, 700, 6000],
+      "a 7-day month so far and the week crossing into it both keep their totals"
+    );
+    assert.equal(db.rows("SELECT * FROM gsc_ai_periods").length, 4);
+  }
+});
+
 test("AI search exports are saved per day, replaced on re-import, and readable over the API and MCP", async () => {
   const { createHash } = await import("node:crypto");
   const { app } = await import("../worker/index.js");

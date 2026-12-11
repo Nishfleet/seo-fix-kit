@@ -6581,7 +6581,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/monitoring-and-alerts": "2026-12-10T11:26:32Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
   "/docs/ai-visibility": "2026-12-08T03:02:44Z",
-  "/docs/ai-search-history": "2026-12-10T21:18:31Z",
+  "/docs/ai-search-history": "2026-12-10T22:41:51Z",
   "/docs/content-briefs": "2026-12-10T19:49:27Z",
   "/docs/content-inventory": "2026-12-07T10:14:02Z",
   "/docs/rank-tracking": "2026-12-10T10:10:38Z",

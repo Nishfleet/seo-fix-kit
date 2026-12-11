@@ -50,6 +50,7 @@ const evenly = (value, parts) => {
  * @param {string} source google or bing
  * @param {object} analysis the read export
  * @param {string} [now] the import time
+ * @param {string[] | null} [respread] a day range to work out again after a clear, with no import summary written
  * @returns {Promise<{ days: number, kept: number }>} days written, and days of the export left as they were because
  *   they already held exact numbers. Exact days replace anything; days an exact Search Console export skips between its
  *   first and last day are stored as 0. A part-day from a 24-hour export adds only hours it doesn't hold yet, and
@@ -57,32 +58,46 @@ const evenly = (value, parts) => {
  *   days are worked out again: the total less the exact days, part-days and finer periods inside it, spread evenly
  *   over the remaining days.
  */
+const dayBefore = (day) => new Date(Date.parse(day) - DAY_MS).toISOString().slice(0, 10);
 const calendarMonth = (from, to) =>
   from.endsWith("-01") && from.slice(0, 7) === to.slice(0, 7) && nextDay(to).endsWith("-01");
+const monthKind = (from, to, imported) =>
+  calendarMonth(from, to) ||
+  (from.endsWith("-01") && from.slice(0, 7) === to.slice(0, 7) && Boolean(imported) && to >= dayBefore(imported));
 
 /** @param {{ from: string, to: string }} period a period in this import
  * @param {{ period_from: string, period_to: string, imported_at?: string }} row a stored period
+ * @param {string} now the import time
  * @returns {boolean} true when the import replaces the stored period: they are the same kind of period (two weeks,
  *   two calendar months, or two ranges of one length) and cross with neither inside the other, so they disagree on
  *   the period edges and the newer export wins; or the stored one starts on the same day and stopped at its own import
  *   day, which marks a week or month that was still running when it was exported. A week that crosses a month end
- *   is a different kind of period from the month, so both stay and the finer one is applied first.
+ *   is a different kind of period from the month, so both stay and the finer one is applied first. A month so far
+ *   (from the 1st up to its import day) counts as a month even when it happens to be 7 days long.
  */
-function retires(period, row) {
+function retires(period, row, now) {
   const { period_from: from, period_to: to } = row;
   if (to < period.from || from > period.to) return false;
   const inside = period.from <= from && to <= period.to;
-  if (!inside && !(from <= period.from && period.to <= to))
-    return (
-      daysFrom(from, to).length === daysFrom(period.from, period.to).length ||
-      (calendarMonth(from, to) && calendarMonth(period.from, period.to))
-    );
-  if (!inside || from !== period.from || to === period.to) return false;
   const day = String(row.imported_at || "").slice(0, 10);
-  return Boolean(day) && to >= new Date(Date.parse(day) - DAY_MS).toISOString().slice(0, 10);
+  if (!inside && !(from <= period.from && period.to <= to)) {
+    const months = [monthKind(from, to, day), monthKind(period.from, period.to, String(now || "").slice(0, 10))];
+    if (months[0] || months[1]) return months[0] && months[1];
+    return daysFrom(from, to).length === daysFrom(period.from, period.to).length;
+  }
+  if (!inside || from !== period.from || to === period.to) return false;
+  return Boolean(day) && to >= dayBefore(day);
 }
 
-export async function saveAiSearchImport(env, ownerEmail, host, source, analysis, now = new Date().toISOString()) {
+export async function saveAiSearchImport(
+  env,
+  ownerEmail,
+  host,
+  source,
+  analysis,
+  now = new Date().toISOString(),
+  respread = null
+) {
   const db = env.WAITLIST_DB;
   const scope = [ownerEmail, host, source];
   const exact = new Map();
@@ -111,7 +126,12 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
       clicks: whole(period.clicks)
     }))
     .filter((period) => period.from && period.to && period.from <= period.to);
-  const touched = [...exact.keys(), ...parts.keys(), ...incoming.flatMap((period) => [period.from, period.to])].sort();
+  const touched = [
+    ...exact.keys(),
+    ...parts.keys(),
+    ...incoming.flatMap((period) => [period.from, period.to]),
+    ...(respread || [])
+  ].sort();
   const statements = [];
   let written = 0;
   let kept = 0;
@@ -131,7 +151,7 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
       for (const row of stored.results || []) {
         const key = `${row.period_from}|${row.period_to}`;
         if (periods.has(key) || retired.has(key)) continue;
-        if (incoming.some((period) => retires(period, row))) {
+        if (incoming.some((period) => retires(period, row, now))) {
           retired.set(key, { from: row.period_from, to: row.period_to });
           statements.push(
             db
@@ -147,7 +167,8 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
             from: row.period_from,
             to: row.period_to,
             impressions: row.impressions,
-            clicks: row.clicks
+            clicks: row.clicks,
+            imported: String(row.imported_at || "").slice(0, 10)
           });
       }
       const spans = [...periods.values(), ...retired.values()];
@@ -232,7 +253,10 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
     }
     const spreads = new Map();
     const length = (period) => Date.parse(period.to) - Date.parse(period.from);
-    for (const period of all.sort((a, b) => length(a) - length(b) || a.from.localeCompare(b.from))) {
+    const monthly = (period) => monthKind(period.from, period.to, period.imported ?? String(now).slice(0, 10));
+    for (const period of all.sort(
+      (a, b) => length(a) - length(b) || Number(monthly(b)) - Number(monthly(a)) || a.from.localeCompare(b.from)
+    )) {
       const days = daysFrom(period.from, period.to);
       const fixed = (day) => ["exact", "part"].includes(state.get(day)?.kind);
       const used = days.reduce(
@@ -326,15 +350,16 @@ export async function saveAiSearchImport(env, ownerEmail, host, source, analysis
   const summary = { ...analysis };
   delete summary.daily;
   delete summary.periods;
-  statements.push(
-    db
-      .prepare(
-        `INSERT INTO gsc_ai_imports (owner_email, target_host, source, imported_at, summary_json) VALUES (?, ?, ?, ?, ?)
+  if (!respread)
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO gsc_ai_imports (owner_email, target_host, source, imported_at, summary_json) VALUES (?, ?, ?, ?, ?)
           ON CONFLICT(owner_email, target_host, source) DO UPDATE SET imported_at = excluded.imported_at, summary_json =
           excluded.summary_json`
-      )
-      .bind(...scope, now, JSON.stringify({ ...summary, days: written, ...(kept ? { kept } : {}) }))
-  );
+        )
+        .bind(...scope, now, JSON.stringify({ ...summary, days: written, ...(kept ? { kept } : {}) }))
+    );
   for (let start = 0; start < statements.length; start += 50) await db.batch(statements.slice(start, start + 50));
   return { days: written, kept };
 }
@@ -465,7 +490,7 @@ const importExport = (api) => async (request, env) => {
  *   day when left out
  * @returns {Promise<{ days: number, periods: number }>} how many stored days and period totals were removed. Every
  *   period total that touches the range goes, along with the days it was spread over; exact days outside the range
- *   stay. With no range the import summary goes too. Removed days are remembered in gsc_ai_cleared so BigQuery gets
+ *   stay, and the totals left (such as weeks inside a cleared month) are spread over their days again. With no range the import summary goes too. Removed days are remembered in gsc_ai_cleared so BigQuery gets
  *   a zero row for each.
  * @param {string} [now] the time they were cleared
  */
@@ -508,14 +533,14 @@ export async function clearAiSearchImports(env, ownerEmail, host, range = {}, no
         )
         .bind(...scope, span.period_from, span.period_to)
     ]);
-    const counted = await db
+    const affected = await db
       .prepare(
-        `SELECT COUNT(DISTINCT day) AS n FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND
+        `SELECT DISTINCT day FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND
           ((day >= ? AND day <= ?)${spans.map(() => " OR (day >= ? AND day <= ? AND estimated = 1 AND hours IS NULL)").join("")})`
       )
       .bind(...scope, from, to, ...spans.flatMap((span) => [span.period_from, span.period_to]))
-      .first();
-    days += Number(counted?.n) || 0;
+      .all();
+    const gone = new Set((affected.results || []).map((row) => row.day));
     periods += spans.length;
     statements.push(
       remember("day >= ? AND day <= ?", from, to),
@@ -530,6 +555,18 @@ export async function clearAiSearchImports(env, ownerEmail, host, range = {}, no
         db.prepare("DELETE FROM gsc_ai_imports WHERE owner_email = ? AND target_host = ? AND source = ?").bind(...scope)
       );
     for (let start = 0; start < statements.length; start += 50) await db.batch(statements.slice(start, start + 50));
+    if (spans.length && (range.from || range.to)) {
+      const edges = spans.flatMap((span) => [span.period_from, span.period_to]).sort();
+      await saveAiSearchImport(env, ownerEmail, host, source, {}, now, [edges[0], edges.at(-1)]);
+      const back = await db
+        .prepare(
+          "SELECT day FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?"
+        )
+        .bind(...scope, edges[0], edges.at(-1))
+        .all();
+      for (const row of back.results || []) gone.delete(row.day);
+    }
+    days += gone.size;
   }
   return { days, periods };
 }
