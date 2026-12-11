@@ -79,6 +79,34 @@ export async function fetchOk(url, init) {
   }
 }
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+export function releaseCandidates(now = new Date(), back = 8) {
+  const names = [];
+  for (let step = 0; step < back; step += 1) {
+    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - step, 1));
+    const months = [2, 1, 0].map((ago) => new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - ago, 1)));
+    const firstYear = months[0].getUTCFullYear();
+    const lastYear = months[2].getUTCFullYear();
+    const years = firstYear === lastYear ? `${lastYear}` : `${firstYear}-${String(lastYear).slice(2)}`;
+    names.push(`cc-main-${years}-${months.map((month) => MONTHS[month.getUTCMonth()]).join("-")}`);
+  }
+  return names;
+}
+
+export async function latestRelease({ now = new Date(), fetchImpl = fetchOk } = {}) {
+  for (const release of releaseCandidates(now)) {
+    const found = await fetchImpl(`${CC_BASE}/${release}/domain/${release}-domain-vertices.txt.gz`, {
+      method: "HEAD"
+    }).then(
+      () => true,
+      () => false
+    );
+    if (found) return release;
+  }
+  return "";
+}
+
 class NameTable {
   constructor() {
     this.bytes = Buffer.alloc(64 * 1024 * 1024);
@@ -291,7 +319,9 @@ function argValue(args, name) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   const args = process.argv.slice(2);
-  const release = argValue(args, "release");
+  const asked = argValue(args, "release");
+  const release = !asked || asked === "latest" ? await latestRelease() : asked;
+  if (!asked || asked === "latest") console.log(release ? `latest release: ${release}` : "no recent release found");
   if (!/^cc-main-[a-z0-9-]+$|^test[a-z0-9-]*$/.test(release)) {
     console.error("--release must be a Common Crawl web graph release, like cc-main-2026-may-jun-jul");
     process.exit(1);
