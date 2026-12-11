@@ -1,6 +1,5 @@
 import { recordProductEvent } from "../lib/product-events.js";
 import { serialize as serializeCookie } from "cookie";
-import puppeteer from "@cloudflare/puppeteer";
 import {
   buildWhiteLabelReportHtml,
   defaultBranding,
@@ -810,7 +809,7 @@ async function renderWorkerWhiteLabelPdf(
   }
   let browser = null;
   try {
-    browser = await puppeteer.launch(env.BROWSER);
+    browser = await (await import("@cloudflare/puppeteer")).default.launch(env.BROWSER);
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "networkidle0" });
     const pdf = await page.pdf({

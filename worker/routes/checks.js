@@ -1,4 +1,4 @@
-import { escapeHtml } from "../../shared/audit-engine.js";
+import { escapeHtml } from "../../shared/html.js";
 import { CHECK_AREAS, CHECK_CATALOGUE, checkCatalogueSummary } from "../../shared/check-catalogue.js";
 import { publicProductPageHtml } from "./pages.js";
 

@@ -1,4 +1,5 @@
 import { emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
+import { forgetApprovedQuotes } from "./customer-quotes.js";
 import { deleteOwnerBriefs } from "./content-briefs.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
 import { CHECKOUT_URL_TTL_HOURS } from "../routes/billing.js";
@@ -687,6 +688,7 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
   const rowsChanged = firstPass.reduce((total, result) => total + (result.meta.changes || result.results.length), 0);
   let reportCount = reportRows.length;
   let blobs = await deleteBlobs(env, blobKeys);
+  await forgetApprovedQuotes();
   for (let pass = 0; pass < LATE_WRITE_PASSES; pass += 1) {
     const late = await env.WAITLIST_DB.batch(statements);
     const lateReports = returned(late, reports);

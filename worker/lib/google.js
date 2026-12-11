@@ -1,3 +1,4 @@
+import { base64UrlDecode, googleConfigured, sealingConfigured, tokenKeyBytes } from "./google-config.js";
 import { cleanPlaceActions, linkAttributeValues } from "../../shared/profile-actions.js";
 import { jobScope, paidDataCovers } from "./spend-budget.js";
 import { AI_ASSISTANT_SOURCES } from "../../shared/ai-assistants.js";
@@ -100,32 +101,10 @@ export class GoogleApiError extends Error {
   }
 }
 
-export function googleConfigured(env) {
-  return Boolean(env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET && sealingConfigured(env));
-}
-
-export function sealingConfigured(env) {
-  return tokenKeyBytes(env).length >= 32;
-}
-
-function tokenKeyBytes(env) {
-  try {
-    return base64UrlDecode(env.GOOGLE_TOKEN_KEY || "");
-  } catch {
-    return new Uint8Array();
-  }
-}
-
 function base64Url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function base64UrlDecode(value) {
-  const padded = value.trim().replace(/-/g, "+").replace(/_/g, "/");
-  const binary = atob(padded + "=".repeat((4 - (padded.length % 4)) % 4));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
 async function aesKey(env) {
@@ -1735,3 +1714,5 @@ export async function searchConsoleKeywordMoves(env, ownerEmail, host, keywords,
   ]);
   return searchConsoleMoves(recent, before, keywords, threshold);
 }
+
+export { googleConfigured, sealingConfigured };

@@ -1,4 +1,4 @@
-import { escapeHtml } from "../../shared/audit-engine.js";
+import { escapeHtml } from "../../shared/html.js";
 import { PROMPT_LIBRARY } from "../../shared/mcp-prompts.js";
 import { publicProductPageHtml } from "./pages.js";
 

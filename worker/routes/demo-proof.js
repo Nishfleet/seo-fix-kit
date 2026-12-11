@@ -1,4 +1,4 @@
-import { VERSION } from "../../shared/audit-engine.js";
+import { VERSION } from "../../shared/audit-basics.js";
 
 export const DEMO_FIXTURE_PATH = "/fixture/rendered-page";
 

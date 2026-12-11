@@ -1,4 +1,4 @@
-import { escapeHtml } from "../../shared/audit-engine.js";
+import { escapeHtml } from "../../shared/html.js";
 import { HELP_ARTICLES, HELP_CATEGORIES, helpArticle, helpArticleMarkdown } from "../../shared/help-articles.js";
 import { llmsText, publicProductPageHtml } from "./pages.js";
 import { sitemapScopeReady } from "../lib/google.js";

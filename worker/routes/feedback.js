@@ -2,6 +2,7 @@ import { escapeHtml } from "../../shared/html.js";
 import { isNudgeableEmail } from "../lib/activation-emails.js";
 import { emailPreferencesFor } from "../lib/audit-emails.js";
 import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.js";
+import { forgetApprovedQuotes } from "../lib/customer-quotes.js";
 import { emailSender, sendWorkerEmail } from "../lib/email.js";
 import { dictionaryFor, localizeEmail } from "../lib/email-language.js";
 import { buildFeedbackAsk, FEEDBACK_ASK_KIND } from "../lib/feedback-emails.js";
@@ -241,6 +242,7 @@ async function approveFeedback(request, env, params) {
     .bind(new Date().toISOString(), String(params?.token || ""))
     .run();
   await logAdminAction(request, env, "approve-feedback", Boolean(result.meta.changes), admin.actorEmail);
+  if (result.meta.changes) await forgetApprovedQuotes();
   if (!result.meta.changes)
     return jsonNoStore({ error: "Only an answer with permission to quote can be approved." }, 409);
   return jsonNoStore({ ok: true });
