@@ -66,3 +66,33 @@ test("a Fix Pack pays for data only on its own report and that site's reruns", a
   assert.equal(await paidPlanKey(env, owner, "", { host: "shop.example.com", at: "2027-01-05T10:00:00.000Z" }), "");
   assert.equal(await paidPlanKey(env, owner, "", { host: "other.example.com", at: "2026-12-10T10:00:00.000Z" }), "");
 });
+
+test("paid features running side by side share one budget", async () => {
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const { recordSpend } = await import("../worker/lib/spend-budget.js");
+  const env = { WAITLIST_DB: createTestD1() };
+  const owner = "pack@example.com";
+  const now = Date.parse("2026-12-10T12:00:00.000Z");
+  const [rank, volumes] = await Promise.all([
+    monthlyAllowance(env, owner, "fix_pack", now),
+    monthlyAllowance(env, owner, "fix_pack", now)
+  ]);
+  assert.equal(rank.take(0.6, "serper"), true);
+  assert.equal(volumes.take(0.6, "dataforseo"), false, "the Fix Pack's $1 is already mostly taken");
+  assert.equal(volumes.take(0.4, "dataforseo"), true);
+  rank.refund(0.6, "serper");
+  assert.equal(volumes.left, 0.6, "a refund goes back to every allowance sharing the budget");
+  assert.equal(rank.take(0.6, "serper"), true);
+  await recordSpend(env, owner, "serper", rank, now);
+  await recordSpend(env, owner, "dataforseo", volumes, now);
+  const later = await monthlyAllowance(env, owner, "fix_pack", now + 1000);
+  assert.equal(later.left, 0, "a feature started after the others finished sees the spend");
+  const fresh = await monthlyAllowance(env, owner, "fix_pack", now + 600_000);
+  assert.equal(fresh.left, 0, "after the pool expires, D1 holds the same total");
+
+  const other = await monthlyAllowance(env, "agency@example.com", "agency_workspace", now);
+  const another = await monthlyAllowance(env, "agency2@example.com", "agency_workspace", now);
+  assert.equal(other.take(15), true);
+  assert.equal(another.take(4), true);
+  assert.equal(another.take(0.5), false, "the $20 daily ceiling is shared across owners");
+});
