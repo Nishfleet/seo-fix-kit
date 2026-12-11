@@ -344,6 +344,12 @@ test("a busy browser puts the audit back in the queue with a delay instead of wa
   assert.equal(sent[0].message.jobId, jobId);
   assert.ok(sent[0].options.delaySeconds > 0);
   assert.ok(sent[0].message.busySince, "the retry remembers when the browsers first got busy");
+  const waiting = db.rows("SELECT busy_retries, busy_since FROM audit_jobs WHERE id = ?", jobId)[0];
+  assert.equal(waiting.busy_retries, 1, "the job counts its busy retries for the progress line");
+  assert.equal(waiting.busy_since, sent[0].message.busySince);
+  const { auditJobResponse } = await import("../worker/lib/serializers.js");
+  const shown = auditJobResponse(db.rows("SELECT * FROM audit_jobs WHERE id = ?", jobId)[0]);
+  assert.deepEqual([shown.status, shown.busyRetries], ["queued", 1]);
 
   const longCrawl = "4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a";
   seedRunningJob(db, longCrawl, { webhook: false });

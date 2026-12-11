@@ -2268,6 +2268,13 @@
     "issue": "hreflang"
   },
   {
+    "title": "Images are not in an image sitemap",
+    "severity": "notice",
+    "area": "indexing",
+    "source": "sitemap-rules.js",
+    "issue": "sitemap"
+  },
+  {
     "title": "Important pages are too deep in the rendered link graph",
     "severity": "notice",
     "area": "indexing",

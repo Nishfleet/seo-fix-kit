@@ -179,7 +179,7 @@ export function indexabilityCheck(_values, _measure, data) {
 
 export function aiCrawlerCheck(_values, _measure, data) {
   if (!data) return waiting("see which AI crawlers may read it");
-  if (data.error || data.botWall) return failed(data);
+  if (data.error || (data.botWall && !data.aiFirewall)) return failed(data);
   const path = pathOf(data.finalUrl);
   const rows = AI_CRAWLERS.map(([agent, label]) => ({
     agent,
@@ -188,32 +188,30 @@ export function aiCrawlerCheck(_values, _measure, data) {
   }));
   const fw = data.aiFirewall || {};
   const blocked = rows.filter((row) => !row.allowed);
-  const notes = [];
+  const notes = data.botWall ? failed(data).notes : [];
   const search = blocked.filter((row) => /search|asks|Bing|Google Search/.test(row.label));
   if (search.length)
     notes.push(
-      error(
-        `robots.txt blocks ${search.map((row) => row.agent).join(", ")}, so this page cannot be found or cited by ${search.length === 1 ? "that engine" : "those engines"}.`
-      )
+      error(`robots.txt blocks ${search.map((row) => row.agent).join(", ")}, so they cannot find or cite this page.`)
     );
   const training = blocked.filter((row) => !search.includes(row));
   if (training.length)
     notes.push(
       info(
-        `Training crawlers blocked: ${training.map((row) => row.agent).join(", ")}. That is a choice, and it does not stop search or answer bots.`
+        `Training crawlers blocked: ${training.map((row) => row.agent).join(", ")}. Your choice; it does not stop search or answer bots.`
       )
     );
   if (rows.some((row) => row.usageToken))
     notes.push(
       info(
-        "ClaudeBot follows your User-agent: __usage_ai-training group. So far only Anthropic honours that group; other training crawlers need their own Disallow groups."
+        "ClaudeBot follows your __usage_ai-training group. Only Anthropic honours it so far; other training crawlers need their own Disallow groups."
       )
     );
   const words = data.page?.rawWords ?? 0;
-  if (words < 120)
+  if (words < 120 && !data.botWall)
     notes.push(
       warn(
-        `The raw HTML has only ${words} words. Most AI crawlers do not run JavaScript, so content added by scripts is invisible to them.`
+        `The raw HTML has only ${words} words. Most AI crawlers skip JavaScript, so content added by scripts is invisible to them.`
       )
     );
   if (!data.robotsTxt) notes.push(info("No robots.txt found, so every crawler is allowed by default."));

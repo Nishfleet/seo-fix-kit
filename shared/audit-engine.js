@@ -1022,6 +1022,7 @@ export function createAuditEngine({
     };
     const queue = resume?.queue || [...new Set([startUrl, ...scope.seeds])];
     const queued = new Set(queue.map(crawlKey));
+    const seedKeys = new Set([startUrl, ...scope.seeds].map(crawlKey));
     const visited = new Set(resume?.visited || []);
     const loading = new Map();
     const speculative = new Set();
@@ -1042,6 +1043,7 @@ export function createAuditEngine({
     });
     const validateWhenLoaded = (pending) => pending.then((page) => page?.isHtml && validationFor(page)).catch(() => {});
     let head = Number(resume?.head || 0);
+    const sections = sectionSpread(pages, queue, head);
     const pagesAtStart = pages.length;
     const startKey = crawlKey(startUrl);
     const renderPlan = createRenderPlan({
@@ -1069,7 +1071,8 @@ export function createAuditEngine({
           loadAhead();
         }
       });
-      loading.set(key, { url, pending });
+      const entry = { url, pending, settled: false };
+      loading.set(key, entry);
       if (validateEarly && !speculative.has(key)) validateWhenLoaded(pending);
       pending
         .then((page) => {
@@ -1077,6 +1080,7 @@ export function createAuditEngine({
         })
         .catch(() => {})
         .finally(() => {
+          entry.settled = true;
           inFlight -= 1;
           loadAhead();
         });
@@ -1202,18 +1206,24 @@ export function createAuditEngine({
             robotsSkipped.add(hrefKey);
             continue;
           }
-          if (
-            isLikelyHtmlUrl(href) &&
-            !isEmailProtectionUrl(href) &&
-            !visited.has(hrefKey) &&
-            !queued.has(hrefKey) &&
-            queue.length - head + pages.length < maxPages
-          ) {
-            queue.push(href);
-            queued.add(hrefKey);
-            const loaded = speculative.delete(hrefKey) && loading.get(hrefKey);
-            if (loaded && validateEarly) validateWhenLoaded(loaded.pending);
+          if (!isLikelyHtmlUrl(href) || isEmailProtectionUrl(href) || visited.has(hrefKey) || queued.has(hrefKey))
+            continue;
+          if (queue.length - head + pages.length < maxPages) {
+            sections.add(href, queue.push(href) - 1);
+          } else {
+            const index = sections.swapIn(href, {
+              head,
+              queue,
+              replaceable: (url) => !seedKeys.has(crawlKey(url)) && loading.get(crawlKey(url))?.settled !== false
+            });
+            if (index < 0) continue;
+            queued.delete(crawlKey(queue[index]));
+            loading.delete(crawlKey(queue[index]));
+            queue[index] = href;
           }
+          queued.add(hrefKey);
+          const loaded = speculative.delete(hrefKey) && loading.get(hrefKey);
+          if (loaded && validateEarly) validateWhenLoaded(loaded.pending);
         }
         loadAhead();
       }
@@ -5200,6 +5210,65 @@ function likelyTopPages(home) {
     if (picked.length === PAGESPEED_TOP_PAGES) break;
   }
   return picked;
+}
+
+const SPREAD_SCAN = 32;
+
+export function sectionSpread(pages = [], queue = [], head = 0) {
+  const counts = new Map();
+  const waiting = new Map();
+  let biggest = "";
+  const bump = (section, by) => {
+    const count = (counts.get(section) || 0) + by;
+    counts.set(section, count);
+    if (by > 0 && count > (counts.get(biggest) || 0)) biggest = section;
+  };
+  const add = (url, index) => {
+    const section = pathSection(url);
+    bump(section, 1);
+    if (index >= head) {
+      if (!waiting.has(section)) waiting.set(section, []);
+      waiting.get(section).push({ index, url });
+    }
+  };
+  for (const page of pages) bump(pathSection(page.url || page.finalUrl), 1);
+  queue.forEach((url, index) => index >= head && add(url, index));
+  const freeSlot = (section, { head: from, queue: list, replaceable }) => {
+    const slots = waiting.get(section) || [];
+    for (let at = slots.length - 1; at >= 0 && at >= slots.length - SPREAD_SCAN; at -= 1) {
+      const slot = slots[at];
+      if (slot.index < from || list[slot.index] !== slot.url) {
+        slots.splice(at, 1);
+        continue;
+      }
+      if (replaceable(slot.url)) return { ...slot, at };
+    }
+    return null;
+  };
+  const swapIn = (url, crawl) => {
+    const section = pathSection(url);
+    const own = counts.get(section) || 0;
+    if (own + 1 >= (counts.get(biggest) || 0)) return -1;
+    let victim = "";
+    let slot = freeSlot(biggest, crawl);
+    if (slot) victim = biggest;
+    else
+      for (const [name, count] of counts) {
+        if (count <= own + 1 || (victim && count <= (counts.get(victim) || 0))) continue;
+        const free = freeSlot(name, crawl);
+        if (free) {
+          victim = name;
+          slot = free;
+        }
+      }
+    if (!slot) return -1;
+    waiting.get(victim).splice(slot.at, 1);
+    bump(victim, -1);
+    if (victim === biggest) for (const [name, count] of counts) if (count > (counts.get(biggest) || 0)) biggest = name;
+    add(url, slot.index);
+    return slot.index;
+  };
+  return { add, swapIn, counts };
 }
 
 const pathSection = (url = "") => {

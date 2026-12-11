@@ -272,6 +272,7 @@ export function auditProgressMessage(job = {}) {
   const done = Number(job.pagesDone || 0);
   const total = Number(job.maxPages || 0);
   if (job.status === "queued") {
+    if (Number(job.busyRetries) > 0) return busyRetryMessage(job, done, total);
     return done > 0 && total > 0
       ? `Checked ${Math.min(done, total)} of up to ${total} pages. Continuing where it left off…`
       : "Audit queued. Waiting to start…";
@@ -280,6 +281,12 @@ export function auditProgressMessage(job = {}) {
     return `Checked ${Math.min(done, total)} of up to ${total} pages in a real browser${foundSoFar(job)}…`;
   }
   return "Loading your pages in a browser and following links on your site…";
+}
+
+export function busyRetryMessage(job = {}, done = Number(job.pagesDone || 0), total = Number(job.maxPages || 0)) {
+  const attempt = Number(job.busyRetries || 0);
+  const kept = done > 0 && total > 0 ? ` ${Math.min(done, total)} of up to ${total} pages are already checked.` : "";
+  return `Our audit browsers are busy. Retrying every minute (attempt ${attempt}).${kept}`;
 }
 
 function foundSoFar(job) {

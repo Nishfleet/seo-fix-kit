@@ -144,6 +144,8 @@ export function auditJobDetail(job = {}) {
       ? `Checked ${Math.min(done, total)} of up to ${total} pages${job.criticalSoFar || job.warningsSoFar ? `, ${Number(job.criticalSoFar || 0) + Number(job.warningsSoFar || 0)} issues so far` : ""}…`
       : "Loading pages in a browser…";
   }
+  if (job.status === "queued" && Number(job.busyRetries) > 0)
+    return `Browsers busy. Retrying every minute (attempt ${Number(job.busyRetries)})…`;
   return "Waiting to start…";
 }
 
