@@ -320,7 +320,7 @@ export function createAuditEngine({
     }
     const startedAt = Number(options.crawlResume?.startedAt || 0) || clock.now();
     const startUrl = normalizeUrl(inputUrl);
-    let tabs = shared.tabs;
+    let tabs = shared.tabs || (options.rawHtmlOnly === true ? RAW_HTML_TABS : null);
     let browserPending = null;
     if (!tabs) {
       browserPending = launchAuditBrowser();
@@ -608,6 +608,12 @@ export function createAuditEngine({
           "Point these links at the final, crawlable URL, or allow the redirect target in robots.txt if it should be indexed."
       });
     }
+    if (tabs.rawOnly)
+      report.warnings.push({
+        title: "Our audit browsers were busy, so this audit read the raw HTML",
+        body: "Rather than keep you waiting, we checked each page's HTML as served, without running its JavaScript. Content added by scripts, load times and accessibility checks in a browser are not in this report.",
+        detail: "Run the audit again later for the full browser checks."
+      });
     if (failedPages?.count) {
       report.warnings.push(failedPagesWarning(failedPages));
       if (failedPages.browserLost) report.partial = { reason: "browser-lost", pagesNotAudited: failedPages.count };
@@ -1255,7 +1261,9 @@ export function createAuditEngine({
       });
     const key = crawlKey(url);
     const early =
-      urlGuard(url).ok && isLikelyHtmlUrl(url) && (!renderPlan || renderPlan.early(url, key)) ? renderAt(url) : null;
+      !tabs.rawOnly && urlGuard(url).ok && isLikelyHtmlUrl(url) && (!renderPlan || renderPlan.early(url, key))
+        ? renderAt(url)
+        : null;
     early?.catch(() => {});
     await polite?.();
     const staticFetch = await fetchText(url, robotsStop ? { stopRedirect: robotsStop } : {});
@@ -1273,8 +1281,9 @@ export function createAuditEngine({
     const finalUrlCheck = urlGuard(finalUrl);
     const staticFacts = extractStaticFacts(staticFetch.body, finalUrl, staticFetch);
     if (isHtml) onLinks?.(staticFacts.internalLinks || [], finalUrl);
-    const decision =
-      isHtml && finalUrlCheck.ok && renderPlan
+    const decision = tabs.rawOnly
+      ? { render: false, reason: "raw-html-only" }
+      : isHtml && finalUrlCheck.ok && renderPlan
         ? await renderPlan.decide({ key, finalUrl, html: staticFetch.body, staticFacts })
         : { render: true };
     const renderPending =
@@ -2505,6 +2514,14 @@ function memoized(compute) {
     return results.get(key);
   };
 }
+
+const RAW_HTML_TABS = Object.freeze({
+  size: RENDER_TABS,
+  rawOnly: true,
+  lost: false,
+  run: () => Promise.reject(Object.assign(new Error("This audit reads raw HTML only."), { code: "RAW_HTML_ONLY" })),
+  close: async () => {}
+});
 
 function createTabPool(browser, size, { relaunch = null } = {}) {
   let active = 0;

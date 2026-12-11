@@ -288,7 +288,7 @@ export function auditProgressMessage(job = {}) {
 export function busyRetryMessage(job = {}, done = Number(job.pagesDone || 0), total = Number(job.maxPages || 0)) {
   const attempt = Number(job.busyRetries || 0);
   const kept = done > 0 && total > 0 ? ` ${Math.min(done, total)} of up to ${total} pages are already checked.` : "";
-  return `Our audit browsers are busy. Retrying every minute (attempt ${attempt}).${kept}`;
+  return `Our audit browsers are busy. Retrying every minute (attempt ${attempt}). After 10 minutes we check the raw HTML instead.${kept}`;
 }
 
 function foundSoFar(job) {
