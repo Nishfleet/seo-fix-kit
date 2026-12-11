@@ -24,6 +24,13 @@ export function selfAwareFetch(env, base = (input, init) => globalThis.fetch(inp
   return (input, init) => {
     const request = new Request(input, init);
     if (!selfHandler || !hosts.has(new URL(request.url).hostname)) return base(input, init);
-    return Promise.resolve(selfHandler(request, env, { waitUntil() {}, passThroughOnException() {} }));
+    return Promise.resolve(selfHandler(request, env, { waitUntil() {}, passThroughOnException() {} })).then(
+      (response) => {
+        if (response.headers.has("server")) return response;
+        const headers = new Headers(response.headers);
+        headers.set("server", "cloudflare");
+        return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+      }
+    );
   };
 }
