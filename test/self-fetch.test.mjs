@@ -53,3 +53,12 @@ test("the free check shows seofixkit.com's own findings in full, and still locks
   assert.equal(teaserFor(env, "seofixkit.com.example.net", true), true);
   assert.equal(teaserFor(env, "example.com", false), false);
 });
+
+test("in-process answers say they come from Cloudflare, as the real edge does", async () => {
+  registerSelfFetch(async () => new Response("ok", { status: 200 }));
+  const fetchImpl = selfAwareFetch({}, async () => new Response("network"));
+  assert.equal((await fetchImpl("https://seofixkit.com/")).headers.get("server"), "cloudflare");
+  registerSelfFetch(async () => new Response("ok", { headers: { server: "own" } }));
+  assert.equal((await fetchImpl("https://seofixkit.com/")).headers.get("server"), "own");
+  registerSelfFetch(null);
+});
