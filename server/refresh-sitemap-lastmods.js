@@ -1,12 +1,12 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { ROOT_PUBLIC_LASTMODS, ROOT_PUBLIC_PATHS, ROOT_UNDATED_PATHS } from "../shared/audit-engine.js";
+import { ROOT_PUBLIC_LASTMODS, ROOT_PUBLIC_PATHS, ROOT_UNDATED_PATHS } from "../shared/root-sitemap.js";
 import {
   FINGERPRINTS_FILE,
   currentPublicPageFingerprints,
   recordedPublicPageFingerprints
 } from "../shared/public-page-fingerprints.js";
 
-const AUDIT_ENGINE = new URL("../shared/audit-engine.js", import.meta.url);
+const ROOT_SITEMAP = new URL("../shared/root-sitemap.js", import.meta.url);
 const SITEMAP = new URL("../public/sitemap.xml", import.meta.url);
 const ORIGIN = "https://seofixkit.com";
 
@@ -23,8 +23,8 @@ for (const path of changed) {
 const lastmodsBlock = `export const ROOT_PUBLIC_LASTMODS = {\n${ROOT_PUBLIC_PATHS.map(
   (path) => `  "${path}": "${lastmods[path]}"`
 ).join(",\n")}\n};`;
-const engine = readFileSync(AUDIT_ENGINE, "utf8");
-writeFileSync(AUDIT_ENGINE, engine.replace(/export const ROOT_PUBLIC_LASTMODS = \{[\s\S]*?\n\};/, lastmodsBlock));
+const engine = readFileSync(ROOT_SITEMAP, "utf8");
+writeFileSync(ROOT_SITEMAP, engine.replace(/export const ROOT_PUBLIC_LASTMODS = \{[\s\S]*?\n\};/, lastmodsBlock));
 
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${ROOT_PUBLIC_PATHS.map(
   (path) => `  <url><loc>${ORIGIN}${path}</loc><lastmod>${lastmods[path]}</lastmod></url>`

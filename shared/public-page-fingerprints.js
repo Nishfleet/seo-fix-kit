@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { ROOT_PUBLIC_PATHS } from "./audit-engine.js";
+import { ROOT_PUBLIC_PATHS } from "./root-sitemap.js";
 import worker from "../worker/index.js";
 
 export const FINGERPRINTS_FILE = new URL("./public-page-fingerprints.json", import.meta.url);

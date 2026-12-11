@@ -1,7 +1,7 @@
 import { WEBHOOK_EVENTS } from "../../shared/webhook-events.js";
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
 import { SHOPIFY_AUDIT_SAMPLE } from "../../shared/shopify-audit-sample.js";
-import { escapeHtml } from "../../shared/audit-engine.js";
+import { escapeHtml } from "../../shared/html.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
 import { DEMO_PROOF, DEMO_FIXTURE_PATH, demoProofSnippet } from "./demo-proof.js";
 import { publicPlans } from "../lib/plan-pricing.js";

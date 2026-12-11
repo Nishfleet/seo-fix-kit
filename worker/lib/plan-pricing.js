@@ -19,7 +19,7 @@ import { RANK_TRACKING_CAPS } from "../../shared/rank-tracking.js";
 import { RANK_ADDON_DAILY, rankPlan } from "../../shared/rank-plan.js";
 import { configuredEngines } from "./ai-answer-engines.js";
 import { githubAppConfigured } from "./github-app.js";
-import { googleConfigured } from "./google.js";
+import { googleConfigured } from "./google-config.js";
 import { bingConfigured } from "./bing-webmaster.js";
 import { keywordVolumeProviders } from "./keyword-volumes.js";
 import { localRankGridOn } from "./local-rank-grid.js";

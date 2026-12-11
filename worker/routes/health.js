@@ -6,7 +6,7 @@ import {
   dodoWebhookSelfTest
 } from "../../shared/dodo.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
-import { VERSION } from "../../shared/audit-engine.js";
+import { VERSION } from "../../shared/audit-basics.js";
 import { jsonNoStore } from "../lib/http.js";
 
 const SCHEMA_CHECKS = [

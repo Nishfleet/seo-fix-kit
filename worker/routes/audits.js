@@ -17,7 +17,6 @@ import { siteProfileFor } from "./site-profile.js";
 import { hasAgencyExtras, hasAgencyWorkspace } from "../lib/paid-features.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { friendlyCheckError } from "./public-check.js";
-import puppeteer from "@cloudflare/puppeteer";
 import {
   clampPageLimit,
   competitorUrlsKey,
@@ -1693,7 +1692,8 @@ async function getAuditJob(request, env) {
 
 function workerAuditEngine(env) {
   return createAuditEngine({
-    launchBrowser: async () => timedBrowser(env, await puppeteer.launch(env.BROWSER)),
+    launchBrowser: async () =>
+      timedBrowser(env, await (await import("@cloudflare/puppeteer")).default.launch(env.BROWSER)),
     fetchImpl: selfAwareFetch(env),
     pagespeedApiKey: env.GOOGLE_PAGESPEED_API_KEY || env.PAGESPEED_API_KEY || "",
     pagespeedDisabled: env.SEOFIXKIT_PAGESPEED_DISABLED === "1",

@@ -1,4 +1,4 @@
-import { ROOT_PUBLIC_LASTMODS } from "../../shared/audit-engine.js";
+import { ROOT_PUBLIC_LASTMODS } from "../../shared/root-sitemap.js";
 import {
   LOCALES,
   LOCALIZED_PATHS,
