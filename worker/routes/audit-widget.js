@@ -278,7 +278,7 @@ export function widgetPageHtml(origin, { id, brand }) {
       <section class="result" id="result" hidden aria-live="polite"></section>
       <footer>${owner ? `${owner} · ` : ""}Powered by <a href="${origin}/?ref=widget" target="_blank" rel="noopener">SEO Fix Kit</a></footer>
     </main>
-    <script>
+    <script nonce="__SFK_NONCE__">
       const form = document.getElementById("check");
       const error = document.getElementById("error");
       const result = document.getElementById("result");

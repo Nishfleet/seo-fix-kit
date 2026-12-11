@@ -11,6 +11,7 @@ import { teamAccessDecision } from "../../shared/team-access.js";
 import { effectiveSignIn, passkeyGateFor } from "./workspace-security.js";
 import { READ_ONLY_SCOPE, readOnlyKeyAllows } from "../../shared/read-only-keys.js";
 import { ipAccessStatus } from "./ip-allowlist.js";
+import { SSO_SESSION_METHODS, ssoRequiredForEmail } from "./sso-required.js";
 import { memberHostsFor, siteScopeBlock } from "./team-sites.js";
 import { workspaceSeats } from "./team-seats.js";
 
@@ -204,8 +205,15 @@ async function betaAccessStatus(request, env) {
     return { ok: false, status: 401, error: "Your session expired. Sign in again to continue." };
   }
 
-  let member = row.workspace_owner ? await activeMembership(env, row.workspace_owner, row.owner_email) : null;
   const signInMethod = await effectiveSignIn(env, row);
+  if (!SSO_SESSION_METHODS.has(signInMethod) && (await ssoRequiredForEmail(env, row.owner_email)))
+    return {
+      ok: false,
+      status: 401,
+      code: "SSO_REQUIRED",
+      error: "Your team signs in with Google or Microsoft. Sign in again with single sign-on."
+    };
+  let member = row.workspace_owner ? await activeMembership(env, row.workspace_owner, row.owner_email) : null;
 
   let blockedWorkspace = "";
   if (member && !(await ipAccessStatus(request, env, row.workspace_owner)).ok) {
@@ -335,7 +343,8 @@ async function apiAccessStatus(request, env) {
   const tokenHash = await sha256Hex(bearer);
   const now = new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit, last_used_at, expires_at FROM api_tokens WHERE token_hash = ? AND status = 'active'
+    `SELECT id, owner_email, token_hash, status, scopes_json, monthly_limit, last_used_at, expires_at, created_via_sso FROM
+      api_tokens WHERE token_hash = ? AND status = 'active'
       AND revoked_at IS NULL LIMIT 1`
   )
     .bind(tokenHash)
@@ -355,6 +364,13 @@ async function apiAccessStatus(request, env) {
     };
   const ip = await ipAccessStatus(request, env, row.owner_email);
   if (!ip.ok) return ip;
+  if (!Number(row.created_via_sso) && (await ssoRequiredForEmail(env, row.owner_email)))
+    return {
+      ok: false,
+      status: 403,
+      code: "SSO_REQUIRED",
+      error: "Your team requires single sign-on. Sign in with Google or Microsoft, then create a new API key."
+    };
   const pathname = getPath(request);
   if (extensionOnlyKey(row.scopes_json) && !pathname.startsWith(EXTENSION_API_PREFIX))
     return {

@@ -42,6 +42,7 @@ import {
   postDeveloperWebhook,
   deleteDeveloperWebhook,
   patchDeveloperWebhook,
+  rotateDeveloperWebhookSecret,
   fetchReport,
   pollAuditJob,
   loadAdmin
@@ -558,6 +559,21 @@ export function BetaApp() {
     }
   }
 
+  async function rotateWebhookSecret(webhookId) {
+    setDeveloperStatus("loading");
+    setDeveloperMessage("Making a new signing secret…");
+    setWebhookSecret("");
+    try {
+      const payload = await rotateDeveloperWebhookSecret(webhookId);
+      setWebhookSecret(payload.signingSecret || "");
+      setDeveloperStatus("success");
+      setDeveloperMessage("New signing secret ready. The old one stopped working.");
+    } catch (error) {
+      setDeveloperStatus("error");
+      setDeveloperMessage(error.message || "The signing secret wasn’t changed. Try again.");
+    }
+  }
+
   async function revokeWebhook(webhookId) {
     setDeveloperStatus("loading");
     setDeveloperMessage("Removing endpoint…");
@@ -881,6 +897,7 @@ export function BetaApp() {
           onWebhookRevoke={revokeWebhook}
           onWebhookUpdate={updateWebhook}
           onWebhookSitesChange={setWebhookSites}
+          onWebhookRotate={rotateWebhookSecret}
           onWebhookUrlChange={setWebhookUrl}
           webhookSecret={webhookSecret}
           webhookSiteOptions={webhookSiteChoices(accountData)}

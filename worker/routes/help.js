@@ -86,7 +86,7 @@ const ARTICLE_STYLE = `
       .help-crumb { font-size: 14px; margin: 0 0 12px; }`;
 
 const SEARCH_SCRIPT = `
-    <script>
+    <script nonce="__SFK_NONCE__">
       (() => {
         const input = document.getElementById("help-q");
         const count = document.getElementById("help-count");

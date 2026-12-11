@@ -27,7 +27,10 @@ export function badgeLinks(origin, id) {
 async function activeBadge(env, id) {
   if (!BADGE_ID.test(id || "")) return null;
   return env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, target_host FROM score_badges WHERE id = ? AND revoked_at IS NULL`
+    `SELECT b.id, b.owner_email, b.target_host FROM score_badges b WHERE b.id = ? AND b.revoked_at IS NULL AND EXISTS (
+      SELECT 1 FROM site_claims c WHERE c.owner_email = b.owner_email AND c.status = 'verified' AND c.revoked_at IS
+      NULL AND c.host IN (b.target_host, 'www.' || b.target_host, CASE WHEN b.target_host LIKE 'www.%' THEN substr(b.target_host,
+      5) END))`
   )
     .bind(id)
     .first();
@@ -85,6 +88,15 @@ export async function createScoreBadge(request, env, params, origin) {
   if (!access.ok) return betaAccessResponse(access);
   const report = await ownedReport(env, access.ownerEmail, params.id);
   if (!report?.target_host) return json({ error: "Report not found." }, 404);
+  const host = String(report.target_host);
+  const verified = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS ok FROM site_claims WHERE owner_email = ? AND status = 'verified' AND revoked_at IS NULL AND host IN
+      (?, ?) LIMIT 1`
+  )
+    .bind(access.ownerEmail, host, host.startsWith("www.") ? host.slice(4) : `www.${host}`)
+    .first();
+  if (!verified)
+    return json({ error: `Verify that you own ${host} before you publish its score.`, code: "SITE_NOT_VERIFIED" }, 403);
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO score_badges (id, owner_email, target_host, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(owner_email,

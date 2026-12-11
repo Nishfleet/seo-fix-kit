@@ -354,7 +354,13 @@ const API_TOKEN_SCOPES = [
 
 const READ_ONLY_TOKEN_SCOPES = [...API_TOKEN_SCOPES.filter((scope) => scope.endsWith(":read")), READ_ONLY_SCOPE];
 
-async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only = false, expiresInDays = null } = {}) {
+async function insertApiToken(
+  env,
+  ownerEmail,
+  label,
+  extraScopes = [],
+  { only = false, expiresInDays = null, viaSso = false } = {}
+) {
   const now = new Date().toISOString();
   const expiresAt = expiresInDays ? new Date(Date.now() + expiresInDays * 86_400_000).toISOString() : null;
   const tokenSecret = randomApiTokenSecret();
@@ -374,7 +380,7 @@ async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only =
   };
   await env.WAITLIST_DB.prepare(
     `INSERT INTO api_tokens (id, owner_email, token_hash, token_prefix, label, scopes_json, status, created_at,
-      updated_at, last_used_at, revoked_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      updated_at, last_used_at, revoked_at, expires_at, created_via_sso) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       row.id,
@@ -388,7 +394,8 @@ async function insertApiToken(env, ownerEmail, label, extraScopes = [], { only =
       now,
       null,
       null,
-      expiresAt
+      expiresAt,
+      viaSso ? 1 : 0
     )
     .run();
   return { row, tokenSecret };
@@ -417,7 +424,7 @@ async function createDeveloperApiToken(request, env) {
     access.ownerEmail,
     body.label || (readOnly ? "Read-only key" : "API key"),
     readOnly ? READ_ONLY_TOKEN_SCOPES : [],
-    { only: readOnly, expiresInDays: body.expires_in_days || null }
+    { only: readOnly, expiresInDays: body.expires_in_days || null, viaSso: access.signInMethod === "sso" }
   );
 
   return jsonNoStore({
@@ -618,6 +625,37 @@ async function updateDeveloperWebhook(request, env, { api = false } = {}) {
 
 const apiUpdateWebhook = (request, env) => updateDeveloperWebhook(request, env, { api: true });
 const revokeDeveloperWebhook = revokeOwnedRoute("/api/developer/webhooks/", "api_webhooks", "Webhook not found.");
+
+async function rotateDeveloperWebhookSecret(request, env, params = {}) {
+  const access = await betaAccessStatus(request, env);
+  if (!access.ok) return betaAccessResponse(access);
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id, url FROM api_webhooks WHERE id = ? AND owner_email = ? AND status = 'active' AND revoked_at IS NULL`
+  )
+    .bind(String(params.id || ""), access.ownerEmail)
+    .first();
+  if (!row) return jsonNoStore({ error: "Webhook not found." }, 404);
+  if (chatWebhookKind(row.url)) return jsonNoStore({ error: "Chat webhooks aren't signed." }, 400);
+  const rotated = await env.WAITLIST_DB.prepare(
+    `UPDATE api_webhooks SET secret_version = secret_version + 1, updated_at = ? WHERE id = ? RETURNING secret_version`
+  )
+    .bind(new Date().toISOString(), row.id)
+    .first();
+  return jsonNoStore({
+    ok: true,
+    signingSecret: await apiWebhookSigningSecret(env, row.id, rotated.secret_version),
+    message: "New signing secret. The old one stopped working. Copy this now: you won't see it again."
+  });
+}
+
+function maskedWebhookUrl(raw) {
+  try {
+    const url = new URL(String(raw || ""));
+    return `${url.origin}/…${url.pathname.replace(/\/+$/, "").slice(-4)}`;
+  } catch {
+    return "";
+  }
+}
 const apiCreateWebhook = (request, env) => createDeveloperWebhook(request, env, { api: true });
 const apiRevokeWebhook = revokeOwnedRoute("/v1/webhooks/", "api_webhooks", "Webhook not found.", { api: true });
 
@@ -1590,7 +1628,7 @@ const apiTokenResponse = (row = {}, unitsThisMonth = 0) => ({
 
 const apiWebhookResponse = (row = {}) => ({
   id: row.id || "",
-  url: row.url || "",
+  url: maskedWebhookUrl(row.url),
   kind: chatWebhookKind(row.url) || "webhook",
   events: webhookEventList(row),
   eventsMode: webhookEventsMode(row),
@@ -1800,5 +1838,6 @@ export {
   resolveApiAuditReport,
   revokeDeveloperApiToken,
   revokeDeveloperWebhook,
+  rotateDeveloperWebhookSecret,
   updateDeveloperApiToken
 };

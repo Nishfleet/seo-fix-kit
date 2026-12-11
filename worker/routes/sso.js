@@ -1,6 +1,7 @@
 import { serialize as serializeCookie } from "cookie";
 import { recordAccessEvent } from "../lib/access-events.js";
 import { dnsRecordCheck } from "../lib/dns.js";
+import { forgetSsoRequirement, ssoRequiredForEmail } from "../lib/sso-required.js";
 import { betaAccessResponse, betaAccessStatus, createBetaSession } from "../lib/auth.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { AGENCY_WORKSPACE_OWNERS_SQL, hasAgencyWorkspace } from "../lib/paid-features.js";
@@ -64,12 +65,6 @@ async function ssoDomainRow(env, domain) {
   )
     .bind(domain)
     .first();
-}
-
-async function ssoRequiredForEmail(env, email) {
-  if (!ssoProviders(env).length) return false;
-  const row = await ssoDomainRow(env, emailDomain(email));
-  return Boolean(row && Number(row.require_sso) === 1);
 }
 
 async function agencySignInAllowed(env, email) {
@@ -285,6 +280,7 @@ async function saveSsoSettings(request, env) {
       .bind(current.domain, access.ownerEmail)
       .run();
   }
+  forgetSsoRequirement(current.domain);
   return jsonNoStore(await settingsFor(env, access));
 }
 
@@ -309,6 +305,7 @@ async function verifySsoDomain(request, env) {
   )
     .bind(now, now, current.domain, access.ownerEmail)
     .run();
+  forgetSsoRequirement(current.domain);
   return jsonNoStore(await settingsFor(env, access));
 }
 

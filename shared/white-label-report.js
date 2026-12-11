@@ -508,7 +508,7 @@ function fullHtml({ title, branding, body, language = "en" }) {
   </head>
   <body>
     ${body}
-    <script>
+    <script nonce="__SFK_NONCE__">
       document.querySelector("[data-print]")?.addEventListener("click", () => window.print());
     </script>
   </body>
