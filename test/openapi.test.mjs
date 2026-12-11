@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { app } from "../worker/index.js";
 import { OPENAPI } from "../shared/openapi.js";
+import { WEBHOOK_EVENTS } from "../shared/webhook-events.js";
 import { VERSION, ROOT_PUBLIC_PATHS } from "../shared/audit-engine.js";
 import { SDK_FILES } from "../server/generate-sdk.js";
 import { sdkOperations } from "../shared/sdk-generator.js";
@@ -84,4 +85,17 @@ test("the JavaScript SDK sends the key, fills path and query parameters, and thr
     return true;
   });
   assert.throws(() => seo.getAudit({}), /audit_id is required/);
+});
+
+test("every webhook event has a documented payload, and rank.dropped shows its Google update fields", () => {
+  assert.deepEqual(Object.keys(OPENAPI.webhooks), [...WEBHOOK_EVENTS]);
+  for (const event of WEBHOOK_EVENTS) {
+    const body = OPENAPI.webhooks[event].post.requestBody.content["application/json"];
+    assert.equal(body.schema.$ref, "#/components/schemas/WebhookDelivery", event);
+    assert.equal(body.example.event, event);
+    assert.ok(body.example.data && Object.keys(body.example.data).length > 0, `${event} has no sample data`);
+  }
+  const drop = OPENAPI.webhooks["rank.dropped"].post.requestBody.content["application/json"].example.data;
+  assert.ok(drop.google_update?.name && Array.isArray(drop.google_updates));
+  assert.ok(OPENAPI.components.schemas.WebhookDelivery);
 });
