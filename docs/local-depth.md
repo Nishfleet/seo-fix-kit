@@ -48,21 +48,31 @@ name are compared the same way: lower case, accents folded ("Zürich" matches "Z
 "&" or "+" read as "and", a leading "The" and a trailing legal suffix such as Ltd, LLC, GmbH or & Sons dropped (a
 one-word brand keeps its "& Sons" or "& Co"). When the typed name ends with the entered town, as Business Profile
 titles often do ("Acme Plumbing Leeds", "Acme Plumbing - Leeds"), the brand without the town counts too. Up to 10 own
-nodes are kept per page, shortest names first, so a plain-named head office is kept wherever it sits in a graph.
+nodes are kept per page: names with Head Office, Headquarters, HQ, Main Office or Registered Office first, then
+shortest names first, so the head office is kept wherever it sits in a graph.
 
 - **Head office**: the bare brand ("Acme Plumbing", "Acme Plumbing Ltd"), the brand plus "Head Office",
-  "Headquarters", "HQ", "Main Office" or "Registered Office", the brand and one more word ("Smile Dental &
+  "Headquarters", "HQ", "Main Office" or "Registered Office" (also after a legal suffix: "Acme Plumbing Ltd - Head
+  Office"), the brand and one more word ("Smile Dental &
   Hygiene"), the brand plus the entered town ("Acme Plumbing Leeds"), or an unbranded node named "Head Office". The
   towns are the comma parts after the first, read without postcodes and state or province codes, with their endings
   and first word ("12 Park Row, Leeds West Yorkshire LS1 5HD" gives Leeds; "Austin TX 78702" and "Sydney NSW 2000"
-  give Austin and Sydney; "Leeds West" is not a town). A head office is always compared with the business's phone and
+  give Austin and Sydney; "Leeds West" is not a town). A comma part that ends in a street or building word (Road,
+  Street, House, Court, Estate, Tower and the like) gives no town, so "Unit 4, Bradford Road Trading Estate, Leeds" or
+  "1st Floor, York House, Leeds" give only Leeds. A head office is always compared with the business's phone and
   address, whatever the page says, so stale markup next to a moving notice in any language is flagged.
-- **One-location sites**: when every brand-named node, unit and list entry on the site carries the same address,
-  any name that starts with the brand ("Acme Plumbing Services", "Acme Plumbing UK", "Acme Plumbing of Leeds", or a
-  business that moved but still says "Acme Plumbing Leeds") is the business and is compared. The exception is a
-  node named for its own `addressLocality`, a town other than the entered one, whose page shows its phone or address
-  (a branch page on a site that marks up only that branch).
-- **Branch**: on a site whose markup holds two or more addresses, the brand plus any other words ("Acme Plumbing
+- **One-location sites**: when the brand-named nodes, units and list entries on the site carry at most one address
+  besides the entered one (the same address counts once, with or without its postcode), any name that starts with
+  the brand ("Acme Plumbing Services", "Acme Plumbing UK", "Acme Plumbing of Leeds", or a business that moved but
+  still says "Acme Plumbing Leeds") is the business and is compared. The exception is a node named for its own town,
+  a town other than the entered one, at an address other than the entered one: a branch page on a site that marks up
+  only that branch. Its town is its `addressLocality` (a name word starting with it counts, so "North Yorkshire"
+  matches York, and "City of York" gives York; Chinese, Japanese and Korean names match on their first two
+  characters), or the words printed after its street on its page. A node that is also on the home page counts as a
+  branch only when its page shows its phone or address, so a business that moved and kept its old markup everywhere is
+  still flagged.
+- **Branch**: on a site whose markup holds two or more addresses besides the entered one, the brand plus any other
+  words ("Acme Plumbing
   York", "Acme Plumbing Leeds South"). A branch is never flagged, whatever its page says. A `subOrganization` or
   `department` node with a name of its own ("York") is a branch too. When a page's graph or a list holds a brand-named
   node that matches the business, its other brand-named nodes (a franchisor's national office, say) are branches,
@@ -70,11 +80,13 @@ nodes are kept per page, shortest names first, so a plain-named head office is k
 - **Anything else** (an unbranded name, another business's name, no name): a node whose address is the business's is
   the head office. Otherwise it is excused only when its address is site-wide: on at least half of the crawled pages
   with text (and at least two), or on the contact page (a footer or contact block). One mention elsewhere doesn't
-  excuse it. The first 50 distinct such addresses are looked up; any more are compared, which keeps 1,000-page crawls
-  of directory-style sites under a second.
+  excuse it. Only the first 50 distinct such addresses are counted across the pages; any more are still looked up on
+  the contact pages, which keeps 1,000-page crawls of directory-style sites near a second.
 
 The postcode test is skipped when the entered address has no postcode, judged by a postcode-shaped token (so a
-Japanese "丸の内1-1-1" typed without its 〒 code has none).
+Japanese "丸の内1-1-1" typed without its 〒 code has none). Eircodes typed with or without the space and Swedish,
+Greek or Czech "111 51" codes count; a number after Suite, Unit, Apt, Building, Level or # and a comma part that is only a house number
+("Av. Paulista, 1000") don't. A ZIP+4 in the markup matches the entered 5-digit ZIP.
 
 The one accepted miss is a moved branch whose own markup still has its old address. Every case in both directions is in
 `test/local-moving-notices.test.mjs`.

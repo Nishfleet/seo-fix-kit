@@ -4,6 +4,8 @@ import { performanceFindings } from "./gbp-performance.js";
 import { normalizeName, ownTopSpot, sameBusiness } from "./local-rank-grid.js";
 import { isLocalBusinessType } from "./local-business-types.js";
 
+const HQ_NAME = /\b(head\s*office|headquarters|head quarters|hq|main office|registered office)\b/i;
+
 const DAY_MS = 86_400_000;
 const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
 const STREET_WORDS = {
@@ -737,7 +739,11 @@ export function localBusinessSchema(nodes = []) {
     ),
     ...schemaNap(own),
     nodes: [...own]
-      .sort((a, b) => String(a.node.name || "").length - String(b.node.name || "").length)
+      .sort(
+        (a, b) =>
+          Number(HQ_NAME.test(String(b.node.name || ""))) - Number(HQ_NAME.test(String(a.node.name || ""))) ||
+          String(a.node.name || "").length - String(b.node.name || "").length
+      )
       .slice(0, 10)
       .map((item) => {
         const { names = [], ...nap } = schemaNap([item]);
