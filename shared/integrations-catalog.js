@@ -18,6 +18,7 @@ export const INTEGRATIONS = [
     name: "Google Search Console",
     category: "data",
     status: "live",
+    needs: "google",
     summary: "Rank every fix by the clicks and impressions behind the page, and find the searches you almost win.",
     does: [
       "Pulls queries, clicks, impressions, CTR and position for each audited page, read-only.",
@@ -39,6 +40,7 @@ export const INTEGRATIONS = [
     name: "Google Analytics 4",
     category: "data",
     status: "live",
+    needs: "google",
     summary:
       "See organic sessions and conversions on each page, plus visits from ChatGPT, Perplexity, Gemini, Copilot and Claude.",
     does: [
@@ -59,6 +61,7 @@ export const INTEGRATIONS = [
     name: "Bing Webmaster Tools",
     category: "data",
     status: "live",
+    needs: "bing",
     summary: "Add Bing's backlinks, keyword volumes and Copilot citations to every audit, from your own Bing account.",
     does: [
       "Imports the backlinks Bing has found for your site on every audit.",
@@ -96,6 +99,7 @@ export const INTEGRATIONS = [
     name: "GitHub",
     category: "fixes",
     status: "live",
+    needs: "github",
     summary: "Get a pull request that fixes your site's own templates, and open audit findings as GitHub issues.",
     does: [
       "The SEO Fix Kit GitHub App edits the templates that produce the broken tags, not just one page.",
@@ -115,6 +119,7 @@ export const INTEGRATIONS = [
     name: "WordPress",
     category: "fixes",
     status: "live",
+    needs: "wordpress",
     summary:
       "Apply titles, descriptions, canonicals, Open Graph tags and schema to WordPress in one click, previewed first and undoable.",
     does: [
@@ -135,6 +140,7 @@ export const INTEGRATIONS = [
     name: "Shopify",
     category: "fixes",
     status: "live",
+    needs: "shopify",
     summary: "Fix product, collection and page SEO fields in your Shopify store, previewed first and undoable.",
     does: [
       "Writes SEO titles and meta descriptions for products, collections, pages and blog posts through Shopify's own API.",
@@ -153,6 +159,7 @@ export const INTEGRATIONS = [
     name: "Webflow",
     category: "fixes",
     status: "live",
+    needs: "webflow",
     summary:
       "Push SEO titles, descriptions, Open Graph, alt text and structured data into Webflow pages and CMS items, previewed and undoable.",
     does: [
@@ -353,6 +360,7 @@ export const INTEGRATIONS = [
     name: "Google Ads",
     category: "ads",
     status: "live",
+    needs: "google-ads",
     summary:
       "Audit your Google Ads account against your site: wasted spend, missing negatives and landing pages that hurt Quality Score.",
     does: [
@@ -372,6 +380,7 @@ export const INTEGRATIONS = [
     name: "Microsoft Advertising",
     category: "ads",
     status: "live",
+    needs: "microsoft-ads",
     summary: "Audit Microsoft Advertising campaigns for wasted spend and landing-page problems.",
     does: [
       "Reads spend, search terms and Quality Score.",
@@ -675,6 +684,7 @@ export const INTEGRATIONS = [
     name: "Google Business Profile",
     category: "data",
     status: "live",
+    needs: "google",
     summary: "Check that your hours, categories, website link, name, address and phone match your site.",
     does: [
       "Reads your Business Profile locations, read-only.",
@@ -692,6 +702,7 @@ export const INTEGRATIONS = [
     name: "Google Merchant Center",
     category: "data",
     status: "live",
+    needs: "google",
     summary: "See which products Google Shopping rejected or limited, next to the page fixes that solve them.",
     does: ["Reads product statuses and issues, read-only.", "Matches each rejected product to its page in your audit."],
     steps: [
@@ -892,6 +903,7 @@ export const INTEGRATIONS = [
     name: "Gmail and Outlook",
     category: "leads",
     status: "live",
+    needs: "mail",
     summary: "Send link outreach from your own Gmail or Outlook mailbox, with scheduled follow-ups.",
     does: [
       "Sends from your Gmail or Outlook address, so replies land in your inbox.",
@@ -1029,4 +1041,17 @@ export const INTEGRATIONS = [
   }
 ];
 
-export const LIVE_INTEGRATIONS = INTEGRATIONS.filter((item) => item.status === "live");
+export const SWITCHING_ON = "Switching on soon";
+
+/** @param {Set<string>} ready */
+export function integrationAsServed(item, ready) {
+  if (!item.needs || ready.has(item.needs)) return item;
+  return {
+    ...item,
+    status: "soon",
+    soonLabel: SWITCHING_ON,
+    steps: [
+      `The ${item.name} integration is built and is waiting for its production setup. This page shows how to set it up as soon as it is switched on.`
+    ]
+  };
+}

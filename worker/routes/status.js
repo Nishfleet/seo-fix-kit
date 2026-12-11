@@ -7,11 +7,7 @@ import { bindingStatus } from "./health.js";
 import { publicProductPageHtml } from "./pages.js";
 import { configuredEngines } from "../lib/ai-answer-engines.js";
 import { aiEngineHealth } from "../lib/attribution.js";
-import { bingConfigured } from "../lib/bing-webmaster.js";
-import { githubAppConfigured } from "../lib/github-app.js";
-import { adsAccountReady } from "../lib/google-ads.js";
-import { googleConfigured, sealingConfigured } from "../lib/google.js";
-import { microsoftAdsConfigured } from "../lib/microsoft-ads.js";
+import { readyIntegrations } from "../lib/integration-ready.js";
 import { openaiAdsConfigured } from "../lib/openai-ads.js";
 
 const CHECK_BUCKET_MS = 15 * 60_000;
@@ -64,21 +60,21 @@ export async function integrationStatus(env = {}, now = Date.now()) {
   ];
   const webhooks = await webhookDeliveries(env, since);
   const webhooksFailing = !webhooks.ok || (webhooks.sent >= 10 && webhooks.delivered === 0);
-  const sealed = sealingConfigured(env);
+  const ready = readyIntegrations(env);
   return [
-    googleConfigured(env) && {
+    ready.has("google") && {
       key: "google",
       name: "Google Search Console and Analytics",
       ok: true,
       detail: "Read-only connections to Search Console, GA4, Business Profile and Merchant Center."
     },
-    adsAccountReady(env) && {
+    ready.has("google-ads") && {
       key: "google-ads",
       name: "Google Ads",
       ok: true,
       detail: "Account audits and approved changes."
     },
-    microsoftAdsConfigured(env) && {
+    ready.has("microsoft-ads") && {
       key: "microsoft-ads",
       name: "Microsoft Advertising",
       ok: true,
@@ -90,40 +86,36 @@ export async function integrationStatus(env = {}, now = Date.now()) {
       ok: true,
       detail: "ChatGPT ads account audits and approved pauses, with your own key."
     },
-    bingConfigured(env) && {
+    ready.has("bing") && {
       key: "bing",
       name: "Bing Webmaster Tools",
       ok: true,
       detail: "Backlinks, keywords and URL submission with your own Bing key."
     },
-    githubAppConfigured(env) && {
+    ready.has("github") && {
       key: "github",
       name: "GitHub pull requests",
       ok: true,
       detail: "The SEO Fix Kit GitHub App that opens fix pull requests."
     },
-    sealed && {
+    ready.has("wordpress") && {
       key: "wordpress",
       name: "WordPress",
       ok: true,
       detail: "Previewed fixes through the SEO Fix Kit Connector plugin."
     },
-    sealed &&
-      env.SHOPIFY_API_KEY &&
-      env.SHOPIFY_API_SECRET && {
-        key: "shopify",
-        name: "Shopify",
-        ok: true,
-        detail: "Previewed fixes through the Shopify app."
-      },
-    sealed &&
-      ((env.WEBFLOW_CLIENT_ID && env.WEBFLOW_CLIENT_SECRET) ||
-        (env.WEBFLOW_EU_CLIENT_ID && env.WEBFLOW_EU_CLIENT_SECRET)) && {
-        key: "webflow",
-        name: "Webflow",
-        ok: true,
-        detail: "Previewed fixes through the Webflow app."
-      },
+    ready.has("shopify") && {
+      key: "shopify",
+      name: "Shopify",
+      ok: true,
+      detail: "Previewed fixes through the Shopify app."
+    },
+    ready.has("webflow") && {
+      key: "webflow",
+      name: "Webflow",
+      ok: true,
+      detail: "Previewed fixes through the Webflow app."
+    },
     engines.length > 0 && {
       key: "ai-engines",
       name: "AI answer tracking",

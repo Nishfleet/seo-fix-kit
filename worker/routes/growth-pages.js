@@ -1,7 +1,8 @@
 import { articleFor, COMPARISONS, lowerFirst, shortTerm } from "../../shared/acquisition-pages.js";
 import { escapeHtml } from "../../shared/html.js";
 import { GLOSSARY, GLOSSARY_BY_SLUG, GLOSSARY_CATEGORIES } from "../../shared/glossary.js";
-import { INTEGRATIONS, INTEGRATION_CATEGORIES } from "../../shared/integrations-catalog.js";
+import { INTEGRATIONS, INTEGRATION_CATEGORIES, integrationAsServed } from "../../shared/integrations-catalog.js";
+import { readyIntegrations } from "../lib/integration-ready.js";
 import { TEMPLATES, TEMPLATE_TYPES } from "../../shared/templates.js";
 import { fitTitle, publicProductPageHtml } from "./pages.js";
 
@@ -69,10 +70,16 @@ const matters = (term) => {
 
 const list = (items) => items.map((item) => `<li>${esc(item)}</li>`).join("");
 
-export function integrationsIndexHtml(origin) {
-  const live = INTEGRATIONS.filter((item) => item.status === "live").length;
+const servedIntegrations = (env) => {
+  const ready = readyIntegrations(env);
+  return INTEGRATIONS.map((item) => integrationAsServed(item, ready));
+};
+
+export function integrationsIndexHtml(origin, env = {}) {
+  const integrations = servedIntegrations(env);
+  const live = integrations.filter((item) => item.status === "live").length;
   const sections = INTEGRATION_CATEGORIES.map((category) => {
-    const items = INTEGRATIONS.filter((item) => item.category === category.id);
+    const items = integrations.filter((item) => item.category === category.id);
     return `
       <section class="growth-section" aria-labelledby="int-${category.id}">
         <h2 id="int-${category.id}">${esc(category.label)}</h2>
@@ -96,7 +103,7 @@ export function integrationsIndexHtml(origin) {
     origin,
     path: "/integrations",
     title: "Integrations: Search Console, GitHub, WordPress",
-    description: `${live} SEO Fix Kit integrations: rank fixes with Search Console and GA4, ship them to GitHub, WordPress or Shopify, and alert Slack or Jira.`,
+    description: `${live} live SEO Fix Kit integrations: bring in your search data, ship fixes to your code or CMS, and alert Slack, Jira or your own tools.`,
     eyebrow: "Integrations",
     heading: "Integrations for the tools you already use.",
     lead: "Bring in your own search data to rank fixes by traffic, ship fixes straight to your site, and send problems to the place your team already works.",
@@ -126,11 +133,12 @@ export function integrationsIndexHtml(origin) {
   });
 }
 
-export function integrationHtml(origin, slug) {
-  const item = INTEGRATIONS.find((entry) => entry.slug === slug);
+export function integrationHtml(origin, slug, env = {}) {
+  const integrations = servedIntegrations(env);
+  const item = integrations.find((entry) => entry.slug === slug);
   if (!item) return null;
   const category = INTEGRATION_CATEGORIES.find((entry) => entry.id === item.category);
-  const siblings = INTEGRATIONS.filter((entry) => entry.category === item.category && entry.slug !== item.slug);
+  const siblings = integrations.filter((entry) => entry.category === item.category && entry.slug !== item.slug);
   const trail = [
     ["/integrations", "Integrations"],
     [`/integrations/${item.slug}`, item.name]
