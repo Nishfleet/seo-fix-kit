@@ -205,6 +205,34 @@ test("the free AI crawler checker asks as four AI search bots and names the fire
   assert.match(renderOutput(walled), /href="\/bot#cloudflare"/);
 });
 
+test("a walled site whose bot check varies between requests is not reported as blocking AI bots harder", async () => {
+  const challenge = { status: 403, title: "Just a moment...", mitigated: "challenge" };
+  const block = { status: 403, title: "Attention Required! | Cloudflare", mitigated: "block" };
+  const run = async (secondBrowserAnswer) => {
+    let browserAsks = 0;
+    const fetcher = async (input, init = {}) => {
+      const url = String(input);
+      if (url.startsWith("https://cloudflare-dns.com/"))
+        return Response.json({ Answer: [{ type: 1, data: "93.184.216.34" }] });
+      if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /", { status: 200 });
+      const agent = new Headers(init.headers).get("user-agent") || "";
+      const wall = /SEOFixKitTools/.test(agent) ? (browserAsks++ ? secondBrowserAnswer : challenge) : block;
+      return new Response(`<html><title>${wall.title}</title><body></body></html>`, {
+        status: wall.status,
+        headers: { "content-type": "text/html", "cf-mitigated": wall.mitigated }
+      });
+    };
+    const data = await inspectUrl({}, "https://shop.example/", "ai-crawler-checker", fetcher);
+    return { data, browserAsks };
+  };
+  const varied = await run(block);
+  assert.equal(varied.browserAsks, 2, "one more browser request before calling the AI block stricter");
+  assert.doesNotMatch(JSON.stringify(varied.data), /different block|turns away/);
+  assert.ok(Object.values(varied.data.aiFirewall).every((line) => /the same bot check as browsers/.test(line)));
+  const steady = await run(challenge);
+  assert.match(JSON.stringify(steady.data), /AI crawlers get a different block/);
+});
+
 test("our user agents link to a /bot page that lists them with a Cloudflare skip rule", async () => {
   const { app } = await import("../worker/index.js");
   const ctx = { waitUntil() {}, passThroughOnException() {} };
