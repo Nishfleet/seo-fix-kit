@@ -185,7 +185,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/vs/seoptimer": "2026-12-06T16:42:04Z",
   "/vs/agencyanalytics": "2026-12-06T16:42:04Z",
   "/vs/seobility": "2026-12-06T16:42:04Z",
-  "/vs/ahrefs-site-audit": "2026-12-06T16:42:04Z",
+  "/vs/ahrefs-site-audit": "2026-12-11T06:53:56Z",
   "/blog": "2026-12-06T16:42:04Z",
   "/blog/can-ai-crawlers-read-your-site": "2026-12-06T16:42:04Z",
   "/blog/soft-404-errors": "2026-12-06T16:42:04Z",
@@ -362,7 +362,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/alternatives/seoptimer": "2026-12-06T16:42:04Z",
   "/alternatives/agencyanalytics": "2026-12-06T16:42:04Z",
   "/alternatives/seobility": "2026-12-06T16:42:04Z",
-  "/alternatives/ahrefs-site-audit": "2026-12-06T16:42:04Z"
+  "/alternatives/ahrefs-site-audit": "2026-12-11T06:53:56Z"
 };
 
 export const ROOT_UNDATED_PATHS = ["/status", "/roadmap"];

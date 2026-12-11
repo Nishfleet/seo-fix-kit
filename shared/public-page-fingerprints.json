@@ -132,7 +132,7 @@
   "/vs/seoptimer": "7eb354bd5be89cc05e5836f7455f6069aa9f55145870161dc2524ad743636383",
   "/vs/agencyanalytics": "5b15c4673a7696360c96dcf9ff1161677f4306bc09c4e7953a660d1115e2158a",
   "/vs/seobility": "1bcc6aa22e6305ff0cfcc2c6ccdc8108910618571872284675520ebba07b0ff4",
-  "/vs/ahrefs-site-audit": "0cecbad8c21acaed58a044dd0d4549c9373404a75e59b3cba0461078962806b0",
+  "/vs/ahrefs-site-audit": "df68194e2f7df0d7c8dfb523ff48040743264cb55b45d8c53d70a3d6b0eb2e97",
   "/blog": "c2b280f60dab2821140d5d8319c09415151582177f51db8d1275d6db9bd4d8ef",
   "/blog/can-ai-crawlers-read-your-site": "cb9364c6ee8f59445dfe6fde880d8a848affc97ef8f784c555d9a4fe8b996167",
   "/blog/soft-404-errors": "6e926b08ad34f44aeecbc0ad25fc66747f2c7b13d52a08605da36e6bb4618ccc",
@@ -309,5 +309,5 @@
   "/alternatives/seoptimer": "890d77fa10fd4096e48cea982d2bcc4c018b0d3389f9a1e70e65c8b825fc1286",
   "/alternatives/agencyanalytics": "6bcf8471ec42e5a30636b926801be3a97649eb1f467b95f24637ac203094ed2f",
   "/alternatives/seobility": "9c5ae21b3b513062420807d9b2d75240f14f435f51fe495cf0ee0ad405dc1af2",
-  "/alternatives/ahrefs-site-audit": "eae3ddbb5f9ce839ce8d71e8de220f9530082c9c275edce56fb15c4d9efab068"
+  "/alternatives/ahrefs-site-audit": "8b1233caff5fa1c2b31053a5c9c5b3a4efa9c2cad3d36a471f89cd1bfe86e24e"
 }
