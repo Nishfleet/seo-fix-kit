@@ -230,19 +230,35 @@ test("DataForSEO answers carry AI Overview citations for the site and its rivals
   assert.deepEqual(rankTrackingTeaser(result).aiOverviews, { shown: 2, cited: 1 });
 });
 
-function spendDb(spend) {
-  return {
-    prepare: (sql) => ({
-      bind: (...args) => ({
-        all: async () => ({ results: /offer_entitlements/.test(sql) ? [{ offer_key: "proof_monitoring" }] : [] }),
-        first: async () => (/vendor_spend/.test(sql) ? { usd: spend.get(`${args[0]}|${args[1]}`) || 0 } : null),
-        run: async () => {
-          const key = `${args[0]}|${args[1]}`;
-          spend.set(key, (spend.get(key) || 0) + args[4]);
-        }
-      })
-    })
-  };
+async function spendDb(spend) {
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const db = createTestD1();
+  const at = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO offer_entitlements (id, owner_email, offer_key, status, created_at, updated_at) VALUES
+        ('e1', 'pro@x.co', 'proof_monitoring', 'active', ?, ?)`
+    )
+    .bind(at, at)
+    .run();
+  for (const [key, usd] of spend) {
+    const [owner, period] = key.split("|");
+    await db
+      .prepare(
+        `INSERT INTO vendor_spend (owner_email, month, vendor, calls, usd, updated_at) VALUES (?, ?, 'x', 1, ?, ?)`
+      )
+      .bind(owner, period, usd, at)
+      .run();
+  }
+  return db;
+}
+
+async function spentIn(db, owner, period) {
+  const row = await db
+    .prepare(`SELECT COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = ? AND month = ?`)
+    .bind(owner, period)
+    .first();
+  return Number(row.usd);
 }
 
 async function trackFiveKeywords(env) {
@@ -265,14 +281,14 @@ async function trackFiveKeywords(env) {
 }
 
 test("a plan's monthly data allowance stops paid calls once it is spent", async () => {
-  const spend = new Map([[`pro@x.co|${spendMonth()}`, 4.998]]);
-  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket(), WAITLIST_DB: spendDb(spend) };
+  const db = await spendDb(new Map([[`pro@x.co|${spendMonth()}`, 4.998]]));
+  const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket(), WAITLIST_DB: db };
   const { calls, result } = await trackFiveKeywords(env);
   assert.equal(calls, 2, "only $0.002 of the $5 Pro allowance was left");
   assert.equal(result.cost.calls, 2);
   assert.match(result.warnings.join(" "), /allowance for your plan is used up/);
-  assert.ok(Math.abs(spend.get(`pro@x.co|${spendMonth()}`) - 5) < 1e-6);
-  assert.ok(Math.abs(spend.get(`*|${new Date().toISOString().slice(0, 10)}`) - 0.002) < 1e-6);
+  assert.ok(Math.abs((await spentIn(db, "pro@x.co", spendMonth())) - 5) < 1e-6);
+  assert.ok(Math.abs((await spentIn(db, "*", new Date().toISOString().slice(0, 10))) - 0.002) < 1e-6);
 });
 
 test("the daily ceiling across all customers stops paid calls and emails one alert", async () => {
@@ -283,7 +299,7 @@ test("the daily ceiling across all customers stops paid calls and emails one ale
     SEOFIXKIT_EMAIL_FROM: "app@seofixkit.com",
     EMAIL: { send: async (message) => sent.push(message) },
     REPORTS: memoryBucket(),
-    WAITLIST_DB: spendDb(new Map())
+    WAITLIST_DB: await spendDb(new Map())
   };
   const { calls } = await trackFiveKeywords(env);
   assert.equal(calls, 3);

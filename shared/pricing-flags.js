@@ -165,7 +165,8 @@ const SPEND_FEATURES = [
   [/-(?:labs|serp|serp-results|clickstream|content)$/, "Keyword and traffic research"],
   [/-content-score$/, "Content scores"],
   [/citation/, "Local citation checks"],
-  [/^anthropic-|^review-themes$/, "AI drafts"]
+  [/^anthropic-|^review-themes$/, "AI drafts"],
+  [/^reserved$/, "Lookups still running"]
 ];
 
 /** @param {string | undefined} vendor */

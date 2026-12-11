@@ -38,7 +38,7 @@ async function rivalReviews(env, rival, { gl, fetcher, allowance }) {
   const reviews = [];
   let nextPageToken = "";
   for (let page = 0; page < RIVAL_PAGES && reviews.length < REVIEW_THEME_LIMITS.perRival; page += 1) {
-    if (!allowance.take(MAPS_COST_USD)) break;
+    if (!(await allowance.take(MAPS_COST_USD))) break;
     let payload;
     try {
       const response = await fetcher(REVIEWS_URL, {
@@ -83,7 +83,7 @@ export async function runReviewThemes(
   if (!own?.connected)
     throw new ReviewThemesError("Connect your Google Business Profile to read your reviews.", 409, "NOT_CONNECTED");
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
-  if (!allowance.take(REVIEW_THEMES_COST_USD))
+  if (!(await allowance.take(REVIEW_THEMES_COST_USD)))
     throw new ReviewThemesError(
       "This month's AI and data allowance for your plan is used up. It resets on the 1st.",
       429,
