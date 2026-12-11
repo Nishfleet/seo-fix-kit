@@ -129,7 +129,21 @@ const accepted = () =>
     headers: secureHeaders({ "access-control-allow-origin": "*", "cache-control": "no-store" })
   });
 
+const RUM_IP_LIMIT_PER_MINUTE = 60;
+const rumIpCounts = new Map();
+
+function rumIpAllowed(request, nowMs = Date.now()) {
+  const minute = Math.floor(nowMs / 60_000);
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const key = `${minute}:${ip}`;
+  if (rumIpCounts.size > 5000) rumIpCounts.clear();
+  const count = (rumIpCounts.get(key) || 0) + 1;
+  rumIpCounts.set(key, count);
+  return count <= RUM_IP_LIMIT_PER_MINUTE;
+}
+
 async function ingestRealVisitor(request, env) {
+  if (!rumIpAllowed(request)) return accepted();
   if (Number(request.headers.get("content-length") || 0) > RUM_MAX_BYTES) return accepted();
   const text = await request.text();
   if (text.length > RUM_MAX_BYTES) return accepted();

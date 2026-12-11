@@ -131,6 +131,8 @@ export const patchDeveloperWebhook = async (webhookId, changes) =>
   send("PATCH", `/api/developer/webhooks/${enc(webhookId)}`, changes, "The alert settings weren’t saved. Try again.");
 export const deleteDeveloperWebhook = async (webhookId) =>
   send("DELETE", `/api/developer/webhooks/${enc(webhookId)}`, undefined, "The endpoint wasn’t removed. Try again.");
+export const rotateDeveloperWebhookSecret = async (webhookId) =>
+  send("POST", `/api/developer/webhooks/${enc(webhookId)}/rotate`, {}, "The signing secret wasn’t changed. Try again.");
 export const loadReportBranding = async () =>
   apiFetch("/api/branding", { fallbackError: "Report branding didn’t load. Try again." });
 export const saveReportBranding = async (branding) =>

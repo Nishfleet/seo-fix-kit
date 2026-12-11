@@ -238,6 +238,7 @@ test("an owner turns on a live score badge and its public score page", async ({ 
     route.fulfill({ json: { pricing: { displayPrice: "$49", currency: "USD" } } })
   );
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  await request.post("/__e2e/site", { data: { ownerEmail: email } });
 
   await page.goto(`/beta/reports/${id}#share`);
   await page.getByRole("button", { name: "Get my score badge" }).click();

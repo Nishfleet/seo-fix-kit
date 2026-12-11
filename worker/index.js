@@ -567,6 +567,9 @@ app.delete("/api/developer/tokens/:id", route(developerApi.revokeDeveloperApiTok
 app.post("/api/developer/webhooks", route(developerApi.createDeveloperWebhook));
 app.patch("/api/developer/webhooks/:id", route(developerApi.updateDeveloperWebhook));
 app.delete("/api/developer/webhooks/:id", route(developerApi.revokeDeveloperWebhook));
+app.post("/api/developer/webhooks/:id/rotate", (c) =>
+  developerApi.rotateDeveloperWebhookSecret(c.req.raw, c.env, c.req.param())
+);
 app.get("/api/team", route(reports.getTeamMembers));
 app.post("/api/team/members", route(reports.createTeamMember));
 app.patch("/api/team/members/:id", route(reports.updateTeamMember));
@@ -1194,6 +1197,7 @@ app.delete("/api/trackers/:provider", paramRoute(integrations.deleteTracker));
 app.get("/api/reports/:id/tracker-pushes", paramRoute(integrations.listTrackerPushes));
 app.post("/api/reports/:id/tracker-push", paramRoute(integrations.pushToTracker));
 app.post("/api/reports/:id/feed", paramRoute(integrations.createReportFeed));
+app.delete("/api/reports/:id/feed", paramRoute(integrations.revokeReportFeed));
 app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
 app.get("/api/callrail", route(callrail.getCallRail));
 app.post("/api/callrail/check", route(callrail.checkCallRail));
