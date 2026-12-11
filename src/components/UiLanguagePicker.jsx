@@ -1,8 +1,21 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { UI_LANGUAGES } from "../../shared/ui-language.js";
 import { currentUiLanguage, setUiLanguage } from "../lib/ui-language.js";
 
 const subscribe = () => () => {};
+
+/** @type {Promise<string[]> | null} */
+let readyLanguages = null;
+
+function loadReadyLanguages() {
+  readyLanguages ||= fetch("/api/ui-translations", { credentials: "omit" })
+    .then((response) => (response.ok ? response.json() : {}))
+    .then((/** @type {{ languages?: unknown }} */ body) =>
+      Array.isArray(body?.languages) ? body.languages.filter((code) => code in UI_LANGUAGES) : []
+    )
+    .catch(() => []);
+  return readyLanguages;
+}
 
 const option = ([code, name]) => (
   <option key={code} lang={code} value={code}>
@@ -13,8 +26,19 @@ const option = ([code, name]) => (
 export function UiLanguagePicker({ className = "", onEmailLanguage = null }) {
   const language = useSyncExternalStore(subscribe, currentUiLanguage, () => "en");
   const [ask, setAsk] = useState("");
-  const [english, ...translated] = Object.entries(UI_LANGUAGES);
-  const label = language === "en" ? "Language" : "Language, machine-translated";
+  const [ready, setReady] = useState(/** @type {string[]} */ ([]));
+  useEffect(() => {
+    let live = true;
+    loadReadyLanguages().then((codes) => live && setReady(codes));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const [english, ...others] = Object.entries(UI_LANGUAGES);
+  const translated = others.filter(([code]) => ready.includes(code));
+  if (!translated.length) return null;
+  const shown = ready.includes(language) ? language : "en";
+  const label = shown === "en" ? "Language" : "Language, machine-translated";
   const choose = async (code) => {
     const saved = onEmailLanguage ? await onEmailLanguage(code).catch(() => code) : code;
     if (saved && saved !== code) setAsk(code);
@@ -28,7 +52,7 @@ export function UiLanguagePicker({ className = "", onEmailLanguage = null }) {
     <>
       <label className={`ui-language ${className}`.trim()} title={label} translate="no">
         <span className="visually-hidden">{label}</span>
-        <select aria-label={label} onChange={(event) => choose(event.target.value)} value={ask || language}>
+        <select aria-label={label} onChange={(event) => choose(event.target.value)} value={ask || shown}>
           {option(english)}
           <optgroup label="Machine-translated">{translated.map(option)}</optgroup>
         </select>

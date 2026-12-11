@@ -224,6 +224,7 @@ const runReportAdDraft = lazy(load_ad_copy, "runReportAdDraft");
 const runReportAdsChanges = lazy(load_ad_copy, "runReportAdsChanges");
 const load_ui_translation = () => import("./routes/ui-translation.js");
 const getUiTranslation = lazy(load_ui_translation, "getUiTranslation");
+const listUiLanguages = lazy(load_ui_translation, "listUiLanguages");
 const load_billing = () => import("./routes/billing.js");
 const getBillingSummary = lazy(load_billing, "getBillingSummary");
 const finishShopifyCharge = lazy(load_billing, "finishShopifyCharge");
@@ -1611,6 +1612,7 @@ app.post("/api/post-publish/linkedin/connect", route(postPublishAccounts));
 app.get("/api/post-publish/linkedin/callback", route(finishLinkedinPublishConnect));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
 app.get("/api/reports/:id/translations/:language", route(getReportTranslation));
+app.get("/api/ui-translations", route(listUiLanguages));
 app.get("/api/ui-translations/:language", route(getUiTranslation));
 app.post(
   "/api/reports/:id/translations/:language",
