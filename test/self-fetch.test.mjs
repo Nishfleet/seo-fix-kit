@@ -43,3 +43,13 @@ test("the worker registers itself, so its own pages answer an audit's plain fetc
   assert.match(response.headers.get("content-type") || "", /html/);
   assert.match(await response.text(), /<title>/i);
 });
+
+test("the free check shows seofixkit.com's own findings in full, and still locks every other site", async () => {
+  const { teaserFor } = await import("../worker/routes/public-check.js");
+  const env = { SEOFIXKIT_APP_ORIGIN: "https://seofixkit.com" };
+  assert.equal(teaserFor(env, "seofixkit.com", true), false);
+  assert.equal(teaserFor(env, "www.seofixkit.com", true), false);
+  assert.equal(teaserFor(env, "example.com", true), true);
+  assert.equal(teaserFor(env, "seofixkit.com.example.net", true), true);
+  assert.equal(teaserFor(env, "example.com", false), false);
+});
