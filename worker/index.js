@@ -80,6 +80,7 @@ import { grantReviewerAccess, revokeReviewerAccess } from "./routes/reviewer-acc
 import * as searchConsoleApi from "./routes/search-console-api.js";
 import * as bingApi from "./routes/bing-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
+import { registerSelfFetch } from "./lib/self-fetch.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import { runLiveTool } from "./routes/live-tools.js";
 import * as status from "./routes/status.js";
@@ -1604,6 +1605,13 @@ export { app };
 export { D1BackupWorkflow } from "./d1-backup-workflow.js";
 export { ShopifyEgress } from "./shopify-egress-object.js";
 
+function workerFetch(request, env, ctx) {
+  useShopifyEgress(env);
+  return app.fetch(request, withRetryingDb(env, trackDbTime(request)), ctx);
+}
+
+registerSelfFetch(workerFetch);
+
 export default {
   async scheduled(event, env, ctx) {
     useShopifyEgress(env);
@@ -1649,10 +1657,7 @@ export default {
     }
   },
 
-  fetch: (request, env, ctx) => {
-    useShopifyEgress(env);
-    return app.fetch(request, withRetryingDb(env, trackDbTime(request)), ctx);
-  }
+  fetch: workerFetch
 };
 
 const withRetryingDb = (env, onTime) =>
