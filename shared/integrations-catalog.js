@@ -7,7 +7,9 @@ export const INTEGRATION_CATEGORIES = [
   { id: "developers", label: "Developers and AI agents" }
 ];
 
-const DATA_PLAN = "Comes with a Fix Pack, Pro or Agency Workspace.";
+const DATA_PLAN =
+  "Comes with Pro or Agency Workspace, or with a Fix Pack for the 30 days after you buy it, on that site.";
+const CALLS_PLAN = "Comes with a Fix Pack, Pro or Agency Workspace.";
 const FIX_PLAN = "Works on any report whose fixes are unlocked: a Fix Pack for that report, Pro or Agency Workspace.";
 
 export const INTEGRATIONS = [
@@ -806,7 +808,7 @@ export const INTEGRATIONS = [
       "Open a report, go to the Pages tab and find Count phone calls as leads.",
       "Paste the key, pick the account and click Connect."
     ],
-    plan: DATA_PLAN,
+    plan: CALLS_PLAN,
     docs: "/docs/callrail"
   },
   {

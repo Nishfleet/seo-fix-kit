@@ -1,9 +1,9 @@
 import { decodeCsvBytes, parseDelimited } from "../../shared/competitor-playbook.js";
+import { jobScope, paidDataCovers } from "./spend-budget.js";
 import { auditGoogleAdsAccount } from "../../shared/google-ads-audit.js";
 import { hostKey } from "../../shared/search-data.js";
 import { cleanText } from "../../shared/text.js";
 import { openSecret, sealingConfigured, sealSecret } from "./google.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
 import { safeHostname } from "./text.js";
 
 export const MICROSOFT_ADS_SCOPE = "openid offline_access https://ads.microsoft.com/msads.manage";
@@ -487,7 +487,7 @@ export async function microsoftAdsAccountForAudit(env, job, { keywordRows = [], 
   if (!microsoftAdsConfigured(env) || !ownerEmail) return null;
   const connection = await loadMicrosoftConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return null;
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return null;
+  if (!(await paidDataCovers(env, ownerEmail, { accessMode: job.access_mode }, jobScope(job)))) return null;
   const host = safeHostname(job.target_url);
   try {
     const client = microsoftClient(env, await microsoftAccessToken(env, connection, fetcher), fetcher);

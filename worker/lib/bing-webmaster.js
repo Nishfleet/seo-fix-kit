@@ -1,8 +1,8 @@
 import { bingDailyRows, buildBingOrganic, BING_WINDOW_DAYS } from "../../shared/bing-organic.js";
+import { jobScope, paidDataCovers } from "./spend-budget.js";
 import { pickSearchConsoleSite } from "../../shared/search-data.js";
 import { runBounded } from "./bounded.js";
 import { openSecret, sealingConfigured, sealSecret } from "./google.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
 import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { cleanText } from "./text.js";
 
@@ -193,7 +193,7 @@ export async function bingBacklinksForAudit(env, job) {
   if (!bingConfigured(env) || !ownerEmail) return none;
   const connection = await loadBingConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return none;
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return none;
+  if (!(await paidDataCovers(env, ownerEmail, { accessMode: job.access_mode }, jobScope(job)))) return none;
   let host;
   try {
     host = new URL(String(job.target_url)).hostname;
@@ -269,7 +269,7 @@ export async function submitUrlsToBing(env, ownerEmail, accessMode, host, urlLis
   if (!bingConfigured(env) || !ownerEmail || !host || !urlList?.length) return { submitted: 0 };
   const connection = await loadBingConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return { submitted: 0, reason: "not-connected" };
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode }))) return { submitted: 0 };
+  if (!(await paidDataCovers(env, ownerEmail, { accessMode }, { host }))) return { submitted: 0 };
   const apiKey = await openSecret(env, connection.api_key_enc, bingKeyContext(ownerEmail));
   if (!apiKey) return { submitted: 0 };
   try {
@@ -337,7 +337,7 @@ export async function bingOrganicForAudit(env, job, { now = Date.now(), fetchMet
   if (!bingConfigured(env) || !ownerEmail) return none;
   const connection = await loadBingConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return none;
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return none;
+  if (!(await paidDataCovers(env, ownerEmail, { accessMode: job.access_mode }, jobScope(job)))) return none;
   let host;
   try {
     host = new URL(String(job.target_url)).hostname;

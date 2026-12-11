@@ -1,4 +1,5 @@
 import { siteKey } from "../../shared/chart-notes.js";
+import { paidDataCovers } from "../lib/spend-budget.js";
 import {
   AI_SEARCH_SOURCES,
   MAX_AI_EXPORT_BYTES,
@@ -11,7 +12,7 @@ import {
 import { analyzeBingAiPerformance } from "../../shared/bing-ai-performance.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { jsonNoStore } from "../lib/http.js";
-import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
+import { DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
 import { parseJson } from "../lib/text.js";
 
 const PATH = /^\/(api|v1)\/sites\/([^/]+)\/ai-search-performance$/;
@@ -24,7 +25,7 @@ async function access(request, env, api) {
   const match = new URL(request.url).pathname.match(PATH);
   const host = siteKey(decodeURIComponent(match?.[2] || ""));
   if (!host) return { error: jsonNoStore({ error: "Use a site domain, like example.com." }, 400) };
-  if (!(await hasAnyPaidPlan(env, status.ownerEmail, status))) {
+  if (!(await paidDataCovers(env, status.ownerEmail, status, { host }))) {
     return { error: jsonNoStore({ error: DATA_CONNECTION_MESSAGE, code: "PLAN_REQUIRED" }, 402) };
   }
   return { ownerEmail: status.ownerEmail, host };

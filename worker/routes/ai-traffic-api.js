@@ -10,9 +10,9 @@ import {
   siteLinkFor
 } from "../lib/google.js";
 import { jsonNoStore } from "../lib/http.js";
-import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
+import { DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
 import { checkQuotaSet } from "../lib/security.js";
-import { paidPlanKey } from "../lib/spend-budget.js";
+import { paidDataCovers, paidPlanKey } from "../lib/spend-budget.js";
 import { dayWindow } from "../lib/text.js";
 import { crawlerHitsView } from "./crawler-hits.js";
 
@@ -37,7 +37,7 @@ async function siteAccess(request, env) {
   const allowed =
     match?.[2] === "ai-crawlers"
       ? await siteCovered(env, access, host)
-      : await hasAnyPaidPlan(env, access.ownerEmail, access);
+      : await paidDataCovers(env, access.ownerEmail, access, { host });
   if (!allowed) {
     return {
       response: jsonNoStore(

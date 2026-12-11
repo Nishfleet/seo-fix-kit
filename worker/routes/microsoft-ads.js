@@ -1,4 +1,5 @@
 import { serialize as serializeCookie } from "cookie";
+import { paidDataCovers } from "../lib/spend-budget.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { openSecret, pkcePair, randomState, sealSecret } from "../lib/google.js";
@@ -15,7 +16,7 @@ import {
   microsoftStateContext,
   saveMicrosoftConnection
 } from "../lib/microsoft-ads.js";
-import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
+import { DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
 import { constantTimeEqual } from "../lib/security.js";
 
 const STATE_TTL_SECONDS = 600;
@@ -46,7 +47,7 @@ export async function getMicrosoftAdsStatus(request, env) {
   const connection = configured ? await loadMicrosoftConnection(env, access.ownerEmail) : null;
   return jsonNoStore({
     configured,
-    eligible: await hasAnyPaidPlan(env, access.ownerEmail || "", access),
+    eligible: await paidDataCovers(env, access.ownerEmail || "", access),
     lockedMessage: DATA_CONNECTION_MESSAGE,
     connection: connection
       ? {
@@ -68,7 +69,7 @@ export async function startMicrosoftAdsConnect(request, env) {
       { error: "Microsoft Advertising isn't switched on yet.", code: "MICROSOFT_NOT_CONFIGURED" },
       503
     );
-  if (!(await hasAnyPaidPlan(env, access.ownerEmail || "", access)))
+  if (!(await paidDataCovers(env, access.ownerEmail || "", access)))
     return jsonNoStore({ error: DATA_CONNECTION_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
   const state = randomState();
   const { verifier, challenge } = await pkcePair();
@@ -111,7 +112,7 @@ export async function finishMicrosoftAdsConnect(request, env, { fetcher } = {}) 
   if (params.get("error")) return backToSites(request, "denied");
   const code = params.get("code") || "";
   if (!code) return backToSites(request, "expired");
-  if (!(await hasAnyPaidPlan(env, pending.ownerEmail, { accessMode: pending.accessMode })))
+  if (!(await paidDataCovers(env, pending.ownerEmail, { accessMode: pending.accessMode })))
     return backToSites(request, "locked");
   try {
     const grant = await exchangeMicrosoftCode(

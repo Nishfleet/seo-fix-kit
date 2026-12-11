@@ -1,7 +1,7 @@
 import { aiAssistantOf } from "../../shared/ai-assistants.js";
+import { paidDataCovers } from "./spend-budget.js";
 import { hostKey } from "../../shared/search-data.js";
 import { fetchPublicUrl, isPrivateHostname, resolvesToPrivateAddress } from "../../shared/url-safety.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
 
 export const ANALYTICS_SOURCES = {
@@ -600,7 +600,7 @@ export async function trafficSourceForAudit(env, { ownerEmail, host, accessMode,
     .bind(ownerEmail, key)
     .first();
   if (!row || !ANALYTICS_SOURCES[row.provider]) return null;
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode }))) return null;
+  if (!(await paidDataCovers(env, ownerEmail, { accessMode }, { host: key }))) return null;
   const label = ANALYTICS_SOURCES[row.provider].label;
   let config;
   try {
