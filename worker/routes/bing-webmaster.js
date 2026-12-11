@@ -1,4 +1,5 @@
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { paidDataCovers } from "../lib/spend-budget.js";
 import {
   BingApiError,
   bingConfigured,
@@ -9,7 +10,7 @@ import {
   saveBingConnection
 } from "../lib/bing-webmaster.js";
 import { jsonNoStore } from "../lib/http.js";
-import { hasAnyPaidPlan, DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
+import { DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
 
 const NOT_CONFIGURED = "Bing Webmaster connections are not set up on this server yet. Use the CSV import for now.";
@@ -32,7 +33,7 @@ export async function getBingWebmasterStatus(request, env) {
   const configured = bingConfigured(env);
   return jsonNoStore({
     configured,
-    eligible: await hasAnyPaidPlan(env, access.ownerEmail || "", access),
+    eligible: await paidDataCovers(env, access.ownerEmail || "", access),
     lockedMessage: DATA_CONNECTION_MESSAGE,
     connection: configured ? connectionResponse(await loadBingConnection(env, access.ownerEmail)) : null
   });
@@ -42,7 +43,7 @@ export async function saveBingWebmasterKey(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   if (!bingConfigured(env)) return jsonNoStore({ error: NOT_CONFIGURED, code: "BING_NOT_CONFIGURED" }, 503);
-  if (!(await hasAnyPaidPlan(env, access.ownerEmail || "", access))) {
+  if (!(await paidDataCovers(env, access.ownerEmail || "", access))) {
     return jsonNoStore({ error: DATA_CONNECTION_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
   }
   const parsed = await parseJsonBody(request, KeyBody);

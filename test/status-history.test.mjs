@@ -107,3 +107,26 @@ test("the status page lists only the integrations that are set up, and flags an 
   assert.match(html, /2 integrations delayed/);
   assert.match(html, /GitHub pull requests/);
 });
+
+test("the status page says how many days of checks it has and only quotes a recent last audit", async () => {
+  const { statusHtml } = await import("../worker/routes/status.js");
+  const now = Date.now();
+  const day = (ago) => new Date(now - ago * 86_400_000).toISOString();
+  const rows = Array.from({ length: 8 }, (_, ago) => ({ checked_at: day(ago), ok: 1, down: "" }));
+  const history = summarizeStatusChecks(rows, now);
+  assert.equal(history.daysCovered, 8);
+  assert.equal(history.since, day(7).slice(0, 10));
+  const base = { ok: true, summary: "All systems working", checkedAt: day(0), components: [] };
+  const recent = statusHtml("https://seofixkit.com", { ...base, lastAuditCompletedAt: day(1) }, history);
+  assert.match(recent, /Since \d{1,2} \w+ \d{4} \(8 days of checks\): 100% of checks passed/);
+  assert.doesNotMatch(recent, /Last 90 days/);
+  assert.match(recent, /No incidents since/);
+  assert.match(recent, /The last site audit finished 24 hours ago\./);
+  const stale = statusHtml("https://seofixkit.com", { ...base, lastAuditCompletedAt: day(174) }, history);
+  assert.doesNotMatch(stale, /last site audit finished/);
+  const full = summarizeStatusChecks(
+    Array.from({ length: 90 }, (_, ago) => ({ checked_at: day(ago), ok: 1, down: "" })),
+    now
+  );
+  assert.match(statusHtml("https://seofixkit.com", base, full), /Last 90 days: 100% of checks passed/);
+});

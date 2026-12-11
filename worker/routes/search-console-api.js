@@ -1,5 +1,6 @@
 // upstream: https://github.com/Illyism/seo-skills/blob/main/seo/google-search-console/SKILL.md (MIT) - tool shapes and workflows.
 import { pickSearchConsoleSite } from "../../shared/search-data.js";
+import { paidDataCovers } from "../lib/spend-budget.js";
 import { apiAccessResponse, apiAccessStatus } from "../lib/auth.js";
 import {
   GoogleApiError,
@@ -16,7 +17,7 @@ import {
   submitSitemap
 } from "../lib/google.js";
 import { jsonNoStore } from "../lib/http.js";
-import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
+import { DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
 import { runBounded } from "../lib/bounded.js";
 import { checkQuotaSet } from "../lib/security.js";
 import { dayWindow, hourWindow } from "../lib/text.js";
@@ -190,7 +191,7 @@ async function searchConsoleAccess(request, env) {
   const origin = new URL(request.url).origin;
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return { response: apiAccessResponse(access) };
-  if (!(await hasAnyPaidPlan(env, access.ownerEmail, access))) {
+  if (!(await paidDataCovers(env, access.ownerEmail, access))) {
     return {
       response: jsonNoStore(
         { error: DATA_CONNECTION_MESSAGE, code: "PLAN_REQUIRED", upgrade_url: `${origin}/pricing` },

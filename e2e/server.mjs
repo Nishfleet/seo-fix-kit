@@ -415,6 +415,7 @@ const server = http.createServer(async (request, response) => {
         target_url: "https://acme-widgets.example/",
         target_host: "acme-widgets.example",
         status: "paid",
+        paid_at: now,
         created_at: now,
         updated_at: now
       });

@@ -50,6 +50,19 @@ async function fixPackCovers(env, ownerEmail, scope) {
     const host = await reportHost(env, ownerEmail, scope.reportId);
     return host ? fixPackCovers(env, ownerEmail, { host }) : false;
   }
+  if (scope?.anySite) {
+    const now = new Date().toISOString();
+    const row = await env.WAITLIST_DB.prepare(
+      // eslint-disable-next-line no-restricted-syntax -- any Fix Pack still inside its 30 days, which the per-owner paid view cannot answer
+      `SELECT 1 AS paid FROM fix_requests WHERE owner_email = ? AND status IN
+        (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} AND paid_at IS NOT NULL AND
+        paid_at <= ? AND ? <= strftime('%Y-%m-%dT%H:%M:%fZ', paid_at, '+${FIX_PACK_RERUN_DAYS} days') LIMIT 1`
+    )
+      .bind(ownerEmail, ...FIX_KIT_UNLOCKED_STATUSES, now, now)
+      .first()
+      .catch(() => null);
+    return Boolean(row);
+  }
   if (!scope?.host) return false;
   const at = scope.at || new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
@@ -77,6 +90,17 @@ export async function paidPlanKey(env, ownerEmail, accessMode, scope = null) {
   if (keys.includes("agency_workspace")) return "agency_workspace";
   if (keys.includes("proof_monitoring")) return "proof_monitoring";
   return (await fixPackCovers(env, ownerEmail, scope)) ? "fix_pack" : "";
+}
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {{ accessMode?: unknown } | null} [access]
+ * @param {{ host?: string, at?: string } | null} [scope]
+ * @returns {Promise<boolean>}
+ */
+export async function paidDataCovers(env, ownerEmail, access = null, scope = null) {
+  const accessMode = String(access?.accessMode || "");
+  return Boolean(await paidPlanKey(env, String(ownerEmail || ""), accessMode, scope?.host ? scope : { anySite: true }));
 }
 
 function ceilingFrom(raw, fallback) {

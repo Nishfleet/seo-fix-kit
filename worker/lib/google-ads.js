@@ -1,8 +1,8 @@
 import { auditGoogleAdsAccount, microsToMoney } from "../../shared/google-ads-audit.js";
+import { jobScope, paidDataCovers } from "./spend-budget.js";
 import { hostKey } from "../../shared/search-data.js";
 import { cleanText } from "../../shared/text.js";
 import { accessTokenFor, googleConfigured, grantedScopes, loadGoogleConnection } from "./google.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
 import { safeHostname } from "./text.js";
 
 const DEFAULT_VERSION = "v26";
@@ -275,7 +275,7 @@ export async function googleAdsAccountForAudit(env, job, { keywordRows = [], fet
   if (!adsAccountReady(env) || !ownerEmail) return null;
   const connection = await loadGoogleConnection(env, ownerEmail);
   if (!connection || connection.status !== "active" || !grantedScopes(connection.scopes).ads) return null;
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return null;
+  if (!(await paidDataCovers(env, ownerEmail, { accessMode: job.access_mode }, jobScope(job)))) return null;
   const host = safeHostname(job.target_url);
   try {
     const client = adsClient(env, await accessTokenFor(env, connection), fetcher);

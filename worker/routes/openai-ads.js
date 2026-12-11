@@ -1,4 +1,5 @@
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { paidDataCovers } from "../lib/spend-budget.js";
 import { jsonNoStore } from "../lib/http.js";
 import {
   OpenaiAdsError,
@@ -10,7 +11,7 @@ import {
   openaiAdsConfigured,
   saveOpenaiAdsConnection
 } from "../lib/openai-ads.js";
-import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
+import { DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
 
 const KeyBody = body({ apiKey: text(320) });
@@ -33,7 +34,7 @@ export async function getOpenaiAdsStatus(request, env) {
   const configured = openaiAdsConfigured(env);
   return jsonNoStore({
     configured,
-    eligible: await hasAnyPaidPlan(env, access.ownerEmail || "", access),
+    eligible: await paidDataCovers(env, access.ownerEmail || "", access),
     lockedMessage: DATA_CONNECTION_MESSAGE,
     connection: configured ? connectionResponse(await loadOpenaiAdsConnection(env, access.ownerEmail)) : null
   });
@@ -44,7 +45,7 @@ export async function saveOpenaiAdsKey(request, env, { fetcher } = {}) {
   if (!access.ok) return betaAccessResponse(access);
   if (!openaiAdsConfigured(env))
     return jsonNoStore({ error: "OpenAI Ads isn't switched on yet.", code: "OPENAI_ADS_NOT_CONFIGURED" }, 503);
-  if (!(await hasAnyPaidPlan(env, access.ownerEmail || "", access)))
+  if (!(await paidDataCovers(env, access.ownerEmail || "", access)))
     return jsonNoStore({ error: DATA_CONNECTION_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
   const parsed = await parseJsonBody(request, KeyBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);

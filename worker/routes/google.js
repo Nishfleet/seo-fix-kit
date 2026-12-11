@@ -1,4 +1,5 @@
 import { adsAccountReady } from "../lib/google-ads.js";
+import { paidDataCovers } from "../lib/spend-budget.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { serialize as serializeCookie } from "cookie";
 import { DOMAIN_PATTERN, hostKey, pickAnalyticsProperty, pickSearchConsoleSite } from "../../shared/search-data.js";
@@ -28,7 +29,7 @@ import {
   stateContext
 } from "../lib/google.js";
 import { cookieValue, jsonNoStore, secureHeaders } from "../lib/http.js";
-import { hasAnyPaidPlan, DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
+import { DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
 import { constantTimeEqual } from "../lib/security.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
 
@@ -53,7 +54,7 @@ function backToSites(request, outcome) {
   return new Response(null, { status: 303, headers });
 }
 
-const eligible = async (env, access) => hasAnyPaidPlan(env, access.ownerEmail || "", access);
+const eligible = async (env, access) => paidDataCovers(env, access.ownerEmail || "", access);
 
 function connectionResponse(connection) {
   if (!connection) return null;
@@ -148,7 +149,7 @@ export async function finishGoogleConnect(request, env) {
   if (params.get("error")) return backToSites(request, "denied");
   const code = params.get("code") || "";
   if (!code) return backToSites(request, "expired");
-  if (!(await hasAnyPaidPlan(env, pending.ownerEmail, { accessMode: pending.accessMode })))
+  if (!(await paidDataCovers(env, pending.ownerEmail, { accessMode: pending.accessMode })))
     return backToSites(request, "locked");
   try {
     const grant = await exchangeCode(env, { code, verifier: pending.verifier, redirectUri: redirectUri(request) });

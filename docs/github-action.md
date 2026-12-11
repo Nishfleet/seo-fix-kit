@@ -5,7 +5,9 @@ The action in `integrations/github-action/` checks a customer's preview deploy b
 fails the check when the change adds problems at the `fail-on` level, and keeps one pull request comment up to
 date with new and fixed problems and a link to the full check for each page.
 
-Setup, inputs and outputs are in [the action README](../integrations/github-action/README.md).
+Customers use it straight from this repository: `uses: Nishfleet/seo-fix-kit/integrations/github-action@main`
+(or a commit SHA in place of `main`). Setup, inputs and outputs are in
+[the action README](../integrations/github-action/README.md).
 
 ## Why page checks, not audits
 
@@ -27,4 +29,5 @@ workflow files.
    agreement (needs 2FA), pick the Continuous integration category, and publish.
 5. For later changes, copy the folder again, tag `v1.x.y`, and move `v1` to it.
 
-If the repo name changes, update `uses:` in the README and `examples/seo-check.yml`.
+Once it is listed, switch `uses:` in the README and `examples/seo-check.yml` to the new repo (for example
+`Nishfleet/seofixkit-action@v1`). Until then, keep the in-repo path, which works today.
