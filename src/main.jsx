@@ -4,6 +4,7 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 import { BrowserRouter } from "./lib/router.jsx";
 import App from "./App.jsx";
 import { captureFirstTouch } from "./lib/browser.js";
+import { loadExtrasAfterLoad } from "./lib/after-load.js";
 import { pathUiLanguage, startUiTranslation } from "./lib/ui-language.js";
 import { queryClient } from "./lib/queries.js";
 import "./styles.css";
@@ -19,6 +20,7 @@ const app = (
 );
 
 captureFirstTouch();
+loadExtrasAfterLoad();
 
 const root = document.getElementById("root");
 

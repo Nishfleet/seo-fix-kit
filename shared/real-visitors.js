@@ -290,7 +290,7 @@ export const OWN_SITE_RUM = Object.freeze({
   owner: "rum@seofixkit.com"
 });
 
-export const ownRumTag = () => `<script src="/rum.js" data-key="${OWN_SITE_RUM.key}" defer></script>`;
+export const ownRumAttribute = () => ` data-rum="${OWN_SITE_RUM.key}"`;
 
 export const rumSnippet = ({ scriptUrl, key }) => `<script async src="${scriptUrl}" data-key="${key}"></script>`;
 
