@@ -93,7 +93,8 @@ export default function CruxHistoryPanel({ history }) {
         <div className="section-heading">
           <h3>Where your Largest Contentful Paint time goes</h3>
           <p className="quiet-note">
-            On pages whose main element is an image, 75th percentile on phones for each part.
+            On pages whose main element is an image, 75th percentile on phones for each part. These cover only those
+            pages and each part is its own 75th percentile, so they don't add up to the figure above.
           </p>
           <div className="performance-grid">
             {parts.map((part) => (

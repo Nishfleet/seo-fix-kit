@@ -63,14 +63,15 @@ export async function cruxHistoryForAudit(
     const sites = origins
       .map((origin, index) => ({ origin, history: histories[index] }))
       .filter((row) => row.history)
-      .map(({ origin, history }) => ({
+      .map(({ origin, history }) => ({ origin, history, parts: lcpParts(history) }))
+      .map(({ origin, history, parts }) => ({
         origin,
         domain: registrableDomain(origin),
         own: origin === own,
         periods: history.periods,
         series: history.series,
         trend: siteTrend(history),
-        ...(lcpParts(history) ? { lcpParts: lcpParts(history) } : {})
+        ...(parts ? { lcpParts: parts } : {})
       }));
     if (!sites.some((site) => site.own)) {
       return {
