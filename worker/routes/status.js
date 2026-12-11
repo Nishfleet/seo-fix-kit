@@ -16,6 +16,7 @@ import { openaiAdsConfigured } from "../lib/openai-ads.js";
 
 const CHECK_BUCKET_MS = 15 * 60_000;
 const HISTORY_DAYS = 90;
+const RECENT_AUDIT_MS = 7 * 86_400_000;
 const DAY_MS = 86_400_000;
 
 async function databaseCheck(env, now = Date.now()) {
@@ -244,8 +245,11 @@ export function summarizeStatusChecks(rows = [], now = Date.now()) {
   }
   const checks = days.reduce((sum, day) => sum + day.checks, 0);
   const ok = days.reduce((sum, day) => sum + day.ok, 0);
+  const first = days.findIndex((day) => day.checks);
   return {
     days,
+    since: first < 0 ? null : days[first].date,
+    daysCovered: first < 0 ? 0 : days.length - first,
     uptime: checks ? Math.floor((ok / checks) * 10000) / 100 : null,
     incidents: incidents.reverse().map((item) => ({ start: item.start, end: item.end, parts: [...item.parts] }))
   };
@@ -346,8 +350,16 @@ function relativeTime(iso, now = Date.now()) {
   return `${days} days ago`;
 }
 
+const DAY_LABEL = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
 function historyHtml(origin, history) {
   if (!history?.days?.some((day) => day.checks)) return "";
+  const covered = history.daysCovered || history.days.length;
+  const partial = covered < history.days.length && Boolean(history.since);
+  const since = partial ? DAY_LABEL.format(new Date(`${history.since}T00:00:00Z`)) : "";
+  const period = partial
+    ? `Since ${since} (${covered} day${covered === 1 ? "" : "s"} of checks)`
+    : `Last ${history.days.length} days`;
   const bars = history.days
     .map((day) => {
       const share = day.checks ? day.ok / day.checks : null;
@@ -365,10 +377,10 @@ function historyHtml(origin, history) {
             `<li><strong>${esc(item.parts.join(", ") || "Service")}</strong> not working, ${esc(item.start.slice(0, 16).replace("T", " "))} to ${esc(item.end.slice(11, 16))} UTC</li>`
         )
         .join("")}</ul>`
-    : "<p>No incidents in the last 90 days.</p>";
+    : `<p>No incidents ${partial ? `since ${esc(since)}` : "in the last 90 days"}.</p>`;
   return `
-      <section class="band" aria-label="Last 90 days">
-        <h2>Last 90 days${history.uptime === null ? "" : `: ${history.uptime}% of checks passed`}</h2>
+      <section class="band" aria-label="${esc(period)}">
+        <h2>${esc(period)}${history.uptime === null ? "" : `: ${history.uptime}% of checks passed`}</h2>
         <div class="status-days">${bars}</div>
         <p class="status-days-key">Each bar is one day of checks every 15 minutes. Oldest on the left.</p>
         ${incidents}
@@ -397,7 +409,10 @@ export function statusHtml(origin, status, history = null, upstream = []) {
           </li>`
     )
     .join("\n          ");
-  const lastAudit = status.lastAuditCompletedAt ? relativeTime(status.lastAuditCompletedAt) : null;
+  const lastAudit =
+    status.lastAuditCompletedAt && Date.now() - Date.parse(status.lastAuditCompletedAt) <= RECENT_AUDIT_MS
+      ? relativeTime(status.lastAuditCompletedAt)
+      : null;
   return publicProductPageHtml({
     origin,
     path: "/status",
