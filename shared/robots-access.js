@@ -55,7 +55,13 @@ export const KEY_SECTION_PATTERN =
 const GOOGLEBOT_FALLBACK = new Set(["Googlebot-Image", "Applebot"]);
 export const TRAINING_USAGE_TOKEN = "__usage_ai-training";
 
+export function robotsUnavailable(robots) {
+  const status = Number(robots?.status) || 0;
+  return !robots?.ok && status >= 400 && status < 500 && status !== 429;
+}
+
 export function robotsAccess(robots, pageUrl) {
+  if (robotsUnavailable(robots)) robots = { ...robots, ok: true, body: "" };
   if (!robots?.ok || typeof robots.body !== "string") return null;
   const robotsUrl = robots.url || new URL("/robots.txt", pageUrl).href;
   const parser = robotsParser(robotsUrl, robots.body);
