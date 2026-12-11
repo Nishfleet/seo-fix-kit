@@ -1,6 +1,6 @@
 import { VERSION } from "./audit-engine.js";
 import { readOnlyKeyAllows } from "./read-only-keys.js";
-import { WEBHOOK_EVENTS } from "./webhook-events.js";
+import { WEBHOOK_EVENTS, WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENT_SAMPLES } from "./webhook-events.js";
 import { AGENCY_PATHS } from "./openapi-agency.js";
 import { AI_VISIBILITY_SEARCH_IDEA_NOTE } from "./subprocessors.js";
 
@@ -75,6 +75,43 @@ const GBP_EDIT_BODY = {
     }
   }
 };
+
+const WEBHOOK_SIGNATURE_NOTE =
+  "Signed with x-seofixkit-signature: t=<unix time>,v1=<hex>, an HMAC-SHA256 of <t>.<raw body> keyed with the endpoint's whsec_ secret. Answer with any 2xx; other answers and timeouts are retried with back-off under the same delivery id.";
+
+function webhookDocs() {
+  return Object.fromEntries(
+    WEBHOOK_EVENTS.map((event) => {
+      const [title = event, about = ""] = WEBHOOK_EVENT_DETAILS[event] || [];
+      return [
+        event,
+        {
+          post: {
+            tags: ["Webhooks"],
+            summary: title,
+            description: `${about} ${WEBHOOK_SIGNATURE_NOTE}`.trim(),
+            operationId: `webhook_${event.replace(/\W+/g, "_")}`,
+            requestBody: {
+              required: true,
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/WebhookDelivery" },
+                  example: {
+                    id: "6f1c2b9e-0c4e-4f5a-9d2b-1a7e3c5d8f90",
+                    event,
+                    created_at: "2026-12-05T09:00:00.000Z",
+                    data: WEBHOOK_EVENT_SAMPLES[event] || {}
+                  }
+                }
+              }
+            },
+            responses: { "2XX": { description: "Received. Anything else is retried." } }
+          }
+        }
+      ];
+    })
+  );
+}
 
 export const OPENAPI = {
   openapi: "3.1.0",
@@ -6999,6 +7036,7 @@ export const OPENAPI = {
       }
     }
   },
+  webhooks: webhookDocs(),
   components: {
     securitySchemes: {
       bearerAuth: {
@@ -7684,6 +7722,18 @@ export const OPENAPI = {
       WebhookEvent: {
         type: "string",
         enum: [...WEBHOOK_EVENTS]
+      },
+      WebhookDelivery: {
+        type: "object",
+        description:
+          "The body of every webhook post. data depends on the event: each event under webhooks shows a full example.",
+        required: ["id", "event", "created_at", "data"],
+        properties: {
+          id: { type: "string", description: "Delivery id. The same id is sent again on a retry." },
+          event: { $ref: "#/components/schemas/WebhookEvent" },
+          created_at: { type: "string", format: "date-time" },
+          data: { type: "object", additionalProperties: true }
+        }
       },
       WebhookEventsInput: {
         description:
