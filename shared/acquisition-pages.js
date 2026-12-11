@@ -378,7 +378,7 @@ export const CHANGELOG = [
       "Merchant listing fields on Product schema, page language, analytics tags and WCAG 2.2 tap targets.",
       "Visits from ChatGPT, Perplexity, Gemini, Copilot and Claude in the Google Analytics panel.",
       "Status page history for the last 90 days, with an incident feed.",
-      "Install from the Shopify App Store with Shopify Billing, a WordPress.org-ready plugin, and the MCP server in the official MCP Registry.",
+      "Shopify Billing support for a future App Store listing, a WordPress.org-ready plugin, and the MCP server in the official MCP Registry.",
       "Terms for Pro and Agency Workspace, a data processing agreement, and a privacy policy that names every processor."
     ]
   },

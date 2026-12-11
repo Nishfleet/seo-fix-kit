@@ -102,10 +102,11 @@ async function loadDictionary(language) {
 
 export async function startUiTranslation() {
   const language = currentUiLanguage();
-  document.documentElement.lang = language;
+  if (language === "en") document.documentElement.lang = language;
   if (language === "en" || observer) return;
   dictionary = await loadDictionary(language);
   if (!Object.keys(dictionary).length) return;
+  document.documentElement.lang = language;
   document.documentElement.dir = languageDirection(language);
   translateTree(document.body);
   document.title = translateText(document.title, dictionary);

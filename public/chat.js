@@ -12,7 +12,7 @@
 
   const root = document.createElement("div");
   root.id = "sfk-chat";
-  root.innerHTML = `<button class="sfk-chat-toggle" type="button" aria-expanded="false" aria-controls="sfk-chat-panel">Questions? Chat</button>`;
+  root.innerHTML = `<button class="sfk-chat-toggle" type="button" aria-expanded="false" aria-controls="sfk-chat-panel" aria-label="Questions? Chat with us" title="Questions? Chat with us">Chat</button>`;
   document.body.append(root);
 
   const toggle = root.querySelector(".sfk-chat-toggle");
