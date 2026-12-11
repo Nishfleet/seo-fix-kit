@@ -56,11 +56,18 @@ test("the status page lists only the integrations that are set up, and flags an 
     (await integrationStatus({ WAITLIST_DB: db }, now)).map((item) => item.key),
     ["webhooks"]
   );
+  assert.ok(
+    !(
+      await integrationStatus({ WAITLIST_DB: db, GOOGLE_TOKEN_KEY: Buffer.alloc(32, 7).toString("base64url") }, now)
+    ).some((item) => item.key === "wordpress"),
+    "WordPress fixes need the fix-apply key, not just the Google token key"
+  );
   const env = {
     WAITLIST_DB: db,
     GOOGLE_OAUTH_CLIENT_ID: "id",
     GOOGLE_OAUTH_CLIENT_SECRET: "secret",
     GOOGLE_TOKEN_KEY: Buffer.alloc(32, 7).toString("base64url"),
+    FIX_APPLY_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64url"),
     GITHUB_APP_SLUG: "seofixkit",
     GITHUB_APP_CLIENT_ID: "id",
     GITHUB_APP_CLIENT_SECRET: "secret",

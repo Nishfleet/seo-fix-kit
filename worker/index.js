@@ -2129,12 +2129,14 @@ app.get("/vs/:slug", (c) => {
   return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
 });
 const optionalPage = (render) => (c) => {
-  const html = render(originOf(c), c.req.param("slug"));
+  const html = render(originOf(c), c.req.param("slug"), c.env);
   return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
 };
 app.get("/vs", htmlPage(growth.comparisonsIndexHtml));
 app.get("/alternatives/:slug", optionalPage(growth.alternativesHtml));
-app.get("/integrations", htmlPage(growth.integrationsIndexHtml));
+app.get("/integrations", (c) =>
+  textResponse(growth.integrationsIndexHtml(originOf(c), c.env), "text/html; charset=utf-8")
+);
 app.get("/integrations/:slug", optionalPage(growth.integrationHtml));
 app.get("/glossary", htmlPage(growth.glossaryIndexHtml));
 app.get("/glossary/:slug", optionalPage(growth.glossaryTermHtml));
