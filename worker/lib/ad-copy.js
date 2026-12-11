@@ -31,7 +31,7 @@ export async function writeAdCopy(
       "PAID_FEATURE_LOCKED"
     );
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
-  if (!allowance.take(AD_COPY_COST_USD))
+  if (!(await allowance.take(AD_COPY_COST_USD)))
     throw new AdCopyError(
       "This month's AI and data allowance for your plan is used up. It resets on the 1st.",
       429,

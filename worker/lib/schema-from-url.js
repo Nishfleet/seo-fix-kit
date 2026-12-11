@@ -42,7 +42,7 @@ export async function schemaFromUrl(
   const source = sourceSchema(html);
   if (!source) throw new AiFixError("That page has no JSON-LD or microdata to start from.", 422, "SOURCE_NO_SCHEMA");
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
-  if (!allowance.take(SCHEMA_FROM_URL_USD))
+  if (!(await allowance.take(SCHEMA_FROM_URL_USD)))
     throw new AiFixError(
       "This month's AI and data allowance for your plan is used up. It resets on the 1st.",
       429,

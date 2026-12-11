@@ -150,7 +150,7 @@ function scraperFailure(task, response) {
 export async function scrapeAnswerLive(env, key, prompt, fetcher = vendorFetch, context = {}) {
   const owner = String(context.owner || "");
   const allowance = await monthlyAllowance(env, owner, owner ? context.plan || "" : "founder");
-  if (!allowance.take(LIVE_SCRAPED_COST_USD))
+  if (!(await allowance.take(LIVE_SCRAPED_COST_USD)))
     throw new EngineError(
       owner
         ? "This month's data allowance is used up, so this answer wasn't asked."

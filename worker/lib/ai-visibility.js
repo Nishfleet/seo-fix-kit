@@ -327,7 +327,7 @@ const askContext = (plan, promptIndex, run = null) => ({
 async function askAiMode(env, run, plan, promptIndex, prompt, fetcher) {
   const engine = (plan.engines || []).find((item) => item.key === AI_MODE_ENGINE) || { key: AI_MODE_ENGINE };
   const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "");
-  if (!allowance.take(AI_MODE_COST_USD)) throw new Error("This month's Google data allowance is used up.");
+  if (!(await allowance.take(AI_MODE_COST_USD))) throw new Error("This month's Google data allowance is used up.");
   try {
     return await askEngine(env, engine, prompt, fetcher, askContext(plan, promptIndex));
   } finally {
@@ -348,7 +348,7 @@ async function queueAnswer(env, run, plan, index, fetcher, now) {
   if (!scrapedEngine(env, engine.key)) return false;
   const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
   const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "");
-  if (!allowance.take(QUEUED_ANSWER_COST_USD)) return false;
+  if (!(await allowance.take(QUEUED_ANSWER_COST_USD))) return false;
   try {
     const taskId = await postAnswerTask(
       env,

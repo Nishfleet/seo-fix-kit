@@ -133,8 +133,8 @@ async function withAllowance(env, who, vendor, now, run) {
   if (!plan)
     throw new ResearchError("Keyword and backlink research comes with a Fix Pack, Pro or Agency Workspace.", 402);
   const allowance = await monthlyAllowance(env, who.ownerEmail, plan, now);
-  const charge = (cost) => {
-    if (!allowance.take(cost))
+  const charge = async (cost) => {
+    if (!(await allowance.take(cost)))
       throw new ResearchError("This month's data allowance for your plan is used up. It resets on the 1st.", 429);
     return (error) => {
       if (!vendorCallBilled(error)) allowance.refund(cost);
@@ -189,7 +189,7 @@ export async function keywordResearch(
       const folder = mode === "related" ? "labs-related" : `labs-${mode}`;
       const key = `research-cache/${folder}/${tag}/${await sha256(seed.toLowerCase())}.json`;
       return cached(env, key, CACHE.related, now, async () => {
-        const refund = charge(LABS_COST_USD);
+        const refund = await charge(LABS_COST_USD);
         const [path, task] = SEED_TASKS[mode](seed);
         const payload = await ask(env, path, { ...task, ...marketTask(market) }, fetcher).catch(refund);
         const keywords = parseKeywordList(payload, { questionsOnly: mode === "questions" });
@@ -206,7 +206,7 @@ export async function keywordResearch(
 
 function paidFor(env, charge, { target, market, tag }, fetcher, now) {
   return cached(env, `research-cache/labs-paid/${tag}/${target}.json`, CACHE.ranked, now, async () => {
-    const refund = charge(LABS_COST_USD);
+    const refund = await charge(LABS_COST_USD);
     const payload = await ask(
       env,
       "/dataforseo_labs/google/ranked_keywords/live",
@@ -264,7 +264,7 @@ export async function engineKeywords(
   return withAllowance(env, who, mode === "youtube" ? "dataforseo-serp" : "dataforseo-labs", now, async (charge) => {
     const key = `research-cache/engine-${mode}/${marketTag(market)}/${await sha256(isApp ? query : query.toLowerCase())}.json`;
     return cached(env, key, isApp ? CACHE.ranked : CACHE.related, now, async () => {
-      const refund = charge(engineCost(mode));
+      const refund = await charge(engineCost(mode));
       const [path, task] = ENGINE_TASKS[mode](query, market);
       const payload = await ask(env, path, task, fetcher).catch(refund);
       if (mode === "youtube") return { mode, seed: query, market, keywords: parseYoutubeSuggestions(payload, query) };
@@ -276,7 +276,7 @@ export async function engineKeywords(
 
 function topPages(env, charge, { target, market, tag }, fetcher, now) {
   return cached(env, `research-cache/labs-top-pages/${tag}/${target}.json`, CACHE.ranked, now, async () => {
-    const refund = charge(LABS_COST_USD);
+    const refund = await charge(LABS_COST_USD);
     const payload = await ask(
       env,
       "/dataforseo_labs/google/relevant_pages/live",
@@ -289,7 +289,7 @@ function topPages(env, charge, { target, market, tag }, fetcher, now) {
 
 function domainOverview(env, charge, { target, market, tag }, fetcher, now) {
   return cached(env, `research-cache/labs-domain-overview/${tag}/${target}.json`, CACHE.ranked, now, async () => {
-    const refund = charge(DOMAIN_OVERVIEW_COST_USD);
+    const refund = await charge(DOMAIN_OVERVIEW_COST_USD);
     const task = { target, ...marketTask(market) };
     const [rank, history] = await Promise.all([
       ask(env, "/dataforseo_labs/google/domain_rank_overview/live", task, fetcher),
@@ -302,7 +302,7 @@ function domainOverview(env, charge, { target, market, tag }, fetcher, now) {
 function rankedFor(env, charge, { target, market, tag }, fetcher, now) {
   const key = `research-cache/labs-ranked/${tag}/${target}.json`;
   return cached(env, key, CACHE.ranked, now, async () => {
-    const refund = charge(LABS_COST_USD);
+    const refund = await charge(LABS_COST_USD);
     const payload = await ask(
       env,
       "/dataforseo_labs/google/ranked_keywords/live",
@@ -362,7 +362,7 @@ export async function keywordMetrics(env, who, { keywords, market }, { fetcher =
           CACHE.overview,
           now,
           async () => {
-            const refund = charge(OVERVIEW_COST_USD(missing.length));
+            const refund = await charge(OVERVIEW_COST_USD(missing.length));
             const payload = await ask(
               env,
               "/dataforseo_labs/google/keyword_overview/live",
@@ -400,7 +400,7 @@ export async function globalVolumes(env, who, { keywords }, { fetcher = vendorFe
     }
     const missing = usable.filter((keyword) => !known.has(keyword));
     if (missing.length) {
-      const refund = charge(GLOBAL_VOLUME_COST_USD);
+      const refund = await charge(GLOBAL_VOLUME_COST_USD);
       const payload = await ask(
         env,
         "/keywords_data/clickstream_data/global_search_volume/live",
@@ -446,7 +446,7 @@ export async function competitorDomains(
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
     const key = `research-cache/labs-competitors/${tag}/${target}.json`;
     return cached(env, key, CACHE.competitors, now, async () => {
-      const refund = charge(COMPETITORS_COST_USD);
+      const refund = await charge(COMPETITORS_COST_USD);
       const payload = await ask(
         env,
         "/dataforseo_labs/google/competitors_domain/live",
@@ -463,7 +463,7 @@ export async function competitorAds(env, who, { target, market }, { fetcher = ve
   return withAllowance(env, who, "dataforseo-ads", now, async (charge) => {
     const key = `research-cache/ads-transparency/${tag}/${target}.json`;
     const loaded = await cached(env, key, CACHE.ads, now, async () => {
-      const refund = charge(ADS_TRANSPARENCY_COST_USD);
+      const refund = await charge(ADS_TRANSPARENCY_COST_USD);
       const payload = await ask(
         env,
         "/serp/google/ads_search/live/advanced",
@@ -489,7 +489,7 @@ export async function chatgptAdSightings(
     for (const keyword of keywords) {
       const key = `research-cache/chatgpt-ads/${tag}/${await sha256(keyword.toLowerCase())}.json`;
       const found = await cached(env, key, CACHE.ads, now, async () => {
-        const refund = charge(CHATGPT_ADS_COST_USD);
+        const refund = await charge(CHATGPT_ADS_COST_USD);
         const payload = await ask(
           env,
           "/ai_optimization/chat_gpt/llm_scraper/live/advanced",
@@ -540,7 +540,7 @@ export async function backlinkDepth(env, who, { target }, { fetcher = vendorFetc
   return withAllowance(env, who, "dataforseo-backlinks", now, async (charge) => {
     const [summary, history] = await Promise.all([
       cached(env, `link-cache/dataforseo-summary/${target}.json`, CACHE.summary, now, async () => {
-        const refund = charge(BACKLINKS_SUMMARY_COST_USD);
+        const refund = await charge(BACKLINKS_SUMMARY_COST_USD);
         const payload = await ask(
           env,
           "/backlinks/summary/live",
@@ -550,7 +550,7 @@ export async function backlinkDepth(env, who, { target }, { fetcher = vendorFetc
         return { summary: parseBacklinkSummary(payload) };
       }),
       cached(env, `link-cache/dataforseo-history/${target}.json`, CACHE.history, now, async () => {
-        const refund = charge(BACKLINKS_HISTORY_COST_USD);
+        const refund = await charge(BACKLINKS_HISTORY_COST_USD);
         const from = new Date(now - 366 * DAY_MS).toISOString().slice(0, 10);
         const payload = await ask(
           env,
@@ -645,7 +645,7 @@ export async function backlinkReport(
     const subject = report === "intersect" ? [...rivals].sort().join("+") + (own ? `-${own}` : "") : target;
     const key = `link-cache/dataforseo-${report}/${await sha256(subject)}.json`;
     const loaded = await cached(env, key, CACHE.links, now, async () => {
-      const refund = charge(BACKLINK_LIST_COST_USD);
+      const refund = await charge(BACKLINK_LIST_COST_USD);
       const { path, task } = linkTask(report, { target, rivals, own }, now);
       const payload = await ask(env, path, task, fetcher).catch(refund);
       const rows = parseLinks(report, payload, rivals);
@@ -668,7 +668,7 @@ export async function bulkTraffic(env, who, { targets, market }, { fetcher = ven
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
     const key = `research-cache/labs-bulk-traffic/${marketTag(market)}/${await sha256(list.join(","))}.json`;
     return cached(env, key, CACHE.ranked, now, async () => {
-      const refund = charge(BULK_TRAFFIC_COST_USD(list.length));
+      const refund = await charge(BULK_TRAFFIC_COST_USD(list.length));
       const payload = await ask(
         env,
         "/dataforseo_labs/google/bulk_traffic_estimation/live",
@@ -696,7 +696,7 @@ export async function bulkDomains(env, who, { targets, market }, { fetcher = ven
       ];
       const refunds = [];
       try {
-        for (const [, , cost] of calls) refunds.push(charge(cost));
+        for (const [, , cost] of calls) refunds.push(await charge(cost));
       } catch (error) {
         calls.slice(0, refunds.length).forEach(([, , cost]) => allowance.refund(cost));
         throw error;
@@ -735,7 +735,7 @@ export async function contentExplorer(
   return withAllowance(env, who, "dataforseo-content", now, async (charge) => {
     const key = `research-cache/content-search/${await sha256(seed.toLowerCase())}.json`;
     const loaded = await cached(env, key, CACHE.links, now, async () => {
-      const refund = charge(CONTENT_SEARCH_COST_USD);
+      const refund = await charge(CONTENT_SEARCH_COST_USD);
       const payload = await ask(
         env,
         "/content_analysis/search/live",
@@ -770,7 +770,7 @@ export async function aiSearchVolumes(
       CACHE.overview,
       now,
       async () => {
-        const refund = charge(aiVolumeCostUsd(list.length));
+        const refund = await charge(aiVolumeCostUsd(list.length));
         const payload = await ask(
           env,
           "/ai_optimization/ai_keyword_data/keywords_search_volume/live",
@@ -799,8 +799,8 @@ export async function llmMentions(
       CACHE.summary,
       now,
       async () => {
-        const call = (path, extra) => {
-          const refund = charge(LLM_MENTION_CALL_USD);
+        const call = async (path, extra) => {
+          const refund = await charge(LLM_MENTION_CALL_USD);
           return ask(env, path, { ...base, ...extra }, fetcher).catch(refund);
         };
         const metrics = await call("/ai_optimization/llm_mentions/target_metrics/live", { internal_list_limit: 10 });

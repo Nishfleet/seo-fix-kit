@@ -40,7 +40,7 @@ test("when spend can't be read, no paid calls are allowed", async () => {
   };
   const allowance = await monthlyAllowance({ WAITLIST_DB: broken }, "owner@example.com", "agency_workspace");
   assert.equal(allowance.left, 0);
-  assert.equal(allowance.take(0.01), false);
+  assert.equal(await allowance.take(0.01), false);
 });
 
 test("a Fix Pack pays for data only on its own report and that site's reruns", async () => {
@@ -77,12 +77,12 @@ test("paid features running side by side share one budget", async () => {
     monthlyAllowance(env, owner, "fix_pack", now),
     monthlyAllowance(env, owner, "fix_pack", now)
   ]);
-  assert.equal(rank.take(0.6, "serper"), true);
-  assert.equal(volumes.take(0.6, "dataforseo"), false, "the Fix Pack's $1 is already mostly taken");
-  assert.equal(volumes.take(0.4, "dataforseo"), true);
+  assert.equal(await rank.take(0.6, "serper"), true);
+  assert.equal(await volumes.take(0.6, "dataforseo"), false, "the Fix Pack's $1 is already mostly taken");
+  assert.equal(await volumes.take(0.4, "dataforseo"), true);
   rank.refund(0.6, "serper");
   assert.equal(volumes.left, 0.6, "a refund goes back to every allowance sharing the budget");
-  assert.equal(rank.take(0.6, "serper"), true);
+  assert.equal(await rank.take(0.6, "serper"), true);
   await recordSpend(env, owner, "serper", rank, now);
   await recordSpend(env, owner, "dataforseo", volumes, now);
   const later = await monthlyAllowance(env, owner, "fix_pack", now + 1000);
@@ -92,9 +92,43 @@ test("paid features running side by side share one budget", async () => {
 
   const other = await monthlyAllowance(env, "agency@example.com", "agency_workspace", now);
   const another = await monthlyAllowance(env, "agency2@example.com", "agency_workspace", now);
-  assert.equal(other.take(15), true);
-  assert.equal(another.take(4), true);
-  assert.equal(another.take(0.5), false, "the $20 daily ceiling is shared across owners");
+  assert.equal(await other.take(15), true);
+  assert.equal(await another.take(4), true);
+  assert.equal(await another.take(0.5), false, "the $20 daily ceiling is shared across owners");
+});
+
+test("allowances in different workers reserve spend in the database, so together they never pass the budget", async () => {
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const { recordSpend } = await import("../worker/lib/spend-budget.js");
+  const db = createTestD1();
+  const isolate = () => ({ prepare: (sql) => db.prepare(sql), batch: (list) => db.batch(list) });
+  const owner = "pack@example.com";
+  const now = Date.parse("2026-12-10T12:00:00.000Z");
+  const [a, b] = await Promise.all([
+    monthlyAllowance({ WAITLIST_DB: isolate() }, owner, "fix_pack", now),
+    monthlyAllowance({ WAITLIST_DB: isolate() }, owner, "fix_pack", now)
+  ]);
+  const raced = await Promise.all([a.take(0.6, "serper"), b.take(0.6, "dataforseo")]);
+  assert.deepEqual(raced.filter(Boolean).length, 1, "only one of two parallel $0.60 calls fits the $1 Fix Pack");
+  const [winner, loser, loserVendor] = raced[0] ? [a, b, "dataforseo"] : [b, a, "serper"];
+  assert.equal(await loser.take(0.4, loserVendor), true);
+  assert.equal(await loser.take(0.01, loserVendor), false, "the budget is fully reserved");
+  winner.refund(0.6, raced[0] ? "serper" : "dataforseo");
+  assert.equal(await loser.take(0.5, loserVendor), true, "a refund frees the reservation for other workers");
+  await recordSpend({ WAITLIST_DB: db }, owner, "serper", a, now);
+  await recordSpend({ WAITLIST_DB: db }, owner, "dataforseo", b, now);
+  const rows = (
+    await db
+      .prepare(
+        `SELECT owner_email, month, vendor, calls, ROUND(usd, 6) AS usd FROM vendor_spend ORDER BY owner_email, vendor`
+      )
+      .all()
+  ).results;
+  const ownerRows = rows.filter((row) => row.owner_email === owner && row.usd > 0);
+  assert.ok(!ownerRows.some((row) => row.vendor === "reserved"), "settled spend leaves no reservation behind");
+  assert.equal(Number(ownerRows.reduce((sum, row) => sum + row.usd, 0).toFixed(6)), 0.9);
+  const global = rows.filter((row) => row.owner_email === "*").reduce((sum, row) => sum + row.usd, 0);
+  assert.equal(Number(global.toFixed(6)), 0.9, "the daily total counts each call once");
 });
 
 test("connected Search Console, Bing, analytics and ads data follow a Fix Pack's one site and 30 days", async () => {
