@@ -14,6 +14,12 @@ Interaction to Next Paint and Cumulative Layout Shift, now and 12 weeks ago
 - Findings: a metric that is not "good" and either got worse over 12 weeks
   (LCP or INP by more than 20% of the "good" limit, CLS by 0.05) or is slower
   than a competitor rated "good", or is "poor" outright.
+- LCP parts: the same request asks for Chrome's four image-LCP subparts
+  (`largest_contentful_paint_image_time_to_first_byte`, `_resource_load_delay`,
+  `_resource_load_duration`, `_element_render_delay`; published since Feb 2025,
+  only for pages whose LCP is an image). The latest p75 of each is kept as
+  `lcpParts` on every site, shown on the panel, and the LCP finding names the
+  slowest part and the fix for it (`LCP_PARTS`, `slowestLcpPart`).
 - Teasers show only how many of the 3 measures are poor.
 
 ## Switching it on

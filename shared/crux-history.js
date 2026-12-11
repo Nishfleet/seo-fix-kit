@@ -1,7 +1,35 @@
+const lastValue = (values = []) => {
+  for (let index = values.length - 1; index >= 0; index -= 1) if (values[index] !== null) return values[index];
+  return null;
+};
+
 export const CRUX_METRICS = Object.freeze({
   largest_contentful_paint: { key: "lcp", label: "Largest Contentful Paint", good: 2500, poor: 4000, unit: "ms" },
   interaction_to_next_paint: { key: "inp", label: "Interaction to Next Paint", good: 200, poor: 500, unit: "ms" },
   cumulative_layout_shift: { key: "cls", label: "Cumulative Layout Shift", good: 0.1, poor: 0.25, unit: "" }
+});
+
+export const LCP_PARTS = Object.freeze({
+  largest_contentful_paint_image_time_to_first_byte: {
+    key: "ttfb",
+    label: "Time to first byte",
+    fix: "The server or CDN answers slowly: cache the HTML at the edge, cut redirects and speed up the server response."
+  },
+  largest_contentful_paint_image_resource_load_delay: {
+    key: "loadDelay",
+    label: "Image found late",
+    fix: 'The browser finds the main image late: put it in the HTML as a plain <img> (not injected by JavaScript or set in CSS), add fetchpriority="high" and preload it.'
+  },
+  largest_contentful_paint_image_resource_load_duration: {
+    key: "loadDuration",
+    label: "Image download",
+    fix: "The main image takes long to download: serve it smaller, at the size it is shown, in AVIF or WebP, from a CDN."
+  },
+  largest_contentful_paint_image_element_render_delay: {
+    key: "renderDelay",
+    label: "Shown late after download",
+    fix: "The image is downloaded but shown late: cut render-blocking CSS and scripts, and don't hide the hero until JavaScript runs."
+  }
 });
 
 const dateOf = (value) =>
@@ -27,13 +55,37 @@ export function parseCruxHistory(payload) {
     const values = record.metrics[name]?.percentilesTimeseries?.p75s;
     if (Array.isArray(values)) series[spec.key] = values.map(numberOrNull);
   }
-  return Object.keys(series).length ? { periods, series } : null;
+  const parts = {};
+  for (const [name, spec] of Object.entries(LCP_PARTS)) {
+    const values = record.metrics[name]?.percentilesTimeseries?.p75s;
+    if (Array.isArray(values)) parts[spec.key] = values.map(numberOrNull);
+  }
+  return Object.keys(series).length ? { periods, series, ...(Object.keys(parts).length ? { parts } : {}) } : null;
 }
 
-const lastValue = (values = []) => {
-  for (let index = values.length - 1; index >= 0; index -= 1) if (values[index] !== null) return values[index];
-  return null;
-};
+/** @param {{ parts?: Record<string, (number | null)[]> }} history one origin's parsed history
+ * @returns {Record<string, number> | null} the latest 75th percentile of each part of an image LCP (time to first byte,
+ *   image found late, image download, shown late), or null when Chrome publishes none for the site
+ */
+export function lcpParts(history) {
+  const latest = {};
+  for (const [key, values] of Object.entries(history?.parts || {})) {
+    const value = lastValue(values);
+    if (value !== null) latest[key] = value;
+  }
+  return Object.keys(latest).length ? latest : null;
+}
+
+/** @param {Record<string, number> | null | undefined} parts the latest LCP parts
+ * @returns {{ key: string, label: string, fix: string, value: number } | null} the part that takes longest
+ */
+export function slowestLcpPart(parts) {
+  const ranked = Object.values(LCP_PARTS)
+    .filter((spec) => Number.isFinite(parts?.[spec.key]))
+    .map((spec) => ({ ...spec, value: parts[spec.key] }))
+    .sort((a, b) => b.value - a.value);
+  return ranked[0] || null;
+}
 
 export function siteTrend(history, weeksBack = 12) {
   const out = {};
@@ -59,6 +111,7 @@ export function cruxHistoryFindings(history) {
   const [site, ...rivals] = history.sites;
   if (!site?.own) return [];
   const findings = [];
+  const slowest = slowestLcpPart(site.lcpParts);
   for (const spec of Object.values(CRUX_METRICS)) {
     const mine = site.trend[spec.key];
     if (!mine || mine.latest === null) continue;
@@ -78,11 +131,21 @@ export function cruxHistoryFindings(history) {
       why: "Chrome's field data from real visitors is what Google uses for the page experience signals, and it is what people feel.",
       evidence: [
         `Your site, phones, 75th percentile: ${shown(spec.key, mine.latest)} (${shown(spec.key, mine.before)} 12 weeks ago).`,
-        ...better.map((rival) => `${rival.domain}: ${shown(spec.key, rival.trend[spec.key].latest)}.`)
+        ...better.map((rival) => `${rival.domain}: ${shown(spec.key, rival.trend[spec.key].latest)}.`),
+        ...(spec.key === "lcp" && slowest
+          ? [
+              `Where the time goes on pages whose main element is an image: ${Object.values(LCP_PARTS)
+                .filter((part) => Number.isFinite(site.lcpParts[part.key]))
+                .map((part) => `${part.label.toLowerCase()} ${shown("lcp", site.lcpParts[part.key])}`)
+                .join(", ")}.`
+            ]
+          : [])
       ].join(" "),
       fix:
         spec.key === "lcp"
-          ? "Make the main image or heading load first: preload the hero image, serve it at the right size in a modern format, and cut render-blocking CSS and scripts."
+          ? slowest
+            ? `${slowest.label} takes the most time. ${slowest.fix}`
+            : "Make the main image or heading load first: preload the hero image, serve it at the right size in a modern format, and cut render-blocking CSS and scripts."
           : spec.key === "inp"
             ? "Break up long JavaScript tasks, load third-party scripts later, and keep click handlers short."
             : "Give images, embeds and ads fixed sizes, and don't insert content above what is already shown.",
