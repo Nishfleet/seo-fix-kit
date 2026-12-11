@@ -176,7 +176,7 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
     engineVersion: VERSION,
     score: typeof report?.score === "number" ? report.score : null,
     projectedScore: report?.projectedScore || null,
-    fixPrompt: report && !teaser ? reportFixPrompt(report) : "",
+    fixPrompt: report && !teaser ? reportFixPrompt(checkFixPromptReport(report)) : "",
     crawlers: crawlerSummary(report?.crawlerAccess),
     measured: {
       staticWordCount: page?.rawUnavailable ? null : (page?.static?.wordCount ?? null),
@@ -216,6 +216,11 @@ export async function auditWhenBrowserFrees(run, waits = BUSY_SERVER_WAITS_MS) {
       await new Promise((resolve) => setTimeout(resolve, waits[attempt]));
     }
   }
+}
+
+export function checkFixPromptReport(report = {}) {
+  const titles = new Set((report.findings || []).map((finding) => finding.title));
+  return { ...report, repairPlan: (report.repairPlan || []).filter((plan) => titles.has(plan.title)) };
 }
 
 export function teaserFor(env, hostname, teaser) {

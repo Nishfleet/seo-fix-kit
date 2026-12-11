@@ -212,6 +212,25 @@ const ROWS = [
       )
   ],
   [
+    "recheck 11 Dec",
+    "the free check's fix prompt lists only scored problems, never repair-plan extras like crawl scale",
+    () => {
+      const report = {
+        url: "https://example.com/",
+        score: 100,
+        findings: [{ title: "Missing meta description", severity: "notice", evidence: "none" }],
+        repairPlan: [
+          { title: "Requested crawl scale needs staged rendered batches", fix: "stage it" },
+          { title: "Missing meta description", fix: "add one" }
+        ]
+      };
+      const prompt = buildPublicCheckResponse(report, { teaser: false }).fixPrompt;
+      assert.match(prompt, /Missing meta description/);
+      assert.doesNotMatch(prompt, /crawl scale/);
+      assert.equal(buildPublicCheckResponse({ ...report, findings: [] }, { teaser: false }).fixPrompt, "");
+    }
+  ],
+  [
     "#453, #489, #495",
     "no route a signed-in free customer can call, read or write, by cookie or API key, shows a locked report's details",
     async (t) => {
@@ -572,6 +591,21 @@ const ROWS = [
       }));
       const audit = buildPlatformSeoAudit({ pages });
       assert.ok(!(audit.summary.detectedPlatformNames || []).includes("Shopify"), JSON.stringify(audit.summary));
+      const aboutPlatforms = {
+        url: "https://example.com/",
+        finalUrl: "https://example.com/",
+        rendered: {
+          bodySample: "Fix SEO on WordPress, Shopify, Magento and BigCommerce sites.",
+          links: [{ href: "https://example.com/integrations/wordpress", text: "WordPress" }],
+          scripts: ["https://example.com/app.js"]
+        }
+      };
+      const named = buildPlatformSeoAudit({ pages: [aboutPlatforms] }).summary.detectedPlatformNames || [];
+      assert.deepEqual(named, [], "a page that only talks about platforms is not built on them");
+      const built = buildPlatformSeoAudit({
+        pages: [{ ...aboutPlatforms, rendered: { ...aboutPlatforms.rendered, generator: "WordPress 6.8" } }]
+      }).summary.detectedPlatformNames;
+      assert.ok(built.includes("WordPress"), JSON.stringify(built));
     }
   ],
   [

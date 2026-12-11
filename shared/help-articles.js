@@ -757,7 +757,10 @@ export const HELP_ARTICLES = [
       "difficulty",
       "competitors",
       "tags",
-      "groups"
+      "groups",
+      "multi-source",
+      "sources",
+      "volumes"
     ],
     body: [
       "On paid plans, a report's **Insights** tab shows where you rank in Google's top 10 for your top keywords, next to your competitors, with keyword difficulty and how each position moved.",
