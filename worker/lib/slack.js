@@ -30,6 +30,7 @@ import { statusAlertText } from "../../shared/gbp-status.js";
  *   visibility?: { before?: number, now?: number, mentionDrop?: boolean, share?: { before?: number, now?: number } | null, overtakenBy?: { name?: string, before?: number, now?: number }[] },
  *   sentiment?: { before?: number, now?: number, engines?: { engine?: string, label?: string, before?: number, now?: number }[], topNegativeAspect?: { label?: string } },
  *   connection?: { service?: string, reason?: string, since?: string, reconnect_url?: string },
+ *   posts?: Array<{ label?: string, keyword?: string, post_url?: string, status_label?: string }>,
  *   comment?: { author?: string, mentioned?: string[], issue_title?: string, body?: string, url?: string },
  *   critical?: Array<{ title?: string, before?: string, after?: string, url?: string }>,
  *   critical_count?: number,
@@ -596,6 +597,27 @@ function siteExpiring(data, origin) {
  * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
  */
+function postLost(data, origin) {
+  const posts = Array.isArray(data.posts) ? data.posts : [];
+  const header = `${plural(posts.length, "post")} for ${data.site?.host || "your site"} stopped linking to you`;
+  return {
+    text: header,
+    header,
+    body: posts
+      .slice(0, 5)
+      .map(
+        (row) =>
+          `• ${esc(row.label || "")} for "${esc(row.keyword || "")}": ${esc(row.status_label || "")}. ${row.post_url || ""}`
+      )
+      .join("\n"),
+    action: { url: `${origin}/beta/reports`, label: "Open your reports" }
+  };
+}
+
+/** @param {SlackEventData} data
+ * @param {string} origin
+ * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
+ */
 function crawlersSilent(data, origin) {
   const crawlers = data.crawlers || [];
   const site = data.site?.host || host(data.site?.url) || "your site";
@@ -855,6 +877,7 @@ export function alertParts(eventType, data = {}, origin = "https://seofixkit.com
   if (eventType === "traffic.dropped") return trafficDropped(data, base);
   if (eventType === "crawlers.silent") return crawlersSilent(data, base);
   if (eventType === "connection.broken") return connectionBroken(data, base);
+  if (eventType === "post_stack.post_lost") return postLost(data, base);
   if (eventType === "review.low_star") return reviewLowStar(data, base);
   if (eventType === "review.reply_rejected") return reviewReplyRejected(data, base);
   if (eventType === "link.lost") return linkLost(data, base);

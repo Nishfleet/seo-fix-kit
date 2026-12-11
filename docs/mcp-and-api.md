@@ -70,7 +70,7 @@ so the site's CI and preview deploys run on that pull request.
 | `publish_ad_draft` | Add an approved responsive search ad to an existing ad group, paused |
 | `domain_links` | Authority, referring domains and link gap |
 | `link_opportunities` | Ranked sites to ask for a link, joined from every link signal (see below) |
-| `list_post_stacks`, `create_post_stack`, `record_post`, `check_posts` | Per-keyword posts for your own channels, with live and Google tracking ([post-stack.md](post-stack.md)) |
+| `list_post_stacks`, `create_post_stack`, `record_post`, `check_posts`, `publish_post` | Per-keyword posts for your own channels, with live and Google tracking ([post-stack.md](post-stack.md)) |
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
 | `do_not_contact` | Lists, checks, adds to or removes from the account-wide outreach do-not-contact list |
 | `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |

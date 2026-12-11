@@ -50,7 +50,7 @@ import {
   apiRemoveFromDoNotContact
 } from "./do-not-contact.js";
 import { apiPostStacks } from "./post-stack.js";
-import { CHANNEL_IDS, POST_STATUSES } from "../../shared/post-stack.js";
+import { CHANNEL_IDS, POST_STATUSES, PUBLISHABLE_CHANNELS } from "../../shared/post-stack.js";
 import { apiRankDevices } from "./rank-devices.js";
 import { apiRankKeywords } from "./rank-keywords.js";
 import { apiContentInventory } from "./content-inventory.js";
@@ -1293,6 +1293,34 @@ function createServer(request, env, ctx, readOnly = false) {
     },
     ({ audit_id }) =>
       call(`/v1/audits/${encodeURIComponent(audit_id)}/post-stacks/check`, apiPostStacks, { method: "POST", body: {} })
+  );
+
+  server.registerTool(
+    "publish_post",
+    {
+      title: "Publish a post stack draft",
+      annotations: {
+        title: "Publish a post stack draft",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Publishes one draft of a post stack from the owner's own connected account and records its URL: github_gist (public gist, needs a gist-only GitHub token saved in the app), google_doc (a Google Doc shared and published to the web, needs the owner's Google connection with Docs allowed) or linkedin (a public post, needs the owner's LinkedIn sign-in). Other channels can't be published by apps: use the draft's composeUrl. Takes audit_id, stack_id (from list_post_stacks) and channel, plus confirm: true. Returns the published post URL and the post's new status. This posts publicly in the owner's name, so call it only after the owner approved this exact draft; a post that is already live is refused. Needs an API key and a paid plan. Example: publish the github_gist draft of the stack for \"seo audit\" after the owner says yes.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        stack_id: z.string(),
+        channel: z.enum(PUBLISHABLE_CHANNELS),
+        confirm: z.literal(true).describe("true only after the owner approved publishing this exact draft")
+      })
+    },
+    ({ audit_id, stack_id, channel }) =>
+      call(
+        `/v1/audits/${encodeURIComponent(audit_id)}/post-stacks/${encodeURIComponent(stack_id)}/publish`,
+        apiPostStacks,
+        { method: "POST", body: { channel } }
+      )
   );
 
   server.registerTool(
