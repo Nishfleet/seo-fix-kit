@@ -92,6 +92,7 @@ import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 import { pushGhlSummaryForHost } from "../lib/gohighlevel.js";
 import { filterVisible } from "../lib/team-sites.js";
 import { logServerError, runIsolatedSteps } from "../lib/server-errors.js";
+import { selfAwareFetch } from "../lib/self-fetch.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -1684,6 +1685,7 @@ async function getAuditJob(request, env) {
 function workerAuditEngine(env) {
   return createAuditEngine({
     launchBrowser: async () => timedBrowser(env, await puppeteer.launch(env.BROWSER)),
+    fetchImpl: selfAwareFetch(env),
     pagespeedApiKey: env.GOOGLE_PAGESPEED_API_KEY || env.PAGESPEED_API_KEY || "",
     pagespeedDisabled: env.SEOFIXKIT_PAGESPEED_DISABLED === "1",
     youtubeApiKey: env.YOUTUBE_API_KEY || "",
