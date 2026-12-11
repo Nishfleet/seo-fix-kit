@@ -37,33 +37,38 @@ const PLATFORM_SIGNATURES = [
     id: "wordpress",
     name: "WordPress",
     category: "cms",
-    patterns: [/wordpress/i, /\/wp-content\//i, /\/wp-includes\//i, /\/wp-json\b/i]
+    names: [/wordpress/i],
+    patterns: [/\/wp-content\//i, /\/wp-includes\//i, /\/wp-json\b/i]
   },
   {
     id: "woocommerce",
     name: "WooCommerce",
     category: "ecommerce",
-    patterns: [/woocommerce/i, /\/wp-content\/plugins\/woocommerce\//i, /wc-ajax=/i]
+    names: [/woocommerce/i],
+    patterns: [/\/wp-content\/plugins\/woocommerce\//i, /wc-ajax=/i]
   },
   {
     id: "shopify",
     name: "Shopify",
     category: "ecommerce",
-    patterns: [/shopify/i, /cdn\.shopify\.com/i, /\.myshopify\.com/i]
+    names: [/shopify/i],
+    patterns: [/cdn\.shopify\.com/i, /\.myshopify\.com/i]
   },
   {
     id: "magento",
     name: "Magento",
     category: "ecommerce",
-    patterns: [/magento/i, /\/static\/frontend\//i, /\/media\/catalog\/product\//i, /mage\//i]
+    names: [/magento/i],
+    patterns: [/\/static\/frontend\//i, /\/media\/catalog\/product\//i, /mage\//i]
   },
   {
     id: "bigcommerce",
     name: "BigCommerce",
     category: "ecommerce",
-    patterns: [/bigcommerce/i, /cdn\d+\.bigcommerce\.com/i, /\/stencil\//i]
+    names: [/bigcommerce/i],
+    patterns: [/cdn\d+\.bigcommerce\.com/i, /\/stencil\//i]
   },
-  { id: "prestashop", name: "PrestaShop", category: "ecommerce", patterns: [/prestashop/i, /\/modules\/ps_/i] }
+  { id: "prestashop", name: "PrestaShop", category: "ecommerce", names: [/prestashop/i], patterns: [/\/modules\/ps_/i] }
 ];
 
 const SEO_PLUGIN_PATTERNS = [
@@ -87,7 +92,10 @@ export function buildPlatformSeoAudit(report = {}) {
   const pages = Array.isArray(report.pages) ? report.pages : [];
   const evidenceRows = pages.map(pageEvidence);
   const signals = evidenceRows.flatMap((row) => row.signals);
-  const detectedPlatforms = detectPlatforms(signals);
+  const detectedPlatforms = detectPlatforms(
+    signals,
+    evidenceRows.flatMap((row) => row.generators)
+  );
   const pluginResources = wordpressPluginResources(evidenceRows);
   const appResources = shopifyAppResources(evidenceRows);
   const seoPlugins = detectSeoPlugins(signals);
@@ -205,12 +213,11 @@ function pageEvidence(page = {}) {
   const scripts = [...(rendered.scripts || []), ...(staticFacts.scripts || [])];
   const stylesheets = [...(rendered.stylesheets || []), ...(staticFacts.stylesheets || [])];
   const imageChecks = page.imageChecks || [];
+  const generators = [rendered.generator || "", staticFacts.generator || ""].filter(Boolean);
   const signals = [
     url,
-    rendered.generator || "",
-    staticFacts.generator || "",
-    rendered.bodySample || "",
-    ...allLinks.map((link) => `${link.href || ""} ${link.text || ""}`),
+    ...generators,
+    ...allLinks.map((link) => link.href || ""),
     ...scripts.map((script) => script.src || script),
     ...stylesheets.map((sheet) => sheet.href || sheet),
     ...resources.map((resource) => `${resource.url || ""} ${resource.label || ""} ${resource.type || ""}`)
@@ -233,16 +240,19 @@ function pageEvidence(page = {}) {
     scripts,
     resources,
     scriptMainThread: Array.isArray(rendered.scriptMainThread) ? rendered.scriptMainThread : [],
-    signals
+    signals,
+    generators
   };
 }
 
-function detectPlatforms(signals = []) {
+function detectPlatforms(signals = [], generators = []) {
   const textRows = signals.map((signal) => String(signal || ""));
+  const generatorRows = new Set(generators.map((signal) => String(signal || "")));
   return PLATFORM_SIGNATURES.map((platform) => {
     const matches = [];
     for (const row of textRows) {
-      for (const pattern of platform.patterns) {
+      const patterns = generatorRows.has(row) ? [...platform.names, ...platform.patterns] : platform.patterns;
+      for (const pattern of patterns) {
         if (pattern.test(row)) {
           matches.push(cleanEvidence(row));
           break;
