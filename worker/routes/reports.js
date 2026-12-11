@@ -454,6 +454,7 @@ async function compareReports(request, env) {
   }
   const other = await ownerReportRow(env, otherId, access);
   if (!other) return json({ error: "That report isn't kept any more, or it's for another site." }, 404);
+  if (!(await hasFullReportAccess(env, access, otherId))) return planRequiredResponse();
   const [newer, older] = String(other.created_at) > String(base.created_at) ? [other, base] : [base, other];
   const rules = await ignoreRulesFor(env, base.owner_email || access.ownerEmail, host);
   const delta = buildReportDelta(
