@@ -31,7 +31,24 @@ function isoDay(year, month, day) {
   return date.getUTCMonth() === m - 1 ? `${y}-${pad(m)}-${pad(d)}` : "";
 }
 
-export function parseRankDate(value) {
+const SLASH_DATE = /(?:^|\D)(\d{1,2})\/(\d{1,2})\/(20\d{2})(?!\d)/;
+
+/** @param {unknown[]} cells
+ * @returns {boolean} */
+export function slashDatesDayFirst(cells) {
+  let dayFirst = false;
+  for (const cell of cells) {
+    const match = String(cell || "").match(SLASH_DATE);
+    if (!match) continue;
+    if (Number(match[2]) > 12) return false;
+    if (Number(match[1]) > 12) dayFirst = true;
+  }
+  return dayFirst;
+}
+
+/** @param {unknown} value
+ * @param {{ dayFirst?: boolean }} [options] */
+export function parseRankDate(value, { dayFirst = false } = {}) {
   const text = String(value || "").trim();
   let match = text.match(/(20\d{2})-(\d{1,2})-(\d{1,2})/);
   if (match) return isoDay(match[1], match[2], match[3]);
@@ -39,10 +56,11 @@ export function parseRankDate(value) {
   if (match) return isoDay(match[1], match[2], match[3]);
   match = text.match(/(?:^|\D)(\d{1,2})\.(\d{1,2})\.(20\d{2})(?!\d)/);
   if (match) return isoDay(match[3], match[2], match[1]);
-  match = text.match(/(?:^|\D)(\d{1,2})\/(\d{1,2})\/(20\d{2})(?!\d)/);
+  match = text.match(SLASH_DATE);
   if (match) {
     const [first, second] = [Number(match[1]), Number(match[2])];
-    return first > 12 ? isoDay(match[3], second, first) : isoDay(match[3], first, second);
+    const dayLeads = first > 12 || (dayFirst && second <= 12);
+    return dayLeads ? isoDay(match[3], second, first) : isoDay(match[3], first, second);
   }
   match = text.toLowerCase().match(/([a-z]{3})[a-z]*\.? (\d{1,2}),? (20\d{2})/);
   if (match && MONTHS.includes(match[1])) return isoDay(match[3], MONTHS.indexOf(match[1]) + 1, match[2]);
@@ -70,10 +88,11 @@ function headerRow(rows) {
 
 function wideColumns(header) {
   const dates = new Map();
+  const dayFirst = slashDatesDayFirst(header);
   header.forEach((cell, index) => {
     const name = normal(cell);
     if (KEYWORD_HEADERS.test(name)) return;
-    const date = parseRankDate(cell);
+    const date = parseRankDate(cell, { dayFirst });
     if (!date) return;
     const entry = dates.get(date) || { rank: -1, url: -1 };
     if (/landing|url|page/.test(name)) entry.url = index;
@@ -131,8 +150,9 @@ export function parseRankHistoryCsv(text, { now = Date.now() } = {}) {
   };
   let format = "long";
   if (dateAt >= 0 && rankAt >= 0) {
+    const dayFirst = slashDatesDayFirst(body.map((row) => row[dateAt]));
     for (const row of body) {
-      add(row[keywordAt], parseRankDate(row[dateAt]), row[rankAt], row[urlAt]);
+      add(row[keywordAt], parseRankDate(row[dateAt], { dayFirst }), row[rankAt], row[urlAt]);
       keepTags(row[keywordAt], row[tagAt]);
     }
   } else {
