@@ -321,19 +321,24 @@ const UNIT_WORD = /^(suite|ste|unit|apt|apartment|flat|floor|room|no|#)$/i;
 
 function enteredPostcodeTokens(expectedAddress = "") {
   const [first, ...rest] = String(expectedAddress).replace(/〒/g, " ").split(",");
-  const parts = rest.length ? rest.filter((part) => !/^\s*\d{1,5}[a-z]?\s*$/i.test(part)) : [first];
-  const tokens = parts.flatMap((part) => {
+  const parts = (rest.length ? rest.filter((part) => !/^\s*\d{1,5}[a-z]?\s*$/i.test(part)) : [first]).map((part) => {
     const words = part
       .trim()
       .replace(/#(?=\d)/g, "# ")
       .split(/\s+/);
     return words.filter((_, index) => !UNIT_WORD.test(words[index - 1] || ""));
   });
-  if (!rest.length && /^\d{1,5}[a-z]?$/i.test(tokens[0] || "")) tokens.shift();
-  const joined = tokens.flatMap((token, index) =>
-    /^\d{3}$/.test(token) && /^\d{2}$/.test(tokens[index + 1] || "") ? [`${token}${tokens[index + 1]}`] : []
+  if (!rest.length && /^\d{1,5}[a-z]?$/i.test(parts[0][0] || "")) parts[0].shift();
+  const joined = parts.flatMap((words) =>
+    STREET_PART.test(` ${words.join(" ").toLowerCase()}`)
+      ? []
+      : words.flatMap((word, index) =>
+          (index === 0 || !rest.length) && /^\d{3}$/.test(word) && /^\d{2}$/.test(words[index + 1] || "")
+            ? [`${word}${words[index + 1]}`]
+            : []
+        )
   );
-  return [...tokens.map((token) => token.replace(/[.;]$/, "")), ...joined];
+  return [...parts.flat().map((token) => token.replace(/[.;]$/, "")), ...joined];
 }
 
 const zipPlusFour = (postal = "", expectedAddress = "") => {

@@ -1899,6 +1899,13 @@ test("sweep 62: branches marked up alone, towns inside the entered address, many
     "78701"
   );
   await P(
+    "P14",
+    "no postcode typed, 'Building 12, 300 51 Main St, Leeds': the house numbers are not read as a '111 51' code",
+    "Building 12, 300 51 Main St, Leeds",
+    "300 Main St",
+    "LS1 5HD"
+  );
+  await P(
     "P13",
     "Korea '서울특별시 중구 세종대로 110 04524', stale markup '04520' (want 6)",
     "서울특별시 중구 세종대로 110 04524",
