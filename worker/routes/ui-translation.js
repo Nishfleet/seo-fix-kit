@@ -8,6 +8,8 @@ import { UI_AUDIENCE, translateBatch, translatorConfigured } from "./report-tran
 const BATCH_SIZE = 60;
 const PER_RUN = 360;
 const overlayKey = (language) => `ui-translations/${language}.json`;
+const AVAILABLE_KEY = "ui-translations/available.json";
+const READY_SHARE = 0.9;
 
 export async function readOverlay(env, language) {
   const object = await env.REPORTS?.get(overlayKey(language));
@@ -29,6 +31,17 @@ export async function getUiTranslation(request, env) {
   return response;
 }
 
+export async function listUiLanguages(_request, env) {
+  const object = await env.REPORTS?.get(AVAILABLE_KEY).catch(() => null);
+  const saved = object ? parseJson(await object.text(), {}) : {};
+  const languages = Array.isArray(saved?.languages)
+    ? saved.languages.filter((code) => isUiLanguage(code) && code !== "en")
+    : [];
+  const response = json({ languages: ["en", ...languages] });
+  response.headers.set("cache-control", "public, max-age=3600");
+  return response;
+}
+
 function vendorFetch(input, init) {
   // eslint-disable-next-line no-restricted-globals -- the fixed Anthropic API host, never a user-supplied URL
   return fetch(input, init);
@@ -46,12 +59,17 @@ export async function translateMissingUiStrings(env, { fetcher = vendorFetch, st
   if (!translatorConfigured(env) || !env.REPORTS) return { translated: 0 };
   strings ||= [...new Set([...UI_STRINGS, ...(await pageStringList(env))])];
   let translated = 0;
+  const ready = [];
+  const wanted = new Set(strings);
+  const share = (dictionary) => strings.length && 1 - missingStrings(strings, dictionary).length / strings.length;
   for (const [language, name] of Object.entries(UI_LANGUAGE_NAMES_EN)) {
     const [base, overlay] = await Promise.all([readStatic(env, language), readOverlay(env, language)]);
-    const wanted = new Set(strings);
     const kept = Object.fromEntries(Object.entries(overlay).filter(([source]) => wanted.has(source)));
     const missing = missingStrings(strings, { ...base, ...kept }, PER_RUN);
-    if (!missing.length && Object.keys(kept).length === Object.keys(overlay).length) continue;
+    if (!missing.length && Object.keys(kept).length === Object.keys(overlay).length) {
+      if (share({ ...base, ...kept }) >= READY_SHARE) ready.push(language);
+      continue;
+    }
     const batches = [];
     for (let index = 0; index < missing.length; index += BATCH_SIZE)
       batches.push(missing.slice(index, index + BATCH_SIZE));
@@ -63,6 +81,10 @@ export async function translateMissingUiStrings(env, { fetcher = vendorFetch, st
     await env.REPORTS.put(overlayKey(language), JSON.stringify({ ...kept, ...added }), {
       httpMetadata: { contentType: "application/json" }
     });
+    if (share({ ...base, ...kept, ...added }) >= READY_SHARE) ready.push(language);
   }
-  return { translated };
+  await env.REPORTS.put(AVAILABLE_KEY, JSON.stringify({ languages: ready, updated_at: new Date().toISOString() }), {
+    httpMetadata: { contentType: "application/json" }
+  });
+  return { translated, ready };
 }

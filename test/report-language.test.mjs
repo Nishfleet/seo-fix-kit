@@ -197,6 +197,36 @@ test("the scheduled UI translator fills only missing strings, per language, and 
   assert.equal((await app.fetch(new Request("https://seofixkit.com/api/ui-translations/xx"), env, ctx)).status, 400);
 });
 
+test("the language picker lists only languages whose interface dictionary is nearly complete", async () => {
+  const { translateMissingUiStrings } = await import("../worker/routes/ui-translation.js");
+  const objects = new Map();
+  const env = {
+    AI_VISIBILITY_ANTHROPIC_API_KEY: "key",
+    REPORTS: {
+      get: async (key) => (objects.has(key) ? { text: async () => objects.get(key) } : null),
+      put: async (key, value) => objects.set(key, value)
+    }
+  };
+  const list = async () =>
+    (await (await app.fetch(new Request("https://seofixkit.com/api/ui-translations"), env, ctx)).json()).languages;
+  assert.deepEqual(await list(), ["en"], "no dictionaries yet, so English only");
+  const fetcher = async (_url, init) => {
+    const prompt = JSON.parse(String(init.body)).messages[0].content;
+    const strings = JSON.parse(prompt.slice(prompt.lastIndexOf("\n[") + 1));
+    const language = prompt.match(/into (\w+)/)[1];
+    if (language !== "German") return new Response("busy", { status: 529 });
+    return Response.json({
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify({ translations: strings.map((s) => `~${s}`) }) }]
+    });
+  };
+  const { ready } = await translateMissingUiStrings(env, { fetcher, strings: ["Save", "Cancel"] });
+  assert.deepEqual(ready, ["de"], "every other translation failed, so only German is complete");
+  assert.deepEqual(await list(), ["en", "de"]);
+  objects.set("ui-translations/available.json", JSON.stringify({ languages: ["de", "xx", "en"] }));
+  assert.deepEqual(await list(), ["en", "de"], "unknown codes and English are never listed twice");
+});
+
 test("every report language is a two-letter route code with an English name, and only Arabic, Hebrew, Persian and Urdu are right to left", async () => {
   const { REPORT_LANGUAGES, languageDirection } = await import("../shared/report-language.js");
   const { UI_LANGUAGE_NAMES_EN, isUiLanguage } = await import("../shared/ui-language.js");

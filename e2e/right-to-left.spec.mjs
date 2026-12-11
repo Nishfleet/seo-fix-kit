@@ -55,3 +55,15 @@ for (const [language, dictionary] of Object.entries(LANGUAGES)) {
     });
   });
 }
+
+test("the language picker offers only languages with a finished interface translation", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /^Language/ })).toHaveCount(0);
+
+  await page.route("**/api/ui-translations", (route) => route.fulfill({ json: { languages: ["en", "he"] } }));
+  await page.goto("/");
+  const picker = page.getByRole("combobox", { name: /^Language/ }).first();
+  await expect(picker).toBeVisible();
+  await expect(picker.locator("option")).toHaveText(["English", "עברית"]);
+});
