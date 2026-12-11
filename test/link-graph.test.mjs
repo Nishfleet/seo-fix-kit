@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
 import fc from "fast-check";
-import { buildLinkGraph } from "../server/build-link-graph.js";
+import { buildLinkGraph, latestRelease, releaseCandidates } from "../server/build-link-graph.js";
 import {
   LINK_GRAPH_MANIFEST_KEY,
   authorityScore,
@@ -191,4 +191,18 @@ test("the link gap never lists the site itself or a domain that already links to
       }
     )
   );
+});
+
+test("the monthly build finds the newest published web graph without a repo variable", async () => {
+  const names = releaseCandidates(new Date(Date.UTC(2026, 0, 15)), 3);
+  assert.deepEqual(names, ["cc-main-2025-26-nov-dec-jan", "cc-main-2025-oct-nov-dec", "cc-main-2025-sep-oct-nov"]);
+  const asked = [];
+  const fetchImpl = async (url) => {
+    asked.push(url);
+    if (!url.includes("cc-main-2026-sep-oct-nov/")) throw new Error(`${url}: HTTP 404`);
+  };
+  const release = await latestRelease({ now: new Date(Date.UTC(2026, 11, 11)), fetchImpl });
+  assert.equal(release, "cc-main-2026-sep-oct-nov");
+  assert.match(asked[0], /cc-main-2026-oct-nov-dec\/domain\/cc-main-2026-oct-nov-dec-domain-vertices\.txt\.gz$/);
+  assert.equal(await latestRelease({ fetchImpl: async () => Promise.reject(new Error("404")) }), "");
 });

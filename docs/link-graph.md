@@ -42,10 +42,10 @@ Hosts are mapped to their registrable domain (`shop.example.co.uk` →
 1. The repo's `production` environment already has `CLOUDFLARE_API_TOKEN` and
    `CLOUDFLARE_ACCOUNT_ID` (D1 backup). Give that token **Workers R2 Storage:
    Edit** on the account.
-2. Set the repo variable `LINK_GRAPH_RELEASE` to the newest web graph name
-   from commoncrawl.org's web graph announcements (for example
-   `cc-main-2026-may-jun-jul`), then run the workflow once by hand. Update the
-   variable when Common Crawl publishes a new graph; the monthly run rebuilds it.
+2. Run the workflow once by hand. With no release given it builds the newest
+   web graph Common Crawl has published (it tries the last eight three-month
+   names, like `cc-main-2026-sep-oct-nov`). To pin one, pass a release or set the
+   repo variable `LINK_GRAPH_RELEASE`.
 3. Nothing else: reports pick the data up within 10 minutes.
 
 ## Cost and limits

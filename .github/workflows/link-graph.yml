@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "Common Crawl web graph release, like cc-main-2026-may-jun-jul (blank = the LINK_GRAPH_RELEASE variable)"
+        description: "Common Crawl web graph release, like cc-main-2026-may-jun-jul (blank = the LINK_GRAPH_RELEASE variable, else the newest published)"
         required: false
 
 concurrency:
@@ -37,7 +37,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - name: Build and publish ${{ env.RELEASE }}
+      - name: Build and publish ${{ env.RELEASE || 'latest' }}
         run: |
-          test -n "$RELEASE" || { echo "::error::set the repo variable LINK_GRAPH_RELEASE or pass a release"; exit 1; }
-          node --max-old-space-size=12288 server/build-link-graph.js --release "$RELEASE" --out "$RUNNER_TEMP/link-graph" --upload
+          node --max-old-space-size=12288 server/build-link-graph.js --release "${RELEASE:-latest}" --out "$RUNNER_TEMP/link-graph" --upload
