@@ -248,8 +248,15 @@ jobs:
       # New D1 migrations (WAITLIST_DB) go live before the code that needs them.
       - name: Apply D1 migrations
         run: npx cf d1 migrations apply 887316c4-ca9d-4068-a7fa-1f530b479437
+      # cf deploy always runs strict in CI and stops when the Worker was last changed in the
+      # Cloudflare dashboard (adding a secret there counts). The repo config is the source of
+      # truth (owner's decision, 11 Dec 2026), so only that conflict is answered and deployed.
       - id: deploy
-        run: npx cf deploy --prebuilt --message "$GITHUB_SHA"
+        run: |
+          if npx cf deploy --prebuilt --message "$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/deploy.log"; then exit 0; fi
+          grep -q "set via the Cloudflare Dashboard" "$RUNNER_TEMP/deploy.log" || exit 1
+          echo "::warning::The Worker was last changed in the Cloudflare dashboard; deploying the repo config over it."
+          yes | CI=false script -qefc "npx cf deploy --prebuilt --message $GITHUB_SHA" /dev/null
       # Deep smoke (server/smoke-production.mjs): /api/health fields, /api/deep-health with the
       # webhook signature self-test, the /check page and the /mcp auth challenge. A failure rolls back.
       - name: Smoke the production site
