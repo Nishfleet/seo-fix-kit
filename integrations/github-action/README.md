@@ -25,7 +25,7 @@ jobs:
     if: github.event.deployment_status.state == 'success' && github.event.deployment.environment != 'Production'
     runs-on: ubuntu-latest
     steps:
-      - uses: Nishfleet/seofixkit-action@v1
+      - uses: Nishfleet/seo-fix-kit/integrations/github-action@main
         with:
           api-key: ${{ secrets.SEOFIXKIT_API_KEY }}
           production-url: https://www.example.com
@@ -33,6 +33,8 @@ jobs:
             /
             /pricing
 ```
+
+The action runs straight from this repository's `integrations/github-action` folder, so `@main` always gets the latest build. To pin a version, replace `main` with a commit SHA from this repository.
 
 On `pull_request` events pass the preview yourself, for example
 `preview-url: https://my-app-git-${{ github.head_ref }}-my-team.vercel.app`.

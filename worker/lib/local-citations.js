@@ -27,7 +27,7 @@ async function search(env, body, fetcher, now, allowance) {
     const hit = await cached.json().catch(() => null);
     if (hit && now - Date.parse(hit.checkedAt) < CACHE_MS) return hit.organic;
   }
-  if (!allowance.take(SEARCH_COST_USD)) return null;
+  if (!(await allowance.take(SEARCH_COST_USD))) return null;
   const response = await fetcher(SEARCH_URL, {
     method: "POST",
     headers: { "x-api-key": String(env.SERPER_API_KEY), "content-type": "application/json" },

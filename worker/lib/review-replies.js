@@ -74,7 +74,7 @@ export async function draftReviewReplies(
       "PAID_FEATURE_LOCKED"
     );
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
-  if (!allowance.take(REVIEW_DRAFT_COST_USD))
+  if (!(await allowance.take(REVIEW_DRAFT_COST_USD)))
     throw new ReviewDraftError(
       "This month's AI and data allowance for your plan is used up. It resets on the 1st.",
       429,

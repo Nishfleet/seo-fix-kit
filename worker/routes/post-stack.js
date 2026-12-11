@@ -7,15 +7,17 @@ import {
   checkPostedLinks,
   createPostStack,
   nudgeIndexing,
+  publishStackPost,
   postStacksFor,
   recordPost
 } from "../lib/post-stack.js";
+import { PublishError } from "../lib/post-publish.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 import { resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
 const failure = (error) =>
-  error instanceof PostStackError
+  error instanceof PostStackError || error instanceof PublishError
     ? jsonNoStore({ error: error.message, code: error.code, ...error.extra }, error.status)
     : jsonNoStore({ error: "That didn't work. Try again." }, 502);
 
@@ -80,6 +82,13 @@ async function act(request, env, loaded, action, stackId) {
   if (request.method === "POST" && action === "check") {
     return jsonNoStore({ ok: true, checks: await checkPostedLinks(env, ownerEmail, report) });
   }
+  if (request.method === "POST" && action === "publish") {
+    const body = await readBody(request);
+    return jsonNoStore({
+      ok: true,
+      stack: await publishStackPost(env, ownerEmail, accessMode, report, stackId, body?.channel)
+    });
+  }
   if (request.method === "POST" && action === "index") {
     return jsonNoStore({ ok: true, indexing: await nudgeIndexing(env, ownerEmail, accessMode, report, stackId) });
   }
@@ -90,7 +99,7 @@ function parse(request, prefix) {
   const rest = new URL(request.url).pathname.split(prefix)[1] || "";
   const parts = rest.split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "check") return { action: "check", stackId: "" };
-  if (parts.length === 2 && parts[1] === "index") return { action: "index", stackId: parts[0] };
+  if (parts.length === 2 && ["index", "publish"].includes(parts[1])) return { action: parts[1], stackId: parts[0] };
   if (parts.length === 1) return { action: "post", stackId: parts[0] };
   return { action: "", stackId: "" };
 }

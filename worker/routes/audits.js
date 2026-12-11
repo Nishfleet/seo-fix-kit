@@ -92,6 +92,7 @@ import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 import { pushGhlSummaryForHost } from "../lib/gohighlevel.js";
 import { filterVisible } from "../lib/team-sites.js";
 import { logServerError, runIsolatedSteps } from "../lib/server-errors.js";
+import { selfAwareFetch } from "../lib/self-fetch.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -964,6 +965,7 @@ const AUDIT_JOB_RUNNING_STALE_MINUTES = 20;
 const AUDIT_JOB_QUEUED_STALE_MINUTES = 10;
 
 const BROWSER_BUSY_RETRY_SECONDS = 60;
+const BROWSER_BUSY_RAW_AFTER_SECONDS = 10 * 60;
 const AUDIT_CHUNK_MS = 8 * 60 * 1000;
 
 /** @param {string} jobId */
@@ -1314,6 +1316,9 @@ async function processAuditJob(env, jobId, context = {}) {
     const inputsPending = checkpoint?.inputs
       ? Promise.resolve(checkpoint.inputs)
       : gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRows, importedKeywordRows });
+    const rawHtmlOnly =
+      checkpoint?.rawHtmlOnly === true ||
+      Boolean(context.busySince && context.busySince <= isoSecondsFromNow(-BROWSER_BUSY_RAW_AFTER_SECONDS));
     const lateOptions = inputsPending.then((inputs) =>
       auditOptionsFromInputs(inputs, row, { importedBacklinkRows, importedKeywordRows })
     );
@@ -1331,6 +1336,7 @@ async function processAuditJob(env, jobId, context = {}) {
       crawlSettings: parseJson(row.crawl_settings_json, null),
       crawlAuth: await crawlAuthFor(env, row),
       renderedCrawlTarget: row.rendered_crawl_target || 0,
+      ...(rawHtmlOnly ? { rawHtmlOnly: true } : {}),
       lateOptions
     });
     const inputs = await inputsPending;
@@ -1347,7 +1353,10 @@ async function processAuditJob(env, jobId, context = {}) {
       microsoftAdsAccount
     } = inputs;
     if (report?.checkpoint) {
-      await env.REPORTS.put(auditCheckpointKey(jobId), JSON.stringify({ inputs, crawl: report.checkpoint }));
+      await env.REPORTS.put(
+        auditCheckpointKey(jobId),
+        JSON.stringify({ inputs, crawl: report.checkpoint, ...(rawHtmlOnly ? { rawHtmlOnly: true } : {}) })
+      );
       await env.WAITLIST_DB.prepare(
         `UPDATE audit_jobs SET status = 'queued', started_at = NULL, updated_at = ? WHERE id = ? AND status = 'running'`
       )
@@ -1410,10 +1419,11 @@ async function processAuditJob(env, jobId, context = {}) {
     if (error?.code === "BROWSER_BUSY" && busySince > isoSecondsFromNow(-2 * 60 * 60)) {
       await env.WAITLIST_DB.prepare(
         `UPDATE audit_jobs
-         SET status = 'queued', started_at = NULL, error = NULL, updated_at = ?
+         SET status = 'queued', started_at = NULL, error = NULL, updated_at = ?,
+             busy_retries = busy_retries + 1, busy_since = COALESCE(busy_since, ?)
          WHERE id = ? AND status = 'running'`
       )
-        .bind(new Date().toISOString(), jobId)
+        .bind(new Date().toISOString(), busySince, jobId)
         .run();
       await sendAuditQueueMessage(
         env,
@@ -1684,6 +1694,7 @@ async function getAuditJob(request, env) {
 function workerAuditEngine(env) {
   return createAuditEngine({
     launchBrowser: async () => timedBrowser(env, await puppeteer.launch(env.BROWSER)),
+    fetchImpl: selfAwareFetch(env),
     pagespeedApiKey: env.GOOGLE_PAGESPEED_API_KEY || env.PAGESPEED_API_KEY || "",
     pagespeedDisabled: env.SEOFIXKIT_PAGESPEED_DISABLED === "1",
     youtubeApiKey: env.YOUTUBE_API_KEY || "",
@@ -1762,7 +1773,7 @@ function renderedFixture(origin) {
   </head>
   <body>
     <div id="app">Loading app shell...</div>
-    <script>
+    <script nonce="__SFK_NONCE__">
       document.getElementById("app").innerHTML = \`
         <main>
           <h1>Rendered SaaS page with real content</h1>

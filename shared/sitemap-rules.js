@@ -210,6 +210,23 @@ export function sitemapFindings({
       )
     );
 
+  const scriptImages = html
+    .map((page) => ({ page, images: imagesAddedByScript(page) }))
+    .filter((item) => item.images.length);
+  if (inventory?.status === "ready" && scriptImages.length && !inventory.summary?.imageEntries) {
+    const count = scriptImages.reduce((sum, item) => sum + item.images.length, 0);
+    findings.push(
+      finding(
+        "notice",
+        "Images are not in an image sitemap",
+        "Google finds most images in a page's HTML, but images that only appear once JavaScript runs (lazy loaders, sliders, galleries) can be missed. An image sitemap lists them so they can show in Google Images.",
+        `${count} image${count === 1 ? "" : "s"} added by JavaScript on ${listed(scriptImages.map((item) => label(item.page)))}, and no <image:image> entries in the sitemap.`,
+        "Add <image:image> entries for these images, or put them in plain <img src> tags in the HTML. The Fix Pack's sitemap.xml includes image entries for every page.",
+        { source: "https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps" }
+      )
+    );
+  }
+
   const syntax = robots?.ok && typeof robots.body === "string" ? robotsSyntaxProblems(robots.body) : [];
   if (syntax.length)
     findings.push(
@@ -377,4 +394,32 @@ export function sitemapFetchFindings(inventory = null) {
     );
   }
   return findings;
+}
+
+const CONTENT_IMAGE_WIDTH = 200;
+
+function imageKey(src = "") {
+  try {
+    const url = new URL(src);
+    return `${url.host.replace(/^www\./, "")}${url.pathname}${url.search}`;
+  } catch {
+    return "";
+  }
+}
+
+export function imagesAddedByScript(page = {}) {
+  const rendered = page.rendered;
+  const staticFacts = page.static;
+  if (!rendered || !staticFacts || rendered === staticFacts || staticFacts.source === "raw-unavailable") return [];
+  if (!Array.isArray(staticFacts.images) || !Array.isArray(rendered.images)) return [];
+  const inHtml = new Set(staticFacts.images.map((image) => imageKey(image.src)).filter(Boolean));
+  const found = new Set();
+  for (const image of rendered.images) {
+    if (!/^https?:/i.test(image.src || "") || image.ariaHidden || /^(presentation|none)$/i.test(image.role || ""))
+      continue;
+    if (Math.max(Number(image.naturalWidth) || 0, Number(image.displayWidth) || 0) < CONTENT_IMAGE_WIDTH) continue;
+    const key = imageKey(image.src);
+    if (key && !inHtml.has(key)) found.add(image.src);
+  }
+  return [...found];
 }

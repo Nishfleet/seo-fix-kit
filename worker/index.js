@@ -80,6 +80,7 @@ import { grantReviewerAccess, revokeReviewerAccess } from "./routes/reviewer-acc
 import * as searchConsoleApi from "./routes/search-console-api.js";
 import * as bingApi from "./routes/bing-api.js";
 import { finishShopifyInstall, launchShopifyApp } from "./routes/shopify-app.js";
+import { registerSelfFetch } from "./lib/self-fetch.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import { runLiveTool } from "./routes/live-tools.js";
 import * as status from "./routes/status.js";
@@ -135,6 +136,7 @@ import * as linkOpportunities from "./routes/link-opportunities.js";
 import * as outreachMail from "./routes/outreach-mail.js";
 import * as doNotContact from "./routes/do-not-contact.js";
 import { apiPostStacks, reportPostStacks } from "./routes/post-stack.js";
+import { finishLinkedinPublishConnect, postPublishAccounts } from "./routes/post-publish.js";
 import * as gbpPosts from "./routes/gbp-posts.js";
 import * as gbpEdits from "./routes/gbp-edits.js";
 import * as reviewReplies from "./routes/review-replies.js";
@@ -566,6 +568,9 @@ app.delete("/api/developer/tokens/:id", route(developerApi.revokeDeveloperApiTok
 app.post("/api/developer/webhooks", route(developerApi.createDeveloperWebhook));
 app.patch("/api/developer/webhooks/:id", route(developerApi.updateDeveloperWebhook));
 app.delete("/api/developer/webhooks/:id", route(developerApi.revokeDeveloperWebhook));
+app.post("/api/developer/webhooks/:id/rotate", (c) =>
+  developerApi.rotateDeveloperWebhookSecret(c.req.raw, c.env, c.req.param())
+);
 app.get("/api/team", route(reports.getTeamMembers));
 app.post("/api/team/members", route(reports.createTeamMember));
 app.patch("/api/team/members/:id", route(reports.updateTeamMember));
@@ -899,6 +904,12 @@ app.post("/api/reports/:id/post-stacks", route(reportPostStacks));
 app.post("/api/reports/:id/post-stacks/check", route(reportPostStacks));
 app.put("/api/reports/:id/post-stacks/:stackId", route(reportPostStacks));
 app.post("/api/reports/:id/post-stacks/:stackId/index", route(reportPostStacks));
+app.post("/api/reports/:id/post-stacks/:stackId/publish", route(reportPostStacks));
+app.get("/api/post-publish", route(postPublishAccounts));
+app.put("/api/post-publish/:channel", route(postPublishAccounts));
+app.delete("/api/post-publish/:channel", route(postPublishAccounts));
+app.post("/api/post-publish/linkedin/connect", route(postPublishAccounts));
+app.get("/api/post-publish/linkedin/callback", route(finishLinkedinPublishConnect));
 app.get("/api/reports/:id/fan-out", route(getReportFanOut));
 app.get("/api/reports/:id/translations/:language", route(getReportTranslation));
 app.get("/api/ui-translations/:language", route(getUiTranslation));
@@ -1041,6 +1052,7 @@ app.post("/v1/audits/:id/post-stacks", route(apiPostStacks));
 app.post("/v1/audits/:id/post-stacks/check", route(apiPostStacks));
 app.put("/v1/audits/:id/post-stacks/:stack_id", route(apiPostStacks));
 app.post("/v1/audits/:id/post-stacks/:stack_id/index", route(apiPostStacks));
+app.post("/v1/audits/:id/post-stacks/:stack_id/publish", route(apiPostStacks));
 app.get("/v1/audits/:id/serp-insights", route(serpInsights.apiGetSerpInsights));
 app.get("/v1/audits/:id/rank-devices", route(apiRankDevices));
 app.put("/v1/audits/:id/rank-devices", route(apiRankDevices));
@@ -1193,6 +1205,7 @@ app.delete("/api/trackers/:provider", paramRoute(integrations.deleteTracker));
 app.get("/api/reports/:id/tracker-pushes", paramRoute(integrations.listTrackerPushes));
 app.post("/api/reports/:id/tracker-push", paramRoute(integrations.pushToTracker));
 app.post("/api/reports/:id/feed", paramRoute(integrations.createReportFeed));
+app.delete("/api/reports/:id/feed", paramRoute(integrations.revokeReportFeed));
 app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
 app.get("/api/callrail", route(callrail.getCallRail));
 app.post("/api/callrail/check", route(callrail.checkCallRail));
@@ -1451,6 +1464,8 @@ app.get("/wordpress-seo-audit", (c) =>
 app.get("/webflow-seo-audit", (c) => textResponse(webflowSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8"));
 app.get("/refunds", (c) => c.redirect("/terms#refunds", 301));
 app.get("/bot", (c) => c.redirect("/docs/crawler", 301));
+for (const path of ["/help", "/help/", "/faq"]) app.get(path, (c) => c.redirect("/docs", 301));
+app.get("/help/:slug", (c) => c.redirect(`/docs/${encodeURIComponent(c.req.param("slug"))}`, 301));
 app.get("/report/:id", (c) => c.redirect(`/beta/reports/${encodeURIComponent(c.req.param("id"))}`, 301));
 app.get("/refund-policy", (c) => c.redirect("/terms#refunds", 301));
 app.get("/rendered-vs-static-seo-audit", htmlPage(pages.renderedVsStaticAuditHtml));
@@ -1604,6 +1619,13 @@ export { app };
 export { D1BackupWorkflow } from "./d1-backup-workflow.js";
 export { ShopifyEgress } from "./shopify-egress-object.js";
 
+function workerFetch(request, env, ctx) {
+  useShopifyEgress(env);
+  return app.fetch(request, withRetryingDb(env, trackDbTime(request)), ctx);
+}
+
+registerSelfFetch(workerFetch);
+
 export default {
   async scheduled(event, env, ctx) {
     useShopifyEgress(env);
@@ -1649,10 +1671,7 @@ export default {
     }
   },
 
-  fetch: (request, env, ctx) => {
-    useShopifyEgress(env);
-    return app.fetch(request, withRetryingDb(env, trackDbTime(request)), ctx);
-  }
+  fetch: workerFetch
 };
 
 const withRetryingDb = (env, onTime) =>

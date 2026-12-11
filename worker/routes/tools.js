@@ -195,7 +195,7 @@ function toolPageHtml(origin, tool) {
     : `<div class="tool-workspace" data-tool="${esc(tool.slug)}">
         <section class="tool-panel" aria-labelledby="tool-input-title">
           <div class="tool-panel-head">
-            <h2 id="tool-input-title">Your details</h2>
+            <h2 id="tool-input-title">${tool.live ? "Page to check" : "Your details"}</h2>
             <div class="actions">
               <button class="btn btn-ghost btn-sm" type="button" data-tool-example>Example</button>
               <button class="btn btn-ghost btn-sm" type="button" data-tool-clear>Clear</button>

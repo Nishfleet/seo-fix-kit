@@ -50,6 +50,19 @@ async function fixPackCovers(env, ownerEmail, scope) {
     const host = await reportHost(env, ownerEmail, scope.reportId);
     return host ? fixPackCovers(env, ownerEmail, { host }) : false;
   }
+  if (scope?.anySite) {
+    const now = new Date().toISOString();
+    const row = await env.WAITLIST_DB.prepare(
+      // eslint-disable-next-line no-restricted-syntax -- any Fix Pack still inside its 30 days, which the per-owner paid view cannot answer
+      `SELECT 1 AS paid FROM fix_requests WHERE owner_email = ? AND status IN
+        (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} AND paid_at IS NOT NULL AND
+        paid_at <= ? AND ? <= strftime('%Y-%m-%dT%H:%M:%fZ', paid_at, '+${FIX_PACK_RERUN_DAYS} days') LIMIT 1`
+    )
+      .bind(ownerEmail, ...FIX_KIT_UNLOCKED_STATUSES, now, now)
+      .first()
+      .catch(() => null);
+    return Boolean(row);
+  }
   if (!scope?.host) return false;
   const at = scope.at || new Date().toISOString();
   const row = await env.WAITLIST_DB.prepare(
@@ -77,6 +90,17 @@ export async function paidPlanKey(env, ownerEmail, accessMode, scope = null) {
   if (keys.includes("agency_workspace")) return "agency_workspace";
   if (keys.includes("proof_monitoring")) return "proof_monitoring";
   return (await fixPackCovers(env, ownerEmail, scope)) ? "fix_pack" : "";
+}
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {{ accessMode?: unknown } | null} [access]
+ * @param {{ host?: string, at?: string } | null} [scope]
+ * @returns {Promise<boolean>}
+ */
+export async function paidDataCovers(env, ownerEmail, access = null, scope = null) {
+  const accessMode = String(access?.accessMode || "");
+  return Boolean(await paidPlanKey(env, String(ownerEmail || ""), accessMode, scope?.host ? scope : { anySite: true }));
 }
 
 function ceilingFrom(raw, fallback) {
@@ -140,21 +164,72 @@ function spendPool(env, key, left, now) {
   return pool;
 }
 
-function pooledAllowance(pools) {
+const RESERVED_VENDOR = "reserved";
+const RESERVE_SPEND = `INSERT INTO vendor_spend (owner_email, month, vendor, calls, usd, updated_at)
+  SELECT ?1, ?2, ?3, 1, ?4, ?5 WHERE (SELECT COALESCE(SUM(usd), 0) FROM vendor_spend WHERE owner_email = ?1 AND
+  month = ?2) + ?4 <= ?6 + 1e-9 ON CONFLICT (owner_email, month, vendor) DO UPDATE SET calls = calls + 1,
+  usd = usd + excluded.usd, updated_at = excluded.updated_at`;
+const RELEASE_SPEND = `UPDATE vendor_spend SET calls = MAX(0, calls - ?4), usd = MAX(0, usd - ?5), updated_at = ?6
+  WHERE owner_email = ?1 AND month = ?2 AND vendor = ?3`;
+
+function releaseSpend(db, limits, usd, calls = 1) {
+  const stamp = new Date().toISOString();
+  return Promise.all(
+    limits.map((limit) =>
+      db.prepare(RELEASE_SPEND).bind(limit.owner, limit.period, limit.vendor, calls, usd, stamp).run()
+    )
+  );
+}
+
+async function reserveOne(db, limit, cost) {
+  const result = await db
+    .prepare(RESERVE_SPEND)
+    .bind(limit.owner, limit.period, limit.vendor, cost, new Date().toISOString(), limit.cap)
+    .run()
+    .catch(() => null);
+  return Number(result?.meta?.changes || 0) === 1;
+}
+
+async function reserveSpend(db, limits, cost) {
+  const taken = [];
+  for (const limit of limits) {
+    if (!(await reserveOne(db, limit, cost))) break;
+    taken.push(limit);
+  }
+  if (taken.length === limits.length) return true;
+  await releaseSpend(db, taken, cost).catch(() => {});
+  return false;
+}
+
+function pooledAllowance(db, pools, limits) {
   const own = createAllowance(Infinity, 0);
+  const pending = [];
+  const give = (cost) => {
+    for (const pool of pools) pool.left += cost;
+  };
   return {
-    take(costUsd, vendor = "") {
+    async take(costUsd, vendor = "") {
       const cost = Math.max(0, Number(costUsd) || 0);
       if (pools.some((pool) => cost > pool.left + 1e-9)) return false;
       for (const pool of pools) pool.left -= cost;
+      if (cost > 0 && !(await reserveSpend(db, limits, cost))) {
+        give(cost);
+        return false;
+      }
       return own.take(cost, vendor);
     },
     refund(costUsd, vendor = "") {
       const cost = Math.max(0, Number(costUsd) || 0);
       const before = own.used;
       own.refund(cost, vendor);
-      if (own.used < before) for (const pool of pools) pool.left += cost;
+      if (own.used >= before) return;
+      give(cost);
+      if (cost > 0) pending.push(releaseSpend(db, limits, cost).catch(() => {}));
     },
+    async settled() {
+      await Promise.all(pending.splice(0));
+    },
+    reserved: limits,
     get byVendor() {
       return own.byVendor;
     },
@@ -183,8 +258,12 @@ export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) 
   const ownerLeft = Math.max(0, budget - ownerSpent);
   const globalLeft = Math.max(0, dailyCeiling(env) - todaySpent);
   const pools = [spendPool(env, `${GLOBAL_OWNER}|${spendDay(now)}|${dailyCeiling(env)}`, globalLeft, now)];
-  if (metered) pools.push(spendPool(env, `${ownerEmail}|${spendMonth(now)}|${plan}|${budget}`, ownerLeft, now));
-  return pooledAllowance(pools);
+  const limits = [{ owner: GLOBAL_OWNER, period: spendDay(now), vendor: GLOBAL_VENDOR, cap: dailyCeiling(env) }];
+  if (metered) {
+    pools.push(spendPool(env, `${ownerEmail}|${spendMonth(now)}|${plan}|${budget}`, ownerLeft, now));
+    limits.push({ owner: ownerEmail, period: spendMonth(now), vendor: RESERVED_VENDOR, cap: budget });
+  }
+  return pooledAllowance(env.WAITLIST_DB, pools, limits);
 }
 
 export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", now = Date.now()) {
@@ -226,10 +305,39 @@ function ownerSpendRows(ownerEmail, month, vendor, allowance) {
   return rows;
 }
 
+async function settleReserved(env, ownerEmail, vendor, allowance, now) {
+  await allowance.settled();
+  if (!allowance.calls) return false;
+  const stamp = new Date(now).toISOString();
+  const db = env.WAITLIST_DB;
+  const owner = allowance.reserved.find((limit) => limit.vendor === RESERVED_VENDOR);
+  const moves = owner
+    ? [db.prepare(RELEASE_SPEND).bind(owner.owner, owner.period, owner.vendor, allowance.calls, allowance.used, stamp)]
+    : [];
+  const who = owner?.owner || ownerEmail;
+  if (who)
+    for (const row of ownerSpendRows(who, owner?.period || spendMonth(now), vendor, allowance))
+      moves.push(db.prepare(UPSERT_SPEND).bind(...row, stamp));
+  if (moves.length) await db.batch(moves);
+  return true;
+}
+
 export async function recordSpend(env, ownerEmail, vendor, allowance, now = Date.now()) {
-  if (!allowance?.calls || !env?.WAITLIST_DB) return;
+  if (!env?.WAITLIST_DB) return;
   const stamp = new Date(now).toISOString();
   const day = spendDay(now);
+  if (Array.isArray(allowance?.reserved)) {
+    try {
+      if (!(await settleReserved(env, ownerEmail, vendor, allowance, now))) return;
+      const today = await spentUsd(env, GLOBAL_OWNER, day);
+      const ceiling = dailyCeiling(env);
+      if (today >= ceiling && today - allowance.used < ceiling) await alertCeiling(env, today, ceiling, day);
+    } catch {
+      return;
+    }
+    return;
+  }
+  if (!allowance?.calls) return;
   const rows = [[GLOBAL_OWNER, day, GLOBAL_VENDOR, allowance.calls, allowance.used]];
   if (ownerEmail) rows.push(...ownerSpendRows(ownerEmail, spendMonth(now), vendor, allowance));
   try {

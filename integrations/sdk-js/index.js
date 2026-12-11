@@ -531,6 +531,14 @@ export class SeoFixKit {
     );
   }
 
+  publishPost(params = {}, body) {
+    return this.request(
+      "POST",
+      `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/post-stacks/${encodeURIComponent(need(params, "stack_id"))}/publish`,
+      { body }
+    );
+  }
+
   nudgePostStackIndexing(params = {}) {
     return this.request(
       "POST",

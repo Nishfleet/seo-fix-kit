@@ -4,6 +4,7 @@ import { hostKey } from "../../shared/search-data.js";
 import {
   CHECK_AFTER_DAYS,
   LIVE_LABELS,
+  PUBLISHABLE_CHANNELS,
   POST_STACK_SCHEMA,
   POST_STATUSES,
   channelById,
@@ -26,8 +27,10 @@ import {
 } from "../../shared/post-stack.js";
 import { cleanText } from "../../shared/text.js";
 import { submitUrlsToBing } from "./bing-webmaster.js";
+import { publishToChannel } from "./post-publish.js";
 import { brandFor, politeFetcher } from "./link-outreach.js";
 import { runBounded } from "./bounded.js";
+import { deliverApiWebhooks } from "./webhooks.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
@@ -92,6 +95,7 @@ function postRow(row, stack, google, now) {
       subreddit: stack.subreddit
     }),
     fileName: row.channel === "github_gist" ? gistFileName(stack.keyword) : "",
+    publishable: PUBLISHABLE_CHANNELS.includes(row.channel),
     warnings: parseJson(row.warnings_json, []),
     next: nextStep(post, now)
   };
@@ -237,7 +241,7 @@ export async function createPostStack(
   if (!picked.length) throw new PostStackError("Pick at least one channel.", 400, "NO_CHANNELS");
   const target = targetFor(report, key, targetUrl);
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
-  if (!allowance.take(POST_STACK_COST_USD))
+  if (!(await allowance.take(POST_STACK_COST_USD)))
     throw new PostStackError(
       "This month's AI and data allowance for your plan is used up. It resets on the 1st.",
       429,
@@ -348,31 +352,92 @@ export async function recordPost(env, ownerEmail, report, stackId, input, { now 
   return all.stacks.find((row) => row.id === stack.id);
 }
 
-export async function checkPostedLinks(
-  env,
-  ownerEmail,
-  report,
-  { fetcher, privateAddressResolver, now = Date.now() } = {}
-) {
+const LOST_STATUSES = new Set(["gone", "no-link", "noindex"]);
+const RECHECK_BATCH = 80;
+
+async function checkRows(env, rows, { fetcher, privateAddressResolver, now = Date.now() } = {}) {
+  const get = politeFetcher(fetcher, privateAddressResolver);
+  const stamp = new Date(now).toISOString();
+  return runBounded(rows, 4, async (row) => {
+    const verdict = livePostVerdict(await get(row.post_url), row.site_domain, row.channel);
+    const keep = verdict.status === "unverifiable" && row.live_status && row.live_status !== "unverifiable";
+    await env.WAITLIST_DB.prepare(
+      `UPDATE post_stack_posts SET live_status = ?, live_checked_at = ? WHERE stack_id = ? AND channel = ?`
+    )
+      .bind(keep ? row.live_status : verdict.status, stamp, row.stack_id, row.channel)
+      .run();
+    return {
+      stackId: row.stack_id,
+      channel: row.channel,
+      postUrl: row.post_url,
+      ...verdict,
+      previous: row.live_status || null,
+      checkedAt: stamp
+    };
+  });
+}
+
+export async function checkPostedLinks(env, ownerEmail, report, options = {}) {
   const site = siteOf(report);
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT p.stack_id, p.channel, p.post_url FROM post_stack_posts p JOIN post_stacks s ON s.id = p.stack_id
+    `SELECT p.stack_id, p.channel, p.post_url, p.live_status, s.site_domain FROM post_stack_posts p
+      JOIN post_stacks s ON s.id = p.stack_id
       WHERE s.owner_email = ? AND s.site_domain = ? AND p.status = 'posted' AND p.post_url != ''
       ORDER BY COALESCE(p.live_checked_at, '') LIMIT ?`
   )
     .bind(ownerEmail, site, LIVE_CHECKS)
     .all();
-  const get = politeFetcher(fetcher, privateAddressResolver);
-  const stamp = new Date(now).toISOString();
-  return runBounded(rows.results || [], 4, async (row) => {
-    const verdict = livePostVerdict(await get(row.post_url), site, row.channel);
-    await env.WAITLIST_DB.prepare(
-      `UPDATE post_stack_posts SET live_status = ?, live_checked_at = ? WHERE stack_id = ? AND channel = ?`
-    )
-      .bind(verdict.status, stamp, row.stack_id, row.channel)
-      .run();
-    return { stackId: row.stack_id, channel: row.channel, postUrl: row.post_url, ...verdict, checkedAt: stamp };
+  const checks = await checkRows(env, rows.results || [], options);
+  return checks.map((row) => {
+    const out = { ...row };
+    delete out.previous;
+    return out;
   });
+}
+
+export function lostPosts(checks) {
+  return checks.filter((row) => row.previous === "live" && LOST_STATUSES.has(row.status));
+}
+
+export async function recheckDuePostStacks(env, { now = Date.now(), fetcher, privateAddressResolver, deliver } = {}) {
+  if (!env?.WAITLIST_DB) return { checked: 0, lost: 0 };
+  const postedBefore = new Date(now - CHECK_AFTER_DAYS * DAY_MS).toISOString();
+  const checkedBefore = new Date(now - DAY_MS + 3_600_000).toISOString();
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT p.stack_id, p.channel, p.post_url, p.live_status, s.site_domain, s.owner_email, s.keyword
+      FROM post_stack_posts p JOIN post_stacks s ON s.id = p.stack_id
+      WHERE p.status = 'posted' AND p.post_url != '' AND p.posted_at <= ?
+        AND (p.live_checked_at IS NULL OR p.live_checked_at <= ?)
+      ORDER BY COALESCE(p.live_checked_at, '') LIMIT ?`
+  )
+    .bind(postedBefore, checkedBefore, RECHECK_BATCH)
+    .all();
+  const due = rows.results || [];
+  const checks = await checkRows(env, due, { fetcher, privateAddressResolver, now });
+  const lost = lostPosts(checks);
+  const byOwner = new Map();
+  for (const row of lost) {
+    const source = due.find((item) => item.stack_id === row.stackId && item.channel === row.channel);
+    const key = `${source.owner_email}\n${source.site_domain}`;
+    const list = byOwner.get(key) || [];
+    list.push({
+      channel: row.channel,
+      label: channelById(row.channel)?.label || row.channel,
+      keyword: source.keyword,
+      post_url: row.postUrl,
+      status: row.status,
+      status_label: LIVE_LABELS[row.status] || row.status
+    });
+    byOwner.set(key, list);
+  }
+  for (const [key, posts] of byOwner) {
+    const [ownerEmail, site] = key.split("\n");
+    await (deliver || deliverApiWebhooks)(env, ownerEmail, "post_stack.post_lost", {
+      site: { host: site },
+      posts
+    }).catch((error) => console.error("Post stack alert failed", error));
+  }
+  return { checked: checks.length, lost: lost.length };
 }
 
 export async function nudgeIndexing(env, ownerEmail, accessMode, report, stackId) {
@@ -387,4 +452,34 @@ export async function nudgeIndexing(env, ownerEmail, accessMode, report, stackId
     bing: bing.submitted ? "submitted" : bing.reason || "not-connected",
     searchConsoleUrl: `https://search.google.com/search-console/inspect?resource_id=${encodeURIComponent(property)}&id=${encodeURIComponent(stack.target_url)}`
   };
+}
+
+export async function publishStackPost(env, ownerEmail, accessMode, report, stackId, channel, options = {}) {
+  const site = siteOf(report);
+  const stack = await ownedStack(env, ownerEmail, site, stackId);
+  if (!stack) throw new PostStackError("Post stack not found.", 404, "NOT_FOUND");
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT channel, title, body, status, post_url FROM post_stack_posts WHERE stack_id = ? AND channel = ?`
+  )
+    .bind(stack.id, String(channel || ""))
+    .first();
+  if (!row) throw new PostStackError("That channel isn't in this stack.", 404, "NO_CHANNEL");
+  const postUrl = await publishToChannel(
+    env,
+    {
+      ownerEmail,
+      accessMode,
+      reportId: report?.id,
+      post: {
+        channel: row.channel,
+        title: row.title || stack.keyword,
+        body: row.body,
+        status: row.status,
+        postUrl: row.post_url,
+        fileName: gistFileName(stack.keyword)
+      }
+    },
+    options
+  );
+  return recordPost(env, ownerEmail, report, stack.id, { channel: row.channel, postUrl }, options);
 }

@@ -1,4 +1,5 @@
 import { DOMAIN_PATTERN, hostKey, searchDataDateRanges } from "../../shared/search-data.js";
+import { paidDataCovers } from "../lib/spend-budget.js";
 import {
   ANALYTICS_SOURCES,
   AnalyticsSourceError,
@@ -10,7 +11,7 @@ import {
 } from "../lib/analytics-sources.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { jsonNoStore } from "../lib/http.js";
-import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
+import { DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
 import { secretBoxConfigured } from "../lib/secret-box.js";
 import { filterVisible } from "../lib/team-sites.js";
 
@@ -29,7 +30,7 @@ export async function listSources(request, env) {
   return jsonNoStore({
     ok: true,
     available,
-    eligible: await hasAnyPaidPlan(env, access.ownerEmail || "", access),
+    eligible: await paidDataCovers(env, access.ownerEmail || "", access),
     lockedMessage: DATA_CONNECTION_MESSAGE,
     providers: PROVIDERS,
     sources: available
@@ -42,7 +43,7 @@ export async function saveSource(request, env, options = {}) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   if (!secretBoxConfigured(env)) return jsonNoStore({ error: SOON, code: "ANALYTICS_SOURCES_OFF" }, 503);
-  if (!(await hasAnyPaidPlan(env, access.ownerEmail || "", access)))
+  if (!(await paidDataCovers(env, access.ownerEmail || "", access)))
     return jsonNoStore({ error: DATA_CONNECTION_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
   const body = await request.json().catch(() => ({}));
   const host = hostKey(String(body?.host || "").slice(0, 253));

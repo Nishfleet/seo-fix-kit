@@ -131,6 +131,8 @@ export const patchDeveloperWebhook = async (webhookId, changes) =>
   send("PATCH", `/api/developer/webhooks/${enc(webhookId)}`, changes, "The alert settings weren’t saved. Try again.");
 export const deleteDeveloperWebhook = async (webhookId) =>
   send("DELETE", `/api/developer/webhooks/${enc(webhookId)}`, undefined, "The endpoint wasn’t removed. Try again.");
+export const rotateDeveloperWebhookSecret = async (webhookId) =>
+  send("POST", `/api/developer/webhooks/${enc(webhookId)}/rotate`, {}, "The signing secret wasn’t changed. Try again.");
 export const loadReportBranding = async () =>
   apiFetch("/api/branding", { fallbackError: "Report branding didn’t load. Try again." });
 export const saveReportBranding = async (branding) =>
@@ -272,6 +274,7 @@ export function auditProgressMessage(job = {}) {
   const done = Number(job.pagesDone || 0);
   const total = Number(job.maxPages || 0);
   if (job.status === "queued") {
+    if (Number(job.busyRetries) > 0) return busyRetryMessage(job, done, total);
     return done > 0 && total > 0
       ? `Checked ${Math.min(done, total)} of up to ${total} pages. Continuing where it left off…`
       : "Audit queued. Waiting to start…";
@@ -280,6 +283,12 @@ export function auditProgressMessage(job = {}) {
     return `Checked ${Math.min(done, total)} of up to ${total} pages in a real browser${foundSoFar(job)}…`;
   }
   return "Loading your pages in a browser and following links on your site…";
+}
+
+export function busyRetryMessage(job = {}, done = Number(job.pagesDone || 0), total = Number(job.maxPages || 0)) {
+  const attempt = Number(job.busyRetries || 0);
+  const kept = done > 0 && total > 0 ? ` ${Math.min(done, total)} of up to ${total} pages are already checked.` : "";
+  return `Our audit browsers are busy. Retrying every minute (attempt ${attempt}). After 10 minutes we check the raw HTML instead.${kept}`;
 }
 
 function foundSoFar(job) {
@@ -674,6 +683,29 @@ export const nudgePostStackIndexing = async (reportId, stackId) =>
     {},
     "That didn’t go through. Try again."
   );
+export const publishPostStackPost = async (reportId, stackId, channel) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/post-stacks/${enc(stackId)}/publish`,
+    { channel },
+    "That wasn’t published. Try again."
+  );
+export const fetchPublishAccounts = async () =>
+  apiFetch("/api/post-publish", { fallbackError: "Your publishing accounts didn’t load." });
+export const saveGistToken = async (token) =>
+  send("PUT", "/api/post-publish/github_gist", { token }, "That token wasn’t saved. Try again.");
+export const disconnectPublishAccount = async (channel) =>
+  send("DELETE", `/api/post-publish/${enc(channel)}`, undefined, "That account wasn’t disconnected. Try again.");
+export async function startLinkedinConnect(returnTo) {
+  const payload = await send(
+    "POST",
+    "/api/post-publish/linkedin/connect",
+    { returnTo },
+    "LinkedIn sign-in didn’t start. Try again."
+  );
+  window.location.assign(payload.url);
+  return payload;
+}
 export const fetchReviews = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/reviews`, { fallbackError: "Reviews didn’t load." });
 export const draftReviewReplies = async (reportId, reviews) =>

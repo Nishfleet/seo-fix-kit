@@ -320,7 +320,7 @@ export function createAuditEngine({
     }
     const startedAt = Number(options.crawlResume?.startedAt || 0) || clock.now();
     const startUrl = normalizeUrl(inputUrl);
-    let tabs = shared.tabs;
+    let tabs = shared.tabs || (options.rawHtmlOnly === true ? RAW_HTML_TABS : null);
     let browserPending = null;
     if (!tabs) {
       browserPending = launchAuditBrowser();
@@ -608,6 +608,12 @@ export function createAuditEngine({
           "Point these links at the final, crawlable URL, or allow the redirect target in robots.txt if it should be indexed."
       });
     }
+    if (tabs.rawOnly)
+      report.warnings.push({
+        title: "Our audit browsers were busy, so this audit read the raw HTML",
+        body: "Rather than keep you waiting, we checked each page's HTML as served, without running its JavaScript. Content added by scripts, load times and accessibility checks in a browser are not in this report.",
+        detail: "Run the audit again later for the full browser checks."
+      });
     if (failedPages?.count) {
       report.warnings.push(failedPagesWarning(failedPages));
       if (failedPages.browserLost) report.partial = { reason: "browser-lost", pagesNotAudited: failedPages.count };
@@ -1022,6 +1028,7 @@ export function createAuditEngine({
     };
     const queue = resume?.queue || [...new Set([startUrl, ...scope.seeds])];
     const queued = new Set(queue.map(crawlKey));
+    const seedKeys = new Set([startUrl, ...scope.seeds].map(crawlKey));
     const visited = new Set(resume?.visited || []);
     const loading = new Map();
     const speculative = new Set();
@@ -1042,6 +1049,7 @@ export function createAuditEngine({
     });
     const validateWhenLoaded = (pending) => pending.then((page) => page?.isHtml && validationFor(page)).catch(() => {});
     let head = Number(resume?.head || 0);
+    const sections = sectionSpread(pages, queue, head);
     const pagesAtStart = pages.length;
     const startKey = crawlKey(startUrl);
     const renderPlan = createRenderPlan({
@@ -1069,7 +1077,8 @@ export function createAuditEngine({
           loadAhead();
         }
       });
-      loading.set(key, { url, pending });
+      const entry = { url, pending, settled: false };
+      loading.set(key, entry);
       if (validateEarly && !speculative.has(key)) validateWhenLoaded(pending);
       pending
         .then((page) => {
@@ -1077,6 +1086,7 @@ export function createAuditEngine({
         })
         .catch(() => {})
         .finally(() => {
+          entry.settled = true;
           inFlight -= 1;
           loadAhead();
         });
@@ -1202,18 +1212,24 @@ export function createAuditEngine({
             robotsSkipped.add(hrefKey);
             continue;
           }
-          if (
-            isLikelyHtmlUrl(href) &&
-            !isEmailProtectionUrl(href) &&
-            !visited.has(hrefKey) &&
-            !queued.has(hrefKey) &&
-            queue.length - head + pages.length < maxPages
-          ) {
-            queue.push(href);
-            queued.add(hrefKey);
-            const loaded = speculative.delete(hrefKey) && loading.get(hrefKey);
-            if (loaded && validateEarly) validateWhenLoaded(loaded.pending);
+          if (!isLikelyHtmlUrl(href) || isEmailProtectionUrl(href) || visited.has(hrefKey) || queued.has(hrefKey))
+            continue;
+          if (queue.length - head + pages.length < maxPages) {
+            sections.add(href, queue.push(href) - 1);
+          } else {
+            const index = sections.swapIn(href, {
+              head,
+              queue,
+              replaceable: (url) => !seedKeys.has(crawlKey(url)) && loading.get(crawlKey(url))?.settled !== false
+            });
+            if (index < 0) continue;
+            queued.delete(crawlKey(queue[index]));
+            loading.delete(crawlKey(queue[index]));
+            queue[index] = href;
           }
+          queued.add(hrefKey);
+          const loaded = speculative.delete(hrefKey) && loading.get(hrefKey);
+          if (loaded && validateEarly) validateWhenLoaded(loaded.pending);
         }
         loadAhead();
       }
@@ -1245,7 +1261,9 @@ export function createAuditEngine({
       });
     const key = crawlKey(url);
     const early =
-      urlGuard(url).ok && isLikelyHtmlUrl(url) && (!renderPlan || renderPlan.early(url, key)) ? renderAt(url) : null;
+      !tabs.rawOnly && urlGuard(url).ok && isLikelyHtmlUrl(url) && (!renderPlan || renderPlan.early(url, key))
+        ? renderAt(url)
+        : null;
     early?.catch(() => {});
     await polite?.();
     const staticFetch = await fetchText(url, robotsStop ? { stopRedirect: robotsStop } : {});
@@ -1263,8 +1281,9 @@ export function createAuditEngine({
     const finalUrlCheck = urlGuard(finalUrl);
     const staticFacts = extractStaticFacts(staticFetch.body, finalUrl, staticFetch);
     if (isHtml) onLinks?.(staticFacts.internalLinks || [], finalUrl);
-    const decision =
-      isHtml && finalUrlCheck.ok && renderPlan
+    const decision = tabs.rawOnly
+      ? { render: false, reason: "raw-html-only" }
+      : isHtml && finalUrlCheck.ok && renderPlan
         ? await renderPlan.decide({ key, finalUrl, html: staticFetch.body, staticFacts })
         : { render: true };
     const renderPending =
@@ -2495,6 +2514,14 @@ function memoized(compute) {
     return results.get(key);
   };
 }
+
+const RAW_HTML_TABS = Object.freeze({
+  size: RENDER_TABS,
+  rawOnly: true,
+  lost: false,
+  run: () => Promise.reject(Object.assign(new Error("This audit reads raw HTML only."), { code: "RAW_HTML_ONLY" })),
+  close: async () => {}
+});
 
 function createTabPool(browser, size, { relaunch = null } = {}) {
   let active = 0;
@@ -5202,6 +5229,65 @@ function likelyTopPages(home) {
   return picked;
 }
 
+const SPREAD_SCAN = 32;
+
+export function sectionSpread(pages = [], queue = [], head = 0) {
+  const counts = new Map();
+  const waiting = new Map();
+  let biggest = "";
+  const bump = (section, by) => {
+    const count = (counts.get(section) || 0) + by;
+    counts.set(section, count);
+    if (by > 0 && count > (counts.get(biggest) || 0)) biggest = section;
+  };
+  const add = (url, index) => {
+    const section = pathSection(url);
+    bump(section, 1);
+    if (index >= head) {
+      if (!waiting.has(section)) waiting.set(section, []);
+      waiting.get(section).push({ index, url });
+    }
+  };
+  for (const page of pages) bump(pathSection(page.url || page.finalUrl), 1);
+  queue.forEach((url, index) => index >= head && add(url, index));
+  const freeSlot = (section, { head: from, queue: list, replaceable }) => {
+    const slots = waiting.get(section) || [];
+    for (let at = slots.length - 1; at >= 0 && at >= slots.length - SPREAD_SCAN; at -= 1) {
+      const slot = slots[at];
+      if (slot.index < from || list[slot.index] !== slot.url) {
+        slots.splice(at, 1);
+        continue;
+      }
+      if (replaceable(slot.url)) return { ...slot, at };
+    }
+    return null;
+  };
+  const swapIn = (url, crawl) => {
+    const section = pathSection(url);
+    const own = counts.get(section) || 0;
+    if (own + 1 >= (counts.get(biggest) || 0)) return -1;
+    let victim = "";
+    let slot = freeSlot(biggest, crawl);
+    if (slot) victim = biggest;
+    else
+      for (const [name, count] of counts) {
+        if (count <= own + 1 || (victim && count <= (counts.get(victim) || 0))) continue;
+        const free = freeSlot(name, crawl);
+        if (free) {
+          victim = name;
+          slot = free;
+        }
+      }
+    if (!slot) return -1;
+    waiting.get(victim).splice(slot.at, 1);
+    bump(victim, -1);
+    if (victim === biggest) for (const [name, count] of counts) if (count > (counts.get(biggest) || 0)) biggest = name;
+    add(url, slot.index);
+    return slot.index;
+  };
+  return { add, swapIn, counts };
+}
+
 const pathSection = (url = "") => {
   try {
     const segments = new URL(url).pathname.split("/").filter(Boolean);
@@ -6540,7 +6626,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/demo": "2026-12-06T09:28:08Z",
   "/check": "2026-12-06T10:56:36Z",
   "/methodology": "2026-12-07T16:04:43Z",
-  "/pricing": "2026-12-07T08:40:52Z",
+  "/pricing": "2026-12-11T01:35:38Z",
   "/small-business-seo-audit": "2026-12-06T16:42:04Z",
   "/rendered-vs-static-seo-audit": "2026-12-06T16:42:04Z",
   "/ai-answer-readiness": "2026-12-06T16:42:04Z",
@@ -6549,8 +6635,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/webflow-seo-audit": "2026-12-07T15:28:19Z",
   "/privacy": "2026-12-08T03:13:58Z",
   "/proof": "2026-12-06T09:28:08Z",
-  "/support": "2026-12-06T02:02:22Z",
-  "/terms": "2026-12-07T08:40:52Z",
+  "/support": "2026-12-11T01:35:38Z",
+  "/terms": "2026-12-11T01:35:38Z",
   "/dpa": "2026-12-10T06:20:18Z",
   "/about": "2026-12-06T16:42:04Z",
   "/agencies": "2026-12-06T16:42:04Z",
@@ -6598,7 +6684,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/win-clients": "2026-12-06T22:11:57Z",
   "/docs/teammates": "2026-12-10T23:37:09Z",
   "/docs/install-app": "2026-12-10T16:53:46Z",
-  "/docs/plans": "2026-12-08T03:02:44Z",
+  "/docs/plans": "2026-12-11T01:35:38Z",
   "/docs/bigquery-export": "2026-12-10T21:18:31Z",
   "/docs/callrail": "2026-12-06T17:00:33Z",
   "/docs/privacy-analytics": "2026-12-06T16:42:04Z",
@@ -6612,14 +6698,14 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/index-now": "2026-12-10T06:02:48Z",
   "/docs/excel-export": "2026-12-06T16:42:04Z",
   "/docs/n8n": "2026-12-07T12:44:29Z",
-  "/docs/billing": "2026-12-08T03:02:44Z",
+  "/docs/billing": "2026-12-11T01:35:38Z",
   "/docs/refunds": "2026-12-08T03:02:44Z",
   "/docs/referrals": "2026-12-08T03:02:44Z",
   "/docs/delete-account": "2026-12-10T11:12:00Z",
   "/docs/api-keys": "2026-12-10T07:17:19Z",
   "/docs/webhooks": "2026-12-10T16:53:46Z",
   "/docs/mcp": "2026-12-10T09:08:57Z",
-  "/changelog": "2026-12-10T23:37:09Z",
+  "/changelog": "2026-12-11T01:35:38Z",
   "/checks": "2026-12-10T08:10:06Z",
   "/issues": "2026-12-10T08:10:06Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
@@ -6696,14 +6782,14 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/tools/ai-crawler-checker": "2026-12-10T16:53:46Z",
   "/tools/structured-data-validator": "2026-12-06T16:42:04Z",
   "/tools/core-web-vitals": "2026-12-06T16:42:04Z",
-  "/integrations": "2026-12-07T15:28:19Z",
+  "/integrations": "2026-12-11T01:35:38Z",
   "/integrations/google-search-console": "2026-12-07T15:28:19Z",
   "/integrations/google-analytics-4": "2026-12-07T15:28:19Z",
   "/integrations/bing-webmaster-tools": "2026-12-07T15:28:19Z",
   "/integrations/google-sheets-looker-studio": "2026-12-07T15:28:19Z",
   "/integrations/github": "2026-12-07T15:28:19Z",
   "/integrations/wordpress": "2026-12-07T15:28:19Z",
-  "/integrations/shopify": "2026-12-07T15:28:19Z",
+  "/integrations/shopify": "2026-12-11T01:35:38Z",
   "/integrations/webflow": "2026-12-07T15:28:19Z",
   "/integrations/slack": "2026-12-06T16:42:04Z",
   "/integrations/microsoft-teams": "2026-12-06T16:42:04Z",
@@ -6754,8 +6840,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/integrations/chrome-extension": "2026-12-06T16:42:04Z",
   "/integrations/github-action": "2026-12-06T16:42:04Z",
   "/integrations/gitlab-ci": "2026-12-06T16:42:04Z",
-  "/integrations/zapier": "2026-12-07T06:39:31Z",
-  "/integrations/n8n": "2026-12-07T06:39:31Z",
+  "/integrations/zapier": "2026-12-11T01:35:38Z",
+  "/integrations/n8n": "2026-12-11T01:35:38Z",
   "/glossary": "2026-12-06T16:42:04Z",
   "/glossary/canonical-tag": "2026-12-06T16:42:04Z",
   "/glossary/noindex": "2026-12-06T16:42:04Z",

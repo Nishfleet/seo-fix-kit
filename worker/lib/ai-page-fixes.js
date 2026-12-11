@@ -68,7 +68,7 @@ export async function writeAiFixes(
   try {
     if (kinds.includes("meta")) {
       for (const batch of chunk(metaFacts(report, metaUrls), AI_FIX_LIMITS.pagesPerCall)) {
-        if (!allowance.take(AI_META_CALL_USD)) {
+        if (!(await allowance.take(AI_META_CALL_USD))) {
           stoppedForAllowance = true;
           break;
         }
@@ -89,7 +89,7 @@ export async function writeAiFixes(
           else skipped += 1;
         }
         if (!loaded.length) continue;
-        if (!allowance.take(AI_ALT_CALL_USD)) {
+        if (!(await allowance.take(AI_ALT_CALL_USD))) {
           stoppedForAllowance = true;
           break;
         }

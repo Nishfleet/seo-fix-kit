@@ -1,3 +1,4 @@
+import { secureHeaders, withScriptNonce } from "../worker/lib/http.js";
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -344,6 +345,12 @@ test("a busy browser puts the audit back in the queue with a delay instead of wa
   assert.equal(sent[0].message.jobId, jobId);
   assert.ok(sent[0].options.delaySeconds > 0);
   assert.ok(sent[0].message.busySince, "the retry remembers when the browsers first got busy");
+  const waiting = db.rows("SELECT busy_retries, busy_since FROM audit_jobs WHERE id = ?", jobId)[0];
+  assert.equal(waiting.busy_retries, 1, "the job counts its busy retries for the progress line");
+  assert.equal(waiting.busy_since, sent[0].message.busySince);
+  const { auditJobResponse } = await import("../worker/lib/serializers.js");
+  const shown = auditJobResponse(db.rows("SELECT * FROM audit_jobs WHERE id = ?", jobId)[0]);
+  assert.deepEqual([shown.status, shown.busyRetries], ["queued", 1]);
 
   const longCrawl = "4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a";
   seedRunningJob(db, longCrawl, { webhook: false });
@@ -369,6 +376,57 @@ test("a busy browser puts the audit back in the queue with a delay instead of wa
   db.rows("UPDATE audit_jobs SET status = 'queued' WHERE id = ? RETURNING id", longCrawl);
   await busy({ busySince: new Date(Date.now() - 3 * 3_600_000).toISOString() });
   assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", longCrawl)[0].status, "failed");
+});
+
+test("an audit that waited 10 minutes on busy browsers runs from raw HTML instead of waiting longer", async () => {
+  const db = createTestD1();
+  const sent = [];
+  const reports = new Map();
+  const env = {
+    WAITLIST_DB: db,
+    AUDIT_QUEUE: { send: async (message, options) => sent.push({ message, options }) },
+    REPORTS: {
+      async get(key) {
+        return reports.has(key) ? { text: async () => reports.get(key) } : null;
+      },
+      async put(key, value) {
+        reports.set(key, value);
+      },
+      async delete(key) {
+        reports.delete(key);
+      }
+    }
+  };
+  const run = async (jobId, busyMinutesAgo, result) => {
+    const seen = [];
+    await processAuditJob(env, jobId, {
+      busySince: busyMinutesAgo === null ? undefined : new Date(Date.now() - busyMinutesAgo * 60_000).toISOString(),
+      privateAddressResolver: async () => false,
+      runAudit: async (_url, _env, options) => {
+        seen.push(options.rawHtmlOnly === true);
+        if (result === "busy" && !options.rawHtmlOnly)
+          throw Object.assign(new Error("Audit capacity is busy right now."), { code: "BROWSER_BUSY" });
+        return result === "checkpoint" ? { checkpoint: { pages: [] } } : structuredClone(REPORT);
+      }
+    });
+    return seen;
+  };
+  const early = "5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b";
+  seedRunningJob(db, early, { webhook: false });
+  assert.deepEqual(await run(early, 5, "busy"), [false], "5 busy minutes: still waits for a browser");
+  assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", early)[0].status, "queued");
+
+  const late = "6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f8a9b0c";
+  seedRunningJob(db, late, { webhook: false });
+  assert.deepEqual(await run(late, 11, "busy"), [true], "past 10 busy minutes: raw HTML, no browser");
+  assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", late)[0].status, "completed");
+
+  const chunked = "7a8b9c0d-1e2f-4a3b-8c4d-6e7f8a9b0c1d";
+  seedRunningJob(db, chunked, { webhook: false });
+  assert.deepEqual(await run(chunked, 11, "checkpoint"), [true]);
+  assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", chunked)[0].status, "queued");
+  assert.deepEqual(await run(chunked, null, "busy"), [true], "the rest of a raw crawl stays raw");
+  assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", chunked)[0].status, "completed");
 });
 
 test("requests ride out a D1 overload instead of failing the user", async () => {
@@ -804,8 +862,34 @@ test("ASVS V3.4.3: every HTML page runs inline scripts only with its own nonce, 
     const nonce = /'nonce-([^']+)'/.exec(scriptSrc)[1];
     assert.notEqual(nonce, /'nonce-([^']+)'/.exec(second.headers.get("content-security-policy"))[1], path);
     const html = await first.text();
-    for (const tag of html.match(/<script\b[^>]*>/gi) || [])
-      assert.ok(tag.includes(`nonce="${nonce}"`), `${path}: ${tag}`);
+    assert.doesNotMatch(html, /__SFK_NONCE__/, path);
+    for (const [tag] of html.matchAll(/<script\b[^>]*>/gi)) {
+      const runsInline = !/\bsrc=/.test(tag) && !/application\/ld\+json/.test(tag);
+      assert.equal(tag.includes(`nonce="${nonce}"`), runsInline, `${path}: ${tag}`);
+    }
+  }
+});
+
+test("ASVS V3.4.3: a script tag that reaches a page from outside our templates never gets the page nonce", async () => {
+  const injected = new Response(
+    `<p>hi</p><script nonce="__SFK_NONCE__">ours()</script><script>evil()</script><script src="https://evil.example/x.js"></script>`,
+    { headers: secureHeaders({ "content-type": "text/html; charset=utf-8" }) }
+  );
+  const html = await (await withScriptNonce(injected)).text();
+  const tags = [...html.matchAll(/<script\b[^>]*>/gi)].map(([tag]) => tag);
+  assert.match(tags[0], /nonce="[A-Za-z0-9+/=]{20,}"/);
+  assert.equal(tags[1], "<script>");
+  assert.doesNotMatch(tags[2], /nonce/);
+});
+
+test("ASVS V3.4.3: every inline script in our own templates carries the nonce placeholder", () => {
+  const files = ["index.html", ...fs.readdirSync("worker/routes").map((name) => `worker/routes/${name}`)];
+  files.push("shared/white-label-report.js", "shared/public-check/client.js");
+  for (const file of files.filter((name) => fs.existsSync(name))) {
+    for (const [tag] of fs.readFileSync(file, "utf8").matchAll(/<script\b[^>]*>/gi)) {
+      if (/\bsrc=|ld\+json|application\/json|\\b|\[\^/.test(tag)) continue;
+      assert.ok(tag.includes('nonce="__SFK_NONCE__"'), `${file}: ${tag}`);
+    }
   }
 });
 

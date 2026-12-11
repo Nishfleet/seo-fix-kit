@@ -84,7 +84,7 @@ export function integrationsIndexHtml(origin) {
                 `/integrations/${item.slug}`,
                 item.name,
                 item.summary,
-                item.status === "soon" ? "Coming soon" : "",
+                item.status === "soon" ? item.soonLabel || "Coming soon" : "",
                 " soon"
               )
             )
@@ -140,7 +140,7 @@ export function integrationHtml(origin, slug) {
     path: `/integrations/${item.slug}`,
     title: `${item.name} integration`,
     description: metaDescription(`${item.summary} How it works and how to set it up.`),
-    eyebrow: item.status === "soon" ? `${category.label} · Coming soon` : category.label,
+    eyebrow: item.status === "soon" ? `${category.label} · ${item.soonLabel || "Coming soon"}` : category.label,
     heading: `SEO Fix Kit + ${item.name}`,
     lead: `The ${item.name} integration ${item.status === "soon" ? "will let" : "lets"} you ${lowerFirst(item.summary)}`,
     breadcrumbs: crumbs(origin, trail),
