@@ -185,12 +185,33 @@ export function aiFirewall(probes) {
   };
 }
 
+async function browserWall(fetcher, url) {
+  try {
+    const { response, finalUrl } = await fetchPublicUrl(
+      fetcher,
+      url,
+      {
+        headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" },
+        signal: AbortSignal.timeout(TIMEOUT_MS)
+      },
+      { maxRedirects: 5, privateAddressResolver: (host) => resolvesToPrivateAddress(host, fetcher) }
+    );
+    const headers = Object.fromEntries(response.headers.entries());
+    const body = /html/i.test(headers["content-type"] || "") ? await readBody(response, 20_000) : "";
+    if (!body) await response.body?.cancel().catch(() => {});
+    const result = { status: response.status, headers, body, url: finalUrl };
+    return isBotWall(result) ? wallFingerprint(result) : "";
+  } catch {
+    return "";
+  }
+}
+
 export function wallFirewall(probes, plain, stricter) {
   const answered = probes.filter((probe) => probe.status || probe.blocked);
   const verdict = (probe) =>
     stricter.includes(probe)
       ? `blocked (${probe.vendor || `HTTP ${probe.status}`})`
-      : probe.fingerprint === plain
+      : plain.has(probe.fingerprint)
         ? "the same bot check as browsers"
         : "let in";
   return {
@@ -282,13 +303,16 @@ export async function inspectUrl(env, url, tool, fetcher = networkFetch) {
     const vendor = wallVendor(baseline);
     data.wallText = `${vendor ? `${vendor}'s bot check` : "A bot check"} answered, not the page. Let us through`;
     if (tool === "ai-crawler-checker") {
-      const plain = wallFingerprint(baseline);
+      const plain = new Set([wallFingerprint(baseline)]);
       const probes = await Promise.all(
         AI_PROBE_AGENTS.map((agent) => aiProbe(fetcher, finalUrl, agent, { ...baseline, status: 200, url: finalUrl }))
       );
-      const stricter = probes.filter(
-        (probe) => probe.blocked && !(probe.away && probe.landedOk) && probe.fingerprint !== plain
-      );
+      const differs = (probe) => probe.blocked && !(probe.away && probe.landedOk) && !plain.has(probe.fingerprint);
+      if (probes.some(differs)) {
+        const again = await browserWall(fetcher, finalUrl);
+        if (again) plain.add(again);
+      }
+      const stricter = probes.filter(differs);
       if (stricter.length)
         data.wallText = `${data.wallText}. AI crawlers get a different block (${stricter.map((probe) => probe.agent).join(", ")}), so check your AI bot settings too`;
       Object.assign(data, wallFirewall(probes, plain, stricter), { robotsTxt: await robotsTxtFor(fetcher, finalUrl) });
