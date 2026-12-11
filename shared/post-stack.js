@@ -403,3 +403,64 @@ export function postStackPrompt({ keyword, brand, site, targetUrl, pageSummary =
 export function gistFileName(keyword) {
   return `${slug(keyword, "guide", 60)}.md`;
 }
+
+export const PUBLISHABLE_CHANNELS = ["github_gist", "google_doc", "linkedin"];
+
+const escapeHtml = (value) =>
+  String(value).replace(
+    /[&<>"']/g,
+    (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]
+  );
+
+function inlineHtml(text) {
+  return escapeHtml(text)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2">$2</a>');
+}
+
+export function markdownToHtml(markdown, title = "") {
+  const out = [];
+  let list = null;
+  const close = () => {
+    if (list) out.push(`</${list}>`);
+    list = null;
+  };
+  for (const raw of String(markdown || "").split(/\r?\n/)) {
+    const line = raw.trimEnd();
+    const heading = line.match(/^(#{1,3})\s+(.*)$/);
+    const bullet = line.match(/^\s*[-*]\s+(.*)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (heading) {
+      close();
+      out.push(`<h${heading[1].length}>${inlineHtml(heading[2])}</h${heading[1].length}>`);
+    } else if (bullet || numbered) {
+      const kind = bullet ? "ul" : "ol";
+      if (list !== kind) {
+        close();
+        out.push(`<${kind}>`);
+        list = kind;
+      }
+      out.push(`<li>${inlineHtml((bullet || numbered)[1])}</li>`);
+    } else if (!line.trim()) {
+      close();
+    } else {
+      close();
+      out.push(`<p>${inlineHtml(line)}</p>`);
+    }
+  }
+  close();
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body>${out.join("")}</body></html>`;
+}
+
+export function linkedinCommentary(text) {
+  return String(text || "").replace(/[\\|{}@[\]()<>#*_~]/g, (char) => `\\${char}`);
+}
+
+export function gistTokenScopesOk(header) {
+  const scopes = String(header || "")
+    .split(",")
+    .map((scope) => scope.trim())
+    .filter(Boolean);
+  return scopes.includes("gist") && scopes.every((scope) => ["gist", "read:user", "user:email"].includes(scope));
+}

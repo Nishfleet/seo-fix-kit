@@ -532,6 +532,24 @@ export const EVENTS = [
     }
   },
   {
+    name: "Post Lost Its Link",
+    value: "post_stack.post_lost",
+    description: "A post from a post stack was removed, hidden from Google or stopped linking to your site.",
+    sample: {
+      site: {
+        host: "example.com"
+      },
+      posts: [
+        {
+          label: "LinkedIn",
+          keyword: "seo audit",
+          post_url: "https://www.linkedin.com/posts/example",
+          status_label: "Removed"
+        }
+      ]
+    }
+  },
+  {
     name: "Low-Star Review",
     value: "review.low_star",
     description: "A new 1 or 2 star review arrived on Google, Facebook, Tripadvisor or Trustpilot.",

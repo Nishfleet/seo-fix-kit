@@ -1633,6 +1633,7 @@ const privacyHtml = (origin) =>
             <li>Site and store platforms, to apply fixes you approve: GitHub, GitLab, Shopify, WordPress, Webflow, Wix, BigCommerce, Magento, Ghost, Contentful, Sanity, Storyblok and Strapi.</li>
             <li>Issue trackers and CRMs, to create tasks you send them: GitHub Issues, GitLab, Linear, Jira, Asana, ClickUp, Trello, monday.com, Notion and HubSpot. We send the issue title, the affected pages and the fix steps.</li>
             <li>Analytics and call tracking, read-only: Plausible, Matomo, Fathom and CallRail. We read visit, conversion and call counts by page and source; we don't receive callers' phone numbers or recordings.</li>
+            <li>Post stack publishing, only when you press Publish: a GitHub token limited to gists, a Google Doc you allow us to create, or LinkedIn sign-in (OpenID and posting as you). We publish only the draft you approve, in your name, and record its link.</li>
             <li>Google BigQuery: with a service-account key you give us, we write your report data into tables in your own project. We don't read anything else there.</li>
             <li>Slack, for alerts you set up, and Vercel or Netlify deploy notifications, which start an audit when your site deploys. For deploy hooks we keep only the signing secret, not an access token.</li>
           </ul>
@@ -1644,6 +1645,7 @@ const privacyHtml = (origin) =>
         <li>Sitemap submission (<code>webmasters</code>): Search Console's full scope, which Google requires for submitting sitemaps. We use it only to submit or resubmit the sitemaps you choose; everything else stays read-only.</li>
         <li>Indexing API (<code>indexing</code>): we notify Google of new or removed job posting and livestream pages you pick, as Google allows only for those page types.</li>
         <li>YouTube (<code>youtube.readonly</code>, <code>yt-analytics.readonly</code>): we read your channel's videos and their views, so we can check video SEO and match videos to your pages.</li>
+        <li>Google Docs (<code>drive.file</code>): only when you publish a post stack draft as a Google Doc. We create that one document in your Drive, share it with anyone with the link and publish it to the web. We can't see or open any other file in your Drive.</li>
         <li>Gmail (<code>gmail.send</code>, and <code>gmail.metadata</code> where enabled): used only for the outreach emails you approve, as described above.</li>
         <li>BigQuery (<code>bigquery</code>): used through your own service-account key, only to write report data to your project.</li>
       </ul>

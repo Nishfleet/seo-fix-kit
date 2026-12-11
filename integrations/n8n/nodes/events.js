@@ -110,6 +110,11 @@ const EVENTS = [
     description: "A connected account stopped working."
   },
   {
+    name: "Post Lost Its Link",
+    value: "post_stack.post_lost",
+    description: "A post from a post stack was removed, hidden from Google or stopped linking to your site."
+  },
+  {
     name: "Low-Star Review",
     value: "review.low_star",
     description: "A new 1 or 2 star review arrived on Google, Facebook, Tripadvisor or Trustpilot."

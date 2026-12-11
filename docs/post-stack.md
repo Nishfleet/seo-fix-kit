@@ -31,6 +31,33 @@ For one keyword (picked by hand or from tracked keywords not yet in the top 3):
    connected Bing Webmaster Tools key, and a Search Console URL Inspection link
    opens where they press Request indexing.
 
+## Daily rechecks and alerts
+
+The cron (`recheckDuePostStacks` in `worker/lib/scheduled.js`) rechecks up to 80
+posted URLs per run: each post 2 days after it was posted, then once a day.
+A post that was live and is now removed, noindexed or missing its link sends one
+`post_stack.post_lost` event per site to the owner's webhooks and Slack, Teams
+or Discord. A post that was live and now sits behind a login wall (LinkedIn,
+Facebook) keeps its last known status.
+
+## One-click publishing
+
+Only channels whose APIs let an app post for a person, from the customer's own
+account (`worker/lib/post-publish.js`, table `post_publish_accounts`, migration
+0145, secrets sealed with `FIX_APPLY_ENCRYPTION_KEY`):
+
+| Channel | How the customer connects | Result |
+| --- | --- | --- |
+| GitHub Gist | Pastes a classic token with only the `gist` scope (tokens with any other scope but `read:user`/`user:email` are refused) | Public gist, file `<keyword>.md` |
+| Google Docs | "Allow Google Docs" adds `drive.file` to their existing Google connection (we only see files we create) | Doc shared with anyone with the link and published to the web (`/pub` URL) |
+| LinkedIn | Signs in with LinkedIn (`openid profile w_member_social`); needs `LINKEDIN_CLIENT_ID`/`LINKEDIN_CLIENT_SECRET` | Public post via the Posts API (`LinkedIn-Version`, default 202607) |
+
+Facebook Pages and Instagram need Meta app review, Reddit's API needs approval
+for commercial use, YouTube has no API for community posts, Medium stopped
+issuing tokens and X's API is paid monthly, so those stay Copy text + Open.
+Publishing never happens on its own: the customer presses Publish, and the MCP
+tool `publish_post` requires `confirm: true` after the owner approved the draft.
+
 ## Guard rails (why it is not a parasite-SEO spam cannon)
 
 - Google's spam policies (scaled content abuse, site reputation abuse) target
@@ -51,5 +78,6 @@ For one keyword (picked by hand or from tracked keywords not yet in the top 3):
   `POST /api/reports/{id}/post-stacks/check`, `POST /api/reports/{id}/post-stacks/{stackId}/index`
 - Same under `/v1/audits/{audit_id}/post-stacks` with an API key (GET returns
   counts only without a paid plan).
-- MCP tools `list_post_stacks`, `create_post_stack`, `record_post`, `check_posts`.
+- MCP tools `list_post_stacks`, `create_post_stack`, `record_post`, `check_posts`, `publish_post`.
+- `POST /api/reports/{id}/post-stacks/{stackId}/publish` and `/v1/audits/{audit_id}/post-stacks/{stack_id}/publish`; accounts at `GET /api/post-publish`, `PUT|DELETE /api/post-publish/github_gist`, `POST /api/post-publish/linkedin/connect`.
 - Tables `post_stacks`, `post_stack_posts` (migration 0144), deleted with the account.
