@@ -8,7 +8,7 @@ const period = (day) => ({
   lastDate: { year: 2026, month: 11, day }
 });
 
-function record(lcp, inp, cls) {
+function record(lcp, inp, cls, parts = {}) {
   const periods = lcp.map(() => period(28));
   return {
     record: {
@@ -17,7 +17,13 @@ function record(lcp, inp, cls) {
       metrics: {
         largest_contentful_paint: { percentilesTimeseries: { p75s: lcp } },
         interaction_to_next_paint: { percentilesTimeseries: { p75s: inp } },
-        cumulative_layout_shift: { percentilesTimeseries: { p75s: cls } }
+        cumulative_layout_shift: { percentilesTimeseries: { p75s: cls } },
+        ...Object.fromEntries(
+          Object.entries(parts).map(([name, p75s]) => [
+            `largest_contentful_paint_image_${name}`,
+            { percentilesTimeseries: { p75s } }
+          ])
+        )
       }
     }
   };
@@ -28,7 +34,12 @@ const weeks = (start, end, count = 20) =>
 
 test("Chrome field history compares the site with competitors and flags what got worse", async () => {
   const bodies = {
-    "https://site.com": record(weeks(2400, 4600), weeks(180, 190), Array(20).fill("0.05")),
+    "https://site.com": record(weeks(2400, 4600), weeks(180, 190), Array(20).fill("0.05"), {
+      time_to_first_byte: [...Array(19).fill(700), 900],
+      resource_load_delay: [...Array(19).fill(1500), 2600],
+      resource_load_duration: [...Array(18).fill(400), 450, null],
+      element_render_delay: Array(20).fill(300)
+    }),
     "https://rival.com": record([null, ...weeks(2000, 2100, 19)], weeks(150, 150), Array(20).fill("0.02")),
     "https://tiny.org": null
   };
@@ -47,7 +58,15 @@ test("Chrome field history compares the site with competitors and flags what got
     { competitorUrls: ["https://rival.com/x", "https://tiny.org/"], fetcher, now: Date.parse("2026-12-05T00:00:00Z") }
   );
   assert.equal(calls.length, 3);
-  assert.deepEqual(calls[0].metrics.length, 3);
+  assert.deepEqual(calls[0].metrics, [
+    "largest_contentful_paint",
+    "interaction_to_next_paint",
+    "cumulative_layout_shift",
+    "largest_contentful_paint_image_time_to_first_byte",
+    "largest_contentful_paint_image_resource_load_delay",
+    "largest_contentful_paint_image_resource_load_duration",
+    "largest_contentful_paint_image_element_render_delay"
+  ]);
   assert.equal(calls[0].collectionPeriodCount, 40);
   assert.deepEqual(
     history.sites.map((site) => [site.domain, site.own]),
@@ -64,6 +83,17 @@ test("Chrome field history compares the site with competitors and flags what got
     ["Real visitors' Largest Contentful Paint got worse over the last 12 weeks"]
   );
   assert.match(findings[0].evidence, /rival\.com: 2\.10 s/);
+  assert.deepEqual(
+    history.sites[0].lcpParts,
+    { ttfb: 900, loadDelay: 2600, loadDuration: 450, renderDelay: 300 },
+    "the latest value of each LCP part, skipping weeks with no data"
+  );
+  assert.equal(history.sites[1].lcpParts, undefined, "sites without LCP parts carry none");
+  assert.match(
+    findings[0].evidence,
+    /time to first byte 0\.90 s, image found late 2\.60 s, image download 0\.45 s, shown late after download 0\.30 s/
+  );
+  assert.match(findings[0].fix, /^Image found late takes the most time\. .*fetchpriority/);
   assert.deepEqual(cruxHistoryTeaser(history), { status: "locked", poor: 1, competitors: 1 });
 
   assert.equal(

@@ -1,5 +1,6 @@
 import DataAge from "../../components/DataAge.jsx";
-import { CRUX_METRICS } from "../../../shared/crux-history.js";
+import { CRUX_METRICS, LCP_PARTS, slowestLcpPart } from "../../../shared/crux-history.js";
+import { Metric } from "../../components/Metric.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 
 const shown = (metric, value) =>
@@ -16,6 +17,9 @@ function arrow(metric, change) {
 
 export default function CruxHistoryPanel({ history }) {
   const metrics = Object.values(CRUX_METRICS);
+  const own = history.sites.find((site) => site.own);
+  const parts = Object.values(LCP_PARTS).filter((part) => Number.isFinite(own?.lcpParts?.[part.key]));
+  const slowest = slowestLcpPart(own?.lcpParts);
   return (
     <section className="keyword-rank-panel" aria-labelledby="crux-history-title">
       <div className="section-heading">
@@ -85,6 +89,20 @@ export default function CruxHistoryPanel({ history }) {
           </tbody>
         </table>
       </div>
+      {parts.length > 0 && (
+        <div className="section-heading">
+          <h3>Where your Largest Contentful Paint time goes</h3>
+          <p className="quiet-note">
+            On pages whose main element is an image, 75th percentile on phones for each part.
+          </p>
+          <div className="performance-grid">
+            {parts.map((part) => (
+              <Metric key={part.key} label={part.label} value={shown("lcp", own.lcpParts[part.key])} />
+            ))}
+          </div>
+          {slowest && <p>{`${slowest.label} takes the most time. ${slowest.fix}`}</p>}
+        </div>
+      )}
     </section>
   );
 }

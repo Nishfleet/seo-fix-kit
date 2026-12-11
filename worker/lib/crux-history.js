@@ -1,4 +1,4 @@
-import { CRUX_METRICS, parseCruxHistory, siteTrend } from "../../shared/crux-history.js";
+import { CRUX_METRICS, LCP_PARTS, lcpParts, parseCruxHistory, siteTrend } from "../../shared/crux-history.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { cleanText } from "../../shared/text.js";
 import { jobScope, paidPlanKey } from "./spend-budget.js";
@@ -33,7 +33,7 @@ async function originHistory(env, origin, fetcher, now) {
     body: JSON.stringify({
       origin,
       formFactor: "PHONE",
-      metrics: Object.keys(CRUX_METRICS),
+      metrics: [...Object.keys(CRUX_METRICS), ...Object.keys(LCP_PARTS)],
       collectionPeriodCount: 40
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS)
@@ -69,7 +69,8 @@ export async function cruxHistoryForAudit(
         own: origin === own,
         periods: history.periods,
         series: history.series,
-        trend: siteTrend(history)
+        trend: siteTrend(history),
+        ...(lcpParts(history) ? { lcpParts: lcpParts(history) } : {})
       }));
     if (!sites.some((site) => site.own)) {
       return {
