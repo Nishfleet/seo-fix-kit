@@ -87,3 +87,25 @@ test("a fast, well-configured page and any plain-http or unrendered page stay qu
   };
   assert.deepEqual(speedFindings({ pages: [plain] }), []);
 });
+
+test("an HTTP/1.1 reading is not reported when the server advertises HTTP/2 or HTTP/3 or is Cloudflare", () => {
+  const page = (headers) => ({
+    url: `${ORIGIN}/`,
+    finalUrl: `${ORIGIN}/`,
+    renderMode: "rendered",
+    headers,
+    rendered: {
+      navigationTiming: { startTimeMs: 0, responseStartMs: 200, protocol: "http/1.1" },
+      fontsWithoutDisplay: [],
+      images: []
+    },
+    assetSummary: { checked: 0, shortCache: [], uncompressed: [] }
+  });
+  const titles = (headers) => speedFindings({ pages: [page(headers)] }).map((item) => item.title);
+  assert.ok(titles({}).includes("Site is served over HTTP/1.1"));
+  assert.ok(titles({ server: "nginx", "alt-svc": "clear" }).includes("Site is served over HTTP/1.1"));
+  assert.ok(!titles({ "Alt-Svc": 'h3=":443"; ma=86400' }).includes("Site is served over HTTP/1.1"));
+  assert.ok(!titles({ "alt-svc": 'h2=":443"' }).includes("Site is served over HTTP/1.1"));
+  assert.ok(!titles({ server: "cloudflare" }).includes("Site is served over HTTP/1.1"));
+  assert.ok(!titles({ "cf-ray": "a1b2c3-LHR" }).includes("Site is served over HTTP/1.1"));
+});

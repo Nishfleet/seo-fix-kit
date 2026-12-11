@@ -65,6 +65,13 @@ const finding = (severity, title, why, evidence, fix, extra = {}) => ({
   ...extra
 });
 
+function servesNewerHttp(headers = {}) {
+  const value = (name) => String(Object.entries(headers || {}).find(([key]) => key.toLowerCase() === name)?.[1] || "");
+  return (
+    /\bh[23](?:-\d+)?=/i.test(value("alt-svc")) || /^cloudflare\b/i.test(value("server")) || Boolean(value("cf-ray"))
+  );
+}
+
 export function speedFindings({ pages = [], hasFavicon = true, faviconProblem = "" } = {}) {
   const findings = [];
   const home = pages[0];
@@ -86,7 +93,7 @@ export function speedFindings({ pages = [], hasFavicon = true, faviconProblem = 
           { acceptance: "Time to first byte is under 800 ms on a repeat audit.", effort: "1-4 hours" }
         )
       );
-    if (/^http\/1/i.test(navigation.protocol || ""))
+    if (/^http\/1/i.test(navigation.protocol || "") && !servesNewerHttp(home.headers))
       findings.push(
         finding(
           "notice",
