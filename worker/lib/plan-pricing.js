@@ -28,6 +28,7 @@ import { dataForSeoOn, rankTrackingOn } from "./rank-tracking.js";
 import { proTrialDays } from "./pro-trial.js";
 
 const PRODUCT_CACHE_SECONDS = 3600;
+const PRODUCT_MISS_SECONDS = 60;
 const ZERO_DECIMAL_CURRENCIES = new Set("BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF UGX VND VUV XAF XOF XPF".split(" "));
 const INTERVAL_UNITS = { day: "day", week: "week", month: "month", year: "year" };
 
@@ -323,20 +324,28 @@ async function dodoProduct(env, productId, { fetchImpl = fetch, cache }) {
   if (!base || !apiKey) return null;
   const url = `${base}/products/${encodeURIComponent(productId)}`;
   const hit = await cache?.match(url).catch(() => undefined);
-  if (hit) return hit.json();
+  if (hit) {
+    const stored = await hit.json().catch(() => null);
+    return stored?.missing ? null : stored;
+  }
+  const remember = (body, seconds) =>
+    cache
+      ?.put(url, Response.json(body, { headers: { "cache-control": `public, max-age=${seconds}` } }))
+      .catch(() => undefined);
   try {
     const response = await fetchImpl(url, {
       headers: { authorization: `Bearer ${apiKey}` },
       signal: AbortSignal.timeout(5_000)
     });
-    if (!response.ok) return null;
-    const product = { price: (await response.json())?.price };
-    if (!dodoProductPrice(product)) return null;
-    await cache
-      ?.put(url, Response.json(product, { headers: { "cache-control": `public, max-age=${PRODUCT_CACHE_SECONDS}` } }))
-      .catch(() => undefined);
+    const product = response.ok ? { price: (await response.json())?.price } : null;
+    if (!product || !dodoProductPrice(product)) {
+      await remember({ missing: true }, PRODUCT_MISS_SECONDS);
+      return null;
+    }
+    await remember(product, PRODUCT_CACHE_SECONDS);
     return product;
   } catch {
+    await remember({ missing: true }, PRODUCT_MISS_SECONDS);
     return null;
   }
 }
