@@ -42,7 +42,7 @@ async function cachedLibrary(env, key, now, load) {
 }
 
 async function scrapeCreators(env, url, { fetcher, allowance }) {
-  if (!allowance.take(SCRAPECREATORS_COST_USD)) throw new AllowanceSpent("budget");
+  if (!(await allowance.take(SCRAPECREATORS_COST_USD))) throw new AllowanceSpent("budget");
   try {
     const response = await fetcher(url, {
       headers: { "x-api-key": scrapeCreatorsKey(env) },

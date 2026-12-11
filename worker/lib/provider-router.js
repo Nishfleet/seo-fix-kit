@@ -21,7 +21,7 @@ export async function routeCall(env, type, { available, supports = () => true, c
   for (const provider of routeProviders(env, type, available)) {
     if (!supports(provider)) continue;
     const price = cost(provider);
-    if (allowance && !allowance.take(price, provider)) throw new BudgetSpentError("budget");
+    if (allowance && !(await allowance.take(price, provider))) throw new BudgetSpentError("budget");
     try {
       const answer = await attempt(provider);
       return {

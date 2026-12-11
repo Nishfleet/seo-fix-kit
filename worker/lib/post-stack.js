@@ -237,7 +237,7 @@ export async function createPostStack(
   if (!picked.length) throw new PostStackError("Pick at least one channel.", 400, "NO_CHANNELS");
   const target = targetFor(report, key, targetUrl);
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
-  if (!allowance.take(POST_STACK_COST_USD))
+  if (!(await allowance.take(POST_STACK_COST_USD)))
     throw new PostStackError(
       "This month's AI and data allowance for your plan is used up. It resets on the 1st.",
       429,

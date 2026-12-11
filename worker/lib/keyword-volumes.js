@@ -346,7 +346,7 @@ async function fetchDataForSeo(env, market, keywords, fetcher, now, { charge } =
   const out = new Map();
   const usable = keywords.filter(dataForSeoKeywordOk);
   for (let index = 0; index < usable.length; index += DATAFORSEO_BATCH) {
-    const refund = charge(DATAFORSEO_VOLUME_COST_USD);
+    const refund = await charge(DATAFORSEO_VOLUME_COST_USD);
     let payload;
     try {
       payload = await requestJson(fetcher, DATAFORSEO_URL, {
@@ -445,8 +445,8 @@ async function paidProviderVolumes(env, job, provider, market, keywords, fetcher
   const plan = await paidPlanKey(env, ownerEmail, String(job.access_mode || ""), jobScope(job));
   if (!plan) throw new VolumeError("needs a paid plan");
   const allowance = await monthlyAllowance(env, ownerEmail, plan, now);
-  const charge = (cost) => {
-    if (!allowance.take(cost)) throw new VolumeError("this month's data allowance is used up");
+  const charge = async (cost) => {
+    if (!(await allowance.take(cost))) throw new VolumeError("this month's data allowance is used up");
     return (error) => {
       if (!vendorCallBilled(error)) allowance.refund(cost);
       throw error;
