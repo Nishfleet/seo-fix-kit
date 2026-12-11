@@ -136,11 +136,10 @@ export const INTEGRATIONS = [
     summary: "Fix product, collection and page SEO fields in your Shopify store, previewed first and undoable.",
     does: [
       "Writes SEO titles and meta descriptions for products, collections, pages and blog posts through Shopify's own API.",
-      "Every change is previewed first and can be rolled back.",
-      "Install from the Shopify App Store and pay with Shopify Billing if you prefer."
+      "Every change is previewed first and can be rolled back."
     ],
     steps: [
-      "Open a report with unlocked fixes and choose Fix in Shopify, or install SEO Fix Kit from the Shopify App Store.",
+      "Open a report with unlocked fixes and choose Fix in Shopify.",
       "Approve the requested store permissions.",
       "Preview the changes and apply them."
     ],
@@ -994,6 +993,7 @@ export const INTEGRATIONS = [
     name: "Zapier",
     category: "developers",
     status: "soon",
+    soonLabel: "In review",
     summary:
       "Connect audits to thousands of apps: start an audit from a form, or post a fixed problem that came back to any tool.",
     does: [
@@ -1002,7 +1002,8 @@ export const INTEGRATIONS = [
       "Searches: latest audit, audit issues and a site's AI visibility, with mention and citation rates."
     ],
     steps: [
-      "The app is built and waiting for Zapier's review. Until it is listed, the same events are available as webhooks."
+      "The app is built and waiting for Zapier's review.",
+      "Today: add a Webhooks by Zapier trigger and point an SEO Fix Kit webhook at it. Every event the app will offer is already sent as a webhook."
     ],
     docs: "/integrations/api-webhooks"
   },
@@ -1011,6 +1012,7 @@ export const INTEGRATIONS = [
     name: "n8n",
     category: "developers",
     status: "soon",
+    soonLabel: "Awaiting publish",
     summary:
       "Run n8n workflows when an audit finishes or a page breaks, and start audits or read issues from any workflow or AI agent.",
     does: [
@@ -1018,7 +1020,8 @@ export const INTEGRATIONS = [
       "Actions: audits and issues, page checks, sites, prospects, review requests, client reports, outreach, chart notes, Bing submissions, questions about an audit, and AI visibility questions, checks and results."
     ],
     steps: [
-      "The community node is built and waiting to be published. Until then, point an n8n Webhook node at the same events."
+      "The community node is built and waiting to be published.",
+      "Today: add an n8n Webhook node and point an SEO Fix Kit webhook at it. Every event the node will offer is already sent as a webhook."
     ],
     docs: "/integrations/api-webhooks"
   }

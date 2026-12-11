@@ -1171,8 +1171,8 @@ export const HELP_ARTICLES = [
         list: [
           "**Free audit**: the score and how many problems were found, by area and severity.",
           "**Fix Pack** (one-time): unlocks one report with every problem, its evidence and fixes, the fix files, a GitHub pull request or CMS apply, Google and Bing data, and a rerun. Paid search data covers that site for 30 days.",
-          `**Pro** (monthly or yearly): every report you run unlocked, weekly checks on ${PAID_MONITOR_LIMIT} sites, AI visibility on 3 sites, rankings, keywords and links.`,
-          `**Agency Workspace** (monthly or yearly): everything in Pro for ${PAID_AGENCY_LIMITS.clientSites} client sites, plus white label, report domains, the audit widget and ${PAID_AGENCY_LIMITS.teamSeats} teammates.`
+          `**Pro** (billed monthly): every report you run unlocked, weekly checks on ${PAID_MONITOR_LIMIT} sites and backlinks, plus AI visibility on 3 sites, rankings and keywords while the pricing page lists them.`,
+          `**Agency Workspace** (billed monthly): everything in Pro for ${PAID_AGENCY_LIMITS.clientSites} client sites, plus white label, report domains, the audit widget and ${PAID_AGENCY_LIMITS.teamSeats} teammates.`
         ]
       },
       "**Free Pro trial**: your first Pro plan starts with 7 free days. Add a card at checkout and nothing is charged until the trial ends. We email you two days before, and cancelling under Billing before then costs nothing. During the trial the paid-data allowance is $1 and AI visibility tracks one site. One trial per person. Installed from the Shopify App Store? The same trial runs on your Shopify bill: approve the charge in Shopify, with no card to add, and Shopify charges nothing until the trial ends.",
@@ -1562,7 +1562,7 @@ export const HELP_ARTICLES = [
     ],
     body: [
       "Open **Billing** in the app. It shows your plan, when it renews and your payment history. Click **Manage billing** to update your card, change your billing details or download invoices.",
-      "Tick **Pay yearly** when you upgrade to be billed once a year. Plans renew automatically, and we email you before a yearly renewal.",
+      "Plans are billed monthly and renew automatically. Yearly billing is coming soon: once it is on, a **Pay yearly** box appears when you upgrade, and we email you before each yearly renewal.",
       { heading: "Paid data" },
       "Pro and Agency Workspace include a monthly paid data allowance. It covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from ChatGPT, Gemini and Google AI Mode, keyword, traffic and backlink research, content scores, local citation checks, competitor ads and AI drafts. The **Paid data** card on the Billing page shows how much is left and what used it this month, and the same meter sits on the rankings, AI visibility, research and competitor ads panels. When it runs out, those pause until the 1st, or until you add a top-up. Your audits, fixes and Search Console data keep working.",
       { heading: "Cancel your plan" },

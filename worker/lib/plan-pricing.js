@@ -19,6 +19,8 @@ import { RANK_TRACKING_CAPS } from "../../shared/rank-tracking.js";
 import { RANK_ADDON_DAILY, rankPlan } from "../../shared/rank-plan.js";
 import { configuredEngines } from "./ai-answer-engines.js";
 import { githubAppConfigured } from "./github-app.js";
+import { googleConfigured } from "./google.js";
+import { bingConfigured } from "./bing-webmaster.js";
 import { keywordVolumeProviders } from "./keyword-volumes.js";
 import { localRankGridOn } from "./local-rank-grid.js";
 import { teaserReportsOn } from "./plan-access.js";
@@ -197,6 +199,34 @@ const KEYED_FEATURES = [
     }
   },
   {
+    key: "searchConsole",
+    on: googleConfigured,
+    tableOnly: true,
+    label: "Search Console and GA4 data behind every fix, from your own accounts",
+    values: { fix_pack: true, proof_monitoring: true, agency_workspace: true }
+  },
+  {
+    key: "bingWebmaster",
+    on: bingConfigured,
+    tableOnly: true,
+    label: "Bing Webmaster Tools data and URL submission, from your own account",
+    values: { fix_pack: true, proof_monitoring: true, agency_workspace: true }
+  },
+  {
+    key: "keywordResearch",
+    on: dataForSeoOn,
+    tableOnly: true,
+    label: "Keyword research: related keywords, questions, ideas, competitor keywords and keyword gap",
+    values: { fix_pack: "On that site for 30 days", proof_monitoring: true, agency_workspace: true }
+  },
+  {
+    key: "backlinkReports",
+    on: dataForSeoOn,
+    tableOnly: true,
+    label: "Backlink reports: every live link, anchors, new and lost links, link intersect and broken links",
+    values: { fix_pack: "On that site for 30 days", proof_monitoring: true, agency_workspace: true }
+  },
+  {
     key: "githubPullRequests",
     on: githubAppConfigured,
     label: "Fixes opened as a GitHub pull request",
@@ -205,7 +235,12 @@ const KEYED_FEATURES = [
 ];
 
 export function keyedPlanFeatures(env = {}) {
-  return KEYED_FEATURES.filter((feature) => feature.on(env)).map(({ key, label, values }) => ({ key, label, values }));
+  return KEYED_FEATURES.filter((feature) => feature.on(env)).map(({ key, label, values, tableOnly }) => ({
+    key,
+    label,
+    values,
+    ...(tableOnly ? { tableOnly } : {})
+  }));
 }
 
 export function annualOffer(monthly, yearly) {
