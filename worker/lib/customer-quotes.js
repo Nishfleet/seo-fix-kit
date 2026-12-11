@@ -23,7 +23,8 @@ export async function approvedQuotes(env, limit = QUOTE_LIMIT) {
   const cached = hit ? await hit.json().catch(() => null) : null;
   if (Array.isArray(cached)) return cached;
   const quotes = await loadApprovedQuotes(env, limit);
-  if (cache && quotes.length) {
+  if (!quotes) return [];
+  if (cache && quotes) {
     const body = new Response(JSON.stringify(quotes), {
       headers: { "content-type": "application/json", "cache-control": `max-age=${QUOTE_CACHE_SECONDS}` }
     });
@@ -49,6 +50,6 @@ async function loadApprovedQuotes(env, limit) {
     }));
   } catch (error) {
     console.error("approved quotes failed", error);
-    return [];
+    return null;
   }
 }
