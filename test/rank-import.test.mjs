@@ -135,3 +135,29 @@ test("importing writes marked history once and never overwrites our own check", 
   );
   assert.equal((await importRankHistory(env, "pro@x.co", report, "nothing here", { now: NOW })).status, 422);
 });
+
+test("a day-first export reads 05/11 as 5 November when another row shows 25/11", () => {
+  const long = parseRankHistoryCsv(
+    ["Keyword,Date,Position", "seo audit,05/11/2026,4", "seo audit,25/11/2026,3"].join("\n"),
+    { now: NOW }
+  );
+  assert.deepEqual(
+    long.rows.map((row) => row.date),
+    ["2026-11-05", "2026-11-25"]
+  );
+  const wide = parseRankHistoryCsv(["Keyword,05/11/2026,25/11/2026", "seo audit,4,3"].join("\n"), { now: NOW });
+  assert.deepEqual(
+    wide.rows.map((row) => row.date),
+    ["2026-11-05", "2026-11-25"]
+  );
+  const us = parseRankHistoryCsv(
+    ["Keyword,Date,Position", "seo audit,11/05/2026,4", "seo audit,11/25/2026,3"].join("\n"),
+    {
+      now: NOW
+    }
+  );
+  assert.deepEqual(
+    us.rows.map((row) => row.date),
+    ["2026-11-05", "2026-11-25"]
+  );
+});
