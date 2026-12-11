@@ -159,3 +159,43 @@ test("compare any two kept reports of a site, newer against older", async () => 
 
   assert.equal((await get("/api/reports/cmp-first-report/compare?with=cmp-other-report")).status, 404);
 });
+
+test("compare never shows a locked report's issues through a paid one", async () => {
+  const db = createTestD1();
+  const now = Date.now();
+  const buyer = "buyer@example.com";
+  const finding = (id) => ({ id, severity: "warning", title: `Problem ${id}`, pageUrl: "https://site.example/" });
+  report(db, "cmp-paid-report", buyer, now - DAY, now + 29 * DAY, [finding("a")]);
+  report(db, "cmp-locked-report", buyer, now - 2 * DAY, now + 28 * DAY, [finding("a"), finding("b")]);
+  db.insert("fix_requests", {
+    id: "fr-cmp",
+    report_id: "cmp-paid-report",
+    owner_email: buyer,
+    target_url: "https://site.example/",
+    target_host: "site.example",
+    status: "paid",
+    paid_at: iso(now - DAY),
+    created_at: iso(now - DAY),
+    updated_at: iso(now - DAY)
+  });
+  const token = randomBytes(32).toString("hex");
+  db.insert("beta_sessions", {
+    token_hash: createHash("sha256").update(token).digest("hex"),
+    owner_email: buyer,
+    created_at: iso(now),
+    expires_at: iso(now + DAY),
+    last_seen_at: iso(now),
+    access_mode: "self-serve"
+  });
+  const get = (path) =>
+    app.fetch(
+      new Request(`https://seofixkit.com${path}`, { headers: { cookie: `sfk_beta_session=${token}` } }),
+      { WAITLIST_DB: db, SEOFIXKIT_TEASER_REPORTS: "true" },
+      ctx
+    );
+  assert.equal((await get("/api/reports/cmp-paid-report/compare")).status, 200);
+  assert.equal((await get("/api/reports/cmp-locked-report/compare?with=cmp-paid-report")).status, 402);
+  const sideways = await get("/api/reports/cmp-paid-report/compare?with=cmp-locked-report");
+  assert.equal(sideways.status, 402);
+  assert.equal((await sideways.json()).code, "PLAN_REQUIRED");
+});
