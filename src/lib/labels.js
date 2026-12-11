@@ -145,7 +145,7 @@ export function auditJobDetail(job = {}) {
       : "Loading pages in a browser…";
   }
   if (job.status === "queued" && Number(job.busyRetries) > 0)
-    return `Browsers busy. Retrying every minute (attempt ${Number(job.busyRetries)})…`;
+    return `Browsers busy. Retrying every minute (attempt ${Number(job.busyRetries)}), then raw HTML after 10 minutes…`;
   return "Waiting to start…";
 }
 

@@ -378,6 +378,57 @@ test("a busy browser puts the audit back in the queue with a delay instead of wa
   assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", longCrawl)[0].status, "failed");
 });
 
+test("an audit that waited 10 minutes on busy browsers runs from raw HTML instead of waiting longer", async () => {
+  const db = createTestD1();
+  const sent = [];
+  const reports = new Map();
+  const env = {
+    WAITLIST_DB: db,
+    AUDIT_QUEUE: { send: async (message, options) => sent.push({ message, options }) },
+    REPORTS: {
+      async get(key) {
+        return reports.has(key) ? { text: async () => reports.get(key) } : null;
+      },
+      async put(key, value) {
+        reports.set(key, value);
+      },
+      async delete(key) {
+        reports.delete(key);
+      }
+    }
+  };
+  const run = async (jobId, busyMinutesAgo, result) => {
+    const seen = [];
+    await processAuditJob(env, jobId, {
+      busySince: busyMinutesAgo === null ? undefined : new Date(Date.now() - busyMinutesAgo * 60_000).toISOString(),
+      privateAddressResolver: async () => false,
+      runAudit: async (_url, _env, options) => {
+        seen.push(options.rawHtmlOnly === true);
+        if (result === "busy" && !options.rawHtmlOnly)
+          throw Object.assign(new Error("Audit capacity is busy right now."), { code: "BROWSER_BUSY" });
+        return result === "checkpoint" ? { checkpoint: { pages: [] } } : structuredClone(REPORT);
+      }
+    });
+    return seen;
+  };
+  const early = "5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b";
+  seedRunningJob(db, early, { webhook: false });
+  assert.deepEqual(await run(early, 5, "busy"), [false], "5 busy minutes: still waits for a browser");
+  assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", early)[0].status, "queued");
+
+  const late = "6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f8a9b0c";
+  seedRunningJob(db, late, { webhook: false });
+  assert.deepEqual(await run(late, 11, "busy"), [true], "past 10 busy minutes: raw HTML, no browser");
+  assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", late)[0].status, "completed");
+
+  const chunked = "7a8b9c0d-1e2f-4a3b-8c4d-6e7f8a9b0c1d";
+  seedRunningJob(db, chunked, { webhook: false });
+  assert.deepEqual(await run(chunked, 11, "checkpoint"), [true]);
+  assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", chunked)[0].status, "queued");
+  assert.deepEqual(await run(chunked, null, "busy"), [true], "the rest of a raw crawl stays raw");
+  assert.equal(db.rows("SELECT status FROM audit_jobs WHERE id = ?", chunked)[0].status, "completed");
+});
+
 test("requests ride out a D1 overload instead of failing the user", async () => {
   const { default: worker } = await import("../worker/index.js");
   const db = createTestD1();

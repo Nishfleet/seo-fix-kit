@@ -255,12 +255,44 @@ test("behind a Cloudflare wall the AI crawler checker still shows each bot's res
 
 test("a queued audit waiting out busy browsers says it is retrying, and counts its attempts", async () => {
   const job = { status: "queued", busyRetries: 3, pagesDone: 0, maxPages: 50 };
-  assert.equal(auditProgressMessage(job), "Our audit browsers are busy. Retrying every minute (attempt 3).");
+  assert.equal(
+    auditProgressMessage(job),
+    "Our audit browsers are busy. Retrying every minute (attempt 3). After 10 minutes we check the raw HTML instead."
+  );
   assert.equal(
     busyRetryMessage({ ...job, pagesDone: 12 }),
-    "Our audit browsers are busy. Retrying every minute (attempt 3). 12 of up to 50 pages are already checked."
+    "Our audit browsers are busy. Retrying every minute (attempt 3). After 10 minutes we check the raw HTML instead. 12 of up to 50 pages are already checked."
   );
-  assert.equal(auditJobDetail(job), "Browsers busy. Retrying every minute (attempt 3)…");
+  assert.equal(
+    auditJobDetail(job),
+    "Browsers busy. Retrying every minute (attempt 3), then raw HTML after 10 minutes…"
+  );
   assert.equal(auditProgressMessage({ status: "queued" }), "Audit queued. Waiting to start…");
   assert.equal(auditJobDetail({ status: "queued" }), "Waiting to start…");
+});
+
+test("a raw-HTML audit never launches a browser, still crawls, and says what it left out", async () => {
+  routes = {
+    "/": page('<a href="/about">About</a> <a href="/contact">Contact</a>'),
+    "/about": page("<p>About</p>"),
+    "/contact": page("<p>Contact</p>")
+  };
+  let launches = 0;
+  const engine = engineWith(async () => {
+    launches += 1;
+    throw Object.assign(new Error("code: 429: Too many requests"), { status: 429 });
+  });
+  const report = await engine.auditUrl(`${origin}/`, { maxPages: 5, skipCompetitors: true, rawHtmlOnly: true });
+  assert.equal(launches, 0);
+  const crawled = (report.pages || []).map((item) => new URL(item.url).pathname).sort();
+  assert.deepEqual(crawled, ["/", "/about", "/contact"]);
+  assert.ok(
+    report.warnings.some((warning) => /browsers were busy, so this audit read the raw HTML/.test(warning.title))
+  );
+  assert.ok(report.findings.length > 0, "the raw HTML checks still run");
+  await assert.rejects(
+    engine.auditUrl(`${origin}/`, { maxPages: 5, skipCompetitors: true }),
+    (error) => error.code === "BROWSER_BUSY",
+    "without the flag the same busy browser still means wait"
+  );
 });
