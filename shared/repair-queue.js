@@ -1,4 +1,4 @@
-import { issuePatternKey } from "./audit-engine.js";
+import { issuePatternKey } from "./fix-patterns.js";
 import { cleanText, severityRank, slug } from "./text.js";
 
 const QUEUE_STATUSES = new Set([

@@ -1,4 +1,4 @@
-import { VERSION, normalizeUrl, publicAuditUrlStatus } from "../../shared/audit-engine.js";
+import { VERSION, normalizeUrl, publicAuditUrlStatus } from "../../shared/audit-basics.js";
 import { teaserReportsOn } from "../lib/plan-access.js";
 import { teaserSummary } from "../../shared/report-teaser.js";
 import { reportFixPrompt } from "../../shared/ai-fix-prompt.js";
@@ -8,7 +8,7 @@ import { opsTokenValid } from "../lib/reliability.js";
 import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestIpHash } from "../lib/security.js";
 import { dayWindow, hourWindow } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
-import { auditUrl } from "./audits.js";
+import { selfHosts } from "../lib/self-fetch.js";
 import {
   SOCIAL_IMAGE_PATH,
   faqList,
@@ -218,6 +218,10 @@ export async function auditWhenBrowserFrees(run, waits = BUSY_SERVER_WAITS_MS) {
   }
 }
 
+export function teaserFor(env, hostname, teaser) {
+  return Boolean(teaser) && !selfHosts(env).has(hostname);
+}
+
 export function runPublicCheck(request, env) {
   const synthetic = opsTokenValid(request, env);
   return runPageCheck(request, env, {
@@ -245,9 +249,11 @@ export async function runPageCheck(request, env, { teaser, quotaChecks }) {
 
   try {
     const report = await auditWhenBrowserFrees(() =>
-      auditUrl(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin })
+      import("./audits.js").then(({ auditUrl }) =>
+        auditUrl(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin })
+      )
     );
-    return jsonNoStore(buildPublicCheckResponse(report, { teaser }));
+    return jsonNoStore(buildPublicCheckResponse(report, { teaser: teaserFor(env, hostname, teaser) }));
   } catch (error) {
     await releaseQuotaSet(env, checks).catch((releaseError) =>
       console.error("check quota release failed", releaseError)

@@ -1,7 +1,38 @@
 export const QUOTE_LIMIT = 6;
 
+const QUOTE_CACHE_SECONDS = 300;
+
+function quoteCacheKey(limit) {
+  return `https://quotes.cache.invalid/approved?limit=${limit}`;
+}
+
+function quoteCache() {
+  return globalThis.caches?.default || null;
+}
+
+export async function forgetApprovedQuotes() {
+  await quoteCache()
+    ?.delete(quoteCacheKey(QUOTE_LIMIT))
+    .catch(() => false);
+}
+
 export async function approvedQuotes(env, limit = QUOTE_LIMIT) {
   if (!env?.WAITLIST_DB) return [];
+  const cache = quoteCache();
+  const hit = cache ? await cache.match(quoteCacheKey(limit)).catch(() => null) : null;
+  const cached = hit ? await hit.json().catch(() => null) : null;
+  if (Array.isArray(cached)) return cached;
+  const quotes = await loadApprovedQuotes(env, limit);
+  if (cache && quotes.length) {
+    const body = new Response(JSON.stringify(quotes), {
+      headers: { "content-type": "application/json", "cache-control": `max-age=${QUOTE_CACHE_SECONDS}` }
+    });
+    await cache.put(quoteCacheKey(limit), body).catch(() => null);
+  }
+  return quotes;
+}
+
+async function loadApprovedQuotes(env, limit) {
   try {
     const { results = [] } = await env.WAITLIST_DB.prepare(
       `SELECT quote, display_name, first_score, latest_score FROM customer_feedback

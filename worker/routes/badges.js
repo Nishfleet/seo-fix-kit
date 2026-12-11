@@ -1,4 +1,3 @@
-import puppeteer from "@cloudflare/puppeteer";
 import { escapeHtml } from "../../shared/html.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
@@ -315,7 +314,7 @@ export function scorePageHtml(origin, { id, host, points }) {
 async function renderScoreCard(env, html) {
   let browser = null;
   try {
-    browser = await puppeteer.launch(env.BROWSER);
+    browser = await (await import("@cloudflare/puppeteer")).default.launch(env.BROWSER);
     const page = await browser.newPage();
     await page.setViewport({ width: 1200, height: 630 });
     await page.setContent(html, { waitUntil: "load" });

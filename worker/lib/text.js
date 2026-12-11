@@ -1,4 +1,4 @@
-import { normalizeUrl, publicAuditUrlStatus } from "../../shared/audit-engine.js";
+import { normalizeUrl, publicAuditUrlStatus } from "../../shared/audit-basics.js";
 import {
   accessTokenSchema,
   cleanText,

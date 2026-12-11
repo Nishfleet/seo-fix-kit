@@ -1,5 +1,5 @@
 import { articleFor, COMPARISONS, lowerFirst, shortTerm } from "../../shared/acquisition-pages.js";
-import { escapeHtml } from "../../shared/audit-engine.js";
+import { escapeHtml } from "../../shared/html.js";
 import { GLOSSARY, GLOSSARY_BY_SLUG, GLOSSARY_CATEGORIES } from "../../shared/glossary.js";
 import { INTEGRATIONS, INTEGRATION_CATEGORIES } from "../../shared/integrations-catalog.js";
 import { TEMPLATES, TEMPLATE_TYPES } from "../../shared/templates.js";

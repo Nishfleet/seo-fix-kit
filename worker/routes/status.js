@@ -1,5 +1,5 @@
 import { dodoCheckoutConfigStatus } from "../../shared/dodo.js";
-import { VERSION } from "../../shared/audit-engine.js";
+import { VERSION } from "../../shared/audit-basics.js";
 import { esc } from "../../shared/free-tools/render.js";
 import { jsonNoStore } from "../lib/http.js";
 import { readUpstreamStatus, upstreamTrouble } from "../lib/upstream-status.js";
