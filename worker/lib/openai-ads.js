@@ -1,3 +1,4 @@
+import { jobScope, paidDataCovers } from "./spend-budget.js";
 import {
   OPENAI_ADS_DAYS,
   auditOpenaiAdsAccount,
@@ -6,7 +7,6 @@ import {
 } from "../../shared/openai-ads-audit.js";
 import { cleanText } from "../../shared/text.js";
 import { openSecret, sealingConfigured, sealSecret } from "./google.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
 
 const API = "https://api.ads.openai.com/v1";
 const TIMEOUT_MS = 30_000;
@@ -181,7 +181,7 @@ export async function openaiAdsAccountForAudit(env, job, { fetcher = vendorFetch
   if (!openaiAdsConfigured(env) || !ownerEmail) return null;
   const connection = await loadOpenaiAdsConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return null;
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return null;
+  if (!(await paidDataCovers(env, ownerEmail, { accessMode: job.access_mode }, jobScope(job)))) return null;
   try {
     const client = await openaiAdsClientFor(env, connection, fetcher);
     const data = await fetchOpenaiAdsData(client, { now });

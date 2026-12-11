@@ -1,4 +1,5 @@
 import { analyzeBingAiPerformance, MAX_BING_EXPORT_BYTES } from "../../shared/bing-ai-performance.js";
+import { paidDataCovers } from "../lib/spend-budget.js";
 import {
   bingCrawlIssues,
   bingCrawlSummary,
@@ -18,7 +19,7 @@ import {
   pickBingSite
 } from "../lib/bing-webmaster.js";
 import { jsonNoStore } from "../lib/http.js";
-import { DATA_CONNECTION_MESSAGE, hasAnyPaidPlan } from "../lib/paid-features.js";
+import { DATA_CONNECTION_MESSAGE } from "../lib/paid-features.js";
 import { checkQuotaSet } from "../lib/security.js";
 import { hourWindow } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
@@ -65,7 +66,7 @@ async function bingGate(request, env, site) {
   const origin = new URL(request.url).origin;
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return { response: apiAccessResponse(access) };
-  if (!(await hasAnyPaidPlan(env, access.ownerEmail, access)))
+  if (!(await paidDataCovers(env, access.ownerEmail, access, { host: hostOf(site || "") })))
     return { response: fail(DATA_CONNECTION_MESSAGE, "PLAN_REQUIRED", 402, { upgrade_url: `${origin}/pricing` }) };
   if (!bingConfigured(env))
     return { response: fail("Bing Webmaster connections are not switched on yet.", "BING_NOT_CONFIGURED", 503) };
@@ -289,9 +290,9 @@ export async function apiBingAiCitations(request, env) {
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const access = await apiAccessStatus(request, env);
   if (!access.ok) return apiAccessResponse(access);
-  if (!(await hasAnyPaidPlan(env, access.ownerEmail, access)))
-    return fail(DATA_CONNECTION_MESSAGE, "PLAN_REQUIRED", 402);
   const host = hostOf(parsed.data.site || "");
+  if (!(await paidDataCovers(env, access.ownerEmail, access, { host })))
+    return fail(DATA_CONNECTION_MESSAGE, "PLAN_REQUIRED", 402);
   const analysis = analyzeBingAiPerformance(parsed.data.csv, { host });
   if (analysis.status !== "ready")
     return fail(

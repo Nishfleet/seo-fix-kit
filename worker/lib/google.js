@@ -1,4 +1,5 @@
 import { cleanPlaceActions, linkAttributeValues } from "../../shared/profile-actions.js";
+import { jobScope, paidDataCovers } from "./spend-budget.js";
 import { AI_ASSISTANT_SOURCES } from "../../shared/ai-assistants.js";
 import {
   buildSearchPerformance,
@@ -38,7 +39,6 @@ import {
 import { analyticsPagesFromTraffic, trafficSourceForAudit } from "./analytics-sources.js";
 import { latestTrafficAlert, loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { runBounded } from "./bounded.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
 import { cleanText, safeHostname } from "./text.js";
 
 export const GOOGLE_SCOPES = {
@@ -1079,7 +1079,7 @@ export async function googleListingsForAudit(env, job) {
   if (!connection || connection.status !== "active") return null;
   const scopes = grantedScopes(connection.scopes);
   if (!scopes.business && !scopes.merchant) return null;
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return null;
+  if (!(await paidDataCovers(env, ownerEmail, { accessMode: job.access_mode }, jobScope(job)))) return null;
   try {
     const accessToken = await accessTokenFor(env, connection);
     const [business, merchant] = await Promise.all([
@@ -1362,7 +1362,7 @@ export async function searchDataForAudit(env, job) {
   if (!googleConfigured(env)) return privacyOnly();
   const connection = await loadGoogleConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return privacyOnly();
-  if (!(await hasAnyPaidPlan(env, ownerEmail, { accessMode: job.access_mode }))) return none;
+  if (!(await paidDataCovers(env, ownerEmail, { accessMode: job.access_mode }, jobScope(job)))) return none;
   try {
     const accessToken = await accessTokenFor(env, connection);
     const scopes = grantedScopes(connection.scopes);
@@ -1585,7 +1585,7 @@ export async function proofSearchData(env, ownerEmail, host, { pages = [], start
   if (!googleConfigured(env) || !ownerEmail) return none;
   const connection = await loadGoogleConnection(env, ownerEmail);
   if (!connection || connection.status !== "active") return none;
-  if (!(await hasAnyPaidPlan(env, ownerEmail))) return none;
+  if (!(await paidDataCovers(env, ownerEmail, null, { host }))) return none;
   const accessToken = await accessTokenFor(env, connection);
   const scopes = grantedScopes(connection.scopes);
   const link = await siteLinkFor(env, ownerEmail, host, accessToken, scopes);

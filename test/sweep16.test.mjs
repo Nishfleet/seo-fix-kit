@@ -96,3 +96,30 @@ test("paid features running side by side share one budget", async () => {
   assert.equal(another.take(4), true);
   assert.equal(another.take(0.5), false, "the $20 daily ceiling is shared across owners");
 });
+
+test("connected Search Console, Bing, analytics and ads data follow a Fix Pack's one site and 30 days", async () => {
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const { paidDataCovers } = await import("../worker/lib/spend-budget.js");
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const recent = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  const old = new Date(Date.now() - 40 * 86_400_000).toISOString();
+  for (const [id, owner, paidAt] of [
+    ["fr-new", "recent@example.com", recent],
+    ["fr-old", "lapsed@example.com", old]
+  ])
+    await db
+      .prepare(
+        `INSERT INTO fix_requests (id, report_id, owner_email, target_url, target_host, status, paid_at, created_at,
+          updated_at) VALUES (?, ?, ?, 'https://shop.example.com/', 'shop.example.com', 'paid', ?, ?, ?)`
+      )
+      .bind(id, `r-${id}`, owner, paidAt, paidAt, paidAt)
+      .run();
+  assert.equal(await paidDataCovers(env, "recent@example.com"), true, "can connect inside the 30 days");
+  assert.equal(await paidDataCovers(env, "recent@example.com", null, { host: "shop.example.com" }), true);
+  assert.equal(await paidDataCovers(env, "recent@example.com", null, { host: "www.shop.example.com" }), true);
+  assert.equal(await paidDataCovers(env, "recent@example.com", null, { host: "other.example.com" }), false);
+  assert.equal(await paidDataCovers(env, "lapsed@example.com"), false, "stops after the 30 days");
+  assert.equal(await paidDataCovers(env, "lapsed@example.com", null, { host: "shop.example.com" }), false);
+  assert.equal(await paidDataCovers(env, "nobody@example.com", { accessMode: "founder-override" }), true);
+});

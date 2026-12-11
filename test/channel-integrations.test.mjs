@@ -69,6 +69,7 @@ function seed(db, { paid = true } = {}) {
       target_url: report.url,
       target_host: new URL(report.url).hostname,
       status: "paid",
+      paid_at: iso(0),
       created_at: iso(0),
       updated_at: iso(0)
     });

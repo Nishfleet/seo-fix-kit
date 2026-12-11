@@ -81,7 +81,7 @@ export function agencyWorkspaceLockedResponse() {
 }
 
 export const DATA_CONNECTION_MESSAGE =
-  "Connecting Search Console, GA4 and Bing Webmaster Tools comes with a Fix Pack, Pro or Agency Workspace.";
+  "Connecting Search Console, GA4 and Bing Webmaster Tools comes with Pro or Agency Workspace, or with a Fix Pack for the 30 days after you buy it, on that site.";
 
 export const FIX_PACK_RERUN_DAYS = 30;
 
