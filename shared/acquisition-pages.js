@@ -275,7 +275,7 @@ export const COMPARISONS = [
       "Fixes delivered as code, a GitHub pull request or a previewed CMS change.",
       "A rerun that marks each fix confirmed only when the live page proves it.",
       "Pay once for one report with a Fix Pack, or monthly with Pro.",
-      "An MCP server so coding agents can fix findings in your codebase."
+      "Ahrefs' MCP server brings its SEO data to agents. Ours has Claude, Cursor or Codex apply each fix in your own codebase, then reruns the check to prove it."
     ],
     bestFor:
       "Choose Ahrefs if you use its link and keyword data every day and the audit comes with it. Choose SEO Fix Kit if the audit and the fixes are what you are paying for.",
