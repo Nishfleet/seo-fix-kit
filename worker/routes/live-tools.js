@@ -185,6 +185,28 @@ export function aiFirewall(probes) {
   };
 }
 
+export function wallFirewall(probes, plain, stricter) {
+  const answered = probes.filter((probe) => probe.status || probe.blocked);
+  const verdict = (probe) =>
+    stricter.includes(probe)
+      ? `blocked (${probe.vendor || `HTTP ${probe.status}`})`
+      : probe.fingerprint === plain
+        ? "the same bot check as browsers"
+        : "let in";
+  return {
+    aiFirewall: Object.fromEntries(answered.map((probe) => [probe.agent, `. Firewall: ${verdict(probe)}`])),
+    aiNotes: [
+      {
+        level: "info",
+        text: "We also asked as each AI bot from our own network. Firewalls that check a bot's IP address can let the real ones through, so confirm in your CDN's bot log."
+      }
+    ],
+    aiWalled: stricter.length
+      ? `A firewall turns away ${stricter.length} AI search crawler${stricter.length === 1 ? "" : "s"}`
+      : "A bot check answers, not the page"
+  };
+}
+
 async function robotsTxtFor(fetcher, url) {
   try {
     const { response } = await fetchPublicUrl(
@@ -269,6 +291,7 @@ export async function inspectUrl(env, url, tool, fetcher = networkFetch) {
       );
       if (stricter.length)
         data.wallText = `${data.wallText}. AI crawlers get a different block (${stricter.map((probe) => probe.agent).join(", ")}), so check your AI bot settings too`;
+      Object.assign(data, wallFirewall(probes, plain, stricter), { robotsTxt: await robotsTxtFor(fetcher, finalUrl) });
     }
     data.wallHref = `/bot#${wallHelpAnchor(vendor)}`;
     return data;

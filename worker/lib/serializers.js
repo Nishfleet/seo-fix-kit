@@ -26,6 +26,8 @@ function auditJobResponse(row = {}) {
     criticalSoFar: Number(row.progress_critical || 0),
     warningsSoFar: Number(row.progress_warnings || 0),
     crawlDepth: crawlDepthSummary(row.max_pages || 10),
+    busyRetries: Number(row.busy_retries || 0),
+    busySince: row.busy_since || "",
     reportId,
     scheduleId: row.schedule_id || "",
     reportPath: reportId ? `/beta/reports/${reportId}` : "",

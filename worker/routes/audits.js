@@ -1411,10 +1411,11 @@ async function processAuditJob(env, jobId, context = {}) {
     if (error?.code === "BROWSER_BUSY" && busySince > isoSecondsFromNow(-2 * 60 * 60)) {
       await env.WAITLIST_DB.prepare(
         `UPDATE audit_jobs
-         SET status = 'queued', started_at = NULL, error = NULL, updated_at = ?
+         SET status = 'queued', started_at = NULL, error = NULL, updated_at = ?,
+             busy_retries = busy_retries + 1, busy_since = COALESCE(busy_since, ?)
          WHERE id = ? AND status = 'running'`
       )
-        .bind(new Date().toISOString(), jobId)
+        .bind(new Date().toISOString(), busySince, jobId)
         .run();
       await sendAuditQueueMessage(
         env,

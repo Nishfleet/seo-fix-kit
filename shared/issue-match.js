@@ -27,7 +27,7 @@ const MATCHERS = [
   ["robots-txt", /^Robots\.txt|^robots\.txt (blocks|has lines|kept)|^Pages link to URLs that robots\.txt blocks/i],
   [
     "sitemap",
-    /^Sitemap (not found|lists|is over|URLs are not linked|can't be read|index lists another)|^Indexable pages are missing from the sitemap|^URLs are listed in more than one sitemap|^Search Console reports sitemap problems|^Videos are not in a video sitemap/i
+    /^Sitemap (not found|lists|is over|URLs are not linked|can't be read|index lists another)|^Indexable pages are missing from the sitemap|^URLs are listed in more than one sitemap|^Search Console reports sitemap problems|^Videos are not in a video sitemap|^Images are not in an image sitemap/i
   ],
   ["soft-404", /soft 404|^The 404 page has no links/i],
   [
