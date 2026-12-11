@@ -317,7 +317,7 @@ const POSTCODE_SHAPE =
   /^(\d{3}-\d{4}|\d{4}-\d{3}|\d{2}-\d{3}|\d{5}-\d{4}|\d{4,6}|\d{4}[a-z]{2}|[a-z]{1,2}\d[a-z\d]?|\d[a-z]{2}|[a-z]\d[a-z]|\d[a-z]\d|[a-z]\d{2}[a-z\d]{4})$/i;
 const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
 const TOWN_FILLER = /^(city|of|the|town|county|borough|district)$/;
-const UNIT_WORD = /^(suite|ste|unit|apt|apartment|flat|floor|room|no|#)$/i;
+const UNIT_WORD = /^(suite|ste|unit|apt|apartment|flat|floor|level|room|rm|building|bldg|block|lot|no|#)$/i;
 
 function enteredPostcodeTokens(expectedAddress = "") {
   const [first, ...rest] = String(expectedAddress).replace(/〒/g, " ").split(",");

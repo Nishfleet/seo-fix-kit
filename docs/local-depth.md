@@ -85,7 +85,7 @@ shortest names first, so the head office is kept wherever it sits in a graph.
 
 The postcode test is skipped when the entered address has no postcode, judged by a postcode-shaped token (so a
 Japanese "丸の内1-1-1" typed without its 〒 code has none). Eircodes typed with or without the space and Swedish,
-Greek or Czech "111 51" codes count; a number after Suite, Unit, Apt or # and a comma part that is only a house number
+Greek or Czech "111 51" codes count; a number after Suite, Unit, Apt, Building, Level or # and a comma part that is only a house number
 ("Av. Paulista, 1000") don't. A ZIP+4 in the markup matches the entered 5-digit ZIP.
 
 The one accepted miss is a moved branch whose own markup still has its old address. Every case in both directions is in
