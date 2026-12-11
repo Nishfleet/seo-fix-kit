@@ -65,6 +65,19 @@ test("role policy keeps billing with the owner and blocks viewer writes", () => 
   assert.equal(teamAccessDecision({ path: "/api/team/members", method: "POST", role: "admin" }).ok, true);
   assert.equal(teamAccessDecision({ path: "/api/team/workspace", method: "POST", role: "viewer" }).ok, true);
   assert.equal(teamAccessDecision({ path: "/api/beta/logout", method: "POST", role: "viewer" }).ok, true);
+  for (const path of [
+    "/api/analytics-sources",
+    "/api/analytics-sources/site.com",
+    "/api/channels/slack/connect",
+    "/api/gohighlevel/connect",
+    "/api/review-sources/facebook/connect",
+    "/api/outreach/mailbox/connect",
+    "/api/outreach/mailbox"
+  ]) {
+    assert.equal(teamAccessDecision({ path, method: "POST", role: "editor" }).ok, false, path);
+    assert.equal(teamAccessDecision({ path, method: "POST", role: "admin" }).ok, true, path);
+  }
+  assert.equal(teamAccessDecision({ path: "/api/outreach/templates", method: "POST", role: "editor" }).ok, true);
 });
 
 test("a teammate signs in to the shared workspace, can switch back, and loses it when removed", async () => {
