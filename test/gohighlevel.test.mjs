@@ -22,6 +22,7 @@ const sha256 = (value) => createHash("sha256").update(String(value)).digest("hex
 function fakeHighLevel() {
   const calls = [];
   let issued = 0;
+  const spent = new Set();
   const handler = async (input, init = {}) => {
     const url = new URL(String(input));
     if (url.origin !== "https://services.leadconnectorhq.com") throw new Error(`Unexpected fetch to ${url}`);
@@ -39,7 +40,9 @@ function fakeHighLevel() {
     });
     const route = `${init.method || "GET"} ${url.pathname}`;
     if (route === "POST /oauth/token") {
-      if (form.refresh_token === "dead") return Response.json({ error: "invalid_grant" }, { status: 400 });
+      if (form.refresh_token === "dead" || spent.has(form.refresh_token))
+        return Response.json({ error: "invalid_grant" }, { status: 400 });
+      if (form.refresh_token) spent.add(form.refresh_token);
       issued += 1;
       return Response.json({
         access_token: `at_${issued}`,
@@ -377,12 +380,18 @@ test("two refreshes at once spend the refresh token once, and a lost race keeps 
   const { call, db, env, fake } = world(t);
   await call("/api/gohighlevel/callback?code=loc-code");
   const row = () => db.rows("SELECT * FROM ghl_connections")[0];
+  const firstSealed = row().token_sealed;
   const later = Date.now() + 25 * HOUR;
   const tokens = await Promise.all([
     ghlAccessToken(env, row(), undefined, later),
     ghlAccessToken(env, row(), undefined, later)
   ]);
   assert.deepEqual(tokens, ["at_2", "at_2"]);
+  assert.equal(fake.calls.filter((item) => item.form?.grant_type === "refresh_token").length, 1);
+
+  const before = row();
+  const late = await ghlAccessToken(env, { ...before, token_sealed: firstSealed }, undefined, later);
+  assert.equal(late, "at_2", "a caller still holding the old row reads the token saved meanwhile");
   assert.equal(fake.calls.filter((item) => item.form?.grant_type === "refresh_token").length, 1);
 
   const sealed = await import("../worker/lib/secret-box.js");

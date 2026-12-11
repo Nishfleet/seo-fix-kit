@@ -165,7 +165,9 @@ export async function ghlAccessToken(env, row, fetcher = vendorFetch, now = Date
   if (!refreshesInFlight.has(key))
     refreshesInFlight.set(
       key,
-      refreshGhlToken(env, row, record, context, fetcher, now).finally(() => refreshesInFlight.delete(key))
+      (async () =>
+        (await tokenSavedMeanwhile(env, row, context, now)) ||
+        refreshGhlToken(env, row, record, context, fetcher, now))().finally(() => refreshesInFlight.delete(key))
     );
   return refreshesInFlight.get(key);
 }
