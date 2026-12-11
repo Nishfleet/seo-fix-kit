@@ -8,8 +8,8 @@ import { UI_AUDIENCE, translateBatch, translatorConfigured } from "./report-tran
 const BATCH_SIZE = 60;
 const PER_RUN = 360;
 const overlayKey = (language) => `ui-translations/${language}.json`;
-export const AVAILABLE_KEY = "ui-translations/available.json";
-export const READY_SHARE = 0.9;
+const AVAILABLE_KEY = "ui-translations/available.json";
+const READY_SHARE = 0.9;
 
 export async function readOverlay(env, language) {
   const object = await env.REPORTS?.get(overlayKey(language));
