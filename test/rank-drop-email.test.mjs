@@ -140,10 +140,18 @@ test("only Google rank drops carry Google update context", async () => {
   );
 });
 
-test("chat rank-drop alerts name the search engine that dropped", async () => {
+test("chat rank alerts name the search engine that moved", async () => {
   const { chatMessage } = await import("../worker/lib/slack.js");
   const message = (engine) =>
     JSON.stringify(chatMessage("slack", "rank.dropped", { url: "https://site.com/", engine, drops, left: [] }));
   assert.match(message("bing"), /dropped on Bing for site\.com/);
   assert.match(message(undefined), /dropped on Google for site\.com/);
+  const entered = [{ keyword: "blue widgets", from: 14, to: 8, band: 10 }];
+  const improved = (kind, engine) =>
+    JSON.stringify(chatMessage(kind, "rank.improved", { url: "https://site.com/", engine, entered, gained: [] }));
+  for (const kind of ["slack", "discord", "teams", "googlechat"]) {
+    assert.match(improved(kind, "yahoo"), /moved up on Yahoo for site\.com/);
+    assert.match(improved(kind, "bing"), /moved up on Bing for site\.com/);
+    assert.match(improved(kind, "google"), /moved up on Google for site\.com/);
+  }
 });

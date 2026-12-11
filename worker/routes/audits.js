@@ -1288,7 +1288,12 @@ async function processAuditJob(env, jobId, context = {}) {
     if (waiting?.status === "queued" && !duplicate) {
       await sendAuditQueueMessage(
         env,
-        { kind: "audit-job", jobId, appOrigin: context.appOrigin || "https://seofixkit.com" },
+        {
+          kind: "audit-job",
+          jobId,
+          appOrigin: context.appOrigin || "https://seofixkit.com",
+          ...(context.busySince ? { busySince: context.busySince } : {})
+        },
         { delaySeconds: OWNER_BUSY_RETRY_SECONDS }
       );
     }
@@ -1401,7 +1406,8 @@ async function processAuditJob(env, jobId, context = {}) {
     await runPostAuditSteps(env, { jobId, row, saved, completedAt, rankTracking, context });
   } catch (error) {
     // upstream: https://developers.cloudflare.com/browser-run/limits/ — Cloudflare's browser concurrency limits are transient, so requeue instead of failing.
-    if (error?.code === "BROWSER_BUSY" && row.created_at && row.created_at > isoSecondsFromNow(-2 * 60 * 60)) {
+    const busySince = context.busySince || new Date().toISOString();
+    if (error?.code === "BROWSER_BUSY" && busySince > isoSecondsFromNow(-2 * 60 * 60)) {
       await env.WAITLIST_DB.prepare(
         `UPDATE audit_jobs
          SET status = 'queued', started_at = NULL, error = NULL, updated_at = ?
@@ -1411,7 +1417,7 @@ async function processAuditJob(env, jobId, context = {}) {
         .run();
       await sendAuditQueueMessage(
         env,
-        { kind: "audit-job", jobId, appOrigin: context.appOrigin || "https://seofixkit.com" },
+        { kind: "audit-job", jobId, appOrigin: context.appOrigin || "https://seofixkit.com", busySince },
         { delaySeconds: BROWSER_BUSY_RETRY_SECONDS }
       );
       return;

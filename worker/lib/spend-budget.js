@@ -1,5 +1,10 @@
 import { AI_PROVIDER_HOSTS, browserCostUsd, estimateAiCostUsd } from "../../shared/ai-pricing.js";
-import { MONTHLY_DATA_BUDGET_USD, createAllowance, spendMonth } from "../../shared/spend-budget.js";
+import {
+  MONTHLY_DATA_BUDGET_USD,
+  PAID_DATA_DEADLINE_MS,
+  createAllowance,
+  spendMonth
+} from "../../shared/spend-budget.js";
 import { emailEyebrow, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "./email.js";
@@ -120,6 +125,51 @@ async function planBudgetUsd(env, ownerEmail, plan, now) {
   return (await proTrialEndsAt(env, ownerEmail, now)) ? Math.min(budget, TRIAL_DATA_BUDGET_USD) : budget;
 }
 
+const spendPools = new WeakMap();
+
+function spendPool(env, key, left, now) {
+  let pools = spendPools.get(env.WAITLIST_DB);
+  if (!pools) spendPools.set(env.WAITLIST_DB, (pools = new Map()));
+  const open = pools.get(key);
+  if (open && now - open.at < PAID_DATA_DEADLINE_MS && now >= open.at) {
+    open.left = Math.min(open.left, left);
+    return open;
+  }
+  const pool = { at: now, left };
+  pools.set(key, pool);
+  return pool;
+}
+
+function pooledAllowance(pools) {
+  const own = createAllowance(Infinity, 0);
+  return {
+    take(costUsd, vendor = "") {
+      const cost = Math.max(0, Number(costUsd) || 0);
+      if (pools.some((pool) => cost > pool.left + 1e-9)) return false;
+      for (const pool of pools) pool.left -= cost;
+      return own.take(cost, vendor);
+    },
+    refund(costUsd, vendor = "") {
+      const cost = Math.max(0, Number(costUsd) || 0);
+      const before = own.used;
+      own.refund(cost, vendor);
+      if (own.used < before) for (const pool of pools) pool.left += cost;
+    },
+    get byVendor() {
+      return own.byVendor;
+    },
+    get left() {
+      return Math.max(0, Math.min(...pools.map((pool) => pool.left)));
+    },
+    get used() {
+      return own.used;
+    },
+    get calls() {
+      return own.calls;
+    }
+  };
+}
+
 export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) {
   if (!env?.WAITLIST_DB) return createAllowance(Math.min(MONTHLY_DATA_BUDGET_USD[plan] ?? 0, dailyCeiling(env)), 0);
   const planBudget = await planBudgetUsd(env, ownerEmail, plan, now);
@@ -132,7 +182,9 @@ export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) 
   const budget = planBudget + credits;
   const ownerLeft = Math.max(0, budget - ownerSpent);
   const globalLeft = Math.max(0, dailyCeiling(env) - todaySpent);
-  return createAllowance(Math.min(ownerLeft, globalLeft), 0);
+  const pools = [spendPool(env, `${GLOBAL_OWNER}|${spendDay(now)}|${dailyCeiling(env)}`, globalLeft, now)];
+  if (metered) pools.push(spendPool(env, `${ownerEmail}|${spendMonth(now)}|${plan}|${budget}`, ownerLeft, now));
+  return pooledAllowance(pools);
 }
 
 export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", now = Date.now()) {

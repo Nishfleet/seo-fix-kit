@@ -370,3 +370,34 @@ test("a won-back page outside the first 20 removed pages keeps its settled row, 
   const inside = await paidAudit(env, t0 + 42 * DAY, refs, { pages, discovered: back, vendorLinks: [] });
   assert.deepEqual([...inside.lost, ...inside.gained], []);
 });
+
+test("backlinks on an audit follow the Fix Pack's one site and 30 days", async () => {
+  const env = world(["https://keep10.net/p"], []);
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO fix_requests (id, report_id, owner_email, target_url, target_host, status, paid_at, created_at,
+      updated_at) VALUES ('fr1', 'r1', ?, 'https://site.com/', 'site.com', 'paid', ?, ?, ?)`
+  )
+    .bind(OWNER, "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z")
+    .run();
+  await env.REPORTS.put(
+    vendorBacklinksKey("site.com"),
+    JSON.stringify({
+      total: 1,
+      links: [vlink("https://partner.io/guest-post", 50)],
+      checkedAt: new Date().toISOString()
+    })
+  );
+  const run = async (target, createdAt) => {
+    const profile = { status: "ready", target: { domain: "site.com", topReferringDomains: [] } };
+    await addPaidBacklinks(
+      { ...env, DATAFORSEO_LOGIN: "l", DATAFORSEO_PASSWORD: "p" },
+      { owner_email: OWNER, access_mode: "", target_url: target, created_at: createdAt },
+      [],
+      profile
+    );
+    return Boolean(profile.backlinks);
+  };
+  assert.equal(await run("https://site.com/", "2026-12-10T00:00:00.000Z"), true, "the bought site, inside 30 days");
+  assert.equal(await run("https://other.com/", "2026-12-10T00:00:00.000Z"), false, "another site");
+  assert.equal(await run("https://site.com/", "2027-01-05T00:00:00.000Z"), false, "after the 30 days");
+});

@@ -2315,19 +2315,13 @@ export function createAuditEngine({
       }
     };
     let lastHop = "";
-    let timer;
-    const home = await Promise.race([
-      fetchText(url, {
-        stopRedirect: (target) => {
-          lastHop = target;
-          return false;
-        }
-      }),
-      new Promise((resolve) => {
-        timer = setTimeout(() => resolve(null), SITE_ORIGIN_WAIT_MS);
-      })
-    ]).finally(() => clearTimeout(timer));
-    if (!home) return usable(lastHop) || start;
+    const home = await fetchText(url, {
+      stopRedirect: (target) => {
+        lastHop = target;
+        return false;
+      }
+    });
+    if (home.status == null && /timed? ?out|abort/i.test(home.error || "")) return usable(lastHop) || start;
     if (!home.ok || isBotWall(home)) return start;
     return usable(home.url || url) || start;
   }
@@ -2442,8 +2436,6 @@ function hrefOf(url) {
     return String(url || "");
   }
 }
-
-const SITE_ORIGIN_WAIT_MS = 5_000;
 
 function landedAddress(page) {
   if (!page) return "";
@@ -6604,7 +6596,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/audit-widget": "2026-12-06T16:42:04Z",
   "/docs/client-reporting": "2026-12-06T22:11:57Z",
   "/docs/win-clients": "2026-12-06T22:11:57Z",
-  "/docs/teammates": "2026-12-10T21:18:31Z",
+  "/docs/teammates": "2026-12-10T23:37:09Z",
   "/docs/install-app": "2026-12-10T16:53:46Z",
   "/docs/plans": "2026-12-08T03:02:44Z",
   "/docs/bigquery-export": "2026-12-10T21:18:31Z",
@@ -6627,7 +6619,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/api-keys": "2026-12-10T07:17:19Z",
   "/docs/webhooks": "2026-12-10T16:53:46Z",
   "/docs/mcp": "2026-12-10T09:08:57Z",
-  "/changelog": "2026-12-06T16:42:04Z",
+  "/changelog": "2026-12-10T23:37:09Z",
   "/checks": "2026-12-10T08:10:06Z",
   "/issues": "2026-12-10T08:10:06Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",

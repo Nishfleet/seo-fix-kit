@@ -370,6 +370,16 @@ test("signed payment.succeeded marks the fix request paid, and a replay is dedup
   assert.equal(replay.body.received, true);
   assert.equal(replay.body.duplicate, true);
   assert.deepEqual(paymentState(world.db), before, "replay changed nothing");
+  const changed = await withDodo(() =>
+    send(world.env, webhookRequest({ ...payload, data: { ...payload.data, total_amount: 1 } }, "wh_paid_1"))
+  );
+  assert.equal(changed.status, 409, "a reused webhook id with another body is refused, not a server error");
+  assert.equal(
+    world.db.rows("SELECT status FROM dodo_webhook_events")[0].status,
+    "processed",
+    "the ledger row is kept"
+  );
+  assert.deepEqual(paymentState(world.db), before);
 
   const { response, calls } = await withDodo(async (calls) => ({
     response: await send(

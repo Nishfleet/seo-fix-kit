@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { PanelLoadError } from "../../components/AppStates.jsx";
 import { Metric } from "../../components/Metric.jsx";
-import { formatCount } from "../../lib/format.js";
+import { formatCount, formatDay } from "../../lib/format.js";
 import { fetchSerpInsights, saveSerpSettings } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { ChangeBadge, RankSpark } from "./RankTrackingPanel.jsx";
@@ -307,7 +307,7 @@ export default function RankDepthPanel({ reportId }) {
                 <td>
                   <RankSpark history={row.history} keyword={row.keyword} />
                 </td>
-                <td>{row.checkedAt ? new Date(row.checkedAt).toLocaleDateString() : "—"}</td>
+                <td>{row.checkedAt ? formatDay(row.checkedAt) : "—"}</td>
               </tr>
             ))}
           </tbody>

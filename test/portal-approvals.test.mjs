@@ -138,7 +138,7 @@ async function world() {
   const base = new URL(added.portalUrl).pathname;
   await portal("POST", `${base}/login`, { form: { email: "boss@client.example" } });
   const link = sent.at(-1).text.match(/https?:\/\/\S+\/verify\/[a-f0-9]+/)[0];
-  const verified = await portal("GET", new URL(link).pathname);
+  const verified = await portal("POST", new URL(link).pathname);
   const cookie = verified.headers.get("set-cookie").split(";")[0];
   const reportPath = `${base}/reports/client-report-0001`;
   const page = await (await portal("GET", reportPath, { cookie })).text();

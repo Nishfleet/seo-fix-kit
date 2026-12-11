@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
-import { formatCount } from "../../lib/format.js";
+import { formatCount, formatDay } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { endSplitTest, loadCmsFixes, loadProof, saveGoal, startSplitTest } from "../../lib/requests.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
@@ -122,7 +122,7 @@ function SplitTestStart({ reportId, onStarted }) {
     mutationFn: async () => {
       const fixes = await loadCmsFixes(reportId);
       const ops = (fixes.candidates || []).filter((op) => op.value !== null && /^(title|description)$/.test(op.key));
-      return startSplitTest(reportId, { name: `Titles and descriptions, ${new Date().toLocaleDateString()}`, ops });
+      return startSplitTest(reportId, { name: `Titles and descriptions, ${formatDay(Date.now())}`, ops });
     },
     onSuccess: (data) => {
       setScript(data.script);
@@ -130,8 +130,8 @@ function SplitTestStart({ reportId, onStarted }) {
     }
   });
   return (
-    <div>
-      <p>
+    <div className="split-test-start">
+      <p className="quiet-note">
         Ship the title and description fixes to half of the pages at the edge and keep the other half as they are. After
         a few weeks of Search Console data you see whether the change won.
       </p>
@@ -216,7 +216,7 @@ export default function ProofPanel({ reportId, forecast }) {
             {data.impact.map((row) => (
               <KeywordRankRow
                 key={row.id}
-                label={new Date(row.appliedAt).toLocaleDateString()}
+                label={formatDay(row.appliedAt)}
                 title={row.label}
                 detail={
                   row.status === "waiting" ? (

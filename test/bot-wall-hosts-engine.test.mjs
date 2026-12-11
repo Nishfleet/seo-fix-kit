@@ -592,3 +592,52 @@ test("a home page that moves host and answers slowly is still judged by the new 
   });
   assert.doesNotMatch(titles, /Robots\.txt blocks search engines/);
 });
+
+test("a slow bot check on another host never becomes the site whose robots.txt is read", async () => {
+  const wall = await serve(async (request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nDisallow: /\n");
+    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    return send(
+      response,
+      403,
+      { "content-type": "text/html", server: "cloudflare", "cf-mitigated": "challenge" },
+      '<!doctype html><html><head><title>Just a moment...</title></head><body><div id="challenge-error-text">Enable JavaScript and cookies to continue</div></body></html>'
+    );
+  });
+  const { titles } = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    if (path === "/" && !request.headers["x-browser"])
+      return send(response, 302, { location: `${wall.replace("127.0.0.1", "localhost")}/challenge` }, "");
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  assert.doesNotMatch(titles, /Robots\.txt blocks search engines/);
+});
+
+test("a slow first redirect or slow middle hop still leads to the final host's robots.txt", async () => {
+  const target = await serve(async (request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    return send(response, 200, { "content-type": "text/html; charset=utf-8" }, htmlPage(`Acme ${path}`));
+  });
+  const middle = await serve(async (request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nDisallow: /\n");
+    if (path === "/" && !request.headers["x-browser"]) await new Promise((resolve) => setTimeout(resolve, 6_000));
+    return send(response, 301, { location: `${target}${path}` }, "");
+  });
+  const viaMiddle = await audit((request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nAllow: /\n");
+    return send(response, 301, { location: `${middle.replace("127.0.0.1", "localhost")}${path}` }, "");
+  });
+  assert.doesNotMatch(viaMiddle.titles, /Robots\.txt blocks search engines/);
+  const slowFirst = await audit(async (request, response, path) => {
+    if (path === "/robots.txt")
+      return send(response, 200, { "content-type": "text/plain" }, "User-agent: *\nDisallow: /\n");
+    if (path === "/" && !request.headers["x-browser"]) await new Promise((resolve) => setTimeout(resolve, 6_000));
+    return send(response, 301, { location: `${target.replace("127.0.0.1", "localhost")}${path}` }, "");
+  });
+  assert.doesNotMatch(slowFirst.titles, /Robots\.txt blocks search engines/);
+});

@@ -1633,7 +1633,8 @@ export default {
         if (body.kind === "audit-job" && isSafeUuid(String(body.jobId || ""))) {
           await processAuditJob(env, body.jobId, {
             appOrigin: body.appOrigin || "https://seofixkit.com",
-            enqueuedAt: typeof body.enqueuedAt === "string" ? body.enqueuedAt : ""
+            enqueuedAt: typeof body.enqueuedAt === "string" ? body.enqueuedAt : "",
+            busySince: typeof body.busySince === "string" ? body.busySince : ""
           });
         }
         if (body.kind === LARGE_CRAWL_FRONTIER_MESSAGE) await storeLargeCrawlFrontierChunk(env, body);

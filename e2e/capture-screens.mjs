@@ -225,7 +225,8 @@ async function shot(page, name) {
     window.scrollTo(0, 0);
   });
   await page.waitForTimeout(500);
-  await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: FULL });
+  const tall = await page.evaluate(() => document.body.scrollHeight > 16_000);
+  await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: FULL && !tall });
   if (process.env.AUDIT) {
     // Type inventory: every distinct heading, eyebrow, label, metric and button style on the screen.
     const styles = await page.evaluate(() => {
@@ -357,6 +358,10 @@ for (const vp of VIEWPORTS) {
   await anonPage.goto(`${BASE}/beta/reports/${id}`, { waitUntil: "networkidle" });
   await shot(anonPage, `${vp.name}-report-signed-out`);
   await anon.close();
+  if (process.env.KEEP) {
+    await context.storageState({ path: path.join(OUT, `${vp.name}-state.json`) });
+    fs.writeFileSync(path.join(OUT, `${vp.name}-report.txt`), String(id));
+  }
   await context.close();
 }
 await browser.close();

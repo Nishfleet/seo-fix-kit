@@ -1396,6 +1396,9 @@ export async function clientPortal(request, env, _params, origin, ctx) {
     }
     return htmlResponse(login({ sent: true }));
   }
+  if (action === "verify" && value && request.method !== "POST") {
+    return htmlResponse(login({ confirm: `${base}/verify/${encodeURIComponent(value)}` }));
+  }
   if (action === "verify" && value) {
     const hash = await sha256Hex(value);
     const used = await env.WAITLIST_DB.prepare(
@@ -1677,6 +1680,7 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
         comments: rawComments.map((item) => commentResponse(item)),
         issues: portalIssues(report),
         action: `${base}/reports/${encodeURIComponent(row.id)}/comments`,
+        csrf,
         agencyName: branding.agencyName || "your agency",
         escape: escapeHtml
       })
@@ -1688,6 +1692,10 @@ async function portalComment(request, env, { owner, hosts, reportId, base, origi
   const row = await portalReportRow(env, { owner, hosts, reportId });
   if (!row) return jsonNoStore({ error: "Report not available." }, 404);
   const form = await request.formData().catch(() => null);
+  const expected = await portalCsrf(request);
+  if (!expected || !constantTimeEqual(String(form?.get("csrf") || ""), expected)) {
+    return jsonNoStore({ error: "Reload the report and try again." }, 403);
+  }
   const report = parseJson(await reportJsonForRow(env, row), {});
   const issueId = String(form?.get("issueId") || "").slice(0, 200);
   const issue = portalIssues(report).find((item) => item.id === issueId);

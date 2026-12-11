@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
-import { formatCount } from "../../lib/format.js";
+import { formatCount, formatDay } from "../../lib/format.js";
 import {
   addDoNotContact,
   disconnectMailbox,
@@ -55,7 +55,7 @@ const dateOnly = (value) => (value ? value.slice(0, 10) : "");
 
 function movement(row) {
   if (!row.change) return row.points.length > 1 ? "no change" : "first check";
-  return `${row.change > 0 ? "up" : "down"} ${Math.abs(row.change)} since ${dateOnly(row.since)}`;
+  return `${row.change > 0 ? "up" : "down"} ${Math.abs(row.change)} since ${formatDay(row.since)}`;
 }
 
 function OutreachButtons({ domain, current = "", busy, onSave, onNever }) {
@@ -258,7 +258,7 @@ export function LinkOpportunitiesPanel({ reportId }) {
               <div className="link-engine-actions">
                 {mailbox && (
                   <button
-                    className="app-button"
+                    className="app-button-secondary"
                     onClick={() => setWriting(writing === row.domain ? "" : row.domain)}
                     type="button"
                   >
@@ -367,6 +367,9 @@ export function LinkOpportunitiesPanel({ reportId }) {
       )}
       {links.serpHistory.some((row) => row.points.length > 1) && (
         <div className="scroll-x">
+          <h3 className="table-caption" aria-hidden="true">
+            Your Google positions over time
+          </h3>
           <TableExport
             filename="google-positions"
             label="Google positions over time"
@@ -376,7 +379,7 @@ export function LinkOpportunitiesPanel({ reportId }) {
             ]}
           />
           <table className="log-bots">
-            <caption>Your Google positions over time</caption>
+            <caption className="visually-hidden">Your Google positions over time</caption>
             <thead>
               <tr>
                 <th scope="col">Keyword</th>
