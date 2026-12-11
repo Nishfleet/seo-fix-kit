@@ -253,10 +253,18 @@ jobs:
       # truth (owner's decision, 11 Dec 2026), so only that conflict is answered and deployed.
       - id: deploy
         run: |
-          if npx cf deploy --prebuilt --message "$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/deploy.log"; then exit 0; fi
-          grep -q "set via the Cloudflare Dashboard" "$RUNNER_TEMP/deploy.log" || exit 1
-          echo "::warning::The Worker was last changed in the Cloudflare dashboard; deploying the repo config over it."
-          yes | CI=false script -qefc "npx cf deploy --prebuilt --message $GITHUB_SHA" /dev/null
+          set -o pipefail
+          status=0
+          npx cf deploy --prebuilt --message "$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/deploy.log" || status=$?
+          # cf can still exit 0 after aborting, so the log decides.
+          if grep -q "Aborting the upload operation" "$RUNNER_TEMP/deploy.log"; then
+            grep -q "set via the Cloudflare Dashboard" "$RUNNER_TEMP/deploy.log" || exit 1
+            echo "::warning::The Worker was last changed in the Cloudflare dashboard; deploying the repo config over it."
+            printf 'y\n%.0s' $(seq 20) | CI=false script -qefc "npx cf deploy --prebuilt --message $GITHUB_SHA" /dev/null | tee "$RUNNER_TEMP/deploy-again.log"
+            if grep -q "Aborting the upload operation" "$RUNNER_TEMP/deploy-again.log"; then exit 1; fi
+            exit 0
+          fi
+          exit "$status"
       # Deep smoke (server/smoke-production.mjs): /api/health fields, /api/deep-health with the
       # webhook signature self-test, the /check page and the /mcp auth challenge. A failure rolls back.
       - name: Smoke the production site
