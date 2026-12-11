@@ -1,4 +1,26 @@
 (() => {
+  const CF_BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
+  const CF_BEACON_TOKEN = "4692ceed980d464dbccab65e016a6b7e";
+  const rumKey = document.currentScript?.dataset.rum || "";
+  const afterLoad = (run) => {
+    const idle = () => (window.requestIdleCallback ? requestIdleCallback(run, { timeout: 3000 }) : setTimeout(run, 1));
+    if (document.readyState === "complete") idle();
+    else addEventListener("load", idle, { once: true });
+  };
+  afterLoad(() => {
+    const scripts = [["/chat.js", {}]];
+    if (rumKey) scripts.push(["/rum.js", { key: rumKey }]);
+    if (rumKey && location.hostname === "seofixkit.com" && !document.querySelector("script[data-cf-beacon]")) {
+      scripts.push([CF_BEACON, { cfBeacon: JSON.stringify({ token: CF_BEACON_TOKEN, spa: false }) }]);
+    }
+    for (const [src, data] of scripts) {
+      const script = document.createElement("script");
+      script.src = src;
+      Object.assign(script.dataset, data);
+      document.body.append(script);
+    }
+  });
+
   // First touch for sign-up attribution; same shape as captureFirstTouch in src/lib/browser.js.
   try {
     const key = "seofixkit_first_touch";

@@ -114,17 +114,15 @@ test("our own pages load the speed script under the page CSP, and it reports to 
   const db = createTestD1();
   const page = await app.fetch(new Request("https://seofixkit.com/pricing"), { WAITLIST_DB: db });
   const html = await page.text();
-  assert.match(html, new RegExp(`<script src="/rum.js" data-key="${OWN_SITE_RUM.key}" defer>`));
+  assert.match(html, new RegExp(`<script src="/site.js" data-rum="${OWN_SITE_RUM.key}" defer>`));
+  assert.doesNotMatch(html, /src="\/(rum|chat)\.js"/);
   const csp = page.headers.get("content-security-policy");
   assert.match(csp, /script-src 'self'/);
   assert.match(csp, /connect-src 'self'/);
-  assert.match(
-    readFileSync(new URL("../index.html", import.meta.url), "utf8"),
-    /src="\/rum.js" data-key="sfk_rum_seofixkit_com" defer/
-  );
+  assert.doesNotMatch(readFileSync(new URL("../index.html", import.meta.url), "utf8"), /src="\/(rum|chat)\.js"/);
 
   const unsubscribe = await app.fetch(new Request("https://seofixkit.com/email/unsubscribe/abc"), { WAITLIST_DB: db });
-  assert.doesNotMatch(await unsubscribe.text(), /rum\.js/);
+  assert.doesNotMatch(await unsubscribe.text(), /rum\.js|data-rum/);
 
   const [row] = db.rows("SELECT owner_email, target_host, token_hash FROM rum_keys");
   assert.deepEqual(row, {

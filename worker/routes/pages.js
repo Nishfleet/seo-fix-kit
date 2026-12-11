@@ -23,7 +23,7 @@ import {
 } from "../../shared/subprocessors.js";
 import { BLOG_POSTS } from "../../shared/blog-posts.js";
 import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
-import { RUM_WINDOW_DAYS, ownRumTag } from "../../shared/real-visitors.js";
+import { RUM_WINDOW_DAYS, ownRumAttribute } from "../../shared/real-visitors.js";
 import { formatSpeedValue } from "../lib/performance.js";
 import { HELP_ARTICLES } from "../../shared/help-articles.js";
 
@@ -222,8 +222,7 @@ const publicAssetHead = (origin, { rum = true } = {}) => `
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/tokens.css" />
     <script nonce="__SFK_NONCE__">document.documentElement.classList.add("js")</script>
-    <script src="/site.js" defer></script>
-    <script src="/chat.js" defer></script>${rum ? `\n    ${ownRumTag()}` : ""}`;
+    <script src="/site.js"${rum ? ownRumAttribute() : ""} defer></script>`;
 
 function siteHeader(origin, currentPath = "") {
   const current = (href) => (href === currentPath ? ' aria-current="page"' : "");

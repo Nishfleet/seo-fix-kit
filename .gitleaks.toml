@@ -4,9 +4,9 @@
 useDefault = true
 
 [[allowlists]]
-description = "IndexNow key (served publicly at /<key>.txt by design) and docs placeholders"
+description = "IndexNow key (served publicly at /<key>.txt by design), the Cloudflare Web Analytics site token (in every page's beacon tag by design) and docs placeholders"
 regexTarget = "secret"
-regexes = ['''^3219d564f9f914772e178f33ae543e60$''', '''^YOUR_[A-Z_]+$''']
+regexes = ['''^3219d564f9f914772e178f33ae543e60$''', '''^4692ceed980d464dbccab65e016a6b7e$''', '''^YOUR_[A-Z_]+$''']
 
 [[allowlists]]
 description = "Fake credentials in tests and content hashes of public pages"
