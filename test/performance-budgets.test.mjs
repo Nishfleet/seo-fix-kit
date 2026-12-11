@@ -114,7 +114,7 @@ test("our own pages load the speed script under the page CSP, and it reports to 
   const db = createTestD1();
   const page = await app.fetch(new Request("https://seofixkit.com/pricing"), { WAITLIST_DB: db });
   const html = await page.text();
-  assert.match(html, new RegExp(`<script nonce="[^"]+" src="/rum.js" data-key="${OWN_SITE_RUM.key}" defer>`));
+  assert.match(html, new RegExp(`<script src="/rum.js" data-key="${OWN_SITE_RUM.key}" defer>`));
   const csp = page.headers.get("content-security-policy");
   assert.match(csp, /script-src 'self'/);
   assert.match(csp, /connect-src 'self'/);

@@ -49,15 +49,16 @@ function webhookEventList(row = {}) {
   return Array.isArray(stored) ? stored.filter((event) => WEBHOOK_EVENTS.includes(event)) : [];
 }
 
-async function apiWebhookSigningSecret(env, webhookId) {
+async function apiWebhookSigningSecret(env, webhookId, version = 0) {
   const seed = String(env.SEOFIXKIT_API_WEBHOOK_SECRET || "");
   if (!seed) throw new Error("Webhook signing is not configured. Set the SEOFIXKIT_API_WEBHOOK_SECRET secret.");
-  const digest = await hmacSha256Hex(seed, webhookId);
+  const round = Number(version) || 0;
+  const digest = await hmacSha256Hex(seed, round ? `${webhookId}:v${round}` : webhookId);
   return `whsec_${digest.slice(0, 32)}`;
 }
 
-async function apiWebhookSignature(env, webhookId, timestamp, body) {
-  const secret = await apiWebhookSigningSecret(env, webhookId);
+async function apiWebhookSignature(env, webhook, timestamp, body) {
+  const secret = await apiWebhookSigningSecret(env, webhook.id, webhook.secret_version);
   return hmacSha256Hex(secret, `${timestamp}.${body}`);
 }
 
@@ -369,7 +370,7 @@ async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
             ...(options.unsigned
               ? {}
               : {
-                  "x-seofixkit-signature": `t=${timestamp},v1=${await apiWebhookSignature(env, webhook.id, timestamp, body)}`
+                  "x-seofixkit-signature": `t=${timestamp},v1=${await apiWebhookSignature(env, webhook, timestamp, body)}`
                 })
           },
           body,

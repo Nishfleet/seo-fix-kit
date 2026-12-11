@@ -352,15 +352,15 @@ export async function authorizePage(request, env) {
   const extension = isExtension(params);
   const abilities = extension
     ? "<li>show the open problems, assignee and 28-day clicks for the page you're viewing</li><li>approve AI fixes and re-check that page</li>"
-    : "<li>check pages and run audits of your verified sites</li><li>read your reports, problems and fixes</li><li>read your connected Search Console data (read-only)</li>";
+    : "<li>check pages and run audits of your verified sites</li><li>read your sites, reports, problems, fixes and big crawls, and your connected Search Console and Bing data</li><li>make the same changes you can make in your account, such as fixes, site settings and posts</li>";
   const response = htmlPage(
     extension ? "Connect the Chrome extension" : "Connect your AI assistant",
     `<h1>Connect ${escapeHtml(checked.client.name)} to SEO Fix Kit?</h1>
-<p>Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. ${escapeHtml(checked.client.name)} will be able to:</p>
+<p>Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. This app calls itself "${escapeHtml(checked.client.name)}" and returns to <strong>${escapeHtml(returnsTo)}</strong>. Only allow it if you started this. It will be able to:</p>
 <ul>${abilities}</ul>
 ${paid ? "" : `<p class="small">You're not on a paid plan yet, so it gets previews: scores and problem counts. <a href="/pricing">See plans</a>.</p>`}
 <form method="post" action="/oauth/authorize">${hidden}<div class="row"><a class="button" href="${escapeHtml(cancel.toString())}">Cancel</a><button type="submit">Allow</button></div></form>
-<p class="small">You'll return to ${escapeHtml(returnsTo)}. Disconnect any time under Developer API in your account.</p>`,
+<p class="small">Disconnect any time under Developer API in your account.</p>`,
     { formTarget }
   );
   response.headers.append(
@@ -389,8 +389,8 @@ export async function approveAuthorize(request, env) {
   if (!access.ok) return signInHandoff(request, params, url);
   const code = randomHex(32);
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO oauth_codes (code_hash, client_id, owner_email, redirect_uri, code_challenge, expires_at, scope)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO oauth_codes (code_hash, client_id, owner_email, redirect_uri, code_challenge, expires_at, scope,
+      via_sso) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       await sha256Hex(code),
@@ -399,7 +399,8 @@ export async function approveAuthorize(request, env) {
       checked.redirectUri,
       params.code_challenge,
       new Date(Date.now() + CODE_TTL_SECONDS * 1000).toISOString(),
-      isExtension(params) ? EXTENSION_SCOPE : null
+      isExtension(params) ? EXTENSION_SCOPE : null,
+      access.signInMethod === "sso" ? 1 : 0
     )
     .run();
   return redirectWithParams(checked.redirectUri, { code, state: params.state, iss: url.origin });
@@ -439,9 +440,10 @@ export async function exchangeToken(request, env) {
   const extension = row.scope === EXTENSION_SCOPE;
   const tokenScope = extension ? EXTENSION_SCOPE : MCP_OAUTH_SCOPE;
   const label = `${client?.name || "MCP client"} (sign-in)`.slice(0, 80);
+  const viaSso = Number(row.via_sso) === 1;
   const { tokenSecret } = extension
-    ? await insertApiToken(env, row.owner_email, label, [EXTENSION_SCOPE], { only: true })
-    : await insertApiToken(env, row.owner_email, label, [MCP_OAUTH_SCOPE]);
+    ? await insertApiToken(env, row.owner_email, label, [EXTENSION_SCOPE], { only: true, viaSso })
+    : await insertApiToken(env, row.owner_email, label, [MCP_OAUTH_SCOPE], { viaSso });
   await env.WAITLIST_DB.prepare(
     `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ? WHERE id IN (SELECT id FROM api_tokens
       WHERE owner_email = ? AND status = 'active' AND scopes_json LIKE '%"${tokenScope}"%' ORDER BY created_at

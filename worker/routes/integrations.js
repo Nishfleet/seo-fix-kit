@@ -199,6 +199,15 @@ export async function createReportFeed(request, env, params) {
   return jsonNoStore({ ok: true, issuesUrl: `${base}/issues.csv`, historyUrl: `${base}/history.csv` });
 }
 
+export async function revokeReportFeed(request, env, params) {
+  const loaded = await loadReport(request, env, params.id);
+  if (loaded.response) return loaded.response;
+  await env.WAITLIST_DB.prepare(`DELETE FROM report_feeds WHERE owner_email = ? AND target_host = ?`)
+    .bind(loaded.ownerEmail, loaded.host)
+    .run();
+  return jsonNoStore({ ok: true });
+}
+
 function csvResponse(text) {
   return new Response(text, {
     headers: {

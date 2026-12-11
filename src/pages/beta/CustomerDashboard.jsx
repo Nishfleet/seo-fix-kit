@@ -1170,6 +1170,7 @@ export function DeveloperApiPanel({
   onWebhookRevoke,
   onWebhookUpdate,
   onWebhookSitesChange,
+  onWebhookRotate,
   onWebhookUrlChange,
   webhookSecret,
   webhookSiteOptions = [],
@@ -1406,6 +1407,14 @@ export function DeveloperApiPanel({
                   >
                     Edit alerts
                   </button>
+                  {webhook.kind === "webhook" && onWebhookRotate && (
+                    <ConfirmButton
+                      confirmLabel="Replace secret"
+                      disabled={busy}
+                      label="New secret"
+                      onConfirm={() => onWebhookRotate(webhook.id)}
+                    />
+                  )}
                   <ConfirmButton
                     confirmLabel="Remove endpoint"
                     disabled={busy}
