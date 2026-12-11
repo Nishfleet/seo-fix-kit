@@ -110,7 +110,8 @@ test("Business Profile and Merchant Center scopes are asked for only when the ow
     indexing: false,
     youtube: false,
     youtubeAnalytics: false,
-    sitemaps: false
+    sitemaps: false,
+    docs: false
   });
   assert.ok(scope(["indexing"]).includes(GOOGLE_SCOPES.indexing));
   assert.ok(!scope([]).includes(GOOGLE_SCOPES.indexing));

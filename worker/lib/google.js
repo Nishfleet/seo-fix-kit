@@ -50,7 +50,8 @@ export const GOOGLE_SCOPES = {
   indexing: "https://www.googleapis.com/auth/indexing",
   youtube: "https://www.googleapis.com/auth/youtube.readonly",
   youtubeAnalytics: "https://www.googleapis.com/auth/yt-analytics.readonly",
-  sitemaps: "https://www.googleapis.com/auth/webmasters"
+  sitemaps: "https://www.googleapis.com/auth/webmasters",
+  docs: "https://www.googleapis.com/auth/drive.file"
 };
 export const OPTIONAL_GOOGLE_SCOPES = [
   "business",
@@ -59,7 +60,8 @@ export const OPTIONAL_GOOGLE_SCOPES = [
   "indexing",
   "youtube",
   "youtubeAnalytics",
-  "sitemaps"
+  "sitemaps",
+  "docs"
 ];
 export const sitemapScopeReady = (env) => String(env?.GOOGLE_SITEMAP_SCOPE_READY || "").toLowerCase() === "true";
 export const GOOGLE_CALLBACK_PATH = "/api/google/callback";

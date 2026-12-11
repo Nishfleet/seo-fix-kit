@@ -18,11 +18,15 @@ import {
   similarity,
   stackGuard,
   targetFor,
-  trackedLink
+  trackedLink,
+  gistTokenScopesOk,
+  linkedinCommentary,
+  markdownToHtml
 } from "../shared/post-stack.js";
 import { teaseReport } from "../shared/report-teaser.js";
 import { app } from "../worker/index.js";
-import { checkPostedLinks } from "../worker/lib/post-stack.js";
+import { finishLinkedinConnect, linkedinConnectUrl, saveGistToken } from "../worker/lib/post-publish.js";
+import { checkPostedLinks, publishStackPost, recheckDuePostStacks } from "../worker/lib/post-stack.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -329,4 +333,182 @@ test("a paying owner drafts a stack, records posts, checks them live, and can't 
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test("markdown becomes escaped HTML, LinkedIn text escapes its reserved characters, gist tokens must be gist-only", () => {
+  const html = markdownToHtml("# Title <b>\n\n- one https://acme.dev/a\n- **two**\n\n1. first\n\nPara & more", "T<x>");
+  assert.match(html, /<title>T&lt;x&gt;<\/title>/);
+  assert.match(html, /<h1>Title &lt;b&gt;<\/h1>/);
+  assert.match(
+    html,
+    /<ul><li>one <a href="https:\/\/acme\.dev\/a">https:\/\/acme\.dev\/a<\/a><\/li><li><strong>two<\/strong><\/li><\/ul>/
+  );
+  assert.match(html, /<ol><li>first<\/li><\/ol><p>Para &amp; more<\/p>/);
+  fc.assert(
+    fc.property(fc.string(), (text) => {
+      assert.ok(
+        !/<(?!\/?(h[1-3]|p|ul|ol|li|strong|a|!DOCTYPE|html|head|meta|title|body)\b)/.test(markdownToHtml(text))
+      );
+      const escaped = linkedinCommentary(text);
+      assert.equal(escaped.replace(/\\(.)/g, "$1"), text);
+    })
+  );
+  assert.equal(linkedinCommentary("a (b) #c"), "a \\(b\\) \\#c");
+  assert.ok(gistTokenScopesOk("gist"));
+  assert.ok(gistTokenScopesOk("gist, read:user"));
+  assert.ok(!gistTokenScopesOk("gist, repo"));
+  assert.ok(!gistTokenScopesOk(""));
+});
+
+const KEY = Buffer.alloc(32, 9).toString("base64");
+
+function seedStack(
+  db,
+  { owner = OWNER, id = "stack-1", postedDaysAgo = 3, liveStatus = "live", channel = "reddit" } = {}
+) {
+  const now = Date.now();
+  db.insert("post_stacks", {
+    id,
+    owner_email: owner,
+    site_domain: "acme.dev",
+    keyword: "shopify seo audit",
+    target_url: "https://www.acme.dev/shopify-seo-audit",
+    subreddit: "",
+    created_at: new Date(now - 5 * DAY).toISOString()
+  });
+  db.insert("post_stack_posts", {
+    stack_id: id,
+    channel,
+    position: 0,
+    title: "T",
+    body: "Body https://www.acme.dev/x",
+    warnings_json: "[]",
+    status: postedDaysAgo === null ? "draft" : "posted",
+    post_url: postedDaysAgo === null ? "" : `https://www.reddit.com/r/acme/comments/${id}`,
+    posted_at: postedDaysAgo === null ? null : new Date(now - postedDaysAgo * DAY).toISOString(),
+    live_status: liveStatus,
+    live_checked_at: new Date(now - 2 * DAY).toISOString(),
+    updated_at: new Date(now).toISOString()
+  });
+}
+
+test("the daily recheck reads due posts once, keeps a live post live behind a login wall, and alerts on lost ones", async () => {
+  const db = createTestD1();
+  seedStack(db, { id: "gone-1" });
+  seedStack(db, { id: "wall-1", channel: "linkedin" });
+  seedStack(db, { id: "fresh-1", postedDaysAgo: 1 });
+  seedStack(db, { id: "draft-1", postedDaysAgo: null });
+  const alerts = [];
+  const fetcher = async (url) => {
+    const text = String(url);
+    if (text.endsWith("robots.txt")) return new Response("", { status: 404 });
+    if (text.includes("gone-1")) return new Response("", { status: 404 });
+    return new Response("", { status: 999 });
+  };
+  const result = await recheckDuePostStacks(
+    { WAITLIST_DB: db },
+    {
+      fetcher,
+      privateAddressResolver: async () => false,
+      deliver: async (_env, owner, event, data) => alerts.push({ owner, event, data })
+    }
+  );
+  assert.deepEqual(result, { checked: 2, lost: 1 });
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].event, "post_stack.post_lost");
+  assert.deepEqual(
+    alerts[0].data.posts.map((row) => [row.channel, row.status]),
+    [["reddit", "gone"]]
+  );
+  const statuses = Object.fromEntries(
+    db.rows("SELECT stack_id, live_status FROM post_stack_posts").map((row) => [row.stack_id, row.live_status])
+  );
+  assert.deepEqual(statuses, { "gone-1": "gone", "wall-1": "live", "fresh-1": "live", "draft-1": "live" });
+  const again = await recheckDuePostStacks({ WAITLIST_DB: db }, { fetcher, privateAddressResolver: async () => false });
+  assert.deepEqual(again, { checked: 0, lost: 0 }, "nothing is due again the same day");
+});
+
+test("a paying owner connects a gist-only token and LinkedIn, then publishes drafts that record their URLs", async () => {
+  const db = createTestD1();
+  seedStack(db, { id: "pub-1", postedDaysAgo: null, liveStatus: null, channel: "github_gist" });
+  db.insert("post_stack_posts", {
+    stack_id: "pub-1",
+    channel: "linkedin",
+    position: 1,
+    title: "L",
+    body: "A tip (really) https://www.acme.dev/x",
+    warnings_json: "[]",
+    status: "draft",
+    post_url: "",
+    updated_at: new Date().toISOString()
+  });
+  const env = {
+    WAITLIST_DB: db,
+    FIX_APPLY_ENCRYPTION_KEY: KEY,
+    LINKEDIN_CLIENT_ID: "li-id",
+    LINKEDIN_CLIENT_SECRET: "li-secret"
+  };
+  const calls = [];
+  const fetcher = async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    const text = String(url);
+    if (text === "https://api.github.com/user") {
+      const scopes = String(init.headers.authorization).includes("broad") ? "gist, repo" : "gist";
+      return Response.json({ login: "acme" }, { headers: { "x-oauth-scopes": scopes } });
+    }
+    if (text === "https://api.github.com/gists") return Response.json({ html_url: "https://gist.github.com/acme/abc" });
+    if (text.startsWith("https://www.linkedin.com/oauth/v2/accessToken"))
+      return Response.json({ access_token: "li-token", expires_in: 5_184_000 });
+    if (text === "https://api.linkedin.com/v2/userinfo") return Response.json({ sub: "abc123", name: "Ann Acme" });
+    if (text === "https://api.linkedin.com/rest/posts")
+      return new Response(null, { status: 201, headers: { "x-restli-id": "urn:li:share:77" } });
+    return new Response("", { status: 404 });
+  };
+  await assert.rejects(saveGistToken(env, OWNER, "ghp_broadbroadbroadbroadbroad1", { fetcher }), /only the gist scope/);
+  await assert.rejects(saveGistToken(env, OWNER, "not-a-token", { fetcher }), /ghp_/);
+  assert.deepEqual(await saveGistToken(env, OWNER, "ghp_gistonlygistonlygistonly1", { fetcher }), { account: "acme" });
+  assert.ok(!JSON.stringify(db.rows("SELECT * FROM post_publish_accounts")).includes("ghp_"), "the token is sealed");
+
+  const options = { fetcher };
+  await assert.rejects(
+    publishStackPost(env, OWNER, "self-serve", REPORT, "pub-1", "github_gist", options),
+    (error) => error.code === "PAID_FEATURE_LOCKED"
+  );
+  const gist = await publishStackPost(env, OWNER, "founder-override", REPORT, "pub-1", "github_gist", options);
+  const posted = gist.posts.find((post) => post.channel === "github_gist");
+  assert.equal(posted.status, "posted");
+  assert.equal(posted.postUrl, "https://gist.github.com/acme/abc");
+  const gistCall = calls.find((call) => call.url === "https://api.github.com/gists");
+  assert.deepEqual(Object.keys(JSON.parse(gistCall.init.body).files), ["shopify-seo-audit.md"]);
+  await assert.rejects(
+    publishStackPost(env, OWNER, "founder-override", REPORT, "pub-1", "github_gist", options),
+    (error) => error.code === "ALREADY_POSTED"
+  );
+  await assert.rejects(
+    publishStackPost(env, OWNER, "founder-override", REPORT, "pub-1", "linkedin", options),
+    (error) => error.code === "NOT_CONNECTED"
+  );
+
+  const connect = new URL(await linkedinConnectUrl(env, OWNER, ORIGIN, "/beta/reports/x"));
+  assert.equal(connect.searchParams.get("scope"), "openid profile w_member_social");
+  await assert.rejects(
+    finishLinkedinConnect(env, { code: "c", state: "forged.state", origin: ORIGIN }, { fetcher }),
+    /expired/
+  );
+  const done = await finishLinkedinConnect(
+    env,
+    { code: "c", state: connect.searchParams.get("state"), origin: ORIGIN },
+    { fetcher }
+  );
+  assert.equal(done.returnTo, "/beta/reports/x");
+  const linked = await publishStackPost(env, OWNER, "founder-override", REPORT, "pub-1", "linkedin", options);
+  assert.equal(
+    linked.posts.find((post) => post.channel === "linkedin").postUrl,
+    "https://www.linkedin.com/feed/update/urn:li:share:77/"
+  );
+  const liCall = calls.find((call) => call.url === "https://api.linkedin.com/rest/posts");
+  const liBody = JSON.parse(liCall.init.body);
+  assert.equal(liBody.author, "urn:li:person:abc123");
+  assert.match(liBody.commentary, /A tip \\\(really\\\)/);
+  assert.equal(liCall.init.headers["x-restli-protocol-version"], "2.0.0");
 });

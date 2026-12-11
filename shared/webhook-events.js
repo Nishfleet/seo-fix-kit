@@ -21,6 +21,7 @@ export const WEBHOOK_EVENTS = Object.freeze([
   "ai_visibility.sentiment_dropped",
   "crawlers.silent",
   "connection.broken",
+  "post_stack.post_lost",
   "review.low_star",
   "review.reply_rejected",
   "listing.status_changed",
@@ -51,6 +52,7 @@ export const CHAT_DEFAULT_EVENTS = Object.freeze([
   "ai_visibility.area_dropped",
   "ai_visibility.sentiment_dropped",
   "connection.broken",
+  "post_stack.post_lost",
   "content.grade_dropped",
   "review.low_star",
   "review.reply_rejected",
@@ -107,6 +109,10 @@ export const WEBHOOK_EVENT_DETAILS = Object.freeze({
   ],
   "crawlers.silent": ["Crawlers Went Silent", "Search or AI crawlers stopped visiting."],
   "connection.broken": ["Connection Broke", "A connected account stopped working."],
+  "post_stack.post_lost": [
+    "Post Lost Its Link",
+    "A post from a post stack was removed, hidden from Google or stopped linking to your site."
+  ],
   "review.low_star": [
     "Low-Star Review",
     "A new 1 or 2 star review arrived on Google, Facebook, Tripadvisor or Trustpilot."
@@ -323,6 +329,17 @@ export const WEBHOOK_EVENT_SAMPLES = Object.freeze({
       since: "2026-12-05T09:00:00.000Z",
       reconnect_url: "https://seofixkit.com/beta/sites"
     }
+  },
+  "post_stack.post_lost": {
+    site: { host: SITE.host },
+    posts: [
+      {
+        label: "LinkedIn",
+        keyword: "seo audit",
+        post_url: "https://www.linkedin.com/posts/example",
+        status_label: "Removed"
+      }
+    ]
   },
   "review.low_star": {
     site: { host: SITE.host },
