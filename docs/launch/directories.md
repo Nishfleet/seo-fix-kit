@@ -8,8 +8,9 @@ homework"). Nothing here has been submitted.
 
 - [ ] Create each account yourself with a business email, verify it, and accept each site's terms yourself.
 - [ ] G2, Capterra and GetApp: one G2 Digital Markets account covers Capterra and GetApp (`docs/market.md`).
-- [ ] Upload the logo: `public/brand/app-icon-512.png` (512 x 512) or `public/brand/logo.svg`. Check each form for its size.
-- [ ] Screenshots: reuse the Product Hunt gallery images (`docs/launch/launch-posts.md`). Check each form for sizes.
+- [ ] Upload the logo: `store-assets/directories/logo-512.png` (512 x 512) or `store-assets/directories/logo.svg`. Check each form for its size.
+- [ ] Screenshots: reuse the Product Hunt gallery images (`docs/launch/launch-posts.md`), from `store-assets/screenshots/` once captured (owner step). Check each form for sizes.
+- [ ] Where a form asks for a social or preview image, use `public/og-image.png` (1200 x 630).
 - [ ] Check the pricing fields against `https://seofixkit.com/pricing` on the day you submit.
 - [ ] Do not list review counts, customer logos or ratings until real ones exist.
 - Fees: all six offer a free listing per `docs/market.md`. Paid upgrades are optional; skip them for now.
@@ -22,7 +23,7 @@ homework"). Nothing here has been submitted.
 - **Free tool link**: `https://seofixkit.com/check` (no account)
 - **Other links**: `https://seofixkit.com/demo`, `https://seofixkit.com/methodology`, `https://seofixkit.com/pricing`
 - **Support**: `support@seofixkit.com`, `https://seofixkit.com/support`
-- **Pricing model**: Freemium. Free; Fix Pack $99 one-time per report; Pro $49.99 a month with a 7-day free trial; Agency Workspace $149.99 a month.
+- **Pricing model**: Freemium. Free; Fix Pack one-time per report, $99 early-bird price until 12 January 2027, then $299 (a listing that outlives the offer should say $299); Pro $49.99 a month with a 7-day free trial; Agency Workspace $149.99 a month.
 - **Platforms**: Web app. Integrations: WordPress plugin, Shopify app (in review once submitted), Chrome extension (in review once submitted), GitHub pull requests and a GitHub Action, MCP server for Claude, ChatGPT, Cursor and other MCP clients.
 - **Deployment**: Cloud, SaaS.
 - **Company**: founder-run, operated from India (`worker/routes/company-pages.js`).

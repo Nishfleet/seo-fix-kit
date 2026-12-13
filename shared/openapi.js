@@ -7706,13 +7706,36 @@ export const OPENAPI = {
         properties: {
           id: { type: "string" },
           url: { type: "string" },
-          score: { type: "number" },
+          score: {
+            type: "number",
+            description:
+              "0 to 100. When served_error is set the audit got an error page, not the site: score is 0 and is not a score of the site."
+          },
+          served_error: {
+            type: ["object", "null"],
+            description:
+              "Set when the start page was an error page (a CDN error, a bot check, a parked domain or a default server page) instead of the site. Nothing was graded, and report_delta.status is skipped_served_error.",
+            properties: {
+              code: { type: "string" },
+              kind: { type: "string" },
+              http_status: { type: ["integer", "null"] },
+              vendor: { type: ["string", "null"] },
+              title: { type: "string" },
+              message: { type: "string" },
+              next_step: { type: "string" }
+            }
+          },
           summary: { type: "object", additionalProperties: true },
           crawl_depth: { type: "object", additionalProperties: true },
           crawl_inventory: { type: ["object", "null"], additionalProperties: true },
           rendered_crawl_scale: { type: ["object", "null"], additionalProperties: true },
           crawl_intelligence: { type: ["object", "null"], additionalProperties: true },
-          report_delta: { type: ["object", "null"], additionalProperties: true },
+          report_delta: {
+            type: ["object", "null"],
+            additionalProperties: true,
+            description:
+              "status is first_run, ready or skipped_served_error. skipped_served_error means one of the two reports got an error page instead of the site, so nothing was compared."
+          },
           performance: { type: ["object", "null"], additionalProperties: true },
           resource_waterfall: { type: ["object", "null"], additionalProperties: true },
           competitor_benchmark: { type: ["object", "null"], additionalProperties: true },

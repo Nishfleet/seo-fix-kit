@@ -37,8 +37,8 @@ async function activeBadge(env, id) {
 
 async function scoreHistory(env, badge, limit = HISTORY_LIMIT) {
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT score, total_findings, created_at FROM score_history WHERE owner_email = ? AND target_host = ? ORDER BY
-      created_at DESC, id DESC LIMIT ?`
+    `SELECT score, total_findings, created_at FROM score_history WHERE owner_email = ? AND target_host = ? AND
+      served_error IS NULL ORDER BY created_at DESC, id DESC LIMIT ?`
   )
     .bind(badge.owner_email, badge.target_host, limit)
     .all();

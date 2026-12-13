@@ -7,6 +7,7 @@ import {
   peerFields
 } from "../../shared/peer-benchmark.js";
 import { reportIssueFingerprints } from "../../shared/report-delta.js";
+import { isServedErrorReport } from "../../shared/served-error.js";
 import { aiTrafficForReport } from "./ai-traffic.js";
 import { aiVisibilityForReport } from "./ai-visibility-report.js";
 import { latestReviewThemes } from "./review-themes.js";
@@ -44,7 +45,7 @@ export async function implementationByHost(env, owner, hosts = null) {
   const result = await env.WAITLIST_DB.prepare(
     `SELECT report_id, target_host, created_at, issue_keys_json FROM (SELECT report_id, target_host, created_at,
       issue_keys_json, ROW_NUMBER() OVER (PARTITION BY target_host ORDER BY created_at DESC) AS rn FROM score_history
-      WHERE owner_email = ? AND target_host <> '') WHERE rn <= ?`
+      WHERE owner_email = ? AND target_host <> '' AND served_error IS NULL) WHERE rn <= ?`
   )
     .bind(owner, HISTORY_PER_HOST)
     .all()
@@ -87,7 +88,8 @@ export async function peerGroups(env, now = new Date()) {
     );
   if (cached.results.length && cached.results.every((row) => row.day === day)) return toMap(cached.results);
   const since = new Date(now.getTime() - PEER_WINDOW_DAYS * 86_400_000).toISOString();
-  const latest = `SELECT MAX(id) AS id FROM score_history WHERE created_at > ? AND target_host <> '' GROUP BY target_host`;
+  const latest = `SELECT MAX(id) AS id FROM score_history WHERE created_at > ? AND target_host <> '' AND served_error IS
+    NULL GROUP BY target_host`;
   const [scores, issues] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT h.audit_template AS template, h.platform AS platform, h.score AS score, COUNT(*) AS n FROM score_history h
@@ -134,6 +136,7 @@ export function reportPeerSite(report = {}) {
 }
 
 export async function reportPeerBenchmark(env, report, now = new Date()) {
+  if (isServedErrorReport(report)) return null;
   try {
     return peerBenchmark(reportPeerSite(report), await peerGroups(env, now));
   } catch (error) {

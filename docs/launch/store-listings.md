@@ -1,22 +1,25 @@
 # Store listings
 
 Draft listing packs for five stores. Nothing here has been submitted. Every claim
-below was checked against the code on `main` (13 December 2026); the file and line
-to look at is named where it matters.
+below was checked against the code on 13 December 2026; the file to look at is named
+where it matters. Store images are in `store-assets/` (`store-assets/README.md` lists
+each file, its size and the form field it goes in).
 
 Prices on every store are the live Dodo prices (`worker/lib/plan-pricing.js` reads
-them from Dodo; the Fix Pack falls back to `$99` from `shared/early-bird.js`):
+them from Dodo and caches them for an hour). The Fix Pack has an early-bird price for
+30 days from the launch date `SEOFIXKIT_LAUNCH_DATE` (2026-12-14, `cloudflare.config.ts`):
 
 | Plan | Price | Notes |
 | --- | --- | --- |
 | Free | $0 | Check any page with no account. With a free account, audit up to 1,000 pages of a site you verify and see the score and problem counts. |
-| Fix Pack | $99 one-time, per report | Unlocks one report for good: every problem, evidence, fix files, and a rerun. |
-| Pro | $49.99 a month | 7-day free trial (`worker/lib/pro-trial.js`, default 7 days). Every report unlocked. |
+| Fix Pack | $99 early-bird price until 12 January 2027, then $299; one-time, per report | Unlocks one report for good: every problem, evidence, fix files, and a rerun. From 14 December 2026 to 12 January 2027 `/pricing` shows $99 with the badge "Early bird: save 67%", "Regular price $299" and "Offer ends 12 Jan 2027" (`shared/early-bird.js`); the badge shows only while Dodo charges $99. You raise the Dodo price on 13 January 2027 (`docs/launch/README.md`). |
+| Pro | $49.99 a month | 7-day free trial (`worker/lib/pro-trial.js`, default 7 days); checkout asks for a card. Every report unlocked. |
 | Agency Workspace | $149.99 a month | Branded client reports, the audit widget, 25 client sites (`shared/offers.js`). |
 
 Pro and Agency Workspace amounts live only in Dodo, not in code. Check
 `https://seofixkit.com/pricing` shows these exact amounts before you paste them into
-any store form.
+any store form. A listing that will still be up after 12 January 2027 should give the
+Fix Pack as $299, or drop its price, since store reviews can take weeks.
 
 ---
 
@@ -28,7 +31,8 @@ any store form.
 - [ ] Set the IP allowlist in the Dev Dashboard as `docs/shopify-app-store.md` says, test it, then turn on enforcement.
 - [ ] Send the Online Store Protected Scope Exemption request for `write_themes`, or take the theme scopes out before submitting.
 - [ ] Check the 10 Nov 2026 submission rules (identity verification, cooldown) in the Partner Dashboard.
-- [ ] Make the 1200 x 1200 icon and 3 to 6 screenshots at 1600 x 900 (none are in the repo yet).
+- [ ] Upload the app icon `store-assets/shopify/app-icon-1200.png` (1200 x 1200; the file is ready).
+- [ ] Take 3 to 6 screenshots at 1600 x 900 from a development store (owner step; website screenshots are being captured into `store-assets/screenshots/`, but the Shopify ones must show the app in a store).
 - [ ] Record the 2 to 3 minute screencast of install and the first audit.
 - [ ] Prepare a development store with the app installed and a sign-in with no 2FA for the reviewer.
 - [ ] Add an emergency email and phone in the Partner Dashboard.
@@ -57,9 +61,9 @@ any store form.
   2. `Writes approved titles, descriptions, alt text and structured data to your store` (80)
   3. `Previews every fix, keeps the old value and undoes it in one click` (66)
   4. `Reruns the check so you can see which problems are gone` (55)
-- **Pricing in the listing** (billed through Shopify at the same prices, per `docs/shopify-app-store.md`):
+- **Pricing in the listing** (billed through Shopify at the same prices, per `docs/shopify-app-store.md`; Shopify reads them from the Dodo products):
   - Free: check pages and see your score and problem counts.
-  - Fix Pack: $99 one-time, per report.
+  - Fix Pack: $299 one-time, per report. Review takes weeks, so the listing will go live after the early bird ends on 12 January 2027; if it is approved before then, Shopify charges the $99 early-bird price until you raise the Dodo price on 13 January.
   - Pro: $49.99 every 30 days, 7-day free trial.
   - Agency Workspace: $149.99 every 30 days.
 - **Category**: Marketing and conversion, then the SEO category the form offers.
@@ -82,8 +86,8 @@ any store form.
 
 | Asset | Size | Where it comes from |
 | --- | --- | --- |
-| App icon | 1200 x 1200 (per `docs/shopify-app-store.md`) | Export from `public/brand/app-icon.svg`; the largest PNG in the repo is 512 x 512 |
-| Screenshots, 3 to 6 | 1600 x 900 (per `docs/shopify-app-store.md`) | Capture from a development store: report, fix preview, applied fix, rerun |
+| App icon | 1200 x 1200 (per `docs/shopify-app-store.md`) | `store-assets/shopify/app-icon-1200.png` (done; built by `npm run store:assets`) |
+| Screenshots, 3 to 6 | 1600 x 900 (per `docs/shopify-app-store.md`) | Owner step: capture from a development store: report, fix preview, applied fix, rerun |
 | Screencast | 2 to 3 minutes | Install and first audit |
 | Feature image | check the store's form | Optional |
 
@@ -98,27 +102,28 @@ Note that `plugins/seofixkit/` is the Claude Code plugin, not the WordPress plug
 ### Before you submit
 
 - [ ] Sign in at wordpress.org and set `Contributors:` to your exact wordpress.org username.
-- [ ] Build a WordPress.org copy of the zip without the self-update code (see below).
-- [ ] Upload it at `https://wordpress.org/plugins/developers/add/` yourself.
+- [x] A WordPress.org build without the self-update code exists: run `npm run wordpress:zip -- --wordpress-org`, which writes `dist-wordpress/seo-fix-kit-connector-1.13.0-wordpress-org.zip` (tested in `test/cms-fixes-flow.test.mjs`).
+- [ ] Upload that zip (not the one from `/downloads/`) at `https://wordpress.org/plugins/developers/add/` yourself.
 - [ ] Answer the review email.
-- [ ] After approval: commit to SVN `trunk`, copy to `tags/1.13.0`, and add the banner and icon to the SVN `assets/` folder.
+- [ ] After approval: commit to SVN `trunk`, copy to `tags/1.13.0`, and copy `store-assets/wordpress/banner-772x250.png`, `banner-1544x500.png`, `icon-128x128.png` and `icon-256x256.png` into the SVN `assets/` folder (beside `trunk`, not inside it).
 - Fee: none. Review time per `docs/wordpress-org.md`: usually 1 to 4 weeks.
 
 ### Fix before submitting
 
-- `shared/fix-apply/wordpress-plugin.js:1743`: `Contributors: seofixkit` is a guess. It must be your wordpress.org username, exactly, case sensitive.
-- `shared/fix-apply/wordpress-plugin.js:13` and `:55-56`: the `Update URI` header and the `update_plugins_seofixkit.com` and `pre_set_site_transient_update_plugins` filters must be removed for WordPress.org, which does not allow plugins that update from elsewhere. The zip served at `/downloads/` still has them, and there is no separate WordPress.org build in the repo. Uploading the current zip will be rejected.
-- `shared/fix-apply/wordpress-plugin.js:1745`: `Tested up to: 7.1`. `docs/wordpress-org.md` says WordPress 7.2 was due on 8 December 2026. Confirm the current release and bump it if 7.2 is out.
-- `shared/fix-apply/wordpress-plugin.js:1776-1777`: the External services section has two near-identical "Applying fixes" bullets. Keep the second one, which is the more complete.
-- `shared/fix-apply/wordpress-plugin.js:9` and the readme Description name Yoast SEO, Rank Math, SEOPress and All in One SEO, while the FAQ also names The SEO Framework. Make the lists match.
-- No banner or plugin icon files exist in the repo (sizes below).
+- Open: `shared/fix-apply/wordpress-plugin.js`, readme: `Contributors: seofixkit` is a guess. It must be your wordpress.org username, exactly, case sensitive.
+- Done: the `--wordpress-org` build leaves out the `Update URI` header, the `update_plugins_seofixkit.com` and `pre_set_site_transient_update_plugins` filters and their handlers. The zip served at `/downloads/` keeps them, so upload only the `--wordpress-org` zip.
+- Done: `Tested up to: 7.2`. WordPress 7.2 was released on 8 December 2026 (https://wordpress.org/download/releases/).
+- Done: the External services section has one "Applying fixes" bullet (`test/cms-fixes-flow.test.mjs` checks each service is listed once).
+- Done: the plugin header, the readme Description and the FAQ all name Yoast SEO, Rank Math, SEOPress, All in One SEO and The SEO Framework, the five the code writes into (`test/cms-fixes-flow.test.mjs` checks them against the PHP).
+- Done: banner and icon files are in `store-assets/wordpress/` (sizes below).
+- Open: the readme has no `== Screenshots ==` section. Add one with a caption per `screenshot-N.png` when you upload screenshots.
 
 ### Listing (readme.txt)
 
 - **Plugin name**: `SEO Fix Kit Connector` (slug `seo-fix-kit-connector`)
 - **Short description** (150 characters max; this is the line under the header block):
   `Check your SEO score for Google and AI search from wp-admin, then apply the fixes you approve and undo them in one click.` (121, already in the readme)
-- **Long description**: use the readme's `== Description ==` as it stands, with the fixes above. It is accurate to the plugin code.
+- **Long description**: use the readme's `== Description ==` as it stands. It is accurate to the plugin code.
 - **Tags** (5 at most are shown): `seo, audit, schema, meta description, ai search` (already 5)
 - **Requires at least**: 5.6. **Requires PHP**: 7.4 (plugin header).
 - **License**: GPLv2 or later.
@@ -136,13 +141,11 @@ Note that `plugins/seofixkit/` is the Claude Code plugin, not the WordPress plug
 
 ### Assets (SVN `assets/` folder, after approval)
 
-| Asset | Size |
+| Asset | File |
 | --- | --- |
-| Banner | 772 x 250, and 1544 x 500 for high-DPI |
-| Icon | 128 x 128 and 256 x 256 |
-| Screenshots | `screenshot-1.png` and so on, with matching captions in a `== Screenshots ==` section of the readme (the readme has none yet) |
-
-Source for the icon: `public/brand/app-icon.svg` or `public/brand/app-icon-512.png`.
+| Banner | `store-assets/wordpress/banner-772x250.png`, and `store-assets/wordpress/banner-1544x500.png` for high-DPI |
+| Icon | `store-assets/wordpress/icon-128x128.png` and `store-assets/wordpress/icon-256x256.png` |
+| Screenshots | Owner step: `screenshot-1.png` and so on, with matching captions in a `== Screenshots ==` section of the readme (the readme has none yet). Take them from wp-admin with the plugin installed; website screenshots are being captured into `store-assets/screenshots/`. |
 
 ---
 
@@ -153,22 +156,24 @@ Extension source: `extension/` (manifest version 3, version `1.1.0`).
 ### Before you submit
 
 - [ ] Register as a Chrome Web Store developer yourself. **Fee: one-time $5.**
-- [ ] Shorten the manifest description (blocker below), bump nothing else, then run `npm run extension:zip` to build `dist-extension/seo-fix-kit-chrome-1.1.0.zip`.
-- [ ] Make the small promo tile and 1 to 5 screenshots.
+- [ ] Run `npm run extension:zip` to build `dist-extension/seo-fix-kit-chrome-1.1.0.zip` (the manifest description is already within the limit).
+- [ ] Upload the promo tiles from `store-assets/chrome/` (the files are ready) and take 1 to 5 screenshots (owner step).
 - [ ] Fill in the privacy tab and permission justifications (answers below), then submit yourself.
 - [ ] Once live, set the Worker variable `CHROME_EXTENSION_URL` to the store address so `/docs/chrome-extension` shows Add to Chrome.
 - Review time: not stated in the repo docs.
 
 ### Fix before submitting
 
-- `extension/manifest.json`: `description` is 189 characters. The Chrome Web Store limit for the manifest description is 132. Suggested replacement (125 characters):
-  `Check the page you're on for title, description, canonical, noindex, headings and structured data. Connect to see your fixes.`
-- No promo tile or screenshots exist in the repo.
+- Done: `extension/manifest.json` `description` is 132 characters, the Chrome Web Store limit (`test/chrome-extension.test.mjs` checks it).
+- Done: `extension/icons/icon-128.png` is 96 x 96 artwork with 16 px of transparent padding, as the store asks.
+- Done: the small and marquee promo tiles are in `store-assets/chrome/`.
+- Open: no screenshots yet (owner step, below).
 
 ### Listing
 
 - **Name** (from the manifest, 75 characters max): `SEO Fix Kit: page SEO check`
-- **Summary** (the manifest description, 132 characters max): use the replacement above.
+- **Summary** (the manifest description, 132 characters max): taken from the manifest:
+  `Check a page's title, description, canonical, noindex, headings, schema and alt text. Sign in for its problems, clicks and AI fixes.` (132)
 - **Detailed description**:
 
   > Check the SEO of the page you're on in one click. SEO Fix Kit reads the open tab and shows its title, meta description, canonical, robots noindex, headings, viewport, language, structured data, image alt text, nofollow internal links, Open Graph tags, word count and hreflang.
@@ -203,10 +208,10 @@ Extension source: `extension/` (manifest version 3, version `1.1.0`).
 
 | Asset | Size | Source |
 | --- | --- | --- |
-| Store icon | 128 x 128 | `extension/icons/icon-128.png` (exists) |
-| Screenshots, 1 to 5 | 1280 x 800 or 640 x 400 | Capture the popup on a real page, unconnected and connected |
-| Small promo tile | 440 x 280 | Not in the repo; make one |
-| Marquee promo tile | 1400 x 560 | Optional |
+| Store icon | 128 x 128 | `extension/icons/icon-128.png` (packed in the zip) |
+| Screenshots, 1 to 5 | 1280 x 800 or 640 x 400 | Owner step: capture the popup on a real page, unconnected and connected. Website screenshots are being captured into `store-assets/screenshots/`; the popup ones must be taken in Chrome. |
+| Small promo tile | 440 x 280 | `store-assets/chrome/promo-small-440x280.png` |
+| Marquee promo tile | 1400 x 560 | `store-assets/chrome/promo-marquee-1400x560.png` (optional field) |
 
 ---
 
@@ -222,15 +227,13 @@ directory and OpenAI's ChatGPT app directory. Submission steps are in
 - [ ] Claude directory: needs a paid claude.ai plan as an organization owner or admin. Submit from the admin settings yourself.
 - [ ] ChatGPT: finish OpenAI organization identity verification, set `OPENAI_APPS_CHALLENGE`, verify the domain, then submit yourself.
 - [ ] Create a reviewer account with `/admin/reviewer-access` (see `docs/ai-directories.md`) using a mailbox you control.
-- [ ] Capture the five screenshots at 1280 x 800.
-- [ ] Fix the tool list and long description first (blockers below).
+- [ ] Capture the five screenshots at 1280 x 800 (owner step; list in `docs/ai-directories.md`; website screenshots are being captured into `store-assets/screenshots/`, but these must show Claude and ChatGPT).
 - Fees: none stated in the repo docs. Review times: not stated.
 
 ### Fix before submitting
 
-- `docs/ai-directories.md`: says "40 tools", and its table lists about 54. `worker/routes/mcp.js` registers about 106 tools (`server.registerTool(` appears 108 times; some are conditional). The tool list you give either directory must match what `tools/list` returns. Pull it from `/.well-known/mcp/server-card.json` on production and paste that.
-- `docs/ai-directories.md`, Listing, long description: "Read-only by default: the only tools that change anything are starting an audit, saving notes and outreach status, and Google or Microsoft Ads changes" is out of date. `worker/routes/mcp.js` also has `apply_cms_fixes`, `rollback_cms_fix`, `apply_gbp_edit`, `undo_gbp_edit`, `remove_site`, `untrack_ai_visibility`, `clear_ai_performance` (all marked destructive) and other write tools. Use the long description below instead.
-- `docs/ai-directories.md`, Data handling, "Writes": same problem; list the write tools from the server card.
+- Done: `docs/ai-directories.md` states the real tool count, 138 (`test/ai-directories.test.mjs` checks it against `tools/list`). Its annotations table is a selection; any tool list you paste into a form should come from `/.well-known/mcp/server-card.json` on production.
+- Done: the long description and the Data handling "Writes" answer in `docs/ai-directories.md` now list the real write tools: 76 that are not read-only, 12 of them destructive (`test/ai-directories.test.mjs` keeps both lists in sync with `tools/list`).
 
 ### Listing
 
@@ -239,11 +242,7 @@ directory and OpenAI's ChatGPT app directory. Submission steps are in
   `Real-browser SEO audits with fixes, plus your own Search Console data. Browser sign-in.` (already in `server.json`)
 - **Claude and ChatGPT short description** (under 100 characters):
   `Check how Google and AI crawlers see your site, get the fix, and rerun to prove it.` (83)
-- **Long description**:
-
-  > SEO Fix Kit checks websites in a real browser and compares each page with its raw HTML, the way Google and AI crawlers read it. Ask your assistant to check a page, audit a site you own, pick the quick wins, read your own Search Console data, or compare your site with competitors. When you approve a fix, it can write it into a connected CMS such as WordPress, Shopify or Webflow, keep the old value for undo, and rerun the check.
-  >
-  > Most tools only read. Each tool carries MCP annotations. Tools that change a live site, ad account or Business Profile are marked destructive and act only on changes the owner approved, and each can be undone. Free accounts get a summary of each result; full results need a Fix Pack, Pro or Agency Workspace.
+- **Long description**: use the one in `docs/ai-directories.md`, Listing. It names the 12 destructive tools and is kept in sync with the server by a test, so it is not copied here.
 
 - **Category**: Marketing, SEO, Developer tools.
 - **Auth**: OAuth 2.1 with PKCE and dynamic client registration; no client secret.
@@ -254,8 +253,8 @@ directory and OpenAI's ChatGPT app directory. Submission steps are in
 
 ### Data and privacy answers
 
-Use the "Data handling answers" in `docs/ai-directories.md`, with the Writes line
-corrected as above. The key facts, all from that file and `/privacy`:
+Use the "Data handling answers" in `docs/ai-directories.md`. The key facts, all from
+that file and `/privacy`:
 
 - The server receives tool arguments only, never the conversation.
 - API keys are stored as SHA-256 hashes and revoked under Developer API.
@@ -267,8 +266,8 @@ corrected as above. The key facts, all from that file and `/privacy`:
 
 | Asset | Size | Source |
 | --- | --- | --- |
-| Logo | 512 x 512 PNG, plus SVG | `public/brand/app-icon-512.png`, `public/brand/mark.svg` |
-| Screenshots, 5 | 1280 x 800 (per `docs/ai-directories.md`) | Capture from the reviewer account as listed there |
+| Logo | 512 x 512 PNG, plus SVG | `store-assets/directories/logo-512.png`, `store-assets/directories/logo.svg` |
+| Screenshots, 5 | 1280 x 800 (per `docs/ai-directories.md`) | Owner step: capture from the reviewer account as listed there |
 
 ---
 

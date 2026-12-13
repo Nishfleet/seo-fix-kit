@@ -167,8 +167,8 @@ export async function listAgencyClients(request, env) {
   const [reports, saved, users, prospects, accessRows, intakeLinks, intake, implementation, workspace] =
     await Promise.all([
       env.WAITLIST_DB.prepare(
-        `SELECT id, target_host, score, created_at FROM audit_reports WHERE owner_email = ? AND target_host IS NOT NULL
-        ORDER BY created_at DESC LIMIT 2000`
+        `SELECT id, target_host, score, created_at, served_error FROM audit_reports WHERE owner_email = ? AND target_host
+        IS NOT NULL ORDER BY created_at DESC LIMIT 2000`
       )
         .bind(owner)
         .all(),
@@ -215,7 +215,8 @@ export async function listAgencyClients(request, env) {
       name: "",
       archived: false,
       archivedAt: "",
-      lastScore: row.score,
+      lastScore: row.served_error ? null : row.score,
+      lastNotScored: Boolean(row.served_error),
       lastReportId: row.id,
       lastAuditAt: row.created_at,
       reports: 0,
@@ -373,8 +374,8 @@ export async function getAgencyWorkLog(request, env, params) {
   const [audits, fixes, shares, proposals, notes, decisions] = await Promise.all([
     db
       .prepare(
-        `SELECT id, score, created_at FROM audit_reports WHERE owner_email = ? AND target_host = ? ORDER BY created_at
-          DESC LIMIT 100`
+        `SELECT id, score, created_at, served_error FROM audit_reports WHERE owner_email = ? AND target_host = ? ORDER BY
+          created_at DESC LIMIT 100`
       )
       .bind(gate.owner, host)
       .all(),
@@ -421,7 +422,9 @@ export async function getAgencyWorkLog(request, env, params) {
     entries.push({
       at: row.created_at,
       kind: "audit",
-      text: `Audit ran, score ${row.score ?? "–"}/100`,
+      text: row.served_error
+        ? "Audit ran, not scored: the site showed an error page"
+        : `Audit ran, score ${row.score ?? "–"}/100`,
       reportId: row.id
     });
   }
@@ -1466,8 +1469,8 @@ export async function clientPortal(request, env, _params, origin, ctx) {
   for (const { host, name } of hosts) {
     const [reports, proposals] = await Promise.all([
       env.WAITLIST_DB.prepare(
-        `SELECT id, score, created_at FROM audit_reports WHERE owner_email = ? AND target_host = ? AND (expires_at IS NULL
-          OR expires_at > ?) ORDER BY created_at DESC LIMIT 12`
+        `SELECT id, score, created_at, served_error FROM audit_reports WHERE owner_email = ? AND target_host = ? AND
+          (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 12`
       )
         .bind(owner, host, nowIso())
         .all(),
@@ -1494,6 +1497,7 @@ export async function clientPortal(request, env, _params, origin, ctx) {
       reports: reports.results.map((row) => ({
         id: row.id,
         score: row.score,
+        notScored: Boolean(row.served_error),
         createdAt: row.created_at
       })),
       proposals: proposals.results,

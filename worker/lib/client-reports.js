@@ -1,6 +1,7 @@
 import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { clientLayoutText, clientTranslator } from "../../shared/client-locale.js";
 import { escapeHtml } from "../../shared/html.js";
+import { apiServedError, reportServedError } from "../../shared/served-error.js";
 import { clientLocaleFor } from "./workspace-settings.js";
 import { randomToken } from "./security.js";
 import { normalizeEmail, parseJson, safeHostname } from "./text.js";
@@ -94,12 +95,15 @@ export function buildClientReportEmail({
   const host = safeHostname(report.url || "") || "your site";
   const agency = branding.agencyName || "Your SEO team";
   const score = Math.round(Number(report.score || 0));
-  const delta = report.reportDelta?.status === "ready" ? report.reportDelta.summary || {} : null;
+  const served = reportServedError(report);
+  const delta = !served && report.reportDelta?.status === "ready" ? report.reportDelta.summary || {} : null;
   const scoreDelta = Number(delta?.scoreDelta || 0);
   const fixed = Number(delta?.fixedIssuesCount || 0);
   const open = (report.findings || []).filter((finding) => finding?.severity && finding.severity !== "good").length;
   const change = delta && scoreDelta ? t("scoreChange", { delta: scoreDelta }) : "";
-  const subject = t("reportSubject", { host, score, change });
+  const subject = served
+    ? t("unreachableSubject", { host, title: served.title })
+    : t("reportSubject", { host, score, change });
   const localDepth = report.localDepth?.status === "ready" ? report.localDepth : null;
   const localVoice = localDepth?.voice || null;
   const localProfile =
@@ -107,11 +111,14 @@ export function buildClientReportEmail({
   const reviewHeadline = reviewThemesHeadline(reportReviewThemes(reviewThemes));
   const lines = [
     t("greeting", { name: clientName }),
-    Number(intervalDays) === 7
-      ? t("reportLine", { host, score, change })
-      : t("reportLineDays", { host, score, change, days: Math.max(1, Math.round(Number(intervalDays) || 7)) }),
+    served
+      ? t("unreachableLine", { host })
+      : Number(intervalDays) === 7
+        ? t("reportLine", { host, score, change })
+        : t("reportLineDays", { host, score, change, days: Math.max(1, Math.round(Number(intervalDays) || 7)) }),
+    served && served.nextStep ? t("unreachableNext", { step: served.nextStep }) : "",
     delta && fixed ? t("fixedLine", { count: fixed }) : "",
-    t("openLine", { count: open }),
+    served ? "" : t("openLine", { count: open }),
     aiVisibility
       ? t("aiLine", {
           mention: aiVisibility.mentionRate,
@@ -325,6 +332,7 @@ export async function sendClientReports(
       client_name: schedule.client_name || "",
       report_id: report.id,
       score: Math.round(Number(report.score || 0)),
+      served_error: apiServedError(report),
       sent_to: recipients.map((item) => item.email).filter((email) => !failed.includes(email)),
       failed,
       share_url: `${base}/r/${share.id}`,

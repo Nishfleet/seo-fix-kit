@@ -14,6 +14,7 @@ import {
   isRerunState
 } from "./repair-queue.js";
 import { cleanText } from "./text.js";
+import { isServedErrorReport } from "./served-error.js";
 import { hostname } from "./url.js";
 
 function reportWithAuditRow(report = {}, row = {}, fallbackId = "") {
@@ -249,6 +250,7 @@ function cleanRerunReportId(value) {
 function validRerunProofReport(report = null) {
   if (!report || typeof report !== "object" || Array.isArray(report)) return false;
   if (!comparableReportHost(report)) return false;
+  if (isServedErrorReport(report)) return false;
   return (
     Number.isFinite(Number(report.score)) ||
     Boolean(report.summary && typeof report.summary === "object") ||
@@ -261,6 +263,7 @@ function validRerunProofReport(report = null) {
 
 function rerunReportProvesIssue(proofReport = {}, issue = {}, rerunState = "") {
   if (!issue || typeof issue !== "object") return false;
+  if (isServedErrorReport(proofReport)) return false;
   const cleanState = cleanRerunState(rerunState);
   const currentIssueMatch = reportProofIssues(proofReport).some((candidate) => issueMatches(candidate, issue));
   if (cleanState === "fixed") {

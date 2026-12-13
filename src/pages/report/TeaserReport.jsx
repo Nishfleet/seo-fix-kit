@@ -8,6 +8,7 @@ import { usePricingPreview } from "../../hooks/usePricingPreview.js";
 import { formatCount } from "../../lib/format.js";
 import { requestFixQuote } from "../../lib/requests.js";
 import { FixRequestStatusPanel } from "./RepairOfferPanels.jsx";
+import { ScoreRing, ServedErrorNotice } from "./ScoreRing.jsx";
 
 const SEVERITY_LABELS = { critical: "Critical", warning: "Warning", notice: "Notice" };
 
@@ -17,10 +18,10 @@ export function TeaserReport({ report }) {
   const locked = report.locked || { total: 0, critical: 0, warning: 0, notice: 0, pages: 0, areas: [], locked: [] };
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
-  const pricing = usePricingPreview(locked.total > 0);
+  const servedError = Boolean(report.servedError);
+  const pricing = usePricingPreview(locked.total > 0 && !servedError);
   const host = report.url ? new URL(report.url).hostname : "your site";
   const score = Number(report.score);
-  const scoreTone = score >= 90 ? "good" : score >= 70 ? "ok" : "bad";
   const projected = report.projectedScore;
   const checkoutParam = new URLSearchParams(window.location.search).get("checkout");
 
@@ -55,16 +56,9 @@ export function TeaserReport({ report }) {
             </span>
           </p>
         </div>
-        <div
-          className={`score-ring ${scoreTone}`}
-          style={{ "--score": report.score }}
-          role="img"
-          aria-label={`SEO score ${report.score} out of 100`}
-        >
-          <strong>{report.score}</strong>
-          <span>/100</span>
-        </div>
+        <ScoreRing report={report} />
       </header>
+      <ServedErrorNotice report={report} />
 
       {checkoutParam === "cancelled" && (
         <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
@@ -80,220 +74,222 @@ export function TeaserReport({ report }) {
         <Metric label="False alarms filtered" tone="good" value={report.summary?.guardedFalsePositives || 0} />
       </section>
 
-      <section className="app-card teaser-card" aria-labelledby="teaser-title">
-        <div className="app-card-head">
-          <h2 id="teaser-title">
-            {locked.total ? (
-              <>
-                We found {plural(locked.total, "problem")} on {host}
-              </>
-            ) : (
-              <>We found no problems on {host}</>
-            )}
-          </h2>
-        </div>
-        {projected?.to > score && (
-          <p className="teaser-gain">
-            Fixing the top {plural(projected.fixes, "problem")} would take this score from {projected.from} to{" "}
-            <strong>{projected.to}</strong>.
-          </p>
-        )}
-        {locked.clicksAtStake > 0 && (
-          <p className="teaser-gain">
-            The pages with these problems get <strong>{formatCount(locked.clicksAtStake)}</strong> Google clicks a
-            month. Unlock to see which fixes protect them.
-          </p>
-        )}
-        {locked.areas.length > 0 && (
-          <ul className="teaser-areas">
-            {locked.areas.map((row) => (
-              <li key={row.area}>
-                <strong>{row.area}</strong>
-                <span>
-                  {[
-                    row.critical && `${row.critical} critical`,
-                    row.warning && plural(row.warning, "warning"),
-                    row.notice && plural(row.notice, "notice")
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {locked.locked.length > 0 && (
-          <ol className="teaser-locked" aria-label="Locked problems">
-            {locked.locked.slice(0, 8).map((item) => (
-              <li key={item.id} className={item.severity}>
-                <span className="teaser-severity">{SEVERITY_LABELS[item.severity] || item.severity}</span>
-                <span className="teaser-blur" aria-hidden="true">
-                  ████████ ██████ ██ ████ ███████
-                </span>
-                <span className="teaser-area">{item.area}</span>
-                {item.scoreGain > 0 && <span className="teaser-points">+{item.scoreGain} pts</span>}
-                {item.clicksAtStake > 0 && (
-                  <span className="teaser-points">{formatCount(item.clicksAtStake)} clicks/mo at stake</span>
-                )}
-              </li>
-            ))}
-          </ol>
-        )}
-        {locked.locked.length > 8 && (
-          <p className="quiet-note">and {plural(locked.locked.length - 8, "more problem")}.</p>
-        )}
-        {report.storeMarkup && (
-          <p className="teaser-gain">
-            Your store scores <strong>{report.storeMarkup.score}/100</strong> for AI shopping readiness across{" "}
-            {plural(report.storeMarkup.products, "product")}. Unlock to see what holds it back and get ChatGPT and
-            Perplexity product feeds.
-          </p>
-        )}
-        {report.rankTracking && (
-          <p className="teaser-gain">
-            You rank in Google's top 10 for <strong>{report.rankTracking.top10}</strong> of{" "}
-            {plural(report.rankTracking.tracked, "tracked keyword")}. Unlock to see which, and who outranks you.
-          </p>
-        )}
-        {report.cruxHistory && (
-          <p className="teaser-gain">
-            Chrome's real-visitor data rates <strong>{report.cruxHistory.poor}</strong> of your 3 speed measures poor
-            {report.cruxHistory.competitors > 0 && (
-              <>, next to {plural(report.cruxHistory.competitors, "competitor")}</>
-            )}
-            . Unlock the 40-week history.
-          </p>
-        )}
-        {report.localRankGrid?.points > 0 && (
-          <p className="teaser-gain">
-            On Google Maps you make the top 3 at <strong>{report.localRankGrid.top3}</strong> of{" "}
-            {report.localRankGrid.points} nearby search points. Unlock the grid to see where you drop out, and who takes
-            your spot.
-          </p>
-        )}
-        {report.localDepth?.share !== null && report.localDepth?.share !== undefined && (
-          <p className="teaser-gain">
-            Your share of the Google Maps top 3 around you is <strong>{report.localDepth.share}%</strong>
-            {report.localDepth.askMapsScore !== null && (
-              <>
-                {" "}
-                and your profile is <strong>{report.localDepth.askMapsScore}%</strong> ready for Ask Maps
-              </>
-            )}
-            . Unlock to see who takes the rest, point by point.
-          </p>
-        )}
-        {report.multiLocation?.problems > 0 && (
-          <p className="teaser-gain">
-            <strong>{report.multiLocation.problems}</strong> of your {report.multiLocation.total} Google listings need
-            work. Unlock to see which, and what to fix at each one.
-          </p>
-        )}
-        {report.localDepth?.profileProblems > 0 && (
-          <p className="teaser-gain">
-            Google flags <strong>{report.localDepth.profileProblems}</strong> of your Business Profiles with a status
-            problem that can hide them from Maps. Unlock to see which, and how to fix it.
-          </p>
-        )}
-        {report.localDepth?.changes > 0 && (
-          <p className="teaser-gain">Your Google profile changed since the last check. Unlock to see what changed.</p>
-        )}
-        {report.localSeoPack?.missing > 0 && (
-          <p className="teaser-gain">
-            Your business is missing from <strong>{report.localSeoPack.missing}</strong> directories that local leaders
-            are listed on
-            {report.localSeoPack.reviewTarget && (
-              <>
-                , and you need about <strong>{report.localSeoPack.reviewTarget}</strong> reviews to pass them
-              </>
-            )}
-            . Unlock the checklist with your details filled in.
-          </p>
-        )}
-        {report.rankTracking?.aiOverviews?.shown > 0 && (
-          <p className="teaser-gain">
-            Google shows an AI Overview for <strong>{report.rankTracking.aiOverviews.shown}</strong> of your keywords
-            and cites you in <strong>{report.rankTracking.aiOverviews.cited}</strong>. Unlock to see who it cites
-            instead.
-          </p>
-        )}
-        {report.paidAds?.problems +
-          report.paidAds?.bidGaps +
-          (report.paidAds?.account?.problems || 0) +
-          (report.paidAds?.microsoftAccount?.problems || 0) +
-          (report.paidAds?.openaiAccount?.problems || 0) >
-          0 && (
-          <p className="teaser-gain">
-            Paid ads: <strong>{plural(report.paidAds.problems, "problem")}</strong> and{" "}
-            {plural(report.paidAds.bidGaps, "keyword")} to bid on
-            {report.paidAds.account?.wastedCost > 0 && (
-              <>
-                . {report.paidAds.account.wastedCost} {report.paidAds.account.currency} of ad spend went to searches
-                that never convert
-              </>
-            )}
-            {report.paidAds.microsoftAccount?.wastedCost > 0 && (
-              <>
-                . {report.paidAds.microsoftAccount.wastedCost} {report.paidAds.microsoftAccount.currency} of Microsoft
-                Advertising spend went to searches that never convert
-              </>
-            )}
-            {report.paidAds.openaiAccount?.problems > 0 && (
-              <>. Your ChatGPT ads have {plural(report.paidAds.openaiAccount.problems, "problem")}</>
-            )}
-            . Unlock the fixes.
-          </p>
-        )}
-        {report.keywordIdeas && (
-          <p className="teaser-gain">
-            We found {plural(report.keywordIdeas.count, "keyword")} you don't target yet, worth about{" "}
-            <strong>{formatCount(report.keywordIdeas.monthly)}</strong> Google searches a month. Unlock to see them.
-          </p>
-        )}
-        {report.competitorPlaybook && (
-          <p className="teaser-gain">
-            Competitors cover <strong>{formatCount(report.competitorPlaybook.gaps)}</strong> topics you lack. Unlock
-            your content calendar.
-          </p>
-        )}
-        {report.linkProfile && (
-          <p className="teaser-gain">
-            Authority <strong>{report.linkProfile.authority}/100</strong> from{" "}
-            {plural(report.linkProfile.referringDomains, "referring domain")}
-            {report.linkProfile.linkGapCount > 0 && (
-              <>. {plural(report.linkProfile.linkGapCount, "site")} link to your competitors but not to you</>
-            )}
-            {report.linkProfile.backlinkCount > 0 && (
-              <>. {plural(report.linkProfile.backlinkCount, "backlink")} found with their anchor text</>
-            )}
-            . Unlock to see which.
-          </p>
-        )}
-        {report.linkOpportunities?.found > 0 && (
-          <p className="teaser-gain">
-            <strong>{formatCount(report.linkOpportunities.found)}</strong>{" "}
-            {report.linkOpportunities.found === 1 ? "site is" : "sites are"} worth asking for a link
-            {report.linkOpportunities.multiSignal > 0 && (
-              <>
-                , {formatCount(report.linkOpportunities.multiSignal)} of them backed by two signals (they link to your
-                competitors, rank for your keywords or get cited by AI)
-              </>
-            )}
-            . Unlock to see who, why, and the page to pitch.
-          </p>
-        )}
-        {report.postStacks?.keywords > 0 && (
-          <p className="teaser-gain">
-            <strong>{formatCount(report.postStacks.keywords)}</strong> tracked{" "}
-            {report.postStacks.keywords === 1 ? "keyword isn’t" : "keywords aren’t"} in Google’s top 3 yet
-            {report.postStacks.nearPageOne > 0 && <>, {formatCount(report.postStacks.nearPageOne)} of them close</>}.
-            Unlock a ready-to-post stack for each: original LinkedIn, Facebook, Google Doc, Gist, YouTube, Reddit and
-            Instagram posts pointing at your page, with live and Google tracking.
-          </p>
-        )}
-      </section>
+      {!servedError && (
+        <section className="app-card teaser-card" aria-labelledby="teaser-title">
+          <div className="app-card-head">
+            <h2 id="teaser-title">
+              {locked.total ? (
+                <>
+                  We found {plural(locked.total, "problem")} on {host}
+                </>
+              ) : (
+                <>We found no problems on {host}</>
+              )}
+            </h2>
+          </div>
+          {projected?.to > score && (
+            <p className="teaser-gain">
+              Fixing the top {plural(projected.fixes, "problem")} would take this score from {projected.from} to{" "}
+              <strong>{projected.to}</strong>.
+            </p>
+          )}
+          {locked.clicksAtStake > 0 && (
+            <p className="teaser-gain">
+              The pages with these problems get <strong>{formatCount(locked.clicksAtStake)}</strong> Google clicks a
+              month. Unlock to see which fixes protect them.
+            </p>
+          )}
+          {locked.areas.length > 0 && (
+            <ul className="teaser-areas">
+              {locked.areas.map((row) => (
+                <li key={row.area}>
+                  <strong>{row.area}</strong>
+                  <span>
+                    {[
+                      row.critical && `${row.critical} critical`,
+                      row.warning && plural(row.warning, "warning"),
+                      row.notice && plural(row.notice, "notice")
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {locked.locked.length > 0 && (
+            <ol className="teaser-locked" aria-label="Locked problems">
+              {locked.locked.slice(0, 8).map((item) => (
+                <li key={item.id} className={item.severity}>
+                  <span className="teaser-severity">{SEVERITY_LABELS[item.severity] || item.severity}</span>
+                  <span className="teaser-blur" aria-hidden="true">
+                    ████████ ██████ ██ ████ ███████
+                  </span>
+                  <span className="teaser-area">{item.area}</span>
+                  {item.scoreGain > 0 && <span className="teaser-points">+{item.scoreGain} pts</span>}
+                  {item.clicksAtStake > 0 && (
+                    <span className="teaser-points">{formatCount(item.clicksAtStake)} clicks/mo at stake</span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+          {locked.locked.length > 8 && (
+            <p className="quiet-note">and {plural(locked.locked.length - 8, "more problem")}.</p>
+          )}
+          {report.storeMarkup && (
+            <p className="teaser-gain">
+              Your store scores <strong>{report.storeMarkup.score}/100</strong> for AI shopping readiness across{" "}
+              {plural(report.storeMarkup.products, "product")}. Unlock to see what holds it back and get ChatGPT and
+              Perplexity product feeds.
+            </p>
+          )}
+          {report.rankTracking && (
+            <p className="teaser-gain">
+              You rank in Google's top 10 for <strong>{report.rankTracking.top10}</strong> of{" "}
+              {plural(report.rankTracking.tracked, "tracked keyword")}. Unlock to see which, and who outranks you.
+            </p>
+          )}
+          {report.cruxHistory && (
+            <p className="teaser-gain">
+              Chrome's real-visitor data rates <strong>{report.cruxHistory.poor}</strong> of your 3 speed measures poor
+              {report.cruxHistory.competitors > 0 && (
+                <>, next to {plural(report.cruxHistory.competitors, "competitor")}</>
+              )}
+              . Unlock the 40-week history.
+            </p>
+          )}
+          {report.localRankGrid?.points > 0 && (
+            <p className="teaser-gain">
+              On Google Maps you make the top 3 at <strong>{report.localRankGrid.top3}</strong> of{" "}
+              {report.localRankGrid.points} nearby search points. Unlock the grid to see where you drop out, and who
+              takes your spot.
+            </p>
+          )}
+          {report.localDepth?.share !== null && report.localDepth?.share !== undefined && (
+            <p className="teaser-gain">
+              Your share of the Google Maps top 3 around you is <strong>{report.localDepth.share}%</strong>
+              {report.localDepth.askMapsScore !== null && (
+                <>
+                  {" "}
+                  and your profile is <strong>{report.localDepth.askMapsScore}%</strong> ready for Ask Maps
+                </>
+              )}
+              . Unlock to see who takes the rest, point by point.
+            </p>
+          )}
+          {report.multiLocation?.problems > 0 && (
+            <p className="teaser-gain">
+              <strong>{report.multiLocation.problems}</strong> of your {report.multiLocation.total} Google listings need
+              work. Unlock to see which, and what to fix at each one.
+            </p>
+          )}
+          {report.localDepth?.profileProblems > 0 && (
+            <p className="teaser-gain">
+              Google flags <strong>{report.localDepth.profileProblems}</strong> of your Business Profiles with a status
+              problem that can hide them from Maps. Unlock to see which, and how to fix it.
+            </p>
+          )}
+          {report.localDepth?.changes > 0 && (
+            <p className="teaser-gain">Your Google profile changed since the last check. Unlock to see what changed.</p>
+          )}
+          {report.localSeoPack?.missing > 0 && (
+            <p className="teaser-gain">
+              Your business is missing from <strong>{report.localSeoPack.missing}</strong> directories that local
+              leaders are listed on
+              {report.localSeoPack.reviewTarget && (
+                <>
+                  , and you need about <strong>{report.localSeoPack.reviewTarget}</strong> reviews to pass them
+                </>
+              )}
+              . Unlock the checklist with your details filled in.
+            </p>
+          )}
+          {report.rankTracking?.aiOverviews?.shown > 0 && (
+            <p className="teaser-gain">
+              Google shows an AI Overview for <strong>{report.rankTracking.aiOverviews.shown}</strong> of your keywords
+              and cites you in <strong>{report.rankTracking.aiOverviews.cited}</strong>. Unlock to see who it cites
+              instead.
+            </p>
+          )}
+          {report.paidAds?.problems +
+            report.paidAds?.bidGaps +
+            (report.paidAds?.account?.problems || 0) +
+            (report.paidAds?.microsoftAccount?.problems || 0) +
+            (report.paidAds?.openaiAccount?.problems || 0) >
+            0 && (
+            <p className="teaser-gain">
+              Paid ads: <strong>{plural(report.paidAds.problems, "problem")}</strong> and{" "}
+              {plural(report.paidAds.bidGaps, "keyword")} to bid on
+              {report.paidAds.account?.wastedCost > 0 && (
+                <>
+                  . {report.paidAds.account.wastedCost} {report.paidAds.account.currency} of ad spend went to searches
+                  that never convert
+                </>
+              )}
+              {report.paidAds.microsoftAccount?.wastedCost > 0 && (
+                <>
+                  . {report.paidAds.microsoftAccount.wastedCost} {report.paidAds.microsoftAccount.currency} of Microsoft
+                  Advertising spend went to searches that never convert
+                </>
+              )}
+              {report.paidAds.openaiAccount?.problems > 0 && (
+                <>. Your ChatGPT ads have {plural(report.paidAds.openaiAccount.problems, "problem")}</>
+              )}
+              . Unlock the fixes.
+            </p>
+          )}
+          {report.keywordIdeas && (
+            <p className="teaser-gain">
+              We found {plural(report.keywordIdeas.count, "keyword")} you don't target yet, worth about{" "}
+              <strong>{formatCount(report.keywordIdeas.monthly)}</strong> Google searches a month. Unlock to see them.
+            </p>
+          )}
+          {report.competitorPlaybook && (
+            <p className="teaser-gain">
+              Competitors cover <strong>{formatCount(report.competitorPlaybook.gaps)}</strong> topics you lack. Unlock
+              your content calendar.
+            </p>
+          )}
+          {report.linkProfile && (
+            <p className="teaser-gain">
+              Authority <strong>{report.linkProfile.authority}/100</strong> from{" "}
+              {plural(report.linkProfile.referringDomains, "referring domain")}
+              {report.linkProfile.linkGapCount > 0 && (
+                <>. {plural(report.linkProfile.linkGapCount, "site")} link to your competitors but not to you</>
+              )}
+              {report.linkProfile.backlinkCount > 0 && (
+                <>. {plural(report.linkProfile.backlinkCount, "backlink")} found with their anchor text</>
+              )}
+              . Unlock to see which.
+            </p>
+          )}
+          {report.linkOpportunities?.found > 0 && (
+            <p className="teaser-gain">
+              <strong>{formatCount(report.linkOpportunities.found)}</strong>{" "}
+              {report.linkOpportunities.found === 1 ? "site is" : "sites are"} worth asking for a link
+              {report.linkOpportunities.multiSignal > 0 && (
+                <>
+                  , {formatCount(report.linkOpportunities.multiSignal)} of them backed by two signals (they link to your
+                  competitors, rank for your keywords or get cited by AI)
+                </>
+              )}
+              . Unlock to see who, why, and the page to pitch.
+            </p>
+          )}
+          {report.postStacks?.keywords > 0 && (
+            <p className="teaser-gain">
+              <strong>{formatCount(report.postStacks.keywords)}</strong> tracked{" "}
+              {report.postStacks.keywords === 1 ? "keyword isn’t" : "keywords aren’t"} in Google’s top 3 yet
+              {report.postStacks.nearPageOne > 0 && <>, {formatCount(report.postStacks.nearPageOne)} of them close</>}.
+              Unlock a ready-to-post stack for each: original LinkedIn, Facebook, Google Doc, Gist, YouTube, Reddit and
+              Instagram posts pointing at your page, with live and Google tracking.
+            </p>
+          )}
+        </section>
+      )}
 
-      {locked.total > 0 && (
+      {locked.total > 0 && !servedError && (
         <aside className="paid-panel teaser-unlock">
           <div>
             <p className="beta-eyebrow">Unlock the fixes</p>

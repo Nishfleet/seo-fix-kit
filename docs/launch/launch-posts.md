@@ -7,7 +7,7 @@ Drafts for Product Hunt, Show HN, Indie Hackers, LinkedIn and X. Times follow
 
 - [ ] Product Hunt: create the draft and schedule it from your own account; you are the maker. Free.
 - [ ] Show HN, Indie Hackers, LinkedIn, X: post from your own accounts. Free.
-- [ ] Check `https://seofixkit.com/pricing` shows Fix Pack $99, Pro $49.99 a month with a 7-day trial, and Agency Workspace $149.99 a month.
+- [ ] Check `https://seofixkit.com/pricing` shows Fix Pack $99 with the early-bird line ("Early bird: save 67% Regular price $299. Offer ends 12 Jan 2027."), Pro $49.99 a month with a 7-day trial, and Agency Workspace $149.99 a month. The early bird runs from 14 December 2026 to 12 January 2027; anything you post after that quotes $299 or no price.
 - [ ] Check `/pricing` shows the row "Fixes opened as a GitHub pull request". It appears only when the GitHub App is configured (`worker/lib/plan-pricing.js`). If it is missing, cut the pull request mentions below.
 - [ ] Run a free check on a client-rendered site yourself so the numbers you quote in comments are real.
 - [ ] Tag every link as below so the daily digest credits each channel.
@@ -49,11 +49,13 @@ Can Google and AI answers read your site? SEO Fix Kit loads your pages like thei
 >
 > SEO Fix Kit loads each page in a real browser and compares it with the raw HTML, so you can see the gap in words and links. It lists only problems it can prove, with the evidence. Then it writes the fix: as files, a GitHub pull request, or a change in WordPress, Shopify or Webflow that you approve first. After that it reruns the check so you can see what is fixed. Your fixes stay if you cancel.
 >
-> Check any page free, no sign-up. Create a free account to audit up to 1,000 pages of a site you verify. Pay when you want every fix and a rerun that proves it worked: the Fix Pack is $99 once per report, and Pro is $49.99 a month with a 7-day free trial.
+> Check any page free, no sign-up. Create a free account to audit up to 1,000 pages of a site you verify. Pay when you want every fix and a rerun that proves it worked: the Fix Pack is one payment per report, at a $99 early-bird price until 12 January ($299 after), and Pro is $49.99 a month with a 7-day free trial.
 >
 > No ranking or traffic promises. I'll be here all day and I'd value blunt feedback, especially if the check gets something wrong on your site.
 
-**Gallery** (Product Hunt recommends 1270 x 760; check the form):
+**Thumbnail**: `store-assets/directories/logo-512.png` (export another size from `store-assets/directories/logo.svg` if the form asks for one).
+
+**Gallery** (Product Hunt recommends 1270 x 760; check the form). Owner step: website screenshots are being captured into `store-assets/screenshots/`; pick or resize the matching ones from there, and take the CMS and pull request ones yourself:
 
 1. The free check on a client-rendered page, with the "Words (raw HTML → browser)" panel showing the gap.
    Caption: "What crawlers that skip JavaScript see, next to what your visitors see."
@@ -121,7 +123,7 @@ Show HN: SEO Fix Kit, see your site as AI crawlers do and rerun to prove fixes
 > - Writes the fix into your code or CMS (files, a GitHub pull request, or WordPress, Shopify and Webflow after you approve).
 > - Reruns the check to show it worked. Your fixes stay if you cancel.
 >
-> Pricing: check any page free, no sign-up. Create a free account to audit up to 1,000 pages of a site you verify. Fix Pack is $99 once per report. Pro is $49.99 a month with a 7-day free trial. Agency Workspace is $149.99 a month.
+> Pricing: check any page free, no sign-up. Create a free account to audit up to 1,000 pages of a site you verify. Fix Pack is one payment per report, at a $99 early-bird price until 12 January ($299 after). Pro is $49.99 a month with a 7-day free trial. Agency Workspace is $149.99 a month.
 >
 > What I'd like from this community: run the free check on your own site and tell me where it is wrong or unclear. I'll post real numbers from the launch here in a few weeks.
 >

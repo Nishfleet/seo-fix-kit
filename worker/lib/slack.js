@@ -1,4 +1,5 @@
 import { statusAlertText } from "../../shared/gbp-status.js";
+import { reportServedError } from "../../shared/served-error.js";
 
 /** @typedef {{
  *   report?: SlackReport,
@@ -48,6 +49,7 @@ import { statusAlertText } from "../../shared/gbp-status.js";
  *   issue_title?: string,
  *   body?: string,
  *   score?: number,
+ *   served_error?: { code?: string, title?: string, next_step?: string } | null,
  *   sent_to?: string[],
  *   share_url?: string
  * }} SlackEventData
@@ -58,6 +60,8 @@ import { statusAlertText } from "../../shared/gbp-status.js";
  *   id?: string,
  *   score?: number,
  *   summary?: { critical?: number, warnings?: number },
+ *   served_error?: { code?: string, title?: string, next_step?: string } | null,
+ *   servedError?: { code?: string, title?: string, nextStep?: string } | null,
  *   report_delta?: { status?: string, summary?: { fixedIssuesCount?: number, newIssuesCount?: number, persistentIssuesCount?: number, scoreDelta?: number }, pageChanges?: { criticalCount?: number, critical?: { title?: string, before?: string, after?: string }[] } } | null
  * }} SlackReport
  */
@@ -68,7 +72,7 @@ import { statusAlertText } from "../../shared/gbp-status.js";
 /** @typedef {{
  *   label?: string,
  *   url?: string,
- *   delta?: { firstRun?: boolean, scoreBefore?: number | null, scoreNow?: number | null, scoreDelta?: number, newCritical?: string[], newCount?: number, fixed?: string[], fixedCount?: number }
+ *   delta?: { firstRun?: boolean, servedError?: { title?: string, nextStep?: string } | null, scoreBefore?: number | null, scoreNow?: number | null, scoreDelta?: number, newCritical?: string[], newCount?: number, fixed?: string[], fixedCount?: number }
  * }} SlackDeploy
  */
 
@@ -141,6 +145,17 @@ function host(url) {
  */
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
+/** @param {{ title?: string, nextStep?: string }} served
+ */
+const servedErrorBody = (served) =>
+  [
+    `*${esc(served.title || "We got an error page, not the site")}*`,
+    "Not scored: nothing on the site was graded, so no problems were marked fixed or new.",
+    served.nextStep ? `Next step: ${esc(served.nextStep)}` : ""
+  ]
+    .filter(Boolean)
+    .join("\n");
+
 /** @param {SlackEventData} data
  * @param {string} origin
  * @returns {{ text: string, header: string, body: string, action: { url: string, label: string } }}
@@ -152,6 +167,16 @@ function deployAudited(data, origin) {
   const delta = deploy.delta || {};
   const site = host(report.url || data.audit?.url);
   const reportUrl = report.id ? `${origin}/beta/reports/${report.id}` : `${origin}/beta`;
+  const served = delta.servedError || reportServedError(report);
+  if (served) {
+    const label = deploy.label || "your";
+    return {
+      text: `After your ${label} deploy, we couldn't reach ${site}: ${served.title}`,
+      header: `We couldn't reach ${site} after your ${label} deploy`,
+      body: servedErrorBody(served),
+      action: { url: reportUrl, label: "Open the report" }
+    };
+  }
   const score = delta.scoreNow ?? report.score ?? "–";
   const change =
     !delta.firstRun && delta.scoreBefore !== null && delta.scoreBefore !== undefined
@@ -190,6 +215,15 @@ function auditCompleted(data, origin) {
   const report = data.report || {};
   const audit = data.audit || {};
   const site = host(report.url || audit.url);
+  const served = reportServedError(report);
+  if (served) {
+    return {
+      text: `We couldn't reach ${site}: ${served.title}`,
+      header: `We couldn't reach ${site}`,
+      body: servedErrorBody(served),
+      action: { url: report.id ? `${origin}/beta/reports/${report.id}` : `${origin}/beta`, label: "Open the report" }
+    };
+  }
   /** @type {NonNullable<SlackReport["summary"]>} */
   const summary = report.summary || {};
   const delta = report.report_delta?.status === "ready" ? report.report_delta.summary : null;
@@ -408,10 +442,11 @@ function agencyEvent(eventType, data, origin) {
   }
   const header = `Report sent to ${who}`;
   const sent = (data.sent_to || []).join(", ");
+  const scoreText = data.served_error ? "not scored: the site showed an error page" : `score ${data.score ?? "?"}`;
   return {
-    text: `${header} (score ${data.score ?? "?"})`,
+    text: `${header} (${scoreText})`,
     header,
-    body: `Score ${data.score ?? "?"}${sent ? ` · sent to ${esc(sent)}` : ""}`,
+    body: `${scoreText[0].toUpperCase()}${scoreText.slice(1)}${sent ? ` · sent to ${esc(sent)}` : ""}`,
     action: {
       url: String(data.share_url || "").startsWith("https://") ? String(data.share_url) : `${origin}/beta/agency`,
       label: "Open the report"

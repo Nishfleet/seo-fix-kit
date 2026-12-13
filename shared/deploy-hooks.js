@@ -62,6 +62,18 @@ export function debounced(lastAuditAt, now = Date.now()) {
 }
 
 export function deployDelta(reportDelta, score = null) {
+  if (reportDelta?.status === "skipped_served_error" && reportDelta.servedError?.report === "current")
+    return {
+      firstRun: false,
+      servedError: {
+        title: String(reportDelta.servedError.title || "").slice(0, 200),
+        nextStep: String(reportDelta.servedError.nextStep || "").slice(0, 500)
+      },
+      scoreBefore: null,
+      scoreNow: null,
+      newCritical: [],
+      fixed: []
+    };
   if (reportDelta?.status !== "ready") return { firstRun: true, scoreNow: score, newCritical: [], fixed: [] };
   const summary = reportDelta.summary || {};
   return {

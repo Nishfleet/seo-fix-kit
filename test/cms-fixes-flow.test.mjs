@@ -524,6 +524,84 @@ test("the WordPress.org build leaves out the self-updater; the seofixkit.com zip
   assert.equal(wordpressPluginFiles()[0].content, WORDPRESS_PLUGIN_PHP);
 });
 
+test("the plugin header, readme Description and FAQ name exactly the SEO plugins the PHP writes into", () => {
+  const names = {
+    yoast: "Yoast SEO",
+    rankmath: "Rank Math",
+    seopress: "SEOPress",
+    aioseo: "All in One SEO",
+    tsf: "The SEO Framework"
+  };
+  const mapsAt = WORDPRESS_PLUGIN_PHP.indexOf(
+    "\t\t$maps = array(",
+    WORDPRESS_PLUGIN_PHP.indexOf("function meta_keys(")
+  );
+  const maps = WORDPRESS_PLUGIN_PHP.slice(mapsAt, WORDPRESS_PLUGIN_PHP.indexOf("\n\t\t);\n", mapsAt));
+  const written = [...maps.matchAll(/^\t{3}'(\w+)' => array\(/gm)].map((match) => match[1]);
+  const write = WORDPRESS_PLUGIN_PHP.slice(WORDPRESS_PLUGIN_PHP.indexOf("public static function write($request)"));
+  if (/if \('aioseo' === \$plugin\) \{\n\t{3}\$post = \\AIOSEO/.test(write)) written.push("aioseo");
+  const handEdit = WORDPRESS_PLUGIN_PHP.match(/const HAND_EDIT_PLUGINS = array\(([^)]*)\)/)[1].match(/\w+/g);
+  const expected = written.filter((id) => !handEdit.includes(id)).map((id) => names[id] ?? `unknown ${id}`);
+  assert.deepEqual(expected.toSorted(), Object.values(names).toSorted(), "the PHP writes into every named SEO plugin");
+  const list = (text) =>
+    text
+      .split(/, | or | and /)
+      .map((name) => name.trim())
+      .toSorted();
+  const header = WORDPRESS_PLUGIN_PHP.slice(0, WORDPRESS_PLUGIN_PHP.indexOf("*/"));
+  assert.deepEqual(
+    list(header.match(/Writes into (.+) when one is active\./)[1]),
+    expected.toSorted(),
+    "plugin header"
+  );
+  const description = WORDPRESS_PLUGIN_README.split("== Description ==")[1].split("\n== ")[0];
+  assert.deepEqual(list(description.match(/\nIf (.+) is active, fixes are written/)[1]), expected.toSorted(), "readme");
+  const faq = WORDPRESS_PLUGIN_README.split("== Frequently Asked Questions ==")[1].split("\n== ")[0];
+  assert.deepEqual(list(faq.match(/It writes into (.+?)\. /)[1]), expected.toSorted(), "readme FAQ");
+});
+
+test("the readme is tested up to WordPress 7.2, released 8 December 2026", () => {
+  const tested = WORDPRESS_PLUGIN_README.match(/^Tested up to: (\d+)\.(\d+)$/m);
+  assert.ok(tested, "Tested up to is a major version");
+  assert.ok(Number(tested[1]) * 100 + Number(tested[2]) >= 702, `Tested up to ${tested[1]}.${tested[2]}`);
+});
+
+test("npm run wordpress:zip -- --wordpress-org writes a zip without the self-updater", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { inflateRawSync } = await import("node:zlib");
+  const script = new URL("../server/build-wordpress-plugin.js", import.meta.url);
+  const target = new URL(
+    `../dist-wordpress/seo-fix-kit-connector-${WORDPRESS_PLUGIN_VERSION}-wordpress-org.zip`,
+    import.meta.url
+  ).pathname;
+  fs.rmSync(target, { force: true });
+  const out = execFileSync(process.execPath, [script.pathname, "--wordpress-org"], { encoding: "utf8" });
+  assert.equal(out.match(/^Wrote (.+\.zip)$/m)?.[1], target, out);
+  const zip = fs.readFileSync(target);
+  const entries = {};
+  for (let at = 0; zip.readUInt32LE(at) === 0x04034b50;) {
+    const method = zip.readUInt16LE(at + 8);
+    const size = zip.readUInt32LE(at + 18);
+    const nameLength = zip.readUInt16LE(at + 26);
+    const extraLength = zip.readUInt16LE(at + 28);
+    const name = zip.toString("utf8", at + 30, at + 30 + nameLength);
+    const start = at + 30 + nameLength + extraLength;
+    const data = zip.subarray(start, start + size);
+    entries[name] = (method === 8 ? inflateRawSync(data) : data).toString("utf8");
+    at = start + size;
+  }
+  assert.deepEqual(Object.keys(entries), [
+    "seo-fix-kit-connector/seo-fix-kit-connector.php",
+    "seo-fix-kit-connector/readme.txt",
+    "seo-fix-kit-connector/uninstall.php"
+  ]);
+  const php = entries["seo-fix-kit-connector/seo-fix-kit-connector.php"];
+  assert.match(php, /^<\?php\n\/\*\*\n \* Plugin Name: SEO Fix Kit Connector\n/);
+  assert.doesNotMatch(php.slice(0, php.indexOf("*/")), /Update URI/);
+  assert.doesNotMatch(php, /update_plugins_seofixkit\.com|pre_set_site_transient_update_plugins|seofixkit_update_info/);
+  assert.equal(entries["seo-fix-kit-connector/readme.txt"], WORDPRESS_PLUGIN_README);
+});
+
 test("the plugin readme lists each external service once", () => {
   const services = WORDPRESS_PLUGIN_README.split("== External services ==")[1].split("\n== ")[0];
   const bullets = services.split("\n").filter((line) => line.startsWith("* "));

@@ -60,3 +60,21 @@ test("issue pages cite a source about their own topic", () => {
   assert.doesNotMatch(h1.source, /title-link/, "the title link doc is about titles, not headings");
   assert.match(h1.source, /seo-starter-guide|headings/);
 });
+
+test("the Search Console and Bing launch steps submit the sitemap the site serves and robots.txt names", async () => {
+  const { readFileSync } = await import("node:fs");
+  const robots = (await renderPublic("/robots.txt")).html;
+  const sitemaps = [...robots.matchAll(/^Sitemap: (\S+)$/gm)].map((match) => match[1]);
+  assert.deepEqual(sitemaps, [`${ORIGIN}/sitemap.xml`]);
+  const sitemap = await renderPublic(new URL(sitemaps[0]).pathname);
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.headers.get("content-type"), /^application\/xml/);
+  assert.match(sitemap.html, /<urlset /, "one sitemap, not a sitemap index");
+  for (const [, loc] of sitemap.html.matchAll(/<loc>([^<]+)<\/loc>/g)) assert.ok(loc.startsWith(`${ORIGIN}/`), loc);
+  const doc = readFileSync(new URL("../docs/launch/search-console-and-bing.md", import.meta.url), "utf8");
+  const named = new Set(doc.match(/https:\/\/seofixkit\.com\/[\w./-]*sitemap[\w.-]*/g));
+  assert.deepEqual([...named], sitemaps, "the doc names exactly the served sitemap");
+  assert.ok(doc.includes(`Sitemap: ${sitemaps[0]}`), "the doc shows the robots.txt Sitemap line");
+  const readme = readFileSync(new URL("../docs/launch/README.md", import.meta.url), "utf8");
+  assert.match(readme, /`search-console-and-bing\.md`/);
+});

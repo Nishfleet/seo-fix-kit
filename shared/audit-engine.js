@@ -2783,7 +2783,7 @@ function servedErrorReport({
     warnings: [
       {
         title: "We got an error page, not your site",
-        body: `${failure.message} The score is 0 until the site itself loads, and the rest of the site was not crawled.`,
+        body: `${failure.message} This audit isn't scored until the site itself loads, and the rest of the site was not crawled.`,
         detail: failure.nextStep
       }
     ],
@@ -2800,7 +2800,10 @@ function servedErrorReport({
       status: served.status,
       vendor: served.vendor,
       code: failure.code,
-      label: served.label
+      label: served.label,
+      title: failure.title,
+      message: failure.message,
+      nextStep: failure.nextStep
     },
     repairPlan: buildRepairPlan(findings),
     repairBrief: "",

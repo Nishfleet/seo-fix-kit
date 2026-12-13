@@ -145,6 +145,35 @@ test("the AI directories doc states the real MCP tool and prompt counts", async 
   assert.equal(Number(doc.match(/^- (\d+) MCP prompts/m)?.[1]), prompts.prompts.length);
 });
 
+test("the AI directories doc lists exactly the tools that write, and the destructive ones", async () => {
+  const { db, call } = world();
+  const { result } = await mcp(call, apiKey(db, "owner@example.com"), "tools/list");
+  const writes = result.tools.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name);
+  const destructive = result.tools.filter((tool) => tool.annotations.destructiveHint).map((tool) => tool.name);
+  const doc = readFileSync(new URL("../docs/ai-directories.md", import.meta.url), "utf8");
+  const names = (text) => [...text.matchAll(/`([a-z][a-z0-9_]*)`/g)].map((match) => match[1]);
+  const sorted = (list) => [...list].sort();
+
+  const listing = doc.slice(doc.indexOf("- Long description:"), doc.indexOf("\n- Category:"));
+  assert.doesNotMatch(listing, /read-only by default|the only tools that change/i);
+  const marked = listing.match(/The (\d+)\s+marked destructive[^:]*:([\s\S]*?)\. Free/);
+  assert.ok(marked, "the long description names the destructive tools");
+  assert.equal(Number(marked[1]), destructive.length);
+  assert.deepEqual(sorted(names(marked[2])), sorted(destructive), "long description");
+
+  const block = doc.slice(doc.indexOf("- Writes:"), doc.indexOf("\n- Subprocessors:"));
+  const counts = block.match(/^- Writes: (\d+) of the (\d+) tools/);
+  assert.deepEqual([Number(counts?.[1]), Number(counts?.[2])], [writes.length, result.tools.length]);
+  const listed = names(block);
+  assert.equal(new Set(listed).size, listed.length, "each write tool is listed once");
+  assert.deepEqual(sorted(listed), sorted(writes), "Data handling: Writes");
+  const group = block.slice(
+    block.indexOf("\n  - Destructive"),
+    block.indexOf("\n  - ", block.indexOf("\n  - Destructive") + 1)
+  );
+  assert.deepEqual(sorted(names(group)), sorted(destructive), "Data handling: destructive group");
+});
+
 test("the prompt library page is public and in the sitemap", async () => {
   const { call } = world();
   const page = await call("/ai-prompts");
