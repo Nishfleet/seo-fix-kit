@@ -50,8 +50,8 @@ import {
   constantTimeEqual,
   hmacSha256Hex,
   randomToken,
-  requestIpHash,
-  sha256Hex
+  sha256Hex,
+  requestNetworkHash
 } from "../lib/security.js";
 import { cleanText, dayWindow, hourWindow, normalizeEmail, parseJson, randomHex, workerAppHost } from "../lib/text.js";
 import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
@@ -1322,7 +1322,7 @@ async function portalLoginQuota(request, env, userEmail) {
   const hour = hourWindow(new Date());
   return checkQuotaSet(env, [
     {
-      bucket: `portal-login:ip:${hour.key}:${await requestIpHash(request)}`,
+      bucket: `portal-login:ip:${hour.key}:${await requestNetworkHash(request, env)}`,
       limit: 10,
       windowStart: hour.key,
       resetAt: hour.resetAt,
@@ -1531,7 +1531,7 @@ async function portalDecisionQuota(request, env, owner, userEmail) {
   const hour = hourWindow(new Date());
   return checkQuotaSet(env, [
     {
-      bucket: `portal-decision:ip:${hour.key}:${await requestIpHash(request)}`,
+      bucket: `portal-decision:ip:${hour.key}:${await requestNetworkHash(request, env)}`,
       limit: 120,
       windowStart: hour.key,
       resetAt: hour.resetAt,

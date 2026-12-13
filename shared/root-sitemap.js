@@ -55,7 +55,7 @@ export const ROOT_PUBLIC_PATHS = [
 export const ROOT_PUBLIC_LASTMODS = {
   "/": "2026-12-13T05:18:47Z",
   "/demo": "2026-12-13T05:54:23Z",
-  "/check": "2026-12-06T10:56:36Z",
+  "/check": "2026-12-13T06:12:13Z",
   "/methodology": "2026-12-13T05:18:47Z",
   "/pricing": "2026-12-13T05:18:47Z",
   "/small-business-seo-audit": "2026-12-06T16:42:04Z",
@@ -76,7 +76,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-13T05:18:47Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
   "/docs": "2026-12-13T05:18:47Z",
-  "/docs/api": "2026-12-13T05:54:23Z",
+  "/docs/api": "2026-12-13T06:12:13Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-10T16:53:46Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",

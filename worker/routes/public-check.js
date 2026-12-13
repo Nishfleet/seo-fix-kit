@@ -10,7 +10,7 @@ import { lookupHost } from "../../shared/url-safety.js";
 import { classifyCheckFailure, failureBody, servedPageFailure } from "../../shared/check-failures.js";
 import { jsonNoStore } from "../lib/http.js";
 import { opsTokenValid } from "../lib/reliability.js";
-import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestIpHash } from "../lib/security.js";
+import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestNetworkHash } from "../lib/security.js";
 import { dayWindow, hourWindow } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { selfHosts } from "../lib/self-fetch.js";
@@ -35,7 +35,7 @@ const NEXT_STEP_COPY =
 const TEASER_NEXT_STEP_COPY =
   "Create a free account to audit up to 1,000 pages and save every report. Unlock a report to see each problem, its proof and the fix, then rerun to confirm it. No ranking promise is made.";
 const BOUNDARY_COPY =
-  "This check measured one public page at scan time. It is not a full site audit, and no report or URL is stored: only short-lived anonymous rate-limit counters (a hash of your network and a hash of the checked site) are kept and expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility.";
+  "This check measured one public page at scan time. It is not a full site audit, and no report or URL is stored: only short-lived rate-limit counters are kept, under pseudonymous keys (a keyed hash of your network and a hash of the checked site), and they expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility.";
 
 export function friendlyCheckError(raw) {
   const message = String(raw || "The check failed. Try another public URL.").slice(0, 260);
@@ -271,7 +271,7 @@ export async function runPageCheck(request, env, { teaser, quotaChecks, audit = 
 
   const checks = quotaChecks
     ? await quotaChecks(hostname)
-    : await publicCheckQuotaChecks(await requestIpHash(request), hostname);
+    : await publicCheckQuotaChecks(await requestNetworkHash(request, env), hostname);
   const quota = await checkQuotaSet(env, checks);
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
 
@@ -318,7 +318,7 @@ const CHECK_FAQ = [
   },
   {
     q: "Is anything about my check stored?",
-    a: "No report or URL from your check is stored. The only records are short-lived anonymous rate-limit counters: a hash of your network and a hash of the checked site, which expire automatically."
+    a: "No report or URL from your check is stored. The only records are short-lived rate-limit counters under pseudonymous keys: a keyed hash of your network and a hash of the checked site, which expire automatically."
   },
   {
     q: "Is this a full site audit?",
@@ -540,7 +540,7 @@ export function checkHtml(origin) {
       </section>
       <section class="band">
         <h2>What this check does not claim</h2>
-        <p>The check does not claim to be a full site audit: it covers one public page at one moment. No report or URL is stored: only short-lived anonymous rate-limit counters (a hash of your network and a hash of the checked site) are kept, and they expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility. It does not replace a private multi-page report.</p>
+        <p>The check does not claim to be a full site audit: it covers one public page at one moment. No report or URL is stored: only short-lived rate-limit counters are kept, under pseudonymous keys (a keyed hash of your network and a hash of the checked site), and they expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility. It does not replace a private multi-page report.</p>
       </section>
       <section class="band" aria-label="Frequently asked questions">
         <h2>Frequently asked questions</h2>

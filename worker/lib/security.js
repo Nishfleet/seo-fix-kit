@@ -68,14 +68,74 @@ function randomToken() {
 }
 
 /** @param {Request} request
+ * @returns {string}
+ */
+function requestIp(request) {
+  return (
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown"
+  );
+}
+
+/** @param {Request} request
  * @returns {Promise<string>}
  */
 async function requestIpHash(request) {
-  const ip =
-    request.headers.get("cf-connecting-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown";
-  return (await sha256Hex(ip)).slice(0, 32);
+  return (await sha256Hex(requestIp(request))).slice(0, 32);
+}
+
+/** @param {string} text
+ * @returns {string[] | null}
+ */
+function ipv6Hextets(text) {
+  let value = text;
+  const dotted = value.match(/^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (dotted) {
+    const bytes = dotted.slice(2).map(Number);
+    if (bytes.some((byte) => byte > 255)) return null;
+    value = `${dotted[1]}${((bytes[0] << 8) | bytes[1]).toString(16)}:${((bytes[2] << 8) | bytes[3]).toString(16)}`;
+  }
+  const halves = value.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
+  const hextets = [...head, ...Array(Math.max(0, missing)).fill("0"), ...tail];
+  return hextets.every((part) => /^[0-9a-f]{1,4}$/.test(part)) ? hextets : null;
+}
+
+/** @param {unknown} ip
+ * @returns {string}
+ */
+function networkOf(ip) {
+  const value = String(ip || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/%.*$/, "");
+  if (!value.includes(":")) return value || "unknown";
+  const hextets = ipv6Hextets(value);
+  if (!hextets) return value;
+  const numbers = hextets.map((part) => parseInt(part, 16));
+  if (numbers.slice(0, 5).every((part) => part === 0) && numbers[5] === 0xffff)
+    return [numbers[6] >> 8, numbers[6] & 255, numbers[7] >> 8, numbers[7] & 255].join(".");
+  return `${numbers
+    .slice(0, 4)
+    .map((part) => part.toString(16))
+    .join(":")}::/64`;
+}
+
+/** @param {Request} request
+ * @param {{ FIX_APPLY_ENCRYPTION_KEY?: string } | null} [env]
+ * @returns {Promise<string>}
+ */
+async function requestNetworkHash(request, env) {
+  const network = networkOf(requestIp(request));
+  const secret = String(env?.FIX_APPLY_ENCRYPTION_KEY || "");
+  const digest = secret ? await hmacSha256Hex(secret, `rate-limit-network:${network}`) : await sha256Hex(network);
+  return digest.slice(0, 32);
 }
 
 /** @param {unknown} host
@@ -148,8 +208,10 @@ export {
   csvCell,
   quotaTargetKey,
   hmacSha256Hex,
+  networkOf,
   randomToken,
   requestIpHash,
+  requestNetworkHash,
   sha256Hex,
   workerLargeCrawlId
 };

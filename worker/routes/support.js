@@ -7,7 +7,7 @@ import { adminAccessStatus, adminDeniedJson, betaAccessStatus, logAdminAction } 
 import { countRows } from "../lib/db.js";
 import { SUPPORT_EMAIL, sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
-import { checkQuotaSet, randomToken, requestIpHash } from "../lib/security.js";
+import { checkQuotaSet, randomToken, requestNetworkHash } from "../lib/security.js";
 import { cleanText, hourWindow, normalizeEmail, randomHex } from "../lib/text.js";
 import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { publicProductPageHtml } from "./pages.js";
@@ -74,7 +74,7 @@ export async function postSupportMessage(request, env) {
   const hour = hourWindow(new Date());
   const quota = await checkQuotaSet(env, [
     {
-      bucket: `support:ip:${hour.key}:${await requestIpHash(request)}`,
+      bucket: `support:ip:${hour.key}:${await requestNetworkHash(request, env)}`,
       limit: MESSAGES_PER_HOUR,
       windowStart: hour.key,
       resetAt: hour.resetAt,
@@ -126,7 +126,7 @@ export async function postAnswersShown(request, env) {
   const hour = hourWindow(new Date());
   const quota = await checkQuotaSet(env, [
     {
-      bucket: `support-answers:ip:${hour.key}:${await requestIpHash(request)}`,
+      bucket: `support-answers:ip:${hour.key}:${await requestNetworkHash(request, env)}`,
       limit: 60,
       windowStart: hour.key,
       resetAt: hour.resetAt,
