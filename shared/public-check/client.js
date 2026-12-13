@@ -52,18 +52,33 @@ function plural(n, word) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
 
+export function announce(message) {
+  const region = typeof document === "undefined" ? null : document.getElementById("check-live");
+  if (!region) return;
+  region.textContent = "";
+  setTimeout(() => (region.textContent = message), 50);
+}
+
 function copyButton(text, { label = "Copy", ariaLabel = "Copy markup", className = "copy" } = {}) {
   const button = el("button", label, className);
   button.type = "button";
   button.setAttribute("aria-label", ariaLabel);
   button.addEventListener("click", async () => {
+    let state;
     try {
       await navigator.clipboard.writeText(text);
-      button.textContent = "Copied";
+      state = "Copied";
+      announce(`${ariaLabel}: copied to the clipboard.`);
     } catch {
-      button.textContent = "Select and copy";
+      state = "Select and copy";
+      announce("Couldn't copy automatically. Select the text and copy it.");
     }
-    setTimeout(() => (button.textContent = label), 1600);
+    button.textContent = state;
+    button.setAttribute("aria-label", `${ariaLabel}: ${state.toLowerCase()}`);
+    setTimeout(() => {
+      button.textContent = label;
+      button.setAttribute("aria-label", ariaLabel);
+    }, 1600);
   });
   return button;
 }
@@ -444,16 +459,25 @@ function compareBlock(mine) {
   button.type = "submit";
   row.append(input, button);
   const out = el("div", "", "compare-out");
-  out.setAttribute("aria-live", "polite");
   form.append(label, row);
   section.append(form, out);
   const run = async (url) => {
     const invalid = publicUrlError(url);
-    if (invalid) return out.replaceChildren(el("div", invalid, "error-box"));
+    if (invalid) {
+      const box = el("div", invalid, "error-box");
+      box.setAttribute("role", "alert");
+      box.id = "compare-url-error";
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", box.id);
+      return out.replaceChildren(box);
+    }
+    input.removeAttribute?.("aria-invalid");
+    input.removeAttribute?.("aria-describedby");
     button.disabled = true;
     button.textContent = "Checking…";
     const wait = el("p", `Opening ${url} in a real browser. This can take up to a minute.`, "compare-wait");
     out.replaceChildren(wait);
+    announce(`Checking ${url}. This can take up to a minute.`);
     const { payload, failure } = await requestCheck(url, (seconds) => {
       wait.textContent = busyText(seconds);
     });
@@ -465,6 +489,7 @@ function compareBlock(mine) {
           })
         : compareTable(mine, payload)
     );
+    announce(failure ? failure.title : compareVerdict(mine, payload) || "Comparison ready.");
     button.disabled = false;
     button.textContent = "Compare";
   };
@@ -477,7 +502,6 @@ function compareBlock(mine) {
 
 function loadingCard(url) {
   const card = el("div", "", "loading-card");
-  card.setAttribute("role", "status");
   card.appendChild(el("span", "", "spinner"));
   const text = el("div");
   const step = el("p", `Opening ${url} in a real browser…`, "step");
@@ -503,8 +527,19 @@ export function revealResult(container, win = window) {
 function errorBox(message) {
   const box = el("div", message, "error-box");
   box.setAttribute("role", "alert");
+  box.id = "url-error";
   box.tabIndex = -1;
   return box;
+}
+
+export function resultSummary(payload = {}) {
+  const findings = payload.findings || [];
+  const serious = findings.filter(
+    (finding) => finding.severity === "critical" || finding.severity === "warning"
+  ).length;
+  const score = typeof payload.score === "number" ? ` Score ${payload.score} out of 100.` : "";
+  const problems = serious ? ` ${plural(serious, "problem")} to fix.` : " No problems to fix.";
+  return `Check finished for ${hostOf(payload.finalUrl || payload.checkedUrl)}.${score}${problems}`;
 }
 
 export function cameFromOwnSite(referrer = "", origin = "") {
@@ -530,15 +565,22 @@ export function mount() {
     result.replaceChildren();
     const validationError = publicUrlError(url);
     if (validationError) {
-      result.appendChild(errorBox(validationError));
+      const box = errorBox(validationError);
+      result.appendChild(box);
       result.classList.add("show");
+      urlInput.setAttribute("aria-invalid", "true");
+      urlInput.setAttribute("aria-describedby", box.id);
+      box.focus?.({ preventScroll: true });
       return;
     }
+    urlInput.removeAttribute?.("aria-invalid");
+    urlInput.removeAttribute?.("aria-describedby");
     button.disabled = true;
     button.textContent = "Checking…";
     const loading = loadingCard(url);
     result.replaceChildren(loading);
     result.classList.add("show");
+    announce(`Checking ${url}. This can take up to a minute.`);
     const { payload, failure } = await requestCheck(url, (seconds) => {
       loading.dataset.busy = "true";
       loading.querySelector(".step").textContent = busyText(seconds);
@@ -553,6 +595,7 @@ export function mount() {
     );
     button.disabled = false;
     button.textContent = "Check this page";
+    announce(failure ? failure.title : resultSummary(payload));
     revealResult(result);
   });
 

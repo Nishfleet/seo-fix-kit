@@ -2,6 +2,9 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { inboxFor } from "../../lib/inbox.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
 import { verifyAccessCode } from "../../lib/requests.js";
+import { CHECK_URL_KEY } from "../../lib/constants.js";
+import { storageGet } from "../../storage.js";
+import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 
 const SsoButtons = lazy(() => import("./SsoButtons.jsx").then((module) => ({ default: module.SsoButtons })));
 
@@ -250,7 +253,10 @@ export function SignIn({
                 email={email}
                 returnTo={
                   typeof window !== "undefined" && window.location.pathname.startsWith("/beta")
-                    ? window.location.pathname
+                    ? betaReturnPath(
+                        window.location.pathname,
+                        handoffPageUrl(window.location.search, storageGet(CHECK_URL_KEY))
+                      )
                     : ""
                 }
               />

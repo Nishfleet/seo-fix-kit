@@ -37,6 +37,14 @@ Then run `/mcp`, pick `seofixkit` and choose Authenticate. Cursor (`.cursor/mcp.
 Codex: `codex mcp add seofixkit --url https://seofixkit.com/mcp`. Clients without
 OAuth can still send `Authorization: Bearer sfk_live_...`.
 
+All 138 tools are listed by default. Agents pick tools more accurately from a shorter list, and some
+clients cap how many they load, so you can connect to only the toolsets you need:
+`https://seofixkit.com/mcp?toolsets=core` gives audits, fixes and sites (24 tools). Add any of
+`search_console`, `rankings`, `content`, `links`, `ai`, `local`, `ads` and `agency`, comma separated,
+for example `?toolsets=core,search_console`. `core` always comes along; `all`, an empty value or only
+unknown names list every tool. The sets are in `worker/lib/mcp-toolsets.js`, and a test fails when a new
+tool has no set.
+
 Install the matching skill, which teaches the agent the Search Console workflows:
 
 ```sh

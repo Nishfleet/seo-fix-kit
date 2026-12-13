@@ -1,6 +1,7 @@
 import { serialize as serializeCookie } from "cookie";
 import { recordAccessEvent } from "../lib/access-events.js";
 import { dnsRecordCheck } from "../lib/dns.js";
+import { safeBetaReturnPath } from "../../shared/public-check/check-handoff.js";
 import { forgetSsoRequirement, ssoRequiredForEmail } from "../lib/sso-required.js";
 import { betaAccessResponse, betaAccessStatus, createBetaSession } from "../lib/auth.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
@@ -35,13 +36,6 @@ const stateCookie = (request, value, maxAge) =>
     maxAge,
     secure: new URL(request.url).protocol === "https:"
   });
-
-function safeReturnPath(value) {
-  const path = String(value || "").trim();
-  if (path.length > 200) return "/beta";
-  if (!/^\/beta(\/[A-Za-z0-9._/-]*)?$/.test(path) || path.includes("..") || path.includes("//")) return "/beta";
-  return path;
-}
 
 function redirect(request, location, cookies = []) {
   const headers = secureHeaders({
@@ -119,7 +113,7 @@ async function startSso(request, env, params) {
       provider.id,
       verifier,
       nonce,
-      safeReturnPath(url.searchParams.get("returnTo")),
+      safeBetaReturnPath(url.searchParams.get("returnTo")),
       now,
       isoSecondsFromNow(SSO_STATE_TTL_SECONDS)
     )
