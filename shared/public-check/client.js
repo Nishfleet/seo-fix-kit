@@ -265,6 +265,40 @@ export function renderResult(payload) {
 }
 
 const BUSY_RETRIES = 4;
+const OFFLINE = {
+  code: "NETWORK",
+  title: "We couldn't reach the check service",
+  message: "Your browser couldn't connect to SEO Fix Kit.",
+  nextStep: "Check your internet connection, then try again.",
+  retryable: true
+};
+
+export function checkFailure(payload = {}, status = 0) {
+  const message = String(payload.error || "The check failed. Try another public URL.");
+  return {
+    code: payload.code || (status >= 500 ? "CHECK_FAILED" : "INVALID"),
+    title: payload.title || (status >= 500 ? "The check failed on our side" : "We couldn't check that page"),
+    message,
+    nextStep: payload.nextStep || "",
+    retryable: payload.retryable !== false && status !== 400 && status !== 429
+  };
+}
+
+function failureCard(failure, retry) {
+  const box = el("div", "", "error-box");
+  box.setAttribute("role", "alert");
+  box.dataset.code = failure.code;
+  box.appendChild(el("strong", failure.title, "error-title"));
+  box.appendChild(el("p", failure.message, "error-message"));
+  if (failure.nextStep) box.appendChild(el("p", failure.nextStep, "error-next"));
+  if (failure.retryable && retry) {
+    const again = el("button", "Try again", "btn btn-secondary error-retry");
+    again.type = "button";
+    again.addEventListener("click", retry);
+    box.appendChild(again);
+  }
+  return box;
+}
 
 async function requestCheck(url, onBusy = () => {}) {
   for (let attempt = 0; ; attempt += 1) {
@@ -278,7 +312,7 @@ async function requestCheck(url, onBusy = () => {}) {
       });
       payload = await response.json().catch(() => ({}));
     } catch {
-      return { error: "Could not reach the check service. Check your connection and try again." };
+      return { failure: OFFLINE };
     }
     if (response.status === 503 && payload.code === "BROWSER_BUSY" && attempt < BUSY_RETRIES) {
       const seconds = Math.min(Math.max(Number(payload.retryAfterSeconds) || 15, 5), 60);
@@ -288,7 +322,7 @@ async function requestCheck(url, onBusy = () => {}) {
       }
       continue;
     }
-    if (!response.ok || !payload.ok) return { error: payload.error || "The check failed. Try another public URL." };
+    if (!response.ok || !payload.ok) return { failure: checkFailure(payload, response.status) };
     return { payload };
   }
 }
@@ -404,21 +438,30 @@ function compareBlock(mine) {
   out.setAttribute("aria-live", "polite");
   form.append(label, row);
   section.append(form, out);
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const url = input.value.trim();
+  const run = async (url) => {
     const invalid = publicUrlError(url);
     if (invalid) return out.replaceChildren(el("div", invalid, "error-box"));
     button.disabled = true;
     button.textContent = "Checking…";
     const wait = el("p", `Opening ${url} in a real browser. This can take up to a minute.`, "compare-wait");
     out.replaceChildren(wait);
-    const { payload, error } = await requestCheck(url, (seconds) => {
+    const { payload, failure } = await requestCheck(url, (seconds) => {
       wait.textContent = busyText(seconds);
     });
-    out.replaceChildren(error ? el("div", error, "error-box") : compareTable(mine, payload));
+    out.replaceChildren(
+      failure
+        ? failureCard(failure, () => {
+            input.value = url;
+            run(url);
+          })
+        : compareTable(mine, payload)
+    );
     button.disabled = false;
     button.textContent = "Compare";
+  };
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    run(input.value.trim());
   });
   return section;
 }
@@ -465,11 +508,18 @@ function mount() {
     const loading = loadingCard(url);
     result.replaceChildren(loading);
     result.classList.add("show");
-    const { payload, error } = await requestCheck(url, (seconds) => {
+    const { payload, failure } = await requestCheck(url, (seconds) => {
       loading.dataset.busy = "true";
       loading.querySelector(".step").textContent = busyText(seconds);
     });
-    result.replaceChildren(error ? el("div", error, "error-box") : renderResult(payload));
+    result.replaceChildren(
+      failure
+        ? failureCard(failure, () => {
+            urlInput.value = url;
+            form.requestSubmit();
+          })
+        : renderResult(payload)
+    );
     button.disabled = false;
     button.textContent = "Check this page";
   });

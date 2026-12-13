@@ -75,7 +75,9 @@ test("real pages are never mistaken for error pages", () => {
     servedErrorPage(pageFrom(CLOUDFLARE_1014, "https://tinystudio.in/", 403))
   );
   assert.equal(response.ok, false);
-  assert.equal(response.code, "ERROR_PAGE");
+  assert.equal(response.code, "CDN_ERROR");
+  assert.equal(response.served.kind, "cdn-error");
+  assert.ok(response.nextStep && response.retryable);
 });
 
 test("the check reads SEO Fix Kit's own robots.txt, which blocks AI training crawlers", () => {
@@ -218,4 +220,21 @@ test("'fix the top N problems' counts only problems the check shows", () => {
   const projected = shownProjection(report, [findings[0]]);
   assert.equal(projected?.fixes, 1);
   assert.equal(shownProjection(report, []), null);
+});
+
+test("'fix the top 3 problems' projects the first three problems shown, not three others", () => {
+  const findings = [
+    { severity: "notice", title: "Apple touch icon missing on home" },
+    { severity: "warning", title: "Missing meta description on home" },
+    { severity: "notice", title: "No llms.txt file" },
+    { severity: "warning", title: "Missing Open Graph tags on home" },
+    { severity: "warning", title: "Slow server response (TTFB)" }
+  ];
+  const report = {
+    score: 83,
+    findings,
+    repairPlan: [findings[1], findings[3], findings[4], findings[0], findings[2]].map(({ title }) => ({ title }))
+  };
+  const projected = shownProjection(report, findings);
+  assert.deepEqual(projected, { fixes: 3, from: 83, to: 90 }, "1 + 5 + 1 points from the first three shown");
 });

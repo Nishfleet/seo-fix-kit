@@ -3,8 +3,10 @@ import { teaserReportsOn } from "../lib/plan-access.js";
 import { teaserSummary } from "../../shared/report-teaser.js";
 import { reportFixPrompt } from "../../shared/ai-fix-prompt.js";
 import { projectedScore } from "../../shared/audit-engine.js";
+import { distinctFixes } from "../../shared/fix-patterns.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
-import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { lookupHost } from "../../shared/url-safety.js";
+import { classifyCheckFailure, failureBody, servedPageFailure } from "../../shared/check-failures.js";
 import { jsonNoStore } from "../lib/http.js";
 import { opsTokenValid } from "../lib/reliability.js";
 import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestIpHash } from "../lib/security.js";
@@ -36,19 +38,8 @@ const BOUNDARY_COPY =
 
 export function friendlyCheckError(raw) {
   const message = String(raw || "The check failed. Try another public URL.").slice(0, 260);
-  if (/ERR_NAME_NOT_RESOLVED|ERR_DNS|DNS_PROBE|getaddrinfo/i.test(message)) {
-    return "That address does not resolve to a website. Check the spelling and try again.";
-  }
-  if (
-    /ERR_CONNECTION_RESET|ERR_CONNECTION_REFUSED|ERR_CONNECTION_TIMED_OUT|ERR_CONNECTION_CLOSED|ERR_TIMED_OUT|ERR_INTERNET_DISCONNECTED|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN/i.test(
-      message
-    )
-  ) {
-    return "The site did not respond. It may be down, blocking checkers, or the address may be wrong. Try another public URL.";
-  }
-  if (/ERR_CERT|ERR_SSL|SSL:|TLS|CERT_HAS_EXPIRED/i.test(message)) {
-    return "The site has a certificate problem, so the check browser could not open it securely. Try another public URL.";
-  }
+  const failure = classifyCheckFailure(message);
+  if (failure.code !== "CHECK_FAILED") return `${failure.message} ${failure.nextStep}`;
   if (/ERR_ABORTED/i.test(message)) return "The page did not finish loading. Try again in a moment.";
   if (/net::ERR/i.test(message)) return "The page could not be loaded from that address. Check the URL and try again.";
   return message;
@@ -144,20 +135,16 @@ function crawlerSummary(access) {
 }
 
 export function errorPageResponse(report, served) {
-  return {
-    ok: false,
-    code: "ERROR_PAGE",
-    error: served.message,
+  return failureBody(servedPageFailure(served), {
     served: { kind: served.kind, status: served.status, vendor: served.vendor, label: served.label },
     checkedUrl: report?.url || ""
-  };
+  });
 }
 
 export function shownProjection(report = {}, shown = []) {
   if (!shown.length || typeof report.score !== "number") return null;
-  const titles = new Set(shown.map((finding) => finding.title));
-  const plan = (report.repairPlan || []).filter((item) => titles.has(item.title));
-  return projectedScore(plan, report.findings || [], report.score, Math.min(3, shown.length));
+  const top = distinctFixes(shown, 3);
+  return projectedScore(top, report.findings || [], report.score, top.length);
 }
 
 export function buildPublicCheckResponse(report, { teaser = false } = {}) {
@@ -254,16 +241,22 @@ export function runPublicCheck(request, env) {
   });
 }
 
-export async function runPageCheck(request, env, { teaser, quotaChecks }) {
+const engineAudit = (url, env, options) => import("./audits.js").then(({ auditUrl }) => auditUrl(url, env, options));
+
+export async function runPageCheck(request, env, { teaser, quotaChecks, audit = engineAudit }) {
   const parsed = await parseJsonBody(request, PublicCheckBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const validated = validatePublicCheckUrl(parsed.data.url || "");
   if (!validated.ok) return jsonNoStore({ error: validated.error }, 400);
 
   const hostname = new URL(validated.url).hostname;
-  if (await resolvesToPrivateAddress(hostname)) {
+  const dns = await lookupHost(hostname);
+  if (dns.private) {
     return jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400);
   }
+
+  if (dns.missing)
+    return jsonNoStore(failureBody(classifyCheckFailure("ERR_NAME_NOT_RESOLVED"), { checkedUrl: validated.url }), 422);
 
   const checks = quotaChecks
     ? await quotaChecks(hostname)
@@ -273,31 +266,31 @@ export async function runPageCheck(request, env, { teaser, quotaChecks }) {
 
   try {
     const report = await auditWhenBrowserFrees(() =>
-      import("./audits.js").then(({ auditUrl }) =>
-        auditUrl(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin })
-      )
+      audit(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin })
     );
     const served = servedErrorPage(report?.pages?.[0]);
     if (served) return jsonNoStore(errorPageResponse(report, served), 422);
     return jsonNoStore(buildPublicCheckResponse(report, { teaser: teaserFor(env, hostname, teaser) }));
   } catch (error) {
-    await releaseQuotaSet(env, checks).catch((releaseError) =>
-      console.error("check quota release failed", releaseError)
-    );
-    if (error?.code === "BROWSER_BUSY") {
+    const failure = classifyCheckFailure(error);
+    if (!failure.siteFault || failure.code === "DOMAIN_NOT_FOUND")
+      await releaseQuotaSet(env, checks).catch((releaseError) =>
+        console.error("check quota release failed", releaseError)
+      );
+    if (failure.code === "BROWSER_BUSY") {
       const response = jsonNoStore(
-        {
+        failureBody(failure, {
           error: "Lots of people are checking pages right now. We'll keep trying for you.",
-          code: "BROWSER_BUSY",
           retryAfterSeconds: BUSY_CLIENT_RETRY_SECONDS
-        },
+        }),
         503
       );
       response.headers.set("retry-after", String(BUSY_CLIENT_RETRY_SECONDS));
       return response;
     }
-    const message = friendlyCheckError(error?.message);
-    return jsonNoStore({ error: message }, 422);
+    if (failure.code === "CHECK_FAILED")
+      return jsonNoStore(failureBody(failure, { error: friendlyCheckError(error?.message) }), 422);
+    return jsonNoStore(failureBody(failure, { checkedUrl: validated.url }), 422);
   }
 }
 
@@ -396,6 +389,10 @@ export function checkHtml(origin) {
       .result { display: none; margin: 32px 0 0; }
       .result.show { display: block; }
       .error-box { background: var(--error-surface); border: 1px solid var(--error-line); border-radius: var(--radius-lg); color: var(--error); padding: 14px 16px; }
+      .error-box .error-title { display: block; font-size: 16px; }
+      .error-box p { margin: 6px 0 0; }
+      .error-box .error-next { color: var(--ink); }
+      .error-box .error-retry { margin-top: 12px; min-height: 44px; padding: 0 18px; }
       .result-card { background: var(--card-bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-md); overflow: hidden; }
       .result-head { align-items: flex-start; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; padding: 22px 24px; }
       .result-head h2 { font-size: clamp(22px, 3vw, 28px); margin: 0; overflow-wrap: anywhere; }
