@@ -158,6 +158,14 @@ test("the homepage case-study counter shows its final score without JavaScript a
     server: { middlewareMode: true, hmr: false }
   });
   try {
+    const { ProofTicker } = await vite.ssrLoadModule("/src/pages/LandingPage.jsx");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const element = ProofTicker();
+    assert.match(
+      renderToStaticMarkup(element),
+      /85 → <strong>100<\/strong>/,
+      "the counter renders its final state with no client-side state to flash from 100 to 85"
+    );
     const { render } = await vite.ssrLoadModule("/src/entry-server.jsx");
     const ticker = render("/").match(/<a class="hero-ticker[\s\S]*?<\/a>/)?.[0] || "";
     assert.match(ticker, /<span class="sr-only">Score went from 85 to 100\.<\/span>/);
