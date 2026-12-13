@@ -62,6 +62,7 @@ The code limits free audits beyond one page to verified sites (`shared/crawl-dep
 
 | Item | Where it goes | Fee | Review time (from repo docs) | Status |
 | --- | --- | --- | --- | --- |
+| Search Console and Bing Webmaster Tools | search.google.com/search-console, bing.com/webmasters (`search-console-and-bing.md`) | Free | Google: up to 2 to 3 days for DNS (Google's help) | not done |
 | Shopify app listing | Shopify Partner Dashboard, App Store submission | None stated | About 3 to 8 weeks (`docs/shopify-app-store.md`) | draft, not submitted |
 | WordPress plugin | wordpress.org/plugins/developers/add | Free | Usually 1 to 4 weeks (`docs/wordpress-org.md`) | draft, not submitted |
 | Chrome extension | Chrome Web Store developer dashboard | $5 one-time registration | Not stated | draft, not submitted |
