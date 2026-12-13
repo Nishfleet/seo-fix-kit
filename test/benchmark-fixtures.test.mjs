@@ -632,6 +632,7 @@ const FIXTURES = [
     ],
     allowedAddresses: (origin) => [
       `${origin}/`,
+      `${origin}/logo.png`,
       `${origin}/this-page-was-never-published`,
       `${origin}/store`,
       `${origin}/sitemap.xml`
