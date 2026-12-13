@@ -537,7 +537,7 @@ function methodologyHtml(origin) {
 
 const PRICING_FEATURES = [
   { label: "Real-browser audit with evidence, false alarms filtered out", all: true },
-  { label: "Pages per audit", all: "Up to 1,000" },
+  { label: "Pages per standard audit", all: "Up to 1,000" },
   { label: "Score and problem counts by severity and area", all: true },
   {
     label: "Every problem with its page, evidence, fix and AI fix prompt",
@@ -552,7 +552,7 @@ const PRICING_FEATURES = [
     label: "Fix files: code for every page, sitemap, robots.txt, llms.txt and a task spreadsheet",
     values: () => ({ fix_pack: "This report", proof_monitoring: "Every report", agency_workspace: "Every report" })
   },
-  { label: "Guided repair pass and a rerun that confirms each fix", values: () => ({ fix_pack: true }) },
+  { label: "Guided repair pass: we go through the fixes with you", values: () => ({ fix_pack: true }) },
   {
     label: "How long reports are kept",
     values: () => ({
@@ -566,7 +566,7 @@ const PRICING_FEATURES = [
     label: "Compare any two kept reports of a site",
     values: () => ({ proof_monitoring: true, agency_workspace: true })
   },
-  { label: "Score history, 12 months", all: true },
+  { label: "Score trend for each site over 12 months, even after full reports expire", all: true },
   {
     label: "Weekly reruns on verified sites",
     values: (teaser) => ({
@@ -589,7 +589,7 @@ const PRICING_FEATURES = [
   },
   { label: "Custom report domains", values: () => ({ agency_workspace: "3" }) },
   {
-    label: "Client sites",
+    label: "Sites you can add",
     values: () => ({ free: "5", fix_pack: "5", proof_monitoring: "5", agency_workspace: "25" })
   },
   {
@@ -698,7 +698,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
     .map(
       (plan) => `
         <article class="plan${plan.featured ? " featured" : ""}">
-          ${plan.featured ? `<p class="plan-badge">Start here</p>` : ""}
+          ${plan.badge ? `<p class="plan-badge">${escapeHtml(plan.badge)}</p>` : ""}
           <h2>${escapeHtml(plan.name)}</h2>
           <p class="plan-price">${plan.price ? `<strong>${escapeHtml(plan.price)}</strong>` : ""}<span>${escapeHtml(plan.cadence)}</span></p>
           ${earlyBirdLine(plan.earlyBird)}
@@ -771,6 +771,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
     body: `
       <section class="plans" id="plans" aria-label="Plans">${cards}
       </section>
+      ${fixPack && plans.some((plan) => plan.key === "proof_monitoring") ? `<p class="plan-note plan-chooser">Fixing one site once? A Fix Pack unlocks that report for good, with no subscription. Auditing again after every change? Pro unlocks every report you run.</p>` : ""}
       <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
       <p class="plan-note">${SUPPORT_REPLY_PROMISE.general}</p>
       ${packaging.dataCredits ? `<p class="plan-note">Need more rank checks, AI answers, research, competitor ads or AI drafts this month? Top up paid data from Billing. It’s a one-time payment, not a subscription.</p>` : ""}
@@ -832,16 +833,18 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
       },
       {
         q: "Where are branded reports and the audit widget?",
-        a: "Branded client reports, custom report domains and the lead-capture audit widget come with Agency Workspace. If you bought a Fix Pack before 5 December 2026, you keep them for good."
+        a: "Branded client reports, custom report domains and the lead-capture audit widget come with Agency Workspace."
       }
     ],
     extraStyle: `${QUOTES_STYLE}
       .plans { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); margin: 0 0 16px; }
       .plan-note { color: var(--ink-muted); font-size: 14px; margin: 0 0 48px; }
+      .plan-chooser { color: var(--ink); font-size: 16px; margin-bottom: 16px; }
       .plan { align-content: start; background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); display: grid; gap: 16px; padding: 28px 24px; position: relative; min-width: 0; }
       .plan.featured { background: linear-gradient(180deg, var(--accent-surface), transparent 45%), var(--card-bg); border-color: var(--line-accent); box-shadow: var(--shadow-accent); }
       .plan h2 { font-size: 20px; margin: 0; }
       .plan-badge { background: var(--accent); border-radius: 999px; color: var(--accent-ink); font-size: 12px; font-weight: 600; justify-self: start; margin: 0; padding: 4px 10px; position: absolute; right: 20px; top: 24px; }
+      .plan:not(.featured) .plan-badge { background: var(--line); color: var(--ink); }
       .plan-price { display: grid; gap: 4px; margin: 0; }
       .plan-price strong { color: var(--ink); font-size: 44px; letter-spacing: -0.03em; line-height: 1; }
       .plan-price span { color: var(--ink-muted); font-size: 14px; }
