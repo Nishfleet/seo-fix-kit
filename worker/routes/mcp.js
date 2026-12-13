@@ -602,15 +602,28 @@ function createServer(request, env, ctx, readOnly = false) {
         openWorldHint: true
       },
       description:
-        "Writes up to 100 fixes to the connected CMS (WordPress, Shopify, Webflow, Ghost, Contentful, Sanity, Wix, HubSpot and others) and saves the old values so rollback_cms_fix can undo it. Before calling, show the owner the get_cms_fix_preview rows and get their explicit approval; pass only the ops they approved, each row's before value in expected_before (key to old value) so a field edited since is not overwritten, and confirm: true. publish also publishes draft-based CMSs. Returns the application with its id. Needs an API key and a paid plan. Example: 'apply the title fixes you showed me'.",
+        "Writes up to 100 fixes to the connected CMS (WordPress, Shopify, Webflow, Ghost, Contentful, Sanity, Wix, HubSpot and others) and saves the old values so rollback_cms_fix can undo it. Before calling, show the owner the get_cms_fix_preview rows and get their explicit approval; pass only the ops they approved, each row's pageUrl, key and before value in expected_before so a field edited since is not overwritten, and confirm: true. publish also publishes draft-based CMSs. Returns the application with its id. Needs an API key and a paid plan. Example: 'apply the title fixes you showed me'.",
       inputSchema: z.object({
         audit_id: auditId,
         connection_id: z.string().max(64).describe("A connection id from get_cms_fixes"),
         ops: z.array(fixOp).min(1).max(100).describe("The fixes the owner approved"),
         expected_before: z
-          .record(z.string(), z.string().nullable())
+          .union([
+            z
+              .array(
+                z.object({
+                  pageUrl: z.string().max(2048).describe("The preview row's pageUrl"),
+                  key: z.string().max(2100).describe("The preview row's key, like title"),
+                  before: z.string().max(20000).nullable().describe("The preview row's before value")
+                })
+              )
+              .max(100),
+            z.record(z.string(), z.string().max(20000).nullable())
+          ])
           .optional()
-          .describe("Field key to the value seen in the preview; the apply stops if a field changed since"),
+          .describe(
+            "The before value of each preview row, as a list of { pageUrl, key, before }. When every op is on one page, an object of field key to before value (like { title: 'Old title' }) also works. The apply stops with a conflict if a field changed since, and is refused if a row names a field no op changes"
+          ),
         publish: z.boolean().optional().describe("Also publish the changed entries in draft-based CMSs"),
         confirm: z.literal(true).describe("true only after the owner approved these exact fixes")
       })

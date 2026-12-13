@@ -1986,7 +1986,7 @@ export const OPENAPI = {
         operationId: "previewCmsFixes",
         summary: "Preview CMS fixes",
         description:
-          "Reads the current value of every field a fix would change, without changing anything. Send connectionId and optionally ops (default: every candidate). Returns rows with the value before and after, plus fixes the CMS can't take. Pass each row's before value as expectedBefore when applying, so a field edited since is not overwritten.",
+          "Reads the current value of every field a fix would change, without changing anything. Send connectionId and optionally ops (default: every candidate). Returns rows with the value before and after, plus fixes the CMS can't take. Pass each row's pageUrl, key and before value as expectedBefore when applying, so a field edited since is not overwritten.",
         tags: ["CMS fixes"],
         requestBody: {
           required: true,
@@ -2048,7 +2048,7 @@ export const OPENAPI = {
         operationId: "applyCmsFixes",
         summary: "Apply CMS fixes",
         description:
-          "Writes up to 100 fixes to the connected CMS and saves the previous values so the change can be rolled back. Only call it after the site owner has approved the preview. expectedBefore (field key to previous value) refuses the apply with 409 if a field changed since the preview. publish also publishes draft-backed CMSs. Returns the application with its id.",
+          "Writes up to 100 fixes to the connected CMS and saves the previous values so the change can be rolled back. Only call it after the site owner has approved the preview. expectedBefore (each preview row's pageUrl, key and before value; or, when every op is on one page, an object of field key to before value) refuses the apply with 409 if a field changed since the preview, and with 400 if it names a field no op changes. publish also publishes draft-backed CMSs. Returns the application with its id.",
         tags: ["CMS fixes"],
         requestBody: {
           required: true,
@@ -2077,7 +2077,26 @@ export const OPENAPI = {
                       }
                     }
                   },
-                  expectedBefore: { type: "object", additionalProperties: { type: ["string", "null"] } },
+                  expectedBefore: {
+                    description:
+                      "The before value of each preview row. A list of { pageUrl, key, before } works for any ops; an object of field key (like title) to before value works when every op is on one page.",
+                    oneOf: [
+                      {
+                        type: "array",
+                        maxItems: 100,
+                        items: {
+                          type: "object",
+                          required: ["pageUrl", "key", "before"],
+                          properties: {
+                            pageUrl: { type: "string" },
+                            key: { type: "string" },
+                            before: { type: ["string", "null"] }
+                          }
+                        }
+                      },
+                      { type: "object", additionalProperties: { type: ["string", "null"] } }
+                    ]
+                  },
                   publish: { type: "boolean" },
                   publishAll: { type: "boolean" }
                 }

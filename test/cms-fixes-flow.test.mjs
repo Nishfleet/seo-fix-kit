@@ -232,7 +232,11 @@ test("WordPress: locked until paid, then connect, preview, apply, verify by live
 
   const stale = await call(`/api/reports/${REPORT}/cms-fixes/apply`, {
     method: "POST",
-    body: { connectionId, ops: [{ ...ops[1], value: "Another" }], expectedBefore }
+    body: {
+      connectionId,
+      ops: [{ ...ops[1], value: "Another" }],
+      expectedBefore: [{ pageUrl: rows[1].pageUrl, key: rows[1].key, before: rows[1].before }]
+    }
   });
   assert.equal(stale.status, 409);
   assert.equal((await stale.json()).code, "CMS_CHANGED_SINCE_PREVIEW");
@@ -392,6 +396,57 @@ test("an agent with an API key can list, preview, apply, verify and undo CMS fix
       .status,
     404
   );
+  const mcpApply = async (args) => {
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/mcp`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${key}`,
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "apply_cms_fixes",
+            arguments: { audit_id: JOB, connection_id: connectionId, confirm: true, ...args }
+          }
+        })
+      }),
+      env,
+      ctx
+    );
+    const text = await response.text();
+    const data = text
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("");
+    const result = JSON.parse(data || text).result;
+    return { isError: result.isError, text: result.content[0].text, json: JSON.parse(result.content[0].text) };
+  };
+  const about = rows.find((row) => row.pageUrl === `${SITE}/about`);
+  const aboutOp = ops.find((op) => op.pageUrl === about.pageUrl);
+  wp.posts[12].fields.description = "Edited in WordPress after the preview";
+  const documented = await mcpApply({
+    ops,
+    expected_before: rows.map((row) => ({ pageUrl: row.pageUrl, key: row.key, before: row.before }))
+  });
+  assert.equal(documented.isError, true, documented.text);
+  assert.equal(documented.json.code, "CMS_CHANGED_SINCE_PREVIEW", documented.text);
+  const byField = await mcpApply({ ops: [aboutOp], expected_before: { description: about.before } });
+  assert.equal(byField.json.code, "CMS_CHANGED_SINCE_PREVIEW", byField.text);
+  const ambiguous = await mcpApply({ ops, expected_before: { description: about.before } });
+  assert.equal(ambiguous.json.code, "EXPECTED_BEFORE_UNKNOWN_KEY", ambiguous.text);
+  const unknown = await mcpApply({ ops: [aboutOp], expected_before: { meta_description: about.before } });
+  assert.equal(unknown.isError, true);
+  assert.equal(unknown.json.code, "EXPECTED_BEFORE_UNKNOWN_KEY", unknown.text);
+  assert.match(unknown.json.error, /meta_description/);
+  assert.equal(wp.posts[12].fields.description, "Edited in WordPress after the preview", "nothing was overwritten");
+  wp.posts[12].fields.description = about.before;
+
   const applied = await api(`/v1/audits/${JOB}/cms-fixes/apply`, {
     method: "POST",
     body: { connectionId, ops, expectedBefore }

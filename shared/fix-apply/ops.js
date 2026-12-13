@@ -331,6 +331,45 @@ export function opKey(op) {
   return `${normalizePageUrl(op.pageUrl)}\u0000${op.key}`;
 }
 
+function expectedEntries(expected) {
+  if (Array.isArray(expected))
+    return expected.map((row) => ({
+      label: `${row?.pageUrl ?? ""} ${row?.key ?? ""}`.trim(),
+      pageUrl: row?.pageUrl,
+      key: row?.key,
+      before: row?.before ?? null
+    }));
+  return Object.entries(expected || {}).map(([name, before]) => {
+    const split = name.indexOf("\u0000");
+    return split < 0
+      ? { label: name, key: name, before }
+      : { label: name.replace("\u0000", " "), pageUrl: name.slice(0, split), key: name.slice(split + 1), before };
+  });
+}
+
+export function expectedBeforeByOp(expected, ops = []) {
+  const byOp = new Map();
+  const unknown = [];
+  const ambiguous = [];
+  const known = new Set(ops.map(opKey));
+  for (const entry of expectedEntries(expected)) {
+    if (entry.pageUrl !== undefined) {
+      const key = typeof entry.pageUrl === "string" ? opKey({ pageUrl: entry.pageUrl, key: entry.key }) : "";
+      if (known.has(key)) byOp.set(key, entry.before);
+      else unknown.push(entry.label);
+      continue;
+    }
+    const matches = ops.filter((op) => op.key === entry.key);
+    if (matches.length === 1) byOp.set(opKey(matches[0]), entry.before);
+    else (matches.length ? ambiguous : unknown).push(entry.label);
+  }
+  if (!unknown.length && !ambiguous.length) return { ok: true, byOp };
+  const error = unknown.length
+    ? `expectedBefore names ${unknown.length === 1 ? "a field" : "fields"} that none of the ops change: ${unknown.join(", ")}. Send the pageUrl, key and before value of the preview rows you are applying, and nothing else.`
+    : `expectedBefore names ${ambiguous.join(", ")}, which more than one op changes. Send a list of { pageUrl, key, before } rows instead.`;
+  return { ok: false, error, unknownKeys: [...unknown, ...ambiguous] };
+}
+
 export function mergeOps(ops = []) {
   const byKey = new Map();
   for (const op of ops) {

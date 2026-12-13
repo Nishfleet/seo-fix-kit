@@ -44,7 +44,7 @@ Write the audit's fixes into the site's CMS, with a preview first and an undo af
 
 1. Call `get_cms_fixes` for the latest audit and pick the connection for this site.
 2. Call `get_cms_fix_preview` with that `connection_id`. Show the owner a short table: page, field, before, after. Group by kind (titles, descriptions, alt text, schema).
-3. Ask which to apply. Pass only those ops to `apply_cms_fixes`, with each field's before value in `expected_before` and `confirm: true`.
+3. Ask which to apply. Pass only those ops to `apply_cms_fixes`, with each of those preview rows as `{ pageUrl, key, before }` in `expected_before` and `confirm: true`.
 4. A few minutes later, call `verify_cms_fix`. When the rerun finishes, `get_cms_fixes` shows which issues are fixed.
 5. If the owner doesn't like a change, call `rollback_cms_fix` with its `application_id`.
 

@@ -103,7 +103,20 @@ const PreviewBody = body({ connectionId: text(64), ops: z.array(OpSchema).max(10
 const ApplyBody = body({
   connectionId: text(64),
   ops: z.array(OpSchema).min(1).max(100),
-  expectedBefore: z.record(z.string(), z.string().nullable()).optional(),
+  expectedBefore: z
+    .union([
+      z.record(z.string(), z.string().max(20000).nullable()),
+      z
+        .array(
+          z.object({
+            pageUrl: z.string().max(2048),
+            key: z.string().max(2100),
+            before: z.string().max(20000).nullable()
+          })
+        )
+        .max(100)
+    ])
+    .optional(),
   publish: z.boolean().optional(),
   publishAll: z.boolean().optional()
 });
@@ -914,6 +927,7 @@ export async function applyCmsFixes(request, env, params) {
         code: result.code,
         conflicts: result.conflicts,
         unsupported: result.unsupported,
+        ...(result.unknownKeys && { unknownKeys: result.unknownKeys }),
         rolledBack: result.rolledBack,
         ...(result.rateLimited && { rateLimited: true }),
         ...(result.restoreErrors?.length && { restoreErrors: result.restoreErrors }),
