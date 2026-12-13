@@ -81,16 +81,15 @@ test("structured data: WebSite with the site's name on the home page, WebPage el
     buildSchemaSnippet("https://northglen.example/", {
       title: "Northglen Tool Library | Borrow tools without buying them",
       leadText: LEAD
-    }).replace(/<\/?script[^>]*>/g, "")
+    }).match(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/i)[1]
   );
   assert.equal(home["@type"], "WebSite");
   assert.equal(home.name, "Northglen Tool Library");
   assert.equal(home.url, "https://northglen.example/");
   const inner = JSON.parse(
-    buildSchemaSnippet("https://northglen.example/hours?utm_source=x", { title: "Opening hours" }).replace(
-      /<\/?script[^>]*>/g,
-      ""
-    )
+    buildSchemaSnippet("https://northglen.example/hours?utm_source=x", { title: "Opening hours" }).match(
+      /<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/i
+    )[1]
   );
   assert.equal(inner["@type"], "WebPage");
   assert.equal(inner.url, "https://northglen.example/hours");

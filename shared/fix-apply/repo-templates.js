@@ -1007,7 +1007,7 @@ const NUXT_LINKS = { canonical: "canonical", describedby: "describedby" };
 
 function vueSetup(source) {
   const masked = maskComments(source);
-  const scripts = [...masked.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+  const scripts = [...masked.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)];
   const setup = scripts.filter((match) => /\bsetup\b/.test(match[1]));
   if (setup.length > 1) return { reason: "The file has more than one <script setup> block." };
   if (setup.length === 1) {
@@ -1170,7 +1170,7 @@ export function editSveltePage(source, key, value, ctx = {}) {
   let at = 0;
   let pos = /^\s*/.exec(masked)[0].length;
   for (;;) {
-    const script = /^<script\b[^>]*>[\s\S]*?<\/script\s*>/i.exec(masked.slice(pos));
+    const script = /^<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/i.exec(masked.slice(pos));
     if (!script) break;
     at = pos + script[0].length;
     pos = at + /^\s*/.exec(masked.slice(at))[0].length;

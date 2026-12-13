@@ -26,7 +26,8 @@ export function startServer() {
       response.end(request.method === "HEAD" ? undefined : result.body);
     } catch (error) {
       response.writeHead(500, { "content-type": "text/plain" });
-      response.end(String(error?.stack || error));
+      console.error(error);
+      response.end("Internal error");
     }
   });
   return new Promise((resolve) =>

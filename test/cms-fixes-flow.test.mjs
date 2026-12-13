@@ -496,7 +496,7 @@ test("the WordPress.org build leaves out the self-updater; the seofixkit.com zip
   assert.doesNotMatch(header, /Update URI/);
   assert.doesNotMatch(org, /update_plugins_seofixkit\.com|pre_set_site_transient_update_plugins|seofixkit_update_info/);
   assert.doesNotMatch(org, /function update_(info|offer|check|transient)\(/);
-  assert.match(header, new RegExp(`Version: ${WORDPRESS_PLUGIN_VERSION.replace(/\./g, "\\.")}\\n`));
+  assert.match(header, new RegExp(`Version: ${WORDPRESS_PLUGIN_VERSION.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\n`));
   assert.match(org, /public static function action_links\(\$links\)/, "the code after the updater is kept");
   assert.equal(
     WORDPRESS_PLUGIN_PHP.length - org.length,

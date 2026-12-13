@@ -81,3 +81,9 @@ test("each alternatives page is folded into its comparison, which keeps its reas
   assert.equal((await renderPublic("/alternatives/nobody")).status, 404);
   assert.doesNotMatch(rendered.get("/vs"), new RegExp(`${ORIGIN}/alternatives/`));
 });
+
+test("textBlocks drops script and style blocks whatever their case or end-tag spacing", () => {
+  const html =
+    "<main><p>Kept words</p><SCRIPT>var secret = 1;</SCRIPT ><script>x()</script\n data-x><STYLE>p{}</style ><p>More</p></main>";
+  assert.deepEqual(textBlocks(html), ["Kept words", "More"]);
+});

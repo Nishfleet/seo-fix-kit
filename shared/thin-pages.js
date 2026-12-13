@@ -16,7 +16,7 @@ export function textBlocks(html) {
   return [
     ...new Set(
       main
-        .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, " ")
+        .replace(/<script\b[\s\S]*?<\/script\b[^>]*>|<style\b[\s\S]*?<\/style\b[^>]*>/gi, " ")
         .split(BLOCK_TAGS)
         .map((block) =>
           block

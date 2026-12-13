@@ -6580,7 +6580,7 @@ const tagsNamed = (markup, name) =>
   [...String(markup || "").matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map((match) => match[0]);
 
 const jsonLdBlocks = (html) =>
-  [...String(html || "").matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
+  [...String(html || "").matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
     .filter((match) => String(attr(`<script ${match[1]}>`, "type") || "").toLowerCase() === "application/ld+json")
     .map((match) => match[2]);
 

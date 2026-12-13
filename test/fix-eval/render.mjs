@@ -387,7 +387,7 @@ function renderAstro(files, route) {
     const rendered = astroExpressions(layout, props).replace(/<slot\s*\/>/, match[2]);
     html = html.slice(0, match.index) + rendered + html.slice(match.index + match[0].length);
   }
-  return doc(html.replace(/<script\b(?![^>]*application\/ld\+json)[^>]*>[\s\S]*?<\/script>/g, "").trim());
+  return doc(html.replace(/<script\b(?![^>]*application\/ld\+json)[^>]*>[\s\S]*?<\/script\b[^>]*>/gi, "").trim());
 }
 
 function remixRouteFile(files, route) {

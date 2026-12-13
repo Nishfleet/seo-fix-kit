@@ -28,8 +28,8 @@ export async function renderSitemapPages(env = {}) {
 
 export const visibleText = (html) =>
   (html.match(/<main\b[\s\S]*<\/main>/)?.[0] || html)
-    .replace(/<script[\s\S]*?<\/script>/g, " ")
-    .replace(/<style[\s\S]*?<\/style>/g, " ")
+    .replace(/<script\b[\s\S]*?<\/script\b[^>]*>/gi, " ")
+    .replace(/<style\b[\s\S]*?<\/style\b[^>]*>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&#39;|&rsquo;|&#x27;/g, "'")
     .replace(/&amp;/g, "&")
