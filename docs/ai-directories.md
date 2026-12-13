@@ -34,9 +34,12 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 - Long description: SEO Fix Kit audits websites in a real browser and returns every problem it can prove, with the
   evidence and the exact fix. Ask your assistant to check a page, audit a whole site you own, pick the quick wins,
   read your own Search Console data for pages close to page one and searches you're missing, or compare your site
-  with competitors on links and Google results. Read-only by default: the only tools that change anything are starting
-  an audit, saving notes and outreach status, and Google or Microsoft Ads changes you approve in your report. Free
-  accounts get previews; full results need a Fix Pack, Pro or Agency Workspace.
+  with competitors on links and Google results. Every tool carries MCP annotations, and most only read. Tools that
+  change something act only for the signed-in account: they start audits and lookups, save notes, settings and
+  tracked keywords, submit sitemaps to Google or Bing, and post or send for the owner through accounts they connected
+  (review replies, Business Profile posts, review requests, paused ads, post stack drafts, client reports). The 12
+  marked destructive change a live site, ad account or Business Profile, or remove data: `apply_cms_fixes`, `rollback_cms_fix`, `apply_ads_changes`, `apply_gbp_edit`, `undo_gbp_edit`, `remove_site`, `delete_site_note`, `clear_ai_performance`, `untrack_ai_visibility`, `remove_portal_user`, `revoke_share` and `revoke_proposal`. Free accounts get
+  previews; full results need a Fix Pack, Pro or Agency Workspace.
 - Category: Marketing / SEO / Developer tools.
 - Logo: `https://seofixkit.com/brand/app-icon-512.png` (512 px PNG) and `https://seofixkit.com/brand/mark.svg`.
 - Screenshots to capture (1280x800, from the reviewer account):
@@ -49,6 +52,8 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 - Example prompts for the form: the first three from each section of `/ai-prompts`.
 
 ## Tools and annotations
+
+A selection. The full list, with every tool's annotations, is `tools/list` or the server card.
 
 | Tool                     | Title                                                             | Read only | Destructive | Idempotent | Open world |
 | ------------------------ | ----------------------------------------------------------------- | --------- | ----------- | ---------- | ---------- |
@@ -127,8 +132,25 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
   assistant only when the user asks that assistant for it. For rank checks and search volumes, the query text alone (with the search
   country) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts. The full list is
   under "Google user data" in `/privacy`.
-- Writes: `start_audit` (only on verified sites), notes and outreach status, and Google or Microsoft Ads changes that
-  the user approved in the report first. Ads changes are reversible in the ad platforms.
+- Writes: 76 of the 138 tools are not read-only (`readOnlyHint: false`); every other tool only reads. They are:
+  - Destructive (`destructiveHint: true`), changing a live site, ad account or Business Profile, or removing data:
+    `apply_cms_fixes`, `rollback_cms_fix`, `apply_ads_changes`, `apply_gbp_edit`, `undo_gbp_edit`, `remove_site`, `delete_site_note`, `clear_ai_performance`, `untrack_ai_visibility`, `remove_portal_user`, `revoke_share` and `revoke_proposal`.
+  - Post, publish, send or submit outside SEO Fix Kit, through accounts the owner connected: `post_review_reply`,
+    `schedule_gbp_post`, `send_review_requests`, `publish_ad_draft`, `publish_post`, `gsc_submit_sitemap`,
+    `bing_submit_urls`, `bing_submit_sitemap`, `publish_client_summary`, `send_client_report` and
+    `invite_portal_user`.
+  - Save or spend inside SEO Fix Kit (start audits and checks, run paid lookups from the plan's data allowance, save
+    notes, settings, tracked keywords, drafts and client records): `check_draft`, `ask_audit`, `start_audit`,
+    `write_ad_copy`, `verify_cms_fix`, `run_review_topics`, `draft_review_replies`, `set_review_source`,
+    `record_outreach`, `do_not_contact`, `create_post_stack`, `record_post`, `check_posts`, `serp_settings`,
+    `tag_keywords`, `set_tag_rule`, `keyword_research`, `backlink_history`, `backlink_report`, `bulk_domains`,
+    `keyword_gap`, `find_competitors`, `keyword_metrics`, `serp_results`, `competitor_ads`, `competitor_playbook`,
+    `import_rank_history`, `set_rank_devices`, `set_rank_engines`, `set_tracked_keywords`, `import_ai_performance`,
+    `set_daily_rank_checks`, `set_link_alerts`, `content_brief`, `restore_brief_draft`, `add_site`, `verify_site`,
+    `update_site_settings`, `add_site_note`, `track_ai_visibility`, `update_ai_visibility`, `run_ai_visibility`,
+    `ai_visibility_explore`, `ai_prompt_volumes`, `ai_mentions_lookup`, `update_client`, `add_work_log`,
+    `set_client_report`, `share_report`, `draft_client_summary`, `start_prospects`, `create_proposal` and
+    `create_intake_link`.
 - Subprocessors: Cloudflare (hosting), Dodo Payments (billing). Full list in `/dpa`.
 - Contact: support@seofixkit.com.
 
