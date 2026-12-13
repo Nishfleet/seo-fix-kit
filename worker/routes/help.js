@@ -109,11 +109,20 @@ const SEARCH_SCRIPT = `
       })();
     </script>`;
 
-export function helpIndexHtml(origin, query = "") {
+const SWITCHED_ARTICLES = { referrals: "referrals" };
+
+/** @param {{ features?: Record<string, boolean> }} installs an article about a feature that is switched off stays
+ * reachable by its link, but isn't listed or suggested.
+ */
+const listedArticles = (installs = {}) =>
+  HELP_ARTICLES.filter((article) => installs.features?.[SWITCHED_ARTICLES[article.slug]] !== false);
+
+export function helpIndexHtml(origin, query = "", installs = {}) {
   const q = String(query || "")
     .trim()
     .slice(0, 80);
-  const shown = q ? HELP_ARTICLES.filter((article) => matches(article, q)) : HELP_ARTICLES;
+  const listed = listedArticles(installs);
+  const shown = q ? listed.filter((article) => matches(article, q)) : listed;
   const categories = HELP_CATEGORIES.map((category) => {
     const articles = shown.filter((article) => article.category === category.id);
     return `
@@ -132,7 +141,7 @@ export function helpIndexHtml(origin, query = "") {
       "Search the SEO Fix Kit help center: run an audit, verify a site, ship fixes by pull request or CMS, connect Google and GitHub, billing, the API and MCP.",
     eyebrow: "Help center",
     heading: "How can we help?",
-    lead: `${HELP_ARTICLES.length} short articles, from your first audit to proven fixes. Every article is also plain Markdown for AI assistants.`,
+    lead: `${listed.length} short articles, from your first audit to proven fixes. Every article is also plain Markdown for AI assistants.`,
     extraStyle: HELP_STYLE,
     body: `
       <form class="help-search" role="search" action="${origin}/docs" method="get" toolname="search_help_center" tooldescription="Search the SEO Fix Kit help center articles. Use it when someone asks how to do something in SEO Fix Kit, such as verifying a site or getting a refund. Returns matching help articles. Example: verify">
@@ -151,7 +160,7 @@ export function helpIndexHtml(origin, query = "") {
         "@type": "CollectionPage",
         name: "SEO Fix Kit help center",
         url: `${origin}/docs`,
-        hasPart: HELP_ARTICLES.map((article) => ({
+        hasPart: listed.map((article) => ({
           "@type": "TechArticle",
           headline: article.title,
           url: `${origin}/docs/${article.slug}`
@@ -184,7 +193,8 @@ export function helpArticleHtml(origin, slug, installs = {}) {
   if (!article) return null;
   const category = HELP_CATEGORIES.find((item) => item.id === article.category);
   const url = `${origin}/docs/${article.slug}`;
-  const related = (article.related || []).map(helpArticle).filter(Boolean);
+  const listed = new Set(listedArticles(installs));
+  const related = (article.related || []).map(helpArticle).filter((item) => listed.has(item));
   const structuredData = [
     {
       "@context": "https://schema.org",

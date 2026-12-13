@@ -401,6 +401,7 @@ export function checkHtml(origin) {
       .tally { border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; padding: 6px 12px; white-space: nowrap; }
       .tally.bad { background: var(--error-surface); border-color: var(--error-line); color: var(--error); }
       .tally.good { background: var(--success-surface); border-color: var(--line-accent); color: var(--success); }
+      .tally.notice { background: var(--info-surface); color: var(--info); }
       .result-body { display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); padding: 24px; }
       .result-body > section, .finding, .snippet-wrap { min-width: 0; }
       .result-body h3 { color: var(--ink-muted); font-size: 12px; font-weight: 600; letter-spacing: .08em; margin: 0 0 12px; text-transform: uppercase; }
@@ -409,6 +410,9 @@ export function checkHtml(origin) {
       .crawler-list li.allowed { background: var(--success-surface); border-color: var(--line-accent); color: var(--success); }
       .crawler-list li.blocked { background: var(--error-surface); border-color: var(--error-line); color: var(--error); font-weight: 600; }
       .crawler-note { color: var(--ink-muted); font-size: 14px; margin: 10px 0 0; }
+      .crawler-summary { color: var(--ink); font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+      .result-head h2:focus { outline: none; }
+      .result-head h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
       .compare-form { display: grid; gap: 8px; }
       .compare-form label { color: var(--ink); font-size: 14px; font-weight: 600; }
       .compare-form .row { display: flex; gap: 10px; }

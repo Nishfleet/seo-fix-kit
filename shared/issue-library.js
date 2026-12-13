@@ -71,7 +71,7 @@ export const ISSUE_LIBRARY = [
       "If your theme shows the page name as styled text, make that element an h1."
     ],
     example: "No rendered H1 found on /services",
-    source: `${GOOGLE}/appearance/title-link`
+    source: `${GOOGLE}/fundamentals/seo-starter-guide`
   },
   {
     slug: "multiple-h1",
@@ -303,12 +303,13 @@ export const ISSUE_LIBRARY = [
     slug: "ai-crawlers-blocked",
     area: "ai",
     name: "AI crawlers blocked",
-    why: "ChatGPT, Claude, Perplexity and Google's AI features can only quote pages their crawlers can fetch. A robots.txt rule or a firewall setting can shut them out without you noticing.",
+    why: "AI assistants have two kinds of crawler. Search and answer crawlers, such as OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User and PerplexityBot, fetch a page so the assistant can quote and link it; block them and you lose that visibility. Training crawlers, such as GPTBot, ClaudeBot, Google-Extended and CCBot, collect text to train models; blocking them is a choice that keeps you in AI answers. A robots.txt rule or a firewall setting can shut out either kind without you noticing.",
     fix: [
-      "Allow OAI-SearchBot, ChatGPT-User, Claude-SearchBot, PerplexityBot and Google-Extended in robots.txt if you want to appear in AI answers.",
-      "Check your CDN's bot settings (for example Cloudflare's AI crawler blocking)."
+      "Allow the search and answer crawlers (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User) in robots.txt if you want to be quoted in AI answers.",
+      "Decide on training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot) separately. Blocking them keeps your text out of model training and does not remove you from AI answers or Google Search; our own robots.txt blocks them.",
+      "Check your CDN's bot settings (for example Cloudflare's AI crawler blocking), which can refuse answer crawlers that robots.txt allows."
     ],
-    example: "robots.txt disallows GPTBot and ClaudeBot",
+    example: "robots.txt disallows OAI-SearchBot and PerplexityBot",
     source: "https://platform.openai.com/docs/bots"
   },
   {

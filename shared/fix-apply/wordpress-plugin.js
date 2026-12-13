@@ -1,3 +1,5 @@
+import { WORDPRESS_PLUGIN_UNINSTALL_PHP } from "./wordpress-uninstall.js";
+
 export const WORDPRESS_PLUGIN_VERSION = "1.13.0";
 export const WORDPRESS_PLUGIN_UPDATE_URL = "https://seofixkit.com/downloads/seo-fix-kit-connector.json";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
@@ -1773,7 +1775,6 @@ This plugin connects to SEO Fix Kit (https://seofixkit.com), a site audit servic
 
 * Page check: only when an administrator presses "Check my home page" under Tools > SEO Fix Kit, the plugin sends your home page address to https://seofixkit.com/api/public-check. SEO Fix Kit loads that public page and returns a score and a list of problems. The result is stored in your WordPress options so you can see it later. No other data is sent, and nothing is sent before you press the button.
 * Live content score: only after an editor saves their own API key in the block editor sidebar (or the site owner defines SEOFIXKIT_API_KEY in wp-config.php), the sidebar lists that site's saved briefs (search term and status) from SEO Fix Kit. When they press "Score this post" or pick a saved brief, the plugin sends the search term, your site's host name, and then the post title and content to https://seofixkit.com/v1/content-briefs about once a second while you type. SEO Fix Kit reads the pages ranking for that term and returns a score. Each key is stored in that editor's own user settings, not shared with other users, and never sent back to the browser.
-* Applying fixes: SEO Fix Kit calls this plugin's REST routes on your site, using a WordPress Application Password that you create and approve. You can revoke it at any time under Users > Profile > Application Passwords. The plugin itself makes no request for this.
 * Applying fixes, redirects and site structured data: SEO Fix Kit calls this plugin's REST routes on your site, using a WordPress Application Password that you create and approve. You can revoke it at any time under Users > Profile > Application Passwords. The plugin itself makes no request for this.
 * Search Console widget: only after you switch it on in SEO Fix Kit, the plugin asks https://seofixkit.com/api/wordpress/dashboard for this site's Google search totals and top searches and pages (at most every 6 hours, when someone opens the WordPress dashboard). It sends a key that SEO Fix Kit gave this site and nothing else.
 * Google Analytics: only if you enter a measurement ID in SEO Fix Kit, the plugin adds Google's tag (https://www.googletagmanager.com/gtag/js) to your pages, which sends visit data to Google Analytics under Google's terms (https://marketingplatform.google.com/about/analytics/terms/us/) and privacy policy (https://policies.google.com/privacy). It is skipped when Site Kit, MonsterInsights or ExactMetrics is active.
@@ -1857,3 +1858,37 @@ Only your home page address, and only when you press the button. See External se
 = 1.0.0 =
 * First release: apply and undo approved SEO fixes.
 `;
+
+const WORDPRESS_ORG_REMOVALS = [
+  [" * Update URI: https://seofixkit.com/\n", ""],
+  ["\t\tadd_filter('update_plugins_seofixkit.com', array(__CLASS__, 'update_check'), 10, 3);\n", ""],
+  ["\t\tadd_filter('pre_set_site_transient_update_plugins', array(__CLASS__, 'update_transient'));\n", ""],
+  ["\tconst UPDATE_INFO = 'seofixkit_update_info';\n", ""],
+  [/\tprivate static function update_info\(\) \{[\s\S]*?\n(?=\tpublic static function action_links)/, ""]
+];
+
+/** @param {{ wordpressOrg?: boolean }} [options] `wordpressOrg: true` builds the WordPress.org upload. The directory
+ * serves updates itself and rejects a plugin that updates from another host, so that build drops the Update URI
+ * header, both update filters and their handlers.
+ * @returns {string} the plugin's PHP
+ */
+export function wordpressPluginPhp({ wordpressOrg = false } = {}) {
+  if (!wordpressOrg) return WORDPRESS_PLUGIN_PHP;
+  return WORDPRESS_ORG_REMOVALS.reduce((php, [find, replace]) => {
+    const next = php.replace(find, replace);
+    if (next === php) throw new Error(`WordPress.org build: ${String(find).slice(0, 60)} not found in the plugin`);
+    return next;
+  }, WORDPRESS_PLUGIN_PHP);
+}
+
+/** @param {{ wordpressOrg?: boolean }} [options]
+ * @returns {{ path: string, content: string }[]} every file in the plugin zip, under its folder
+ */
+export function wordpressPluginFiles({ wordpressOrg = false } = {}) {
+  const folder = WORDPRESS_PLUGIN_SLUG;
+  return [
+    { path: `${folder}/${folder}.php`, content: wordpressPluginPhp({ wordpressOrg }) },
+    { path: `${folder}/readme.txt`, content: WORDPRESS_PLUGIN_README },
+    { path: `${folder}/uninstall.php`, content: WORDPRESS_PLUGIN_UNINSTALL_PHP }
+  ];
+}

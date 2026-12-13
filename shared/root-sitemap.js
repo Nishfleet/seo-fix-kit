@@ -2,6 +2,7 @@ import { TOOL_PATHS } from "./free-tools/catalog.js";
 import { ISSUE_PATHS } from "./issue-library.js";
 import { HELP_PATHS } from "./help-articles.js";
 import { GROWTH_PATHS } from "./growth-paths.js";
+import { THIN_PATHS } from "./thin-pages.js";
 
 export const ROOT_PUBLIC_PATHS = [
   "/",
@@ -52,15 +53,15 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-11T06:42:49Z",
+  "/": "2026-12-13T05:18:47Z",
   "/demo": "2026-12-06T09:28:08Z",
   "/check": "2026-12-06T10:56:36Z",
-  "/methodology": "2026-12-07T16:04:43Z",
-  "/pricing": "2026-12-11T01:35:38Z",
+  "/methodology": "2026-12-13T05:18:47Z",
+  "/pricing": "2026-12-13T05:18:47Z",
   "/small-business-seo-audit": "2026-12-06T16:42:04Z",
   "/rendered-vs-static-seo-audit": "2026-12-06T16:42:04Z",
   "/ai-answer-readiness": "2026-12-06T16:42:04Z",
-  "/shopify-seo-audit": "2026-12-06T16:42:04Z",
+  "/shopify-seo-audit": "2026-12-13T05:18:47Z",
   "/wordpress-seo-audit": "2026-12-06T16:42:04Z",
   "/webflow-seo-audit": "2026-12-07T15:28:19Z",
   "/privacy": "2026-12-08T03:13:58Z",
@@ -69,12 +70,12 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/terms": "2026-12-11T01:35:38Z",
   "/dpa": "2026-12-10T06:20:18Z",
   "/about": "2026-12-06T16:42:04Z",
-  "/agencies": "2026-12-06T16:42:04Z",
+  "/agencies": "2026-12-13T05:18:47Z",
   "/security": "2026-12-10T06:20:18Z",
   "/accessibility": "2026-12-06T16:42:04Z",
-  "/press": "2026-12-06T16:42:04Z",
+  "/press": "2026-12-13T05:18:47Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
-  "/docs": "2026-12-10T16:53:46Z",
+  "/docs": "2026-12-13T05:18:47Z",
   "/docs/api": "2026-12-10T19:49:27Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-10T16:53:46Z",
@@ -93,18 +94,18 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/search-console-numbers": "2026-12-06T16:42:04Z",
   "/docs/bing-webmaster-tools": "2026-12-07T08:00:11Z",
   "/docs/ads-accounts": "2026-12-07T17:03:12Z",
-  "/docs/competitor-ads": "2026-12-08T03:27:34Z",
+  "/docs/competitor-ads": "2026-12-13T05:18:47Z",
   "/docs/monitoring-and-alerts": "2026-12-10T11:26:32Z",
   "/docs/chrome-extension": "2026-12-06T16:42:04Z",
-  "/docs/ai-visibility": "2026-12-08T03:02:44Z",
+  "/docs/ai-visibility": "2026-12-13T05:18:47Z",
   "/docs/ai-search-history": "2026-12-10T22:41:51Z",
-  "/docs/content-briefs": "2026-12-10T19:49:27Z",
-  "/docs/content-inventory": "2026-12-07T10:14:02Z",
+  "/docs/content-briefs": "2026-12-13T05:18:47Z",
+  "/docs/content-inventory": "2026-12-13T05:18:47Z",
   "/docs/rank-tracking": "2026-12-10T10:10:38Z",
   "/docs/backlinks": "2026-12-08T03:27:34Z",
-  "/docs/keyword-research": "2026-12-08T03:27:34Z",
+  "/docs/keyword-research": "2026-12-13T05:18:47Z",
   "/docs/post-stack": "2026-12-07T08:00:11Z",
-  "/docs/maps-rankings": "2026-12-07T10:14:02Z",
+  "/docs/maps-rankings": "2026-12-13T05:18:47Z",
   "/docs/business-profile": "2026-12-07T08:40:52Z",
   "/docs/get-reviews": "2026-12-10T08:41:28Z",
   "/docs/agency-white-label": "2026-12-10T16:53:46Z",
@@ -114,7 +115,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/win-clients": "2026-12-06T22:11:57Z",
   "/docs/teammates": "2026-12-10T23:37:09Z",
   "/docs/install-app": "2026-12-10T16:53:46Z",
-  "/docs/plans": "2026-12-11T01:35:38Z",
+  "/docs/plans": "2026-12-13T05:18:47Z",
   "/docs/bigquery-export": "2026-12-10T21:18:31Z",
   "/docs/callrail": "2026-12-06T17:00:33Z",
   "/docs/privacy-analytics": "2026-12-06T16:42:04Z",
@@ -129,7 +130,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/excel-export": "2026-12-06T16:42:04Z",
   "/docs/n8n": "2026-12-07T12:44:29Z",
   "/docs/billing": "2026-12-11T01:35:38Z",
-  "/docs/refunds": "2026-12-08T03:02:44Z",
+  "/docs/refunds": "2026-12-13T05:18:47Z",
   "/docs/referrals": "2026-12-08T03:02:44Z",
   "/docs/delete-account": "2026-12-10T11:12:00Z",
   "/docs/api-keys": "2026-12-10T07:17:19Z",
@@ -137,12 +138,12 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/mcp": "2026-12-10T09:08:57Z",
   "/changelog": "2026-12-11T01:35:38Z",
   "/checks": "2026-12-10T08:10:06Z",
-  "/issues": "2026-12-10T08:10:06Z",
+  "/issues": "2026-12-13T05:18:47Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",
   "/issues/missing-meta-description": "2026-12-06T16:42:04Z",
-  "/issues/missing-h1": "2026-12-06T16:42:04Z",
+  "/issues/missing-h1": "2026-12-13T05:18:47Z",
   "/issues/multiple-h1": "2026-12-06T16:42:04Z",
   "/issues/thin-content": "2026-12-06T16:42:04Z",
   "/issues/near-duplicate-content": "2026-12-06T16:42:04Z",
@@ -161,9 +162,9 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/issues/social-preview": "2026-12-06T16:42:04Z",
   "/issues/core-web-vitals": "2026-12-06T16:42:04Z",
   "/issues/page-weight": "2026-12-06T16:42:04Z",
-  "/issues/ai-crawlers-blocked": "2026-12-06T16:42:04Z",
-  "/issues/llms-txt": "2026-12-06T16:42:04Z",
-  "/issues/ai-answer-readiness": "2026-12-06T16:42:04Z",
+  "/issues/ai-crawlers-blocked": "2026-12-13T05:18:47Z",
+  "/issues/llms-txt": "2026-12-13T05:18:47Z",
+  "/issues/ai-answer-readiness": "2026-12-13T05:18:47Z",
   "/issues/security-headers": "2026-12-06T16:42:04Z",
   "/issues/unsafe-site": "2026-12-06T16:42:04Z",
   "/issues/accessibility": "2026-12-06T16:42:04Z",
@@ -175,17 +176,17 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/issues/site-hygiene": "2026-12-06T16:42:04Z",
   "/issues/structured-data": "2026-12-06T16:42:04Z",
   "/issues/search-console-signals": "2026-12-06T16:42:04Z",
-  "/vs/ahrefs-webmaster-tools": "2026-12-06T16:42:04Z",
-  "/vs/semrush-site-audit": "2026-12-06T16:42:04Z",
-  "/vs/screaming-frog": "2026-12-06T16:42:04Z",
-  "/vs/sitebulb": "2026-12-06T16:42:04Z",
-  "/vs/se-ranking": "2026-12-06T16:42:04Z",
-  "/vs/moz-pro": "2026-12-06T16:42:04Z",
-  "/vs/ubersuggest": "2026-12-06T16:42:04Z",
-  "/vs/seoptimer": "2026-12-06T16:42:04Z",
-  "/vs/agencyanalytics": "2026-12-06T16:42:04Z",
-  "/vs/seobility": "2026-12-06T16:42:04Z",
-  "/vs/ahrefs-site-audit": "2026-12-11T06:53:56Z",
+  "/vs/ahrefs-webmaster-tools": "2026-12-13T05:18:47Z",
+  "/vs/semrush-site-audit": "2026-12-13T05:18:47Z",
+  "/vs/screaming-frog": "2026-12-13T05:18:47Z",
+  "/vs/sitebulb": "2026-12-13T05:18:47Z",
+  "/vs/se-ranking": "2026-12-13T05:18:47Z",
+  "/vs/moz-pro": "2026-12-13T05:18:47Z",
+  "/vs/ubersuggest": "2026-12-13T05:18:47Z",
+  "/vs/seoptimer": "2026-12-13T05:18:47Z",
+  "/vs/agencyanalytics": "2026-12-13T05:18:47Z",
+  "/vs/seobility": "2026-12-13T05:18:47Z",
+  "/vs/ahrefs-site-audit": "2026-12-13T05:18:47Z",
   "/blog": "2026-12-06T16:42:04Z",
   "/blog/can-ai-crawlers-read-your-site": "2026-12-06T16:42:04Z",
   "/blog/soft-404-errors": "2026-12-06T16:42:04Z",
@@ -351,25 +352,38 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/templates/site-migration-redirect-map": "2026-12-06T16:42:04Z",
   "/templates/seo-fix-tracker": "2026-12-06T16:42:04Z",
   "/templates/content-brief": "2026-12-06T16:42:04Z",
-  "/vs": "2026-12-06T16:42:04Z",
-  "/alternatives/ahrefs-webmaster-tools": "2026-12-06T16:42:04Z",
-  "/alternatives/semrush-site-audit": "2026-12-06T16:42:04Z",
-  "/alternatives/screaming-frog": "2026-12-06T16:42:04Z",
-  "/alternatives/sitebulb": "2026-12-06T16:42:04Z",
-  "/alternatives/se-ranking": "2026-12-06T16:42:04Z",
-  "/alternatives/moz-pro": "2026-12-06T16:42:04Z",
-  "/alternatives/ubersuggest": "2026-12-06T16:42:04Z",
-  "/alternatives/seoptimer": "2026-12-06T16:42:04Z",
-  "/alternatives/agencyanalytics": "2026-12-06T16:42:04Z",
-  "/alternatives/seobility": "2026-12-06T16:42:04Z",
-  "/alternatives/ahrefs-site-audit": "2026-12-11T06:53:56Z"
+  "/vs": "2026-12-13T05:18:47Z"
 };
 
 export const ROOT_UNDATED_PATHS = ["/status", "/roadmap"];
 
-export function rootSitemap(origin) {
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${ROOT_PUBLIC_PATHS.map(
-    (path) =>
-      `<url><loc>${origin}${path}</loc>${ROOT_PUBLIC_LASTMODS[path] ? `<lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod>` : ""}</url>`
-  ).join("")}${ROOT_UNDATED_PATHS.map((path) => `<url><loc>${origin}${path}</loc></url>`).join("")}</urlset>`;
+/** @param {string} origin
+ * @param {{ referrals?: boolean, thin?: string[] }} [features]
+ */
+export function rootSitemap(origin, features = {}) {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${publicSitemapPaths(
+    features
+  )
+    .map(
+      (path) =>
+        `<url><loc>${origin}${path}</loc>${ROOT_PUBLIC_LASTMODS[path] ? `<lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod>` : ""}</url>`
+    )
+    .join("")}${ROOT_UNDATED_PATHS.map((path) => `<url><loc>${origin}${path}</loc></url>`).join("")}</urlset>`;
+}
+
+/** @param {{ referrals?: boolean, thin?: string[] }} [features] which switchable features are on in this
+ * deployment, and the thin templated pages (shared/thin-pages.js). A page about a feature that is off, or a thin
+ * page, stays reachable but is noindex, so the sitemap leaves it out.
+ * @returns {string[]} the paths served with noindex, follow
+ */
+export function noindexPaths({ referrals = false, thin = THIN_PATHS } = {}) {
+  return [...(referrals ? [] : ["/docs/referrals"]), ...thin];
+}
+
+/** @param {{ referrals?: boolean, thin?: string[] }} [features]
+ * @returns {string[]} the dated paths the sitemap lists for this deployment
+ */
+export function publicSitemapPaths(features = {}) {
+  const hidden = new Set(noindexPaths(features));
+  return ROOT_PUBLIC_PATHS.filter((path) => !hidden.has(path));
 }

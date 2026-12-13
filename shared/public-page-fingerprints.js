@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { ROOT_PUBLIC_PATHS } from "./root-sitemap.js";
+import { thinPaths, uniqueWordCounts } from "./thin-pages.js";
 import worker from "../worker/index.js";
 
 export const FINGERPRINTS_FILE = new URL("./public-page-fingerprints.json", import.meta.url);
@@ -49,12 +50,26 @@ function landingFingerprint() {
   return hash.digest("hex");
 }
 
-export async function currentPublicPageFingerprints() {
+/** @returns {Promise<Map<string, string>>} every public page the worker renders itself, by path; "/" is the SPA. */
+export async function renderPublicPages() {
+  const pages = new Map();
+  for (const path of ROOT_PUBLIC_PATHS) if (path !== "/") pages.set(path, await workerPageHtml(path));
+  return pages;
+}
+
+/** @param {Map<string, string>} [rendered] */
+export async function currentPublicPageFingerprints(rendered) {
+  const pages = rendered || (await renderPublicPages());
   const fingerprints = {};
   for (const path of ROOT_PUBLIC_PATHS) {
-    fingerprints[path] = path === "/" ? landingFingerprint() : sha256(pageContent(await workerPageHtml(path)));
+    fingerprints[path] = path === "/" ? landingFingerprint() : sha256(pageContent(pages.get(path)));
   }
   return fingerprints;
+}
+
+/** @param {Map<string, string>} [rendered] */
+export async function currentThinPaths(rendered) {
+  return thinPaths(uniqueWordCounts(rendered || (await renderPublicPages())));
 }
 
 export function recordedPublicPageFingerprints() {

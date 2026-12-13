@@ -13,6 +13,22 @@ const PAID_AGENCY_LIMITS = { clientSites: 25, teamSeats: 10, clientLinksPerRepor
 
 const FIX_FILE_SUBSCRIPTION_OFFERS = ["proof_monitoring", "agency_workspace"];
 
+/** @type {Record<string, { amountMinor: number, currency: string }>} The monthly prices the live Dodo products charge
+ * (docs/launch-plan.md). Pages show them only when Dodo can't be read; checkout always charges Dodo's own price.
+ */
+const PLAN_LIST_PRICES = {
+  [OFFER_KEYS.MONITORING]: { amountMinor: 4999, currency: "USD" },
+  [OFFER_KEYS.AGENCY_WORKSPACE]: { amountMinor: 14999, currency: "USD" }
+};
+
+/** @param {string} key
+ * @returns {string} the monthly list price as the pricing page writes it, such as "$49.99/mo"
+ */
+const planListPriceLabel = (key) => {
+  const listed = PLAN_LIST_PRICES[key];
+  return listed ? `$${(listed.amountMinor / 100).toFixed(2).replace(/\.00$/, "")}/mo` : "";
+};
+
 /** @typedef {Object} OfferEntitlementRow
  * @property {string} [offer_key]
  * @property {string} [offerKey]
@@ -59,7 +75,7 @@ const OFFER_CATALOG = [
     type: "subscription",
     stage: "beta_gated",
     statusLabel: "Config gated",
-    priceRange: "$99/mo",
+    priceRange: planListPriceLabel(OFFER_KEYS.MONITORING),
     checkoutState: "account_checkout",
     description:
       "Scheduled reruns on verified sites, with a list of what got fixed, what's still open and what's new, and large crawls of up to 10,000 pages.",
@@ -100,7 +116,7 @@ const OFFER_CATALOG = [
     type: "subscription",
     stage: "beta_gated",
     statusLabel: "Config gated",
-    priceRange: "$249/mo",
+    priceRange: planListPriceLabel(OFFER_KEYS.AGENCY_WORKSPACE),
     checkoutState: "account_checkout",
     description:
       "Your logo, colours and domain on client reports, client share links and PDFs, the lead-capture audit widget, team seats, fix files for every report, and large crawls of up to 50,000 pages.",
@@ -344,10 +360,12 @@ export {
   FIX_FILE_SUBSCRIPTION_OFFERS,
   PAID_AGENCY_LIMITS,
   PAID_MONITOR_LIMIT,
+  PLAN_LIST_PRICES,
   agencyWorkspaceAccessFromEntitlements,
   hasFixFileSubscription,
   offerCatalog,
   monitoringAccessFromEntitlements,
+  planListPriceLabel,
   repairSprintEligibilityFromProposals,
   sellableOffers
 };

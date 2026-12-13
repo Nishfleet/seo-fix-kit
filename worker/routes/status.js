@@ -14,16 +14,32 @@ const CHECK_BUCKET_MS = 15 * 60_000;
 const HISTORY_DAYS = 90;
 const RECENT_AUDIT_MS = 7 * 86_400_000;
 const DAY_MS = 86_400_000;
+const STATUS_DEADLINE_MS = 2500;
+
+/** @template T
+ * @param {Promise<T>} promise each live read gets this long, so a slow database makes the page say so instead of
+ * never loading.
+ * @returns {Promise<T>}
+ */
+export function beforeDeadline(promise, ms = STATUS_DEADLINE_MS) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`No answer within ${ms} ms`)), ms);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
 
 async function databaseCheck(env, now = Date.now()) {
   try {
-    const row = await env.WAITLIST_DB.prepare(
-      `SELECT (SELECT MAX(completed_at) FROM audit_jobs WHERE status = 'completed') AS last,
+    const row = await beforeDeadline(
+      env.WAITLIST_DB.prepare(
+        `SELECT (SELECT MAX(completed_at) FROM audit_jobs WHERE status = 'completed') AS last,
         (SELECT COUNT(*) FROM audit_jobs WHERE status = 'failed' AND updated_at >= ?) AS failed,
         (SELECT COUNT(*) FROM audit_jobs WHERE status = 'completed' AND completed_at >= ?) AS completed`
-    )
-      .bind(...Array(2).fill(new Date(now - 60 * 60_000).toISOString()))
-      .first();
+      )
+        .bind(...Array(2).fill(new Date(now - 60 * 60_000).toISOString()))
+        .first()
+    );
     const failed = Number(row?.failed || 0);
     return {
       ok: true,
@@ -39,12 +55,14 @@ const ENGINE_NAMES = { openai: "ChatGPT", anthropic: "Claude", perplexity: "Perp
 
 async function webhookDeliveries(env, sinceIso) {
   try {
-    const row = await env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS sent, SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS delivered
+    const row = await beforeDeadline(
+      env.WAITLIST_DB.prepare(
+        `SELECT COUNT(*) AS sent, SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS delivered
          FROM api_webhook_events WHERE created_at >= ?`
-    )
-      .bind(sinceIso)
-      .first();
+      )
+        .bind(sinceIso)
+        .first()
+    );
     return { ok: true, sent: Number(row?.sent || 0), delivered: Number(row?.delivered || 0) };
   } catch {
     return { ok: false, sent: 0, delivered: 0 };
@@ -54,11 +72,13 @@ async function webhookDeliveries(env, sinceIso) {
 export async function integrationStatus(env = {}, now = Date.now()) {
   const since = new Date(now - DAY_MS).toISOString();
   const engines = configuredEngines(env);
-  const engineHealth = engines.length ? await aiEngineHealth(env, since).catch(() => []) : [];
+  const [engineHealth, webhooks] = await Promise.all([
+    engines.length ? beforeDeadline(aiEngineHealth(env, since)).catch(() => []) : [],
+    webhookDeliveries(env, since)
+  ]);
   const failingEngines = [
     ...new Set(engineHealth.filter((row) => row.failing).map((row) => ENGINE_NAMES[row.provider] || row.provider))
   ];
-  const webhooks = await webhookDeliveries(env, since);
   const webhooksFailing = !webhooks.ok || (webhooks.sent >= 10 && webhooks.delivered === 0);
   const ready = readyIntegrations(env);
   return [
@@ -139,7 +159,7 @@ export async function integrationStatus(env = {}, now = Date.now()) {
 
 export async function serviceStatus(env = {}) {
   const bindings = bindingStatus(env);
-  const database = await databaseCheck(env);
+  const [database, integrations] = await Promise.all([databaseCheck(env), integrationStatus(env)]);
   const dodo = dodoCheckoutConfigStatus(env);
   const components = [
     { key: "website", name: "Website and API", ok: true, detail: "Serving this page." },
@@ -171,7 +191,6 @@ export async function serviceStatus(env = {}) {
     }
   ];
   const down = components.filter((component) => !component.ok);
-  const integrations = await integrationStatus(env);
   return {
     ok: down.length === 0,
     status: down.length === 0 ? "operational" : "degraded",
@@ -249,11 +268,13 @@ export function summarizeStatusChecks(rows = [], now = Date.now()) {
 
 export async function statusHistory(env, now = Date.now()) {
   try {
-    const { results } = await env.WAITLIST_DB.prepare(
-      `SELECT checked_at, ok, down FROM status_checks WHERE checked_at >= ? ORDER BY checked_at`
-    )
-      .bind(new Date(now - HISTORY_DAYS * DAY_MS).toISOString())
-      .all();
+    const { results } = await beforeDeadline(
+      env.WAITLIST_DB.prepare(
+        `SELECT checked_at, ok, down FROM status_checks WHERE checked_at >= ? ORDER BY checked_at`
+      )
+        .bind(new Date(now - HISTORY_DAYS * DAY_MS).toISOString())
+        .all()
+    );
     return summarizeStatusChecks(results || [], now);
   } catch {
     return summarizeStatusChecks([], now);
@@ -288,7 +309,7 @@ export async function getStatusJson(_request, env) {
   const [status, history, upstream] = await Promise.all([
     serviceStatus(env),
     statusHistory(env),
-    readUpstreamStatus(env)
+    beforeDeadline(readUpstreamStatus(env)).catch(() => [])
   ]);
   return jsonNoStore({
     ...status,
@@ -478,4 +499,36 @@ export function statusHtml(origin, status, history = null, upstream = []) {
       .status-word.down { color: var(--error); }
       @media (max-width: 600px) { .status-head, .status-row { padding-left: 16px; padding-right: 16px; } .status-head time { margin-left: 0; width: 100%; } }`
   });
+}
+
+/** @param {string} origin
+ * @param {Record<string, any>} env the live check, history and upstream feeds; if any of them throws, the page still
+ * loads and says the live check did not run rather than failing.
+ */
+export async function statusPage(origin, env = {}) {
+  try {
+    const [current, history, upstream] = await Promise.all([
+      serviceStatus(env),
+      statusHistory(env),
+      beforeDeadline(readUpstreamStatus(env)).catch(() => [])
+    ]);
+    return statusHtml(origin, current, history, upstream);
+  } catch {
+    return statusHtml(origin, {
+      ok: false,
+      status: "degraded",
+      summary: "The live check didn’t finish",
+      checkedAt: new Date().toISOString(),
+      components: [
+        { key: "website", name: "Website and API", status: "operational", detail: "Serving this page." },
+        {
+          key: "checks",
+          name: "Live status check",
+          status: "down",
+          detail: "It didn’t finish just now. Reload in a minute, or read /api/status."
+        }
+      ],
+      integrations: []
+    });
+  }
 }

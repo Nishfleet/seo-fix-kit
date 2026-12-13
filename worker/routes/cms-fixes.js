@@ -33,12 +33,11 @@ import {
   wordpressSiteInfo
 } from "../../shared/fix-apply/wordpress.js";
 import {
-  WORDPRESS_PLUGIN_PHP,
   WORDPRESS_PLUGIN_README,
   WORDPRESS_PLUGIN_SLUG,
-  WORDPRESS_PLUGIN_VERSION
+  WORDPRESS_PLUGIN_VERSION,
+  wordpressPluginFiles
 } from "../../shared/fix-apply/wordpress-plugin.js";
-import { WORDPRESS_PLUGIN_UNINSTALL_PHP } from "../../shared/fix-apply/wordpress-uninstall.js";
 import { rerunReportProvesIssue, repairProofIssueForAction } from "../../shared/repair-action-rules.js";
 import { publicUrlStatus } from "../../shared/url-safety.js";
 import { zipFiles } from "../../shared/zip.js";
@@ -765,11 +764,7 @@ export function wordPressPluginUpdateInfo() {
 
 export function downloadWordPressPlugin() {
   const folder = WORDPRESS_PLUGIN_SLUG;
-  const archive = zipFiles([
-    { path: `${folder}/${folder}.php`, content: WORDPRESS_PLUGIN_PHP },
-    { path: `${folder}/readme.txt`, content: WORDPRESS_PLUGIN_README },
-    { path: `${folder}/uninstall.php`, content: WORDPRESS_PLUGIN_UNINSTALL_PHP }
-  ]);
+  const archive = zipFiles(wordpressPluginFiles());
   return new Response(archive, {
     headers: secureHeaders({
       "content-type": "application/zip",
