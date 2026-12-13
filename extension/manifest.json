@@ -3,7 +3,7 @@
   "name": "SEO Fix Kit: page SEO check",
   "short_name": "SEO Fix Kit",
   "version": "1.1.0",
-  "description": "Check the page you're on for title, description, canonical, noindex, headings, structured data and image alt text. Connect your account to see its open problems, owner, clicks and AI fixes.",
+  "description": "Check a page's title, description, canonical, noindex, headings, schema and alt text. Sign in for its problems, clicks and AI fixes.",
   "action": {
     "default_title": "Check this page's SEO",
     "default_popup": "popup.html",

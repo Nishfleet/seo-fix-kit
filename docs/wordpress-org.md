@@ -8,9 +8,11 @@ To submit:
 
 1. Sign in at wordpress.org, then set `Contributors:` in the readme to that
    WordPress.org username (it is case sensitive) and redeploy.
-2. Download the zip above and upload it at
+2. Build the WordPress.org zip with `npm run wordpress:zip -- --wordpress-org`
+   (it lands in `dist-wordpress/`) and upload it at
    https://wordpress.org/plugins/developers/add/. The slug comes from the plugin
-   name: `seo-fix-kit-connector`.
+   name: `seo-fix-kit-connector`. Don't upload the zip from the download link above:
+   it carries the self-updater that WordPress.org rejects.
 3. Answer the review email. Review usually takes 1 to 4 weeks.
 4. Once approved, commit `seo-fix-kit-connector/` to the plugin's SVN `trunk`, copy
    it to `tags/<version>`, and keep `Stable tag` equal to `WORDPRESS_PLUGIN_VERSION`.
@@ -26,9 +28,10 @@ WordPress before 5.8). It reads `https://seofixkit.com/downloads/seo-fix-kit-con
 twice a day and offers one-click updates on the Plugins screen. It only accepts a package
 URL on seofixkit.com.
 
-WordPress.org doesn't allow plugins that update themselves from elsewhere. Before
-uploading to WordPress.org, remove the `Update URI` header line and the two update
-filters. Installs from the zip keep updating from seofixkit.com.
+WordPress.org doesn't allow plugins that update themselves from elsewhere, so the
+`--wordpress-org` build leaves out the `Update URI` header line, the two update
+filters and their handlers (`wordpressPluginPhp({ wordpressOrg: true })`). Installs from
+the seofixkit.com zip keep updating from seofixkit.com.
 
 Sites on 1.12 or older can't update themselves, so the report's CMS panel shows the
 installed version with an update link. On 1.11 or older, when pages show The SEO Framework,

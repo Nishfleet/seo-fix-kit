@@ -433,6 +433,50 @@ test("the WordPress connector offers its own updates from seofixkit.com", async 
   );
 });
 
+test("the WordPress.org build leaves out the self-updater; the seofixkit.com zip keeps it", async () => {
+  const { wordpressPluginFiles, wordpressPluginPhp } = await import("../shared/fix-apply/wordpress-plugin.js");
+  assert.equal(wordpressPluginPhp(), WORDPRESS_PLUGIN_PHP);
+  const org = wordpressPluginPhp({ wordpressOrg: true });
+  const header = org.slice(0, org.indexOf("*/"));
+  assert.doesNotMatch(header, /Update URI/);
+  assert.doesNotMatch(org, /update_plugins_seofixkit\.com|pre_set_site_transient_update_plugins|seofixkit_update_info/);
+  assert.doesNotMatch(org, /function update_(info|offer|check|transient)\(/);
+  assert.match(header, new RegExp(`Version: ${WORDPRESS_PLUGIN_VERSION.replace(/\./g, "\\.")}\\n`));
+  assert.match(org, /public static function action_links\(\$links\)/, "the code after the updater is kept");
+  assert.equal(
+    WORDPRESS_PLUGIN_PHP.length - org.length,
+    WORDPRESS_PLUGIN_PHP.slice(WORDPRESS_PLUGIN_PHP.indexOf("\tprivate static function update_info()")).indexOf(
+      "\tpublic static function action_links"
+    ) +
+      [
+        " * Update URI: https://seofixkit.com/\n",
+        "\t\tadd_filter('update_plugins_seofixkit.com', array(__CLASS__, 'update_check'), 10, 3);\n",
+        "\t\tadd_filter('pre_set_site_transient_update_plugins', array(__CLASS__, 'update_transient'));\n",
+        "\tconst UPDATE_INFO = 'seofixkit_update_info';\n"
+      ].join("").length,
+    "nothing else is removed"
+  );
+  const files = wordpressPluginFiles({ wordpressOrg: true });
+  assert.deepEqual(
+    files.map((file) => file.path),
+    [
+      "seo-fix-kit-connector/seo-fix-kit-connector.php",
+      "seo-fix-kit-connector/readme.txt",
+      "seo-fix-kit-connector/uninstall.php"
+    ]
+  );
+  assert.equal(files[0].content, org);
+  assert.equal(wordpressPluginFiles()[0].content, WORDPRESS_PLUGIN_PHP);
+});
+
+test("the plugin readme lists each external service once", () => {
+  const services = WORDPRESS_PLUGIN_README.split("== External services ==")[1].split("\n== ")[0];
+  const bullets = services.split("\n").filter((line) => line.startsWith("* "));
+  const labels = bullets.map((line) => line.slice(2, line.indexOf(":")));
+  assert.equal(new Set(labels).size, labels.length, labels.join(" | "));
+  assert.equal(bullets.filter((line) => line.includes("Application Password that you create")).length, 1);
+});
+
 test("the WordPress plugin zip meets the WordPress.org readme and header rules", async () => {
   const response = await app.fetch(
     new Request("https://seofixkit.com/downloads/seo-fix-kit-connector.zip"),
