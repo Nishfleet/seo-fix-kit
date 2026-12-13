@@ -119,19 +119,28 @@ function scoreNode(score) {
   return box;
 }
 
+export function crawlerSummary(crawlers) {
+  const blocked = crawlers.filter((bot) => !bot.allowed);
+  if (!blocked.length) return `All ${crawlers.length} crawlers we check can read this page.`;
+  return `${blocked.length} of ${crawlers.length} crawlers blocked: ${blocked.map((bot) => bot.agent).join(", ")}.`;
+}
+
 function crawlerBlock(crawlers) {
   const section = block("Search and AI crawlers");
   if (!Array.isArray(crawlers)) {
     section.appendChild(
-      el("p", "We couldn't read this site's robots.txt, so crawler access wasn't checked.", "empty-note")
+      el("p", "We couldn't read this site's robots.txt, so crawler access wasn't checked.", "crawler-note")
     );
     return section;
   }
+  section.appendChild(el("p", crawlerSummary(crawlers), "crawler-summary"));
   const list = el("ul", "", "crawler-list");
   for (const bot of crawlers) {
-    const item = el("li", `${bot.allowed ? "✓" : "✕"} ${bot.agent}`, bot.allowed ? "allowed" : "blocked");
+    const item = el("li", "", bot.allowed ? "allowed" : "blocked");
     item.title = `${bot.product}: ${bot.allowed ? "can read this page" : "blocked by robots.txt"}`;
-    item.setAttribute("aria-label", item.title);
+    const mark = el("span", bot.allowed ? "✓" : "✕");
+    mark.setAttribute("aria-hidden", "true");
+    item.append(mark, ` ${bot.agent}`, el("span", bot.allowed ? ", allowed" : ", blocked", "sr-only"));
     list.appendChild(item);
   }
   section.appendChild(list);
@@ -158,20 +167,19 @@ export function renderResult(payload) {
   const head = el("div", "", "result-head");
   if (typeof payload.score === "number") head.appendChild(scoreNode(payload.score));
   const titleBox = el("div", "", "box-min result-title");
-  titleBox.appendChild(el("h2", hostOf(payload.finalUrl || payload.checkedUrl)));
+  const heading = el("h2", hostOf(payload.finalUrl || payload.checkedUrl));
+  heading.tabIndex = -1;
+  titleBox.appendChild(heading);
   const rendered =
     payload.finalUrl && payload.finalUrl !== payload.checkedUrl ? ` (rendered at ${payload.finalUrl})` : "";
   titleBox.appendChild(el("p", `Checked: ${payload.checkedUrl}${rendered}`, "result-meta"));
   head.appendChild(titleBox);
   const tally = el("div", "", "result-tally");
-  const serious = findings.some((finding) => finding.severity === "critical" || finding.severity === "warning");
-  tally.appendChild(
-    el(
-      "span",
-      findings.length ? `${plural(findings.length, "problem")} to fix` : "No problems found",
-      `tally ${findings.length ? (serious ? "bad" : "") : "good"}`.trim()
-    )
-  );
+  const serious = findings.filter((finding) => finding.severity === "critical" || finding.severity === "warning");
+  const notices = findings.length - serious.length;
+  if (serious.length) tally.appendChild(el("span", `${plural(serious.length, "problem")} to fix`, "tally bad"));
+  if (notices) tally.appendChild(el("span", `${plural(notices, "notice")} to review`, "tally notice"));
+  if (!findings.length) tally.appendChild(el("span", "No problems found", "tally good"));
   tally.appendChild(el("span", `${plural(guards.length, "false alarm")} ruled out`, "tally good"));
   head.appendChild(tally);
   card.appendChild(head);
@@ -188,7 +196,7 @@ export function renderResult(payload) {
 
   const body = el("div", "", "result-body");
 
-  const problems = block("Problems to fix");
+  const problems = block(findings.length && !serious.length ? "Notices to review" : "Problems to fix");
   if (findings.length === 0)
     problems.appendChild(el("p", "No problems found on this page in this check.", "empty-note"));
   for (const finding of findings) problems.appendChild(findingNode(finding));
@@ -441,6 +449,20 @@ function loadingCard(url) {
   return card;
 }
 
+export function revealResult(container, win = window) {
+  const still = win.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  container.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "start" });
+  const target = container.querySelector("h2") || container.querySelector(".error-box");
+  target?.focus?.({ preventScroll: true });
+}
+
+function errorBox(message) {
+  const box = el("div", message, "error-box");
+  box.setAttribute("role", "alert");
+  box.tabIndex = -1;
+  return box;
+}
+
 function mount() {
   const form = document.getElementById("check-form");
   const urlInput = document.getElementById("url-input");
@@ -456,7 +478,7 @@ function mount() {
     result.replaceChildren();
     const validationError = publicUrlError(url);
     if (validationError) {
-      result.appendChild(el("div", validationError, "error-box"));
+      result.appendChild(errorBox(validationError));
       result.classList.add("show");
       return;
     }
@@ -469,9 +491,10 @@ function mount() {
       loading.dataset.busy = "true";
       loading.querySelector(".step").textContent = busyText(seconds);
     });
-    result.replaceChildren(error ? el("div", error, "error-box") : renderResult(payload));
+    result.replaceChildren(error ? errorBox(error) : renderResult(payload));
     button.disabled = false;
     button.textContent = "Check this page";
+    revealResult(result);
   });
 
   const requested = new URLSearchParams(location.search).get("url");
