@@ -118,7 +118,6 @@ Live product claims:
 - Dodo is the source of truth for visible Fix Pack pricing and checkout.
 - Paid Fix Pack fulfillment includes a downloadable fix-files bundle (fix checklist, tracker CSV, per-page code, sitemap.xml, robots.txt changes, llms.txt, broken-link list, AI prompt), owner-approved repair proposals, status, delivery notes, and one rerun after fixes.
 - Plan access activates from Dodo (or Shopify Billing) webhooks, not redirects.
-- Repair Sprint checkout is config-gated behind the Dodo one-time product and opens only from approved executable proposal queues.
 
 Hosted-only differentiators vs free installable SEO agent skills:
 - Free installable SEO agent skills are useful for quick, single-page checks and remain a good complement; SEO Fix Kit's hosted surfaces add the parts that need infrastructure and persistence.
@@ -146,7 +145,6 @@ Current product boundary:
 - Keyword volumes come from Bing keyword data, Google Ads Keyword Planner or DataForSEO, calibrated with the customer's own Search Console. Search Console query text (never clicks, pages or account details) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts for rank checks and volumes, and to the AI answer engines (including the ChatGPT and Gemini apps via DataForSEO) when the owner adds one as an AI visibility question, ${AI_FAN_OUT_CLAUSE}; see /privacy#google-user-data. Paid plans can also run keyword research from DataForSEO Labs (related keywords and what a domain ranks for, with volume, difficulty, CPC and estimated traffic), one paid lookup per new keyword or domain. Rank tracking checks a set number of keywords per plan on Google, shown on the pricing page; it is not unlimited.
 - AI Answer Readiness in reports is site-proof only. Pro and Agency Workspace add AI visibility tracking: share of voice, citations and gaps across ChatGPT, Claude, Perplexity and Gemini.
 - Does not auto-publish growth content or promise rankings/traffic from growth briefs. Fixes reach a site only when the owner opens a GitHub pull request or applies a previewed CMS change (WordPress, Shopify, Webflow) with undo.
-- Does not claim Repair Sprint checkout is active unless the Dodo one-time product is configured and the report has approved executable proposals.
 - Does not claim llms.txt is required for Google Search or Google generative search surfaces.
 - Does not scrape private Google Business Profile data or discover every citation automatically.
 - Connects to WordPress, Shopify or Webflow only through the owner's own approved connection, and never logs into WooCommerce, Magento or other admin settings.

@@ -373,3 +373,11 @@ export function rootSitemap(origin) {
       `<url><loc>${origin}${path}</loc>${ROOT_PUBLIC_LASTMODS[path] ? `<lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod>` : ""}</url>`
   ).join("")}${ROOT_UNDATED_PATHS.map((path) => `<url><loc>${origin}${path}</loc></url>`).join("")}</urlset>`;
 }
+
+/** @param {Record<string, unknown>} [env]
+ * @returns {string[]} the dated paths the sitemap lists for this deployment
+ */
+export function publicSitemapPaths(env = {}) {
+  void env;
+  return ROOT_PUBLIC_PATHS;
+}
