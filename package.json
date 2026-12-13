@@ -20,6 +20,7 @@
     "format:check": "prettier --check .",
     "test": "node --import ./test/cloudflare-workers-hooks.mjs --test --test-reporter=spec \"**/*.test.{js,mjs}\"",
     "test:budget": "node --test test/build-budget.mjs",
+    "bench:fixes": "node --import ./test/cloudflare-workers-hooks.mjs test/fix-eval/run.mjs",
     "check": "npm test && npm run build && npm run test:budget",
     "cf:dry-run": "cf deploy --dry-run",
     "submit:indexnow": "node server/submit-index-now.js",
