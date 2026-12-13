@@ -295,6 +295,7 @@ export function checkFailure(payload = {}, status = 0) {
 function failureCard(failure, retry) {
   const box = el("div", "", "error-box");
   box.setAttribute("role", "alert");
+  box.tabIndex = -1;
   box.dataset.code = failure.code;
   box.appendChild(el("strong", failure.title, "error-title"));
   box.appendChild(el("p", failure.message, "error-message"));
@@ -506,7 +507,15 @@ function errorBox(message) {
   return box;
 }
 
-function mount() {
+export function cameFromOwnSite(referrer = "", origin = "") {
+  try {
+    return Boolean(referrer && origin) && new URL(referrer).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
+export function mount() {
   const form = document.getElementById("check-form");
   const urlInput = document.getElementById("url-input");
   const button = document.getElementById("check-button");
@@ -550,7 +559,8 @@ function mount() {
   const requested = new URLSearchParams(location.search).get("url");
   if (requested) {
     urlInput.value = requested.trim();
-    form.requestSubmit();
+    if (cameFromOwnSite(document.referrer, location.origin)) form.requestSubmit();
+    else button.focus?.();
   }
 }
 

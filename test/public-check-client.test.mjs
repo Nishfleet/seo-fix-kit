@@ -166,3 +166,66 @@ test("the homepage case-study counter shows its final score without JavaScript a
     await vite.close();
   }
 });
+
+test("a failed check moves focus to the failure card, which can take focus", async () => {
+  const result = new FakeNode("div");
+  const form = Object.assign(new FakeNode("form"), { listeners: {} });
+  form.addEventListener = (type, handler) => (form.listeners[type] = handler);
+  const input = Object.assign(new FakeNode("input"), { value: "example.com" });
+  const button = new FakeNode("button");
+  const elements = { "check-form": form, "url-input": input, "check-button": button, result };
+  const saved = { fetch: globalThis.fetch, location: globalThis.location, getById: globalThis.document.getElementById };
+  globalThis.document.getElementById = (id) => elements[id] || null;
+  globalThis.location = { search: "", origin: "https://seofixkit.example" };
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  globalThis.fetch = async () => ({ status: 400, json: async () => ({ code: "BAD_URL", error: "Nope" }) });
+  result.classList = { add() {}, remove() {} };
+  try {
+    const { mount } = await import("../shared/public-check/client.js");
+    mount();
+    await form.listeners.submit({ preventDefault() {} });
+    const card = result.querySelector(".error-box");
+    assert.ok(card, "a failure card is shown");
+    assert.equal(card.tabIndex, -1, "the failure card can take focus");
+    assert.equal(globalThis.document.activeElement, card);
+  } finally {
+    globalThis.fetch = saved.fetch;
+    globalThis.location = saved.location;
+    globalThis.document.getElementById = saved.getById;
+    delete globalThis.window;
+  }
+});
+
+test("/check?url= only fills the box when someone else links to it; it runs only after our own form sends you", async () => {
+  const { mount } = await import("../shared/public-check/client.js");
+  const setup = (referrer) => {
+    const form = new FakeNode("form");
+    form.submitted = 0;
+    form.requestSubmit = () => (form.submitted += 1);
+    const input = Object.assign(new FakeNode("input"), { value: "" });
+    const button = new FakeNode("button");
+    const result = new FakeNode("div");
+    const elements = { "check-form": form, "url-input": input, "check-button": button, result };
+    globalThis.document.getElementById = (id) => elements[id] || null;
+    globalThis.document.referrer = referrer;
+    globalThis.location = { search: "?url=%20shop.example%2Fpricing%20", origin: "https://seofixkit.example" };
+    mount();
+    return { form, input, button };
+  };
+  const saved = { location: globalThis.location, getById: globalThis.document.getElementById };
+  try {
+    for (const referrer of ["", "https://elsewhere.example/post", "not a url"]) {
+      const { form, input } = setup(referrer);
+      assert.equal(input.value, "shop.example/pricing", "the page to check is filled in");
+      assert.equal(form.submitted, 0, `no check runs on load from ${referrer || "no referrer"}`);
+    }
+    const { button } = setup("https://elsewhere.example/");
+    assert.equal(globalThis.document.activeElement, button, "the button is ready for the click");
+    const own = setup("https://seofixkit.example/");
+    assert.equal(own.form.submitted, 1, "the homepage form's own submit still runs the check at once");
+  } finally {
+    globalThis.location = saved.location;
+    globalThis.document.getElementById = saved.getById;
+    delete globalThis.document.referrer;
+  }
+});
