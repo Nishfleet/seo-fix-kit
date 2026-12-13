@@ -182,9 +182,41 @@ function forwardedRequest(request, path, { method = "GET", body } = {}) {
   });
 }
 
+const ERROR_CODES = {
+  400: "invalid_request",
+  401: "unauthorized",
+  402: "plan_required",
+  403: "forbidden",
+  404: "not_found",
+  409: "conflict",
+  413: "too_large",
+  422: "invalid_request",
+  429: "rate_limited"
+};
+
+function errorResult(response, parsed = {}) {
+  const status = response.status;
+  const body = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  const retryAfter = Number(response.headers.get("retry-after"));
+  return {
+    ...body,
+    error:
+      typeof body.error === "string" && body.error
+        ? body.error
+        : body.message || `Request failed with status ${status}.`,
+    status,
+    code:
+      typeof body.code === "string" && body.code
+        ? body.code
+        : ERROR_CODES[status] || (status >= 500 ? "server_error" : "request_failed"),
+    retryable: status === 429 || status >= 500,
+    ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retry_after_seconds: retryAfter } : {})
+  };
+}
+
 async function toolResult(response, cover = async (body) => body) {
-  const parsed = await response.json().catch(() => ({ error: `Request failed with status ${response.status}.` }));
-  const result = response.ok ? await cover(parsed).catch(() => parsed) : parsed;
+  const parsed = await response.json().catch(() => ({}));
+  const result = response.ok ? await cover(parsed).catch(() => parsed) : errorResult(response, parsed);
   return {
     content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
     isError: !response.ok || Boolean(result?.error)
@@ -243,7 +275,7 @@ function createServer(request, env, ctx, readOnly = false) {
       title: "Check one page",
       annotations: { title: "Check one page", ...READ_ONLY_WEB },
       description:
-        "Check one public page in a real browser and return its SEO score and problems. Without a paid plan the problems are summarized by area and severity; on a paid plan you get every problem with its evidence and fix. Use it when the user asks about a single page and doesn't need a full site audit.",
+        "Check one public page in a real browser and return its SEO score and problems. Without a paid plan the problems are summarized by area and severity; on a paid plan you get the top problems with evidence, the fix, the markup to add (proposedMarkup) and a fixPrompt that says where to change it in the site's framework and how to verify it. Use it when the user asks about a single page and doesn't need a full site audit, and call it again on the same URL after the fix is deployed to confirm each problem is gone.",
       inputSchema: z.object({ url: z.string().describe("Public page URL, like https://example.com/about") })
     },
     ({ url }) => call("/v1/page-check", apiPageCheck, { method: "POST", body: { url } })
@@ -379,10 +411,25 @@ function createServer(request, env, ctx, readOnly = false) {
       title: "Get audit issues",
       annotations: { title: "Get audit issues", ...READ_ONLY },
       description:
-        "Get a finished audit's problems with evidence and fixes. Needs an API key. Without a paid plan it returns counts by area and severity, plus a link to unlock the details. Use it after get_audit says the audit is finished, to see what to fix first. Example: 'what should I fix on example.com?'.",
-      inputSchema: z.object({ audit_id: auditId })
+        "Get a finished audit's problems, most important first, with evidence and fixes. Each issue has the code to apply (snippet), where to make the change in the site's framework (fix_location), a done-when check (acceptance) and a shell command that shows the fix in the served HTML (verify_command). Results come in pages: pass next_offset back as offset to read on, and filter by severity or page_url. Needs an API key. Without a paid plan it returns counts by area and severity, plus a link to unlock the details. Use it after get_audit says the audit is finished; after deploying fixes, rerun page_check on each fixed page to confirm. Example: 'what should I fix on example.com?'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        severity: z
+          .array(z.enum(["critical", "warning", "notice"]))
+          .max(3)
+          .optional()
+          .describe('Only these severities, like ["critical"]'),
+        page_url: z.string().max(2048).optional().describe("Only problems on this page URL"),
+        limit: z.number().int().min(1).max(100).optional().describe("Problems per page, 25 if left out"),
+        offset: z.number().int().min(0).optional().describe("next_offset from the previous page, 0 if left out")
+      })
     },
-    ({ audit_id }) => call(`/v1/audits/${encodeURIComponent(audit_id)}/issues`, apiGetAuditIssues)
+    ({ audit_id, severity, page_url, limit = 25, offset = 0 }) => {
+      const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+      if (severity?.length) query.set("severity", severity.join(","));
+      if (page_url) query.set("page_url", page_url);
+      return call(`/v1/audits/${encodeURIComponent(audit_id)}/issues?${query}`, apiGetAuditIssues);
+    }
   );
 
   server.registerTool(

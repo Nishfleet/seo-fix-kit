@@ -1,23 +1,23 @@
 const TOPICS = [
-  ["js-content", /needs JavaScript|rendered by JavaScript|empty page|links need JavaScript/i],
-  ["social", /open graph|og:|social preview|twitter card|share image/i],
-  ["title", /\btitle\b/i],
-  ["description", /meta description/i],
-  ["canonical", /canonical/i],
-  ["robots-meta", /noindex|robots meta|x-robots/i],
-  ["hreflang", /hreflang/i],
-  ["schema", /structured data|schema|json-ld|rich result/i],
-  ["h1", /\bH1\b/],
-  ["alt", /\balt\b/i],
-  ["lcp-image", /LCP|largest contentful|lazy-load/i],
-  ["lang", /language missing|html lang/i],
-  ["llms", /llms\.txt/i],
-  ["robots-txt", /robots\.txt|AI crawler|GPTBot|ClaudeBot|crawler/i],
-  ["sitemap", /sitemap/i]
+  { topic: "js-content", pattern: /needs JavaScript|rendered by JavaScript|empty page|links need JavaScript/i },
+  { topic: "social", pattern: /open graph|og:|social preview|twitter card|share image/i },
+  { topic: "title", pattern: /\btitle\b/i },
+  { topic: "description", pattern: /meta description/i },
+  { topic: "canonical", pattern: /canonical/i },
+  { topic: "robots-meta", pattern: /noindex|robots meta|x-robots/i },
+  { topic: "hreflang", pattern: /hreflang/i },
+  { topic: "schema", pattern: /structured data|schema|json-ld|rich result/i },
+  { topic: "h1", pattern: /\bH1\b/ },
+  { topic: "alt", pattern: /\balt\b/i },
+  { topic: "lcp-image", pattern: /LCP|largest contentful|lazy-load/i },
+  { topic: "lang", pattern: /language missing|html lang/i },
+  { topic: "llms", pattern: /llms\.txt/i },
+  { topic: "robots-txt", pattern: /robots\.txt|AI crawler|GPTBot|ClaudeBot|crawler/i },
+  { topic: "sitemap", pattern: /sitemap/i }
 ];
 
 export function fixTopic(title = "") {
-  return TOPICS.find(([, pattern]) => pattern.test(String(title)))?.[0] || "";
+  return TOPICS.find(({ pattern }) => pattern.test(String(title)))?.topic || "";
 }
 
 const HEAD_TOPICS = new Set(["title", "description", "canonical", "robots-meta", "hreflang", "social", "lang"]);
