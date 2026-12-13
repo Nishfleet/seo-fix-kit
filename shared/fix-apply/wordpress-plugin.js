@@ -8,7 +8,7 @@ export const WORDPRESS_PLUGIN_PHP = String.raw`<?php
 /**
  * Plugin Name: SEO Fix Kit Connector
  * Plugin URI: https://seofixkit.com/
- * Description: Check your site's SEO score from wp-admin, score posts live against the pages that outrank them in the block editor, and let SEO Fix Kit apply the fixes you approve (titles, meta descriptions, canonical URLs, social share tags and structured data). Writes into Yoast SEO, Rank Math, SEOPress or All in One SEO when one is active.
+ * Description: Check your site's SEO score from wp-admin, score posts live against the pages that outrank them in the block editor, and let SEO Fix Kit apply the fixes you approve (titles, meta descriptions, canonical URLs, social share tags and structured data). Writes into Yoast SEO, Rank Math, SEOPress, All in One SEO or The SEO Framework when one is active.
  * Version: ${WORDPRESS_PLUGIN_VERSION}
  * Requires at least: 5.6
  * Requires PHP: 7.4
@@ -1744,7 +1744,7 @@ SEOFixKit_Connector::boot();
 export const WORDPRESS_PLUGIN_README = `=== SEO Fix Kit Connector ===
 Contributors: seofixkit
 Tags: seo, audit, schema, meta description, ai search
-Tested up to: 7.1
+Tested up to: 7.2
 Stable tag: ${WORDPRESS_PLUGIN_VERSION}
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -1765,7 +1765,7 @@ With this plugin you can:
 * Add site-wide Organization and WebSite structured data.
 * Let AI assistants that use the WordPress MCP Adapter read and fix page SEO, list 404s and add redirects (WordPress 6.9 and later).
 
-If Yoast SEO, Rank Math, SEOPress or All in One SEO is active, fixes are written into that plugin's own fields, so you keep editing them where you always have. Without one, this plugin prints the tags itself.
+If Yoast SEO, Rank Math, SEOPress, All in One SEO or The SEO Framework is active, fixes are written into that plugin's own fields, so you keep editing them where you always have. Without one, this plugin prints the tags itself.
 
 The page check and fix apply need no account. The live content score needs an SEO Fix Kit API key.
 

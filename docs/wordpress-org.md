@@ -17,8 +17,8 @@ To submit:
 4. Once approved, commit `seo-fix-kit-connector/` to the plugin's SVN `trunk`, copy
    it to `tags/<version>`, and keep `Stable tag` equal to `WORDPRESS_PLUGIN_VERSION`.
 
-Bump `Tested up to` when a new major WordPress version ships. 7.2 is due on
-8 December 2026.
+Bump `Tested up to` when a new major WordPress version ships. It is 7.2, released on
+8 December 2026 (https://wordpress.org/download/releases/).
 
 ## Updates before the listing exists
 
