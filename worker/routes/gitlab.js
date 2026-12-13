@@ -75,6 +75,17 @@ export async function createGitLabMergeRequest(request, env, params, options = {
     const templates = await readGitLabFiles(client, repo, templatePathsToRead(ops, repo), MAX_TEMPLATE_BYTES);
     const reportUrl = new URL(`/beta/reports/${encodeURIComponent(params.id)}`, request.url).toString();
     const plan = planFixPullRequest(context.report, { ...repo, reportUrl, ops, templates });
+    if (!plan.files.length) {
+      await releaseQuotaSet(env, quotaChecks);
+      return jsonNoStore(
+        {
+          error:
+            "Nothing in this report can be changed in your repository automatically, so no merge request was opened. Download the Fix Kit instead.",
+          code: "NO_CODE_CHANGES"
+        },
+        422
+      );
+    }
     if (planBytes(plan) > MAX_PLAN_BYTES)
       return jsonNoStore(
         { error: "The fix files are too large for one merge request. Download the zip instead." },

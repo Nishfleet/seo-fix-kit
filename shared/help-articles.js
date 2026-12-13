@@ -313,7 +313,7 @@ export const HELP_ARTICLES = [
         list: [
           "Edits to your page templates where they are safe: titles, descriptions, canonicals and structured data.",
           "robots.txt, sitemap.xml or llms.txt at the root, if missing.",
-          "A `seo-fix-kit/` folder with FIXES.md, per-page code and an AI prompt for the rest.",
+          "Nothing else: FIXES.md, per-page code and the AI prompt stay in the Fix Kit download, linked from the pull request.",
           'A list of what\'s left for you, and a checklist ending in "deploy, then rerun the audit".'
         ]
       },

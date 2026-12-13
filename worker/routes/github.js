@@ -216,6 +216,17 @@ export async function createFixPullRequest(request, env, params) {
     const ops = await templateOps(env, access, params.id, context.report);
     const templates = await readTextFiles(token, repo, templatePathsToRead(ops, repo), MAX_TEMPLATE_BYTES);
     const plan = planFixPullRequest(context.report, { ...repo, reportUrl, ops, templates });
+    if (!plan.files.length) {
+      await releaseQuotaSet(env, quotaChecks);
+      return jsonNoStore(
+        {
+          error:
+            "Nothing in this report can be changed in your repository automatically, so no pull request was opened. Download the Fix Kit instead.",
+          code: "NO_CODE_CHANGES"
+        },
+        422
+      );
+    }
     if (planBytes(plan) > MAX_PLAN_BYTES) {
       return jsonNoStore({ error: "The fix files are too large for one pull request. Download the zip instead." }, 413);
     }
