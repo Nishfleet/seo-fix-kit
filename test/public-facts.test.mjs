@@ -74,7 +74,7 @@ test("the Search Console and Bing launch steps submit the sitemap the site serve
   const doc = readFileSync(new URL("../docs/launch/search-console-and-bing.md", import.meta.url), "utf8");
   const named = new Set(doc.match(/https:\/\/seofixkit\.com\/[\w./-]*sitemap[\w.-]*/g));
   assert.deepEqual([...named], sitemaps, "the doc names exactly the served sitemap");
-  assert.match(doc, new RegExp(`Sitemap: ${sitemaps[0].replace(/[.]/g, "\\.")}`));
+  assert.ok(doc.includes(`Sitemap: ${sitemaps[0]}`), "the doc shows the robots.txt Sitemap line");
   const readme = readFileSync(new URL("../docs/launch/README.md", import.meta.url), "utf8");
   assert.match(readme, /`search-console-and-bing\.md`/);
 });
