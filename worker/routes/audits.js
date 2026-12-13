@@ -684,7 +684,6 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
     report_id: "",
     schedule_id: options.scheduleId || "",
     audit_template: auditTemplateKey(options.template) || null,
-    idempotency_key: options.idempotencyKey || null,
     error: "",
     created_at: now,
     updated_at: now,
@@ -697,8 +696,8 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
   else if (options.crawlAuth) job.crawl_auth_sealed = await sealJson(env, options.crawlAuth, crawlAuthAad(job));
   await env.WAITLIST_DB.prepare(
     `INSERT INTO audit_jobs
-      (id, owner_email, owner_session_hash, owner_invite_id, access_mode, target_url, target_host, competitor_urls_json, backlink_rows_json, local_seo_input_json, keyword_rows_json, extraction_rules_json, crawl_settings_json, crawl_auth_sealed, rendered_crawl_target, max_pages, status, report_id, schedule_id, error, created_at, updated_at, started_at, completed_at, expires_at, audit_template, idempotency_key)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, owner_email, owner_session_hash, owner_invite_id, access_mode, target_url, target_host, competitor_urls_json, backlink_rows_json, local_seo_input_json, keyword_rows_json, extraction_rules_json, crawl_settings_json, crawl_auth_sealed, rendered_crawl_target, max_pages, status, report_id, schedule_id, error, created_at, updated_at, started_at, completed_at, expires_at, audit_template)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       job.id,
@@ -726,8 +725,7 @@ async function createAuditJob(env, access, targetUrl, maxPages, options = {}) {
       null,
       null,
       job.expires_at,
-      job.audit_template,
-      job.idempotency_key
+      job.audit_template
     )
     .run();
 

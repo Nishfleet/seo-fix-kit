@@ -338,7 +338,7 @@ function createServer(request, env, ctx, readOnly = false) {
         openWorldHint: true
       },
       description:
-        "Start a multi-page audit of a site you verified in your SEO Fix Kit account. Needs an API key. Returns an audit_id; poll get_audit until status is complete, then read get_audit_issues or get_audit_report. Pass idempotency_key so a retry after a timeout returns the same audit instead of starting another.",
+        "Start a multi-page audit of a site you verified in your SEO Fix Kit account. Needs an API key. Returns an audit_id; poll get_audit until status is complete, then read get_audit_issues or get_audit_report.",
       inputSchema: z.object({
         url: z.string().describe("Site URL to audit, like https://example.com/"),
         max_pages: z.number().int().min(1).optional().describe("Most pages to crawl; your plan's limit applies"),
@@ -366,22 +366,14 @@ function createServer(request, env, ctx, readOnly = false) {
             followLinks: z.boolean().optional().describe("With urlList, also follow their links")
           })
           .optional()
-          .describe("Crawl scope and user agent. Staging passwords are only accepted on the web app and REST API."),
-        idempotency_key: z
-          .string()
-          .regex(/^[A-Za-z0-9._:-]{1,200}$/)
-          .optional()
-          .describe(
-            "Optional. Any unique string you choose for this audit. If you retry start_audit with the same key within 24 hours, you get the same audit_id back instead of a second audit."
-          )
+          .describe("Crawl scope and user agent. Staging passwords are only accepted on the web app and REST API.")
       })
     },
-    ({ url, max_pages, extraction_rules, crawl_settings, idempotency_key }) =>
+    ({ url, max_pages, extraction_rules, crawl_settings }) =>
       call("/v1/audits", apiCreateAudit, {
         method: "POST",
         body: {
           url,
-          ...(idempotency_key ? { idempotency_key } : {}),
           ...(max_pages ? { max_pages } : {}),
           ...(extraction_rules?.length ? { extraction_rules } : {}),
           ...(crawl_settings ? { crawl_settings } : {})

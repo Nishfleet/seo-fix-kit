@@ -217,37 +217,10 @@ const ApiAuditBody = body(
     rendered_crawl_target: number(),
     renderedCrawlTarget: number(),
     crawlScaleTarget: number(),
-    idempotency_key: z.string().max(500).nullish(),
     ...auditInputFields
   },
-  { targetUrl: "url", idempotencyKey: "idempotency_key" }
+  { targetUrl: "url" }
 );
-
-const IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{1,200}$/;
-const IDEMPOTENCY_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-export function auditIdempotencyKey(request, body = {}) {
-  const raw = request.headers.get("idempotency-key") ?? body.idempotency_key ?? "";
-  const key = String(raw).trim();
-  if (!key) return { ok: true, key: "" };
-  if (!IDEMPOTENCY_KEY.test(key))
-    return {
-      ok: false,
-      error: "Idempotency-Key must be 1 to 200 letters, digits, dots, colons, dashes or underscores."
-    };
-  return { ok: true, key };
-}
-
-async function auditForIdempotencyKey(env, ownerEmail, key) {
-  if (!key) return null;
-  const since = new Date(Date.now() - IDEMPOTENCY_WINDOW_MS).toISOString();
-  return env.WAITLIST_DB.prepare(
-    `SELECT * FROM audit_jobs WHERE owner_email = ? AND idempotency_key = ? AND created_at >= ?
-      ORDER BY created_at DESC LIMIT 1`
-  )
-    .bind(ownerEmail, key, since)
-    .first();
-}
 
 async function getDeveloperApiSummary(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -786,34 +759,11 @@ async function apiCreateAudit(request, env, ctx) {
   const parsed = await parseJsonBody(request, ApiAuditBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
-  const idempotency = auditIdempotencyKey(request, body);
-  if (!idempotency.ok) return jsonNoStore({ error: idempotency.error, code: "IDEMPOTENCY_KEY_INVALID" }, 400);
   let targetUrl;
   try {
     targetUrl = normalizeUrl(body.url || "");
   } catch {
     return jsonNoStore({ error: "Enter a valid public website URL." }, 400);
-  }
-  const replay = await auditForIdempotencyKey(env, access.ownerEmail, idempotency.key);
-  if (replay) {
-    if (replay.target_url !== targetUrl)
-      return jsonNoStore(
-        {
-          error: "This Idempotency-Key was already used for another site. Use a new key for a new audit.",
-          code: "IDEMPOTENCY_KEY_REUSED"
-        },
-        422
-      );
-    return jsonNoStore(
-      {
-        ok: true,
-        idempotent_replay: true,
-        audit: apiAuditResponse(replay),
-        audit_id: replay.id,
-        status_url: `/v1/audits/${replay.id}`
-      },
-      202
-    );
   }
   const publicUrlCheck = publicAuditUrlStatus(targetUrl);
   if (!publicUrlCheck.ok) return jsonNoStore({ error: publicUrlCheck.error }, 400);
@@ -896,8 +846,7 @@ async function apiCreateAudit(request, env, ctx) {
     renderedCrawlTarget,
     extractionRules,
     crawlSettings,
-    crawlAuth: crawlInput.auth,
-    idempotencyKey: idempotency.key
+    crawlAuth: crawlInput.auth
   });
   await enqueueAuditJob(env, ctx, job.id, new URL(request.url).origin);
   return jsonNoStore(
