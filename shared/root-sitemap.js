@@ -53,7 +53,7 @@ export const ROOT_PUBLIC_PATHS = [
 
 export const ROOT_PUBLIC_LASTMODS = {
   "/": "2026-12-11T06:42:49Z",
-  "/demo": "2026-12-06T09:28:08Z",
+  "/demo": "2026-12-13T05:14:40Z",
   "/check": "2026-12-06T10:56:36Z",
   "/methodology": "2026-12-07T16:04:43Z",
   "/pricing": "2026-12-11T01:35:38Z",

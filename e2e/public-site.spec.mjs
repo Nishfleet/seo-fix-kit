@@ -318,6 +318,58 @@ test("the status page shows each part of the service", async ({ page }) => {
   }
 });
 
+test.describe("sample report", () => {
+  test("reads without JavaScript", async ({ request }) => {
+    const html = await (await request.get("/demo")).text();
+    expect(html).toContain("Sample report · made-up company");
+    expect(html).toContain('id="problems"');
+    expect(html).toContain('id="rerun"');
+    expect(html).toContain('<details class="demo-issue"');
+  });
+
+  test("tabs, severity filters and the expand button work from the keyboard", async ({ page }) => {
+    await page.goto("/demo");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "See a full SEO Fix Kit report before you sign up" })
+    ).toBeVisible();
+    await expect(page.getByText("made up, not a real address")).toBeVisible();
+
+    const tabs = page.getByRole("tablist", { name: "Report sections" });
+    const problemsTab = tabs.getByRole("tab", { name: "Problems" });
+    await expect(problemsTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#queue")).toBeHidden();
+    await problemsTab.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    const queueTab = tabs.getByRole("tab", { name: "Repair queue" });
+    await expect(queueTab).toBeFocused();
+    await expect(queueTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel", { name: "Repair queue" })).toBeVisible();
+    await expect(page.locator("#problems")).toBeHidden();
+    await expect(page).toHaveURL(/#queue$/);
+
+    await tabs.getByRole("tab", { name: "Problems" }).click();
+    const issues = page.locator("#problems .demo-issue");
+    await page.getByRole("button", { name: "Critical", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Critical", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(issues.filter({ visible: true })).toHaveCount(1);
+    await page.getByRole("button", { name: "All", exact: true }).click();
+    await page.getByRole("button", { name: "Expand all" }).click();
+    await expect(page.locator("#problems .demo-issue:not([open])")).toHaveCount(0);
+  });
+
+  test("links to the free check and sign-up", async ({ page }) => {
+    await page.goto("/demo#rerun");
+    await expect(page.getByRole("tabpanel", { name: "Rerun proof" })).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(main.getByRole("link", { name: /Check your own page free/ }).first()).toHaveAttribute(
+      "href",
+      /\/check$/
+    );
+    await expect(main.getByRole("link", { name: "Create a free account" }).first()).toHaveAttribute("href", /\/beta$/);
+  });
+});
+
 test.describe("404", () => {
   test("an unknown address answers 404 with a way back", async ({ page }) => {
     const response = await page.goto("/this-page-does-not-exist");
