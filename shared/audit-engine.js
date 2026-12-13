@@ -644,6 +644,7 @@ export function createAuditEngine({
       findings,
       llmsTxt: discoveryFileSummary(llmsTxt),
       crawlerAccess: robotsAccess(robots, landedAddress(pages[0]) || startUrl),
+      robotsTxt: robotsBodyForFixes(robots),
       sitemapUrl: sitemap?.ok && !sitemapLooksHtml(sitemap) ? sitemap.url || "" : "",
       ...(sideHome && siteHome === sideHome
         ? { siteHome: { url: landedAddress(sideHome), agentHead: sideHome.static?.agent?.head || null } }
@@ -2690,6 +2691,14 @@ function failedPageReason(error) {
     .trim();
   if (/timeout|timed out/i.test(message)) return "the pages took too long to load";
   return message ? message.slice(0, 160).replace(/\.$/, "") : "the pages did not load";
+}
+
+const ROBOTS_BODY_LIMIT = 64_000;
+
+function robotsBodyForFixes(robots) {
+  if (!robots?.ok || typeof robots.body !== "string" || robots.body.length > ROBOTS_BODY_LIMIT) return null;
+  if (isBotWall(robots) || /^\s*</.test(robots.body)) return null;
+  return { url: robots.url || "", body: robots.body };
 }
 
 export const SITEMAP_PROBE_PATHS = [

@@ -4,6 +4,7 @@ import { issuePatternKey } from "./audit-engine.js";
 import { reportFixPrompt, reportPlatform, siteFramework } from "./ai-fix-prompt.js";
 import { fixTopic, frameworkGuide, verifyCommand, whereToFix } from "./fix-guidance.js";
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
+import { lineDiff, rewriteRobots } from "./robots-rewrite.js";
 import { csv, slug } from "./text.js";
 import { extractionCsvRows } from "./custom-extraction.js";
 import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
@@ -190,9 +191,23 @@ function robotsFile(report = {}) {
   if (!access || (report.findings || []).some((finding) => /^Robots\.txt not found/.test(finding.title || ""))) {
     return { path: "robots.txt", content: robotsTxt({ access: "allow", sitemaps: sitemap }).code };
   }
-  const lines = [];
   const blockedAnswers = access.blockedAnswerBots || [];
   const blockedSearch = access.blockedSearch || [];
+  const current = report.robotsTxt?.body;
+  if (typeof current === "string") {
+    const unblock = [...blockedSearch, ...blockedAnswers].map((bot) => bot.agent);
+    const addSitemap = !(access.sitemaps || []).length && sitemap;
+    if (!unblock.length && !addSitemap) return null;
+    const content = rewriteRobots(current, { unblock, path: access.path || "/", sitemap: addSitemap ? sitemap : "" });
+    return [
+      { path: "robots.txt", content },
+      {
+        path: "robots.txt.diff",
+        content: `# Changes to ${origin}/robots.txt. Lines starting with - are removed, + are added.\n\n${lineDiff(current.replace(/\r\n?/g, "\n").replace(/\n+$/, ""), content.replace(/\n$/, ""))}\n`
+      }
+    ];
+  }
+  const lines = [];
   for (const bot of [...blockedSearch, ...blockedAnswers]) {
     lines.push(`# ${bot.agent} (${bot.product}) is blocked${bot.rule ? ` by "${bot.rule}"` : ""}.`);
     lines.push(`User-agent: ${bot.agent}`, "Allow: /", "");
@@ -261,6 +276,7 @@ function readme(report, files, groups) {
     "fixes.csv": "The same list for a spreadsheet, Trello, Jira, Asana or Linear import.",
     "AI-PROMPT.md": "Paste into ChatGPT, Claude or Cursor and it works through the fixes in order.",
     "robots.txt": "A complete robots.txt. Upload it to your site root.",
+    "robots.txt.diff": "What changes in your current robots.txt, line by line. Your other rules stay as they are.",
     "robots-additions.txt": "Lines to add to your robots.txt so search and AI answer crawlers can read the site.",
     "sitemap.xml": "Every indexable page the audit found. Upload it to your site root if you have no sitemap.",
     "llms.txt": "A starter llms.txt for AI tools. Check the summary, then upload it to your site root.",
@@ -335,7 +351,7 @@ export function buildFixKitFiles(report = {}) {
   const prompt = reportFixPrompt(report, { limit: 15 });
   if (prompt) files.push({ path: "AI-PROMPT.md", content: `${prompt}\n` });
   const robots = robotsFile(report);
-  if (robots) files.push(robots);
+  if (robots) files.push(...[robots].flat());
   const pages = indexablePages(report);
   if (pages.length)
     files.push({
