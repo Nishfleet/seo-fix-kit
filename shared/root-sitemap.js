@@ -53,8 +53,8 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-13T05:18:47Z",
-  "/demo": "2026-12-13T05:54:23Z",
+  "/": "2026-12-13T06:29:44Z",
+  "/demo": "2026-12-13T06:29:44Z",
   "/check": "2026-12-13T06:12:13Z",
   "/methodology": "2026-12-13T05:18:47Z",
   "/pricing": "2026-12-13T05:18:47Z",
@@ -76,7 +76,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-13T05:18:47Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
   "/docs": "2026-12-13T05:18:47Z",
-  "/docs/api": "2026-12-13T06:12:13Z",
+  "/docs/api": "2026-12-13T06:29:44Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-10T16:53:46Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",
@@ -86,7 +86,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/report-history": "2026-12-08T03:02:44Z",
   "/docs/share-report": "2026-12-06T16:42:04Z",
   "/docs/fix-files": "2026-12-10T06:02:48Z",
-  "/docs/github-pull-requests": "2026-12-10T06:02:48Z",
+  "/docs/github-pull-requests": "2026-12-13T06:29:44Z",
   "/docs/cms-fixes": "2026-12-10T08:41:28Z",
   "/docs/repair-queue": "2026-12-10T08:41:28Z",
   "/docs/keyboard-shortcuts": "2026-12-06T16:42:04Z",
