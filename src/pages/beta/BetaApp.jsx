@@ -54,6 +54,14 @@ import { BillingPortal } from "../billing/BillingPortal.jsx";
 import "../../app.css";
 import { sentences } from "../../lib/sentences.js";
 const loadReportView = () => import("../report/ReportView.jsx");
+
+function checkedSiteName(value) {
+  try {
+    return value ? new URL(value).hostname.replace(/^www\./, "") : "";
+  } catch {
+    return "";
+  }
+}
 const ReportView = lazy(() => loadReportView().then((module) => ({ default: module.ReportView })));
 
 const CrawlSettingsFields = lazy(() =>
@@ -754,6 +762,7 @@ export function BetaApp() {
   if (!isAuthed) {
     return (
       <SignIn
+        checkedSite={checkedSiteName(targetUrl)}
         email={loginEmail}
         inviteCode={inviteCode}
         message={signInMessage}

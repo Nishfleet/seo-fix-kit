@@ -269,6 +269,7 @@ export function WaitlistPage() {
                 <dt>{label}</dt>
                 <dd>
                   {score}
+                  <span className="sr-only">/100, </span>
                   <span className="landing-proof-bar" style={{ "--score": score }} aria-hidden="true" />
                   <span>{problems}</span>
                 </dd>
@@ -422,9 +423,13 @@ function ProofTicker() {
   }, []);
 
   return (
-    <a className="hero-ticker enter" href="/proof">
+    <a
+      aria-label="Case study: score went from 85 to 100, 7 problems fixed, confirmed by rerun"
+      className="hero-ticker enter"
+      href="/proof"
+    >
       <span className="hero-ticker-label">Case study</span>
-      <span className="hero-ticker-value">
+      <span aria-hidden="true" className="hero-ticker-value">
         85 → <strong>{score}</strong>
       </span>
       <span className="hero-ticker-note">7 problems fixed, confirmed by rerun</span>

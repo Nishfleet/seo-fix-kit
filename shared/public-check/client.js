@@ -194,7 +194,11 @@ export function renderResult(payload) {
     const next = el("div", "", "fix-next");
     if (payload.projectedScore?.to > payload.score) {
       const line = el("p", "", "projected");
-      line.append(`Fix the top ${plural(payload.projectedScore.fixes, "problem")} and this page could score about `);
+      line.append(
+        payload.projectedScore.fixes === 1
+          ? "Fix this problem and this page could score about "
+          : `Fix the top ${plural(payload.projectedScore.fixes, "problem")} and this page could score about `
+      );
       line.appendChild(el("strong", payload.projectedScore.to));
       line.append(".");
       next.appendChild(line);

@@ -1443,7 +1443,7 @@ ${Object.entries(SPEED_LABELS)
       `          <dt>${label}</dt><dd>${formatSpeedValue(metric, speed[metric].p75)}${speed[metric].rating ? ` (${speed[metric].rating.replace("-", " ")})` : ""}</dd>`
   )
   .join("\n")}
-          <dt>Measured</dt><dd>75th percentile of ${speed.views} visits to seofixkit.com over the last ${RUM_WINDOW_DAYS} days, by the same speed script customers add to their sites.</dd>
+          <dt>Measured</dt><dd>75th percentile of real visits to seofixkit.com over the last ${RUM_WINDOW_DAYS} days, by the same speed script customers add to their sites.</dd>
         </dl>
       </section>`
     : "";
