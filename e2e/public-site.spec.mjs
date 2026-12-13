@@ -159,7 +159,7 @@ test.describe("pricing", () => {
     await expect(plans.nth(0)).toContainText("Start here");
     await expect(plans.nth(1)).toContainText("Adds to the free audit:");
     await expect(plans.nth(1)).toContainText("$99");
-    await expect(page.getByRole("table")).toContainText("Guided repair pass and a rerun that confirms each fix");
+    await expect(page.getByRole("table")).toContainText("Guided repair pass: we go through the fixes with you");
     await expect(page.getByRole("table")).not.toContainText("Agency Workspace");
 
     await plans.nth(0).getByRole("link", { name: "Audit your site free" }).click();

@@ -39,8 +39,9 @@ const PAID_PLANS = [
     envName: "DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID",
     name: "Fix Pack",
     summary:
-      "Unlock one report: every problem, the page it is on, the evidence and ready-to-ship fix files. We go through them with you, then a rerun shows what got fixed.",
-    short: "Unlock one report: every problem, its fix as ready-to-ship files, and a rerun that confirms it.",
+      "One payment, no subscription. Unlock one report for good: every problem, the page it is on, the evidence and ready-to-ship fix files. We go through them with you, then a rerun shows what got fixed.",
+    short:
+      "One payment, no subscription: one report unlocked for good, with ready-to-ship fixes and a rerun that confirms them.",
     cta: { label: "Start with a free audit", href: "/#get-started" }
   },
   {
@@ -50,6 +51,8 @@ const PAID_PLANS = [
     envName: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ID",
     annualEnvName: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID",
     name: "Pro",
+    featured: true,
+    badge: "Recommended",
     summary:
       "Every report you run, unlocked, with fix files for each one. For site owners who audit again after every change.",
     short: "Every report unlocked, with fix files for each one, for as long as you subscribe.",
@@ -273,7 +276,7 @@ export function publicPlans(env = {}, { now = new Date(), products = {}, tiers =
       ? "Your score and how many problems we found, by severity and area. Up to 1,000 pages."
       : "Every problem with its evidence and fix. Up to 1,000 pages per audit.",
     cta: { label: "Audit your site free", href: "/#get-started" },
-    featured: true
+    badge: "Start here"
   };
   const paid = PAID_PLANS.filter((plan) => plan.productId(env)).map(
     ({ productId, annualProductId, envName, annualEnvName, ...plan }) => {
