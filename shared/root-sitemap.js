@@ -367,17 +367,32 @@ export const ROOT_PUBLIC_LASTMODS = {
 
 export const ROOT_UNDATED_PATHS = ["/status", "/roadmap"];
 
-export function rootSitemap(origin) {
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${ROOT_PUBLIC_PATHS.map(
-    (path) =>
-      `<url><loc>${origin}${path}</loc>${ROOT_PUBLIC_LASTMODS[path] ? `<lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod>` : ""}</url>`
-  ).join("")}${ROOT_UNDATED_PATHS.map((path) => `<url><loc>${origin}${path}</loc></url>`).join("")}</urlset>`;
+/** @param {string} origin
+ * @param {{ referrals?: boolean }} [features]
+ */
+export function rootSitemap(origin, features = {}) {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${publicSitemapPaths(
+    features
+  )
+    .map(
+      (path) =>
+        `<url><loc>${origin}${path}</loc>${ROOT_PUBLIC_LASTMODS[path] ? `<lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod>` : ""}</url>`
+    )
+    .join("")}${ROOT_UNDATED_PATHS.map((path) => `<url><loc>${origin}${path}</loc></url>`).join("")}</urlset>`;
 }
 
-/** @param {Record<string, unknown>} [env]
+/** @param {{ referrals?: boolean }} [features] which switchable features are on in this deployment. A page about a
+ * feature that is off stays reachable but is noindex, so the sitemap leaves it out.
+ * @returns {string[]} the paths served with noindex, follow
+ */
+export function noindexPaths({ referrals = false } = {}) {
+  return referrals ? [] : ["/docs/referrals"];
+}
+
+/** @param {{ referrals?: boolean }} [features]
  * @returns {string[]} the dated paths the sitemap lists for this deployment
  */
-export function publicSitemapPaths(env = {}) {
-  void env;
-  return ROOT_PUBLIC_PATHS;
+export function publicSitemapPaths(features = {}) {
+  const hidden = new Set(noindexPaths(features));
+  return ROOT_PUBLIC_PATHS.filter((path) => !hidden.has(path));
 }

@@ -4,7 +4,8 @@ import { useShopifyEgress } from "./lib/shopify-egress.js";
 import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { isEmailConfigured } from "../shared/fulfillment.js";
 import { VERSION } from "../shared/audit-basics.js";
-import { rootSitemap } from "../shared/root-sitemap.js";
+import { noindexPaths, rootSitemap } from "../shared/root-sitemap.js";
+import { referralsOn } from "./lib/referrals.js";
 import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
 import * as support from "./routes/support.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
@@ -42,7 +43,6 @@ import { registerSelfFetch } from "./lib/self-fetch.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
 import { recordOpsReport } from "./lib/reliability.js";
-import { readUpstreamStatus } from "./lib/upstream-status.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import { pingIndexingApi } from "./lib/verticals.js";
@@ -121,6 +121,8 @@ function withAssetHeaders(response, pathname) {
 function lazy(load, name) {
   return async (...args) => (await load())[name](...args);
 }
+
+const siteFeatures = (env) => ({ referrals: referralsOn(env) });
 
 const app = new Hono();
 const platformPages = () => import("./routes/platform-pages.js");
@@ -1008,6 +1010,17 @@ app.use("*", async (c, next) => {
   if (/\bnoindex\b|\bnone\b/i.test(c.res.headers.get("x-robots-tag") || "")) return;
   const headers = new Headers(c.res.headers);
   headers.set("x-robots-tag", "noindex, nofollow");
+  const marked = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
+  c.res = undefined;
+  c.res = marked;
+});
+
+app.use("*", async (c, next) => {
+  await next();
+  if (!c.res || c.res.status !== 200) return;
+  if (!noindexPaths(siteFeatures(c.env)).includes(new URL(c.req.url).pathname)) return;
+  const headers = new Headers(c.res.headers);
+  headers.set("x-robots-tag", "noindex, follow");
   const marked = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
   c.res = undefined;
   c.res = marked;
@@ -2059,7 +2072,7 @@ app.get("/indexnow/:file", (c) => {
 app.get("/sitemap.xml", async (c) => {
   const origin = originOf(c);
   const localized = await localizedSitemapEntries(c.env, origin);
-  const xml = rootSitemap(origin);
+  const xml = rootSitemap(origin, siteFeatures(c.env));
   return textResponse(
     localized
       ? xml
@@ -2092,7 +2105,9 @@ app.get("/openapi.json", async (c) =>
     }
   )
 );
-app.get("/docs", (c) => textResponse(helpIndexHtml(originOf(c), c.req.query("q")), "text/html; charset=utf-8"));
+app.get("/docs", (c) =>
+  textResponse(helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env)), "text/html; charset=utf-8")
+);
 app.get("/docs/:slug", (c) => {
   const slug = c.req.param("slug");
   if (slug.endsWith(".md")) {
@@ -2209,16 +2224,11 @@ app.get("/press", async (c) =>
   textResponse(pressHtml(originOf(c), await listedPrices(c.env)), "text/html; charset=utf-8")
 );
 app.get("/ai-prompts", htmlPage(aiPromptsHtml));
-app.get("/status", async (c) => {
-  const [current, history, upstream] = await Promise.all([
-    status.serviceStatus(c.env),
-    status.statusHistory(c.env),
-    readUpstreamStatus(c.env)
-  ]);
-  return textResponse(status.statusHtml(originOf(c), current, history, upstream), "text/html; charset=utf-8", {
+app.get("/status", async (c) =>
+  textResponse(await status.statusPage(originOf(c), c.env), "text/html; charset=utf-8", {
     "cache-control": "no-store"
-  });
-});
+  })
+);
 app.get("/status/feed.xml", async (c) =>
   textResponse(
     status.statusFeed(originOf(c), await status.statusHistory(c.env)),

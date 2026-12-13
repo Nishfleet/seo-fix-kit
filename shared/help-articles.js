@@ -23,7 +23,7 @@ export const HELP_CATEGORIES = [
   {
     id: "plans",
     title: "Plans and billing",
-    description: "What each plan unlocks, invoices, cancelling, refunds and referrals."
+    description: "What each plan unlocks, invoices, cancelling and refunds."
   },
   { id: "api", title: "API, webhooks and MCP", description: "Automate audits from code, Zapier or your AI assistant." }
 ];

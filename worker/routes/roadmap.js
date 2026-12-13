@@ -1,4 +1,8 @@
+import { CHANGELOG } from "../../shared/acquisition-pages.js";
+import { dodoAgencyAnnualProductId, dodoMonitoringAnnualProductId } from "../../shared/dodo.js";
 import { escapeHtml } from "../../shared/html.js";
+import { INTEGRATIONS, integrationAsServed } from "../../shared/integrations-catalog.js";
+import { readyIntegrations } from "../lib/integration-ready.js";
 import { adminAccessStatus, adminDeniedJson, betaAccessStatus, logAdminAction } from "../lib/auth.js";
 import { jsonNoStore, secureHeaders } from "../lib/http.js";
 import { isSafeUuid } from "../lib/text.js";
@@ -54,7 +58,72 @@ async function roadmapItems(env, ownerEmail = "") {
   }));
 }
 
+const SHIPPED_RELEASES = 3;
+
+const releaseDate = (date) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC"
+  });
+
+/** @param {Record<string, any>} env what the product itself says is next: integrations the catalog marks as built
+ * but not live, yearly billing until its Dodo products exist, and the latest changelog releases. These fill any
+ * column the team hasn't filled in the admin, and can't be voted on.
+ */
+export function roadmapFromProduct(env = {}) {
+  const ready = readyIntegrations(env);
+  const integrations = INTEGRATIONS.map((item) => integrationAsServed(item, ready))
+    .filter((item) => item.status === "soon")
+    .map((item) => {
+      const first = String(item.steps?.[0] || "").split(/(?<=\.)\s/)[0];
+      const stage = /\b(built|waiting|review)\b/i.test(first) ? ` ${first}` : "";
+      return {
+        title: `${item.name} integration`,
+        summary: `${item.summary}${stage}`,
+        status: stage ? "in_progress" : "planned",
+        link: { href: `/integrations/${item.slug}`, label: "See where it stands" }
+      };
+    });
+  const yearly = !dodoMonitoringAnnualProductId(env) && !dodoAgencyAnnualProductId(env);
+  return [
+    ...integrations,
+    ...(yearly
+      ? [
+          {
+            title: "Yearly billing",
+            summary:
+              "Pay for Pro or Agency Workspace once a year. A Pay yearly box appears when you upgrade, and we email you before each yearly renewal.",
+            status: "planned",
+            link: { href: "/docs/billing", label: "How billing works" }
+          }
+        ]
+      : []),
+    ...CHANGELOG.slice(0, SHIPPED_RELEASES).map((release) => ({
+      title: `Released ${releaseDate(release.date)}`,
+      summary: `${release.items.length} ${release.items.length === 1 ? "change" : "changes"}, including: ${release.items[0]}`,
+      status: "shipped",
+      changelogDate: release.date
+    }))
+  ];
+}
+
+/** @param {any[]} items the team's own items come first; product items fill only the columns those leave empty. */
+export function withProductRoadmap(items, env = {}) {
+  const filled = new Set(items.map((item) => item.status));
+  return [...items, ...roadmapFromProduct(env).filter((item) => !filled.has(item.status))];
+}
+
 function itemHtml(origin, item, signedIn) {
+  if (!item.id) {
+    const href = item.link ? `${origin}${item.link.href}` : `${origin}/changelog#${escapeHtml(item.changelogDate)}`;
+    return `<li class="roadmap-item">
+            <h3>${escapeHtml(item.title)}</h3>
+            <p>${escapeHtml(item.summary)}</p>
+            <a href="${href}">${escapeHtml(item.link?.label || "Read the changelog")}</a>
+          </li>`;
+  }
   const votes = `${item.votes} ${item.votes === 1 ? "vote" : "votes"}`;
   let action = `<span class="roadmap-votes">${votes}</span>`;
   if (item.status === "shipped") {
@@ -140,7 +209,8 @@ async function signedInEmail(request, env) {
 export async function showRoadmap(request, env) {
   const origin = new URL(request.url).origin;
   const ownerEmail = await signedInEmail(request, env);
-  return htmlResponse(roadmapHtml(origin, await roadmapItems(env, ownerEmail), { signedIn: Boolean(ownerEmail) }));
+  const items = await roadmapItems(env, ownerEmail).catch(() => []);
+  return htmlResponse(roadmapHtml(origin, withProductRoadmap(items, env), { signedIn: Boolean(ownerEmail) }));
 }
 
 const redirect = (location) => new Response(null, { status: 303, headers: secureHeaders({ location }) });
