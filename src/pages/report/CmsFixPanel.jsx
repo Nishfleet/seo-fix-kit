@@ -358,7 +358,12 @@ function Application({ reportId, application, onChange }) {
       {application.rerun && (
         <p className="cms-note">
           Re-audit:{" "}
-          {application.rerun.status === "completed" ? (
+          {application.rerun.servedError ? (
+            <>
+              not scored. It got an error page instead of the site ({application.rerun.servedError.title}), so it
+              can&rsquo;t confirm these fixes. Rerun it once the site loads.
+            </>
+          ) : application.rerun.status === "completed" ? (
             <>
               {fixed} of {application.rerun.issues.length} problems fixed
             </>

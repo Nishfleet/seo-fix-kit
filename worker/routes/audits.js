@@ -71,6 +71,7 @@ import { autoEnableWeeklyCheck, insertAuditSchedule } from "../lib/audit-schedul
 import { nextScheduledRun } from "../lib/workspace-settings.js";
 import { deliverFixPacksForReport, rerunPaidFixPacks } from "../lib/fix-pack-delivery.js";
 import { sendAuditCompletedEmail } from "../lib/audit-emails.js";
+import { isServedErrorReport } from "../../shared/served-error.js";
 import { bingBacklinksForAudit, bingOrganicForAudit, submitFixedPagesToBing } from "../lib/bing-webmaster.js";
 import { googleListingsForAudit, searchDataForAudit } from "../lib/google.js";
 import { googleAdsAccountForAudit } from "../lib/google-ads.js";
@@ -1472,6 +1473,7 @@ async function processAuditJob(env, jobId, context = {}) {
 
 async function draftClientSummaryStep(env, { schedule, report, appOrigin, hold = false }) {
   if (!["review", "publish"].includes(schedule.client_summary_mode)) return null;
+  if (isServedErrorReport(report)) return null;
   const { draftScheduledSummary } = await import("./agency.js");
   const drafted = await draftScheduledSummary(env, { schedule, report }).catch(async (error) => {
     await logServerError(env, "post-audit:clientSummary", error);

@@ -1291,7 +1291,7 @@ async function apiCompareAudits(request, env) {
   const host = base.report.targetHost || "";
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, created_at, score FROM audit_reports WHERE owner_email = ? AND target_host = ? AND id != ? AND
-      (expires_at IS NULL OR expires_at > ?) ORDER BY created_at DESC LIMIT 100`
+      (expires_at IS NULL OR expires_at > ?) AND served_error IS NULL ORDER BY created_at DESC LIMIT 100`
   )
     .bind(access.ownerEmail, host, base.report.id, new Date().toISOString())
     .all();

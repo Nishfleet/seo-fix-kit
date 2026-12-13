@@ -549,6 +549,23 @@ const audit =
       t,
       ...rest
     });
+const servedErrorAudit =
+  ({ scheduled = true, nextStep = "Point the domain at your site, then run the audit again." } = {}) =>
+  (t) =>
+    buildAuditEmail({
+      report: {
+        id: "r1",
+        url: "https://acme.dev/",
+        score: 0,
+        findings: [],
+        servedError: { code: "PARKED", kind: "parked", title: "That domain is parked", nextStep },
+        reportDelta: { status: "skipped_served_error" }
+      },
+      job: { schedule_id: scheduled ? "s1" : null, target_url: "https://acme.dev/" },
+      appOrigin: ORIGIN,
+      unsubscribeUrl: "u",
+      t
+    });
 const autopilot = (run) => (t) =>
   buildAutopilotEmail(
     { site: "acme.dev", detail: { kept: [] }, reportUrl: `${ORIGIN}/beta/reports/r1`, ...run },
@@ -572,7 +589,9 @@ const OWNER_BUILDS = {
     audit({ reportDelta: delta({ scoreDelta: -2, added: 1 }) }),
     audit({ reportDelta: delta({ scoreDelta: -3, added: 2 }) }),
     audit({ reportDelta: delta() }),
-    audit({ reportDelta: delta(), scheduled: false, findings: [] })
+    audit({ reportDelta: delta(), scheduled: false, findings: [] }),
+    servedErrorAudit(),
+    servedErrorAudit({ scheduled: false, nextStep: "" })
   ],
   buildFirstAuditNudge: [
     (t) => buildFirstAuditNudge({ appOrigin: ORIGIN, unsubscribeUrl: "u", t }),

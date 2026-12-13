@@ -70,6 +70,7 @@ import { createAuditJob, enqueueAuditJob, activeAuditJobForTarget } from "./audi
 import { endShopifyPlansForShop, shopifySubscriptionUpdated } from "./billing.js";
 import { reportFixesUnlocked } from "./fix-kit.js";
 import { filterVisible } from "../lib/team-sites.js";
+import { reportServedError } from "../../shared/served-error.js";
 
 export const PROVIDER_LABELS = {
   wordpress: "WordPress",
@@ -830,7 +831,9 @@ async function withRerun(env, context, application) {
   if (job.status === "completed" && job.report_id) {
     const row = await ownerReportRow(env, job.report_id, context.access);
     const rerunReport = row ? parseJson(row.report_json, null) : null;
-    if (rerunReport) {
+    const served = reportServedError(rerunReport);
+    if (served) rerun.servedError = { title: served.title, nextStep: served.nextStep };
+    else if (rerunReport) {
       const issueIds = [...new Set(application.changes.flatMap((change) => change.issueIds))].filter(
         (issueId) =>
           !issueId.startsWith("ai-") &&

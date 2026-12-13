@@ -203,9 +203,13 @@ function ClientCard({ client, workspace }) {
           </p>
         </div>
         <div className="app-card-actions">
-          <Badge tone={client.lastScore >= 80 ? "good" : client.lastScore >= 50 ? "warn" : "bad"}>
-            {client.lastScore ?? "–"}/100
-          </Badge>
+          {client.lastNotScored ? (
+            <Badge tone="warn">Not scored: error page</Badge>
+          ) : (
+            <Badge tone={client.lastScore >= 80 ? "good" : client.lastScore >= 50 ? "warn" : "bad"}>
+              {client.lastScore ?? "–"}/100
+            </Badge>
+          )}
           <a className="app-button-secondary" href={`/beta/reports/${enc(client.lastReportId)}`}>
             Latest report
           </a>

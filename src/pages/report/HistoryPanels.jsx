@@ -35,6 +35,7 @@ export function ReportDeltaPanel({ delta: latestDelta, reportId = "" }) {
   const newerLabel = comparing ? formatDate(comparison.data.newer.createdAt) : "";
   const summary = delta.summary || {};
   const firstRun = delta.status === "first_run";
+  const skipped = delta.status === "skipped_served_error";
   const scoreDelta = Number(summary.scoreDelta || 0);
   const issueDelta = Number(summary.issuesDelta || 0);
   const fixedIssues = delta.fixedIssues || [];
@@ -45,7 +46,9 @@ export function ReportDeltaPanel({ delta: latestDelta, reportId = "" }) {
       <div className="section-heading">
         <p className="beta-eyebrow">{comparing ? `${olderLabel} → ${newerLabel}` : "Since your last audit"}</p>
         <h2>
-          {firstRun ? (
+          {skipped ? (
+            "Not compared"
+          ) : firstRun ? (
             "First audit of this site"
           ) : scoreDelta > 0 ? (
             <>Score up {scoreDelta} points</>
@@ -56,11 +59,13 @@ export function ReportDeltaPanel({ delta: latestDelta, reportId = "" }) {
           )}
         </h2>
         <p>
-          {comparing
-            ? `What changed between the audit of ${olderLabel} and the audit of ${newerLabel}.`
-            : firstRun
-              ? "Rerun the audit to see what’s fixed, still open or new."
-              : "Compared with your previous audit of this site."}
+          {skipped
+            ? delta.note
+            : comparing
+              ? `What changed between the audit of ${olderLabel} and the audit of ${newerLabel}.`
+              : firstRun
+                ? "Rerun the audit to see what’s fixed, still open or new."
+                : "Compared with your previous audit of this site."}
         </p>
         {choices.length > 0 && (
           <label className="report-delta-compare">
@@ -79,21 +84,23 @@ export function ReportDeltaPanel({ delta: latestDelta, reportId = "" }) {
         {against && comparison.isError && <p className="quiet-note">{comparison.error.message}</p>}
       </div>
 
-      <div className="report-delta-metrics" aria-label="Changes since last audit">
-        <Metric label="Score change" value={firstRun ? "New" : signedNumber(scoreDelta)} />
-        <Metric label="Problem change" value={firstRun ? summary.issuesNow || 0 : signedNumber(issueDelta)} />
-        <Metric label="Fixed" value={summary.fixedIssuesCount || 0} />
-        <Metric label="New" value={summary.newIssuesCount || 0} />
-        <Metric label="Still open" value={summary.persistentIssuesCount || 0} />
-      </div>
+      {!skipped && (
+        <div className="report-delta-metrics" aria-label="Changes since last audit">
+          <Metric label="Score change" value={firstRun ? "New" : signedNumber(scoreDelta)} />
+          <Metric label="Problem change" value={firstRun ? summary.issuesNow || 0 : signedNumber(issueDelta)} />
+          <Metric label="Fixed" value={summary.fixedIssuesCount || 0} />
+          <Metric label="New" value={summary.newIssuesCount || 0} />
+          <Metric label="Still open" value={summary.persistentIssuesCount || 0} />
+        </div>
+      )}
 
-      {!firstRun && (
+      {!firstRun && !skipped && (
         <Suspense fallback={null}>
           <PageChangesList changes={delta.pageChanges} />
         </Suspense>
       )}
 
-      {!firstRun && (
+      {!firstRun && !skipped && (
         <TableExport
           filename="problems-since-last-audit"
           label="problems since last audit"
@@ -104,7 +111,7 @@ export function ReportDeltaPanel({ delta: latestDelta, reportId = "" }) {
           ]}
         />
       )}
-      {!firstRun && (
+      {!firstRun && !skipped && (
         <div className="report-delta-grid">
           <DeltaIssueColumn
             title={comparing ? "Fixed between these audits" : "Fixed since last audit"}

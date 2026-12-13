@@ -14,6 +14,7 @@ import {
   validRerunProofReport
 } from "./repair-action-rules.js";
 import { signed, slug } from "./text.js";
+import { isServedErrorReport } from "./served-error.js";
 import { actionModeLabel, actionTypeLabel, block, bullet, fencedBlock, text } from "./repair-implementation-pack.js";
 
 const REPAIR_PROOF_RECEIPT_CONTENT_TYPE = "text/markdown; charset=utf-8";
@@ -56,6 +57,12 @@ function buildRepairProofReceipt({ report = {}, item = {}, action = {}, rerunRep
   const rerunReportId = text(action.rerun_report_id || action.rerunReportId, 160);
   if (!rerunReportId) return receiptError("Attach the fixed rerun report before creating a proof receipt.", 409);
 
+  if (isServedErrorReport(rerunReport)) {
+    return receiptError(
+      "The rerun got an error page instead of the site, so it can't prove this repair. Rerun the audit once the site loads.",
+      409
+    );
+  }
   if (!validRerunProofReport(rerunReport)) {
     return receiptError("The rerun report is missing or invalid. Run the audit again and attach the new report.", 409);
   }
