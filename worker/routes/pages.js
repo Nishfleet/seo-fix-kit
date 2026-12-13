@@ -3,7 +3,7 @@ import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
 import { SHOPIFY_AUDIT_SAMPLE } from "../../shared/shopify-audit-sample.js";
 import { escapeHtml } from "../../shared/html.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
-import { DEMO_PROOF, DEMO_FIXTURE_PATH, demoProofSnippet } from "./demo-proof.js";
+import { DEMO_REPORT_SCRIPT, DEMO_REPORT_STYLE, demoReportMain } from "./demo-report.js";
 import { publicPlans } from "../lib/plan-pricing.js";
 import { articleFor, CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { GLOSSARY } from "../../shared/glossary.js";
@@ -46,7 +46,7 @@ How buying works: the audit is free and shows a site's score and how many proble
 ## Pages
 - [${origin}/](https://seofixkit.com/): Homepage: what the audit checks, how fixes ship, and the free check.
 - [${origin}/check](https://seofixkit.com/check): Anonymous one-page browser-rendered SEO audit. No account, no stored report, no ranking promises.
-- [${origin}/demo](https://seofixkit.com/demo): Public sample report showing rendered-vs-static false-positive guards and repair briefs.
+- [${origin}/demo](https://seofixkit.com/demo): Public sample report for a made-up 46-page React app: score breakdown, raw-vs-rendered evidence, fixes, AI fix prompts, repair queue and a rerun.
 - [${origin}/methodology](https://seofixkit.com/methodology): Proof standard, limits, and boundaries. No ranking or citation guarantees.
 - [${origin}/pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Pro and Agency Workspace plans, billed monthly. Dodo checkout is the price source of truth.
 - [${origin}/proof](https://seofixkit.com/proof): Case study: a before/after repair proof receipt, published with consent.
@@ -326,107 +326,37 @@ function pageSocialHead({ origin, title, description, path = "/" }) {
     <script type="application/ld+json">${jsonLd}</script>`;
 }
 
+const DEMO_TITLE = "Sample SEO audit report - SEO Fix Kit";
+const DEMO_DESCRIPTION =
+  "A full sample SEO Fix Kit report for a made-up 46-page React app: score, problems with raw vs rendered evidence, fixes, AI prompts, repair queue and rerun.";
+
 const demoHtml = (origin) => `<!doctype html>
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sample SEO audit report - SEO Fix Kit</title>
-    <meta name="description" content="Real SEO Fix Kit output for a test page: the warnings a real browser ruled out, and the problems that made the repair queue with fixes." />
-${pageSocialHead({ origin, title: "Sample SEO audit report - SEO Fix Kit", description: "Real SEO Fix Kit output for a test page: the warnings a real browser ruled out, and the problems that made the repair queue with fixes.", path: "/demo" })}
+    <title>${DEMO_TITLE}</title>
+    <meta name="description" content="${escapeHtml(DEMO_DESCRIPTION)}" />
+${pageSocialHead({ origin, title: DEMO_TITLE, description: DEMO_DESCRIPTION, path: "/demo" })}
     <style>
       body { margin: 0; min-width: 0; }
-      main { margin: 0 auto; max-width: 1120px; padding: clamp(40px, 6vw, 72px) 22px 64px; min-width: 0; }
-      .enter > p { max-width: 720px; }
-      .panel p, .panel li { font-size: 16px; }
-      h1 { font-size: var(--text-display); line-height: var(--leading-display); margin: 0 0 20px; max-width: 780px; overflow-wrap: break-word; }
-      h2 { font-size: clamp(22px, 3vw, 28px); line-height: 1.2; margin: 0 0 12px; overflow-wrap: break-word; }
-      p, li { color: var(--ink-soft); font-size: 18px; line-height: 1.6; overflow-wrap: anywhere; word-break: break-word; }
-      section { margin: 0 0 32px; }
-      .grid { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 32px 0; }
-      .panel { display: grid; gap: 8px; min-width: 0; }
-      .panel p { margin: 0; }
-      .panel strong { color: var(--gold); display: block; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-      .panel ul { margin: 0; padding-left: 20px; }
-      .panel li + li { margin-top: 12px; }
-      .proof { border-color: var(--line-accent); }
-      .proof strong { color: var(--accent); }
-      .panel li strong, .panel p strong { color: var(--ink); font-weight: 600; letter-spacing: 0; text-transform: none; font-size: inherit; display: inline; }
-      code { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
-      @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } main { padding-top: 32px; } }
+      main { margin: 0 auto; max-width: 1120px; min-width: 0; padding: clamp(40px, 6vw, 72px) 22px 64px; }
+${DEMO_REPORT_STYLE}
     </style>
   </head>
   <body>
     ${siteHeader(origin)}
-    <main class="hero-light" id="main">
-      <section class="enter">
-        <p class="kicker">Sample report</p>
-        <h1>Sample report: see which warnings a real browser rules out.</h1>
-        <p>Basic SEO scanners read only a page’s raw code, so they flag headings and text that JavaScript adds later. SEO Fix Kit loads the page in a real browser, shows the evidence, and suggests a fix only when something is actually wrong.</p>
-      </section>
-      <section class="grid" aria-label="Sample audit outcome">
-        <article class="panel">
-          <strong>Static scanner</strong>
-          <p>The raw HTML has ${DEMO_PROOF.measured.staticWordCount} visible words and no heading or link. A scanner that reads only raw HTML calls this a thin, broken page.</p>
-        </article>
-        <article class="panel proof">
-          <strong>Real browser</strong>
-          <p>After rendering, the page has one H1, three internal links and ${DEMO_PROOF.measured.renderedWordCount} words. The thin page exists only in the raw HTML.</p>
-        </article>
-        <article class="panel">
-          <strong>Repair queue</strong>
-          <p>No thin-content fix is queued, because the browser evidence rules it out. Real problems still show up (noindex, a canonical conflict, a missing share image, missing schema) with a suggested fix and an exact snippet when the engine can generate one.</p>
-        </article>
-      </section>
-      <section class="panel proof">
-        <h2>Engine output for our test page</h2>
-        <p>Everything below is unedited output from the SEO Fix Kit audit engine, run against our own public test page, <code>${origin}${DEMO_FIXTURE_PATH}</code>. It uses the same engine and the same fields as private reports. None of it is written by hand.</p>
-        <p><strong>Measured on the test page:</strong> ${DEMO_PROOF.measured.staticWordCount} visible words in the raw HTML, against ${DEMO_PROOF.measured.renderedWordCount} words, one H1 and ${DEMO_PROOF.measured.renderedInternalLinkCount} internal links after rendering.</p>
-        <p><strong>False alarms ruled out:</strong></p>
-        <ul>
-${DEMO_PROOF.guards
-  .map(
-    (
-      guard
-    ) => `          <li><strong>${escapeHtml(guard.title)}</strong>\n            <code class="code-block">- Evidence: ${escapeHtml(guard.evidence)}
-- Why: ${escapeHtml(guard.why)}
-- Fix: ${escapeHtml(guard.fix)}</code></li>`
-  )
-  .join("\n")}
-        </ul>
-        <p><strong>What the engine queues for the test page</strong> (severity, problem, suggested fix, and a snippet when the engine can generate one):</p>
-        <ul>
-${DEMO_PROOF.repairPlan.map((item) => `          <li><strong>${escapeHtml(item.severity)}</strong> ${escapeHtml(item.title)}: ${escapeHtml(item.fix)}${item.snippet ? `\n            <code class="code-block">${escapeHtml(demoProofSnippet(item.snippet, origin))}</code>` : ""}</li>`).join("\n")}
-        </ul>
-        <p>Generated with engine v${escapeHtml(DEMO_PROOF.engineVersion)}. Page speed checks are not part of this excerpt. The test page is set to noindex on purpose, and the report says so. After a change ships, rerun the same page: each problem shows as fixed, still open, new or regressed.</p>
-      </section>
-      <section>
-        <h2>What this sample shows</h2>
-        <p>A useful report has to tell a crawler limitation apart from a real problem. SEO Fix Kit does not stop at the first HTML response. It opens the page in a browser, reads the rendered title, description, headings, internal links, schema, social tags, images and body text, and records which raw-HTML warnings are false alarms.</p>
-        <p>On this test page, the raw HTML suggested a missing H1, missing internal links and thin content: ${DEMO_PROOF.measured.staticWordCount} visible words in the raw HTML against ${DEMO_PROOF.measured.renderedWordCount} rendered words. The same comparison filters missing-H1 and missing-link warnings on any site that builds its content with JavaScript.</p>
-        <p>This matters when an AI agent does the fixing. If a scanner says “add an H1” when the page already has one, the agent adds a duplicate heading and makes the page worse. SEO Fix Kit keeps that item out of the repair queue and says why.</p>
-      </section>
-      <section class="grid" aria-label="What a paid Fix Pack uses from the sample">
-        <article class="panel proof">
-          <strong>Evidence</strong>
-          <p>Each problem shows the page URL, the rendered facts, the evidence, and whether it is a real problem or a filtered false alarm. These are the same fields as the engine output above.</p>
-        </article>
-        <article class="panel proof">
-          <strong>Repair scope</strong>
-          <p>Only confirmed problems enter the queue. Each has a severity, a suggested fix, a snippet when the engine can generate one, and a check you can rerun.</p>
-        </article>
-        <article class="panel proof">
-          <strong>Rerun</strong>
-          <p>After a change ships, the same audit checks whether each problem is fixed, still open, new or regressed.</p>
-        </article>
-      </section>
-      <section>
-        <h2>What this sample does not claim</h2>
-        <p>The sample does not claim anything about your site: the output above is for our test page only. Anonymous one-page checks are live at ${origin}/check: paste a public URL to see the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, no email, nothing stored. Full site audits need an email sign-in, and deeper crawls need site verification. Neither the sample nor the check promises rankings, traffic, indexing, revenue, AI citations or visibility in AI answers.</p>
-      </section>
-      ${siteCtaBand(origin)}
+    <main class="hero-light demo" id="main">
+      ${demoReportMain(origin)}
+      ${siteCtaBand(origin, {
+        title: "Get this report for your own site.",
+        text: "Check one page free with no account, or create a free account to audit your whole site.",
+        primary: { href: "/check", label: "Check your own page free" },
+        secondary: { href: "/beta", label: "Create a free account" }
+      })}
     </main>
     ${siteFooter(origin)}
+    <script nonce="__SFK_NONCE__">${DEMO_REPORT_SCRIPT}</script>
   </body>
 </html>`;
 

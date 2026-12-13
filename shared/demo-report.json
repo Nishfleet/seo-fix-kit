@@ -1,0 +1,1315 @@
+{
+  "engineVersion": "0.9.0",
+  "site": {
+    "name": "Tallyloom",
+    "origin": "https://www.tallyloom.example",
+    "stack": "React + Vite single-page app, rendered in the browser",
+    "pages": 46
+  },
+  "audit": {
+    "scannedAt": "2026-11-03T09:00:00.000Z",
+    "score": 36,
+    "penalty": 64,
+    "projected": { "fixes": 3, "from": 36, "to": 58 },
+    "counts": { "critical": 1, "warning": 17, "notice": 93, "guarded": 276 },
+    "issues": [
+      {
+        "key": "Missing H1",
+        "severity": "critical",
+        "count": 1,
+        "penalty": 12,
+        "gain": 12,
+        "why": "The H1 is the main heading. It tells visitors and search engines what the page is about.",
+        "fix": "Add one H1 at the top of the page that names its topic.",
+        "snippet": "<h1>tallyloom.example page</h1>",
+        "acceptance": "The page shows one H1 that names its main topic.",
+        "effort": "15-30 min",
+        "confidence": "verified",
+        "source": "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics",
+        "pages": [{ "path": "/pricing", "evidence": "No rendered H1 found." }],
+        "evidence": "",
+        "proof": {
+          "path": "/pricing",
+          "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+          "rendered": {
+            "title": "Pricing | Tallyloom",
+            "h1": "",
+            "description": "Tallyloom plans are priced by monthly transaction volume. Every plan includes matching, the close checklist and the audit trail.",
+            "canonical": "https://www.tallyloom.example/",
+            "words": 273,
+            "links": 16
+          }
+        },
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: Missing H1 on /pricing\nPage: https://www.tallyloom.example/pricing\nWhat the audit found: No rendered H1 found.\nWhy it matters: The H1 is the main heading. It tells visitors and search engines what the page is about.\nSuggested fix: Add one H1 at the top of the page that names its topic.\nSuggested code:\n```\n<h1>tallyloom.example page</h1>\n```\nDone when: The page shows one H1 that names its main topic.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "Missing meta description",
+        "severity": "warning",
+        "count": 12,
+        "penalty": 10,
+        "gain": 10,
+        "why": "Search engines often use the meta description as the text under your link in results.",
+        "fix": "Add a meta description of 1 to 2 sentences that says what this page offers.",
+        "snippet": "<meta name=\"description\" content=\"A five-day close sounds ambitious until you look at where the time goes.\" />",
+        "acceptance": "The page has one meta description of about 70 to 165 characters.",
+        "effort": "5-15 min",
+        "confidence": "verified",
+        "source": "https://developers.google.com/search/docs/appearance/snippet",
+        "pages": [
+          {
+            "path": "/blog/close-the-books-in-five-days",
+            "evidence": "No meta description found in the rendered page."
+          },
+          {
+            "path": "/blog/payout-reconciliation-guide",
+            "evidence": "No meta description found in the rendered page."
+          },
+          { "path": "/blog/deferred-revenue-explained", "evidence": "No meta description found in the rendered page." },
+          {
+            "path": "/blog/month-end-checklist-template",
+            "evidence": "No meta description found in the rendered page."
+          },
+          {
+            "path": "/blog/why-spreadsheets-break-at-scale",
+            "evidence": "No meta description found in the rendered page."
+          },
+          {
+            "path": "/blog/handling-refunds-and-disputes",
+            "evidence": "No meta description found in the rendered page."
+          },
+          {
+            "path": "/blog/choosing-a-chart-of-accounts",
+            "evidence": "No meta description found in the rendered page."
+          },
+          { "path": "/blog/multi-currency-basics", "evidence": "No meta description found in the rendered page." }
+        ],
+        "evidence": "",
+        "proof": {
+          "path": "/blog/close-the-books-in-five-days",
+          "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+          "rendered": {
+            "title": "How to close the books in five working days | Tallyloom",
+            "h1": "How to close the books in five working days",
+            "description": "",
+            "canonical": "https://www.tallyloom.example/",
+            "words": 341,
+            "links": 17
+          }
+        },
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: Missing meta description on /blog/close-the-books-in-five-days\nPage: https://www.tallyloom.example/blog/close-the-books-in-five-days\nWhat the audit found: No meta description found in the rendered page.\nWhy it matters: Search engines often use the meta description as the text under your link in results.\nSuggested fix: Add a meta description of 1 to 2 sentences that says what this page offers.\nSuggested code:\n```\n<meta name=\"description\" content=\"A five-day close sounds ambitious until you look at where the time goes.\" />\n```\nDone when: The page has one meta description of about 70 to 165 characters.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
+        "severity": "warning",
+        "count": 1,
+        "penalty": 5,
+        "gain": 5,
+        "why": "Google renders JavaScript, but most AI crawlers (ChatGPT, Claude, Perplexity) read only the HTML your server sends. Text that appears later is invisible to them.",
+        "fix": "Serve the page's text in the HTML: server-side rendering, static generation or prerendering for marketing, pricing and docs pages. Keep JavaScript for interactivity only.",
+        "snippet": "",
+        "acceptance": "Fetching the page with JavaScript off (curl or view-source) shows at least 40% of the rendered text.",
+        "effort": "2-8 h",
+        "confidence": "needs-review",
+        "source": "",
+        "pages": [
+          {
+            "path": "/",
+            "evidence": "46 pages show most of their text only after JavaScript runs, led by home: 0 words in the raw HTML, 253 after rendering."
+          }
+        ],
+        "evidence": "",
+        "proof": {
+          "path": "/",
+          "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+          "rendered": {
+            "title": "Tallyloom | Revenue reconciliation for SaaS finance teams",
+            "h1": "Close the books on recurring revenue, not on spreadsheets",
+            "description": "Tallyloom matches payouts, invoices and ledger entries for SaaS finance teams, so month-end close takes days instead of weeks.",
+            "canonical": "https://www.tallyloom.example/",
+            "words": 253,
+            "links": 18
+          }
+        },
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page\nPage: https://www.tallyloom.example/\nWhat the audit found: 46 pages show most of their text only after JavaScript runs, led by home: 0 words in the raw HTML, 253 after rendering.\nWhy it matters: Google renders JavaScript, but most AI crawlers (ChatGPT, Claude, Perplexity) read only the HTML your server sends. Text that appears later is invisible to them.\nSuggested fix: Serve the page's text in the HTML: server-side rendering, static generation or prerendering for marketing, pricing and docs pages. Keep JavaScript for interactivity only.\nDone when: Fetching the page with JavaScript off (curl or view-source) shows at least 40% of the rendered text.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "Broken images",
+        "severity": "warning",
+        "count": 1,
+        "penalty": 5,
+        "gain": 5,
+        "why": "Visitors see an empty box, and the image can't show up in image search or share previews.",
+        "fix": "Upload the missing files again, point the tags at images that exist, or remove the tags.",
+        "snippet": "",
+        "acceptance": "Every image listed here now loads, or you removed it on purpose.",
+        "effort": "15-45 min",
+        "confidence": "verified",
+        "source": "",
+        "pages": [{ "path": "/about", "evidence": "www.tallyloom.example/images/team-offsite.jpg returned 404." }],
+        "evidence": "",
+        "proof": {
+          "path": "/about",
+          "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+          "rendered": {
+            "title": "About | Tallyloom",
+            "h1": "We build the tools we wished we had at month end",
+            "description": "Tallyloom was started by former finance and engineering leads who spent too many month ends inside spreadsheets.",
+            "canonical": "https://www.tallyloom.example/",
+            "words": 256,
+            "links": 16
+          }
+        },
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: Broken images on /about\nPage: https://www.tallyloom.example/about\nWhat the audit found: www.tallyloom.example/images/team-offsite.jpg returned 404.\nWhy it matters: Visitors see an empty box, and the image can't show up in image search or share previews.\nSuggested fix: Upload the missing files again, point the tags at images that exist, or remove the tags.\nDone when: Every image listed here now loads, or you removed it on purpose.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "Heading hierarchy needs cleanup",
+        "severity": "warning",
+        "count": 1,
+        "penalty": 5,
+        "gain": 5,
+        "why": "Headings skip levels or start below H1, so screen readers and search engines get a muddled outline of the page.",
+        "fix": "Use one H1, then H2 for sections and H3 inside them. Don't skip a level.",
+        "snippet": "",
+        "acceptance": "Rerun the audit. This problem is gone, or marked needs review with the reason shown.",
+        "effort": "30-90 min",
+        "confidence": "needs-review",
+        "source": "",
+        "pages": [{ "path": "/pricing", "evidence": "First rendered heading is H2 instead of H1." }],
+        "evidence": "",
+        "proof": {
+          "path": "/pricing",
+          "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+          "rendered": {
+            "title": "Pricing | Tallyloom",
+            "h1": "",
+            "description": "Tallyloom plans are priced by monthly transaction volume. Every plan includes matching, the close checklist and the audit trail.",
+            "canonical": "https://www.tallyloom.example/",
+            "words": 273,
+            "links": 16
+          }
+        },
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: Heading hierarchy needs cleanup on /pricing\nPage: https://www.tallyloom.example/pricing\nWhat the audit found: First rendered heading is H2 instead of H1.\nWhy it matters: Headings skip levels or start below H1, so screen readers and search engines get a muddled outline of the page.\nSuggested fix: Use one H1, then H2 for sections and H3 inside them. Don't skip a level.\nDone when: Rerun the audit. This problem is gone, or marked needs review with the reason shown.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "Unknown URLs return 200 instead of 404 (soft 404)",
+        "severity": "warning",
+        "count": 1,
+        "penalty": 5,
+        "gain": 5,
+        "why": "Every mistyped or deleted URL looks like a real page, so search engines waste crawls on duplicates of your site and may drop real pages as soft 404s.",
+        "fix": "Return a 404 status for paths that don't exist. On single-page apps, have the server or the host's 404 rule send status 404 with your not-found page, instead of a catch-all that serves index.html with 200.",
+        "snippet": "",
+        "acceptance": "A request for a made-up path returns HTTP 404.",
+        "effort": "30-90 min",
+        "confidence": "verified",
+        "source": "https://developers.google.com/search/docs/crawling-indexing/http-network-errors#soft-404-errors",
+        "pages": [],
+        "evidence": "GET https://www.tallyloom.example/seo-fix-kit-missing-page-mw0giw00 returned 200 with an HTML page.",
+        "proof": null,
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: Unknown URLs return 200 instead of 404 (soft 404)\nWhat the audit found: GET https://www.tallyloom.example/seo-fix-kit-missing-page-mw0giw00 returned 200 with an HTML page.\nWhy it matters: Every mistyped or deleted URL looks like a real page, so search engines waste crawls on duplicates of your site and may drop real pages as soft 404s.\nSuggested fix: Return a 404 status for paths that don't exist. On single-page apps, have the server or the host's 404 rule send status 404 with your not-found page, instead of a catch-all that serves index.html with 200.\nDone when: A request for a made-up path returns HTTP 404.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "URLs work with and without a trailing slash",
+        "severity": "warning",
+        "count": 1,
+        "penalty": 5,
+        "gain": 5,
+        "why": "When /page and /page/ both load, links and shares split between two URLs, and search engines may index both as duplicates.",
+        "fix": "Pick one form and 301-redirect the other to it, site-wide, in your server or host settings.",
+        "snippet": "",
+        "acceptance": "Rerun the audit. This problem is gone, or marked needs review with the reason shown.",
+        "effort": "15-45 min",
+        "confidence": "verified",
+        "source": "",
+        "pages": [],
+        "evidence": "/features and /features/ both return 200 with no canonical tag.",
+        "proof": null,
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: URLs work with and without a trailing slash\nWhat the audit found: /features and /features/ both return 200 with no canonical tag.\nWhy it matters: When /page and /page/ both load, links and shares split between two URLs, and search engines may index both as duplicates.\nSuggested fix: Pick one form and 301-redirect the other to it, site-wide, in your server or host settings.\nDone when: Rerun the audit. This problem is gone, or marked needs review with the reason shown.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "Title changed by JavaScript",
+        "severity": "notice",
+        "count": 46,
+        "penalty": 3,
+        "gain": 3,
+        "why": "Google uses the rendered title, but link previews and AI crawlers that don't run JavaScript show the raw one.",
+        "fix": "Render the final title on the server so every crawler sees the same one.",
+        "snippet": "",
+        "acceptance": "The raw HTML title matches the rendered title.",
+        "effort": "15-45 min",
+        "confidence": "verified",
+        "source": "",
+        "pages": [
+          {
+            "path": "/",
+            "evidence": "Raw HTML title: \"Tallyloom\". After rendering: \"Tallyloom | Revenue reconciliation for SaaS finance teams\"."
+          },
+          {
+            "path": "/features",
+            "evidence": "Raw HTML title: \"Tallyloom\". After rendering: \"Features | Tallyloom\"."
+          },
+          {
+            "path": "/integrations",
+            "evidence": "Raw HTML title: \"Tallyloom\". After rendering: \"Integrations | Tallyloom\"."
+          },
+          {
+            "path": "/pricing",
+            "evidence": "Raw HTML title: \"Tallyloom\". After rendering: \"Pricing | Tallyloom\"."
+          },
+          {
+            "path": "/customers",
+            "evidence": "Raw HTML title: \"Tallyloom\". After rendering: \"Customers | Tallyloom\"."
+          },
+          { "path": "/docs", "evidence": "Raw HTML title: \"Tallyloom\". After rendering: \"Docs | Tallyloom\"." },
+          { "path": "/blog", "evidence": "Raw HTML title: \"Tallyloom\". After rendering: \"Blog | Tallyloom\"." },
+          { "path": "/about", "evidence": "Raw HTML title: \"Tallyloom\". After rendering: \"About | Tallyloom\"." }
+        ],
+        "evidence": "",
+        "proof": {
+          "path": "/",
+          "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+          "rendered": {
+            "title": "Tallyloom | Revenue reconciliation for SaaS finance teams",
+            "h1": "Close the books on recurring revenue, not on spreadsheets",
+            "description": "Tallyloom matches payouts, invoices and ledger entries for SaaS finance teams, so month-end close takes days instead of weeks.",
+            "canonical": "https://www.tallyloom.example/",
+            "words": 253,
+            "links": 18
+          }
+        },
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: Title changed by JavaScript on home\nPage: https://www.tallyloom.example/\nWhat the audit found: Raw HTML title: \"Tallyloom\". After rendering: \"Tallyloom | Revenue reconciliation for SaaS finance teams\".\nWhy it matters: Google uses the rendered title, but link previews and AI crawlers that don't run JavaScript show the raw one.\nSuggested fix: Render the final title on the server so every crawler sees the same one.\nDone when: The raw HTML title matches the rendered title.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "Structured data opportunity",
+        "severity": "notice",
+        "count": 33,
+        "penalty": 3,
+        "gain": 3,
+        "why": "Schema markup can make the page eligible for extra details in search results, such as ratings or prices.",
+        "fix": "Add JSON-LD schema that describes only what the page shows.",
+        "snippet": "<script type=\"application/ld+json\">\n{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"WebSite\",\n  \"name\": \"Features | Tallyloom\",\n  \"url\": \"https://www.tallyloom.example\",\n  \"description\": \"Tour Tallyloom: automatic matching, a close checklist, revenue schedules, an audit trail, alerts and board-ready reporting.\"\n}\n</script>",
+        "acceptance": "The JSON-LD is valid and describes only what the page shows.",
+        "effort": "15-30 min",
+        "confidence": "verified",
+        "source": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data",
+        "pages": [
+          { "path": "/features", "evidence": "No JSON-LD structured data found." },
+          { "path": "/integrations", "evidence": "No JSON-LD structured data found." },
+          { "path": "/pricing", "evidence": "No JSON-LD structured data found." },
+          { "path": "/customers", "evidence": "No JSON-LD structured data found." },
+          { "path": "/docs", "evidence": "No JSON-LD structured data found." },
+          { "path": "/blog", "evidence": "No JSON-LD structured data found." },
+          { "path": "/about", "evidence": "No JSON-LD structured data found." },
+          { "path": "/careers", "evidence": "No JSON-LD structured data found." }
+        ],
+        "evidence": "",
+        "proof": {
+          "path": "/features",
+          "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+          "rendered": {
+            "title": "Features | Tallyloom",
+            "h1": "Everything your finance team needs to close on time",
+            "description": "Tour Tallyloom: automatic matching, a close checklist, revenue schedules, an audit trail, alerts and board-ready reporting.",
+            "canonical": "https://www.tallyloom.example/",
+            "words": 262,
+            "links": 20
+          }
+        },
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: Structured data opportunity on /features\nPage: https://www.tallyloom.example/features\nWhat the audit found: No JSON-LD structured data found.\nWhy it matters: Schema markup can make the page eligible for extra details in search results, such as ratings or prices.\nSuggested fix: Add JSON-LD schema that describes only what the page shows.\nSuggested code:\n```\n<script type=\"application/ld+json\">\n{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"WebSite\",\n  \"name\": \"Features | Tallyloom\",\n  \"url\": \"https://www.tallyloom.example\",\n  \"description\": \"Tour Tallyloom: automatic matching, a close checklist, revenue schedules, an audit trail, alerts and board-ready reporting.\"\n}\n</script>\n```\nDone when: The JSON-LD is valid and describes only what the page shows.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "Meta description needs tightening",
+        "severity": "notice",
+        "count": 3,
+        "penalty": 1.5,
+        "gain": 2,
+        "why": "Search engines may rewrite your description, but they start from yours when it's clear.",
+        "fix": "Rewrite it in 1 to 2 sentences that say what the page offers and who it's for.",
+        "snippet": "<meta name=\"description\" content=\"These terms apply when your company uses Tallyloom. By creating a workspace, you agree to them on behalf of your company.\" />",
+        "acceptance": "The page has one meta description of about 70 to 165 characters.",
+        "effort": "5-15 min",
+        "confidence": "verified",
+        "source": "https://developers.google.com/search/docs/appearance/snippet",
+        "pages": [
+          {
+            "path": "/legal/terms",
+            "evidence": "54 characters: \"The terms that apply when your company uses Tallyloom.\""
+          },
+          {
+            "path": "/docs/matching-rules",
+            "evidence": "190 characters: \"Matching rules tell Tallyloom how to pair transactions that do not match on their own, for example when a customer pays from a different company name, or when a fee is netted from a payout..\""
+          },
+          { "path": "/docs/roles-and-permissions", "evidence": "25 characters: \"Tallyloom has four roles.\"" }
+        ],
+        "evidence": "",
+        "proof": {
+          "path": "/legal/terms",
+          "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+          "rendered": {
+            "title": "Terms of service | Tallyloom",
+            "h1": "Terms of service",
+            "description": "The terms that apply when your company uses Tallyloom.",
+            "canonical": "https://www.tallyloom.example/",
+            "words": 260,
+            "links": 16
+          }
+        },
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: Meta description needs tightening on /legal/terms\nPage: https://www.tallyloom.example/legal/terms\nWhat the audit found: 54 characters: \"The terms that apply when your company uses Tallyloom.\"\nWhy it matters: Search engines may rewrite your description, but they start from yours when it's clear.\nSuggested fix: Rewrite it in 1 to 2 sentences that say what the page offers and who it's for.\nSuggested code:\n```\n<meta name=\"description\" content=\"These terms apply when your company uses Tallyloom. By creating a workspace, you agree to them on behalf of your company.\" />\n```\nDone when: The page has one meta description of about 70 to 165 characters.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "Title and H1 name different topics",
+        "severity": "notice",
+        "count": 3,
+        "penalty": 1.5,
+        "gain": 2,
+        "why": "When the title and main heading share no words, search engines get two answers to what the page is about, and searchers who click land on a heading that doesn't match the result.",
+        "fix": "Pick the one search the page should win and use its main words in both the title and the H1.",
+        "snippet": "",
+        "acceptance": "The title and H1 share the page's main topic words.",
+        "effort": "5-15 min",
+        "confidence": "needs-review",
+        "source": "https://developers.google.com/search/docs/appearance/title-link",
+        "pages": [
+          {
+            "path": "/features",
+            "evidence": "Title: \"Features | Tallyloom\". H1: \"Everything your finance team needs to close on time\". They share no topic words."
+          },
+          {
+            "path": "/features/matching",
+            "evidence": "Title: \"Automatic transaction matching | Tallyloom\". H1: \"Match payouts to invoices without a spreadsheet\". They share no topic words."
+          },
+          {
+            "path": "/features/reporting",
+            "evidence": "Title: \"Reporting | Tallyloom\". H1: \"Close reports your board can read\". They share no topic words."
+          }
+        ],
+        "evidence": "",
+        "proof": {
+          "path": "/features",
+          "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+          "rendered": {
+            "title": "Features | Tallyloom",
+            "h1": "Everything your finance team needs to close on time",
+            "description": "Tour Tallyloom: automatic matching, a close checklist, revenue schedules, an audit trail, alerts and board-ready reporting.",
+            "canonical": "https://www.tallyloom.example/",
+            "words": 262,
+            "links": 20
+          }
+        },
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: Title and H1 name different topics on /features\nPage: https://www.tallyloom.example/features\nWhat the audit found: Title: \"Features | Tallyloom\". H1: \"Everything your finance team needs to close on time\". They share no topic words.\nWhy it matters: When the title and main heading share no words, search engines get two answers to what the page is about, and searchers who click land on a heading that doesn't match the result.\nSuggested fix: Pick the one search the page should win and use its main words in both the title and the H1.\nDone when: The title and H1 share the page's main topic words.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "AI agents can't send you a message",
+        "severity": "notice",
+        "count": 1,
+        "penalty": 1,
+        "gain": 1,
+        "why": "Assistants like ChatGPT agent, Claude in Chrome, Comet and Google AI Mode now send messages to businesses for people. They read the page's names and markup rather than its looks, and give up at a CAPTCHA, an unnamed field or a frame they can't enter, then send the person to a site where the job works.",
+        "fix": "Put the facts an agent compares in JSON-LD: price and availability on products, opening hours or a ReserveAction for bookings, a ContactPoint for contact, offers on the pricing page.",
+        "snippet": "",
+        "acceptance": "Rerun the audit. All 6 steps for \"Contact you\" pass.",
+        "effort": "30-90 min",
+        "confidence": "needs-review",
+        "source": "",
+        "pages": [
+          { "path": "/contact", "evidence": "Contact you: 5 of 6 steps pass. Failing: Key facts are in markup." }
+        ],
+        "evidence": "",
+        "proof": {
+          "path": "/contact",
+          "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+          "rendered": {
+            "title": "Contact | Tallyloom",
+            "h1": "Contact us",
+            "description": "Talk to the Tallyloom team about plans, a product demo, support or security.",
+            "canonical": "https://www.tallyloom.example/",
+            "words": 263,
+            "links": 16
+          }
+        },
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: AI agents can't send you a message\nPage: https://www.tallyloom.example/contact\nWhat the audit found: Contact you: 5 of 6 steps pass. Failing: Key facts are in markup.\nWhy it matters: Assistants like ChatGPT agent, Claude in Chrome, Comet and Google AI Mode now send messages to businesses for people. They read the page's names and markup rather than its looks, and give up at a CAPTCHA, an unnamed field or a frame they can't enter, then send the person to a site where the job works.\nSuggested fix: Put the facts an agent compares in JSON-LD: price and availability on products, opening hours or a ReserveAction for bookings, a ContactPoint for contact, offers on the pricing page.\nDone when: Rerun the audit. All 6 steps for \"Contact you\" pass.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "AI agents can't sign a user up",
+        "severity": "notice",
+        "count": 1,
+        "penalty": 1,
+        "gain": 1,
+        "why": "Assistants like ChatGPT agent, Claude in Chrome, Comet and Google AI Mode now sign up for services for people. They read the page's names and markup rather than its looks, and give up at a CAPTCHA, an unnamed field or a frame they can't enter, then send the person to a site where the job works.",
+        "fix": "Link the page from the homepage with plain words agents look for, like Book, Contact, Sign up or Shop. Put the facts an agent compares in JSON-LD: price and availability on products, opening hours or a ReserveAction for bookings, a ContactPoint for contact, offers on the pricing page.",
+        "snippet": "",
+        "acceptance": "Rerun the audit. All 6 steps for \"Sign up\" pass.",
+        "effort": "30-90 min",
+        "confidence": "needs-review",
+        "source": "",
+        "pages": [],
+        "evidence": "Sign up: 4 of 6 steps pass. Failing: Linked from the homepage; Key facts are in markup.",
+        "proof": null,
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: AI agents can't sign a user up\nWhat the audit found: Sign up: 4 of 6 steps pass. Failing: Linked from the homepage; Key facts are in markup.\nWhy it matters: Assistants like ChatGPT agent, Claude in Chrome, Comet and Google AI Mode now sign up for services for people. They read the page's names and markup rather than its looks, and give up at a CAPTCHA, an unnamed field or a frame they can't enter, then send the person to a site where the job works.\nSuggested fix: Link the page from the homepage with plain words agents look for, like Book, Contact, Sign up or Shop. Put the facts an agent compares in JSON-LD: price and availability on products, opening hours or a ReserveAction for bookings, a ContactPoint for contact, offers on the pricing page.\nDone when: Rerun the audit. All 6 steps for \"Sign up\" pass.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "AI Answer Readiness: first paragraph doesn't state the facts up front",
+        "severity": "notice",
+        "count": 1,
+        "penalty": 1,
+        "gain": 1,
+        "why": "AI answers and snippets lift the first lines under the heading. If they don't name the subject and a fact, something else gets quoted.",
+        "fix": "Open with one or two sentences that answer the page's main question in the words people search: what it is, who it's for, and one concrete number.",
+        "snippet": "",
+        "acceptance": "The first paragraph of each listed page names its subject (and its top query) and states a fact.",
+        "effort": "15-30 min",
+        "confidence": "needs-review",
+        "source": "",
+        "pages": [
+          {
+            "path": "/integrations",
+            "evidence": "On /integrations, the first paragraph never names the page's subject: \"Tallyloom connects to the tools that hold your revenue data. Each connection syncs every hour, keeps a full history, and is read-only unless you turn on a featu\"."
+          }
+        ],
+        "evidence": "",
+        "proof": {
+          "path": "/integrations",
+          "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+          "rendered": {
+            "title": "Integrations | Tallyloom",
+            "h1": "Integrations",
+            "description": "Tallyloom connects to payment processors, accounting ledgers, banks, billing platforms, CRMs, data warehouses and team chat.",
+            "canonical": "https://www.tallyloom.example/",
+            "words": 266,
+            "links": 22
+          }
+        },
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: AI Answer Readiness: first paragraph doesn't state the facts up front\nPage: https://www.tallyloom.example/integrations\nWhat the audit found: On /integrations, the first paragraph never names the page's subject: \"Tallyloom connects to the tools that hold your revenue data. Each connection syncs every hour, keeps a full history, and is read-only unless you turn on a featu\".\nWhy it matters: AI answers and snippets lift the first lines under the heading. If they don't name the subject and a fact, something else gets quoted.\nSuggested fix: Open with one or two sentences that answer the page's main question in the words people search: what it is, who it's for, and one concrete number.\nDone when: The first paragraph of each listed page names its subject (and its top query) and states a fact.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "AI Answer Readiness: nothing tells agents where your key files are",
+        "severity": "notice",
+        "count": 1,
+        "penalty": 1,
+        "gain": 1,
+        "why": "Agents check the homepage's Link header and /.well-known/ before crawling. A Link header pointing at your sitemap and llms.txt lets them start from your best pages.",
+        "fix": "Add a Link header to the homepage for your sitemap and llms.txt, and publish /.well-known/api-catalog (RFC 9727) listing your API docs and OpenAPI file. If you run an MCP server, publish its server card, and a /.well-known/poppy.json so personal agents (Poppy) can find it and sign users in.",
+        "snippet": "Link: </sitemap.xml>; rel=\"sitemap\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"",
+        "acceptance": "GET / returns a Link header naming your sitemap (and llms.txt if you have one).",
+        "effort": "15-30 min",
+        "confidence": "needs-review",
+        "source": "",
+        "pages": [],
+        "evidence": "The homepage sends no Link header for agents, and none of API catalog (RFC 9727), MCP server card, A2A agent card, Agent Skills index, AI catalog (draft), agents.json (IETF draft), OAuth discovery, Personal Agent Protocol (Poppy), Universal Commerce Protocol profile, Agentic Commerce Protocol discovery, NLWeb /ask endpoint, Web Bot Auth key directory answered.",
+        "proof": null,
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: AI Answer Readiness: nothing tells agents where your key files are\nWhat the audit found: The homepage sends no Link header for agents, and none of API catalog (RFC 9727), MCP server card, A2A agent card, Agent Skills index, AI catalog (draft), agents.json (IETF draft), OAuth discovery, Personal Agent Protocol (Poppy), Universal Commerce Protocol profile, Agentic Commerce Protocol discovery, NLWeb /ask endpoint, Web Bot Auth key directory answered.\nWhy it matters: Agents check the homepage's Link header and /.well-known/ before crawling. A Link header pointing at your sitemap and llms.txt lets them start from your best pages.\nSuggested fix: Add a Link header to the homepage for your sitemap and llms.txt, and publish /.well-known/api-catalog (RFC 9727) listing your API docs and OpenAPI file. If you run an MCP server, publish its server card, and a /.well-known/poppy.json so personal agents (Poppy) can find it and sign users in.\nSuggested code:\n```\nLink: </sitemap.xml>; rel=\"sitemap\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\"\n```\nDone when: GET / returns a Link header naming your sitemap (and llms.txt if you have one).\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "AI Answer Readiness: optional llms.txt is not reachable",
+        "severity": "notice",
+        "count": 1,
+        "penalty": 1,
+        "gain": 1,
+        "why": "llms.txt is an optional file that points AI tools to your key pages. It is not required and does not make AI tools mention you.",
+        "fix": "If you want one, publish a short /llms.txt that links to your main product, pricing, support and docs pages and says what you don't offer.",
+        "snippet": "",
+        "acceptance": "GET /llms.txt returns 200 with a short summary of your public pages. Your copy still makes no promise of AI visibility or citations.",
+        "effort": "15-30 min",
+        "confidence": "needs-review",
+        "source": "",
+        "pages": [],
+        "evidence": "GET /llms.txt returned 404. This is advisory only; it is not a ranking, visibility, or citation failure.",
+        "proof": null,
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: AI Answer Readiness: optional llms.txt is not reachable\nWhat the audit found: GET /llms.txt returned 404. This is advisory only; it is not a ranking, visibility, or citation failure.\nWhy it matters: llms.txt is an optional file that points AI tools to your key pages. It is not required and does not make AI tools mention you.\nSuggested fix: If you want one, publish a short /llms.txt that links to your main product, pricing, support and docs pages and says what you don't offer.\nDone when: GET /llms.txt returns 200 with a short summary of your public pages. Your copy still makes no promise of AI visibility or citations.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "No RSS or Atom feed linked",
+        "severity": "notice",
+        "count": 1,
+        "penalty": 1,
+        "gain": 1,
+        "why": "Readers follow publishers in Google Discover and Publisher Center through a feed, and feed readers and AI assistants use it to pick up new posts.",
+        "fix": "Publish a feed of your latest articles and link it in the head of every page: <link rel=\"alternate\" type=\"application/rss+xml\" title=\"Latest\" href=\"/feed.xml\">.",
+        "snippet": "",
+        "acceptance": "Rerun the audit. This problem is gone, or marked needs review with the reason shown.",
+        "effort": "30-60 min",
+        "confidence": "verified",
+        "source": "https://developers.google.com/search/docs/appearance/google-discover",
+        "pages": [],
+        "evidence": "No crawled page has a <link rel=\"alternate\" type=\"application/rss+xml\"> in its head.",
+        "proof": null,
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: No RSS or Atom feed linked\nWhat the audit found: No crawled page has a <link rel=\"alternate\" type=\"application/rss+xml\"> in its head.\nWhy it matters: Readers follow publishers in Google Discover and Publisher Center through a feed, and feed readers and AI assistants use it to pick up new posts.\nSuggested fix: Publish a feed of your latest articles and link it in the head of every page: <link rel=\"alternate\" type=\"application/rss+xml\" title=\"Latest\" href=\"/feed.xml\">.\nDone when: Rerun the audit. This problem is gone, or marked needs review with the reason shown.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "Pages don't preload on hover",
+        "severity": "notice",
+        "count": 1,
+        "penalty": 1,
+        "gain": 1,
+        "why": "Speculation rules let Chrome start loading the next page when a visitor hovers or taps a link, so most clicks open instantly. WordPress 6.8 and Shopify add them by default; other stacks need one script tag.",
+        "fix": "Add <script type=\"speculationrules\">{\"prefetch\":[{\"where\":{\"href_matches\":\"/*\"},\"eagerness\":\"moderate\"}]}</script> to your layout, and exclude cart, logout and other links that change state.",
+        "snippet": "",
+        "acceptance": "Rerun the audit. This problem is gone, or marked needs review with the reason shown.",
+        "effort": "5-15 min",
+        "confidence": "verified",
+        "source": "https://developer.chrome.com/docs/web-platform/prerender-pages",
+        "pages": [],
+        "evidence": "/ has no speculationrules script or instant-page library.",
+        "proof": null,
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: Pages don't preload on hover\nWhat the audit found: / has no speculationrules script or instant-page library.\nWhy it matters: Speculation rules let Chrome start loading the next page when a visitor hovers or taps a link, so most clicks open instantly. WordPress 6.8 and Shopify add them by default; other stacks need one script tag.\nSuggested fix: Add <script type=\"speculationrules\">{\"prefetch\":[{\"where\":{\"href_matches\":\"/*\"},\"eagerness\":\"moderate\"}]}</script> to your layout, and exclude cart, logout and other links that change state.\nDone when: Rerun the audit. This problem is gone, or marked needs review with the reason shown.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      },
+      {
+        "key": "Sitemap lists URLs whose canonical points elsewhere",
+        "severity": "notice",
+        "count": 1,
+        "penalty": 1,
+        "gain": 1,
+        "why": "A sitemap should list canonical URLs only. Listing the duplicate dilutes which version you want indexed.",
+        "fix": "List the canonical URL instead of each of these.",
+        "snippet": "",
+        "acceptance": "Every URL in the sitemap loads with HTTP 200, is indexable and is its own canonical.",
+        "effort": "15-30 min",
+        "confidence": "verified",
+        "source": "",
+        "pages": [],
+        "evidence": "45 sitemap URLs: https://www.tallyloom.example/features, https://www.tallyloom.example/integrations, https://www.tallyloom.example/pricing, https://www.tallyloom.example/customers, https://www.tallyloom.example/docs and 40 more.",
+        "proof": null,
+        "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit found this problem. Please fix it.\n\nProblem: Sitemap lists URLs whose canonical points elsewhere\nWhat the audit found: 45 sitemap URLs: https://www.tallyloom.example/features, https://www.tallyloom.example/integrations, https://www.tallyloom.example/pricing, https://www.tallyloom.example/customers, https://www.tallyloom.example/docs and 40 more.\nWhy it matters: A sitemap should list canonical URLs only. Listing the duplicate dilutes which version you want indexed.\nSuggested fix: List the canonical URL instead of each of these.\nDone when: Every URL in the sitemap loads with HTTP 200, is indexable and is its own canonical.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated."
+      }
+    ],
+    "guards": [
+      {
+        "key": "canonical exists after render",
+        "count": 46,
+        "why": "The raw HTML lacks this, but the page has it once the browser runs its JavaScript. Nothing to fix.",
+        "example": { "path": "/", "evidence": "Rendered canonical: https://www.tallyloom.example/" }
+      },
+      {
+        "key": "internal links exist after render",
+        "count": 46,
+        "why": "The links are added by JavaScript. Raw HTML has none, but the loaded page does.",
+        "example": { "path": "/", "evidence": "18 rendered internal links found." }
+      },
+      {
+        "key": "rendered content is not thin",
+        "count": 46,
+        "why": "Google runs the JavaScript, so the page is not thin for Google Search. Most AI crawlers read only the raw HTML; AI Answer Readiness covers that.",
+        "example": { "path": "/", "evidence": "253 rendered words found." }
+      },
+      {
+        "key": "social images exist after render",
+        "count": 46,
+        "why": "The raw HTML lacks this, but the page has it once the browser runs its JavaScript. Nothing to fix.",
+        "example": {
+          "path": "/",
+          "evidence": "Rendered og:image: https://www.tallyloom.example/og/default.png; twitter:image: https://www.tallyloom.example/og/default.png"
+        }
+      },
+      {
+        "key": "H1 exists after render",
+        "count": 45,
+        "why": "The H1 is added by JavaScript. Tools that only read raw HTML would call it missing. The page is fine.",
+        "example": {
+          "path": "/",
+          "evidence": "Rendered H1: \"Close the books on recurring revenue, not on spreadsheets\""
+        }
+      },
+      {
+        "key": "meta description exists after render",
+        "count": 34,
+        "why": "The raw HTML lacks this, but the page has it once the browser runs its JavaScript. Nothing to fix.",
+        "example": {
+          "path": "/",
+          "evidence": "Rendered description: \"Tallyloom matches payouts, invoices and ledger entries for SaaS finance teams, so month-end close takes days instead of weeks.\""
+        }
+      },
+      {
+        "key": "structured data exists after render",
+        "count": 13,
+        "why": "The raw HTML lacks this, but the page has it once the browser runs its JavaScript. Nothing to fix.",
+        "example": { "path": "/", "evidence": "Rendered schema types: Organization, WebSite" }
+      }
+    ],
+    "pages": [
+      { "path": "/", "score": 94, "rawWords": 0, "words": 253, "rawLinks": 0, "links": 18, "issues": 2 },
+      { "path": "/features", "score": 97, "rawWords": 0, "words": 262, "rawLinks": 0, "links": 20, "issues": 3 },
+      { "path": "/integrations", "score": 97, "rawWords": 0, "words": 266, "rawLinks": 0, "links": 22, "issues": 3 },
+      { "path": "/pricing", "score": 81, "rawWords": 0, "words": 273, "rawLinks": 0, "links": 16, "issues": 4 },
+      { "path": "/customers", "score": 98, "rawWords": 0, "words": 289, "rawLinks": 0, "links": 16, "issues": 2 },
+      { "path": "/docs", "score": 98, "rawWords": 0, "words": 253, "rawLinks": 0, "links": 20, "issues": 2 },
+      { "path": "/blog", "score": 98, "rawWords": 0, "words": 272, "rawLinks": 0, "links": 26, "issues": 2 },
+      { "path": "/about", "score": 93, "rawWords": 0, "words": 256, "rawLinks": 0, "links": 16, "issues": 3 },
+      { "path": "/careers", "score": 98, "rawWords": 0, "words": 263, "rawLinks": 0, "links": 16, "issues": 2 },
+      { "path": "/contact", "score": 97, "rawWords": 0, "words": 263, "rawLinks": 0, "links": 16, "issues": 3 },
+      { "path": "/security", "score": 98, "rawWords": 0, "words": 272, "rawLinks": 0, "links": 16, "issues": 2 },
+      { "path": "/changelog", "score": 98, "rawWords": 0, "words": 257, "rawLinks": 0, "links": 16, "issues": 2 },
+      { "path": "/legal/privacy", "score": 98, "rawWords": 0, "words": 257, "rawLinks": 0, "links": 16, "issues": 2 },
+      { "path": "/legal/terms", "score": 97, "rawWords": 0, "words": 260, "rawLinks": 0, "links": 16, "issues": 3 },
+      {
+        "path": "/features/matching",
+        "score": 97,
+        "rawWords": 0,
+        "words": 339,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 3
+      },
+      {
+        "path": "/features/close-checklist",
+        "score": 98,
+        "rawWords": 0,
+        "words": 312,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 2
+      },
+      {
+        "path": "/features/revenue-schedules",
+        "score": 98,
+        "rawWords": 0,
+        "words": 307,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 2
+      },
+      {
+        "path": "/features/audit-trail",
+        "score": 98,
+        "rawWords": 0,
+        "words": 300,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 2
+      },
+      { "path": "/features/alerts", "score": 98, "rawWords": 0, "words": 304, "rawLinks": 0, "links": 16, "issues": 2 },
+      {
+        "path": "/features/reporting",
+        "score": 97,
+        "rawWords": 0,
+        "words": 288,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 3
+      },
+      {
+        "path": "/integrations/payment-processors",
+        "score": 98,
+        "rawWords": 0,
+        "words": 282,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 2
+      },
+      {
+        "path": "/integrations/accounting-ledgers",
+        "score": 98,
+        "rawWords": 0,
+        "words": 282,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 2
+      },
+      {
+        "path": "/integrations/banking-feeds",
+        "score": 98,
+        "rawWords": 0,
+        "words": 282,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 2
+      },
+      {
+        "path": "/integrations/billing-platforms",
+        "score": 98,
+        "rawWords": 0,
+        "words": 282,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 2
+      },
+      {
+        "path": "/integrations/crm",
+        "score": 98,
+        "rawWords": 0,
+        "words": 282,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 2
+      },
+      {
+        "path": "/integrations/data-warehouse",
+        "score": 98,
+        "rawWords": 0,
+        "words": 286,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 2
+      },
+      {
+        "path": "/integrations/spreadsheets",
+        "score": 98,
+        "rawWords": 0,
+        "words": 284,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 2
+      },
+      {
+        "path": "/integrations/chat-alerts",
+        "score": 98,
+        "rawWords": 0,
+        "words": 282,
+        "rawLinks": 0,
+        "links": 16,
+        "issues": 2
+      },
+      {
+        "path": "/docs/getting-started",
+        "score": 98,
+        "rawWords": 0,
+        "words": 276,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/docs/connect-a-ledger",
+        "score": 98,
+        "rawWords": 0,
+        "words": 261,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/docs/matching-rules",
+        "score": 97,
+        "rawWords": 0,
+        "words": 272,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 3
+      },
+      { "path": "/docs/exports", "score": 98, "rawWords": 0, "words": 252, "rawLinks": 0, "links": 17, "issues": 2 },
+      {
+        "path": "/docs/roles-and-permissions",
+        "score": 97,
+        "rawWords": 0,
+        "words": 276,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 3
+      },
+      { "path": "/docs/api", "score": 98, "rawWords": 0, "words": 256, "rawLinks": 0, "links": 17, "issues": 2 },
+      {
+        "path": "/blog/close-the-books-in-five-days",
+        "score": 94,
+        "rawWords": 0,
+        "words": 341,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/blog/payout-reconciliation-guide",
+        "score": 94,
+        "rawWords": 0,
+        "words": 312,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/blog/deferred-revenue-explained",
+        "score": 94,
+        "rawWords": 0,
+        "words": 291,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/blog/month-end-checklist-template",
+        "score": 94,
+        "rawWords": 0,
+        "words": 283,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/blog/why-spreadsheets-break-at-scale",
+        "score": 94,
+        "rawWords": 0,
+        "words": 283,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/blog/handling-refunds-and-disputes",
+        "score": 94,
+        "rawWords": 0,
+        "words": 292,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/blog/choosing-a-chart-of-accounts",
+        "score": 94,
+        "rawWords": 0,
+        "words": 274,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/blog/multi-currency-basics",
+        "score": 94,
+        "rawWords": 0,
+        "words": 277,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/blog/preparing-for-your-first-audit",
+        "score": 94,
+        "rawWords": 0,
+        "words": 268,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/blog/accruals-without-the-guesswork",
+        "score": 94,
+        "rawWords": 0,
+        "words": 287,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/blog/cash-flow-forecast-from-reconciled-data",
+        "score": 94,
+        "rawWords": 0,
+        "words": 264,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      },
+      {
+        "path": "/blog/what-auditors-ask-for",
+        "score": 94,
+        "rawWords": 0,
+        "words": 269,
+        "rawLinks": 0,
+        "links": 17,
+        "issues": 2
+      }
+    ],
+    "proofs": [
+      {
+        "path": "/",
+        "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+        "rendered": {
+          "title": "Tallyloom | Revenue reconciliation for SaaS finance teams",
+          "h1": "Close the books on recurring revenue, not on spreadsheets",
+          "description": "Tallyloom matches payouts, invoices and ledger entries for SaaS finance teams, so month-end close takes days instead of weeks.",
+          "canonical": "https://www.tallyloom.example/",
+          "words": 253,
+          "links": 18
+        }
+      },
+      {
+        "path": "/pricing",
+        "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+        "rendered": {
+          "title": "Pricing | Tallyloom",
+          "h1": "",
+          "description": "Tallyloom plans are priced by monthly transaction volume. Every plan includes matching, the close checklist and the audit trail.",
+          "canonical": "https://www.tallyloom.example/",
+          "words": 273,
+          "links": 16
+        }
+      },
+      {
+        "path": "/blog/close-the-books-in-five-days",
+        "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+        "rendered": {
+          "title": "How to close the books in five working days | Tallyloom",
+          "h1": "How to close the books in five working days",
+          "description": "",
+          "canonical": "https://www.tallyloom.example/",
+          "words": 341,
+          "links": 17
+        }
+      },
+      {
+        "path": "/integrations/payment-processors",
+        "raw": { "title": "Tallyloom", "h1": "", "description": "", "canonical": "", "words": 0, "links": 0 },
+        "rendered": {
+          "title": "Integrations | Tallyloom",
+          "h1": "Connect Tallyloom to payment processors",
+          "description": "Connect Tallyloom to payment processors to sync payouts, charges, refunds and disputes.",
+          "canonical": "https://www.tallyloom.example/",
+          "words": 282,
+          "links": 16
+        }
+      }
+    ],
+    "queue": [
+      {
+        "priority": 1,
+        "key": "Missing H1",
+        "severity": "critical",
+        "pages": 1,
+        "gain": 12,
+        "effort": "15-30 min",
+        "workType": "review",
+        "acceptance": "The page shows one H1 that names its main topic.",
+        "rerun": "fixed"
+      },
+      {
+        "priority": 2,
+        "key": "Heading hierarchy needs cleanup",
+        "severity": "warning",
+        "pages": 1,
+        "gain": 5,
+        "effort": "30-90 min",
+        "workType": "review",
+        "acceptance": "Rerun the audit. This problem is gone, or marked needs review with the reason shown.",
+        "rerun": "fixed"
+      },
+      {
+        "priority": 3,
+        "key": "Broken images",
+        "severity": "warning",
+        "pages": 1,
+        "gain": 5,
+        "effort": "15-45 min",
+        "workType": "content",
+        "acceptance": "Every image listed here now loads, or you removed it on purpose.",
+        "rerun": "fixed"
+      },
+      {
+        "priority": 4,
+        "key": "Missing meta description",
+        "severity": "warning",
+        "pages": 12,
+        "gain": 10,
+        "effort": "5-15 min",
+        "workType": "content",
+        "acceptance": "The page has one meta description of about 70 to 165 characters.",
+        "rerun": "fixed"
+      },
+      {
+        "priority": 5,
+        "key": "Unknown URLs return 200 instead of 404 (soft 404)",
+        "severity": "warning",
+        "pages": 1,
+        "gain": 5,
+        "effort": "30-90 min",
+        "workType": "technical",
+        "acceptance": "A request for a made-up path returns HTTP 404.",
+        "rerun": "fixed"
+      },
+      {
+        "priority": 6,
+        "key": "URLs work with and without a trailing slash",
+        "severity": "warning",
+        "pages": 1,
+        "gain": 5,
+        "effort": "15-45 min",
+        "workType": "review",
+        "acceptance": "Rerun the audit. This problem is gone, or marked needs review with the reason shown.",
+        "rerun": "fixed"
+      },
+      {
+        "priority": 7,
+        "key": "Duplicate title tags across crawled pages",
+        "severity": "warning",
+        "pages": 1,
+        "gain": 0,
+        "effort": "30-90 min",
+        "workType": "content",
+        "acceptance": "Every page you want in search has its own title.",
+        "rerun": "fixed"
+      },
+      {
+        "priority": 8,
+        "key": "Near-duplicate rendered content",
+        "severity": "warning",
+        "pages": 1,
+        "gain": 0,
+        "effort": "1-3 hours",
+        "workType": "content",
+        "acceptance": "Rerun the audit. This problem no longer shows.",
+        "rerun": "still_open"
+      },
+      {
+        "priority": 9,
+        "key": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
+        "severity": "warning",
+        "pages": 1,
+        "gain": 5,
+        "effort": "2-8 h",
+        "workType": "technical",
+        "acceptance": "Fetching the page with JavaScript off (curl or view-source) shows at least 40% of the rendered text.",
+        "rerun": "still_open"
+      },
+      {
+        "priority": 10,
+        "key": "Title changed by JavaScript",
+        "severity": "notice",
+        "pages": 46,
+        "gain": 3,
+        "effort": "15-45 min",
+        "workType": "code",
+        "acceptance": "The raw HTML title matches the rendered title.",
+        "rerun": "still_open"
+      },
+      {
+        "priority": 11,
+        "key": "Title and H1 name different topics",
+        "severity": "notice",
+        "pages": 3,
+        "gain": 2,
+        "effort": "5-15 min",
+        "workType": "content",
+        "acceptance": "The title and H1 share the page's main topic words.",
+        "rerun": "still_open"
+      },
+      {
+        "priority": 12,
+        "key": "Structured data opportunity",
+        "severity": "notice",
+        "pages": 33,
+        "gain": 3,
+        "effort": "15-30 min",
+        "workType": "review",
+        "acceptance": "The JSON-LD is valid and describes only what the page shows.",
+        "rerun": "still_open"
+      }
+    ],
+    "prompt": "You are a senior web developer and SEO expert. My website is https://www.tallyloom.example/.\nAn SEO Fix Kit audit scored it 36/100. Please fix these 5 problems, most important first. Finish one before starting the next.\n\n1. Missing H1 on /pricing\nPage: https://www.tallyloom.example/pricing\nWhat the audit found: No rendered H1 found.\nWhy it matters: The H1 is the main heading. It tells visitors and search engines what the page is about.\nSuggested fix: Add one H1 at the top of the page that names its topic.\nSuggested code:\n```\n<h1>tallyloom.example page</h1>\n```\nDone when: The page shows one H1 that names its main topic.\n\n2. Heading hierarchy needs cleanup on /pricing\nPage: https://www.tallyloom.example/pricing\nWhat the audit found: First rendered heading is H2 instead of H1.\nWhy it matters: Headings skip levels or start below H1, so screen readers and search engines get a muddled outline of the page.\nSuggested fix: Use one H1, then H2 for sections and H3 inside them. Don't skip a level.\nDone when: Rerun the audit. This problem is gone, or marked needs review with the reason shown.\n\n3. Broken images on /about\nPage: https://www.tallyloom.example/about\nWhat the audit found: www.tallyloom.example/images/team-offsite.jpg returned 404.\nWhy it matters: Visitors see an empty box, and the image can't show up in image search or share previews.\nSuggested fix: Upload the missing files again, point the tags at images that exist, or remove the tags.\nDone when: Every image listed here now loads, or you removed it on purpose.\n\n4. Missing meta description (12 pages)\nPages: https://www.tallyloom.example/blog/close-the-books-in-five-days, https://www.tallyloom.example/blog/payout-reconciliation-guide, https://www.tallyloom.example/blog/deferred-revenue-explained, https://www.tallyloom.example/blog/month-end-checklist-template, https://www.tallyloom.example/blog/why-spreadsheets-break-at-scale, https://www.tallyloom.example/blog/handling-refunds-and-disputes, https://www.tallyloom.example/blog/choosing-a-chart-of-accounts, https://www.tallyloom.example/blog/multi-currency-basics, https://www.tallyloom.example/blog/preparing-for-your-first-audit, https://www.tallyl…\nWhat the audit found: No meta description found in the rendered page.\nWhy it matters: Search engines often use the meta description as the text under your link in results.\nSuggested fix: Add a meta description of 1 to 2 sentences that says what this page offers.\nSuggested code:\n```\n<meta name=\"description\" content=\"A five-day close sounds ambitious until you look at where the time goes.\" />\n```\nDone when: The page has one meta description of about 70 to 165 characters.\n\n5. Unknown URLs return 200 instead of 404 (soft 404)\nWhat the audit found: GET https://www.tallyloom.example/seo-fix-kit-missing-page-mw0giw00 returned 200 with an HTML page.\nWhy it matters: Every mistyped or deleted URL looks like a real page, so search engines waste crawls on duplicates of your site and may drop real pages as soft 404s.\nSuggested fix: Return a 404 status for paths that don't exist. On single-page apps, have the server or the host's 404 rule send status 404 with your not-found page, instead of a catch-all that serves index.html with 200.\nDone when: A request for a made-up path returns HTTP 404.\n\n- If you can see my code, make the smallest change that fixes it and show me the diff.\n- If you can't see my code, give me short step-by-step instructions for my platform.\n- Use the real URLs, titles and content from my site. Never invent facts, reviews or prices.\n- Don't change anything unrelated.\n- When you're done, list what you changed for each problem."
+  },
+  "rerun": {
+    "scannedAt": "2026-11-10T09:00:00.000Z",
+    "score": 68,
+    "changes": [
+      "Each page sets its own canonical URL, instead of every page pointing at the homepage.",
+      "Each blog post has its own meta description.",
+      "The pricing page heading is an H1.",
+      "The missing team photo on the about page was replaced.",
+      "Unknown URLs return a real 404, and URLs with a trailing slash redirect to the version without one.",
+      "Each integration page has its own title.",
+      "Marketing pages and blog posts are prerendered at build time, so their text is in the HTML. The docs section is still rendered in the browser."
+    ],
+    "counts": { "critical": 0, "warning": 2, "notice": 67, "guarded": 42 },
+    "summary": { "issuesBefore": 111, "issuesNow": 69, "fixed": 58, "stillOpen": 53, "new": 16 },
+    "fixed": [
+      {
+        "key": "Missing H1",
+        "severity": "critical",
+        "before": 1,
+        "after": 0,
+        "beforeEvidence": "No rendered H1 found.",
+        "afterEvidence": ""
+      },
+      {
+        "key": "Missing meta description",
+        "severity": "warning",
+        "before": 12,
+        "after": 0,
+        "beforeEvidence": "No meta description found in the rendered page.",
+        "afterEvidence": ""
+      },
+      {
+        "key": "Heading hierarchy needs cleanup",
+        "severity": "warning",
+        "before": 1,
+        "after": 0,
+        "beforeEvidence": "First rendered heading is H2 instead of H1.",
+        "afterEvidence": ""
+      },
+      {
+        "key": "Broken images",
+        "severity": "warning",
+        "before": 1,
+        "after": 0,
+        "beforeEvidence": "www.tallyloom.example/images/team-offsite.jpg returned 404.",
+        "afterEvidence": ""
+      },
+      {
+        "key": "Unknown URLs return 200 instead of 404 (soft 404)",
+        "severity": "warning",
+        "before": 1,
+        "after": 0,
+        "beforeEvidence": "GET https://www.tallyloom.example/seo-fix-kit-missing-page-mw0giw00 returned 200 with an HTML page.",
+        "afterEvidence": ""
+      },
+      {
+        "key": "URLs work with and without a trailing slash",
+        "severity": "warning",
+        "before": 1,
+        "after": 0,
+        "beforeEvidence": "/features and /features/ both return 200 with no canonical tag.",
+        "afterEvidence": ""
+      },
+      {
+        "key": "Sitemap lists URLs whose canonical points elsewhere",
+        "severity": "notice",
+        "before": 1,
+        "after": 0,
+        "beforeEvidence": "45 sitemap URLs: https://www.tallyloom.example/features, https://www.tallyloom.example/integrations, https://www.tallyloom.example/pricing, https://www.tallyloom.example/customers, https://www.tallyloom.example/docs and 40 more.",
+        "afterEvidence": ""
+      }
+    ],
+    "open": [
+      {
+        "key": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
+        "severity": "warning",
+        "before": 1,
+        "after": 1,
+        "beforeEvidence": "46 pages show most of their text only after JavaScript runs, led by home: 0 words in the raw HTML, 253 after rendering.",
+        "afterEvidence": "7 pages show most of their text only after JavaScript runs, led by /docs: 0 words in the raw HTML, 253 after rendering."
+      },
+      {
+        "key": "Structured data opportunity",
+        "severity": "notice",
+        "before": 33,
+        "after": 33,
+        "beforeEvidence": "No JSON-LD structured data found.",
+        "afterEvidence": "No JSON-LD structured data found."
+      },
+      {
+        "key": "Title changed by JavaScript",
+        "severity": "notice",
+        "before": 46,
+        "after": 7,
+        "beforeEvidence": "Raw HTML title: \"Tallyloom\". After rendering: \"Tallyloom | Revenue reconciliation for SaaS finance teams\".",
+        "afterEvidence": "Raw HTML title: \"Tallyloom\". After rendering: \"Docs | Tallyloom\"."
+      },
+      {
+        "key": "Meta description needs tightening",
+        "severity": "notice",
+        "before": 3,
+        "after": 11,
+        "beforeEvidence": "54 characters: \"The terms that apply when your company uses Tallyloom.\"",
+        "afterEvidence": "54 characters: \"The terms that apply when your company uses Tallyloom.\""
+      },
+      {
+        "key": "Title and H1 name different topics",
+        "severity": "notice",
+        "before": 3,
+        "after": 4,
+        "beforeEvidence": "Title: \"Features | Tallyloom\". H1: \"Everything your finance team needs to close on time\". They share no topic words.",
+        "afterEvidence": "Title: \"Features | Tallyloom\". H1: \"Everything your finance team needs to close on time\". They share no topic words."
+      },
+      {
+        "key": "No RSS or Atom feed linked",
+        "severity": "notice",
+        "before": 1,
+        "after": 1,
+        "beforeEvidence": "No crawled page has a <link rel=\"alternate\" type=\"application/rss+xml\"> in its head.",
+        "afterEvidence": "No crawled page has a <link rel=\"alternate\" type=\"application/rss+xml\"> in its head."
+      },
+      {
+        "key": "Pages don't preload on hover",
+        "severity": "notice",
+        "before": 1,
+        "after": 1,
+        "beforeEvidence": "/ has no speculationrules script or instant-page library.",
+        "afterEvidence": "/ has no speculationrules script or instant-page library."
+      },
+      {
+        "key": "AI Answer Readiness: optional llms.txt is not reachable",
+        "severity": "notice",
+        "before": 1,
+        "after": 1,
+        "beforeEvidence": "GET /llms.txt returned 404. This is advisory only; it is not a ranking, visibility, or citation failure.",
+        "afterEvidence": "GET /llms.txt returned 404. This is advisory only; it is not a ranking, visibility, or citation failure."
+      },
+      {
+        "key": "AI Answer Readiness: first paragraph doesn't state the facts up front",
+        "severity": "notice",
+        "before": 1,
+        "after": 1,
+        "beforeEvidence": "On /integrations, the first paragraph never names the page's subject: \"Tallyloom connects to the tools that hold your revenue data. Each connection syncs every hour, keeps a full history, and is read-only unless you turn on a featu\".",
+        "afterEvidence": "On /integrations, the first paragraph never names the page's subject: \"Tallyloom connects to the tools that hold your revenue data. Each connection syncs every hour, keeps a full history, and is read-only unless you turn on a featu\"."
+      },
+      {
+        "key": "AI Answer Readiness: nothing tells agents where your key files are",
+        "severity": "notice",
+        "before": 1,
+        "after": 1,
+        "beforeEvidence": "The homepage sends no Link header for agents, and none of API catalog (RFC 9727), MCP server card, A2A agent card, Agent Skills index, AI catalog (draft), agents.json (IETF draft), OAuth discovery, Personal Agent Protocol (Poppy), Universal Commerce Protocol profile, Agentic Commerce Protocol discovery, NLWeb /ask endpoint, Web Bot Auth key directory answered.",
+        "afterEvidence": "The homepage sends no Link header for agents, and none of API catalog (RFC 9727), MCP server card, A2A agent card, Agent Skills index, AI catalog (draft), agents.json (IETF draft), OAuth discovery, Personal Agent Protocol (Poppy), Universal Commerce Protocol profile, Agentic Commerce Protocol discovery, NLWeb /ask endpoint, Web Bot Auth key directory answered."
+      },
+      {
+        "key": "AI agents can't send you a message",
+        "severity": "notice",
+        "before": 1,
+        "after": 1,
+        "beforeEvidence": "Contact you: 5 of 6 steps pass. Failing: Key facts are in markup.",
+        "afterEvidence": "Contact you: 5 of 6 steps pass. Failing: Key facts are in markup."
+      },
+      {
+        "key": "AI agents can't sign a user up",
+        "severity": "notice",
+        "before": 1,
+        "after": 1,
+        "beforeEvidence": "Sign up: 4 of 6 steps pass. Failing: Linked from the homepage; Key facts are in markup.",
+        "afterEvidence": "Sign up: 4 of 6 steps pass. Failing: Linked from the homepage; Key facts are in markup."
+      }
+    ],
+    "new": [
+      {
+        "key": "Trust pages are missing",
+        "severity": "warning",
+        "before": 0,
+        "after": 1,
+        "beforeEvidence": "",
+        "afterEvidence": "Across 46 crawled pages and their links: no editorial or review policy, no author pages."
+      },
+      {
+        "key": "Pages linked only from menus and footers",
+        "severity": "notice",
+        "before": 0,
+        "after": 1,
+        "beforeEvidence": "",
+        "afterEvidence": "1 page with no link from page content: https://www.tallyloom.example/changelog."
+      },
+      {
+        "key": "Internal link opportunities",
+        "severity": "notice",
+        "before": 0,
+        "after": 1,
+        "beforeEvidence": "",
+        "afterEvidence": "7 unlinked mentions: on /pricing, link \"audit trail\" to /features/audit-trail, on /security, link \"audit trail\" to /features/audit-trail, on /docs, link \"audit trail\" to /features/audit-trail, on /pricing, link \"revenue schedules\" to /features/revenue-schedules and 3 more."
+      },
+      {
+        "key": "Pages miss Google's helpful content signals",
+        "severity": "notice",
+        "before": 0,
+        "after": 1,
+        "beforeEvidence": "",
+        "afterEvidence": "Scored 73/100 on 11 of Google's self-assessment questions. Missed: Does the content show original research, testing or first-hand experience? (0 of 39 content pages describe their own testing, data or experience.) Does it back up claims with links to sources? (0 of 39 content pages link out to a source.) Is there a substantial, complete answer on each page? (7 of 39 content pages have 300+ words (median 282).)"
+      },
+      {
+        "key": "Weak pages to merge, noindex or improve",
+        "severity": "notice",
+        "before": 0,
+        "after": 1,
+        "beforeEvidence": "",
+        "afterEvidence": "3 to merge, 36 to noindex. First: /docs into /docs/api, /docs/connect-a-ledger into /integrations/accounting-ledgers, /docs/exports into /docs, / and 35 more."
+      },
+      {
+        "key": "Articles aren't ready for Google Discover",
+        "severity": "notice",
+        "before": 0,
+        "after": 1,
+        "beforeEvidence": "",
+        "afterEvidence": "Of 12 articles: 12 without max-image-preview:large; 12 without an image declared at least 1200px wide."
+      }
+    ]
+  }
+}
