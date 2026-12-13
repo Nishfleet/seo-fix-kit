@@ -172,6 +172,30 @@ test("checking /pricing alone doesn't say pricing is missing from the menu", () 
   assert.equal(withHome.filter((item) => /Pricing page is missing/.test(item.title)).length, 1);
 });
 
+test("a homepage that redirects / to /en/ still gets the pricing-in-menu check", () => {
+  const link = (href) => ({ href: `https://a.example${href}`, nav: true });
+  const page = (path, links = [], landed = path) => ({
+    url: `https://a.example${path}`,
+    finalUrl: `https://a.example${landed}`,
+    status: 200,
+    isHtml: true,
+    static: { wordCount: 300, links },
+    rendered: { finalUrl: `https://a.example${landed}`, status: 200, internalLinks: links, title: landed }
+  });
+  const menu = ["/en/docs", "/en/blog", "/en/about"].map(link);
+  const missing = (pages) => navFindings({ pages }).filter((item) => /Pricing page is missing/.test(item.title));
+  const redirected = missing([page("/", menu, "/en/"), page("/en/pricing", menu)]);
+  assert.equal(redirected.length, 1);
+  assert.match(redirected[0].evidence, /^\/en\/pricing exists/);
+  assert.equal(missing([page("/ai", menu), page("/pricing", menu)]).length, 0, "a short path is not a homepage");
+  assert.equal(
+    missing([page("/", [...menu, link("/en/pricing")], "/en/"), page("/en/pricing", menu)]).length,
+    0,
+    "pricing already in the menu"
+  );
+  assert.equal(missing([page("/en/docs", menu), page("/en/pricing", menu)]).length, 0, "not the homepage");
+});
+
 test("server response time names the page that was checked", () => {
   const page = (path) => ({
     url: `https://a.example${path}`,
