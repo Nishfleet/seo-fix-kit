@@ -6,12 +6,39 @@ every submission, post and message himself, from his own accounts.
 
 ## Before you submit or send anything
 
-- [ ] Open `https://seofixkit.com/pricing` and confirm: Free; Fix Pack $99 one-time per report; Pro $49.99 a month with a 7-day free trial; Agency Workspace $149.99 a month. Pro and Agency amounts come from Dodo, not from code.
+- [ ] Open `https://seofixkit.com/pricing` and confirm: Free; Fix Pack $99 one-time per report, with the line "Early bird: save 67% Regular price $299. Offer ends 12 Jan 2027." (shown from 14 December 2026 to 12 January 2027, and only while Dodo charges $99); Pro $49.99 a month with a 7-day free trial (checkout asks for a card); Agency Workspace $149.99 a month. All amounts come from Dodo, cached for an hour (`worker/lib/plan-pricing.js`); the early-bird dates come from `SEOFIXKIT_LAUNCH_DATE` (`shared/early-bird.js`).
 - [ ] Confirm the GitHub pull request row shows on `/pricing` before any copy mentions pull requests (it appears only when the GitHub App is configured).
-- [ ] Fix the "Fix before submitting" items in `store-listings.md` first.
+- [ ] Clear the items still marked Open under "Fix before submitting" in `store-listings.md` (the rest are done on this branch).
+- [ ] Store images are in `store-assets/` (`store-assets/README.md` says which file goes in which form field). Screenshots are still yours to take; website screenshots are being captured into `store-assets/screenshots/`.
+- [ ] Any copy that quotes the Fix Pack price says "$99 early-bird price until 12 January", or leaves the price out. After 12 January it is $299.
 - [ ] Create each account, accept each set of terms and pay each fee yourself. The only fee in this kit is the Chrome Web Store's one-time $5 developer registration.
 - [ ] Keep the product name "SEO Fix Kit" everywhere.
 - [ ] No ranking, traffic, indexing or AI-citation promises anywhere.
+
+## 13 January 2027: end the early-bird price in Dodo (owner)
+
+The early-bird offer's last day is 12 January 2027. At 00:00 UTC on 13 January (05:30
+IST) the site stops showing the early-bird line, but checkout charges whatever the Dodo
+product says, and `/pricing` shows that price. Until you raise it to $299, the Fix Pack
+still sells at $99, now without the badge. Do this early on 13 January:
+
+1. Sign in to the Dodo Payments dashboard in live mode and open Products.
+2. Open the Fix Pack product (its ID is the `DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID` secret),
+   edit its price from $99 (the early-bird price, which ended on 12 January) to $299,
+   keep it one-time and in USD, and save. Dodo lets you
+   edit a product's price at any time (the pricing type can't change); the new price
+   applies to new purchases ([Dodo: Products](https://docs.dodopayments.com/features/products)).
+   The repo docs don't name Dodo's exact buttons beyond Products, so follow the dashboard
+   from there.
+3. If the regional products are set (`docs/regional-pricing.md`), edit them the same way:
+   Fix Pack (T1) from $39 to $119, and Fix Pack (T2) from $59 to $179
+   (`DODO_SEOFIXKIT_PRODUCT_FIX_PACK_T1_ID` and `_T2_ID`; the numbers are `PRICE_TIERS`
+   in `shared/regional-pricing.js`).
+4. Within an hour (the site caches Dodo prices for 3,600 seconds), open
+   `https://seofixkit.com/pricing` in a private window and confirm the Fix Pack shows
+   $299 and no early-bird line. Shopify Billing reads the same Dodo price
+   (`docs/shopify-app-store.md`), so it changes too.
+5. Update any directory or store listing that still says $99.
 
 ## Files
 
@@ -19,6 +46,7 @@ every submission, post and message himself, from his own accounts.
 - `directories.md`: copy for AlternativeTo, SaaSHub, G2, Capterra, Directree and SaaS Hive.
 - `launch-posts.md`: Product Hunt, Show HN, Indie Hackers, LinkedIn and X.
 - `outreach.md`: one personal message to each of the 19 prospects in `docs/market.md`, plus a follow-up.
+- `search-console-and-bing.md`: verify seofixkit.com in Google Search Console and Bing Webmaster Tools, submit the sitemap, and connect both inside SEO Fix Kit.
 
 ## Positioning used throughout
 

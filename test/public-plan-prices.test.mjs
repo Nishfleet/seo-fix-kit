@@ -109,3 +109,25 @@ test("no public page or agent file names Repair Sprint, which the pricing page d
   for (const path of ["/llms.txt", "/llms-full.txt"]) pages.set(path, await renderPublic(path, ENV));
   for (const [path, page] of pages) assert.doesNotMatch(page.html, /Repair Sprint/, path);
 });
+
+test("launch copy that quotes the Fix Pack's early-bird price says it is early-bird and when it ends", async () => {
+  const { EARLY_BIRD, earlyBirdOffer } = await import("../shared/early-bird.js");
+  const config = readFileSync(new URL("../cloudflare.config.ts", import.meta.url), "utf8");
+  const launch = config.match(/SEOFIXKIT_LAUNCH_DATE: bindings\.text\("(\d{4}-\d{2}-\d{2})"\)/)[1];
+  const offer = earlyBirdOffer(launch, new Date(`${launch}T00:00:00Z`));
+  const [day, month] = offer.endsLabel.split(" ");
+  const ends = new RegExp(`\\b${day} ${month}`);
+  const dir = new URL("../docs/launch/", import.meta.url);
+  let quoted = 0;
+  for (const name of ["README.md", "directories.md", "launch-posts.md", "outreach.md", "store-listings.md"]) {
+    const blocks = readFileSync(new URL(name, dir), "utf8").split(/\n\s*\n|\n(?=\s*(?:[-*>|]|\d+\.) )/);
+    for (const block of blocks) {
+      if (!/Fix Pack/.test(block) || !block.includes(`$${EARLY_BIRD.price}`)) continue;
+      quoted += 1;
+      assert.match(block, /early.bird/i, `${name}: ${block}`);
+      assert.match(block, ends, `${name} should say the offer ends ${offer.endsLabel}: ${block}`);
+      assert.ok(block.includes(`$${EARLY_BIRD.regularPrice}`), `${name} should name the regular price: ${block}`);
+    }
+  }
+  assert.ok(quoted > 0);
+});
