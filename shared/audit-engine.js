@@ -162,6 +162,7 @@ import { lookupBrandAuthority } from "./brand-authority.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { baseTagFacts, htmlHygiene, hygieneFindings, retiredMarkup } from "./hygiene-rules.js";
+import { detectFramework } from "./framework-detect.js";
 import { brandMarkupFacts, logoProbeTargets, siteNameFindings } from "./site-name-rules.js";
 import {
   buildSchemaSnippet,
@@ -3990,6 +3991,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     bodySample: bodyText.slice(0, 280),
     leadText: leadText.slice(0, 600),
     tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
+    framework: detectFramework(html),
     hygiene: htmlHygiene(html, staticMarkup, page.href, bodyText),
     ...(baseTag.count ? { baseTag } : {}),
     agent: {
