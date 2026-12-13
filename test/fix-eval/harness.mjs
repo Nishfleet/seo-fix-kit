@@ -21,7 +21,7 @@ export function startServer() {
   const server = http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url, `http://${request.headers.host}`);
-      const result = await handler(url, request.method || "GET");
+      const result = await handler(url, request.method || "GET", request.headers);
       response.writeHead(result.status, { "content-type": result.type || "text/html; charset=utf-8" });
       response.end(request.method === "HEAD" ? undefined : result.body);
     } catch (error) {
@@ -51,7 +51,7 @@ export function createStubEngine() {
         let finalUrl = "";
         return {
           async goto(url) {
-            const response = await fetch(url);
+            const response = await fetch(url, { headers: { "x-fix-eval-browser": "1" } });
             body = await response.text();
             finalUrl = response.url;
             return { status: () => response.status };
@@ -90,7 +90,7 @@ export function siteFiles(publicDir, origin, extra = {}) {
 
 function repoHandler(framework, files, origin) {
   const { render, publicDir } = RENDERERS[framework];
-  return async (url) => {
+  return async (url, method, headers = {}) => {
     const path = decodeURIComponent(url.pathname);
     const asset = `${publicDir}${path.replace(/^\/+/, "")}`;
     if (path !== "/" && files.has(asset) && /\.\w+$/.test(path)) {
@@ -98,7 +98,7 @@ function repoHandler(framework, files, origin) {
       return { status: 200, type: CONTENT_TYPES[ext] || "text/plain", body: withOrigin(files.get(asset), origin) };
     }
     if (/\.\w+$/.test(path) && !/\.html?$/.test(path)) return { status: 404, body: "<h1>Not found</h1>" };
-    const html = await render(files, path, origin);
+    const html = await render(files, path, origin, { browser: headers["x-fix-eval-browser"] === "1" });
     if (html === null)
       return { status: 404, body: '<!doctype html><title>Not found</title><h1>Not found</h1><a href="/">Home</a>' };
     return { status: 200, body: withOrigin(html, origin) };

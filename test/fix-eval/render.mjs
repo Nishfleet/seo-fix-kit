@@ -424,8 +424,22 @@ async function renderRemix(files, route) {
   return doc(mod.render());
 }
 
-function renderViteSpa(files) {
-  return files.get("index.html") || null;
+async function renderViteSpa(files, route, origin, { browser = false } = {}) {
+  const shell = files.get("index.html");
+  if (!shell || !browser) return shell || null;
+  const slug = route.replace(/^\/+|\/+$/g, "");
+  const name = slug ? slug[0].toUpperCase() + slug.slice(1) : "Index";
+  const page = ["tsx", "jsx"].map((ext) => `src/pages/${name}.${ext}`).find((path) => files.has(path));
+  if (!page) return shell;
+  const entry = `
+    import Page from "./${page}";
+    import { createElement } from "react";
+    import { renderToStaticMarkup } from "react-dom/server";
+    export function render() {
+      return renderToStaticMarkup(createElement(Page));
+    }`;
+  const mod = await runBundle(files, entry);
+  return shell.replace(/<div id="root"><\/div>/, `<div id="root">${mod.render()}</div>`);
 }
 
 function renderHtml(files, route) {

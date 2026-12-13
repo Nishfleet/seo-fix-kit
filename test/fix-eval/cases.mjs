@@ -578,7 +578,7 @@ const viteSpa = [
   },
   {
     name: "content only rendered by JavaScript",
-    defect: /^Missing H1/,
+    defect: /^AI Answer Readiness: page text needs JavaScript/,
     files: { "index.html": viteIndex() }
   },
   {

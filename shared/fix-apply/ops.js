@@ -299,13 +299,15 @@ export function jsonLdLiveMatches(expected, blocks = []) {
   return wanted.every((node) => live.has(node));
 }
 
+const PLACEHOLDER_VALUE = /^\[[^\]]+\]$/;
+
 export function fieldsFromSnippet(snippet = "") {
   const text = String(snippet || "");
   if (!text.trim()) return {};
   const fields = readHeadFields(`<head>${text}</head>`);
   const out = {};
   for (const key of ["title", "description", "canonical", "og:title", "og:description"]) {
-    if (fields[key]) out[key] = fields[key];
+    if (fields[key] && !PLACEHOLDER_VALUE.test(fields[key])) out[key] = fields[key];
   }
   const placeholderImage = /no working og:image/i.test(text);
   if (fields["og:image"] && !placeholderImage) out["og:image"] = fields["og:image"];

@@ -1,0 +1,171 @@
+import { detectLanguage } from "./technical-rules.js";
+
+export const PLACEHOLDER_VALUE = /^\[[^\]]+\]$/;
+export const DESCRIPTION_PLACEHOLDER =
+  "[Describe this page in 120 to 155 characters: what it offers and who it is for]";
+export const TITLE_PLACEHOLDER = "[Name what this page offers in about 50 to 60 characters]";
+
+const TITLE_MAX = 60;
+const DESCRIPTION_MIN = 70;
+const DESCRIPTION_MAX = 155;
+const SEPARATOR = /\s+[|\-–—·•:]\s+/;
+const TRACKING_PARAM =
+  /^(utm_[a-z_]+|gclid|gbraid|wbraid|fbclid|msclkid|dclid|yclid|twclid|ttclid|li_fat_id|mc_cid|mc_eid|_ga|_gl|igshid|srsltid)$/i;
+
+const clean = (value) =>
+  String(value ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const escapeHtml = (value) =>
+  String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function cutAtWord(text, max) {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max + 1);
+  const space = cut.lastIndexOf(" ");
+  return (space > max * 0.6 ? cut.slice(0, space) : text.slice(0, max)).replace(/[\s,;:|\-–—·•]+$/, "");
+}
+
+export function shortenTitle(title, max = TITLE_MAX) {
+  const text = clean(title);
+  if (text.length <= max) return text;
+  const parts = text.split(SEPARATOR);
+  const separators = text.match(new RegExp(SEPARATOR.source, "g")) || [];
+  for (let count = parts.length - 1; count >= 1; count -= 1) {
+    const joined = parts
+      .slice(0, count)
+      .reduce((out, part, index) => (index ? `${out}${separators[index - 1]}${part}` : part), "");
+    if (joined.length <= max && joined.length >= 12) return joined;
+  }
+  return cutAtWord(text, max);
+}
+
+export function suggestTitle(facts = {}) {
+  const brand = clean(facts.openGraph?.siteName);
+  for (const source of [facts.h1s?.[0], facts.openGraph?.title]) {
+    const text = clean(source);
+    if (text.length < 12) continue;
+    const branded = brand && !text.toLowerCase().includes(brand.toLowerCase()) ? `${text} | ${brand}` : text;
+    return shortenTitle(branded.length <= TITLE_MAX ? branded : text);
+  }
+  return "";
+}
+
+export function suggestHeading(facts = {}) {
+  const title = clean(facts.title);
+  const first = title.split(SEPARATOR)[0];
+  return first.length >= 3 ? first : title;
+}
+
+export function headingSnippet(facts = {}) {
+  return `<h1>${escapeHtml(suggestHeading(facts) || "[Name the topic of this page]")}</h1>`;
+}
+
+function fitDescription(text) {
+  const cleaned = clean(text);
+  if (cleaned.length <= DESCRIPTION_MAX) return cleaned;
+  const sentences = cleaned.match(/[^.!?]+[.!?]+(?=\s|$)/g) || [];
+  let fitted = "";
+  for (const sentence of sentences) {
+    const next = `${fitted} ${sentence.trim()}`.trim();
+    if (next.length > DESCRIPTION_MAX) break;
+    fitted = next;
+  }
+  if (fitted.length >= DESCRIPTION_MIN) return fitted;
+  return `${cutAtWord(cleaned, DESCRIPTION_MAX - 1)}…`;
+}
+
+export function suggestDescription(facts = {}) {
+  for (const source of [facts.leadText, facts.bodySample, facts.openGraph?.description]) {
+    const fitted = fitDescription(source);
+    if (fitted.length >= DESCRIPTION_MIN && clean(fitted) !== clean(facts.description)) return fitted;
+  }
+  return "";
+}
+
+export function descriptionSnippet(facts = {}) {
+  return `<meta name="description" content="${escapeHtml(suggestDescription(facts) || DESCRIPTION_PLACEHOLDER)}" />`;
+}
+
+export function titleSnippet(facts = {}) {
+  return `<title>${escapeHtml(suggestTitle(facts) || TITLE_PLACEHOLDER)}</title>`;
+}
+
+export function langSnippet(facts = {}) {
+  const lang = detectLanguage(
+    [facts.title, facts.h1s?.join(" "), facts.leadText, facts.bodySample].filter(Boolean).join(" ")
+  );
+  return lang ? `<html lang="${lang}">` : '<html lang="[language code, such as en or de]">';
+}
+
+export function canonicalUrl(value) {
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    for (const name of [...url.searchParams.keys()]) if (TRACKING_PARAM.test(name)) url.searchParams.delete(name);
+    return url.href;
+  } catch {
+    return String(value || "");
+  }
+}
+
+export function canonicalSnippet(value) {
+  return `<link rel="canonical" href="${escapeHtml(canonicalUrl(value))}" />`;
+}
+
+function hostLabels(url) {
+  return new URL(url).hostname
+    .replace(/^www\./, "")
+    .split(".")
+    .slice(0, -1)
+    .join(" ")
+    .toLowerCase();
+}
+
+export function siteName(url, facts = {}) {
+  const declared = clean(facts.openGraph?.siteName || facts.siteName);
+  if (declared) return declared;
+  const parts = clean(facts.title).split(SEPARATOR).filter(Boolean);
+  if (parts.length > 1) {
+    const host = hostLabels(url).replace(/[^a-z0-9]/g, "");
+    const byHost = parts.find(
+      (part) =>
+        host &&
+        part
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "")
+          .includes(host)
+    );
+    if (byHost) return byHost;
+    const byHostWord = parts.find((part) =>
+      part
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .some((word) => word.length > 3 && host.includes(word))
+    );
+    if (byHostWord) return byHostWord;
+    return [...parts].sort((a, b) => a.length - b.length)[0];
+  }
+  if (parts.length === 1) return parts[0];
+  return new URL(url).hostname.replace(/^www\./, "");
+}
+
+export function buildSchemaSnippet(url, facts = {}) {
+  const page = new URL(url);
+  const home = `${page.origin}/`;
+  const description = clean(facts.description) || suggestDescription(facts);
+  const isHome = page.pathname === "/" || page.pathname === "";
+  const data = isHome
+    ? { "@context": "https://schema.org", "@type": "WebSite", name: siteName(url, facts), url: home }
+    : {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: clean(facts.title) || suggestHeading(facts) || page.pathname,
+        url: canonicalUrl(url),
+        isPartOf: { "@type": "WebSite", url: home }
+      };
+  if (description) data.description = description;
+  const json = JSON.stringify(data, null, 2).replace(/</g, "\\u003c");
+  return `<script type="application/ld+json">\n${json}\n</script>`;
+}

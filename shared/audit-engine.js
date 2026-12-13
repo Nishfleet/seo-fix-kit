@@ -163,6 +163,19 @@ import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { baseTagFacts, htmlHygiene, hygieneFindings, retiredMarkup } from "./hygiene-rules.js";
 import { brandMarkupFacts, logoProbeTargets, siteNameFindings } from "./site-name-rules.js";
+import {
+  buildSchemaSnippet,
+  canonicalSnippet,
+  DESCRIPTION_PLACEHOLDER,
+  descriptionSnippet,
+  headingSnippet,
+  langSnippet,
+  shortenTitle,
+  suggestDescription,
+  suggestTitle,
+  TITLE_PLACEHOLDER,
+  titleSnippet
+} from "./snippet-builders.js";
 import { schemaVocabFindings, schemaVocabProblems } from "./schema-vocab-rules.js";
 import { complianceFindings } from "./compliance-rules.js";
 import { aiActFindings } from "./ai-act-rules.js";
@@ -4565,7 +4578,7 @@ function buildFindings({
         "The title is the clickable headline in search results and the text on the browser tab.",
         rendered.title ? `Current title: "${rendered.title}"` : "No title found.",
         "Write a title that names what this page offers, used on no other page.",
-        { source: DOCS.title, snippet: `<title>${escapeHtml(suggestTitle(page.url, rendered))}</title>` }
+        { source: DOCS.title, snippet: titleSnippet(rendered) }
       );
     } else if (titleWidth > 65) {
       const wide = hasWideCharacters(rendered.title);
@@ -4581,7 +4594,7 @@ function buildFindings({
           : "Cut the title to about 60 characters and put the main topic first.",
         {
           source: DOCS.title,
-          snippet: wide ? undefined : `<title>${escapeHtml(trimSentence(rendered.title, 58))}</title>`
+          snippet: wide ? undefined : `<title>${escapeHtml(shortenTitle(rendered.title))}</title>`
         }
       );
     }
@@ -4595,7 +4608,7 @@ function buildFindings({
         "Add a meta description of 1 to 2 sentences that says what this page offers.",
         {
           source: DOCS.snippets,
-          snippet: `<meta name="description" content="${escapeHtml(suggestDescription(rendered))}" />`
+          snippet: descriptionSnippet(rendered)
         }
       );
     } else if (displayWidth(rendered.description) < 70 || displayWidth(rendered.description) > 165) {
@@ -4607,7 +4620,7 @@ function buildFindings({
         "Rewrite it in 1 to 2 sentences that say what the page offers and who it's for.",
         {
           source: DOCS.snippets,
-          snippet: `<meta name="description" content="${escapeHtml(suggestDescription(rendered))}" />`
+          snippet: descriptionSnippet(rendered)
         }
       );
     }
@@ -4619,7 +4632,7 @@ function buildFindings({
         "The H1 is the main heading. It tells visitors and search engines what the page is about.",
         "No rendered H1 found.",
         "Add one H1 at the top of the page that names its topic.",
-        { source: DOCS.javascript, snippet: `<h1>${escapeHtml(suggestTitle(page.url, rendered))}</h1>` }
+        { source: DOCS.javascript, snippet: headingSnippet(rendered) }
       );
     } else if (rendered.h1s.length > 1) {
       issue(
@@ -4669,7 +4682,7 @@ function buildFindings({
         "A canonical tag tells search engines which URL to show when the same page is reachable at more than one address.",
         "No rel=canonical in the rendered HTML or in an HTTP Link header.",
         "Add a canonical tag with this page's preferred URL.",
-        { source: DOCS.javascript, snippet: `<link rel="canonical" href="${finalUrl}" />` }
+        { source: DOCS.javascript, snippet: canonicalSnippet(finalUrl) }
       );
 
     if (!rendered.viewport)
@@ -4689,7 +4702,7 @@ function buildFindings({
         "The lang attribute tells browsers, screen readers and translation tools what language the page is in.",
         "No lang attribute found on the rendered html element.",
         'Add a truthful language code such as <html lang="en">.',
-        { snippet: '<html lang="en">' }
+        { snippet: langSnippet(rendered) }
       );
 
     if (!rendered.charset)
@@ -5169,7 +5182,7 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
     {
       title: "Canonical tag",
       body: "Use this when the page has one preferred public URL.",
-      snippet: `<link rel="canonical" href="${page.rendered?.finalUrl || page.finalUrl || page.url}" />`
+      snippet: canonicalSnippet(page.rendered?.finalUrl || page.finalUrl || page.url)
     },
     {
       title: "Basic WebSite schema",
@@ -5351,8 +5364,8 @@ function titleMatch(rules, finding, fallback) {
 }
 
 function buildSocialSnippet(url, facts, declaredImages = []) {
-  const title = escapeHtml(facts.title || suggestTitle(url, facts));
-  const description = escapeHtml(facts.description || suggestDescription(facts));
+  const title = escapeHtml(facts.title || suggestTitle(facts) || TITLE_PLACEHOLDER);
+  const description = escapeHtml(facts.description || suggestDescription(facts) || DESCRIPTION_PLACEHOLDER);
   const origin = new URL(url).origin;
   const liveImage =
     declaredImages.find((check) => check.key === "og" && check.ok && check.url.startsWith(origin)) ||
@@ -5387,21 +5400,6 @@ function buildAppleTouchIconSnippet(url, declaredImages = []) {
     ? `<!-- ${verified.url} was verified to load as an image during this audit. Apple expects a square PNG, ideally 180x180. -->\n`
     : `<!-- No icon file loaded at ${origin}/apple-touch-icon.png during this audit. Create a square 180x180 PNG there, or point href at your real icon file, before shipping this tag. -->\n`;
   return `${note}<link rel="apple-touch-icon" href="${href}" />`;
-}
-
-function buildSchemaSnippet(url, facts) {
-  const origin = new URL(url).origin;
-  return `<script type="application/ld+json">\n${JSON.stringify(
-    {
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: facts.title || new URL(url).hostname,
-      url: origin,
-      description: facts.description || suggestDescription(facts)
-    },
-    null,
-    2
-  )}\n</script>`;
 }
 
 function shouldRunPageSpeed(startUrl, options = {}) {
@@ -6456,41 +6454,6 @@ function decodeEntities(value) {
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">");
-}
-
-function suggestTitle(url, facts) {
-  const host = new URL(url).hostname.replace(/^www\./, "");
-  const firstH1 = facts.h1s?.[0];
-  return trimSentence(firstH1 || `${host} page`, 58);
-}
-
-function suggestDescription(facts = {}) {
-  const base =
-    facts.leadText ||
-    facts.bodySample ||
-    facts.title ||
-    "Clear page summary that explains the offer, audience, and next action.";
-  const cleaned = base.replace(/\s+/g, " ").trim();
-  const max = 155;
-  if (cleaned.length <= max) return cleaned;
-  const sentences = cleaned.match(/[^.!?]+[.!?]+(?=\s|$)/g) || [];
-  let fitted = "";
-  for (const sentence of sentences) {
-    const next = `${fitted} ${sentence.trim()}`.trim();
-    if (next.length > max) break;
-    fitted = next;
-  }
-  if (fitted.length >= 70) return fitted;
-  const cut = cleaned.slice(0, max - 1);
-  return `${cut.slice(0, cut.lastIndexOf(" ") > 0 ? cut.lastIndexOf(" ") : cut.length).replace(/[,;:\s]+$/, "")}…`;
-}
-
-function trimSentence(value, max) {
-  const cleaned = String(value || "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (cleaned.length <= max) return cleaned;
-  return `${cleaned.slice(0, max - 1).trim()}...`;
 }
 
 const SYSTEM_CLOCK = Object.freeze({ now: () => Date.now() });
