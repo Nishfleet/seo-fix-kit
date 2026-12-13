@@ -8,7 +8,7 @@ const get = (path, init = {}) =>
   app.fetch(new Request(`https://seofixkit.com${path}`, init), { WAITLIST_DB: createTestD1() }, ctx);
 
 test("static marketing HTML is cached briefly and served stale while it revalidates", async () => {
-  assert.match(MARKETING_HTML_CACHE, /^public, max-age=\d{1,3}, stale-while-revalidate=\d+$/);
+  assert.match(MARKETING_HTML_CACHE, /^private, max-age=\d{1,3}, stale-while-revalidate=\d+$/);
   const maxAge = Number(MARKETING_HTML_CACHE.match(/max-age=(\d+)/)[1]);
   assert.ok(maxAge > 0 && maxAge <= 300, "a short max-age");
   for (const path of ["/privacy", "/methodology", "/check", "/docs", "/blog", "/changelog"]) {
