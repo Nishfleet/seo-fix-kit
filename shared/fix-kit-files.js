@@ -185,7 +185,7 @@ function headSnippetFiles(report = {}) {
 
 function robotsFile(report = {}) {
   const origin = report.origin || "";
-  const sitemap = origin ? `${origin}/sitemap.xml` : "";
+  const sitemap = report.sitemapUrl || (origin && indexablePages(report).length ? `${origin}/sitemap.xml` : "");
   const access = report.crawlerAccess;
   if (!access || (report.findings || []).some((finding) => /^Robots\.txt not found/.test(finding.title || ""))) {
     return { path: "robots.txt", content: robotsTxt({ access: "allow", sitemaps: sitemap }).code };

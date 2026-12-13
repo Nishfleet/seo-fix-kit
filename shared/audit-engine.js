@@ -44,7 +44,7 @@ import {
 } from "./crawl-settings.js";
 import { buildCustomExtraction, parseExtractionRules, runPageExtraction } from "./custom-extraction.js";
 import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-intelligence.js";
-import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
+import { buildCrawlInventory, crawlInventoryBriefLines, sitemapLocationsFromRobots } from "./crawl-inventory.js";
 import { buildCompetitorPlaybook, competitorPlaybookBriefLines } from "./competitor-playbook.js";
 import { fetchCompetitorSitemapPages } from "./competitor-sitemaps.js";
 import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
@@ -357,7 +357,7 @@ export function createAuditEngine({
       : fetchText(`${origin}/robots.txt`);
     const sitemapPending = isAppOrigin
       ? Promise.resolve({ ok: true, status: 200, url: `${origin}/sitemap.xml`, body: rootSitemap(origin) })
-      : fetchText(`${origin}/sitemap.xml`);
+      : discoverSitemap(origin, robotsPending, fetchText);
     const llmsPending = fetchText(`${origin}/llms.txt`);
     const notFoundProbeUrl = `${origin}/seo-fix-kit-missing-page-${startedAt.toString(36)}`;
     const notFoundProbePending = isAppOrigin ? Promise.resolve(null) : fetchText(notFoundProbeUrl);
@@ -644,6 +644,7 @@ export function createAuditEngine({
       findings,
       llmsTxt: discoveryFileSummary(llmsTxt),
       crawlerAccess: robotsAccess(robots, landedAddress(pages[0]) || startUrl),
+      sitemapUrl: sitemap?.ok && !sitemapLooksHtml(sitemap) ? sitemap.url || "" : "",
       ...(sideHome && siteHome === sideHome
         ? { siteHome: { url: landedAddress(sideHome), agentHead: sideHome.static?.agent?.head || null } }
         : {}),
@@ -2689,6 +2690,44 @@ function failedPageReason(error) {
     .trim();
   if (/timeout|timed out/i.test(message)) return "the pages took too long to load";
   return message ? message.slice(0, 160).replace(/\.$/, "") : "the pages did not load";
+}
+
+export const SITEMAP_PROBE_PATHS = [
+  "/sitemap.xml",
+  "/sitemap_index.xml",
+  "/sitemap-index.xml",
+  "/wp-sitemap.xml",
+  "/sitemap-0.xml"
+];
+
+function sitemapLooksHtml(sitemap = {}) {
+  return (
+    Boolean(sitemap.ok) &&
+    !/<(?:urlset|sitemapindex)\b/i.test(String(sitemap.body || "")) &&
+    (/text\/html|application\/xhtml/i.test(sitemap.contentType || "") ||
+      /^\s*(?:<!doctype html|<html\b)/i.test(String(sitemap.body || "").slice(0, 2000)))
+  );
+}
+
+const isSitemapResponse = (response) =>
+  Boolean(response?.ok) && /<(?:urlset|sitemapindex)\b/i.test(String(response.body || "").slice(0, 20_000));
+
+async function discoverSitemap(origin, robotsPending, fetchText) {
+  const first = await fetchText(`${origin}/sitemap.xml`);
+  if (first.ok && !sitemapLooksHtml(first)) return first;
+  const robots = await Promise.resolve(robotsPending).catch(() => null);
+  const listed = sitemapLocationsFromRobots(robots?.ok ? robots.body : "").filter((url) => safeOrigin(url) === origin);
+  const candidates = [...new Set([...listed, ...SITEMAP_PROBE_PATHS.slice(1).map((path) => `${origin}${path}`)])].slice(
+    0,
+    8
+  );
+  const probed = [`${origin}/sitemap.xml`];
+  for (const url of candidates) {
+    probed.push(url);
+    const response = await fetchText(url);
+    if (isSitemapResponse(response)) return { ...response, url: response.url || url, probed };
+  }
+  return { ...first, probed };
 }
 
 function servedErrorReport({
@@ -5042,6 +5081,9 @@ function buildFindings({
   }
   activePage = null;
 
+  const sitemapIsHtml = sitemapLooksHtml(sitemap);
+  const sitemapOk = sitemap.ok && !sitemapIsHtml;
+  const sitemapLine = sitemapOk && sitemap.url ? `\n\nSitemap: ${sitemap.url}` : "";
   const robotsStatus = Number(robots.status) || 0;
   if (robotsStatus === 429 || robotsStatus >= 500)
     add({
@@ -5072,7 +5114,7 @@ function buildFindings({
       why: "Search engines check /robots.txt first to see what they may crawl and where your sitemap is.",
       evidence: `GET /robots.txt returned ${robots.status || "no response"}.`,
       fix: "Add a robots.txt file at the site root with a Sitemap: line.",
-      snippet: "User-agent: *\nAllow: /\n\nSitemap: /sitemap.xml"
+      snippet: `User-agent: *\nAllow: /${sitemapLine}`
     });
 
   if (robots.ok && Number(robots.htmlBytes || 0) > ROBOTS_MAX_BYTES)
@@ -5142,16 +5184,10 @@ function buildFindings({
       why: "Search engines obey robots.txt. While this rule stays, your pages can drop out of Google and Bing results.",
       evidence: `For ${access.path}, robots.txt blocks ${describeBlocked(access.blockedSearch)}.`,
       fix: "Remove the Disallow rule that covers your public pages. Keep Disallow only for private areas like /admin or /cart.",
-      snippet: `User-agent: *\nAllow: /\n\nSitemap: ${new URL("/sitemap.xml", startUrl).href}`,
+      snippet: `User-agent: *\nAllow: /${sitemapLine}`,
       acceptance: "The robots.txt tester shows Googlebot and Bingbot allowed on your homepage."
     });
 
-  const sitemapIsHtml =
-    sitemap.ok &&
-    !/<(?:urlset|sitemapindex)\b/i.test(String(sitemap.body || "")) &&
-    (/text\/html|application\/xhtml/i.test(sitemap.contentType || "") ||
-      /^\s*(?:<!doctype html|<html\b)/i.test(String(sitemap.body || "").slice(0, 2000)));
-  const sitemapOk = sitemap.ok && !sitemapIsHtml;
   if (access && sitemapOk && !access.sitemaps.length)
     add({
       type: "issue",
@@ -5160,7 +5196,7 @@ function buildFindings({
       why: "A Sitemap: line in robots.txt is how every search engine and AI crawler finds your sitemap without being told.",
       evidence: "robots.txt loads but has no Sitemap: line.",
       fix: "Add a Sitemap: line with the full URL of your sitemap to the end of robots.txt.",
-      snippet: `Sitemap: ${new URL("/sitemap.xml", startUrl).href}`
+      snippet: `Sitemap: ${sitemap.url || new URL("/sitemap.xml", startUrl).href}`
     });
 
   if (!sitemapOk && !access?.sitemaps?.length && !isBotWall(sitemap))
@@ -5169,9 +5205,18 @@ function buildFindings({
       severity: "warning",
       title: "Sitemap not found",
       why: "A sitemap lists the pages you want search engines to find.",
-      evidence: sitemapIsHtml
-        ? "GET /sitemap.xml returned 200 with an HTML page, not XML, and robots.txt names no other sitemap."
-        : `GET /sitemap.xml returned ${sitemap.status || "no response"}.`,
+      evidence: `${
+        sitemapIsHtml
+          ? "GET /sitemap.xml returned 200 with an HTML page, not XML, and robots.txt names no other sitemap."
+          : `GET /sitemap.xml returned ${sitemap.status || "no response"}.`
+      }${
+        (sitemap.probed || []).length > 1
+          ? ` Also tried ${sitemap.probed
+              .slice(1)
+              .map((url) => new URL(url).pathname)
+              .join(", ")}: none is a sitemap.`
+          : ""
+      }`,
       fix: "Publish /sitemap.xml listing your public pages, and add its URL to robots.txt."
     });
 

@@ -518,6 +518,22 @@ export const SITES = [
     llms: null
   })),
 
+  site("astro-sitemap-index-only", (origin) => ({
+    pages: standardPages(origin),
+    robots: "User-agent: *\nAllow: /\n",
+    sitemap: null,
+    serve(path) {
+      if (path === "/sitemap-index.xml")
+        return text(
+          `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>${origin}/sitemap-0.xml</loc></sitemap></sitemapindex>`,
+          "application/xml"
+        );
+      if (path === "/sitemap-0.xml")
+        return text(sitemapFor(origin, ["/", "/pricing", "/about", "/contact"]), "application/xml");
+      return undefined;
+    }
+  })),
+
   site("site-consistency", (origin) => ({
     pages: {
       "/": {
@@ -821,5 +837,18 @@ export const FIXTURES = [
     path: "/",
     expect: [{ describe: "no XML sitemap", title: /sitemap/i }],
     mustNot: [{ describe: "robots.txt blocks crawlers", title: /blocks? (?:all|search|google)/i }]
+  },
+  {
+    name: "astro-sitemap-only-at-sitemap-index",
+    site: "astro-sitemap-index-only",
+    path: "/",
+    expect: [
+      {
+        describe: "robots.txt should name the sitemap that exists",
+        title: /^Robots\.txt does not list your sitemap$/,
+        snippet: /^Sitemap: https?:\/\/[^/]+\/sitemap-index\.xml$/
+      }
+    ],
+    mustNot: [{ describe: "sitemap reported missing", title: /^Sitemap not found/ }]
   }
 ];

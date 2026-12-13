@@ -118,7 +118,11 @@ export async function startCorpus(sites) {
 const issuesOf = (report) => (report?.findings || []).filter((finding) => finding.severity !== "good");
 
 function matches(finding, label) {
-  return label.title.test(finding.title || "") && (!label.evidence || label.evidence.test(finding.evidence || ""));
+  return (
+    label.title.test(finding.title || "") &&
+    (!label.evidence || label.evidence.test(finding.evidence || "")) &&
+    (!label.snippet || label.snippet.test(finding.snippet || ""))
+  );
 }
 
 export async function runFixture(engine, fixture, origins) {
