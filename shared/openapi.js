@@ -1270,8 +1270,18 @@ export const OPENAPI = {
         operationId: "createAudit",
         summary: "Start an audit",
         description:
-          "Queues a rendered audit of a public site. Returns 202 with the audit and a status URL to poll. If the same audit is already running, returns it with deduped: true. The site must be verified as yours unless your plan allows unverified audits. Most fields also accept a camelCase name (maxPages, competitorUrls, extractionRules, crawlSettings and so on).",
+          "Queues a rendered audit of a public site. Returns 202 with the audit and a status URL to poll. If the same audit is already running, returns it with deduped: true. Send an Idempotency-Key header (or idempotency_key in the body) to make retries safe: the same key within 24 hours returns the same audit with idempotent_replay: true, and reusing it for another site returns 422. The site must be verified as yours unless your plan allows unverified audits. Most fields also accept a camelCase name (maxPages, competitorUrls, extractionRules, crawlSettings and so on).",
         tags: ["Audits"],
+        parameters: [
+          {
+            name: "Idempotency-Key",
+            in: "header",
+            required: false,
+            description:
+              "Any unique string, 1 to 200 letters, digits, dots, colons, dashes or underscores. A retry with the same key within 24 hours returns the same audit.",
+            schema: { type: "string", pattern: "^[A-Za-z0-9._:-]{1,200}$" }
+          }
+        ],
         requestBody: {
           required: true,
           content: {
@@ -1298,6 +1308,10 @@ export const OPENAPI = {
                   properties: {
                     ok: { type: "boolean", const: true },
                     deduped: { type: "boolean", description: "True when an identical audit was already running." },
+                    idempotent_replay: {
+                      type: "boolean",
+                      description: "True when this Idempotency-Key already started this audit."
+                    },
                     audit: { $ref: "#/components/schemas/Audit" },
                     audit_id: { type: "string", format: "uuid" },
                     status_url: { type: "string", example: "/v1/audits/2f1c0d1e-7a51-4c8e-9b0a-3c5d2e1f4a6b" },
@@ -7570,6 +7584,11 @@ export const OPENAPI = {
             minimum: 0,
             maximum: 100000,
             description: "Pages to render for large sites. 0 means the default."
+          },
+          idempotency_key: {
+            type: "string",
+            pattern: "^[A-Za-z0-9._:-]{1,200}$",
+            description: "Same as the Idempotency-Key header. The header wins when both are sent."
           },
           competitor_urls: {
             oneOf: [{ type: "array", items: { type: "string" } }, { type: "string" }],
