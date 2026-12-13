@@ -238,7 +238,7 @@ test.describe("free page check", () => {
     await expect(page.getByText("41 → 1,284")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Social preview image missing" })).toBeVisible();
     await expect(page.getByLabel("Score 72 out of 100")).toBeVisible();
-    await expect(page.locator("#result").getByText("+12 pts")).toBeVisible();
+    await expect(page.locator("#result").getByText("Fixing this adds 12 points")).toBeVisible();
     await expect(page.locator("#result").getByText("this page could score about 84")).toBeVisible();
     await expect(page.getByRole("button", { name: "Copy AI fix prompt" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Search and AI crawlers" })).toBeVisible();

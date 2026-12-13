@@ -81,7 +81,8 @@ function findingNode(finding) {
   const top = el("div", "", "finding-top");
   top.appendChild(el("span", finding.severity === "guard" ? "Ruled out" : finding.severity, `sev ${finding.severity}`));
   top.appendChild(el("h4", finding.locked ? `A problem in ${finding.area}` : finding.title));
-  if (finding.scoreGain > 0) top.appendChild(el("span", `+${finding.scoreGain} pts`, "gain"));
+  if (finding.scoreGain > 0)
+    top.appendChild(el("span", `Fixing this adds ${plural(finding.scoreGain, "point")}`, "gain"));
   box.appendChild(top);
   if (finding.locked) {
     box.appendChild(el("p", "What it is, the proof and the fix are in the full report.", "locked-note"));
@@ -163,11 +164,12 @@ export function renderResult(payload) {
   titleBox.appendChild(el("p", `Checked: ${payload.checkedUrl}${rendered}`, "result-meta"));
   head.appendChild(titleBox);
   const tally = el("div", "", "result-tally");
+  const serious = findings.some((finding) => finding.severity === "critical" || finding.severity === "warning");
   tally.appendChild(
     el(
       "span",
       findings.length ? `${plural(findings.length, "problem")} to fix` : "No problems found",
-      `tally ${findings.length ? "bad" : "good"}`
+      `tally ${findings.length ? (serious ? "bad" : "") : "good"}`.trim()
     )
   );
   tally.appendChild(el("span", `${plural(guards.length, "false alarm")} ruled out`, "tally good"));

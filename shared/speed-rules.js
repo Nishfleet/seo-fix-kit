@@ -79,6 +79,15 @@ export function speedFindings({ pages = [], hasFavicon = true, faviconProblem = 
   const rendered = home?.rendered || {};
   const navigation = rendered.navigationTiming || {};
   const https = homeUrl.startsWith("https:");
+  const pagePath = (() => {
+    try {
+      return new URL(homeUrl).pathname || "/";
+    } catch {
+      return "/";
+    }
+  })();
+  const pageName = pagePath === "/" ? "The homepage" : `The page ${pagePath}`;
+  const pageNames = pagePath === "/" ? "The homepage's" : `The page ${pagePath}'s`;
 
   if (https && home?.renderMode === "rendered") {
     const ttfb = Number(navigation.responseStartMs) - Number(navigation.startTimeMs || 0);
@@ -88,7 +97,7 @@ export function speedFindings({ pages = [], hasFavicon = true, faviconProblem = 
           ttfb > TTFB_WARNING_MS ? "warning" : "notice",
           "Slow server response (TTFB)",
           "Nothing can show until the server sends the first byte. Google rates a time to first byte over 0.8 seconds as needing work and over 1.8 seconds as poor.",
-          `The homepage's first byte arrived after ${Math.round(ttfb)} ms.`,
+          `${pageNames} first byte arrived after ${Math.round(ttfb)} ms.`,
           "Cache full HTML pages at your CDN, turn on your platform's page cache, and move slow database or API calls out of the page request.",
           { acceptance: "Time to first byte is under 800 ms on a repeat audit.", effort: "1-4 hours" }
         )
@@ -99,7 +108,7 @@ export function speedFindings({ pages = [], hasFavicon = true, faviconProblem = 
           "notice",
           "Site is served over HTTP/1.1",
           "HTTP/2 and HTTP/3 load many files over one connection at once; HTTP/1.1 queues them, which slows pages with many scripts and images.",
-          `The homepage was delivered over ${navigation.protocol}.`,
+          `${pageName} was delivered over ${navigation.protocol}.`,
           "Turn on HTTP/2 and HTTP/3 at your host or CDN (Cloudflare, Fastly and most hosts have a switch for it).",
           { effort: "5-15 min" }
         )
