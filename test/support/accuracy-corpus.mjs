@@ -148,6 +148,11 @@ const minifiedPages = (origin, home = {}) =>
 export const SITES = [
   site("clean", (origin) => ({ pages: standardPages(origin) })),
 
+  site("spa-404-fallback", (origin) => ({
+    pages: { "/": { raw: SPA_SHELL, rendered: doc(origin, "/", { canonical: null }) } },
+    fallback: (path) => (path.startsWith("/pricing") ? page(doc(origin, "/pricing"), {}, 404) : undefined)
+  })),
+
   site("hugo-minified", (origin) => ({
     pages: minifiedPages(origin, {
       main: '<img src=/logo.png alt width=400 height=300><img src=/logo.png alt="" width=800 height=4>'
@@ -587,6 +592,19 @@ export const FIXTURES = [
     path: "/",
     expect: [{ describe: "the one image with no alt", title: /images missing alt/i, evidence: /^1\/2 images/ }],
     mustNot: MINIFIED_FALSE_ALARMS
+  },
+  {
+    name: "spa-route-served-with-404",
+    site: "spa-404-fallback",
+    path: "/pricing",
+    expect: [
+      {
+        describe: "a real page that answers 404",
+        title: /^Page shows content but answers with HTTP 404 on \/pricing$/,
+        evidence: /HTTP 404 for .*\/pricing/
+      }
+    ],
+    mustNot: [MISSING_H1, MISSING_TITLE, MISSING_DESC, THIN]
   },
   {
     name: "clean-home",

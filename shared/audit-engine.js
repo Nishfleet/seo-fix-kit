@@ -163,6 +163,8 @@ import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { baseTagFacts, htmlHygiene, hygieneFindings, retiredMarkup } from "./hygiene-rules.js";
 import { detectFramework } from "./framework-detect.js";
+import { contentOnErrorStatus, servedErrorPage } from "./error-pages.js";
+import { servedPageFailure } from "./check-failures.js";
 import { brandMarkupFacts, logoProbeTargets, siteNameFindings } from "./site-name-rules.js";
 import {
   buildSchemaSnippet,
@@ -537,6 +539,27 @@ export function createAuditEngine({
       await browserReleased;
       throw new Error("That address didn't return a web page. Check the URL and try again.");
     }
+    const servedStart = servedErrorPage(pages[0]);
+    if (servedStart) {
+      const [robots, llmsTxt, performance] = await Promise.all([
+        robotsPending,
+        llmsPending,
+        collectPerformanceInsights(pages[0], Promise.resolve(null))
+      ]);
+      await browserReleased;
+      return servedErrorReport({
+        served: servedStart,
+        pages: pages.slice(0, 1),
+        startUrl,
+        origin,
+        startedAt,
+        durationMs: clock.now() - startedAt,
+        maxPages,
+        robots,
+        llmsTxt,
+        performance: { ...performance, reason: "Not measured: the start page was an error page, not your site." }
+      });
+    }
     const [robots, sitemap, llmsTxt, notFoundProbe, sideHome] = await Promise.all([
       robotsPending,
       sitemapPending,
@@ -651,6 +674,13 @@ export function createAuditEngine({
         title: "Our audit browsers were busy, so this audit read the raw HTML",
         body: "Rather than keep you waiting, we checked each page's HTML as served, without running its JavaScript. Content added by scripts, load times and accessibility checks in a browser are not in this report.",
         detail: "Run the audit again later for the full browser checks."
+      });
+    if (failedPages?.errorPages)
+      report.warnings.push({
+        title: `${failedPages.errorPages} ${failedPages.errorPages === 1 ? "page showed" : "pages showed"} an error page`,
+        body: `${failedPages.errorPages} linked ${failedPages.errorPages === 1 ? "page" : "pages"} answered with a bot check, a CDN or server error, or a parked or default page instead of content, so ${failedPages.errorPages === 1 ? "it was" : "they were"} left out and not graded.`,
+        detail:
+          "Open those links in a normal browser. If they fail there too, fix them or remove the links; if only crawlers are blocked, allow verified bots in your firewall."
       });
     if (failedPages?.count) {
       report.warnings.push(failedPagesWarning(failedPages));
@@ -1067,6 +1097,7 @@ export function createAuditEngine({
     const failed = {
       count: Number(resume?.failed?.count || 0),
       reason: String(resume?.failed?.reason || ""),
+      errorPages: Number(resume?.failed?.errorPages || 0),
       browserLost: false
     };
     const queue = resume?.queue || [...new Set([startUrl, ...scope.seeds])];
@@ -1176,7 +1207,7 @@ export function createAuditEngine({
               robotsSkipped: [...robotsSkipped],
               robotsRedirects,
               clientRedirects,
-              failed: { count: failed.count, reason: failed.reason }
+              failed: { count: failed.count, reason: failed.reason, errorPages: failed.errorPages }
             }
           };
         }
@@ -1207,6 +1238,10 @@ export function createAuditEngine({
         }
         if (!page?.isHtml) continue;
         if (pages.length && Number(page.status) >= 400) continue;
+        if (pages.length && servedErrorPage(page)) {
+          failed.errorPages += 1;
+          continue;
+        }
         const finalKey = page.rendered?.finalUrl ? crawlKey(withoutHash(page.rendered.finalUrl)) : nextKey;
         const served = withoutHash(page.finalUrl || nextUrl);
         const clientKind =
@@ -2654,6 +2689,79 @@ function failedPageReason(error) {
     .trim();
   if (/timeout|timed out/i.test(message)) return "the pages took too long to load";
   return message ? message.slice(0, 160).replace(/\.$/, "") : "the pages did not load";
+}
+
+function servedErrorReport({
+  served,
+  pages,
+  startUrl,
+  origin,
+  startedAt,
+  durationMs,
+  maxPages,
+  robots,
+  llmsTxt,
+  performance
+}) {
+  const page = pages[0];
+  const failure = servedPageFailure(served);
+  const landed = landedAddress(page) || page.url;
+  const findings = [
+    {
+      id: "served-error-1",
+      type: "served-error",
+      severity: "critical",
+      confidence: "verified",
+      pageUrl: page.url,
+      finalUrl: page.finalUrl || page.rendered?.finalUrl || page.url,
+      pageLabel: pathLabel(page.url, startUrl),
+      title: failure.title,
+      why: failure.message,
+      evidence: `We opened ${landed} and got ${served.label}${served.status ? ` (HTTP ${served.status})` : ""} instead of your site, so nothing on it was graded.`,
+      fix: failure.nextStep,
+      source: "https://developers.google.com/search/docs/crawling-indexing/http-network-errors"
+    }
+  ];
+  const report = {
+    id: `${new URL(startUrl).hostname.replace(/[^a-z0-9]+/gi, "-")}-${startedAt.toString(36)}`,
+    url: startUrl,
+    origin,
+    scannedAt: new Date(startedAt).toISOString(),
+    durationMs,
+    score: 0,
+    summary: summarize(findings, pages, maxPages),
+    crawlDepth: crawlDepthSummary(maxPages),
+    renderCoverage: renderCoverage(pages),
+    warnings: [
+      {
+        title: "We got an error page, not your site",
+        body: `${failure.message} The score is 0 until the site itself loads, and the rest of the site was not crawled.`,
+        detail: failure.nextStep
+      }
+    ],
+    docs: DOCS,
+    performance,
+    pagePerformance: [],
+    pages,
+    pageSummaries: buildPageSummaries(pages, findings, startUrl),
+    findings,
+    llmsTxt: discoveryFileSummary(llmsTxt),
+    crawlerAccess: robotsAccess(robots, landed),
+    servedError: {
+      kind: served.kind,
+      status: served.status,
+      vendor: served.vendor,
+      code: failure.code,
+      label: served.label
+    },
+    repairPlan: buildRepairPlan(findings),
+    repairBrief: "",
+    fixPack: buildFixPack(page, origin, findings, []),
+    indexability: indexabilitySummary(pages),
+    projectedScore: null
+  };
+  report.repairBrief = buildRepairBrief(report);
+  return report;
 }
 
 function failedPagesWarning({ count, reason, browserLost }) {
@@ -4417,7 +4525,19 @@ function buildFindings({
         { source: DOCS.ourCrawler, confidence: "needs-review" }
       );
 
-    if (Number(page.status) >= 400)
+    if (contentOnErrorStatus(page))
+      issue(
+        "critical",
+        `Page shows content but answers with HTTP ${page.status}`,
+        "Visitors see this page, but the server sends an error code with it, so Google treats the address as missing and won't index it. This usually means a single-page app is served from the host's 404 fallback instead of a rewrite.",
+        `The server sent HTTP ${page.status} for ${page.url}, but the page shows ${page.rendered?.wordCount || page.static?.wordCount || 0} words under the heading "${page.rendered?.h1s?.[0] || page.static?.h1s?.[0] || ""}".`,
+        "Make this URL answer with HTTP 200. For a single-page app, add a rewrite that serves index.html with 200 for app routes (Netlify: /* /index.html 200 in _redirects; Vercel: a rewrites rule in vercel.json; Cloudflare Pages: remove the 404.html so the SPA fallback applies). GitHub Pages can't rewrite, so prerender each route or move hosts. Then rerun the audit.",
+        {
+          source: "https://developers.google.com/search/docs/crawling-indexing/http-network-errors",
+          confidence: "verified"
+        }
+      );
+    else if (Number(page.status) >= 400)
       issue(
         "critical",
         `Page answers with HTTP ${page.status}`,

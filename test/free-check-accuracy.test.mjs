@@ -42,9 +42,17 @@ test("bot checks, HTTP errors, parked domains and default server pages are caugh
   assert.equal(challenge?.kind, "challenge");
   assert.equal(challenge.vendor, "Cloudflare");
 
-  const missing = servedErrorPage(pageFrom(normalPage("/gone"), "https://a.example/gone", 404));
+  const missing = servedErrorPage(
+    pageFrom(
+      "<html><head><title>Page not found</title></head><body><h1>Page not found</h1><p>Sorry.</p></body></html>",
+      "https://a.example/gone",
+      404
+    )
+  );
   assert.equal(missing?.kind, "http-error");
   assert.match(missing.message, /HTTP 404 \(page not found\)/);
+  const branded404 = `<html><head><title>Not found | Acme</title></head><body><h1>We couldn't find that page</h1><p>${words}</p></body></html>`;
+  assert.equal(servedErrorPage(pageFrom(branded404, "https://a.example/gone", 404))?.kind, "http-error");
 
   const down = servedErrorPage(pageFrom("<html><body><h1>Oops</h1></body></html>", "https://a.example/", 502));
   assert.match(down?.message || "", /HTTP 502, a server error/);
@@ -274,5 +282,27 @@ test("the free check shows the worst problems first, even when the engine lists 
     assert.ok(response.projectedScore.to > response.score);
   } finally {
     blocked.close();
+  }
+});
+
+test("a real page served with HTTP 404 is graded, with the 404 shown as a critical problem", async () => {
+  const spa = http.createServer((request, response) => {
+    const path = new URL(request.url, "http://x").pathname;
+    const robots = path === "/robots.txt";
+    response.writeHead(robots ? 200 : 404, { "content-type": robots ? "text/plain" : "text/html; charset=utf-8" });
+    response.end(robots ? "User-agent: *\nAllow: /\n" : normalPage(path));
+  });
+  await new Promise((resolve) => spa.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = `http://127.0.0.1:${spa.address().port}/pricing`;
+    const report = await engine.auditUrl(url, { maxPages: 1, skipCompetitors: true });
+    assert.equal(servedErrorPage(report.pages[0]), null, "not 'no page to check'");
+    const response = buildPublicCheckResponse(report);
+    const notFound = response.findings.find((finding) => /answers with HTTP 404/.test(finding.title));
+    assert.equal(notFound?.title, "Page shows content but answers with HTTP 404 on /pricing");
+    assert.equal(notFound.severity, "critical");
+    assert.match(notFound.fix, /rewrite/);
+  } finally {
+    spa.close();
   }
 });

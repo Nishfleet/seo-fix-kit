@@ -55,6 +55,22 @@ function cloudflareError(facts, page) {
   return { code: codeMatch[1], reason };
 }
 
+const REAL_CONTENT_WORDS = 150;
+const NOT_FOUND_TEXT =
+  /\b(?:404|not found|page (?:is )?missing|(?:doesn't|does not|no longer) exists?|no longer available|can't be found|cannot be found|couldn't find|could not find)\b/i;
+const NOT_CONTENT_STATUS = new Set([401, 403, 407, 429]);
+
+export function contentOnErrorStatus(page) {
+  if (!page || page.isHtml === false) return false;
+  const status = statusOf(page);
+  if (status < 400 || status >= 500 || NOT_CONTENT_STATUS.has(status)) return false;
+  const facts = page.rendered || page.static || {};
+  const heading = String(facts.h1s?.[0] || "").trim();
+  if (!heading || NOT_FOUND_TEXT.test(heading) || NOT_FOUND_TEXT.test(String(facts.title || ""))) return false;
+  const count = Number(facts.wordCount) || words(pageText(facts));
+  return count >= REAL_CONTENT_WORDS;
+}
+
 export function servedErrorPage(page) {
   if (!page || page.isHtml === false) return null;
   const facts = page.rendered || page.static || {};
@@ -97,7 +113,7 @@ export function servedErrorPage(page) {
     };
   }
 
-  if (status >= 400) {
+  if (status >= 400 && !contentOnErrorStatus(page)) {
     return {
       kind: "http-error",
       status,
