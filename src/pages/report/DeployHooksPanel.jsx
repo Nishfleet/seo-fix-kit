@@ -35,6 +35,14 @@ async function call(path, init) {
 
 function DeltaSummary({ delta, reportId }) {
   if (!delta) return null;
+  if (delta.servedError)
+    return (
+      <p>
+        <strong>Last deploy audit:</strong> not scored. We got an error page instead of the site:{" "}
+        {delta.servedError.title}. {delta.servedError.nextStep}{" "}
+        {reportId && <a href={`/beta/reports/${encodeURIComponent(reportId)}`}>Open that report</a>}
+      </p>
+    );
   const change =
     delta.firstRun || delta.scoreBefore === null
       ? `Score ${delta.scoreNow ?? "–"}`

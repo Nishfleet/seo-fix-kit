@@ -288,7 +288,7 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
           ? `<ul class="portal-list">${client.reports
               .map(
                 (report) =>
-                  `<li><span><strong>${escapeHtml(report.createdAt ? formatClientDate(report.createdAt, dateOptions) : report.date || "")}</strong> · ${escapeHtml(t("scoreOf", { score: report.score ?? "–" }))}</span><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">${escapeHtml(t("openReport"))}</a></li>`
+                  `<li><span><strong>${escapeHtml(report.createdAt ? formatClientDate(report.createdAt, dateOptions) : report.date || "")}</strong> · ${escapeHtml(report.notScored ? t("notScored") : t("scoreOf", { score: report.score ?? "–" }))}</span><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">${escapeHtml(t("openReport"))}</a></li>`
               )
               .join("")}</ul>${sourceNote("Site crawl", `latest ${client.reports[0].date}`)}`
           : `<p class="muted">${escapeHtml(t("noReports"))}</p>`

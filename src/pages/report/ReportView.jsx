@@ -41,6 +41,7 @@ import { PerformancePanel, ResourceWaterfallPanel } from "./PerformancePanels.js
 import { FixKitDownload } from "./FixKitPanel.jsx";
 import { FixRequestStatusPanel, RepairProposalPanel, FixQuotePanel } from "./RepairOfferPanels.jsx";
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
+import { ScoreRing, ServedErrorNotice } from "./ScoreRing.jsx";
 import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
 import { TeamRepairBoard } from "./TeamRepairBoard.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
@@ -437,7 +438,6 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const pagesScanned = report.summary?.pagesScanned || 0;
   const maxPages = report.summary?.maxPages || DEFAULT_CRAWL_PAGES;
   const score = Number(report.score);
-  const scoreTone = score >= 90 ? "good" : score >= 70 ? "ok" : "bad";
 
   return (
     <div
@@ -505,16 +505,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             </p>
           )}
         </div>
-        <div
-          className={`score-ring ${scoreTone}`}
-          style={{ "--score": report.score }}
-          role="img"
-          aria-label={`SEO score ${report.score} out of 100`}
-        >
-          <strong>{report.score}</strong>
-          <span>/100</span>
-        </div>
+        <ScoreRing report={report} />
       </header>
+      <ServedErrorNotice report={report} />
       {report.id && (
         <Suspense fallback={null}>
           <FirstReportTour />

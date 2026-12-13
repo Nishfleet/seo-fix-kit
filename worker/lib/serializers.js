@@ -10,6 +10,7 @@ import { apiRepairQueueStatusResponse, apiRepairQueueSummary } from "../../share
 import { renderedCrawlTargetSummary } from "../../shared/rendered-crawl-scale.js";
 import { teaserArea } from "../../shared/report-teaser.js";
 import { parseJson, safeHostname, scheduleCadenceLabel } from "./text.js";
+import { apiServedError } from "../../shared/served-error.js";
 
 function auditJobResponse(row = {}) {
   const reportId = row.report_id || "";
@@ -158,6 +159,7 @@ function apiReportResponse(report = {}, options = {}) {
     id: report.id || "",
     url: report.url || "",
     score: report.score || 0,
+    served_error: apiServedError(report),
     summary: report.summary || {},
     crawl_depth: report.crawlDepth || crawlDepthSummary(report.summary?.maxPages || 10),
     crawl_inventory: report.crawlInventory || null,

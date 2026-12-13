@@ -54,8 +54,9 @@ const clientView = (client, previous) => ({
   name: client.name,
   archived: client.archived,
   lastScore: client.lastScore,
-  previousScore: previous ?? null,
-  scoreChange: previous == null ? null : Number(client.lastScore) - Number(previous),
+  lastAuditNotScored: Boolean(client.lastNotScored),
+  previousScore: client.lastScore == null ? null : (previous ?? null),
+  scoreChange: previous == null || client.lastScore == null ? null : Number(client.lastScore) - Number(previous),
   lastAuditId: client.lastReportId,
   lastAuditAt: client.lastAuditAt,
   audits: client.reports,
@@ -69,8 +70,8 @@ async function previousScores(env, owner, hosts) {
   if (!hosts.length) return new Map();
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT target_host, score FROM (SELECT target_host, score, ROW_NUMBER() OVER (PARTITION BY target_host ORDER BY
-      created_at DESC) AS position FROM audit_reports WHERE owner_email = ? AND target_host IN (${hosts.map(() => "?").join(", ")}))
-      WHERE position = 2`
+      created_at DESC) AS position FROM audit_reports WHERE owner_email = ? AND served_error IS NULL AND target_host IN
+      (${hosts.map(() => "?").join(", ")})) WHERE position = 2`
   )
     .bind(owner, ...hosts)
     .all();

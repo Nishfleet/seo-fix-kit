@@ -1,5 +1,6 @@
 import { clientTranslator, formatClientDate, htmlLangAttributes } from "./client-locale.js";
 import { escapeHtml } from "./html.js";
+import { reportServedError } from "./served-error.js";
 import { competitorBenchmarkSummaryCopy } from "./competitor-benchmark.js";
 import { crawlIntelligenceSummaryCopy } from "./crawl-intelligence.js";
 import { aiAnswerReadinessSummaryCopy } from "./ai-answer-readiness.js";
@@ -125,6 +126,7 @@ export function buildWhiteLabelReportHtml({
     });
   }
 
+  const served = reportServedError(report);
   const findings = (report.findings || []).filter((finding) => finding?.severity !== "good");
   const criticalCount = Number(report.summary?.critical || 0);
   const warningCount = Number(report.summary?.warnings || 0);
@@ -166,8 +168,12 @@ export function buildWhiteLabelReportHtml({
           </div>
           <aside class="score-card">
             <span>${escapeHtml(t("seoScore"))}</span>
-            <strong>${escapeHtml(String(Number(report.score || 0)))}</strong>
-            <small>/100</small>
+            ${
+              served
+                ? `<strong class="not-scored">${escapeHtml(t("notScored"))}</strong>`
+                : `<strong>${escapeHtml(String(Number(report.score || 0)))}</strong>
+            <small>/100</small>`
+            }
           </aside>
         </section>
 
@@ -187,7 +193,7 @@ export function buildWhiteLabelReportHtml({
             <p class="eyebrow">${escapeHtml(t("executiveSummary"))}</p>
             <h2>${escapeHtml(topFindings.length ? t("problemsToFix") : t("noProblems"))}</h2>
           </div>
-          <p>${escapeHtml(summaryCopy({ report, findings, pagesScanned, t }))}</p>
+          <p>${escapeHtml(served ? t("unreachableLine", { host: host || report.url || "" }) : summaryCopy({ report, findings, pagesScanned, t }))}</p>
           <div class="actions print-hidden">
             <button type="button" data-print>${escapeHtml(t("print"))}</button>
             ${reportUrl ? `<a href="${escapeHtml(reportUrl)}">${escapeHtml(t("clientLink"))}</a>` : ""}
@@ -393,6 +399,7 @@ function fullHtml({ title, branding, body, language = "en" }) {
       }
       .score-card span, .score-card small { color: rgba(255,255,255,.78); font-weight: 800; }
       .score-card strong { font-size: 72px; line-height: .9; margin: 10px 0 2px; }
+      .score-card strong.not-scored { font-size: 34px; line-height: 1.05; }
       .meta-grid {
         display: grid;
         gap: 12px;

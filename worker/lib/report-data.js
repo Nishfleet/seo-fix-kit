@@ -3,6 +3,7 @@ import { segmentBaseline } from "../../shared/page-segments.js";
 import { deskIndex } from "../../shared/agent-desk.js";
 import { peerFields } from "../../shared/peer-benchmark.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
+import { servedErrorMarker } from "../../shared/served-error.js";
 import { canSeeHost } from "../../shared/team-access.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { cleanText, isSafeReportId, isoDaysFromNow, parseJson } from "./text.js";
@@ -240,6 +241,7 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     }
   }
 
+  const servedError = servedErrorMarker(saved);
   const values = [
     id,
     saved.url,
@@ -253,19 +255,20 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     access.sessionHash,
     targetHost,
     expiresAt,
-    access.inviteId || null
+    access.inviteId || null,
+    servedError
   ];
   const columns =
-    "(id, url, origin, score, summary_json, report_json, created_at, updated_at, owner_email, owner_session_hash, target_host, expires_at, owner_invite_id)";
+    "(id, url, origin, score, summary_json, report_json, created_at, updated_at, owner_email, owner_session_hash, target_host, expires_at, owner_invite_id, served_error)";
   const inserted = jobId
     ? await env.WAITLIST_DB.prepare(
-        `INSERT INTO audit_reports ${columns} SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM
-          audit_jobs WHERE id = ? AND owner_email = ?)`
+        `INSERT INTO audit_reports ${columns} SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1
+          FROM audit_jobs WHERE id = ? AND owner_email = ?)`
       )
         .bind(...values, jobId, access.ownerEmail)
         .run()
     : await env.WAITLIST_DB.prepare(
-        `INSERT INTO audit_reports ${columns} VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO audit_reports ${columns} VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
         .bind(...values)
         .run();
@@ -282,9 +285,10 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     totalFindings: saved.summary?.totalFindings,
     createdAt: now,
     issueKeys: reportIssueFingerprints(saved),
+    servedError,
     ...peerFields(saved)
   });
-  await refreshAgentDesk(env, access.ownerEmail, targetHost, report);
+  if (!servedError) await refreshAgentDesk(env, access.ownerEmail, targetHost, report);
 
   return storageReport;
 }
@@ -305,8 +309,8 @@ async function recordScoreHistory(env, row) {
   try {
     await env.WAITLIST_DB.prepare(
       `INSERT OR IGNORE INTO score_history (owner_email, report_id, url, target_host, score, total_findings,
-        created_at, issue_keys_json, audit_template, platform) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT
-        1 FROM audit_reports WHERE id = ?)`
+        created_at, issue_keys_json, audit_template, platform, served_error) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM audit_reports WHERE id = ?)`
     )
       .bind(
         row.ownerEmail,
@@ -319,6 +323,7 @@ async function recordScoreHistory(env, row) {
         JSON.stringify(row.issueKeys || []),
         row.template || null,
         row.platform || null,
+        row.servedError || null,
         row.reportId
       )
       .run();
@@ -652,7 +657,7 @@ async function latestSavedReportForDelta(env, access, targetHost, now) {
   if (!access.ownerEmail || !targetHost) return null;
   const row = await env.WAITLIST_DB.prepare(
     `SELECT report_json FROM audit_reports WHERE owner_email = ? AND target_host = ? AND (expires_at IS NULL OR
-      expires_at > ?) ORDER BY created_at DESC LIMIT 1`
+      expires_at > ?) AND served_error IS NULL ORDER BY created_at DESC LIMIT 1`
   )
     .bind(access.ownerEmail, targetHost, now)
     .first();

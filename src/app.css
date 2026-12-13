@@ -4548,6 +4548,30 @@
     conic-gradient(var(--error) calc(var(--score, 80) * 1%), color-mix(in srgb, var(--ink) 14%, transparent) 0);
 }
 
+/* A served-error audit has no score of the site: an empty ring with words, never a red 0. */
+.score-ring.not-scored,
+.report-header .score-ring.not-scored {
+  --score: 0;
+  align-items: center;
+  padding: 0 14px;
+  text-align: center;
+}
+
+.score-ring.not-scored strong,
+.report-header .score-ring.not-scored strong {
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1.15;
+}
+
+.served-error-card {
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+}
+
+.served-error-card .beta-eyebrow {
+  color: var(--warning);
+}
+
 .report-tabs {
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
   display: flex;

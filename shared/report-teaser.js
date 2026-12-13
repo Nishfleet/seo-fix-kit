@@ -10,6 +10,7 @@ import { multiLocationTeaser } from "./multi-location.js";
 import { localSeoPackTeaser } from "./local-seo-pack.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
 import { clicksAtStake } from "./proof-forecast.js";
+import { reportServedError } from "./served-error.js";
 
 const AREAS = [
   [
@@ -94,6 +95,7 @@ function teaserSummary(report = {}) {
 
 function teaseReport(report = {}, extra = {}) {
   const summary = report.summary || {};
+  const served = reportServedError(report);
   return {
     teaser: true,
     id: report.id || "",
@@ -101,6 +103,7 @@ function teaseReport(report = {}, extra = {}) {
     origin: report.origin || "",
     scannedAt: report.scannedAt || "",
     score: typeof report.score === "number" ? report.score : null,
+    ...(served ? { servedError: served } : {}),
     projectedScore: report.projectedScore
       ? { from: report.projectedScore.from, to: report.projectedScore.to, fixes: report.projectedScore.fixes }
       : null,

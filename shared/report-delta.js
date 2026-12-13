@@ -1,10 +1,39 @@
 import { buildPageChanges } from "./page-changes.js";
+import { reportServedError } from "./served-error.js";
 import { cleanText, numberOrZero, signed } from "./text.js";
 
+/** @typedef {"first_run" | "ready" | "skipped_served_error"} ReportDeltaStatus */
+
+/** @param {any} [currentReport] @param {any} [previousReport] */
 export function buildReportDelta(currentReport = {}, previousReport = null) {
+  const servedNow = reportServedError(currentReport);
+  const servedBefore = previousReport?.id ? reportServedError(previousReport) : null;
+  if (servedNow || servedBefore) {
+    const served = /** @type {import("./served-error.js").ServedError} */ (servedNow || servedBefore);
+    return {
+      status: /** @type {ReportDeltaStatus} */ ("skipped_served_error"),
+      source: "saved-report-history",
+      note: servedNow
+        ? "Not compared with your last report: this audit got an error page instead of your site, so it has no score to compare."
+        : "Not compared: the earlier report got an error page instead of your site, so it can't be a baseline.",
+      servedError: {
+        report: servedNow ? "current" : "previous",
+        code: served.code,
+        title: served.title,
+        nextStep: served.nextStep
+      },
+      previous: null,
+      summary: {
+        pagesScannedNow: numberOrZero(currentReport.summary?.pagesScanned || currentReport.pages?.length)
+      },
+      fixedIssues: [],
+      newIssues: [],
+      persistentIssues: []
+    };
+  }
   if (!previousReport?.id) {
     return {
-      status: "first_run",
+      status: /** @type {ReportDeltaStatus} */ ("first_run"),
       source: "saved-report-history",
       note: "No earlier report of this site to compare with.",
       previous: null,
@@ -40,7 +69,7 @@ export function buildReportDelta(currentReport = {}, previousReport = null) {
   const pagesNow = numberOrZero(currentReport.summary?.pagesScanned || currentReport.pages?.length);
 
   return {
-    status: "ready",
+    status: /** @type {ReportDeltaStatus} */ ("ready"),
     source: "saved-report-history",
     note: "Compared with your last saved report of this site.",
     previous: {
@@ -82,6 +111,16 @@ function reportDeltaBriefLines(delta) {
       "## Audit history delta",
       "",
       "This is the first saved report of this site. Rerun the audit later to see what changed.",
+      ""
+    ];
+  }
+  if (delta.status === "skipped_served_error") {
+    return [
+      "## Audit history delta",
+      "",
+      delta.servedError?.report === "previous"
+        ? "Not compared: the earlier report got an error page instead of the site, so it is not a baseline."
+        : `Not compared: this audit got an error page instead of the site (${delta.servedError?.title || "error page"}). Nothing was fixed or broken by this run; rerun once the site loads.`,
       ""
     ];
   }

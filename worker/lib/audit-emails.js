@@ -8,7 +8,8 @@ import {
   emailHeading,
   emailLink,
   emailList,
-  emailSubheading
+  emailSubheading,
+  emailText
 } from "../../shared/email-layout.js";
 import { cleanTimeZone } from "../../shared/client-locale.js";
 import { teaserSummary } from "../../shared/report-teaser.js";
@@ -19,6 +20,7 @@ import { escapeHtml } from "../../shared/html.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { normalizeEmail, randomHex } from "./text.js";
 import { signed } from "../../shared/text.js";
+import { reportServedError } from "../../shared/served-error.js";
 import { dictionaryFor, localizeEmail, same } from "./email-language.js";
 
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
@@ -250,6 +252,54 @@ function criticalCopy({ critical, host, title = "", locked }, t) {
   return { subject, headline };
 }
 
+/** @param {{ report: any, job: any, appOrigin: string, unsubscribeUrl: string, served: import("../../shared/served-error.js").ServedError, t?: (text: string) => string }} input
+ */
+function buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, served, t = same }) {
+  const host = reportHost(report, job);
+  const scheduled = Boolean(job.schedule_id);
+  const reportUrl = `${appOrigin}${report.reportPath || `/beta/reports/${report.id || ""}`}`;
+  const subject = t(`We couldn’t reach ${host}: ${served.title}`);
+  const headline = t(`We got an error page instead of ${host}, so this check wasn’t scored.`);
+  const nothingChanged = t(
+    "Nothing on the site was graded, so no problems were marked fixed or new. Your earlier reports are unchanged."
+  );
+  const nextStep = served.nextStep ? t(`Next step: ${served.nextStep}`) : "";
+  const kicker = t(scheduled ? "Scheduled check" : "Audit finished");
+  const kickerLine = scheduled ? t(`Scheduled check: ${host}`) : t(`Audit finished: ${host}`);
+  const why = scheduled
+    ? t(`You get this because scheduled checks are on for ${host}.`)
+    : t("You get this when an audit you started finishes.");
+  const copy = { open: t("Open report"), openText: t("Open the report"), stop: t("Stop audit emails") };
+  const html = [
+    emailEyebrow(kicker),
+    emailHeading(headline),
+    emailText(nothingChanged, { size: 14, tone: "muted" }),
+    nextStep ? emailCallout(escapeHtml(nextStep)) : "",
+    emailButton(reportUrl, copy.open, t),
+    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: copy.stop })
+  ].join("");
+  const text = [
+    kickerLine,
+    "",
+    headline,
+    "",
+    nothingChanged,
+    ...(nextStep ? ["", nextStep] : []),
+    "",
+    `${copy.openText}: ${reportUrl}`,
+    "",
+    why,
+    `${copy.stop}: ${unsubscribeUrl}`
+  ].join("\n");
+  return {
+    subject,
+    html,
+    text,
+    preheader: t(`Not scored: ${served.title}`),
+    tag: scheduled ? "weekly-check" : "audit-ready"
+  };
+}
+
 function buildAuditEmail({
   report,
   job,
@@ -261,6 +311,8 @@ function buildAuditEmail({
   regional = {},
   t = same
 }) {
+  const served = reportServedError(report);
+  if (served) return buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, served, t });
   const host = reportHost(report, job);
   const scheduled = Boolean(job.schedule_id);
   const delta = report.reportDelta?.status === "ready" ? report.reportDelta : null;

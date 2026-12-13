@@ -720,7 +720,7 @@ async function dueWeeklyTasks(env, now) {
      ) o
      JOIN audit_reports r ON r.id = (
        SELECT x.id FROM audit_reports x WHERE x.owner_email = o.owner_email
-         AND (x.expires_at IS NULL OR x.expires_at > ?) ORDER BY x.created_at DESC LIMIT 1
+         AND (x.expires_at IS NULL OR x.expires_at > ?) AND x.served_error IS NULL ORDER BY x.created_at DESC LIMIT 1
      )
      WHERE NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = o.owner_email
          AND l.kind LIKE 'weekly-tasks:%' AND l.sent_at >= ?)

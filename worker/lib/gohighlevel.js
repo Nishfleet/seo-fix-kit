@@ -285,8 +285,8 @@ export async function pushGhlLead(env, ownerEmail, lead, problems = [], origin =
 
 export async function latestSummaryFor(env, ownerEmail, host, origin) {
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, score, summary_json, created_at FROM audit_reports WHERE owner_email = ? AND target_host = ? ORDER BY
-      created_at DESC LIMIT 1`
+    `SELECT id, score, summary_json, created_at FROM audit_reports WHERE owner_email = ? AND target_host = ? AND
+      served_error IS NULL ORDER BY created_at DESC LIMIT 1`
   )
     .bind(ownerEmail, host)
     .first();
