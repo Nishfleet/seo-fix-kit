@@ -103,6 +103,7 @@ import { READ_ONLY_KEY_NOTE, READ_ONLY_KEY_VARIANTS, readOnlyKeyKeepsTool } from
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
 import { withCoverage } from "../lib/answer-coverage.js";
 import { registerAgencyTools } from "./mcp-agency.js";
+import { keepsTool, selectedToolsets } from "../lib/mcp-toolsets.js";
 import { mcpUnauthorized } from "./mcp-oauth.js";
 import { sitemapScopeReady } from "../lib/google.js";
 import {
@@ -137,6 +138,8 @@ import {
 } from "./bing-api.js";
 
 export const MCP_INSTRUCTIONS = `SEO Fix Kit: real-browser SEO audits with fixes, plus the user's own Google Search Console data (read-only).
+
+Toolsets: connect to /mcp?toolsets=core for audits, fixes and sites only (about 25 tools). Add search_console, rankings, content, links, ai, local, ads or agency, comma separated, for more. With no toolsets parameter every tool is listed; tools named below that are missing were left out by the connection's toolsets.
 
 Search Console: call gsc_list_properties first and match the repo's production domain (prefer sc-domain: properties). If nothing is connected, give the user the connect_url from the error; it takes 30 seconds, read-only, no Google Cloud setup.
 - gsc_opportunities runs every workflow below in one call: striking-distance pages (positions 5-20), CTR leaks against position floors, breakout and AI fan-out queries, cannibalization, comparison (vs/alternatives) searches, unanswered question searches, vanished pages, unindexed pages and sitemap errors.
@@ -252,6 +255,11 @@ function createServer(request, env, ctx, readOnly = false) {
     server.registerTool = (name, config, run) =>
       readOnlyKeyKeepsTool(name, config) ? register(name, readOnlyVariant(name, config), run) : undefined;
   }
+  const toolsets = selectedToolsets(new URL(request.url).searchParams.get("toolsets"));
+  if (toolsets) {
+    const register = server.registerTool.bind(server);
+    server.registerTool = (name, config, run) => (keepsTool(toolsets, name) ? register(name, config, run) : undefined);
+  }
   const cover = (path, options) => (body) => withCoverage(env, request, path, body, options?.method || "GET");
   const call = (path, handler, options) =>
     handler(forwardedRequest(request, path, options), env, ctx).then((response) =>
@@ -338,7 +346,7 @@ function createServer(request, env, ctx, readOnly = false) {
         openWorldHint: true
       },
       description:
-        "Start a multi-page audit of a site you verified in your SEO Fix Kit account. Needs an API key. Returns an audit_id; poll get_audit until status is complete, then read get_audit_issues or get_audit_report.",
+        "Start a multi-page audit of a site you verified in your SEO Fix Kit account. Needs an API key. Returns an audit_id; poll get_audit until status is complete, then read get_audit_issues or get_audit_report. Calling it again with the same settings while that audit is queued or running returns the same audit_id with deduped: true, so retrying after a timeout never starts or charges a second audit.",
       inputSchema: z.object({
         url: z.string().describe("Site URL to audit, like https://example.com/"),
         max_pages: z.number().int().min(1).optional().describe("Most pages to crawl; your plan's limit applies"),

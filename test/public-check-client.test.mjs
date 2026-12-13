@@ -237,3 +237,43 @@ test("/check?url= only fills the box when someone else links to it; it runs only
     delete globalThis.document.referrer;
   }
 });
+
+test("screen readers hear a short line when a check starts and ends, not the whole report", async () => {
+  const { mount, resultSummary } = await import("../shared/public-check/client.js");
+  assert.equal(
+    resultSummary(payload([finding("critical", "A"), finding("notice", "B")])),
+    "Check finished for example.com. Score 92 out of 100. 1 problem to fix."
+  );
+  const form = Object.assign(new FakeNode("form"), { listeners: {} });
+  form.addEventListener = (type, handler) => (form.listeners[type] = handler);
+  const input = Object.assign(new FakeNode("input"), { value: "" });
+  const button = new FakeNode("button");
+  const result = Object.assign(new FakeNode("div"), { classList: { add() {}, remove() {} } });
+  const live = new FakeNode("p");
+  const elements = { "check-form": form, "url-input": input, "check-button": button, result, "check-live": live };
+  const saved = { fetch: globalThis.fetch, location: globalThis.location, getById: globalThis.document.getElementById };
+  globalThis.document.getElementById = (id) => elements[id] || null;
+  globalThis.location = { search: "", origin: "https://seofixkit.example" };
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  globalThis.fetch = async () => ({ status: 400, json: async () => ({ code: "BAD_URL", error: "Nope" }) });
+  try {
+    mount();
+    input.value = "not a url";
+    await form.listeners.submit({ preventDefault() {} });
+    const box = result.querySelector(".error-box");
+    assert.ok(box, "the typing mistake is shown");
+    assert.equal(input.getAttribute("aria-invalid"), "true", "the box is marked invalid");
+    assert.equal(input.getAttribute("aria-describedby"), box.id, "and points at the message");
+    assert.equal(globalThis.document.activeElement, box);
+    input.value = "example.com";
+    await form.listeners.submit({ preventDefault() {} });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    assert.ok(live.textContent.length > 0, "the result is announced in the small live region");
+    assert.ok(live.textContent.length < 160, "as one short line");
+  } finally {
+    globalThis.fetch = saved.fetch;
+    globalThis.location = saved.location;
+    globalThis.document.getElementById = saved.getById;
+    delete globalThis.window;
+  }
+});

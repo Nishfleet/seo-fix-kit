@@ -342,8 +342,8 @@ function seedApiKey(world, ownerEmail) {
   return secret;
 }
 
-async function mcpCall(world, bearer, method, params = {}) {
-  const response = await call(world, "/mcp", {
+async function mcpCall(world, bearer, method, params = {}, path = "/mcp") {
+  const response = await call(world, path, {
     method: "POST",
     bearer,
     headers: { accept: "application/json, text/event-stream" },
@@ -395,6 +395,64 @@ test("the MCP directory listing matches the live server and its tools", async ()
   assert.equal(serverJson.version, VERSION);
   assert.equal(serverJson.remotes[0].url, `${ORIGIN}/mcp`);
   assert.ok(serverJson.description.length <= 100);
+});
+
+test("an agent can connect with only the toolsets it needs, and every tool belongs to one", async () => {
+  const { MCP_TOOLSETS, toolsetOf } = await import("../worker/lib/mcp-toolsets.js");
+  const world = createWorld();
+  const key = seedApiKey(world, OWNER);
+  const all = (await mcpCall(world, key, "tools/list")).body.result.tools.map((tool) => tool.name);
+  assert.deepEqual(
+    all.filter((name) => !toolsetOf(name)),
+    [],
+    "a new tool needs a toolset in worker/lib/mcp-toolsets.js"
+  );
+  const listed = new Set(all);
+  assert.deepEqual(
+    Object.values(MCP_TOOLSETS)
+      .flat()
+      .filter((name) => !listed.has(name)),
+    [],
+    "toolsets name only tools the server has"
+  );
+  const names = async (query) =>
+    (await mcpCall(world, key, "tools/list", {}, `/mcp${query}`)).body.result.tools.map((tool) => tool.name);
+  const core = await names("?toolsets=core");
+  assert.deepEqual(
+    core,
+    all.filter((name) => toolsetOf(name) === "core")
+  );
+  assert.ok(core.length <= 30, `core lists ${core.length} tools`);
+  assert.ok(core.includes("start_audit") && core.includes("apply_cms_fixes"));
+  const withRanks = await names("?toolsets=rankings,%20Search_Console");
+  assert.deepEqual(
+    withRanks,
+    all.filter((name) => ["core", "rankings", "search_console"].includes(toolsetOf(name))),
+    "core always comes along, names are case and space tolerant"
+  );
+  assert.deepEqual(await names("?toolsets=all"), all);
+  assert.deepEqual(await names("?toolsets=nonsense"), all, "an unknown toolset never hides everything");
+});
+
+test("an agent that retries start_audit after a timeout gets the same audit back, not a second one", async () => {
+  const world = createWorld();
+  const key = seedApiKey(world, OWNER);
+  claimSite(world, OWNER, "retry.example.com");
+  const start = async () => {
+    const { body } = await mcpCall(world, key, "tools/call", {
+      name: "start_audit",
+      arguments: { url: "https://retry.example.com/", max_pages: 10 }
+    });
+    assert.notEqual(body.result.isError, true, body.result.content[0].text);
+    return JSON.parse(body.result.content[0].text);
+  };
+  const first = await start();
+  assert.ok(first.audit_id);
+  const again = await start();
+  assert.equal(again.audit_id, first.audit_id);
+  assert.equal(again.deduped, true);
+  assert.equal(world.db.rows("SELECT id FROM audit_jobs").length, 1);
+  assert.equal(world.queue.messages.length, 1);
 });
 
 test("an MCP client signs in through the browser and gets a key that works, once", async () => {

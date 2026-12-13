@@ -127,6 +127,8 @@ test("the status page says how many days of checks it has and only quotes a rece
   const recent = statusHtml("https://seofixkit.com", { ...base, lastAuditCompletedAt: day(1) }, history);
   assert.match(recent, /Since \d{1,2} \w+ \d{4} \(8 days of checks\): 100% of checks passed/);
   assert.doesNotMatch(recent, /Last 90 days/);
+  assert.equal(recent.match(/class="status-day /g).length, 8, "only the days with checks are drawn");
+  assert.doesNotMatch(recent, /no data/);
   assert.match(recent, /No incidents since/);
   assert.match(recent, /The last site audit finished 24 hours ago\./);
   const stale = statusHtml("https://seofixkit.com", { ...base, lastAuditCompletedAt: day(174) }, history);
@@ -135,5 +137,7 @@ test("the status page says how many days of checks it has and only quotes a rece
     Array.from({ length: 90 }, (_, ago) => ({ checked_at: day(ago), ok: 1, down: "" })),
     now
   );
-  assert.match(statusHtml("https://seofixkit.com", base, full), /Last 90 days: 100% of checks passed/);
+  const fullHtml = statusHtml("https://seofixkit.com", base, full);
+  assert.match(fullHtml, /Last 90 days: 100% of checks passed/);
+  assert.equal(fullHtml.match(/class="status-day /g).length, 90);
 });

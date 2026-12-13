@@ -288,6 +288,8 @@ test("id tokens are checked for signature, issuer, audience, expiry, nonce and a
   );
 });
 
+const RETURN_TO = `/beta/reports/r1?url=${encodeURIComponent("https://shop.example/pricing")}`;
+
 test("Google sign-in ends in the same session as the email link, only for Agency teams, and can be required", async () => {
   const off = makeEnv();
   assert.deepEqual((await call(off.env, "/api/sso/providers")).json.providers, []);
@@ -299,7 +301,7 @@ test("Google sign-in ends in the same session as the email link, only for Agency
   );
 
   async function signInWithGoogle(email, hd = "agency.dev") {
-    const start = await call(env, "/api/sso/google/start?returnTo=/beta/reports/r1");
+    const start = await call(env, `/api/sso/google/start?returnTo=${encodeURIComponent(RETURN_TO)}`);
     assert.equal(start.status, 303);
     const location = new URL(start.headers.get("location"));
     assert.equal(location.origin + location.pathname, "https://accounts.google.com/o/oauth2/v2/auth");
@@ -332,7 +334,7 @@ test("Google sign-in ends in the same session as the email link, only for Agency
 
   grantPlan(db, "boss@agency.dev");
   const owner = await signInWithGoogle("boss@agency.dev");
-  assert.equal(owner.headers.get("location"), `${ORIGIN}/beta/reports/r1`);
+  assert.equal(owner.headers.get("location"), `${ORIGIN}${RETURN_TO}`, "the checked page comes back with you");
   const session = owner.headers.getSetCookie().find((c) => c.startsWith("__Host-sfk_session="));
   assert.ok(session, "SSO sets the normal session cookie");
   const me = await call(env, "/api/beta/session", { cookie: session.split(";")[0] });
@@ -399,7 +401,7 @@ test("Google sign-in ends in the same session as the email link, only for Agency
   assert.equal(link.status, 403);
   assert.equal(link.json.code, "SSO_REQUIRED");
   const teammate = await signInWithGoogle("new@agency.dev");
-  assert.equal(teammate.headers.get("location"), `${ORIGIN}/beta/reports/r1`);
+  assert.equal(teammate.headers.get("location"), `${ORIGIN}${RETURN_TO}`);
   const notWorkspace = await signInWithGoogle("other@agency.dev", "");
   assert.match(notWorkspace.headers.get("location"), /sso=workspace-required/);
 });

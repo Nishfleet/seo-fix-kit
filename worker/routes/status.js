@@ -373,7 +373,8 @@ function historyHtml(origin, history) {
   const period = partial
     ? `Since ${since} (${covered} day${covered === 1 ? "" : "s"} of checks)`
     : `Last ${history.days.length} days`;
-  const bars = history.days
+  const shown = partial ? history.days.slice(history.days.length - covered) : history.days;
+  const bars = shown
     .map((day) => {
       const share = day.checks ? day.ok / day.checks : null;
       const tone = share === null ? "none" : share === 1 ? "up" : share >= 0.95 ? "warn" : "down";
@@ -395,7 +396,7 @@ function historyHtml(origin, history) {
       <section class="band" aria-label="${esc(period)}">
         <h2>${esc(period)}${history.uptime === null ? "" : `: ${history.uptime}% of checks passed`}</h2>
         <div class="status-days">${bars}</div>
-        <p class="status-days-key">Each bar is one day of checks every 15 minutes. Oldest on the left.</p>
+        <p class="status-days-key">Each bar is one day of checks every 15 minutes. Oldest on the left.${partial ? " Checks started on the first day shown." : ""}</p>
         ${incidents}
         <p>Follow incidents in a feed reader: <a href="${origin}/status/feed.xml">status feed</a>.</p>
       </section>`;
@@ -487,8 +488,8 @@ export function statusHtml(origin, status, history = null, upstream = []) {
       .status-upstream { background: var(--card-bg); border: 1px solid var(--line); border-radius: var(--radius-xl); overflow: hidden; }
       .status-word.warn { color: var(--ink-muted); }
       .status-word { font-size: 13px; font-weight: 600; }
-      .status-days { display: grid; gap: 2px; grid-template-columns: repeat(90, minmax(0, 1fr)); height: 34px; }
-      .status-day { border-radius: 2px; }
+      .status-days { display: flex; gap: 2px; height: 34px; }
+      .status-day { border-radius: 2px; flex: 1 1 0; max-width: 12px; min-width: 2px; }
       .status-day.up { background: var(--success); }
       .status-day.warn { background: var(--warning); }
       .status-day.down { background: var(--error); }

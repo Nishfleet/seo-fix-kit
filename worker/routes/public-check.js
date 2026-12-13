@@ -519,7 +519,8 @@ export function checkHtml(origin) {
         </div>
         <p class="form-note">One page per check. Rate-limited per network and per site to protect the service and the pages it checks. Use only pages you own or are authorized to audit.</p>
       </form>
-      <section class="result" id="result" aria-live="polite"></section>
+      <p class="sr-only" id="check-live" role="status" aria-live="polite"></p>
+      <section class="result" id="result"></section>
       <section class="grid" aria-label="What the check returns">
         <article class="panel proof">
           <strong>What the browser sees</strong>
