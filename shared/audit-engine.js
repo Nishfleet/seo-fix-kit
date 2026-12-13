@@ -1380,9 +1380,9 @@ export function createAuditEngine({
       ? findPersonalData(
           `${decodeEntities(stripTags(stripRawTextBlocks(String(staticFetch.body || "").slice(0, 2_000_000))))} ${renderedFacts?.bodyText || ""}`,
           {
-            links: [...String(staticFetch.body || "").matchAll(/href=["']((?:mailto|tel):[^"']+)["']/gi)].map(
-              (m) => m[1]
-            )
+            links: tagsNamed(staticFetch.body, "a")
+              .map((tag) => attr(tag, "href"))
+              .filter((href) => /^(?:mailto|tel):/i.test(href || ""))
           }
         )
       : null;
@@ -3853,12 +3853,13 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       .map((match) => decodeEntities(stripTags(match[1])).replace(/\s+/g, " ").trim())
       .find((value) => value.split(" ").length >= 8) || "";
   const regions = linkRegions(staticMarkup);
-  const links = [...staticMarkup.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+  const links = [...staticMarkup.matchAll(/(<a\b[^>]*>)([\s\S]*?)<\/a>/gi)]
+    .filter((match) => attr(match[1], "href"))
     .map((match) => ({
-      href: absolute(match[1], base.href),
-      rawHref: match[1],
+      href: absolute(attr(match[1], "href"), base.href),
+      rawHref: attr(match[1], "href"),
       text: decodeEntities(stripTags(match[2])).replace(/\s+/g, " ").trim(),
-      rel: attr(match[0], "rel") || "",
+      rel: attr(match[1], "rel") || "",
       position: regions.find((region) => match.index >= region.start && match.index < region.end)?.position || "content"
     }))
     .filter((link) => link.href?.startsWith("http"));
@@ -3867,7 +3868,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     return {
       src: absolute(attr(match[0], "src"), base.href),
       alt: alt || "",
-      hasAlt: alt !== null,
+      hasAlt: hasAttr(match[0], "alt"),
       role: attr(match[0], "role") || "",
       ariaHidden: attr(match[0], "aria-hidden") === "true",
       width: attr(match[0], "width") || null,
@@ -3876,18 +3877,20 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       fetchpriority: (attr(match[0], "fetchpriority") || "").toLowerCase()
     };
   });
-  const scripts = [...html.matchAll(/<script\b[^>]*src=["']([^"']+)["'][^>]*>/gi)].map((match) => ({
-    src: absolute(match[1], base.href),
-    type: attr(match[0], "type") || "",
-    async: attr(match[0], "async") !== null,
-    defer: attr(match[0], "defer") !== null
-  }));
-  const stylesheets = [
-    ...html.matchAll(/<link\b(?=[^>]*rel=["'][^"']*stylesheet[^"']*["'])(?=[^>]*href=["']([^"']+)["'])[^>]*>/gi)
-  ].map((match) => ({
-    href: absolute(match[1], base.href),
-    media: attr(match[0], "media") || ""
-  }));
+  const scripts = tagsNamed(html, "script")
+    .filter((tag) => attr(tag, "src"))
+    .map((tag) => ({
+      src: absolute(attr(tag, "src"), base.href),
+      type: attr(tag, "type") || "",
+      async: hasAttr(tag, "async"),
+      defer: hasAttr(tag, "defer")
+    }));
+  const stylesheets = tagsNamed(html, "link")
+    .filter((tag) => relTokens(tag).includes("stylesheet") && attr(tag, "href"))
+    .map((tag) => ({
+      href: absolute(attr(tag, "href"), base.href),
+      media: attr(tag, "media") || ""
+    }));
   const schemaTypesFor = (value) => {
     const types = [];
     const visit = (item) => {
@@ -3922,11 +3925,9 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       text: decodeEntities(stripTags(match[2])).replace(/\s+/g, " ").trim()
     });
   }
-  const schemaResults = [
-    ...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script\s*>/gi)
-  ].map((match, index) => {
+  const schemaResults = jsonLdBlocks(html).map((block, index) => {
     try {
-      const parsed = JSON.parse(match[1] || "{}");
+      const parsed = JSON.parse(block || "{}");
       const values = Array.isArray(parsed) ? parsed : [parsed];
       return {
         index: index + 1,
@@ -3959,9 +3960,9 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       ...tagsIn(bodyMarkup, descriptionPattern).map(() => "meta description")
     ]
   };
-  const schemaJson = [...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+  const schemaJson = jsonLdBlocks(html)
     .slice(0, 20)
-    .map((match) => (match[1] || "").slice(0, 50_000));
+    .map((block) => (block || "").slice(0, 50_000));
 
   return {
     source: "static-html",
@@ -3978,27 +3979,29 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       bingbot: metaAll(head, "name", "bingbot")
     },
     canonical: absolute(linkRel(head, "canonical"), base.href),
-    lang: html.match(/<html\b[^>]*lang=["']([^"']+)["']/i)?.[1] || null,
+    lang: attr(tagsNamed(html, "html")[0], "lang"),
     viewport: meta(head, "name", "viewport"),
     charset:
       html.match(/<meta\b[^>]*charset=["']?([^"'\s/>]+)/i)?.[1] ||
       (meta(head, "http-equiv", "content-type") || "").match(/charset=([^;]+)/i)?.[1] ||
       null,
     doctype: html.trimStart().toLowerCase().startsWith("<!doctype html") ? "html" : null,
-    hreflangs: [
-      ...head.matchAll(
-        /<link\b(?=[^>]*rel=["'][^"']*alternate[^"']*["'])(?=[^>]*hreflang=["']([^"']+)["'])(?=[^>]*href=["']([^"']+)["'])[^>]*>/gi
-      )
-    ].map((match) => ({
-      hreflang: match[1],
-      href: absolute(match[2], base.href),
-      rawHref: match[2]
-    })),
+    hreflangs: tagsNamed(head, "link")
+      .filter((tag) => relTokens(tag).includes("alternate") && attr(tag, "hreflang") && attr(tag, "href"))
+      .map((tag) => ({
+        hreflang: attr(tag, "hreflang"),
+        href: absolute(attr(tag, "href"), base.href),
+        rawHref: attr(tag, "href")
+      })),
     h1s: headings.filter((heading) => heading.level === "h1").map((h) => h.text),
     headings,
     links,
     phoneHrefs: [
-      ...new Set([...staticMarkup.matchAll(/<a\b[^>]*href=["']tel:([^"']{1,40})["']/gi)].map((match) => match[1]))
+      ...new Set(
+        tagsNamed(staticMarkup, "a")
+          .map((tag) => String(attr(tag, "href") || "").match(/^tel:(.{1,40})$/i)?.[1])
+          .filter(Boolean)
+      )
     ].slice(0, 10),
     internalLinks: links.filter((link) => new URL(link.href).origin === page.origin),
     externalLinks: links.filter((link) => new URL(link.href).origin !== page.origin),
@@ -6370,13 +6373,42 @@ function headingHierarchyIssue(headings = []) {
   return jump > 0 ? `Heading jumps from H${levels[jump - 1]} to H${levels[jump]}.` : "";
 }
 
-function attr(html, name) {
-  const wanted = String(name || "").toLowerCase();
-  for (const match of String(html || "").matchAll(/\s([^\s=]+)\s*=\s*(["'])(.*?)\2/gi)) {
-    if (match[1].toLowerCase() === wanted) return match[3] || null;
+const TAG_NAME = /^<\s*[^\s/>]+/;
+const TAG_ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+
+export function tagAttributes(tag) {
+  const source = String(tag || "");
+  const end = source.indexOf(">");
+  const inside = (end < 0 ? source : source.slice(0, end)).replace(TAG_NAME, "");
+  const attributes = new Map();
+  for (const match of inside.matchAll(TAG_ATTRIBUTE)) {
+    const name = match[1].toLowerCase();
+    if (!attributes.has(name)) attributes.set(name, match[2] ?? match[3] ?? match[4] ?? "");
   }
-  return null;
+  return attributes;
 }
+
+function attr(tag, name) {
+  return tagAttributes(tag).get(String(name || "").toLowerCase()) || null;
+}
+
+function hasAttr(tag, name) {
+  return tagAttributes(tag).has(String(name || "").toLowerCase());
+}
+
+const relTokens = (tag) =>
+  String(attr(tag, "rel") || "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+
+const tagsNamed = (markup, name) =>
+  [...String(markup || "").matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map((match) => match[0]);
+
+const jsonLdBlocks = (html) =>
+  [...String(html || "").matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
+    .filter((match) => String(attr(`<script ${match[1]}>`, "type") || "").toLowerCase() === "application/ld+json")
+    .map((match) => match[2]);
 
 function meta(head, key, value) {
   for (const match of String(head || "").matchAll(/<meta\b[^>]*>/gi)) {
@@ -6398,11 +6430,7 @@ function metaAll(head, key, value) {
 function linkRel(head, rel) {
   const wanted = String(rel || "").toLowerCase();
   for (const match of String(head || "").matchAll(/<link\b[^>]*>/gi)) {
-    const tokens = String(attr(match[0], "rel") || "")
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(Boolean);
-    if (tokens.includes(wanted)) return attr(match[0], "href");
+    if (relTokens(match[0]).includes(wanted)) return attr(match[0], "href");
   }
   return null;
 }

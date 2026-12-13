@@ -115,8 +115,51 @@ const SPA_SHELL = `<!doctype html><html lang="en"><head><meta charset="utf-8"><m
 const WALL = (title, body, extraHead = "") =>
   `<!DOCTYPE html><html><head><title>${title}</title>${extraHead}<meta name="robots" content="noindex, nofollow"></head><body>${body}</body></html>`;
 
+function minifiedDoc(origin, path, { main = "", htmlAttrs = "" } = {}) {
+  const label = path === "/" ? "home" : path.slice(1);
+  return [
+    `<!doctype html><html lang=en${htmlAttrs}><head><meta charset=utf-8>`,
+    '<meta name=viewport content="width=device-width,initial-scale=1">',
+    `<title>Harbour Lane Bakery ${label} | Fresh bread daily</title>`,
+    `<meta name=description content="Harbour Lane Bakery ${label}: sourdough, rye and seeded loaves baked every morning.">`,
+    `<link rel=canonical href=${origin}${path}><link rel=icon href=/favicon.ico>`,
+    "<script async src=/js/analytics.js></script><script defer src=/js/app.js></script>",
+    `<script type=application/ld+json>${JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "Harbour Lane Bakery",
+      url: `${origin}/`,
+      logo: `${origin}/logo.png`
+    })}</script>`,
+    "</head><body><header><nav><a href=/>Home</a><a href=/pricing>Pricing</a><a href=/about>About</a><a href=/contact>Contact</a></nav></header>",
+    `<main><h1>Harbour Lane Bakery ${label}</h1><p>${prose(22)}</p><h2>How we bake</h2><p>${prose(4)}</p>${main}</main>`,
+    "<footer><a href=/about>About</a> <a href=/contact>Contact</a></footer></body></html>"
+  ].join("");
+}
+
+const minifiedPages = (origin, home = {}) =>
+  Object.fromEntries(
+    ["/", "/pricing", "/about", "/contact"].map((path) => [
+      path,
+      { raw: minifiedDoc(origin, path, path === "/" ? home : {}) }
+    ])
+  );
+
 export const SITES = [
   site("clean", (origin) => ({ pages: standardPages(origin) })),
+
+  site("hugo-minified", (origin) => ({
+    pages: minifiedPages(origin, {
+      main: '<img src=/logo.png alt width=400 height=300><img src=/logo.png alt="" width=800 height=4>'
+    })
+  })),
+
+  site("astro-minified", (origin) => ({
+    pages: minifiedPages(origin, {
+      htmlAttrs: " data-astro-cid-x7a1 data-theme=light",
+      main: '<img src=/logo.png alt="" width=800 height=4 data-astro-cid-x7a1><img src=/logo.png width=1200 height=600 loading=lazy>'
+    })
+  })),
 
   site("spa-vite", (origin) => ({
     pages: {
@@ -514,7 +557,37 @@ const JS_ONLY_TEXT = {
 const MISSING_DESC = { describe: "missing meta description", title: /meta description/i };
 const THIN = { describe: "thin content", title: /thin content|low word count|few words/i };
 
+const MINIFIED_FALSE_ALARMS = [
+  MISSING_H1,
+  MISSING_TITLE,
+  MISSING_DESC,
+  THIN,
+  { describe: "missing canonical", title: /missing canonical/i },
+  { describe: "missing html lang", title: /html language missing/i },
+  { describe: "missing charset", title: /character encoding missing/i },
+  { describe: "missing viewport", title: /viewport meta tag missing/i },
+  { describe: "no internal links", title: /no (?:rendered )?internal links/i },
+  { describe: "pricing missing from menu", title: /pricing page is missing/i },
+  { describe: "structured data missing", title: /structured data opportunity/i }
+];
+
 export const FIXTURES = [
+  {
+    name: "minified-hugo-unquoted-attributes",
+    site: "hugo-minified",
+    path: "/",
+    mustNot: [
+      ...MINIFIED_FALSE_ALARMS,
+      { describe: 'bare alt and alt="" read as missing alt', title: /images missing alt/i }
+    ]
+  },
+  {
+    name: "minified-astro-one-image-without-alt",
+    site: "astro-minified",
+    path: "/",
+    expect: [{ describe: "the one image with no alt", title: /images missing alt/i, evidence: /^1\/2 images/ }],
+    mustNot: MINIFIED_FALSE_ALARMS
+  },
   {
     name: "clean-home",
     site: "clean",
