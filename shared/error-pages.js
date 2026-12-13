@@ -1,0 +1,111 @@
+import { looksLikeChallenge, wallVendor } from "./bot-walls.js";
+
+const SHORT_PAGE_WORDS = 400;
+
+const CLOUDFLARE_ERROR_TITLE = /\|\s*Cloudflare\s*$/i;
+const CLOUDFLARE_ERROR_TEXT = /^\s*(?:Error|Error code)\s*(\d{3,4})\b/i;
+const RAY_ID = /\bRay ID\b/i;
+
+const PARKED_TEXT =
+  /\b(?:this domain (?:name )?(?:is|may be) for sale|buy this domain|domain is parked|parked (?:free|domain)|parked by|this domain has expired|domain (?:has )?expired|renew (?:this|your) domain)\b/i;
+const DEFAULT_SERVER_TITLE =
+  /^\s*(?:welcome to nginx!?|apache2 (?:ubuntu|debian) default page|test page for the (?:apache|nginx)|it works!?|index of \/|iis windows server|default web site page|site not found|domain not configured|there is no website configured at this address)\s*$/i;
+
+const pageText = (facts = {}) => String(facts.bodyText || facts.bodySample || facts.leadText || "").slice(0, 3000);
+const words = (text) => text.split(/\s+/).filter(Boolean).length;
+
+const statusOf = (page = {}) => Number(page.rendered?.status) || Number(page.status) || 0;
+
+function headerValue(headers = {}, name) {
+  return String(Object.entries(headers || {}).find(([key]) => key.toLowerCase() === name)?.[1] || "");
+}
+
+function cloudflareError(facts, page) {
+  const title = String(facts.title || "");
+  const heading = String(facts.h1s?.[0] || "");
+  const text = pageText(facts);
+  const codeMatch = heading.match(CLOUDFLARE_ERROR_TEXT) || text.match(CLOUDFLARE_ERROR_TEXT);
+  if (!codeMatch) return null;
+  const fromCloudflare =
+    CLOUDFLARE_ERROR_TITLE.test(title) ||
+    (RAY_ID.test(text) && /cloudflare/i.test(text)) ||
+    /^cloudflare$/i.test(headerValue(page.headers, "server"));
+  if (!fromCloudflare) return null;
+  const reason = title.replace(CLOUDFLARE_ERROR_TITLE, "").split("|")[0].trim();
+  return { code: codeMatch[1], reason };
+}
+
+export function servedErrorPage(page) {
+  if (!page || page.isHtml === false) return null;
+  const facts = page.rendered || page.static || {};
+  const text = pageText(facts);
+  const short = words(text) < SHORT_PAGE_WORDS;
+  const status = statusOf(page);
+  const title = String(facts.title || "").trim();
+
+  const cdn = cloudflareError(facts, page);
+  if (cdn) {
+    const label = `Cloudflare error ${cdn.code}${cdn.reason ? ` (${cdn.reason})` : ""}`;
+    return {
+      kind: "cdn-error",
+      status,
+      vendor: "Cloudflare",
+      code: cdn.code,
+      label,
+      message: `We got a ${label} page, not your site. Cloudflare shows this page instead of your site, so there is nothing to grade yet. Fix the error in your Cloudflare and DNS settings, then check again.`
+    };
+  }
+
+  if (short && looksLikeChallenge(`${title} ${text}`)) {
+    const vendor = wallVendor({ headers: page.headers, body: `<title>${title}</title> ${text}` });
+    return {
+      kind: "challenge",
+      status,
+      vendor,
+      code: "",
+      label: vendor ? `a ${vendor} bot check` : "a bot check",
+      message: `We got ${vendor ? `a ${vendor} bot check` : "a bot check"}, not your page. Your firewall asked our browser to prove it is human, so search engines and AI tools may be stopped too. Allow verified bots in your firewall settings, then check again.`
+    };
+  }
+
+  if (status >= 400) {
+    return {
+      kind: "http-error",
+      status,
+      vendor: "",
+      code: String(status),
+      label: `HTTP ${status}`,
+      message:
+        status === 404 || status === 410
+          ? `That address answered with HTTP ${status} (page not found), so there is no page to check. Check the URL, or check your homepage instead.`
+          : status >= 500
+            ? `The site answered with HTTP ${status}, a server error, so we got an error page, not your site. Try again once the site is back up.`
+            : `The site answered with HTTP ${status}, so we got an error page, not your site. If a firewall blocks checkers, allow verified bots, then check again.`
+    };
+  }
+
+  if (short && (PARKED_TEXT.test(title) || PARKED_TEXT.test(text.slice(0, 300)))) {
+    return {
+      kind: "parked",
+      status,
+      vendor: "",
+      code: "",
+      label: "a parked domain page",
+      message:
+        "We got a parked domain page, not a website. The domain doesn't point at a site yet, or its registration has lapsed. Point it at your site, then check again."
+    };
+  }
+
+  if (short && DEFAULT_SERVER_TITLE.test(title)) {
+    return {
+      kind: "server-default",
+      status,
+      vendor: "",
+      code: "",
+      label: `a default server page ("${title}")`,
+      message: `We got a default server page ("${title}"), not your site. The server is up but isn't serving your site at this address yet. Check your hosting setup, then check again.`
+    };
+  }
+
+  return null;
+}

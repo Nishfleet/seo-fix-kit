@@ -136,10 +136,10 @@ const JOB_LINK = {
 };
 
 export const JOBS = {
-  buy: { label: "Buy a product", noun: "a purchase" },
-  book: { label: "Book a time", noun: "a booking" },
-  contact: { label: "Contact you", noun: "a message to you" },
-  signup: { label: "Sign up", noun: "a sign-up" }
+  buy: { label: "Buy a product", task: "buy things" },
+  book: { label: "Book a time", task: "book appointments" },
+  contact: { label: "Contact you", task: "send messages to businesses" },
+  signup: { label: "Sign up", task: "sign up for services" }
 };
 
 const pageUrl = (page) => page.finalUrl || page.url || "";
@@ -377,7 +377,7 @@ export function addAgentJobRepairs(check = {}, add) {
           return step.label;
         })
         .join("; ")}.`,
-      why: `Assistants like ChatGPT agent, Claude in Chrome, Comet and Google AI Mode now do ${JOBS[row.job].noun} for people. They read the page's names and markup rather than its looks, and give up at a CAPTCHA, an unnamed field or a frame they can't enter, then send the person to a site where the job works.`,
+      why: `Assistants like ChatGPT agent, Claude in Chrome, Comet and Google AI Mode now ${JOBS[row.job].task} for people. They read the page's names and markup rather than its looks, and give up at a CAPTCHA, an unnamed field or a frame they can't enter, then send the person to a site where the job works.`,
       fix: failed.map((step) => FIX[step.key]).join(" "),
       acceptance: `Rerun the audit. All ${plural(row.total, "step")} for "${row.label}" pass.`,
       estimatedEffort: failed.length > 2 ? "2-4 h" : "30-90 min",

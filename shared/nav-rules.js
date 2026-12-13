@@ -133,7 +133,8 @@ export function navFindings({ pages = [], rules = null } = {}) {
     });
   }
 
-  if (menu.length >= NAV_LIMITS.minMenuLinks) {
+  const homeIsRoot = pathOf(navKey(home.rendered?.finalUrl || home.url)) === "/";
+  if (homeIsRoot && menu.length >= NAV_LIMITS.minMenuLinks) {
     const menuSet = new Set(menu);
     const pricing = [...new Set(crawled.values())].find((page) => {
       const key = navKey(page.rendered?.finalUrl || page.url);

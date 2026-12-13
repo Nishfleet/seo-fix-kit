@@ -2,6 +2,8 @@ import { VERSION, normalizeUrl, publicAuditUrlStatus } from "../../shared/audit-
 import { teaserReportsOn } from "../lib/plan-access.js";
 import { teaserSummary } from "../../shared/report-teaser.js";
 import { reportFixPrompt } from "../../shared/ai-fix-prompt.js";
+import { projectedScore } from "../../shared/audit-engine.js";
+import { servedErrorPage } from "../../shared/error-pages.js";
 import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { jsonNoStore } from "../lib/http.js";
 import { opsTokenValid } from "../lib/reliability.js";
@@ -141,6 +143,23 @@ function crawlerSummary(access) {
   }));
 }
 
+export function errorPageResponse(report, served) {
+  return {
+    ok: false,
+    code: "ERROR_PAGE",
+    error: served.message,
+    served: { kind: served.kind, status: served.status, vendor: served.vendor, label: served.label },
+    checkedUrl: report?.url || ""
+  };
+}
+
+export function shownProjection(report = {}, shown = []) {
+  if (!shown.length || typeof report.score !== "number") return null;
+  const titles = new Set(shown.map((finding) => finding.title));
+  const plan = (report.repairPlan || []).filter((item) => titles.has(item.title));
+  return projectedScore(plan, report.findings || [], report.score, Math.min(3, shown.length));
+}
+
 export function buildPublicCheckResponse(report, { teaser = false } = {}) {
   const page = report?.pages?.[0];
   const plan = report?.repairPlan || [];
@@ -175,7 +194,7 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
     durationMs: report?.durationMs || 0,
     engineVersion: VERSION,
     score: typeof report?.score === "number" ? report.score : null,
-    projectedScore: report?.projectedScore || null,
+    projectedScore: report?.projectedScore ? shownProjection(report, findings) : null,
     fixPrompt: report && !teaser ? reportFixPrompt(checkFixPromptReport(report)) : "",
     crawlers: crawlerSummary(report?.crawlerAccess),
     measured: {
@@ -258,6 +277,8 @@ export async function runPageCheck(request, env, { teaser, quotaChecks }) {
         auditUrl(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin })
       )
     );
+    const served = servedErrorPage(report?.pages?.[0]);
+    if (served) return jsonNoStore(errorPageResponse(report, served), 422);
     return jsonNoStore(buildPublicCheckResponse(report, { teaser: teaserFor(env, hostname, teaser) }));
   } catch (error) {
     await releaseQuotaSet(env, checks).catch((releaseError) =>

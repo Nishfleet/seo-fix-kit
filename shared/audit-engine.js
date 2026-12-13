@@ -1,5 +1,6 @@
 import { aBotCheck, BOT_CHALLENGE, isBotWall, isChallenged, looksLikeChallenge, wallFingerprint } from "./bot-walls.js";
 import { hasNoindex, mayBeGeneralNoindex } from "./robots-directives.js";
+import { ownRobotsTxt } from "./ai-access-policy.js";
 import { presenceFindings } from "./presence-rules.js";
 import { videoSourcesFromMarkup } from "./video-sources.js";
 import { skillpackFindings } from "./skillpack-rules.js";
@@ -335,7 +336,7 @@ export function createAuditEngine({
           ok: true,
           status: 200,
           url: `${origin}/robots.txt`,
-          body: `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`
+          body: ownRobotsTxt(origin)
         })
       : fetchText(`${origin}/robots.txt`);
     const sitemapPending = isAppOrigin
