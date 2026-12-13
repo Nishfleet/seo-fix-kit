@@ -152,13 +152,16 @@ test("HTTP errors, CDN errors, parked domains and default pages each get their o
 });
 
 function quotaDb() {
-  const db = { taken: 0, released: 0, statements: 0 };
+  const db = { taken: 0, released: 0, statements: 0, releasedBuckets: [] };
   db.prepare = (sql) => ({
-    bind: () => ({
+    bind: (...args) => ({
       async run() {
         db.statements += 1;
         if (sql.includes("INSERT INTO audit_usage")) db.taken += 1;
-        if (sql.includes("count = count - 1")) db.released += 1;
+        if (sql.includes("count = count - 1")) {
+          db.released += 1;
+          db.releasedBuckets.push(args[1]);
+        }
         return { meta: { changes: 1 } };
       }
     })
@@ -177,7 +180,7 @@ const checkRequest = (url) =>
     body: JSON.stringify({ url })
   });
 
-async function check(url, { audit, dns = { A: PUBLIC_A, AAAA: EMPTY } } = {}) {
+async function check(url, { audit, dns = { A: PUBLIC_A, AAAA: EMPTY }, quotaChecks = QUOTA } = {}) {
   globalThis.fetch = dohFetcher(dns);
   const db = quotaDb();
   let audits = 0;
@@ -186,7 +189,7 @@ async function check(url, { audit, dns = { A: PUBLIC_A, AAAA: EMPTY } } = {}) {
     { WAITLIST_DB: db },
     {
       teaser: false,
-      quotaChecks: QUOTA,
+      quotaChecks,
       audit: async (...args) => {
         audits += 1;
         return audit(...args);
@@ -240,10 +243,16 @@ test("quota comes back for failures on our side and stays for failures of the si
   }
 });
 
-test("an error page served instead of the site gets a specific code and keeps the quota", async () => {
+test("an error page served instead of the site gets a specific code, gives the site's checks back and keeps the network's", async () => {
   const html =
     "<html><head><title>Just a moment...</title></head><body><p>Checking your browser before accessing the site.</p></body></html>";
+  const window = { windowStart: "2026-12-13", limit: 10, error: "Too many checks.", resetAt: new Date() };
   const { response, body, db } = await check("https://walled.example/", {
+    quotaChecks: async () => [
+      { bucket: "check:ip-hour:net", ...window },
+      { bucket: "check:target-hour:site", perSite: true, ...window },
+      { bucket: "check:target-day:site", perSite: true, ...window }
+    ],
     audit: async () => ({
       url: "https://walled.example/",
       pages: [pageFrom(html, "https://walled.example/", 403, { "cf-mitigated": "challenge" })]
@@ -255,7 +264,15 @@ test("an error page served instead of the site gets a specific code and keeps th
   assert.equal(body.title, "Cloudflare blocked the check");
   assert.equal(body.served.kind, "challenge");
   assert.equal(body.checkedUrl, "https://walled.example/");
-  assert.equal(db.released, 0);
+  assert.equal(db.taken, 3);
+  assert.deepEqual(db.releasedBuckets, ["check:target-hour:site", "check:target-day:site"]);
+});
+
+test("every per-site bucket is marked so an error page can give it back", async () => {
+  const { publicCheckQuotaChecks, paidApiCheckQuotaChecks } = await import("../worker/routes/public-check.js");
+  const perSite = (checks) => checks.filter((item) => item.perSite).map((item) => item.bucket.split(":")[1]);
+  assert.deepEqual(perSite(await publicCheckQuotaChecks("net", "site.example")), ["target-hour", "target-day"]);
+  assert.deepEqual(perSite(await paidApiCheckQuotaChecks("key", "site.example")), ["key-target-hour"]);
 });
 
 test("the client turns any failed response into a title, message, next step and retry decision", () => {

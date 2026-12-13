@@ -9,6 +9,7 @@ const workerLargeCrawlId = (prefix = "lc") => `${prefix}_${crypto.randomUUID()}`
  * @property {number} limit
  * @property {string} error
  * @property {Date} resetAt
+ * @property {boolean} [perSite] counts checks of one site rather than one visitor
  */
 
 /** @param {Env} env

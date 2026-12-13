@@ -80,6 +80,7 @@ export async function publicCheckQuotaChecks(ipHash, targetHost) {
     },
     {
       bucket: `check:target-hour:${hour.key}:${targetKey}`,
+      perSite: true,
       limit: PUBLIC_CHECK_LIMITS.targetHour,
       windowStart: hour.key,
       resetAt: hour.resetAt,
@@ -87,6 +88,7 @@ export async function publicCheckQuotaChecks(ipHash, targetHost) {
     },
     {
       bucket: `check:target-day:${day.key}:${targetKey}`,
+      perSite: true,
       limit: PUBLIC_CHECK_LIMITS.targetDay,
       windowStart: day.key,
       resetAt: day.resetAt,
@@ -117,6 +119,7 @@ export async function paidApiCheckQuotaChecks(tokenId, targetHost) {
     },
     {
       bucket: `check:key-target-hour:${hour.key}:${tokenId}:${targetKey}`,
+      perSite: true,
       limit: PAID_API_CHECK_LIMITS.keyTargetHour,
       windowStart: hour.key,
       resetAt: hour.resetAt,
@@ -277,7 +280,13 @@ export async function runPageCheck(request, env, { teaser, quotaChecks, audit = 
       audit(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin })
     );
     const served = servedErrorPage(report?.pages?.[0]);
-    if (served) return jsonNoStore(errorPageResponse(report, served), 422);
+    if (served) {
+      await releaseQuotaSet(
+        env,
+        checks.filter((check) => check.perSite)
+      ).catch((releaseError) => console.error("check quota release failed", releaseError));
+      return jsonNoStore(errorPageResponse(report, served), 422);
+    }
     return jsonNoStore(buildPublicCheckResponse(report, { teaser: teaserFor(env, hostname, teaser) }));
   } catch (error) {
     const failure = classifyCheckFailure(error);
