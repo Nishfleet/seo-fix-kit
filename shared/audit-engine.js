@@ -439,6 +439,21 @@ export function createAuditEngine({
       scope,
       renderAll: options.renderAllPages === true || maxPages <= renderEveryPageUpTo
     });
+
+    const loadSiteHome = async () => {
+      const homeUrl = `${new URL(origin).origin}/`;
+      await crawlPolicy.ready;
+      if (!crawlPolicy.allows(homeUrl)) return null;
+      const home = await inspectPage(homeUrl, tabs, [], { polite: crawlPolicy.polite });
+      return isSiteHomePage(home) ? home : null;
+    };
+    const siteHomePending = isSiteHomeUrl(startUrl)
+      ? Promise.resolve(null)
+      : maxPages === 1 && !stopAt
+        ? loadSiteHome().catch(() => null)
+        : crawlPending
+            .then((crawl) => (crawl.checkpoint || crawl.pages.some(isSiteHomePage) ? null : loadSiteHome()))
+            .catch(() => null);
     const consentPending = stopAt
       ? crawlPending.then(
           (crawl) => (crawl.checkpoint ? null : startConsentProbe()),
@@ -481,9 +496,12 @@ export function createAuditEngine({
       ? crawlPending.then((crawl) => (crawl.checkpoint ? [] : fetchCompetitorSitemaps()))
       : fetchCompetitorSitemaps();
     competitorSitemapsPending.catch(() => {});
-    const browserReleased = Promise.allSettled([crawlPending, competitorsPending, consentPending]).then(() =>
-      browserPending ? tabs.close() : null
-    );
+    const browserReleased = Promise.allSettled([
+      crawlPending,
+      competitorsPending,
+      consentPending,
+      siteHomePending
+    ]).then(() => (browserPending ? tabs.close() : null));
     let pages;
     let validated;
     let failedPages;
@@ -505,12 +523,16 @@ export function createAuditEngine({
       await browserReleased;
       throw new Error("That address didn't return a web page. Check the URL and try again.");
     }
-    const [robots, sitemap, llmsTxt, notFoundProbe] = await Promise.all([
+    const [robots, sitemap, llmsTxt, notFoundProbe, sideHome] = await Promise.all([
       robotsPending,
       sitemapPending,
       llmsPending,
-      notFoundProbePending
+      notFoundProbePending,
+      siteHomePending
     ]);
+    const siteHome = pages.find(isSiteHomePage) || sideHome || null;
+    const home = siteHome || pages[0];
+    const homeFirst = siteHome && !pages.includes(siteHome) ? [siteHome, ...pages] : pages;
 
     const crawlRobotsRules = robotsRules(robots);
     const linkScores = internalLinkScores(pages);
@@ -533,7 +555,7 @@ export function createAuditEngine({
           emailDns: null,
           youtubeEmbeds: null
         })
-      : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending);
+      : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending, home);
     siteProbesPending.catch(() => {});
     const [performance, pagePerformance, declaredImages] = await Promise.all([
       collectPerformanceInsights(pages[0], pageSpeedPending),
@@ -552,7 +574,8 @@ export function createAuditEngine({
       notFoundProbe,
       notFoundProbeUrl,
       currentYear: new Date(startedAt).getUTCFullYear(),
-      now: startedAt
+      now: startedAt,
+      siteHome
     });
     let score = scoreFindings(findings);
     let pageSummaries = buildPageSummaries(pages, findings, startUrl);
@@ -584,6 +607,9 @@ export function createAuditEngine({
       findings,
       llmsTxt: discoveryFileSummary(llmsTxt),
       crawlerAccess: robotsAccess(robots, landedAddress(pages[0]) || startUrl),
+      ...(sideHome && siteHome === sideHome
+        ? { siteHome: { url: landedAddress(sideHome), agentHead: sideHome.static?.agent?.head || null } }
+        : {}),
       repairPlan,
       repairBrief: "",
       fixPack
@@ -660,7 +686,7 @@ export function createAuditEngine({
       : await probeImageMetadata([
           ...imageProbeTargets(pages),
           ...authorImageTargets(pages),
-          ...logoProbeTargets(pages)
+          ...logoProbeTargets(homeFirst)
         ]);
     if (report.crawlerAccess && siteProbes.aiReach) {
       Object.assign(report.crawlerAccess, siteProbes.aiReach);
@@ -727,7 +753,11 @@ export function createAuditEngine({
     const siteFindings = [
       ...skillpackFindings({ pages, robots, performance, rslProbe }),
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
-      ...navFindings({ pages, rules: robotsRules(robots) }),
+      ...navFindings({
+        pages: maxPages === 1 ? [home] : homeFirst,
+        rules: robotsRules(robots),
+        knownUrls: sitemapUrls
+      }),
       ...backgroundImageFindings({ pages }),
       ...presenceFindings({ pages }),
       ...carouselFindings({ pages }),
@@ -740,12 +770,12 @@ export function createAuditEngine({
       ...consentFindings(consentProbe),
       ...personalDataFindings({ pages, documents: siteProbes.documents || [] }),
       ...securityFindings({
-        home: pages[0],
+        home,
         probes: siteProbes.securityProbes,
         emailDns: siteProbes.emailDns,
         now: clock.now()
       }),
-      ...pinterestClaimFindings({ home: pages[0], emailDns: siteProbes.emailDns }),
+      ...pinterestClaimFindings({ home, emailDns: siteProbes.emailDns }),
       ...speedFindings({
         pages,
         hasFavicon: siteProbes.hasFavicon !== false,
@@ -753,7 +783,7 @@ export function createAuditEngine({
       }),
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
-      ...coverageFindings({ pages, businessSize: options.siteProfile?.businessSize || "" }),
+      ...coverageFindings({ pages, home: siteHome, businessSize: options.siteProfile?.businessSize || "" }),
       ...storeMarkupFindings({
         pages,
         googleListings: options.googleListings,
@@ -772,12 +802,12 @@ export function createAuditEngine({
       }),
       ...discoverNewsFindings(summarizeDiscoverNews(options.discoverNews, pages)),
       ...hygieneFindings({ pages }),
-      ...siteNameFindings({ pages, imageProbes }),
+      ...siteNameFindings({ pages: homeFirst, imageProbes }),
       ...schemaVocabFindings({ pages }),
       ...complianceFindings({ pages }),
       ...aiActFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
-      ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
+      ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {}, home }),
       ...experienceFindings({
         pages,
         probes: { ...(siteProbes.signalProbes || {}), sessions28: options.searchPerformance?.totals?.sessions || 0 }
@@ -785,6 +815,7 @@ export function createAuditEngine({
       ...mediaAppFindings({ probes: siteProbes.signalProbes || {}, emailDns: siteProbes.emailDns }),
       ...platformFindings({
         pages,
+        home,
         probes: { ...(siteProbes.signalProbes || {}), aiHeads: siteProbes.aiReach?.aiHeads || [] }
       }),
       ...seoSpamFindings({ pages, inventoryUrls, probes: siteProbes.signalProbes || {} }),
@@ -1429,13 +1460,12 @@ export function createAuditEngine({
     };
   }
 
-  async function probeSite(startUrl, pages, sitemapUrls, robots, variantResultsPending) {
+  async function probeSite(startUrl, pages, sitemapUrls, robots, variantResultsPending, home = pages[0]) {
     const crawled = new Set(pages.flatMap((page) => [page.url, page.finalUrl].filter(Boolean).map(crawlKey)));
     const uncrawled = sitemapUrls.filter((url) => !crawled.has(crawlKey(url))).slice(0, 10);
     const variants = hostVariantProbes(startUrl);
     const origin = new URL(startUrl).origin;
     const hostname = new URL(startUrl).hostname;
-    const home = pages[0];
     const declaredFavicon = home?.rendered?.favicon || home?.static?.favicon;
     const slashPage = pages.find((page) => {
       try {
@@ -1500,7 +1530,7 @@ export function createAuditEngine({
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
-      probeAiReach(startUrl, pages, sitemapUrls, robots),
+      probeAiReach(startUrl, pages, sitemapUrls, robots, home),
       Promise.all(SECURITY_PROBE_PATHS.map((path) => fetchText(`${origin}${path}`))),
       allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
         ? null
@@ -1789,8 +1819,7 @@ export function createAuditEngine({
     return { secrets, sourceMaps: mapUrls.filter((url, index) => isSourceMap(maps[index])) };
   }
 
-  async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
-    const home = pages[0];
+  async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null, home = pages[0]) {
     const homeUrl = landedAddress(home) || startUrl;
     const sections = sectionBlocks(robots, [
       ...pages.flatMap((page) => [page.finalUrl || page.url]),
@@ -2407,7 +2436,7 @@ export function createAuditEngine({
         headers: headersToObject(response.headers),
         redirectChain,
         responseTimeMs: clock.now() - started,
-        contentLength: Number(response.headers.get("content-length")) || byteLength(body),
+        contentLength: Number(response.headers.get("content-length")) || read.bytes || byteLength(body),
         htmlBytes: read.bytes
       };
     } catch (error) {
@@ -2445,6 +2474,21 @@ function localAuditUrlStatus(value) {
 }
 
 const CANONICAL_HEAD_BYTES = 65_536;
+
+function isSiteHomeUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.pathname === "/" && !url.search;
+  } catch {
+    return false;
+  }
+}
+
+function isSiteHomePage(page) {
+  if (!page || page.isHtml === false || page.robotsStopped) return false;
+  const status = Number(page.rendered?.status || page.status || 0);
+  return status >= 200 && status < 300 && (isSiteHomeUrl(page.url) || isSiteHomeUrl(landedAddress(page)));
+}
 
 function hrefOf(url) {
   try {
@@ -4016,7 +4060,8 @@ function buildFindings({
   notFoundProbe,
   notFoundProbeUrl,
   currentYear,
-  now = Date.now()
+  now = Date.now(),
+  siteHome = null
 }) {
   const findings = [];
   let activePage = null;
@@ -4825,10 +4870,12 @@ function buildFindings({
       );
 
     const capturedHeaderCount = Object.keys(page.headers).length;
-    const missingSecurityHeaders = capturedHeaderCount
-      ? BASIC_SECURITY_HEADERS.filter((item) => !item.present(page.headers))
-      : [];
-    if (page === pages[0] && missingSecurityHeaders.length)
+    const headerSource = page === pages[0] ? siteHome || page : null;
+    const missingSecurityHeaders =
+      headerSource && Object.keys(headerSource.headers || {}).length
+        ? BASIC_SECURITY_HEADERS.filter((item) => !item.present(headerSource.headers))
+        : [];
+    if (missingSecurityHeaders.length)
       add({
         type: "issue",
         severity: "notice",
@@ -6429,7 +6476,7 @@ function crawlKey(value) {
 
 function pathLabel(url, startUrl) {
   const parsed = new URL(url);
-  if (crawlKey(url) === crawlKey(startUrl)) return "home";
+  if (parsed.pathname === "/" && (!parsed.search || crawlKey(url) === crawlKey(startUrl))) return "home";
   return parsed.pathname || "page";
 }
 

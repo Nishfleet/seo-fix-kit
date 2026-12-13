@@ -152,7 +152,7 @@ export const BUSINESS_SIZES = {
   "no-eu": "We don't sell to people in the EU"
 };
 
-export function coverageFindings({ pages = [], businessSize = "" } = {}) {
+export function coverageFindings({ pages = [], home: siteHome = null, businessSize = "" } = {}) {
   const findings = [];
   const rendered = pages.filter((page) => page.renderMode === "rendered" && page.isHtml !== false);
   if (!rendered.length) return findings;
@@ -249,28 +249,29 @@ export function coverageFindings({ pages = [], businessSize = "" } = {}) {
       )
     );
 
-  const home = rendered[0];
+  const home = siteHome || rendered[0];
   const homeTags = analyticsTagsOf(home.rendered);
-  if (!homeTags.length && home === pages[0])
+  const homeIsRoot = pathOf(home.finalUrl || home.url) === "/";
+  if (!homeTags.length && (siteHome || home === pages[0]))
     findings.push(
       finding(
         "notice",
         "No analytics tag found",
         "Without analytics you can't see which pages bring visitors, sign-ups or sales, so you can't tell whether SEO fixes paid off.",
-        "The rendered homepage loads no known analytics script (Google Analytics, Tag Manager, Cloudflare, Plausible, Fathom, Matomo, PostHog and others were checked). A server-side setup would not show here.",
+        `${homeIsRoot ? "The rendered homepage" : `The rendered page ${label(home)}`} loads no known analytics script (Google Analytics, Tag Manager, Cloudflare, Plausible, Fathom, Matomo, PostHog and others were checked). A server-side setup would not show here.`,
         "Add one analytics tool to every page. Google Analytics 4 is free and works with Search Console; Cloudflare Web Analytics and Plausible need no cookie banner.",
         { confidence: "needs-review", effort: "15-30 min" }
       )
     );
   if (homeTags.length) {
-    const missing = rendered.slice(1).filter((page) => !analyticsTagsOf(page.rendered).length);
+    const missing = rendered.filter((page) => page !== home && !analyticsTagsOf(page.rendered).length);
     if (missing.length)
       findings.push(
         finding(
           "warning",
           "Analytics tag is missing on some pages",
           "Pages without the tag are invisible in your reports, so their traffic and conversions are undercounted.",
-          `The homepage loads ${homeTags.join(", ")}, but ${listed(missing.map(label))} load${missing.length === 1 ? "s" : ""} no analytics script.`,
+          `${homeIsRoot ? "The homepage" : label(home)} loads ${homeTags.join(", ")}, but ${listed(missing.map(label))} load${missing.length === 1 ? "s" : ""} no analytics script.`,
           "Add the same tag to the shared layout or theme header so every page includes it.",
           { effort: "15-30 min" }
         )

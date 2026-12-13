@@ -288,13 +288,13 @@ export function docsProbeHosts(pages = []) {
   );
 }
 
-export function siteSignalFindings({ pages = [], probes = {} } = {}) {
+export function siteSignalFindings({ pages = [], probes = {}, home: siteHome = null } = {}) {
   const findings = [];
   const html = pages.filter((page) => page.isHtml !== false && page.static && !page.rawUnavailable);
   const signals = (page) => page.static?.hygiene?.technical?.signals || {};
   const label = (page) => pathOf(page.finalUrl || page.url);
   const where = (picked) => listed(picked.map(label));
-  const home = html[0];
+  const home = siteHome?.static && !siteHome.rawUnavailable && siteHome.isHtml !== false ? siteHome : html[0];
 
   const ampBroken = (probes.amp || []).filter(
     (probe) => probe.status !== 200 || (probe.canonical && comparable(probe.canonical) !== comparable(probe.page))
