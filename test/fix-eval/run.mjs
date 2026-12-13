@@ -1,7 +1,7 @@
 import { CASES } from "./cases.mjs";
 import { runFixEval, summarize } from "./harness.mjs";
 
-const only = process.argv.slice(2);
+const only = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const cases = only.length ? CASES.filter((item) => only.includes(item.framework)) : CASES;
 const verbose = process.env.FIX_EVAL_VERBOSE === "1";
 const results = await runFixEval(cases, {

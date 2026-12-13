@@ -165,27 +165,32 @@ function pagesRouteFile(files, route) {
   return null;
 }
 
+const NEXT_DOCUMENTS = ["pages/_document.tsx", "pages/_document.jsx", "pages/_document.js", "src/pages/_document.tsx"];
+
 async function renderNextPages(files, route) {
   const path = pagesRouteFile(files, route);
   if (!path) return null;
+  const document = NEXT_DOCUMENTS.find((name) => files.has(name));
   const entry = `
     import Page from "./${path}";
+    ${document ? `import Document from "./${document}";` : ""}
     import { createElement, Fragment } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
     export function render() {
       globalThis.__sfkHead = [];
-      const body = renderToStaticMarkup(createElement(Page));
-      const head = renderToStaticMarkup(createElement(Fragment, null, ...globalThis.__sfkHead));
-      return { body, head };
+      globalThis.__sfkBody = renderToStaticMarkup(createElement(Page));
+      ${
+        document
+          ? "return renderToStaticMarkup(createElement(Document));"
+          : `const head = renderToStaticMarkup(createElement(Fragment, null, ...globalThis.__sfkHead));
+      return '<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">' + head + '</head><body><div id="__next">' + globalThis.__sfkBody + "</div></body></html>";`
+      }
     }`;
-  const mod = await runBundle(files, entry, { "next/head": join(STUBS, "next-head.jsx") });
-  const out = mod.render();
-  const documentSource = ["pages/_document.tsx", "pages/_document.jsx", "src/pages/_document.tsx"]
-    .map((name) => files.get(name))
-    .find(Boolean);
-  const lang = /<Html\b[^>]*\blang=["']([^"']+)["']/.exec(documentSource || "")?.[1];
-  const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width">${out.head}`;
-  return `<!DOCTYPE html><html${lang ? ` lang="${lang}"` : ""}><head>${head}</head><body><div id="__next">${out.body}</div></body></html>`;
+  const mod = await runBundle(files, entry, {
+    "next/head": join(STUBS, "next-head.jsx"),
+    "next/document": join(STUBS, "next-document.jsx")
+  });
+  return `<!DOCTYPE html>${mod.render()}`;
 }
 
 function stripTypes(code) {
@@ -304,7 +309,7 @@ function evalString(expression) {
 
 function svelteMarkup(source) {
   return source
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "")
+    .replace(/^<script\b[^>]*>[\s\S]*?^<\/script>/gm, "")
     .replace(/\{@html\s+((?:"(?:[^"\\]|\\.)*")|(?:'(?:[^'\\]|\\.)*'))\s*\}/g, (match, literal) => evalString(literal));
 }
 

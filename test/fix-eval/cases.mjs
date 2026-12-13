@@ -209,6 +209,18 @@ const nextPages = [
   }
 }));
 
+nextPages.push({
+  name: "missing meta description (page has no <Head>)",
+  defect: /^Missing meta description/,
+  framework: "next-pages",
+  files: {
+    "package.json": NEXT_PACKAGE,
+    "pages/_document.tsx": DOCUMENT,
+    "pages/index.tsx": `export default function Home() {\n  return (\n    ${JSX_BODY}\n  );\n}\n`,
+    ...nextIcons
+  }
+});
+
 const NUXT_PACKAGE = JSON.stringify({ dependencies: { nuxt: "3.17.0", vue: "3.5.0" } });
 const NUXT_CONFIG = `export default defineNuxtConfig({
   app: {
@@ -254,6 +266,11 @@ const nuxt = [
     name: "weak title",
     defect: /^Missing or weak title/,
     setup: `useSeoMeta({\n  title: "Home",\n  description: "${DESCRIPTION}"\n});\n\nuseHead({\n  link: [{ rel: "canonical", href: "__ORIGIN__/" }]\n});`
+  },
+  {
+    name: "missing meta description (page has no script)",
+    defect: /^Missing meta description/,
+    setup: null
   }
 ].map(({ setup, ...item }) => ({
   ...item,
@@ -261,7 +278,7 @@ const nuxt = [
   files: {
     "package.json": NUXT_PACKAGE,
     "nuxt.config.ts": NUXT_CONFIG,
-    "pages/index.vue": nuxtPage(setup),
+    "pages/index.vue": setup === null ? nuxtPage("").replace(/^<script[\s\S]*?<\/script>\n\n/, "") : nuxtPage(setup),
     ...nextIcons
   }
 }));
@@ -475,13 +492,23 @@ const REMIX_CASES = [
   }
 ];
 
-const remix = REMIX_CASES.map(({ meta, ...item }) => ({
+const remix = [
+  ...REMIX_CASES,
+  {
+    name: "missing meta description (route has no meta export)",
+    defect: /^Missing meta description/,
+    meta: null
+  }
+].map(({ meta, ...item }) => ({
   ...item,
   framework: "remix",
   files: {
     "package.json": JSON.stringify({ dependencies: { "@remix-run/react": "2.16.0", "@remix-run/node": "2.16.0" } }),
     "app/root.tsx": remixRoot("@remix-run/react"),
-    "app/routes/_index.tsx": remixRoute(meta, "@remix-run/react"),
+    "app/routes/_index.tsx":
+      meta === null
+        ? `export default function Index() {\n  return (\n    ${JSX_BODY}\n  );\n}\n`
+        : remixRoute(meta, "@remix-run/react"),
     ...assets("public/")
   }
 }));
@@ -553,6 +580,12 @@ const viteSpa = [
     name: "content only rendered by JavaScript",
     defect: /^Missing H1/,
     files: { "index.html": viteIndex() }
+  },
+  {
+    name: "missing meta description on a client-side route",
+    defect: /^Missing meta description/,
+    route: "/about",
+    files: { "index.html": viteIndex({ description: null }) }
   }
 ].map((item) => ({
   ...item,

@@ -158,7 +158,10 @@ async function runRepoCase(item, context) {
         ]
           .filter(Boolean)
           .join(" | "),
-    patched: patch.map((file) => file.path)
+    patched: patch.map((file) => file.path),
+    ops: ops.map((op) => `${op.key}=${String(op.value).slice(0, 80)}`),
+    skipped: plan.templateSkipped.map((skip) => `${skip.label}: ${skip.reason}`),
+    ...(process.env.FIX_EVAL_DEBUG ? { patch } : {})
   };
 }
 
