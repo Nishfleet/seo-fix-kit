@@ -1763,7 +1763,7 @@ const comparisonHtml = (origin, slug) => {
     origin,
     path: `/vs/${page.slug}`,
     title: `SEO Fix Kit vs ${page.rival}`,
-    description: `How SEO Fix Kit compares with ${page.rival}: what each does better, and which to pick.`,
+    description: `How SEO Fix Kit compares with ${page.rival}: what each does better, why teams look for ${articleFor(page.rival)} ${page.rival} alternative, and which to pick.`,
     eyebrow: "Compare",
     heading: `SEO Fix Kit vs ${page.rival}`,
     lead: page.summary,
@@ -1783,6 +1783,10 @@ const comparisonHtml = (origin, slug) => {
           </table>
         </div>
       </section>
+      <section class="band" id="switching">
+        <h2>Why teams look for ${articleFor(page.rival)} ${escapeHtml(page.rival)} alternative</h2>
+        <ul class="check-list">${listItems(page.whySwitch)}</ul>
+      </section>
       <section class="band">
         <h2>Which to pick</h2>
         <p>${escapeHtml(page.bestFor)}</p>
@@ -1790,7 +1794,7 @@ const comparisonHtml = (origin, slug) => {
         <p>Other comparisons: ${COMPARISONS.filter((item) => item.slug !== page.slug)
           .map((item) => `<a href="${origin}/vs/${item.slug}">vs ${escapeHtml(item.rival)}</a>`)
           .join(" · ")}.</p>
-        <p>Thinking of switching? <a href="${origin}/alternatives/${page.slug}">Why teams look for ${articleFor(page.rival)} ${escapeHtml(page.rival)} alternative</a>, or see <a href="${origin}/vs">every comparison</a>.</p>
+        <p>See <a href="${origin}/vs">every comparison</a>.</p>
       </section>`
   });
 };

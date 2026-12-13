@@ -10,6 +10,12 @@ export const GROWTH_PATHS = [
   ...GLOSSARY.map((entry) => `/glossary/${entry.slug}`),
   "/templates",
   ...TEMPLATES.map((item) => `/templates/${item.slug}`),
-  "/vs",
-  ...COMPARISONS.map((item) => `/alternatives/${item.slug}`)
+  "/vs"
 ];
+
+/** @type {Record<string, string>} each /alternatives/ page was folded into its /vs/ page, which carries its "why
+ * teams switch" list, so the old address redirects there.
+ */
+export const MOVED_PATHS = Object.fromEntries(
+  COMPARISONS.map((item) => [`/alternatives/${item.slug}`, `/vs/${item.slug}`])
+);

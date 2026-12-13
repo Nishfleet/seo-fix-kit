@@ -5,6 +5,7 @@ import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { isEmailConfigured } from "../shared/fulfillment.js";
 import { VERSION } from "../shared/audit-basics.js";
 import { noindexPaths, rootSitemap } from "../shared/root-sitemap.js";
+import { MOVED_PATHS } from "../shared/growth-paths.js";
 import { referralsOn } from "./lib/referrals.js";
 import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
 import * as support from "./routes/support.js";
@@ -2150,7 +2151,10 @@ const optionalPage = (render) => (c) => {
   return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
 };
 app.get("/vs", htmlPage(growth.comparisonsIndexHtml));
-app.get("/alternatives/:slug", optionalPage(growth.alternativesHtml));
+app.get("/alternatives/:slug", (c) => {
+  const target = MOVED_PATHS[`/alternatives/${c.req.param("slug")}`];
+  return target ? c.redirect(`${target}#switching`, 301) : c.notFound();
+});
 app.get("/integrations", (c) =>
   textResponse(growth.integrationsIndexHtml(originOf(c), c.env), "text/html; charset=utf-8")
 );
