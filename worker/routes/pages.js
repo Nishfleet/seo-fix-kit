@@ -492,7 +492,7 @@ function methodologyHtml(origin) {
       </section>
       <section class="band">
         <h2>Compared with other tools</h2>
-        <p>The tools below are good at what they do. Each summary uses the tool's own published claims. Our limits apply to every comparison: no ranking or citation guarantees.</p>
+        <p>The tools below are good at what they do. Each summary uses the tool's own published claims and prices, checked in December 2026, so check its site for what is current. Our limits apply to every comparison: no ranking or citation guarantees.</p>
       </section>
       <section class="band">
         <h2>Compared with SEOmator</h2>
@@ -1183,7 +1183,7 @@ function shopifySeoAuditHtml(origin) {
         <p>Of the 25 audited <code>/products/</code> pages, 13 carried a rendered <code>Product</code> JSON-LD object and 12 did not. Twelve of the ${s.completed} stores had at least one audited product page without <code>Product</code> schema. Nine of those twelve emit a <code>ProductGroup</code> object instead, which the engine counts as missing <code>Product</code> schema, and three stores’ audited product pages had no product markup in the rendered DOM at all. Product markup is what makes price, stock and rating details eligible to show in search results.</p>
         <p><strong>Fix:</strong> add Product schema with the name, image, price, stock status and offer details shown on the product page — and check the rendered DOM, not the app settings, to confirm it is actually there.</p>
         <h3>Collection and product pages without BreadcrumbList schema — 15 of ${s.completed} stores</h3>
-        <p>Across the sample, 25 of the 57 audited product and collection pages had a rendered <code>BreadcrumbList</code>, and 32 did not. Breadcrumbs tell search engines where a product sits in the store’s structure, and they are what the breadcrumb trail in a result should be built from.</p>
+        <p>Fifteen of the ${s.completed} stores had at least one audited product or collection page (${s.completed * 2} such pages in the sample, one of each per store) with no rendered <code>BreadcrumbList</code>. Breadcrumbs tell search engines where a product sits in the store’s structure, and they are what the breadcrumb trail in a result should be built from.</p>
         <p><strong>Fix:</strong> add visible breadcrumbs (Home &gt; Collection &gt; Product) and BreadcrumbList schema that matches them.</p>
       </section>
       <section class="band">
