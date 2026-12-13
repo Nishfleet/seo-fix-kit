@@ -8,6 +8,7 @@ const SsoButtons = lazy(() => import("./SsoButtons.jsx").then((module) => ({ def
 const RESEND_WAIT_SECONDS = 30;
 
 export function SignIn({
+  checkedSite = "",
   email,
   inviteCode,
   message,
@@ -190,11 +191,21 @@ export function SignIn({
           </div>
         ) : (
           <>
-            <h1 id="beta-title">Sign in to SEO Fix Kit</h1>
+            <h1 id="beta-title">
+              {checkedSite && !returningToReport ? (
+                <>
+                  Get your full report for <span translate="no">{checkedSite}</span>
+                </>
+              ) : (
+                "Sign in to SEO Fix Kit"
+              )}
+            </h1>
             <p className="signin-lead">
               {returningToReport
                 ? "Sign in to open this report."
-                : "Enter your email. If you’re new, we’ll create a free account."}
+                : checkedSite
+                  ? "Enter your email. If you’re new, we’ll create a free account, with no password or card, and start the audit as soon as you’re in."
+                  : "Enter your email. If you’re new, we’ll create a free account."}
             </p>
             <form className="signin-form" onSubmit={submit}>
               <label htmlFor="beta-email">Email</label>
@@ -272,7 +283,7 @@ export function SignIn({
               </button>
               <span aria-hidden="true"> · </span>
               <button className="text-button accent-text" onClick={() => setUseCode((value) => !value)} type="button">
-                {useCode ? "Email me a link instead" : "Use an invite code"}
+                {useCode ? "Email me a link instead" : "I have an invite code"}
               </button>
             </div>
           </>
