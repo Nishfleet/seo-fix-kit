@@ -86,9 +86,12 @@ function originOf(c) {
 
 const LLMS_LINK = '</llms.txt>; rel="describedby"; type="text/plain"';
 
+export const MARKETING_HTML_CACHE = "public, max-age=60, stale-while-revalidate=86400";
+
 function textResponse(body, contentType, extraHeaders = {}) {
-  const llms = contentType.startsWith("text/html") ? { link: LLMS_LINK } : {};
-  return new Response(body, { headers: secureHeaders({ "content-type": contentType, ...llms, ...extraHeaders }) });
+  const html = contentType.startsWith("text/html");
+  const defaults = html ? { link: LLMS_LINK, "cache-control": MARKETING_HTML_CACHE } : {};
+  return new Response(body, { headers: secureHeaders({ "content-type": contentType, ...defaults, ...extraHeaders }) });
 }
 
 function htmlPage(render) {
