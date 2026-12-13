@@ -242,7 +242,9 @@ test.describe("free page check", () => {
     await expect(page.locator("#result").getByText("this page could score about 84")).toBeVisible();
     await expect(page.getByRole("button", { name: "Copy AI fix prompt" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Search and AI crawlers" })).toBeVisible();
-    await expect(page.getByLabel("ChatGPT search: blocked by robots.txt")).toBeVisible();
+    const chatgpt = page.getByTitle("ChatGPT search: blocked by robots.txt");
+    await expect(chatgpt).toBeVisible();
+    await expect(chatgpt).toContainText("OAI-SearchBot, blocked");
     await expect(page.locator("#result")).toContainText(
       "robots.txt blocks ChatGPT search, so those AI tools can't quote this page in answers."
     );
