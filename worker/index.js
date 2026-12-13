@@ -2175,7 +2175,9 @@ app.get("/templates/:slug/:file", (c) => {
   });
 });
 app.get("/demo", htmlPage(pages.demoHtml));
-app.get("/check", htmlPage(checkHtml));
+app.get("/check", (c) =>
+  textResponse(checkHtml(originOf(c), { teaser: teaserReportsOn(c.env) }), "text/html; charset=utf-8")
+);
 app.get("/methodology", htmlPage(pages.methodologyHtml));
 app.get("/pricing", async (c) =>
   textResponse(

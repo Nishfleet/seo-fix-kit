@@ -311,10 +311,10 @@ export async function runPageCheck(request, env, { teaser, quotaChecks, audit = 
   }
 }
 
-const CHECK_FAQ = [
+const checkFaq = (teaser) => [
   {
     q: "What does the one-page check measure?",
-    a: "It opens one public page in a real browser and compares the raw HTML with the rendered page: static vs rendered word count, rendered H1, rendered title, and internal links. It also shows which common warnings the real page rules out, and any real problems it finds, each with a fix. No account, no email, and no stored report."
+    a: `It opens one public page in a real browser and compares the raw HTML with the rendered page: static vs rendered word count, rendered H1, rendered title, and internal links. It also shows which common warnings the real page rules out, and ${teaser ? "how many real problems it finds, by severity and area. Each problem’s evidence and fix come with a Fix Pack or a plan" : "any real problems it finds, each with a fix"}. No account, no email, and no stored report.`
   },
   {
     q: "Is anything about my check stored?",
@@ -330,7 +330,15 @@ const CHECK_FAQ = [
   }
 ];
 
-export function checkJsonLd(origin) {
+const checkDescription = (teaser) =>
+  teaser
+    ? "Check any public page in a real browser. See your score, where the real SEO problems are, and the false alarms ruled out. No account needed, and no ranking promises."
+    : "Check any public page in a real browser. See real SEO problems with fixes, plus the false alarms ruled out. No account needed, and no ranking promises.";
+
+const socialDescription = (teaser) =>
+  `Paste a public URL and see what a real browser finds: ${teaser ? "your score, where the real SEO problems are" : "real SEO problems with fixes"}, and the false alarms ruled out. No account needed.`;
+
+export function checkJsonLd(origin, { teaser = false } = {}) {
   const url = `${origin}/check`;
   const jsonLd = JSON.stringify({
     "@context": "https://schema.org",
@@ -339,8 +347,7 @@ export function checkJsonLd(origin) {
         "@type": "WebPage",
         "@id": `${url}#webpage`,
         name: "Free SEO Page Check - SEO Fix Kit",
-        description:
-          "Check any public page in a real browser. See real SEO problems with fixes, plus the false alarms ruled out. No account needed, and no ranking promises.",
+        description: checkDescription(teaser),
         url,
         isPartOf: { "@type": "WebSite", name: "SEO Fix Kit", url: origin },
         publisher: { "@type": "Organization", name: "SEO Fix Kit", url: origin },
@@ -349,7 +356,7 @@ export function checkJsonLd(origin) {
       {
         "@type": "FAQPage",
         "@id": `${url}#faq`,
-        mainEntity: CHECK_FAQ.map(({ q, a }) => ({
+        mainEntity: checkFaq(teaser).map(({ q, a }) => ({
           "@type": "Question",
           name: q,
           acceptedAnswer: { "@type": "Answer", text: a }
@@ -360,26 +367,26 @@ export function checkJsonLd(origin) {
   return `<script type="application/ld+json">${jsonLd}</script>`;
 }
 
-export function checkHtml(origin) {
+export function checkHtml(origin, { teaser = false } = {}) {
   return `<!doctype html>
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Free SEO Page Check - SEO Fix Kit</title>
-    <meta name="description" content="Check any public page in a real browser. See real SEO problems with fixes, plus the false alarms ruled out. No account needed, and no ranking promises." />
+    <meta name="description" content="${checkDescription(teaser)}" />
     <link rel="canonical" href="${origin}/check" />${publicAssetHead(origin)}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SEO Fix Kit" />
     <meta property="og:title" content="Free SEO Page Check - SEO Fix Kit" />
-    <meta property="og:description" content="Paste a public URL and see what a real browser finds: real SEO problems with fixes, and the false alarms ruled out. No account needed." />
+    <meta property="og:description" content="${socialDescription(teaser)}" />
     <meta property="og:url" content="${origin}/check" />
     <meta property="og:image" content="${origin}${SOCIAL_IMAGE_PATH}" />${socialImageMeta()}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Free SEO Page Check - SEO Fix Kit" />
-    <meta name="twitter:description" content="Paste a public URL and see what a real browser finds: real SEO problems with fixes, and the false alarms ruled out. No account needed." />
+    <meta name="twitter:description" content="${socialDescription(teaser)}" />
     <meta name="twitter:image" content="${origin}${SOCIAL_IMAGE_PATH}" />
-    ${checkJsonLd(origin)}
+    ${checkJsonLd(origin, { teaser })}
     <style>
       * { box-sizing: border-box; }
       body { margin: 0; }
@@ -509,7 +516,7 @@ export function checkHtml(origin) {
       <section class="box-min enter">
         <p class="kicker">Free page check · No account needed</p>
         <h1 class="box-min">Check any page the way a browser sees it.</h1>
-        <p class="lead">Paste a public URL. We load it in a real browser, compare it with the raw HTML that simple crawlers read, and show what is actually wrong, plus the warnings that don’t apply. No account, no email, no stored report.</p>
+        <p class="lead">Paste a public URL. We load it in a real browser, compare it with the raw HTML that simple crawlers read, and show ${teaser ? "your score and where the real problems are" : "what is actually wrong"}, plus the warnings that don’t apply. No account, no email, no stored report.</p>
       </section>
       <form class="check-form" id="check-form" aria-label="One-page URL check">
         <label for="url-input">Public page URL</label>
@@ -517,7 +524,7 @@ export function checkHtml(origin) {
           <input class="field" id="url-input" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com/about" required />
           <button class="btn btn-primary" id="check-button" type="submit">Check this page</button>
         </div>
-        <p class="form-note">One page per check. Rate-limited per network and per site to protect the service and the pages it checks. Use only pages you own or are authorized to audit.</p>
+        <p class="form-note">One page per check. Rate-limited per network and per site to protect the service and the pages it checks. Check public pages only, and never use it to load-test a site.</p>
       </form>
       <p class="sr-only" id="check-live" role="status" aria-live="polite"></p>
       <section class="result" id="result"></section>
@@ -532,7 +539,7 @@ export function checkHtml(origin) {
         </article>
         <article class="panel proof">
           <strong>Real problems only</strong>
-          <p>Only issues backed by evidence are reported, each with a concrete fix and a proposed markup change when we can generate one.</p>
+          <p>${teaser ? "Only issues backed by evidence are counted, by severity and area. Unlock the report to see each one’s evidence, its fix and the proposed markup change." : "Only issues backed by evidence are reported, each with a concrete fix and a proposed markup change when we can generate one."}</p>
         </article>
         <article class="panel proof">
           <strong>Audit your whole site</strong>
@@ -546,7 +553,7 @@ export function checkHtml(origin) {
       <section class="band" aria-label="Frequently asked questions">
         <h2>Frequently asked questions</h2>
         <p>Questions people frequently ask about the free page check, each with a short answer.</p>
-        ${faqList(CHECK_FAQ)}
+        ${faqList(checkFaq(teaser))}
       </section>
       ${siteCtaBand(origin, {
         title: "After the check",

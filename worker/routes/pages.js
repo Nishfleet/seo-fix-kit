@@ -95,7 +95,7 @@ ${FREE_TOOLS.map((tool) => `- [${origin}/tools/${tool.slug}](https://seofixkit.c
 
 Live product claims:
 - Visitors can request a secure email access link.
-- Anyone can anonymously check one public page URL at /check and see real-browser evidence, the false alarms it rules out, and real problems with fixes, with no account and no stored report.
+- Anyone can anonymously check one public page URL at /check and see real-browser evidence, the false alarms it rules out, and the score and where the real problems are, with no account and no stored report. Each problem's evidence and fix come with a Fix Pack or a plan.
 - Verified sessions can run rate-limited private audits and save owner-only reports.
 - Verified sessions can choose self-serve crawl depth up to 1,000 pages per queued audit.
 - Reports include robots.txt and sitemap crawl inventory up to 50,000 discovered URLs.
@@ -750,8 +750,8 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
         a: "Only when you say so. You approve each fix before anything changes on your site, and a CMS change can be undone. Then we rerun the audit to confirm."
       },
       {
-        q: "How is this different from GEO Auditor’s $29 Agent Fix Mode?",
-        a: "GEO Auditor’s Agent Fix Mode gives you one command, and your AI agent applies every fix automatically. That is fast and fairly priced. The Fix Pack is slower and more careful: every fix comes with evidence from a real browser, you approve each one before anything changes, and a rerun shows what actually got fixed."
+        q: "How is this different from tools where an AI agent applies every fix in one command?",
+        a: "One-command tools let your AI agent apply every fix automatically. That is fast. The Fix Pack is slower and more careful: every fix comes with evidence from a real browser, you approve each one before anything changes, and a rerun shows what actually got fixed."
       },
       {
         q: "Is monitoring included?",
