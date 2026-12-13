@@ -9,7 +9,7 @@ import {
   createBetaSession
 } from "../lib/auth.js";
 import { PasskeyError, clientChallenge, newChallenge, verifyAssertion, verifyRegistration } from "../lib/passkeys.js";
-import { checkQuotaSet, sha256Hex } from "../lib/security.js";
+import { checkQuotaSet, sha256Hex, requestNetworkHash } from "../lib/security.js";
 import { cleanText, hourWindow, isoSecondsFromNow } from "../lib/text.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
 import {
@@ -395,10 +395,9 @@ async function deletePasskey(request, env) {
 
 async function passkeyLoginQuota(request, env) {
   const hour = hourWindow(new Date());
-  const ip = request.headers.get("cf-connecting-ip") || "unknown";
   return checkQuotaSet(env, [
     {
-      bucket: `passkey-login:ip:${hour.key}:${await sha256Hex(ip)}`,
+      bucket: `passkey-login:ip:${hour.key}:${await requestNetworkHash(request, env)}`,
       limit: 30,
       windowStart: hour.key,
       resetAt: hour.resetAt,

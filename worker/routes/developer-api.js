@@ -44,8 +44,15 @@ import { sha256Hex } from "../lib/security.js";
 import { API_KEY_MONTHLY_LIMIT_MAX, apiKeyMonthResetAt, apiKeyMonthlyLimit, apiKeyUsage } from "../lib/api-key-caps.js";
 import { dataAllowanceForOwner } from "../lib/spend-budget.js";
 import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
-import { apiAuditResponse, apiIssueResponse, apiProjectResponse, apiReportResponse } from "../lib/serializers.js";
+import {
+  apiAuditResponse,
+  apiIssueResponse,
+  apiProjectResponse,
+  apiReportResponse,
+  issueFixContext
+} from "../lib/serializers.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
+import { severityRank } from "../../shared/text.js";
 import { buildReportDelta } from "../../shared/report-delta.js";
 import { ignoreRulesFor } from "../lib/ignored-issues.js";
 import {
@@ -1199,16 +1206,64 @@ async function apiGetAuditIssues(request, env) {
       total: locked.total
     });
   }
-  const findings = (resolved.report.findings || []).filter((finding) => finding.severity !== "good");
+  const query = issueQuery(new URL(request.url).searchParams);
+  if (query.error) return jsonNoStore({ error: query.error, code: "invalid_request" }, 400);
+  const findings = (resolved.report.findings || [])
+    .filter(
+      (finding) =>
+        finding.severity !== "good" &&
+        (!query.severities.size || query.severities.has(finding.severity)) &&
+        (!query.pageUrl || samePage(finding.pageUrl, query.pageUrl))
+    )
+    .sort((a, b) => severityRank(a.severity) - severityRank(b.severity));
   const queue = await apiRepairQueueOverlay(env, access, resolved.report.id, resolved.report);
+  const context = issueFixContext(resolved.report);
+  const limit = query.limit ?? Math.max(findings.length, 1);
+  const shown = findings.slice(query.offset, query.offset + limit);
+  const next = query.offset + limit;
   return jsonNoStore({
     ok: true,
     auditId: resolved.job?.id || "",
     reportId: resolved.report.id,
     auditedAt: resolved.report.createdAt || "",
-    issues: findings.map((finding) => apiIssueResponse(finding, queue.byIssue.get(finding.id))),
-    total: findings.length
+    framework: context.framework?.name || "",
+    issues: shown.map((finding) => apiIssueResponse(finding, queue.byIssue.get(finding.id), context)),
+    total: findings.length,
+    offset: query.offset,
+    next_offset: next < findings.length ? next : null
   });
+}
+
+const ISSUE_SEVERITIES = new Set(["critical", "warning", "notice"]);
+
+function issueQuery(params) {
+  const severities = new Set(
+    String(params.get("severity") || "")
+      .split(",")
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const unknown = [...severities].find((value) => !ISSUE_SEVERITIES.has(value));
+  if (unknown) return { error: `Unknown severity "${unknown.slice(0, 40)}". Use critical, warning or notice.` };
+  const whole = (name, min, max) => {
+    if (!params.has(name)) return null;
+    const value = Number(params.get(name));
+    return Number.isInteger(value) && value >= min && value <= max ? value : undefined;
+  };
+  const limit = whole("limit", 1, 500);
+  const offset = whole("offset", 0, 100_000);
+  if (limit === undefined) return { error: "limit must be a whole number from 1 to 500." };
+  if (offset === undefined) return { error: "offset must be a whole number from 0 to 100000." };
+  return { severities, limit, offset: offset ?? 0, pageUrl: String(params.get("page_url") || "").slice(0, 2048) };
+}
+
+function samePage(a = "", b = "") {
+  const clean = (value) =>
+    String(value || "")
+      .replace(/#.*$/, "")
+      .replace(/\/+$/, "")
+      .toLowerCase();
+  return clean(a) === clean(b);
 }
 
 async function apiGetAuditReport(request, env) {

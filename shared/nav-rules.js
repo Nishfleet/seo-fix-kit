@@ -3,6 +3,7 @@ import { comparableUrl, indexabilityOf } from "./site-audit-rules.js";
 const DOCS = "https://developers.google.com/search/docs/crawling-indexing/links-crawlable";
 const EXAMPLE_LIMIT = 5;
 const PRICING_PATH = /^\/(pricing|plans|prices)$/i;
+const LOCALE_HOME = /^\/([a-z]{2}(?:[-_][a-z]{2,4})?)$/i;
 
 const ACCOUNT_PATH =
   /^\/(log-?in|sign-?in|sign-?up|sign-?out|log-?out|register|join|account|my-account|dashboard|app|cart|basket|checkout|auth)(\/|$)/i;
@@ -37,6 +38,14 @@ export function navKey(value = "") {
   const parsed = new URL(url);
   const path = parsed.pathname.length > 1 ? parsed.pathname.replace(/\/+$/, "") : parsed.pathname;
   return `${parsed.origin}${path.toLowerCase()}${parsed.search}`;
+}
+
+function sameOrigin(a, b) {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    return false;
+  }
 }
 
 function pathOf(key) {
@@ -77,7 +86,7 @@ export function clientOnlyMenuLinks(page = {}) {
   return menuLinks(page).filter((key) => !raw.has(key));
 }
 
-export function navFindings({ pages = [], rules = null } = {}) {
+export function navFindings({ pages = [], rules = null, knownUrls = [] } = {}) {
   const home = homePage(pages);
   if (!home) return [];
   const menu = menuLinks(home);
@@ -133,15 +142,31 @@ export function navFindings({ pages = [], rules = null } = {}) {
     });
   }
 
-  const homeIsRoot = pathOf(navKey(home.rendered?.finalUrl || home.url)) === "/";
+  const landedPath = pathOf(navKey(home.rendered?.finalUrl || home.finalUrl || home.url));
+  const homeIsRoot = pathOf(navKey(home.url)) === "/" || landedPath === "/";
+  const locale = homeIsRoot ? LOCALE_HOME.exec(landedPath)?.[1]?.toLowerCase() || "" : "";
+  const isPricingPath = (path = "") =>
+    PRICING_PATH.test(path) ||
+    (locale && path.startsWith(`/${locale}/`) && PRICING_PATH.test(path.slice(locale.length + 1)));
   if (homeIsRoot && menu.length >= NAV_LIMITS.minMenuLinks) {
     const menuSet = new Set(menu);
-    const pricing = [...new Set(crawled.values())].find((page) => {
+    const crawledPricing = [...new Set(crawled.values())].find((page) => {
       const key = navKey(page.rendered?.finalUrl || page.url);
-      return PRICING_PATH.test(pathOf(key)) && !menuSet.has(key) && indexabilityOf(page, rules).indexable;
+      return isPricingPath(pathOf(key)) && !menuSet.has(key) && indexabilityOf(page, rules).indexable;
     });
-    if (pricing) {
-      const path = pathOf(navKey(pricing.rendered?.finalUrl || pricing.url));
+    const listedPricing = knownUrls
+      .map(navKey)
+      .find(
+        (key) =>
+          key &&
+          sameOrigin(key, home.rendered?.finalUrl || home.url) &&
+          isPricingPath(pathOf(key)) &&
+          !menuSet.has(key) &&
+          rules?.isAllowed?.(key, "Googlebot") !== false
+      );
+    const pricingKey = crawledPricing ? navKey(crawledPricing.rendered?.finalUrl || crawledPricing.url) : listedPricing;
+    if (pricingKey) {
+      const path = pathOf(pricingKey);
       findings.push({
         type: "issue",
         severity: "notice",

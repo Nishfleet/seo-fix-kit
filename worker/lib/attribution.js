@@ -1,6 +1,6 @@
 import { PRICE_TIERS, planProductIds, regionalEnvName } from "../../shared/regional-pricing.js";
 import { buildTimeline, monthlyMinor, mrrAt } from "../../shared/revenue-metrics.js";
-import { OFFER_CATALOG, OFFER_KEYS } from "../../shared/offers.js";
+import { OFFER_KEYS, PLAN_LIST_PRICES } from "../../shared/offers.js";
 
 const MAX_SOURCES = 8;
 
@@ -83,11 +83,7 @@ export async function salesBySource(env, sinceIso) {
     .slice(0, MAX_SOURCES);
 }
 
-const monthlyPrice = (offerKey) => {
-  const offer = OFFER_CATALOG.find((entry) => entry.key === offerKey);
-  const match = String(offer?.priceRange || "").match(/^\$(\d+)\/mo$/);
-  return match ? Number(match[1]) : 0;
-};
+const monthlyPriceMinor = (offerKey) => PLAN_LIST_PRICES[offerKey]?.amountMinor || 0;
 
 const PLAN_ENV = {
   [OFFER_KEYS.MONITORING]: ["DODO_SEOFIXKIT_PRODUCT_MONITORING_ID", "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID"],
@@ -103,7 +99,7 @@ export function listPriceMinor(env, offerKey, productId = "") {
     )
   );
   const discount = tier ? tier[1].discountPercent : 0;
-  return Math.round(monthlyPrice(offerKey) * 100 * (1 - discount / 100));
+  return Math.round(monthlyPriceMinor(offerKey) * (1 - discount / 100));
 }
 
 const parse = (text) => {

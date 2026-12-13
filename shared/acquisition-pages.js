@@ -1,10 +1,10 @@
 export const COMPARISONS = [
   {
     slug: "ahrefs-webmaster-tools",
-    rival: "Ahrefs Webmaster Tools",
+    rival: "Ahrefs Free",
     rivalUrl: "https://ahrefs.com/webmaster-tools",
     summary:
-      "Ahrefs Webmaster Tools is free for sites you verify and gives you Ahrefs' site audit and a view of your backlinks from its own index. SEO Fix Kit renders every page in a real browser, shows the evidence behind each problem, and ships the fix.",
+      "Ahrefs Free (formerly Ahrefs Webmaster Tools; checked December 2026) is free for sites you verify and gives you Ahrefs' site audit and a view of your backlinks from its own index. SEO Fix Kit renders every page in a real browser, shows the evidence behind each problem, and ships the fix.",
     theyWin: [
       "Free for verified sites, with no purchase at all.",
       "Backlink data from Ahrefs' own live crawler, much larger than Common Crawl's monthly graph.",
@@ -18,7 +18,7 @@ export const COMPARISONS = [
       "A one-time Fix Pack for a single report, with no subscription needed."
     ],
     bestFor:
-      "Use Ahrefs Webmaster Tools if you want a free monthly health check and its backlink index. Use SEO Fix Kit when you want the problems fixed and proven fixed, or your site relies on JavaScript.",
+      "Use Ahrefs Free if you want a free monthly health check and its backlink index. Use SEO Fix Kit when you want the problems fixed and proven fixed, or your site relies on JavaScript.",
     whySwitch: [
       "You get a list of issues but still have to work out and ship every fix yourself.",
       "JavaScript-heavy pages need a crawler that renders every page and shows the raw-versus-rendered difference.",
@@ -56,7 +56,7 @@ export const COMPARISONS = [
     rival: "Screaming Frog SEO Spider",
     rivalUrl: "https://www.screamingfrog.co.uk/seo-spider/",
     summary:
-      "Screaming Frog SEO Spider is a desktop crawler for SEO specialists: free up to 500 URLs, with a yearly licence (£199 on its pricing page) for unlimited crawling and advanced features. SEO Fix Kit runs in the cloud and is built for site owners who want answers and fixes, not a spreadsheet.",
+      "Screaming Frog SEO Spider is a desktop crawler for SEO specialists: free up to 500 URLs, with a per-user licence (US$279 a year on its pricing page in December 2026) for unlimited crawling and advanced features. SEO Fix Kit runs in the cloud and is built for site owners who want answers and fixes, not a spreadsheet.",
     theyWin: [
       "Unlimited crawl size on your own machine with a licence.",
       "Deep configuration for specialists: custom extraction, crawl comparison, many exports.",

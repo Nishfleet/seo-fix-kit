@@ -106,9 +106,9 @@ export function headMetadata(html = "") {
   };
 }
 
-export function platformFindings({ pages = [], probes = {} } = {}) {
+export function platformFindings({ pages = [], probes = {}, home: siteHome = null } = {}) {
   const findings = [];
-  const home = pages[0] || {};
+  const home = siteHome || pages[0] || {};
   const own = hostOf(home.finalUrl || home.url).replace(/^www\./, "");
 
   const duplicates = (probes.platformHosts || []).filter((probe) => {

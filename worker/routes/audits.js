@@ -44,7 +44,7 @@ import { monitoringAccessForOwner } from "../lib/offers.js";
 import { auditTemplateKey, templateSummary } from "../../shared/agency-kit.js";
 import { reportRetentionDaysFor, saveAuditReportWithContext } from "../lib/report-data.js";
 import { previousPagesForAudit, storePriceHistoryForAudit } from "../lib/verticals.js";
-import { checkQuotaSet, quotaTargetKey, requestIpHash, workerLargeCrawlId } from "../lib/security.js";
+import { checkQuotaSet, quotaTargetKey, workerLargeCrawlId, requestNetworkHash } from "../lib/security.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { teaseReport } from "../../shared/report-teaser.js";
 import { apiAuditResponse, apiReportResponse, auditJobResponse, auditScheduleResponse } from "../lib/serializers.js";
@@ -1711,7 +1711,7 @@ async function auditQuotaStatus(request, env, access, targetUrl, { lite = false 
   const now = new Date();
   const hour = hourWindow(now);
   const day = dayWindow(now);
-  const ipHash = await requestIpHash(request);
+  const ipHash = await requestNetworkHash(request, env);
   const sessionKey = access.sessionHash.slice(0, 24);
   const targetKey = await quotaTargetKey(new URL(targetUrl).hostname);
 

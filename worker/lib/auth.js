@@ -3,7 +3,14 @@ import { MCP_TOOL_HEADER, recordProductEvent } from "./product-events.js";
 import { serialize as serializeCookie } from "cookie";
 import { cookieValue, json, jsonNoStore } from "./http.js";
 import { apiRateLimits, spendApiKeyUnit } from "./api-key-caps.js";
-import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex } from "./security.js";
+import {
+  checkQuotaSet,
+  constantTimeEqual,
+  randomToken,
+  requestIpHash,
+  sha256Hex,
+  requestNetworkHash
+} from "./security.js";
 import { siteClaimInstructions, siteClaimResponse } from "./serializers.js";
 import { cleanAccessMode, cleanText, hourWindow, isSafeUuid, isoSecondsFromNow, safeHostname } from "./text.js";
 import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
@@ -429,7 +436,7 @@ function apiAccessResponse(access) {
 
 async function adminFailureQuotaStatus(request, env) {
   const hour = hourWindow(new Date());
-  const ipHash = await requestIpHash(request);
+  const ipHash = await requestNetworkHash(request, env);
   return checkQuotaSet(env, [
     {
       bucket: `admin-fail:ip:${hour.key}:${ipHash}`,

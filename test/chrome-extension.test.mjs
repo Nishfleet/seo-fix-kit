@@ -49,6 +49,11 @@ test("the extension asks only for the active tab, sign-in and storage, and links
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "identity", "storage"]);
   assert.equal(manifest.host_permissions, undefined);
+  assert.ok(
+    manifest.description.length <= 132,
+    `the Chrome Web Store allows 132 characters; the description is ${manifest.description.length}`
+  );
+  assert.ok(manifest.name.length <= 75 && manifest.short_name.length <= 12);
   assert.equal(
     fullAuditUrl("https://shop.example.com/a?b=1"),
     "https://seofixkit.com/beta?url=https%3A%2F%2Fshop.example.com%2Fa%3Fb%3D1&utm_source=chrome-extension"

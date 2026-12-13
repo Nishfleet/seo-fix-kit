@@ -3,11 +3,14 @@ import { teaserReportsOn } from "../lib/plan-access.js";
 import { teaserSummary } from "../../shared/report-teaser.js";
 import { reportFixPrompt } from "../../shared/ai-fix-prompt.js";
 import { projectedScore } from "../../shared/audit-engine.js";
+import { distinctFixes } from "../../shared/fix-patterns.js";
+import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
-import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { lookupHost } from "../../shared/url-safety.js";
+import { classifyCheckFailure, failureBody, servedPageFailure } from "../../shared/check-failures.js";
 import { jsonNoStore } from "../lib/http.js";
 import { opsTokenValid } from "../lib/reliability.js";
-import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestIpHash } from "../lib/security.js";
+import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestNetworkHash } from "../lib/security.js";
 import { dayWindow, hourWindow } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { selfHosts } from "../lib/self-fetch.js";
@@ -32,23 +35,12 @@ const NEXT_STEP_COPY =
 const TEASER_NEXT_STEP_COPY =
   "Create a free account to audit up to 1,000 pages and save every report. Unlock a report to see each problem, its proof and the fix, then rerun to confirm it. No ranking promise is made.";
 const BOUNDARY_COPY =
-  "This check measured one public page at scan time. It is not a full site audit, and no report or URL is stored: only short-lived anonymous rate-limit counters (a hash of your network and a hash of the checked site) are kept and expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility.";
+  "This check measured one public page at scan time. It is not a full site audit, and no report or URL is stored: only short-lived rate-limit counters are kept, under pseudonymous keys (a keyed hash of your network and a hash of the checked site), and they expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility.";
 
 export function friendlyCheckError(raw) {
   const message = String(raw || "The check failed. Try another public URL.").slice(0, 260);
-  if (/ERR_NAME_NOT_RESOLVED|ERR_DNS|DNS_PROBE|getaddrinfo/i.test(message)) {
-    return "That address does not resolve to a website. Check the spelling and try again.";
-  }
-  if (
-    /ERR_CONNECTION_RESET|ERR_CONNECTION_REFUSED|ERR_CONNECTION_TIMED_OUT|ERR_CONNECTION_CLOSED|ERR_TIMED_OUT|ERR_INTERNET_DISCONNECTED|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN/i.test(
-      message
-    )
-  ) {
-    return "The site did not respond. It may be down, blocking checkers, or the address may be wrong. Try another public URL.";
-  }
-  if (/ERR_CERT|ERR_SSL|SSL:|TLS|CERT_HAS_EXPIRED/i.test(message)) {
-    return "The site has a certificate problem, so the check browser could not open it securely. Try another public URL.";
-  }
+  const failure = classifyCheckFailure(message);
+  if (failure.code !== "CHECK_FAILED") return `${failure.message} ${failure.nextStep}`;
   if (/ERR_ABORTED/i.test(message)) return "The page did not finish loading. Try again in a moment.";
   if (/net::ERR/i.test(message)) return "The page could not be loaded from that address. Check the URL and try again.";
   return message;
@@ -88,6 +80,7 @@ export async function publicCheckQuotaChecks(ipHash, targetHost) {
     },
     {
       bucket: `check:target-hour:${hour.key}:${targetKey}`,
+      perSite: true,
       limit: PUBLIC_CHECK_LIMITS.targetHour,
       windowStart: hour.key,
       resetAt: hour.resetAt,
@@ -95,6 +88,7 @@ export async function publicCheckQuotaChecks(ipHash, targetHost) {
     },
     {
       bucket: `check:target-day:${day.key}:${targetKey}`,
+      perSite: true,
       limit: PUBLIC_CHECK_LIMITS.targetDay,
       windowStart: day.key,
       resetAt: day.resetAt,
@@ -125,6 +119,7 @@ export async function paidApiCheckQuotaChecks(tokenId, targetHost) {
     },
     {
       bucket: `check:key-target-hour:${hour.key}:${tokenId}:${targetKey}`,
+      perSite: true,
       limit: PAID_API_CHECK_LIMITS.keyTargetHour,
       windowStart: hour.key,
       resetAt: hour.resetAt,
@@ -144,20 +139,22 @@ function crawlerSummary(access) {
 }
 
 export function errorPageResponse(report, served) {
-  return {
-    ok: false,
-    code: "ERROR_PAGE",
-    error: served.message,
+  return failureBody(servedPageFailure(served), {
     served: { kind: served.kind, status: served.status, vendor: served.vendor, label: served.label },
     checkedUrl: report?.url || ""
-  };
+  });
 }
 
 export function shownProjection(report = {}, shown = []) {
   if (!shown.length || typeof report.score !== "number") return null;
-  const titles = new Set(shown.map((finding) => finding.title));
-  const plan = (report.repairPlan || []).filter((item) => titles.has(item.title));
-  return projectedScore(plan, report.findings || [], report.score, Math.min(3, shown.length));
+  const top = distinctFixes(shown, 3);
+  return projectedScore(top, report.findings || [], report.score, top.length);
+}
+
+export function worstFirst(findings = []) {
+  return [...findings].sort(
+    (a, b) => severityRank(a.severity) - severityRank(b.severity) || (b.scoreGain || 0) - (a.scoreGain || 0)
+  );
 }
 
 export function buildPublicCheckResponse(report, { teaser = false } = {}) {
@@ -173,18 +170,19 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
       evidence: finding.evidence,
       fix: finding.fix
     }));
-  const findings = (report?.findings || [])
-    .filter((finding) => finding?.severity && finding.severity !== "good")
-    .slice(0, 5)
-    .map((finding) => ({
-      severity: finding.severity,
-      title: finding.title,
-      why: finding.why,
-      evidence: finding.evidence,
-      fix: finding.fix,
-      proposedMarkup: finding.snippet || "",
-      scoreGain: plan.find((item) => item.title === finding.title)?.scoreGain || 0
-    }));
+  const findings = worstFirst(
+    (report?.findings || [])
+      .filter((finding) => finding?.severity && finding.severity !== "good")
+      .map((finding) => ({
+        severity: finding.severity,
+        title: finding.title,
+        why: finding.why,
+        evidence: finding.evidence,
+        fix: finding.fix,
+        proposedMarkup: finding.snippet || "",
+        scoreGain: plan.find((item) => item.title === finding.title)?.scoreGain || 0
+      }))
+  ).slice(0, 5);
   return {
     ok: true,
     mode: "one-page-check",
@@ -254,50 +252,62 @@ export function runPublicCheck(request, env) {
   });
 }
 
-export async function runPageCheck(request, env, { teaser, quotaChecks }) {
+const engineAudit = (url, env, options) => import("./audits.js").then(({ auditUrl }) => auditUrl(url, env, options));
+
+export async function runPageCheck(request, env, { teaser, quotaChecks, audit = engineAudit }) {
   const parsed = await parseJsonBody(request, PublicCheckBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const validated = validatePublicCheckUrl(parsed.data.url || "");
   if (!validated.ok) return jsonNoStore({ error: validated.error }, 400);
 
   const hostname = new URL(validated.url).hostname;
-  if (await resolvesToPrivateAddress(hostname)) {
+  const dns = await lookupHost(hostname);
+  if (dns.private) {
     return jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400);
   }
 
+  if (dns.missing)
+    return jsonNoStore(failureBody(classifyCheckFailure("ERR_NAME_NOT_RESOLVED"), { checkedUrl: validated.url }), 422);
+
   const checks = quotaChecks
     ? await quotaChecks(hostname)
-    : await publicCheckQuotaChecks(await requestIpHash(request), hostname);
+    : await publicCheckQuotaChecks(await requestNetworkHash(request, env), hostname);
   const quota = await checkQuotaSet(env, checks);
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
 
   try {
     const report = await auditWhenBrowserFrees(() =>
-      import("./audits.js").then(({ auditUrl }) =>
-        auditUrl(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin })
-      )
+      audit(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin })
     );
     const served = servedErrorPage(report?.pages?.[0]);
-    if (served) return jsonNoStore(errorPageResponse(report, served), 422);
+    if (served) {
+      await releaseQuotaSet(
+        env,
+        checks.filter((check) => check.perSite)
+      ).catch((releaseError) => console.error("check quota release failed", releaseError));
+      return jsonNoStore(errorPageResponse(report, served), 422);
+    }
     return jsonNoStore(buildPublicCheckResponse(report, { teaser: teaserFor(env, hostname, teaser) }));
   } catch (error) {
-    await releaseQuotaSet(env, checks).catch((releaseError) =>
-      console.error("check quota release failed", releaseError)
-    );
-    if (error?.code === "BROWSER_BUSY") {
+    const failure = classifyCheckFailure(error);
+    if (!failure.siteFault || failure.code === "DOMAIN_NOT_FOUND")
+      await releaseQuotaSet(env, checks).catch((releaseError) =>
+        console.error("check quota release failed", releaseError)
+      );
+    if (failure.code === "BROWSER_BUSY") {
       const response = jsonNoStore(
-        {
+        failureBody(failure, {
           error: "Lots of people are checking pages right now. We'll keep trying for you.",
-          code: "BROWSER_BUSY",
           retryAfterSeconds: BUSY_CLIENT_RETRY_SECONDS
-        },
+        }),
         503
       );
       response.headers.set("retry-after", String(BUSY_CLIENT_RETRY_SECONDS));
       return response;
     }
-    const message = friendlyCheckError(error?.message);
-    return jsonNoStore({ error: message }, 422);
+    if (failure.code === "CHECK_FAILED")
+      return jsonNoStore(failureBody(failure, { error: friendlyCheckError(error?.message) }), 422);
+    return jsonNoStore(failureBody(failure, { checkedUrl: validated.url }), 422);
   }
 }
 
@@ -308,7 +318,7 @@ const CHECK_FAQ = [
   },
   {
     q: "Is anything about my check stored?",
-    a: "No report or URL from your check is stored. The only records are short-lived anonymous rate-limit counters: a hash of your network and a hash of the checked site, which expire automatically."
+    a: "No report or URL from your check is stored. The only records are short-lived rate-limit counters under pseudonymous keys: a keyed hash of your network and a hash of the checked site, which expire automatically."
   },
   {
     q: "Is this a full site audit?",
@@ -396,6 +406,10 @@ export function checkHtml(origin) {
       .result { display: none; margin: 32px 0 0; }
       .result.show { display: block; }
       .error-box { background: var(--error-surface); border: 1px solid var(--error-line); border-radius: var(--radius-lg); color: var(--error); padding: 14px 16px; }
+      .error-box .error-title { display: block; font-size: 16px; }
+      .error-box p { margin: 6px 0 0; }
+      .error-box .error-next { color: var(--ink); }
+      .error-box .error-retry { margin-top: 12px; min-height: 44px; padding: 0 18px; }
       .result-card { background: var(--card-bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-md); overflow: hidden; }
       .result-head { align-items: flex-start; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; padding: 22px 24px; }
       .result-head h2 { font-size: clamp(22px, 3vw, 28px); margin: 0; overflow-wrap: anywhere; }
@@ -404,6 +418,7 @@ export function checkHtml(origin) {
       .tally { border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; padding: 6px 12px; white-space: nowrap; }
       .tally.bad { background: var(--error-surface); border-color: var(--error-line); color: var(--error); }
       .tally.good { background: var(--success-surface); border-color: var(--line-accent); color: var(--success); }
+      .tally.notice { background: var(--info-surface); color: var(--info); }
       .result-body { display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); padding: 24px; }
       .result-body > section, .finding, .snippet-wrap { min-width: 0; }
       .result-body h3 { color: var(--ink-muted); font-size: 12px; font-weight: 600; letter-spacing: .08em; margin: 0 0 12px; text-transform: uppercase; }
@@ -412,6 +427,9 @@ export function checkHtml(origin) {
       .crawler-list li.allowed { background: var(--success-surface); border-color: var(--line-accent); color: var(--success); }
       .crawler-list li.blocked { background: var(--error-surface); border-color: var(--error-line); color: var(--error); font-weight: 600; }
       .crawler-note { color: var(--ink-muted); font-size: 14px; margin: 10px 0 0; }
+      .crawler-summary { color: var(--ink); font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+      .result-head h2:focus { outline: none; }
+      .result-head h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
       .compare-form { display: grid; gap: 8px; }
       .compare-form label { color: var(--ink); font-size: 14px; font-weight: 600; }
       .compare-form .row { display: flex; gap: 10px; }
@@ -522,7 +540,7 @@ export function checkHtml(origin) {
       </section>
       <section class="band">
         <h2>What this check does not claim</h2>
-        <p>The check does not claim to be a full site audit: it covers one public page at one moment. No report or URL is stored: only short-lived anonymous rate-limit counters (a hash of your network and a hash of the checked site) are kept, and they expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility. It does not replace a private multi-page report.</p>
+        <p>The check does not claim to be a full site audit: it covers one public page at one moment. No report or URL is stored: only short-lived rate-limit counters are kept, under pseudonymous keys (a keyed hash of your network and a hash of the checked site), and they expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility. It does not replace a private multi-page report.</p>
       </section>
       <section class="band" aria-label="Frequently asked questions">
         <h2>Frequently asked questions</h2>

@@ -49,7 +49,7 @@ export async function signInLinkFor(request, email) {
         const response = await request.get(`/__e2e/emails?to=${encodeURIComponent(email)}`);
         const messages = await response.json();
         const text = messages.at(-1)?.text || "";
-        link = text.match(/https?:\/\/\S+\/beta\?access=[A-Za-z0-9_-]+/)?.[0] || "";
+        link = text.match(/https?:\/\/[^\s/]+\/beta[^\s?]*\?(?:[^\s&]+&)*access=[A-Za-z0-9_-]+/)?.[0] || "";
         return link;
       },
       { message: `a sign-in email reaches ${email}` }

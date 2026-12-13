@@ -20,6 +20,8 @@
     "format:check": "prettier --check .",
     "test": "node --import ./test/cloudflare-workers-hooks.mjs --test --test-reporter=spec \"**/*.test.{js,mjs}\"",
     "test:budget": "node --test test/build-budget.mjs",
+    "bench:accuracy": "node --import ./test/cloudflare-workers-hooks.mjs test/support/bench-accuracy.mjs",
+    "bench:fixes": "node --import ./test/cloudflare-workers-hooks.mjs test/fix-eval/run.mjs",
     "check": "npm test && npm run build && npm run test:budget",
     "cf:dry-run": "cf deploy --dry-run",
     "submit:indexnow": "node server/submit-index-now.js",
@@ -27,10 +29,12 @@
     "integration-events": "node server/generate-integration-events.js && prettier --write integrations/zapier/events.js integrations/n8n/nodes/events.js",
     "sdk": "node server/generate-sdk.js && prettier --write integrations/sdk-js",
     "schema-vocab": "node server/schema-vocab.js",
+    "demo:report": "node --import ./test/cloudflare-workers-hooks.mjs server/build-demo-report.js",
     "sitemap:refresh": "node --import ./test/cloudflare-workers-hooks.mjs server/refresh-sitemap-lastmods.js",
     "tour:capture": "node e2e/capture-tour.mjs",
     "ui:strings": "node server/extract-ui-strings.js",
-    "extension:zip": "node server/build-extension.js"
+    "extension:zip": "node server/build-extension.js",
+    "wordpress:zip": "node server/build-wordpress-plugin.js"
   },
   "dependencies": {
     "@cloudflare/puppeteer": "^2.0.1",

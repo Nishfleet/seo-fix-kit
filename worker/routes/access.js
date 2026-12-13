@@ -9,11 +9,19 @@ import {
   createBetaSession
 } from "../lib/auth.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { safeBetaReturnPath } from "../../shared/public-check/check-handoff.js";
 import { dnsRecordCheck } from "../lib/dns.js";
 import { localizedAccessLinkMessage } from "../lib/account-emails.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore } from "../lib/http.js";
-import { checkQuotaSet, constantTimeEqual, randomToken, requestIpHash, sha256Hex } from "../lib/security.js";
+import {
+  checkQuotaSet,
+  constantTimeEqual,
+  randomToken,
+  requestIpHash,
+  sha256Hex,
+  requestNetworkHash
+} from "../lib/security.js";
 import { apiProjectResponse, siteClaimResponse, siteVerificationText } from "../lib/serializers.js";
 import { BULK_SITE_MAX_ROWS, bulkClaimSites, claimSiteForOwner, parseSiteList } from "../lib/site-claims.js";
 import {
@@ -69,7 +77,7 @@ const AccessLinkRequestBody = body(
     ...botTrapFields,
     ...utmFields,
     email: z.unknown().optional(),
-    returnTo: text(500)
+    returnTo: text(2400)
   },
   { ...trackingAliases, ownerEmail: "email", return_to: "returnTo" }
 );
@@ -213,7 +221,7 @@ async function requestAccessLink(request, env) {
 
   const origin = signInOrigin(request, env);
   const returnTo = safeBetaReturnPath(body.returnTo);
-  const accessUrl = `${origin}${returnTo}?access=${encodeURIComponent(token)}&email=${encodeURIComponent(ownerEmail)}`;
+  const accessUrl = `${origin}${returnTo}${returnTo.includes("?") ? "&" : "?"}access=${encodeURIComponent(token)}&email=${encodeURIComponent(ownerEmail)}`;
   try {
     await sendAccessLinkEmail(env, { ownerEmail, accessUrl, code, uiLanguage: body.uiLanguage });
   } catch (error) {
@@ -385,7 +393,7 @@ async function accessCodeQuotaStatus(request, env, ownerEmail) {
   const day = dayWindow(new Date());
   return checkQuotaSet(env, [
     {
-      bucket: `access-code:ip:${hour.key}:${await requestIpHash(request)}`,
+      bucket: `access-code:ip:${hour.key}:${await requestNetworkHash(request, env)}`,
       limit: 20,
       windowStart: hour.key,
       resetAt: hour.resetAt,
@@ -399,13 +407,6 @@ async function accessCodeQuotaStatus(request, env, ownerEmail) {
       error: "Too many sign-in codes tried for this email today. Use the link in the email instead."
     }
   ]);
-}
-
-function safeBetaReturnPath(value) {
-  const path = String(value || "").trim();
-  if (path.length > 200) return "/beta";
-  if (!/^\/beta(\/[A-Za-z0-9._/-]*)?$/.test(path) || path.includes("..") || path.includes("//")) return "/beta";
-  return path;
 }
 
 async function sendAccessLinkEmail(env, { ownerEmail, accessUrl, code, uiLanguage = "" }) {
@@ -880,7 +881,7 @@ function randomInviteCode() {
 
 async function waitlistQuotaStatus(request, env) {
   const hour = hourWindow(new Date());
-  const ipHash = await requestIpHash(request);
+  const ipHash = await requestNetworkHash(request, env);
   return checkQuotaSet(env, [
     {
       bucket: `waitlist:ip:${hour.key}:${ipHash}`,
@@ -894,7 +895,7 @@ async function waitlistQuotaStatus(request, env) {
 
 async function loginQuotaStatus(request, env, ownerEmail = "", inviteCodeHash = "") {
   const hour = hourWindow(new Date());
-  const ipHash = await requestIpHash(request);
+  const ipHash = await requestNetworkHash(request, env);
   const checks = [
     {
       bucket: `login:ip:${hour.key}:${ipHash}`,
@@ -927,7 +928,7 @@ async function loginQuotaStatus(request, env, ownerEmail = "", inviteCodeHash = 
 
 async function accessLinkQuotaStatus(request, env, ownerEmail = "") {
   const hour = hourWindow(new Date());
-  const ipHash = await requestIpHash(request);
+  const ipHash = await requestNetworkHash(request, env);
   const checks = [
     {
       bucket: `access:ip:${hour.key}:${ipHash}`,
@@ -1026,7 +1027,7 @@ async function recordAccessBeacon(request, env) {
 
 async function accessBeaconQuotaStatus(request, env) {
   const hour = hourWindow(new Date());
-  const ipHash = await requestIpHash(request);
+  const ipHash = await requestNetworkHash(request, env);
   return checkQuotaSet(env, [
     {
       bucket: `beacon:ip:${hour.key}:${ipHash}`,

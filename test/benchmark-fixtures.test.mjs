@@ -467,7 +467,7 @@ function assertSuggestionHygiene(report, fixture, allowedAddresses) {
     const addresses = text.match(/https?:\/\/[^\s"'<>]+/g) || [];
     for (const address of addresses) {
       assert.ok(
-        (allowedAddresses || []).includes(address),
+        address === "https://schema.org" || (allowedAddresses || []).includes(address),
         `a suggested fix names a wrong address (${address}): ${text}`
       );
     }
@@ -631,6 +631,8 @@ const FIXTURES = [
       /^Missing meta description on/
     ],
     allowedAddresses: (origin) => [
+      `${origin}/`,
+      `${origin}/logo.png`,
       `${origin}/this-page-was-never-published`,
       `${origin}/store`,
       `${origin}/sitemap.xml`

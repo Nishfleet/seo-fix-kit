@@ -52,7 +52,8 @@ export const SITE_FOOTER = [
       { href: "/check", label: "Free page check" },
       { href: "/demo", label: "Sample report" },
       { href: "/proof", label: "Case study" },
-      { href: "/pricing", label: "Pricing" }
+      { href: "/pricing", label: "Pricing" },
+      { href: "/integrations", label: "Integrations" }
     ]
   },
   {
@@ -62,22 +63,17 @@ export const SITE_FOOTER = [
       { href: "/rendered-vs-static-seo-audit", label: "JavaScript SEO audit" },
       { href: "/ai-answer-readiness", label: "AI answer readiness" },
       { href: "/shopify-seo-audit", label: "Shopify SEO audit" },
-      { href: "/wordpress-seo-audit", label: "WordPress SEO audit" },
-      { href: "/webflow-seo-audit", label: "Webflow SEO audit" },
-      { href: "/agencies", label: "For agencies" },
-      { href: "/vs", label: "Compare SEO tools" }
+      { href: "/agencies", label: "For agencies" }
     ]
   },
   {
-    title: "Free tools",
+    title: "Resources",
     links: [
-      { href: "/tools/meta-tags", label: "Meta tag generator" },
-      { href: "/tools/schema", label: "Schema generator" },
-      { href: "/tools/robots-txt", label: "Robots.txt generator" },
-      { href: "/tools/serp-preview", label: "SERP preview" },
-      { href: "/tools", label: "All free tools" },
-      { href: "/templates", label: "Free templates" },
-      { href: "/glossary", label: "SEO glossary" }
+      { href: "/tools", label: "Free SEO tools" },
+      { href: "/docs", label: "Help and API docs" },
+      { href: "/blog", label: "Blog" },
+      { href: "/changelog", label: "Changelog" },
+      { href: "/vs", label: "Compare SEO tools" }
     ]
   },
   {
@@ -85,20 +81,13 @@ export const SITE_FOOTER = [
     links: [
       { href: "/about", label: "About" },
       { href: "/methodology", label: "How it works" },
-      { href: "/docs", label: "Help and API docs" },
-      { href: "/integrations", label: "Integrations" },
-      { href: "/changelog", label: "Changelog" },
-      { href: "/roadmap", label: "Roadmap" },
-      { href: "/blog", label: "Blog" },
       { href: "/support", label: "Support" },
       { href: "/status", label: "Status" },
       { href: "/security", label: "Security" },
       { href: "/accessibility", label: "Accessibility" },
-      { href: "/press", label: "Press kit" },
       { href: "/terms", label: "Terms" },
       { href: "/privacy", label: "Privacy" },
-      { href: "/dpa", label: "DPA" },
-      { href: "mailto:support@seofixkit.com", label: "support@seofixkit.com" }
+      { href: "/dpa", label: "DPA" }
     ]
   }
 ];

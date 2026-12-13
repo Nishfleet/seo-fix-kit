@@ -62,8 +62,9 @@ test("a redirect to a page already in the crawl is not audited twice, and error 
 
 test("a start page that answers with an error is flagged as critical", async () => {
   const report = await audit("/broken-home", 1);
-  const finding = report.findings.find((f) => f.title.startsWith("Page answers with HTTP 500"));
+  const finding = report.findings.find((f) => f.title === "The site answered HTTP 500");
   assert.equal(finding?.severity, "critical");
+  assert.equal(report.score, 0);
 });
 
 test("HTML in a declared legacy charset is decoded with that charset", async () => {

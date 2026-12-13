@@ -406,28 +406,13 @@ function ProductTour() {
   );
 }
 
-function ProofTicker() {
-  const [score, setScore] = useState(100);
-
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-    let frame = 0;
-    const begin = performance.now() + 500;
-    const step = (now) => {
-      const t = Math.min(1, Math.max(0, (now - begin) / 1600));
-      setScore(Math.round(85 + 15 * (1 - Math.pow(1 - t, 3))));
-      if (t < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
+export function ProofTicker() {
   return (
     <a className="hero-ticker enter" href="/proof">
       <span className="hero-ticker-label">Case study</span>
       <span className="sr-only">Score went from 85 to 100.</span>
       <span aria-hidden="true" className="hero-ticker-value">
-        85 → <strong>{score}</strong>
+        85 → <strong>100</strong>
       </span>
       <span className="hero-ticker-note">7 problems fixed, confirmed by rerun</span>
       <span aria-hidden="true" className="arrow">

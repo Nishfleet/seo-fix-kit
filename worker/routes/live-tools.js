@@ -5,7 +5,7 @@ import { describeSchemaProblem, structuredDataProblems } from "../../shared/site
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { cruxKey } from "../lib/crux-history.js";
 import { jsonNoStore } from "../lib/http.js";
-import { checkQuotaSet, requestIpHash } from "../lib/security.js";
+import { checkQuotaSet, requestNetworkHash } from "../lib/security.js";
 import { dayWindow, hourWindow } from "../lib/text.js";
 import { parseJsonBody, z } from "../lib/validation.js";
 import { validatePublicCheckUrl } from "./public-check.js";
@@ -361,7 +361,7 @@ export async function runLiveTool(request, env) {
   if (!validated.ok) return jsonNoStore({ error: validated.error }, 400);
   if (await resolvesToPrivateAddress(new URL(validated.url).hostname))
     return jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400);
-  const quota = await checkQuotaSet(env, quotaChecks(await requestIpHash(request)));
+  const quota = await checkQuotaSet(env, quotaChecks(await requestNetworkHash(request, env)));
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
   try {
     return jsonNoStore(await inspectUrl(env, validated.url, parsed.data.tool));

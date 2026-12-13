@@ -80,6 +80,14 @@ function reportHost(report) {
   }
 }
 
+function siteHome(report) {
+  try {
+    return `${new URL(report.url || report.origin).origin}/`;
+  } catch {
+    return "/";
+  }
+}
+
 export function fixBranchName(report, reportId, now) {
   const host =
     reportHost(report)
@@ -97,7 +105,9 @@ export function fixBranchName(report, reportId, now) {
 export function planFixPullRequest(report, repo) {
   const paths = new Set(repo.paths);
   const kit = buildFixKitFiles(report);
-  const files = kit.map((file) => ({ path: `${KIT_FOLDER}/${file.path}`, content: file.content }));
+  const files = repo.includeKit
+    ? kit.map((file) => ({ path: `${KIT_FOLDER}/${file.path}`, content: file.content }))
+    : [];
   const live = [];
   const keptInKit = [];
   const webRoot = repo.truncated ? null : detectWebRoot(paths);
@@ -124,11 +134,17 @@ export function planFixPullRequest(report, repo) {
     const checked = validateOp(op, report.url || report.origin || "");
     return checked.ok ? [checked.op] : [];
   });
+  const llmsLive = live.some((path) => path.endsWith("llms.txt"));
+  const siteLinks =
+    llmsLive || hasFindingTitle(report, /^Your llms\.txt isn't linked/)
+      ? [{ pageUrl: siteHome(report), key: "describedby", value: "/llms.txt" }]
+      : [];
   const templates = planTemplateEdits(ops, {
     paths,
     truncated: repo.truncated,
     packageJson: repo.packageJson,
-    templates: repo.templates
+    templates: repo.templates,
+    siteLinks
   });
   const written = new Set(files.map((file) => file.path));
   const edited = [];
@@ -142,7 +158,16 @@ export function planFixPullRequest(report, repo) {
 
   const groups = groupedFixes(report);
   const title = `SEO fixes for ${host}: ${groups.length} ${groups.length === 1 ? "problem" : "problems"} from SEO Fix Kit`;
-  const body = pullRequestBody({ report, groups, live, edited, templateSkipped, keptInKit, reportUrl: repo.reportUrl });
+  const body = pullRequestBody({
+    report,
+    groups,
+    live,
+    edited,
+    templateSkipped,
+    keptInKit,
+    reportUrl: repo.reportUrl,
+    includeKit: Boolean(repo.includeKit)
+  });
   const editedLine = edited.length
     ? `\n\nEdits ${edited.length} page ${edited.length === 1 ? "template" : "templates"}: ${edited.map((edit) => edit.path).join(", ")}.`
     : "";
@@ -160,7 +185,8 @@ export function planFixPullRequest(report, repo) {
 
 const mdCode = (value) => mdText(value).replace(/`/g, "'");
 
-function pullRequestBody({ report, groups, live, edited, templateSkipped, keptInKit, reportUrl }) {
+function pullRequestBody({ report, groups, live, edited, templateSkipped, keptInKit, reportUrl, includeKit }) {
+  const kitFile = (name) => (includeKit ? `\`${KIT_FOLDER}/${name}\`` : `\`${name}\` in the Fix Kit download`);
   const severity = { critical: "Critical", warning: "Warning", notice: "Notice" };
   const lines = [
     `SEO Fix Kit audited \`${mdText(report.url || report.origin)}\` and found ${groups.length} distinct ${groups.length === 1 ? "problem" : "problems"}${report.score != null ? ` (score ${Number(report.score)}/100)` : ""}.`,
@@ -183,21 +209,26 @@ function pullRequestBody({ report, groups, live, edited, templateSkipped, keptIn
   }
   lines.push(
     "",
-    `### Reference files in \`${KIT_FOLDER}/\``,
+    includeKit
+      ? `### Reference files in \`${KIT_FOLDER}/\``
+      : `### More in the Fix Kit${reportUrl ? ` ([download it from the report](${reportUrl}))` : ""}`,
     "",
-    `- \`${KIT_FOLDER}/FIXES.md\`: every problem with its pages, the fix and a done-when check.`,
-    `- \`${KIT_FOLDER}/code/\`: the tags and elements each page needs, ready to paste into its template.`,
-    `- \`${KIT_FOLDER}/AI-PROMPT.md\`: hand it to Copilot, Cursor or Claude in this repo to apply the page fixes.`
+    ...(includeKit
+      ? []
+      : ["This pull request changes only the files above. The Fix Kit is not added to your repository.", ""]),
+    `- ${kitFile("FIXES.md")}: every problem with its pages, the fix and a done-when check.`,
+    `- ${kitFile("code/")}: the tags and elements each page needs, ready to paste into its template.`,
+    `- ${kitFile("AI-PROMPT.md")}: hand it to Copilot, Cursor or Claude in this repo to apply the page fixes.`
   );
   for (const kept of keptInKit) {
-    lines.push(`- \`${KIT_FOLDER}/${kept.name}\` was not placed at the site root because ${kept.reason}.`);
+    lines.push(`- ${kitFile(kept.name)} was not placed at the site root because ${kept.reason}.`);
   }
   if (templateSkipped.length) {
     lines.push(
       "",
       "### Left for you",
       "",
-      `These page changes weren't made in code because an automatic edit wasn't safe. Each one is in \`${KIT_FOLDER}/FIXES.md\` and \`${KIT_FOLDER}/code/\`.`,
+      `These page changes weren't made in code because an automatic edit wasn't safe. Each one is in ${kitFile("FIXES.md")} and ${kitFile("code/")}.`,
       ""
     );
     for (const skip of templateSkipped.slice(0, MAX_LISTED_SKIPS)) {
@@ -214,7 +245,7 @@ function pullRequestBody({ report, groups, live, edited, templateSkipped, keptIn
     lines.push(`- [ ] **${severity[group.severity] || "Notice"}**: ${mdText(group.title)}${pages}${gain}`);
   });
   if (groups.length > MAX_LISTED_FIXES) {
-    lines.push(`- …and ${groups.length - MAX_LISTED_FIXES} more in \`${KIT_FOLDER}/FIXES.md\`.`);
+    lines.push(`- …and ${groups.length - MAX_LISTED_FIXES} more in ${kitFile("FIXES.md")}.`);
   }
   lines.push("", "### After merging", "", "Deploy, then rerun the audit. Each fix shows as fixed or still open.");
   if (reportUrl) lines.push("", `[Open the report](${reportUrl})`);

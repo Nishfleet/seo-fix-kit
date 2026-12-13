@@ -1,9 +1,12 @@
-import { looksLikeChallenge, wallVendor } from "./bot-walls.js";
+import { isChallenged, looksLikeChallenge, wallVendor } from "./bot-walls.js";
 
 const SHORT_PAGE_WORDS = 400;
 
 const CLOUDFLARE_ERROR_TITLE = /\|\s*Cloudflare\s*$/i;
 const CLOUDFLARE_ERROR_TEXT = /^\s*(?:Error|Error code)\s*(\d{3,4})\b/i;
+const CLOUDFLARE_HEADING_CODE = /\bError(?: code)?\s*(\d{3,4})\b/i;
+const CLOUDFLARE_TITLE_CODE = /^(\d{3,4}):\s*(.+)$/;
+const HOST_LIKE = /^[\w-]+(?:\.[\w-]+)+$/;
 const RAY_ID = /\bRay ID\b/i;
 
 const PARKED_TEXT =
@@ -16,6 +19,16 @@ const words = (text) => text.split(/\s+/).filter(Boolean).length;
 
 const statusOf = (page = {}) => Number(page.rendered?.status) || Number(page.status) || 0;
 
+const markupSample = (facts = {}) =>
+  [
+    `<title>${facts.title || ""}</title>`,
+    pageText(facts),
+    ...(facts.scripts || []).map((script) => script?.src || ""),
+    ...(facts.videoEmbeds || [])
+  ].join(" ");
+
+const ORIGIN_UNREACHABLE = new Set(["520", "521", "522", "523", "524", "525", "526", "527", "530"]);
+
 function headerValue(headers = {}, name) {
   return String(Object.entries(headers || {}).find(([key]) => key.toLowerCase() === name)?.[1] || "");
 }
@@ -24,15 +37,38 @@ function cloudflareError(facts, page) {
   const title = String(facts.title || "");
   const heading = String(facts.h1s?.[0] || "");
   const text = pageText(facts);
-  const codeMatch = heading.match(CLOUDFLARE_ERROR_TEXT) || text.match(CLOUDFLARE_ERROR_TEXT);
+  const codeMatch =
+    heading.match(CLOUDFLARE_ERROR_TEXT) || text.match(CLOUDFLARE_ERROR_TEXT) || heading.match(CLOUDFLARE_HEADING_CODE);
   if (!codeMatch) return null;
   const fromCloudflare =
     CLOUDFLARE_ERROR_TITLE.test(title) ||
     (RAY_ID.test(text) && /cloudflare/i.test(text)) ||
     /^cloudflare$/i.test(headerValue(page.headers, "server"));
   if (!fromCloudflare) return null;
-  const reason = title.replace(CLOUDFLARE_ERROR_TITLE, "").split("|")[0].trim();
+  const segments = title
+    .replace(CLOUDFLARE_ERROR_TITLE, "")
+    .split("|")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const titled = segments.map((part) => part.match(CLOUDFLARE_TITLE_CODE)).find(Boolean);
+  const reason = titled ? titled[2] : segments.find((part) => !HOST_LIKE.test(part)) || "";
   return { code: codeMatch[1], reason };
+}
+
+const REAL_CONTENT_WORDS = 150;
+const NOT_FOUND_TEXT =
+  /\b(?:404|not found|page (?:is )?missing|(?:doesn't|does not|no longer) exists?|no longer available|can't be found|cannot be found|couldn't find|could not find)\b/i;
+const NOT_CONTENT_STATUS = new Set([401, 403, 407, 429]);
+
+export function contentOnErrorStatus(page) {
+  if (!page || page.isHtml === false) return false;
+  const status = statusOf(page);
+  if (status < 400 || status >= 500 || NOT_CONTENT_STATUS.has(status)) return false;
+  const facts = page.rendered || page.static || {};
+  const heading = String(facts.h1s?.[0] || "").trim();
+  if (!heading || NOT_FOUND_TEXT.test(heading) || NOT_FOUND_TEXT.test(String(facts.title || ""))) return false;
+  const count = Number(facts.wordCount) || words(pageText(facts));
+  return count >= REAL_CONTENT_WORDS;
 }
 
 export function servedErrorPage(page) {
@@ -52,12 +88,21 @@ export function servedErrorPage(page) {
       vendor: "Cloudflare",
       code: cdn.code,
       label,
-      message: `We got a ${label} page, not your site. Cloudflare shows this page instead of your site, so there is nothing to grade yet. Fix the error in your Cloudflare and DNS settings, then check again.`
+      message: ORIGIN_UNREACHABLE.has(cdn.code)
+        ? `We got a ${label} page, not your site. Cloudflare is up, but it couldn't get an answer from your own server, so there is nothing to grade yet. Make sure your server is running and allows Cloudflare's IP addresses, then check again.`
+        : `We got a ${label} page, not your site. Cloudflare shows this page instead of your site, so there is nothing to grade yet. Fix the error in your Cloudflare and DNS settings, then check again.`
     };
   }
 
-  if (short && looksLikeChallenge(`${title} ${text}`)) {
-    const vendor = wallVendor({ headers: page.headers, body: `<title>${title}</title> ${text}` });
+  const sample = markupSample(facts);
+  const [, wallVendorName = "", , wallTitle = ""] = String(page.plainWall || "").split("|");
+  const sameAsWall = short && Boolean(wallTitle) && wallTitle === title.toLowerCase().slice(0, 80);
+  if (
+    sameAsWall ||
+    (short && looksLikeChallenge(`${title} ${text}`)) ||
+    (short && isChallenged({ status, headers: page.headers, body: sample }))
+  ) {
+    const vendor = wallVendor({ headers: page.headers, body: sample }) || wallVendorName;
     return {
       kind: "challenge",
       status,
@@ -68,7 +113,7 @@ export function servedErrorPage(page) {
     };
   }
 
-  if (status >= 400) {
+  if (status >= 400 && !contentOnErrorStatus(page)) {
     return {
       kind: "http-error",
       status,

@@ -8,7 +8,7 @@ import { speedFindings } from "../shared/speed-rules.js";
 import { addAgentJobRepairs } from "../shared/agent-jobs.js";
 import { ownRobotsTxt } from "../shared/ai-access-policy.js";
 import { robotsAccess } from "../shared/robots-access.js";
-import { errorPageResponse, shownProjection } from "../worker/routes/public-check.js";
+import { buildPublicCheckResponse, errorPageResponse, shownProjection } from "../worker/routes/public-check.js";
 
 const CLOUDFLARE_1014 = `<!DOCTYPE html><html lang="en-US"><head><title>CNAME Cross-User Banned | tinystudio.in | Cloudflare</title><meta name="robots" content="noindex, nofollow"></head><body><div id="cf-error-details"><h1><span class="cf-error-type">Error</span><span class="cf-error-code">1014</span><small class="heading-ray-id">Ray ID: 8f1 &bull; 2026-12-12 10:00:00 UTC</small></h1><h2 class="cf-subheadline">CNAME Cross-User Banned</h2><h2>What happened?</h2><p>You've requested a page on a website that is part of the Cloudflare network. The host is configured as a CNAME across accounts on Cloudflare, which is prohibited by security policy.</p><p>Cloudflare Ray ID: <strong>8f1</strong> &bull; Performance &amp; security by <a href="https://www.cloudflare.com/5xx-error-landing">Cloudflare</a></p></div></body></html>`;
 
@@ -42,9 +42,17 @@ test("bot checks, HTTP errors, parked domains and default server pages are caugh
   assert.equal(challenge?.kind, "challenge");
   assert.equal(challenge.vendor, "Cloudflare");
 
-  const missing = servedErrorPage(pageFrom(normalPage("/gone"), "https://a.example/gone", 404));
+  const missing = servedErrorPage(
+    pageFrom(
+      "<html><head><title>Page not found</title></head><body><h1>Page not found</h1><p>Sorry.</p></body></html>",
+      "https://a.example/gone",
+      404
+    )
+  );
   assert.equal(missing?.kind, "http-error");
   assert.match(missing.message, /HTTP 404 \(page not found\)/);
+  const branded404 = `<html><head><title>Not found | Acme</title></head><body><h1>We couldn't find that page</h1><p>${words}</p></body></html>`;
+  assert.equal(servedErrorPage(pageFrom(branded404, "https://a.example/gone", 404))?.kind, "http-error");
 
   const down = servedErrorPage(pageFrom("<html><body><h1>Oops</h1></body></html>", "https://a.example/", 502));
   assert.match(down?.message || "", /HTTP 502, a server error/);
@@ -75,7 +83,9 @@ test("real pages are never mistaken for error pages", () => {
     servedErrorPage(pageFrom(CLOUDFLARE_1014, "https://tinystudio.in/", 403))
   );
   assert.equal(response.ok, false);
-  assert.equal(response.code, "ERROR_PAGE");
+  assert.equal(response.code, "CDN_ERROR");
+  assert.equal(response.served.kind, "cdn-error");
+  assert.ok(response.nextStep && response.retryable);
 });
 
 test("the check reads SEO Fix Kit's own robots.txt, which blocks AI training crawlers", () => {
@@ -162,6 +172,30 @@ test("checking /pricing alone doesn't say pricing is missing from the menu", () 
   assert.equal(withHome.filter((item) => /Pricing page is missing/.test(item.title)).length, 1);
 });
 
+test("a homepage that redirects / to /en/ still gets the pricing-in-menu check", () => {
+  const link = (href) => ({ href: `https://a.example${href}`, nav: true });
+  const page = (path, links = [], landed = path) => ({
+    url: `https://a.example${path}`,
+    finalUrl: `https://a.example${landed}`,
+    status: 200,
+    isHtml: true,
+    static: { wordCount: 300, links },
+    rendered: { finalUrl: `https://a.example${landed}`, status: 200, internalLinks: links, title: landed }
+  });
+  const menu = ["/en/docs", "/en/blog", "/en/about"].map(link);
+  const missing = (pages) => navFindings({ pages }).filter((item) => /Pricing page is missing/.test(item.title));
+  const redirected = missing([page("/", menu, "/en/"), page("/en/pricing", menu)]);
+  assert.equal(redirected.length, 1);
+  assert.match(redirected[0].evidence, /^\/en\/pricing exists/);
+  assert.equal(missing([page("/ai", menu), page("/pricing", menu)]).length, 0, "a short path is not a homepage");
+  assert.equal(
+    missing([page("/", [...menu, link("/en/pricing")], "/en/"), page("/en/pricing", menu)]).length,
+    0,
+    "pricing already in the menu"
+  );
+  assert.equal(missing([page("/en/docs", menu), page("/en/pricing", menu)]).length, 0, "not the homepage");
+});
+
 test("server response time names the page that was checked", () => {
   const page = (path) => ({
     url: `https://a.example${path}`,
@@ -218,4 +252,81 @@ test("'fix the top N problems' counts only problems the check shows", () => {
   const projected = shownProjection(report, [findings[0]]);
   assert.equal(projected?.fixes, 1);
   assert.equal(shownProjection(report, []), null);
+});
+
+test("'fix the top 3 problems' projects the first three problems shown, not three others", () => {
+  const findings = [
+    { severity: "notice", title: "Apple touch icon missing on home" },
+    { severity: "warning", title: "Missing meta description on home" },
+    { severity: "notice", title: "No llms.txt file" },
+    { severity: "warning", title: "Missing Open Graph tags on home" },
+    { severity: "warning", title: "Slow server response (TTFB)" }
+  ];
+  const report = {
+    score: 83,
+    findings,
+    repairPlan: [findings[1], findings[3], findings[4], findings[0], findings[2]].map(({ title }) => ({ title }))
+  };
+  const projected = shownProjection(report, findings);
+  assert.deepEqual(projected, { fixes: 3, from: 83, to: 90 }, "1 + 5 + 1 points from the first three shown");
+});
+
+test("the free check shows the worst problems first, even when the engine lists a site-level critical last", async () => {
+  const blocked = http.createServer((request, response) => {
+    const path = new URL(request.url, "http://x").pathname;
+    response.writeHead(200, { "content-type": path === "/robots.txt" ? "text/plain" : "text/html; charset=utf-8" });
+    response.end(
+      path === "/robots.txt"
+        ? "User-agent: Googlebot\nDisallow: /\n"
+        : `<!doctype html><html><head><title>Hi</title></head><body><nav><a href="/docs">Docs</a><a href="/pricing">Pricing</a></nav><h1>Acme</h1><p>${words}</p></body></html>`
+    );
+  });
+  await new Promise((resolve) => blocked.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = `http://127.0.0.1:${blocked.address().port}/`;
+    const report = await engine.auditUrl(url, { maxPages: 1, skipCompetitors: true });
+    const problems = report.findings.filter((finding) => finding.severity !== "good");
+    const critical = problems.findIndex((finding) => finding.severity === "critical");
+    assert.ok(critical >= 5, `the engine lists the critical at ${critical}, after five others`);
+
+    const response = buildPublicCheckResponse(report);
+    assert.equal(response.findings.length, 5);
+    assert.equal(response.findings[0].severity, "critical");
+    assert.match(response.findings[0].title, /robots\.txt blocks/i);
+    const ranks = response.findings.map((finding) => ["critical", "warning", "notice"].indexOf(finding.severity));
+    assert.deepEqual(
+      ranks,
+      [...ranks].sort((a, b) => a - b)
+    );
+    for (let index = 1; index < response.findings.length; index += 1) {
+      const [prev, next] = [response.findings[index - 1], response.findings[index]];
+      if (prev.severity === next.severity) assert.ok(prev.scoreGain >= next.scoreGain, "bigger gains first");
+    }
+    assert.deepEqual(response.projectedScore, shownProjection(report, response.findings));
+    assert.ok(response.projectedScore.to > response.score);
+  } finally {
+    blocked.close();
+  }
+});
+
+test("a real page served with HTTP 404 is graded, with the 404 shown as a critical problem", async () => {
+  const spa = http.createServer((request, response) => {
+    const path = new URL(request.url, "http://x").pathname;
+    const robots = path === "/robots.txt";
+    response.writeHead(robots ? 200 : 404, { "content-type": robots ? "text/plain" : "text/html; charset=utf-8" });
+    response.end(robots ? "User-agent: *\nAllow: /\n" : normalPage(path));
+  });
+  await new Promise((resolve) => spa.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = `http://127.0.0.1:${spa.address().port}/pricing`;
+    const report = await engine.auditUrl(url, { maxPages: 1, skipCompetitors: true });
+    assert.equal(servedErrorPage(report.pages[0]), null, "not 'no page to check'");
+    const response = buildPublicCheckResponse(report);
+    const notFound = response.findings.find((finding) => /answers with HTTP 404/.test(finding.title));
+    assert.equal(notFound?.title, "Page shows content but answers with HTTP 404 on /pricing");
+    assert.equal(notFound.severity, "critical");
+    assert.match(notFound.fix, /rewrite/);
+  } finally {
+    spa.close();
+  }
 });

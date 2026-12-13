@@ -20,7 +20,7 @@ import { sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { hasAgencyWorkspace } from "../lib/paid-features.js";
 import { ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
-import { checkQuotaSet, requestIpHash, sha256Hex } from "../lib/security.js";
+import { checkQuotaSet, sha256Hex, requestNetworkHash } from "../lib/security.js";
 import { cleanText, dayWindow, hourWindow, normalizeDnsTxt, parseJson, randomHex } from "../lib/text.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
 import { dnsRecordCheck } from "./access.js";
@@ -102,7 +102,7 @@ async function intakeQuota(request, env, linkId) {
   const day = dayWindow(new Date());
   return checkQuotaSet(env, [
     {
-      bucket: `intake:ip:${hour.key}:${await requestIpHash(request)}`,
+      bucket: `intake:ip:${hour.key}:${await requestNetworkHash(request, env)}`,
       limit: INTAKE_PER_IP_HOUR,
       windowStart: hour.key,
       resetAt: hour.resetAt,

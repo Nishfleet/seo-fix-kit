@@ -204,7 +204,7 @@ async function connect(db, session, { code = "good-code", reportId = REPORT_ID, 
   return { state, callback, response: await call(db, callback, { cookie: `${STATE_COOKIE}=${state}` }) };
 }
 
-test("a fix pull request needs the report's Fix Pack, a pushable repo, and puts the Fix Kit on a new branch", async () => {
+test("a fix pull request needs the report's Fix Pack, a pushable repo, and puts only the fixes on a new branch", async () => {
   const db = createTestD1();
   const report = fixture();
   seedReport(db, report);
@@ -242,10 +242,12 @@ test("a fix pull request needs the report's Fix Pack, a pushable repo, and puts 
 
   const tree = github.calls.find((entry) => entry.method === "POST" && entry.path.endsWith("/git/trees"));
   assert.equal(tree.body.base_tree, "base-tree");
-  for (const entry of tree.body.tree) {
-    assert.ok(entry.path.startsWith("seo-fix-kit/") || ["public/llms.txt", "public/sitemap.xml"].includes(entry.path));
-    assert.equal(entry.mode, "100644");
-  }
+  assert.deepEqual(
+    tree.body.tree.map((entry) => entry.path).sort(),
+    ["public/llms.txt", "public/sitemap.xml"],
+    "only the real fixes are committed, no seo-fix-kit/ folder"
+  );
+  for (const entry of tree.body.tree) assert.equal(entry.mode, "100644");
   const commit = github.calls.find((entry) => entry.method === "POST" && entry.path.endsWith("/git/commits"));
   assert.deepEqual(commit.body.parents, ["base-sha"]);
   const ref = github.calls.find((entry) => entry.method === "POST" && entry.path.endsWith("/git/refs"));
@@ -254,6 +256,12 @@ test("a fix pull request needs the report's Fix Pack, a pushable repo, and puts 
   assert.equal(pull.body.base, "main");
   assert.equal(pull.body.head, ref.body.ref.replace("refs/heads/", ""));
   assert.match(pull.body.body, /Goes live when you merge/);
+  assert.match(
+    pull.body.body,
+    /More in the Fix Kit \(\[download it from the report\]\(https:\/\/[^)]+\/beta\/reports\//
+  );
+  assert.match(pull.body.body, /`robots\.txt` in the Fix Kit download was not placed at the site root/);
+  assert.doesNotMatch(pull.body.body, /`seo-fix-kit\//);
   assert.ok(!github.calls.some((entry) => entry.method !== "GET" && /heads\/main/.test(entry.path)));
 
   const saved = db.rows("SELECT repo_full_name, pr_number, pr_url FROM github_fix_pull_requests");

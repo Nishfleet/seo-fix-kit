@@ -1376,8 +1376,38 @@ export const OPENAPI = {
         operationId: "getAuditIssues",
         summary: "List an audit's issues",
         description:
-          "Returns every finding that is not marked good, with evidence, fix and repair queue status. Without a paid plan this returns a teaser: issues holds locked summaries and the response has teaser: true and upgrade_url.",
+          "Returns the findings that are not marked good, critical first, with evidence, fix, the code to apply (snippet), where to change it in the site's framework (fix_location), a shell command that shows the fix in the served HTML (verify_command) and repair queue status. Filter with severity and page_url; page with limit and offset, and pass next_offset back as offset until it is null. Without a paid plan this returns a teaser: issues holds locked summaries and the response has teaser: true and upgrade_url.",
         tags: ["Audits"],
+        parameters: [
+          {
+            name: "severity",
+            in: "query",
+            required: false,
+            description: "Comma-separated severities to keep: critical, warning, notice.",
+            schema: { type: "string", example: "critical,warning" }
+          },
+          {
+            name: "page_url",
+            in: "query",
+            required: false,
+            description: "Only issues on this page.",
+            schema: { type: "string", maxLength: 2048 }
+          },
+          {
+            name: "limit",
+            in: "query",
+            required: false,
+            description: "Issues to return. All of them when left out.",
+            schema: { type: "integer", minimum: 1, maximum: 500 }
+          },
+          {
+            name: "offset",
+            in: "query",
+            required: false,
+            description: "Issues to skip, usually the previous answer's next_offset.",
+            schema: { type: "integer", minimum: 0, maximum: 100000, default: 0 }
+          }
+        ],
         responses: {
           200: {
             description: "The audit's issues, or a teaser without a paid plan.",
@@ -1408,7 +1438,13 @@ export const OPENAPI = {
                             ]
                           }
                         },
-                        total: { type: "integer" }
+                        total: { type: "integer", description: "Issues that match the filters." },
+                        framework: { type: "string", description: "The site's framework or platform, when detected." },
+                        offset: { type: "integer" },
+                        next_offset: {
+                          type: ["integer", "null"],
+                          description: "Pass as offset for the next page; null on the last page."
+                        }
                       }
                     }
                   ]
@@ -1416,6 +1452,7 @@ export const OPENAPI = {
               }
             }
           },
+          400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
           404: { $ref: "#/components/responses/NotFound" },
           409: { $ref: "#/components/responses/AuditNotReady" }
@@ -1949,7 +1986,7 @@ export const OPENAPI = {
         operationId: "previewCmsFixes",
         summary: "Preview CMS fixes",
         description:
-          "Reads the current value of every field a fix would change, without changing anything. Send connectionId and optionally ops (default: every candidate). Returns rows with the value before and after, plus fixes the CMS can't take. Pass each row's before value as expectedBefore when applying, so a field edited since is not overwritten.",
+          "Reads the current value of every field a fix would change, without changing anything. Send connectionId and optionally ops (default: every candidate). Returns rows with the value before and after, plus fixes the CMS can't take. Pass each row's pageUrl, key and before value as expectedBefore when applying, so a field edited since is not overwritten.",
         tags: ["CMS fixes"],
         requestBody: {
           required: true,
@@ -2011,7 +2048,7 @@ export const OPENAPI = {
         operationId: "applyCmsFixes",
         summary: "Apply CMS fixes",
         description:
-          "Writes up to 100 fixes to the connected CMS and saves the previous values so the change can be rolled back. Only call it after the site owner has approved the preview. expectedBefore (field key to previous value) refuses the apply with 409 if a field changed since the preview. publish also publishes draft-backed CMSs. Returns the application with its id.",
+          "Writes up to 100 fixes to the connected CMS and saves the previous values so the change can be rolled back. Only call it after the site owner has approved the preview. expectedBefore (each preview row's pageUrl, key and before value; or, when every op is on one page, an object of field key to before value) refuses the apply with 409 if a field changed since the preview, and with 400 if it names a field no op changes. publish also publishes draft-backed CMSs. Returns the application with its id.",
         tags: ["CMS fixes"],
         requestBody: {
           required: true,
@@ -2040,7 +2077,26 @@ export const OPENAPI = {
                       }
                     }
                   },
-                  expectedBefore: { type: "object", additionalProperties: { type: ["string", "null"] } },
+                  expectedBefore: {
+                    description:
+                      "The before value of each preview row. A list of { pageUrl, key, before } works for any ops; an object of field key (like title) to before value works when every op is on one page.",
+                    oneOf: [
+                      {
+                        type: "array",
+                        maxItems: 100,
+                        items: {
+                          type: "object",
+                          required: ["pageUrl", "key", "before"],
+                          properties: {
+                            pageUrl: { type: "string" },
+                            key: { type: "string" },
+                            before: { type: ["string", "null"] }
+                          }
+                        }
+                      },
+                      { type: "object", additionalProperties: { type: ["string", "null"] } }
+                    ]
+                  },
                   publish: { type: "boolean" },
                   publishAll: { type: "boolean" }
                 }
@@ -7629,6 +7685,15 @@ export const OPENAPI = {
           why: { type: "string" },
           fix: { type: "string" },
           acceptance: { type: "string" },
+          snippet: { type: "string", description: "The markup or code to apply, when the fix has one." },
+          fix_location: {
+            type: "string",
+            description: "Where to make the change in the site's framework, when it is known."
+          },
+          verify_command: {
+            type: "string",
+            description: "A shell command that shows the fix in the HTML the server sends, to run after deploying."
+          },
           confidence: { type: "string" },
           source: { type: "string" },
           repair_queue: { type: ["object", "null"], additionalProperties: true }

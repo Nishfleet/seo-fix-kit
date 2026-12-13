@@ -195,6 +195,14 @@ test("GitLab: connect with a token, push issues, open a fix merge request with c
     });
     assert.equal(pushed.status, 200);
     assert.ok((await pushed.json()).created.length > 0);
+    const nothing = await call(db, `/api/reports/${REPORT_ID}/gitlab-mr`, { session, method: "POST", body: {} });
+    assert.equal(nothing.status, 422, "no merge request when nothing changes in code");
+    assert.equal((await nothing.json()).code, "NO_CODE_CHANGES");
+    assert.ok(!calls.some((entry) => entry.path.endsWith("/repository/commits")), "no empty commit");
+    const stored = JSON.parse(db.sqlite.prepare("SELECT report_json FROM audit_reports").get().report_json);
+    db.sqlite
+      .prepare("UPDATE audit_reports SET report_json = ?")
+      .run(JSON.stringify({ ...stored, llmsTxt: { ok: false, status: 404 } }));
     const opened = await call(db, `/api/reports/${REPORT_ID}/gitlab-mr`, { session, method: "POST", body: {} });
     const payload = await opened.json();
     assert.equal(opened.status, 200, JSON.stringify(payload));
@@ -204,7 +212,14 @@ test("GitLab: connect with a token, push issues, open a fix merge request with c
   assert.equal(commit.body.start_branch, "main");
   assert.match(commit.body.branch, /^seo-fix-kit\//);
   assert.ok(commit.body.actions.every((action) => ["create", "update"].includes(action.action)));
-  assert.ok(commit.body.actions.some((action) => action.file_path === "seo-fix-kit/FIXES.md"));
+  assert.deepEqual(
+    commit.body.actions.map((action) => [action.action, action.file_path]),
+    [["create", "public/llms.txt"]]
+  );
+  assert.ok(
+    commit.body.actions.every((action) => !action.file_path.startsWith("seo-fix-kit/")),
+    "the merge request commits only real fixes"
+  );
   const mr = calls.find((entry) => entry.path.endsWith("/merge_requests"));
   assert.equal(mr.body.target_branch, "main");
   assert.doesNotMatch(mr.body.description, /pull request/i);

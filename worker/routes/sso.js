@@ -5,7 +5,7 @@ import { forgetSsoRequirement, ssoRequiredForEmail } from "../lib/sso-required.j
 import { betaAccessResponse, betaAccessStatus, createBetaSession } from "../lib/auth.js";
 import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { AGENCY_WORKSPACE_OWNERS_SQL, hasAgencyWorkspace } from "../lib/paid-features.js";
-import { checkQuotaSet, constantTimeEqual, requestIpHash, sha256Hex } from "../lib/security.js";
+import { checkQuotaSet, constantTimeEqual, sha256Hex, requestNetworkHash } from "../lib/security.js";
 import {
   authorizationUrl,
   emailDomain,
@@ -92,7 +92,7 @@ async function startQuota(request, env) {
   const hour = hourWindow(new Date());
   return checkQuotaSet(env, [
     {
-      bucket: `sso-start:ip:${hour.key}:${await requestIpHash(request)}`,
+      bucket: `sso-start:ip:${hour.key}:${await requestNetworkHash(request, env)}`,
       limit: 30,
       windowStart: hour.key,
       resetAt: hour.resetAt,

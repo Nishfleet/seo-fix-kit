@@ -23,7 +23,7 @@ export const HELP_CATEGORIES = [
   {
     id: "plans",
     title: "Plans and billing",
-    description: "What each plan unlocks, invoices, cancelling, refunds and referrals."
+    description: "What each plan unlocks, invoices, cancelling and refunds."
   },
   { id: "api", title: "API, webhooks and MCP", description: "Automate audits from code, Zapier or your AI assistant." }
 ];
@@ -313,7 +313,7 @@ export const HELP_ARTICLES = [
         list: [
           "Edits to your page templates where they are safe: titles, descriptions, canonicals and structured data.",
           "robots.txt, sitemap.xml or llms.txt at the root, if missing.",
-          "A `seo-fix-kit/` folder with FIXES.md, per-page code and an AI prompt for the rest.",
+          "Nothing else: FIXES.md, per-page code and the AI prompt stay in the Fix Kit download, linked from the pull request.",
           'A list of what\'s left for you, and a checklist ending in "deploy, then rerun the audit".'
         ]
       },
@@ -1593,7 +1593,7 @@ export const HELP_ARTICLES = [
         list: [
           "**Fix Pack**: a full refund within 14 days if the repair pass hasn't started. After work starts, we review each request case by case.",
           "**Plans**: your first plan payment is refundable within 14 days, including the first payment after a free trial. Any charge after you cancelled, and any duplicate charge, is refunded in full.",
-          "**Installed from the Shopify App Store?** The same rules apply. Ask through Support, and the refund comes back as a credit on your Shopify bill. Once it's refunded, what it paid for turns off: a refunded Fix Pack or Repair Sprint stops, and a refunded add-on's extra limits or credit end. A refunded Shopify plan ends at once, and Shopify stops billing it. If you cancelled the plan first, Shopify has already credited the unused days, so a refund covers only the days you used."
+          "**Installed from the Shopify App Store?** The same rules apply. Ask through Support, and the refund comes back as a credit on your Shopify bill. Once it's refunded, what it paid for turns off: a refunded Fix Pack stops, and a refunded add-on's extra limits or credit end. A refunded Shopify plan ends at once, and Shopify stops billing it. If you cancelled the plan first, Shopify has already credited the unused days, so a refund covers only the days you used."
         ]
       },
       "Email [support@seofixkit.com](mailto:support@seofixkit.com) from your account's address to ask. The full rules are in the [terms](/terms#refunds)."

@@ -193,12 +193,14 @@ export function siteNameFindings({ pages = [], imageProbes = [] } = {}) {
       );
   }
   if (logoProblems.length) {
+    const keepLogo = Boolean(brand.logo) && !logoProblems[0].includes("didn't load");
+    const logoAddress = keepLogo ? brand.logo : `${homeUrl}logo.png`;
     const snippet = JSON.stringify({
       "@context": "https://schema.org",
       "@type": "Organization",
       name: detected,
       url: homeUrl,
-      logo: brand.logo && !logoProblems[0].includes("didn't load") ? brand.logo : `${homeUrl}logo.png`
+      logo: logoAddress
     });
     findings.push({
       type: "issue",
@@ -206,7 +208,7 @@ export function siteNameFindings({ pages = [], imageProbes = [] } = {}) {
       title: "Google can't use your logo",
       why: "Google shows your Organization logo in search results and knowledge panels. It needs a crawlable image of at least 112x112 px in a format Google Images supports, named in Organization markup on the homepage.",
       evidence: `${logoProblems.slice(0, LIST).join("; ")}.`,
-      fix: `Add Organization JSON-LD to the homepage with a square PNG, WebP or SVG logo of at least 112x112 px that robots.txt doesn't block: <script type="application/ld+json">${snippet}</script>`,
+      fix: `Add Organization JSON-LD to the homepage with a square PNG, WebP or SVG logo of at least 112x112 px that robots.txt doesn't block${keepLogo ? "" : ". Upload your logo as /logo.png, or change the logo address in the snippet to where it already is"}: <script type="application/ld+json">${snippet}</script>`,
       confidence: "verified",
       effort: "15-30 min",
       source: LOGO_DOC

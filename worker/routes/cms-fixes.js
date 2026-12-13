@@ -33,12 +33,11 @@ import {
   wordpressSiteInfo
 } from "../../shared/fix-apply/wordpress.js";
 import {
-  WORDPRESS_PLUGIN_PHP,
   WORDPRESS_PLUGIN_README,
   WORDPRESS_PLUGIN_SLUG,
-  WORDPRESS_PLUGIN_VERSION
+  WORDPRESS_PLUGIN_VERSION,
+  wordpressPluginFiles
 } from "../../shared/fix-apply/wordpress-plugin.js";
-import { WORDPRESS_PLUGIN_UNINSTALL_PHP } from "../../shared/fix-apply/wordpress-uninstall.js";
 import { rerunReportProvesIssue, repairProofIssueForAction } from "../../shared/repair-action-rules.js";
 import { publicUrlStatus } from "../../shared/url-safety.js";
 import { zipFiles } from "../../shared/zip.js";
@@ -104,7 +103,20 @@ const PreviewBody = body({ connectionId: text(64), ops: z.array(OpSchema).max(10
 const ApplyBody = body({
   connectionId: text(64),
   ops: z.array(OpSchema).min(1).max(100),
-  expectedBefore: z.record(z.string(), z.string().nullable()).optional(),
+  expectedBefore: z
+    .union([
+      z.record(z.string(), z.string().max(20000).nullable()),
+      z
+        .array(
+          z.object({
+            pageUrl: z.string().max(2048),
+            key: z.string().max(2100),
+            before: z.string().max(20000).nullable()
+          })
+        )
+        .max(100)
+    ])
+    .optional(),
   publish: z.boolean().optional(),
   publishAll: z.boolean().optional()
 });
@@ -765,11 +777,7 @@ export function wordPressPluginUpdateInfo() {
 
 export function downloadWordPressPlugin() {
   const folder = WORDPRESS_PLUGIN_SLUG;
-  const archive = zipFiles([
-    { path: `${folder}/${folder}.php`, content: WORDPRESS_PLUGIN_PHP },
-    { path: `${folder}/readme.txt`, content: WORDPRESS_PLUGIN_README },
-    { path: `${folder}/uninstall.php`, content: WORDPRESS_PLUGIN_UNINSTALL_PHP }
-  ]);
+  const archive = zipFiles(wordpressPluginFiles());
   return new Response(archive, {
     headers: secureHeaders({
       "content-type": "application/zip",
@@ -919,6 +927,7 @@ export async function applyCmsFixes(request, env, params) {
         code: result.code,
         conflicts: result.conflicts,
         unsupported: result.unsupported,
+        ...(result.unknownKeys && { unknownKeys: result.unknownKeys }),
         rolledBack: result.rolledBack,
         ...(result.rateLimited && { rateLimited: true }),
         ...(result.restoreErrors?.length && { restoreErrors: result.restoreErrors }),

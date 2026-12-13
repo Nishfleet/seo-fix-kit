@@ -44,7 +44,7 @@ import {
 } from "./crawl-settings.js";
 import { buildCustomExtraction, parseExtractionRules, runPageExtraction } from "./custom-extraction.js";
 import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-intelligence.js";
-import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
+import { buildCrawlInventory, crawlInventoryBriefLines, sitemapLocationsFromRobots } from "./crawl-inventory.js";
 import { buildCompetitorPlaybook, competitorPlaybookBriefLines } from "./competitor-playbook.js";
 import { fetchCompetitorSitemapPages } from "./competitor-sitemaps.js";
 import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
@@ -162,7 +162,23 @@ import { lookupBrandAuthority } from "./brand-authority.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { baseTagFacts, htmlHygiene, hygieneFindings, retiredMarkup } from "./hygiene-rules.js";
+import { detectFramework } from "./framework-detect.js";
+import { contentOnErrorStatus, servedErrorPage } from "./error-pages.js";
+import { servedPageFailure } from "./check-failures.js";
 import { brandMarkupFacts, logoProbeTargets, siteNameFindings } from "./site-name-rules.js";
+import {
+  buildSchemaSnippet,
+  canonicalSnippet,
+  DESCRIPTION_PLACEHOLDER,
+  descriptionSnippet,
+  headingSnippet,
+  langSnippet,
+  shortenTitle,
+  suggestDescription,
+  suggestTitle,
+  TITLE_PLACEHOLDER,
+  titleSnippet
+} from "./snippet-builders.js";
 import { schemaVocabFindings, schemaVocabProblems } from "./schema-vocab-rules.js";
 import { complianceFindings } from "./compliance-rules.js";
 import { aiActFindings } from "./ai-act-rules.js";
@@ -341,7 +357,7 @@ export function createAuditEngine({
       : fetchText(`${origin}/robots.txt`);
     const sitemapPending = isAppOrigin
       ? Promise.resolve({ ok: true, status: 200, url: `${origin}/sitemap.xml`, body: rootSitemap(origin) })
-      : fetchText(`${origin}/sitemap.xml`);
+      : discoverSitemap(origin, robotsPending, fetchText);
     const llmsPending = fetchText(`${origin}/llms.txt`);
     const notFoundProbeUrl = `${origin}/seo-fix-kit-missing-page-${startedAt.toString(36)}`;
     const notFoundProbePending = isAppOrigin ? Promise.resolve(null) : fetchText(notFoundProbeUrl);
@@ -439,6 +455,21 @@ export function createAuditEngine({
       scope,
       renderAll: options.renderAllPages === true || maxPages <= renderEveryPageUpTo
     });
+
+    const loadSiteHome = async () => {
+      const homeUrl = `${new URL(origin).origin}/`;
+      await crawlPolicy.ready;
+      if (!crawlPolicy.allows(homeUrl)) return null;
+      const home = await inspectPage(homeUrl, tabs, [], { polite: crawlPolicy.polite });
+      return isSiteHomePage(home) ? home : null;
+    };
+    const siteHomePending = isSiteHomeUrl(startUrl)
+      ? Promise.resolve(null)
+      : maxPages === 1 && !stopAt
+        ? loadSiteHome().catch(() => null)
+        : crawlPending
+            .then((crawl) => (crawl.checkpoint || crawl.pages.some(isSiteHomePage) ? null : loadSiteHome()))
+            .catch(() => null);
     const consentPending = stopAt
       ? crawlPending.then(
           (crawl) => (crawl.checkpoint ? null : startConsentProbe()),
@@ -481,9 +512,12 @@ export function createAuditEngine({
       ? crawlPending.then((crawl) => (crawl.checkpoint ? [] : fetchCompetitorSitemaps()))
       : fetchCompetitorSitemaps();
     competitorSitemapsPending.catch(() => {});
-    const browserReleased = Promise.allSettled([crawlPending, competitorsPending, consentPending]).then(() =>
-      browserPending ? tabs.close() : null
-    );
+    const browserReleased = Promise.allSettled([
+      crawlPending,
+      competitorsPending,
+      consentPending,
+      siteHomePending
+    ]).then(() => (browserPending ? tabs.close() : null));
     let pages;
     let validated;
     let failedPages;
@@ -505,12 +539,37 @@ export function createAuditEngine({
       await browserReleased;
       throw new Error("That address didn't return a web page. Check the URL and try again.");
     }
-    const [robots, sitemap, llmsTxt, notFoundProbe] = await Promise.all([
+    const servedStart = servedErrorPage(pages[0]);
+    if (servedStart) {
+      const [robots, llmsTxt, performance] = await Promise.all([
+        robotsPending,
+        llmsPending,
+        collectPerformanceInsights(pages[0], Promise.resolve(null))
+      ]);
+      await browserReleased;
+      return servedErrorReport({
+        served: servedStart,
+        pages: pages.slice(0, 1),
+        startUrl,
+        origin,
+        startedAt,
+        durationMs: clock.now() - startedAt,
+        maxPages,
+        robots,
+        llmsTxt,
+        performance: { ...performance, reason: "Not measured: the start page was an error page, not your site." }
+      });
+    }
+    const [robots, sitemap, llmsTxt, notFoundProbe, sideHome] = await Promise.all([
       robotsPending,
       sitemapPending,
       llmsPending,
-      notFoundProbePending
+      notFoundProbePending,
+      siteHomePending
     ]);
+    const siteHome = pages.find(isSiteHomePage) || sideHome || null;
+    const home = siteHome || pages[0];
+    const homeFirst = siteHome && !pages.includes(siteHome) ? [siteHome, ...pages] : pages;
 
     const crawlRobotsRules = robotsRules(robots);
     const linkScores = internalLinkScores(pages);
@@ -533,7 +592,7 @@ export function createAuditEngine({
           emailDns: null,
           youtubeEmbeds: null
         })
-      : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending);
+      : probeSite(startUrl, pages, sitemapUrls, robots, variantProbesPending, home);
     siteProbesPending.catch(() => {});
     const [performance, pagePerformance, declaredImages] = await Promise.all([
       collectPerformanceInsights(pages[0], pageSpeedPending),
@@ -552,7 +611,8 @@ export function createAuditEngine({
       notFoundProbe,
       notFoundProbeUrl,
       currentYear: new Date(startedAt).getUTCFullYear(),
-      now: startedAt
+      now: startedAt,
+      siteHome
     });
     let score = scoreFindings(findings);
     let pageSummaries = buildPageSummaries(pages, findings, startUrl);
@@ -584,6 +644,11 @@ export function createAuditEngine({
       findings,
       llmsTxt: discoveryFileSummary(llmsTxt),
       crawlerAccess: robotsAccess(robots, landedAddress(pages[0]) || startUrl),
+      robotsTxt: robotsBodyForFixes(robots),
+      sitemapUrl: sitemap?.ok && !sitemapLooksHtml(sitemap) ? sitemap.url || "" : "",
+      ...(sideHome && siteHome === sideHome
+        ? { siteHome: { url: landedAddress(sideHome), agentHead: sideHome.static?.agent?.head || null } }
+        : {}),
       repairPlan,
       repairBrief: "",
       fixPack
@@ -611,6 +676,13 @@ export function createAuditEngine({
         title: "Our audit browsers were busy, so this audit read the raw HTML",
         body: "Rather than keep you waiting, we checked each page's HTML as served, without running its JavaScript. Content added by scripts, load times and accessibility checks in a browser are not in this report.",
         detail: "Run the audit again later for the full browser checks."
+      });
+    if (failedPages?.errorPages)
+      report.warnings.push({
+        title: `${failedPages.errorPages} ${failedPages.errorPages === 1 ? "page showed" : "pages showed"} an error page`,
+        body: `${failedPages.errorPages} linked ${failedPages.errorPages === 1 ? "page" : "pages"} answered with a bot check, a CDN or server error, or a parked or default page instead of content, so ${failedPages.errorPages === 1 ? "it was" : "they were"} left out and not graded.`,
+        detail:
+          "Open those links in a normal browser. If they fail there too, fix them or remove the links; if only crawlers are blocked, allow verified bots in your firewall."
       });
     if (failedPages?.count) {
       report.warnings.push(failedPagesWarning(failedPages));
@@ -660,7 +732,7 @@ export function createAuditEngine({
       : await probeImageMetadata([
           ...imageProbeTargets(pages),
           ...authorImageTargets(pages),
-          ...logoProbeTargets(pages)
+          ...logoProbeTargets(homeFirst)
         ]);
     if (report.crawlerAccess && siteProbes.aiReach) {
       Object.assign(report.crawlerAccess, siteProbes.aiReach);
@@ -727,7 +799,11 @@ export function createAuditEngine({
     const siteFindings = [
       ...skillpackFindings({ pages, robots, performance, rslProbe }),
       ...siteRuleFindings({ pages, robots, sitemapUrls, ...siteProbes }),
-      ...navFindings({ pages, rules: robotsRules(robots) }),
+      ...navFindings({
+        pages: maxPages === 1 ? [home] : homeFirst,
+        rules: robotsRules(robots),
+        knownUrls: sitemapUrls
+      }),
       ...backgroundImageFindings({ pages }),
       ...presenceFindings({ pages }),
       ...carouselFindings({ pages }),
@@ -740,12 +816,12 @@ export function createAuditEngine({
       ...consentFindings(consentProbe),
       ...personalDataFindings({ pages, documents: siteProbes.documents || [] }),
       ...securityFindings({
-        home: pages[0],
+        home,
         probes: siteProbes.securityProbes,
         emailDns: siteProbes.emailDns,
         now: clock.now()
       }),
-      ...pinterestClaimFindings({ home: pages[0], emailDns: siteProbes.emailDns }),
+      ...pinterestClaimFindings({ home, emailDns: siteProbes.emailDns }),
       ...speedFindings({
         pages,
         hasFavicon: siteProbes.hasFavicon !== false,
@@ -753,7 +829,7 @@ export function createAuditEngine({
       }),
       ...axeFindings({ pages }),
       ...cruxHistoryFindings(options.cruxHistory),
-      ...coverageFindings({ pages, businessSize: options.siteProfile?.businessSize || "" }),
+      ...coverageFindings({ pages, home: siteHome, businessSize: options.siteProfile?.businessSize || "" }),
       ...storeMarkupFindings({
         pages,
         googleListings: options.googleListings,
@@ -772,12 +848,12 @@ export function createAuditEngine({
       }),
       ...discoverNewsFindings(summarizeDiscoverNews(options.discoverNews, pages)),
       ...hygieneFindings({ pages }),
-      ...siteNameFindings({ pages, imageProbes }),
+      ...siteNameFindings({ pages: homeFirst, imageProbes }),
       ...schemaVocabFindings({ pages }),
       ...complianceFindings({ pages }),
       ...aiActFindings({ pages }),
       ...technicalFindings({ pages, conditionalProbe: siteProbes.conditionalProbe, parity: siteProbes.parity || [] }),
-      ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {} }),
+      ...siteSignalFindings({ pages, probes: siteProbes.signalProbes || {}, home }),
       ...experienceFindings({
         pages,
         probes: { ...(siteProbes.signalProbes || {}), sessions28: options.searchPerformance?.totals?.sessions || 0 }
@@ -785,6 +861,7 @@ export function createAuditEngine({
       ...mediaAppFindings({ probes: siteProbes.signalProbes || {}, emailDns: siteProbes.emailDns }),
       ...platformFindings({
         pages,
+        home,
         probes: { ...(siteProbes.signalProbes || {}), aiHeads: siteProbes.aiReach?.aiHeads || [] }
       }),
       ...seoSpamFindings({ pages, inventoryUrls, probes: siteProbes.signalProbes || {} }),
@@ -1022,6 +1099,7 @@ export function createAuditEngine({
     const failed = {
       count: Number(resume?.failed?.count || 0),
       reason: String(resume?.failed?.reason || ""),
+      errorPages: Number(resume?.failed?.errorPages || 0),
       browserLost: false
     };
     const queue = resume?.queue || [...new Set([startUrl, ...scope.seeds])];
@@ -1131,7 +1209,7 @@ export function createAuditEngine({
               robotsSkipped: [...robotsSkipped],
               robotsRedirects,
               clientRedirects,
-              failed: { count: failed.count, reason: failed.reason }
+              failed: { count: failed.count, reason: failed.reason, errorPages: failed.errorPages }
             }
           };
         }
@@ -1162,6 +1240,10 @@ export function createAuditEngine({
         }
         if (!page?.isHtml) continue;
         if (pages.length && Number(page.status) >= 400) continue;
+        if (pages.length && servedErrorPage(page)) {
+          failed.errorPages += 1;
+          continue;
+        }
         const finalKey = page.rendered?.finalUrl ? crawlKey(withoutHash(page.rendered.finalUrl)) : nextKey;
         const served = withoutHash(page.finalUrl || nextUrl);
         const clientKind =
@@ -1335,9 +1417,9 @@ export function createAuditEngine({
       ? findPersonalData(
           `${decodeEntities(stripTags(stripRawTextBlocks(String(staticFetch.body || "").slice(0, 2_000_000))))} ${renderedFacts?.bodyText || ""}`,
           {
-            links: [...String(staticFetch.body || "").matchAll(/href=["']((?:mailto|tel):[^"']+)["']/gi)].map(
-              (m) => m[1]
-            )
+            links: tagsNamed(staticFetch.body, "a")
+              .map((tag) => attr(tag, "href"))
+              .filter((href) => /^(?:mailto|tel):/i.test(href || ""))
           }
         )
       : null;
@@ -1429,13 +1511,12 @@ export function createAuditEngine({
     };
   }
 
-  async function probeSite(startUrl, pages, sitemapUrls, robots, variantResultsPending) {
+  async function probeSite(startUrl, pages, sitemapUrls, robots, variantResultsPending, home = pages[0]) {
     const crawled = new Set(pages.flatMap((page) => [page.url, page.finalUrl].filter(Boolean).map(crawlKey)));
     const uncrawled = sitemapUrls.filter((url) => !crawled.has(crawlKey(url))).slice(0, 10);
     const variants = hostVariantProbes(startUrl);
     const origin = new URL(startUrl).origin;
     const hostname = new URL(startUrl).hostname;
-    const home = pages[0];
     const declaredFavicon = home?.rendered?.favicon || home?.static?.favicon;
     const slashPage = pages.find((page) => {
       try {
@@ -1500,7 +1581,7 @@ export function createAuditEngine({
     ] = await Promise.all([
       Promise.all(uncrawled.map((url) => fetchText(url))),
       variantResultsPending,
-      probeAiReach(startUrl, pages, sitemapUrls, robots),
+      probeAiReach(startUrl, pages, sitemapUrls, robots, home),
       Promise.all(SECURITY_PROBE_PATHS.map((path) => fetchText(`${origin}${path}`))),
       allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
         ? null
@@ -1789,8 +1870,7 @@ export function createAuditEngine({
     return { secrets, sourceMaps: mapUrls.filter((url, index) => isSourceMap(maps[index])) };
   }
 
-  async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null) {
-    const home = pages[0];
+  async function probeAiReach(startUrl, pages, sitemapUrls = [], robots = null, home = pages[0]) {
     const homeUrl = landedAddress(home) || startUrl;
     const sections = sectionBlocks(robots, [
       ...pages.flatMap((page) => [page.finalUrl || page.url]),
@@ -2407,7 +2487,7 @@ export function createAuditEngine({
         headers: headersToObject(response.headers),
         redirectChain,
         responseTimeMs: clock.now() - started,
-        contentLength: Number(response.headers.get("content-length")) || byteLength(body),
+        contentLength: Number(response.headers.get("content-length")) || read.bytes || byteLength(body),
         htmlBytes: read.bytes
       };
     } catch (error) {
@@ -2445,6 +2525,21 @@ function localAuditUrlStatus(value) {
 }
 
 const CANONICAL_HEAD_BYTES = 65_536;
+
+function isSiteHomeUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.pathname === "/" && !url.search;
+  } catch {
+    return false;
+  }
+}
+
+function isSiteHomePage(page) {
+  if (!page || page.isHtml === false || page.robotsStopped) return false;
+  const status = Number(page.rendered?.status || page.status || 0);
+  return status >= 200 && status < 300 && (isSiteHomeUrl(page.url) || isSiteHomeUrl(landedAddress(page)));
+}
 
 function hrefOf(url) {
   try {
@@ -2596,6 +2691,125 @@ function failedPageReason(error) {
     .trim();
   if (/timeout|timed out/i.test(message)) return "the pages took too long to load";
   return message ? message.slice(0, 160).replace(/\.$/, "") : "the pages did not load";
+}
+
+const ROBOTS_BODY_LIMIT = 64_000;
+
+function robotsBodyForFixes(robots) {
+  if (!robots?.ok || typeof robots.body !== "string" || robots.body.length > ROBOTS_BODY_LIMIT) return null;
+  if (isBotWall(robots) || /^\s*</.test(robots.body)) return null;
+  return { url: robots.url || "", body: robots.body };
+}
+
+export const SITEMAP_PROBE_PATHS = [
+  "/sitemap.xml",
+  "/sitemap_index.xml",
+  "/sitemap-index.xml",
+  "/wp-sitemap.xml",
+  "/sitemap-0.xml"
+];
+
+function sitemapLooksHtml(sitemap = {}) {
+  return (
+    Boolean(sitemap.ok) &&
+    !/<(?:urlset|sitemapindex)\b/i.test(String(sitemap.body || "")) &&
+    (/text\/html|application\/xhtml/i.test(sitemap.contentType || "") ||
+      /^\s*(?:<!doctype html|<html\b)/i.test(String(sitemap.body || "").slice(0, 2000)))
+  );
+}
+
+const isSitemapResponse = (response) =>
+  Boolean(response?.ok) && /<(?:urlset|sitemapindex)\b/i.test(String(response.body || "").slice(0, 20_000));
+
+async function discoverSitemap(origin, robotsPending, fetchText) {
+  const first = await fetchText(`${origin}/sitemap.xml`);
+  if (first.ok && !sitemapLooksHtml(first)) return first;
+  const robots = await Promise.resolve(robotsPending).catch(() => null);
+  const listed = sitemapLocationsFromRobots(robots?.ok ? robots.body : "").filter((url) => safeOrigin(url) === origin);
+  const candidates = [...new Set([...listed, ...SITEMAP_PROBE_PATHS.slice(1).map((path) => `${origin}${path}`)])].slice(
+    0,
+    8
+  );
+  const probed = [`${origin}/sitemap.xml`];
+  for (const url of candidates) {
+    probed.push(url);
+    const response = await fetchText(url);
+    if (isSitemapResponse(response)) return { ...response, url: response.url || url, probed };
+  }
+  return { ...first, probed };
+}
+
+function servedErrorReport({
+  served,
+  pages,
+  startUrl,
+  origin,
+  startedAt,
+  durationMs,
+  maxPages,
+  robots,
+  llmsTxt,
+  performance
+}) {
+  const page = pages[0];
+  const failure = servedPageFailure(served);
+  const landed = landedAddress(page) || page.url;
+  const findings = [
+    {
+      id: "served-error-1",
+      type: "served-error",
+      severity: "critical",
+      confidence: "verified",
+      pageUrl: page.url,
+      finalUrl: page.finalUrl || page.rendered?.finalUrl || page.url,
+      pageLabel: pathLabel(page.url, startUrl),
+      title: failure.title,
+      why: failure.message,
+      evidence: `We opened ${landed} and got ${served.label}${served.status ? ` (HTTP ${served.status})` : ""} instead of your site, so nothing on it was graded.`,
+      fix: failure.nextStep,
+      source: "https://developers.google.com/search/docs/crawling-indexing/http-network-errors"
+    }
+  ];
+  const report = {
+    id: `${new URL(startUrl).hostname.replace(/[^a-z0-9]+/gi, "-")}-${startedAt.toString(36)}`,
+    url: startUrl,
+    origin,
+    scannedAt: new Date(startedAt).toISOString(),
+    durationMs,
+    score: 0,
+    summary: summarize(findings, pages, maxPages),
+    crawlDepth: crawlDepthSummary(maxPages),
+    renderCoverage: renderCoverage(pages),
+    warnings: [
+      {
+        title: "We got an error page, not your site",
+        body: `${failure.message} The score is 0 until the site itself loads, and the rest of the site was not crawled.`,
+        detail: failure.nextStep
+      }
+    ],
+    docs: DOCS,
+    performance,
+    pagePerformance: [],
+    pages,
+    pageSummaries: buildPageSummaries(pages, findings, startUrl),
+    findings,
+    llmsTxt: discoveryFileSummary(llmsTxt),
+    crawlerAccess: robotsAccess(robots, landed),
+    servedError: {
+      kind: served.kind,
+      status: served.status,
+      vendor: served.vendor,
+      code: failure.code,
+      label: served.label
+    },
+    repairPlan: buildRepairPlan(findings),
+    repairBrief: "",
+    fixPack: buildFixPack(page, origin, findings, []),
+    indexability: indexabilitySummary(pages),
+    projectedScore: null
+  };
+  report.repairBrief = buildRepairBrief(report);
+  return report;
 }
 
 function failedPagesWarning({ count, reason, browserLost }) {
@@ -3795,12 +4009,13 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       .map((match) => decodeEntities(stripTags(match[1])).replace(/\s+/g, " ").trim())
       .find((value) => value.split(" ").length >= 8) || "";
   const regions = linkRegions(staticMarkup);
-  const links = [...staticMarkup.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+  const links = [...staticMarkup.matchAll(/(<a\b[^>]*>)([\s\S]*?)<\/a>/gi)]
+    .filter((match) => attr(match[1], "href"))
     .map((match) => ({
-      href: absolute(match[1], base.href),
-      rawHref: match[1],
+      href: absolute(attr(match[1], "href"), base.href),
+      rawHref: attr(match[1], "href"),
       text: decodeEntities(stripTags(match[2])).replace(/\s+/g, " ").trim(),
-      rel: attr(match[0], "rel") || "",
+      rel: attr(match[1], "rel") || "",
       position: regions.find((region) => match.index >= region.start && match.index < region.end)?.position || "content"
     }))
     .filter((link) => link.href?.startsWith("http"));
@@ -3809,7 +4024,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     return {
       src: absolute(attr(match[0], "src"), base.href),
       alt: alt || "",
-      hasAlt: alt !== null,
+      hasAlt: hasAttr(match[0], "alt"),
       role: attr(match[0], "role") || "",
       ariaHidden: attr(match[0], "aria-hidden") === "true",
       width: attr(match[0], "width") || null,
@@ -3818,18 +4033,20 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       fetchpriority: (attr(match[0], "fetchpriority") || "").toLowerCase()
     };
   });
-  const scripts = [...html.matchAll(/<script\b[^>]*src=["']([^"']+)["'][^>]*>/gi)].map((match) => ({
-    src: absolute(match[1], base.href),
-    type: attr(match[0], "type") || "",
-    async: attr(match[0], "async") !== null,
-    defer: attr(match[0], "defer") !== null
-  }));
-  const stylesheets = [
-    ...html.matchAll(/<link\b(?=[^>]*rel=["'][^"']*stylesheet[^"']*["'])(?=[^>]*href=["']([^"']+)["'])[^>]*>/gi)
-  ].map((match) => ({
-    href: absolute(match[1], base.href),
-    media: attr(match[0], "media") || ""
-  }));
+  const scripts = tagsNamed(html, "script")
+    .filter((tag) => attr(tag, "src"))
+    .map((tag) => ({
+      src: absolute(attr(tag, "src"), base.href),
+      type: attr(tag, "type") || "",
+      async: hasAttr(tag, "async"),
+      defer: hasAttr(tag, "defer")
+    }));
+  const stylesheets = tagsNamed(html, "link")
+    .filter((tag) => relTokens(tag).includes("stylesheet") && attr(tag, "href"))
+    .map((tag) => ({
+      href: absolute(attr(tag, "href"), base.href),
+      media: attr(tag, "media") || ""
+    }));
   const schemaTypesFor = (value) => {
     const types = [];
     const visit = (item) => {
@@ -3864,11 +4081,9 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       text: decodeEntities(stripTags(match[2])).replace(/\s+/g, " ").trim()
     });
   }
-  const schemaResults = [
-    ...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script\s*>/gi)
-  ].map((match, index) => {
+  const schemaResults = jsonLdBlocks(html).map((block, index) => {
     try {
-      const parsed = JSON.parse(match[1] || "{}");
+      const parsed = JSON.parse(block || "{}");
       const values = Array.isArray(parsed) ? parsed : [parsed];
       return {
         index: index + 1,
@@ -3901,9 +4116,9 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       ...tagsIn(bodyMarkup, descriptionPattern).map(() => "meta description")
     ]
   };
-  const schemaJson = [...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)]
+  const schemaJson = jsonLdBlocks(html)
     .slice(0, 20)
-    .map((match) => (match[1] || "").slice(0, 50_000));
+    .map((block) => (block || "").slice(0, 50_000));
 
   return {
     source: "static-html",
@@ -3920,27 +4135,29 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       bingbot: metaAll(head, "name", "bingbot")
     },
     canonical: absolute(linkRel(head, "canonical"), base.href),
-    lang: html.match(/<html\b[^>]*lang=["']([^"']+)["']/i)?.[1] || null,
+    lang: attr(tagsNamed(html, "html")[0], "lang"),
     viewport: meta(head, "name", "viewport"),
     charset:
       html.match(/<meta\b[^>]*charset=["']?([^"'\s/>]+)/i)?.[1] ||
       (meta(head, "http-equiv", "content-type") || "").match(/charset=([^;]+)/i)?.[1] ||
       null,
     doctype: html.trimStart().toLowerCase().startsWith("<!doctype html") ? "html" : null,
-    hreflangs: [
-      ...head.matchAll(
-        /<link\b(?=[^>]*rel=["'][^"']*alternate[^"']*["'])(?=[^>]*hreflang=["']([^"']+)["'])(?=[^>]*href=["']([^"']+)["'])[^>]*>/gi
-      )
-    ].map((match) => ({
-      hreflang: match[1],
-      href: absolute(match[2], base.href),
-      rawHref: match[2]
-    })),
+    hreflangs: tagsNamed(head, "link")
+      .filter((tag) => relTokens(tag).includes("alternate") && attr(tag, "hreflang") && attr(tag, "href"))
+      .map((tag) => ({
+        hreflang: attr(tag, "hreflang"),
+        href: absolute(attr(tag, "href"), base.href),
+        rawHref: attr(tag, "href")
+      })),
     h1s: headings.filter((heading) => heading.level === "h1").map((h) => h.text),
     headings,
     links,
     phoneHrefs: [
-      ...new Set([...staticMarkup.matchAll(/<a\b[^>]*href=["']tel:([^"']{1,40})["']/gi)].map((match) => match[1]))
+      ...new Set(
+        tagsNamed(staticMarkup, "a")
+          .map((tag) => String(attr(tag, "href") || "").match(/^tel:(.{1,40})$/i)?.[1])
+          .filter(Boolean)
+      )
     ].slice(0, 10),
     internalLinks: links.filter((link) => new URL(link.href).origin === page.origin),
     externalLinks: links.filter((link) => new URL(link.href).origin !== page.origin),
@@ -3977,6 +4194,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
     bodySample: bodyText.slice(0, 280),
     leadText: leadText.slice(0, 600),
     tableCount: (staticMarkup.match(/<table\b/gi) || []).length,
+    framework: detectFramework(html),
     hygiene: htmlHygiene(html, staticMarkup, page.href, bodyText),
     ...(baseTag.count ? { baseTag } : {}),
     agent: {
@@ -4016,7 +4234,8 @@ function buildFindings({
   notFoundProbe,
   notFoundProbeUrl,
   currentYear,
-  now = Date.now()
+  now = Date.now(),
+  siteHome = null
 }) {
   const findings = [];
   let activePage = null;
@@ -4354,7 +4573,19 @@ function buildFindings({
         { source: DOCS.ourCrawler, confidence: "needs-review" }
       );
 
-    if (Number(page.status) >= 400)
+    if (contentOnErrorStatus(page))
+      issue(
+        "critical",
+        `Page shows content but answers with HTTP ${page.status}`,
+        "Visitors see this page, but the server sends an error code with it, so Google treats the address as missing and won't index it. This usually means a single-page app is served from the host's 404 fallback instead of a rewrite.",
+        `The server sent HTTP ${page.status} for ${page.url}, but the page shows ${page.rendered?.wordCount || page.static?.wordCount || 0} words under the heading "${page.rendered?.h1s?.[0] || page.static?.h1s?.[0] || ""}".`,
+        "Make this URL answer with HTTP 200. For a single-page app, add a rewrite that serves index.html with 200 for app routes (Netlify: /* /index.html 200 in _redirects; Vercel: a rewrites rule in vercel.json; Cloudflare Pages: remove the 404.html so the SPA fallback applies). GitHub Pages can't rewrite, so prerender each route or move hosts. Then rerun the audit.",
+        {
+          source: "https://developers.google.com/search/docs/crawling-indexing/http-network-errors",
+          confidence: "verified"
+        }
+      );
+    else if (Number(page.status) >= 400)
       issue(
         "critical",
         `Page answers with HTTP ${page.status}`,
@@ -4565,7 +4796,7 @@ function buildFindings({
         "The title is the clickable headline in search results and the text on the browser tab.",
         rendered.title ? `Current title: "${rendered.title}"` : "No title found.",
         "Write a title that names what this page offers, used on no other page.",
-        { source: DOCS.title, snippet: `<title>${escapeHtml(suggestTitle(page.url, rendered))}</title>` }
+        { source: DOCS.title, snippet: titleSnippet(rendered) }
       );
     } else if (titleWidth > 65) {
       const wide = hasWideCharacters(rendered.title);
@@ -4581,7 +4812,7 @@ function buildFindings({
           : "Cut the title to about 60 characters and put the main topic first.",
         {
           source: DOCS.title,
-          snippet: wide ? undefined : `<title>${escapeHtml(trimSentence(rendered.title, 58))}</title>`
+          snippet: wide ? undefined : `<title>${escapeHtml(shortenTitle(rendered.title))}</title>`
         }
       );
     }
@@ -4595,7 +4826,7 @@ function buildFindings({
         "Add a meta description of 1 to 2 sentences that says what this page offers.",
         {
           source: DOCS.snippets,
-          snippet: `<meta name="description" content="${escapeHtml(suggestDescription(rendered))}" />`
+          snippet: descriptionSnippet(rendered)
         }
       );
     } else if (displayWidth(rendered.description) < 70 || displayWidth(rendered.description) > 165) {
@@ -4607,7 +4838,7 @@ function buildFindings({
         "Rewrite it in 1 to 2 sentences that say what the page offers and who it's for.",
         {
           source: DOCS.snippets,
-          snippet: `<meta name="description" content="${escapeHtml(suggestDescription(rendered))}" />`
+          snippet: descriptionSnippet(rendered)
         }
       );
     }
@@ -4619,7 +4850,7 @@ function buildFindings({
         "The H1 is the main heading. It tells visitors and search engines what the page is about.",
         "No rendered H1 found.",
         "Add one H1 at the top of the page that names its topic.",
-        { source: DOCS.javascript, snippet: `<h1>${escapeHtml(suggestTitle(page.url, rendered))}</h1>` }
+        { source: DOCS.javascript, snippet: headingSnippet(rendered) }
       );
     } else if (rendered.h1s.length > 1) {
       issue(
@@ -4669,7 +4900,7 @@ function buildFindings({
         "A canonical tag tells search engines which URL to show when the same page is reachable at more than one address.",
         "No rel=canonical in the rendered HTML or in an HTTP Link header.",
         "Add a canonical tag with this page's preferred URL.",
-        { source: DOCS.javascript, snippet: `<link rel="canonical" href="${finalUrl}" />` }
+        { source: DOCS.javascript, snippet: canonicalSnippet(finalUrl) }
       );
 
     if (!rendered.viewport)
@@ -4689,7 +4920,7 @@ function buildFindings({
         "The lang attribute tells browsers, screen readers and translation tools what language the page is in.",
         "No lang attribute found on the rendered html element.",
         'Add a truthful language code such as <html lang="en">.',
-        { snippet: '<html lang="en">' }
+        { snippet: langSnippet(rendered) }
       );
 
     if (!rendered.charset)
@@ -4825,10 +5056,12 @@ function buildFindings({
       );
 
     const capturedHeaderCount = Object.keys(page.headers).length;
-    const missingSecurityHeaders = capturedHeaderCount
-      ? BASIC_SECURITY_HEADERS.filter((item) => !item.present(page.headers))
-      : [];
-    if (page === pages[0] && missingSecurityHeaders.length)
+    const headerSource = page === pages[0] ? siteHome || page : null;
+    const missingSecurityHeaders =
+      headerSource && Object.keys(headerSource.headers || {}).length
+        ? BASIC_SECURITY_HEADERS.filter((item) => !item.present(headerSource.headers))
+        : [];
+    if (missingSecurityHeaders.length)
       add({
         type: "issue",
         severity: "notice",
@@ -4857,6 +5090,9 @@ function buildFindings({
   }
   activePage = null;
 
+  const sitemapIsHtml = sitemapLooksHtml(sitemap);
+  const sitemapOk = sitemap.ok && !sitemapIsHtml;
+  const sitemapLine = sitemapOk && sitemap.url ? `\n\nSitemap: ${sitemap.url}` : "";
   const robotsStatus = Number(robots.status) || 0;
   if (robotsStatus === 429 || robotsStatus >= 500)
     add({
@@ -4887,7 +5123,7 @@ function buildFindings({
       why: "Search engines check /robots.txt first to see what they may crawl and where your sitemap is.",
       evidence: `GET /robots.txt returned ${robots.status || "no response"}.`,
       fix: "Add a robots.txt file at the site root with a Sitemap: line.",
-      snippet: "User-agent: *\nAllow: /\n\nSitemap: /sitemap.xml"
+      snippet: `User-agent: *\nAllow: /${sitemapLine}`
     });
 
   if (robots.ok && Number(robots.htmlBytes || 0) > ROBOTS_MAX_BYTES)
@@ -4957,16 +5193,10 @@ function buildFindings({
       why: "Search engines obey robots.txt. While this rule stays, your pages can drop out of Google and Bing results.",
       evidence: `For ${access.path}, robots.txt blocks ${describeBlocked(access.blockedSearch)}.`,
       fix: "Remove the Disallow rule that covers your public pages. Keep Disallow only for private areas like /admin or /cart.",
-      snippet: `User-agent: *\nAllow: /\n\nSitemap: ${new URL("/sitemap.xml", startUrl).href}`,
+      snippet: `User-agent: *\nAllow: /${sitemapLine}`,
       acceptance: "The robots.txt tester shows Googlebot and Bingbot allowed on your homepage."
     });
 
-  const sitemapIsHtml =
-    sitemap.ok &&
-    !/<(?:urlset|sitemapindex)\b/i.test(String(sitemap.body || "")) &&
-    (/text\/html|application\/xhtml/i.test(sitemap.contentType || "") ||
-      /^\s*(?:<!doctype html|<html\b)/i.test(String(sitemap.body || "").slice(0, 2000)));
-  const sitemapOk = sitemap.ok && !sitemapIsHtml;
   if (access && sitemapOk && !access.sitemaps.length)
     add({
       type: "issue",
@@ -4975,7 +5205,7 @@ function buildFindings({
       why: "A Sitemap: line in robots.txt is how every search engine and AI crawler finds your sitemap without being told.",
       evidence: "robots.txt loads but has no Sitemap: line.",
       fix: "Add a Sitemap: line with the full URL of your sitemap to the end of robots.txt.",
-      snippet: `Sitemap: ${new URL("/sitemap.xml", startUrl).href}`
+      snippet: `Sitemap: ${sitemap.url || new URL("/sitemap.xml", startUrl).href}`
     });
 
   if (!sitemapOk && !access?.sitemaps?.length && !isBotWall(sitemap))
@@ -4984,9 +5214,18 @@ function buildFindings({
       severity: "warning",
       title: "Sitemap not found",
       why: "A sitemap lists the pages you want search engines to find.",
-      evidence: sitemapIsHtml
-        ? "GET /sitemap.xml returned 200 with an HTML page, not XML, and robots.txt names no other sitemap."
-        : `GET /sitemap.xml returned ${sitemap.status || "no response"}.`,
+      evidence: `${
+        sitemapIsHtml
+          ? "GET /sitemap.xml returned 200 with an HTML page, not XML, and robots.txt names no other sitemap."
+          : `GET /sitemap.xml returned ${sitemap.status || "no response"}.`
+      }${
+        (sitemap.probed || []).length > 1
+          ? ` Also tried ${sitemap.probed
+              .slice(1)
+              .map((url) => new URL(url).pathname)
+              .join(", ")}: none is a sitemap.`
+          : ""
+      }`,
       fix: "Publish /sitemap.xml listing your public pages, and add its URL to robots.txt."
     });
 
@@ -5169,7 +5408,7 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
     {
       title: "Canonical tag",
       body: "Use this when the page has one preferred public URL.",
-      snippet: `<link rel="canonical" href="${page.rendered?.finalUrl || page.finalUrl || page.url}" />`
+      snippet: canonicalSnippet(page.rendered?.finalUrl || page.finalUrl || page.url)
     },
     {
       title: "Basic WebSite schema",
@@ -5351,8 +5590,8 @@ function titleMatch(rules, finding, fallback) {
 }
 
 function buildSocialSnippet(url, facts, declaredImages = []) {
-  const title = escapeHtml(facts.title || suggestTitle(url, facts));
-  const description = escapeHtml(facts.description || suggestDescription(facts));
+  const title = escapeHtml(facts.title || suggestTitle(facts) || TITLE_PLACEHOLDER);
+  const description = escapeHtml(facts.description || suggestDescription(facts) || DESCRIPTION_PLACEHOLDER);
   const origin = new URL(url).origin;
   const liveImage =
     declaredImages.find((check) => check.key === "og" && check.ok && check.url.startsWith(origin)) ||
@@ -5387,21 +5626,6 @@ function buildAppleTouchIconSnippet(url, declaredImages = []) {
     ? `<!-- ${verified.url} was verified to load as an image during this audit. Apple expects a square PNG, ideally 180x180. -->\n`
     : `<!-- No icon file loaded at ${origin}/apple-touch-icon.png during this audit. Create a square 180x180 PNG there, or point href at your real icon file, before shipping this tag. -->\n`;
   return `${note}<link rel="apple-touch-icon" href="${href}" />`;
-}
-
-function buildSchemaSnippet(url, facts) {
-  const origin = new URL(url).origin;
-  return `<script type="application/ld+json">\n${JSON.stringify(
-    {
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: facts.title || new URL(url).hostname,
-      url: origin,
-      description: facts.description || suggestDescription(facts)
-    },
-    null,
-    2
-  )}\n</script>`;
 }
 
 function shouldRunPageSpeed(startUrl, options = {}) {
@@ -6323,13 +6547,42 @@ function headingHierarchyIssue(headings = []) {
   return jump > 0 ? `Heading jumps from H${levels[jump - 1]} to H${levels[jump]}.` : "";
 }
 
-function attr(html, name) {
-  const wanted = String(name || "").toLowerCase();
-  for (const match of String(html || "").matchAll(/\s([^\s=]+)\s*=\s*(["'])(.*?)\2/gi)) {
-    if (match[1].toLowerCase() === wanted) return match[3] || null;
+const TAG_NAME = /^<\s*[^\s/>]+/;
+const TAG_ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+
+export function tagAttributes(tag) {
+  const source = String(tag || "");
+  const end = source.indexOf(">");
+  const inside = (end < 0 ? source : source.slice(0, end)).replace(TAG_NAME, "");
+  const attributes = new Map();
+  for (const match of inside.matchAll(TAG_ATTRIBUTE)) {
+    const name = match[1].toLowerCase();
+    if (!attributes.has(name)) attributes.set(name, match[2] ?? match[3] ?? match[4] ?? "");
   }
-  return null;
+  return attributes;
 }
+
+function attr(tag, name) {
+  return tagAttributes(tag).get(String(name || "").toLowerCase()) || null;
+}
+
+function hasAttr(tag, name) {
+  return tagAttributes(tag).has(String(name || "").toLowerCase());
+}
+
+const relTokens = (tag) =>
+  String(attr(tag, "rel") || "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+
+const tagsNamed = (markup, name) =>
+  [...String(markup || "").matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map((match) => match[0]);
+
+const jsonLdBlocks = (html) =>
+  [...String(html || "").matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
+    .filter((match) => String(attr(`<script ${match[1]}>`, "type") || "").toLowerCase() === "application/ld+json")
+    .map((match) => match[2]);
 
 function meta(head, key, value) {
   for (const match of String(head || "").matchAll(/<meta\b[^>]*>/gi)) {
@@ -6351,11 +6604,7 @@ function metaAll(head, key, value) {
 function linkRel(head, rel) {
   const wanted = String(rel || "").toLowerCase();
   for (const match of String(head || "").matchAll(/<link\b[^>]*>/gi)) {
-    const tokens = String(attr(match[0], "rel") || "")
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(Boolean);
-    if (tokens.includes(wanted)) return attr(match[0], "href");
+    if (relTokens(match[0]).includes(wanted)) return attr(match[0], "href");
   }
   return null;
 }
@@ -6429,7 +6678,7 @@ function crawlKey(value) {
 
 function pathLabel(url, startUrl) {
   const parsed = new URL(url);
-  if (crawlKey(url) === crawlKey(startUrl)) return "home";
+  if (parsed.pathname === "/" && (!parsed.search || crawlKey(url) === crawlKey(startUrl))) return "home";
   return parsed.pathname || "page";
 }
 
@@ -6456,41 +6705,6 @@ function decodeEntities(value) {
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">");
-}
-
-function suggestTitle(url, facts) {
-  const host = new URL(url).hostname.replace(/^www\./, "");
-  const firstH1 = facts.h1s?.[0];
-  return trimSentence(firstH1 || `${host} page`, 58);
-}
-
-function suggestDescription(facts = {}) {
-  const base =
-    facts.leadText ||
-    facts.bodySample ||
-    facts.title ||
-    "Clear page summary that explains the offer, audience, and next action.";
-  const cleaned = base.replace(/\s+/g, " ").trim();
-  const max = 155;
-  if (cleaned.length <= max) return cleaned;
-  const sentences = cleaned.match(/[^.!?]+[.!?]+(?=\s|$)/g) || [];
-  let fitted = "";
-  for (const sentence of sentences) {
-    const next = `${fitted} ${sentence.trim()}`.trim();
-    if (next.length > max) break;
-    fitted = next;
-  }
-  if (fitted.length >= 70) return fitted;
-  const cut = cleaned.slice(0, max - 1);
-  return `${cut.slice(0, cut.lastIndexOf(" ") > 0 ? cut.lastIndexOf(" ") : cut.length).replace(/[,;:\s]+$/, "")}…`;
-}
-
-function trimSentence(value, max) {
-  const cleaned = String(value || "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (cleaned.length <= max) return cleaned;
-  return `${cleaned.slice(0, max - 1).trim()}...`;
 }
 
 const SYSTEM_CLOCK = Object.freeze({ now: () => Date.now() });

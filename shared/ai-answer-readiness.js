@@ -121,7 +121,7 @@ export function buildAiAnswerReadiness(report = {}, options = {}) {
     [...(report.crawlerAccess?.agents?.tools || []), ...collectAgentTools({ pages: report.pages || [] })],
     {
       llmsTxtOk: Boolean(checks.discoveryFiles?.llmsTxt?.ok),
-      homeLinks: report.pages?.[0]?.static?.agent?.head || null,
+      homeLinks: (report.siteHome ? report.siteHome.agentHead : report.pages?.[0]?.static?.agent?.head) || null,
       linkHeader: report.crawlerAccess?.agents?.linkHeader || []
     }
   );

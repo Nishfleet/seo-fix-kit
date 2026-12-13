@@ -12,7 +12,7 @@ import { hasAgencyExtras, paidFeatureLockedResponse } from "../lib/paid-features
 import { sendWorkerEmail } from "../lib/email.js";
 import { pushGhlLead } from "../lib/gohighlevel.js";
 import { jsonNoStore, secureHeaders } from "../lib/http.js";
-import { checkQuotaSet, requestIpHash } from "../lib/security.js";
+import { checkQuotaSet, requestNetworkHash } from "../lib/security.js";
 import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { auditUrl } from "./audits.js";
 import { friendlyCheckError, publicCheckQuotaChecks, validatePublicCheckUrl } from "./public-check.js";
@@ -175,7 +175,10 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
   if (await isPrivateHost(hostname)) {
     return jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400);
   }
-  const quota = await checkQuotaSet(env, await publicCheckQuotaChecks(await requestIpHash(request), hostname));
+  const quota = await checkQuotaSet(
+    env,
+    await publicCheckQuotaChecks(await requestNetworkHash(request, env), hostname)
+  );
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
 
   let report;

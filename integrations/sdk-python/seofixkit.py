@@ -282,7 +282,7 @@ class SeoFixKit:
     def get_audit_issues(self, params=None):
         """List an audit's issues. GET /v1/audits/{audit_id}/issues"""
         params = params or {}
-        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/issues", body=None, query=None)
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/issues", body=None, query=_pick(params, ['severity','page_url','limit','offset']))
 
     def get_audit_report(self, params=None):
         """Get an audit's full report. GET /v1/audits/{audit_id}/report"""

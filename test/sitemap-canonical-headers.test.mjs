@@ -24,6 +24,7 @@ const index = (origin, paths) =>
 let server;
 let origin;
 let robotsBody = "";
+let indexServed = true;
 
 before(async () => {
   server = http.createServer((request, response) => {
@@ -35,7 +36,7 @@ before(async () => {
     if (url === "/robots.txt") return send(200, "text/plain", robotsBody);
 
     if (url === "/sitemap.xml") return send(200, "text/html", page("shell"));
-    if (url === "/sitemap_index.xml")
+    if (url === "/sitemap_index.xml" && indexServed)
       return send(200, "application/xml", index(origin, ["/pages.xml", "/posts.xml", "/nested.xml"]));
     if (url === "/pages.xml") return send(200, "application/xml", urlset(origin, ["/", "/p1", "/p2"]));
     if (url === "/nested.xml") return send(200, "application/xml", index(origin, ["/deep.xml"]));
@@ -88,14 +89,25 @@ test("a canonical in the HTTP Link header counts, and conflicts or doubles with 
 
 test("/sitemap.xml that returns an HTML page is not a sitemap", async () => {
   robotsBody = "User-agent: *\nAllow: /\n";
-  const report = await audit();
+  indexServed = false;
+  const report = await audit().finally(() => {
+    indexServed = true;
+  });
   const missing = report.findings.find((f) => f.title === "Sitemap not found");
   assert.match(missing?.evidence || "", /HTML page, not XML/);
+  assert.match(missing.evidence, /Also tried \/sitemap_index\.xml/);
   assert.ok(!report.findings.some((f) => f.title === "Robots.txt does not list your sitemap"));
   assert.ok(
     !report.findings.some((f) => f.title === "Sitemap can't be read"),
     "the default path alone is covered by Sitemap not found"
   );
+});
+
+test("an HTML /sitemap.xml doesn't hide a real /sitemap_index.xml", async () => {
+  robotsBody = "User-agent: *\nAllow: /\n";
+  const report = await audit();
+  assert.ok(!report.findings.some((f) => f.title === "Sitemap not found"));
+  assert.match(report.sitemapUrl || "", /\/sitemap_index\.xml$/);
 });
 
 test("inventory: URLs below a nested index aren't counted as submitted; a robots-named 404 is critical when nothing works", async () => {

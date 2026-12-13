@@ -2,6 +2,7 @@ import { isRateLimited, RESTORE_WAIT_MS } from "./rate-limit.js";
 import {
   ALT_KEYS,
   altSource,
+  expectedBeforeByOp,
   fieldLabel,
   isAltKey,
   isLinkKey,
@@ -159,6 +160,15 @@ export async function applyFixes(adapter, connection, ops = [], options = {}) {
 async function applyBatch(adapter, connection, ops, options) {
   const { valid, invalid } = validateOps(ops, connection.siteHost);
   if (invalid.length) return { ok: false, status: 400, error: invalid[0].reason, invalid };
+  const expectedCheck = options.expectedBefore ? expectedBeforeByOp(options.expectedBefore, valid) : null;
+  if (expectedCheck && !expectedCheck.ok)
+    return {
+      ok: false,
+      status: 400,
+      code: "EXPECTED_BEFORE_UNKNOWN_KEY",
+      error: expectedCheck.error,
+      unknownKeys: expectedCheck.unknownKeys
+    };
   const resolvedPages = await resolvePages(adapter, connection, valid);
   const { resolved, unsupported, refused } = resolvedPages;
   if (unsupported.length)
@@ -170,7 +180,7 @@ async function applyBatch(adapter, connection, ops, options) {
       ...(refused && { signInRefused: true })
     };
 
-  const expected = options.expectedBefore || null;
+  const expected = expectedCheck?.byOp || null;
   const pages = [];
   const conflicts = [];
   for (const page of resolved) {
@@ -184,8 +194,8 @@ async function applyBatch(adapter, connection, ops, options) {
     const changes = [];
     for (const op of page.ops) {
       const before = current[op.key] ?? null;
-      if (expected && Object.hasOwn(expected, opKey(op)) && !sameFieldValue(op.key, before, expected[opKey(op)])) {
-        conflicts.push({ pageUrl: op.pageUrl, key: op.key, expected: expected[opKey(op)], current: before });
+      if (expected?.has(opKey(op)) && !sameFieldValue(op.key, before, expected.get(opKey(op)))) {
+        conflicts.push({ pageUrl: op.pageUrl, key: op.key, expected: expected.get(opKey(op)), current: before });
         continue;
       }
       if (sameFieldValue(op.key, before, op.value)) continue;

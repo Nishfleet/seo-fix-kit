@@ -11,7 +11,7 @@ import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner } from "../lib/offers.js";
 import { hasAgencyExtras, paidFeatureLockedResponse } from "../lib/paid-features.js";
 import { ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
-import { checkQuotaSet, constantTimeEqual, hmacSha256Hex, requestIpHash, sha256Hex } from "../lib/security.js";
+import { checkQuotaSet, constantTimeEqual, hmacSha256Hex, sha256Hex, requestNetworkHash } from "../lib/security.js";
 import {
   cleanReportDomain,
   cleanText,
@@ -302,7 +302,7 @@ async function getClientReportPdf(request, env) {
     ...(await reportInsights(env, share.owner_email, report)),
     clientSummary: await publishedClientSummary(env, share.report_id, shareView.locale.language),
     cacheKey: `report-pdfs/shares/${share.id}.pdf`,
-    missQuota: async () => reportPdfRenderQuotaStatus(env, `ip:${await requestIpHash(request)}`)
+    missQuota: async () => reportPdfRenderQuotaStatus(env, `ip:${await requestNetworkHash(request, env)}`)
   });
 }
 
@@ -887,7 +887,7 @@ async function passwordFromRequest(request) {
 
 async function clientReportUnlockQuotaStatus(request, env, share = {}) {
   const hour = hourWindow(new Date());
-  const ipHash = await requestIpHash(request);
+  const ipHash = await requestNetworkHash(request, env);
   const shareKey = String(share.id || "")
     .replace(/[^a-f0-9-]/gi, "")
     .slice(0, 40);

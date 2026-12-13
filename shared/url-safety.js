@@ -135,9 +135,17 @@ export function isPrivateHostname(input = "") {
  * @returns {Promise<boolean>}
  */
 export async function resolvesToPrivateAddress(hostname, fetcher = globalThis.fetch) {
+  return (await lookupHost(hostname, fetcher)).private;
+}
+
+/** @param {unknown} hostname
+ * @param {(input: string | URL, init?: RequestInit) => Promise<Response>} [fetcher]
+ * @returns {Promise<{ private: boolean, missing: boolean }>}
+ */
+export async function lookupHost(hostname, fetcher = globalThis.fetch) {
   const host = normalizeHostname(hostname);
-  if (!host) return true;
-  if (parseIpv4(host) || host.includes(":")) return isPrivateHostname(host);
+  if (!host) return { private: true, missing: false };
+  if (parseIpv4(host) || host.includes(":")) return { private: isPrivateHostname(host), missing: false };
 
   const lookups = ["A", "AAAA"].map(async (type) => {
     try {
@@ -145,18 +153,28 @@ export async function resolvesToPrivateAddress(hostname, fetcher = globalThis.fe
         `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`,
         { headers: { accept: "application/dns-json" } }
       );
-      if (!response?.ok) return true;
+      if (!response?.ok) return { private: true, answered: false, addresses: 0 };
       const payload = await response.json();
-      return (payload?.Answer || []).some(
-        (/** @type {{ type?: number, data?: unknown }} */ answer) =>
-          (answer?.type === 1 || answer?.type === 28) && isPrivateHostname(String(answer.data || ""))
+      const addresses = (payload?.Answer || []).filter(
+        (/** @type {{ type?: number }} */ answer) => answer?.type === 1 || answer?.type === 28
       );
+      return {
+        private: addresses.some((/** @type {{ data?: unknown }} */ answer) =>
+          isPrivateHostname(String(answer.data || ""))
+        ),
+        answered: payload?.Status === 0 || payload?.Status === 3,
+        addresses: addresses.length
+      };
     } catch (error) {
       console.error("Private-address DNS lookup failed", error);
-      return true;
+      return { private: true, answered: false, addresses: 0 };
     }
   });
-  return (await Promise.all(lookups)).includes(true);
+  const results = await Promise.all(lookups);
+  return {
+    private: results.some((result) => result.private),
+    missing: results.every((result) => result.answered && result.addresses === 0)
+  };
 }
 
 /** @param {unknown} [input]

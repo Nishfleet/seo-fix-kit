@@ -119,19 +119,28 @@ function scoreNode(score) {
   return box;
 }
 
+export function crawlerSummary(crawlers) {
+  const blocked = crawlers.filter((bot) => !bot.allowed);
+  if (!blocked.length) return `All ${crawlers.length} crawlers we check can read this page.`;
+  return `${blocked.length} of ${crawlers.length} crawlers blocked: ${blocked.map((bot) => bot.agent).join(", ")}.`;
+}
+
 function crawlerBlock(crawlers) {
   const section = block("Search and AI crawlers");
   if (!Array.isArray(crawlers)) {
     section.appendChild(
-      el("p", "We couldn't read this site's robots.txt, so crawler access wasn't checked.", "empty-note")
+      el("p", "We couldn't read this site's robots.txt, so crawler access wasn't checked.", "crawler-note")
     );
     return section;
   }
+  section.appendChild(el("p", crawlerSummary(crawlers), "crawler-summary"));
   const list = el("ul", "", "crawler-list");
   for (const bot of crawlers) {
-    const item = el("li", `${bot.allowed ? "✓" : "✕"} ${bot.agent}`, bot.allowed ? "allowed" : "blocked");
+    const item = el("li", "", bot.allowed ? "allowed" : "blocked");
     item.title = `${bot.product}: ${bot.allowed ? "can read this page" : "blocked by robots.txt"}`;
-    item.setAttribute("aria-label", item.title);
+    const mark = el("span", bot.allowed ? "✓" : "✕");
+    mark.setAttribute("aria-hidden", "true");
+    item.append(mark, ` ${bot.agent}`, el("span", bot.allowed ? ", allowed" : ", blocked", "sr-only"));
     list.appendChild(item);
   }
   section.appendChild(list);
@@ -158,20 +167,19 @@ export function renderResult(payload) {
   const head = el("div", "", "result-head");
   if (typeof payload.score === "number") head.appendChild(scoreNode(payload.score));
   const titleBox = el("div", "", "box-min result-title");
-  titleBox.appendChild(el("h2", hostOf(payload.finalUrl || payload.checkedUrl)));
+  const heading = el("h2", hostOf(payload.finalUrl || payload.checkedUrl));
+  heading.tabIndex = -1;
+  titleBox.appendChild(heading);
   const rendered =
     payload.finalUrl && payload.finalUrl !== payload.checkedUrl ? ` (rendered at ${payload.finalUrl})` : "";
   titleBox.appendChild(el("p", `Checked: ${payload.checkedUrl}${rendered}`, "result-meta"));
   head.appendChild(titleBox);
   const tally = el("div", "", "result-tally");
-  const serious = findings.some((finding) => finding.severity === "critical" || finding.severity === "warning");
-  tally.appendChild(
-    el(
-      "span",
-      findings.length ? `${plural(findings.length, "problem")} to fix` : "No problems found",
-      `tally ${findings.length ? (serious ? "bad" : "") : "good"}`.trim()
-    )
-  );
+  const serious = findings.filter((finding) => finding.severity === "critical" || finding.severity === "warning");
+  const notices = findings.length - serious.length;
+  if (serious.length) tally.appendChild(el("span", `${plural(serious.length, "problem")} to fix`, "tally bad"));
+  if (notices) tally.appendChild(el("span", `${plural(notices, "notice")} to review`, "tally notice"));
+  if (!findings.length) tally.appendChild(el("span", "No problems found", "tally good"));
   tally.appendChild(el("span", `${plural(guards.length, "false alarm")} ruled out`, "tally good"));
   head.appendChild(tally);
   card.appendChild(head);
@@ -188,7 +196,7 @@ export function renderResult(payload) {
 
   const body = el("div", "", "result-body");
 
-  const problems = block("Problems to fix");
+  const problems = block(findings.length && !serious.length ? "Notices to review" : "Problems to fix");
   if (findings.length === 0)
     problems.appendChild(el("p", "No problems found on this page in this check.", "empty-note"));
   for (const finding of findings) problems.appendChild(findingNode(finding));
@@ -265,6 +273,41 @@ export function renderResult(payload) {
 }
 
 const BUSY_RETRIES = 4;
+const OFFLINE = {
+  code: "NETWORK",
+  title: "We couldn't reach the check service",
+  message: "Your browser couldn't connect to SEO Fix Kit.",
+  nextStep: "Check your internet connection, then try again.",
+  retryable: true
+};
+
+export function checkFailure(payload = {}, status = 0) {
+  const message = String(payload.error || "The check failed. Try another public URL.");
+  return {
+    code: payload.code || (status >= 500 ? "CHECK_FAILED" : "INVALID"),
+    title: payload.title || (status >= 500 ? "The check failed on our side" : "We couldn't check that page"),
+    message,
+    nextStep: payload.nextStep || "",
+    retryable: payload.retryable !== false && status !== 400 && status !== 429
+  };
+}
+
+function failureCard(failure, retry) {
+  const box = el("div", "", "error-box");
+  box.setAttribute("role", "alert");
+  box.tabIndex = -1;
+  box.dataset.code = failure.code;
+  box.appendChild(el("strong", failure.title, "error-title"));
+  box.appendChild(el("p", failure.message, "error-message"));
+  if (failure.nextStep) box.appendChild(el("p", failure.nextStep, "error-next"));
+  if (failure.retryable && retry) {
+    const again = el("button", "Try again", "btn btn-secondary error-retry");
+    again.type = "button";
+    again.addEventListener("click", retry);
+    box.appendChild(again);
+  }
+  return box;
+}
 
 async function requestCheck(url, onBusy = () => {}) {
   for (let attempt = 0; ; attempt += 1) {
@@ -278,7 +321,7 @@ async function requestCheck(url, onBusy = () => {}) {
       });
       payload = await response.json().catch(() => ({}));
     } catch {
-      return { error: "Could not reach the check service. Check your connection and try again." };
+      return { failure: OFFLINE };
     }
     if (response.status === 503 && payload.code === "BROWSER_BUSY" && attempt < BUSY_RETRIES) {
       const seconds = Math.min(Math.max(Number(payload.retryAfterSeconds) || 15, 5), 60);
@@ -288,7 +331,7 @@ async function requestCheck(url, onBusy = () => {}) {
       }
       continue;
     }
-    if (!response.ok || !payload.ok) return { error: payload.error || "The check failed. Try another public URL." };
+    if (!response.ok || !payload.ok) return { failure: checkFailure(payload, response.status) };
     return { payload };
   }
 }
@@ -404,21 +447,30 @@ function compareBlock(mine) {
   out.setAttribute("aria-live", "polite");
   form.append(label, row);
   section.append(form, out);
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const url = input.value.trim();
+  const run = async (url) => {
     const invalid = publicUrlError(url);
     if (invalid) return out.replaceChildren(el("div", invalid, "error-box"));
     button.disabled = true;
     button.textContent = "Checking…";
     const wait = el("p", `Opening ${url} in a real browser. This can take up to a minute.`, "compare-wait");
     out.replaceChildren(wait);
-    const { payload, error } = await requestCheck(url, (seconds) => {
+    const { payload, failure } = await requestCheck(url, (seconds) => {
       wait.textContent = busyText(seconds);
     });
-    out.replaceChildren(error ? el("div", error, "error-box") : compareTable(mine, payload));
+    out.replaceChildren(
+      failure
+        ? failureCard(failure, () => {
+            input.value = url;
+            run(url);
+          })
+        : compareTable(mine, payload)
+    );
     button.disabled = false;
     button.textContent = "Compare";
+  };
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    run(input.value.trim());
   });
   return section;
 }
@@ -441,7 +493,29 @@ function loadingCard(url) {
   return card;
 }
 
-function mount() {
+export function revealResult(container, win = window) {
+  const still = win.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  container.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "start" });
+  const target = container.querySelector("h2") || container.querySelector(".error-box");
+  target?.focus?.({ preventScroll: true });
+}
+
+function errorBox(message) {
+  const box = el("div", message, "error-box");
+  box.setAttribute("role", "alert");
+  box.tabIndex = -1;
+  return box;
+}
+
+export function cameFromOwnSite(referrer = "", origin = "") {
+  try {
+    return Boolean(referrer && origin) && new URL(referrer).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
+export function mount() {
   const form = document.getElementById("check-form");
   const urlInput = document.getElementById("url-input");
   const button = document.getElementById("check-button");
@@ -456,7 +530,7 @@ function mount() {
     result.replaceChildren();
     const validationError = publicUrlError(url);
     if (validationError) {
-      result.appendChild(el("div", validationError, "error-box"));
+      result.appendChild(errorBox(validationError));
       result.classList.add("show");
       return;
     }
@@ -465,19 +539,28 @@ function mount() {
     const loading = loadingCard(url);
     result.replaceChildren(loading);
     result.classList.add("show");
-    const { payload, error } = await requestCheck(url, (seconds) => {
+    const { payload, failure } = await requestCheck(url, (seconds) => {
       loading.dataset.busy = "true";
       loading.querySelector(".step").textContent = busyText(seconds);
     });
-    result.replaceChildren(error ? el("div", error, "error-box") : renderResult(payload));
+    result.replaceChildren(
+      failure
+        ? failureCard(failure, () => {
+            urlInput.value = url;
+            form.requestSubmit();
+          })
+        : renderResult(payload)
+    );
     button.disabled = false;
     button.textContent = "Check this page";
+    revealResult(result);
   });
 
   const requested = new URLSearchParams(location.search).get("url");
   if (requested) {
     urlInput.value = requested.trim();
-    form.requestSubmit();
+    if (cameFromOwnSite(document.referrer, location.origin)) form.requestSubmit();
+    else button.focus?.();
   }
 }
 

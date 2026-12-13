@@ -1,4 +1,4 @@
-import { articleFor, COMPARISONS, lowerFirst, shortTerm } from "../../shared/acquisition-pages.js";
+import { COMPARISONS, lowerFirst, shortTerm } from "../../shared/acquisition-pages.js";
 import { escapeHtml } from "../../shared/html.js";
 import { GLOSSARY, GLOSSARY_BY_SLUG, GLOSSARY_CATEGORIES } from "../../shared/glossary.js";
 import { INTEGRATIONS, INTEGRATION_CATEGORIES, integrationAsServed } from "../../shared/integrations-catalog.js";
@@ -406,7 +406,7 @@ export function comparisonsIndexHtml(origin) {
       </section>
       <section class="growth-section">
         <h2>Looking to switch?</h2>
-        <p>${COMPARISONS.map((item) => `<a href="${origin}/alternatives/${item.slug}">${esc(item.rival)} alternatives</a>`).join(" · ")}</p>
+        <p>${COMPARISONS.map((item) => `<a href="${origin}/vs/${item.slug}#switching">Why teams switch from ${esc(item.rival)}</a>`).join(" · ")}</p>
       </section>`,
     structuredData: [
       itemListLd(
@@ -415,54 +415,6 @@ export function comparisonsIndexHtml(origin) {
         COMPARISONS.map((item) => [`/vs/${item.slug}`, `SEO Fix Kit vs ${item.rival}`])
       )
     ],
-    extraStyle: GROWTH_STYLE
-  });
-}
-
-export function alternativesHtml(origin, slug) {
-  const page = COMPARISONS.find((item) => item.slug === slug);
-  if (!page) return null;
-  const others = COMPARISONS.filter((item) => item.slug !== page.slug);
-  const trail = [
-    ["/vs", "Compare"],
-    [`/alternatives/${page.slug}`, `${page.rival} alternatives`]
-  ];
-  return publicProductPageHtml({
-    origin,
-    path: `/alternatives/${page.slug}`,
-    title: fitTitle(
-      `${page.rival} alternative for SEO audits that fix themselves`,
-      `${page.rival} alternative that fixes what it finds`,
-      `${page.rival} alternative`
-    ),
-    description: metaDescription(
-      `Looking for ${articleFor(page.rival)} ${page.rival} alternative? Why teams switch, what SEO Fix Kit does differently, and what you keep with ${page.rival}.`
-    ),
-    eyebrow: "Alternatives",
-    heading: `${articleFor(page.rival, true)} ${page.rival} alternative that fixes what it finds.`,
-    lead: `${page.rival} is a good tool, and for some teams it stays the right one. These are the reasons people look elsewhere, and what SEO Fix Kit does instead.`,
-    breadcrumbs: crumbs(origin, trail),
-    body: `
-      <section class="growth-section">
-        <h2>Why teams look for ${articleFor(page.rival)} ${esc(page.rival)} alternative</h2>
-        <ul class="check-list">${list(page.whySwitch)}</ul>
-      </section>
-      <section class="growth-section">
-        <h2>What SEO Fix Kit does instead</h2>
-        <ul class="check-list">${list(page.weWin)}</ul>
-      </section>
-      <section class="growth-section">
-        <h2>What ${esc(page.rival)} still does better</h2>
-        <ul class="check-list">${list(page.theyWin)}</ul>
-        <p>${esc(page.bestFor)}</p>
-        <p><a class="link-arrow" href="${origin}/vs/${page.slug}">Full comparison: SEO Fix Kit vs ${esc(page.rival)}</a></p>
-      </section>
-      <section class="growth-section">
-        <h2>Other tools people compare</h2>
-        <p>${others.map((item) => `<a href="${origin}/vs/${item.slug}">vs ${esc(item.rival)}</a>`).join(" · ")}</p>
-        <p class="growth-note">Facts about ${esc(page.rival)} come from <a href="${esc(page.rivalUrl)}" rel="nofollow noopener">its own site</a> as of December 2026; check it for current prices and features.</p>
-      </section>`,
-    structuredData: [breadcrumbLd(origin, trail)],
     extraStyle: GROWTH_STYLE
   });
 }

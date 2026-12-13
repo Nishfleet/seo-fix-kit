@@ -2,7 +2,7 @@ const INTERSTITIAL_MARKUP =
   /cf-chl-|challenge-platform\/h\/|px-captcha|captcha-delivery\.com|\/\.well-known\/sgcaptcha|anubis_challenge|within\.website\/x\/cmd\/anubis|sucuri_cloudproxy_js/i;
 const PAGE_WIDE_MARKUP = /_incapsula_|awswaf/i;
 const CHALLENGE_TEXT =
-  /just a moment\.\.\.|attention required|access denied|pardon our interruption|incapsula incident|client challenge|are you a robot|verify you are human|vercel security checkpoint|you have been blocked|making sure you(?:'|’|&#39;|&rsquo;)re not a bot/i;
+  /just a moment\.\.\.|attention required|access denied|access to this page has been denied|press (?:&|&amp;|and) hold to confirm|pardon our interruption|incapsula incident|client challenge|are you a robot|verify you are human|vercel security checkpoint|you have been blocked|making sure you(?:'|’|&#39;|&rsquo;)re not a bot/i;
 
 export const BOT_CHALLENGE = new RegExp(
   `${INTERSTITIAL_MARKUP.source}|${PAGE_WIDE_MARKUP.source}|${CHALLENGE_TEXT.source}`,
@@ -46,10 +46,18 @@ const VENDORS = [
   ["Sucuri", (h) => h["x-sucuri-block"], (b) => /sucuri_cloudproxy|sucuri website firewall/i.test(b)],
   ["DataDome", (h) => h["x-datadome"], (b) => /captcha-delivery\.com/i.test(b)],
   ["Vercel", (h) => h["x-vercel-mitigated"], (b) => /vercel security checkpoint/i.test(b)],
-  ["Akamai", (h) => /^AkamaiGHost/i.test(h.server || ""), () => false],
+  [
+    "Akamai",
+    (h) => /^AkamaiGHost/i.test(h.server || ""),
+    (b) => /\bReference #\d+\.[0-9a-f]+\.\d+\.[0-9a-f]+\b/i.test(b)
+  ],
   ["Anubis", () => false, (b) => /anubis_challenge|within\.website\/x\/cmd\/anubis/i.test(b)],
-  ["Imperva", () => false, (b) => /_incapsula_|incapsula incident/i.test(b)],
-  ["HUMAN", () => false, (b) => /px-captcha/i.test(b)]
+  [
+    "Imperva",
+    (h) => h["x-iinfo"] || /imperva|incapsula/i.test(h["x-cdn"] || ""),
+    (b) => /_incapsula_|incapsula incident/i.test(b)
+  ],
+  ["HUMAN", () => false, (b) => /px-captcha|perimeterx\.net|px-cdn\.net|px-cloud\.net/i.test(b)]
 ];
 
 export function wallVendor(result = {}) {
