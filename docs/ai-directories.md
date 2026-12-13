@@ -5,7 +5,7 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 
 ## What is already in place
 
-- Streamable HTTP MCP server at `/mcp`, 40 tools, each with a `title` and all four hints (`readOnlyHint`,
+- Streamable HTTP MCP server at `/mcp`, 138 tools, each with a `title` and all four hints (`readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`), enforced by `test/core-api-flow.test.mjs`.
 - 4 MCP prompts (`prompts/list`): `audit_site`, `quick_wins`, `search_console_opportunities`, `compare_competitors`,
   from `shared/mcp-prompts.js`. The same prompts, with 11 or 12 examples each, are public at `/ai-prompts`.

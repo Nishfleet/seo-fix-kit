@@ -1,3 +1,5 @@
+import { siteFramework } from "../../shared/ai-fix-prompt.js";
+import { fixTopic, frameworkGuide, verifyCommand, whereToFix } from "../../shared/fix-guidance.js";
 import { keyPageWatchSummary } from "../../shared/key-page-watch.js";
 import { scheduleClientResponse } from "./client-reports.js";
 import { crawlDepthSummary } from "../../shared/crawl-depth.js";
@@ -117,8 +119,14 @@ function apiAuditStatus(status = "") {
   return status || "queued";
 }
 
-function apiIssueResponse(finding = {}, repairQueueItem = null) {
+function issueFixContext(report = {}) {
+  const framework = siteFramework(report);
+  return { framework, guide: frameworkGuide(framework), url: report.url || "" };
+}
+
+function apiIssueResponse(finding = {}, repairQueueItem = null, context = {}) {
   const repairQueue = repairQueueItem ? { ...apiRepairQueueStatusResponse(repairQueueItem), unavailable: false } : null;
+  const topic = fixTopic(finding.title);
   return {
     id: finding.id || "",
     severity: finding.severity || "notice",
@@ -130,6 +138,9 @@ function apiIssueResponse(finding = {}, repairQueueItem = null) {
     why: finding.why || "",
     fix: finding.fix || "",
     acceptance: finding.acceptance || "",
+    snippet: String(finding.snippet || "").slice(0, 8000),
+    fix_location: whereToFix(topic, context.guide),
+    verify_command: verifyCommand(topic, finding.pageUrl || context.url || ""),
     confidence: finding.confidence || "verified",
     source: finding.source || "",
     repair_queue: repairQueue
@@ -142,6 +153,7 @@ function apiReportResponse(report = {}, options = {}) {
   const repairQueue = repairQueueItems.length
     ? { ...apiRepairQueueSummary(repairQueueItems), unavailable: false }
     : null;
+  const fixContext = issueFixContext(report);
   return {
     id: report.id || "",
     url: report.url || "",
@@ -185,7 +197,9 @@ function apiReportResponse(report = {}, options = {}) {
     quality_audit: report.qualityAudit || null,
     content_policy: report.contentPolicy || null,
     custom_extraction: report.customExtraction || null,
-    findings: (report.findings || []).map((finding) => apiIssueResponse(finding, queueByIssue.get(finding.id))),
+    findings: (report.findings || []).map((finding) =>
+      apiIssueResponse(finding, queueByIssue.get(finding.id), fixContext)
+    ),
     repair_queue: repairQueue,
     repair_plan: report.repairPlan || [],
     repair_brief: report.repairBrief || "",
@@ -325,6 +339,7 @@ export {
   apiAuditResponse,
   apiAuditStatus,
   apiIssueResponse,
+  issueFixContext,
   apiProjectResponse,
   apiReportResponse,
   auditJobResponse,

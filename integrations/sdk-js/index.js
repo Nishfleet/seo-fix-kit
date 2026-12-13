@@ -250,7 +250,9 @@ export class SeoFixKit {
   }
 
   getAuditIssues(params = {}) {
-    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/issues`);
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/issues`, {
+      query: pick(params, ["severity", "page_url", "limit", "offset"])
+    });
   }
 
   getAuditReport(params = {}) {

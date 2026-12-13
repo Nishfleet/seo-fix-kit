@@ -1,7 +1,8 @@
 import { citationChecklistRows } from "./local-seo-pack.js";
 import { youtubeIdFromUrl } from "./youtube-embeds.js";
 import { issuePatternKey } from "./audit-engine.js";
-import { reportFixPrompt, reportPlatform } from "./ai-fix-prompt.js";
+import { reportFixPrompt, reportPlatform, siteFramework } from "./ai-fix-prompt.js";
+import { fixTopic, frameworkGuide, verifyCommand, whereToFix } from "./fix-guidance.js";
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
 import { csv, slug } from "./text.js";
 import { extractionCsvRows } from "./custom-extraction.js";
@@ -221,6 +222,7 @@ function llmsFile(report = {}) {
 }
 
 function fixesMarkdown(report, groups) {
+  const guide = frameworkGuide(siteFramework(report));
   const lines = [
     `# Fix list for ${report.url || report.origin}`,
     "",
@@ -240,7 +242,12 @@ function fixesMarkdown(report, groups) {
       );
     }
     if (group.fix) lines.push(`- Fix: ${group.fix}`);
+    const topic = fixTopic(group.title);
+    const where = whereToFix(topic, guide);
+    if (where) lines.push(`- Where in ${guide.name}: ${where}`);
     if (group.acceptance) lines.push(`- Done when: ${group.acceptance}`);
+    const verify = verifyCommand(topic, group.pages[0] || report.url);
+    if (verify) lines.push(`- Check: \`${verify}\``);
     if (group.snippet) lines.push("", "```html", group.snippet.trim(), "```");
     lines.push("");
   });

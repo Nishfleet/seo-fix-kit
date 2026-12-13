@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PROMPT_LIBRARY } from "../shared/mcp-prompts.js";
 import { app } from "../worker/index.js";
@@ -132,6 +133,16 @@ test("tool descriptions stay plain: bounded length and no instructions aimed at 
       tool.name
     );
   }
+});
+
+test("the AI directories doc states the real MCP tool and prompt counts", async () => {
+  const { db, call } = world();
+  const bearer = apiKey(db, "owner@example.com");
+  const { result: tools } = await mcp(call, bearer, "tools/list");
+  const { result: prompts } = await mcp(call, bearer, "prompts/list");
+  const doc = readFileSync(new URL("../docs/ai-directories.md", import.meta.url), "utf8");
+  assert.equal(Number(doc.match(/MCP server at `\/mcp`, (\d+) tools/)?.[1]), tools.tools.length);
+  assert.equal(Number(doc.match(/^- (\d+) MCP prompts/m)?.[1]), prompts.prompts.length);
 });
 
 test("the prompt library page is public and in the sitemap", async () => {

@@ -80,6 +80,14 @@ function reportHost(report) {
   }
 }
 
+function siteHome(report) {
+  try {
+    return `${new URL(report.url || report.origin).origin}/`;
+  } catch {
+    return "/";
+  }
+}
+
 export function fixBranchName(report, reportId, now) {
   const host =
     reportHost(report)
@@ -124,11 +132,17 @@ export function planFixPullRequest(report, repo) {
     const checked = validateOp(op, report.url || report.origin || "");
     return checked.ok ? [checked.op] : [];
   });
+  const llmsLive = live.some((path) => path.endsWith("llms.txt"));
+  const siteLinks =
+    llmsLive || hasFindingTitle(report, /^Your llms\.txt isn't linked/)
+      ? [{ pageUrl: siteHome(report), key: "describedby", value: "/llms.txt" }]
+      : [];
   const templates = planTemplateEdits(ops, {
     paths,
     truncated: repo.truncated,
     packageJson: repo.packageJson,
-    templates: repo.templates
+    templates: repo.templates,
+    siteLinks
   });
   const written = new Set(files.map((file) => file.path));
   const edited = [];
