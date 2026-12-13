@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
-import { STORE_ASSETS, STORE_COPIES, TAGLINE_LINES } from "../scripts/store-assets.mjs";
+import { STORE_ASSETS, STORE_COPIES, TAGLINE_LINES } from "../server/store-assets.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

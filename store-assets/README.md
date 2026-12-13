@@ -1,6 +1,6 @@
 # Store image assets
 
-Built from the brand files in `public/brand/` by `npm run store:assets` (`scripts/store-assets.mjs`). Edit the script,
+Built from the brand files in `public/brand/` by `npm run store:assets` (`server/store-assets.mjs`). Edit the script,
 not the PNGs, and run it again. It needs the Inter font installed (or `STORE_ASSETS_FONT_DIR` pointing at a folder with
 `Inter-SemiBold.otf` or `InterVariable.ttf`) and uses only that font, so the banner text never falls back to another
 typeface. `test/store-assets.test.mjs` checks every file below: exact pixel size, colour type and file size.

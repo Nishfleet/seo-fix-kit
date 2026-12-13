@@ -35,7 +35,7 @@
     "ui:strings": "node server/extract-ui-strings.js",
     "extension:zip": "node server/build-extension.js",
     "wordpress:zip": "node server/build-wordpress-plugin.js",
-    "store:assets": "node scripts/store-assets.mjs"
+    "store:assets": "node server/store-assets.mjs"
   },
   "dependencies": {
     "@cloudflare/puppeteer": "^2.0.1",
