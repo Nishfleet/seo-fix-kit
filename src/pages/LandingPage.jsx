@@ -423,12 +423,9 @@ function ProofTicker() {
   }, []);
 
   return (
-    <a
-      aria-label="Case study: score went from 85 to 100, 7 problems fixed, confirmed by rerun"
-      className="hero-ticker enter"
-      href="/proof"
-    >
+    <a className="hero-ticker enter" href="/proof">
       <span className="hero-ticker-label">Case study</span>
+      <span className="sr-only">Score went from 85 to 100.</span>
       <span aria-hidden="true" className="hero-ticker-value">
         85 → <strong>{score}</strong>
       </span>
