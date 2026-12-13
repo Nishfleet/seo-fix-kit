@@ -9,6 +9,7 @@ import {
   createBetaSession
 } from "../lib/auth.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { safeBetaReturnPath } from "../../shared/public-check/check-handoff.js";
 import { dnsRecordCheck } from "../lib/dns.js";
 import { localizedAccessLinkMessage } from "../lib/account-emails.js";
 import { sendWorkerEmail } from "../lib/email.js";
@@ -76,7 +77,7 @@ const AccessLinkRequestBody = body(
     ...botTrapFields,
     ...utmFields,
     email: z.unknown().optional(),
-    returnTo: text(500)
+    returnTo: text(2400)
   },
   { ...trackingAliases, ownerEmail: "email", return_to: "returnTo" }
 );
@@ -220,7 +221,7 @@ async function requestAccessLink(request, env) {
 
   const origin = signInOrigin(request, env);
   const returnTo = safeBetaReturnPath(body.returnTo);
-  const accessUrl = `${origin}${returnTo}?access=${encodeURIComponent(token)}&email=${encodeURIComponent(ownerEmail)}`;
+  const accessUrl = `${origin}${returnTo}${returnTo.includes("?") ? "&" : "?"}access=${encodeURIComponent(token)}&email=${encodeURIComponent(ownerEmail)}`;
   try {
     await sendAccessLinkEmail(env, { ownerEmail, accessUrl, code, uiLanguage: body.uiLanguage });
   } catch (error) {
@@ -406,13 +407,6 @@ async function accessCodeQuotaStatus(request, env, ownerEmail) {
       error: "Too many sign-in codes tried for this email today. Use the link in the email instead."
     }
   ]);
-}
-
-function safeBetaReturnPath(value) {
-  const path = String(value || "").trim();
-  if (path.length > 200) return "/beta";
-  if (!/^\/beta(\/[A-Za-z0-9._/-]*)?$/.test(path) || path.includes("..") || path.includes("//")) return "/beta";
-  return path;
 }
 
 async function sendAccessLinkEmail(env, { ownerEmail, accessUrl, code, uiLanguage = "" }) {

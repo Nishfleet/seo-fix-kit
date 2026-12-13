@@ -22,3 +22,27 @@ export function checkHandoffHref(value) {
 export function handoffPageUrl(search, stored) {
   return checkedPageUrl(new URLSearchParams(String(search || "")).get("url")) || checkedPageUrl(stored);
 }
+
+const BETA_PATH = /^\/beta(\/[A-Za-z0-9._/-]*)?$/;
+
+function safeBetaPath(value) {
+  const path = String(value || "");
+  if (path.length > 200 || !BETA_PATH.test(path) || path.includes("..") || path.includes("//")) return "/beta";
+  return path;
+}
+
+export function betaReturnPath(pathname, checkedUrl = "") {
+  const url = checkedPageUrl(checkedUrl);
+  const path = safeBetaPath(pathname);
+  return url ? `${path}?url=${encodeURIComponent(url)}` : path;
+}
+
+export function safeBetaReturnPath(value) {
+  const raw = String(value || "").trim();
+  const mark = raw.indexOf("?");
+  const path = safeBetaPath(mark < 0 ? raw : raw.slice(0, mark));
+  if (mark < 0) return path;
+  const params = new URLSearchParams(raw.slice(mark + 1));
+  if ([...params.keys()].some((key) => key !== "url") || params.getAll("url").length !== 1) return path;
+  return betaReturnPath(path, params.get("url"));
+}

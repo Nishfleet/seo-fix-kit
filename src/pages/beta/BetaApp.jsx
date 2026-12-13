@@ -19,7 +19,7 @@ import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
 import { LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
 import { reportIdFromPath, readOrCreateFunnelKey } from "../../lib/browser.js";
-import { handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
+import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY, CHECK_URL_KEY, FUNNEL_KEY } from "../../lib/constants.js";
 import { sectionFromPath } from "../../lib/app-sections.js";
 import { registerAppWorker } from "../../lib/push.js";
@@ -364,7 +364,9 @@ export function BetaApp() {
         email: loginEmail,
         source: "beta-gate-access",
         formStartedAt: accessFormStartedAt,
-        returnTo: window.location.pathname.startsWith("/beta") ? window.location.pathname : "",
+        returnTo: window.location.pathname.startsWith("/beta")
+          ? betaReturnPath(window.location.pathname, handoffPageUrl(location.search, storageGet(CHECK_URL_KEY)))
+          : "",
         funnelKey: gateFunnelKey
       });
       setLoginStatus("success");
