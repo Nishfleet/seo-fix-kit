@@ -8,7 +8,7 @@ import { speedFindings } from "../shared/speed-rules.js";
 import { addAgentJobRepairs } from "../shared/agent-jobs.js";
 import { ownRobotsTxt } from "../shared/ai-access-policy.js";
 import { robotsAccess } from "../shared/robots-access.js";
-import { errorPageResponse, shownProjection } from "../worker/routes/public-check.js";
+import { buildPublicCheckResponse, errorPageResponse, shownProjection } from "../worker/routes/public-check.js";
 
 const CLOUDFLARE_1014 = `<!DOCTYPE html><html lang="en-US"><head><title>CNAME Cross-User Banned | tinystudio.in | Cloudflare</title><meta name="robots" content="noindex, nofollow"></head><body><div id="cf-error-details"><h1><span class="cf-error-type">Error</span><span class="cf-error-code">1014</span><small class="heading-ray-id">Ray ID: 8f1 &bull; 2026-12-12 10:00:00 UTC</small></h1><h2 class="cf-subheadline">CNAME Cross-User Banned</h2><h2>What happened?</h2><p>You've requested a page on a website that is part of the Cloudflare network. The host is configured as a CNAME across accounts on Cloudflare, which is prohibited by security policy.</p><p>Cloudflare Ray ID: <strong>8f1</strong> &bull; Performance &amp; security by <a href="https://www.cloudflare.com/5xx-error-landing">Cloudflare</a></p></div></body></html>`;
 
@@ -237,4 +237,42 @@ test("'fix the top 3 problems' projects the first three problems shown, not thre
   };
   const projected = shownProjection(report, findings);
   assert.deepEqual(projected, { fixes: 3, from: 83, to: 90 }, "1 + 5 + 1 points from the first three shown");
+});
+
+test("the free check shows the worst problems first, even when the engine lists a site-level critical last", async () => {
+  const blocked = http.createServer((request, response) => {
+    const path = new URL(request.url, "http://x").pathname;
+    response.writeHead(200, { "content-type": path === "/robots.txt" ? "text/plain" : "text/html; charset=utf-8" });
+    response.end(
+      path === "/robots.txt"
+        ? "User-agent: Googlebot\nDisallow: /\n"
+        : `<!doctype html><html><head><title>Hi</title></head><body><nav><a href="/docs">Docs</a><a href="/pricing">Pricing</a></nav><h1>Acme</h1><p>${words}</p></body></html>`
+    );
+  });
+  await new Promise((resolve) => blocked.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = `http://127.0.0.1:${blocked.address().port}/`;
+    const report = await engine.auditUrl(url, { maxPages: 1, skipCompetitors: true });
+    const problems = report.findings.filter((finding) => finding.severity !== "good");
+    const critical = problems.findIndex((finding) => finding.severity === "critical");
+    assert.ok(critical >= 5, `the engine lists the critical at ${critical}, after five others`);
+
+    const response = buildPublicCheckResponse(report);
+    assert.equal(response.findings.length, 5);
+    assert.equal(response.findings[0].severity, "critical");
+    assert.match(response.findings[0].title, /robots\.txt blocks/i);
+    const ranks = response.findings.map((finding) => ["critical", "warning", "notice"].indexOf(finding.severity));
+    assert.deepEqual(
+      ranks,
+      [...ranks].sort((a, b) => a - b)
+    );
+    for (let index = 1; index < response.findings.length; index += 1) {
+      const [prev, next] = [response.findings[index - 1], response.findings[index]];
+      if (prev.severity === next.severity) assert.ok(prev.scoreGain >= next.scoreGain, "bigger gains first");
+    }
+    assert.deepEqual(response.projectedScore, shownProjection(report, response.findings));
+    assert.ok(response.projectedScore.to > response.score);
+  } finally {
+    blocked.close();
+  }
 });

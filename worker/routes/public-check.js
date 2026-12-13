@@ -4,6 +4,7 @@ import { teaserSummary } from "../../shared/report-teaser.js";
 import { reportFixPrompt } from "../../shared/ai-fix-prompt.js";
 import { projectedScore } from "../../shared/audit-engine.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
+import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
 import { lookupHost } from "../../shared/url-safety.js";
 import { classifyCheckFailure, failureBody, servedPageFailure } from "../../shared/check-failures.js";
@@ -147,6 +148,12 @@ export function shownProjection(report = {}, shown = []) {
   return projectedScore(top, report.findings || [], report.score, top.length);
 }
 
+export function worstFirst(findings = []) {
+  return [...findings].sort(
+    (a, b) => severityRank(a.severity) - severityRank(b.severity) || (b.scoreGain || 0) - (a.scoreGain || 0)
+  );
+}
+
 export function buildPublicCheckResponse(report, { teaser = false } = {}) {
   const page = report?.pages?.[0];
   const plan = report?.repairPlan || [];
@@ -160,18 +167,19 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
       evidence: finding.evidence,
       fix: finding.fix
     }));
-  const findings = (report?.findings || [])
-    .filter((finding) => finding?.severity && finding.severity !== "good")
-    .slice(0, 5)
-    .map((finding) => ({
-      severity: finding.severity,
-      title: finding.title,
-      why: finding.why,
-      evidence: finding.evidence,
-      fix: finding.fix,
-      proposedMarkup: finding.snippet || "",
-      scoreGain: plan.find((item) => item.title === finding.title)?.scoreGain || 0
-    }));
+  const findings = worstFirst(
+    (report?.findings || [])
+      .filter((finding) => finding?.severity && finding.severity !== "good")
+      .map((finding) => ({
+        severity: finding.severity,
+        title: finding.title,
+        why: finding.why,
+        evidence: finding.evidence,
+        fix: finding.fix,
+        proposedMarkup: finding.snippet || "",
+        scoreGain: plan.find((item) => item.title === finding.title)?.scoreGain || 0
+      }))
+  ).slice(0, 5);
   return {
     ok: true,
     mode: "one-page-check",
