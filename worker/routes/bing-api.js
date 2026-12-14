@@ -7,7 +7,7 @@ import {
   bingKeyRows,
   parseBingDate
 } from "../../shared/bing-organic.js";
-import { apiAccessResponse, apiAccessStatus } from "../lib/auth.js";
+import { withApiAccess } from "../lib/auth.js";
 import {
   BingApiError,
   bingConfigured,
@@ -62,10 +62,8 @@ export function resolveBingSite(sites, site) {
   return host ? pickBingSite(sites, host) : "";
 }
 
-async function bingGate(request, env, site) {
+async function bingGate(request, env, site, access) {
   const origin = new URL(request.url).origin;
-  const access = await apiAccessStatus(request, env);
-  if (!access.ok) return { response: apiAccessResponse(access) };
   if (!(await paidDataCovers(env, access.ownerEmail, access, { host: hostOf(site || "") })))
     return { response: fail(DATA_CONNECTION_MESSAGE, "PLAN_REQUIRED", 402, { upgrade_url: `${origin}/pricing` }) };
   if (!bingConfigured(env))
@@ -148,18 +146,18 @@ function rowLimit(params) {
   return Number.isInteger(limit) && limit > 0 ? Math.min(limit, BING_API_LIMITS.rows) : 100;
 }
 
-export async function apiBingSites(request, env) {
-  const gate = await bingGate(request, env, null);
+export const apiBingSites = withApiAccess(async function apiBingSites(request, env, access) {
+  const gate = await bingGate(request, env, null, access);
   if (gate.response) return gate.response;
   return jsonNoStore({ ok: true, sites: gate.sites });
-}
+});
 
 function keyedRows(method, field) {
-  return async (request, env) => {
+  return withApiAccess(async (request, env, access) => {
     const params = new URL(request.url).searchParams;
     const range = periodRange(params);
     if (range.error) return fail(range.error, "BAD_REQUEST", 400);
-    const gate = await bingGate(request, env, params.get("site") || "");
+    const gate = await bingGate(request, env, params.get("site") || "", access);
     if (gate.response) return gate.response;
     return run(env, gate, async () => {
       const raw = await bingGet(method, { siteUrl: gate.siteUrl }, gate.apiKey);
@@ -171,17 +169,17 @@ function keyedRows(method, field) {
         rows: rows.map(({ key, ...row }) => ({ [field]: key, ...row }))
       };
     });
-  };
+  });
 }
 
 export const apiBingQueries = keyedRows("GetQueryStats", "query");
 export const apiBingPages = keyedRows("GetPageStats", "url");
 
-export async function apiBingTraffic(request, env) {
+export const apiBingTraffic = withApiAccess(async function apiBingTraffic(request, env, access) {
   const params = new URL(request.url).searchParams;
   const range = periodRange(params);
   if (range.error) return fail(range.error, "BAD_REQUEST", 400);
-  const gate = await bingGate(request, env, params.get("site") || "");
+  const gate = await bingGate(request, env, params.get("site") || "", access);
   if (gate.response) return gate.response;
   return run(env, gate, async () => {
     const daily = bingDailyRows(await bingGet("GetRankAndTrafficStats", { siteUrl: gate.siteUrl }, gate.apiKey));
@@ -193,11 +191,11 @@ export async function apiBingTraffic(request, env) {
       daily: rows
     };
   });
-}
+});
 
-export async function apiBingCrawlIssues(request, env) {
+export const apiBingCrawlIssues = withApiAccess(async function apiBingCrawlIssues(request, env, access) {
   const params = new URL(request.url).searchParams;
-  const gate = await bingGate(request, env, params.get("site") || "");
+  const gate = await bingGate(request, env, params.get("site") || "", access);
   if (gate.response) return gate.response;
   return run(env, gate, async () => {
     const [issues, stats] = await Promise.all([
@@ -206,7 +204,7 @@ export async function apiBingCrawlIssues(request, env) {
     ]);
     return { crawl: bingCrawlSummary(stats), issues: bingCrawlIssues(issues, rowLimit(params)) };
   });
-}
+});
 
 export function urlInfoResponse(info) {
   if (!info) return null;
@@ -222,21 +220,21 @@ export function urlInfoResponse(info) {
   };
 }
 
-export async function apiBingUrlInfo(request, env) {
+export const apiBingUrlInfo = withApiAccess(async function apiBingUrlInfo(request, env, access) {
   const parsed = await parseJsonBody(request, UrlInfoBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
-  const gate = await bingGate(request, env, parsed.data.site || hostOf(parsed.data.url));
+  const gate = await bingGate(request, env, parsed.data.site || hostOf(parsed.data.url), access);
   if (gate.response) return gate.response;
   if (!sameSite(parsed.data.url, gate.siteUrl)) return fail(`That URL is not on ${gate.siteUrl}.`, "BAD_REQUEST", 400);
   return run(env, gate, async () => ({
     info: urlInfoResponse(await bingGet("GetUrlInfo", { siteUrl: gate.siteUrl, url: parsed.data.url }, gate.apiKey))
   }));
-}
+});
 
-export async function apiBingSubmitUrls(request, env) {
+export const apiBingSubmitUrls = withApiAccess(async function apiBingSubmitUrls(request, env, access) {
   const parsed = await parseJsonBody(request, SubmitBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
-  const gate = await bingGate(request, env, parsed.data.site || hostOf(parsed.data.urls[0]));
+  const gate = await bingGate(request, env, parsed.data.site || hostOf(parsed.data.urls[0]), access);
   if (gate.response) return gate.response;
   const urls = [...new Set(parsed.data.urls.map((url) => url.trim()))];
   const foreign = urls.filter((url) => !sameSite(url, gate.siteUrl));
@@ -252,10 +250,10 @@ export async function apiBingSubmitUrls(request, env) {
     await bingPost("SubmitUrlBatch", { siteUrl: gate.siteUrl, urlList: urls }, gate.apiKey);
     return { submitted: urls.length, quotaLeftToday: daily === null ? null : daily - urls.length };
   });
-}
+});
 
-export async function apiBingSitemaps(request, env) {
-  const gate = await bingGate(request, env, new URL(request.url).searchParams.get("site") || "");
+export const apiBingSitemaps = withApiAccess(async function apiBingSitemaps(request, env, access) {
+  const gate = await bingGate(request, env, new URL(request.url).searchParams.get("site") || "", access);
   if (gate.response) return gate.response;
   return run(env, gate, async () => {
     const feeds = await bingGet("GetFeeds", { siteUrl: gate.siteUrl }, gate.apiKey);
@@ -270,12 +268,12 @@ export async function apiBingSitemaps(request, env) {
       }))
     };
   });
-}
+});
 
-export async function apiBingSubmitSitemap(request, env) {
+export const apiBingSubmitSitemap = withApiAccess(async function apiBingSubmitSitemap(request, env, access) {
   const parsed = await parseJsonBody(request, SitemapBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
-  const gate = await bingGate(request, env, parsed.data.site || hostOf(parsed.data.sitemap));
+  const gate = await bingGate(request, env, parsed.data.site || hostOf(parsed.data.sitemap), access);
   if (gate.response) return gate.response;
   if (!sameSite(parsed.data.sitemap, gate.siteUrl))
     return fail(`The sitemap must be on ${gate.siteUrl}.`, "BAD_REQUEST", 400);
@@ -283,13 +281,11 @@ export async function apiBingSubmitSitemap(request, env) {
     await bingPost("SubmitFeed", { siteUrl: gate.siteUrl, feedUrl: parsed.data.sitemap }, gate.apiKey);
     return { submitted: parsed.data.sitemap };
   });
-}
+});
 
-export async function apiBingAiCitations(request, env) {
+export const apiBingAiCitations = withApiAccess(async function apiBingAiCitations(request, env, access) {
   const parsed = await parseJsonBody(request, CitationsBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
-  const access = await apiAccessStatus(request, env);
-  if (!access.ok) return apiAccessResponse(access);
   const host = hostOf(parsed.data.site || "");
   if (!(await paidDataCovers(env, access.ownerEmail, access, { host })))
     return fail(DATA_CONNECTION_MESSAGE, "PLAN_REQUIRED", 402);
@@ -303,4 +299,4 @@ export async function apiBingAiCitations(request, env) {
       422
     );
   return jsonNoStore({ ok: true, analysis });
-}
+});

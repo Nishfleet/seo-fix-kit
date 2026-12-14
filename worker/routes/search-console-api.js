@@ -1,7 +1,7 @@
 // upstream: https://github.com/Illyism/seo-skills/blob/main/seo/google-search-console/SKILL.md (MIT) - tool shapes and workflows.
 import { pickSearchConsoleSite } from "../../shared/search-data.js";
 import { paidDataCovers } from "../lib/spend-budget.js";
-import { apiAccessResponse, apiAccessStatus } from "../lib/auth.js";
+import { withApiAccess } from "../lib/auth.js";
 import {
   GoogleApiError,
   accessTokenFor,
@@ -187,10 +187,8 @@ async function spend(env, ownerEmail, kind, count = 1) {
   return null;
 }
 
-async function searchConsoleAccess(request, env) {
+async function searchConsoleAccess(request, env, access) {
   const origin = new URL(request.url).origin;
-  const access = await apiAccessStatus(request, env);
-  if (!access.ok) return { response: apiAccessResponse(access) };
   if (!(await paidDataCovers(env, access.ownerEmail, access))) {
     return {
       response: jsonNoStore(
@@ -272,8 +270,8 @@ async function withSite(request, env, gate, site) {
   return { sites, siteUrl };
 }
 
-export async function apiGscProperties(request, env) {
-  const gate = await searchConsoleAccess(request, env);
+export const apiGscProperties = withApiAccess(async function apiGscProperties(request, env, access) {
+  const gate = await searchConsoleAccess(request, env, access);
   if (gate.response) return gate.response;
   try {
     const sites = await listSearchConsoleSites(gate.accessToken);
@@ -286,9 +284,9 @@ export async function apiGscProperties(request, env) {
   } catch (error) {
     return googleFailure(error);
   }
-}
+});
 
-export async function apiGscQuery(request, env) {
+export const apiGscQuery = withApiAccess(async function apiGscQuery(request, env, access) {
   const parsed = await parseJsonBody(request, GscQueryBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const input = parsed.data;
@@ -296,7 +294,7 @@ export async function apiGscQuery(request, env) {
   if (range.error) return jsonNoStore({ error: range.error }, 400);
   const filterError = gscFilterError(input);
   if (filterError) return jsonNoStore({ error: filterError, field: "filters" }, 400);
-  const gate = await searchConsoleAccess(request, env);
+  const gate = await searchConsoleAccess(request, env, access);
   if (gate.response) return gate.response;
   const site = await withSite(request, env, gate, input.site);
   if (site.response) return site.response;
@@ -335,14 +333,14 @@ export async function apiGscQuery(request, env) {
   } catch (error) {
     return googleFailure(error);
   }
-}
+});
 
-export async function apiGscInspect(request, env) {
+export const apiGscInspect = withApiAccess(async function apiGscInspect(request, env, access) {
   const parsed = await parseJsonBody(request, GscInspectBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const urls = [...new Set(parsed.data.urls.map((url) => url.trim()).filter((url) => /^https?:\/\//i.test(url)))];
   if (!urls.length) return jsonNoStore({ error: "Pass full URLs, like https://example.com/page." }, 400);
-  const gate = await searchConsoleAccess(request, env);
+  const gate = await searchConsoleAccess(request, env, access);
   if (gate.response) return gate.response;
   const site = await withSite(request, env, gate, parsed.data.site || urls[0]);
   if (site.response) return site.response;
@@ -385,10 +383,10 @@ export async function apiGscInspect(request, env) {
     notIndexed: results.filter((entry) => entry.indexed === false).map((entry) => entry.url),
     results
   });
-}
+});
 
-export async function apiGscSitemaps(request, env) {
-  const gate = await searchConsoleAccess(request, env);
+export const apiGscSitemaps = withApiAccess(async function apiGscSitemaps(request, env, access) {
+  const gate = await searchConsoleAccess(request, env, access);
   if (gate.response) return gate.response;
   const site = await withSite(request, env, gate, new URL(request.url).searchParams.get("site") || "");
   if (site.response) return site.response;
@@ -414,14 +412,14 @@ export async function apiGscSitemaps(request, env) {
   } catch (error) {
     return googleFailure(error);
   }
-}
+});
 
 const SitemapSubmitBody = body({ site: z.string().max(300).optional(), sitemap: z.string().min(8).max(2048) });
 
-export async function apiGscSubmitSitemap(request, env) {
+export const apiGscSubmitSitemap = withApiAccess(async function apiGscSubmitSitemap(request, env, access) {
   const parsed = await parseJsonBody(request, SitemapSubmitBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
-  const gate = await searchConsoleAccess(request, env);
+  const gate = await searchConsoleAccess(request, env, access);
   if (gate.response) return gate.response;
   if (!grantedScopes(gate.connection.scopes).sitemaps) {
     return jsonNoStore(
@@ -450,10 +448,10 @@ export async function apiGscSubmitSitemap(request, env) {
   } catch (error) {
     return googleFailure(error);
   }
-}
+});
 
-export async function apiGscOpportunities(request, env) {
-  const gate = await searchConsoleAccess(request, env);
+export const apiGscOpportunities = withApiAccess(async function apiGscOpportunities(request, env, access) {
+  const gate = await searchConsoleAccess(request, env, access);
   if (gate.response) return gate.response;
   const site = await withSite(request, env, gate, new URL(request.url).searchParams.get("site") || "");
   if (site.response) return site.response;
@@ -478,7 +476,7 @@ export async function apiGscOpportunities(request, env) {
     next_steps:
       "Map each URL to its file in the codebase, then: rewrite <title> and meta for goldenPages first (pages scored against this site's own click-through curve, already checked for indexing and canonicals; lead with each page's top queries) and then ctrLeaks, expand and interlink strikingDistance pages, answer breakouts and fanOut queries on the ranking page, merge or retarget cannibalization pairs, and fix the blockers listed under index.notIndexed and sitemaps."
   });
-}
+});
 
 const INTENTS = {
   comparison: {
@@ -495,13 +493,13 @@ const INTENTS = {
   }
 };
 
-export async function apiGscIntent(request, env) {
+export const apiGscIntent = withApiAccess(async function apiGscIntent(request, env, access) {
   const params = new URL(request.url).searchParams;
   const intent = INTENTS[params.get("kind") || ""];
   if (!intent) return jsonNoStore({ error: "Pass kind=comparison or kind=question." }, 400);
   const range = gscDateRange({ period: params.get("period") || "28d" });
   if (range.error) return jsonNoStore({ error: range.error }, 400);
-  const gate = await searchConsoleAccess(request, env);
+  const gate = await searchConsoleAccess(request, env, access);
   if (gate.response) return gate.response;
   const site = await withSite(request, env, gate, params.get("site") || "");
   if (site.response) return site.response;
@@ -543,4 +541,4 @@ export async function apiGscIntent(request, env) {
   } catch (error) {
     return googleFailure(error);
   }
-}
+});
