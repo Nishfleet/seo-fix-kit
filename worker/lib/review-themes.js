@@ -13,7 +13,7 @@ import { MAPS_COST_USD } from "../../shared/local-rank-grid.js";
 import { vendorCallBilled } from "../../shared/spend-budget.js";
 import { cleanText } from "../../shared/text.js";
 import * as googleApi from "./google.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
 const REVIEWS_URL = "https://google.serper.dev/reviews";
@@ -117,7 +117,11 @@ export async function runReviewThemes(
     const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
     let payload;
     try {
-      const response = await fetcher("https://api.anthropic.com/v1/messages", {
+      const response = await meteredAiFetch(
+        env,
+        "review-themes",
+        fetcher
+      )("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: {
           "content-type": "application/json",

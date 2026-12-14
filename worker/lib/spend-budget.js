@@ -1,10 +1,11 @@
-import { AI_PROVIDER_HOSTS, browserCostUsd, estimateAiCostUsd } from "../../shared/ai-pricing.js";
+import { AI_PROVIDER_HOSTS, browserCostUsd, estimateAiCostUsd, maxAiCostUsd } from "../../shared/ai-pricing.js";
 import {
   MONTHLY_DATA_BUDGET_USD,
   PAID_DATA_DEADLINE_MS,
   createAllowance,
   spendMonth
 } from "../../shared/spend-budget.js";
+import { AI_METERED, AI_PAUSED_MESSAGE, AI_SPEND_RESERVED, AiBudgetError, requestUrl } from "./ai-spend-guard.js";
 import { emailEyebrow, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "./email.js";
@@ -381,19 +382,29 @@ const CEILING_COPY = {
   },
   ai: {
     what: "AI provider",
-    calls: "Estimated AI provider calls (AI visibility, report and app translation, ad copy)",
-    after: "Calls keep running: check the provider consoles and their hard caps.",
+    calls: "Estimated AI provider calls (AI visibility, report and app translation, ad copy and the other AI features)",
+    after:
+      "No more AI provider calls run until midnight UTC: AI features show a paused message and scheduled AI work picks up again tomorrow.",
     setting: "AI_SPEND_DAILY_USD",
-    preheader: "Check the AI provider consoles."
+    preheader: "AI calls are paused until midnight UTC."
   }
 };
 
-export function buildSpendCeilingEmail({ spent, limit, day, kind = "data" }) {
+function breakdownLines(rows) {
+  return (rows || [])
+    .filter((row) => Number(row.usd) > 0.0049)
+    .slice(0, 8)
+    .map((row) => `${row.vendor}: $${Number(row.usd).toFixed(2)} (${Number(row.calls) || 0} calls)`);
+}
+
+export function buildSpendCeilingEmail({ spent, limit, day, kind = "data", breakdown = [] }) {
   if (kind === "ai") {
     const copy = CEILING_COPY.ai;
+    const lines = breakdownLines(breakdown);
+    const listText = lines.length ? ` Biggest today: ${lines.join("; ")}.` : "";
     return {
       subject: `${copy.what} spend hit the ${limit} daily ceiling`,
-      text: `${copy.calls} reached ${spent} on ${day} UTC, the daily ceiling of ${limit}. ${copy.after} Raise ${copy.setting} to move the ceiling.`,
+      text: `${copy.calls} reached ${spent} on ${day} UTC, the daily ceiling of ${limit}. ${copy.after}${listText} Raise ${copy.setting} to move the ceiling.`,
       html: [
         emailEyebrow("Ops alert", "bad"),
         emailHeading(`${copy.what} spend hit the ${limit} daily ceiling`),
@@ -401,7 +412,9 @@ export function buildSpendCeilingEmail({ spent, limit, day, kind = "data" }) {
           `${escapeHtml(copy.calls)} reached <strong style="font-weight:600">${escapeHtml(spent)}</strong> on ${escapeHtml(day)} UTC, the daily ceiling of ${escapeHtml(limit)}.`,
           { html: true }
         ),
-        emailText(`${escapeHtml(copy.after)} Raise <code>${copy.setting}</code> to move the ceiling.`, { html: true })
+        emailText(escapeHtml(copy.after)),
+        lines.length ? emailText(`Biggest today: ${lines.map(escapeHtml).join("<br>")}`, { html: true }) : "",
+        emailText(`Raise <code>${copy.setting}</code> to move the ceiling.`, { html: true })
       ].join(""),
       preheader: `${spent} spent on ${day} UTC. ${copy.preheader}`
     };
@@ -425,10 +438,10 @@ export function buildSpendCeilingEmail({ spent, limit, day, kind = "data" }) {
   };
 }
 
-async function alertCeiling(env, today, ceiling, day, kind = "data") {
+async function alertCeiling(env, today, ceiling, day, kind = "data", breakdown = []) {
   const spent = `$${today.toFixed(2)}`;
   const limit = `$${ceiling}`;
-  const email = buildSpendCeilingEmail({ spent, limit, day, kind });
+  const email = buildSpendCeilingEmail({ spent, limit, day, kind, breakdown });
   await sendPushAlert(env, email.subject).catch(() => 0);
   if (!env?.EMAIL || !emailSender(env)) return;
   await sendWorkerEmail(env, { to: SUPPORT_EMAIL, ...email, tag: "ops-alert" }).catch(() => {});
@@ -440,17 +453,126 @@ async function addGlobalSpend(env, owner, vendor, usd, now) {
   return spentUsd(env, owner, day);
 }
 
+const AI_FEATURE_SHARE = Object.freeze({ "ui-translation": 0.3 });
+
+export function aiFeatureCeiling(env, feature) {
+  if (feature === "ui-translation") {
+    const own = ceilingFrom(env?.AI_TRANSLATION_DAILY_USD, NaN);
+    if (Number.isFinite(own)) return Math.min(own, aiDailyCeiling(env));
+  }
+  const share = AI_FEATURE_SHARE[feature];
+  return share === undefined ? null : aiDailyCeiling(env) * share;
+}
+
+const RESERVE_AI = `INSERT INTO vendor_spend (owner_email, month, vendor, calls, usd, updated_at)
+  SELECT ?1, ?2, ?3, 1, ?4, ?5 WHERE (SELECT COALESCE(SUM(usd), 0) FROM vendor_spend WHERE owner_email = ?1 AND
+  month = ?2) + ?4 <= ?6 + 1e-9 AND (?7 IS NULL OR (SELECT COALESCE(SUM(usd), 0) FROM vendor_spend WHERE
+  owner_email = ?1 AND month = ?2 AND vendor LIKE ?8) + ?4 <= ?7 + 1e-9) ON CONFLICT (owner_email, month, vendor)
+  DO UPDATE SET calls = calls + 1, usd = usd + excluded.usd, updated_at = excluded.updated_at`;
+const SETTLE_AI = `UPDATE vendor_spend SET usd = MAX(0, usd + ?4), updated_at = ?5 WHERE owner_email = ?1 AND
+  month = ?2 AND vendor = ?3`;
+const AI_ALERT_OWNER = "*ai-alert";
+
+async function aiBreakdown(env, day) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT vendor, calls, usd FROM vendor_spend WHERE owner_email = ? AND month = ? ORDER BY usd DESC LIMIT 8`
+  )
+    .bind(AI_SPEND_OWNER, day)
+    .all()
+    .catch(() => null);
+  return rows?.results || [];
+}
+
+async function alertAiCeilingOnce(env, day) {
+  try {
+    const marked = await env.WAITLIST_DB.prepare(
+      `INSERT INTO vendor_spend (owner_email, month, vendor, calls, usd, updated_at) VALUES (?, ?, 'sent', 1, 0, ?)
+        ON CONFLICT (owner_email, month, vendor) DO NOTHING`
+    )
+      .bind(AI_ALERT_OWNER, day, new Date().toISOString())
+      .run();
+    if (Number(marked?.meta?.changes || 0) !== 1) return;
+    const [today, breakdown] = await Promise.all([spentUsd(env, AI_SPEND_OWNER, day), aiBreakdown(env, day)]);
+    await alertCeiling(env, today, aiDailyCeiling(env), day, "ai", breakdown);
+  } catch {
+    return;
+  }
+}
+
+export async function aiBudgetLeftUsd(env, feature = "", now = Date.now()) {
+  if (!env?.WAITLIST_DB) return 0;
+  const day = spendDay(now);
+  const total = await spentUsd(env, AI_SPEND_OWNER, day, { failClosed: true });
+  let left = aiDailyCeiling(env) - total;
+  const featureCap = feature ? aiFeatureCeiling(env, feature) : null;
+  if (featureCap !== null && Number.isFinite(left)) {
+    const row = await env.WAITLIST_DB.prepare(
+      `SELECT COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = ? AND month = ? AND vendor LIKE ?`
+    )
+      .bind(AI_SPEND_OWNER, day, `%:${feature}`)
+      .first()
+      .catch(() => null);
+    left = row ? Math.min(left, featureCap - (Number(row.usd) || 0)) : 0;
+  }
+  return Number.isFinite(left) ? Math.max(0, left) : 0;
+}
+
+export async function reserveAiSpend(env, { provider, model, feature, bodyText }, now = Date.now()) {
+  if (!env?.WAITLIST_DB) throw new AiBudgetError(AI_PAUSED_MESSAGE, "no-counter");
+  const day = spendDay(now);
+  const vendor = `${provider}:${feature}`;
+  const usd = Number(maxAiCostUsd(provider, model, bodyText).toFixed(6));
+  const featureCap = aiFeatureCeiling(env, feature);
+  let result;
+  try {
+    result = await env.WAITLIST_DB.prepare(RESERVE_AI)
+      .bind(
+        AI_SPEND_OWNER,
+        day,
+        vendor,
+        usd,
+        new Date(now).toISOString(),
+        aiDailyCeiling(env),
+        featureCap,
+        `%:${feature}`
+      )
+      .run();
+  } catch {
+    throw new AiBudgetError(AI_PAUSED_MESSAGE, "no-counter");
+  }
+  if (Number(result?.meta?.changes || 0) !== 1) {
+    const total = await spentUsd(env, AI_SPEND_OWNER, day, { failClosed: true });
+    const whole = total + usd > aiDailyCeiling(env) + 1e-9;
+    if (whole) await alertAiCeilingOnce(env, day);
+    throw new AiBudgetError(AI_PAUSED_MESSAGE, whole ? "ceiling" : "feature-share");
+  }
+  return { day, vendor, usd };
+}
+
+export async function settleAiSpend(env, reservation, actualUsd) {
+  const delta = Number((Math.max(0, Number(actualUsd) || 0) - reservation.usd).toFixed(6));
+  if (!delta) return;
+  await env.WAITLIST_DB.prepare(SETTLE_AI)
+    .bind(AI_SPEND_OWNER, reservation.day, reservation.vendor, delta, new Date().toISOString())
+    .run()
+    .catch(() => null);
+}
+
 export async function recordAiSpend(env, { provider, model, feature, payload }, now = Date.now()) {
   if (!env?.WAITLIST_DB || !provider) return 0;
   const usd = estimateAiCostUsd(provider, model, payload);
   try {
     const today = await addGlobalSpend(env, AI_SPEND_OWNER, `${provider}:${feature}`, usd, now);
     const ceiling = aiDailyCeiling(env);
-    if (today >= ceiling && today - usd < ceiling) await alertCeiling(env, today, ceiling, spendDay(now), "ai");
+    if (today >= ceiling && today - usd < ceiling) await alertAiCeilingOnce(env, spendDay(now));
   } catch {
     return usd;
   }
   return usd;
+}
+
+function requestBodyText(init) {
+  return typeof init?.body === "string" ? init.body : "";
 }
 
 function requestModel(url, init) {
@@ -463,24 +585,31 @@ function requestModel(url, init) {
   }
 }
 
+export { AI_PAUSED_MESSAGE, AiBudgetError, isAiBudgetError, installAiFetchGuard } from "./ai-spend-guard.js";
+
 export function meteredAiFetch(env, feature, fetcher) {
-  return async (input, init) => {
-    const response = await fetcher(input, init);
-    let url;
-    try {
-      url = new URL(typeof input === "string" ? input : input.url);
-    } catch {
+  if (fetcher?.[AI_METERED]) return fetcher;
+  const metered = async (input, init) => {
+    const url = requestUrl(input);
+    const provider = url ? AI_PROVIDER_HOSTS[url.hostname] : "";
+    if (!provider) return fetcher(input, init);
+    const model = requestModel(url, init);
+    const reservation = await reserveAiSpend(env, { provider, model, feature, bodyText: requestBodyText(init) });
+    const response = await fetcher(input, { ...init, [AI_SPEND_RESERVED]: true });
+    if (!response?.ok) {
+      await settleAiSpend(env, reservation, 0);
       return response;
     }
-    const provider = AI_PROVIDER_HOSTS[url.hostname];
-    if (!provider || !env?.WAITLIST_DB || !response?.ok || typeof response.clone !== "function") return response;
+    if (typeof response.clone !== "function") return response;
     const payload = await response
       .clone()
       .json()
       .catch(() => null);
-    if (payload) await recordAiSpend(env, { provider, model: requestModel(url, init), feature, payload });
+    if (payload) await settleAiSpend(env, reservation, estimateAiCostUsd(provider, model, payload));
     return response;
   };
+  metered[AI_METERED] = true;
+  return metered;
 }
 
 export async function recordBrowserSeconds(env, seconds, now = Date.now()) {

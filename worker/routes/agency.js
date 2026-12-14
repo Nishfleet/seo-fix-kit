@@ -63,7 +63,9 @@ import { cleanTimeZone, clientLayoutText, clientText, clientTranslator } from ".
 import { isUiLanguage } from "../../shared/ui-language.js";
 import { clientLocaleFor, realignSchedules, workspaceSettings } from "../lib/workspace-settings.js";
 import { translatorConfigured } from "./report-translation.js";
+import { meteredAiFetch } from "../lib/spend-budget.js";
 import { clientReportHostAccess, reportBrandingForOwner, reportDomainForHost } from "./shares.js";
+import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
 const HOST = /^[a-z0-9.-]{1,253}$/;
 const PORTAL_ID = /^[a-f0-9]{16}$/;
@@ -1172,7 +1174,8 @@ function vendorFetch(input, init) {
   return fetch(input, init);
 }
 
-export async function writeSummary(env, languageName, facts, fetcher = vendorFetch) {
+export async function writeSummary(env, languageName, facts, unmetered = vendorFetch) {
+  const fetcher = meteredAiFetch(env, "client-summary", unmetered);
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
   const response = await fetcher("https://api.anthropic.com/v1/messages", {
@@ -1229,6 +1232,7 @@ export function clientSummaryHandler({ fetcher = vendorFetch } = {}) {
     try {
       summary = await writeSummary(env, languages[language], summaryFacts(report), fetcher);
     } catch (error) {
+      if (isAiBudgetError(error)) return aiPausedResponse();
       return json({ error: `${cleanText(error?.message || "The summary didn't finish.", 160)} Try again.` }, 502);
     }
     const now = nowIso();

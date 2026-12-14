@@ -5,6 +5,7 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
+import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
 export async function runReportAdCopy(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -26,6 +27,7 @@ export async function runReportAdCopy(request, env) {
     });
     return jsonNoStore({ ok: true, ...result });
   } catch (error) {
+    if (isAiBudgetError(error)) return aiPausedResponse();
     if (error instanceof AdCopyError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore({ error: "The ad writer didn't answer. Try again." }, 502);
   }

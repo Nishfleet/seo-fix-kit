@@ -15,6 +15,7 @@ import {
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
+import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
 const reportIdFromPath = (rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
@@ -77,9 +78,11 @@ export async function apiSaveOutreach(request, env) {
 }
 
 const outreachError = (error) =>
-  error instanceof LinkOutreachError
-    ? jsonNoStore({ error: error.message, code: error.code }, error.status)
-    : jsonNoStore({ error: "That didn't work. Try again." }, 502);
+  isAiBudgetError(error)
+    ? aiPausedResponse()
+    : error instanceof LinkOutreachError
+      ? jsonNoStore({ error: error.message, code: error.code }, error.status)
+      : jsonNoStore({ error: "That didn't work. Try again." }, 502);
 
 export async function reportLinkOutreach(request, env) {
   const loaded = await ownedReport(request, env);

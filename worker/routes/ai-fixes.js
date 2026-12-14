@@ -8,6 +8,7 @@ import { reportFixesUnlocked } from "./fix-kit.js";
 import { askReport } from "../lib/report-assistant.js";
 import { schemaFromUrl } from "../lib/schema-from-url.js";
 import { goldenFromReport, goldenPagesStatus, saveGoldenBaselines } from "../lib/golden-pages.js";
+import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
 const GenerateBody = body({
   kinds: z
@@ -62,6 +63,7 @@ export async function generateAiFixes(request, env, params) {
       pageUrls: parsed.data.pageUrls || []
     });
   } catch (error) {
+    if (isAiBudgetError(error)) return aiPausedResponse();
     if (error instanceof AiFixError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore({ error: "The AI writer didn't answer. Try again." }, 502);
   }
@@ -152,6 +154,7 @@ export async function askReportAssistant(request, env, params) {
     });
     return jsonNoStore({ ok: true, ...answer });
   } catch (error) {
+    if (isAiBudgetError(error)) return aiPausedResponse();
     if (error instanceof AiFixError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore({ error: "The assistant didn't answer. Try again." }, 502);
   }
@@ -182,6 +185,7 @@ export async function startSchemaFromUrl(request, env, params) {
       sourceUrl: sourceUrl.href
     });
   } catch (error) {
+    if (isAiBudgetError(error)) return aiPausedResponse();
     if (error instanceof AiFixError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore({ error: "The AI writer didn't answer. Try again." }, 502);
   }

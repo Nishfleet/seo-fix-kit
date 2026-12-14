@@ -164,6 +164,7 @@ test("the scheduled UI translator fills only missing strings, per language, and 
   const objects = new Map([["ui-translations/es.json", JSON.stringify({ Old: "Viejo", Save: "Guardar" })]]);
   const env = {
     AI_VISIBILITY_ANTHROPIC_API_KEY: "key",
+    WAITLIST_DB: createTestD1(),
     REPORTS: {
       get: async (key) => (objects.has(key) ? { text: async () => objects.get(key) } : null),
       put: async (key, value) => objects.set(key, value)
@@ -202,6 +203,7 @@ test("the language picker lists only languages whose interface dictionary is nea
   const objects = new Map();
   const env = {
     AI_VISIBILITY_ANTHROPIC_API_KEY: "key",
+    WAITLIST_DB: createTestD1(),
     REPORTS: {
       get: async (key) => (objects.has(key) ? { text: async () => objects.get(key) } : null),
       put: async (key, value) => objects.set(key, value)

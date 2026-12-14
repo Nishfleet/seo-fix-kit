@@ -13,8 +13,9 @@ import {
 } from "../../shared/ai-page-fixes.js";
 import { cleanText } from "../../shared/text.js";
 import { customerSiteRequest } from "./fix-connections.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
+import { isAiBudgetError } from "./ai-spend-guard.js";
 
 export const AI_META_CALL_USD = 0.1;
 export const AI_ALT_CALL_USD = 0.08;
@@ -36,6 +37,11 @@ const chunk = (items, size) => {
   const out = [];
   for (let index = 0; index < items.length; index += size) out.push(items.slice(index, index + size));
   return out;
+};
+
+export const refundIfPaused = (allowance, usd) => (error) => {
+  if (isAiBudgetError(error)) allowance.refund(usd);
+  throw error;
 };
 
 export async function writeAiFixes(
@@ -74,7 +80,7 @@ export async function writeAiFixes(
         }
         const payload = await callModel(env, fetcher, model, META_SCHEMA, [
           { type: "text", text: metaPrompt(voice, batch) }
-        ]);
+        ]).catch(refundIfPaused(allowance, AI_META_CALL_USD));
         const found = metaDrafts(payload, batch, voice);
         if (!payload) skipped += batch.length;
         drafts.push(...found);
@@ -97,7 +103,9 @@ export async function writeAiFixes(
           ...loaded.map((image) => ({ type: "image", source: image.source })),
           { type: "text", text: altPrompt(voice, loaded) }
         ];
-        const payload = await callModel(env, fetcher, model, ALT_SCHEMA, content);
+        const payload = await callModel(env, fetcher, model, ALT_SCHEMA, content).catch(
+          refundIfPaused(allowance, AI_ALT_CALL_USD)
+        );
         if (!payload) skipped += loaded.length;
         drafts.push(...altDrafts(payload, loaded));
       }
@@ -135,7 +143,8 @@ export async function loadAiDrafts(env, ownerEmail, reportId) {
   return (rows.results || []).map(publicDraft);
 }
 
-export async function callModel(env, fetcher, model, schema, content) {
+export async function callModel(env, unmetered, model, schema, content) {
+  const fetcher = meteredAiFetch(env, "page-fixes", unmetered);
   const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
   const response = await fetcher("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -153,7 +162,10 @@ export async function callModel(env, fetcher, model, schema, content) {
       messages: [{ role: "user", content }]
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS)
-  }).catch(() => null);
+  }).catch((error) => {
+    if (isAiBudgetError(error)) throw error;
+    return null;
+  });
   if (!response?.ok) return null;
   const payload = await response.json().catch(() => null);
   if (!payload || payload.stop_reason === "refusal") return null;

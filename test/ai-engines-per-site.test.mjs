@@ -204,7 +204,8 @@ test("local mode asks each area, asks Google AI Mode from that place within the 
 test("Meta AI answers through Meta's Model API with web search and its cost is metered", async () => {
   const { askEngine, configuredEngines } = await import("../worker/lib/ai-answer-engines.js");
   const { aiUsage, AI_PROVIDER_HOSTS } = await import("../shared/ai-pricing.js");
-  const env = { AI_VISIBILITY_META_API_KEY: "m" };
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const env = { AI_VISIBILITY_META_API_KEY: "m", WAITLIST_DB: createTestD1() };
   const [engine] = configuredEngines(env);
   assert.deepEqual(engine, { key: "meta", model: "muse-spark-1.3" });
   let sent;

@@ -6,7 +6,7 @@ import { runBounded } from "../lib/bounded.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { hasAnyPaidPlan } from "../lib/paid-features.js";
 import { ownerReportRow } from "../lib/report-data.js";
-import { meteredAiFetch } from "../lib/spend-budget.js";
+import { isAiBudgetError, meteredAiFetch } from "../lib/spend-budget.js";
 import { parseJson } from "../lib/text.js";
 
 const BATCH_SIZE = 50;
@@ -38,6 +38,12 @@ function translatorPrompt(language, strings, audience = REPORT_AUDIENCE) {
   ].join("\n");
 }
 
+function paidFailure(message) {
+  const error = new Error(message);
+  error.paid = true;
+  return error;
+}
+
 export async function translateBatch(env, language, strings, fetcher, audience = REPORT_AUDIENCE) {
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
@@ -66,11 +72,11 @@ export async function translateBatch(env, language, strings, fetcher, audience =
     error.retryAfter = Number(response.headers.get("retry-after")) || 0;
     throw error;
   }
-  if (payload.stop_reason !== "end_turn") throw new Error("The translator stopped early.");
+  if (payload.stop_reason !== "end_turn") throw paidFailure("The translator stopped early.");
   const text = (payload.content || []).find((block) => block.type === "text")?.text || "";
   const translations = parseJson(text, null)?.translations;
   if (!Array.isArray(translations) || translations.length !== strings.length) {
-    throw new Error("The translator returned a different number of strings.");
+    throw paidFailure("The translator returned a different number of strings.");
   }
   return strings.map((source, index) => [source, cleanText(translations[index], 4000) || source]);
 }
@@ -78,7 +84,8 @@ export async function translateBatch(env, language, strings, fetcher, audience =
 const RETRY_DELAYS_MS = [2_000, 8_000];
 const MAX_RETRY_AFTER_MS = 20_000;
 const retryable = (error) =>
-  [429, 500, 502, 503, 529].includes(Number(error?.status)) || error?.name === "TimeoutError";
+  !isAiBudgetError(error) &&
+  ([429, 500, 502, 503, 529].includes(Number(error?.status)) || error?.name === "TimeoutError");
 const defaultWait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function translateBatchWithRetry(env, language, strings, fetcher, { audience, wait = defaultWait } = {}) {

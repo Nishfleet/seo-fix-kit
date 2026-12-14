@@ -15,11 +15,14 @@ import { PublishError } from "../lib/post-publish.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { parseJson } from "../lib/text.js";
 import { resolveApiAuditReport, teaserLock } from "./developer-api.js";
+import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
 const failure = (error) =>
-  error instanceof PostStackError || error instanceof PublishError
-    ? jsonNoStore({ error: error.message, code: error.code, ...error.extra }, error.status)
-    : jsonNoStore({ error: "That didn't work. Try again." }, 502);
+  isAiBudgetError(error)
+    ? aiPausedResponse()
+    : error instanceof PostStackError || error instanceof PublishError
+      ? jsonNoStore({ error: error.message, code: error.code, ...error.extra }, error.status)
+      : jsonNoStore({ error: "That didn't work. Try again." }, 502);
 
 const readBody = (request) => request.json().catch(() => ({}));
 

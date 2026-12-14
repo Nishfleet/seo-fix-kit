@@ -31,7 +31,7 @@ import { publishToChannel } from "./post-publish.js";
 import { brandFor, politeFetcher } from "./link-outreach.js";
 import { runBounded } from "./bounded.js";
 import { deliverApiWebhooks } from "./webhooks.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
 export const POST_STACK_COST_USD = 0.05;
@@ -189,7 +189,8 @@ export async function postStacksFor(env, ownerEmail, report, { now = Date.now() 
   };
 }
 
-async function writeDrafts(env, fetcher, prompt) {
+async function writeDrafts(env, unmetered, prompt) {
+  const fetcher = meteredAiFetch(env, "post-stack", unmetered);
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   const response = await fetcher("https://api.anthropic.com/v1/messages", {
     method: "POST",

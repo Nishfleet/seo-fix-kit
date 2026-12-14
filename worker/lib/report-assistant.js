@@ -1,6 +1,6 @@
 import { ASSISTANT_SCHEMA, assistantAnswer, assistantPrompt } from "../../shared/report-assistant.js";
 import { cleanText } from "../../shared/text.js";
-import { AiFixError, aiFixesConfigured, callModel, vendorFetch } from "./ai-page-fixes.js";
+import { AiFixError, aiFixesConfigured, callModel, refundIfPaused, vendorFetch } from "./ai-page-fixes.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 
 export const ASSISTANT_CALL_USD = 0.05;
@@ -30,7 +30,7 @@ export async function askReport(
   try {
     payload = await callModel(env, fetcher, model, ASSISTANT_SCHEMA, [
       { type: "text", text: assistantPrompt(report, question, history) }
-    ]);
+    ]).catch(refundIfPaused(allowance, ASSISTANT_CALL_USD));
   } finally {
     await recordSpend(env, ownerEmail, "anthropic-assistant", allowance, now);
   }

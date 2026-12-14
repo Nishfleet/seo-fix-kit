@@ -20,11 +20,17 @@ layout and saves a screenshot of each.
 - **Where translations come from**: a scheduled task (every 15 minutes)
   translates every listed string that has no translation yet, with the same
   Anthropic key as report translations (`AI_VISIBILITY_ANTHROPIC_API_KEY`),
-  at most 360 strings per language per run, and stores them in R2
-  (`ui-translations/<lang>.json`, served at `/api/ui-translations/<lang>`).
-  The first full set (about 1,550 strings per language, 17 languages) takes about an hour
-  and costs a few dollars once; after that only new strings are sent, and
-  nothing is called when nothing is missing. A native speaker can override
+  at most 360 strings per language and 600 in all per run, and stores them
+  in R2 (`ui-translations/<lang>.json`, served at `/api/ui-translations/<lang>`).
+  The first full set (about 6,300 strings per language, 18 languages) is
+  spread over several days: the backfill may use at most 30% of the daily AI
+  ceiling (`AI_TRANSLATION_DAILY_USD` sets its own figure), skips the run when
+  that share is used up and picks up the next day. After that only new
+  strings are sent, and nothing is called when nothing is missing. A batch
+  the model answers badly is retried in batches of 10, then one string at a
+  time; a string that fails three times rests for 7 days
+  (`ui-translations/failures.json`). An overloaded or failed provider answer
+  costs nothing and is simply tried on the next run. A native speaker can override
   any line by committing `public/i18n/<lang>.json` (`{"English": "Translation"}`),
   which wins and is never re-translated.
 - **In the page** (`src/lib/ui-language.js`): after React renders, a

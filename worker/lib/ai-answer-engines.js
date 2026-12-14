@@ -565,7 +565,7 @@ export function judgeEngine(env) {
 export function askJudge(env, judge, prompt, fetcher = vendorFetch) {
   const definition = JUDGES[judge?.key];
   if (!definition) return Promise.reject(new EngineError(`Unknown judge ${judge?.key}`));
-  return definition.ask(env, judge.model, prompt, fetcher);
+  return definition.ask(env, judge.model, prompt, meteredAiFetch(env, "ai-visibility-judge", fetcher));
 }
 
 export function engineStatus(env) {

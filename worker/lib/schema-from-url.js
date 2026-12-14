@@ -6,7 +6,7 @@ import {
   sourceSchema
 } from "../../shared/schema-from-url.js";
 import { cleanText } from "../../shared/text.js";
-import { AiFixError, aiFixesConfigured, callModel, vendorFetch } from "./ai-page-fixes.js";
+import { AiFixError, aiFixesConfigured, callModel, refundIfPaused, vendorFetch } from "./ai-page-fixes.js";
 import { customerSiteRequest } from "./fix-connections.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 
@@ -53,7 +53,7 @@ export async function schemaFromUrl(
   try {
     payload = await callModel(env, fetcher, model, SCHEMA_REMIX_SCHEMA, [
       { type: "text", text: schemaRemixPrompt(source.template, report, pageUrl) }
-    ]);
+    ]).catch(refundIfPaused(allowance, SCHEMA_FROM_URL_USD));
   } finally {
     await recordSpend(env, ownerEmail, "anthropic-schema-from-url", allowance, now);
   }

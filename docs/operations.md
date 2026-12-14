@@ -224,14 +224,29 @@ removing the site keeps it removed. `OWN_BRAND_TRACKING=off` turns it off.
 `vendor_spend` keeps per UTC day: owner `*` for paid Google data calls
 (`DATA_SPEND_DAILY_USD`, default $20, a hard stop), owner `*ai` for the
 estimated cost of AI provider calls by provider and feature (AI visibility,
-report and app translation, ad copy; from each response's token usage and
-the list prices in `shared/ai-pricing.js`), and owner `*browser` for Browser
-Rendering sessions and their estimated cost from open time. Crossing
-`AI_SPEND_DAILY_USD` (default $25) emails and pushes once a day; calls keep
-running. The digest shows yesterday's AI cost and browser minutes. Set by
-hand too: Cloudflare budget alerts (Billing, Budget alerts) and a hard
-monthly cap in each AI provider console. The Workers spend limit does not
-cover Browser Rendering or AI.
+report and app translation, ad copy, page fixes, the report assistant,
+post stacks, outreach drafts, review replies and themes, client summaries;
+from each response's token usage and the list prices in
+`shared/ai-pricing.js`), and owner `*browser` for Browser Rendering sessions
+and their estimated cost from open time.
+
+`AI_SPEND_DAILY_USD` (default $25) is a hard stop. Every AI provider call goes
+through `meteredAiFetch` (`worker/lib/spend-budget.js`), which first reserves
+the most the call can cost (prompt size, `max_tokens`, web searches) with one
+conditional D1 statement, so concurrent calls can't overshoot, then settles to
+the real cost from the response (a failed answer settles to $0; a call that
+dies mid-way keeps its reservation). When the reservation would pass the
+ceiling, the call is never sent: it throws `AiBudgetError`, the route answers
+503 with `code: "AI_BUDGET_PAUSED"` and a plain message, scheduled AI work
+stops for the run, and one email and push go out that day with the biggest
+features. If the counter can't be read, calls are refused (fail closed). A
+direct `fetch` to an AI provider host that skips the meter is refused by
+`installAiFetchGuard` (`worker/lib/ai-spend-guard.js`). The app translation
+backfill may use at most 30% of the day (`AI_TRANSLATION_DAILY_USD` overrides
+it). The digest shows yesterday's AI cost and browser minutes. Set by hand
+too: Cloudflare budget alerts (Billing, Budget alerts) and a hard monthly cap
+in each AI provider console. The Workers spend limit does not cover Browser
+Rendering or AI.
 
 ### Past incidents
 
@@ -263,7 +278,7 @@ and otherwise once a year.
 | Large crawls | `SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN`, `SEOFIXKIT_LARGE_CRAWL_ENABLED`, `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED` | Setting a new value on the Worker and the crawl workers together. |
 | Switches (not secret) | `SEOFIXKIT_LAUNCH_DATE`, `SEOFIXKIT_LAUNCH_EMAIL`, `SEOFIXKIT_REFERRALS`, `SEOFIXKIT_TEASER_REPORTS`, `SEOFIXKIT_PAGESPEED_DISABLED`, `SEOFIXKIT_EMAIL_FROM`, `SEOFIXKIT_REPLY_TO`, `SEOFIXKIT_APP_ORIGIN`, `SEOFIXKIT_APP_HOSTS`, `SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET`, `SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS` (see `docs/white-label-email.md`), `INTERNAL_EMAIL_DOMAINS` | n/a |
 | Backups (GitHub Actions secrets) | `D1_REST_API_TOKEN`, `AGE_RECIPIENT` | Cloudflare API tokens page; age key pair. |
-| Reliability | `SYNTHETIC_CHECK_TOKEN` (Worker secret and GitHub Actions secret, same value), `ALERT_NTFY_URL`, `SLACK_ALERT_WEBHOOK_URL`, `AI_SPEND_DAILY_USD`. GitHub Actions only: secrets `SYNTHETIC_CANARY_EMAIL`, `SMOKE_MCP_TOKEN`, `DODO_SYNTHETIC_TEST_API_KEY`, variable `DODO_SYNTHETIC_TEST_PRODUCT_ID` | Setting a new value in both places. |
+| Reliability | `SYNTHETIC_CHECK_TOKEN` (Worker secret and GitHub Actions secret, same value), `ALERT_NTFY_URL`, `SLACK_ALERT_WEBHOOK_URL`, `AI_SPEND_DAILY_USD`, `AI_TRANSLATION_DAILY_USD`. GitHub Actions only: secrets `SYNTHETIC_CANARY_EMAIL`, `SMOKE_MCP_TOKEN`, `DODO_SYNTHETIC_TEST_API_KEY`, variable `DODO_SYNTHETIC_TEST_PRODUCT_ID` | Setting a new value in both places. |
 
 Accounts that hold the business, each with a hardware key or app 2FA and
 recovery codes stored offline: GitHub, Cloudflare, Dodo, Google (Cloud and

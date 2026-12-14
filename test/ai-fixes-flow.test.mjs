@@ -281,3 +281,61 @@ test("AI fixes: limits hold for any model output, and alt ops round-trip through
   );
   assert.equal(live.imageAlts[src], "Team photo");
 });
+
+test("AI fixes answer with the paused message once today's AI budget is used up, and the plan allowance is not charged", async (t) => {
+  const wp = fakeWordPress();
+  const calls = [];
+  t.after(installFetch(wp, calls));
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db, AI_VISIBILITY_ANTHROPIC_API_KEY: "sk-test", AI_SPEND_DAILY_USD: "0" };
+  db.insert("audit_reports", {
+    id: REPORT,
+    url: REPORT_JSON.url,
+    origin: SITE,
+    score: 70,
+    summary_json: "{}",
+    report_json: JSON.stringify(REPORT_JSON),
+    created_at: iso(1),
+    updated_at: iso(1),
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    target_host: "acme-widgets.example",
+    expires_at: iso(-29)
+  });
+  const token = randomBytes(32).toString("hex");
+  db.insert("beta_sessions", {
+    token_hash: createHash("sha256").update(token).digest("hex"),
+    owner_email: OWNER,
+    created_at: iso(0),
+    expires_at: iso(-1),
+    last_seen_at: iso(0),
+    access_mode: "self-serve"
+  });
+  db.insert("fix_requests", {
+    id: "fr-1",
+    report_id: REPORT,
+    owner_email: OWNER,
+    target_url: `${SITE}/`,
+    target_host: "acme-widgets.example",
+    status: "paid",
+    paid_at: iso(0),
+    created_at: iso(0),
+    updated_at: iso(0)
+  });
+  const response = await app.fetch(
+    new Request(`${ORIGIN}/api/reports/${REPORT}/ai-fixes/generate`, {
+      method: "POST",
+      headers: { cookie: `sfk_beta_session=${token}`, "content-type": "application/json" },
+      body: "{}"
+    }),
+    env,
+    ctx
+  );
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.code, "AI_BUDGET_PAUSED");
+  assert.match(body.error, /paused until midnight UTC/);
+  assert.equal(calls.length, 0, "no model call once the day's AI budget is used up");
+  const charged = db.rows(`SELECT COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = '${OWNER}'`);
+  assert.equal(charged[0].usd, 0, "the customer's monthly allowance is refunded");
+});
