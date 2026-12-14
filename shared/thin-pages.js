@@ -160,6 +160,7 @@ export const THIN_PATHS = [
   "/integrations/google-analytics-4",
   "/integrations/google-business-profile",
   "/integrations/google-chat",
+  "/integrations/google-docs",
   "/integrations/google-merchant-center",
   "/integrations/google-search-console",
   "/integrations/google-sheets-looker-studio",
