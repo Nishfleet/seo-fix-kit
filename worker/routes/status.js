@@ -5,7 +5,7 @@ import { jsonNoStore } from "../lib/http.js";
 import { readUpstreamStatus, upstreamTrouble } from "../lib/upstream-status.js";
 import { bindingStatus } from "./health.js";
 import { publicProductPageHtml } from "./pages.js";
-import { configuredEngines } from "../lib/ai-answer-engines.js";
+import { configuredEngines, engineName } from "../lib/ai-answer-engines.js";
 import { aiEngineHealth } from "../lib/attribution.js";
 import { readyIntegrations } from "../lib/integration-ready.js";
 import { openaiAdsConfigured } from "../lib/openai-ads.js";
@@ -51,8 +51,6 @@ async function databaseCheck(env, now = Date.now()) {
   }
 }
 
-const ENGINE_NAMES = { openai: "ChatGPT", anthropic: "Claude", perplexity: "Perplexity", gemini: "Gemini" };
-
 async function webhookDeliveries(env, sinceIso) {
   try {
     const row = await beforeDeadline(
@@ -76,9 +74,7 @@ export async function integrationStatus(env = {}, now = Date.now()) {
     engines.length ? beforeDeadline(aiEngineHealth(env, since)).catch(() => []) : [],
     webhookDeliveries(env, since)
   ]);
-  const failingEngines = [
-    ...new Set(engineHealth.filter((row) => row.failing).map((row) => ENGINE_NAMES[row.provider] || row.provider))
-  ];
+  const failingEngines = [...new Set(engineHealth.filter((row) => row.failing).map((row) => engineName(row.provider)))];
   const webhooksFailing = !webhooks.ok || (webhooks.sent >= 10 && webhooks.delivered === 0);
   const ready = readyIntegrations(env);
   return [
@@ -142,7 +138,7 @@ export async function integrationStatus(env = {}, now = Date.now()) {
       ok: failingEngines.length === 0,
       detail: failingEngines.length
         ? `${failingEngines.join(", ")} answered none of our checks in the last 24 hours. Results for ${failingEngines.length === 1 ? "it" : "them"} are delayed.`
-        : `Weekly checks of ${engines.map((engine) => ENGINE_NAMES[engine.key] || engine.key).join(", ")}.`
+        : `Weekly checks of ${engines.map((engine) => engineName(engine.key)).join(", ")}.`
     },
     {
       key: "webhooks",
