@@ -593,6 +593,12 @@ test("a paid owner's Search Console answers the MCP tools from their own Google 
     if (href.endsWith("/webmasters/v3/sites")) {
       return reply({ siteEntry: [{ siteUrl: "sc-domain:example.com", permissionLevel: "siteOwner" }] });
     }
+    if (href.includes("/searchAnalytics/query") && String(init.body).includes("hourly_all")) {
+      const hour = (index) => new Date(Date.UTC(2026, 11, 14, 12) - index * 3_600_000).toISOString();
+      return reply({
+        rows: Array.from({ length: 30 }, (_, index) => ({ keys: [hour(index), "acme"], clicks: 1, impressions: 10 }))
+      });
+    }
     if (href.includes("/searchAnalytics/query")) {
       return reply({
         rows: [
@@ -619,6 +625,21 @@ test("a paid owner's Search Console answers the MCP tools from their own Google 
     assert.equal(queried.siteUrl, "sc-domain:example.com");
     assert.equal(queried.rows[0].keys.query, "acme vs rival");
     assert.equal(queried.next_offset, 2);
+    const hourly = JSON.parse(
+      (
+        await mcpCall(world, key, "tools/call", {
+          name: "gsc_query",
+          arguments: { site: "example.com", period: "24h", dimensions: ["query"] }
+        })
+      ).body.result.content[0].text
+    );
+    assert.deepEqual(hourly.dimensions, ["hour", "query"]);
+    assert.equal(hourly.period, "24h");
+    assert.equal(hourly.rows.length, 24, "only the last 24 of the 30 hours Google sent");
+    assert.equal(hourly.updatedThrough, "2026-12-14T12:00:00.000Z");
+    assert.equal(hourly.rows[0].keys.hour, "2026-12-14T12:00:00.000Z");
+    const sent = JSON.parse(seen.findLast((entry) => entry.body.includes("hourly_all")).body);
+    assert.deepEqual(sent.dimensions, ["hour", "query"]);
     const compare = await mcpCall(world, key, "tools/call", { name: "gsc_comparison_queries", arguments: {} });
     const comparisons = JSON.parse(compare.body.result.content[0].text).results;
     assert.deepEqual(
