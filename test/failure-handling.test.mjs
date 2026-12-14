@@ -173,7 +173,7 @@ test("translation batches wait out rate limits and give up on other errors", asy
       content: [{ type: "text", text: JSON.stringify({ translations: ["Hola"] }) }]
     });
   };
-  const env = { AI_VISIBILITY_ANTHROPIC_API_KEY: "k" };
+  const env = { AI_VISIBILITY_ANTHROPIC_API_KEY: "k", WAITLIST_DB: createTestD1() };
   const pairs = await translateBatchWithRetry(env, "Spanish", ["Hello"], fetcher, {
     wait: async (ms) => waits.push(ms)
   });

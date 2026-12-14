@@ -6,6 +6,7 @@ import { hasAnyPaidPlan } from "../lib/paid-features.js";
 import { ensureReviewWatch, listAutoReplies, saveReviewWatch, undoAutoReply } from "../lib/review-watch.js";
 import { paidPlanKey } from "../lib/spend-budget.js";
 import { ReviewThemesError, latestReviewThemes, runReviewThemes } from "../lib/review-themes.js";
+import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
 const loadReport = ownedLocalReport;
 
@@ -36,6 +37,7 @@ export async function draftReportReviewReplies(request, env) {
     });
     return jsonNoStore({ ok: true, replies });
   } catch (error) {
+    if (isAiBudgetError(error)) return aiPausedResponse();
     if (error instanceof ReviewDraftError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore({ error: "The reply writer didn't answer. Try again." }, 502);
   }
@@ -132,6 +134,7 @@ export async function runReportReviewThemes(request, env) {
     });
     return jsonNoStore({ ok: true, themes });
   } catch (error) {
+    if (isAiBudgetError(error)) return aiPausedResponse();
     if (error instanceof ReviewThemesError)
       return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore({ error: "The theme reader didn't answer. Try again." }, 502);

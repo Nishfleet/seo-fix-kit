@@ -25,6 +25,10 @@ const PER_MILLION = Object.freeze({
     [/muse-spark/, 1.25, 4.25],
     [/./, 1.25, 4.25]
   ],
+  xai: [
+    [/fast|mini/, 0.3, 1],
+    [/./, 3, 15]
+  ],
   gemini: [
     [/3\.\d+-flash-lite/, 0.3, 2.5],
     [/3\.8-flash/, 0.75, 3.75],
@@ -34,14 +38,22 @@ const PER_MILLION = Object.freeze({
   ]
 });
 
-const SEARCH_USD = Object.freeze({ anthropic: 0.01, openai: 0.01, perplexity: 0.005, gemini: 0.035, meta: 0.0025 });
+const SEARCH_USD = Object.freeze({
+  anthropic: 0.01,
+  openai: 0.01,
+  perplexity: 0.005,
+  gemini: 0.035,
+  meta: 0.0025,
+  xai: 0.025
+});
 
 export const AI_PROVIDER_HOSTS = Object.freeze({
   "api.anthropic.com": "anthropic",
   "api.openai.com": "openai",
   "api.perplexity.ai": "perplexity",
   "generativelanguage.googleapis.com": "gemini",
-  "api.meta.ai": "meta"
+  "api.meta.ai": "meta",
+  "api.x.ai": "xai"
 });
 
 const count = (value) => Math.max(0, Number(value) || 0);
@@ -58,7 +70,7 @@ export function aiUsage(provider, payload) {
       searches: count(usage.server_tool_use?.web_search_requests)
     };
   }
-  if (provider === "openai" || provider === "meta") {
+  if (provider === "openai" || provider === "meta" || provider === "xai") {
     return {
       input: count(usage.input_tokens),
       output: count(usage.output_tokens),
@@ -86,15 +98,63 @@ export function aiUsage(provider, payload) {
   return { input: 0, output: 0, searches: 0 };
 }
 
-export function estimateAiCostUsd(provider, model, payload) {
-  const usage = aiUsage(provider, payload);
-  if (usage.reportedUsd !== null && usage.reportedUsd !== undefined) return usage.reportedUsd;
+export function priceAiUsageUsd(provider, model, usage) {
   const table = PER_MILLION[provider];
   if (!table) return 0;
   const [, inputPrice, outputPrice] = table.find(([pattern]) => pattern.test(String(model || "")));
   return (
-    (usage.input * inputPrice + usage.output * outputPrice) / 1_000_000 + usage.searches * (SEARCH_USD[provider] || 0)
+    (count(usage.input) * inputPrice + count(usage.output) * outputPrice) / 1_000_000 +
+    count(usage.searches) * (SEARCH_USD[provider] || 0)
   );
+}
+
+export function estimateAiCostUsd(provider, model, payload) {
+  const usage = aiUsage(provider, payload);
+  if (usage.reportedUsd !== null && usage.reportedUsd !== undefined) return usage.reportedUsd;
+  return priceAiUsageUsd(provider, model, usage);
+}
+
+const DEFAULT_MAX_OUTPUT_TOKENS = 8192;
+const UNKNOWN_SEARCHES = 5;
+
+function maxOutputTokens(body) {
+  const value =
+    body?.max_tokens ??
+    body?.max_output_tokens ??
+    body?.max_completion_tokens ??
+    body?.generationConfig?.maxOutputTokens ??
+    body?.generation_config?.max_output_tokens;
+  return Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : DEFAULT_MAX_OUTPUT_TOKENS;
+}
+
+function maxSearches(provider, body) {
+  if (provider === "perplexity") return 1;
+  const tools = Array.isArray(body?.tools) ? body.tools : [];
+  let searches = 0;
+  for (const tool of tools) {
+    const type = String(tool?.type || tool?.name || Object.keys(tool || {})[0] || "");
+    if (!/search|grounding/i.test(type)) continue;
+    const uses = Number(tool?.max_uses);
+    searches += Number.isFinite(uses) && uses > 0 ? uses : UNKNOWN_SEARCHES;
+  }
+  return searches;
+}
+
+export function maxAiCostUsd(provider, model, bodyText) {
+  const text = String(bodyText || "");
+  let body;
+  try {
+    body = JSON.parse(text || "{}");
+  } catch {
+    body = null;
+  }
+  const input = Math.ceil(text.length / 3);
+  const priced = priceAiUsageUsd(provider, model, {
+    input,
+    output: maxOutputTokens(body),
+    searches: maxSearches(provider, body)
+  });
+  return PER_MILLION[provider] ? priced : 0;
 }
 
 export const BROWSER_USD_PER_HOUR = 0.09;

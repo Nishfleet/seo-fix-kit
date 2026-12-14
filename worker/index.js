@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { aiPausedResponse, installAiFetchGuard, isAiBudgetError } from "./lib/ai-spend-guard.js";
 import { coverageResponse } from "./lib/answer-coverage.js";
 import { useShopifyEgress } from "./lib/shopify-egress.js";
 import { isOwnPrivatePath } from "../shared/user-pages.js";
@@ -74,8 +75,17 @@ function executionContext(c) {
   }
 }
 
+installAiFetchGuard();
+
 function route(handler) {
-  return (c) => handler(c.req.raw, c.env, executionContext(c));
+  return async (c) => {
+    try {
+      return await handler(c.req.raw, c.env, executionContext(c));
+    } catch (error) {
+      if (isAiBudgetError(error)) return aiPausedResponse();
+      throw error;
+    }
+  };
 }
 
 function originOf(c) {

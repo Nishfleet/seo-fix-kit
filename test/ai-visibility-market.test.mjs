@@ -26,7 +26,8 @@ test("a search country maps to each engine's location setting, and a persona pla
     AI_VISIBILITY_OPENAI_API_KEY: "k",
     AI_VISIBILITY_ANTHROPIC_API_KEY: "k",
     AI_VISIBILITY_PERPLEXITY_API_KEY: "k",
-    BRAVE_SEARCH_API_KEY: "k"
+    BRAVE_SEARCH_API_KEY: "k",
+    WAITLIST_DB: createTestD1()
   };
   const gb = { market: askMarket("GB"), location: "" };
 

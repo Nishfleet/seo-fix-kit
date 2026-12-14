@@ -19,7 +19,7 @@ import {
 import { cleanText } from "../../shared/text.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { runBounded } from "./bounded.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
 const TIMEOUT_MS = 8000;
@@ -285,7 +285,11 @@ export async function draftOutreachEmail(
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   let payload;
   try {
-    const response = await fetcher("https://api.anthropic.com/v1/messages", {
+    const response = await meteredAiFetch(
+      env,
+      "outreach-drafts",
+      fetcher
+    )("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "content-type": "application/json",

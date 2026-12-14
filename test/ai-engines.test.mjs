@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { askEngine, perplexityModel } from "../worker/lib/ai-answer-engines.js";
+import { createTestD1 } from "./support/d1.mjs";
 
 test("Perplexity is asked through the Agent API with web search forced", async () => {
   let sent;
@@ -15,7 +16,7 @@ test("Perplexity is asked through the Agent API with web search forced", async (
     });
   };
   const answer = await askEngine(
-    { AI_VISIBILITY_PERPLEXITY_API_KEY: "k" },
+    { AI_VISIBILITY_PERPLEXITY_API_KEY: "k", WAITLIST_DB: createTestD1() },
     { key: "perplexity", model: "sonar" },
     "best tool?",
     fetcher
@@ -30,8 +31,11 @@ test("Perplexity is asked through the Agent API with web search forced", async (
   });
   assert.equal(perplexityModel("openai/gpt-6-luna"), "openai/gpt-6-luna");
   await assert.rejects(
-    askEngine({ AI_VISIBILITY_PERPLEXITY_API_KEY: "k" }, { key: "perplexity", model: "sonar" }, "q", async () =>
-      Response.json({ status: "failed", error: { message: "boom" }, output: [] })
+    askEngine(
+      { AI_VISIBILITY_PERPLEXITY_API_KEY: "k", WAITLIST_DB: createTestD1() },
+      { key: "perplexity", model: "sonar" },
+      "q",
+      async () => Response.json({ status: "failed", error: { message: "boom" }, output: [] })
     ),
     /boom/,
     "a failed run arrives as HTTP 200 and still counts as a failure"
@@ -74,7 +78,7 @@ test("Gemini sources are followed from Google's redirect links to the cited page
     throw new Error("network down");
   };
   const answer = await askEngine(
-    { AI_VISIBILITY_GEMINI_API_KEY: "k" },
+    { AI_VISIBILITY_GEMINI_API_KEY: "k", WAITLIST_DB: createTestD1() },
     { key: "gemini", model: "gemini-3.5-flash-lite" },
     "best pull saw",
     fetcher

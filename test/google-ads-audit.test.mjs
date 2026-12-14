@@ -333,7 +333,8 @@ test("AI ad copy uses only paid plans, sends page facts and returns only valid a
       account: { converting: [{ term: "private ads search term" }] }
     }
   };
-  const env = { AI_VISIBILITY_ANTHROPIC_API_KEY: "test" };
+  const { createTestD1 } = await import("./support/d1.mjs");
+  const env = { AI_VISIBILITY_ANTHROPIC_API_KEY: "test", WAITLIST_DB: createTestD1() };
   await assert.rejects(writeAdCopy(env, { ownerEmail: "a@b.c", accessMode: "", report }), { status: 402 });
   let sent;
   const reply = {

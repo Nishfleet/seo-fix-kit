@@ -107,6 +107,7 @@ import { paidApiCheckQuotaChecks, runPageCheck } from "./public-check.js";
 import { linkProfile } from "../lib/link-graph.js";
 import { linkProfileTeaser } from "../../shared/link-graph.js";
 import { backlinksFor, refPairs } from "../lib/backlinks.js";
+import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
 export const API_KEY_EXPIRY_DAYS = [30, 90, 365];
 
@@ -1386,6 +1387,7 @@ async function apiWriteAdCopy(request, env) {
     });
     return jsonNoStore({ ok: true, reportId: resolved.report.id, ...result });
   } catch (error) {
+    if (isAiBudgetError(error)) return aiPausedResponse();
     if (error instanceof AdCopyError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore({ error: "The ad writer didn't answer. Try again." }, 502);
   }
@@ -1413,6 +1415,7 @@ async function apiAskAudit(request, env) {
     });
     return jsonNoStore({ ok: true, reportId: resolved.report.id, ...answer });
   } catch (error) {
+    if (isAiBudgetError(error)) return aiPausedResponse();
     if (error instanceof AiFixError) return jsonNoStore({ error: error.message, code: error.code }, error.status);
     return jsonNoStore({ error: "The assistant didn't answer. Try again." }, 502);
   }

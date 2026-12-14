@@ -207,17 +207,17 @@ test("each scheduled run writes a heartbeat per task", async () => {
   assert.equal(db.rows("SELECT error FROM ops_heartbeats WHERE name = 'cron:bad'")[0].error, "nope");
 });
 
-test("AI calls are metered into vendor_spend and crossing the AI ceiling alerts once", async () => {
+test("AI calls are metered into vendor_spend at their real cost once the answer comes back", async () => {
   const db = createTestD1();
   const sent = [];
   const env = {
     WAITLIST_DB: db,
-    AI_SPEND_DAILY_USD: "0.05",
+    AI_SPEND_DAILY_USD: "10",
     SEOFIXKIT_EMAIL_FROM: "hello@example.com",
     EMAIL: { send: async (message) => sent.push(message) }
   };
   const payload = { usage: { input_tokens: 10_000, output_tokens: 2_000 }, content: [] };
-  const fetcher = meteredAiFetch(env, "ui-translation", async () => Response.json(payload));
+  const fetcher = meteredAiFetch(env, "post-stack", async () => Response.json(payload));
   const init = { method: "POST", body: JSON.stringify({ model: "claude-opus-5-5" }) };
   const response = await fetcher("https://api.anthropic.com/v1/messages", init);
   assert.deepEqual(await response.json(), payload);
@@ -226,12 +226,12 @@ test("AI calls are metered into vendor_spend and crossing the AI ceiling alerts 
   const rows = db.rows("SELECT owner_email, vendor, calls, usd FROM vendor_spend");
   assert.equal(rows.length, 1);
   assert.equal(rows[0].owner_email, "*ai");
-  assert.equal(rows[0].vendor, "anthropic:ui-translation");
+  assert.equal(rows[0].vendor, "anthropic:post-stack");
   assert.equal(rows[0].calls, 3);
   assert.ok(Math.abs(rows[0].usd - 3 * 0.08) < 1e-9);
-  assert.equal(sent.filter((message) => /AI provider spend hit/.test(message.subject)).length, 1);
+  assert.equal(sent.length, 0, "well under the ceiling, so no alert");
   await meteredAiFetch(env, "x", async () => Response.json(payload))("https://example.com/v1", init);
-  assert.equal(db.rows("SELECT COUNT(*) AS n FROM vendor_spend")[0].n, 1);
+  assert.equal(db.rows("SELECT COUNT(*) AS n FROM vendor_spend")[0].n, 1, "other hosts are not metered");
 });
 
 test("AI cost estimates are never negative and grow with tokens", () => {

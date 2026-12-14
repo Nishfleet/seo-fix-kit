@@ -1,6 +1,6 @@
 import { vendorCallBilled } from "../../shared/spend-budget.js";
 import { cleanText } from "../../shared/text.js";
-import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
 export const REVIEW_DRAFT_COST_USD = 0.05;
@@ -83,7 +83,11 @@ export async function draftReviewReplies(
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   let payload;
   try {
-    const response = await fetcher("https://api.anthropic.com/v1/messages", {
+    const response = await meteredAiFetch(
+      env,
+      "review-replies",
+      fetcher
+    )("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "content-type": "application/json",

@@ -67,7 +67,7 @@ import {
 } from "./ai-visibility-alerts.js";
 import { runBounded } from "./bounded.js";
 import { hydrateReportRow } from "./report-data.js";
-import { monthlyAllowance, paidPlanKey, recordSpend, refundSpend } from "./spend-budget.js";
+import { aiBudgetLeftUsd, monthlyAllowance, paidPlanKey, recordSpend, refundSpend } from "./spend-budget.js";
 import { TRIAL_AI_VISIBILITY_SITES, proTrialEndsAt } from "./pro-trial.js";
 import { parseJson } from "./text.js";
 import { siteMarket } from "./site-market.js";
@@ -445,6 +445,7 @@ async function sampleRuns(env, fetcher, now) {
   let budget = SAMPLES_PER_TICK;
   let sampled = 0;
   while (budget > 0 && Date.now() < stopAt) {
+    if (!((await aiBudgetLeftUsd(env, "ai-visibility", now).catch(() => 0)) > 0)) break;
     const runs = await db
       .prepare(
         `SELECT r.* FROM ai_visibility_runs r JOIN ai_visibility_sites s ON s.id = r.site_id WHERE r.status = 'running'

@@ -234,7 +234,7 @@ test("list pages and prompt ideas", () => {
 test("Grok and Brave answer through their own APIs", async () => {
   let sent;
   const grok = await askEngine(
-    { AI_VISIBILITY_XAI_API_KEY: "x" },
+    { AI_VISIBILITY_XAI_API_KEY: "x", WAITLIST_DB: createTestD1() },
     { key: "xai", model: "grok-4.7" },
     "best saw?",
     async (url, init) => {
