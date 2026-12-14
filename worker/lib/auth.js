@@ -420,6 +420,19 @@ async function apiAccessStatus(request, env) {
   };
 }
 
+/** @template {any[]} R
+ * @param {(request: Request, env: any, access: any, ...rest: R) => Promise<Response>} handler runs only after the
+ * API key checks out, so a caller without a key always gets 401 and never a 400 about the route's inputs.
+ * @returns {(request: Request, env: any, ...rest: R) => Promise<Response>}
+ */
+function withApiAccess(handler) {
+  return async (request, env, ...rest) => {
+    const access = await apiAccessStatus(request, env);
+    if (!access.ok) return apiAccessResponse(access);
+    return handler(request, env, access, ...rest);
+  };
+}
+
 function apiAccessResponse(access) {
   const response = jsonNoStore(
     {
@@ -637,5 +650,6 @@ export {
   revokeAdminSession,
   revokeOwnedRoute,
   setSessionWorkspace,
+  withApiAccess,
   workspacesFor
 };
