@@ -24,8 +24,12 @@ updates:
       npm:
         update-types: [minor, patch]
     ignore:
-      # eslint-plugin-jsx-a11y 6.10.2 accepts eslint 9 at most (npm ERESOLVE on #322).
+      # eslint-plugin-jsx-a11y 6.10.2 and eslint-plugin-react 7.37.5 accept
+      # eslint 9 at most (npm ERESOLVE on #322 and #364). @eslint/js 10 needs
+      # eslint 10, so both wait until those plugins support it.
       - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
         update-types: ["version-update:semver-major"]
     commit-message:
       prefix: deps
