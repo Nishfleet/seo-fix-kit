@@ -6880,7 +6880,13 @@ export const OPENAPI = {
                     maxLength: 300,
                     description: "Property or domain. Optional when the account has one property."
                   },
-                  period: { type: "string", enum: ["7d", "28d", "90d", "12m", "16m"], default: "28d" },
+                  period: {
+                    type: "string",
+                    enum: ["24h", "7d", "28d", "90d", "12m", "16m"],
+                    default: "28d",
+                    description:
+                      "24h uses Google's hourly data for the last 24 hours and adds an hour dimension first; the newest hours are still filling in."
+                  },
                   startDate: { type: "string", format: "date", maxLength: 10 },
                   endDate: { type: "string", format: "date", maxLength: 10 },
                   dimensions: {

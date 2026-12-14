@@ -31,6 +31,7 @@ import {
   questionQueries
 } from "../../shared/search-opportunities.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
+import { pacificDate } from "../../shared/search-pulse.js";
 
 export const GSC_DIMENSIONS = [
   "query",
@@ -43,6 +44,8 @@ export const GSC_DIMENSIONS = [
 ];
 export const GSC_SEARCH_TYPES = ["web", "image", "video", "news", "discover", "googleNews", "webMultimodal"];
 export const GSC_PERIODS = { "7d": 7, "28d": 28, "90d": 90, "12m": 365, "16m": 486 };
+export const GSC_QUERY_PERIODS = ["24h", ...Object.keys(GSC_PERIODS)];
+const HOUR_MS = 3_600_000;
 export const GSC_MAX_ROWS = 5000;
 export const GSC_MAX_INSPECT = 25;
 export const GSC_LIMITS = { queryHour: 300, inspectDay: 500, opportunitiesDay: 40 };
@@ -147,7 +150,7 @@ export function gscFilterGroups({ filters = [], filterLists = [] } = {}) {
 
 export const GscQueryShape = {
   site: z.string().max(300).optional(),
-  period: z.enum(Object.keys(GSC_PERIODS)).optional(),
+  period: z.enum(GSC_QUERY_PERIODS).optional(),
   startDate: z.string().max(10).optional(),
   endDate: z.string().max(10).optional(),
   dimensions: z.array(z.enum(GSC_DIMENSIONS)).max(4).optional(),
@@ -290,7 +293,10 @@ export const apiGscQuery = withApiAccess(async function apiGscQuery(request, env
   const parsed = await parseJsonBody(request, GscQueryBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const input = parsed.data;
-  const range = gscDateRange(input);
+  const hourly = input.period === "24h" && !input.startDate && !input.endDate;
+  const range = hourly
+    ? { startDate: pacificDate(Date.now(), 1), endDate: pacificDate(Date.now()) }
+    : gscDateRange(input.period === "24h" ? { ...input, period: undefined } : input);
   if (range.error) return jsonNoStore({ error: range.error }, 400);
   const filterError = gscFilterError(input);
   if (filterError) return jsonNoStore({ error: filterError, field: "filters" }, 400);
@@ -300,22 +306,32 @@ export const apiGscQuery = withApiAccess(async function apiGscQuery(request, env
   if (site.response) return site.response;
   const limited = await spend(env, gate.access.ownerEmail, "query");
   if (limited) return limited;
-  const dimensions = input.dimensions?.length ? input.dimensions : ["query"];
+  const asked = input.dimensions?.length ? input.dimensions : ["query"];
+  const dimensions = hourly ? ["hour", ...asked] : asked;
   const limit = input.limit || 500;
   try {
-    const rows = await querySearchAnalytics(gate.accessToken, site.siteUrl, {
+    const fetched = await querySearchAnalytics(gate.accessToken, site.siteUrl, {
       startDate: range.startDate,
       endDate: range.endDate,
       dimensions,
       type: input.searchType || "web",
       rowLimit: limit,
       startRow: input.offset || 0,
-      dataState: "all",
+      dataState: hourly ? "hourly_all" : "all",
       ...gscFilterGroups(input)
     });
+    const hours = hourly ? lastDayOfHours(fetched) : null;
+    const rows = hours ? hours.rows : fetched;
     return jsonNoStore({
       ok: true,
       siteUrl: site.siteUrl,
+      ...(hours
+        ? {
+            period: "24h",
+            updatedThrough: hours.updatedThrough,
+            note: "Hourly data from Google: the newest hours are still filling in."
+          }
+        : {}),
       startDate: range.startDate,
       endDate: range.endDate,
       dimensions,
@@ -326,7 +342,7 @@ export const apiGscQuery = withApiAccess(async function apiGscQuery(request, env
         ctr: Math.round(Number(row.ctr || 0) * 10000) / 10000,
         position: Math.round(Number(row.position || 0) * 10) / 10
       })),
-      ...(rows.length === limit
+      ...(fetched.length === limit
         ? { next_offset: (input.offset || 0) + limit, note: "More rows exist: call again with this offset." }
         : {})
     });
@@ -334,6 +350,16 @@ export const apiGscQuery = withApiAccess(async function apiGscQuery(request, env
     return googleFailure(error);
   }
 });
+
+export function lastDayOfHours(rows) {
+  const at = (row) => Date.parse(String(row?.keys?.[0] || ""));
+  const latest = Math.max(...rows.map(at).filter(Number.isFinite));
+  if (!Number.isFinite(latest)) return { rows: [], updatedThrough: null };
+  return {
+    rows: rows.filter((row) => at(row) > latest - 24 * HOUR_MS),
+    updatedThrough: rows.find((row) => at(row) === latest)?.keys?.[0] || null
+  };
+}
 
 export const apiGscInspect = withApiAccess(async function apiGscInspect(request, env, access) {
   const parsed = await parseJsonBody(request, GscInspectBody);
