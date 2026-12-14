@@ -967,6 +967,26 @@ export const INTEGRATIONS = [
     docs: "/docs/chrome-extension"
   },
   {
+    slug: "google-docs",
+    name: "Google Docs",
+    category: "developers",
+    status: "soon",
+    soonLabel: "Awaiting publish",
+    summary: "Check a draft for search before you publish it, without leaving Google Docs.",
+    does: [
+      "Checks word count, section headings, title width in pixels and where the search term appears.",
+      "Scores the draft against the pages that rank for its search term and lists the terms and sections it is missing.",
+      "Rescores after your edits against the same saved brief, with no new search.",
+      "Reads only the document it is opened in."
+    ],
+    steps: [
+      "The add-on is built and waiting to be listed in the Google Workspace Marketplace.",
+      "Today: copy its three files into a new Apps Script project, install it as a test deployment, then paste an API key in its sidebar. The guide shows each click."
+    ],
+    plan: "Needs an API key, which comes with a paid plan.",
+    docs: "https://github.com/Nishfleet/seo-fix-kit/tree/main/integrations/google-docs"
+  },
+  {
     slug: "github-action",
     name: "GitHub Action",
     category: "developers",
