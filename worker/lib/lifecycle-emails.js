@@ -19,6 +19,7 @@ import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { ignoreRulesFor } from "./ignored-issues.js";
 import { parseJson } from "./text.js";
+import { configuredEngines } from "./ai-answer-engines.js";
 import { hydrateReportRow } from "./report-data.js";
 import { formatMinorCurrency } from "./plan-pricing.js";
 import { ALLOWANCE_COVERS } from "../../shared/pricing-flags.js";
@@ -130,7 +131,7 @@ function buildCheckoutReminder({
   };
 }
 
-function buildWelcome({ appOrigin, offerKey, t = same }) {
+function buildWelcome({ appOrigin, offerKey, aiTracking = false, t = same }) {
   const name = PLAN_NAMES[offerKey] || "your plan";
   const agency = offerKey === OFFER_KEYS.AGENCY_WORKSPACE;
   const subject = `Welcome to ${name}: three things to set up first`;
@@ -143,7 +144,9 @@ function buildWelcome({ appOrigin, offerKey, t = same }) {
     : [
         ["Turn on weekly checks.", "We rerun your sites every week and email what you fixed and what's new."],
         ["Connect Google Search Console.", "Problems get ranked by the clicks they cost you."],
-        ["Track AI answers.", "See whether ChatGPT, Claude, Perplexity and Gemini cite your site."]
+        aiTracking
+          ? ["Track AI answers.", "See which AI answer engines cite your site, and who they pick instead."]
+          : ["Check AI readiness.", "See whether AI answer engines can read and quote your pages."]
       ];
   const body = render({
     t,
@@ -503,7 +506,7 @@ function buildCancelled({ appOrigin, offerKey, eventId = "", reasonKnown = false
   };
 }
 
-function buildProUpsell({ appOrigin, host, unsubscribeUrl, t = same }) {
+function buildProUpsell({ appOrigin, host, unsubscribeUrl, aiTracking = false, t = same }) {
   const subject = host ? `Keep ${host} fixed` : "Keep your site fixed";
   const body = render({
     t,
@@ -516,7 +519,7 @@ function buildProUpsell({ appOrigin, host, unsubscribeUrl, t = same }) {
     bullets: [
       ["Weekly checks", "on your verified sites, with the changes since last week."],
       ["Every report unlocked", "with the fix for each problem."],
-      ["AI answers tracked", "so you see whether ChatGPT, Claude, Perplexity and Gemini cite you."]
+      ...(aiTracking ? [["AI answers tracked", "so you see which AI answer engines cite you."]] : [])
     ],
     cta: { href: `${appOrigin}/pricing`, label: "See Pro" },
     why: "You get this once, after your first Fix Pack was delivered.",
@@ -1322,7 +1325,8 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         ownerEmail: row.owner_email,
         kind: `welcome:${row.offer_key}`,
         marketing: false,
-        build: (_unsubscribeUrl, t) => buildWelcome({ appOrigin, offerKey: row.offer_key, t })
+        build: (_unsubscribeUrl, t) =>
+          buildWelcome({ appOrigin, offerKey: row.offer_key, aiTracking: configuredEngines(env).length > 0, t })
       })),
     async () =>
       (await dueSubscriptionEndings(env, now)).map((row) => ({
@@ -1435,7 +1439,14 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
       (await dueProUpsells(env, now)).map((row) => ({
         ownerEmail: row.owner_email,
         kind: "pro-upsell",
-        build: (unsubscribeUrl, t) => buildProUpsell({ appOrigin, host: row.target_host, unsubscribeUrl, t })
+        build: (unsubscribeUrl, t) =>
+          buildProUpsell({
+            appOrigin,
+            host: row.target_host,
+            unsubscribeUrl,
+            aiTracking: configuredEngines(env).length > 0,
+            t
+          })
       })),
     async () =>
       (await dueWinBacks(env, now)).map((row) => ({

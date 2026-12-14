@@ -1,5 +1,5 @@
 import { cleanText } from "../../shared/text.js";
-import { AI_VISIBILITY_LIMITS, PROVIDER_UNIT_COST_USD } from "../../shared/ai-visibility.js";
+import { AI_VISIBILITY_LIMITS, PROVIDER_LABELS, PROVIDER_UNIT_COST_USD } from "../../shared/ai-visibility.js";
 import { parseDataForSeoAiMode } from "../../shared/ai-overviews.js";
 import { AI_MODE_ENGINE } from "../../shared/ai-visibility-local.js";
 import { vendorCallBilled } from "../../shared/spend-budget.js";
@@ -593,6 +593,17 @@ export function configuredEngines(env, { withOptIn = false } = {}) {
   return engineStatus(env)
     .filter((engine) => engine.on && (withOptIn || !engine.optIn))
     .map(({ key, model, optIn }) => ({ key, model, ...(optIn ? { optIn } : {}) }));
+}
+
+const ENGINE_NAMES = { ...PROVIDER_LABELS, brave: "Brave Search" };
+
+export const engineName = (key) => ENGINE_NAMES[key] || key;
+
+/** @returns {string} the engines AI visibility tracking asks right now, like "ChatGPT, Claude and Gemini"; empty
+ * while no engine key is set, so public copy never names an engine that is off. */
+export function trackedEnginesText(env) {
+  const names = configuredEngines(env).map((engine) => engineName(engine.key));
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
 export function askEngine(env, engine, prompt, fetcher = vendorFetch, context = {}) {

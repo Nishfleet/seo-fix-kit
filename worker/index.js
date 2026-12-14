@@ -2086,7 +2086,7 @@ app.get("/sitemap.xml", async (c) => {
     "application/xml; charset=utf-8"
   );
 });
-app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c)), "text/plain; charset=utf-8"));
+app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c), c.env), "text/plain; charset=utf-8"));
 app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c)), "text/plain; charset=utf-8"));
 
 app.get("/privacy", htmlPage(pages.privacyHtml));
@@ -2206,7 +2206,9 @@ app.get("/help/:slug", (c) => c.redirect(`/docs/${encodeURIComponent(c.req.param
 app.get("/report/:id", (c) => c.redirect(`/beta/reports/${encodeURIComponent(c.req.param("id"))}`, 301));
 app.get("/refund-policy", (c) => c.redirect("/terms#refunds", 301));
 app.get("/rendered-vs-static-seo-audit", htmlPage(pages.renderedVsStaticAuditHtml));
-app.get("/ai-answer-readiness", htmlPage(pages.aiAnswerReadinessHtml));
+app.get("/ai-answer-readiness", (c) =>
+  textResponse(pages.aiAnswerReadinessHtml(originOf(c), c.env), "text/html; charset=utf-8")
+);
 app.get("/shopify-seo-audit", htmlPage(pages.shopifySeoAuditHtml));
 app.get("/tools", htmlPage(toolsIndexHtml));
 app.get("/about", htmlPage(pages.aboutHtml));

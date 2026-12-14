@@ -5,6 +5,7 @@ import { escapeHtml } from "../../shared/html.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
 import { DEMO_REPORT_SCRIPT, DEMO_REPORT_STYLE, demoReportMain } from "./demo-report.js";
 import { publicPlans } from "../lib/plan-pricing.js";
+import { trackedEnginesText } from "../lib/ai-answer-engines.js";
 import { articleFor, CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { GLOSSARY } from "../../shared/glossary.js";
 import { VAT_INVOICE_LINE } from "../../shared/pricing-flags.js";
@@ -37,7 +38,7 @@ const socialImageMeta = () => `
     <meta property="og:image:height" content="${SOCIAL_IMAGE_HEIGHT}" />
     <meta property="og:image:alt" content="SEO Fix Kit: the SEO audit that checks its own work" />`;
 
-const llmsText = (origin) => `# SEO Fix Kit
+const llmsText = (origin, env = {}) => `# SEO Fix Kit
 
 SEO Fix Kit is a self-serve SEO and AI-search audit that renders every page in a real browser, shows the evidence for each problem, and ships the fixes as ready-to-ship files or, where the owner connects them, as a GitHub pull request or a previewed WordPress, Shopify or Webflow change that can be undone. A rerun confirms what got fixed.
 
@@ -143,7 +144,7 @@ Current product boundary:
 - Does not provide full-site rank, index, or orphan discovery beyond rendered crawl proof and sitemap inventory samples.
 - Backlinks come from Common Crawl's public monthly web graph for paid accounts' sites and competitors, plus imported rows and the customer's own Bing Webmaster Tools account. Paid plans can also look up any domain's backlink summary and 12-month history from DataForSEO, one paid lookup per new domain. It is not an Ahrefs-scale live index.
 - Keyword volumes come from Bing keyword data, Google Ads Keyword Planner or DataForSEO, calibrated with the customer's own Search Console. Search Console query text (never clicks, pages or account details) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts for rank checks and volumes, and to the AI answer engines (including the ChatGPT and Gemini apps via DataForSEO) when the owner adds one as an AI visibility question, ${AI_FAN_OUT_CLAUSE}; see /privacy#google-user-data. Paid plans can also run keyword research from DataForSEO Labs (related keywords and what a domain ranks for, with volume, difficulty, CPC and estimated traffic), one paid lookup per new keyword or domain. Rank tracking checks a set number of keywords per plan on Google, shown on the pricing page; it is not unlimited.
-- AI Answer Readiness in reports is site-proof only. Pro and Agency Workspace add AI visibility tracking: share of voice, citations and gaps across ChatGPT, Claude, Perplexity and Gemini.
+- AI Answer Readiness in reports is site-proof only. ${trackedEnginesText(env) ? `Pro and Agency Workspace add AI visibility tracking: share of voice, citations and gaps across ${trackedEnginesText(env)}.` : "AI visibility tracking (share of voice, citations and gaps in AI answers) is switching on soon for Pro and Agency Workspace."}
 - Does not auto-publish growth content or promise rankings/traffic from growth briefs. Fixes reach a site only when the owner opens a GitHub pull request or applies a previewed CMS change (WordPress, Shopify, Webflow) with undo.
 - Does not claim llms.txt is required for Google Search or Google generative search surfaces.
 - Does not scrape private Google Business Profile data or discover every citation automatically.
@@ -967,8 +968,9 @@ const renderedVsStaticAuditHtml = (origin) =>
     ]
   });
 
-const aiAnswerReadinessHtml = (origin) =>
-  publicProductPageHtml({
+const aiAnswerReadinessHtml = (origin, env = {}) => {
+  const engines = trackedEnginesText(env);
+  return publicProductPageHtml({
     origin,
     path: "/ai-answer-readiness",
     title: "AI Answer Readiness Check",
@@ -976,7 +978,7 @@ const aiAnswerReadinessHtml = (origin) =>
       "Check whether AI answer engines can read and use your pages: rendered content, schema, links and sitemap. Rank problems by your Search Console traffic.",
     eyebrow: "AI Answer Readiness",
     heading: "Check whether AI engines can use your pages.",
-    lead: "AI answers start with pages an engine can read. SEO Fix Kit works out AI Answer Readiness from your rendered pages, schema, links, sitemap and optional llms.txt. Connect Search Console, or import its rows, and the problems are ranked by the traffic behind them. Pro and Agency Workspace also track what ChatGPT, Claude, Perplexity and Gemini say about you.",
+    lead: `AI answers start with pages an engine can read. SEO Fix Kit works out AI Answer Readiness from your rendered pages, schema, links, sitemap and optional llms.txt. Connect Search Console, or import its rows, and the problems are ranked by the traffic behind them.${engines ? ` Pro and Agency Workspace also track what ${engines} say about you.` : " AI visibility tracking, which asks answer engines what they say about you, is switching on soon for Pro and Agency Workspace."}`,
     softwareDescription:
       "SEO audit software with AI Answer Readiness checks built from rendered content, schema, canonical and internal-link clarity, sitemap context, and optional llms.txt reachability. Search Console data ranks the problems by clicks and impressions on the affected pages.",
     body: `
@@ -996,13 +998,13 @@ const aiAnswerReadinessHtml = (origin) =>
         <p>CrawlRaven describes AI search readiness auditors as tools that find the technical reasons you are not cited. It sells a one-time readiness audit that connects Search Console and GA4 so problems are ranked by the traffic behind them. SEO Fix Kit's AI Answer Readiness does the same job: show why a rendered page is hard for an answer engine to use.</p>
         <ul class="check-list">
           <li>Connect Search Console and GA4 on a paid plan, or import rank tracker rows, and SEO Fix Kit ranks readiness problems by the clicks and impressions on the affected pages.</li>
-          <li>Pro and Agency Workspace also ask ChatGPT, Claude, Perplexity and Gemini real questions about your market and track whether they cite you.</li>
+          <li>${engines ? `Pro and Agency Workspace also ask ${engines} real questions about your market and track whether they cite you.` : "AI visibility tracking, which asks answer engines real questions about your market and tracks whether they cite you, is switching on soon for Pro and Agency Workspace."}</li>
           <li>Without traffic data the check still tells you why a page is thin, unclear or missing schema. Traffic data then puts problems on pages with real search demand first.</li>
         </ul>
       </section>
       <section class="band">
         <h2>Compared with free AI visibility checkers</h2>
-        <p>These free tools check whether AI engines cite or mention your site. That is AI citation tracking. SEO Fix Kit's Pro and Agency Workspace plans include it, next to the readiness check below.</p>
+        <p>These free tools check whether AI engines cite or mention your site. That is AI citation tracking. ${engines ? "SEO Fix Kit's Pro and Agency Workspace plans include it" : "SEO Fix Kit's Pro and Agency Workspace plans will include it once it is switched on"}, next to the readiness check below.</p>
         <ul class="check-list">
           <li><a href="https://definiteseo.com/ai-visibility-checker/" rel="nofollow noopener" target="_blank">DefiniteSEO</a> checks whether ChatGPT and Google AI Overviews cite your site.</li>
           <li><a href="https://revsurgedigital.com/free-tools/geo-audit" rel="nofollow noopener" target="_blank">RevSurge Digital</a> checks whether AI answer engines can read, understand and cite your website.</li>
@@ -1024,7 +1026,7 @@ const aiAnswerReadinessHtml = (origin) =>
         <p>SEO Fix Kit never claims to predict citations. Readiness is a diagnostic, not a citation guarantee. Content relevance is the citation driver; technical health is the hygiene floor that keeps content readable at all. We agree with getaisearchscore.com on both.</p>
       </section>
       <section class="grid two" aria-label="Limits of the readiness check">
-        <article class="panel"><strong>Readiness is site-proof</strong><p>The readiness check reads your own pages. Asking ChatGPT, Claude, Perplexity and Gemini what they say about you is AI visibility tracking, on Pro and Agency Workspace.</p></article>
+        <article class="panel"><strong>Readiness is site-proof</strong><p>The readiness check reads your own pages. Asking ${engines || "answer engines"} what they say about you is AI visibility tracking, ${engines ? "on" : "switching on soon for"} Pro and Agency Workspace.</p></article>
         <article class="panel"><strong>No citation guarantee</strong><p>Tracking shows which engines cite you today. It does not promise they will cite you tomorrow.</p></article>
         <article class="panel"><strong>llms.txt stays optional</strong><p>llms.txt is an optional signal. SEO Fix Kit does not claim llms.txt is required for Google Search or AI search.</p></article>
         <article class="panel"><strong>Your pages only</strong><p>Readiness comes from your rendered pages, schema, links, sitemap and optional llms.txt, not from how any engine works inside.</p></article>
@@ -1050,7 +1052,7 @@ const aiAnswerReadinessHtml = (origin) =>
     faq: [
       {
         q: "Is this the same as tracking citations in ChatGPT or Perplexity?",
-        a: "No. Readiness looks at what your rendered pages, schema, links, sitemap and optional llms.txt let an answer engine understand. Tracking citations across ChatGPT, Claude, Perplexity and Gemini is a separate feature, AI visibility, on Pro and Agency Workspace."
+        a: `No. Readiness looks at what your rendered pages, schema, links, sitemap and optional llms.txt let an answer engine understand. Tracking citations${engines ? ` across ${engines}` : ""} is a separate feature, AI visibility, ${engines ? "on" : "switching on soon for"} Pro and Agency Workspace.`
       },
       {
         q: "Does SEO Fix Kit rank AI readiness faults by traffic like CrawlRaven?",
@@ -1070,6 +1072,7 @@ const aiAnswerReadinessHtml = (origin) =>
       }
     ]
   });
+};
 
 function shopifySeoAuditHtml(origin) {
   const s = SHOPIFY_AUDIT_SAMPLE;

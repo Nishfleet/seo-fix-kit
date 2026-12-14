@@ -62,6 +62,7 @@ const BUILDS = {
   ],
   buildWelcome: [
     (t) => buildWelcome({ appOrigin: ORIGIN, offerKey: PRO, t }),
+    (t) => buildWelcome({ appOrigin: ORIGIN, offerKey: PRO, aiTracking: true, t }),
     (t) => buildWelcome({ appOrigin: ORIGIN, offerKey: AGENCY, t })
   ],
   buildLaunchAnnouncement: [
@@ -125,6 +126,7 @@ const BUILDS = {
   ],
   buildProUpsell: [
     (t) => buildProUpsell({ appOrigin: ORIGIN, host: "acme.dev", unsubscribeUrl: "u", t }),
+    (t) => buildProUpsell({ appOrigin: ORIGIN, host: "acme.dev", unsubscribeUrl: "u", aiTracking: true, t }),
     (t) => buildProUpsell({ appOrigin: ORIGIN, unsubscribeUrl: "u", t })
   ],
   buildWinBack: [
