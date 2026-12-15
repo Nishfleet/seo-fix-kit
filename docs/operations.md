@@ -248,6 +248,37 @@ too: Cloudflare budget alerts (Billing, Budget alerts) and a hard monthly cap
 in each AI provider console. The Workers spend limit does not cover Browser
 Rendering or AI.
 
+### Tracing an AI spend spike
+
+`vendor_spend` holds one running total per provider and feature per day, so
+it can say a day went over but not when, on which model or in how many calls.
+Every metered call therefore also writes one row to `ai_call_log` (migration
+0240): time, day, feature, provider, the model that answered (from the
+response, so a fallback shows), HTTP status, outcome (`ok`, `http-error`,
+`threw`, `unread`), input and output tokens, web searches, the reserved and
+settled cost and the duration. Rows add up to the `*ai` counter and are
+deleted after 90 days. Each call also logs one `{"aiCall": …}` line, so the
+Worker's logs carry the same record.
+
+Where to look:
+
+- The ceiling alert lists the day's biggest feature and model pairs with the
+  first and last call times.
+- The daily digest lists yesterday's AI spend by feature and model.
+- The **AI spend report** workflow (Actions, run it with a UTC day) reads
+  production with SELECTs and GETs only and writes the report to the run
+  summary: the spend counter, the per-call log by hour, feature and model, AI
+  visibility answers and report translations by hour, the AI task heartbeats,
+  the next day's digest, that day's deployments, the AI settings on the live
+  Worker (secret values never shown), the translation dictionaries in R2 and
+  the Worker's logs. It prints no account emails or prompts.
+- The provider consoles have the provider's own record. The app holds
+  ordinary API keys, which can't read usage or cost: Anthropic's Usage and
+  Cost API needs an Admin API key (`sk-ant-admin…`, made by an organization
+  admin in the Claude Console), and Google's needs Cloud Billing access on the
+  project behind the Gemini key (Billing reports, or a billing export to
+  BigQuery).
+
 ### Past incidents
 
 None yet.

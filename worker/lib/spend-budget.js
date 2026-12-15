@@ -1,4 +1,10 @@
-import { AI_PROVIDER_HOSTS, browserCostUsd, estimateAiCostUsd, maxAiCostUsd } from "../../shared/ai-pricing.js";
+import {
+  AI_PROVIDER_HOSTS,
+  aiUsage,
+  browserCostUsd,
+  estimateAiCostUsd,
+  maxAiCostUsd
+} from "../../shared/ai-pricing.js";
 import {
   MONTHLY_DATA_BUDGET_USD,
   PAID_DATA_DEADLINE_MS,
@@ -394,7 +400,12 @@ function breakdownLines(rows) {
   return (rows || [])
     .filter((row) => Number(row.usd) > 0.0049)
     .slice(0, 8)
-    .map((row) => `${row.vendor}: $${Number(row.usd).toFixed(2)} (${Number(row.calls) || 0} calls)`);
+    .map((row) => {
+      const span = row.firstAt
+        ? `, ${String(row.firstAt).slice(11, 16)} to ${String(row.lastAt).slice(11, 16)} UTC`
+        : "";
+      return `${row.vendor}: $${Number(row.usd).toFixed(2)} (${Number(row.calls) || 0} calls${span})`;
+    });
 }
 
 export function buildSpendCeilingEmail({ spent, limit, day, kind = "data", breakdown = [] }) {
@@ -473,7 +484,26 @@ const SETTLE_AI = `UPDATE vendor_spend SET usd = MAX(0, usd + ?4), updated_at = 
   month = ?2 AND vendor = ?3`;
 const AI_ALERT_OWNER = "*ai-alert";
 
+export async function aiCallBreakdown(env, day, limit = 8) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT feature, provider, model, COUNT(*) AS calls, SUM(usd) AS usd, MIN(at) AS first_at, MAX(at) AS last_at
+      FROM ai_call_log WHERE day = ? GROUP BY feature, provider, model ORDER BY usd DESC LIMIT ?`
+  )
+    .bind(day, limit)
+    .all()
+    .catch(() => null);
+  return (rows?.results || []).map((row) => ({
+    vendor: `${row.provider}:${row.feature}${row.model ? ` on ${row.model}` : ""}`,
+    calls: Number(row.calls) || 0,
+    usd: Number(row.usd) || 0,
+    firstAt: row.first_at,
+    lastAt: row.last_at
+  }));
+}
+
 async function aiBreakdown(env, day) {
+  const logged = await aiCallBreakdown(env, day);
+  if (logged.length) return logged;
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT vendor, calls, usd FROM vendor_spend WHERE owner_email = ? AND month = ? ORDER BY usd DESC LIMIT 8`
   )
@@ -587,6 +617,56 @@ function requestModel(url, init) {
 
 export { AI_PAUSED_MESSAGE, AiBudgetError, isAiBudgetError, installAiFetchGuard } from "./ai-spend-guard.js";
 
+const AI_CALL_LOG = `INSERT INTO ai_call_log (at, day, feature, provider, model, status, outcome, input_tokens,
+  output_tokens, searches, reserved_usd, usd, ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`;
+
+const roundUsd = (usd) => Number((Number(usd) || 0).toFixed(6));
+const wholeCount = (value) => Math.max(0, Math.round(Number(value) || 0));
+
+export async function logAiCall(env, call, now = Date.now()) {
+  const row = {
+    at: new Date(now).toISOString(),
+    day: call.day || spendDay(now),
+    feature: String(call.feature || ""),
+    provider: String(call.provider || ""),
+    model: String(call.model || "").slice(0, 120),
+    status: wholeCount(call.status),
+    outcome: String(call.outcome || "ok"),
+    inputTokens: wholeCount(call.usage?.input),
+    outputTokens: wholeCount(call.usage?.output),
+    searches: wholeCount(call.usage?.searches),
+    reservedUsd: roundUsd(call.reservedUsd),
+    usd: roundUsd(call.usd),
+    ms: wholeCount(call.ms)
+  };
+  console.info(JSON.stringify({ aiCall: row }));
+  if (!env?.WAITLIST_DB) return row;
+  await env.WAITLIST_DB.prepare(AI_CALL_LOG)
+    .bind(
+      row.at,
+      row.day,
+      row.feature,
+      row.provider,
+      row.model,
+      row.status,
+      row.outcome,
+      row.inputTokens,
+      row.outputTokens,
+      row.searches,
+      row.reservedUsd,
+      row.usd,
+      row.ms
+    )
+    .run()
+    .catch((error) => console.error("AI call log write failed", error));
+  return row;
+}
+
+function servedModel(payload, requested) {
+  const served = payload?.model ?? payload?.modelVersion;
+  return typeof served === "string" && served.trim() ? served.trim() : requested;
+}
+
 export function meteredAiFetch(env, feature, fetcher) {
   if (fetcher?.[AI_METERED]) return fetcher;
   const metered = async (input, init) => {
@@ -595,17 +675,41 @@ export function meteredAiFetch(env, feature, fetcher) {
     if (!provider) return fetcher(input, init);
     const model = requestModel(url, init);
     const reservation = await reserveAiSpend(env, { provider, model, feature, bodyText: requestBodyText(init) });
-    const response = await fetcher(input, { ...init, [AI_SPEND_RESERVED]: true });
+    const started = Date.now();
+    const call = { day: reservation.day, feature, provider, model, reservedUsd: reservation.usd };
+    let response;
+    try {
+      response = await fetcher(input, { ...init, [AI_SPEND_RESERVED]: true });
+    } catch (error) {
+      await logAiCall(env, { ...call, outcome: "threw", usd: reservation.usd, ms: Date.now() - started });
+      throw error;
+    }
+    const ms = Date.now() - started;
+    const status = Number(response?.status) || 0;
     if (!response?.ok) {
-      await settleAiSpend(env, reservation, 0);
+      await Promise.all([
+        settleAiSpend(env, reservation, 0),
+        logAiCall(env, { ...call, status, outcome: "http-error", usd: 0, ms })
+      ]);
       return response;
     }
-    if (typeof response.clone !== "function") return response;
-    const payload = await response
-      .clone()
-      .json()
-      .catch(() => null);
-    if (payload) await settleAiSpend(env, reservation, estimateAiCostUsd(provider, model, payload));
+    const payload =
+      typeof response.clone === "function"
+        ? await response
+            .clone()
+            .json()
+            .catch(() => null)
+        : null;
+    if (!payload) {
+      await logAiCall(env, { ...call, status, outcome: "unread", usd: reservation.usd, ms });
+      return response;
+    }
+    const answered = servedModel(payload, model);
+    const usd = estimateAiCostUsd(provider, answered, payload);
+    await Promise.all([
+      settleAiSpend(env, reservation, usd),
+      logAiCall(env, { ...call, model: answered, status, outcome: "ok", usd, usage: aiUsage(provider, payload), ms })
+    ]);
     return response;
   };
   metered[AI_METERED] = true;

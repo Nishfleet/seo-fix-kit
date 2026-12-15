@@ -1,0 +1,43 @@
+name: AI spend report
+
+on:
+  workflow_dispatch:
+    inputs:
+      day:
+        description: "UTC day to report, as YYYY-MM-DD (empty means today)"
+        required: false
+        default: ""
+
+concurrency:
+  group: ai-spend-report
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Read-only: where a day's AI provider money went, from production's own records
+  # (the spend counter, the per-call AI log, AI visibility answers, report translations,
+  # heartbeats, the next day's digest, deployments, AI settings, the translation
+  # dictionaries in R2 and the Worker's logs). It runs SELECTs and GETs only, and the
+  # report holds no account emails, prompts or secret values (docs/operations.md).
+  report:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DB_ID: 887316c4-ca9d-4068-a7fa-1f530b479437
+      REPORT_DAY: ${{ inputs.day }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Report the day's AI spend
+        run: node server/ai-spend-report.js

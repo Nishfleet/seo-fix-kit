@@ -2,7 +2,7 @@ import { BURN_WINDOWS, SLOS, SLO_PERIOD_DAYS, burnAlertLine, burningWindow, sloS
 import { BROWSER_USD_PER_HOUR } from "../../shared/ai-pricing.js";
 import { jsonNoStore } from "./http.js";
 import { constantTimeEqual } from "./security.js";
-import { AI_SPEND_OWNER, BROWSER_SPEND_OWNER, aiDailyCeiling } from "./spend-budget.js";
+import { AI_SPEND_OWNER, BROWSER_SPEND_OWNER, aiCallBreakdown, aiDailyCeiling } from "./spend-budget.js";
 import { body, parseJsonBody, z } from "./validation.js";
 import { readUpstreamStatus, upstreamDigestLines } from "./upstream-status.js";
 
@@ -287,12 +287,13 @@ async function spendForDay(env, owner, day) {
 
 export async function reliabilityDigest(env, now = Date.now()) {
   const yesterday = iso(now - DAY_MS).slice(0, 10);
-  const [slos, upstream, ai, browser, r2Backup] = await Promise.all([
+  const [slos, upstream, ai, browser, r2Backup, aiParts] = await Promise.all([
     sloReport(env, now),
     readUpstreamStatus(env),
     spendForDay(env, AI_SPEND_OWNER, yesterday),
     spendForDay(env, BROWSER_SPEND_OWNER, yesterday),
-    latestR2Backup(env)
+    latestR2Backup(env),
+    aiCallBreakdown(env, yesterday, 6).catch(() => [])
   ]);
   const minutes = Math.round((browser.usd / BROWSER_USD_PER_HOUR) * 60);
   return {
@@ -302,6 +303,12 @@ export async function reliabilityDigest(env, now = Date.now()) {
     upstream: upstreamDigestLines(upstream),
     spend: [
       `AI providers ${yesterday}: ${ai.calls} call(s), about $${ai.usd.toFixed(2)} (ceiling $${aiDailyCeiling(env)}).`,
+      ...aiParts
+        .filter((part) => part.usd > 0.0049)
+        .map(
+          (part) =>
+            `AI spend by feature, ${part.vendor}: $${part.usd.toFixed(2)} in ${part.calls} call(s), ${String(part.firstAt).slice(11, 16)} to ${String(part.lastAt).slice(11, 16)} UTC.`
+        ),
       `Browser Rendering ${yesterday}: ${browser.calls} session(s), about ${minutes} minute(s).`,
       r2Backup === null ? "" : `Latest D1 backup in R2: ${r2Backup || "none yet"}.`
     ].filter(Boolean)
