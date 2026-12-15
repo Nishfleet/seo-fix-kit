@@ -68,6 +68,8 @@ test("currentMarketRuns keeps only checks asked from the latest country", () => 
   );
 });
 
+const byEngine = (rows) => [...rows].sort((a, b) => String(b.engine).localeCompare(String(a.engine)));
+
 test("a .co.uk site asks from the United Kingdom, then from Germany once the owner picks it", async () => {
   const db = createTestD1();
   const owner = "pro@trailco.dev";
@@ -120,7 +122,7 @@ test("a .co.uk site asks from the United Kingdom, then from Germany once the own
   const options = { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } };
 
   await runAiVisibility(env, options);
-  assert.deepEqual(asked, [
+  assert.deepEqual(byEngine(asked), [
     { engine: "openai", country: "GB" },
     { engine: "ai_mode", location: 2826, language: "en" }
   ]);
@@ -141,7 +143,7 @@ test("a .co.uk site asks from the United Kingdom, then from Germany once the own
   db.rows(`UPDATE ai_visibility_sites SET next_run_at = ? WHERE id = 's1'`, at);
   asked.length = 0;
   await runAiVisibility(env, options);
-  assert.deepEqual(asked, [
+  assert.deepEqual(byEngine(asked), [
     { engine: "openai", country: "DE" },
     { engine: "ai_mode", location: 2276, language: "de" }
   ]);

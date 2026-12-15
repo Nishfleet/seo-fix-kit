@@ -285,38 +285,37 @@ export async function draftOutreachEmail(
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   let payload;
   try {
-    const response = await meteredAiFetch(
-      env,
-      "outreach-drafts",
-      fetcher
-    )("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01"
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 1500,
-        output_config: { effort: "low", format: { type: "json_schema", schema: OUTREACH_EMAIL_SCHEMA } },
-        messages: [
-          {
-            role: "user",
-            content: outreachEmailPrompt({
-              site,
-              prospect: opportunity.domain,
-              reasons: opportunity.reasons || [],
-              pitchUrl: opportunity.pitchUrl || "",
-              brokenLink: opportunity.brokenLink || null,
-              contactName: cleanText(contactName, 60),
-              siteSummary: cleanText(home.description || home.rendered?.description || home.title || "", 300)
-            })
-          }
-        ]
-      }),
-      signal: AbortSignal.timeout(60_000)
-    });
+    const response = await meteredAiFetch(env, "outreach-drafts", fetcher, { charged: true })(
+      "https://api.anthropic.com/v1/messages",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY,
+          "anthropic-version": "2023-06-01"
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 1500,
+          output_config: { effort: "low", format: { type: "json_schema", schema: OUTREACH_EMAIL_SCHEMA } },
+          messages: [
+            {
+              role: "user",
+              content: outreachEmailPrompt({
+                site,
+                prospect: opportunity.domain,
+                reasons: opportunity.reasons || [],
+                pitchUrl: opportunity.pitchUrl || "",
+                brokenLink: opportunity.brokenLink || null,
+                contactName: cleanText(contactName, 60),
+                siteSummary: cleanText(home.description || home.rendered?.description || home.title || "", 300)
+              })
+            }
+          ]
+        }),
+        signal: AbortSignal.timeout(60_000)
+      }
+    );
     if (!response.ok) allowance.refund(OUTREACH_DRAFT_COST_USD);
     payload = response.ok ? await response.json().catch(() => null) : null;
   } catch (error) {

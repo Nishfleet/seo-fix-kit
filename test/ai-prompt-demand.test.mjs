@@ -176,7 +176,10 @@ test("AI search volumes and mentions are paid calls from the data allowance, the
     true
   );
   assert.equal(calls.length, 4);
-  const spent = await db.prepare("SELECT SUM(usd) AS usd FROM vendor_spend WHERE owner_email = ?").bind(owner).first();
+  const spent = await db
+    .prepare("SELECT SUM(usd) AS usd FROM vendor_spend WHERE owner_email = ? AND length(month) = 7")
+    .bind(owner)
+    .first();
   assert.ok(Math.abs(spent.usd - (aiVolumeCostUsd(2) + LLM_MENTIONS_COST_USD)) < 1e-9, String(spent.usd));
 });
 

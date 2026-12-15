@@ -195,10 +195,10 @@ test("spend is filed under the provider that was charged", async () => {
   ]);
   const now = Date.parse("2026-12-07T12:00:00Z");
   await recordSpend({ WAITLIST_DB: db }, "o@x.dev", "serper", allowance, now);
-  const rows = db.rows(`SELECT owner_email, vendor, calls, usd FROM vendor_spend ORDER BY owner_email, vendor`);
+  const rows = db.rows(`SELECT owner_email, month, vendor, calls, usd FROM vendor_spend ORDER BY owner_email, vendor`);
   assert.deepEqual(
     rows
-      .filter((row) => row.owner_email === "o@x.dev")
+      .filter((row) => row.owner_email === "o@x.dev" && row.month.length === 7)
       .map((row) => [row.vendor, row.calls, Number(row.usd.toFixed(6))]),
     [
       ["dataforseo", 1, 0.0006],
@@ -206,7 +206,7 @@ test("spend is filed under the provider that was charged", async () => {
       ["serper", 1, 0.001]
     ]
   );
-  const total = rows.filter((row) => row.owner_email !== "o@x.dev");
+  const total = rows.filter((row) => row.owner_email === "*");
   assert.deepEqual(
     total.map((row) => [row.calls, Number(row.usd.toFixed(6))]),
     [[3, 0.0019]]
@@ -216,7 +216,9 @@ test("spend is filed under the provider that was charged", async () => {
   feature.take(0.0003, "litescrape");
   await recordSpend({ WAITLIST_DB: db }, "f@x.dev", "dataforseo-content-score", feature, now);
   assert.deepEqual(
-    db.rows(`SELECT vendor FROM vendor_spend WHERE owner_email = 'f@x.dev'`).map((row) => row.vendor),
+    db
+      .rows(`SELECT vendor FROM vendor_spend WHERE owner_email = 'f@x.dev' AND length(month) = 7`)
+      .map((row) => row.vendor),
     ["litescrape-content-score"]
   );
 });

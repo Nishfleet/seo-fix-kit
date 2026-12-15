@@ -194,7 +194,7 @@ test("local mode asks each area, asks Google AI Mode from that place within the 
   assert.deepEqual(summary.areaDrops, [{ area: "York", before: 100, now: 0 }]);
   assert.equal(hooks.length, 1);
   assert.equal(hooks[0].event, "ai_visibility.area_dropped");
-  const spend = db.rows(`SELECT vendor, calls FROM vendor_spend WHERE owner_email = ?`, owner);
+  const spend = db.rows(`SELECT vendor, calls FROM vendor_spend WHERE owner_email = ? AND length(month) = 7`, owner);
   assert.equal(
     spend.reduce((sum, row) => sum + row.calls, 0),
     8

@@ -221,8 +221,12 @@ removing the site keeps it removed. `OWN_BRAND_TRACKING=off` turns it off.
 
 ## Spend tracking
 
-`vendor_spend` keeps per UTC day: owner `*` for paid Google data calls
-(`DATA_SPEND_DAILY_USD`, default $20, a hard stop), owner `*ai` for the
+`vendor_spend` keeps per UTC day: owner `*` for the whole app's paid data
+calls (counted for the runaway alert at 80% and 100% of paying customers'
+allowances / 30 x 3, never a stop), each customer's own day total (their burn
+cap: half their month in one day pauses only them until midnight UTC), owner
+`*system` for paid data with no customer behind it (`DATA_SPEND_DAILY_USD`,
+default $20, a hard stop for founder and system calls only), owner `*ai` for the
 estimated cost of AI provider calls by provider and feature (AI visibility,
 report and app translation, ad copy, page fixes, the report assistant,
 post stacks, outreach drafts, review replies and themes, client summaries;
@@ -230,7 +234,11 @@ from each response's token usage and the list prices in
 `shared/ai-pricing.js`), and owner `*browser` for Browser Rendering sessions
 and their estimated cost from open time.
 
-`AI_SPEND_DAILY_USD` (default $25) is a hard stop. Every AI provider call goes
+`AI_SPEND_DAILY_USD` (default $25) is a hard stop for AI calls no customer
+pays for (translations, client summaries). Calls a customer's allowance pays
+for (AI visibility answers and judging, explore, fan-out, drafts, ad copy, page
+fixes) pass `charged` or `allowance` to `meteredAiFetch`: they are counted
+here but stop only at that customer's allowance. Every AI provider call goes
 through `meteredAiFetch` (`worker/lib/spend-budget.js`), which first reserves
 the most the call can cost (prompt size, `max_tokens`, web searches) with one
 conditional D1 statement, so concurrent calls can't overshoot, then settles to

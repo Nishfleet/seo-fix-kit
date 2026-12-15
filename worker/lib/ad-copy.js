@@ -48,27 +48,26 @@ export async function writeAdCopy(
   const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
   let payload;
   try {
-    const response = await meteredAiFetch(
-      env,
-      "ad-copy",
-      fetcher
-    )("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01",
-        ...(fallbacks ? { "anthropic-beta": "server-side-fallback-2026-07-01" } : {})
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 8000,
-        output_config: { effort: "low", format: { type: "json_schema", schema: AD_COPY_SCHEMA } },
-        ...(fallbacks ? { fallbacks: "default" } : {}),
-        messages: [{ role: "user", content: adCopyPrompt(facts) }]
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS)
-    });
+    const response = await meteredAiFetch(env, "ad-copy", fetcher, { charged: true })(
+      "https://api.anthropic.com/v1/messages",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY,
+          "anthropic-version": "2023-06-01",
+          ...(fallbacks ? { "anthropic-beta": "server-side-fallback-2026-07-01" } : {})
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 8000,
+          output_config: { effort: "low", format: { type: "json_schema", schema: AD_COPY_SCHEMA } },
+          ...(fallbacks ? { fallbacks: "default" } : {}),
+          messages: [{ role: "user", content: adCopyPrompt(facts) }]
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS)
+      }
+    );
     if (!response.ok) allowance.refund(AD_COPY_COST_USD);
     payload = response.ok ? await response.json().catch(() => null) : null;
   } catch (error) {

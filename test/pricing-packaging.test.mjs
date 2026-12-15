@@ -5,6 +5,7 @@ import { app } from "../worker/index.js";
 import { sha256Hex } from "../worker/lib/security.js";
 import { sendLifecycleEmails } from "../worker/lib/lifecycle-emails.js";
 import { dataAllowanceForOwner, monthlyAllowance } from "../worker/lib/spend-budget.js";
+import { MONTHLY_DATA_BUDGET_USD } from "../shared/spend-budget.js";
 import { nonprofitCheckoutCodes } from "../worker/lib/discount-requests.js";
 import { agencyWorkspaceAccessFromEntitlements, PAID_AGENCY_LIMITS } from "../shared/offers.js";
 import {
@@ -20,6 +21,7 @@ import { agenciesHtml } from "../worker/routes/company-pages.js";
 import { publicPlans } from "../worker/lib/plan-pricing.js";
 import { createTestD1 } from "./support/d1.mjs";
 
+const PRO = MONTHLY_DATA_BUDGET_USD.proof_monitoring;
 const ORIGIN = "https://seofixkit.com";
 const OWNER = "owner@acme.dev";
 const SECRET = `whsec_${randomBytes(24).toString("base64")}`;
@@ -184,7 +186,7 @@ test("a data top-up is granted once per payment, raises this month's allowance a
   const now = Date.now();
   const before = await dataAllowanceForOwner(env, OWNER, "self-serve", now);
   assert.equal(before.plan, "proof_monitoring");
-  assert.equal(before.totalUsd, 5);
+  assert.equal(before.totalUsd, PRO);
 
   const first = await send(env, webhook(paidEvent("pay_1", "pdt_credit10"), "wh_1"));
   assert.equal(first.status, 200, JSON.stringify(first.body));
@@ -196,23 +198,23 @@ test("a data top-up is granted once per payment, raises this month's allowance a
   assert.equal(db.rows("SELECT * FROM addon_purchases").length, 1);
 
   const after = await dataAllowanceForOwner(env, OWNER, "self-serve", now);
-  assert.equal(after.totalUsd, 15);
+  assert.equal(after.totalUsd, PRO + 10);
   assert.equal(after.creditsUsd, 10);
   const allowance = await monthlyAllowance(env, OWNER, "proof_monitoring", now);
-  assert.equal(allowance.left, 15);
+  assert.equal(allowance.left, (PRO + 10) / 2, "one day may spend half the month");
 
   const nextMonth = new Date(now);
   nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
   assert.equal(
     (await dataAllowanceForOwner(env, OWNER, "self-serve", nextMonth.getTime())).totalUsd,
-    15,
+    PRO + 10,
     "an unused top-up carries into the next month"
   );
   const monthAfter = new Date(now);
   monthAfter.setUTCMonth(monthAfter.getUTCMonth() + 2);
   assert.equal(
     (await dataAllowanceForOwner(env, OWNER, "self-serve", monthAfter.getTime())).totalUsd,
-    5,
+    PRO,
     "it carries over once only"
   );
   db.insert("vendor_spend", {
@@ -220,12 +222,12 @@ test("a data top-up is granted once per payment, raises this month's allowance a
     month: new Date(now).toISOString().slice(0, 7),
     vendor: "dataforseo",
     calls: 1,
-    usd: 12,
+    usd: PRO + 7,
     updated_at: new Date(now).toISOString()
   });
   assert.equal(
     (await dataAllowanceForOwner(env, OWNER, "self-serve", nextMonth.getTime())).totalUsd,
-    8,
+    PRO + 3,
     "only the unspent part of the top-up carries over"
   );
 
@@ -234,7 +236,7 @@ test("a data top-up is granted once per payment, raises this month's allowance a
     webhook({ type: "refund.succeeded", data: { payment_id: "pay_1", refund_id: "r1" } }, "wh_3")
   );
   assert.equal(refund.body.reason, "addon_revoked");
-  assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", now)).totalUsd, 5);
+  assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", now)).totalUsd, PRO);
 });
 
 test("an add-on webhook with a wrong brand or two products grants nothing", async () => {
@@ -305,7 +307,7 @@ test("add-on checkout needs a paid plan and sends allow_discount_code only when 
   assert.equal(on.calls[0].body.feature_flags.allow_discount_code, true);
 
   const meter = await send(env, api("/api/billing/data-allowance", { token }));
-  assert.equal(meter.body.allowance.totalUsd, 5);
+  assert.equal(meter.body.allowance.totalUsd, PRO);
 });
 
 test("nonprofit request emails the owner, an admin approves it, and the code goes on the next Pro checkout", async () => {
@@ -373,7 +375,7 @@ test("owners get one email at 80% and one at 100% of paid data per month", async
     month,
     vendor: "serper",
     calls: 10,
-    usd: 4.2,
+    usd: PRO * 0.84,
     updated_at: now.toISOString()
   });
   await sendLifecycleEmails(env, { now });
@@ -381,7 +383,7 @@ test("owners get one email at 80% and one at 100% of paid data per month", async
   const alerts = () => sent.filter((message) => /paid data/.test(String(message.subject || "")));
   assert.equal(alerts().length, 1);
   assert.match(alerts()[0].subject, /80%/);
-  db.sqlite.prepare("UPDATE vendor_spend SET usd = 5 WHERE owner_email = ?").run(OWNER);
+  db.sqlite.prepare("UPDATE vendor_spend SET usd = ? WHERE owner_email = ?").run(PRO, OWNER);
   await sendLifecycleEmails(env, { now });
   await sendLifecycleEmails(env, { now });
   assert.equal(alerts().length, 2);
@@ -426,15 +428,15 @@ test("a top-up revoked when a dispute opens comes back when the dispute is won, 
   await send(env, webhook(paidEvent("pay_d", "pdt_credit10"), "wh_d1"));
   const opened = await send(env, webhook({ type: "dispute.opened", data: { payment_id: "pay_d" } }, "wh_d2"));
   assert.equal(opened.body.reason, "addon_revoked");
-  assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", now)).totalUsd, 5);
+  assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", now)).totalUsd, PRO);
   const won = await send(env, webhook({ type: "dispute.won", data: { payment_id: "pay_d" } }, "wh_d3"));
   assert.equal(won.body.reason, "addon_restored");
-  assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", now)).totalUsd, 15);
+  assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", now)).totalUsd, PRO + 10);
 
   await send(env, webhook({ type: "refund.succeeded", data: { payment_id: "pay_d", refund_id: "r_d" } }, "wh_d4"));
   const late = await send(env, webhook({ type: "dispute.won", data: { payment_id: "pay_d" } }, "wh_d5"));
   assert.notEqual(late.body.reason, "addon_restored");
-  assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", now)).totalUsd, 5);
+  assert.equal((await dataAllowanceForOwner(env, OWNER, "self-serve", now)).totalUsd, PRO);
 });
 
 test("a refunded or lost-dispute plan payment ends the plan and cancels it, and a won dispute restores it", async (t) => {

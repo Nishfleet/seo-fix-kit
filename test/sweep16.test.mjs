@@ -78,7 +78,7 @@ test("paid features running side by side share one budget", async () => {
     monthlyAllowance(env, owner, "fix_pack", now)
   ]);
   assert.equal(await rank.take(0.6, "serper"), true);
-  assert.equal(await volumes.take(0.6, "dataforseo"), false, "the Fix Pack's $1 is already mostly taken");
+  assert.equal(await volumes.take(0.6, "dataforseo"), false, "the Fix Pack's $1 for one day is already mostly taken");
   assert.equal(await volumes.take(0.4, "dataforseo"), true);
   rank.refund(0.6, "serper");
   assert.equal(volumes.left, 0.6, "a refund goes back to every allowance sharing the budget");
@@ -94,7 +94,7 @@ test("paid features running side by side share one budget", async () => {
   const another = await monthlyAllowance(env, "agency2@example.com", "agency_workspace", now);
   assert.equal(await other.take(15), true);
   assert.equal(await another.take(4), true);
-  assert.equal(await another.take(0.5), false, "the $20 daily ceiling is shared across owners");
+  assert.equal(await another.take(0.5), true, "one customer's spend never limits another's");
 });
 
 test("allowances in different workers reserve spend in the database, so together they never pass the budget", async () => {
@@ -109,7 +109,7 @@ test("allowances in different workers reserve spend in the database, so together
     monthlyAllowance({ WAITLIST_DB: isolate() }, owner, "fix_pack", now)
   ]);
   const raced = await Promise.all([a.take(0.6, "serper"), b.take(0.6, "dataforseo")]);
-  assert.deepEqual(raced.filter(Boolean).length, 1, "only one of two parallel $0.60 calls fits the $1 Fix Pack");
+  assert.deepEqual(raced.filter(Boolean).length, 1, "only one of two parallel $0.60 calls fits the Fix Pack's $1 day");
   const [winner, loser, loserVendor] = raced[0] ? [a, b, "dataforseo"] : [b, a, "serper"];
   assert.equal(await loser.take(0.4, loserVendor), true);
   assert.equal(await loser.take(0.01, loserVendor), false, "the budget is fully reserved");
@@ -124,7 +124,7 @@ test("allowances in different workers reserve spend in the database, so together
       )
       .all()
   ).results;
-  const ownerRows = rows.filter((row) => row.owner_email === owner && row.usd > 0);
+  const ownerRows = rows.filter((row) => row.owner_email === owner && row.usd > 0 && row.month.length === 7);
   assert.ok(!ownerRows.some((row) => row.vendor === "reserved"), "settled spend leaves no reservation behind");
   assert.equal(Number(ownerRows.reduce((sum, row) => sum + row.usd, 0).toFixed(6)), 0.9);
   const global = rows.filter((row) => row.owner_email === "*").reduce((sum, row) => sum + row.usd, 0);

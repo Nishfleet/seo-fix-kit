@@ -206,7 +206,10 @@ test("a scraper that refuses the task falls back to the engine's API", async () 
 });
 
 const spend = (db, who) =>
-  db.rows(`SELECT ROUND(SUM(usd), 4) AS usd, SUM(calls) AS calls FROM vendor_spend WHERE owner_email = ?`, who)[0];
+  db.rows(
+    `SELECT ROUND(SUM(usd), 4) AS usd, SUM(calls) AS calls FROM vendor_spend WHERE owner_email = ?1 AND (?1 LIKE '*%' OR length(month) = 7)`,
+    who
+  )[0];
 
 test("with the data allowance used up and no API key, an answer is an error and nothing is asked", async () => {
   const db = createTestD1();

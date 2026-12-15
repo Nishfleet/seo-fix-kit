@@ -148,7 +148,7 @@ test("research charges the allowance once per new seed or domain, reuses the cac
     "/backlinks/history/live"
   ]);
   const spent = await db
-    .prepare("SELECT SUM(usd) AS usd FROM vendor_spend WHERE owner_email = ?")
+    .prepare("SELECT SUM(usd) AS usd FROM vendor_spend WHERE owner_email = ? AND length(month) = 7")
     .bind("pro@x.co")
     .first();
   assert.ok(Math.abs(spent.usd - (0.024 + 0.025 + 0.025)) < 1e-9, String(spent.usd));
