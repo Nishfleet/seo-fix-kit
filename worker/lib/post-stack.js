@@ -190,7 +190,7 @@ export async function postStacksFor(env, ownerEmail, report, { now = Date.now() 
 }
 
 async function writeDrafts(env, unmetered, prompt) {
-  const fetcher = meteredAiFetch(env, "post-stack", unmetered);
+  const fetcher = meteredAiFetch(env, "post-stack", unmetered, { charged: true });
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   const response = await fetcher("https://api.anthropic.com/v1/messages", {
     method: "POST",

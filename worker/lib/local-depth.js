@@ -77,7 +77,7 @@ async function localAiAnswers(env, job, { localSeo, grid, plan, fetcher, now }) 
   try {
     for (const prompt of prompts) {
       if (!(await allowance.take(PROVIDER_UNIT_COST_USD[engine.key] ?? 0.05))) break;
-      const answer = await askEngine(env, engine, prompt, fetcher).catch(() => null);
+      const answer = await askEngine(env, engine, prompt, fetcher, { charged: true }).catch(() => null);
       if (!answer) continue;
       rows.push({
         prompt,

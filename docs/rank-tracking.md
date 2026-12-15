@@ -28,9 +28,9 @@ checks it never passes that share and never tracks less with more budget.
 
 | Plan | Live per audit | Keywords tracked | Daily keywords | Monthly cost |
 | --- | --- | --- | --- | --- |
-| Fix Pack ($1) | 25 | 100 | none | about $0.12 per audit |
-| Pro ($5) | 25 | 300 | 100 | about $2.71 |
-| Agency Workspace ($40) | 50 | 1,000 | 250 | about $7.26 |
+| Fix Pack ($2) | 25 | 100 | none | about $0.12 per audit |
+| Pro ($30) | 25 | 300 | 100 | about $2.71 |
+| Agency Workspace ($100) | 50 | 1,000 | 250 | about $7.26 |
 | Pro or Agency with the add-on | same | at least 500 | 500 | add-on adds $10 |
 
 With only serper.dev, every tracked keyword is checked live at the audit and
@@ -261,26 +261,40 @@ Set `AI_MODE_TRACKING` to `false` to turn it off.
 
 ## Monthly data allowance per customer
 
-Every paid data call (rank checks, AI Overviews, AI Mode, the Maps rank grid, DataForSEO backlinks)
+Every paid data call (rank checks, AI Overviews, AI Mode, the Maps rank grid, DataForSEO backlinks,
+and every AI engine answer, judged or explored, at its real token and search cost)
 counts against a monthly allowance per customer, stored in `vendor_spend`
 (migration 0118) and set in `shared/spend-budget.js`:
 
 | Plan | Allowance per calendar month |
 | --- | --- |
-| Fix Pack | $1 |
-| Pro | $5 |
-| Agency Workspace | $40 |
+| Fix Pack | $2 (its one site, 30 days) |
+| Pro | $30 |
+| Agency Workspace | $100 |
 
 Cached answers are free. When the allowance runs out, the audit still
-finishes and says which keywords were not checked; it resets on the 1st.
+finishes and says which keywords were not checked; it resets on the 1st, or
+straight away when the customer adds data credits.
 
-Worst case for a Pro customer is $5 a month, 5% of the $99 price, however
-many audits they run.
+Full normal Pro use (rank tracking at its ceilings, one AI-tracked site with
+20 prompts weekly on Claude, Gemini and AI Mode, volumes, a few backlink pulls)
+costs about $20 a month, so it never meets the cap. Worst case is $30, 30% of
+the $99 price, however much they run.
 
-On top of that, all customers together stop at a daily ceiling,
-`DATA_SPEND_DAILY_USD` (default $20, UTC day). The first call that crosses
-it emails support@seofixkit.com once; no more paid calls run until midnight
-UTC.
+The allowance is the only thing that stops a paying customer. Two guards sit
+beside it, and neither stops anyone else:
+
+- Burn cap: one account may spend half its month (`BURN_DAY_SHARE`) in one UTC
+  day. Past that only that account pauses until midnight UTC, support gets one
+  email, and the allowance meter says when it resumes. Normal use spends a few
+  percent a day, so this only catches a fault loop or abuse.
+- Runaway alert: when the whole app's spend for the UTC day reaches 80% and
+  then 100% of paying customers' allowances / 30 x 3 (never below $20;
+  `DATA_SPEND_ALERT_USD` sets it by hand), support gets one email each, with
+  the biggest accounts. It never pauses calls.
+
+Spend with no paying customer behind it (the founder account, system jobs)
+keeps the fixed daily ceiling `DATA_SPEND_DAILY_USD` (default $20).
 
 ## Google Maps rank grid
 

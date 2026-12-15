@@ -1,9 +1,41 @@
 export const MONTHLY_DATA_BUDGET_USD = Object.freeze({
   founder: Infinity,
-  agency_workspace: 40,
-  proof_monitoring: 5,
-  fix_pack: 1
+  agency_workspace: 100,
+  proof_monitoring: 30,
+  fix_pack: 2
 });
+
+/** @type {number} the share of a customer's month that one UTC day may spend before that one account pauses until
+ * midnight UTC; normal use spends a few percent a day, so only a fault or abuse reaches it. */
+export const BURN_DAY_SHARE = 0.5;
+
+/** @type {{ floorUsd: number, headroom: number }} the runaway alert fires when the whole app spends more in a UTC
+ * day than paying customers' allowances would on an average day times the headroom. It never stops anyone. */
+export const RUNAWAY_ALERT = Object.freeze({ floorUsd: 20, headroom: 3 });
+
+/** @param {number} monthUsd */
+export const burnCapUsd = (monthUsd) => Math.max(0, Number(monthUsd) || 0) * BURN_DAY_SHARE;
+
+/** @param {{ allowancesUsd: number, overrideUsd?: unknown }} input */
+export function runawayThresholdUsd({ allowancesUsd, overrideUsd }) {
+  const text = String(overrideUsd ?? "").trim();
+  const override = Number(text);
+  if (text && Number.isFinite(override) && override > 0) return override;
+  const daily = (Math.max(0, Number(allowancesUsd) || 0) / 30) * RUNAWAY_ALERT.headroom;
+  return Number(Math.max(RUNAWAY_ALERT.floorUsd, daily).toFixed(2));
+}
+
+/** @param {number} [now] */
+export const nextUtcMidnight = (now = Date.now()) => {
+  const at = new Date(now);
+  return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate() + 1)).toISOString();
+};
+
+/** @param {number} [now] */
+export const nextMonthStart = (now = Date.now()) => {
+  const at = new Date(now);
+  return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1)).toISOString();
+};
 
 export const PAID_DATA_DEADLINE_MS = 180_000;
 

@@ -144,7 +144,7 @@ export async function loadAiDrafts(env, ownerEmail, reportId) {
 }
 
 export async function callModel(env, unmetered, model, schema, content) {
-  const fetcher = meteredAiFetch(env, "page-fixes", unmetered);
+  const fetcher = meteredAiFetch(env, "page-fixes", unmetered, { charged: true });
   const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
   const response = await fetcher("https://api.anthropic.com/v1/messages", {
     method: "POST",

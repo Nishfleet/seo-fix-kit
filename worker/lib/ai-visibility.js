@@ -301,14 +301,15 @@ const brandNames = (brand) => [brand?.name, ...(brand?.aliases || []), brand?.ho
 
 const rivalNames = (plan) => (plan.competitors || []).map((entity) => entity.name).filter(Boolean);
 
-async function judged(env, plan, text, fetcher) {
+async function judged(env, plan, text, fetcher, allowance = null) {
   if (!plan.judge) return null;
   try {
     const reply = await askJudge(
       env,
       plan.judge,
       judgePrompt({ brand: plan.brand, facts: plan.facts, answer: text, rivals: rivalNames(plan) }),
-      fetcher
+      fetcher,
+      { allowance }
     );
     return parseJudgeReply(reply, { brand: plan.brand?.name || "", rivals: rivalNames(plan) });
   } catch {
@@ -375,26 +376,41 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
   if (await queueAnswer(env, run, plan, index, fetcher, now).catch(() => false)) return "queued";
   const { prompt, promptIndex, engine } = planItem(plan, index);
   const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
-  let answer = null;
-  let error = null;
-  try {
-    answer =
-      engine.key === AI_MODE_ENGINE
-        ? await askAiMode(env, run, plan, promptIndex, askedPrompt(prompt, variant), fetcher)
-        : await askEngine(env, engine, askedPrompt(prompt, variant), fetcher, askContext(plan, promptIndex, run));
-  } catch (caught) {
-    error = engineFailure(caught);
+  if (engine.key === AI_MODE_ENGINE) {
+    let answer = null;
+    let error = null;
+    try {
+      answer = await askAiMode(env, run, plan, promptIndex, askedPrompt(prompt, variant), fetcher);
+    } catch (caught) {
+      error = engineFailure(caught);
+    }
+    return recordSample(env, run, plan, index, { answer, error }, fetcher, now);
   }
-  return recordSample(env, run, plan, index, { answer, error }, fetcher, now);
+  const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "");
+  try {
+    let answer = null;
+    let error = null;
+    try {
+      answer = await askEngine(env, engine, askedPrompt(prompt, variant), fetcher, {
+        ...askContext(plan, promptIndex, run),
+        allowance
+      });
+    } catch (caught) {
+      error = engineFailure(caught);
+    }
+    return await recordSample(env, run, plan, index, { answer, error }, fetcher, now, allowance);
+  } finally {
+    await recordSpend(env, run.owner_email, `${engine.key}-ai-answers`, allowance);
+  }
 }
 
-async function recordSample(env, run, plan, index, { answer, error }, fetcher, now) {
+async function recordSample(env, run, plan, index, { answer, error }, fetcher, now, allowance = null) {
   const { prompt, promptIndex, engine, repeat } = planItem(plan, index);
   const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
   const scored = answer ? analyzeAnswer(answer, plan) : null;
   const depth =
     scored?.mentioned && engine.key !== "brave"
-      ? answerDepth(answer.text, brandNames(plan.brand), await judged(env, plan, answer.text, fetcher))
+      ? answerDepth(answer.text, brandNames(plan.brand), await judged(env, plan, answer.text, fetcher, allowance))
       : null;
   await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO ai_visibility_samples (run_id, item_index, site_id, provider, model, prompt, answer_excerpt,

@@ -3,7 +3,7 @@ import { AI_VISIBILITY_LIMITS, PROVIDER_LABELS, PROVIDER_UNIT_COST_USD } from ".
 import { parseDataForSeoAiMode } from "../../shared/ai-overviews.js";
 import { AI_MODE_ENGINE } from "../../shared/ai-visibility-local.js";
 import { vendorCallBilled } from "../../shared/spend-budget.js";
-import { meteredAiFetch, monthlyAllowance, recordSpend } from "./spend-budget.js";
+import { allowancePausedMessage, meteredAiFetch, monthlyAllowance, recordSpend } from "./spend-budget.js";
 
 const TIMEOUT_MS = 60_000;
 const SYSTEM_HINT =
@@ -152,9 +152,7 @@ export async function scrapeAnswerLive(env, key, prompt, fetcher = vendorFetch, 
   const allowance = await monthlyAllowance(env, owner, owner ? context.plan || "" : "founder");
   if (!(await allowance.take(LIVE_SCRAPED_COST_USD)))
     throw new EngineError(
-      owner
-        ? "This month's data allowance is used up, so this answer wasn't asked."
-        : "Today's paid data ceiling is reached, so this answer wasn't asked. It resets at midnight UTC."
+      `This answer wasn't asked. ${allowancePausedMessage(allowance.refusedBy || (owner ? "month" : "system"))}`
     );
   let payload;
   try {
@@ -562,10 +560,16 @@ export function judgeEngine(env) {
   return key ? { key, model: cleanText(env[JUDGES[key].modelVar], 80) || JUDGES[key].defaultModel } : null;
 }
 
-export function askJudge(env, judge, prompt, fetcher = vendorFetch) {
+/** @param {any} env
+ * @param {any} judge
+ * @param {any} prompt
+ * @param {any} [fetcher]
+ * @param {{ allowance?: any, charged?: boolean }} [billing] the customer allowance that pays for the call
+ */
+export function askJudge(env, judge, prompt, fetcher = vendorFetch, billing = {}) {
   const definition = JUDGES[judge?.key];
   if (!definition) return Promise.reject(new EngineError(`Unknown judge ${judge?.key}`));
-  return definition.ask(env, judge.model, prompt, meteredAiFetch(env, "ai-visibility-judge", fetcher));
+  return definition.ask(env, judge.model, prompt, meteredAiFetch(env, "ai-visibility-judge", fetcher, billing));
 }
 
 export function engineStatus(env) {
@@ -606,10 +610,18 @@ export function trackedEnginesText(env) {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
+/** @param {any} env
+ * @param {any} engine
+ * @param {string} prompt
+ * @param {any} [fetcher]
+ * @param {Record<string, any>} [context] owner and plan charge scraped answers to that customer; allowance charges a
+ * direct engine call's real cost to it; charged marks a call the caller already took from the customer's allowance.
+ */
 export function askEngine(env, engine, prompt, fetcher = vendorFetch, context = {}) {
   const definition = ENGINES[engine.key];
   if (!definition) return Promise.reject(new EngineError(`Unknown engine ${engine.key}`));
-  return definition.ask(env, engine.model, prompt, meteredAiFetch(env, "ai-visibility", fetcher), context);
+  const billing = { allowance: context.allowance || null, charged: Boolean(context.charged) };
+  return definition.ask(env, engine.model, prompt, meteredAiFetch(env, "ai-visibility", fetcher, billing), context);
 }
 
 function vendorFetch(input, init) {

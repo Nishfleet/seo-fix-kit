@@ -282,7 +282,7 @@ test("AI fixes: limits hold for any model output, and alt ops round-trip through
   assert.equal(live.imageAlts[src], "Team photo");
 });
 
-test("AI fixes answer with the paused message once today's AI budget is used up, and the plan allowance is not charged", async (t) => {
+test("the app-wide AI ceiling never stops AI fixes a customer pays for from their own allowance", async (t) => {
   const wp = fakeWordPress();
   const calls = [];
   t.after(installFetch(wp, calls));
@@ -331,11 +331,11 @@ test("AI fixes answer with the paused message once today's AI budget is used up,
     env,
     ctx
   );
-  assert.equal(response.status, 503);
   const body = await response.json();
-  assert.equal(body.code, "AI_BUDGET_PAUSED");
-  assert.match(body.error, /paused until midnight UTC/);
-  assert.equal(calls.length, 0, "no model call once the day's AI budget is used up");
-  const charged = db.rows(`SELECT COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = '${OWNER}'`);
-  assert.equal(charged[0].usd, 0, "the customer's monthly allowance is refunded");
+  assert.equal(response.status, 200, JSON.stringify(body));
+  assert.ok(calls.length > 0, "the model is asked");
+  const charged = db.rows(
+    `SELECT COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = '${OWNER}' AND length(month) = 7`
+  );
+  assert.ok(charged[0].usd > 0, "the customer's own allowance pays for it");
 });

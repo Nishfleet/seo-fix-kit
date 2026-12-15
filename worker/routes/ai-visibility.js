@@ -37,7 +37,7 @@ import { siteMarket } from "../lib/site-market.js";
 import { topicComparison } from "../../shared/ai-visibility-topics.js";
 import { sitePrompts } from "../../shared/ai-visibility-local.js";
 import { readSerpSnapshots, readTags } from "../lib/serp-snapshots.js";
-import { dataAllowanceForOwner, paidPlanKey } from "../lib/spend-budget.js";
+import { dataAllowanceForOwner, monthlyAllowance, paidPlanKey, recordSpend } from "../lib/spend-budget.js";
 import { ResearchError, aiSearchVolumes, llmMentions, researchOn } from "../lib/paid-research.js";
 import {
   AI_VOLUME_MAX_KEYWORDS,
@@ -700,10 +700,12 @@ export async function exploreAiVisibility(request, env) {
       },
       429
     );
+  const allowance = await monthlyAllowance(env, access.ownerEmail, tier);
+  const billing = { owner: access.ownerEmail, plan: tier, allowance };
   const answers = await Promise.all(
     engines.map(async (engine) => {
       try {
-        const answer = await askEngine(env, engine, prompt, undefined, { market, location: "" });
+        const answer = await askEngine(env, engine, prompt, undefined, { market, location: "", ...billing });
         const scored = settings.brand.name || host ? analyzeAnswer(answer, settings) : null;
         return {
           engine: engine.key,
@@ -733,6 +735,7 @@ export async function exploreAiVisibility(request, env) {
       }
     })
   );
+  await recordSpend(env, access.ownerEmail, "explore-ai-answers", allowance);
   return jsonNoStore({ ok: true, prompt, estimate: { ...estimate, usedToday: used + engines.length }, answers });
 }
 

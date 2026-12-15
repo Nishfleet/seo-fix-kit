@@ -37,7 +37,12 @@ function setup() {
 }
 
 const spent = async (db) =>
-  (await db.prepare("SELECT SUM(usd) AS usd FROM vendor_spend WHERE owner_email = ?").bind("pro@x.co").first()).usd;
+  (
+    await db
+      .prepare("SELECT SUM(usd) AS usd FROM vendor_spend WHERE owner_email = ? AND length(month) = 7")
+      .bind("pro@x.co")
+      .first()
+  ).usd;
 
 test("paid lookups fill the library, so later metrics only pay for keywords not seen in 30 days", async () => {
   const { db, env } = setup();

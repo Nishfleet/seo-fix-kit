@@ -191,7 +191,7 @@ test("each new lookup calls its endpoint once, charges the allowance, and is cac
   assert.deepEqual(calls[0][1].filters, ["keyword", "regex", QUESTION_REGEX]);
   assert.deepEqual(calls[2][1].keywords, ["crm"]);
   const spent = await db
-    .prepare("SELECT SUM(usd) AS usd FROM vendor_spend WHERE owner_email = ?")
+    .prepare("SELECT SUM(usd) AS usd FROM vendor_spend WHERE owner_email = ? AND length(month) = 7")
     .bind("pro@x.co")
     .first();
   assert.ok(Math.abs(spent.usd - (0.024 * 4 + DOMAIN_OVERVIEW_COST_USD)) < 1e-9, String(spent.usd));

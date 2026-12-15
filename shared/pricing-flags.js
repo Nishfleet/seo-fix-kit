@@ -152,7 +152,7 @@ export function allowanceSummary({ budgetUsd, creditsUsd = 0, spentUsd }) {
 }
 
 export const ALLOWANCE_COVERS =
-  "rank checks, AI Overviews, the Maps grid, search volumes, AI answers from ChatGPT, Gemini and Google AI Mode, keyword, traffic and backlink research, content scores, local citation checks, competitor ads and AI drafts";
+  "rank checks, AI Overviews, the Maps grid, search volumes, AI answers from every engine we track, keyword, traffic and backlink research, content scores, local citation checks, competitor ads and AI drafts";
 
 /** @type {Array<[RegExp, string]>} */
 const SPEND_FEATURES = [

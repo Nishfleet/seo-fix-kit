@@ -36,7 +36,7 @@ import {
 import { parseLocalSeoInput } from "../shared/local-seo-audit.js";
 import { reviewLink, reviewPolicyProblems, reviewRequestKit } from "../shared/review-requests.js";
 import { keywordDifficulty, parseOrganic, rankSummary, rankTrackingTeaser } from "../shared/rank-tracking.js";
-import { createAllowance, spendMonth } from "../shared/spend-budget.js";
+import { MONTHLY_DATA_BUDGET_USD, createAllowance, spendMonth } from "../shared/spend-budget.js";
 import { resetLinkGraphCache } from "../worker/lib/link-graph.js";
 import { localCitationsForAudit } from "../worker/lib/local-citations.js";
 import { localRankGridForAudit } from "../worker/lib/local-rank-grid.js";
@@ -281,33 +281,37 @@ async function trackFiveKeywords(env) {
 }
 
 test("a plan's monthly data allowance stops paid calls once it is spent", async () => {
-  const db = await spendDb(new Map([[`pro@x.co|${spendMonth()}`, 4.998]]));
+  const pro = MONTHLY_DATA_BUDGET_USD.proof_monitoring;
+  const db = await spendDb(new Map([[`pro@x.co|${spendMonth()}`, pro - 0.002]]));
   const env = { SERPER_API_KEY: "key", REPORTS: memoryBucket(), WAITLIST_DB: db };
   const { calls, result } = await trackFiveKeywords(env);
-  assert.equal(calls, 2, "only $0.002 of the $5 Pro allowance was left");
+  assert.equal(calls, 2, "only $0.002 of the Pro allowance was left");
   assert.equal(result.cost.calls, 2);
   assert.match(result.warnings.join(" "), /allowance for your plan is used up/);
-  assert.ok(Math.abs((await spentIn(db, "pro@x.co", spendMonth())) - 5) < 1e-6);
+  assert.ok(Math.abs((await spentIn(db, "pro@x.co", spendMonth())) - pro) < 1e-6);
   assert.ok(Math.abs((await spentIn(db, "*", new Date().toISOString().slice(0, 10))) - 0.002) < 1e-6);
 });
 
-test("the daily ceiling across all customers stops paid calls and emails one alert", async () => {
+test("a busy day across all customers alerts support at 80% and at 100% but stops nobody", async () => {
   const sent = [];
   const env = {
     SERPER_API_KEY: "key",
-    DATA_SPEND_DAILY_USD: "0.003",
+    DATA_SPEND_DAILY_USD: "0.001",
+    DATA_SPEND_ALERT_USD: "0.0025",
     SEOFIXKIT_EMAIL_FROM: "app@seofixkit.com",
     EMAIL: { send: async (message) => sent.push(message) },
     REPORTS: memoryBucket(),
     WAITLIST_DB: await spendDb(new Map())
   };
   const { calls } = await trackFiveKeywords(env);
-  assert.equal(calls, 3);
-  assert.equal(sent.length, 1);
-  assert.match(sent[0].subject, /daily ceiling/);
+  assert.equal(calls, 5, "a customer's own allowance is the only stop; DATA_SPEND_DAILY_USD is for system spend");
+  assert.deepEqual(
+    sent.map((message) => message.subject),
+    ["Paid data spend reached 80% of today's expected level", "Paid data spend reached 100% of today's expected level"]
+  );
   const again = await trackFiveKeywords({ ...env, REPORTS: memoryBucket() });
-  assert.equal(again.calls, 0, "nothing more runs today");
-  assert.equal(sent.length, 1, "the alert is sent once");
+  assert.equal(again.calls, 5, "the next run goes ahead too");
+  assert.equal(sent.length, 2, "each alert is sent once a day");
 });
 
 test("an allowance never spends more than its budget, whatever the order of costs", () => {

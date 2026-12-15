@@ -11,6 +11,7 @@ import { json, jsonNoStore } from "../lib/http.js";
 import { hasPaidFixPack } from "../lib/paid-features.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { siteMarket } from "../lib/site-market.js";
+import { monthlyAllowance, paidPlanKey, recordSpend } from "../lib/spend-budget.js";
 import { parseJson } from "../lib/text.js";
 
 export const FAN_OUT_REFRESH_DAYS = 7;
@@ -138,18 +139,22 @@ export async function runReportFanOut(request, env, { fetcher, now = Date.now() 
 
   const real = scrapedEngine(env, "openai");
   const market = await fanOutMarket(env, access.ownerEmail, report);
+  const plan = await paidPlanKey(env, access.ownerEmail, access.accessMode, { reportId });
+  const allowance = await monthlyAllowance(env, access.ownerEmail, plan, now);
+  const billing = { owner: access.ownerEmail, plan, allowance };
   const answers = await runBounded(seeds, CONCURRENCY, async (seed) => {
     try {
       if (real) {
-        const answer = await scrapeAnswerLive(env, "openai", seed.seed, fetcher, { market });
+        const answer = await scrapeAnswerLive(env, "openai", seed.seed, fetcher, { market, ...billing });
         return { ...seed, questions: answer.fanOut || [], onPage: seedOnPage(seed.url, answer) };
       }
-      const answer = await askEngine(env, engine, fanOutPrompt(seed.seed), fetcher, { market });
+      const answer = await askEngine(env, engine, fanOutPrompt(seed.seed), fetcher, { market, ...billing });
       return { ...seed, questions: parseFanOut(answer.text) };
     } catch (error) {
       return { ...seed, questions: [], error: cleanText(error?.message || "The engine did not answer.", 160) };
     }
   });
+  await recordSpend(env, access.ownerEmail, "fan-out-ai-answers", allowance, now);
   const result = fanOutResult(report, answers, {
     engine: real ? "openai" : engine.key,
     method: real ? "app" : "suggested",

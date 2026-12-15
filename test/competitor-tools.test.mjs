@@ -192,7 +192,7 @@ test("a gap for two competitors makes one ranked call per domain, then answers f
   assert.equal(metrics.keywords[0].clickValue, 270);
   assert.deepEqual(calls.sort(), ["acme.com", "crm vs erp", "other.com", "rival.com"]);
   const spent = await db
-    .prepare("SELECT SUM(usd) AS usd FROM vendor_spend WHERE owner_email = ?")
+    .prepare("SELECT SUM(usd) AS usd FROM vendor_spend WHERE owner_email = ? AND length(month) = 7")
     .bind("pro@x.co")
     .first();
   assert.ok(Math.abs(spent.usd - (3 * 0.024 + 0.0101)) < 1e-9, String(spent.usd));

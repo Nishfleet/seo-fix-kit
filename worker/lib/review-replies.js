@@ -83,25 +83,24 @@ export async function draftReviewReplies(
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   let payload;
   try {
-    const response = await meteredAiFetch(
-      env,
-      "review-replies",
-      fetcher
-    )("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01"
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 4000,
-        output_config: { effort: "low", format: { type: "json_schema", schema: DRAFT_SCHEMA } },
-        messages: [{ role: "user", content: reviewReplyPrompt(business, list) }]
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS)
-    });
+    const response = await meteredAiFetch(env, "review-replies", fetcher, { charged: true })(
+      "https://api.anthropic.com/v1/messages",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY,
+          "anthropic-version": "2023-06-01"
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 4000,
+          output_config: { effort: "low", format: { type: "json_schema", schema: DRAFT_SCHEMA } },
+          messages: [{ role: "user", content: reviewReplyPrompt(business, list) }]
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS)
+      }
+    );
     if (!response.ok) allowance.refund(REVIEW_DRAFT_COST_USD);
     payload = response.ok ? await response.json().catch(() => null) : null;
   } catch (error) {

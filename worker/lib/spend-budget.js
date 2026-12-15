@@ -8,7 +8,11 @@ import {
 import {
   MONTHLY_DATA_BUDGET_USD,
   PAID_DATA_DEADLINE_MS,
+  burnCapUsd,
   createAllowance,
+  nextMonthStart,
+  nextUtcMidnight,
+  runawayThresholdUsd,
   spendMonth
 } from "../../shared/spend-budget.js";
 import { AI_METERED, AI_PAUSED_MESSAGE, AI_SPEND_RESERVED, AiBudgetError, requestUrl } from "./ai-spend-guard.js";
@@ -23,6 +27,12 @@ import { TRIAL_DATA_BUDGET_USD, proTrialEndsAt } from "./pro-trial.js";
 
 const GLOBAL_OWNER = "*";
 const GLOBAL_VENDOR = "all";
+/** @type {string} spend with no paying customer behind it (the founder account and system jobs): the only spend a
+ * fixed daily ceiling still stops. */
+const SYSTEM_OWNER = "*system";
+const NO_CAP = 1e15;
+const BURN_ALERT_OWNER = "*burn";
+const RUNAWAY_ALERT_OWNER = "*runaway";
 const DEFAULT_DAILY_CEILING_USD = 20;
 const DEFAULT_AI_DAILY_CEILING_USD = 25;
 export const AI_SPEND_OWNER = "*ai";
@@ -200,28 +210,41 @@ async function reserveOne(db, limit, cost) {
 async function reserveSpend(db, limits, cost) {
   const taken = [];
   for (const limit of limits) {
-    if (!(await reserveOne(db, limit, cost))) break;
+    if (!(await reserveOne(db, limit, cost))) {
+      await releaseSpend(db, taken, cost).catch(() => {});
+      return limit;
+    }
     taken.push(limit);
   }
-  if (taken.length === limits.length) return true;
-  await releaseSpend(db, taken, cost).catch(() => {});
-  return false;
+  return null;
 }
 
-function pooledAllowance(db, pools, limits) {
+const refusedBy = (kind) => (kind === "burn" || kind === "system" ? kind : "month");
+
+function pooledAllowance(db, pools, limits, onRefused = () => {}) {
   const own = createAllowance(Infinity, 0);
   const pending = [];
+  let refused = "";
   const give = (cost) => {
     for (const pool of pools) pool.left += cost;
+  };
+  const refuse = (kind) => {
+    refused = refusedBy(kind);
+    pending.push(Promise.resolve(onRefused(refused)).catch(() => {}));
+    return false;
   };
   return {
     async take(costUsd, vendor = "") {
       const cost = Math.max(0, Number(costUsd) || 0);
-      if (pools.some((pool) => cost > pool.left + 1e-9)) return false;
+      const short = pools.find((pool) => cost > pool.left + 1e-9);
+      if (short) return refuse(short.kind);
       for (const pool of pools) pool.left -= cost;
-      if (cost > 0 && !(await reserveSpend(db, limits, cost))) {
-        give(cost);
-        return false;
+      if (cost > 0) {
+        const failed = await reserveSpend(db, limits, cost);
+        if (failed) {
+          give(cost);
+          return refuse(failed.kind);
+        }
       }
       return own.take(cost, vendor);
     },
@@ -237,6 +260,10 @@ function pooledAllowance(db, pools, limits) {
       await Promise.all(pending.splice(0));
     },
     reserved: limits,
+    /** @returns {"" | "month" | "burn" | "system"} which cap refused the last call that did not fit */
+    get refusedBy() {
+      return refused;
+    },
     get byVendor() {
       return own.byVendor;
     },
@@ -252,26 +279,62 @@ function pooledAllowance(db, pools, limits) {
   };
 }
 
+/** @returns {Promise<any>} an allowance. Each paying customer is stopped only by their own allowance: the month's budget plus credits, and a burn cap of
+ * half of it in one UTC day, which pauses just that account until midnight UTC and tells support. Spend with no
+ * customer behind it keeps the fixed DATA_SPEND_DAILY_USD ceiling. The app-wide day total is still counted, for the
+ * runaway alert, but it never stops a call. */
 export async function monthlyAllowance(env, ownerEmail, plan, now = Date.now()) {
-  if (!env?.WAITLIST_DB) return createAllowance(Math.min(MONTHLY_DATA_BUDGET_USD[plan] ?? 0, dailyCeiling(env)), 0);
-  const planBudget = await planBudgetUsd(env, ownerEmail, plan, now);
   const metered = plan !== "founder" && Boolean(ownerEmail);
-  const [ownerSpent, todaySpent, credits] = await Promise.all([
-    metered ? spentUsd(env, ownerEmail, spendMonth(now), { failClosed: true }) : 0,
-    spentUsd(env, GLOBAL_OWNER, spendDay(now), { failClosed: true }),
-    metered && plan ? creditsWithCarryover(env, ownerEmail, plan, spendMonth(now)) : 0
+  if (!env?.WAITLIST_DB) return createAllowance(metered ? (MONTHLY_DATA_BUDGET_USD[plan] ?? 0) : dailyCeiling(env), 0);
+  const day = spendDay(now);
+  const month = spendMonth(now);
+  const tally = { owner: GLOBAL_OWNER, period: day, vendor: GLOBAL_VENDOR, cap: NO_CAP, kind: "tally" };
+  if (!metered) {
+    const ceiling = dailyCeiling(env);
+    const systemSpent = await spentUsd(env, SYSTEM_OWNER, day, { failClosed: true });
+    const pool = spendPool(env, `${SYSTEM_OWNER}|${day}|${ceiling}`, Math.max(0, ceiling - systemSpent), now);
+    pool.kind = "system";
+    const limits = [{ owner: SYSTEM_OWNER, period: day, vendor: GLOBAL_VENDOR, cap: ceiling, kind: "system" }, tally];
+    return pooledAllowance(env.WAITLIST_DB, [pool], limits, () =>
+      alertSystemCeilingOnce(env, day, ceiling).catch(() => {})
+    );
+  }
+  const planBudget = await planBudgetUsd(env, ownerEmail, plan, now);
+  const [ownerSpent, daySpent, credits] = await Promise.all([
+    spentUsd(env, ownerEmail, month, { failClosed: true }),
+    spentUsd(env, ownerEmail, day, { failClosed: true }),
+    plan ? creditsWithCarryover(env, ownerEmail, plan, month) : 0
   ]);
   const budget = planBudget + credits;
-  const ownerLeft = Math.max(0, budget - ownerSpent);
-  const globalLeft = Math.max(0, dailyCeiling(env) - todaySpent);
-  const pools = [spendPool(env, `${GLOBAL_OWNER}|${spendDay(now)}|${dailyCeiling(env)}`, globalLeft, now)];
-  const limits = [{ owner: GLOBAL_OWNER, period: spendDay(now), vendor: GLOBAL_VENDOR, cap: dailyCeiling(env) }];
-  if (metered) {
-    pools.push(spendPool(env, `${ownerEmail}|${spendMonth(now)}|${plan}|${budget}`, ownerLeft, now));
-    limits.push({ owner: ownerEmail, period: spendMonth(now), vendor: RESERVED_VENDOR, cap: budget });
-  }
-  return pooledAllowance(env.WAITLIST_DB, pools, limits);
+  const burnCap = burnCapUsd(budget);
+  const monthPool = spendPool(env, `${ownerEmail}|${month}|${plan}|${budget}`, Math.max(0, budget - ownerSpent), now);
+  monthPool.kind = "month";
+  const dayPool = spendPool(env, `${ownerEmail}|${day}|${burnCap}`, Math.max(0, burnCap - daySpent), now);
+  dayPool.kind = "burn";
+  const limits = [
+    { owner: ownerEmail, period: month, vendor: RESERVED_VENDOR, cap: budget, kind: "month" },
+    { owner: ownerEmail, period: day, vendor: GLOBAL_VENDOR, cap: burnCap, kind: "burn" },
+    tally
+  ];
+  return pooledAllowance(env.WAITLIST_DB, [monthPool, dayPool], limits, (kind) =>
+    kind === "burn" ? alertBurnOnce(env, ownerEmail, { day, budget, burnCap, plan }) : null
+  );
 }
+
+/** @param {"" | "month" | "burn" | "system"} refused
+ * @param {number} [now]
+ * @returns {string} what the customer is told when a paid call did not fit, with when it starts again */
+export function allowancePausedMessage(refused, now = Date.now()) {
+  if (refused === "burn")
+    return `Paid data is paused for your account until ${hourText(nextUtcMidnight(now))} after unusually heavy use today, so a fault can't use up your month. Support has been told.`;
+  if (refused === "system") return "Today's paid data ceiling is reached. It resets at midnight UTC.";
+  return `This month's paid data allowance is used up. It starts again on ${dayText(nextMonthStart(now))}, or straight away when you add data credits.`;
+}
+
+const dayText = (iso) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+const hourText = (iso) => `midnight UTC (${String(iso).slice(0, 16).replace("T", " ")} UTC)`;
 
 export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", now = Date.now()) {
   const plan = await paidPlanKey(env, ownerEmail, accessMode);
@@ -279,7 +342,7 @@ export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", no
   if (!plan || plan === "founder" || !ownerEmail || !env?.WAITLIST_DB) {
     return { plan, month, ...allowanceSummary({ budgetUsd: plan === "founder" ? Infinity : 0, spentUsd: 0 }) };
   }
-  const [spent, credits, budgetUsd, rows] = await Promise.all([
+  const [spent, credits, budgetUsd, rows, paused] = await Promise.all([
     spentUsd(env, ownerEmail, month),
     creditsWithCarryover(env, ownerEmail, plan, month),
     planBudgetUsd(env, ownerEmail, plan, now),
@@ -287,11 +350,14 @@ export async function dataAllowanceForOwner(env, ownerEmail, accessMode = "", no
       .bind(ownerEmail, month)
       .all()
       .then((result) => result?.results || [])
-      .catch(() => [])
+      .catch(() => []),
+    burnPaused(env, ownerEmail, spendDay(now))
   ]);
   return {
     plan,
     month,
+    resetsOn: nextMonthStart(now),
+    pausedUntil: paused ? nextUtcMidnight(now) : null,
     trial: budgetUsd < (MONTHLY_DATA_BUDGET_USD[plan] ?? 0),
     ...allowanceSummary({ budgetUsd, creditsUsd: credits, spentUsd: spent }),
     byFeature: spendByFeature(rows)
@@ -336,9 +402,7 @@ export async function recordSpend(env, ownerEmail, vendor, allowance, now = Date
   if (Array.isArray(allowance?.reserved)) {
     try {
       if (!(await settleReserved(env, ownerEmail, vendor, allowance, now))) return;
-      const today = await spentUsd(env, GLOBAL_OWNER, day);
-      const ceiling = dailyCeiling(env);
-      if (today >= ceiling && today - allowance.used < ceiling) await alertCeiling(env, today, ceiling, day);
+      await checkRunaway(env, day, allowance.used, now);
     } catch {
       return;
     }
@@ -346,16 +410,17 @@ export async function recordSpend(env, ownerEmail, vendor, allowance, now = Date
   }
   if (!allowance?.calls) return;
   const rows = [[GLOBAL_OWNER, day, GLOBAL_VENDOR, allowance.calls, allowance.used]];
-  if (ownerEmail) rows.push(...ownerSpendRows(ownerEmail, spendMonth(now), vendor, allowance));
+  if (ownerEmail) {
+    rows.push([ownerEmail, day, GLOBAL_VENDOR, allowance.calls, allowance.used]);
+    rows.push(...ownerSpendRows(ownerEmail, spendMonth(now), vendor, allowance));
+  }
   try {
     for (const row of rows) {
       await env.WAITLIST_DB.prepare(UPSERT_SPEND)
         .bind(...row, stamp)
         .run();
     }
-    const today = await spentUsd(env, GLOBAL_OWNER, day);
-    const ceiling = dailyCeiling(env);
-    if (today >= ceiling && today - allowance.used < ceiling) await alertCeiling(env, today, ceiling, day);
+    await checkRunaway(env, day, allowance.used, now);
   } catch {
     return;
   }
@@ -366,7 +431,7 @@ export async function refundSpend(env, ownerEmail, vendor, usd, at = Date.now())
   if (!cost || !env?.WAITLIST_DB) return;
   const stamp = new Date().toISOString();
   const keys = [[GLOBAL_OWNER, spendDay(at), GLOBAL_VENDOR]];
-  if (ownerEmail) keys.push([ownerEmail, spendMonth(at), vendor]);
+  if (ownerEmail) keys.push([ownerEmail, spendDay(at), GLOBAL_VENDOR], [ownerEmail, spendMonth(at), vendor]);
   for (const key of keys) {
     await env.WAITLIST_DB.prepare(
       `UPDATE vendor_spend SET calls = MAX(0, calls - 1), usd = MAX(0, usd - ?), updated_at = ? WHERE owner_email = ?
@@ -431,21 +496,61 @@ export function buildSpendCeilingEmail({ spent, limit, day, kind = "data", break
     };
   }
   return {
-    subject: `Google data spend hit the ${limit} daily ceiling`,
-    text: `Paid Google data calls (rank checks, AI Overviews, Maps grid) reached ${spent} on ${day} UTC, the daily ceiling of ${limit}. No more paid calls run until midnight UTC. Raise DATA_SPEND_DAILY_USD to allow more.`,
+    subject: `Founder and system data spend hit the ${limit} daily ceiling`,
+    text: `Paid data calls with no paying customer behind them (the founder account and system jobs) reached ${spent} on ${day} UTC, the daily ceiling of ${limit}. Those calls stop until midnight UTC; customers keep their own allowances. Raise DATA_SPEND_DAILY_USD to allow more.`,
     html: [
       emailEyebrow("Ops alert", "bad"),
-      emailHeading(`Google data spend hit the ${limit} daily ceiling`),
+      emailHeading(`Founder and system data spend hit the ${limit} daily ceiling`),
       emailText(
-        `Paid Google data calls (rank checks, AI Overviews, Maps grid) reached <strong style="font-weight:600">${escapeHtml(spent)}</strong> on ${escapeHtml(day)} UTC, the daily ceiling of ${escapeHtml(limit)}.`,
+        `Paid data calls with no paying customer behind them (the founder account and system jobs) reached <strong style="font-weight:600">${escapeHtml(spent)}</strong> on ${escapeHtml(day)} UTC, the daily ceiling of ${escapeHtml(limit)}.`,
         { html: true }
       ),
       emailText(
-        `No more paid calls run until midnight UTC. Raise <code style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px">DATA_SPEND_DAILY_USD</code> to allow more.`,
+        `Those calls stop until midnight UTC; customers keep their own allowances. Raise <code style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px">DATA_SPEND_DAILY_USD</code> to allow more.`,
         { html: true }
       )
     ].join(""),
-    preheader: `${spent} spent on ${day} UTC. Paid calls are paused until midnight UTC.`
+    preheader: `${spent} spent on ${day} UTC. Founder and system calls are paused until midnight UTC.`
+  };
+}
+
+/** @param {{ spent: string, threshold: string, percent: number, day: string, top?: Array<{ owner: string, usd: number }> }} input */
+export function buildRunawayEmail({ spent, threshold, percent, day, top = [] }) {
+  const lines = top.filter((row) => row.usd > 0.0049).map((row) => `${row.owner}: $${row.usd.toFixed(2)}`);
+  const heading = `Paid data spend reached ${percent}% of today's expected level`;
+  const what = `The whole app spent ${spent} on paid data on ${day} UTC. Paying customers' allowances suggest ${threshold} for a busy day.`;
+  const after =
+    "Nobody is paused by this: each customer still stops only at their own allowance. Check the biggest accounts below for a fault or abuse.";
+  return {
+    subject: heading,
+    text: `${what} ${after}${lines.length ? ` Biggest today: ${lines.join("; ")}.` : ""} DATA_SPEND_ALERT_USD sets the level by hand.`,
+    html: [
+      emailEyebrow("Ops alert", percent >= 100 ? "bad" : "warn"),
+      emailHeading(heading),
+      emailText(escapeHtml(what)),
+      emailText(escapeHtml(after)),
+      lines.length ? emailText(`Biggest today: ${lines.map(escapeHtml).join("<br>")}`, { html: true }) : "",
+      emailText(`<code>DATA_SPEND_ALERT_USD</code> sets the level by hand.`, { html: true })
+    ].join(""),
+    preheader: `${spent} spent on ${day} UTC, ${percent}% of ${threshold}. Nobody is paused.`
+  };
+}
+
+/** @param {{ owner: string, plan: string, spent: string, budget: string, until: string, day: string }} input */
+export function buildBurnEmail({ owner, plan, spent, budget, until, day }) {
+  const heading = `One account was paused after spending half its month in a day`;
+  const what = `${owner} (${plan}) spent ${spent} of paid data on ${day} UTC, half of its ${budget} month.`;
+  const after = `Only this account's paid calls are paused, until ${until}. Everyone else carries on. If it was a real need, add data credits to the account; if it was a fault, look at its jobs before the pause ends.`;
+  return {
+    subject: heading,
+    text: `${what} ${after}`,
+    html: [
+      emailEyebrow("Ops alert", "bad"),
+      emailHeading(heading),
+      emailText(escapeHtml(what)),
+      emailText(escapeHtml(after))
+    ].join(""),
+    preheader: `${owner} paused until ${until}.`
   };
 }
 
@@ -456,6 +561,119 @@ async function alertCeiling(env, today, ceiling, day, kind = "data", breakdown =
   await sendPushAlert(env, email.subject).catch(() => 0);
   if (!env?.EMAIL || !emailSender(env)) return;
   await sendWorkerEmail(env, { to: SUPPORT_EMAIL, ...email, tag: "ops-alert" }).catch(() => {});
+}
+
+async function sendOpsAlert(env, email) {
+  await sendPushAlert(env, email.subject).catch(() => 0);
+  if (!env?.EMAIL || !emailSender(env)) return;
+  await sendWorkerEmail(env, { to: SUPPORT_EMAIL, ...email, tag: "ops-alert" }).catch(() => {});
+}
+
+async function markOnce(env, owner, day, vendor) {
+  const marked = await env.WAITLIST_DB.prepare(
+    `INSERT INTO vendor_spend (owner_email, month, vendor, calls, usd, updated_at) VALUES (?, ?, ?, 1, 0, ?)
+      ON CONFLICT (owner_email, month, vendor) DO NOTHING`
+  )
+    .bind(owner, day, vendor, new Date().toISOString())
+    .run()
+    .catch(() => null);
+  return Number(marked?.meta?.changes || 0) === 1;
+}
+
+async function alertSystemCeilingOnce(env, day, ceiling) {
+  if (!(await markOnce(env, SYSTEM_OWNER, day, "alerted"))) return;
+  await alertCeiling(env, await spentUsd(env, SYSTEM_OWNER, day), ceiling, day);
+}
+
+async function alertBurnOnce(env, ownerEmail, { day, budget, burnCap, plan }) {
+  if (!(await markOnce(env, BURN_ALERT_OWNER, day, ownerEmail))) return;
+  const spent = await spentUsd(env, ownerEmail, day);
+  await sendOpsAlert(
+    env,
+    buildBurnEmail({
+      owner: ownerEmail,
+      plan: plan || "plan",
+      spent: `$${Math.max(spent, burnCap).toFixed(2)}`,
+      budget: `$${budget.toFixed(2)}`,
+      until: `${nextUtcMidnight(Date.parse(`${day}T12:00:00Z`)).slice(0, 10)} 00:00 UTC`,
+      day
+    })
+  );
+}
+
+async function burnPaused(env, ownerEmail, day) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS paused FROM vendor_spend WHERE owner_email = ? AND month = ? AND vendor = ?`
+  )
+    .bind(BURN_ALERT_OWNER, day, ownerEmail)
+    .first()
+    .catch(() => null);
+  return Boolean(row);
+}
+
+const runawayCache = new WeakMap();
+
+/** @returns {Promise<number>} the sum of the monthly allowances of every paying customer right now: Pro and Agency
+ * plans that are active, and Fix Packs still inside their 30 days of paid data. */
+export async function payingAllowancesUsd(env, now = Date.now()) {
+  const at = new Date(now).toISOString();
+  const [plans, packs] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT MAX(CASE offer_key WHEN 'agency_workspace' THEN ?1 ELSE ?2 END) AS usd FROM offer_entitlements WHERE
+        offer_key IN ('agency_workspace', 'proof_monitoring') AND status = 'active' AND revoked_at IS NULL GROUP BY
+        owner_email`
+    )
+      .bind(MONTHLY_DATA_BUDGET_USD.agency_workspace, MONTHLY_DATA_BUDGET_USD.proof_monitoring)
+      .all()
+      .then((result) => result?.results || []),
+    env.WAITLIST_DB.prepare(
+      // eslint-disable-next-line no-restricted-syntax -- counts Fix Packs inside their 30 days across every owner, for the ops alert
+      `SELECT COUNT(DISTINCT owner_email || '|' || target_host) AS packs FROM fix_requests WHERE status IN
+        (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} AND paid_at IS NOT NULL AND
+        paid_at <= ? AND ? <= strftime('%Y-%m-%dT%H:%M:%fZ', paid_at, '+${FIX_PACK_RERUN_DAYS} days')`
+    )
+      .bind(...FIX_KIT_UNLOCKED_STATUSES, at, at)
+      .first()
+  ]);
+  const planUsd = plans.reduce((sum, row) => sum + (Number(row.usd) || 0), 0);
+  return planUsd + (Number(packs?.packs) || 0) * MONTHLY_DATA_BUDGET_USD.fix_pack;
+}
+
+export async function runawayThreshold(env, now = Date.now()) {
+  const override = env?.DATA_SPEND_ALERT_USD;
+  const fixed = Number(String(override ?? "").trim() || NaN);
+  if (Number.isFinite(fixed) && fixed > 0) return fixed;
+  const cached = runawayCache.get(env.WAITLIST_DB);
+  if (cached && now - cached.at < 600_000 && now >= cached.at) return cached.usd;
+  const allowancesUsd = await payingAllowancesUsd(env, now).catch(() => 0);
+  const usd = runawayThresholdUsd({ allowancesUsd, overrideUsd: override });
+  runawayCache.set(env.WAITLIST_DB, { at: now, usd });
+  return usd;
+}
+
+const RUNAWAY_LEVELS = [80, 100];
+
+async function checkRunaway(env, day, used, now) {
+  if (!(used > 0)) return;
+  const today = await spentUsd(env, GLOBAL_OWNER, day);
+  const threshold = await runawayThreshold(env, now);
+  for (const percent of RUNAWAY_LEVELS) {
+    const level = (threshold * percent) / 100;
+    if (today < level - 1e-9) continue;
+    if (!(await markOnce(env, RUNAWAY_ALERT_OWNER, day, String(percent)))) continue;
+    const top = await env.WAITLIST_DB.prepare(
+      `SELECT owner_email AS owner, usd FROM vendor_spend WHERE month = ? AND vendor = ? AND owner_email NOT LIKE '*%'
+        ORDER BY usd DESC LIMIT 5`
+    )
+      .bind(day, GLOBAL_VENDOR)
+      .all()
+      .then((result) => (result?.results || []).map((row) => ({ owner: row.owner, usd: Number(row.usd) || 0 })))
+      .catch(() => []);
+    await sendOpsAlert(
+      env,
+      buildRunawayEmail({ spent: `$${today.toFixed(2)}`, threshold: `$${threshold.toFixed(2)}`, percent, day, top })
+    );
+  }
 }
 
 async function addGlobalSpend(env, owner, vendor, usd, now) {
@@ -547,12 +765,12 @@ export async function aiBudgetLeftUsd(env, feature = "", now = Date.now()) {
   return Number.isFinite(left) ? Math.max(0, left) : 0;
 }
 
-export async function reserveAiSpend(env, { provider, model, feature, bodyText }, now = Date.now()) {
+export async function reserveAiSpend(env, { provider, model, feature, bodyText, charged = false }, now = Date.now()) {
   if (!env?.WAITLIST_DB) throw new AiBudgetError(AI_PAUSED_MESSAGE, "no-counter");
   const day = spendDay(now);
   const vendor = `${provider}:${feature}`;
   const usd = Number(maxAiCostUsd(provider, model, bodyText).toFixed(6));
-  const featureCap = aiFeatureCeiling(env, feature);
+  const featureCap = charged ? null : aiFeatureCeiling(env, feature);
   let result;
   try {
     result = await env.WAITLIST_DB.prepare(RESERVE_AI)
@@ -562,7 +780,7 @@ export async function reserveAiSpend(env, { provider, model, feature, bodyText }
         vendor,
         usd,
         new Date(now).toISOString(),
-        aiDailyCeiling(env),
+        charged ? NO_CAP : aiDailyCeiling(env),
         featureCap,
         `%:${feature}`
       )
@@ -667,14 +885,37 @@ function servedModel(payload, requested) {
   return typeof served === "string" && served.trim() ? served.trim() : requested;
 }
 
-export function meteredAiFetch(env, feature, fetcher) {
+/** @param {any} env
+ * @param {string} feature
+ * @param {any} fetcher
+ * @param {{ allowance?: any, charged?: boolean }} [options] charged: a customer's allowance already pays for this
+ * call, so the app-wide AI ceiling only counts it and never stops it. allowance: charge the call's real cost to that
+ * customer allowance (the most it can cost is held while it runs), and refuse it when the allowance is out.
+ */
+export function meteredAiFetch(env, feature, fetcher, { allowance = null, charged = false } = {}) {
   if (fetcher?.[AI_METERED]) return fetcher;
+  const owned = Boolean(allowance || charged);
   const metered = async (input, init) => {
     const url = requestUrl(input);
     const provider = url ? AI_PROVIDER_HOSTS[url.hostname] : "";
     if (!provider) return fetcher(input, init);
     const model = requestModel(url, init);
-    const reservation = await reserveAiSpend(env, { provider, model, feature, bodyText: requestBodyText(init) });
+    const bodyText = requestBodyText(init);
+    const held = allowance ? Number(maxAiCostUsd(provider, model, bodyText).toFixed(6)) : 0;
+    if (allowance && !(await allowance.take(held, provider)))
+      throw new AiBudgetError(allowancePausedMessage(allowance.refusedBy || "month"), "allowance");
+    let reservation;
+    try {
+      reservation = await reserveAiSpend(env, { provider, model, feature, bodyText, charged: owned });
+    } catch (error) {
+      if (allowance) allowance.refund(held, provider);
+      throw error;
+    }
+    const charge = async (usd) => {
+      if (!allowance) return;
+      allowance.refund(held, provider);
+      if (usd > 0) await allowance.take(usd, provider);
+    };
     const started = Date.now();
     const call = { day: reservation.day, feature, provider, model, reservedUsd: reservation.usd };
     let response;
@@ -687,6 +928,7 @@ export function meteredAiFetch(env, feature, fetcher) {
     const ms = Date.now() - started;
     const status = Number(response?.status) || 0;
     if (!response?.ok) {
+      await charge(0);
       await Promise.all([
         settleAiSpend(env, reservation, 0),
         logAiCall(env, { ...call, status, outcome: "http-error", usd: 0, ms })
@@ -706,6 +948,7 @@ export function meteredAiFetch(env, feature, fetcher) {
     }
     const answered = servedModel(payload, model);
     const usd = estimateAiCostUsd(provider, answered, payload);
+    await charge(usd);
     await Promise.all([
       settleAiSpend(env, reservation, usd),
       logAiCall(env, { ...call, model: answered, status, outcome: "ok", usd, usage: aiUsage(provider, payload), ms })
