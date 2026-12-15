@@ -70,6 +70,7 @@ export function markdownTable(rows) {
   const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
   const cell = (value) =>
     String(value ?? "")
+      .replace(/\\/g, "\\\\")
       .replace(/\|/g, "\\|")
       .replace(/\s+/g, " ")
       .slice(0, 300);

@@ -153,6 +153,7 @@ test("the spend report takes only a real day, and its queries carry the day as a
     ]
   );
   assert.equal(markdownTable([{ a: "x|y" }]), "| a |\n| --- |\n| x\\|y |");
+  assert.equal(markdownTable([{ a: "x\\|y" }]), "| a |\n| --- |\n| x\\\\\\|y |");
 });
 
 test("the spend report reads production with GET and SELECT only, and keeps secret values out", async (t) => {
