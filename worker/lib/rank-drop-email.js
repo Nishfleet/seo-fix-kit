@@ -1,3 +1,4 @@
+import { updateFeedbackLine } from "../../shared/google-updates.js";
 import { hasRankMoves } from "../../shared/serp-insights.js";
 import { emailButton } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
@@ -105,6 +106,8 @@ export function buildRankDropEmail(
         ? `Google's ${entry.name} ran from ${entry.start} to ${entry.end}. Drops during an update often settle a week or two after it ends.`
         : `Google's ${entry.name} has been rolling out since ${entry.start}. Wait until it finishes before making big changes.`
     );
+  const feedback = updateLines.length ? updateFeedbackLine(googleUpdates.find((entry) => entry?.name)) : "";
+  if (feedback) updateLines.push(feedback);
   const why = `You get this because rank tracking is on for ${site}. Choose which rank changes send an alert in the report's Google results section.`;
   const html = [
     `<p style="color:${eyebrow[1]};font-size:12px;font-weight:650;letter-spacing:0.04em;margin:0 0 8px;text-transform:uppercase">${eyebrow[0]}</p>`,

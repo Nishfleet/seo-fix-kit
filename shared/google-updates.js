@@ -115,6 +115,25 @@ export function updateDuring(updates, fromDay, toDay, options) {
   return updatesDuring(updates, fromDay, toDay, options)[0] || null;
 }
 
+export const SEARCH_CONSOLE_URL = "https://search.google.com/search-console";
+
+export function updateFeedbackTag(name) {
+  const words = String(name || "")
+    .split(/\s+/)
+    .filter(Boolean);
+  const year = words.find((word) => /^20\d\d$/.test(word));
+  const rest = words.filter((word) => word !== year && word.toLowerCase() !== "update");
+  if (!year || rest.length < 2) return "";
+  return `#${rest.map((word) => word[0].toUpperCase() + word.slice(1).toLowerCase()).join("")}Update${year}`;
+}
+
+export function updateFeedbackLine(entry) {
+  const tag = updateFeedbackTag(entry?.name);
+  return tag
+    ? `Tell Google about this update: in Search Console (${SEARCH_CONSOLE_URL}), press Submit feedback and include ${tag}. Google reads this feedback together; it does not change one site's ranking.`
+    : "";
+}
+
 export function updateSummary(entry) {
   return entry ? { name: entry.name, start: entry.start, end: entry.end || "", url: entry.url } : null;
 }
