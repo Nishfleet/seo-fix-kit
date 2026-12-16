@@ -116,6 +116,8 @@ export function updateDuring(updates, fromDay, toDay, options) {
 }
 
 export const SEARCH_CONSOLE_URL = "https://search.google.com/search-console";
+/** @type {string} Google's own page on sending feedback about an announced ranking update, and the UK appeal link. */
+export const GOOGLE_RANKING_FEEDBACK_URL = "https://developers.google.com/search/docs/ranking/submit-feedback";
 
 export function updateFeedbackTag(name) {
   const words = String(name || "")
@@ -130,7 +132,7 @@ export function updateFeedbackTag(name) {
 export function updateFeedbackLine(entry) {
   const tag = updateFeedbackTag(entry?.name);
   return tag
-    ? `Tell Google about this update: in Search Console (${SEARCH_CONSOLE_URL}), press Submit feedback and include ${tag}. Google reads this feedback together; it does not change one site's ranking.`
+    ? `Tell Google about this update: in Search Console (${SEARCH_CONSOLE_URL}), press Submit feedback and include ${tag}. Google reads this feedback together; it does not change one site's ranking. Google's guide: ${GOOGLE_RANKING_FEEDBACK_URL}`
     : "";
 }
 

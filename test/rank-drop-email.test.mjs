@@ -167,6 +167,12 @@ test("each Google update gets the hashtag Search Console feedback uses", async (
   assert.equal(updateFeedbackTag("September 2023 helpful content update"), "#SeptemberHelpfulContentUpdate2023");
   assert.equal(updateFeedbackTag("core update"), "");
   assert.equal(updateFeedbackLine(null), "");
+  assert.ok(
+    updateFeedbackLine({ name: "November 2026 core update" }).endsWith(
+      "Google's guide: https://developers.google.com/search/docs/ranking/submit-feedback"
+    ),
+    "the line links Google's own feedback page"
+  );
   const { trafficAlertCauseLines } = await import("../shared/traffic-alerts.js");
   const lines = trafficAlertCauseLines({
     drop: 0.4,
