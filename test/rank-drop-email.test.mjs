@@ -99,11 +99,16 @@ test("rank drops from any check name the Google updates that overlap the last we
   );
   assert.match(email.text, /Google's December 2026 spam update has been rolling out since 2026-12-08/);
   assert.match(email.html, /December 2026 spam update/);
+  assert.equal(email.text.match(/Tell Google about this update/g)?.length, 1);
+  assert.match(
+    email.text,
+    /search\.google\.com\/search-console\), press Submit feedback and include #DecemberSpamUpdate2026/
+  );
   const quiet = buildRankDropEmail(
     { site: "site.com", drops, threshold: 3, reportUrl: "https://seofixkit.com/beta", googleUpdates: [] },
     { unsubscribeUrl: "https://seofixkit.com/u" }
   );
-  assert.doesNotMatch(quiet.text, /Google's/);
+  assert.doesNotMatch(quiet.text, /Google's|Tell Google/);
   assert.deepEqual(await rankDropUpdates({}, new Date("2027-01-15T12:00:00Z")), []);
 });
 
@@ -154,4 +159,21 @@ test("chat rank alerts name the search engine that moved", async () => {
     assert.match(improved(kind, "bing"), /moved up on Bing for site\.com/);
     assert.match(improved(kind, "google"), /moved up on Google for site\.com/);
   }
+});
+
+test("each Google update gets the hashtag Search Console feedback uses", async () => {
+  const { updateFeedbackTag, updateFeedbackLine } = await import("../shared/google-updates.js");
+  assert.equal(updateFeedbackTag("November 2026 core update"), "#NovemberCoreUpdate2026");
+  assert.equal(updateFeedbackTag("September 2023 helpful content update"), "#SeptemberHelpfulContentUpdate2023");
+  assert.equal(updateFeedbackTag("core update"), "");
+  assert.equal(updateFeedbackLine(null), "");
+  const { trafficAlertCauseLines } = await import("../shared/traffic-alerts.js");
+  const lines = trafficAlertCauseLines({
+    drop: 0.4,
+    impressionsDrop: 0.4,
+    googleUpdate: { name: "November 2026 core update", start: "2026-11-10", end: "2026-11-24" },
+    googleUpdates: [{ name: "November 2026 core update", start: "2026-11-10", end: "2026-11-24" }]
+  });
+  assert.match(lines[1], /^Tell Google about this update: .*#NovemberCoreUpdate2026/);
+  assert.ok(!trafficAlertCauseLines({ drop: 0.4, impressionsDrop: 0.4 }).some((line) => /Tell Google/.test(line)));
 });
