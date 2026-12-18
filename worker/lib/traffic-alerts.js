@@ -15,6 +15,7 @@ import {
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { accessTokenFor, grantedScopes, googleConfigured, querySearchAnalytics } from "./google.js";
+import { syncGenerativeAiDays } from "./gsc-ai-sync.js";
 import { hasSubscriptionPlan } from "./paid-features.js";
 import { updatesDuring, updateSummary } from "../../shared/google-updates.js";
 import { loadGoogleUpdates } from "./site-notes.js";
@@ -349,6 +350,9 @@ export async function runTrafficAlerts(env, now = Date.now()) {
       outcomes.push("skipped");
       continue;
     }
+    await syncGenerativeAiDays(env, site, accessToken, now).catch((error) =>
+      console.error("Generative AI pull failed", site.gsc_site_url, error)
+    );
     outcomes.push(
       await checkSite(env, site, accessToken, now, appOrigin).catch(async (error) => {
         console.error("Traffic check failed", site.gsc_site_url, error);

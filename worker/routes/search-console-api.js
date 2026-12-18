@@ -1,5 +1,10 @@
 // upstream: https://github.com/Illyism/seo-skills/blob/main/seo/google-search-console/SKILL.md (MIT) - tool shapes and workflows.
-import { pickSearchConsoleSite } from "../../shared/search-data.js";
+import {
+  GENERATIVE_AI_FIRST_DAY,
+  GENERATIVE_AI_SEARCH_TYPES,
+  pickSearchConsoleSite,
+  platformProperty
+} from "../../shared/search-data.js";
 import { paidDataCovers } from "../lib/spend-budget.js";
 import { withApiAccess } from "../lib/auth.js";
 import {
@@ -43,6 +48,7 @@ export const GSC_DIMENSIONS = [
   "brandedClassification"
 ];
 export const GSC_SEARCH_TYPES = ["web", "image", "video", "news", "discover", "googleNews", "webMultimodal"];
+export const GSC_SCOPES = ["overall", "generativeAi"];
 export const GSC_PERIODS = { "7d": 7, "28d": 28, "90d": 90, "12m": 365, "16m": 486 };
 export const GSC_QUERY_PERIODS = ["24h", ...Object.keys(GSC_PERIODS)];
 const HOUR_MS = 3_600_000;
@@ -157,6 +163,7 @@ export const GscQueryShape = {
   filters: z.array(FilterSchema).max(10).optional(),
   filterLists: z.array(FilterListSchema).max(GSC_FILTER_LIST_DIMENSIONS.length).optional(),
   searchType: z.enum(GSC_SEARCH_TYPES).optional(),
+  scope: z.enum(GSC_SCOPES).optional(),
   limit: z.number().int().min(1).max(GSC_MAX_ROWS).optional(),
   offset: z.number().int().min(0).max(100000).optional()
 };
@@ -281,7 +288,15 @@ export const apiGscProperties = withApiAccess(async function apiGscProperties(re
     return jsonNoStore({
       ok: true,
       google_email: gate.connection.google_email || "",
-      properties: sites.map((site) => ({ siteUrl: site.siteUrl, permissionLevel: site.permissionLevel })),
+      properties: sites.map((site) => {
+        const platform = platformProperty(site.siteUrl);
+        return {
+          siteUrl: site.siteUrl,
+          permissionLevel: site.permissionLevel,
+          kind: platform ? "platform" : "website",
+          ...(platform ? { platform: platform.platform, handle: platform.handle } : {})
+        };
+      }),
       ...(sites.length ? {} : { connect_url: gate.connectUrl })
     });
   } catch (error) {
@@ -298,6 +313,12 @@ export const apiGscQuery = withApiAccess(async function apiGscQuery(request, env
     ? { startDate: pacificDate(Date.now(), 1), endDate: pacificDate(Date.now()) }
     : gscDateRange(input.period === "24h" ? { ...input, period: undefined } : input);
   if (range.error) return jsonNoStore({ error: range.error }, 400);
+  const generativeAi = input.scope === "generativeAi";
+  if (generativeAi) {
+    const scopeError = generativeAiScopeError(input, range);
+    if (scopeError) return jsonNoStore({ error: scopeError.error, field: scopeError.field }, 400);
+    if (range.startDate < GENERATIVE_AI_FIRST_DAY) range.startDate = GENERATIVE_AI_FIRST_DAY;
+  }
   const filterError = gscFilterError(input);
   if (filterError) return jsonNoStore({ error: filterError, field: "filters" }, 400);
   const gate = await searchConsoleAccess(request, env, access);
@@ -306,7 +327,7 @@ export const apiGscQuery = withApiAccess(async function apiGscQuery(request, env
   if (site.response) return site.response;
   const limited = await spend(env, gate.access.ownerEmail, "query");
   if (limited) return limited;
-  const asked = input.dimensions?.length ? input.dimensions : ["query"];
+  const asked = input.dimensions?.length ? input.dimensions : [generativeAi ? "date" : "query"];
   const dimensions = hourly ? ["hour", ...asked] : asked;
   const limit = input.limit || 500;
   try {
@@ -318,6 +339,7 @@ export const apiGscQuery = withApiAccess(async function apiGscQuery(request, env
       rowLimit: limit,
       startRow: input.offset || 0,
       dataState: hourly ? "hourly_all" : "all",
+      ...(generativeAi ? { scope: "GENERATIVE_AI" } : {}),
       ...gscFilterGroups(input)
     });
     const hours = hourly ? lastDayOfHours(fetched) : null;
@@ -334,13 +356,20 @@ export const apiGscQuery = withApiAccess(async function apiGscQuery(request, env
         : {}),
       startDate: range.startDate,
       endDate: range.endDate,
+      ...(generativeAi
+        ? {
+            scope: "generativeAi",
+            scopeNote:
+              "Generative AI features only (AI Overviews and AI Mode together). Google gives no position or query text for them, and the data starts on 18 May 2026."
+          }
+        : {}),
       dimensions,
       rows: rows.map((row) => ({
         keys: Object.fromEntries(dimensions.map((name, index) => [name, row.keys?.[index] ?? ""])),
         clicks: Number(row.clicks || 0),
         impressions: Number(row.impressions || 0),
         ctr: Math.round(Number(row.ctr || 0) * 10000) / 10000,
-        position: Math.round(Number(row.position || 0) * 10) / 10
+        ...(generativeAi ? {} : { position: Math.round(Number(row.position || 0) * 10) / 10 })
       })),
       ...(fetched.length === limit
         ? { next_offset: (input.offset || 0) + limit, note: "More rows exist: call again with this offset." }
@@ -350,6 +379,27 @@ export const apiGscQuery = withApiAccess(async function apiGscQuery(request, env
     return googleFailure(error);
   }
 });
+
+/** @param {{ dimensions?: string[], filters?: Array<{ dimension: string }>, searchType?: string }} input a query
+ * @param {{ endDate: string }} range its dates
+ * @returns {{ error: string, field: string } | null} why Google's generative AI scope can't answer it: it has no query
+ *   text, covers only web, webMultimodal and discover, and starts on 18 May 2026
+ */
+export function generativeAiScopeError(input, range) {
+  if (input.dimensions?.includes("query") || input.filters?.some((filter) => filter.dimension === "query"))
+    return {
+      error: "The generative AI scope has no query text. Use page, date, country or device instead.",
+      field: "dimensions"
+    };
+  if (input.searchType && !GENERATIVE_AI_SEARCH_TYPES.includes(input.searchType))
+    return {
+      error: `The generative AI scope covers only ${GENERATIVE_AI_SEARCH_TYPES.join(", ")} search.`,
+      field: "searchType"
+    };
+  if (range.endDate < GENERATIVE_AI_FIRST_DAY)
+    return { error: "Generative AI data starts on 18 May 2026.", field: "endDate" };
+  return null;
+}
 
 export function lastDayOfHours(rows) {
   const at = (row) => Date.parse(String(row?.keys?.[0] || ""));

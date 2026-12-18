@@ -523,6 +523,12 @@ export const fetchGoogleProperties = async () =>
     fallbackError: "Google didn’t list your properties. Try again."
   });
 
+export const fetchGooglePlatforms = async () =>
+  apiFetch("/api/google/platforms", {
+    requireOkFlag: false,
+    fallbackError: "Google didn’t list your social accounts. Try again."
+  });
+
 export const saveGoogleSiteLink = async (link) =>
   send("PUT", "/api/google/sites", link, "That choice didn’t save. Try again.");
 export const disconnectGoogle = async () =>

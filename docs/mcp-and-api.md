@@ -123,7 +123,7 @@ so the site's CI and preview deploys run on that pull request.
 | `bing_list_sitemaps` / `bing_submit_sitemap` | Sitemaps Bing knows; submit one |
 | `bing_submit_urls` | Ask Bing to crawl up to 100 URLs now, within the site's daily quota |
 | `bing_ai_citations` | Read a Bing AI Performance CSV export (the API has no AI citations data) |
-| `gsc_ai_performance` | Imported Search Console generative AI and Bing AI Performance history: daily impressions or citations, monthly totals, top pages and countries |
+| `gsc_ai_performance` | Search Console generative AI history (pulled daily from the API for connected sites, or imported) and Bing AI Performance history: daily impressions or citations, monthly totals, top pages and countries |
 | `import_ai_performance` | Import a Search Console generative AI export (CSV, Excel or zip) or a Bing AI Performance CSV into that history |
 | `clear_ai_performance` | Clear a site's imported AI search history, or one date range of it, to undo a wrong import |
 | `get_ai_crawlers` | AI and search crawler visits from the site's beacon, and crawls per visit for each AI engine |

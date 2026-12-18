@@ -35,6 +35,7 @@ export const queryKeys = {
   auditWidget: ["audit-widget"],
   google: ["google"],
   googleProperties: ["google", "properties"],
+  googlePlatforms: ["google-platforms"],
   bingWebmaster: ["bing-webmaster"],
   largeCrawls: ["large-crawls"],
   largeCrawl: (id) => ["large-crawls", id],

@@ -49,7 +49,13 @@ function SourceBlock({ host, source, history }) {
   return (
     <div className="ai-search-source">
       <h3>{source.label}</h3>
-      <p className="app-card-subtle">{source.how}</p>
+      {history?.api ? (
+        <p className="app-card-subtle">
+          {`Pulled from your connected Search Console every day: ${formatCount(history.api.days)} days, ${history.api.first} to ${history.api.last}. Imports only fill days the daily pull has not reached.`}
+        </p>
+      ) : (
+        <p className="app-card-subtle">{source.how}</p>
+      )}
       <input
         accept={source.accept}
         className="visually-hidden"

@@ -6,6 +6,7 @@ import { hostKey } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import {
   disconnectGoogle,
+  fetchGooglePlatforms,
   fetchGoogleProperties,
   fetchGoogleStatus,
   saveGoogleSiteLink,
@@ -191,6 +192,7 @@ export function GoogleDataCard({ sites = [] }) {
               ))}
             </ul>
           )}
+          {connection.status === "active" && connection.scopes.searchConsole && <GoogleSocialAccounts />}
           {connection.status === "active" && !hosts.length && (
             <p className="app-card-text">
               Verify a site above and its matching properties are picked on its first audit.
@@ -209,6 +211,41 @@ export function GoogleDataCard({ sites = [] }) {
         </>
       )}
     </section>
+  );
+}
+
+const count = new Intl.NumberFormat("en");
+
+function GoogleSocialAccounts() {
+  const platforms = useQuery({
+    queryKey: queryKeys.googlePlatforms,
+    queryFn: fetchGooglePlatforms,
+    staleTime: 30 * 60_000
+  });
+  const list = platforms.data?.platforms || [];
+  if (platforms.isPending || platforms.isError || !list.length) return null;
+  return (
+    <div className="google-data-extras">
+      <h3>Social accounts in Search Console</h3>
+      <p className="app-card-subtle">
+        Your verified social accounts, with how they showed in Google Search over the last 28 days.
+      </p>
+      <ul className="google-data-sites">
+        {list.map((account) => (
+          <li className="google-data-site" key={account.siteUrl}>
+            <div className="site-row-title">
+              <h3>{account.handle}</h3>
+              {account.platform && <Badge>{account.platform}</Badge>}
+            </div>
+            <p>
+              {account.performance
+                ? `${count.format(account.performance.clicks)} clicks · ${count.format(account.performance.impressions)} impressions`
+                : "Google has no search data for this account yet."}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

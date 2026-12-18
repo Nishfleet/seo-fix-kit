@@ -2,7 +2,14 @@ import { adsAccountReady } from "../lib/google-ads.js";
 import { paidDataCovers } from "../lib/spend-budget.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { serialize as serializeCookie } from "cookie";
-import { DOMAIN_PATTERN, hostKey, pickAnalyticsProperty, pickSearchConsoleSite } from "../../shared/search-data.js";
+import {
+  DOMAIN_PATTERN,
+  hostKey,
+  pickAnalyticsProperty,
+  pickSearchConsoleSite,
+  platformProperty
+} from "../../shared/search-data.js";
+import { pacificDate } from "../../shared/search-pulse.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
   GOOGLE_CALLBACK_PATH,
@@ -19,6 +26,7 @@ import {
   listSearchConsoleSites,
   loadGoogleConnection,
   openSecret,
+  querySearchAnalytics,
   pkcePair,
   randomState,
   saveGoogleConnection,
@@ -210,10 +218,15 @@ export async function getGoogleProperties(request, env) {
   const result = await connectedAccess(request, env);
   if (result.response) return result.response;
   try {
-    const { sites, properties } = await propertiesFor(result.accessToken, grantedScopes(result.connection.scopes));
+    const { sites: listed, properties } = await propertiesFor(
+      result.accessToken,
+      grantedScopes(result.connection.scopes)
+    );
+    const sites = listed.filter((site) => !platformProperty(site.siteUrl));
     const host = hostKey(new URL(request.url).searchParams.get("host") || "");
     return jsonNoStore({
       sites,
+      platforms: platformList(listed),
       properties: properties.map(({ property, displayName, account, hosts }) => ({
         property,
         displayName,
@@ -231,6 +244,55 @@ export async function getGoogleProperties(request, env) {
   } catch {
     return jsonNoStore({ error: "Google did not list your properties. Try again.", code: "GOOGLE_UNAVAILABLE" }, 502);
   }
+}
+
+const PLATFORM_LIMIT = 20;
+const PLATFORM_DAYS = 28;
+
+function platformList(sites) {
+  return sites
+    .map((site) => ({ site, platform: platformProperty(site.siteUrl) }))
+    .filter(({ platform }) => platform)
+    .slice(0, PLATFORM_LIMIT)
+    .map(({ site, platform }) => ({ siteUrl: site.siteUrl, permissionLevel: site.permissionLevel, ...platform }));
+}
+
+/** @param {Request} request the signed-in request
+ * @param {object} env worker env
+ * @returns {Promise<Response>} the platform properties (verified Instagram, TikTok, X and YouTube accounts) in the
+ *   connected Search Console account, each with its Google Search clicks and impressions over the last 28 days;
+ *   performance is null for an account Google has no data for yet
+ */
+export async function getGooglePlatforms(request, env) {
+  const result = await connectedAccess(request, env);
+  if (result.response) return result.response;
+  if (!grantedScopes(result.connection.scopes).searchConsole) return jsonNoStore({ platforms: [] });
+  let platforms;
+  try {
+    platforms = platformList(await listSearchConsoleSites(result.accessToken));
+  } catch {
+    return jsonNoStore({ error: "Google did not list your properties. Try again.", code: "GOOGLE_UNAVAILABLE" }, 502);
+  }
+  const now = Date.now();
+  const range = { startDate: pacificDate(now, PLATFORM_DAYS + 2), endDate: pacificDate(now, 3) };
+  const performance = await Promise.all(
+    platforms.map((platform) =>
+      querySearchAnalytics(result.accessToken, platform.siteUrl, { ...range, type: "web", dataState: "final" })
+        .then((rows) =>
+          rows.length
+            ? {
+                clicks: Math.round(Number(rows[0].clicks) || 0),
+                impressions: Math.round(Number(rows[0].impressions) || 0)
+              }
+            : null
+        )
+        .catch(() => null)
+    )
+  );
+  return jsonNoStore({
+    ...range,
+    platforms: platforms.map((platform, index) => ({ ...platform, performance: performance[index] }))
+  });
 }
 
 const SiteLinkBody = body({ host: text(253), gscSiteUrl: text(300), ga4PropertyId: text(40) });

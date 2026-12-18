@@ -6399,7 +6399,18 @@ export const OPENAPI = {
                       type: "array",
                       items: {
                         type: "object",
-                        properties: { siteUrl: { type: "string" }, permissionLevel: { type: "string" } }
+                        properties: {
+                          siteUrl: { type: "string" },
+                          permissionLevel: { type: "string" },
+                          kind: {
+                            type: "string",
+                            enum: ["website", "platform"],
+                            description:
+                              "platform: a verified Instagram, TikTok, X or YouTube account (siteUrl starts sc-creator-profile:). Query it like a website to see how the account shows in Google Search."
+                          },
+                          platform: { type: "string", enum: ["Instagram", "TikTok", "X", "YouTube", ""] },
+                          handle: { type: "string", description: "The account, as written after the prefix." }
+                        }
                       }
                     },
                     connect_url: { type: "string", description: "Set when the account has no properties." }
@@ -6947,6 +6958,13 @@ export const OPENAPI = {
                     description:
                       "webMultimodal is Google Lens, Circle to Search and image uploads; its rows have no query text."
                   },
+                  scope: {
+                    type: "string",
+                    enum: ["overall", "generativeAi"],
+                    default: "overall",
+                    description:
+                      "generativeAi counts only clicks and impressions in Google's generative AI features (AI Overviews and AI Mode together), from 18 May 2026. It takes no query dimension or query filter, searchType web, webMultimodal or discover, and its rows have no position. Dimensions default to date."
+                  },
                   limit: { type: "integer", minimum: 1, maximum: 5000, default: 500 },
                   offset: { type: "integer", minimum: 0, maximum: 100000, default: 0 }
                 }
@@ -6974,6 +6992,12 @@ export const OPENAPI = {
                     siteUrl: { type: "string" },
                     startDate: { type: "string", format: "date" },
                     endDate: { type: "string", format: "date" },
+                    scope: {
+                      type: "string",
+                      enum: ["generativeAi"],
+                      description: "Set when the generative AI scope was asked."
+                    },
+                    scopeNote: { type: "string" },
                     dimensions: { type: "array", items: { type: "string" } },
                     rows: {
                       type: "array",
@@ -6988,7 +7012,7 @@ export const OPENAPI = {
                           clicks: { type: "number" },
                           impressions: { type: "number" },
                           ctr: { type: "number" },
-                          position: { type: "number" }
+                          position: { type: "number", description: "Left out for the generative AI scope." }
                         }
                       }
                     },

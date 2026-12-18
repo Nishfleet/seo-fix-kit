@@ -110,6 +110,7 @@ import {
   GSC_DIMENSIONS,
   GSC_FILTER_DIMENSIONS,
   GSC_FILTER_LIST_DIMENSIONS,
+  GSC_SCOPES,
   GSC_SEARCH_TYPES,
   GSC_MAX_INSPECT,
   GSC_MAX_ROWS,
@@ -142,11 +143,11 @@ export const MCP_INSTRUCTIONS = `SEO Fix Kit: real-browser SEO audits with fixes
 
 Toolsets: connect to /mcp?toolsets=core for audits, fixes and sites only (about 25 tools). Add search_console, rankings, content, links, ai, local, ads or agency, comma separated, for more. With no toolsets parameter every tool is listed; tools named below that are missing were left out by the connection's toolsets.
 
-Search Console: call gsc_list_properties first and match the repo's production domain (prefer sc-domain: properties). If nothing is connected, give the user the connect_url from the error; it takes 30 seconds, read-only, no Google Cloud setup.
+Search Console: call gsc_list_properties first and match the repo's production domain (prefer sc-domain: properties). Properties with kind platform are the user's verified Instagram, TikTok, X or YouTube accounts; pass their siteUrl to gsc_query for how the account itself shows in Google Search. If nothing is connected, give the user the connect_url from the error; it takes 30 seconds, read-only, no Google Cloud setup.
 - gsc_opportunities runs every workflow below in one call: striking-distance pages (positions 5-20), CTR leaks against position floors, breakout and AI fan-out queries, cannibalization, comparison (vs/alternatives) searches, unanswered question searches, vanished pages, unindexed pages and sitemap errors.
 - gsc_comparison_queries and gsc_question_queries pull just those two buyer-intent cuts.
 - Bing: bing_list_sites, bing_queries, bing_pages, bing_traffic, bing_crawl_issues, bing_inspect_url, bing_ai_citations, bing_submit_urls, bing_list_sitemaps and bing_submit_sitemap read and act on the user's connected Bing Webmaster Tools the same way; gsc_submit_sitemap submits a sitemap to Google when the service has it switched on and the user allowed it.
-- For custom cuts use gsc_query (dimensions query/page/date/country/device/searchAppearance/brandedClassification, filters incl. branded vs non-branded, filterLists for several countries or devices, period 24h (hourly)/7d/28d/90d/12m/16m or startDate/endDate, filters, up to 5000 rows, paginate with next_offset), gsc_inspect_url (up to 25 URLs) and gsc_list_sitemaps.
+- For custom cuts use gsc_query (scope generativeAi for AI Overviews + AI Mode only, dimensions query/page/date/country/device/searchAppearance/brandedClassification, filters incl. branded vs non-branded, filterLists for several countries or devices, period 24h (hourly)/7d/28d/90d/12m/16m or startDate/endDate, filters, up to 5000 rows, paginate with next_offset), gsc_inspect_url (up to 25 URLs) and gsc_list_sitemaps.
 Map every URL to its file in the codebase before editing, use exact numbers and queries from the results, and never commit raw query dumps to a public repo.
 
 Coverage: data answers carry a coverage block (sources used, date range, rows returned and whether the row cap was hit, sampling, and connected sources that are missing or need reconnecting). When you report numbers from an answer, quote its coverage.note alongside them, and say plainly when a source it lists as missing would change the picture.
@@ -2829,7 +2830,7 @@ function registerSearchConsoleTools(server, call, env = {}) {
     {
       title: "List Search Console properties",
       annotations: { title: "List Search Console properties", ...READ_ONLY_WEB },
-      description: `List the Search Console properties in the user's connected Google account, with the property names the other Search Console tools take. Use it first, to find the property for the other gsc_ tools. Example: 'which Search Console sites can you see?'.${PAID_NOTE}`,
+      description: `List the Search Console properties in the user's connected Google account, with the property names the other Search Console tools take. Use it first, to find the property for the other gsc_ tools. Verified Instagram, TikTok, X and YouTube accounts come back with kind platform. Example: 'which Search Console sites can you see?'.${PAID_NOTE}`,
       inputSchema: z.object({})
     },
     () => call("/v1/search-console/properties", apiGscProperties)
@@ -2941,6 +2942,12 @@ function registerSearchConsoleTools(server, call, env = {}) {
           .enum(GSC_SEARCH_TYPES)
           .optional()
           .describe("webMultimodal is Google Lens, Circle to Search and image uploads; it has no query text"),
+        scope: z
+          .enum(GSC_SCOPES)
+          .optional()
+          .describe(
+            "generativeAi: only clicks and impressions in Google's AI Overviews and AI Mode (together), from 18 May 2026. No query dimension or position; searchType web, webMultimodal or discover. Default overall"
+          ),
         limit: z.number().int().min(1).max(GSC_MAX_ROWS).optional().describe("Rows, default 500"),
         offset: z.number().int().min(0).optional().describe("Row to start from; pass next_offset from the last call")
       })
