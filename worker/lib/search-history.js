@@ -1,6 +1,8 @@
 import { changedHistoryDays, mergeSearchHistory } from "../../shared/search-pulse.js";
 import { trafficAlertCauseLines, trafficAlertLoserLines } from "../../shared/traffic-alerts.js";
 import { parseJson } from "./text.js";
+import { updatesDuring, updateSummary } from "../../shared/google-updates.js";
+import { loadGoogleUpdates } from "./site-notes.js";
 
 const ROWS_PER_INSERT = 16;
 const SHOW_ALERT_DAYS = 30;
@@ -55,6 +57,11 @@ export async function latestTrafficAlert(env, ownerEmail, siteUrl, now = Date.no
     .first();
   const alert = parseJson(row?.alert_json, null);
   if (!alert?.alertedAt || now - Date.parse(alert.alertedAt) > SHOW_ALERT_DAYS * 86_400_000) return null;
+  const updates = await loadGoogleUpdates(env).catch(() => null);
+  if (updates && alert.startDay && alert.day) {
+    alert.googleUpdates = updatesDuring(updates, alert.startDay, alert.day).slice(0, 3).map(updateSummary);
+    alert.googleUpdate = alert.googleUpdates[0] || null;
+  }
   return {
     day: alert.day,
     startDay: alert.startDay,

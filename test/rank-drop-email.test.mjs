@@ -140,7 +140,7 @@ test("only Google rank drops carry Google update context", async () => {
     [
       ["bing", null, 0],
       ["yahoo", null, 0],
-      ["google", "December 2026 spam update", 1]
+      ["google", "December 2026 spam update", 2]
     ]
   );
 });
