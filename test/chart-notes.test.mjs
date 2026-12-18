@@ -12,7 +12,7 @@ import {
   siteKey,
   sparkPosition
 } from "../shared/chart-notes.js";
-import { GOOGLE_UPDATES, mergeGoogleUpdates, parseGoogleIncidents } from "../shared/google-updates.js";
+import { GOOGLE_UPDATES, mergeGoogleUpdates, parseGoogleIncidents, updatesDuring } from "../shared/google-updates.js";
 import { GOOGLE_UPDATES_KEY, refreshGoogleUpdates, resetGoogleUpdatesCache } from "../worker/lib/site-notes.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -415,8 +415,46 @@ test("the December 2026 spam update is open until the dashboard posts its end, a
   assert.equal(updateDuring(GOOGLE_UPDATES, "2027-01-06", "2027-01-12"), null);
   const ended = mergeGoogleUpdates(GOOGLE_UPDATES, [{ ...spam, end: "2026-12-12" }]);
   assert.equal(ended.find((entry) => entry.id === spam.id).end, "2026-12-12");
-  assert.equal(updateDuring(ended, "2026-12-20", "2026-12-26"), null);
-  assert.equal(updateDuring(GOOGLE_UPDATES, "2026-11-25", "2026-12-07")?.name, "November 2026 core update");
+  assert.equal(updateDuring(ended, "2026-12-20", "2026-12-26")?.name, "December 2026 core update");
+  assert.equal(updateDuring(GOOGLE_UPDATES, "2026-11-25", "2026-12-07")?.name, "December 2026 core update");
+  assert.equal(updateDuring(GOOGLE_UPDATES, "2026-11-25", "2026-12-01")?.name, "November 2026 core update");
+});
+
+test("an update Google confirms late keeps the start day it names, and the feed doesn't list it twice", () => {
+  const confirmed = [
+    {
+      id: "dec26core",
+      begin: "2026-11-24T15:07:00+00:00",
+      external_desc: "December 2026 core update",
+      affected_products: [{ title: "Ranking" }],
+      updates: [
+        { when: "2026-11-24T15:07:00+00:00", text: "We plan to release the December 2026 core update in December." },
+        {
+          when: "2026-12-16T18:00:00+00:00",
+          text: "The December 2026 core update began rolling out on December 2. It may take up to three weeks to complete."
+        }
+      ]
+    }
+  ];
+  const parsed = parseGoogleIncidents(confirmed);
+  assert.deepEqual(
+    parsed.map((entry) => [entry.name, entry.start, entry.end]),
+    [["December 2026 core update", "2026-12-02", ""]]
+  );
+  assert.equal(parsed[0].url, "https://status.search.google.com/incidents/dec26core");
+  const dayFirst = parseGoogleIncidents([
+    { ...confirmed[0], updates: [{ when: "2026-12-16T18:00:00+00:00", text: "Rollout started on 2 December." }] }
+  ]);
+  assert.equal(dayFirst[0].start, "2026-12-02");
+  const merged = mergeGoogleUpdates(GOOGLE_UPDATES, parsed);
+  assert.equal(merged.length, GOOGLE_UPDATES.length);
+  const core = merged.find((entry) => entry.id === "december-2026-core-update");
+  assert.equal(core.start, "2026-12-02");
+  assert.equal(core.url, "https://status.search.google.com/incidents/dec26core");
+  assert.deepEqual(
+    updatesDuring(merged, "2026-12-09", "2026-12-11").map((entry) => entry.name),
+    ["December 2026 spam update", "December 2026 core update"]
+  );
 });
 
 test("dashboard links replace only the generic history link on merge", async () => {

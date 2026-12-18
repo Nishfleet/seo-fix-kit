@@ -52,6 +52,7 @@ export const GOOGLE_UPDATES = [
   update("August 2026 spam update", "spam", "2026-08-18", "2026-08-21", `${INCIDENT}LEubPCm2octf2uMqCFKE`),
   update("September 2026 spam update", "spam", "2026-09-24", "2026-10-08", `${INCIDENT}XhUDXP7A67iHCD2kmbVu`),
   update("November 2026 core update", "core", "2026-11-10", "2026-11-24", `${INCIDENT}WLxcJyC6jMWMfryxsKMc`),
+  update("December 2026 core update", "core", "2026-12-02", ""),
   update("December 2026 spam update", "spam", "2026-12-08", "", `${INCIDENT}heo3hA3QQ3rnMjqxFW5z`)
 ];
 
@@ -151,6 +152,24 @@ export function pacificDay(value) {
   }).format(new Date(time));
 }
 
+const STATED_START = new RegExp(
+  `\\b(?:began|started|start(?:ed)? rolling out|rolling out|released|went live)\\b[^.]*?\\b(?:on |since )?(?:(${MONTHS.join("|")}) (\\d{1,2})|(\\d{1,2}) (${MONTHS.join("|")}))\\b`,
+  "i"
+);
+
+function statedStart(texts, year, namedMonth) {
+  for (const text of texts) {
+    const match = String(text || "").match(STATED_START);
+    if (!match) continue;
+    const month = MONTHS.indexOf(String(match[1] || match[4]).toLowerCase()) + 1;
+    const day = Number(match[2] || match[3]);
+    if (!month || day < 1 || day > 31) continue;
+    const at = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    if (at.slice(0, 7) <= namedMonth) return at;
+  }
+  return "";
+}
+
 function incidentName(incident) {
   const texts = [incident?.external_desc, ...(incident?.updates || []).map((entry) => entry?.text)];
   for (const text of texts) {
@@ -180,10 +199,15 @@ export function parseGoogleIncidents(incidents) {
       .filter(Boolean)
       .sort();
     const begin = pacificDay(incident.begin);
-    const start = releases[0] || begin;
-    const [, year, month] = named.name.match(/^(\w+) (\d{4})/) || [];
+    const [, month, year] = named.name.match(/^(\w+) (\d{4})/) || [];
     const namedMonth = `${year}-${String(MONTHS.indexOf(String(month || "").toLowerCase()) + 1).padStart(2, "0")}`;
-    if (!start || (!releases.length && namedMonth > begin.slice(0, 7))) continue;
+    const stated = statedStart(
+      (incident.updates || []).map((entry) => entry?.text).filter((text) => isStart(String(text || ""))),
+      year,
+      namedMonth
+    );
+    const start = stated || releases[0] || begin;
+    if (!start || (!stated && !releases.length && namedMonth > begin.slice(0, 7))) continue;
     const end = pacificDay(incident.end);
     const id = String(incident.id || "").replace(/[^A-Za-z0-9]/g, "");
     found.set(slugOf(named.name), {

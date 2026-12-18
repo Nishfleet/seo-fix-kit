@@ -275,3 +275,32 @@ test("the daily check alerts once by email and chat, then stays quiet for the sa
     globalThis.fetch = realFetch;
   }
 });
+
+test("a saved drop is named after a Google update confirmed later, backdated over its days", async () => {
+  const { latestTrafficAlert } = await import("../worker/lib/search-history.js");
+  const db = createTestD1();
+  const now = Date.parse("2026-12-18T09:00:00Z");
+  const alert = {
+    site: "example.com",
+    startDay: "2026-12-05",
+    day: "2026-12-10",
+    clicks: 120,
+    baselineClicks: 400,
+    drop: 0.7,
+    impressionsDrop: 0.5,
+    googleUpdate: null,
+    googleUpdates: [],
+    alertedAt: "2026-12-11T06:00:00.000Z"
+  };
+  db.insert("traffic_alerts", {
+    owner_email: "owner@example.com",
+    site: "sc-domain:example.com",
+    status: "dropped",
+    alert_json: JSON.stringify(alert),
+    alerted_at: alert.alertedAt,
+    updated_at: alert.alertedAt
+  });
+  const latest = await latestTrafficAlert({ WAITLIST_DB: db }, "owner@example.com", "sc-domain:example.com", now);
+  assert.match(latest.causes.join("\n"), /December 2026 spam update/);
+  assert.match(latest.causes.join("\n"), /December 2026 core update/);
+});

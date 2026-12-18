@@ -101,7 +101,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/ai-search-history": "2026-12-10T22:41:51Z",
   "/docs/content-briefs": "2026-12-13T05:18:47Z",
   "/docs/content-inventory": "2026-12-13T05:18:47Z",
-  "/docs/rank-tracking": "2026-12-16T12:42:57Z",
+  "/docs/rank-tracking": "2026-12-18T00:40:10Z",
   "/docs/backlinks": "2026-12-08T03:27:34Z",
   "/docs/keyword-research": "2026-12-13T05:18:47Z",
   "/docs/post-stack": "2026-12-07T08:00:11Z",
