@@ -14,6 +14,7 @@ import {
   updateAiVisibilitySite
 } from "../../lib/requests.js";
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
+import { rangeText } from "../../../shared/rate-range.js";
 import { DailyTop, DepthSections, ModelShifts, PromptIdeas, TopicCompare } from "./AiVisibilityDepth.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
@@ -360,20 +361,31 @@ function LocalAreas({ areas, directories }) {
 
 const MOVE_LABELS = { mentionRate: "Named", citationRate: "Cited", share: "Share of voice" };
 
+const moveText = (label, move) =>
+  `${label} ${move.change > 0 ? "+" : ""}${move.change} pts (${
+    move.withinNoise ? "within normal variation" : "beyond normal variation"
+  }${move.before && move.now ? `: likely ${rangeText(move.before)}, now ${rangeText(move.now)}` : ""})`;
+
 function Moves({ moves }) {
-  const rows = Object.entries(moves || {}).filter(([, move]) => move && move.change !== 0);
-  if (!rows.length) return null;
+  const rows = Object.entries(moves || {}).filter(([metric, move]) => MOVE_LABELS[metric] && move && move.change !== 0);
+  const engineRows = Object.entries(moves?.byEngine || {}).flatMap(([engine, pair]) =>
+    ["mentionRate", "citationRate"]
+      .filter((metric) => pair?.[metric] && pair[metric].change !== 0 && !pair[metric].withinNoise)
+      .map((metric) =>
+        moveText(`${PROVIDER_LABELS[engine] || engine} ${MOVE_LABELS[metric].toLowerCase()}`, pair[metric])
+      )
+  );
+  if (!rows.length && !engineRows.length) return null;
   return (
     <p className="app-card-subtle">
       Since the last check:{" "}
-      {rows.map(([metric, move], index) => (
-        <Fragment key={metric}>
+      {[...rows.map(([metric, move]) => moveText(MOVE_LABELS[metric], move)), ...engineRows].map((text, index) => (
+        <Fragment key={text}>
           {index ? " · " : ""}
-          {MOVE_LABELS[metric]} {move.change > 0 ? "+" : ""}
-          {move.change} pts{" "}
-          {move.withinNoise ? <>(within noise, ±{move.margin})</> : <>(beyond the ±{move.margin} margin)</>}
+          {text}
         </Fragment>
       ))}
+      . AI answers vary from run to run, so a change inside both checks’ likely ranges is normal variation.
     </p>
   );
 }
@@ -396,7 +408,8 @@ const ShareOfVoice = ({ rows }) => (
             <span style={{ width: `${row.share}%` }} />
           </span>
           <span>
-            {row.share}% · named {row.mentions}, cited {row.citations}
+            {row.share}%{row.shareRange ? ` (likely ${rangeText(row.shareRange)})` : ""} · named {row.mentions}, cited{" "}
+            {row.citations}
           </span>
         </li>
       ))}
@@ -422,8 +435,12 @@ function RecommendationStrength({ rows }) {
           {rows.map((row) => (
             <tr key={row.name} data-brand={row.isBrand || undefined}>
               <th scope="row">{row.isBrand ? <strong>{row.name}</strong> : row.name}</th>
-              <td>{row.topPick}%</td>
-              <td>{row.recommended}%</td>
+              <td>
+                {row.topPick}%{row.topPickRange ? ` (${rangeText(row.topPickRange)})` : ""}
+              </td>
+              <td>
+                {row.recommended}%{row.recommendedRange ? ` (${rangeText(row.recommendedRange)})` : ""}
+              </td>
               <td>{row.strengthWhenNamed || "—"}</td>
             </tr>
           ))}

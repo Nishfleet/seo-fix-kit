@@ -817,6 +817,55 @@ test("trend moves smaller than the margin of error read as within noise", () => 
   assert.equal(trendMove([{ share: 10, answers: 5 }], "share"), null);
 });
 
+test("every AI visibility rate carries a Wilson range, and moves inside the overlap are normal variation", async () => {
+  const { wilsonRange, rateChange, withRateRanges } = await import("../shared/rate-range.js");
+  const { visibilityDrop } = await import("../shared/ai-visibility-depth.js");
+  assert.deepEqual(
+    [wilsonRange(6, 12).low, wilsonRange(6, 12).high],
+    [25, 75],
+    "half of 12 answers could be anywhere from a quarter to three quarters"
+  );
+  assert.deepEqual([wilsonRange(0, 12).low, wilsonRange(12, 12).high], [0, 100], "never past 0 or 100");
+  assert.equal(wilsonRange(0, 0), null);
+  const twoPoints = rateChange(50, 12, 42, 12);
+  assert.equal(twoPoints.withinNoise, true, "an 8-point move on 12 answers is normal variation");
+  assert.equal(rateChange(80, 200, 60, 200).withinNoise, false, "a 20-point move on 200 answers is real");
+
+  const summary = withRateRanges({
+    answers: 20,
+    mentionRate: 50,
+    citationRate: 10,
+    byProvider: { openai: { answers: 10, mentionRate: 60, citationRate: 0 } },
+    shareOfVoice: [
+      { name: "Acme", isBrand: true, mentions: 10, share: 50 },
+      { name: "Rival", isBrand: false, mentions: 10, share: 50 }
+    ],
+    recommendation: [{ name: "Acme", isBrand: true, answers: 20, topPick: 20, recommended: 40 }]
+  });
+  assert.deepEqual(summary.mentionRange, { low: 30, high: 70 });
+  assert.equal(summary.byProvider.openai.mentionRange.low, 31);
+  assert.deepEqual(summary.shareOfVoice[0].shareRange, { low: 30, high: 70 }, "share of voice out of 20 names counted");
+  assert.ok(summary.recommendation[0].recommendedRange.high > 40);
+
+  const move = trendMove(
+    [
+      { mentionRate: 60, answers: 10, byEngine: { openai: { mentionRate: 60, answers: 10 } } },
+      { mentionRate: 50, answers: 10, byEngine: { openai: { mentionRate: 50, answers: 10 } } }
+    ],
+    "mentionRate",
+    "openai"
+  );
+  assert.deepEqual([move.change, move.withinNoise], [-10, true]);
+  assert.deepEqual(move.before, { low: 31, high: 83 });
+
+  const engines = ["openai"];
+  const fall = visibilityDrop({ answers: 40, mentionRate: 60, engines }, { answers: 40, mentionRate: 35, engines });
+  assert.equal(fall, null, "25 points on 40 answers: the ranges still overlap, so no drop alert");
+  const real = visibilityDrop({ answers: 80, mentionRate: 70, engines }, { answers: 80, mentionRate: 35, engines });
+  assert.equal(real.mentionDrop, true);
+  assert.deepEqual([real.beforeRange.low, real.nowRange.high], [59, 46]);
+});
+
 test("agents explore AI answers over the API: estimate first, answers on confirm, capped per day", async () => {
   const { createHash } = await import("node:crypto");
   const { app } = await import("../worker/index.js");
@@ -1187,7 +1236,7 @@ test("the trend keeps each engine's rates and each competitor's share, and the c
     }
   });
   const first = trendPoint(run("2026-11-01T00:00:00Z", 40, null, 60));
-  assert.deepEqual(first.byEngine, { openai: { mentionRate: 40, citationRate: 10 } });
+  assert.deepEqual(first.byEngine, { openai: { mentionRate: 40, citationRate: 10, answers: 5 } });
   assert.deepEqual(first.rivals, { Rival: 60 });
   const trend = [first, trendPoint(run("2026-11-08T00:00:00Z", 60, 20, 45))];
   assert.deepEqual(
@@ -1314,8 +1363,12 @@ test("client reports carry AI visibility: the PDF section, the email line and Lo
   };
   const html = buildWhiteLabelReportHtml({ report, branding: { agencyName: "Agency" }, aiVisibility: ai });
   assert.match(html, /Named in 45% of AI answers/);
-  assert.match(html, /<td>ChatGPT<\/td><td>55%<\/td>/);
-  assert.match(html, /Named \(\+15\)/);
+  assert.match(html, /<td>ChatGPT<\/td><td>55%( \(\d+–\d+%\))?<\/td>/);
+  assert.match(
+    html,
+    /Named \(\+15, within normal variation\)/,
+    "a 15-point move on a few answers is labelled as noise"
+  );
   assert.match(html, /class="ai-trend"/);
   assert.doesNotMatch(html, /does not sample answer engines/, "the old disclaimer is gone once answers are sampled");
   const without = buildWhiteLabelReportHtml({ report, branding: { agencyName: "Agency" } });
@@ -1944,7 +1997,10 @@ test("overall AI visibility drop alerts without local mode: named rate and a riv
   assert.equal(rivalOnly.header, "Rival overtook acme.com in AI answers");
   const email = visibilityDropEmail({ host: "acme.com", drop, appOrigin: "https://x", unsubscribeUrl: "https://x/u" });
   assert.equal(email.subject, "AI answers name acme.com less often");
-  assert.match(email.text, /Named in 0% of AI answers, down from 100% at the last full check/);
+  assert.match(
+    email.text,
+    /Named in 0% of AI answers \(likely 0–28%\), down from 100% \(likely 72–100%\) at the last full check\. The ranges don't overlap/
+  );
   assert.match(email.text, /Rival now has 100% share of voice \(was 9%\), ahead of your 0%/);
 });
 

@@ -1,4 +1,5 @@
 import { cleanText } from "./text.js";
+import { rateChange } from "./rate-range.js";
 
 export const DEPTH_LIMITS = Object.freeze({
   personas: 3,
@@ -866,7 +867,8 @@ export function visibilityDrop(previous, current) {
   const now = Number(pair.now.mentionRate) || 0;
   const margin = Math.round(Math.hypot(marginOfError(before, beforeAnswers), marginOfError(now, nowAnswers)) * 10) / 10;
   const fall = before - now;
-  const mentionDrop = fall >= VISIBILITY_DROP.points && fall > margin;
+  const ranges = rateChange(before, beforeAnswers, now, nowAnswers);
+  const mentionDrop = fall >= VISIBILITY_DROP.points && fall > margin && !ranges.withinNoise;
   const pastRows = Array.isArray(pair.before.shareOfVoice) ? pair.before.shareOfVoice : [];
   const nowRows = Array.isArray(pair.now.shareOfVoice) ? pair.now.shareOfVoice : [];
   const ownBefore = pastRows.find((row) => row.isBrand);
@@ -898,6 +900,8 @@ export function visibilityDrop(previous, current) {
     now,
     answers: nowAnswers,
     margin,
+    beforeRange: ranges.before,
+    nowRange: ranges.now,
     mentionDrop,
     share: ownBefore && ownNow ? { before: ownBefore.share, now: ownNow.share } : null,
     overtakenBy,
@@ -1019,16 +1023,24 @@ export function marginOfError(rate, answers) {
   return Math.round(196 * Math.sqrt(Math.max(share * (1 - share), 0.25 / answers) / answers) * 10) / 10;
 }
 
-export function trendMove(trend = [], metric = "share") {
-  const points = trend.filter((point) => point.answers > 0);
+/** @param {Array<any>} trend trend points, oldest first (trendPoint)
+ * @param {string} [metric] mentionRate, citationRate or share
+ * @param {string} [engine] one engine's rates instead of all engines together
+ * @returns {{ metric: string, change: number, before: { low: number, high: number } | null, now: { low: number,
+ *   high: number } | null, withinNoise: boolean } | null} the move since the last check, with both rates' 95% ranges;
+ *   withinNoise when the ranges overlap, so the move is within normal variation. Share of voice is taken out of every
+ *   name counted, the rates out of the answers.
+ */
+export function trendMove(trend = [], metric = "share", engine = "") {
+  const at = (point) => (engine ? point.byEngine?.[engine] : point);
+  const points = trend.filter((point) => at(point)?.answers > 0);
   if (points.length < 2) return null;
-  const [previous, latest] = points.slice(-2);
-  const change = Math.round((Number(latest[metric]) - Number(previous[metric])) * 10) / 10;
-  const margin =
-    Math.round(
-      Math.hypot(marginOfError(latest[metric], latest.answers), marginOfError(previous[metric], previous.answers)) * 10
-    ) / 10;
-  return { metric, change, margin, withinNoise: Math.abs(change) < margin };
+  const [previous, latest] = points.slice(-2).map(at);
+  const whole = (point) => (metric === "share" ? (point.mentions ?? point.answers) : point.answers);
+  return {
+    metric,
+    ...rateChange(Number(previous[metric]) || 0, whole(previous), Number(latest[metric]) || 0, whole(latest))
+  };
 }
 
 function citationPages(citations, host, own) {

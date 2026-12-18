@@ -8,16 +8,18 @@ import {
   segmentRow,
   tagPrompt
 } from "../../../shared/ai-prompt-tags.js";
+import { rangeText } from "../../../shared/rate-range.js";
 import "./ai-prompt-segments.css";
 
 const BRANDINGS = ["all", "nonbranded", "branded"];
 const INTENTS = ["all", ...PROMPT_INTENTS];
 const pct = (value) => (value === null || value === undefined ? "—" : `${value}%`);
 
-const Stat = ({ label, value }) => (
+const Stat = ({ label, value, range = null }) => (
   <div>
     <strong>{value}</strong>
     <span>{label}</span>
+    {range && <span>{`Likely ${rangeText(range)}`}</span>}
   </div>
 );
 
@@ -71,12 +73,21 @@ export function SegmentedMetrics({ summary, brandShare }) {
         </div>
       )}
       <div className="aiv-metrics">
-        <Stat label="Answers that name you" value={whole ? `${summary.mentionRate}%` : pct(cell?.mentionRate)} />
+        <Stat
+          label="Answers that name you"
+          range={whole ? summary.mentionRange : null}
+          value={whole ? `${summary.mentionRate}%` : pct(cell?.mentionRate)}
+        />
         <Stat
           label="Answers that cite your site"
+          range={whole ? summary.citationRange : null}
           value={whole ? `${summary.citationRate}%` : pct(cell?.citationRate)}
         />
-        <Stat label="Share of voice" value={whole ? `${brandShare ?? 0}%` : pct(cell?.share)} />
+        <Stat
+          label="Share of voice"
+          range={whole ? summary.shareOfVoice?.find((row) => row.isBrand)?.shareRange : null}
+          value={whole ? `${brandShare ?? 0}%` : pct(cell?.share)}
+        />
         {whole ? (
           <Stat label="Average rank when named" value={summary.averagePosition ? `#${summary.averagePosition}` : "—"} />
         ) : (
