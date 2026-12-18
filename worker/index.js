@@ -328,6 +328,7 @@ const google = {
   startGoogleConnect: lazy(load_google, "startGoogleConnect"),
   finishGoogleConnect: lazy(load_google, "finishGoogleConnect"),
   getGoogleProperties: lazy(load_google, "getGoogleProperties"),
+  getGooglePlatforms: lazy(load_google, "getGooglePlatforms"),
   saveGoogleSiteLink: lazy(load_google, "saveGoogleSiteLink"),
   deleteGoogleConnection: lazy(load_google, "deleteGoogleConnection")
 };
@@ -1225,6 +1226,7 @@ app.get("/api/google", route(google.getGoogleStatus));
 app.post("/api/google/connect", route(google.startGoogleConnect));
 app.get("/api/google/callback", route(google.finishGoogleConnect));
 app.get("/api/google/properties", route(google.getGoogleProperties));
+app.get("/api/google/platforms", route(google.getGooglePlatforms));
 app.put("/api/google/sites", route(google.saveGoogleSiteLink));
 app.delete("/api/google", route(google.deleteGoogleConnection));
 app.get("/api/bing-webmaster", route(bingWebmaster.getBingWebmasterStatus));

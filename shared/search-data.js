@@ -17,6 +17,33 @@ function asciiHost(value) {
   }
 }
 
+export const GENERATIVE_AI_FIRST_DAY = "2026-05-18";
+export const GENERATIVE_AI_SEARCH_TYPES = ["web", "webMultimodal", "discover"];
+export const PLATFORM_PROPERTY_PREFIX = "sc-creator-profile:";
+
+const PLATFORMS = [
+  { name: "YouTube", pattern: /youtube\.com|youtu\.be|^youtube\b/i },
+  { name: "Instagram", pattern: /instagram\.com|^instagram\b/i },
+  { name: "TikTok", pattern: /tiktok\.com|^tiktok\b/i },
+  { name: "X", pattern: /(^|[^a-z0-9])(x|twitter)\.com|^(x|twitter)\b/i }
+];
+
+/** @param {string} siteUrl a Search Console property
+ * @returns {{ platform: string, handle: string } | null} for a platform property (a verified Instagram, TikTok, X or
+ *   YouTube account, listed with the sc-creator-profile: prefix), which platform it is and the account as written
+ *   after the prefix; null for a website property. platform is empty when the name doesn't say which.
+ */
+export function platformProperty(siteUrl) {
+  const value = String(siteUrl || "");
+  if (!value.toLowerCase().startsWith(PLATFORM_PROPERTY_PREFIX)) return null;
+  const handle = value
+    .slice(PLATFORM_PROPERTY_PREFIX.length)
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/\/$/, "");
+  return { platform: PLATFORMS.find(({ pattern }) => pattern.test(handle))?.name || "", handle };
+}
+
 export function hostKey(value) {
   return asciiHost(
     String(value || "")

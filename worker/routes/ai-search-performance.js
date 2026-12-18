@@ -180,11 +180,12 @@ export async function saveAiSearchImport(
     const all = [...periods.values()];
     const rows = await db
       .prepare(
-        `SELECT day, impressions, clicks, citations, estimated, hours, hour_values FROM gsc_ai_history WHERE owner_email =
-          ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?`
+        `SELECT day, impressions, clicks, citations, estimated, hours, hour_values, origin FROM gsc_ai_history WHERE
+          owner_email = ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?`
       )
       .bind(...scope, first, last)
       .all();
+    const fromApi = new Set((rows.results || []).filter((row) => row.origin === "api").map((row) => row.day));
     const state = new Map(
       (rows.results || []).map((row) => [
         row.day,
@@ -201,6 +202,10 @@ export async function saveAiSearchImport(
     );
     const changed = new Set();
     for (const [day, values] of exact) {
+      if (fromApi.has(day)) {
+        kept += 1;
+        continue;
+      }
       state.set(day, { kind: "exact", ...values, hours: 0 });
       changed.add(day);
     }
@@ -308,12 +313,12 @@ export async function saveAiSearchImport(
             hours, hour_values, imported_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_email, target_host,
             source, day) DO UPDATE SET impressions = excluded.impressions, clicks = excluded.clicks, citations =
             excluded.citations, estimated = excluded.estimated, hours = excluded.hours, hour_values = excluded.hour_values,
-            imported_at = excluded.imported_at${
+            imported_at = excluded.imported_at WHERE gsc_ai_history.origin IS NULL${
               row.kind === "exact"
                 ? ""
                 : row.kind === "part"
-                  ? " WHERE gsc_ai_history.estimated = 1"
-                  : " WHERE gsc_ai_history.estimated = 1 AND gsc_ai_history.hours IS NULL"
+                  ? " AND gsc_ai_history.estimated = 1"
+                  : " AND gsc_ai_history.estimated = 1 AND gsc_ai_history.hours IS NULL"
             }`
         )
         .bind(
@@ -384,8 +389,8 @@ async function searchConsoleDays(env, ownerEmail, host) {
 export async function aiSearchHistory(env, ownerEmail, host) {
   const [days, imports] = await Promise.all([
     env.WAITLIST_DB.prepare(
-      `SELECT source, day, impressions, clicks, citations, estimated, hours FROM gsc_ai_history WHERE owner_email = ?
-        AND target_host = ? ORDER BY day DESC LIMIT ?`
+      `SELECT source, day, impressions, clicks, citations, estimated, hours, origin, imported_at FROM gsc_ai_history WHERE
+        owner_email = ? AND target_host = ? ORDER BY day DESC LIMIT ?`
     )
       .bind(ownerEmail, host, HISTORY_DAYS_LIMIT)
       .all(),
@@ -421,11 +426,30 @@ export async function aiSearchHistory(env, ownerEmail, host) {
           })),
           monthly: monthlyTotals(own),
           latest: latest ? { importedAt: latest.imported_at, ...parseJson(latest.summary_json, {}) } : null,
+          api: apiSummary(own),
           share: source === "google" ? aiSearchShare(own, searchDays) : null
         }
       ];
     })
   );
+}
+
+/** @param {Array<{ day: string, origin?: string | null, imported_at?: string }>} own one source's stored days
+ * @returns {{ days: number, first: string, last: string, syncedAt: string } | null} the days pulled from the Search
+ *   Console API's generative AI scope, or null when there are none
+ */
+function apiSummary(own) {
+  const api = own.filter((row) => row.origin === "api");
+  if (!api.length) return null;
+  return {
+    days: api.length,
+    first: api[0].day,
+    last: api.at(-1).day,
+    syncedAt: api
+      .map((row) => String(row.imported_at || ""))
+      .sort()
+      .at(-1)
+  };
 }
 
 async function readBody(request) {
@@ -520,11 +544,15 @@ export async function clearAiSearchImports(env, ownerEmail, host, range = {}, no
         )
         .bind(now, ...scope, ...args);
     const statements = spans.flatMap((span) => [
-      remember("day >= ? AND day <= ? AND estimated = 1 AND hours IS NULL", span.period_from, span.period_to),
+      remember(
+        "day >= ? AND day <= ? AND estimated = 1 AND hours IS NULL AND origin IS NULL",
+        span.period_from,
+        span.period_to
+      ),
       db
         .prepare(
           `DELETE FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?
-            AND estimated = 1 AND hours IS NULL`
+            AND estimated = 1 AND hours IS NULL AND origin IS NULL`
         )
         .bind(...scope, span.period_from, span.period_to),
       db
@@ -536,17 +564,18 @@ export async function clearAiSearchImports(env, ownerEmail, host, range = {}, no
     const affected = await db
       .prepare(
         `SELECT DISTINCT day FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND
-          ((day >= ? AND day <= ?)${spans.map(() => " OR (day >= ? AND day <= ? AND estimated = 1 AND hours IS NULL)").join("")})`
+          origin IS NULL AND ((day >= ? AND day <= ?)${spans.map(() => " OR (day >= ? AND day <= ? AND estimated = 1 AND hours IS NULL)").join("")})`
       )
       .bind(...scope, from, to, ...spans.flatMap((span) => [span.period_from, span.period_to]))
       .all();
     const gone = new Set((affected.results || []).map((row) => row.day));
     periods += spans.length;
     statements.push(
-      remember("day >= ? AND day <= ?", from, to),
+      remember("day >= ? AND day <= ? AND origin IS NULL", from, to),
       db
         .prepare(
-          "DELETE FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?"
+          `DELETE FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?
+            AND origin IS NULL`
         )
         .bind(...scope, from, to)
     );
@@ -560,7 +589,8 @@ export async function clearAiSearchImports(env, ownerEmail, host, range = {}, no
       await saveAiSearchImport(env, ownerEmail, host, source, {}, now, [edges[0], edges.at(-1)]);
       const back = await db
         .prepare(
-          "SELECT day FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?"
+          `SELECT day FROM gsc_ai_history WHERE owner_email = ? AND target_host = ? AND source = ? AND day >= ? AND day <= ?
+            AND origin IS NULL`
         )
         .bind(...scope, edges[0], edges.at(-1))
         .all();

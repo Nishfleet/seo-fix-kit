@@ -226,6 +226,7 @@ test("the daily check alerts once by email and chat, then stays quiet for the sa
   const now = Date.parse("2026-12-04T18:00:00.000Z");
   const lastDay = "2026-12-01";
   const posts = [];
+  const aiRequests = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => {
     const href = String(url);
@@ -239,6 +240,10 @@ test("the daily check alerts once by email and chat, then stays quiet for the sa
     if (href.includes("/searchAnalytics/query")) {
       const request = JSON.parse(String(init.body));
       const dimension = request.dimensions[0];
+      if (request.scope === "GENERATIVE_AI") {
+        aiRequests.push(request);
+        return reply({ rows: [{ keys: ["2026-11-20"], clicks: 3, impressions: 90 }] });
+      }
       if (dimension === "date") {
         const rows = [];
         const finalDay = addDays(request.endDate, -2);
@@ -255,6 +260,18 @@ test("the daily check alerts once by email and chat, then stays quiet for the sa
   };
   try {
     assert.deepEqual(await runTrafficAlerts(env, now), ["alerted"]);
+    assert.deepEqual(
+      aiRequests.map(({ startDate, endDate, type, dataState }) => ({ startDate, endDate, type, dataState })),
+      [{ startDate: "2026-05-18", endDate: "2026-12-03", type: "web", dataState: "final" }]
+    );
+    const aiDays = db.rows(
+      "SELECT day, impressions, clicks, origin FROM gsc_ai_history WHERE impressions > 0 OR day IN ('2026-05-18', '2026-12-01')"
+    );
+    assert.deepEqual(aiDays, [
+      { day: "2026-05-18", impressions: 0, clicks: 0, origin: "api" },
+      { day: "2026-11-20", impressions: 90, clicks: 3, origin: "api" },
+      { day: "2026-12-01", impressions: 0, clicks: 0, origin: "api" }
+    ]);
     assert.equal(sent.length, 1);
     assert.equal(sent[0].subject, "Search clicks fell 87% on example.com");
     assert.match(sent[0].text, /Uptime checks saw the site down/);
