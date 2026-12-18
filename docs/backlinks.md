@@ -120,6 +120,10 @@ domain per target and run. `publish` merges them into
 for 120 days, newest 1,000. Reports add them as "in the news <date>" and list
 them as fresh links; the link crawler re-checks them like any other.
 
+With no tracked site to look for, `scan` says so and exits 0 (nothing to scan
+is not a failure) and `publish` merges nothing and exits 0. A broken fetch or
+a bad `--shard` still exits non-zero.
+
 ## Data age
 
 Report panels say how old each source is (link graph, backlinks crawl, last
