@@ -1252,14 +1252,16 @@ function aiToneSection(ai) {
 
 function aiVisibilitySection(ai) {
   if (!ai) return "";
-  const change = (key) => (ai.change ? ` (${signed(ai.change[key])})` : "");
+  const change = (key) =>
+    ai.change ? ` (${signed(ai.change[key])}${ai.withinNoise?.[key] ? ", within normal variation" : ""})` : "";
+  const ranged = (value, range) => `${value}%${range ? ` (${range.low}\u2013${range.high}%)` : ""}`;
   const engines = ai.engines.length
     ? `<table>
         <thead><tr><th>Engine</th><th>Named</th><th>Cited</th></tr></thead>
         <tbody>${ai.engines
           .map(
             (row) =>
-              `<tr><td>${escapeHtml(row.label)}</td><td>${escapeHtml(String(row.mentionRate))}%</td><td>${escapeHtml(String(row.citationRate))}%</td></tr>`
+              `<tr><td>${escapeHtml(row.label)}</td><td>${escapeHtml(ranged(row.mentionRate, row.mentionRange))}</td><td>${escapeHtml(ranged(row.citationRate, row.citationRange))}</td></tr>`
           )
           .join("")}</tbody>
       </table>`
@@ -1305,12 +1307,13 @@ function aiVisibilitySection(ai) {
       <p>We asked AI engines the questions your customers ask and read ${escapeHtml(String(ai.answers))} answers. This is how often they name ${escapeHtml(ai.brand)}, link to your site, and mention you instead of competitors.</p>
       <div class="meta-grid">
         ${nonBranded ? metric("Named, non-branded", pctText(nonBranded.mentionRate)) : ""}
-        ${metric(`Named${change("mentionRate")}`, `${ai.mentionRate}%`)}
-        ${metric(`Cited${change("citationRate")}`, `${ai.citationRate}%`)}
-        ${metric(`Share of voice${change("share")}`, `${ai.share}%`)}
+        ${metric(`Named${change("mentionRate")}`, ranged(ai.mentionRate, ai.ranges?.mentionRate))}
+        ${metric(`Cited${change("citationRate")}`, ranged(ai.citationRate, ai.ranges?.citationRate))}
+        ${metric(`Share of voice${change("share")}`, ranged(ai.share, ai.ranges?.share))}
         ${metric("Answers read", ai.answers)}
         ${ai.lostCitations ? metric("Links lost", ai.lostCitations) : ""}
       </div>
+      ${ai.ranges ? `<p class="muted">AI answers vary from one run to the next, so each rate shows the range it most likely sits in for the number of answers read (95% Wilson range). A change inside that range is normal variation, not a real gain or loss.</p>` : ""}
       ${aiTrendSvg(ai.trend)}
       ${segments}
       ${engines}

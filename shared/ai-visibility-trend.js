@@ -41,6 +41,7 @@ export function trendPoint(run) {
     citationRate: run.summary?.citationRate ?? 0,
     share: brand?.share ?? 0,
     answers: run.summary?.answers ?? 0,
+    mentions: (run.summary?.shareOfVoice || []).reduce((sum, row) => sum + (Number(row?.mentions) || 0), 0),
     positiveRate: run.summary?.sentiment?.positiveRate ?? null,
     nonBranded: run.summary?.segments?.cells?.["nonbranded:all"] || null,
     branded: run.summary?.segments?.cells?.["branded:all"] || null,
@@ -48,7 +49,10 @@ export function trendPoint(run) {
     byEngine: Object.fromEntries(
       Object.entries(run.summary?.byProvider || {})
         .filter(([, row]) => row?.answers > 0)
-        .map(([engine, row]) => [engine, { mentionRate: row.mentionRate ?? 0, citationRate: row.citationRate ?? 0 }])
+        .map(([engine, row]) => [
+          engine,
+          { mentionRate: row.mentionRate ?? 0, citationRate: row.citationRate ?? 0, answers: row.answers }
+        ])
     ),
     rivals: Object.fromEntries(
       (run.summary?.shareOfVoice || [])

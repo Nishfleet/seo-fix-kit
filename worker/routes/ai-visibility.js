@@ -32,6 +32,7 @@ import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
 import { latestByKeyword, topicClusters } from "../../shared/serp-insights.js";
 import { trendPoint } from "../../shared/ai-visibility-trend.js";
+import { withRateRanges } from "../../shared/rate-range.js";
 import { askMarket, currentMarketRuns } from "../../shared/ai-visibility-market.js";
 import { siteMarket } from "../lib/site-market.js";
 import { topicComparison } from "../../shared/ai-visibility-topics.js";
@@ -163,7 +164,7 @@ async function siteView(env, row, { detail = false } = {}) {
       DAILY_DAYS
     ),
     canRunNow: !running && !dailyRunning && !recentlyStarted(runs[0]),
-    latest: latest ? { id: latest.id, finishedAt: latest.finishedAt, summary: latest.summary } : null,
+    latest: latest ? { id: latest.id, finishedAt: latest.finishedAt, summary: withRateRanges(latest.summary) } : null,
     market: await siteMarket(env, row.owner_email, row.target_host),
     trend: modelShifts(
       currentMarketRuns(runs.filter((run) => run.status === "done"))
@@ -173,6 +174,16 @@ async function siteView(env, row, { detail = false } = {}) {
   };
   view.moves = Object.fromEntries(
     ["mentionRate", "citationRate", "share"].map((metric) => [metric, trendMove(view.trend, metric)])
+  );
+  const engines = new Set(view.trend.flatMap((point) => Object.keys(point.byEngine || {})));
+  view.moves.byEngine = Object.fromEntries(
+    [...engines].map((engine) => [
+      engine,
+      {
+        mentionRate: trendMove(view.trend, "mentionRate", engine),
+        citationRate: trendMove(view.trend, "citationRate", engine)
+      }
+    ])
   );
   if (detail && latest) view.answers = await runSamples(env, latest.id);
   return view;
