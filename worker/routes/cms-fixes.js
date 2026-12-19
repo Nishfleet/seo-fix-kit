@@ -153,7 +153,12 @@ export const reportPath = (reportId, query) =>
 
 const viaApi = (request) => new URL(request.url).pathname.startsWith("/v1/");
 
-async function session(request, env) {
+/** @param {Request} request a CMS fix or redirect request
+ * @param {object} env worker env
+ * @returns {Promise<{ response?: Response, access?: object }>} the caller's access, or the 401 to send before
+ *   anything in the body is read
+ */
+export async function cmsFixSession(request, env) {
   if (viaApi(request)) {
     const access = await apiAccessStatus(request, env);
     return access.ok ? { access } : { response: apiAccessResponse(access) };
@@ -172,7 +177,7 @@ async function auditReportId(env, access, id) {
 }
 
 export async function reportContext(request, env, auditOrReportId) {
-  const base = await session(request, env);
+  const base = await cmsFixSession(request, env);
   if (base.response) return base;
   const reportId = viaApi(request) ? await auditReportId(env, base.access, auditOrReportId) : auditOrReportId;
   const row = await ownerReportRow(env, reportId, base.access);
@@ -309,7 +314,7 @@ const cmsError = (error) =>
   jsonNoStore({ error: `Your CMS could not be reached: ${String(error?.message || error).slice(0, 300)}` }, 502);
 
 export async function listFixConnections(request, env) {
-  const base = await session(request, env);
+  const base = await cmsFixSession(request, env);
   if (base.response) return base.response;
   return jsonNoStore({
     ok: true,
@@ -337,7 +342,7 @@ async function appliedForConnection(env, ownerEmail, connectionId) {
 }
 
 async function ownedConnection(request, env, params) {
-  const base = await session(request, env);
+  const base = await cmsFixSession(request, env);
   if (base.response) return base;
   let connection;
   try {
@@ -415,7 +420,7 @@ export async function revertAllFixes(request, env, params) {
 }
 
 export async function deleteFixConnection(request, env, params) {
-  const base = await session(request, env);
+  const base = await cmsFixSession(request, env);
   if (base.response) return base.response;
   let connection;
   try {

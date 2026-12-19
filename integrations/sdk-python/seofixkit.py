@@ -344,6 +344,26 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes/preview", body=body, query=None)
 
+    def trace_redirect(self, params=None):
+        """Trace one URL's redirects. GET /v1/redirects/trace"""
+        params = params or {}
+        return self.request("GET", f"/v1/redirects/trace", body=None, query=_pick(params, ['url']))
+
+    def list_redirects(self, params=None):
+        """List the redirects an audit found. GET /v1/audits/{audit_id}/redirects"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/redirects", body=None, query=_pick(params, ['compare']))
+
+    def set_redirect(self, params=None, body=None):
+        """Create or change a redirect in the CMS. POST /v1/audits/{audit_id}/redirects"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/redirects", body=body, query=None)
+
+    def preview_redirect(self, params=None, body=None):
+        """Preview a redirect in the CMS. POST /v1/audits/{audit_id}/redirects/preview"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/redirects/preview", body=body, query=None)
+
     def apply_cms_fixes(self, params=None, body=None):
         """Apply CMS fixes. POST /v1/audits/{audit_id}/cms-fixes/apply"""
         params = params or {}

@@ -95,6 +95,7 @@ import { apiGetAiFixVerdicts } from "./ai-fix-verdict.js";
 import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
 import { apiGetLinkAlerts, apiUpdateLinkAlerts } from "./email-preferences.js";
 import { applyCmsFixes, getCmsFixes, previewCmsFixes, rollbackCmsFix, verifyCmsFix } from "./cms-fixes.js";
+import { apiListRedirects, apiPreviewRedirect, apiSetRedirect, apiTraceRedirect } from "./redirects.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { ENGINE_KEYS } from "../../shared/ai-visibility.js";
 import { json } from "../lib/http.js";
@@ -156,7 +157,7 @@ Audits: page_check for one URL; start_audit then get_audit until complete, then 
 
 Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), remove_site (stops its scheduled work; confirm the domain with the owner first), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
 AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), run_ai_visibility (checks a site now, once per 24 hours), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), ai_prompt_volumes (AI search demand for questions), ai_mentions_lookup (any brand or domain in AI answers; shows the cost first), get_ai_crawlers and get_ai_referrals.
-Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
+Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Redirects: get_redirect_trace (one URL's hops), list_redirects (the crawl's redirects, chains and a migration map), get_redirect_preview and set_redirect (only after the owner approves the preview). Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities, record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
 Paid ads: get_paid_ads_audit, competitor_ads, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
@@ -700,6 +701,108 @@ function createServer(request, env, ctx, readOnly = false) {
         rollbackCmsFix,
         { id: audit_id, applicationId: application_id },
         { method: "POST", body: {} }
+      )
+  );
+
+  const redirectPath = (auditId, rest = "") => `/v1/audits/${encodeURIComponent(auditId)}/redirects${rest}`;
+
+  server.registerTool(
+    "get_redirect_trace",
+    {
+      title: "Trace one URL's redirects",
+      annotations: { title: "Trace one URL's redirects", ...READ_ONLY_WEB },
+      description:
+        "Follows one public URL hop by hop, the way a crawler does, and reports every redirect: from, to, status code and whether it is permanent, then the final URL and its status. Names the problems it finds (loop, chain of 2 or more hops, 302 or 307 used for a move, HTTPS to HTTP, an inner page sent to the homepage, a final page that fails) with the fix for each. Use it when the user asks where a URL ends up or why a redirect misbehaves, and before set_redirect to check the old address. Returns hops, hopCount, finalUrl, status, loop, ok and problems. Stops after 10 hops; private addresses are refused. Needs an API key. Example: 'where does /old-pricing redirect to?'.",
+      inputSchema: z.object({
+        url: z.string().max(2048).describe("The full address to trace, like https://example.com/old-page")
+      })
+    },
+    ({ url }) => call(`/v1/redirects/trace?${new URLSearchParams({ url })}`, apiTraceRedirect, { method: "GET" })
+  );
+
+  server.registerTool(
+    "list_redirects",
+    {
+      title: "List a site's redirects from its audit",
+      annotations: { title: "List a site's redirects from its audit", ...READ_ONLY },
+      description:
+        "Lists the redirects an audit's crawl found: crawled pages that redirect (with each hop and code), chains of 2 or more hops, 302 or 307 redirects, pages sent to the homepage, and internal links that go through a redirect (with how many links and up to 10 pages linking that way). With compare_audit_id (the new or staging site's audit) it adds the migration redirect map: old address, new address, confidence and why. Use it when the user asks which redirects their site has, which chains to fix, or what to redirect in a migration. Returns pages, chains, temporary, toHomepage, redirectedLinks, migration and counts, up to 500 rows each. Reads the saved crawl; nothing is fetched. Needs an API key. Example: 'list the redirect chains on my site'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        compare_audit_id: z
+          .string()
+          .max(120)
+          .optional()
+          .describe("The new or staging site's audit id, to add the migration redirect map")
+      })
+    },
+    ({ audit_id, compare_audit_id }) =>
+      callWith(
+        `${redirectPath(audit_id)}${compare_audit_id ? `?${new URLSearchParams({ compare: compare_audit_id })}` : ""}`,
+        apiListRedirects,
+        { id: audit_id },
+        { method: "GET" }
+      )
+  );
+
+  server.registerTool(
+    "get_redirect_preview",
+    {
+      title: "Preview a redirect in the site's CMS",
+      annotations: { title: "Preview a redirect in the site's CMS", ...READ_ONLY_WEB },
+      description:
+        "Shows what the connected CMS (WordPress, Shopify, HubSpot and others that store redirects) holds for one address now and what set_redirect would change: a row with pageUrl, key redirect, before (the current target, or null) and after, or the reason the CMS can't store it in unsupported. Writes nothing. Use it before set_redirect and show the owner the row. The target must be on the same site and not the page itself. Returns rows and unsupported. Needs an API key and a paid plan for the report. Example: 'redirect /old-pricing to /pricing'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        connection_id: z.string().max(64).describe("A connection id from get_cms_fixes"),
+        from: z.string().max(2048).describe("The old full address, like https://example.com/old-pricing"),
+        to: z.string().max(2048).describe("Where it should go: a full address or a path on the same site")
+      })
+    },
+    ({ audit_id, connection_id, from, to }) =>
+      callWith(
+        redirectPath(audit_id, "/preview"),
+        apiPreviewRedirect,
+        { id: audit_id },
+        { method: "POST", body: { connectionId: connection_id, from, to } }
+      )
+  );
+
+  server.registerTool(
+    "set_redirect",
+    {
+      title: "Create or change a redirect in the site's CMS",
+      annotations: {
+        title: "Create or change a redirect in the site's CMS",
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Creates or changes one redirect through the connected CMS and saves the old value so rollback_cms_fix can undo it. Before calling, run get_redirect_preview, show the owner the from, to and before values and get their explicit approval; then pass the preview row's before as expected_before (so a redirect changed since is not overwritten) and confirm: true. Use it when the owner asks to add or fix a redirect, such as collapsing a chain that get_redirect_trace or list_redirects found. Returns the application with its id; verify_cms_fix checks it went live. Needs an API key and a paid plan. Example: 'yes, redirect /old-pricing to /pricing'.",
+      inputSchema: z.object({
+        audit_id: auditId,
+        connection_id: z.string().max(64).describe("A connection id from get_cms_fixes"),
+        from: z.string().max(2048).describe("The old full address, as in the preview"),
+        to: z.string().max(2048).describe("The new target, as in the preview"),
+        expected_before: z
+          .string()
+          .max(2048)
+          .nullable()
+          .describe("The preview row's before value (null when there was no redirect)"),
+        confirm: z.literal(true).describe("true only after the owner approved this exact redirect")
+      })
+    },
+    ({ audit_id, connection_id, from, to, expected_before }) =>
+      callWith(
+        redirectPath(audit_id),
+        apiSetRedirect,
+        { id: audit_id },
+        {
+          method: "POST",
+          body: { connectionId: connection_id, from, to, expectedBefore: expected_before }
+        }
       )
   );
 
