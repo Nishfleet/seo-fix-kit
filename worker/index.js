@@ -407,6 +407,13 @@ const cmsConnectMore = {
   finishWixConnection: lazy(load_cms_connect_more, "finishWixConnection"),
   connectWithToken: lazy(load_cms_connect_more, "connectWithToken")
 };
+const load_redirects = () => import("./routes/redirects.js");
+const redirectRoutes = {
+  apiTraceRedirect: lazy(load_redirects, "apiTraceRedirect"),
+  apiListRedirects: lazy(load_redirects, "apiListRedirects"),
+  apiPreviewRedirect: lazy(load_redirects, "apiPreviewRedirect"),
+  apiSetRedirect: lazy(load_redirects, "apiSetRedirect")
+};
 const load_cms_fixes = () => import("./routes/cms-fixes.js");
 const cmsFixes = {
   listFixConnections: lazy(load_cms_fixes, "listFixConnections"),
@@ -1969,6 +1976,10 @@ app.post("/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes
 app.get("/v1/audits/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
 app.post("/v1/audits/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
 app.post("/v1/audits/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
+app.get("/v1/redirects/trace", route(redirectRoutes.apiTraceRedirect));
+app.get("/v1/audits/:id/redirects", paramRoute(redirectRoutes.apiListRedirects));
+app.post("/v1/audits/:id/redirects/preview", paramRoute(redirectRoutes.apiPreviewRedirect));
+app.post("/v1/audits/:id/redirects", paramRoute(redirectRoutes.apiSetRedirect));
 app.post("/v1/audits/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
 app.post("/v1/audits/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
 app.get("/v1/audits/:id/reviews", route(reviewReplies.getReportReviews));

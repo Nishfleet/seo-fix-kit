@@ -130,6 +130,10 @@ export const OPENAPI = {
     { name: "Links", description: "Link profiles, link opportunities and outreach tracking." },
     { name: "Repair queue", description: "Track, draft, approve and prove fixes for audit issues." },
     { name: "CMS fixes", description: "Preview, apply, verify and roll back fixes in a connected CMS." },
+    {
+      name: "Redirects",
+      description: "Trace a URL's redirects, list the ones an audit found, and set one in a connected CMS."
+    },
     { name: "Paid ads", description: "Paid ads checks, AI ad copy and changes to connected ad accounts." },
     { name: "Webhooks", description: "Get events posted to your own URL, Slack or another chat app." },
     { name: "Large crawls", description: "Rendered crawls of up to 50,000 pages, run in batches." },
@@ -2039,6 +2043,183 @@ export const OPENAPI = {
           404: { $ref: "#/components/responses/NotFound" },
           409: { $ref: "#/components/responses/Conflict" },
           429: { $ref: "#/components/responses/CmsRateLimited" }
+        }
+      }
+    },
+    "/v1/redirects/trace": {
+      get: {
+        operationId: "traceRedirect",
+        summary: "Trace one URL's redirects",
+        description:
+          "Follows one public URL hop by hop (up to 10) and returns every redirect with its status code and whether it is permanent, the final URL and its status, and the problems found: loop, too_many, chain, temporary, https_to_http, to_homepage and broken_target, each with a fix. Private addresses are refused.",
+        tags: ["Redirects"],
+        parameters: [
+          {
+            name: "url",
+            in: "query",
+            required: true,
+            schema: { type: "string", maxLength: 2048 },
+            description: "The full address to trace"
+          }
+        ],
+        responses: {
+          200: {
+            description: "The redirect path.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/redirects": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "listRedirects",
+        summary: "List the redirects an audit found",
+        description:
+          "From the saved crawl: pages that redirect (with each hop), chains of 2 or more hops, 302 or 307 redirects, pages sent to the homepage and internal links that go through a redirect. With compare (the new or staging site's audit id) it adds the migration redirect map. Up to 500 rows a list.",
+        tags: ["Redirects"],
+        parameters: [
+          {
+            name: "compare",
+            in: "query",
+            required: false,
+            schema: { type: "string", maxLength: 120 },
+            description: "The new or staging site's audit id, to add the migration redirect map"
+          }
+        ],
+        responses: {
+          200: {
+            description: "Redirects, chains and the migration map.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      },
+      post: {
+        operationId: "setRedirect",
+        summary: "Create or change a redirect in the CMS",
+        description:
+          "Writes one redirect through the connected CMS after the owner approved the preview, and saves the old value so the CMS fix rollback undoes it. Returns the application.",
+        tags: ["Redirects"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["connectionId", "from", "to", "expectedBefore"],
+                properties: {
+                  connectionId: { type: "string", description: "A connection id from the CMS fixes list" },
+                  from: { type: "string", maxLength: 2048, description: "The old full address" },
+                  to: {
+                    type: "string",
+                    maxLength: 2048,
+                    description: "The target: a full address or a path on the same site"
+                  },
+                  expectedBefore: {
+                    type: ["string", "null"],
+                    description:
+                      "The preview row's before value (null when there was no redirect); the call stops with a conflict if it changed since"
+                  },
+                  publish: { type: "boolean", description: "Also publish in draft-based CMSs" }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The application.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/redirects/preview": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: {
+        operationId: "previewRedirect",
+        summary: "Preview a redirect in the CMS",
+        description:
+          "What the connected CMS holds for the address now (before) and what the redirect would change, or why the CMS can't store it. Writes nothing.",
+        tags: ["Redirects"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["connectionId", "from", "to"],
+                properties: {
+                  connectionId: { type: "string", description: "A connection id from the CMS fixes list" },
+                  from: { type: "string", maxLength: 2048, description: "The old full address" },
+                  to: {
+                    type: "string",
+                    maxLength: 2048,
+                    description: "The target: a full address or a path on the same site"
+                  }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "The preview row.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok"],
+                  properties: { ok: { type: "boolean" } },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/Conflict" }
         }
       }
     },

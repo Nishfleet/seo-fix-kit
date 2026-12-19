@@ -311,6 +311,26 @@ export class SeoFixKit {
     });
   }
 
+  traceRedirect(params = {}) {
+    return this.request("GET", `/v1/redirects/trace`, { query: pick(params, ["url"]) });
+  }
+
+  listRedirects(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/redirects`, {
+      query: pick(params, ["compare"])
+    });
+  }
+
+  setRedirect(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/redirects`, { body });
+  }
+
+  previewRedirect(params = {}, body) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/redirects/preview`, {
+      body
+    });
+  }
+
   applyCmsFixes(params = {}, body) {
     return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/cms-fixes/apply`, { body });
   }

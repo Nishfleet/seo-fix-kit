@@ -467,6 +467,72 @@ test("an agent with an API key can list, preview, apply, verify and undo CMS fix
   assert.equal(listed.applications[0].status, "rolled_back");
 });
 
+test("an agent can list, preview, set and undo a redirect through the connected CMS", async (t) => {
+  const wp = fakeWordPress();
+  t.after(installFetch(wp));
+  const { db, env, call } = world();
+  db.insert("fix_requests", {
+    id: "fr-r",
+    report_id: REPORT,
+    owner_email: OWNER,
+    target_url: `${SITE}/`,
+    target_host: "acme-widgets.example",
+    status: "paid",
+    created_at: iso(0),
+    updated_at: iso(0)
+  });
+  const key = seedKey(db, OWNER);
+  const api = (path, { method = "GET", body } = {}) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method,
+        headers: { authorization: `Bearer ${key}`, ...(body ? { "content-type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined
+      }),
+      env,
+      ctx
+    );
+  const listed = await api(`/v1/audits/${REPORT}/redirects`);
+  assert.equal(listed.status, 200);
+  const list = await listed.json();
+  assert.ok(Array.isArray(list.pages) && Array.isArray(list.redirectedLinks) && list.counts);
+
+  const start = await call("/api/fix-connections/wordpress/start", {
+    method: "POST",
+    body: { reportId: REPORT, siteUrl: SITE }
+  });
+  const success = new URL(new URL((await start.json()).authorizeUrl).searchParams.get("success_url"));
+  success.searchParams.set("site_url", SITE);
+  success.searchParams.set("user_login", "editor");
+  success.searchParams.set("password", "abcd efgh ijkl");
+  await call(success.pathname + success.search, { sessionToken: "", cookie: stateCookie(start) });
+  const { connections } = await (await api(`/v1/audits/${REPORT}/cms-fixes`)).json();
+  const connectionId = connections[0].id;
+  const from = `${SITE}/old-widgets`;
+  const to = `${SITE}/about`;
+
+  const preview = await (
+    await api(`/v1/audits/${REPORT}/redirects/preview`, { method: "POST", body: { connectionId, from, to } })
+  ).json();
+  const row = preview.rows.find((entry) => entry.key === "redirect");
+  assert.ok(row, JSON.stringify(preview));
+  assert.equal(row.before, null);
+  assert.deepEqual(wp.site.redirects, {}, "a preview writes nothing");
+
+  const set = await api(`/v1/audits/${REPORT}/redirects`, {
+    method: "POST",
+    body: { connectionId, from, to, expectedBefore: row.before }
+  });
+  assert.equal(set.status, 201, await set.clone().text());
+  const { application } = await set.json();
+  assert.equal(wp.site.redirects["/old-widgets"].to, to);
+  const rolled = await (
+    await api(`/v1/audits/${REPORT}/cms-fixes/${application.id}/rollback`, { method: "POST", body: {} })
+  ).json();
+  assert.equal(rolled.application.status, "rolled_back");
+  assert.equal(wp.site.redirects["/old-widgets"], undefined);
+});
+
 test("the WordPress connector offers its own updates from seofixkit.com", async () => {
   const response = await app.fetch(
     new Request("https://seofixkit.com/downloads/seo-fix-kit-connector.json"),
