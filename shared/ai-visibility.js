@@ -1,6 +1,7 @@
 import { cleanPromptTags, promptSegments } from "./ai-prompt-tags.js";
 import { cleanLocal } from "./ai-visibility-local.js";
 import { recommendationStrength, recommendationSummary } from "./ai-recommendation.js";
+import { withRateRanges } from "./rate-range.js";
 import { cleanText } from "./text.js";
 import { parseUrl } from "./url.js";
 import { HOSTING_SUFFIXES } from "./link-graph.js";
@@ -312,7 +313,7 @@ export function summarizeRun(samples, site) {
     .sort((a, b) => b.count - a.count || a.host.localeCompare(b.host))
     .slice(0, 15);
 
-  return {
+  return withRateRanges({
     answers: answered.length,
     errors: samples.length - answered.length,
     mentionRate: rate(brandMentions, answered.length),
@@ -355,7 +356,7 @@ export function summarizeRun(samples, site) {
       ...(site.brand?.aliases || []),
       ...competitors.map((entity) => entity.name)
     ])
-  };
+  });
 }
 
 export function aiVisibilityRecommendations(summary, site) {

@@ -1,6 +1,7 @@
 import robotsParser from "robots-parser";
 import { listPageMentions } from "../../shared/ai-visibility-depth.js";
 import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../shared/ai-visibility.js";
+import { rangeText } from "../../shared/rate-range.js";
 import { escapeHtml } from "../../shared/html.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { emailPreferencesFor } from "./audit-emails.js";
@@ -222,7 +223,9 @@ export async function sendSentimentAlerts(env, run, plan, found, webhookOptions 
 function visibilityLines(drop) {
   return [
     ...(drop.mentionDrop
-      ? [`Named in ${drop.now}% of AI answers, down from ${drop.before}% at the last full check.`]
+      ? [
+          `Named in ${drop.now}% of AI answers${drop.nowRange ? ` (likely ${rangeText(drop.nowRange)})` : ""}, down from ${drop.before}%${drop.beforeRange ? ` (likely ${rangeText(drop.beforeRange)})` : ""} at the last full check. The ranges don't overlap, so this is more than normal run-to-run variation.`
+        ]
       : []),
     ...drop.overtakenBy
       .slice(0, 3)

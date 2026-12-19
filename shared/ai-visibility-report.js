@@ -2,6 +2,7 @@ import { PROVIDER_LABELS, aiVisibilityRecommendations } from "./ai-visibility.js
 import { trendPoint } from "./ai-visibility-trend.js";
 import { currentMarketRuns } from "./ai-visibility-market.js";
 import { BRANDING_LABELS, INTENT_LABELS } from "./ai-prompt-tags.js";
+import { rateChange, rateRange } from "./rate-range.js";
 
 const RIVALS = 4;
 const STEPS = 3;
@@ -91,6 +92,11 @@ export function clientAiVisibility(site, runs = []) {
       )
     }));
   const previous = trend.length > 1 ? trend.at(-2) : null;
+  const before = done.length > 1 ? trendPoint(done[1]) : null;
+  const moved = (metric) => {
+    const whole = (row) => (metric === "share" ? row.mentions : row.answers);
+    return rateChange(before[metric], whole(before), point[metric], whole(point)).withinNoise;
+  };
   return {
     host: site.host,
     brand: site.brand?.name || site.host,
@@ -99,6 +105,11 @@ export function clientAiVisibility(site, runs = []) {
     mentionRate: pct(point.mentionRate),
     citationRate: pct(point.citationRate),
     share: pct(point.share),
+    ranges: {
+      mentionRate: rateRange(point.mentionRate, point.answers),
+      citationRate: rateRange(point.citationRate, point.answers),
+      share: rateRange(point.share, point.mentions)
+    },
     change: previous
       ? {
           mentionRate: pct(point.mentionRate) - previous.mentionRate,
@@ -106,12 +117,18 @@ export function clientAiVisibility(site, runs = []) {
           share: pct(point.share) - previous.share
         }
       : null,
+    withinNoise: before
+      ? { mentionRate: moved("mentionRate"), citationRate: moved("citationRate"), share: moved("share") }
+      : null,
     engines: Object.entries(point.byEngine)
       .map(([key, row]) => ({
         key,
         label: PROVIDER_LABELS[key] || key,
         mentionRate: pct(row.mentionRate),
-        citationRate: pct(row.citationRate)
+        citationRate: pct(row.citationRate),
+        answers: row.answers ?? null,
+        mentionRange: rateRange(row.mentionRate, row.answers),
+        citationRange: rateRange(row.citationRate, row.answers)
       }))
       .sort((a, b) => b.mentionRate - a.mentionRate),
     rivals: Object.entries(point.rivals)
