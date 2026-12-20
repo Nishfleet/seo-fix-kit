@@ -18,6 +18,16 @@ export function imageDimensions(bytes) {
       return { format: "webp", width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
     }
   }
+  if (view.length >= 22 && at(0) === 0 && at(1) === 0 && (at(2) === 1 || at(2) === 2) && at(3) === 0) {
+    const count = le16(4);
+    let best = null;
+    for (let entry = 0; entry < count && 6 + entry * 16 + 1 < view.length; entry += 1) {
+      const width = at(6 + entry * 16) || 256;
+      const height = at(7 + entry * 16) || 256;
+      if (!best || width * height > best.width * best.height) best = { format: "ico", width, height };
+    }
+    if (best) return best;
+  }
   if (view.length >= 4 && at(0) === 0xff && at(1) === 0xd8) {
     let index = 2;
     while (index + 9 < view.length) {
@@ -42,4 +52,19 @@ export function imageDimensions(bytes) {
     }
   }
   return null;
+}
+
+/** @param {string} svg an SVG document's text
+ * @returns {{ format: "svg", width: number, height: number } | null} its viewBox size, else its width and height
+ *   attributes in plain numbers or px; null when neither says
+ */
+export function svgDimensions(svg = "") {
+  const tag = String(svg).match(/<svg\b[^>]*>/i)?.[0] || "";
+  if (!tag) return null;
+  const view = tag.match(/\bviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+  if (view) return { format: "svg", width: Number(view[1]), height: Number(view[2]) };
+  const size = (name) => Number(tag.match(new RegExp(`\\b${name}\\s*=\\s*["']\\s*([\\d.]+)(?:px)?\\s*["']`, "i"))?.[1]);
+  const width = size("width");
+  const height = size("height");
+  return width > 0 && height > 0 ? { format: "svg", width, height } : null;
 }

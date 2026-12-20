@@ -2632,6 +2632,13 @@
     "issue": ""
   },
   {
+    "title": "Forum markup isn't ready for Google's UGC Fresh Data program",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": "structured-data"
+  },
+  {
     "title": "Jobs have no salary in the markup",
     "severity": "notice",
     "area": "industry",
@@ -2738,6 +2745,13 @@
   },
   {
     "title": "Video isn't the main content of the page",
+    "severity": "notice",
+    "area": "industry",
+    "source": "vertical-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Your forum can apply to Google's UGC Fresh Data program",
     "severity": "notice",
     "area": "industry",
     "source": "vertical-rules.js",
@@ -3183,6 +3197,13 @@
     "area": "local",
     "source": "local-seo-pack.js",
     "issue": "local-seo"
+  },
+  {
+    "title": "Your Order link isn't on your own website, so Maps shows a globe instead of your logo",
+    "severity": "notice",
+    "area": "local",
+    "source": "profile-actions.js",
+    "issue": ""
   },
   {
     "title": "Your profile lists … service areas",

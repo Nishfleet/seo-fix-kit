@@ -23,6 +23,8 @@ const FOOD =
 const BOOKED =
   /salon|spa\b|barber|beauty|nail|hair|massage|dentist|dental|doctor|clinic|physio|chiropract|optometr|optician|veterinar|vet\b|therap|counsel|psycholog|tattoo|gym|fitness|yoga|pilates|personal trainer|lash|brow|wax|tanning|aesthetic|dermatolog|orthodont|podiatr|acupunct|osteopath|hotel|lodging|bed & breakfast|inn\b|escape room|driving school|tutor|photograph|car wash|auto repair|mechanic|groom/i;
 
+const MESSENGER = /^https:\/\/(?:m\.me|(?:www\.)?messenger\.com)\//i;
+
 export function linkAttributeValues(attributes = []) {
   const out = {};
   for (const [key, name] of Object.entries(LINK_ATTRIBUTES)) {
@@ -30,6 +32,10 @@ export function linkAttributeValues(attributes = []) {
     const uri = String(row?.uriValues?.[0]?.uri || "").trim();
     if (uri) out[key] = uri.slice(0, 500);
   }
+  const messenger = (attributes || [])
+    .flatMap((item) => (item?.uriValues || []).map((row) => String(row?.uri || "").trim()))
+    .find((uri) => MESSENGER.test(uri));
+  if (messenger) out.messenger = messenger.slice(0, 500);
   return out;
 }
 
@@ -70,7 +76,7 @@ export function profileActions(listing) {
     return rows.find((row) => row.preferred) || rows.find((row) => !row.fromGoogle) || rows[0] || null;
   };
   return {
-    message: { whatsapp: links.whatsapp || "", sms: links.sms || "" },
+    message: { whatsapp: links.whatsapp || "", sms: links.sms || "", messenger: links.messenger || "" },
     menu: links.menu || "",
     book:
       chosen(BOOK_TYPES) ||
@@ -83,6 +89,18 @@ export function profileActions(listing) {
   };
 }
 
+const hostOf = (uri) => {
+  try {
+    return new URL(uri).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+};
+const bareHost = (host) =>
+  String(host || "")
+    .toLowerCase()
+    .replace(/^www\./, "");
+
 const badMessageLink = ({ whatsapp, sms }) => {
   if (whatsapp && !/^https:\/\/(?:wa\.me|api\.whatsapp\.com|whatsapp\.com)\//i.test(whatsapp)) return whatsapp;
   if (sms && !/^sms:\+?[\d\s()-]{6,20}$/i.test(sms)) return sms;
@@ -92,15 +110,15 @@ const badMessageLink = ({ whatsapp, sms }) => {
 export function profileActionChecks(actions) {
   if (!actions) return [];
   const { message, needs } = actions;
-  const chat = message.whatsapp || message.sms;
+  const chat = message.whatsapp || message.sms || message.messenger;
   const checks = [
     {
       key: "message",
       label: "Message button",
       ok: Boolean(chat) && !badMessageLink(message),
       detail: chat
-        ? `${[message.whatsapp && "WhatsApp", message.sms && "text"].filter(Boolean).join(" and ")} link set${badMessageLink(message) ? ", but it won't open a chat" : ""}.`
-        : "No WhatsApp or text link, so Maps shows no Message button."
+        ? `${[message.whatsapp && "WhatsApp", message.sms && "text", message.messenger && "Messenger"].filter(Boolean).join(" and ")} link set${badMessageLink(message) ? ", but it won't open a chat" : ""}.`
+        : "No WhatsApp, text or Messenger link, so Maps shows no Message button."
     }
   ];
   if (needs.book || needs.order) {
@@ -125,14 +143,14 @@ export function profileActionFindings(actions, { siteHost = "", title = "Your li
   const findings = [];
   const source = "https://support.google.com/business/answer/15013580";
   const { message, needs } = actions;
-  if (!message.whatsapp && !message.sms) {
+  if (!message.whatsapp && !message.sms && !message.messenger) {
     findings.push({
       type: "issue",
       severity: "warning",
       title: "Your Business Profile has no Message button",
-      why: "Since November 2026 Google Maps shows a Message button next to Call when a profile has a WhatsApp or text link. Without one, customers who'd rather text can't reach you from Maps.",
-      evidence: `${title} has no WhatsApp or text message link.`,
-      fix: "Add a WhatsApp link (https://wa.me/ followed by your number in international format) or a text link (sms: followed by your number) in the Business Profile editor, under Message and menu links. Only add a number someone answers.",
+      why: "Google Maps shows a Message button next to Call when a profile has a WhatsApp, text or Facebook Messenger link. Without one, customers who'd rather text can't reach you from Maps.",
+      evidence: `${title} has no WhatsApp, text or Messenger link.`,
+      fix: "In the Business Profile editor, under Contact, add a WhatsApp link (https://wa.me/ followed by your number in international format), a text link (sms: followed by your number) or, where offered, your Facebook Messenger link (https://m.me/ followed by your page name). Only add a chat someone answers.",
       acceptance: "The listing shows a Message button on Google Maps.",
       source,
       workType: "listing",
@@ -178,8 +196,24 @@ export function profileActionFindings(actions, { siteHost = "", title = "Your li
       title: "Google points your Book or Order button at a third-party site",
       why: "Google adds booking and ordering links from partner sites on its own, and the one it prefers is what customers tap first. Those sites can charge per booking or order, and the customer may never reach your own site.",
       evidence: google.map((row) => `${PLACE_ACTION_TYPES[row.type] || "Button"}: ${row.uri}`).join("; "),
-      fix: "Add your own booking or ordering link in the Business Profile editor and mark it preferred, so Maps uses it first.",
+      fix: "Add your own booking or ordering link in the Business Profile editor and mark it preferred, so Maps uses it first. To stop a partner showing at all, open Bookings, then Manage preferences, in your profile dashboard and switch that provider off.",
       acceptance: "The preferred Book and Order links are your own.",
+      source: "https://support.google.com/business/answer/7475773",
+      workType: "listing",
+      effort: "10 min"
+    });
+  }
+  const orderHost = hostOf(actions.order && !actions.order.fromGoogle ? actions.order.uri : "");
+  const site = bareHost(siteHost);
+  if (orderHost && site && bareHost(orderHost) !== site && !orderHost.endsWith(`.${site}`)) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: "Your Order link isn't on your own website, so Maps shows a globe instead of your logo",
+      why: "Since December 2026 Google shows a business's own logo beside its Order online link, but only when the link is on the profile's website domain and the site has a square favicon. Other links get a generic globe.",
+      evidence: `${title}: Order link on ${orderHost}, website ${siteHost}.`,
+      fix: `Point the Order link at an ordering page on ${siteHost}, and keep the site's favicon square and at least 48x48 pixels.`,
+      acceptance: "The Order online link on Maps shows your logo.",
       source: "https://support.google.com/business/answer/7475773",
       workType: "listing",
       effort: "10 min"

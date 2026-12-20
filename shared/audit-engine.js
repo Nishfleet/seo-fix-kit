@@ -1586,7 +1586,7 @@ export function createAuditEngine({
       allowLocalAudits || isLocalhost(hostname) || /^[\d.]+$|:/.test(hostname)
         ? null
         : lookupEmailDns(fetchImpl, hostname),
-      !home ? null : fetchText(declaredFavicon || `${origin}/favicon.ico`),
+      !home ? null : fetchText(declaredFavicon || `${origin}/favicon.ico`, { headBytes: 64 * 1024 }),
       slashVariant ? fetchText(slashVariant) : null,
       Promise.all(
         paritySample(pages).map((url) =>
@@ -2423,7 +2423,10 @@ export function createAuditEngine({
     return usable(home.url || url) || start;
   }
 
-  async function fetchText(url, { userAgent = "", headers = null, anyType = false, stopRedirect = null } = {}) {
+  async function fetchText(
+    url,
+    { userAgent = "", headers = null, anyType = false, stopRedirect = null, headBytes = 0 } = {}
+  ) {
     const failed = (error, responseTimeMs = null) => ({
       ok: false,
       status: null,
@@ -2476,7 +2479,9 @@ export function createAuditEngine({
         contentType.includes("xml") ||
         contentType.includes("json")
           ? await readTextLimited(response, 1_000_000, GOOGLEBOT_HTML_BYTES + 1)
-          : { text: "", bytes: 0 };
+          : headBytes > 0
+            ? await readBytesLimited(response, headBytes)
+            : { text: "", bytes: 0 };
       const body = read.text;
       return {
         ok: response.ok,
@@ -2488,7 +2493,8 @@ export function createAuditEngine({
         redirectChain,
         responseTimeMs: clock.now() - started,
         contentLength: Number(response.headers.get("content-length")) || read.bytes || byteLength(body),
-        htmlBytes: read.bytes
+        htmlBytes: read.bytes,
+        ...(read.head ? { head: read.head } : {})
       };
     } catch (error) {
       return failed(error.message);
@@ -6386,6 +6392,26 @@ function isLikelyHtmlUrl(value) {
   } catch {
     return false;
   }
+}
+
+/** @param {Response} response a binary response
+ * @param {number} maxBytes how much of its start to keep
+ * @returns {Promise<{ text: string, bytes: number, head: Uint8Array }>} its first bytes; the rest is not downloaded
+ */
+export async function readBytesLimited(response, maxBytes) {
+  if (!response.body) return { text: "", bytes: 0, head: new Uint8Array(0) };
+  const reader = response.body.getReader();
+  const head = new Uint8Array(maxBytes);
+  let kept = 0;
+  while (kept < maxBytes) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const take = value.subarray(0, maxBytes - kept);
+    head.set(take, kept);
+    kept += take.byteLength;
+  }
+  if (kept >= maxBytes) await reader.cancel("enough bytes").catch(() => {});
+  return { text: "", bytes: kept, head: head.subarray(0, kept) };
 }
 
 export async function readTextLimited(response, maxBytes, countUpTo = maxBytes) {

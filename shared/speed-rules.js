@@ -1,3 +1,4 @@
+import { imageDimensions, svgDimensions } from "./image-size.js";
 const DAY_SECONDS = 86_400;
 const TTFB_NOTICE_MS = 800;
 const TTFB_WARNING_MS = 1800;
@@ -250,5 +251,12 @@ export function faviconProblem({ url = "", probe = null, allowed = true } = {}) 
     .trim();
   if (/html/i.test(type)) return `${url} returns a web page, not an image.`;
   if (type && !FAVICON_TYPES.test(type)) return `${url} is served as ${type}, which isn't an image format.`;
+  const size = /svg/i.test(type) ? svgDimensions(probe.body || "") : probe.head ? imageDimensions(probe.head) : null;
+  if (!size?.width || !size?.height) return "";
+  const pixels = `${Math.round(size.width)}x${Math.round(size.height)}`;
+  if (Math.abs(size.width - size.height) > Math.max(1, size.width * 0.02))
+    return `${url} is ${pixels}${size.format === "svg" ? " (its viewBox)" : " pixels"}, not square. Google shows only a square favicon, in search results and beside a Business Profile's "Order online" link.`;
+  if (size.format !== "svg" && size.width < 48)
+    return `${url} is ${pixels} pixels. Google needs at least 48x48, or it shows a generic globe.`;
   return "";
 }

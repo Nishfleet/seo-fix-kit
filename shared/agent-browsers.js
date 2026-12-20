@@ -5,7 +5,8 @@ const AGENT_HOSTS = [
   [/(^|\.)google\.com$/, "Google agent"],
   [/(^|\.)amazon\.com$/, "Amazon Buy for Me"],
   [/(^|\.)microsoft\.com$/, "Copilot"],
-  [/(^|\.)browserbase\.com$/, "Browserbase"]
+  [/(^|\.)browserbase\.com$/, "Browserbase"],
+  [/(^|\.)(muse\.ai|meta\.ai|meta\.com)$/, "Meta Muse"]
 ];
 
 const AGENT_TOKENS = [
