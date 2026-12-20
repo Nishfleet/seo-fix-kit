@@ -3,7 +3,7 @@ import { useState } from "react";
 import { googleNotes, monthPosition, monthSpan, notesBetween, siteKey } from "../../../shared/chart-notes.js";
 import { GOOGLE_UPDATES } from "../../../shared/google-updates.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
-import { AddNoteForm, NoteMarkers, NotesList } from "../../components/ChartNotes.jsx";
+import { AddNoteForm, NoteMarkers, NotesList, UpcomingUpdates } from "../../components/ChartNotes.jsx";
 import { formatCount } from "../../lib/format.js";
 
 const notesPath = (host) => `/api/sites/${encodeURIComponent(host)}/notes`;
@@ -73,6 +73,7 @@ export default function SearchTrendChart({ months, site }) {
         <NoteMarkers notes={notes} positionOf={(note) => monthPosition(note.day, months)} />
       </div>
       <NotesList deleting={busy} notes={notes} onDelete={query.data ? remove : null} />
+      <UpcomingUpdates notes={query.data || googleNotes(GOOGLE_UPDATES)} />
       {query.isSuccess && <AddNoteForm busy={busy === "add"} error={error} onAdd={add} />}
     </div>
   );

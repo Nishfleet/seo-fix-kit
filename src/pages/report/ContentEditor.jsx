@@ -79,7 +79,7 @@ function AiVisibilityCard({ reportId, keyword }) {
             </p>
           )}
           {!data.tracked ? (
-            <p>Track this site on the AI visibility page to see how ChatGPT, Claude, Perplexity and Gemini answer.</p>
+            <p>Track this site on the AI visibility page to see how AI assistants answer.</p>
           ) : !data.questions.length ? (
             <p>None of your tracked AI questions match this term. Add one on the AI visibility page.</p>
           ) : (

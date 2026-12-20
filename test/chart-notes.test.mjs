@@ -291,6 +291,9 @@ test("owners add, list and delete notes; events and Google updates come from exi
 
   const listed = await (await call("/api/sites/acme.example/notes?from=2026-09-01&to=2026-12-31")).json();
   const kinds = listed.notes.map((entry) => `${entry.kind}:${entry.day}`);
+  assert.ok(Array.isArray(listed.upcoming));
+  for (const entry of listed.upcoming)
+    assert.ok(!listed.notes.some((note) => note.id === `google-${entry.id}`), `${entry.id} is not dated as started`);
   for (const expected of [
     "audit:2026-10-01",
     "fix:2026-10-02",
@@ -520,4 +523,98 @@ test("an update still rolling out stays in note windows that start after its fir
     }
   ]);
   assert.equal(notesBetween(closed, "2026-11-25", "2026-11-30").length, 0);
+});
+
+test("the December 2026 core update ended on 18 Dec, and the dashboard feed's end agrees on merge", async () => {
+  const {
+    GOOGLE_UPDATES: listed,
+    mergeGoogleUpdates: merge,
+    parseGoogleIncidents: parse
+  } = await import("../shared/google-updates.js");
+  const december = listed.find((entry) => entry.id === "december-2026-core-update");
+  assert.deepEqual([december.start, december.end], ["2026-12-02", "2026-12-18"]);
+  const feed = parse([
+    {
+      id: "dec26core",
+      begin: "2026-11-24T15:07:00+00:00",
+      end: "2026-12-18T21:30:00+00:00",
+      external_desc: "December 2026 core update",
+      affected_products: [{ title: "Ranking" }],
+      updates: [
+        { when: "2026-11-24T15:07:00+00:00", text: "We plan to release the December 2026 core update in December." },
+        { when: "2026-12-16T18:00:00+00:00", text: "The December 2026 core update began rolling out on December 2." },
+        { when: "2026-12-18T21:30:00+00:00", text: "The rollout was complete as of December 18, 2026." }
+      ]
+    }
+  ]);
+  assert.deepEqual(
+    feed.map((entry) => [entry.start, entry.end]),
+    [["2026-12-02", "2026-12-18"]]
+  );
+  const merged = merge(listed, feed).find((entry) => entry.id === "december-2026-core-update");
+  assert.deepEqual([merged.start, merged.end], ["2026-12-02", "2026-12-18"]);
+});
+
+test("an announced update shows as upcoming, never as started, until Google says it is rolling out", async () => {
+  const {
+    GOOGLE_UPCOMING,
+    GOOGLE_UPDATES: listed,
+    mergeGoogleUpdates: merge,
+    parseGoogleIncidents: parse,
+    parseUpcomingGoogleUpdates,
+    upcomingGoogleUpdates,
+    updatesDuring: during,
+    withStatedFocus
+  } = await import("../shared/google-updates.js");
+  const january = GOOGLE_UPCOMING.find((entry) => entry.id === "january-2027-core-update");
+  assert.equal(january.month, "2027-01");
+  assert.equal(january.announced, "2026-12-16");
+  assert.match(january.focus, /freshness/i);
+  assert.match(january.focus, /longer/i);
+  assert.ok(!listed.some((entry) => entry.id === january.id), "not in the started list");
+
+  const announcement = {
+    id: "jan27core",
+    begin: "2026-12-16T17:00:00+00:00",
+    external_desc: "January 2027 core update",
+    affected_products: [{ title: "Ranking" }],
+    updates: [
+      {
+        when: "2026-12-16T17:00:00+00:00",
+        text: "We will release the January 2027 core update in January. It will improve how our systems assess freshness."
+      }
+    ]
+  };
+  assert.deepEqual(parse([announcement]), []);
+  const fresh = parseUpcomingGoogleUpdates([announcement]);
+  assert.deepEqual(
+    fresh.map((entry) => [entry.id, entry.month, entry.announced, entry.url]),
+    [["january-2027-core-update", "2027-01", "2026-12-16", "https://status.search.google.com/incidents/jan27core"]]
+  );
+  const upcoming = upcomingGoogleUpdates(listed, fresh, "2026-12-20");
+  assert.deepEqual(
+    upcoming.map((entry) => entry.id),
+    ["january-2027-core-update"]
+  );
+  assert.equal(upcoming[0].focus, january.focus);
+  assert.equal(upcoming[0].url, "https://status.search.google.com/incidents/jan27core");
+  assert.ok(!during(merge(listed, parse([announcement])), "2026-12-19", "2026-12-31").some((e) => e.id === january.id));
+
+  const started = parse([
+    {
+      ...announcement,
+      updates: [
+        ...announcement.updates,
+        { when: "2027-01-13T17:00:00+00:00", text: "Released the January 2027 core update." }
+      ]
+    }
+  ]);
+  assert.deepEqual(
+    started.map((entry) => [entry.id, entry.start]),
+    [["january-2027-core-update", "2027-01-13"]]
+  );
+  const all = withStatedFocus(merge(listed, started));
+  assert.deepEqual(upcomingGoogleUpdates(all, fresh, "2027-01-14"), []);
+  assert.equal(all.find((entry) => entry.id === january.id).focus, january.focus);
+  assert.deepEqual(upcomingGoogleUpdates(listed, [], "2027-04-01"), [], "a stale announcement drops off");
 });

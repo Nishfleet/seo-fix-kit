@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { groupNotes, NOTE_GLYPH, NOTE_KIND_LABEL } from "../../shared/chart-notes.js";
+import { upcomingGoogleUpdates } from "../../shared/google-updates.js";
 import { Link } from "../lib/router.jsx";
 import "./chart-notes.css";
 
@@ -45,6 +46,7 @@ function Marker({ group, onToggle, open }) {
               {noteDate(note.day)} · {NOTE_KIND_LABEL[note.kind]}
             </small>
             <strong>{note.text}</strong>
+            {note.focus && <span>Google’s focus: {note.focus}</span>}
             <NoteSource note={note} />
           </span>
         ))}
@@ -89,7 +91,8 @@ export function NotesList({ notes, onDelete = null, deleting = "", title = "Note
               <small>
                 {noteDate(note.day)} · {NOTE_KIND_LABEL[note.kind]}
               </small>{" "}
-              {note.text} <NoteSource note={note} />
+              {note.text}
+              {note.focus && <> · Google’s focus: {note.focus}</>} <NoteSource note={note} />
               {note.editable && onDelete && (
                 <button
                   className="chart-notes-delete"
@@ -110,6 +113,37 @@ export function NotesList({ notes, onDelete = null, deleting = "", title = "Note
         </button>
       )}
     </div>
+  );
+}
+
+function monthName(month) {
+  return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${month}-15T12:00:00Z`)
+  );
+}
+
+/** @param {{ notes: Array<{ id: string, kind: string }> }} props the chart's notes, so an update that has started
+ *   is not also listed as coming
+ * @returns {import("react").ReactNode} ranking updates Google has announced but not started, without a start day
+ */
+export function UpcomingUpdates({ notes }) {
+  const started = (notes || [])
+    .filter((note) => note.kind === "google")
+    .map((note) => ({ id: note.id.replace(/^google-/, "") }));
+  const upcoming = upcomingGoogleUpdates(started);
+  if (!upcoming.length) return null;
+  return (
+    <ul className="chart-notes-upcoming">
+      {upcoming.map((entry) => (
+        <li key={entry.id}>
+          <small>Announced, not started · expected {monthName(entry.month)}</small> {entry.name}
+          {entry.focus && <> · Google’s focus: {entry.focus}</>}{" "}
+          <a href={entry.url} rel="noreferrer" target="_blank">
+            Google source
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 

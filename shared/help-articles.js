@@ -642,7 +642,7 @@ export const HELP_ARTICLES = [
     category: "growth",
     title: "Track your brand in AI answers",
     summary:
-      "See each week whether ChatGPT, Claude, Perplexity and Gemini mention and cite your site, and who they pick instead.",
+      "See each week whether the AI assistants we track (ChatGPT, Claude, Perplexity and Gemini, each once it is switched on; the status page lists which are on now) mention and cite your site, and who they pick instead.",
     keywords: [
       "ai",
       "chatgpt",

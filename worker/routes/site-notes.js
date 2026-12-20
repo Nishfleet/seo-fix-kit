@@ -1,7 +1,7 @@
 import { cleanNote, isNoteDay, notesBetween, NOTES_PER_SITE, siteKey } from "../../shared/chart-notes.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { jsonNoStore } from "../lib/http.js";
-import { siteNotes } from "../lib/site-notes.js";
+import { loadUpcomingGoogleUpdates, siteNotes } from "../lib/site-notes.js";
 
 const OWNER_NOTE_LIMIT = 2000;
 const PATH = /^\/(api|v1)\/sites\/([^/]+)\/notes(?:\/([^/]+))?$/;
@@ -26,8 +26,11 @@ const listNotes = (api) => async (request, env) => {
   const params = new URL(request.url).searchParams;
   const from = isNoteDay(params.get("from")) ? params.get("from") : "";
   const to = isNoteDay(params.get("to")) ? params.get("to") : "";
-  const notes = notesBetween(await siteNotes(env, owned.ownerEmail, owned.host), from, to);
-  return jsonNoStore({ ok: true, site: owned.host, notes });
+  const [all, upcoming] = await Promise.all([
+    siteNotes(env, owned.ownerEmail, owned.host),
+    loadUpcomingGoogleUpdates(env).catch(() => [])
+  ]);
+  return jsonNoStore({ ok: true, site: owned.host, notes: notesBetween(all, from, to), upcoming });
 };
 
 const createNote = (api) => async (request, env) => {

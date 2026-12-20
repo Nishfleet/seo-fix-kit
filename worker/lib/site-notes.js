@@ -2,7 +2,10 @@ import {
   GOOGLE_INCIDENTS_URL,
   GOOGLE_UPDATES,
   mergeGoogleUpdates,
-  parseGoogleIncidents
+  parseGoogleIncidents,
+  parseUpcomingGoogleUpdates,
+  upcomingGoogleUpdates,
+  withStatedFocus
 } from "../../shared/google-updates.js";
 import { eventNotes, googleNotes, notesBetween, NOTES_PER_SITE, siteKey, userNotes } from "../../shared/chart-notes.js";
 
@@ -10,7 +13,7 @@ export const GOOGLE_UPDATES_KEY = "google-updates/v1.json";
 const REFRESH_MS = 86_400_000;
 const CACHE_MS = 3_600_000;
 const EVENT_LIMIT = 400;
-let cached = { at: 0, updates: GOOGLE_UPDATES };
+let cached = { at: 0, updates: withStatedFocus(GOOGLE_UPDATES), upcoming: [] };
 
 async function storedUpdates(env) {
   const object = await env?.REPORTS?.get?.(GOOGLE_UPDATES_KEY).catch(() => null);
@@ -21,12 +24,25 @@ async function storedUpdates(env) {
 export async function loadGoogleUpdates(env, now = Date.now()) {
   if (now - cached.at < CACHE_MS) return cached.updates;
   const stored = await storedUpdates(env);
-  cached = { at: now, updates: mergeGoogleUpdates(GOOGLE_UPDATES, stored?.updates || []) };
+  cached = {
+    at: now,
+    updates: withStatedFocus(mergeGoogleUpdates(GOOGLE_UPDATES, stored?.updates || [])),
+    upcoming: stored?.upcoming || []
+  };
   return cached.updates;
 }
 
+/** @param {object} env worker env
+ * @param {number} [now] clock
+ * @returns {Promise<Array<any>>} ranking updates Google has announced but not started, never dated as started
+ */
+export async function loadUpcomingGoogleUpdates(env, now = Date.now()) {
+  const updates = await loadGoogleUpdates(env, now);
+  return upcomingGoogleUpdates(updates, cached.upcoming, new Date(now).toISOString().slice(0, 10));
+}
+
 export function resetGoogleUpdatesCache() {
-  cached = { at: 0, updates: GOOGLE_UPDATES };
+  cached = { at: 0, updates: withStatedFocus(GOOGLE_UPDATES), upcoming: [] };
 }
 
 export async function refreshGoogleUpdates(
@@ -38,21 +54,30 @@ export async function refreshGoogleUpdates(
   const stored = await storedUpdates(env);
   if (stored?.checkedAt && now - Date.parse(stored.checkedAt) < REFRESH_MS) return { refreshed: false };
   let updates = stored?.updates || [];
+  let upcoming = stored?.upcoming || [];
   try {
     const response = await fetcher(GOOGLE_INCIDENTS_URL, {
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(10_000)
     });
     if (response.ok) {
-      const parsed = parseGoogleIncidents(await response.json());
-      if (parsed.length) updates = parsed;
+      const incidents = await response.json();
+      const parsed = parseGoogleIncidents(incidents);
+      if (parsed.length) {
+        updates = parsed;
+        upcoming = parseUpcomingGoogleUpdates(incidents);
+      }
     }
   } catch (error) {
     console.error("Google updates not refreshed", error);
   }
-  await env.REPORTS.put(GOOGLE_UPDATES_KEY, JSON.stringify({ checkedAt: new Date(now).toISOString(), updates }), {
-    httpMetadata: { contentType: "application/json" }
-  });
+  await env.REPORTS.put(
+    GOOGLE_UPDATES_KEY,
+    JSON.stringify({ checkedAt: new Date(now).toISOString(), updates, upcoming }),
+    {
+      httpMetadata: { contentType: "application/json" }
+    }
+  );
   resetGoogleUpdatesCache();
   return { refreshed: true, updates: updates.length };
 }
