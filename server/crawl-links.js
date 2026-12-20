@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import robotsParser from "robots-parser";
 import {
+  backlinkTargetDomains,
   BACKLINKS_LIVE_PREFIX,
   BACKLINKS_POINTER_KEY,
   BACKLINKS_TARGETS_KEY,
@@ -206,15 +207,13 @@ async function main(args) {
   if (!accountId || !token) throw new Error("needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN");
   const r2 = r2Api({ accountId, token, bucket: process.env.BACKLINKS_BUCKET || "seofixkit-reports" });
   const pointerBody = await r2.get(BACKLINKS_POINTER_KEY);
-  if (!pointerBody) throw new Error("no backlinks published yet: run the Backlinks build first");
+  if (!pointerBody) {
+    console.log("no backlinks published yet: the weekly Backlinks build publishes them, nothing to check");
+    return;
+  }
   const pointer = JSON.parse(String(pointerBody));
   const stored = JSON.parse(String((await r2.get(BACKLINKS_TARGETS_KEY)) || "{}"));
-  const domains = [
-    ...new Set([
-      ...Object.keys(stored.domains || {}),
-      ...String(process.env.BACKLINKS_EXTRA_TARGETS || "").split(/[\s,]+/)
-    ])
-  ].filter(Boolean);
+  const domains = backlinkTargetDomains(stored, process.env.BACKLINKS_EXTRA_TARGETS);
   const targets = new Set(domains);
   const known = new Map();
   const previous = new Map();

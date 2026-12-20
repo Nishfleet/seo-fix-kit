@@ -21,6 +21,10 @@ for 120 days drop out; at most 5,000 are kept. The file is rewritten at most
 once a week per domain. Two audits finishing in the same instant can drop one
 of their updates; the next audit adds it back. The repo variable
 `BACKLINKS_EXTRA_TARGETS` (comma-separated domains) adds more by hand.
+seofixkit.com is always a target (`backlinkTargetDomains` in `shared/backlinks.js`),
+so the Backlinks, News links, Link check and Site watch jobs always have work and
+keep our own link data fresh. The Link check crawl exits cleanly until the first
+Backlinks build has published.
 
 A site appears in a report from the first weekly build after its first paid
 audit. Teasers and unpaid keys get the backlink count only, never URLs or

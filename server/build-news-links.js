@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { createGunzip, gunzipSync, gzipSync } from "node:zlib";
 import {
+  backlinkTargetDomains,
   BACKLINKS_TARGETS_KEY,
   NEWS_LINKS_DAYS,
   NEWS_LINKS_KEEP,
@@ -151,14 +152,7 @@ async function main(args) {
     const shard = argValue(args, "shard") || "0/1";
     const { index } = parseShard(shard);
     const stored = JSON.parse(String((await r2.get(BACKLINKS_TARGETS_KEY)) || "{}"));
-    const targets = [
-      ...Object.keys(stored.domains || {}),
-      ...String(process.env.BACKLINKS_EXTRA_TARGETS || "").split(/[\s,]+/)
-    ].filter(Boolean);
-    if (!targets.length) {
-      console.log("no targets yet: nothing to scan");
-      return;
-    }
+    const targets = backlinkTargetDomains(stored, process.env.BACKLINKS_EXTRA_TARGETS);
     const paths = [];
     for (const month of monthList) {
       const [year, mm] = month.split("-");

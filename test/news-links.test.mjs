@@ -12,9 +12,9 @@ const scan = (args, env = {}) =>
     env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: "acct", CLOUDFLARE_API_TOKEN: "token", ...env }
   });
 
-test("the news scan with an empty target list says so and exits 0", async () => {
+test("with no stored targets the news scan still scans our own site and exits 0", async () => {
   const { stdout } = await scan(["--shard", "0/4"]);
-  assert.match(stdout, /no targets yet/, "the run says there is nothing to scan");
+  assert.match(stdout, /0\/4: 1 targets/, "our own site is always a target");
 });
 
 test("a bad shard still fails the news scan", async () => {
