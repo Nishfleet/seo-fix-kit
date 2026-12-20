@@ -10,6 +10,18 @@ export const BACKLINK_TARGET_DAYS = 120;
 
 export const BACKLINKS_LIVE_PREFIX = `${BACKLINKS_PREFIX}/live`;
 export const NEWS_PROGRESS_KEY = `${BACKLINKS_PREFIX}/news/progress.json`;
+export const OWN_BACKLINK_TARGET = "seofixkit.com";
+
+/** @param {{ domains?: object }} stored the targets file paid audits write
+ * @param {string} [extra] BACKLINKS_EXTRA_TARGETS
+ * @returns {string[]} the domains the link jobs scan: stored targets, extra targets and always our own site, so the
+ *   jobs keep our own backlink data fresh and never run with nothing to do
+ */
+export function backlinkTargetDomains(stored = {}, extra = "") {
+  return [
+    ...new Set([...Object.keys(stored?.domains || {}), ...String(extra || "").split(/[\s,]+/), OWN_BACKLINK_TARGET])
+  ].filter(Boolean);
+}
 export const NEWS_LINKS_DAYS = 120;
 export const NEWS_LINKS_KEEP = 1000;
 

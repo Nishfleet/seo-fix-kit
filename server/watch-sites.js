@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { BACKLINKS_TARGETS_KEY } from "../shared/backlinks.js";
+import { BACKLINKS_TARGETS_KEY, backlinkTargetDomains } from "../shared/backlinks.js";
 import { parseSitemap, sitemapLocationsFromRobots } from "../shared/crawl-inventory.js";
 import { feedLinks, mergeWatch, parseFeed, siteWatchKey, SITE_WATCH_PREFIX } from "../shared/site-watch.js";
 import { r2FromEnv } from "./build-backlinks.js";
@@ -48,12 +48,7 @@ async function main(args) {
   const deadline = minutes > 0 ? Date.now() + minutes * 60_000 : Infinity;
   const r2 = r2FromEnv();
   const stored = JSON.parse(String((await r2.get(BACKLINKS_TARGETS_KEY)) || "{}"));
-  const domains = [
-    ...new Set([
-      ...Object.keys(stored.domains || {}),
-      ...String(process.env.BACKLINKS_EXTRA_TARGETS || "").split(/[\s,]+/)
-    ])
-  ].filter(Boolean);
+  const domains = backlinkTargetDomains(stored, process.env.BACKLINKS_EXTRA_TARGETS);
   // eslint-disable-next-line no-restricted-globals -- runs in GitHub Actions, not the Worker; politeFetcher refuses IPs, ports and local names, and reads robots.txt first
   const get = politeFetcher({ fetcher: fetch });
   const today = new Date().toISOString().slice(0, 10);

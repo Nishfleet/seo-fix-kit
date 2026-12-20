@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { fetchOk } from "./build-link-graph.js";
 import { registrableDomain } from "../shared/link-graph.js";
 import {
+  backlinkTargetDomains,
   BACKLINKS_PER_DOMAIN,
   BACKLINKS_POINTER_KEY,
   BACKLINKS_PREFIX,
@@ -335,11 +336,7 @@ async function main(args) {
     const stored = targetsFile
       ? JSON.parse(readFileSync(targetsFile, "utf8"))
       : JSON.parse(String((await r2?.get(BACKLINKS_TARGETS_KEY)) || "{}"));
-    const targets = [
-      ...Object.keys(stored.domains || {}),
-      ...String(process.env.BACKLINKS_EXTRA_TARGETS || "").split(/[\s,]+/)
-    ].filter(Boolean);
-    if (!targets.length) throw new Error("no targets: run a paid audit first or set BACKLINKS_EXTRA_TARGETS");
+    const targets = backlinkTargetDomains(stored, process.env.BACKLINKS_EXTRA_TARGETS);
     let files = argValue(args, "files").split(",").filter(Boolean);
     let positions = null;
     let totalFiles = 0;
