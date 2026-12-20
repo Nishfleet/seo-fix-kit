@@ -11,7 +11,7 @@ import {
 } from "../shared/backlinks.js";
 import { registrableDomain } from "../shared/link-graph.js";
 import { htmlBacklinks } from "../shared/link-check.js";
-import { argValue, gunzippedLines, r2FromEnv, shareOf, targetMatcher } from "./build-backlinks.js";
+import { argValue, gunzippedLines, parseShard, r2FromEnv, shareOf, targetMatcher } from "./build-backlinks.js";
 import { fetchOk } from "./build-link-graph.js";
 
 const CC_DATA = "https://data.commoncrawl.org";
@@ -149,12 +149,16 @@ async function main(args) {
 
   if (command === "scan") {
     const shard = argValue(args, "shard") || "0/1";
+    const { index } = parseShard(shard);
     const stored = JSON.parse(String((await r2.get(BACKLINKS_TARGETS_KEY)) || "{}"));
     const targets = [
       ...Object.keys(stored.domains || {}),
       ...String(process.env.BACKLINKS_EXTRA_TARGETS || "").split(/[\s,]+/)
     ].filter(Boolean);
-    if (!targets.length) throw new Error("no targets yet");
+    if (!targets.length) {
+      console.log("no targets yet: nothing to scan");
+      return;
+    }
     const paths = [];
     for (const month of monthList) {
       const [year, mm] = month.split("-");
@@ -174,7 +178,7 @@ async function main(args) {
       minutes: Number(argValue(args, "minutes")) || 0
     });
     part.done = part.done.map((url) => url.slice(CC_DATA.length + 1));
-    await r2.put(partKey(Number(shard.split("/")[0])), gzipSync(JSON.stringify(part)), "application/gzip");
+    await r2.put(partKey(index), gzipSync(JSON.stringify(part)), "application/gzip");
     return;
   }
 

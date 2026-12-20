@@ -256,9 +256,14 @@ export async function uploadBacklinks(r2, out, pointer) {
   await r2.put(BACKLINKS_POINTER_KEY, JSON.stringify(pointer), "application/json");
 }
 
-export function shareOf(items, shard) {
-  const [index, count] = shard.split("/").map(Number);
+export function parseShard(shard) {
+  const [index, count] = String(shard).split("/").map(Number);
   if (!(count >= 1 && index >= 0 && index < count)) throw new Error(`--shard must look like 0/20, got ${shard}`);
+  return { index, count };
+}
+
+export function shareOf(items, shard) {
+  const { index, count } = parseShard(shard);
   return items.filter((_, position) => position % count === index);
 }
 
