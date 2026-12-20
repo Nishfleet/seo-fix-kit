@@ -68,7 +68,13 @@ export function AiVisibilityPage() {
                   .map((engine) => PROVIDER_LABELS[engine.key])
                   .filter(Boolean)
               )}{" "}
-              with live web search on.
+              with live web search on. Yahoo Scout isn&apos;t asked directly, because no data source offers it per
+              question. It answers with Claude and Bing&apos;s index, so your Claude results are the closest guide, and
+              you can check it yourself at{" "}
+              <a href="https://scout.yahoo.com/" target="_blank" rel="noreferrer">
+                scout.yahoo.com
+              </a>
+              .
             </p>
           )}
           <AddSiteCard full={data.sites.length >= data.plan.siteLimit} limit={data.plan.siteLimit} />

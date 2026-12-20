@@ -5189,7 +5189,7 @@ function buildFindings({
       type: "issue",
       severity: "warning",
       title: "Robots.txt blocks a search engine your visitors use",
-      why: "Apple's Applebot feeds Spotlight, Siri and Safari suggestions on every iPhone and Mac, and Yandex, Baidu, Naver and Seznam lead search in their markets. Each obeys its own robots.txt group, so a block there hides you from that engine even though Googlebot and Bingbot are allowed.",
+      why: "Apple's Applebot feeds Spotlight, Siri and Safari suggestions on every iPhone and Mac, Yahoo's Slurp crawls for Yahoo Search, and Yandex, Baidu, Naver and Seznam lead search in their markets. Each obeys its own robots.txt group, so a block there hides you from that engine even though Googlebot and Bingbot are allowed.",
       evidence: `For ${access.path}, robots.txt blocks ${regionalBlocks.map((bot) => `${bot.agent} (${bot.product})${bot.rule ? ` with "${bot.rule}"` : ""}`).join(", ")}.`,
       fix: "Remove the Disallow lines from those User-agent groups. To keep Apple from training AI on your pages while staying in Spotlight and Siri, block Applebot-Extended instead of Applebot.",
       source: "https://support.apple.com/en-us/119829"

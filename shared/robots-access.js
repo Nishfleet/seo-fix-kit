@@ -17,7 +17,8 @@ export const REGIONAL_SEARCH_CRAWLERS = [
   { agent: "YandexBot", product: "Yandex", languages: ["ru", "kk", "be", "uz"] },
   { agent: "Baiduspider", product: "Baidu", languages: ["zh"] },
   { agent: "Yeti", product: "Naver", languages: ["ko"] },
-  { agent: "SeznamBot", product: "Seznam", languages: ["cs"] }
+  { agent: "SeznamBot", product: "Seznam", languages: ["cs"] },
+  { agent: "Slurp", product: "Yahoo Search", languages: [] }
 ];
 
 export function regionalCrawlersFor(lang = "") {

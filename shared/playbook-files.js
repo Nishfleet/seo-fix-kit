@@ -991,7 +991,8 @@ const SEARCH_AND_ANSWER_BOTS = [
   "Claude-SearchBot",
   "Claude-User",
   "DuckAssistBot",
-  "Applebot"
+  "Applebot",
+  "Slurp"
 ];
 const TRAINING_BOTS = [
   "GPTBot",
