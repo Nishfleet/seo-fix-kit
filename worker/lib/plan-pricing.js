@@ -17,7 +17,7 @@ import { GRID_KEYWORD_CAPS, GRID_SIZES } from "../../shared/local-rank-grid.js";
 import { MONTHLY_DATA_BUDGET_USD } from "../../shared/spend-budget.js";
 import { RANK_TRACKING_CAPS } from "../../shared/rank-tracking.js";
 import { RANK_ADDON_DAILY, rankPlan } from "../../shared/rank-plan.js";
-import { configuredEngines } from "./ai-answer-engines.js";
+import { configuredEngines, trackedEnginesText } from "./ai-answer-engines.js";
 import { githubAppConfigured } from "./github-app.js";
 import { googleConfigured } from "./google-config.js";
 import { bingConfigured } from "./bing-webmaster.js";
@@ -135,7 +135,8 @@ const KEYED_FEATURES = [
   {
     key: "aiVisibility",
     on: (env) => configuredEngines(env).length > 0,
-    label: "AI answer tracking: whether ChatGPT, Claude, Perplexity or Gemini cite you",
+    label: "AI answer tracking: whether AI assistants cite you",
+    engines: trackedEnginesText,
     values: { proof_monitoring: "3 sites", agency_workspace: "25 sites" }
   },
   {
@@ -239,10 +240,11 @@ const KEYED_FEATURES = [
 ];
 
 export function keyedPlanFeatures(env = {}) {
-  return KEYED_FEATURES.filter((feature) => feature.on(env)).map(({ key, label, values, tableOnly }) => ({
+  return KEYED_FEATURES.filter((feature) => feature.on(env)).map(({ key, label, values, tableOnly, engines }) => ({
     key,
     label,
     values,
+    ...(engines ? { engines: engines(env) } : {}),
     ...(tableOnly ? { tableOnly } : {})
   }));
 }

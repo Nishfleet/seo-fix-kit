@@ -23,7 +23,7 @@ import { approvedQuotes } from "./lib/customer-quotes.js";
 import { LOCALES, LOCALIZED_PATHS, localizedPath } from "../shared/localized-pages.js";
 import {
   localizedPageResponse,
-  localizedSitemapEntries,
+  localizedSitemap,
   refreshLocalizedPages,
   withPageHreflang
 } from "./routes/localized-pages.js";
@@ -2098,14 +2098,8 @@ app.get("/indexnow/:file", (c) => {
 });
 app.get("/sitemap.xml", async (c) => {
   const origin = originOf(c);
-  const localized = await localizedSitemapEntries(c.env, origin);
-  const xml = rootSitemap(origin, siteFeatures(c.env));
   return textResponse(
-    localized
-      ? xml
-          .replace("<urlset ", '<urlset xmlns:xhtml="http://www.w3.org/1999/xhtml" ')
-          .replace("</urlset>", `${localized}</urlset>`)
-      : xml,
+    await localizedSitemap(c.env, origin, rootSitemap(origin, siteFeatures(c.env))),
     "application/xml; charset=utf-8"
   );
 });

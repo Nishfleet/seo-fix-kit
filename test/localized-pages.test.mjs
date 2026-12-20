@@ -124,6 +124,14 @@ test("a language goes live only once its page is translated, with reciprocal hre
   const sitemap = await (await get("/sitemap.xml")).text();
   assert.match(sitemap, /<loc>https:\/\/seofixkit\.com\/de\/pricing<\/loc>/);
   assert.match(sitemap, /xmlns:xhtml=/);
+  const englishEntry = sitemap.match(/<url><loc>https:\/\/seofixkit\.com\/pricing<\/loc>.*?<\/url>/)?.[0] || "";
+  assert.match(
+    englishEntry,
+    /hreflang="de" href="https:\/\/seofixkit\.com\/de\/pricing"/,
+    "the English page lists its translations"
+  );
+  assert.match(englishEntry, /hreflang="x-default"/);
+  assert.equal(sitemap.match(/<loc>https:\/\/seofixkit\.com\/pricing<\/loc>/g).length, 1, "listed once");
   assert.equal((await get("/fr/pricing")).status, 404);
   assert.ok(LOCALIZED_PATHS.includes("/pricing"));
   resetReadyCache();

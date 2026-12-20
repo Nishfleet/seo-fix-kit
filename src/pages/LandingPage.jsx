@@ -103,11 +103,10 @@ function withPullRequests(step, extras = []) {
   return { ...step, text: step.text + PULL_REQUEST_LINE };
 }
 
-const AI_TRACKING_LINE = " Pro and Agency Workspace also track whether ChatGPT, Claude, Perplexity or Gemini cite you.";
-
 function withLiveExtras(item, extras = []) {
-  if (item.q !== "Do you check AI search?" || !extras.some((extra) => extra.key === "aiVisibility")) return item;
-  return { ...item, a: item.a + AI_TRACKING_LINE };
+  const tracking = extras.find((extra) => extra.key === "aiVisibility");
+  if (item.q !== "Do you check AI search?" || !tracking?.engines) return item;
+  return { ...item, a: `${item.a} Pro and Agency Workspace also track whether ${tracking.engines} cite you.` };
 }
 
 export function WaitlistPage() {

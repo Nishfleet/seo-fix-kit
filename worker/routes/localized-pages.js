@@ -84,19 +84,31 @@ export async function refreshLocalizedPages(env, renderEnglish) {
   return { ready };
 }
 
-export async function localizedSitemapEntries(env, origin) {
+/** @param {object} env worker env
+ * @param {string} origin site origin
+ * @param {string} xml the English sitemap
+ * @returns {Promise<string>} the sitemap with each translated page listed, and every page that has translations,
+ *   the English one included, carrying the same full set of hreflang alternates, as Google asks of each URL in a set
+ */
+export async function localizedSitemap(env, origin, xml) {
   const ready = await readyMap(env);
-  return Object.entries(ready)
-    .filter(([path, langs]) => LOCALIZED_PATHS.includes(path) && langs.length)
-    .flatMap(([path, langs]) => {
-      const alternates = [
-        ...["en", ...langs].map(
-          (lang) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${origin}${localizedPath(lang, path)}"/>`
-        ),
-        `<xhtml:link rel="alternate" hreflang="x-default" href="${origin}${path}"/>`
-      ].join("");
-      const lastmod = ROOT_PUBLIC_LASTMODS[path] ? `<lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod>` : "";
-      return langs.map((lang) => `<url><loc>${origin}${localizedPath(lang, path)}</loc>${lastmod}${alternates}</url>`);
-    })
-    .join("");
+  const sets = Object.entries(ready).filter(([path, langs]) => LOCALIZED_PATHS.includes(path) && langs.length);
+  if (!sets.length) return xml;
+  let out = xml.replace("<urlset ", '<urlset xmlns:xhtml="http://www.w3.org/1999/xhtml" ');
+  const extra = [];
+  for (const [path, langs] of sets) {
+    const alternates = [
+      ...["en", ...langs].map(
+        (lang) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${origin}${localizedPath(lang, path)}"/>`
+      ),
+      `<xhtml:link rel="alternate" hreflang="x-default" href="${origin}${path}"/>`
+    ].join("");
+    const lastmod = ROOT_PUBLIC_LASTMODS[path] ? `<lastmod>${ROOT_PUBLIC_LASTMODS[path]}</lastmod>` : "";
+    const english = `<url><loc>${origin}${path}</loc>${lastmod}</url>`;
+    if (out.includes(english))
+      out = out.replace(english, `<url><loc>${origin}${path}</loc>${lastmod}${alternates}</url>`);
+    for (const lang of langs)
+      extra.push(`<url><loc>${origin}${localizedPath(lang, path)}</loc>${lastmod}${alternates}</url>`);
+  }
+  return out.replace("</urlset>", `${extra.join("")}</urlset>`);
 }
