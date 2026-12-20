@@ -42,7 +42,11 @@ export const OWN_BRAND = Object.freeze({
     "server, and offers free SEO tools."
 });
 
-async function founderEmail(env) {
+/** @param {object} env worker env
+ * @returns {Promise<string>} the founder's account email: OWN_BRAND_OWNER_EMAIL, else the account that last signed in
+ *   with founder access; empty when neither exists
+ */
+export async function founderEmail(env) {
   const configured = String(env.OWN_BRAND_OWNER_EMAIL || "")
     .trim()
     .toLowerCase();
