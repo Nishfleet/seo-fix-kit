@@ -101,6 +101,7 @@ export const CRAWLERS = [
   { name: "Meta-ExternalFetcher", pattern: /meta-externalfetcher/i, answers: true, ai: true, purpose: "user" },
   { name: "Applebot", pattern: /Applebot\//i, purpose: "search" },
   { name: "DuckDuckBot", pattern: /DuckDuckBot/i, purpose: "search" },
+  { name: "Slurp", pattern: /Yahoo! Slurp/i, purpose: "search" },
   { name: "YandexBot", pattern: /YandexBot/i, purpose: "search" },
   { name: "Baiduspider", pattern: /Baiduspider/i, purpose: "search" },
   { name: "Amzn-SearchBot", pattern: /Amzn-SearchBot/i, answers: true, ai: true, purpose: "ai-search" },

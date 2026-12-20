@@ -22,7 +22,7 @@ test("title width counts CJK characters as two Latin letters", () => {
 test("regional search crawlers are checked for the site's audience only", () => {
   assert.deepEqual(
     regionalCrawlersFor("en-GB").map((bot) => bot.agent),
-    ["Applebot"]
+    ["Applebot", "Slurp"]
   );
   assert.ok(regionalCrawlersFor("zh-CN").some((bot) => bot.agent === "Baiduspider"));
   assert.ok(regionalCrawlersFor("ko").some((bot) => bot.agent === "Yeti"));

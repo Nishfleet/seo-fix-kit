@@ -157,7 +157,7 @@ export function skillpackFindings({ pages = [], robots = null, performance = nul
       title: fetched
         ? "robots.txt declares an RSL content licence"
         : "The RSL licence file in robots.txt can't be read",
-      why: "Really Simple Licensing (RSL) lets AI companies find the terms for using your content from a License: line in robots.txt. It only works if the licence file it points to loads and is valid RSL XML.",
+      why: "Really Simple Licensing (RSL) lets AI companies find the terms for using your content from a License: line in robots.txt. It only works if the licence file it points to loads and is valid RSL XML. AI companies already pay this way: since November 2026 Yahoo Scout licenses content through the Internet Licensing Collective (formerly the RSL Collective), which pays its publisher members.",
       evidence: `License: ${licenses.join(", ")}${rslProbe ? ` returned ${rslProbe.status || "no response"}${fetched ? " with RSL XML" : ""}` : ""}.`,
       fix: fetched
         ? "No change needed. Keep the licence file up to date when your terms change."
