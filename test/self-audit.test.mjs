@@ -44,3 +44,44 @@ test("the self-audit waits for a founder account and can be turned off", async (
   assert.deepEqual(await runSelfAudit({ ...env, SEOFIXKIT_SELF_AUDIT: "off" }), { skipped: "off" });
   assert.equal(sent.length, 0);
 });
+
+test("without a founder session, the last admin or the verified owner of the app's domain is the founder", async () => {
+  const { founderEmail } = await import("../worker/lib/own-brand-visibility.js");
+  const { serviceStatus } = await import("../worker/routes/status.js");
+  const claim = world({ founder: false });
+  claim.db.insert("site_claims", {
+    id: "c1",
+    owner_email: "Owner@Example.com",
+    host: "www.seofixkit.com",
+    verification_token: "t",
+    status: "verified",
+    created_at: "2026-06-01T00:00:00.000Z",
+    updated_at: "2026-06-01T00:00:00.000Z",
+    verified_at: "2026-06-01T00:00:00.000Z"
+  });
+  claim.db.insert("site_claims", {
+    id: "c2",
+    owner_email: "stranger@example.com",
+    host: "seofixkit.com",
+    verification_token: "t",
+    status: "pending",
+    created_at: "2026-05-01T00:00:00.000Z",
+    updated_at: "2026-05-01T00:00:00.000Z"
+  });
+  assert.equal(await founderEmail(claim.env), "owner@example.com", "only a verified claim counts");
+
+  claim.db.insert("admin_sessions", {
+    token_hash: "a",
+    actor_email: "Admin@Example.com",
+    created_at: "2026-12-01T00:00:00.000Z",
+    expires_at: "2027-01-01T00:00:00.000Z",
+    last_seen_at: "2026-12-10T00:00:00.000Z"
+  });
+  assert.equal(await founderEmail(claim.env), "admin@example.com", "an admin wins over a domain claim");
+
+  const started = await runSelfAudit(claim.env, { now: Date.parse("2026-12-20T16:00:00Z") });
+  assert.equal(started.started, true);
+  const status = await serviceStatus(claim.env);
+  assert.equal(status.ownSiteAudit.status, "queued", "the status API shows the last self-audit, without the email");
+  assert.ok(!JSON.stringify(status.ownSiteAudit).includes("@"));
+});

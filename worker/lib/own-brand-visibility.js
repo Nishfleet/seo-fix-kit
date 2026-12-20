@@ -44,18 +44,53 @@ export const OWN_BRAND = Object.freeze({
 
 /** @param {object} env worker env
  * @returns {Promise<string>} the founder's account email: OWN_BRAND_OWNER_EMAIL, else the account that last signed in
- *   with founder access; empty when neither exists
+ *   with founder access, else the last admin, else whoever verified the app's own domain; empty when none exists
  */
 export async function founderEmail(env) {
   const configured = String(env.OWN_BRAND_OWNER_EMAIL || "")
     .trim()
     .toLowerCase();
   if (configured.includes("@")) return configured;
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email FROM beta_sessions WHERE access_mode = 'founder-override' AND revoked_at IS NULL ORDER BY
-      last_seen_at DESC LIMIT 1`
-  ).first();
-  return row?.owner_email ? String(row.owner_email).toLowerCase() : "";
+  const db = env.WAITLIST_DB;
+  const appHost = (() => {
+    try {
+      return new URL(String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com")).hostname.replace(/^www\./, "");
+    } catch {
+      return "seofixkit.com";
+    }
+  })();
+  const lookups = [
+    () =>
+      db
+        .prepare(
+          `SELECT owner_email AS email FROM beta_sessions WHERE access_mode = 'founder-override' AND revoked_at IS NULL
+            ORDER BY last_seen_at DESC LIMIT 1`
+        )
+        .first(),
+    () =>
+      db
+        .prepare(
+          `SELECT actor_email AS email FROM admin_sessions WHERE actor_email LIKE '%@%' AND revoked_at IS NULL
+            ORDER BY COALESCE(last_seen_at, created_at) DESC LIMIT 1`
+        )
+        .first(),
+    () =>
+      db
+        .prepare(
+          `SELECT owner_email AS email FROM site_claims WHERE host IN (?, ?) AND status = 'verified' AND revoked_at IS NULL
+            ORDER BY verified_at LIMIT 1`
+        )
+        .bind(appHost, `www.${appHost}`)
+        .first()
+  ];
+  for (const lookup of lookups) {
+    const row = await lookup().catch(() => null);
+    const email = String(row?.email || "")
+      .trim()
+      .toLowerCase();
+    if (email.includes("@")) return email;
+  }
+  return "";
 }
 
 export async function ensureOwnBrandTracking(env, now = new Date().toISOString()) {

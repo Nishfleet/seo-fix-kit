@@ -51,6 +51,23 @@ async function databaseCheck(env, now = Date.now()) {
   }
 }
 
+async function ownSiteAudit(env) {
+  try {
+    const host = new URL(String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com")).hostname.replace(/^www\./, "");
+    const row = await beforeDeadline(
+      env.WAITLIST_DB.prepare(
+        `SELECT status, created_at, completed_at FROM audit_jobs WHERE access_mode = 'founder-override'
+          AND target_host IN (?, ?) ORDER BY created_at DESC LIMIT 1`
+      )
+        .bind(host, `www.${host}`)
+        .first()
+    );
+    return row ? { status: row.status, queuedAt: row.created_at, completedAt: row.completed_at || null } : null;
+  } catch {
+    return null;
+  }
+}
+
 async function webhookDeliveries(env, sinceIso) {
   try {
     const row = await beforeDeadline(
@@ -155,7 +172,11 @@ export async function integrationStatus(env = {}, now = Date.now()) {
 
 export async function serviceStatus(env = {}) {
   const bindings = bindingStatus(env);
-  const [database, integrations] = await Promise.all([databaseCheck(env), integrationStatus(env)]);
+  const [database, integrations, selfAudit] = await Promise.all([
+    databaseCheck(env),
+    integrationStatus(env),
+    ownSiteAudit(env)
+  ]);
   const dodo = dodoCheckoutConfigStatus(env);
   const components = [
     { key: "website", name: "Website and API", ok: true, detail: "Serving this page." },
@@ -194,6 +215,7 @@ export async function serviceStatus(env = {}) {
       down.length === 0 ? "All systems working" : `${down.length} part${down.length === 1 ? "" : "s"} not working`,
     checkedAt: new Date().toISOString(),
     lastAuditCompletedAt: database.lastAuditAt,
+    ownSiteAudit: selfAudit,
     version: VERSION,
     components: components.map(({ key, name, ok, detail }) => ({
       key,
