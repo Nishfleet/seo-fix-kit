@@ -12,7 +12,7 @@ import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
 import { rankRepairPlanBySearchValue } from "../shared/search-data.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const DIST = path.join(ROOT, ".cloudflare/output/v0/workers/default/assets");
+const DIST = path.join(ROOT, ".cloudflare/output/v1/workers/default/assets");
 const PORT = Number(process.env.E2E_PORT || 4321);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 // Rows the hooks below seed get random ids, like the Worker's own. Playwright reuses a running server, so a

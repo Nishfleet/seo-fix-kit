@@ -127,7 +127,7 @@ npm run test:e2e  # Playwright, desktop + phone, against the real Worker and dat
 ```
 
 `npm run test:e2e` builds the assets, starts `e2e/server.mjs` (the Worker on Node
-with a real SQLite D1 and `.cloudflare/output/v0/workers/default/assets` as its assets) and runs `e2e/*.spec.mjs` on a
+with a real SQLite D1 and `.cloudflare/output/v1/workers/default/assets` as its assets) and runs `e2e/*.spec.mjs` on a
 desktop and a phone viewport: every sitemap page, the header and phone menu,
 the homepage without JavaScript, sign-up by emailed link, every app section,
 sign-out, pricing, the free check and the 404 page. CI runs it after
@@ -162,7 +162,7 @@ Who the product is for, competitors and the distribution checklist are in `docs/
 
 The Worker in `worker/index.js` is the only backend, locally and in production. The deployable path is:
 
-- React UI served by Workers Static Assets from `.cloudflare/output/v0/workers/default/assets`, which `npm run build` and `cf build` write
+- React UI served by Workers Static Assets from `.cloudflare/output/v1/workers/default/assets`, which `npm run build` and `cf build` write
 - Public `/check`, `/demo`, `/methodology`, `/pricing`, `/proof`, `/small-business-seo-audit`, `/rendered-vs-static-seo-audit`, `/ai-answer-readiness`, `/privacy`, `/support`, `/terms`, `/sitemap.xml`, and `/llms.txt` stay served by the Worker/public asset path
 - `/api/health` is a shallow public runtime check; `/api/deep-health` is a public-safe readiness check for bindings, D1 schema, Dodo checkout/webhook config, and self-serve repair capabilities without exposing secrets, provider ids, checkout URLs, customer data, or table counts
 - `/api/public-check` runs the anonymous one-page URL check for any visitor: one public page rendered in a real browser, proof fields and guarded false positives from the shared audit engine, findings when present, per-network and per-site rate limits with hashed, short-lived counters, and no stored report; `/check` is the indexable public entry page

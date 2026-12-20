@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import test from "node:test";
 
-const dist = new URL("../.cloudflare/output/v0/workers/default/assets/", import.meta.url).pathname;
+const dist = new URL("../.cloudflare/output/v1/workers/default/assets/", import.meta.url).pathname;
 
 const BUDGETS = [
   { label: "Homepage HTML (prerendered)", match: /^index\.html$/, kb: 10 },

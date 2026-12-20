@@ -4,7 +4,7 @@ import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const DIST = new URL("../.cloudflare/output/v0/workers/default/assets/", import.meta.url);
+const DIST = new URL("../.cloudflare/output/v1/workers/default/assets/", import.meta.url);
 const EMPTY_ROOT = '<div id="root"></div>';
 
 export async function prerender({ dist = DIST } = {}) {

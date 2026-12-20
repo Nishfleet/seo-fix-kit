@@ -1175,8 +1175,7 @@ const STRINGS = {
     titleLocked: "{agency} की क्लाइंट रिपोर्ट",
     preparedFor: "{name} के लिए तैयार",
     scope: "दायरा: {label}",
-    intro:
-      "हर समस्या के साथ बताया गया है कि पेज पर क्या मिला, उसे कैसे ठीक करें और अगले ऑडिट में सुधार की पुष्टि कैसे करें।",
+    intro: "हर समस्या के साथ बताया गया है कि पेज पर क्या मिला, उसे कैसे ठीक करें और अगले ऑडिट में सुधार की पुष्टि कैसे करें।",
     seoScore: "SEO स्कोर",
     auditSummary: "ऑडिट सारांश",
     pages: "पेज",
@@ -1188,8 +1187,7 @@ const STRINGS = {
     problemsToFix: "ठीक करने वाली समस्याएँ",
     noProblems: "कोई प्राथमिक समस्या नहीं मिली",
     summaryClean: "जाँचे गए पेज: {pages}। कोई प्राथमिक तकनीकी SEO समस्या नहीं है।",
-    summaryIssues:
-      "जाँचे गए पेज: {pages}। गंभीर समस्याएँ: {critical}। चेतावनियाँ: {warnings}। सूची सबसे बड़ी समस्याओं से शुरू होती है।",
+    summaryIssues: "जाँचे गए पेज: {pages}। गंभीर समस्याएँ: {critical}। चेतावनियाँ: {warnings}। सूची सबसे बड़ी समस्याओं से शुरू होती है।",
     print: "प्रिंट करें या PDF सहेजें",
     clientLink: "क्लाइंट लिंक",
     downloadPdf: "PDF डाउनलोड करें",
@@ -1266,8 +1264,7 @@ const STRINGS = {
     openLine: "अभी बाकी, रिपोर्ट में प्राथमिकता के क्रम में: {count}।",
     aiLine: "AI उत्तर: {mention}% में नाम, {citation}% में लिंक, शेयर ऑफ़ वॉइस {share}%।",
     mapsLine: "Google Maps: जाँचे गए {share}% बिंदुओं पर टॉप 3 में।",
-    profileLine:
-      "बिज़नेस प्रोफ़ाइल, पिछले 28 दिन: {calls} कॉल, {clicks} वेबसाइट क्लिक और {directions} रास्ते के अनुरोध।",
+    profileLine: "बिज़नेस प्रोफ़ाइल, पिछले 28 दिन: {calls} कॉल, {clicks} वेबसाइट क्लिक और {directions} रास्ते के अनुरोध।",
     reviewComplaintLine: "रिव्यू: सबसे आम शिकायत {theme} को लेकर है, हाल के {share}% रिव्यू में।",
     reviewPraiseLine: "रिव्यू: सबसे ज़्यादा तारीफ़ {theme} की होती है, हाल के {share}% रिव्यू में।",
     reviewTheme_staff: "स्टाफ़ और व्यवहार",
@@ -1285,8 +1282,7 @@ const STRINGS = {
     downloadThePdf: "PDF डाउनलोड करें",
     sentBy: "{agency} द्वारा भेजा गया। उनसे संपर्क करने के लिए इस ईमेल का जवाब दें।",
     stopReports: "ये रिपोर्ट बंद करें",
-    reportLineDays:
-      "यह {host} की पिछले {days} दिनों की ताज़ा SEO रिपोर्ट है। साइट का स्कोर 100 में से {score} है{change}।",
+    reportLineDays: "यह {host} की पिछले {days} दिनों की ताज़ा SEO रिपोर्ट है। साइट का स्कोर 100 में से {score} है{change}।",
     missingData:
       "इस रिपोर्ट में {missing} का डेटा नहीं है, क्योंकि उस कनेक्शन को फिर से जोड़ना होगा। {agency} को बता दिया गया है और अगली रिपोर्ट में यह फिर से होगा।"
   },
