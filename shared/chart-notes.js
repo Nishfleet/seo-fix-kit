@@ -61,7 +61,8 @@ export function googleNotes(updates = GOOGLE_UPDATES) {
     day: entry.start,
     end: entry.end || "",
     text: entry.name,
-    url: entry.url
+    url: entry.url,
+    ...(entry.focus ? { focus: entry.focus } : {})
   }));
 }
 

@@ -18,7 +18,7 @@ export function slugOf(name) {
     .replace(/^-|-$/g, "");
 }
 
-/** @type {{ id: string, name: string, kind: string, start: string, end: string, url: string }[]} */
+/** @type {{ id: string, name: string, kind: string, start: string, end: string, url: string, focus?: string }[]} */
 export const GOOGLE_UPDATES = [
   update("March 2023 core update", "core", "2023-03-15", "2023-03-28"),
   update("April 2023 reviews update", "reviews", "2023-04-12", "2023-04-25"),
@@ -52,8 +52,32 @@ export const GOOGLE_UPDATES = [
   update("August 2026 spam update", "spam", "2026-08-18", "2026-08-21", `${INCIDENT}LEubPCm2octf2uMqCFKE`),
   update("September 2026 spam update", "spam", "2026-09-24", "2026-10-08", `${INCIDENT}XhUDXP7A67iHCD2kmbVu`),
   update("November 2026 core update", "core", "2026-11-10", "2026-11-24", `${INCIDENT}WLxcJyC6jMWMfryxsKMc`),
-  update("December 2026 core update", "core", "2026-12-02", ""),
+  update("December 2026 core update", "core", "2026-12-02", "2026-12-18"),
   update("December 2026 spam update", "spam", "2026-12-08", "", `${INCIDENT}heo3hA3QQ3rnMjqxFW5z`)
+];
+
+const planned = (name, kind, month, announced, focus, url = GOOGLE_RANKING_HISTORY_URL) => ({
+  id: slugOf(name),
+  name,
+  kind,
+  month,
+  announced,
+  focus,
+  url
+});
+
+/** @type {{ id: string, name: string, kind: string, month: string, announced: string, focus: string, url: string }[]}
+ *   updates Google has announced but not started. They are never dated as started: the feed adds the start day once
+ *   Google says it is rolling out, and the focus Google gave stays on the started update.
+ */
+export const GOOGLE_UPCOMING = [
+  planned(
+    "January 2027 core update",
+    "core",
+    "2027-01",
+    "2026-12-16",
+    "Freshness, especially on longer and more complex queries."
+  )
 ];
 
 const MONTHS = [
@@ -187,6 +211,67 @@ function isRanking(incident) {
   return !products.length || products.some((product) => /ranking/i.test(String(product?.title || "")));
 }
 
+function isAnnouncement({ stated, releases, namedMonth, begin }) {
+  return !stated && !releases.length && namedMonth > begin.slice(0, 7);
+}
+
+/** @param {unknown} incidents Google's Search Status Dashboard incidents
+ * @returns {{ id: string, name: string, kind: string, month: string, announced: string, focus: string, url: string }[]}
+ *   ranking updates Google has announced but not yet started, such as "We plan to release the January 2027 core
+ *   update"
+ */
+export function parseUpcomingGoogleUpdates(incidents) {
+  const found = new Map();
+  for (const incident of Array.isArray(incidents) ? incidents : []) {
+    if (!isRanking(incident)) continue;
+    const named = incidentName(incident);
+    if (!named) continue;
+    const begin = pacificDay(incident.begin);
+    const [, month, year] = named.name.match(/^(\w+) (\d{4})/) || [];
+    const namedMonth = `${year}-${String(MONTHS.indexOf(String(month || "").toLowerCase()) + 1).padStart(2, "0")}`;
+    const releases = (incident.updates || []).filter((entry) => isStart(String(entry?.text || "")));
+    const stated = statedStart(
+      releases.map((entry) => entry?.text),
+      year,
+      namedMonth
+    );
+    if (!begin || !isAnnouncement({ stated, releases, namedMonth, begin })) continue;
+    const id = String(incident.id || "").replace(/[^A-Za-z0-9]/g, "");
+    found.set(
+      slugOf(named.name),
+      planned(named.name, named.kind, namedMonth, begin, "", id ? `${INCIDENT}${id}` : GOOGLE_RANKING_HISTORY_URL)
+    );
+  }
+  return [...found.values()];
+}
+
+/** @param {Array<{ id: string }>} started updates that have started, as loadGoogleUpdates gives them
+ * @param {Array<any>} [fresh] announcements read from the dashboard feed
+ * @param {string} [today] YYYY-MM-DD; an announcement for a month that has fully passed without a start is dropped
+ * @returns {Array<any>} announced updates that have not started, soonest first, with Google's stated focus kept
+ */
+export function upcomingGoogleUpdates(started, fresh = [], today = new Date().toISOString().slice(0, 10)) {
+  const begun = new Set((Array.isArray(started) ? started : []).map((entry) => entry?.id));
+  const byId = new Map(GOOGLE_UPCOMING.map((entry) => [entry.id, entry]));
+  for (const entry of Array.isArray(fresh) ? fresh : []) {
+    const known = byId.get(entry.id);
+    byId.set(entry.id, known ? { ...entry, ...known, url: entry.url || known.url } : entry);
+  }
+  return [...byId.values()]
+    .filter((entry) => !begun.has(entry.id) && shiftDay(`${entry.month}-01`, 62).slice(0, 7) >= today.slice(0, 7))
+    .sort((a, b) => a.month.localeCompare(b.month) || a.id.localeCompare(b.id));
+}
+
+/** @param {Array<any>} updates started updates
+ * @returns {Array<any>} the same updates, each carrying the focus Google gave when it announced it
+ */
+export function withStatedFocus(updates) {
+  const focus = new Map(GOOGLE_UPCOMING.map((entry) => [entry.id, entry.focus]));
+  return (Array.isArray(updates) ? updates : []).map((entry) =>
+    focus.get(entry.id) && !entry.focus ? { ...entry, focus: focus.get(entry.id) } : entry
+  );
+}
+
 export function parseGoogleIncidents(incidents) {
   const found = new Map();
   for (const incident of Array.isArray(incidents) ? incidents : []) {
@@ -207,7 +292,7 @@ export function parseGoogleIncidents(incidents) {
       namedMonth
     );
     const start = stated || releases[0] || begin;
-    if (!start || (!stated && !releases.length && namedMonth > begin.slice(0, 7))) continue;
+    if (!start || isAnnouncement({ stated, releases, namedMonth, begin })) continue;
     const end = pacificDay(incident.end);
     const id = String(incident.id || "").replace(/[^A-Za-z0-9]/g, "");
     found.set(slugOf(named.name), {

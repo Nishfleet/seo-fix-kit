@@ -5828,7 +5828,7 @@ export const OPENAPI = {
         operationId: "listSiteNotes",
         summary: "List a site's chart notes",
         description:
-          "Returns dated notes for a site: your own notes plus audits, applied fixes, pull requests, Fix Packs and Google updates.",
+          "Returns dated notes for a site: your own notes plus audits, applied fixes, pull requests, Fix Packs and Google updates. `upcoming` lists ranking updates Google has announced but not started; they have no start day until Google says they are rolling out.",
         tags: ["Sites"],
         parameters: [
           {
@@ -5857,7 +5857,22 @@ export const OPENAPI = {
                   properties: {
                     ok: { type: "boolean", const: true },
                     site: { type: "string" },
-                    notes: { type: "array", items: { $ref: "#/components/schemas/SiteNote" } }
+                    notes: { type: "array", items: { $ref: "#/components/schemas/SiteNote" } },
+                    upcoming: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          id: { type: "string" },
+                          name: { type: "string" },
+                          kind: { type: "string" },
+                          month: { type: "string", description: "The month Google named, YYYY-MM." },
+                          announced: { type: "string", format: "date" },
+                          focus: { type: "string", description: "What Google said the update is about, when it said." },
+                          url: { type: "string" }
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -8015,6 +8030,7 @@ export const OPENAPI = {
           end: { type: "string" },
           text: { type: "string" },
           url: { type: "string" },
+          focus: { type: "string", description: "For a Google update: what Google said it is about." },
           editable: { type: "boolean", description: "True for your own notes, which you can delete." }
         }
       },
