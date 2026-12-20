@@ -290,10 +290,14 @@ Our own site passes the agent checks we sell:
 
 ## Directory listings
 
-`server.json` at the repo root is the listing for the official MCP Registry, and
-`/.well-known/mcp/server-card.json` is built from the live tool list for Smithery and
-other directories. Keep `server.json`'s `version` equal to `VERSION` in
-`shared/audit-engine.js`; a test checks this.
+The server is listed in the official MCP Registry as `io.github.Nishfleet/seo-fix-kit`,
+from `server.json` at the repo root. Pushing a change to
+`server.json` on `main`, or running the **Publish to MCP Registry** workflow by hand,
+publishes that version through GitHub OIDC with no stored secret. The registry rejects a
+version it already holds, so the run fails if the version was not bumped. Keep
+`server.json`'s `version` equal to `VERSION` in `shared/audit-engine.js`; a test checks
+this. `/.well-known/mcp/server-card.json` is built from the live tool list for Smithery
+and other directories.
 
 Every tool carries `annotations` with a `title` and all four hints (`readOnlyHint`,
 `destructiveHint`, `idempotentHint`, `openWorldHint`), which the Claude and ChatGPT
@@ -302,15 +306,7 @@ directories require. Reads are read-only; `start_audit`, `write_ad_copy` and
 (destructive) and `publish_ad_draft` change the connected ad account and need the
 owner's `confirm: true`. A test fails if a new tool ships without them.
 
-Official MCP Registry (once, then after each version bump):
-
-```sh
-brew install mcp-publisher
-mcp-publisher login github   # sign in as a member of the Nishfleet organization
-mcp-publisher publish        # run from the repo root
-```
-
-Check it with `curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=seo-fix-kit"`.
+Check the listing with `curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=seo-fix-kit"`.
 The registry feeds GitHub's MCP list, PulseMCP and other directories.
 
 Smithery: sign in at smithery.ai/new, enter `https://seofixkit.com/mcp`, and finish the
