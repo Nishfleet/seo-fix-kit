@@ -1,5 +1,41 @@
 export const BLOG_POSTS = [
   {
+    slug: "business-profile-december-2026-changes",
+    date: "2026-12-20",
+    title: "Three Google Business Profile changes from December to check today",
+    description:
+      "You can now switch off third-party booking partners, add a Messenger chat, and get your own logo beside the Order online link. What each needs from you.",
+    sections: [
+      {
+        heading: "Switch off booking partners you don't want",
+        paragraphs: [
+          "Google adds Book and Order buttons from partner sites on its own, and those partners can charge a fee for every booking or order. Until now the only defence was adding your own link and marking it preferred.",
+          "Owners can now turn each partner off. In your profile dashboard, open Bookings, then Manage preferences, and switch off any provider you don't use. Then check that your own booking or ordering link is set and marked preferred, so the button still works."
+        ]
+      },
+      {
+        heading: "Add a chat customers already use",
+        paragraphs: [
+          "Google Maps shows a Message button next to Call when your profile has a chat link. WhatsApp and text links have worked since November, and Facebook Messenger is now offered too in some regions. Google has also been adding m.me Messenger links to some profiles by itself.",
+          "Open Edit profile, then Contact, and check which chat links are set. Keep only the ones someone answers: an unanswered chat costs you more than no button at all."
+        ]
+      },
+      {
+        heading: "Get your logo beside Order online",
+        paragraphs: [
+          "Google now shows a restaurant's own logo next to its Order online link instead of a grey globe, but only when two things hold. The link must be on the same domain as the website on your profile, and the site needs a square favicon.",
+          "If your ordering runs on a third-party domain, give it a page on your own site that it can live on, and check that your favicon is square and at least 48 by 48 pixels. Google also needs that size to show your icon in search results."
+        ]
+      },
+      {
+        heading: "Checking all three at once",
+        paragraphs: [
+          "SEO Fix Kit reads your Business Profile's buttons and links when you connect it, and the site audit measures your favicon. It flags a partner link Google prefers over yours, a missing chat, and an Order link that won't get your logo, with the exact step to fix each."
+        ]
+      }
+    ]
+  },
+  {
     slug: "can-ai-crawlers-read-your-site",
     date: "2026-12-04",
     title: "Can AI crawlers read your site? A five-minute check",
