@@ -22,6 +22,7 @@ const SOURCES = {
   newsSitemap: "https://developers.google.com/search/docs/crawling-indexing/sitemaps/news-sitemap",
   article: "https://developers.google.com/search/docs/appearance/structured-data/article",
   publisherCenter: "https://support.google.com/news/publisher-center/answer/15898024",
+  ugcFreshData: "https://developers.google.com/search/updates",
   favicon: "https://developers.google.com/search/docs/appearance/favicon-in-search",
   siteName: "https://developers.google.com/search/docs/appearance/site-names",
   paywall: "https://developers.google.com/search/docs/appearance/structured-data/paywalled-content",
@@ -497,6 +498,30 @@ function htmlSignals(html = "") {
   };
 }
 
+const FORUM = /^(DiscussionForumPosting|SocialMediaPosting|QAPage)$/;
+const FORUM_PAGES = 2;
+const counted = (value) => asList(value).some((item) => item !== "" && item !== null && Number.isFinite(Number(item)));
+const interactionCount = (node) =>
+  counted(node?.upvoteCount) ||
+  counted(node?.commentCount) ||
+  asList(node?.interactionStatistic).some((item) => counted(item?.userInteractionCount));
+
+function forumFacts(node) {
+  const qa = isType(node, /^QAPage$/);
+  const post = qa ? asList(node.mainEntity).find((item) => item && typeof item === "object") || {} : node;
+  const answers = [...asList(post.acceptedAnswer), ...asList(post.suggestedAnswer)].filter(
+    (item) => item && typeof item === "object"
+  );
+  return {
+    type: qa ? "QAPage" : typesOf(node).find((type) => FORUM.test(type)) || "DiscussionForumPosting",
+    author: names(post.author).length > 0,
+    created: Boolean(text(post.dateCreated || post.datePublished, 40)),
+    modified: Boolean(text(post.dateModified, 40)),
+    answerCount: !qa || counted(post.answerCount),
+    votes: qa ? interactionCount(post) || answers.some(interactionCount) : interactionCount(post)
+  };
+}
+
 export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {}) {
   const facts = {
     articles: [],
@@ -508,6 +533,7 @@ export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {})
     restaurants: [],
     menus: [],
     images: [],
+    forum: [],
     recipeList: 0,
     medical: false,
     finance: false,
@@ -541,6 +567,7 @@ export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {})
       counts.videos += 1;
       push(facts.videos, videoFacts(node));
     }
+    if (isType(node, FORUM)) push(facts.forum, forumFacts(node));
     if (isType(node, LODGING)) push(facts.lodging, lodgingFacts(node));
     if (isType(node, RESTAURANT)) push(facts.restaurants, restaurantFacts(node, markup));
     else if (isType(node, /^Menu$/)) push(facts.menus, menuFacts(node));
@@ -585,6 +612,7 @@ export function verticalFacts(jsonTexts = [], { html = "", bodyText = "" } = {})
     facts.restaurants.length ||
     facts.menus.length ||
     facts.images.length ||
+    facts.forum.length ||
     facts.medical ||
     facts.finance ||
     facts.legal;
@@ -718,7 +746,8 @@ export function siteVerticals(pages = [], { newsEntries = 0 } = {}) {
     lodging: count((row) => row.facts.lodging.length > 0) > 0,
     restaurants: count((row) => (row.facts.restaurants || []).length > 0) > 0,
     ymyl: count((row) => row.facts.medical || row.facts.finance || row.facts.legal) > 0,
-    images: count((row) => row.facts.images.length > 0) > 0
+    images: count((row) => row.facts.images.length > 0) > 0,
+    forum: count((row) => (row.facts.forum || []).length > 0) >= FORUM_PAGES
   };
 }
 
@@ -1629,6 +1658,44 @@ function imageChecks({ rows, imageProbes }) {
   return findings;
 }
 
+function forumChecks({ rows, kinds }) {
+  if (!kinds.forum) return [];
+  const posts = rows.flatMap((row) => (row.facts.forum || []).map((item) => ({ row, item })));
+  const gap = (pick, label) => {
+    const hits = posts.filter(({ item }) => pick(item));
+    return hits.length ? `${label} on ${listed([...new Set(hits.map(({ row }) => row.label))])}` : "";
+  };
+  const gaps = [
+    gap((item) => !item.author, "no author"),
+    gap((item) => !item.created, "no dateCreated or datePublished"),
+    gap((item) => !item.modified, "no dateModified"),
+    gap((item) => !item.answerCount, "no answerCount on the question"),
+    gap((item) => !item.votes, "no upvoteCount or interactionStatistic")
+  ].filter(Boolean);
+  const pages = new Set(posts.map(({ row }) => row.label)).size;
+  if (gaps.length)
+    return [
+      finding(
+        "notice",
+        "Forum markup isn't ready for Google's UGC Fresh Data program",
+        "Since 11 December 2026 Google lets forums and Q&A sites apply to its UGC Fresh Data program, which sends new posts and their engagement counts straight to Search. Google matches each post to its markup: a named author, when it was written and last changed, and its answers and votes. Posts without them are harder to show fresh.",
+        `${gaps.join("; ")}.`,
+        "On every thread or question page, give the DiscussionForumPosting or QAPage markup a unique author, dateCreated (or datePublished) and dateModified, and upvoteCount or an interactionStatistic with the like or comment count. A QAPage question also needs answerCount.",
+        { source: SOURCES.ugcFreshData, effort: "1-3 hours" }
+      )
+    ];
+  return [
+    finding(
+      "notice",
+      "Your forum can apply to Google's UGC Fresh Data program",
+      "Google now takes forum and Q&A posts, with their dates and vote counts, straight from approved sites, so new threads can show in Search sooner. Your markup already has what the program reads.",
+      `${plural(pages, "page")} with complete forum or Q&A markup, such as ${listed(posts.map(({ row }) => row.label))}.`,
+      "If your forum has a large, active community, apply through Google's UGC Fresh Data Program interest form linked from Search Central. Google answers in about 6 to 8 weeks, and applying commits you to nothing.",
+      { source: SOURCES.ugcFreshData, effort: "15 min", workType: "content" }
+    )
+  ];
+}
+
 export function verticalFindings({
   pages = [],
   inventoryUrls = [],
@@ -1655,7 +1722,8 @@ export function verticalFindings({
     ...lodgingChecks({ rows }),
     ...restaurantChecks({ rows }),
     ...ymylChecks({ rows, now }),
-    ...imageChecks({ rows, imageProbes })
+    ...imageChecks({ rows, imageProbes }),
+    ...forumChecks({ rows, kinds })
   ];
 }
 

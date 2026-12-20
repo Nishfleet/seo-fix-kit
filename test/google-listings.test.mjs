@@ -1402,6 +1402,26 @@ test("Business Profile message, book, order and menu links: checks, findings, ed
   );
   const plumber = { primaryCategory: { displayName: "Plumber" } };
   assert.deepEqual(titles({ categories: plumber, links: { whatsapp: "https://wa.me/1555" }, placeActions: null }), []);
+  const messenger = linkAttributeValues([{ name: "attributes/url_chat", uriValues: [{ uri: "https://m.me/shop" }] }]);
+  assert.equal(messenger.messenger, "https://m.me/shop", "a Messenger link counts as chat, whatever the attribute");
+  assert.deepEqual(titles({ categories: plumber, links: messenger, placeActions: null }), []);
+  const ownOrder = (uri) =>
+    profileActionFindings(
+      profileActions({
+        categories: pizza,
+        links: { whatsapp: "https://wa.me/1555", menu: "https://pizza.example/menu" },
+        placeActions: cleanPlaceActions([
+          { name: "o", placeActionType: "FOOD_ORDERING", uri, isPreferred: true },
+          { name: "b", placeActionType: "DINING_RESERVATION", uri: "https://pizza.example/book", isPreferred: true }
+        ])
+      }),
+      { siteHost: "www.pizza.example", title: "Shop" }
+    ).map((finding) => finding.title);
+  assert.deepEqual(ownOrder("https://orders.example/pizza"), [
+    "Your Order link isn't on your own website, so Maps shows a globe instead of your logo"
+  ]);
+  assert.deepEqual(ownOrder("https://pizza.example/order"), []);
+  assert.deepEqual(ownOrder("https://order.pizza.example/"), []);
   const checks = askMapsReadiness({ categories: salon, links: {}, placeActions: [] }).checks;
   assert.deepEqual(
     checks.filter((check) => ["message", "actions"].includes(check.key)).map((check) => check.ok),

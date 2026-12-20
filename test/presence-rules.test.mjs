@@ -117,6 +117,7 @@ test("AI shopping agents browsing like Chrome are found in logs, with the produc
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
   assert.equal(agentBrowserName({ userAgent: chrome, signatureAgent: '"https://chatgpt.com"' }), "ChatGPT agent");
   assert.equal(agentBrowserName({ userAgent: `${chrome} Comet/1.2` }), "Perplexity Comet");
+  assert.equal(agentBrowserName({ userAgent: chrome, signatureAgent: '"https://agent.muse.ai"' }), "Meta Muse");
   assert.equal(agentBrowserName({ userAgent: chrome }), "", "a plain Chrome visit is a person");
   assert.equal(shoppingStep("/products/deck-saw"), "product");
   assert.equal(shoppingStep("/cart"), "cart");
