@@ -45,6 +45,7 @@ import { sweepStuckProspects } from "../routes/agency.js";
 import { publishDueGbpPosts } from "./gbp-posts.js";
 import { runReviewRequests } from "./review-request-send.js";
 import { recheckDuePostStacks } from "./post-stack.js";
+import { runSelfAudit } from "./self-audit.js";
 
 const appOriginFor = (env) => String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
 
@@ -74,6 +75,7 @@ function scheduledLanes(env, extra = {}) {
       ["recheckPendingSiteClaims", recheckPendingSiteClaims],
       ["runDueAuditSchedules", runDueAuditSchedules],
       ["rerunFixPackAudits", rerunFixPackAudits],
+      ["runSelfAudit", (scheduledEnv) => runSelfAudit(scheduledEnv)],
       ["runAutopilot", (scheduledEnv) => runAutopilot(scheduledEnv)],
       ["recordStatusCheck", (scheduledEnv) => recordStatusCheck(scheduledEnv)],
       ["pollUpstreamStatus", (scheduledEnv) => pollUpstreamStatus(scheduledEnv)],

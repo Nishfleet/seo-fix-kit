@@ -219,6 +219,13 @@ buyer prompts and five rivals, runs weekly like any tracked site, and shows
 on the normal AI visibility screen. It seeds once (marker in R2), so
 removing the site keeps it removed. `OWN_BRAND_TRACKING=off` turns it off.
 
+`runSelfAudit` (audits lane, `worker/lib/self-audit.js`) starts a 25-page audit
+of the app's own site in the same founder account once a day, through the
+normal queue, browser and report storage. It keeps a fresh full report of
+seofixkit.com in the founder's dashboard and proves a signed-in audit still
+finishes (`/api/status` `lastAuditCompletedAt`). It skips while an audit of the
+site started in the last 24 hours. `SEOFIXKIT_SELF_AUDIT=off` turns it off.
+
 ## Spend tracking
 
 `vendor_spend` keeps per UTC day: owner `*` for the whole app's paid data
