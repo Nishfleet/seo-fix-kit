@@ -15,6 +15,7 @@ import {
   summarizeRum
 } from "../../shared/real-visitors.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { clarityAiForSite } from "../lib/clarity.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { randomToken, sha256Hex } from "../lib/security.js";
@@ -56,8 +57,9 @@ async function getRealVisitors(request, env) {
     .prepare(`SELECT created_at FROM rum_keys WHERE owner_email = ? AND target_host = ? LIMIT 1`)
     .bind(owned.ownerEmail, owned.host)
     .first();
-  if (!keyRow) return jsonNoStore({ ok: true, connected: false });
   const since = new Date(Date.now() - (RUM_WINDOW_DAYS + 1) * 86_400_000).toISOString().slice(0, 10);
+  const clarityAi = await clarityAiForSite(env, owned.ownerEmail, owned.host, since);
+  if (!keyRow) return jsonNoStore({ ok: true, connected: false, clarityAi });
   const [buckets, pages, aiVisits, missing] = await Promise.all([
     db
       .prepare(
@@ -95,7 +97,8 @@ async function getRealVisitors(request, env) {
     connectedAt: keyRow.created_at,
     summary: summarizeRum({ buckets: buckets.results || [], pages: pages.results || [] }),
     aiVisits: summarizeAiVisits(aiVisits.results || []),
-    missingPages: summarizeMissingPages(missing.results || [])
+    missingPages: summarizeMissingPages(missing.results || []),
+    clarityAi
   });
 }
 

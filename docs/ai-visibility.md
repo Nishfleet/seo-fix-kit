@@ -132,6 +132,7 @@ The AI crawler panel joins the crawler beacon (`crawler_hits`) with visits from 
 
 - `GET /v1/sites/{host}/ai-crawlers` (MCP `get_ai_crawlers`): the beacon summary above, including crawls per visit. Returns `connected: false` with setup steps when there is no beacon.
 - `GET /v1/sites/{host}/ai-referrals?period=7d|28d|90d` (MCP `get_ai_referrals`): reads the site's connected GA4 property (read-only). Returns AI assistant sessions and key events by source and landing page, key events per session for AI visitors against organic search, up to 20 pages with Google organic visits but no AI visits (`strongInGoogleNoAi`), and crawls per visit when a beacon is installed. Up to 100 reports a day per account. Both need an API key and a paid plan.
+- `GET /v1/sites/{host}/clarity?days=1-90` (MCP `get_clarity_insights`): the daily Microsoft Clarity snapshots for the site (Data Export API, imported once a day, at most 6 of the project's 10 daily exports): sessions, sessions Clarity tags as AI referrals by engine and day, and pages with rage clicks, dead clicks, quick backs, script errors, error clicks or excessive scrolling. Clarity's AI sessions are kept apart from GA4 and real-visitor counts and appear as `clarity_sessions` in the Looker and BigQuery AI traffic rows. Reads stored days only.
 
 ## AI traffic in client channels
 
@@ -259,10 +260,10 @@ Each audit scores how easily search engines and AI assistants can confirm who th
 - Wikipedia article linked from it: 20.
 - Extra Wikipedia languages: 2 each, up to 10.
 - Wikipedia readers in the last 30 days, from the Wikimedia pageviews API: 5, 10 or 15 at 100, 1,000 and 10,000.
-- Official profiles linked through homepage Organization `sameAs` or Wikidata (X, LinkedIn, Facebook, Instagram, YouTube, TikTok, GitHub, Crunchbase, Reddit and others): 3 each, up to 15.
+- Official profiles linked through homepage Organization `sameAs` or Wikidata (X, LinkedIn, Facebook, Instagram, YouTube, TikTok, GitHub, Crunchbase, Reddit, Product Hunt, DEV, Indie Hackers, Capterra, G2, AlternativeTo, SaaSHub, Wellfound, Medium, Substack, app stores, Yelp, Trustpilot and others; Wikidata's GitHub (P2037) and Crunchbase (P2088) IDs count too): 3 each, up to 15.
 - YouTube channel from Wikidata (P2397) or a `youtube.com/@handle` in `sameAs`, read with the YouTube Data API (`YOUTUBE_API_KEY`, 1 quota unit): 10, plus 5, 10 or 15 at 1,000, 10,000 and 100,000 subscribers.
 
-Without a YouTube key that signal is left out and the score is out of the rest. LinkedIn and Reddit count only as linked profiles, with no API calls, and there are no Google lookups. The report shows the panel to paid plans, with the three changes that would raise the score most. The teaser shows the score only.
+Without a YouTube key that signal is left out and the score is out of the rest. LinkedIn and Reddit count only as linked profiles, with no API calls, and there are no Google lookups. The report shows the panel to paid plans, with the three changes that would raise the score most and up to six free profiles worth adding (`report.brandAuthority.missing`). Those depend on the kind of site, read from the homepage's schema types: software (SoftwareApplication or WebApplication) gets Product Hunt, G2, Capterra and similar; a local business gets Yelp, Facebook and Trustpilot; a store gets Trustpilot, Instagram and Pinterest. LinkedIn, Crunchbase, X and YouTube are suggested to every site. The teaser shows the score only.
 
 ## AI answers in the live content editor
 
