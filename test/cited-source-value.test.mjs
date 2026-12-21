@@ -119,7 +119,7 @@ test("the most cited page of each editorial site is read once for sale pages, a 
   assert.equal(by["newsdaily.org"].cost.tier, "editorial");
   assert.equal(by["reddit.com"].checked, false);
   assert.equal(by["reddit.com"].cost.tier, "community");
-  assert.ok(!seen.some((url) => url.includes("reddit.com")));
+  assert.ok(!seen.some((url) => /(^|\.)reddit\.com$/.test(new URL(url).hostname)));
   assert.deepEqual(
     ranked.map((row) => row.domain),
     ["reddit.com", "newsdaily.org", "toolsblog.com"]
