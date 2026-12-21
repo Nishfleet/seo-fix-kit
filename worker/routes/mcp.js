@@ -41,7 +41,7 @@ import { createReportGbpPost } from "./gbp-posts.js";
 import { getReportReviewRequests, sendReportReviewRequests } from "./review-requests.js";
 import { getReportReviewSources, putReportReviewSource, replyReportSourceReview } from "./review-sources.js";
 import { applyReportGbpEdit, getReportGbpEdits, previewReportGbpEdit, undoReportGbpEdit } from "./gbp-edits.js";
-import { getGbpPerformance, getLocalGrid } from "./local-report.js";
+import { getGbpPerformance, getLocalGrid, getLocalServicePages } from "./local-report.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import {
   apiAddToDoNotContact,
@@ -162,7 +162,7 @@ Content: content_brief writes a brief with an outline, and get_content_score sco
 Links: domain_links, link_opportunities, record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
 Paid ads: get_paid_ads_audit, competitor_ads, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
 Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves; send emails it), send_client_report (confirm), find_leads, start_prospects, list_prospects, create_proposal, list_proposals, revoke_proposal, list_portal_users, invite_portal_user (confirm), remove_portal_user, create_intake_link and revoke_share.
-Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, get_review_topics, run_review_topics, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
+Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_local_service_pages (missing service and service-and-area pages), get_reviews, draft_review_replies, get_review_topics, run_review_topics, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
 
 const siteParam = z
   .string()
@@ -1227,6 +1227,18 @@ function createServer(request, env, ctx, readOnly = false) {
       };
       return { content: [{ type: "text", text: JSON.stringify(merged, null, 2) }], isError: false };
     }
+  );
+
+  server.registerTool(
+    "get_local_service_pages",
+    {
+      title: "Find missing service and service-and-area pages",
+      annotations: { title: "Find missing service and service-and-area pages", ...READ_ONLY },
+      description:
+        "From the audit: services with no page naming them in the title, H1 or URL, and missing service and main-area page pairs (at most 10), based on the Business Profile categories, services and service areas, or the local keywords and town entered when no profile is connected. Each finding lists the missing services or pairs and a fix that puts the service and town in the title, H1 and first line, reuses buyer questions from the report, adds proof from that area, gives one clear next step, and obeys Google's doorway-page spam policy. Returns servicePages, services, areas, missingServices, missingServiceAreas and missingPairs. Needs an API key and a paid plan. Example: 'which service pages am I missing?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(localPath(audit_id, "service-pages"), getLocalServicePages, { method: "GET" })
   );
 
   server.registerTool(

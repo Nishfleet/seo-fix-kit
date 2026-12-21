@@ -384,6 +384,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/local-grid", body=None, query=None)
 
+    def get_local_service_pages(self, params=None):
+        """Find missing service and service-and-area pages. GET /v1/audits/{audit_id}/service-pages"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/service-pages", body=None, query=None)
+
     def get_gbp_performance(self, params=None):
         """Read Business Profile performance. GET /v1/audits/{audit_id}/gbp-performance"""
         params = params or {}

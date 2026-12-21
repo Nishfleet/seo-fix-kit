@@ -657,7 +657,11 @@ export function buildLocalDepth({
   aiAnswers = null,
   statuses = [],
   host = "",
-  now = Date.now()
+  now = Date.now(),
+  pages = [],
+  locations = [],
+  localSeo = {},
+  questions = []
 } = {}) {
   const gridReady = grid?.status === "ready";
   const askMaps = askMapsReadiness(listing, now);
@@ -669,6 +673,8 @@ export function buildLocalDepth({
   const reviewTrend = reviewVelocity(reviewCounts({ grid, listing }), history, now);
   const performance = listing?.performance || null;
   const profileStatuses = (statuses || []).filter((row) => row?.state && row.state !== "unknown");
+  const servicePages = servicePageGap({ listing, locations, localSeo, pages, questions });
+  const servicePagesReady = Boolean(servicePages.services.length || servicePages.areas.length);
   const ready =
     profileStatuses.length ||
     askMaps ||
@@ -677,8 +683,10 @@ export function buildLocalDepth({
     googleUpdated.length ||
     aiAnswers?.prompts?.length ||
     reviewTrend ||
-    performance;
+    performance ||
+    servicePagesReady;
   if (!ready) return null;
+  const { findings: servicePageFindings, ...servicePagesData } = servicePages;
   const depth = {
     status: "ready",
     askMaps,
@@ -690,6 +698,7 @@ export function buildLocalDepth({
     googleUpdated,
     reviewTrend,
     performance,
+    servicePages: servicePagesReady ? servicePagesData : null,
     statuses: profileStatuses,
     previousAt: previous?.checkedAt || ""
   };
@@ -698,7 +707,8 @@ export function buildLocalDepth({
     ...depthFindings(depth, host),
     ...velocityFindings(reviewTrend),
     ...performanceFindings(performance, listing?.title || "Your listing"),
-    ...profileActionFindings(profileActions(listing), { siteHost: host, title: listing?.title || "Your listing" })
+    ...profileActionFindings(profileActions(listing), { siteHost: host, title: listing?.title || "Your listing" }),
+    ...(servicePagesReady ? servicePageFindings : [])
   ];
   return depth;
 }
@@ -910,4 +920,309 @@ export function serviceAreaFindings({ listing = null, pages = [] } = {}) {
     });
   }
   return findings;
+}
+
+const SERVICE_PAGE_MAX_PAIRS = 10;
+const DOORWAY_POLICY = "https://developers.google.com/search/docs/essentials/spam-policies";
+const MATCH_STOPWORDS = new Set(
+  "a an and are as at be by can do does for from how i in is it its me my of on or our should the their them there these this to was we what when where which who why will with you your versus vs".split(
+    " "
+  )
+);
+
+const cleanLabel = (value, max = 120) =>
+  String(value || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+
+const wordsOf = (value) =>
+  cleanLabel(value, 240)
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/\+/g, " and ")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => (word.length > 4 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word));
+
+function matchTokens(value) {
+  const all = [...new Set(wordsOf(value))];
+  const meaningful = all.filter((word) => !MATCH_STOPWORDS.has(word));
+  return meaningful.length ? meaningful : all;
+}
+
+const uniqueLabels = (values, max = 120) => {
+  const seen = new Set();
+  const out = [];
+  for (const value of values) {
+    const label = cleanLabel(value, max);
+    const key = label.toLowerCase();
+    if (!label || seen.has(key)) continue;
+    seen.add(key);
+    out.push(label);
+  }
+  return out;
+};
+
+const serviceName = (value) => {
+  if (!value) return "";
+  if (typeof value === "string") return cleanLabel(value);
+  const direct =
+    value.displayName ||
+    value.label?.displayName ||
+    value.serviceType?.displayName ||
+    value.title ||
+    (value.name && !/^(categories|gcid|job_type_id)[:/]/i.test(String(value.name)) ? value.name : "");
+  if (direct) return cleanLabel(direct);
+  const id = value.serviceTypeId || value.id || value.name;
+  if (!id) return "";
+  return cleanLabel(String(id).split(/[:/]/).pop().replace(/[_-]+/g, " "));
+};
+
+function listingServices(listing = {}) {
+  const names = [];
+  const categories = listing.categories || {};
+  names.push(serviceName(categories.primaryCategory));
+  const additional = Array.isArray(categories.additionalCategories)
+    ? categories.additionalCategories
+    : categories.additionalCategories
+      ? [categories.additionalCategories]
+      : [];
+  for (const category of additional) names.push(serviceName(category));
+  for (const item of Array.isArray(listing.serviceItems) ? listing.serviceItems : []) {
+    if (!item) continue;
+    if (item.freeFormServiceItem) {
+      const free = item.freeFormServiceItem;
+      names.push(serviceName(free.label || free));
+    } else if (item.structuredServiceItem) {
+      const structured = item.structuredServiceItem;
+      names.push(serviceName(structured.displayName || structured.serviceTypeId || structured));
+    } else {
+      names.push(serviceName(item));
+    }
+  }
+  return names;
+}
+
+function listingAreaNames(listing = {}) {
+  const infos = listing?.serviceArea?.places?.placeInfos || [];
+  return infos.map((place) => cleanLabel(String(place?.placeName || place?.name || "").split(",")[0], 80));
+}
+
+function townFromAddress(address = "") {
+  const parts = String(address || "")
+    .split(",")
+    .map((part) => part.replace(/\d+/g, "").trim())
+    .filter(Boolean);
+  if (parts.length >= 3) {
+    return (
+      parts
+        .at(-2)
+        .replace(/\b[A-Z]{2}\b/g, "")
+        .trim() ||
+      parts.at(-3) ||
+      ""
+    );
+  }
+  return parts.length === 2 ? parts[1].replace(/\b[A-Z]{2}\b/g, "").trim() : "";
+}
+
+function listingTown(location = {}) {
+  const address = location?.storefrontAddress || location?.address || {};
+  const locality = typeof address === "string" ? "" : cleanLabel(address.locality || location?.locality || "", 80);
+  if (locality) return locality;
+  if (typeof address === "string") return cleanLabel(townFromAddress(address) || "", 80);
+  const joined = [...(address.addressLines || []), address.locality, address.administrativeArea, address.postalCode]
+    .filter(Boolean)
+    .join(", ");
+  return cleanLabel(townFromAddress(joined) || "", 80);
+}
+
+function localKeywordsList(localSeo = {}) {
+  const raw = localSeo.services || localSeo.localKeywords || localSeo.local_keywords || [];
+  const list = Array.isArray(raw) ? raw : String(raw || "").split(/[\n,]+/);
+  return list.map((item) => serviceName(item));
+}
+
+const pageTitle = (page = {}) =>
+  cleanLabel(
+    [page.rendered?.title, page.static?.title, page.title, page.meta?.title].find(
+      (value) => typeof value === "string" && value.trim()
+    ) || "",
+    240
+  );
+
+function pageH1s(page = {}) {
+  const list = [];
+  const push = (value) => {
+    if (Array.isArray(value)) list.push(...value);
+    else if (value) list.push(value);
+  };
+  push(page.rendered?.h1s);
+  push(page.static?.h1s);
+  push(page.h1s);
+  push(page.rendered?.h1);
+  push(page.h1);
+  for (const heading of page.rendered?.headings || page.headings || []) {
+    if (typeof heading === "string") {
+      push(heading);
+    } else if (
+      heading &&
+      (heading.level === 1 || /^h1$/i.test(String(heading.level || heading.tag || heading.type || "")))
+    ) {
+      push(heading.text || heading.heading || heading.value || "");
+    }
+  }
+  return list
+    .map((value) => (typeof value === "string" ? cleanLabel(value, 240) : cleanLabel(value?.text || "", 240)))
+    .filter(Boolean);
+}
+
+function pageUrlPath(page = {}) {
+  const raw = page.url || page.finalUrl || page.rendered?.finalUrl || page.static?.finalUrl || "";
+  try {
+    return decodeURIComponent(new URL(String(raw), "https://local.test").pathname);
+  } catch {
+    return String(raw);
+  }
+}
+
+const pageMentions = (pageTokens, wanted) => Boolean(wanted.length) && wanted.every((token) => pageTokens.has(token));
+
+function pageTokensFor(page) {
+  const h1s = pageH1s(page).join(" ");
+  return new Set([...matchTokens(pageTitle(page)), ...matchTokens(h1s), ...matchTokens(pageUrlPath(page))]);
+}
+
+const questionText = (value) => {
+  if (!value) return "";
+  if (typeof value === "string") return cleanLabel(value, 200);
+  return cleanLabel(value.heading || value.query || value.question || value.text || value.prompt || "", 200);
+};
+
+function cleanQuestions(questions = []) {
+  const list = Array.isArray(questions) ? questions : [];
+  return uniqueLabels(list.map(questionText), 200);
+}
+
+function pickQuestions(questions, targets = []) {
+  const scored = questions.map((question, index) => {
+    const asked = new Set(wordsOf(question));
+    let score = 0;
+    for (const target of targets) {
+      if (matchTokens(target.service || "").some((token) => asked.has(token))) score += 2;
+      if (matchTokens(target.area || "").some((token) => asked.has(token))) score += 1;
+    }
+    return { question, score, index };
+  });
+  const relevant = scored
+    .filter((row) => row.score > 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .slice(0, 3)
+    .map((row) => row.question);
+  return relevant.length ? relevant : questions.slice(0, 2);
+}
+
+const questionSentence = (questions) =>
+  questions.length
+    ? ` Answer the buyer questions already in this report, such as ${questions.map((q) => `"${q}"`).join(", ")}, in a short section under the page intro.`
+    : "";
+
+export function servicePageGap({ listing = null, locations = [], localSeo = {}, pages = [], questions = [] } = {}) {
+  const seo = /** @type {Record<string, any>} */ (localSeo || {});
+  const allLocations = (locations || []).filter(Boolean);
+  const profileListings = [listing, ...allLocations].filter(Boolean);
+  const hasProfile = profileListings.length > 0;
+  const profileServices = profileListings.flatMap(listingServices);
+  const services = uniqueLabels(profileServices.length ? profileServices : localKeywordsList(seo));
+  let areaValues = [];
+  if (allLocations.length > 1) {
+    areaValues = allLocations.map(listingTown);
+    if (!areaValues.some(Boolean)) areaValues = profileListings.flatMap(listingAreaNames);
+  } else {
+    const primary = listing || allLocations[0] || null;
+    if (primary) {
+      areaValues = listingAreaNames(primary);
+      if (!areaValues.some(Boolean)) areaValues = [listingTown(primary)];
+    }
+  }
+  if (!hasProfile) {
+    areaValues = [seo.town || seo.city || seo.locality || "", townFromAddress(seo.address || "")];
+  }
+  const areas = uniqueLabels(areaValues, 80);
+  const pageList = Array.isArray(pages) ? pages : [];
+  const pageTokens = pageList.map(pageTokensFor);
+  const serviceTokens = new Map(services.map((service) => [service, matchTokens(service)]));
+  const areaTokens = new Map(areas.map((area) => [area, matchTokens(area)]));
+  const missingServices = services.filter(
+    (service) => !pageTokens.some((tokens) => pageMentions(tokens, serviceTokens.get(service)))
+  );
+  const allMissingServiceAreas = [];
+  for (const service of services) {
+    for (const area of areas) {
+      const named = pageTokens.some(
+        (tokens) => pageMentions(tokens, serviceTokens.get(service)) && pageMentions(tokens, areaTokens.get(area))
+      );
+      if (!named) allMissingServiceAreas.push({ service, area });
+    }
+  }
+  const missingServiceAreas = allMissingServiceAreas.slice(0, SERVICE_PAGE_MAX_PAIRS);
+  const missingPairCount = allMissingServiceAreas.length;
+  const missingPairs = missingServiceAreas.map((pair) => ({
+    ...pair,
+    key: `${pair.service} in ${pair.area}`
+  }));
+  const ideaList = cleanQuestions(questions);
+  const findings = [];
+  if (missingServices.length) {
+    const picked = pickQuestions(
+      ideaList,
+      missingServices.map((service) => ({ service, area: areas[0] || "" }))
+    );
+    const names = missingServices.join(", ");
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: `Missing service pages: ${names}`,
+      why: "A service with no dedicated page gives people and search engines nothing to rank for that service. A page only counts as being about a service when the service is named in its title, H1 or URL.",
+      evidence: `Services with no page: ${names}. Checked ${pageList.length} crawled page${pageList.length === 1 ? "" : "s"} by title, H1 and URL.`,
+      fix: `Create one page per service per main area, only where you can add real local detail, instead of one generic page per town. Put the service and town in the page title, H1 and first line, starting with ${missingServices[0]}${areas[0] ? ` in ${areas[0]}` : ""}.${questionSentence(picked)} Add proof from that area only: jobs done there, travel times or reviews from customers there. End with one clear next step such as Get a quote. Google's doorway-page spam policy flags many near-identical city pages, so skip any area where you cannot add real local detail. Next step: draft the ${missingServices[0]} page first.`,
+      acceptance: `Every service has a page that names it in the title, H1 or URL, and each service-and-area page carries real local proof.`,
+      source: DOORWAY_POLICY,
+      workType: "content",
+      effort: missingServices.length > 3 ? "1 day" : "1 hour",
+      services: missingServices
+    });
+  }
+  if (missingPairCount) {
+    const picked = pickQuestions(ideaList, missingServiceAreas.slice(0, 5));
+    const labels = missingPairs.map((pair) => pair.key);
+    const evidenceLabels = labels;
+    const example = missingServiceAreas[0];
+    findings.push({
+      type: "issue",
+      severity: "warning",
+      title: `Missing service and area pages: ${evidenceLabels.join(", ")}`,
+      why: "People searching for a service in a town need a page that names both. Google's doorway-page spam policy treats many near-identical pages aimed at different towns as abuse, so only build pages where you have real local proof, not town-swapped copies.",
+      evidence: `Missing service/area pages (${missingPairCount}): ${evidenceLabels.join(", ")}${missingPairCount > SERVICE_PAGE_MAX_PAIRS ? ", …" : ""}. Checked title, H1 and URL on ${pageList.length} crawled page${pageList.length === 1 ? "" : "s"}.`,
+      fix: `Publish one page per service per main area for these missing pairs: ${labels.join(", ")}${missingPairCount > SERVICE_PAGE_MAX_PAIRS ? ` and ${missingPairCount - SERVICE_PAGE_MAX_PAIRS} more` : ""}. Put the service and town in the page title, H1 and first line, such as "${example.service} in ${example.area}".${questionSentence(picked)} Add proof from that area only: jobs done there, travel times or a review from a customer there. End each page with one clear next step such as Get a quote. Because Google's doorway-page policy flags many near-identical city pages, skip any area where you cannot add real local detail and link to the main service page instead. Next step: draft the ${example.service} in ${example.area} page first.`,
+      acceptance: `Each missing pair has one page naming both service and town, with real local proof and one clear next step; no near-identical town pages.`,
+      source: DOORWAY_POLICY,
+      workType: "content",
+      effort: missingPairCount > 4 ? "1 day" : "half a day",
+      pairs: missingPairs
+    });
+  }
+  return {
+    status: "ready",
+    services,
+    areas,
+    missingServices,
+    missingServiceAreas,
+    missingPairCount,
+    missingPairs,
+    findings
+  };
 }

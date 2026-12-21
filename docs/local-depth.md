@@ -32,6 +32,15 @@ Built in `shared/local-depth.js` (pure rules), `worker/lib/local-depth.js` (snap
 - **Service-area businesses**: from the profile's `serviceArea`, flags a customer-location-only listing that shows
   a street address, more than 20 service areas, LocalBusiness markup that shows the address the profile hides or
   lists no `areaServed`, and service areas the site never names.
+- **Missing service and service-and-area pages** (`servicePageGap` in `shared/local-depth.js`): uses the Business
+  Profile primary category, additional categories, services and service areas; with several listings for the site it
+  uses their towns as the main areas. Without a connected profile it falls back to the local keywords and town the
+  owner entered. A service has a page when the crawled page's title, H1 or URL names it; a service-and-area pair has a
+  page when one page names both. Findings list the services with no page and the missing service/area pairs (at most
+  10), with fix text for one page per service per main area: service and town in the title, H1 and first line, buyer
+  questions reused from the report's existing question ideas, proof from that area (jobs done there, travel times or
+  reviews from customers there), and one clear next step. Google's doorway-page spam policy is the guard: findings
+  stay on main areas and the fix says to add real local detail, never near-identical town pages.
 
 ## LocalBusiness markup vs your business details
 
@@ -161,9 +170,9 @@ Help articles for owners: the Local businesses category in `shared/help-articles
 
 ## Agents and the API
 
-Every local action is also on `/v1` with an API key, under `/v1/audits/{audit_id}/`: `local-grid`, `gbp-performance`, `reviews`, `review-drafts`, `reviews/{review_id}/reply`, `review-watch`, `gbp-posts`, `gbp-edits` (with `preview`, `apply` and `{edit_id}/undo`), `review-requests` (with `cancel`) and `review-sources` (with `{source}` to remove). They share the `/api/reports/:id/...` handlers through `worker/routes/local-report.js`, which accepts either a session or an API key and resolves an audit id to its report.
+Every local action is also on `/v1` with an API key, under `/v1/audits/{audit_id}/`: `local-grid`, `gbp-performance`, `service-pages`, `reviews`, `review-drafts`, `reviews/{review_id}/reply`, `review-watch`, `gbp-posts`, `gbp-edits` (with `preview`, `apply` and `{edit_id}/undo`), `review-requests` (with `cancel`) and `review-sources` (with `{source}` to remove). They share the `/api/reports/:id/...` handlers through `worker/routes/local-report.js`, which accepts either a session or an API key and resolves an audit id to its report.
 
-The MCP tools are `get_local_grid`, `get_reviews`, `draft_review_replies`, `get_review_topics`, `run_review_topics`, `post_review_reply`, `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit`, `undo_gbp_edit`, `get_review_requests`, `send_review_requests` and `set_review_source`; `get_reviews` also returns the other review sites. The Zapier app and n8n node have a Send Review Requests action (with an optional review site), so a finished sale or job can ask for a review. Posting, publishing and applying need `confirm: true`. `apply_gbp_edit` takes `expected_before` (location name to the preview's before text); a location that changed since comes back with status `changed` and nothing is sent. The `seofixkit-local-seo` skill tells agents the workflow.
+The MCP tools are `get_local_grid`, `get_local_service_pages`, `get_reviews`, `draft_review_replies`, `get_review_topics`, `run_review_topics`, `post_review_reply`, `schedule_gbp_post`, `get_gbp_edit_preview`, `apply_gbp_edit`, `undo_gbp_edit`, `get_review_requests`, `send_review_requests` and `set_review_source`; `get_reviews` also returns the other review sites. The Zapier app and n8n node have a Send Review Requests action (with an optional review site), so a finished sale or job can ask for a review. Posting, publishing and applying need `confirm: true`. `apply_gbp_edit` takes `expected_before` (location name to the preview's before text); a location that changed since comes back with status `changed` and nothing is sent. The `seofixkit-local-seo` skill tells agents the workflow.
 
 ## Sending review requests
 

@@ -36,6 +36,7 @@ Read how the business shows on Google Maps, then answer reviews, post and edit t
 | --- | --- |
 | `list_audits` | Find the latest audit of the site |
 | `get_local_grid` | Maps rank at each grid point, share of local voice, change since last run, review velocity and Business Profile performance |
+| `get_local_service_pages` | Services with no page and missing service and main-area page pairs (at most 10), with fix text |
 | `get_reviews` | Unanswered Google reviews (with Google's reason when it rejected a reply), the review alert setting, and Facebook, Tripadvisor and Trustpilot ratings and latest reviews |
 | `set_review_source` | Add a Facebook, Tripadvisor or Trustpilot page to watch |
 | `get_review_requests` | Review sites a request can open, templates, connected mailbox and Twilio, and results |
@@ -52,6 +53,7 @@ Read how the business shows on Google Maps, then answer reviews, post and edit t
 ## Workflow
 
 1. Call `get_local_grid` for the latest audit. Lead with the keywords where the business is outside the top 3 for most of the grid, the rival that wins those points, and any drop in calls, direction requests or website clicks.
+   Call `get_local_service_pages` for the same audit and list the services with no page and the missing service and main-area pages. Fix with one page per service per main area, service and town in the title, H1 and first line, buyer questions from the report, proof from that area and one clear next step; never suggest near-identical town pages.
 2. Call `get_reviews`. Draft replies for up to 10 with `draft_review_replies`, show them, let the owner edit, then post each with `post_review_reply` and `confirm: true`. For Facebook or Trustpilot reviews from `otherSites`, pass `source`; Tripadvisor replies only work on Tripadvisor's own site. A review with `replyState: rejected` was turned down by Google: show the reason and draft a new reply. For what customers keep saying, call `get_review_topics` and lead with complaints that come up far more than at rivals. Never suggest what customers should write in a review.
 3. For a post, show the text, type, dates and button, then call `schedule_gbp_post` with `confirm: true`.
 4. For a profile change, call `get_gbp_edit_preview` and show a table: location, before, after. Apply only the rows the owner approves with `apply_gbp_edit`, passing each row's before text in `expected_before` and `confirm: true`. Google can review a change before it shows; the edit log in the next preview shows its status.

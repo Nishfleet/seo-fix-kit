@@ -903,7 +903,7 @@ export const HELP_ARTICLES = [
       "**What your Google profile sent you** shows calls, website clicks, directions, messages and bookings for the last 28 days against the 28 before, plus the searches that showed your profile. You need a connected Business Profile for this.",
       "**What the businesses beating you on Maps have that you don't** compares your profile and reviews with the rivals at the top of the grid, and lists directories they're on and you aren't.",
       "Each grid point is a paid Maps lookup that comes out of your plan's monthly data allowance. A bigger grid costs more, so the audit checks only as many keywords as fit in what's left and tells you how many it skipped. A Fix Pack covers 1 keyword; Pro and Agency Workspace cover 3.",
-      "Agents can read the grid with the MCP tool `get_local_grid` or `GET /v1/audits/{audit_id}/local-grid`."
+      "Agents can read the grid with the MCP tool `get_local_grid` or `GET /v1/audits/{audit_id}/local-grid`, and missing service or service-and-area pages with `get_local_service_pages` or `GET /v1/audits/{audit_id}/service-pages`."
     ],
     related: ["business-profile", "get-reviews", "rank-tracking"]
   },

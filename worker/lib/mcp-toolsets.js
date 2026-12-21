@@ -115,6 +115,7 @@ const SETS = {
   ],
   local: [
     "get_local_grid",
+    "get_local_service_pages",
     "get_reviews",
     "get_review_topics",
     "run_review_topics",

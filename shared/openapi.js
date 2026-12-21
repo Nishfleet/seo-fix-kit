@@ -2377,6 +2377,14 @@ export const OPENAPI = {
         "From the audit: the rank at each grid point per keyword with its summary and top rivals, share of local voice, the change since the last run and review velocity against rivals."
       )
     },
+    "/v1/audits/{audit_id}/service-pages": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getLocalServicePages",
+        "Find missing service and service-and-area pages",
+        "From the audit: services with no page naming them in the title, H1 or URL, and missing service and main-area page pairs (at most 10), based on the Business Profile categories, services, service areas or multiple listing towns, or the local keywords and town entered when no profile is connected. Each finding lists the missing services or pairs and a fix that puts the service and town in the title, H1 and first line, reuses buyer questions from the report, adds proof from that area, gives one clear next step, and follows Google's doorway-page spam policy."
+      )
+    },
     "/v1/audits/{audit_id}/gbp-performance": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: localOp(

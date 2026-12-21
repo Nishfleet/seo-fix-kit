@@ -353,6 +353,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/local-grid`);
   }
 
+  getLocalServicePages(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/service-pages`);
+  }
+
   getGbpPerformance(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/gbp-performance`);
   }

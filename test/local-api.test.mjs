@@ -52,7 +52,15 @@ function world({ paid = true } = {}) {
     localDepth: {
       status: "ready",
       voice: { share: 0.4 },
-      performance: { days: 28, current: { actions: 40 }, previous: { actions: 50 } }
+      performance: { days: 28, current: { actions: 40 }, previous: { actions: 50 } },
+      servicePages: {
+        status: "ready",
+        services: ["Coffee shop", "Catering"],
+        areas: ["Springfield"],
+        missingServices: ["Catering"],
+        missingServiceAreas: [{ service: "Catering", area: "Springfield" }],
+        missingPairs: [{ service: "Catering", area: "Springfield", key: "Catering in Springfield" }]
+      }
     }
   };
   db.insert("audit_reports", {
@@ -108,6 +116,13 @@ test("an agent with an API key reads the grid and performance, and schedules and
   assert.equal(read.shareOfVoice.share, 0.4);
   const performance = await (await api(`/v1/audits/${REPORT_ID}/gbp-performance`)).json();
   assert.equal(performance.performance.current.actions, 40);
+  const pages = await (await api(`/v1/audits/${REPORT_ID}/service-pages`)).json();
+  assert.deepEqual(pages.missingServices, ["Catering"]);
+  assert.deepEqual(
+    pages.missingPairs.map((pair) => pair.key),
+    ["Catering in Springfield"]
+  );
+  assert.deepEqual(pages.servicePages.missingServiceAreas, [{ service: "Catering", area: "Springfield" }]);
 
   const publishAt = new Date(Date.now() + 3 * 86_400_000).toISOString();
   const created = await api(`/v1/audits/${REPORT_ID}/gbp-posts`, {
@@ -147,13 +162,16 @@ test("the MCP local tools reach the same routes with the caller's key", async ()
   const parsed = JSON.parse(gridResult.content[0].text);
   assert.equal(parsed.grid.keywords[0].summary.top3, 4);
   assert.equal(parsed.performance.previous.actions, 50);
+  const pagesResult = await mcp("get_local_service_pages", { audit_id: REPORT_ID });
+  assert.equal(pagesResult.isError, false);
+  assert.deepEqual(JSON.parse(pagesResult.content[0].text).missingServices, ["Catering"]);
   const refused = await mcp("post_review_reply", { audit_id: REPORT_ID, review_id: "abcd", comment: "Thanks" });
   assert.equal(refused.isError, true);
 });
 
 test("local tools are locked without a paid plan", async () => {
   const { api } = world({ paid: false });
-  for (const path of ["local-grid", "gbp-performance", "gbp-edits", "gbp-posts"]) {
+  for (const path of ["local-grid", "gbp-performance", "service-pages", "gbp-edits", "gbp-posts"]) {
     const response = await api(`/v1/audits/${REPORT_ID}/${path}`);
     assert.equal(response.status, 402, path);
   }

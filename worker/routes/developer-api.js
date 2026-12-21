@@ -302,6 +302,7 @@ async function getDeveloperApiSummary(request, env) {
         "get_redirect_preview",
         "set_redirect",
         "get_local_grid",
+        "get_local_service_pages",
         "get_reviews",
         "draft_review_replies",
         "get_review_topics",

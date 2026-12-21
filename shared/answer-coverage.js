@@ -60,6 +60,7 @@ export const COVERAGE_RULES = Object.freeze([
     sources: ["Google Business Profile", "Local map rank checks"],
     needs: ["google"]
   },
+  { match: /\/service-pages$/, sources: ["Google Business Profile", AUDIT], needs: [] },
   { match: /\/competitor-ads$/, sources: ["Public ad libraries"], needs: [] },
   { match: /\/(paid-ads|ads-changes|ad-copy|ad-drafts)$/, sources: ["Ad accounts you connected"], needs: [] },
   { match: /^\/v1\/(page-check|draft-check)$/, sources: ["Live page check"], needs: [] },

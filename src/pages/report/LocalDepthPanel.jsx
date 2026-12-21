@@ -197,6 +197,60 @@ function PerformanceSection({ performance }) {
   );
 }
 
+function ServicePagesSection({ servicePages }) {
+  const missingServices = servicePages.missingServices || [];
+  const missingPairs = servicePages.missingPairs || [];
+  const hasGaps = missingServices.length > 0 || missingPairs.length > 0;
+  return (
+    <>
+      <h3>Service pages</h3>
+      <p className="quiet-note">
+        We checked {servicePages.services?.length || 0} service
+        {(servicePages.services?.length || 0) === 1 ? "" : "s"} and {servicePages.areas?.length || 0} main area
+        {(servicePages.areas?.length || 0) === 1 ? "" : "s"} against page titles, H1s and URLs.
+        {hasGaps
+          ? " Add pages only where you have real local proof: Google's doorway-page policy treats many near-identical town pages as spam."
+          : " Every service and every service-and-area pair has a page."}
+      </p>
+      {hasGaps && (
+        <>
+          <TableExport
+            filename="missing-service-pages"
+            label="missing service pages"
+            rows={[
+              ["Finding", "Service", "Main area"],
+              ...missingServices.map((service) => ["Service has no page", service, ""]),
+              ...missingPairs.map((pair) => ["Service and area page missing", pair.service, pair.area])
+            ]}
+          />
+          <div className="keyword-rank-grid">
+            {missingServices.map((service) => (
+              <KeywordRankRow
+                key={`service-${service}`}
+                tone="is-lost"
+                label="Service has no page"
+                title={service}
+                detail={`No page names ${service} in its title, H1 or URL.`}
+                proof="Put the service and town in the title, H1 and first line, add buyer questions and proof from that area, and end with one clear next step."
+              />
+            ))}
+            {missingPairs.map((pair) => (
+              <KeywordRankRow
+                key={`pair-${pair.key || `${pair.service}-${pair.area}`}`}
+                tone="is-lost"
+                label="Missing service and area page"
+                title={`${pair.service} in ${pair.area}`}
+                detail="No page names both this service and this main area in its title, H1 or URL."
+                proof="One page per service per main area, with real local proof and one clear next step, not a town-swapped template."
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
 function AskMapsSection({ askMaps }) {
   return (
     <>
@@ -468,6 +522,7 @@ export default function LocalDepthPanel({ depth, reportId }) {
       <ProfileStatus statuses={depth.statuses} />
       {depth.performance && <PerformanceSection performance={depth.performance} />}
       {depth.voice && <VoiceSection voice={depth.voice} compare={depth.compare} />}
+      {depth.servicePages && <ServicePagesSection servicePages={depth.servicePages} />}
       {depth.askMaps && <AskMapsSection askMaps={depth.askMaps} />}
       {depth.aiAnswers && (
         <>

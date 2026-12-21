@@ -84,3 +84,19 @@ export async function getGbpPerformance(request, env) {
   const performance = loaded.report.localDepth?.performance || null;
   return jsonNoStore({ ok: true, connected: Boolean(performance), performance });
 }
+
+export async function getLocalServicePages(request, env) {
+  const loaded = await paidLocalSite(request, env, "Missing service pages come with a paid plan.");
+  if (loaded.response) return loaded.response;
+  const depth = loaded.report.localDepth || loaded.report.local_depth || null;
+  const servicePages = depth?.servicePages || depth?.service_pages || null;
+  return jsonNoStore({
+    ok: true,
+    servicePages,
+    services: servicePages?.services || [],
+    areas: servicePages?.areas || [],
+    missingServices: servicePages?.missingServices || [],
+    missingServiceAreas: servicePages?.missingServiceAreas || [],
+    missingPairs: servicePages?.missingPairs || []
+  });
+}

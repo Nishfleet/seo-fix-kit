@@ -815,7 +815,8 @@ const reviewReplies = {
 const load_local_report = () => import("./routes/local-report.js");
 const localReport = {
   getGbpPerformance: lazy(load_local_report, "getGbpPerformance"),
-  getLocalGrid: lazy(load_local_report, "getLocalGrid")
+  getLocalGrid: lazy(load_local_report, "getLocalGrid"),
+  getLocalServicePages: lazy(load_local_report, "getLocalServicePages")
 };
 const load_review_requests = () => import("./routes/review-requests.js");
 const reviewRequests = {
@@ -2006,6 +2007,7 @@ app.post("/v1/audits/:id/gbp-edits/apply", route(gbpEdits.applyReportGbpEdit));
 app.post("/v1/audits/:id/gbp-edits/:editId/undo", route(gbpEdits.undoReportGbpEdit));
 app.get("/v1/audits/:id/gbp-performance", route(localReport.getGbpPerformance));
 app.get("/v1/audits/:id/local-grid", route(localReport.getLocalGrid));
+app.get("/v1/audits/:id/service-pages", route(localReport.getLocalServicePages));
 app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(badges.serveBadgeSvg));
 app.get("/score/:id/card.png", badgeRoute(badges.serveScoreCard));
 app.get("/score/:id", badgeRoute(badges.showScorePage));

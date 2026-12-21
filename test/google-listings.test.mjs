@@ -362,6 +362,104 @@ test("service-area businesses: hidden address, area count, markup and area pages
   assert.deepEqual(titles(null), []);
 });
 
+test("service pages: missing services and service/area pairs are flagged from the profile, full coverage is quiet", async () => {
+  const { buildLocalDepth, servicePageGap } = await import("../shared/local-depth.js");
+  const listing = {
+    title: "Pipes",
+    categories: {
+      primaryCategory: { displayName: "Service A" },
+      additionalCategories: [{ displayName: "Service B" }]
+    },
+    serviceArea: { places: { placeInfos: [{ placeName: "X" }, { placeName: "Y" }] } }
+  };
+  const onlyAX = [
+    { url: "https://site.example/a-in-x", rendered: { title: "Service A in X", h1s: ["Service A in X"] } }
+  ];
+  const gap = servicePageGap({
+    listing,
+    pages: onlyAX,
+    questions: ["How much does Service B cost in Y?"]
+  });
+  assert.deepEqual(gap.services, ["Service A", "Service B"]);
+  assert.deepEqual(gap.areas, ["X", "Y"]);
+  assert.deepEqual(gap.missingServices, ["Service B"]);
+  assert.deepEqual(gap.missingServiceAreas, [
+    { service: "Service A", area: "Y" },
+    { service: "Service B", area: "X" },
+    { service: "Service B", area: "Y" }
+  ]);
+  assert.equal(gap.findings.length, 2);
+  const serviceFinding = gap.findings.find((finding) => finding.services);
+  assert.deepEqual(serviceFinding.services, ["Service B"]);
+  assert.match(serviceFinding.title, /Service B/);
+  const pairFinding = gap.findings.find((finding) => finding.pairs);
+  assert.deepEqual(
+    pairFinding.pairs.map((pair) => `${pair.service} in ${pair.area}`),
+    ["Service A in Y", "Service B in X", "Service B in Y"]
+  );
+  assert.match(pairFinding.fix, /one page per service per main area/i);
+  assert.match(pairFinding.fix, /title, H1 and first line/i);
+  assert.match(pairFinding.fix, /How much does Service B cost in Y\?/);
+  assert.match(pairFinding.fix, /jobs done there, travel times or a review from a customer there/i);
+  assert.match(pairFinding.fix, /one clear next step/i);
+  assert.match(pairFinding.fix, /doorway-page/i);
+  assert.match(pairFinding.source, /spam-policies/);
+
+  const depth = buildLocalDepth({ listing, pages: onlyAX });
+  assert.equal(depth.status, "ready");
+  assert.deepEqual(depth.servicePages.missingServices, ["Service B"]);
+  assert.deepEqual(
+    depth.findings.filter((finding) => finding.services || finding.pairs).map((finding) => finding.title),
+    [
+      "Missing service pages: Service B",
+      "Missing service and area pages: Service A in Y, Service B in X, Service B in Y"
+    ]
+  );
+
+  const everyPage = ["A", "B"].flatMap((service) =>
+    ["X", "Y"].map((area) => ({
+      url: `https://site.example/${service.toLowerCase()}-${area.toLowerCase()}`,
+      rendered: { title: `Service ${service} in ${area}`, h1s: [] }
+    }))
+  );
+  const complete = servicePageGap({ listing, pages: everyPage });
+  assert.deepEqual(complete.missingServices, []);
+  assert.deepEqual(complete.missingServiceAreas, []);
+  assert.deepEqual(complete.findings, []);
+
+  const fallback = servicePageGap({
+    localSeo: { address: "1 Main St, Leeds", localKeywords: ["Plumber", "Boiler repair"] },
+    pages: [
+      {
+        url: "https://site.example/leeds-plumber",
+        rendered: { title: "Leeds plumber", h1s: ["Plumber in Leeds"] }
+      }
+    ]
+  });
+  assert.deepEqual(fallback.services, ["Plumber", "Boiler repair"]);
+  assert.deepEqual(fallback.areas, ["Leeds"]);
+  assert.deepEqual(fallback.missingServices, ["Boiler repair"]);
+  assert.deepEqual(fallback.missingServiceAreas, [{ service: "Boiler repair", area: "Leeds" }]);
+
+  const multi = servicePageGap({
+    locations: [
+      {
+        websiteUri: "https://site.example/",
+        storefrontAddress: { locality: "X" },
+        categories: { primaryCategory: { displayName: "Service A" } }
+      },
+      {
+        websiteUri: "https://site.example/y",
+        storefrontAddress: { locality: "Y" },
+        categories: { primaryCategory: { displayName: "Service A" } }
+      }
+    ],
+    pages: onlyAX
+  });
+  assert.deepEqual(multi.areas, ["X", "Y"]);
+  assert.deepEqual(multi.missingServiceAreas, [{ service: "Service A", area: "Y" }]);
+});
+
 test("multi-location: every listing is checked against its page, and hidden store locators are flagged", async () => {
   const { multiLocationAudit, multiLocationTeaser, storeLocatorFindings, uncrawledLocationUrls } =
     await import("../shared/multi-location.js");

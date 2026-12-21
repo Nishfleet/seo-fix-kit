@@ -56,7 +56,13 @@ import { gateGoldenPages } from "./golden-pages.js";
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
 import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
-import { multiLocationAudit, storeLocatorFindings, uncrawledLocationUrls, urlKey } from "./multi-location.js";
+import {
+  multiLocationAudit,
+  siteLocations,
+  storeLocatorFindings,
+  uncrawledLocationUrls,
+  urlKey
+} from "./multi-location.js";
 import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "./local-depth.js";
 import { reviewRequestKit } from "./review-requests.js";
 import { buildConsentGap, consentCrawlSignals } from "./consent-gap.js";
@@ -754,6 +760,9 @@ export function createAuditEngine({
       host: new URL(startUrl).hostname
     });
     if (localSeoPack) report.localSeoPack = localSeoPack;
+    const localHost = new URL(startUrl).hostname;
+    const business = options.googleListings?.business;
+    const localLocations = business?.checked ? siteLocations(business.locations || [], localHost) : [];
     const localDepth = buildLocalDepth({
       grid: options.localRankGrid,
       listing: listedBusiness(options, startUrl),
@@ -762,8 +771,12 @@ export function createAuditEngine({
       history: options.localDepth?.history || [],
       aiAnswers: options.localDepth?.aiAnswers || null,
       statuses: listingStatuses(options),
-      host: new URL(startUrl).hostname,
-      now: clock.now()
+      host: localHost,
+      now: clock.now(),
+      pages,
+      locations: localLocations,
+      localSeo: options.localSeo || {},
+      questions: localQuestionIdeas(options, pages)
     });
     if (localDepth) report.localDepth = localDepth;
     const multiLocation = await multiLocationFor(options, startUrl, pages, checkUrl, clock.now());
@@ -6737,6 +6750,40 @@ function decodeEntities(value) {
 }
 
 const SYSTEM_CLOCK = Object.freeze({ now: () => Date.now() });
+
+function localQuestionIdeas(options = {}, pages = []) {
+  const ideas = [];
+  const add = (value) => {
+    const text =
+      typeof value === "string"
+        ? value
+        : value?.heading || value?.query || value?.question || value?.text || value?.prompt || "";
+    const clean = String(text || "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (clean) ideas.push(clean);
+  };
+  for (const row of options.searchOpportunities?.questions || []) add(row);
+  for (const row of options.questionIdeas || []) add(row);
+  if (options.rankTracking?.status === "ready") {
+    const insights = buildPageSerpInsights(options.rankTracking, pages.map(serpPageInput));
+    for (const row of insights?.questions || []) for (const question of row.missing || []) add(question);
+  }
+  for (const row of options.keywordRows || options.keywordRankRows || []) {
+    const query = String(row?.query || row?.keyword || "").trim();
+    if (
+      query &&
+      (/^(who|what|when|where|why|how|which|can|could|should|would|will|do|does|did|is|are|was|were|has|have)\b/i.test(
+        query
+      ) ||
+        query.endsWith("?"))
+    ) {
+      add(query);
+    }
+  }
+  for (const row of options.localDepth?.aiAnswers?.prompts || []) add(row?.prompt);
+  return ideas;
+}
 
 function listedBusiness(options, startUrl) {
   const business = options.googleListings?.business;

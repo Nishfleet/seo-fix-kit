@@ -3059,6 +3059,20 @@
     "issue": "local-seo"
   },
   {
+    "title": "Missing service and area pages",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
+    "title": "Missing service pages",
+    "severity": "warning",
+    "area": "local",
+    "source": "local-depth.js",
+    "issue": ""
+  },
+  {
     "title": "The businesses that take the map pack have more Google reviews than you (… vs …)",
     "severity": "warning",
     "area": "local",
