@@ -8,7 +8,7 @@ import {
 } from "../worker/lib/dodo-products.js";
 import { createTestD1 } from "./support/d1.mjs";
 
-const live = { DODO_SEOFIXKIT_API_KEY: "k", DODO_SEOFIXKIT_ENVIRONMENT: "live" };
+const live = { DODO_SEOFIXKIT_API_KEY: "k", DODO_SEOFIXKIT_ENVIRONMENT: "live", DODO_SEOFIXKIT_BRAND_ID: "brnd_1" };
 
 function dodo(existing = []) {
   const calls = [];
@@ -25,7 +25,8 @@ test("yearly plans and the rank add-on are found or created once, stored in D1 a
   const db = createTestD1();
   const env = { ...live, WAITLIST_DB: db, DODO_SEOFIXKIT_PRODUCT_RANK_DAILY_500_ID: "pdt_env_rank" };
   const { calls, fetchImpl } = dodo([
-    { product_id: "pdt_old_pro_year", name: "SEO Fix Kit Pro (yearly)", is_recurring: true }
+    { product_id: "pdt_other_brand", name: "SEO Fix Kit Pro (yearly)", is_recurring: true, brand_id: "brnd_2" },
+    { product_id: "pdt_old_pro_year", name: "SEO Fix Kit Pro (yearly)", is_recurring: true, brand_id: "brnd_1" }
   ]);
   const first = await ensureDodoProducts(env, { fetchImpl });
   assert.deepEqual(first, {
@@ -37,6 +38,7 @@ test("yearly plans and the rank add-on are found or created once, stored in D1 a
   assert.equal(post.body.price.price, 249_000);
   assert.equal(post.body.price.payment_frequency_interval, "Year");
   assert.equal(post.body.tax_category, "saas");
+  assert.equal(post.body.brand_id, "brnd_1", "made under the SEO Fix Kit brand");
 
   const again = await ensureDodoProducts(env, { fetchImpl });
   assert.deepEqual(again, { created: [], found: [] }, "a second run calls nothing");

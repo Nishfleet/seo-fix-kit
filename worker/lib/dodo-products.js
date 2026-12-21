@@ -1,6 +1,6 @@
-import { dodoApiKey, dodoBaseUrl } from "../../shared/dodo.js";
+import { dodoApiKey, dodoBaseUrl, dodoBrandId } from "../../shared/dodo.js";
 
-/** @typedef {{ envName: string, name: string, description: string, cents: number, interval: "Month" | "Year" }} ManagedProduct */
+/** @typedef {{ envName: string, name: string, aliases?: string[], description: string, cents: number, interval: "Month" | "Year" }} ManagedProduct */
 
 /** @type {ManagedProduct[]} */
 export const MANAGED_PRODUCTS = [
@@ -21,6 +21,7 @@ export const MANAGED_PRODUCTS = [
   {
     envName: "DODO_SEOFIXKIT_PRODUCT_RANK_DAILY_500_ID",
     name: "SEO Fix Kit 500 daily keywords",
+    aliases: ["500 daily keywords"],
     description: "Checks up to 500 keywords in Google every day. Billed monthly, cancel any time.",
     cents: 1_500,
     interval: "Month"
@@ -73,9 +74,10 @@ export async function withDodoProducts(env) {
   return Object.keys(ids).length ? { ...env, ...ids } : env;
 }
 
-/** @param {ManagedProduct} product */
-const createBody = (product) => ({
+/** @param {ManagedProduct} product @param {string} brandId */
+const createBody = (product, brandId) => ({
   name: product.name,
+  ...(brandId ? { brand_id: brandId } : {}),
   description: product.description,
   tax_category: "saas",
   price: {
@@ -92,9 +94,12 @@ const createBody = (product) => ({
   }
 });
 
-/** @param {any} item @param {ManagedProduct} product */
-const sameProduct = (item, product) =>
-  String(item?.name || "").trim() === product.name && item?.is_recurring !== false && !item?.archived;
+/** @param {any} item @param {ManagedProduct} product @param {string} brandId */
+const sameProduct = (item, product, brandId) =>
+  [product.name, ...(product.aliases || [])].includes(String(item?.name || "").trim()) &&
+  item?.is_recurring !== false &&
+  !item?.archived &&
+  (!brandId || !item?.brand_id || item.brand_id === brandId);
 
 /** @param {any} env
  * @param {{ fetchImpl?: typeof fetch, now?: number }} [options]
@@ -109,6 +114,7 @@ export async function ensureDodoProducts(env, { fetchImpl = vendorFetch, now = D
   );
   if (!missing.length) return { created: [], found: [] };
   const headers = { authorization: `Bearer ${apiKey}`, "content-type": "application/json" };
+  const brandId = String(dodoBrandId(env) || "");
   const existing = [];
   for (let page = 0; page < 10; page += 1) {
     const response = await fetchImpl(`${base}/products?page_size=100&page_number=${page}&recurring=true`, {
@@ -123,13 +129,13 @@ export async function ensureDodoProducts(env, { fetchImpl = vendorFetch, now = D
   const created = [];
   const found = [];
   for (const product of missing) {
-    let id = String(existing.find((item) => sameProduct(item, product))?.product_id || "");
+    let id = String(existing.find((item) => sameProduct(item, product, brandId))?.product_id || "");
     if (id) found.push(product.envName);
     else {
       const response = await fetchImpl(`${base}/products`, {
         method: "POST",
         headers,
-        body: JSON.stringify(createBody(product)),
+        body: JSON.stringify(createBody(product, brandId)),
         signal: AbortSignal.timeout(10_000)
       });
       const body = await response.json().catch(() => null);
