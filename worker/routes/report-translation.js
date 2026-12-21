@@ -8,6 +8,7 @@ import { hasAnyPaidPlan } from "../lib/paid-features.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { isAiBudgetError, meteredAiFetch } from "../lib/spend-budget.js";
 import { parseJson } from "../lib/text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const BATCH_SIZE = 50;
 const CONCURRENCY = 3;
@@ -140,15 +141,10 @@ export async function getReportTranslation(request, env) {
   return jsonNoStore(view(row, { paid: loaded.paid, enabled: translatorConfigured(env), language: loaded.language }));
 }
 
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- the fixed Anthropic API host, never a user-supplied URL
-  return fetch(input, init);
-}
-
 export async function runReportTranslation(
   request,
   env,
-  { fetcher = vendorFetch, now = Date.now(), wait = defaultWait } = {}
+  { fetcher = safeFetch, now = Date.now(), wait = defaultWait } = {}
 ) {
   const loaded = await load(request, env);
   if (loaded.response) return loaded.response;

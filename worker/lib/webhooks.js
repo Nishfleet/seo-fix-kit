@@ -1,4 +1,4 @@
-import { isPrivateHostname, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { fetchPublicOnce, isPrivateHostname, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { hmacSha256Hex } from "./security.js";
 import { cleanText, parseJson } from "./text.js";
 import { chatMessage, chatWebhookKind } from "./slack.js";
@@ -328,8 +328,7 @@ async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
   const maxAttempts = Math.max(Number(options.maxAttempts || WEBHOOK_DELIVERY_MAX_ATTEMPTS), 1);
   const timeoutMs = Math.max(Number(options.timeoutMs || WEBHOOK_DELIVERY_TIMEOUT_MS), 1000);
   const eventBudgetMs = Math.max(Number(options.eventBudgetMs || WEBHOOK_DELIVERY_EVENT_BUDGET_MS), 1000);
-  // eslint-disable-next-line no-restricted-globals -- deliverApiWebhook checks publicWebhookUrlStatus and the private-address resolver, and never follows redirects
-  const fetcher = options.fetcher || fetch;
+  const fetcher = options.fetcher || safeFetch;
   const privateAddressResolver = options.resolvesToPrivateAddress || resolvesToPrivateAddress;
   const sleepFn = options.sleep || sleep;
   const deadline = Date.now() + eventBudgetMs;
@@ -402,7 +401,7 @@ async function fetchWithTimeout(fetcher, url, options, timeoutMs) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetcher(url, { ...options, signal: controller.signal });
+    return await fetchPublicOnce(url, { ...options, signal: controller.signal }, { fetcher });
   } catch (error) {
     if (error?.name === "AbortError") {
       throw new Error(`Webhook delivery timed out after ${timeoutMs}ms.`, { cause: error });

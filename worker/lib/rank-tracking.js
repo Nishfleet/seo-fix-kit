@@ -31,6 +31,7 @@ import { dailyRankSettings, queueRankChecks, rankQueueOn, refreshDailyKeywords }
 import { rankDailyAddonActive } from "./addons.js";
 
 import { BudgetSpentError, routeCall, routeProviders } from "./provider-router.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const SERPER_URL = "https://google.serper.dev/search";
 const LITESCRAPE_URL = "https://api.litescrape.com/api/google";
@@ -284,7 +285,7 @@ function authorityOf(env, domain, memo) {
 export async function rankTrackingForAudit(
   env,
   job,
-  { keywordRows, searchConsoleRows, competitorUrls, fetcher = vendorFetch, now = Date.now() }
+  { keywordRows, searchConsoleRows, competitorUrls, fetcher = safeFetch, now = Date.now() }
 ) {
   if (!rankTrackingOn(env)) return null;
   const domain = registrableDomain(job?.target_url);
@@ -742,9 +743,4 @@ function overviewRow(overview, domain, competitors) {
     sources: [...new Set(sources)].slice(0, 10),
     text: overview.text
   };
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
-  return fetch(input, init);
 }

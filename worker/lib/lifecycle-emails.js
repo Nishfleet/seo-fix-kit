@@ -9,6 +9,7 @@ import {
 } from "../../shared/email-layout.js";
 import { isLocalSendHour } from "../../shared/client-locale.js";
 import { earlyBirdOffer } from "../../shared/early-bird.js";
+import { TRIAL_REMINDER_DAYS_BEFORE } from "../../shared/trial-timeline.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { ownerCanFix } from "../../shared/platform-limits.js";
@@ -1036,7 +1037,7 @@ async function dueTrialEndings(env, now) {
       OFFER_KEYS.MONITORING,
       OFFER_KEYS.AGENCY_WORKSPACE,
       now.toISOString(),
-      new Date(now.getTime() + 3 * 24 * HOUR).toISOString()
+      new Date(now.getTime() + TRIAL_REMINDER_DAYS_BEFORE * 24 * HOUR).toISOString()
     )
     .all()
     .catch(() => ({ results: [] }));

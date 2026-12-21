@@ -3,6 +3,7 @@ import { alertParts } from "./slack.js";
 import { cleanText, parseJson } from "./text.js";
 import { bareSiteHost, canReachMember } from "../../shared/team-access.js";
 import { memberHostsByEmail } from "./team-sites.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const PUSH_KINDS = Object.freeze({
   "page.critical_change": "A critical change on a page",
@@ -163,18 +164,13 @@ export async function vapidAuthorization(env, endpoint, now = Date.now()) {
   return `vapid t=${unsigned}.${b64urlEncode(signature)}, k=${env.VAPID_PUBLIC_KEY}`;
 }
 
-function pushFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- push endpoints are limited to the browser vendors' push services by isPushEndpoint
-  return fetch(input, init);
-}
-
 const PUSH_TIMEOUT_MS = 8000;
 
 export async function sendPush(
   env,
   subscription,
   message,
-  { fetcher = pushFetch, ttl = 86400, urgency = "normal", timeoutMs = PUSH_TIMEOUT_MS } = {}
+  { fetcher = safeFetch, ttl = 86400, urgency = "normal", timeoutMs = PUSH_TIMEOUT_MS } = {}
 ) {
   if (!isPushEndpoint(subscription.endpoint)) return { ok: false, gone: true, status: 0 };
   const body = await encryptPushPayload({

@@ -10,6 +10,7 @@ import {
 import { cleanText } from "../../shared/text.js";
 import { openSecret, sealSecret } from "./google.js";
 import { parseJson } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const TRIPADVISOR = "https://api.content.tripadvisor.com/api/v1/location";
 const TRUSTPILOT = "https://api.trustpilot.com/v1/business-units";
@@ -41,11 +42,6 @@ export class ReviewSourceError extends Error {
     super(message);
     this.status = status;
   }
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed Tripadvisor, Trustpilot and Facebook Graph API hosts
-  return fetch(input, init);
 }
 
 const bare = (site) =>
@@ -236,7 +232,7 @@ async function saveSource(env, row, now) {
     .run();
 }
 
-export async function linkReviewSource(env, ownerEmail, site, input, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function linkReviewSource(env, ownerEmail, site, input, { fetcher = safeFetch, now = Date.now() } = {}) {
   const source = String(input?.source || "");
   if (!Object.hasOwn(REVIEW_SOURCES, source)) throw new ReviewSourceError("Pick Facebook, Tripadvisor or Trustpilot.");
   if (!reviewSourcesOn(env)[source])
@@ -310,7 +306,7 @@ async function storeRead(env, row, read, now) {
   return sorted.low.map((review) => ({ ...review, source: row.source }));
 }
 
-export async function checkReviewSources(env, ownerEmail, site, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function checkReviewSources(env, ownerEmail, site, { fetcher = safeFetch, now = Date.now() } = {}) {
   const dayAgo = new Date(now - DAY_MS + 60_000).toISOString();
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM review_sources WHERE owner_email = ? AND site = ? AND (checked_at IS NULL OR checked_at < ?)`
@@ -356,7 +352,7 @@ export function facebookAuthorizationUrl(env, { redirectUri, state }) {
   return url.toString();
 }
 
-export async function connectFacebook(env, ownerEmail, { code, redirectUri }, fetcher = vendorFetch) {
+export async function connectFacebook(env, ownerEmail, { code, redirectUri }, fetcher = safeFetch) {
   const short = await fetcher(
     `${GRAPH}/oauth/access_token?${new URLSearchParams({
       client_id: env.META_APP_ID,
@@ -457,7 +453,7 @@ export async function connectTrustpilot(
   env,
   ownerEmail,
   { code, redirectUri },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   const payload = await trustpilotTokenCall(
     env,
@@ -495,7 +491,7 @@ export async function replyToSourceReview(
   ownerEmail,
   site,
   input,
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   const source = String(input?.source || "");
   const reviewId = String(input?.reviewId || "");

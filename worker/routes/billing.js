@@ -121,6 +121,7 @@ import {
   safeHostname
 } from "../lib/text.js";
 import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const ReportCheckoutBody = body({
   reportId: text(140),
@@ -1787,6 +1788,12 @@ async function getBillingSummary(request, env) {
       .catch(() => false)
   ]);
   const pricing = await billingPricingState(request, env, access, dodoConfig);
+  const trialPrice =
+    trialEligible && proTrialDays(env)
+      ? await dodoListedProductPrice(env, planProductFor(request, env, MONITORING_PLAN, "month").productId).catch(
+          () => null
+        )
+      : null;
   const offers = await offerCatalogForOwner(env, access.ownerEmail, {
     fixPackCheckoutReady: dodoConfig.checkoutReady,
     monitoringCheckoutReady,
@@ -1860,6 +1867,8 @@ async function getBillingSummary(request, env) {
       checkoutReady: monitoringCheckoutReady,
       trial: {
         days: trialEligible ? proTrialDays(env) : 0,
+        price: trialPrice?.price || "",
+        cadence: trialPrice?.cadence || "",
         endsAt: trialEndsAt,
         provider: shopifyBilled ? SHOPIFY_BILLING_PROVIDER : "dodo"
       },
@@ -2869,8 +2878,7 @@ async function fetchDodoJson(url, options) {
   if (!url) {
     throw Object.assign(new Error("Dodo environment is not configured."), { code: "DODO_ENVIRONMENT_MISSING" });
   }
-  // eslint-disable-next-line no-restricted-globals -- Dodo Payments API, fixed vendor host, not a customer URL
-  const response = await fetch(url, {
+  const response = await safeFetch(url, {
     ...options,
     signal: AbortSignal.timeout(12_000)
   });

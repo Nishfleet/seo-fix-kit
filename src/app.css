@@ -8258,6 +8258,26 @@
   margin: 0;
 }
 
+/* Honest trial timeline next to the Pro button. */
+.app-shell .trial-timeline {
+  border-left: 2px solid var(--line-accent);
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 14px 0 8px;
+  padding: 0 0 0 12px;
+}
+.app-shell .trial-timeline li {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.app-shell .trial-timeline strong {
+  color: var(--ink);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
 /* Outcome-first unlock panel on teaser reports. */
 .teaser-unlock .teaser-stakes {
   display: grid;

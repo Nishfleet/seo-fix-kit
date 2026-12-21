@@ -101,7 +101,7 @@ export function AdminDashboard({
             <div className="section-heading admin-heading">
               <div>
                 <p className="beta-eyebrow">Revenue &amp; product</p>
-                <h2>MRR, cohorts, adoption and refunds</h2>
+                <h2>MRR, signup funnel, cohorts, adoption and refunds</h2>
               </div>
               {!showRevenue && (
                 <button className="action-link" onClick={() => setShowRevenue(true)} type="button">

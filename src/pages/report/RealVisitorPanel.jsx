@@ -177,6 +177,17 @@ function AiVisits({ visits }) {
   );
 }
 
+function ClarityAiNote({ clarity }) {
+  if (!clarity?.sessions) return null;
+  return (
+    <p className="quiet-note">
+      Microsoft Clarity also counted {formatCount(clarity.sessions)} sessions from AI answers in the same days:{" "}
+      {clarity.engines.map((row) => `${row.engine} ${formatCount(row.sessions)}`).join(", ")}. That is Clarity’s own
+      count, shown apart so no visit is counted twice.
+    </p>
+  );
+}
+
 const SOURCE_LABEL = {
   site: (from) => `from ${from}`,
   page: (from) => `from your page ${from}`,
@@ -265,6 +276,7 @@ export default function RealVisitorPanel({ reportId }) {
         </div>
       )}
       {data.data?.connected && <AiVisits visits={data.data.aiVisits} />}
+      <ClarityAiNote clarity={data.data?.clarityAi} />
       {data.data?.connected && <MissingPages pages={data.data.missingPages} />}
       {data.data?.connected && !ready && !setup && (
         <p className="quiet-note">

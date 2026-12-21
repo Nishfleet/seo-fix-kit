@@ -734,6 +734,12 @@ export class SeoFixKit {
     });
   }
 
+  getClarityInsights(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/clarity`, {
+      query: pick(params, ["days"])
+    });
+  }
+
   getAiFixVerdicts(params = {}) {
     return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-fix-verdicts`, {
       query: pick(params, ["day", "window"])
