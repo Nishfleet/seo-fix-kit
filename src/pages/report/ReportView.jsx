@@ -97,6 +97,7 @@ const UpdateImpactPanel = lazy(() => import("./UpdateImpactPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 const ContentRefreshPanel = lazy(() => import("./ContentRefreshPanel.jsx"));
 const QualityAuditPanel = lazy(() => import("./QualityAuditPanel.jsx"));
+const BuyingPsychologyPanel = lazy(() => import("./BuyingPsychologyPanel.jsx"));
 const SegmentsPanel = lazy(() => import("./SegmentsPanel.jsx"));
 const ContentPolicyPanel = lazy(() => import("./ContentPolicyPanel.jsx"));
 
@@ -269,6 +270,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     report.qualityAudit?.status === "ready" && (
       <Suspense key="quality-audit" fallback={null}>
         <QualityAuditPanel audit={report.qualityAudit} />
+      </Suspense>
+    ),
+    report.buyingPsychology?.pages?.length > 0 && (
+      <Suspense key="buying-psychology" fallback={null}>
+        <BuyingPsychologyPanel review={report.buyingPsychology} />
       </Suspense>
     ),
     report.id && !report.teaser && (

@@ -184,6 +184,7 @@ import {
 } from "./snippet-builders.js";
 import { schemaVocabFindings, schemaVocabProblems } from "./schema-vocab-rules.js";
 import { complianceFindings } from "./compliance-rules.js";
+import { buildBuyingPsychology, buyingPageFacts } from "./buying-psychology.js";
 import { aiActFindings } from "./ai-act-rules.js";
 import {
   AGENT_DISCOVERY_FILES,
@@ -820,6 +821,14 @@ export function createAuditEngine({
       report.qualityAudit = { ...qualityAudit };
       delete report.qualityAudit.findings;
     }
+    const buyingPsychology = buildBuyingPsychology({
+      pages,
+      skipTitles: (qualityAudit.findings || []).some((finding) => /testimonials or customer logos/i.test(finding.title))
+        ? ["No customer proof on home"]
+        : []
+    });
+    for (const page of pages) delete page.buying;
+    if (buyingPsychology.summary) report.buyingPsychology = buyingPsychology.summary;
     const carbon = carbonSummary(pages, { sessions28: options.searchPerformance?.totals?.sessions || 0 });
     if (carbon) {
       const { heaviest, ...stored } = carbon;
@@ -916,6 +925,7 @@ export function createAuditEngine({
       ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname }),
       ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes }),
       ...(qualityAudit.findings || []),
+      ...buyingPsychology.findings,
       ...(contentPolicy?.findings || []),
       ...(localSeoPack?.findings || []),
       ...(localDepth?.findings || []),
@@ -1502,6 +1512,10 @@ export function createAuditEngine({
         })
       : null;
     delete rendered.assetHeaders;
+    const builtByScript = renderedFacts && (renderedFacts.wordCount || 0) > (staticFacts.wordCount || 0) * 2 + 50;
+    const buyingHtml = renderedFacts?.buyingMarkup || (builtByScript ? "" : staticFetch.body || "");
+    const buying = isHtml && buyingHtml ? buyingPageFacts(buyingHtml, finalUrl, { now: clock.now() }) : null;
+    if (renderedFacts) delete renderedFacts.buyingMarkup;
 
     return {
       url,
@@ -1519,6 +1533,7 @@ export function createAuditEngine({
       ...(brokenAssets.length ? { brokenAssets } : {}),
       ...(schemaFacts ? { schemaFacts } : {}),
       ...(storeLegal ? { storeLegal } : {}),
+      ...(buying ? { buying } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
       ...(decision.reason ? { renderReason: decision.reason } : {}),
@@ -3564,6 +3579,12 @@ async function extractRenderedFacts(browser, url, options = {}) {
         bodySample: bodyText.slice(0, 280),
         leadText: leadText.slice(0, 600),
         tableCount: document.querySelectorAll("table").length,
+        buyingMarkup:
+          /^\/(?:index\.html?|home|[a-z]{2}(?:-[a-z]{2})?)?\/?$|\/(?:pricing|plans|prices|price|plans-and-pricing|plans-pricing|pricing-plans|tarifs|preise|precios|prezzi|prijzen)(?:\.html?)?\/?$/i.test(
+            location.pathname
+          )
+            ? document.documentElement.outerHTML.slice(0, 1500000)
+            : "",
         firstScreen: (() => {
           const fold = window.innerHeight || 800;
           const shown = (node) => {
