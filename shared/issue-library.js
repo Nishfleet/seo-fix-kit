@@ -77,9 +77,9 @@ export const ISSUE_LIBRARY = [
     slug: "multiple-h1",
     area: "content",
     name: "Multiple H1s and heading order",
-    why: "Headings are the outline of a page. Several H1s, skipped levels or the same H1 on many pages make that outline unclear to people using screen readers and to search engines.",
+    why: "Headings are the outline of a page. Google copes with several H1s, so they are not a ranking problem, but skipped levels, several H1s or the same H1 on many pages make that outline unclear to people using screen readers.",
     fix: [
-      "Use one H1 per page, then H2 for sections and H3 inside them.",
+      "Make the heading that names the page's topic the H1, then use H2 for sections and H3 inside them.",
       "Don't skip a level, and keep the H1 short and specific to the page."
     ],
     example: "3 H1 elements on /",
@@ -89,7 +89,7 @@ export const ISSUE_LIBRARY = [
     slug: "thin-content",
     area: "content",
     name: "Thin content",
-    why: "Pages with very little text rarely rank, because there is little for a search engine or an AI answer to understand or quote.",
+    why: "Google has no minimum word count, but pages with very little text often miss what searchers want, and leave little for a search engine or an AI answer to understand or quote.",
     fix: [
       "Add the details a buyer needs: what it is, who it's for, price, how it works, answers to common questions.",
       "Merge near-empty pages into a stronger page and redirect them."
