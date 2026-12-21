@@ -2,6 +2,7 @@ import { vendorCallBilled } from "../../shared/spend-budget.js";
 import { cleanText } from "../../shared/text.js";
 import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const REVIEW_DRAFT_COST_USD = 0.05;
 const TIMEOUT_MS = 90_000;
@@ -60,7 +61,7 @@ export function reviewReplyPrompt(business, reviews) {
 export async function draftReviewReplies(
   env,
   { ownerEmail, accessMode, business, reviews, reportId = "" },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   if (!env?.AI_VISIBILITY_ANTHROPIC_API_KEY)
     throw new ReviewDraftError("AI review replies aren't switched on yet.", 503, "REVIEW_REPLIES_OFF");
@@ -117,9 +118,4 @@ export async function draftReviewReplies(
   if (!replies.length)
     throw new ReviewDraftError("The reply writer didn't return usable drafts. Try again.", 502, "DRAFT_FAILED");
   return replies;
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- the fixed Anthropic API host, never a user-supplied URL
-  return fetch(input, init);
 }
