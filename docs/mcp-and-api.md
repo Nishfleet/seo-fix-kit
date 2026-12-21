@@ -134,6 +134,7 @@ so the site's CI and preview deploys run on that pull request.
 | `get_ai_visibility_ideas` | Buyer questions the site isn't tracking yet, from Search Console, People also ask and fan-out |
 | `get_ai_visibility_topics` | Per topic, Google rankings next to how often AI answers name the site |
 | `get_ai_sentiment` | Tone per engine, opinions by aspect for the brand and each rival, and what drives negative opinions (`GET /v1/ai-visibility/sites/{id}/sentiment`) |
+| `get_ai_cited_sources` | Sites the answers cite, cheapest per citation first: answers, questions and engines per site, whether it names you, sells-posts signals, cost tier with basis, and citations per $100 (`GET /v1/ai-visibility/sites/{id}/cited-sources`) |
 | `untrack_ai_visibility` | Stops tracking a site and deletes its AI answer history (needs `confirm: true`) |
 | `run_ai_visibility` | Checks a tracked site in AI answers now, once per 24 hours, included in the plan (needs `confirm: true`) |
 | `get_ai_fix_verdict` | Before-and-after verdict for recent fixes, fix PRs and notes (or one day): named and cited change with a 95% interval, and other changes in the window |

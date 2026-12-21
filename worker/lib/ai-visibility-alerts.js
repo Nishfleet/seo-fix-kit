@@ -1,5 +1,12 @@
 import robotsParser from "robots-parser";
-import { listPageMentions } from "../../shared/ai-visibility-depth.js";
+import { listPageMentions, pageText } from "../../shared/ai-visibility-depth.js";
+import { extractLinks, salePageLinks, sellsPostsSignals } from "../../shared/backlink-audit.js";
+import {
+  CITED_SOURCE_LIMITS,
+  placementCost,
+  rankCitedSources,
+  salePagePrice
+} from "../../shared/cited-source-value.js";
 import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../shared/ai-visibility.js";
 import { rangeText } from "../../shared/rate-range.js";
 import { escapeHtml } from "../../shared/html.js";
@@ -77,6 +84,70 @@ export async function checkListPages(
       return { ...page, includesYou: null, rivals: [] };
     }
   });
+}
+
+async function readPage(url, fetcher, resolver, memo) {
+  if (!(await robotsAllow(url, fetcher, resolver, memo))) return null;
+  const response = await politeGet(url, fetcher, resolver);
+  if (!response.ok) {
+    response.body?.cancel?.().catch?.(() => {});
+    return null;
+  }
+  return readCapped(response, LIST_BYTES);
+}
+
+/** @param {any[]} rows cited domains from citedSourceDomains
+ * @param {any} plan the run plan, for the brand names
+ * @param {{ fetcher?: typeof fetch, resolver?: (host: string) => Promise<boolean>, listPages?: any[] }} [options]
+ * @returns {Promise<any[]>} ranked rows: the most cited page of the top domains is read once for sale-page links and
+ *   the brand, and a sale page found is read once for a stated price */
+export async function checkCitedSources(
+  rows,
+  plan,
+  { fetcher, resolver = (host) => resolvesToPrivateAddress(host, fetcher), listPages = [] } = {}
+) {
+  const names = [plan.brand?.name, ...(plan.brand?.aliases || []), plan.brand?.host].filter(Boolean);
+  const listed = new Map();
+  for (const page of listPages || []) {
+    if (typeof page.includesYou !== "boolean") continue;
+    const domain = rows.find((row) => row.urls.includes(page.url))?.domain;
+    if (domain) listed.set(domain, listed.get(domain) || page.includesYou);
+  }
+  const base = rows.map((row) => ({
+    ...row,
+    checked: false,
+    sellsPosts: [],
+    youMentioned: listed.get(row.domain) ?? null
+  }));
+  if (!fetcher) return rankCitedSources(base);
+  const memo = new Map();
+  let priced = 0;
+  const candidates = base
+    .filter((row) => row.urls.length && placementCost(row).tier === "editorial")
+    .slice(0, CITED_SOURCE_LIMITS.checked);
+  const checked = await runBounded(candidates, 4, async (row) => {
+    try {
+      const url = row.urls[0];
+      const html = await readPage(url, fetcher, resolver, memo);
+      if (html === null) return row;
+      const links = extractLinks(html, url);
+      const sellsPosts = sellsPostsSignals(links, url);
+      const mentioned = listPageMentions(html, names).includesYou;
+      const result = { ...row, checked: true, sellsPosts, youMentioned: row.youMentioned || mentioned };
+      const sale = salePageLinks(links, url)[0];
+      if (sale && priced < CITED_SOURCE_LIMITS.priced) {
+        priced += 1;
+        const saleHtml = await readPage(sale.href, fetcher, resolver, memo).catch(() => null);
+        const price = saleHtml === null ? null : salePagePrice(pageText(saleHtml));
+        if (price) Object.assign(result, { price, pricePage: sale.href });
+      }
+      return result;
+    } catch {
+      return row;
+    }
+  });
+  const byDomain = new Map(checked.map((row) => [row.domain, row]));
+  return rankCitedSources(base.map((row) => byDomain.get(row.domain) || row));
 }
 
 const sourceLabel = (source) => CITATION_SOURCE_LABELS[source] || PROVIDER_LABELS[source] || source;

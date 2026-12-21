@@ -15,7 +15,14 @@ import {
 } from "../../lib/requests.js";
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { rangeText } from "../../../shared/rate-range.js";
-import { DailyTop, DepthSections, ModelShifts, PromptIdeas, TopicCompare } from "./AiVisibilityDepth.jsx";
+import {
+  CitedSourceValue,
+  DailyTop,
+  DepthSections,
+  ModelShifts,
+  PromptIdeas,
+  TopicCompare
+} from "./AiVisibilityDepth.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import { PromptTags, QuestionTypes, SegmentedMetrics } from "./AiPromptSegments.jsx";
@@ -664,6 +671,7 @@ function SiteDetail({ id }) {
           </ul>
         </>
       )}
+      <CitedSourceValue sources={summary.citedSources} />
       <h3>Answers</h3>
       {site.answers.map((answer) => (
         <details className="aiv-answer" key={answer.index}>
