@@ -2,13 +2,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { googleSerp } from "../worker/lib/rank-tracking.js";
 import { ACCURACY_TARGETS, accuracyReport } from "../shared/serp-accuracy.js";
 import { runBounded } from "../worker/lib/bounded.js";
+import { safeFetch } from "../shared/url-safety.js";
 
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor API hosts (DataForSEO, Litescrape), never a user-supplied URL
-  return fetch(input, init);
-}
-
-export async function runAccuracy({ keywords, market, env, fetcher = vendorFetch, concurrency = 4 }) {
+export async function runAccuracy({ keywords, market, env, fetcher = safeFetch, concurrency = 4 }) {
   const reference = { DATAFORSEO_LOGIN: env.DATAFORSEO_LOGIN, DATAFORSEO_PASSWORD: env.DATAFORSEO_PASSWORD };
   const candidate = { LITESCRAPE_API_KEY: env.LITESCRAPE_API_KEY, LITESCRAPE_LIVE: "true" };
   const pairs = await runBounded(keywords, concurrency, async (keyword) => {

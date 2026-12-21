@@ -2,6 +2,7 @@ import { CRUX_METRICS, LCP_PARTS, lcpParts, parseCruxHistory, siteTrend } from "
 import { registrableDomain } from "../../shared/link-graph.js";
 import { cleanText } from "../../shared/text.js";
 import { jobScope, paidPlanKey } from "./spend-budget.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const ENDPOINT = "https://chromeuxreport.googleapis.com/v1/records:queryHistoryRecord";
 const CACHE_MS = 3 * 86_400_000;
@@ -49,7 +50,7 @@ async function originHistory(env, origin, fetcher, now) {
 export async function cruxHistoryForAudit(
   env,
   job,
-  { competitorUrls = [], fetcher = vendorFetch, now = Date.now() } = {}
+  { competitorUrls = [], fetcher = safeFetch, now = Date.now() } = {}
 ) {
   if (!cruxKey(env)) return null;
   try {
@@ -92,9 +93,4 @@ export async function cruxHistoryForAudit(
       warnings: [`Chrome's field speed history could not be read: ${cleanText(error?.message || "error", 200)}.`]
     };
   }
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
-  return fetch(input, init);
 }

@@ -20,6 +20,7 @@ import { runBounded } from "./bounded.js";
 import { lookupDomain } from "./link-graph.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const MAPS_URL = "https://google.serper.dev/maps";
 const PLACES_URL = "https://google.serper.dev/places";
@@ -77,7 +78,7 @@ function gridKeywords(localSeo, rows, cap) {
 export async function localRankGridForAudit(
   env,
   job,
-  { localSeo, keywordRows = [], searchConsoleRows = [], fetcher = vendorFetch, now = Date.now() }
+  { localSeo, keywordRows = [], searchConsoleRows = [], fetcher = safeFetch, now = Date.now() }
 ) {
   if (!localRankGridOn(env) || !localSeo?.enabled || !localSeo.businessName) return null;
   try {
@@ -217,11 +218,6 @@ export async function localRankGridForAudit(
       warnings: [`The Google Maps rank grid could not be read: ${cleanText(error?.message || "error", 200)}.`]
     };
   }
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
-  return fetch(input, init);
 }
 
 /** @param {any} env worker env

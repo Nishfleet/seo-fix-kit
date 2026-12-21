@@ -9,6 +9,7 @@ import { PINTEREST_TOP_PINS, pinsByPage } from "../../shared/pinterest.js";
 import { youtubeEmbedsByVideo } from "../../shared/youtube-embeds.js";
 import { runBounded } from "./bounded.js";
 import { VendorError, vendorFetch } from "./vendor-oauth.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const GOOGLE_HOSTS = new Set(["www.googleapis.com", "youtubeanalytics.googleapis.com"]);
 const YOUTUBE_UPLOAD_PAGES = 4;
@@ -19,8 +20,7 @@ const AMAZON_PAGE_SIZE = 20;
 export function googleApiFetch(url, init = {}) {
   const host = new URL(url).hostname;
   if (!GOOGLE_HOSTS.has(host)) return Promise.reject(new VendorError(`Refusing to call ${host}.`));
-  // eslint-disable-next-line no-restricted-globals -- fixed Google API hosts only, checked above
-  return fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+  return safeFetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(15_000) });
 }
 
 async function getJson(fetcher, url, headers, label) {

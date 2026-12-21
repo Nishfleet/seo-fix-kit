@@ -2,6 +2,7 @@ import { parseDataForSeoBacklinks, VENDOR_BACKLINKS_LIMIT } from "../../shared/b
 import { dataForSeoOn } from "./rank-tracking.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { vendorCallBilled } from "../../shared/spend-budget.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const BACKLINKS_URL = "https://api.dataforseo.com/v3/backlinks/backlinks/live";
 const TIMEOUT_MS = 60_000;
@@ -40,7 +41,7 @@ async function askBacklinks(env, domain, fetcher) {
   return payload;
 }
 
-export async function vendorBacklinksFor(env, job, domain, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function vendorBacklinksFor(env, job, domain, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!vendorBacklinksOn(env) || !env.REPORTS || !domain) return null;
   const ownerEmail = String(job?.owner_email || "");
   const plan = await paidPlanKey(env, ownerEmail, String(job?.access_mode || ""), jobScope(job));
@@ -68,9 +69,4 @@ export async function vendorBacklinksFor(env, job, domain, { fetcher = vendorFet
   } finally {
     await recordSpend(env, ownerEmail, "dataforseo-backlinks", allowance, now);
   }
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
-  return fetch(input, init);
 }

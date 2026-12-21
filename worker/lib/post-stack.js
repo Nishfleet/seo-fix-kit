@@ -33,6 +33,7 @@ import { runBounded } from "./bounded.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const POST_STACK_COST_USD = 0.05;
 const DAY_MS = 86_400_000;
@@ -46,11 +47,6 @@ export class PostStackError extends Error {
     this.code = code;
     this.extra = extra;
   }
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor host only: api.anthropic.com
-  return fetch(input, init);
 }
 
 const siteOf = (report) => registrableDomain(report?.url || "");
@@ -216,7 +212,7 @@ async function writeDrafts(env, unmetered, prompt) {
 export async function createPostStack(
   env,
   { ownerEmail, accessMode, report, keyword, targetUrl = "", channels, subreddit = "" },
-  { fetcher = vendorFetch, now = Date.now(), id = crypto.randomUUID() } = {}
+  { fetcher = safeFetch, now = Date.now(), id = crypto.randomUUID() } = {}
 ) {
   const site = siteOf(report);
   const key = cleanKeyword(keyword);

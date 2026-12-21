@@ -80,6 +80,7 @@ import { TRIAL_AI_VISIBILITY_SITES, proTrialEndsAt } from "./pro-trial.js";
 import { parseJson } from "./text.js";
 import { siteMarket } from "./site-market.js";
 import { askMarket, sameMarket } from "../../shared/ai-visibility-market.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const AI_VISIBILITY_OFFERS = Object.freeze({ proof_monitoring: 3, agency_workspace: 25 });
 const FOUNDER_SITE_LIMIT = 25;
@@ -669,7 +670,7 @@ async function draftForumReplies(env, plan, threads = [], fetcher) {
   return [...drafted, ...threads.slice(limit)];
 }
 
-async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = {}, fetcher = undefined) {
+async function finishRuns(env, now, pageFetcher = safeFetch, webhookOptions = {}, fetcher = undefined) {
   const db = env.WAITLIST_DB;
   const lostBefore = new Date(Date.parse(now) - LOST_CLAIM_MINUTES * 60_000).toISOString();
   const ready = await db
@@ -845,11 +846,6 @@ async function findLostCitations(env, run, samples, plan) {
   } catch {
     return { rows: [], lostCount: 0 };
   }
-}
-
-function listFetcher(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- checkListPages sends every request through fetchPublicUrl, which refuses private addresses on every hop
-  return fetch(input, init);
 }
 
 /** @param {any} env
