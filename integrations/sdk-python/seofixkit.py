@@ -230,6 +230,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/topics", body=None, query=None)
 
+    def get_ai_visibility_cited_sources(self, params=None):
+        """Sites AI answers cite, ranked by value for money. GET /v1/ai-visibility/sites/{id}/cited-sources"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/cited-sources", body=None, query=None)
+
     def get_ai_visibility_consensus(self, params=None):
         """Which of the site's claims outside sources back up. GET /v1/ai-visibility/sites/{id}/consensus"""
         params = params or {}

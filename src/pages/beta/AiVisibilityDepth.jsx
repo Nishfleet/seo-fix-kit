@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
+import { TableExport } from "../../components/TableExport.jsx";
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import {
@@ -312,6 +313,106 @@ export function DepthSections({ summary, host }) {
         </Section>
       )}
     </div>
+  );
+}
+
+const TIER_TONES = { community: "good", listing: "good", editorial: "good", paid: "warn" };
+const money = (value) => `$${Math.round(value).toLocaleString("en-US")}`;
+const mentionedText = (value) => (value === true ? "Yes" : value === false ? "No" : "Not checked");
+
+export function CitedSourceValue({ sources = [] }) {
+  if (!sources.length) return null;
+  return (
+    <>
+      <h3>Where to get cited, best value first</h3>
+      <p className="app-card-subtle">
+        Sites the answers cite for your questions, cheapest per citation first. Costs are estimates unless the site
+        states a price.
+      </p>
+      <TableExport
+        filename="ai-cited-sources-value"
+        label="cited sources by value"
+        rows={[
+          [
+            "Site",
+            "Answers",
+            "Questions",
+            "Engines",
+            "Names you",
+            "Placement",
+            "Cost (USD)",
+            "Cost basis",
+            "Sells posts",
+            "Citations per $100"
+          ],
+          ...sources.map((row) => [
+            row.domain,
+            row.answers,
+            row.prompts,
+            engineList(row.engines),
+            mentionedText(row.youMentioned),
+            row.cost.label,
+            row.cost.costUsd,
+            `${row.cost.costSource}: ${row.cost.basis}`,
+            (row.sellsPosts || []).join("; "),
+            row.valueScore
+          ])
+        ]}
+      />
+      <div className="aiv-table-wrap">
+        <table className="log-bots aiv-grid">
+          <caption>Cited sites ranked by value for money</caption>
+          <thead>
+            <tr>
+              <th scope="col">Site</th>
+              <th scope="col">Cited in</th>
+              <th scope="col">Names you</th>
+              <th scope="col">Placement</th>
+              <th scope="col">Cost</th>
+              <th scope="col">Citations per $100</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sources.map((row) => (
+              <tr key={row.domain}>
+                <th scope="row">
+                  {row.urls?.[0] ? (
+                    <a href={row.urls[0]} rel="noopener noreferrer" target="_blank">
+                      {row.domain}
+                    </a>
+                  ) : (
+                    row.domain
+                  )}
+                </th>
+                <td>
+                  {row.answers} answers, {row.prompts} questions
+                  <br />
+                  <span className="app-card-subtle">{engineList(row.engines)}</span>
+                </td>
+                <td>{mentionedText(row.youMentioned)}</td>
+                <td>
+                  <Badge tone={TIER_TONES[row.cost.tier] || "neutral"}>{row.cost.label}</Badge>
+                  <br />
+                  <span className="app-card-subtle">{row.cost.basis}</span>
+                </td>
+                <td>
+                  {row.cost.costUsd ? money(row.cost.costUsd) : "Free"}
+                  {row.cost.costUsd > 0 && (
+                    <>
+                      <br />
+                      <span className="app-card-subtle">
+                        {row.cost.costSource === "their page" ? "Their price" : "Estimate"}
+                      </span>
+                    </>
+                  )}
+                </td>
+                <td>{row.valueScore}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 

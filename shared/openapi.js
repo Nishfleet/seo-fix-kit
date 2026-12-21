@@ -574,6 +574,79 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/ai-visibility/sites/{id}/cited-sources": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilityCitedSources",
+        summary: "Sites AI answers cite, ranked by value for money",
+        description:
+          "From the latest full check: the third-party sites AI answers cite for the site's questions, cheapest per citation first. Each row has how many answers and questions cite it and on which engines, whether the brand is already named on its most cited page (youMentioned, null when not checked), sellsPosts (signs it sells posts: write-for-us, guest-post, sponsored-post or advertise pages, or hundreds of outbound links), and cost: tier (community, listing, editorial or paid), costUsd, costSource (their page when a price was read from their sale page, otherwise estimate) and basis. valueScore is citations per $100, with free placements counted as $25 of time. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Cited sites ranked by value for money.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "sources"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "object", additionalProperties: true },
+                    checkedAt: { type: ["string", "null"] },
+                    method: { type: "object", additionalProperties: { type: "string" } },
+                    sources: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          domain: { type: "string" },
+                          answers: { type: "integer" },
+                          prompts: { type: "integer" },
+                          examplePrompts: { type: "array", items: { type: "string" } },
+                          namedInAnswers: { type: "integer" },
+                          engines: { type: "array", items: { type: "string" } },
+                          urls: { type: "array", items: { type: "string" } },
+                          platform: { type: "string" },
+                          checked: { type: "boolean" },
+                          youMentioned: { type: ["boolean", "null"] },
+                          sellsPosts: { type: "array", items: { type: "string" } },
+                          price: { type: "number" },
+                          pricePage: { type: "string" },
+                          cost: {
+                            type: "object",
+                            properties: {
+                              tier: { type: "string", enum: ["community", "listing", "editorial", "paid"] },
+                              label: { type: "string" },
+                              costUsd: { type: "number" },
+                              costSource: { type: "string", enum: ["their page", "estimate"] },
+                              basis: { type: "string" }
+                            }
+                          },
+                          costPerCitation: { type: "number" },
+                          valueScore: { type: "number" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/ai-visibility/sites/{id}/consensus": {
       parameters: [
         {

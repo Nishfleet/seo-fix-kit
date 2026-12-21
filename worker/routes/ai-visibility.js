@@ -38,6 +38,7 @@ import { withRateRanges } from "../../shared/rate-range.js";
 import { askMarket, currentMarketRuns } from "../../shared/ai-visibility-market.js";
 import { siteMarket } from "../lib/site-market.js";
 import { topicComparison } from "../../shared/ai-visibility-topics.js";
+import { PAID_POST_ESTIMATE_USD, TIME_COST_USD } from "../../shared/cited-source-value.js";
 import { consensusCheck, extractClaims } from "../../shared/ai-consensus.js";
 import { cachedMentions } from "../lib/link-outreach.js";
 import { sitePrompts } from "../../shared/ai-visibility-local.js";
@@ -703,6 +704,27 @@ export async function getAiVisibilitySentiment(request, env) {
     sentiment: summary?.sentiment || null,
     objections: summary?.objections || [],
     aspects: summary?.aspects || null
+  });
+}
+
+export async function getAiVisibilityCitedSources(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  const [latest] = (await recentRuns(env, row.id, TREND_RUNS)).filter((run) => run.status === "done");
+  const site = siteFromRow(row);
+  return jsonNoStore({
+    ok: true,
+    site: { id: site.id, host: site.host, brand: site.brand.name },
+    checkedAt: latest?.finishedAt || null,
+    sources: latest?.summary?.citedSources || [],
+    method: {
+      ranking: "Cheapest per citation first; free placements first, then by citations.",
+      valueScore: `Citations per $100. Free placements count as $${TIME_COST_USD} of your time.`,
+      paidEstimate: `A site that sells posts but shows no price is assumed to charge $${PAID_POST_ESTIMATE_USD}.`
+    }
   });
 }
 

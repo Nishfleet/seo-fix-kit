@@ -16,6 +16,7 @@ import {
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { rangeText } from "../../../shared/rate-range.js";
 import {
+  CitedSourceValue,
   ConsensusCheck,
   DailyTop,
   DepthSections,
@@ -680,6 +681,7 @@ function SiteDetail({ id }) {
           </ul>
         </>
       )}
+      <CitedSourceValue sources={summary.citedSources} />
       <h3>Answers</h3>
       {site.answers.map((answer) => (
         <details className="aiv-answer" key={answer.index}>

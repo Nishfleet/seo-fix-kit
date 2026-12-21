@@ -110,6 +110,7 @@ const SETS = {
     "get_ai_visibility_topics",
     "get_ai_consensus_check",
     "get_ai_sentiment",
+    "get_ai_cited_sources",
     "get_ai_visibility_trend",
     "get_ai_fix_verdict",
     "ai_visibility_explore",

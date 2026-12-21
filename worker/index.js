@@ -914,6 +914,7 @@ const aiVisibility = {
   getAiVisibilityTopics: lazy(load_ai_visibility, "getAiVisibilityTopics"),
   getAiVisibilityConsensus: lazy(load_ai_visibility, "getAiVisibilityConsensus"),
   getAiVisibilitySentiment: lazy(load_ai_visibility, "getAiVisibilitySentiment"),
+  getAiVisibilityCitedSources: lazy(load_ai_visibility, "getAiVisibilityCitedSources"),
   getAiPromptVolumes: lazy(load_ai_visibility, "getAiPromptVolumes"),
   lookupAiMentions: lazy(load_ai_visibility, "lookupAiMentions"),
   updateAiVisibilitySite: lazy(load_ai_visibility, "updateAiVisibilitySite"),
@@ -1385,6 +1386,7 @@ app.post("/api/ai-visibility/sites/:id/follow-ups/track", route(aiVisibility.tra
 app.get("/api/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
 app.get("/api/ai-visibility/sites/:id/consensus", route(aiVisibility.getAiVisibilityConsensus));
 app.get("/api/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
+app.get("/api/ai-visibility/sites/:id/cited-sources", route(aiVisibility.getAiVisibilityCitedSources));
 app.post("/api/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));
 app.post("/api/ai-visibility/mentions", route(aiVisibility.lookupAiMentions));
 app.patch("/api/ai-visibility/sites/:id", route(aiVisibility.updateAiVisibilitySite));
@@ -1404,6 +1406,7 @@ app.post("/v1/ai-visibility/sites/:id/follow-ups/track", route(aiVisibility.trac
 app.get("/v1/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
 app.get("/v1/ai-visibility/sites/:id/consensus", route(aiVisibility.getAiVisibilityConsensus));
 app.get("/v1/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
+app.get("/v1/ai-visibility/sites/:id/cited-sources", route(aiVisibility.getAiVisibilityCitedSources));
 app.post("/v1/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));
 app.post("/v1/ai-visibility/mentions", route(aiVisibility.lookupAiMentions));
 

@@ -3,6 +3,7 @@ import {
   AI_VISIBILITY_LIMITS,
   aiVisibilityRecommendations,
   analyzeAnswer,
+  citationHost,
   enginesForSite,
   summarizeRun
 } from "../../shared/ai-visibility.js";
@@ -68,12 +69,14 @@ import {
   scrapedEngine
 } from "./ai-answer-engines.js";
 import {
+  checkCitedSources,
   checkListPages,
   sendAreaAlerts,
   sendCitationAlerts,
   sendSentimentAlerts,
   sendVisibilityAlerts
 } from "./ai-visibility-alerts.js";
+import { citedSourceDomains } from "../../shared/cited-source-value.js";
 import { runBounded } from "./bounded.js";
 import { hydrateReportRow } from "./report-data.js";
 import { aiBudgetLeftUsd, monthlyAllowance, paidPlanKey, recordSpend, refundSpend } from "./spend-budget.js";
@@ -724,6 +727,14 @@ async function finishRuns(env, now, pageFetcher = safeFetch, webhookOptions = {}
     if (daily) summary.kind = "daily";
     else if (plan.products?.length) summary.products = productSummary(samples, plan.products);
     summary.listPages = daily ? [] : await checkListPages(summary.listPages, plan, { fetcher: pageFetcher });
+    summary.citedSources = await checkCitedSources(
+      citedSourceDomains(samples, citationHost, {
+        ownHost: plan.brand?.host || "",
+        competitorHosts: (plan.competitors || []).map((entity) => entity.host).filter(Boolean)
+      }),
+      plan,
+      { fetcher: daily ? undefined : pageFetcher, listPages: summary.listPages }
+    );
     summary.forumThreads = daily ? [] : await draftForumReplies(env, plan, summary.forumThreads, fetcher);
     const lost = await findLostCitations(env, run, samples, plan);
     summary.lostCitations = await draftWinBacks(env, plan, lost.rows, fetcher);
