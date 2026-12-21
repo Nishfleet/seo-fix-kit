@@ -135,13 +135,17 @@ test("tool descriptions stay plain: bounded length and no instructions aimed at 
   }
 });
 
-test("the AI directories doc states the real MCP tool and prompt counts", async () => {
+test("the AI directories doc states the real MCP prompt count and no hand-kept tool count", async () => {
   const { db, call } = world();
   const bearer = apiKey(db, "owner@example.com");
   const { result: tools } = await mcp(call, bearer, "tools/list");
   const { result: prompts } = await mcp(call, bearer, "prompts/list");
   const doc = readFileSync(new URL("../docs/ai-directories.md", import.meta.url), "utf8");
-  assert.equal(Number(doc.match(/MCP server at `\/mcp`, (\d+) tools/)?.[1]), tools.tools.length);
+  assert.ok(tools.tools.length > 0);
+  for (const file of ["ai-directories.md", "mcp-and-api.md"]) {
+    const text = readFileSync(new URL(`../docs/${file}`, import.meta.url), "utf8");
+    assert.doesNotMatch(text, /\b(All|of the) \d+ tools\b|`\/mcp`, \d+ tools/, file);
+  }
   assert.equal(Number(doc.match(/^- (\d+) MCP prompts/m)?.[1]), prompts.prompts.length);
 });
 
@@ -162,8 +166,7 @@ test("the AI directories doc lists exactly the tools that write, and the destruc
   assert.deepEqual(sorted(names(marked[2])), sorted(destructive), "long description");
 
   const block = doc.slice(doc.indexOf("- Writes:"), doc.indexOf("\n- Subprocessors:"));
-  const counts = block.match(/^- Writes: (\d+) of the (\d+) tools/);
-  assert.deepEqual([Number(counts?.[1]), Number(counts?.[2])], [writes.length, result.tools.length]);
+  assert.match(block, /^- Writes: these tools are not read-only/);
   const listed = names(block);
   assert.equal(new Set(listed).size, listed.length, "each write tool is listed once");
   assert.deepEqual(sorted(listed), sorted(writes), "Data handling: Writes");
