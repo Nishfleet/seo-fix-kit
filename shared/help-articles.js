@@ -346,7 +346,9 @@ export const HELP_ARTICLES = [
       "contentful",
       "magento",
       "webflow localization",
-      "locale"
+      "locale",
+      "internal links",
+      "power pages"
     ],
     body: [
       "The **Apply the fixes in your CMS** panel appears on unlocked reports.",
@@ -384,7 +386,16 @@ export const HELP_ARTICLES = [
       },
       "Links on your site that return a 404 or 410 come with a suggested 301 redirect to the closest live page. Tick it in the preview to apply it. It works on WordPress, Shopify (as a URL redirect), HubSpot (as a URL redirect) and the edge worker, and **Undo** removes the redirect or puts back the one that was there before. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once.",
       "AI assistants can do the same through the MCP tools `get_cms_fixes`, `get_cms_fix_preview`, `apply_cms_fixes`, `verify_cms_fix` and `rollback_cms_fix`, or the `/v1/audits/{id}/cms-fixes` API. They show you the preview and apply only what you approve.",
-      "For redirects, `list_redirects` lists the audit's redirected pages, chains, 302s and links that point at a redirect, `get_redirect_trace` follows one URL hop by hop, and `get_redirect_preview` then `set_redirect` add or change one redirect in the CMS after you approve it. The API is `/v1/redirects/trace` and `/v1/audits/{id}/redirects`."
+      "For redirects, `list_redirects` lists the audit's redirected pages, chains, 302s and links that point at a redirect, `get_redirect_trace` follows one URL hop by hop, and `get_redirect_preview` then `set_redirect` add or change one redirect in the CMS after you approve it. The API is `/v1/redirects/trace` and `/v1/audits/{id}/redirects`.",
+      { heading: "Link your strongest pages to pages almost on page one" },
+      "When the report has Search Console data, the **Lift pages that are almost on page one** panel suggests internal links from your most-linked pages (the most internal links in the crawl, plus backlinks where we have them) to pages ranking 5 to 15 in Google. Each link uses the target page's top search as its words, and skips pages that already link there. Up to 3 links go to each page and 20 in all.",
+      {
+        list: [
+          "**Links the words where the page already says them**: the search already appears in the text, so those words become the link.",
+          "**Adds a sentence**: otherwise a short sentence, like Read more about [widget pricing]., goes after the paragraph that shares the most words, or at the end. Edit it first if you like, keeping the link words in [square brackets]."
+        ]
+      },
+      "Untick any you don't want, click **Preview**, then **Add links**. It writes through your WordPress connection, and **Undo** takes the links and any added sentence out again. The MCP tool is `get_power_links`, and the API is `/v1/audits/{id}/power-links`."
     ],
     related: ["github-pull-requests", "repair-queue", "verify-site"]
   },

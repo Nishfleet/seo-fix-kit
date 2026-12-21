@@ -101,6 +101,7 @@ import { apiGetSiteSettings, apiUpdateSiteSettings } from "./site-settings.js";
 import { apiGetLinkAlerts, apiUpdateLinkAlerts } from "./email-preferences.js";
 import { applyCmsFixes, getCmsFixes, previewCmsFixes, rollbackCmsFix, verifyCmsFix } from "./cms-fixes.js";
 import { apiListRedirects, apiPreviewRedirect, apiSetRedirect, apiTraceRedirect } from "./redirects.js";
+import { getPowerLinks } from "./power-links.js";
 import { OUTREACH_STATUSES } from "../../shared/link-opportunities.js";
 import { ENGINE_KEYS } from "../../shared/ai-visibility.js";
 import { json } from "../lib/http.js";
@@ -162,7 +163,7 @@ Audits: page_check for one URL; start_audit then get_audit until complete, then 
 
 Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), remove_site (stops its scheduled work; confirm the domain with the owner first), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
 AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_follow_up_questions and track_ai_follow_up_question (questions AI engines suggest next; tracking one adds it to the site's questions), get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), run_ai_visibility (checks a site now, once per 24 hours), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), ai_prompt_volumes (AI search demand for questions), ai_mentions_lookup (any brand or domain in AI answers; shows the cost first), get_ai_crawlers, get_ai_referrals and get_clarity_insights (Microsoft Clarity AI-referred sessions and pages that frustrate visitors).
-Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Redirects: get_redirect_trace (one URL's hops), list_redirects (the crawl's redirects, chains and a migration map), get_redirect_preview and set_redirect (only after the owner approves the preview). Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
+Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. get_power_links suggests internal links from the most-linked pages to pages ranking 5 to 15, with ops for the same preview and apply. Redirects: get_redirect_trace (one URL's hops), list_redirects (the crawl's redirects, chains and a migration map), get_redirect_preview and set_redirect (only after the owner approves the preview). Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities, record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels; list_social_leads, find_social_leads, add_social_lead, update_social_lead and set_social_lead_settings for people on Reddit and X asking for SEO help (drafts only: never post them for the user).
 Paid ads: get_paid_ads_audit, competitor_ads, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
@@ -706,6 +707,24 @@ function createServer(request, env, ctx, readOnly = false) {
         rollbackCmsFix,
         { id: audit_id, applicationId: application_id },
         { method: "POST", body: {} }
+      )
+  );
+
+  server.registerTool(
+    "get_power_links",
+    {
+      title: "Internal links from power pages to almost-ranking pages",
+      annotations: { title: "Internal links from power pages to almost-ranking pages", ...READ_ONLY_WEB },
+      description:
+        "Finds the site's power pages (most internal links in the audit's crawl, plus live backlinks where the report has them) and its almost pages (average Search Console position 5 to 15), and suggests a link from each power page to each almost page that it doesn't already link to. The anchor is the almost page's top non-brand search (by clicks, then impressions); the spot is a paragraph that mentions it, or one with related words, or the end of the content. Up to 3 per target and 20 per run, no self-links. Use it when the user asks how to push pages from page two to page one, which internal links to add, or where to link from. Returns suggestions (source, target, position, anchor, spot, and op ready for get_cms_fix_preview), powerPages, almostPages and skipped counts. Reads the saved report and fetches the power pages once; no paid data. Needs an API key and a paid plan for the report. Example: 'which internal links would help my almost-ranking pages?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) =>
+      callWith(
+        `/v1/audits/${encodeURIComponent(audit_id)}/power-links`,
+        getPowerLinks,
+        { id: audit_id },
+        { method: "GET" }
       )
   );
 
