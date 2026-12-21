@@ -40,7 +40,9 @@ test("a cancellation email links to a one-tap reason form that records one answe
   assert.equal(saved.status, 200);
   assert.match(await saved.text(), /Thank you/);
   await call(env, `/cancel-feedback/${EVENT}`, { method: "POST", body: new URLSearchParams({ reason: "done" }) });
-  const rows = db.rows("SELECT owner_email, reason, detail FROM cancel_feedback");
-  assert.deepEqual(rows, [{ owner_email: "gone@acme.dev", reason: "price", detail: "Needed it for one site only" }]);
+  const rows = db.rows("SELECT owner_email, reason, reason_category, detail FROM cancel_feedback");
+  assert.deepEqual(rows, [
+    { owner_email: "gone@acme.dev", reason: "price", reason_category: "price", detail: "Needed it for one site only" }
+  ]);
   assert.match(await (await call(env, `/cancel-feedback/${EVENT}`)).text(), /Thank you/);
 });
