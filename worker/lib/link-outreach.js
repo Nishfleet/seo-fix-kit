@@ -167,6 +167,23 @@ export async function unlinkedMentionsFor(
   });
 }
 
+export async function cachedMentions(env, report, brands = []) {
+  const site = registrableDomain(report?.url || "");
+  if (!site) return [];
+  const names = [...new Set([brandFor(report), ...brands.map((name) => cleanText(name, 80))])].filter(
+    (name) => name.length >= 3
+  );
+  const rows = [];
+  for (const name of names) {
+    const hit = await env.REPORTS?.get(
+      `link-outreach/mentions/${site}/${encodeURIComponent(name.toLowerCase())}.json`
+    ).catch(() => null);
+    const value = hit ? await hit.json().catch(() => null) : null;
+    rows.push(...(Array.isArray(value?.mentions) ? value.mentions : []));
+  }
+  return rows;
+}
+
 export async function journalistRequestsFor(env, report, { fetcher = safeFetch, now = Date.now() } = {}) {
   const terms = topicTerms(report);
   const feed = await cached(env, "link-outreach/journorequests.json", HOUR_MS, now, async () => {

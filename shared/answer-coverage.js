@@ -41,6 +41,12 @@ export const COVERAGE_RULES = Object.freeze([
     needs: [],
     rowsField: "topics"
   },
+  {
+    match: /^\/v1\/ai-visibility\/sites\/[^/]+\/consensus$/,
+    sources: [ENGINES, AUDIT, "Brand mentions found and backlinks you imported"],
+    needs: [],
+    rowsField: "claims"
+  },
   { match: /^\/v1\/ai-visibility\/sites\/[^/]+\/sentiment$/, sources: [ENGINES], needs: [], rowsField: false },
   { match: /^\/v1\/ai-visibility\/sites\/[^/]+\/cited-sources$/, sources: [ENGINES], needs: [], rowsField: "sources" },
   { match: /^\/v1\/(ai-visibility|looker\/ai-visibility|content-ai-visibility)/, sources: [ENGINES], needs: [] },

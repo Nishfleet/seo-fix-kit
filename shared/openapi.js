@@ -647,6 +647,33 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/ai-visibility/sites/{id}/consensus": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilityConsensus",
+        summary: "Which of the site's claims outside sources back up",
+        description:
+          "Takes the claims a tracked site makes about itself in its latest report (what it is, who it's for, prices, awards, specialties, best or leading) and checks each against outside sources: sites cited by stored AI answers that repeat the claim, saved brand mentions and imported backlink anchors. Each claim has status only_you (no outside source), thin (one) or backed (two or more), its backers, and for weak claims 3-5 sites to pitch (pitch), picked from domains AI already cites for related questions, list and review pages first. Competitors, forums and social sites are never suggested. No engine or AI calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Claims with their outside sources and sites to pitch.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/ai-visibility/sites/{id}/sentiment": {
       parameters: [
         {
@@ -2990,6 +3017,88 @@ export const OPENAPI = {
                             aiReferrals: { type: "array", items: {} },
                             found: { type: "integer", description: "Teaser only." },
                             multiSignal: { type: "integer", description: "Teaser only." }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/data-assets": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getDataAssetIdeas",
+        summary: "Get linkable data asset ideas",
+        description:
+          "Returns ranked ideas for original data pages that earn links (stats pages, price indexes, benchmark reports, calculators, maps, dataset downloads, annual surveys), built from the site's own data: product prices, job postings, recipes, events and places from the crawl, Search Console queries that ask for numbers, keyword volumes and competitor pages that earn links from an uploaded competitor playbook. Each idea lists the data that feeds it with evidence, the search demand, who would link to it and an outline. Earned links only: never link exchanges, paid links, private blog networks or reciprocal links. Without a paid plan this returns the count only, with teaser: true and upgrade_url.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "Data asset ideas, or a teaser without a paid plan.",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/TeaserFields" },
+                    {
+                      type: "object",
+                      required: ["ok", "assets"],
+                      properties: {
+                        ok: { type: "boolean", const: true },
+                        assets: {
+                          type: "object",
+                          additionalProperties: true,
+                          properties: {
+                            status: { type: "string", enum: ["ready", "empty", "locked"] },
+                            site: { type: "string" },
+                            year: { type: "integer" },
+                            policy: { type: "string" },
+                            summary: { type: "object", additionalProperties: true },
+                            sources: { type: "object", additionalProperties: true },
+                            ideas: {
+                              type: "array",
+                              items: {
+                                type: "object",
+                                additionalProperties: true,
+                                properties: {
+                                  id: { type: "string" },
+                                  title: { type: "string" },
+                                  type: {
+                                    type: "string",
+                                    enum: [
+                                      "stats-page",
+                                      "price-index",
+                                      "benchmark-report",
+                                      "calculator",
+                                      "map",
+                                      "dataset",
+                                      "annual-survey"
+                                    ]
+                                  },
+                                  typeLabel: { type: "string" },
+                                  score: { type: "integer" },
+                                  feeds: { type: "array", items: { type: "object", additionalProperties: true } },
+                                  demand: { type: "object", additionalProperties: true },
+                                  signal: { type: "string" },
+                                  competitorProof: {
+                                    type: "array",
+                                    items: { type: "object", additionalProperties: true }
+                                  },
+                                  linkers: { type: "array", items: { type: "string" } },
+                                  outline: { type: "array", items: { type: "string" } },
+                                  earnedLinksOnly: { type: "boolean" }
+                                }
+                              }
+                            },
+                            found: { type: "integer", description: "Teaser only." }
                           }
                         }
                       }

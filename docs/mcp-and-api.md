@@ -78,6 +78,7 @@ so the site's CI and preview deploys run on that pull request.
 | `publish_ad_draft` | Add an approved responsive search ad to an existing ad group, paused |
 | `domain_links` | Authority, referring domains and link gap |
 | `link_opportunities` | Ranked sites to ask for a link, joined from every link signal (see below) |
+| `get_data_asset_ideas` | Ranked ideas for original data pages that earn links (stats pages, price indexes, benchmarks, calculators, maps, datasets, surveys), built from the site's own crawl, Search Console and competitor data; earned links only |
 | `list_post_stacks`, `create_post_stack`, `record_post`, `check_posts`, `publish_post` | Per-keyword posts for your own channels, with live and Google tracking ([post-stack.md](post-stack.md)) |
 | `list_social_leads`, `find_social_leads`, `add_social_lead`, `update_social_lead`, `set_social_lead_settings` | People on Reddit and X asking for SEO or AI answer help, with a quick check of their site and a drafted reply; drafts only, never posted ([social-lead-finder.md](social-lead-finder.md)) |
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
@@ -137,6 +138,7 @@ so the site's CI and preview deploys run on that pull request.
 | `get_ai_follow_up_questions` | Questions AI engines suggested next with their answers (Perplexity related questions, People also ask in AI Mode, Brave FAQ), counted per site (`GET /v1/ai-visibility/sites/{id}/follow-ups`) |
 | `track_ai_follow_up_question` | Adds one suggested follow-up to the site's tracked questions, within the 25-question limit (`POST /v1/ai-visibility/sites/{id}/follow-ups/track`) |
 | `get_ai_visibility_topics` | Per topic, Google rankings next to how often AI answers name the site |
+| `get_ai_consensus_check` | The site's own claims, which ones outside sources back up, and 3-5 sites to pitch for each claim only the site makes (`GET /v1/ai-visibility/sites/{id}/consensus`) |
 | `get_ai_sentiment` | Tone per engine, opinions by aspect for the brand and each rival, and what drives negative opinions (`GET /v1/ai-visibility/sites/{id}/sentiment`) |
 | `get_ai_cited_sources` | Sites the answers cite, cheapest per citation first: answers, questions and engines per site, whether it names you, sells-posts signals, cost tier with basis, and citations per $100 (`GET /v1/ai-visibility/sites/{id}/cited-sources`) |
 | `untrack_ai_visibility` | Stops tracking a site and deletes its AI answer history (needs `confirm: true`) |
@@ -215,6 +217,10 @@ origin). Scheduled re-audits reuse the last settings for the same site.
 `GET /v1/audits/{audit_id}/link-opportunities` and `PUT /v1/audits/{audit_id}/outreach`
 (`{"domain":"blog.com","status":"won","linkUrl":"https://blog.com/post"}`) back the
 link tools. See [link-engine.md](link-engine.md).
+
+`GET /v1/audits/{audit_id}/data-assets` backs `get_data_asset_ideas`: each idea names the own data that feeds it
+(product prices, job postings, recipes, events, places, Search Console queries that ask for numbers, keyword volumes),
+the demand behind it, competitor pages on the same idea that earn links, who would link and an outline.
 
 To check every pull request's preview deploy for new SEO problems, use the GitHub Action in
 [github-action.md](github-action.md).

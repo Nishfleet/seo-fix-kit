@@ -17,6 +17,7 @@ import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { rangeText } from "../../../shared/rate-range.js";
 import {
   CitedSourceValue,
+  ConsensusCheck,
   DailyTop,
   DepthSections,
   ModelShifts,
@@ -313,6 +314,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, demandOn = false, e
           )}
           <AiFollowUps id={site.id} />
           <TopicCompare id={site.id} />
+          <ConsensusCheck id={site.id} />
           <button className="text-button" onClick={() => setVerdicts((value) => !value)} type="button">
             {verdicts ? "Hide before and after" : "Did a change move AI answers?"}
           </button>

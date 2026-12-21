@@ -667,6 +667,10 @@ export const fetchAiVisibilityTopics = (id) =>
   apiFetch(`/api/ai-visibility/sites/${enc(id)}/topics`, {
     fallbackError: "The topic comparison didn’t load. Try again."
   });
+export const fetchAiConsensus = (id) =>
+  apiFetch(`/api/ai-visibility/sites/${enc(id)}/consensus`, {
+    fallbackError: "The consensus check didn’t load. Try again."
+  });
 export const addAiVisibilitySite = async (body) =>
   send("POST", "/api/ai-visibility/sites", body, "The site wasn’t added. Try again.");
 export const updateAiVisibilitySite = async (id, body) =>
@@ -694,6 +698,8 @@ export const writeAdCopy = async (reportId) =>
   send("POST", `/api/reports/${enc(reportId)}/ad-copy`, {}, "The ads weren’t written. Try again.");
 export const fetchLinkOpportunities = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/link-opportunities`, { fallbackError: "Link opportunities didn’t load." });
+export const fetchDataAssets = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/data-assets`, { fallbackError: "Data asset ideas didn’t load." });
 export const fetchPostStacks = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/post-stacks`, { fallbackError: "Post stacks didn’t load." });
 export const createPostStack = async (reportId, input) =>

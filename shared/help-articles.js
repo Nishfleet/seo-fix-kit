@@ -669,7 +669,9 @@ export const HELP_ARTICLES = [
       "tone",
       "coding agents",
       "claude code",
-      "cursor"
+      "cursor",
+      "consensus",
+      "claims"
     ],
     body: [
       "Open **AI visibility** in the app. Add the questions your buyers ask and the competitors you want to compare against.",
@@ -680,6 +682,7 @@ export const HELP_ARTICLES = [
       "**Where to get cited, best value first** ranks the other sites the answers cite by cost per citation. Each row shows how many answers and questions cite the site and on which engines, and whether its most cited page already names you. Forums and social sites are free to post on, review sites and directories have free listings, and other sites count as free editorial unless their page links to a write-for-us, guest-post, sponsored-post or advertise page. Those are marked **Paid post**: the price comes from their own page when it states one, otherwise it is an estimate of $300. **Citations per $100** counts free placements as $25 of your time. Agents read the list with `get_ai_cited_sources`, and the API with `GET /v1/ai-visibility/sites/{id}/cited-sources`.",
       "**Forum threads AI cites** lists the Reddit and Quora threads the answers use as sources, with the questions and engines that cite each one, and flags threads whose answers never name you. The top three come with a **Draft reply** written from your own site's facts. It says you work for the company, answers the question first and names other good options, so it fits forum rules; check the thread and the community's self-promotion rules before you post it.",
       "**What the ChatGPT app did behind its answers** shows the searches ChatGPT actually ran for each question, your pages it read but didn't cite, competitor pages it read but didn't cite, and brands it named that you don't track. A page it read but skipped is the quickest win: put a clear, quotable answer near the top. The searches it ran also show up as question ideas.",
+      "**Do other sites back up what you say?** lists the claims your main pages make about you, like who you're for, prices, awards and what you're best at, and checks whether other sites say the same: sites cited by AI answers that repeat the claim, mentions of your brand we found, and the text of links you imported. A claim marked **Only your site says this** is one AI has no outside source for. Each comes with 3 to 5 sites to pitch, picked from sites AI already cites for related questions, list and review pages first. Agents use `get_ai_consensus_check`, and the API `GET /v1/ai-visibility/sites/{id}/consensus`.",
       "**Google rank and AI answers, by topic** compares your Google position with how often AI answers cite you, topic by topic. Where an answer stopped citing you, open **Draft to win it back** for text and schema to copy.",
       `Agents and the API can ask a question you don't track once, with \`ai_visibility_explore\`. It shows the cost first, and Pro gets ${EXPLORE_DAILY_ANSWERS.proof_monitoring} of these answers a day, Agency Workspace ${EXPLORE_DAILY_ANSWERS.agency_workspace}.`,
       "**Suggest questions** offers questions from People also ask, the follow-up searches AI answers run, and your own Search Console queries (marked Search Console). Click **Add** to track one. A Search Console query you add is then sent, like every tracked question, to the AI engines you check, including the ChatGPT and Gemini apps, whose consumer terms can let them learn from questions. Nothing from Search Console is sent until you add it.",

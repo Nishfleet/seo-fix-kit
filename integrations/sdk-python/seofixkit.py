@@ -235,6 +235,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/cited-sources", body=None, query=None)
 
+    def get_ai_visibility_consensus(self, params=None):
+        """Which of the site's claims outside sources back up. GET /v1/ai-visibility/sites/{id}/consensus"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/consensus", body=None, query=None)
+
     def get_ai_visibility_sentiment(self, params=None):
         """AI answer sentiment by engine, aspect and competitor. GET /v1/ai-visibility/sites/{id}/sentiment"""
         params = params or {}
@@ -565,6 +570,11 @@ class SeoFixKit:
         """Get link opportunities. GET /v1/audits/{audit_id}/link-opportunities"""
         params = params or {}
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/link-opportunities", body=None, query=None)
+
+    def get_data_asset_ideas(self, params=None):
+        """Get linkable data asset ideas. GET /v1/audits/{audit_id}/data-assets"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/data-assets", body=None, query=None)
 
     def get_rank_depth(self, params=None):
         """Get rank positions with daily history. GET /v1/audits/{audit_id}/rank-depth"""

@@ -39,6 +39,8 @@ import { askMarket, currentMarketRuns } from "../../shared/ai-visibility-market.
 import { siteMarket } from "../lib/site-market.js";
 import { topicComparison } from "../../shared/ai-visibility-topics.js";
 import { PAID_POST_ESTIMATE_USD, TIME_COST_USD } from "../../shared/cited-source-value.js";
+import { consensusCheck, extractClaims } from "../../shared/ai-consensus.js";
+import { cachedMentions } from "../lib/link-outreach.js";
 import { sitePrompts } from "../../shared/ai-visibility-local.js";
 import { readSerpSnapshots, readTags } from "../lib/serp-snapshots.js";
 import { dataAllowanceForOwner, monthlyAllowance, paidPlanKey, recordSpend } from "../lib/spend-budget.js";
@@ -636,6 +638,53 @@ export async function getAiVisibilityTopics(request, env) {
     checked: Boolean(run),
     checkedAt: run?.finished_at || null,
     ...comparison
+  });
+}
+
+const CONSENSUS_BACKLINKS = 500;
+
+export async function getAiVisibilityConsensus(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  const site = siteFromRow(row);
+  const [run, report, links] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT id, finished_at FROM ai_visibility_runs WHERE site_id = ? AND kind = 'full' AND status = 'done'
+        ORDER BY started_at DESC LIMIT 1`
+    )
+      .bind(row.id)
+      .first(),
+    latestReport(env, access, row.target_host).catch(() => null),
+    env.WAITLIST_DB.prepare(
+      `SELECT source_url, source_host, anchor_text FROM backlink_edges WHERE owner_email = ? AND target_host IN (?, ?)
+        ORDER BY updated_at DESC LIMIT ?`
+    )
+      .bind(access.ownerEmail, row.target_host, `www.${row.target_host}`, CONSENSUS_BACKLINKS)
+      .all()
+      .catch(() => ({ results: [] }))
+  ]);
+  const claims = report ? extractClaims(report, site) : [];
+  const [samples, mentions] = await Promise.all([
+    run ? runSamples(env, run.id) : [],
+    report ? cachedMentions(env, report, [site.brand.name]).catch(() => []) : []
+  ]);
+  return jsonNoStore({
+    ok: true,
+    site: { id: site.id, host: site.host, brand: site.brand.name },
+    hasReport: Boolean(report),
+    checkedAt: run?.finished_at || null,
+    ...consensusCheck({
+      claims,
+      samples,
+      mentions,
+      backlinks: links.results || [],
+      host: site.host,
+      brand: site.brand,
+      competitors: site.competitors
+    })
   });
 }
 
