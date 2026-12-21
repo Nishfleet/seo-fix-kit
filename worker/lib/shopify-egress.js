@@ -1,3 +1,4 @@
+import { safeFetch } from "../../shared/url-safety.js";
 export const SHOPIFY_EGRESS_REGION = "enam";
 export const SHOPIFY_HOST = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
 const TIMEOUT_MS = 20_000;
@@ -8,8 +9,7 @@ export function useShopifyEgress(env) {
 }
 
 function directFetch(url, init) {
-  // eslint-disable-next-line no-restricted-globals -- *.myshopify.com only, checked by every caller
-  return fetch(url, { ...init, redirect: "manual", signal: init.signal || AbortSignal.timeout(TIMEOUT_MS) });
+  return safeFetch(url, { ...init, redirect: "manual", signal: init.signal || AbortSignal.timeout(TIMEOUT_MS) });
 }
 
 export function shopifyEgressFetch(url, init = {}) {

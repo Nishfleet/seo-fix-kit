@@ -18,6 +18,7 @@ import { cleanText } from "../../shared/text.js";
 import { openSecret, sealSecret, sealingConfigured } from "./google.js";
 import { MailError, loadMailConnection, mailDomainProblem, sendFromMailbox } from "./outreach-mail.js";
 import { SUBSCRIPTION_OWNERS_SQL } from "./paid-features.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const DAY_MS = 86_400_000;
 const RUN_LIMIT = 60;
@@ -36,10 +37,6 @@ export class ReviewRequestError extends Error {
   }
 }
 
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed Twilio, mail API and DNS-over-HTTPS hosts
-  return fetch(input, init);
-}
 const originOf = (env) => String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
 export const trackedLink = (env, token) => `${originOf(env)}/rv/${token}`;
 export const optOutLink = (env, token) => `${originOf(env)}/email/review-unsubscribe/${token}`;
@@ -50,7 +47,7 @@ export function smsConnectionFor(env, ownerEmail) {
   return env.WAITLIST_DB.prepare(`SELECT * FROM sms_connections WHERE owner_email = ?`).bind(ownerEmail).first();
 }
 
-export async function saveSmsConnection(env, ownerEmail, input, fetcher = vendorFetch) {
+export async function saveSmsConnection(env, ownerEmail, input, fetcher = safeFetch) {
   const accountSid = String(input?.accountSid || "").trim();
   const authToken = String(input?.authToken || "").trim();
   const from = normalizePhone(input?.from);
@@ -334,7 +331,7 @@ async function deliver(env, row, settings, reminder, fetcher) {
   await sendFromMailbox(env, row.owner_email, { to: row.contact, ...message }, fetcher);
 }
 
-export async function runReviewRequests(env, { now = Date.now(), fetcher = vendorFetch } = {}) {
+export async function runReviewRequests(env, { now = Date.now(), fetcher = safeFetch } = {}) {
   const stamp = new Date(now).toISOString();
   const due = await env.WAITLIST_DB.prepare(
     `SELECT * FROM review_requests WHERE ((status = 'queued' AND send_at <= ?) OR (status = 'sent' AND reminded = 0 AND

@@ -29,6 +29,7 @@ import { runReviewWatch } from "./review-watch.js";
 import { watchWonLinks } from "./won-link-watch.js";
 import { runTrafficAlerts } from "./traffic-alerts.js";
 import { syncDueCallRail } from "./callrail.js";
+import { syncDueClarity } from "./clarity.js";
 import { runBigQueryExports } from "./bigquery.js";
 import { recordStatusCheck } from "../routes/status.js";
 import { translateMissingUiStrings } from "../routes/ui-translation.js";
@@ -131,6 +132,7 @@ function scheduledLanes(env, extra = {}) {
       ["collectRankTasks", (scheduledEnv) => collectRankTasks(scheduledEnv)],
       ["runContentInventory", (scheduledEnv) => runContentInventory(scheduledEnv)],
       ["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)],
+      ["syncDueClarity", (scheduledEnv) => syncDueClarity(scheduledEnv)],
       ["runBigQueryExports", runBigQueryExports],
       ["translateMissingUiStrings", translateMissingUiStrings],
       ["refreshGoogleUpdates", (scheduledEnv) => refreshGoogleUpdates(scheduledEnv)],

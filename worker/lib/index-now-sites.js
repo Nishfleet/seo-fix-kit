@@ -7,13 +7,13 @@ import {
 } from "../../shared/index-now.js";
 import { customerSiteRequest } from "./fix-connections.js";
 import { hmacSha256Hex } from "./secret-box.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const PING_TIMEOUT_MS = 8000;
 
 function indexNowFetch(url, init) {
   if (url !== INDEX_NOW_SITE_ENDPOINT) return Promise.reject(new Error(`Refusing to call ${url}.`));
-  // eslint-disable-next-line no-restricted-globals -- fixed IndexNow endpoint only, checked above
-  return fetch(url, { ...init, redirect: "manual" });
+  return safeFetch(url, { ...init, redirect: "manual" });
 }
 
 export async function indexNowKeyFor(env, siteHost) {

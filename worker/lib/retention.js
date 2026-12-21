@@ -2,6 +2,7 @@ import { dodoApiKey, dodoBaseUrl } from "../../shared/dodo.js";
 import { PRICE_TIERS, planProductIds as regionalProductIds, regionalEnvName } from "../../shared/regional-pricing.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
 import { CANCEL_REASON_CATEGORY, CANCEL_REASONS, cancelCategory, UNCLASSIFIED } from "../../shared/cancel-reasons.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const DAY = 86_400_000;
 const PLAN_KEYS = [OFFER_KEYS.AGENCY_WORKSPACE, OFFER_KEYS.MONITORING];
@@ -217,8 +218,7 @@ export function addMonths(iso, months) {
   return date.toISOString();
 }
 
-// eslint-disable-next-line no-restricted-globals -- Dodo Payments API, fixed vendor host, not a customer URL
-async function dodoCall(env, path, { method = "GET", body, fetchImpl = fetch } = {}) {
+async function dodoCall(env, path, { method = "GET", body, fetchImpl = safeFetch } = {}) {
   const response = await fetchImpl(`${dodoBaseUrl(env)}${path}`, {
     method,
     headers: {

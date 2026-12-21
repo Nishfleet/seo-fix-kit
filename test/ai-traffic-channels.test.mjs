@@ -184,7 +184,8 @@ const row = (back, engine, sessions, crawls, aiImpressions, aiClicks = 0) => ({
   crawls,
   ai_impressions: aiImpressions,
   ai_clicks: aiClicks,
-  ai_estimated: false
+  ai_estimated: false,
+  clarity_sessions: 0
 });
 const EXPECTED_ROWS = [
   row(80, "Google AI Overviews", 0, 0, 999, 7),
@@ -330,7 +331,18 @@ test("BigQuery exports finished AI traffic days with the same rows as Looker, re
   const { env } = world();
   assert.deepEqual(
     BIGQUERY_TABLES.ai_traffic.fields.map((field) => field.name),
-    ["day", "host", "engine", "sessions", "crawls", "ai_impressions", "ai_clicks", "exported_at", "ai_estimated"]
+    [
+      "day",
+      "host",
+      "engine",
+      "sessions",
+      "crawls",
+      "ai_impressions",
+      "ai_clicks",
+      "exported_at",
+      "ai_estimated",
+      "clarity_sessions"
+    ]
   );
   assert.equal(BIGQUERY_TABLES.ai_traffic.partitionBy, "day");
   const connection = { owner_email: OWNER, target_host: "client.example" };
@@ -403,6 +415,7 @@ test("AI search imports for past days reach BigQuery after the first export, and
     ai_impressions: 50,
     ai_clicks: 2,
     ai_estimated: false,
+    clarity_sessions: 0,
     exported_at: later
   });
   assert.equal(sent(second.tables.ai_traffic, 5, "Google AI Overviews").ai_impressions, 1500);
