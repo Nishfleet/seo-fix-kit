@@ -1,4 +1,3 @@
-import { safeFetch } from "../../shared/url-safety.js";
 import { siteKey } from "../../shared/chart-notes.js";
 import {
   CLARITY_MAX_WINDOW_DAYS,
@@ -8,7 +7,14 @@ import {
   clarityTokenHint
 } from "../../shared/clarity.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
-import { callsLeft, claritySealContext, clarityView, loadClarityConnection, syncClarity } from "../lib/clarity.js";
+import {
+  callsLeft,
+  clarityFetch,
+  claritySealContext,
+  clarityView,
+  loadClarityConnection,
+  syncClarity
+} from "../lib/clarity.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { sealJson, secretBoxConfigured } from "../lib/secret-box.js";
@@ -67,7 +73,7 @@ export async function connectReportClarity(request, env, params, _ctx, options =
     )
     .run();
   const first = await syncClarity(env, owned.ownerEmail, owned.host, {
-    fetcher: options.fetcher || safeFetch,
+    fetcher: options.fetcher || clarityFetch,
     now
   });
   if (first.auth) {
@@ -99,7 +105,7 @@ export async function syncReportClarity(request, env, params, _ctx, options = {}
   if (connection.last_attempt_at && now - Date.parse(connection.last_attempt_at) < SYNC_NOW_GAP_MS)
     return jsonNoStore({ error: "Imported a moment ago. Try again in a few minutes." }, 429);
   const result = await syncClarity(env, owned.ownerEmail, owned.host, {
-    fetcher: options.fetcher || safeFetch,
+    fetcher: options.fetcher || clarityFetch,
     now
   });
   if (!result.ok) return jsonNoStore({ error: result.error }, result.limited ? 429 : 502);

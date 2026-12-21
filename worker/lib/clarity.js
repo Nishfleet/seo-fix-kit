@@ -1,4 +1,3 @@
-import { safeFetch } from "../../shared/url-safety.js";
 import {
   CLARITY_FRICTION,
   CLARITY_MAX_WINDOW_DAYS,
@@ -13,6 +12,7 @@ import {
   snapshotDay,
   summarizeClarity
 } from "../../shared/clarity.js";
+import { safeFetch } from "../../shared/url-safety.js";
 import { stoppedHosts } from "./site-lifecycle.js";
 import { openJson, secretBoxConfigured } from "./secret-box.js";
 
@@ -21,6 +21,10 @@ export const CLARITY_SYNCS_PER_TICK = 5;
 export const CLARITY_RETRY_MS = 3 * 60 * 60 * 1000;
 
 export const claritySealContext = (ownerEmail, host) => `clarity:${ownerEmail}:${siteHost(host)}`;
+
+export function clarityFetch(input, init) {
+  return safeFetch(input, init);
+}
 
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -79,7 +83,7 @@ async function spendCalls(env, ownerEmail, host, calls, now) {
   return Number(result?.meta?.changes || 0) === 1;
 }
 
-export async function syncClarity(env, ownerEmail, host, { fetcher = safeFetch, now = Date.now() } = {}) {
+export async function syncClarity(env, ownerEmail, host, { fetcher = clarityFetch, now = Date.now() } = {}) {
   const at = new Date(now).toISOString();
   const name = siteHost(host);
   const connection = await loadClarityConnection(env, ownerEmail, name);
@@ -169,7 +173,7 @@ export async function syncClarity(env, ownerEmail, host, { fetcher = safeFetch, 
   };
 }
 
-export async function syncDueClarity(env, { fetcher = safeFetch, now = Date.now() } = {}) {
+export async function syncDueClarity(env, { fetcher = clarityFetch, now = Date.now() } = {}) {
   if (!secretBoxConfigured(env)) return [];
   const midnight = `${isoDay(now)}T00:00:00.000Z`;
   const retry = new Date(now - CLARITY_RETRY_MS).toISOString();
