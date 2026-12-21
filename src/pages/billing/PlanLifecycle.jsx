@@ -86,6 +86,64 @@ function SaveOffer({ offer, plan, pauseMonths, reason, onSaved }) {
   );
 }
 
+function HelpOffer({ topic }) {
+  if (topic === "effort") {
+    return (
+      <div className="plan-offer" aria-live="polite">
+        <p>
+          <strong>We can do the work for you.</strong> Tell support which fixes are stuck and we’ll help you apply them.
+          A Fix Pack includes a repair pass where we make the fixes for one report.
+        </p>
+        <ul className="plan-offer-links">
+          <li>
+            <a href="/support">Ask support for help</a>
+          </li>
+          <li>
+            <a href="/pricing">How Fix Packs work</a>
+          </li>
+        </ul>
+      </div>
+    );
+  }
+  if (topic === "risk") {
+    return (
+      <div className="plan-offer" aria-live="polite">
+        <p>
+          <strong>Nothing changes on your site without you.</strong> Every CMS change is previewed first, applies only
+          when you approve it, and can be undone. If a result looks wrong, tell support and we’ll check it.
+        </p>
+        <ul className="plan-offer-links">
+          <li>
+            <a href="/docs/cms-fixes">How preview and undo work</a>
+          </li>
+          <li>
+            <a href="/terms#refunds">Refund terms</a>
+          </li>
+          <li>
+            <a href="/support">Ask support about a result</a>
+          </li>
+        </ul>
+      </div>
+    );
+  }
+  return (
+    <div className="plan-offer" aria-live="polite">
+      <p>
+        <strong>Tell us what would make it worth it.</strong> We ship changes every week, so what you need may already
+        be there. If it isn’t, support reads every message.
+      </p>
+      <ul className="plan-offer-links">
+        <li>
+          <a href="/changelog">See what’s new</a>
+        </li>
+        <li>
+          <a href="/support">Tell support what you need</a>
+        </li>
+      </ul>
+    </div>
+  );
+}
+
 function CancelPanel({ data, onClose, onDone }) {
   const { plan, reasons = [], saveOffers = {}, pauseMonths = [], graceDays } = data;
   const [reason, setReason] = useState("");
@@ -93,7 +151,12 @@ function CancelPanel({ data, onClose, onDone }) {
   const offer = reason ? saveOffers[reason] || null : null;
   const shopify = plan.provider === "shopify";
   const cancel = useMutation({
-    mutationFn: () => post("/api/billing/cancel", { reason: reason || null, comment, offerShown: offer?.kind || "" }),
+    mutationFn: () =>
+      post("/api/billing/cancel", {
+        reason: reason || null,
+        comment,
+        offerShown: offer ? (offer.kind === "help" ? `help_${offer.topic}` : offer.kind) : ""
+      }),
     onSuccess: (result) =>
       onDone(
         shopify ? (
@@ -148,7 +211,8 @@ function CancelPanel({ data, onClose, onDone }) {
           </label>
         ))}
       </fieldset>
-      {offer && (
+      {offer?.kind === "help" && <HelpOffer key={`${reason}-help`} topic={offer.topic} />}
+      {offer && offer.kind !== "help" && (
         <SaveOffer
           key={`${reason}-${offer.kind}`}
           offer={offer}

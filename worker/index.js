@@ -419,6 +419,8 @@ const redirectRoutes = {
   apiPreviewRedirect: lazy(load_redirects, "apiPreviewRedirect"),
   apiSetRedirect: lazy(load_redirects, "apiSetRedirect")
 };
+const load_power_links = () => import("./routes/power-links.js");
+const getPowerLinks = lazy(load_power_links, "getPowerLinks");
 const load_cms_fixes = () => import("./routes/cms-fixes.js");
 const cmsFixes = {
   listFixConnections: lazy(load_cms_fixes, "listFixConnections"),
@@ -1480,6 +1482,7 @@ for (const path of [
   "/api/reports/:id/post-stacks",
   "/api/reports/:id/post-stacks/*",
   "/api/reports/:id/fan-out",
+  "/api/reports/:id/power-links",
   "/api/reports/:id/ad-copy",
   "/api/reports/:id/ads-changes",
   "/api/reports/:id/ad-drafts",
@@ -2011,6 +2014,8 @@ app.post("/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes
 app.get("/v1/audits/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
 app.post("/v1/audits/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
 app.post("/v1/audits/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
+app.get("/api/reports/:id/power-links", paramRoute(getPowerLinks));
+app.get("/v1/audits/:id/power-links", paramRoute(getPowerLinks));
 app.get("/v1/redirects/trace", route(redirectRoutes.apiTraceRedirect));
 app.get("/v1/audits/:id/redirects", paramRoute(redirectRoutes.apiListRedirects));
 app.post("/v1/audits/:id/redirects/preview", paramRoute(redirectRoutes.apiPreviewRedirect));

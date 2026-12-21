@@ -1093,7 +1093,7 @@
   },
   "rerun": {
     "scannedAt": "2026-11-10T09:00:00.000Z",
-    "score": 68,
+    "score": 58,
     "changes": [
       "Each page sets its own canonical URL, instead of every page pointing at the homepage.",
       "Each blog post has its own meta description.",
@@ -1103,8 +1103,8 @@
       "Each integration page has its own title.",
       "Marketing pages and blog posts are prerendered at build time, so their text is in the HTML. The docs section is still rendered in the browser."
     ],
-    "counts": { "critical": 0, "warning": 2, "notice": 67, "guarded": 42 },
-    "summary": { "issuesBefore": 111, "issuesNow": 69, "fixed": 58, "stillOpen": 53, "new": 16 },
+    "counts": { "critical": 0, "warning": 3, "notice": 73, "guarded": 42 },
+    "summary": { "issuesBefore": 111, "issuesNow": 76, "fixed": 58, "stillOpen": 53, "new": 23 },
     "fixed": [
       {
         "key": "Missing H1",
@@ -1271,6 +1271,30 @@
         "afterEvidence": "Across 46 crawled pages and their links: no editorial or review policy, no author pages."
       },
       {
+        "key": "No clear call to action at the top",
+        "severity": "warning",
+        "before": 0,
+        "after": 1,
+        "beforeEvidence": "",
+        "afterEvidence": "/ has no button or button-styled link between the top of the page and the first section heading."
+      },
+      {
+        "key": "No customer proof",
+        "severity": "notice",
+        "before": 0,
+        "after": 2,
+        "beforeEvidence": "",
+        "afterEvidence": "/ shows no testimonials, ratings, customer logos, customer counts or case studies."
+      },
+      {
+        "key": "Free trial doesn't say whether a card is needed",
+        "severity": "notice",
+        "before": 0,
+        "after": 2,
+        "beforeEvidence": "",
+        "afterEvidence": "/ offers a trial but never says whether a card is required."
+      },
+      {
         "key": "Pages linked only from menus and footers",
         "severity": "notice",
         "before": 0,
@@ -1309,6 +1333,22 @@
         "after": 1,
         "beforeEvidence": "",
         "afterEvidence": "Of 12 articles: 12 without max-image-preview:large; 12 without an image declared at least 1200px wide."
+      },
+      {
+        "key": "No prices shown",
+        "severity": "notice",
+        "before": 0,
+        "after": 1,
+        "beforeEvidence": "",
+        "afterEvidence": "/pricing shows no prices."
+      },
+      {
+        "key": "No FAQ to answer buying objections",
+        "severity": "notice",
+        "before": 0,
+        "after": 1,
+        "beforeEvidence": "",
+        "afterEvidence": "/pricing has no FAQ or questions section."
       }
     ]
   }
