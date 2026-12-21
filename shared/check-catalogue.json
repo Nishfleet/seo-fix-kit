@@ -1400,13 +1400,6 @@
     "issue": ""
   },
   {
-    "title": "Thin rendered content",
-    "severity": "warning",
-    "area": "content",
-    "source": "audit-engine.js",
-    "issue": "thin-content"
-  },
-  {
     "title": "Translations exist only in JavaScript",
     "severity": "warning",
     "area": "content",
@@ -1734,6 +1727,13 @@
     "area": "content",
     "source": "compliance-rules.js",
     "issue": ""
+  },
+  {
+    "title": "Thin rendered content",
+    "severity": "notice",
+    "area": "content",
+    "source": "audit-engine.js",
+    "issue": "thin-content"
   },
   {
     "title": "Title and H1 name different topics",

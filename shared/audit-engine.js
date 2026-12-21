@@ -4931,9 +4931,10 @@ function buildFindings({
       issue(
         "notice",
         "Multiple H1s",
-        "More than one H1 makes it less clear which heading is the page's main topic.",
+        "Google handles several H1s fine, so this is not a ranking problem. People using screen readers jump between headings, though, and several H1s blur which one names the page's main topic.",
         `${rendered.h1s.length} rendered H1s: ${rendered.h1s.join(" | ")}`,
-        "Keep one H1 and change the other headings to H2."
+        "If one heading names the page's main topic, keep it as the H1 and make the others H2. Leave it if each H1 heads its own section on purpose.",
+        { confidence: "needs-review" }
       );
     }
 
@@ -4950,9 +4951,9 @@ function buildFindings({
 
     if (rendered.wordCount < 250)
       issue(
-        "warning",
+        "notice",
         "Thin rendered content",
-        "The page has very little text. That is a rule of thumb, not a ranking rule, but short pages often don't answer what the searcher wanted.",
+        "The page has very little text. Google has no minimum word count, so this is a prompt to review, not a ranking rule: short pages often don't answer what the searcher wanted.",
         `${rendered.wordCount} ${rendered.source === "rendered-dom" ? "rendered" : "HTML"} words found.`,
         "Add the details a buyer needs: what it is, who it's for, price or process, and what to do next.",
         { confidence: "needs-review" }
