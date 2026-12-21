@@ -16,6 +16,7 @@ import { hydrateReportRow } from "./report-data.js";
 import { openJson, secretBoxConfigured } from "./secret-box.js";
 import { sha256Hex } from "./security.js";
 import { parseJson } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const BIGQUERY_SCOPE = "https://www.googleapis.com/auth/bigquery";
 export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -250,12 +251,7 @@ export async function signServiceAccountJwt(key, now = Date.now()) {
   return `${input}.${base64Url(signature)}`;
 }
 
-export function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed Google hosts: oauth2.googleapis.com and bigquery.googleapis.com
-  return fetch(input, init);
-}
-
-export async function mintAccessToken(key, fetcher = vendorFetch, now = Date.now()) {
+export async function mintAccessToken(key, fetcher = safeFetch, now = Date.now()) {
   let assertion;
   try {
     assertion = await signServiceAccountJwt(key, now);
@@ -278,7 +274,7 @@ export async function mintAccessToken(key, fetcher = vendorFetch, now = Date.now
   return payload.access_token;
 }
 
-export function bigQueryClient(token, fetcher = vendorFetch) {
+export function bigQueryClient(token, fetcher = safeFetch) {
   return async (method, path, body) => {
     const response = await fetcher(`${API}${path}`, {
       method,
@@ -650,7 +646,7 @@ export function destinationOf(row) {
   return { projectId: row.project_id, datasetId: row.dataset_id, location: row.location };
 }
 
-export async function exportConnection(env, row, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function exportConnection(env, row, { fetcher = safeFetch, now = Date.now() } = {}) {
   let key;
   try {
     key = await openJson(env, row.key_sealed, sealContext(row.owner_email));

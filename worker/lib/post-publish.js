@@ -3,6 +3,7 @@ import { cleanText } from "../../shared/text.js";
 import { accessTokenFor, googleConfigured, grantedScopes, loadGoogleConnection } from "./google.js";
 import { paidPlanKey } from "./spend-budget.js";
 import { openJson, sealJson, secretBoxConfigured, signState, verifyState } from "./secret-box.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const TIMEOUT_MS = 20_000;
 const GITHUB_API = "https://api.github.com";
@@ -25,8 +26,7 @@ export class PublishError extends Error {
 }
 
 function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only: api.github.com, googleapis.com, linkedin.com
-  return fetch(input, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  return safeFetch(input, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
 }
 
 const context = (ownerEmail, channel) => `post-publish:${channel}:${String(ownerEmail).toLowerCase()}`;

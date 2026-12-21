@@ -7,12 +7,13 @@ import {
   namedList
 } from "../../shared/callrail.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
-import { callRailFetch, callRailGet, callRailRows, callRailSealContext, syncCallRail } from "../lib/callrail.js";
+import { callRailGet, callRailRows, callRailSealContext, syncCallRail } from "../lib/callrail.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { hasAnyPaidPlan } from "../lib/paid-features.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { sealJson, secretBoxConfigured } from "../lib/secret-box.js";
 import { parseJson } from "../lib/text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const OFF_MESSAGE = "CallRail calls are switching on soon.";
 const PAID_MESSAGE = "Calls from CallRail come with a Fix Pack, Pro or Agency Workspace.";
@@ -59,7 +60,7 @@ export async function checkCallRail(request, env, _ctx, options = {}) {
   const body = await request.json().catch(() => ({}));
   const cleaned = cleanCallRailConfig(body);
   if (cleaned.error) return jsonNoStore({ error: cleaned.error }, 400);
-  const fetcher = options.fetcher || callRailFetch;
+  const fetcher = options.fetcher || safeFetch;
   const accounts = await callRailGet(fetcher, accountsRequest(cleaned.config.apiKey));
   if (accounts.error) return jsonNoStore({ error: accounts.error }, 400);
   const list = namedList(accounts.payload, "accounts");
@@ -81,7 +82,7 @@ export async function saveCallRail(request, env, ctx, options = {}) {
   const cleaned = cleanCallRailConfig(body);
   if (cleaned.error) return jsonNoStore({ error: cleaned.error }, 400);
   if (!cleaned.config.accountId) return jsonNoStore({ error: "Pick a CallRail account." }, 400);
-  const fetcher = options.fetcher || callRailFetch;
+  const fetcher = options.fetcher || safeFetch;
   const accounts = await callRailGet(fetcher, accountsRequest(cleaned.config.apiKey));
   if (accounts.error) return jsonNoStore({ error: accounts.error }, 400);
   const account = namedList(accounts.payload, "accounts").find((entry) => entry.id === cleaned.config.accountId);
@@ -126,7 +127,7 @@ export async function syncCallRailNow(request, env, _ctx, options = {}) {
   const now = options.now ?? Date.now();
   if (row.last_sync_at && now - Date.parse(row.last_sync_at) < SYNC_NOW_GAP_MS)
     return jsonNoStore({ error: "Synced a moment ago. Try again in a few minutes." }, 429);
-  const result = await syncCallRail(env, ownerEmail, { fetcher: options.fetcher || callRailFetch, now });
+  const result = await syncCallRail(env, ownerEmail, { fetcher: options.fetcher || safeFetch, now });
   if (!result.ok) return jsonNoStore({ error: result.error }, 502);
   return jsonNoStore(result);
 }

@@ -2,17 +2,13 @@ import { stoppedHosts } from "./site-lifecycle.js";
 import { aggregateCalls, callRailError, callsRequest, dayString, siteHost, syncWindow } from "../../shared/callrail.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
 import { openJson, secretBoxConfigured } from "./secret-box.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const CALLRAIL_MAX_PAGES_PER_SYNC = 12;
 export const CALLRAIL_SYNC_EVERY_MS = 20 * 60 * 60 * 1000;
 export const CALLRAIL_SYNCS_PER_TICK = 3;
 
 export const callRailSealContext = (ownerEmail) => `callrail:${ownerEmail}`;
-
-export function callRailFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed CallRail API host https://api.callrail.com, built in shared/callrail.js
-  return fetch(input, init);
-}
 
 export async function monitoredHosts(env, ownerEmail) {
   const rows = await env.WAITLIST_DB.prepare(
@@ -71,7 +67,7 @@ async function recordSync(env, ownerEmail, fields) {
     .run();
 }
 
-export async function syncCallRail(env, ownerEmail, { fetcher = callRailFetch, now = Date.now() } = {}) {
+export async function syncCallRail(env, ownerEmail, { fetcher = safeFetch, now = Date.now() } = {}) {
   const at = new Date(now).toISOString();
   const connection = await env.WAITLIST_DB.prepare(
     `SELECT config_sealed, synced_through FROM callrail_connections WHERE owner_email = ? LIMIT 1`
@@ -149,7 +145,7 @@ export async function syncCallRail(env, ownerEmail, { fetcher = callRailFetch, n
 
 export const CALLRAIL_PLAN_ERROR = "CallRail sync is paused until a paid plan is active.";
 
-export async function syncDueCallRail(env, { fetcher = callRailFetch, now = Date.now() } = {}) {
+export async function syncDueCallRail(env, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!secretBoxConfigured(env)) return [];
   const cutoff = new Date(now - CALLRAIL_SYNC_EVERY_MS).toISOString();
   const due = await env.WAITLIST_DB.prepare(
