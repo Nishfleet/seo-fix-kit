@@ -8,7 +8,7 @@ const TIPS = {
   languages: "Articles in more languages follow coverage in those markets.",
   views: "Readers follow coverage: press, launches and talks that people search for afterwards.",
   profiles:
-    "List your official profiles (LinkedIn, X, YouTube, GitHub, Crunchbase and so on) in sameAs on your homepage Organization schema.",
+    "List your official profiles (LinkedIn, X, YouTube, GitHub, Crunchbase, Product Hunt and so on) in sameAs on your homepage Organization schema.",
   youtube: "Link your YouTube channel in sameAs and publish regularly. AI answers often cite YouTube."
 };
 
@@ -42,6 +42,25 @@ export default function BrandAuthorityPanel({ authority }) {
           </li>
         ))}
       </ul>
+      {authority.missing?.length > 0 && (
+        <>
+          <h3>Profiles worth adding</h3>
+          <p>
+            Free profiles that fit this kind of site and aren't linked yet. Create each one under your brand name, then
+            add its URL to sameAs so assistants can match it to you.
+          </p>
+          <ul>
+            {authority.missing.map((item) => (
+              <li key={item.network}>
+                <a href={item.url} target="_blank" rel="noopener noreferrer">
+                  {item.network}
+                </a>
+                : {item.why}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {next.length > 0 && (
         <>
           <h3>What would raise it most</h3>
