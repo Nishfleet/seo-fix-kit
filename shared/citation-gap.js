@@ -5,7 +5,7 @@ import { normalizeName } from "./local-rank-grid.js";
 
 export const GAP_RIVAL_CAPS = Object.freeze({ founder: 5, agency_workspace: 5, proof_monitoring: 5, fix_pack: 3 });
 const MAX_GAP_ROWS = 40;
-const SKIP_DOMAINS = new Set([
+export const SKIP_DOMAINS = new Set([
   "facebook.com",
   "instagram.com",
   "twitter.com",

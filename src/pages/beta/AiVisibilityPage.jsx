@@ -15,7 +15,14 @@ import {
 } from "../../lib/requests.js";
 import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { rangeText } from "../../../shared/rate-range.js";
-import { DailyTop, DepthSections, ModelShifts, PromptIdeas, TopicCompare } from "./AiVisibilityDepth.jsx";
+import {
+  ConsensusCheck,
+  DailyTop,
+  DepthSections,
+  ModelShifts,
+  PromptIdeas,
+  TopicCompare
+} from "./AiVisibilityDepth.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import { PromptTags, QuestionTypes, SegmentedMetrics } from "./AiPromptSegments.jsx";
@@ -298,6 +305,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, demandOn = false, e
             </Suspense>
           )}
           <TopicCompare id={site.id} />
+          <ConsensusCheck id={site.id} />
           <button className="text-button" onClick={() => setVerdicts((value) => !value)} type="button">
             {verdicts ? "Hide before and after" : "Did a change move AI answers?"}
           </button>

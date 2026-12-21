@@ -888,6 +888,7 @@ const aiVisibility = {
   getAiVisibilitySite: lazy(load_ai_visibility, "getAiVisibilitySite"),
   getAiVisibilityIdeas: lazy(load_ai_visibility, "getAiVisibilityIdeas"),
   getAiVisibilityTopics: lazy(load_ai_visibility, "getAiVisibilityTopics"),
+  getAiVisibilityConsensus: lazy(load_ai_visibility, "getAiVisibilityConsensus"),
   getAiVisibilitySentiment: lazy(load_ai_visibility, "getAiVisibilitySentiment"),
   getAiPromptVolumes: lazy(load_ai_visibility, "getAiPromptVolumes"),
   lookupAiMentions: lazy(load_ai_visibility, "lookupAiMentions"),
@@ -1355,6 +1356,7 @@ app.post("/api/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite))
 app.get("/api/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
 app.get("/api/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
 app.get("/api/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
+app.get("/api/ai-visibility/sites/:id/consensus", route(aiVisibility.getAiVisibilityConsensus));
 app.get("/api/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
 app.post("/api/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));
 app.post("/api/ai-visibility/mentions", route(aiVisibility.lookupAiMentions));
@@ -1371,6 +1373,7 @@ app.post("/v1/ai-visibility/explore", route(aiVisibility.exploreAiVisibility));
 app.delete("/v1/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
 app.get("/v1/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
 app.get("/v1/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
+app.get("/v1/ai-visibility/sites/:id/consensus", route(aiVisibility.getAiVisibilityConsensus));
 app.get("/v1/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
 app.post("/v1/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));
 app.post("/v1/ai-visibility/mentions", route(aiVisibility.lookupAiMentions));

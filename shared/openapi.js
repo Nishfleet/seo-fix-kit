@@ -453,6 +453,33 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/ai-visibility/sites/{id}/consensus": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilityConsensus",
+        summary: "Which of the site's claims outside sources back up",
+        description:
+          "Takes the claims a tracked site makes about itself in its latest report (what it is, who it's for, prices, awards, specialties, best or leading) and checks each against outside sources: sites cited by stored AI answers that repeat the claim, saved brand mentions and imported backlink anchors. Each claim has status only_you (no outside source), thin (one) or backed (two or more), its backers, and for weak claims 3-5 sites to pitch (pitch), picked from domains AI already cites for related questions, list and review pages first. Competitors, forums and social sites are never suggested. No engine or AI calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Claims with their outside sources and sites to pitch.",
+            content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/ai-visibility/sites/{id}/sentiment": {
       parameters: [
         {

@@ -99,6 +99,7 @@ const SETS = {
     "run_ai_visibility",
     "get_ai_visibility_ideas",
     "get_ai_visibility_topics",
+    "get_ai_consensus_check",
     "get_ai_sentiment",
     "get_ai_visibility_trend",
     "get_ai_fix_verdict",
