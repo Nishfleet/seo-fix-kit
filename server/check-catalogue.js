@@ -14,7 +14,8 @@ const SKIP_FILES = new Set([
   "check-catalogue.js",
   "axe-rules.js",
   "etsy-audit.js",
-  "amazon-listings.js"
+  "amazon-listings.js",
+  "social-leads.js"
 ]);
 
 export function axeChecks() {

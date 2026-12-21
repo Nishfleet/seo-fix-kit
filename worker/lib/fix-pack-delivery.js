@@ -3,7 +3,7 @@ import { syncRepairProposalDeliveryState } from "../routes/admin.js";
 import { preserveFixRequestReports } from "./report-data.js";
 import { repairProposalSummaryForFixRequest } from "./repair-proposal-summary.js";
 import { isoDaysFromDate, safeHostname } from "./text.js";
-import { bareHostSql, wwwPair } from "./paid-features.js";
+import { fixPacksAwaitingDelivery, fixPacksDueRerun } from "./paid-features.js";
 
 const OPEN_STATUSES = ["paid", "in_progress"];
 const RERUN_AFTER_DAYS = 3;
@@ -70,15 +70,8 @@ async function deliverFixPackFromReport(env, fixRequest, reportId, appOrigin, no
 async function deliverFixPacksForReport(env, report, appOrigin) {
   const host = report?.target_host || safeHostname(report?.url || "");
   if (!report?.id || !report.owner_email || !host) return [];
-  const open = await env.WAITLIST_DB.prepare(
-    // eslint-disable-next-line no-restricted-syntax -- finds orders still awaiting delivery, which the per-owner paid view cannot answer
-    `SELECT * FROM fix_requests WHERE owner_email = ? AND target_host IN (?, ?) AND status IN ('paid', 'in_progress') AND
-      paid_at IS NOT NULL ORDER BY paid_at ASC LIMIT 5`
-  )
-    .bind(report.owner_email, ...wwwPair(host))
-    .all();
   const results = [];
-  for (const fixRequest of open.results) {
+  for (const fixRequest of await fixPacksAwaitingDelivery(env, report.owner_email, host)) {
     results.push(await deliverFixPackFromReport(env, fixRequest, report.id, appOrigin));
   }
   return results;
@@ -87,17 +80,13 @@ async function deliverFixPacksForReport(env, report, appOrigin) {
 async function rerunPaidFixPacks(env, { now = new Date().toISOString(), limit = 10, startAudit } = {}) {
   if (!startAudit) return [];
   const rerunBefore = isoDaysFromDate(now, -RERUN_AFTER_DAYS);
-  const due = await env.WAITLIST_DB.prepare(
-    // eslint-disable-next-line no-restricted-syntax -- finds orders still awaiting delivery, which the per-owner paid view cannot answer
-    `SELECT f.* FROM fix_requests f WHERE f.status IN ('paid', 'in_progress') AND f.paid_at IS NOT NULL AND f.paid_at
-      <= ? AND f.paid_at >= ? AND COALESCE(f.is_test, 0) = 0 AND NOT EXISTS ( SELECT 1 FROM audit_jobs j WHERE
-      j.owner_email = f.owner_email AND ${bareHostSql("j.target_host")} = ${bareHostSql("f.target_host")} AND (j.created_at > ? OR j.status IN ('queued',
-      'running')) ) ORDER BY f.paid_at ASC LIMIT ?`
-  )
-    .bind(rerunBefore, isoDaysFromDate(now, -RERUN_FOR_DAYS), rerunBefore, limit)
-    .all();
+  const due = await fixPacksDueRerun(env, {
+    paidBefore: rerunBefore,
+    paidSince: isoDaysFromDate(now, -RERUN_FOR_DAYS),
+    limit
+  });
   const started = [];
-  for (const fixRequest of due.results) {
+  for (const fixRequest of due) {
     try {
       const job = await startAudit(fixRequest);
       started.push({ fixRequestId: fixRequest.id, jobId: job?.id || "" });

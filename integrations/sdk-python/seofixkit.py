@@ -165,6 +165,28 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/send-to-clients", body=None, query=None)
 
+    def list_social_leads(self, params=None):
+        """List social leads. GET /v1/social-leads"""
+        params = params or {}
+        return self.request("GET", f"/v1/social-leads", body=None, query=_pick(params, ['mode','status']))
+
+    def add_social_lead(self, body=None):
+        """Add a lead by hand. POST /v1/social-leads"""
+        return self.request("POST", f"/v1/social-leads", body=body, query=None)
+
+    def set_social_lead_settings(self, body=None):
+        """Set social lead keywords and sources. PUT /v1/social-leads/settings"""
+        return self.request("PUT", f"/v1/social-leads/settings", body=body, query=None)
+
+    def scan_social_leads(self, body=None):
+        """Scan for social leads now. POST /v1/social-leads/scan"""
+        return self.request("POST", f"/v1/social-leads/scan", body=body, query=None)
+
+    def update_social_lead(self, params=None, body=None):
+        """Mark a lead or edit its draft. PATCH /v1/social-leads/{lead_id}"""
+        params = params or {}
+        return self.request("PATCH", f"/v1/social-leads/{_need(params, 'lead_id')}", body=body, query=None)
+
     def list_ai_visibility_sites(self):
         """List AI visibility sites. GET /v1/ai-visibility/sites"""
         return self.request("GET", f"/v1/ai-visibility/sites", body=None, query=None)

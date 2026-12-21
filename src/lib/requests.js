@@ -405,6 +405,11 @@ export async function fetchPricingPreview() {
 
 export const fetchPublicPlans = async () => apiFetch("/api/public-pricing", { fallbackError: "Plans didn’t load." });
 
+export const fetchPaywallVariants = async (surface) =>
+  apiFetch(`/api/paywall/variants?surface=${encodeURIComponent(surface)}`, {
+    fallbackError: "Plans didn’t load."
+  });
+
 export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMessage, onSessionReady) {
   setAdminStatus("loading");
   setAdminMessage("");

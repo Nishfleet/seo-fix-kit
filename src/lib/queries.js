@@ -24,6 +24,7 @@ export const queryKeys = {
   billing: ["billing-summary"],
   pricing: ["pricing-preview"],
   publicPlans: ["public-plans"],
+  paywallVariants: (surface) => ["paywall-variants", surface],
   report: (id) => ["report", id],
   repairQueue: (id) => ["report", id, "repair-queue"],
   repairBoard: (id) => ["report", id, "repair-board"],
