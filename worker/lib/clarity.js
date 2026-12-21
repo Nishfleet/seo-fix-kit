@@ -13,6 +13,7 @@ import {
   snapshotDay,
   summarizeClarity
 } from "../../shared/clarity.js";
+import { safeFetch } from "../../shared/url-safety.js";
 import { stoppedHosts } from "./site-lifecycle.js";
 import { openJson, secretBoxConfigured } from "./secret-box.js";
 
