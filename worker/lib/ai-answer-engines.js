@@ -3,6 +3,7 @@ import { AI_VISIBILITY_LIMITS, PROVIDER_LABELS, PROVIDER_UNIT_COST_USD } from ".
 import { parseDataForSeoAiMode } from "../../shared/ai-overviews.js";
 import { AI_MODE_ENGINE } from "../../shared/ai-visibility-local.js";
 import { vendorCallBilled } from "../../shared/spend-budget.js";
+import { braveFollowUps, dataForSeoFollowUps, perplexityFollowUps } from "../../shared/ai-follow-ups.js";
 import { allowancePausedMessage, meteredAiFetch, monthlyAllowance, recordSpend } from "./spend-budget.js";
 import { recordHeartbeats } from "./reliability.js";
 
@@ -80,6 +81,8 @@ function parseOpenAi(payload) {
 }
 
 const servedModel = (value) => cleanText(value, 80);
+
+const withFollowUps = (answer, followUps) => (followUps.length ? { ...answer, followUps } : answer);
 
 const filled = (env, keys) => keys.every((name) => String(env?.[name] || "").trim());
 
@@ -235,7 +238,10 @@ function parsePerplexity(payload) {
     .filter((item) => item?.type === "search_results")
     .flatMap((item) => item.results || [])
     .map((row) => citation(row?.url, row?.title));
-  return { text, citations: uniqueCitations(results), model: servedModel(payload?.model) };
+  return withFollowUps(
+    { text, citations: uniqueCitations(results), model: servedModel(payload?.model) },
+    perplexityFollowUps(payload)
+  );
 }
 
 export const perplexityModel = (model) =>
@@ -294,11 +300,14 @@ export function parseBrave(payload) {
     String(value || "")
       .replace(/<\/?strong>/g, "")
       .replace(/[<>]/g, "");
-  return {
-    text: results.map((row, index) => `${index + 1}. ${strip(row?.title)}: ${strip(row?.description)}`).join("\n"),
-    citations: uniqueCitations(results.map((row) => citation(row?.url, strip(row?.title)))),
-    model: "brave-web-search"
-  };
+  return withFollowUps(
+    {
+      text: results.map((row, index) => `${index + 1}. ${strip(row?.title)}: ${strip(row?.description)}`).join("\n"),
+      citations: uniqueCitations(results.map((row) => citation(row?.url, strip(row?.title)))),
+      model: "brave-web-search"
+    },
+    braveFollowUps(payload)
+  );
 }
 
 function askedCountry(context) {
@@ -567,11 +576,14 @@ ENGINES[AI_MODE_ENGINE] = {
       );
     }
     const answer = parseDataForSeoAiMode(payload);
-    return {
-      text: answer.text,
-      citations: answer.references.map((ref) => ({ url: ref.url, title: ref.title || "" })),
-      model: model || "google-ai-mode"
-    };
+    return withFollowUps(
+      {
+        text: answer.text,
+        citations: answer.references.map((ref) => ({ url: ref.url, title: ref.title || "" })),
+        model: model || "google-ai-mode"
+      },
+      dataForSeoFollowUps(payload)
+    );
   }
 };
 

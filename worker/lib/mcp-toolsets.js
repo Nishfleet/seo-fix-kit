@@ -98,6 +98,8 @@ const SETS = {
     "untrack_ai_visibility",
     "run_ai_visibility",
     "get_ai_visibility_ideas",
+    "get_ai_follow_up_questions",
+    "track_ai_follow_up_question",
     "get_ai_visibility_topics",
     "get_ai_sentiment",
     "get_ai_visibility_trend",

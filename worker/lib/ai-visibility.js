@@ -80,6 +80,7 @@ import { TRIAL_AI_VISIBILITY_SITES, proTrialEndsAt } from "./pro-trial.js";
 import { parseJson } from "./text.js";
 import { siteMarket } from "./site-market.js";
 import { askMarket, sameMarket } from "../../shared/ai-visibility-market.js";
+import { autoTrackFollowUps, saveFollowUps } from "./ai-follow-ups.js";
 
 const AI_VISIBILITY_OFFERS = Object.freeze({ proof_monitoring: 3, agency_workspace: 25 });
 const FOUNDER_SITE_LIMIT = 25;
@@ -133,6 +134,7 @@ export function siteFromRow(row) {
     engines: parseJson(row.engines_json, []),
     local: parseJson(row.local_json, null),
     codingAgent: parseJson(row.coding_agent_json, null),
+    followUpAutoTrack: Boolean(Number(row.follow_up_auto)),
     status: row.status,
     cadenceDays: row.cadence_days,
     nextRunAt: row.next_run_at,
@@ -483,7 +485,8 @@ async function recordSample(env, run, plan, index, { answer, error }, fetcher, n
     !coding && scored?.mentioned && engine.key !== "brave"
       ? answerDepth(answer.text, brandNames(plan.brand), await judged(env, plan, answer.text, fetcher, allowance))
       : null;
-  await env.WAITLIST_DB.prepare(
+  const followUps = !coding && answer?.followUps?.length ? answer.followUps : null;
+  const inserted = await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO ai_visibility_samples (run_id, item_index, site_id, provider, model, prompt, answer_excerpt,
       citations_json, mentioned, cited, position, competitors_json, cited_hosts_json, error, created_at, repeat_index,
       persona, place, sentiment, analysis_json, market) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
@@ -530,11 +533,21 @@ async function recordSample(env, run, plan, index, { answer, error }, fetcher, n
         ...(answer?.via ? { via: answer.via } : {}),
         ...(answer?.fanOut ? { fanOut: answer.fanOut } : {}),
         ...(answer?.retrieved ? { retrieved: answer.retrieved } : {}),
-        ...(answer?.brands ? { brands: answer.brands } : {})
+        ...(answer?.brands ? { brands: answer.brands } : {}),
+        ...(followUps ? { followUps } : {})
       }),
       plan.market || ""
     )
     .run();
+  if (followUps && inserted.meta?.changes)
+    await saveFollowUps(env, {
+      siteId: run.site_id,
+      owner: run.owner_email,
+      engine: engine.key,
+      prompt,
+      questions: followUps,
+      at: now
+    }).catch(() => 0);
   return error ? "error" : "ok";
 }
 
@@ -726,6 +739,7 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
       .run();
     if (done.meta.changes) {
       finished += 1;
+      await autoTrackFollowUps(env, run.site_id, plan, now).catch(() => []);
       const realLosses = summary.lostCitations.filter((row) => !row.withinNoise);
       if (realLosses.length)
         await sendCitationAlerts(env, run, plan, realLosses, webhookOptions, summary.lostCount).catch(() => {});
@@ -890,6 +904,7 @@ const sampleFromRow = (row) => ({
   products: parseJson(row.analysis_json, {}).products ?? null,
   via: parseJson(row.analysis_json, {}).via || "api",
   fanOut: parseJson(row.analysis_json, {}).fanOut ?? null,
+  followUps: parseJson(row.analysis_json, {}).followUps ?? null,
   retrieved: parseJson(row.analysis_json, {}).retrieved ?? null,
   brands: parseJson(row.analysis_json, {}).brands ?? null,
   coding: Boolean(parseJson(row.analysis_json, {}).coding),
