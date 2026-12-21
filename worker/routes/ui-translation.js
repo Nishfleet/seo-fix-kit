@@ -5,6 +5,7 @@ import { json } from "../lib/http.js";
 import { parseJson } from "../lib/text.js";
 import { UI_AUDIENCE, translateBatch, translatorConfigured } from "./report-translation.js";
 import { aiBudgetLeftUsd, isAiBudgetError } from "../lib/spend-budget.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const BATCH_SIZE = 60;
 const PER_RUN = 360;
@@ -41,11 +42,6 @@ export async function listUiLanguages(_request, env) {
   const response = json({ languages: ["en", ...languages] });
   response.headers.set("cache-control", "public, max-age=3600");
   return response;
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- the fixed Anthropic API host, never a user-supplied URL
-  return fetch(input, init);
 }
 
 export const PAGE_STRINGS_KEY = "ui-translations/page-strings.json";
@@ -90,7 +86,7 @@ function batchesFor(missing, failures, language) {
   return batches;
 }
 
-export async function translateMissingUiStrings(env, { fetcher = vendorFetch, strings = null, now = Date.now() } = {}) {
+export async function translateMissingUiStrings(env, { fetcher = safeFetch, strings = null, now = Date.now() } = {}) {
   if (!translatorConfigured(env) || !env.REPORTS) return { translated: 0 };
   if (!((await aiBudgetLeftUsd(env, "ui-translation", now).catch(() => 0)) > 0)) {
     return { translated: 0, paused: true };

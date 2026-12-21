@@ -6,14 +6,15 @@ import {
   sourceSchema
 } from "../../shared/schema-from-url.js";
 import { cleanText } from "../../shared/text.js";
-import { AiFixError, aiFixesConfigured, callModel, refundIfPaused, vendorFetch } from "./ai-page-fixes.js";
+import { AiFixError, aiFixesConfigured, callModel, refundIfPaused } from "./ai-page-fixes.js";
 import { customerSiteRequest } from "./fix-connections.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export async function schemaFromUrl(
   env,
   { ownerEmail, accessMode, report, pageUrl, sourceUrl },
-  { fetcher = vendorFetch, siteRequest = customerSiteRequest, now = Date.now() } = {}
+  { fetcher = safeFetch, siteRequest = customerSiteRequest, now = Date.now() } = {}
 ) {
   if (!aiFixesConfigured(env)) throw new AiFixError("AI-written fixes aren't switched on yet.", 503, "AI_OFF");
   const plan = await paidPlanKey(env, ownerEmail, accessMode, { reportId: report?.id });

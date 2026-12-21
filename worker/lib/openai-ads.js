@@ -7,6 +7,7 @@ import {
 } from "../../shared/openai-ads-audit.js";
 import { cleanText } from "../../shared/text.js";
 import { openSecret, sealingConfigured, sealSecret } from "./google.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const API = "https://api.ads.openai.com/v1";
 const TIMEOUT_MS = 30_000;
@@ -34,7 +35,7 @@ export function normalizeOpenaiAdsKey(value) {
   return /^[A-Za-z0-9_.-]{20,300}$/.test(key) ? key : "";
 }
 
-export function openaiAdsClient(apiKey, fetcher = vendorFetch) {
+export function openaiAdsClient(apiKey, fetcher = safeFetch) {
   const call = async (path, { method = "GET", params = {}, body } = {}) => {
     const url = new URL(`${API}/${path}`);
     for (const [name, value] of Object.entries(params))
@@ -152,7 +153,7 @@ async function markNeedsNewKey(env, ownerEmail, message) {
     .run();
 }
 
-export async function openaiAdsClientFor(env, connection, fetcher = vendorFetch) {
+export async function openaiAdsClientFor(env, connection, fetcher = safeFetch) {
   const apiKey = await openSecret(env, connection.api_key_enc, keyContext(connection.owner_email));
   if (!apiKey) {
     await markNeedsNewKey(
@@ -176,7 +177,7 @@ export async function openaiAdsClientFor(env, connection, fetcher = vendorFetch)
   };
 }
 
-export async function openaiAdsAccountForAudit(env, job, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function openaiAdsAccountForAudit(env, job, { fetcher = safeFetch, now = Date.now() } = {}) {
   const ownerEmail = String(job?.owner_email || "");
   if (!openaiAdsConfigured(env) || !ownerEmail) return null;
   const connection = await loadOpenaiAdsConnection(env, ownerEmail);
@@ -211,9 +212,4 @@ export async function pauseOpenaiCampaigns(client, campaignIds = []) {
     }
   }
   return outcomes;
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed OpenAI Ads API host
-  return fetch(input, init);
 }

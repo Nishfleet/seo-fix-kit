@@ -1,4 +1,5 @@
 import { PUBLIC_EMAIL_DOMAINS } from "../../shared/do-not-contact.js";
+import { safeFetch } from "../../shared/url-safety.js";
 const MICROSOFT_CONSUMER_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CLOCK_SKEW_SECONDS = 120;
@@ -80,8 +81,7 @@ function authorizationUrl(env, provider, { redirectUri, state, nonce, challenge,
 }
 
 async function exchangeCode(env, provider, { code, verifier, redirectUri }) {
-  // eslint-disable-next-line no-restricted-globals -- fixed Google and Microsoft token endpoints
-  const response = await fetch(provider.tokenUrl(env), {
+  const response = await safeFetch(provider.tokenUrl(env), {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
     body: new URLSearchParams({
@@ -104,8 +104,7 @@ const jwksCache = new Map();
 async function signingKeys(url, { refresh = false } = {}) {
   const cached = jwksCache.get(url);
   if (cached && !refresh && cached.expiresAt > Date.now()) return cached.keys;
-  // eslint-disable-next-line no-restricted-globals -- fixed Google and Microsoft key set endpoints
-  const response = await fetch(url, {
+  const response = await safeFetch(url, {
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(SSO_TIMEOUT_MS)
   });
