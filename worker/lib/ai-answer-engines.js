@@ -319,7 +319,7 @@ const ENGINES = {
         { authorization: `Bearer ${env.AI_VISIBILITY_OPENAI_API_KEY}` },
         {
           model,
-          instructions: SYSTEM_HINT,
+          instructions: context.system || SYSTEM_HINT,
           input: prompt,
           tools: [locatedTool({ type: "web_search" }, context)],
           store: false
@@ -345,7 +345,7 @@ const ENGINES = {
         {
           model,
           max_tokens: 4096,
-          system: SYSTEM_HINT,
+          system: context.system || SYSTEM_HINT,
           ...(/^claude-haiku-4/.test(model) ? {} : { output_config: { effort: "low" } }),
           ...(fallbacks ? { fallbacks: "default" } : {}),
           tools: [
@@ -377,7 +377,7 @@ const ENGINES = {
         { authorization: `Bearer ${env.AI_VISIBILITY_PERPLEXITY_API_KEY}` },
         {
           model: perplexityModel(model),
-          instructions: SYSTEM_HINT,
+          instructions: context.system || SYSTEM_HINT,
           input: prompt,
           tools: [{ type: "web_search", ...(country ? { user_location: { country } } : {}) }],
           tool_choice: { type: "web_search" }
@@ -397,7 +397,7 @@ const ENGINES = {
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         { "x-goog-api-key": env.AI_VISIBILITY_GEMINI_API_KEY },
         {
-          systemInstruction: { parts: [{ text: SYSTEM_HINT }] },
+          systemInstruction: { parts: [{ text: context.system || SYSTEM_HINT }] },
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           tools: [{ google_search: {} }]
         }
@@ -412,12 +412,18 @@ ENGINES.xai = {
   keys: ["AI_VISIBILITY_XAI_API_KEY"],
   modelVar: "AI_VISIBILITY_XAI_MODEL",
   defaultModel: "grok-4.7",
-  async ask(env, model, prompt, fetcher) {
+  async ask(env, model, prompt, fetcher, context = {}) {
     const payload = await postJson(
       fetcher,
       "https://api.x.ai/v1/responses",
       { authorization: `Bearer ${env.AI_VISIBILITY_XAI_API_KEY}` },
-      { model, instructions: SYSTEM_HINT, input: prompt, tools: [{ type: "web_search" }], store: false }
+      {
+        model,
+        instructions: context.system || SYSTEM_HINT,
+        input: prompt,
+        tools: [{ type: "web_search" }],
+        store: false
+      }
     );
     return parseOpenAi(payload);
   }
@@ -427,12 +433,12 @@ ENGINES.meta = {
   keys: ["AI_VISIBILITY_META_API_KEY"],
   modelVar: "AI_VISIBILITY_META_MODEL",
   defaultModel: "muse-spark-1.3",
-  async ask(env, model, prompt, fetcher) {
+  async ask(env, model, prompt, fetcher, context = {}) {
     const payload = await postJson(
       fetcher,
       "https://api.meta.ai/v1/responses",
       { authorization: `Bearer ${env.AI_VISIBILITY_META_API_KEY}` },
-      { model, instructions: SYSTEM_HINT, input: prompt, tools: [{ type: "web_search" }] }
+      { model, instructions: context.system || SYSTEM_HINT, input: prompt, tools: [{ type: "web_search" }] }
     );
     return parseOpenAi(payload);
   }

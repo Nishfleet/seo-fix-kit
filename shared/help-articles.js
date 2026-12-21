@@ -638,7 +638,7 @@ export const HELP_ARTICLES = [
   },
   {
     slug: "ai-visibility",
-    updated: "2026-12-07",
+    updated: "2026-12-21",
     category: "growth",
     title: "Track your brand in AI answers",
     summary:
@@ -655,7 +655,10 @@ export const HELP_ARTICLES = [
       "share of voice",
       "llm",
       "sentiment",
-      "tone"
+      "tone",
+      "coding agents",
+      "claude code",
+      "cursor"
     ],
     body: [
       "Open **AI visibility** in the app. Add the questions your buyers ask and the competitors you want to compare against.",
@@ -671,6 +674,7 @@ export const HELP_ARTICLES = [
       "**How often people ask AI** shows the monthly AI search volume for each question you track, in your search country, so you can drop questions nobody asks and add the ones people do. Click **Show AI search volume** on the site card. It costs about a cent from your monthly data allowance, and the same list is free for 30 days.",
       "**Look up any brand in AI answers** shows how Google AI Overviews or ChatGPT mention any brand or domain, yours or a competitor's, even one you don't track: how many answers name it, the sites those answers cite most, its pages that get cited, brands named alongside it and mentions won and lost each month. Each lookup costs about $0.30 from your monthly data allowance, shown before you confirm, and repeats are free for 7 days. ChatGPT data covers the US in English only. Agents use `ai_prompt_volumes` and `ai_mentions_lookup`.",
       "ChatGPT and Gemini answers come from the ChatGPT and Gemini apps themselves (ChatGPT with web search on), so you see what real users see. Each one takes about $0.001 from your monthly data allowance, the same allowance rank tracking uses, so a site with 20 questions and daily top questions uses well under $1 of it a month. The engine list marks these engines **from the app**. If your allowance runs out, the remaining app answers for that month show as errors instead of being asked, and they start again when the allowance resets or you add data credits.",
+      '**Coding agents.** If your site looks like a developer tool, SaaS API or SDK (it links to a package on npm or PyPI, or has docs, API and GitHub pages), each weekly check also gives up to five developer tasks, like "Add auth to this Next.js app", to the engines as a coding agent would get them (Claude Code, Cursor, Codex), and counts how often the answer picks you, installs your package or just names you, next to your competitors, each with its likely range. The tasks are written from your site the first time; change them or switch tracking on or off under **Coding agents** on the site card. The card also checks what helps agents choose you: an llms.txt file, docs served as Markdown, a published npm or PyPI package, an official MCP server in the MCP Registry and a quickstart whose install command is in the page\'s HTML. These answers come from the same monthly allowance and are kept out of your other AI visibility numbers.',
       "Pro and Agency Workspace each cover a set number of sites; the AI visibility page shows how many you have left.",
       "Questions are asked from your site's **Search country**, the one you pick above the device buttons in rank tracking (it starts on your domain's country), so a UK site sees what answers show people in the United Kingdom. ChatGPT, Claude, Perplexity, Brave and Google AI Mode search from that country; a persona place or a local area still wins. The page shows **Asked from** next to the last check. After you change the country, the trend and alerts start fresh, so countries are never mixed. One-off questions asked through the API or an agent use the site's country too, or the `country` you send.",
       "Reports separately score AI answer readiness for every audit: content an AI crawler can read without JavaScript, helpful schema, and clear structure."
