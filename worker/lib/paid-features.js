@@ -214,6 +214,17 @@ export const fixPackPaidSinceSql = (ownerColumn, sinceColumn) =>
 export const fixRequestOpenSql = (idColumn) =>
   `EXISTS (SELECT 1 FROM fix_requests WHERE fix_requests.id = ${idColumn} AND fix_requests.status IN ('paid', 'in_progress'))`;
 
+/** @param {D1Database} db
+ * @param {string} sinceIso
+ */
+export const fixPackPaymentsSince = (db, sinceIso) =>
+  db
+    .prepare(
+      `SELECT lower(owner_email) AS owner, paid_at, payment_amount, payment_currency, refund_amount, refunded_at
+        FROM fix_requests WHERE is_test = 0 AND payment_amount > 0 AND paid_at >= ?`
+    )
+    .bind(sinceIso);
+
 export function paidFeatureLockedResponse() {
   return json({ error: PAID_FEATURE_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
 }

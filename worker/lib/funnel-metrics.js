@@ -1,5 +1,6 @@
 import { weekStarts } from "../../shared/revenue-metrics.js";
 import { sha256Hex } from "./security.js";
+import { fixPackPaymentsSince } from "./paid-features.js";
 
 const WEEK_MS = 7 * 86_400_000;
 export const FUNNEL_WEEKS = 12;
@@ -231,15 +232,7 @@ export async function loadFunnelRows(env, sinceIso, { owners: onlyOwners = null 
         )
         .bind(sinceIso)
     ),
-    all(
-      db
-        .prepare(
-          // eslint-disable-next-line no-restricted-syntax -- sums each Fix Pack's amount and refund for revenue, which the per-owner paid view cannot answer
-          `SELECT lower(owner_email) AS owner, paid_at, payment_amount, payment_currency, refund_amount, refunded_at
-             FROM fix_requests WHERE is_test = 0 AND payment_amount > 0 AND paid_at >= ?`
-        )
-        .bind(sinceIso)
-    ),
+    all(fixPackPaymentsSince(db, sinceIso)),
     all(
       db
         .prepare(

@@ -62,6 +62,7 @@ export const VENDOR_HOSTS = Object.freeze([
   "api.hubapi.com",
   "services.leadconnectorhq.com",
   "api.callrail.com",
+  "www.clarity.ms",
   "api.twilio.com",
   "plausible.io",
   "api.usefathom.com",
