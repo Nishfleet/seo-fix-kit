@@ -4,10 +4,13 @@ import test from "node:test";
 import { app } from "../worker/index.js";
 import {
   AMAZON_SEARCH_KEYWORD_LIMITS,
+  AMAZON_SEARCH_MARKETS,
+  DATAFORSEO_AMAZON_LANGUAGES,
   amazonSearchTask,
   matchAmazonSearch,
   parseAmazonSearch
 } from "../shared/amazon-search.js";
+import { KEYWORD_MARKETS } from "../shared/keyword-volume.js";
 import { runAmazonSearchTracking } from "../worker/lib/amazon-search.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -312,4 +315,13 @@ test("Amazon search tracking is locked without a paid plan", async () => {
   assert.equal(save.status, 402);
   const check = await api(`/v1/audits/${REPORT_ID}/amazon-search/check`, { method: "POST", body: {} });
   assert.equal(check.status, 402);
+});
+
+test("every Amazon marketplace uses a language DataForSEO accepts and the country's Google criteria ID", () => {
+  for (const [code, market] of Object.entries(AMAZON_SEARCH_MARKETS)) {
+    assert.ok(DATAFORSEO_AMAZON_LANGUAGES.includes(market.language), `${code}: ${market.language}`);
+    const keywordMarket = KEYWORD_MARKETS[code === "UK" ? "GB" : code];
+    if (keywordMarket) assert.equal(market.location, keywordMarket.googleGeo, code);
+    else assert.deepEqual([code, market.location], ["JP", 2392]);
+  }
 });

@@ -12,6 +12,36 @@ export const AMAZON_SEARCH_KEYWORD_LIMITS = Object.freeze({
 export const AMAZON_SEARCH_ASIN_LIMIT = 200;
 export const AMAZON_SEARCH_BRAND_LIMIT = 10;
 
+export const DATAFORSEO_AMAZON_LANGUAGES = Object.freeze([
+  "ar_SA",
+  "ar_AE",
+  "zh_CN",
+  "zh_TW",
+  "cs_CZ",
+  "nl_NL",
+  "en_AU",
+  "en_CA",
+  "en_IN",
+  "en_AE",
+  "en_GB",
+  "en_US",
+  "fr_CA",
+  "fr_FR",
+  "de_DE",
+  "he_IL",
+  "hi_IN",
+  "it_IT",
+  "ja_JP",
+  "ko_KR",
+  "pl_PL",
+  "pt_BR",
+  "es_MX",
+  "es_ES",
+  "es_US",
+  "sv_SE",
+  "tr_TR"
+]);
+
 export const AMAZON_SEARCH_MARKETS = Object.freeze({
   US: { location: 2840, language: "en_US", domain: "amazon.com" },
   CA: { location: 2124, language: "en_CA", domain: "amazon.ca" },
