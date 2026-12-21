@@ -7,6 +7,7 @@ import { recordReportBlobDeletionFailure } from "./report-data.js";
 import { sendWorkerEmail, SUPPORT_EMAIL } from "./email.js";
 import { cancelShopifySubscription, shopifyBilledConnection, shopifyCharge } from "./shopify-billing.js";
 import { disconnectGoogle } from "./google.js";
+import { countFixRequestsIn } from "./paid-features.js";
 import { cancelDodoNow, dodoRetentionReady, fetchDodoSubscription } from "./retention.js";
 import { sha256Hex } from "./security.js";
 import { dictionaryFor, localizeEmail, same } from "./email-language.js";
@@ -102,17 +103,11 @@ const deletionBlockedMessage = (blockers) =>
     .join(" ") || BLOCKER_MESSAGES.invalid_email;
 
 async function accountDeletionBlockers(env, ownerEmail) {
-  const placeholders = OPEN_FIX_REQUEST_STATUSES.map(() => "?").join(", ");
   const now = new Date().toISOString();
   const cutoff = isoSecondsFromNow(-CHECKOUT_URL_TTL_HOURS * 60 * 60);
   const [openRequests, subscriptions, shopifyPlans, fixPackCheckouts, monitoringCheckouts, planCheckouts] =
     await Promise.all([
-      env.WAITLIST_DB.prepare(
-        // eslint-disable-next-line no-restricted-syntax -- counts open orders that block account deletion, not whether the owner has paid
-        `SELECT COUNT(*) AS count FROM fix_requests WHERE owner_email = ? AND is_test = 0 AND status IN (${placeholders})`
-      )
-        .bind(ownerEmail, ...OPEN_FIX_REQUEST_STATUSES)
-        .first(),
+      countFixRequestsIn(env, ownerEmail, OPEN_FIX_REQUEST_STATUSES).then((count) => ({ count })),
       env.WAITLIST_DB.prepare(
         `SELECT COUNT(*) AS count FROM offer_entitlements WHERE owner_email = ? AND ${LIVE_DODO_PLAN}`
       )
@@ -336,6 +331,9 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM clarity_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM clarity_pages WHERE owner_email = ?`, e),
     run(`DELETE FROM clarity_channels WHERE owner_email = ?`, e),
+    run(`DELETE FROM social_lead_settings WHERE owner_email = ?`, e),
+    run(`DELETE FROM social_leads WHERE owner_email = ?`, e),
+    run(`DELETE FROM social_lead_seen WHERE owner_email = ?`, e),
     run(`DELETE FROM bigquery_exports WHERE owner_email = ?`, e),
     run(`DELETE FROM deploy_hooks WHERE owner_email = ?`, e),
     shareLinks,
@@ -384,6 +382,12 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
       e
     ),
     run(`DELETE FROM ai_visibility_runs WHERE owner_email = ?`, e),
+    run(
+      `DELETE FROM ai_follow_up_questions WHERE owner_email = ? OR site_id IN (SELECT id FROM ai_visibility_sites WHERE
+        owner_email = ?)`,
+      e,
+      e
+    ),
     run(`DELETE FROM ai_visibility_sites WHERE owner_email = ?`, e),
     run(`DELETE FROM ai_visibility_explores WHERE owner_email = ?`, e),
 
@@ -485,6 +489,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM monitoring_checkout_sessions WHERE owner_email = ?`, e),
     run(`DELETE FROM plan_checkout_sessions WHERE owner_email = ?`, e),
     run(`UPDATE addon_purchases SET owner_email = ? WHERE owner_email = ?`, pseudonym, e),
+    run(`UPDATE paywall_exposures SET owner_email = ? WHERE owner_email = ?`, pseudonym, e),
     run(`DELETE FROM discount_requests WHERE owner_email = ?`, e),
 
     run(`DELETE FROM site_claims WHERE owner_email = ?`, e),

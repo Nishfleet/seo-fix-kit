@@ -10,8 +10,7 @@ Use this file for durable project truth Codex cannot reliably infer from code al
   noted 2026-08-22. Supersedes the stale PR #431 (GSC only, Arctic): Arctic and
   its @oslojs deps are marked unsupported on npm, so the flow calls Google's
   documented OAuth endpoints directly with PKCE. Setup and design:
-  `docs/google-connect.md`. Guarded by `test/google-connect-flow.test.mjs` and
-  the property tests in `shared/search-data.test.mjs`. Public copy saying we do
+  `docs/google-connect.md`. Public copy saying we do
   not connect GSC/GA4 stays until the Google secrets are set in production.
 
 - 2026-10-28 (issue #308): the production D1 database keeps an off-site copy beyond
@@ -37,8 +36,7 @@ Use this file for durable project truth Codex cannot reliably infer from code al
   the 90-day GitHub artifact `d1-backup-seofixkit_waitlist`. Not `wrangler d1
 export`: the proven file polls the stock API instead. The one remaining setup
   step is that variable (the backup key's public half, Nish); until it is set
-  the run fails loud rather than shipping plaintext. Guarded by
-  `test/d1-export.test.mjs`.
+  the run fails loud rather than shipping plaintext.
 
 ## Rejected Paths
 

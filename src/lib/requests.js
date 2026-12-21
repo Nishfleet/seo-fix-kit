@@ -405,6 +405,11 @@ export async function fetchPricingPreview() {
 
 export const fetchPublicPlans = async () => apiFetch("/api/public-pricing", { fallbackError: "Plans didn’t load." });
 
+export const fetchPaywallVariants = async (surface) =>
+  apiFetch(`/api/paywall/variants?surface=${encodeURIComponent(surface)}`, {
+    fallbackError: "Plans didn’t load."
+  });
+
 export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMessage, onSessionReady) {
   setAdminStatus("loading");
   setAdminMessage("");
@@ -620,6 +625,17 @@ export const fetchAiVisibilityIdeas = (id) =>
   apiFetch(`/api/ai-visibility/sites/${enc(id)}/ideas`, {
     fallbackError: "Suggested questions didn’t load. Try again."
   });
+export const fetchAiFollowUps = (id) =>
+  apiFetch(`/api/ai-visibility/sites/${enc(id)}/follow-ups`, {
+    fallbackError: "Questions AI suggests didn’t load. Try again."
+  });
+export const trackAiFollowUp = async (id, question) =>
+  send(
+    "POST",
+    `/api/ai-visibility/sites/${enc(id)}/follow-ups/track`,
+    { question },
+    "That question wasn’t added. Try again."
+  );
 export const fetchAiFixVerdicts = (host, day = "") =>
   apiFetch(`/api/sites/${enc(host)}/ai-fix-verdicts${day ? `?day=${enc(day)}` : ""}`, {
     fallbackError: "The before-and-after check didn’t load. Try again."

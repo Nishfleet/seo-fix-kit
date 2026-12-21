@@ -89,7 +89,12 @@ const SETS = {
     "create_post_stack",
     "record_post",
     "check_posts",
-    "publish_post"
+    "publish_post",
+    "list_social_leads",
+    "find_social_leads",
+    "add_social_lead",
+    "update_social_lead",
+    "set_social_lead_settings"
   ],
   ai: [
     "get_ai_visibility",
@@ -98,6 +103,8 @@ const SETS = {
     "untrack_ai_visibility",
     "run_ai_visibility",
     "get_ai_visibility_ideas",
+    "get_ai_follow_up_questions",
+    "track_ai_follow_up_question",
     "get_ai_visibility_topics",
     "get_ai_sentiment",
     "get_ai_visibility_trend",

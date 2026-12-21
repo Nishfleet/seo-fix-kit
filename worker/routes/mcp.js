@@ -50,6 +50,7 @@ import {
   apiRemoveFromDoNotContact
 } from "./do-not-contact.js";
 import { apiPostStacks } from "./post-stack.js";
+import { socialLeads } from "./social-leads.js";
 import { CHANNEL_IDS, POST_STATUSES, PUBLISHABLE_CHANNELS } from "../../shared/post-stack.js";
 import { apiRankDevices } from "./rank-devices.js";
 import { apiRankKeywords } from "./rank-keywords.js";
@@ -82,6 +83,8 @@ import {
   exploreAiVisibility,
   getAiVisibility,
   getAiVisibilityIdeas,
+  getAiFollowUps,
+  trackAiFollowUp,
   getAiVisibilitySite,
   getAiVisibilityTopics,
   getAiVisibilitySentiment,
@@ -157,10 +160,10 @@ Coverage: data answers carry a coverage block (sources used, date range, rows re
 Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix; compare_reports shows what changed between two kept reports of a site. Without a paid plan results are a preview with an upgrade_url. ask_audit answers a question about one saved report; check_draft scores a draft before it is published.
 
 Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), remove_site (stops its scheduled work; confirm the domain with the owner first), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
-AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), run_ai_visibility (checks a site now, once per 24 hours), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), ai_prompt_volumes (AI search demand for questions), ai_mentions_lookup (any brand or domain in AI answers; shows the cost first), get_ai_crawlers, get_ai_referrals and get_clarity_insights (Microsoft Clarity AI-referred sessions and pages that frustrate visitors).
+AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_follow_up_questions and track_ai_follow_up_question (questions AI engines suggest next; tracking one adds it to the site's questions), get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), run_ai_visibility (checks a site now, once per 24 hours), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), ai_prompt_volumes (AI search demand for questions), ai_mentions_lookup (any brand or domain in AI answers; shows the cost first), get_ai_crawlers, get_ai_referrals and get_clarity_insights (Microsoft Clarity AI-referred sessions and pages that frustrate visitors).
 Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Redirects: get_redirect_trace (one URL's hops), list_redirects (the crawl's redirects, chains and a migration map), get_redirect_preview and set_redirect (only after the owner approves the preview). Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
-Links: domain_links, link_opportunities, record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
+Links: domain_links, link_opportunities, record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels; list_social_leads, find_social_leads, add_social_lead, update_social_lead and set_social_lead_settings for people on Reddit and X asking for SEO help (drafts only: never post them for the user).
 Paid ads: get_paid_ads_audit, competitor_ads, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
 Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves; send emails it), send_client_report (confirm), find_leads, start_prospects, list_prospects, create_proposal, list_proposals, revoke_proposal, list_portal_users, invite_portal_user (confirm), remove_portal_user, create_intake_link and revoke_share.
 Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, get_review_topics, run_review_topics, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
@@ -1497,6 +1500,125 @@ function createServer(request, env, ctx, readOnly = false) {
       )
   );
 
+  const leadMode = z
+    .enum(["agency", "dogfood"])
+    .optional()
+    .describe("agency (default): leads for the user's own SEO services. dogfood: SEO Fix Kit's own leads, owner only");
+
+  server.registerTool(
+    "list_social_leads",
+    {
+      title: "Social leads",
+      annotations: { title: "Social leads", ...READ_ONLY },
+      description:
+        "Lists people on Reddit and X asking for SEO or AI answer help, best first. Use it when the user wants to see who to help today or to read a drafted reply. Returns each lead's post link, the asker's site, 2 to 3 findings from a quick check of that site, an intent score with reasons, the drafted reply with its disclosure line and warnings, and its status (new, replied, dismissed), plus the keyword settings and which sources are on. Drafts only: never post, reply, DM or vote for the user; they copy the draft or open the thread themselves. Needs an API key and Pro or Agency Workspace. Example: status 'new'.",
+      inputSchema: z.object({
+        mode: leadMode,
+        status: z.enum(["new", "replied", "dismissed"]).optional().describe("Only leads with this status")
+      })
+    },
+    ({ mode, status }) => {
+      const query = new URLSearchParams({ mode: mode || "agency", ...(status ? { status } : {}) });
+      return call(`/v1/social-leads?${query}`, socialLeads);
+    }
+  );
+
+  server.registerTool(
+    "find_social_leads",
+    {
+      title: "Scan Reddit and X for leads",
+      annotations: {
+        title: "Scan Reddit and X for leads",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Searches the sources that are on (Reddit, X) for the saved keywords, skips posts already seen, scores intent and saves the posts that ask for help; each gets a quick check of the asker's site and a drafted reply a few minutes later. Use it when the user wants fresh leads now instead of waiting for the scan that runs every 4 hours. Returns what was fetched, kept and skipped, then the leads. 8 scans and 25 new leads a day; X reads cost $0.005 a post from the plan's data allowance. Nothing is posted. Needs an API key and Pro or Agency Workspace. Example: mode 'agency'.",
+      inputSchema: z.object({ mode: leadMode })
+    },
+    ({ mode }) => call("/v1/social-leads/scan", socialLeads, { method: "POST", body: { mode: mode || "agency" } })
+  );
+
+  server.registerTool(
+    "add_social_lead",
+    {
+      title: "Add a social lead by hand",
+      annotations: {
+        title: "Add a social lead by hand",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true
+      },
+      description:
+        "Saves a Reddit or X post the user found themselves, checks the site the asker mentions and drafts a helpful reply. The post itself is never fetched. Use it when the user pastes a thread where someone asks for SEO or AI answer help. Returns the lead with its findings and draft (duplicate: true when it was saved before). 30 a day. Nothing is posted. Needs an API key and Pro or Agency Workspace. Example: url 'https://www.reddit.com/r/SEO/comments/abc123/', text 'How do I get my bakery into ChatGPT? sweetcrumbs.example'.",
+      inputSchema: z.object({
+        mode: leadMode,
+        url: z.string().max(500).describe("The post's link: reddit.com/r/…/comments/… or x.com/…/status/…"),
+        text: z.string().min(10).max(4000).describe("What they asked, copied from the post"),
+        title: z.string().max(300).optional().describe("The post's title, for Reddit"),
+        site_url: z.string().max(300).optional().describe("Their site, when the post names it")
+      })
+    },
+    ({ mode, ...body }) =>
+      call("/v1/social-leads", socialLeads, { method: "POST", body: { mode: mode || "agency", ...body } })
+  );
+
+  server.registerTool(
+    "update_social_lead",
+    {
+      title: "Mark a social lead or edit its draft",
+      annotations: {
+        title: "Mark a social lead or edit its draft",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Sets a lead's status to replied (the user posted a reply themselves), dismissed or new, and can save an edited draft, which is checked again for the disclosure line, links and length. Use it after the user replies to or skips a lead. Returns the updated lead. Never post the reply for them. Needs an API key and Pro or Agency Workspace. Example: lead_id from list_social_leads, status 'replied'.",
+      inputSchema: z.object({
+        lead_id: z.string().max(64).describe("The lead's id from list_social_leads"),
+        status: z.enum(["new", "replied", "dismissed"]).optional().describe("The new status"),
+        draft: z.string().max(4000).optional().describe("An edited reply to keep instead of the draft")
+      })
+    },
+    ({ lead_id, ...body }) =>
+      call(`/v1/social-leads/${encodeURIComponent(lead_id)}`, socialLeads, { method: "PATCH", body })
+  );
+
+  server.registerTool(
+    "set_social_lead_settings",
+    {
+      title: "Set social lead keywords",
+      annotations: {
+        title: "Set social lead keywords",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Saves the keywords and subreddits the lead finder searches, its sources (reddit, x), the brand name and site used in each draft's disclosure line, and whether the scan every 4 hours is on. Use it when the user wants to change what the finder looks for or switch it on. Returns the saved settings. Needs an API key and Pro or Agency Workspace. Example: keywords ['need seo help', 'show up in ChatGPT'], brand 'Acme SEO', enabled true.",
+      inputSchema: z.object({
+        mode: leadMode,
+        enabled: z.boolean().optional().describe("true runs the scan every 4 hours"),
+        keywords: z.array(z.string().max(80)).max(10).optional().describe("What people write when they ask"),
+        subreddits: z.array(z.string().max(21)).max(10).optional().describe("Subreddits to search in, like SEO"),
+        sources: z
+          .array(z.enum(["reddit", "x"]))
+          .optional()
+          .describe("Where to search"),
+        brand: z.string().max(80).optional().describe("Your name or agency, for the disclosure line"),
+        site_url: z.string().max(300).optional().describe("Your site")
+      })
+    },
+    ({ mode, ...body }) =>
+      call("/v1/social-leads/settings", socialLeads, { method: "PUT", body: { mode: mode || "agency", ...body } })
+  );
+
   server.registerTool(
     "serp_insights",
     {
@@ -2591,7 +2713,13 @@ function registerAiVisibilityTools(server, call) {
       inputSchema: z.object({
         site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility"),
         ...aiSettings,
-        status: z.enum(["active", "paused"]).optional().describe("paused stops checks until set back to active")
+        status: z.enum(["active", "paused"]).optional().describe("paused stops checks until set back to active"),
+        followUpAutoTrack: z
+          .boolean()
+          .optional()
+          .describe(
+            "true adds the follow-up questions AI answers suggest most to the tracked questions after each check, up to 2 a check on Pro and 5 on Agency Workspace, within 25 questions"
+          )
       })
     },
     ({ site_id, ...input }) =>
@@ -2649,6 +2777,39 @@ function registerAiVisibilityTools(server, call) {
       inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
     },
     ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/ideas`, getAiVisibilityIdeas)
+  );
+  server.registerTool(
+    "get_ai_follow_up_questions",
+    {
+      title: "Questions AI suggests next",
+      annotations: { title: "Questions AI suggests next", ...READ_ONLY },
+      description: `Lists the follow-up questions AI engines suggested with their answers to a tracked site's questions (Perplexity related questions, People also ask in Google AI Mode results, Brave FAQ), most suggested first, with how many answers suggested each, which engines, the tracked question that led to it, first and last seen, and whether it is tracked. Also room (more questions that fit) and autoTrack. Read from saved answers; no engine calls. Track one the owner picks with track_ai_follow_up_question. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
+    },
+    ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/follow-ups`, getAiFollowUps)
+  );
+  server.registerTool(
+    "track_ai_follow_up_question",
+    {
+      title: "Track a question AI suggested",
+      annotations: {
+        title: "Track a question AI suggested",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description: `Adds one question from get_ai_follow_up_questions to the site's tracked questions, so every tracked engine is asked it from the next check. Refused with PROMPT_LIMIT when the site already tracks 25 questions. No engine calls now. Example: site_id from get_ai_visibility, question 'which crm is easiest to set up'.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({
+        site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility"),
+        question: z.string().min(1).max(200).describe("The question text from get_ai_follow_up_questions")
+      })
+    },
+    ({ site_id, question }) =>
+      call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/follow-ups/track`, trackAiFollowUp, {
+        method: "POST",
+        body: { question }
+      })
   );
   server.registerTool(
     "get_ai_visibility_topics",
