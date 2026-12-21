@@ -906,6 +906,25 @@ export const HELP_ARTICLES = [
     related: ["backlinks", "bing-webmaster-tools"]
   },
   {
+    slug: "amazon-search",
+    category: "growth",
+    title: "See where your products show on Amazon",
+    summary: "Your spot in Amazon search for each keyword, organic and sponsored, and the brands on page 1 with you.",
+    keywords: ["amazon", "asin", "amazon search", "amazon rank", "sponsored", "marketplace", "seller"],
+    steps: [
+      "Open a report for your store and find **Where your products show on Amazon**. It appears when the report finds products on your pages.",
+      "Choose **Add Amazon keywords**. Enter the searches shoppers use, your brand name as it shows on Amazon and, if you have them, your ASINs. Pick the marketplace.",
+      "Choose **Check now**. Each keyword shows your best organic spot, your best sponsored spot and the brands that hold the most of page 1."
+    ],
+    body: [
+      "We read the first 100 Amazon results for each keyword. A listing counts as yours when its ASIN is on your list, its brand matches yours, or its title matches a product on your site. Amazon doesn't always give a brand, so a rival's brand is the first word of its title.",
+      "Each keyword check is a paid lookup from your plan's monthly data allowance, about $0.004. A keyword checked in the last 20 hours is free. With **Check every week** on, we check every keyword once a week. A Fix Pack covers 10 keywords, Pro 25 and Agency Workspace 100.",
+      "We don't show what Amazon's shopping assistant says about your products. No provider offers those answers in a way we can stand behind.",
+      "Agents can use the MCP tools `get_amazon_search`, `set_amazon_search` and `check_amazon_search`, or `GET` and `PUT /v1/audits/{audit_id}/amazon-search` and `POST /v1/audits/{audit_id}/amazon-search/check`."
+    ],
+    related: ["rank-tracking", "keyword-research"]
+  },
+  {
     slug: "maps-rankings",
     category: "local",
     title: "Track your Google Maps rankings",
@@ -1636,7 +1655,7 @@ export const HELP_ARTICLES = [
       "Open **Billing** in the app. It shows your plan, when it renews and your payment history. Click **Manage billing** to update your card, change your billing details or download invoices.",
       "Plans are billed monthly and renew automatically. Yearly billing is coming soon: once it is on, a **Pay yearly** box appears when you upgrade, and we email you before each yearly renewal.",
       { heading: "Paid data" },
-      "Pro and Agency Workspace include a monthly paid data allowance. It covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from every engine we track, keyword, traffic and backlink research, content scores, local citation checks, competitor ads, social lead searches and AI drafts. The **Paid data** card on the Billing page shows how much is left and what used it this month, and the same meter sits on the rankings, AI visibility, research and competitor ads panels. When it runs out, those pause until the 1st, or until you add a top-up. If one day ever uses half the month, which normal use never does, your paid data pauses until midnight UTC so a fault can't use up the rest, and the meter says when it resumes. Your audits, fixes and Search Console data keep working.",
+      "Pro and Agency Workspace include a monthly paid data allowance. It covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from every engine we track, keyword, traffic and backlink research, Amazon search positions, content scores, local citation checks, competitor ads, social lead searches and AI drafts. The **Paid data** card on the Billing page shows how much is left and what used it this month, and the same meter sits on the rankings, AI visibility, research and competitor ads panels. When it runs out, those pause until the 1st, or until you add a top-up. If one day ever uses half the month, which normal use never does, your paid data pauses until midnight UTC so a fault can't use up the rest, and the meter says when it resumes. Your audits, fixes and Search Console data keep working.",
       { heading: "Cancel your plan" },
       "Click **Cancel plan** next to your renewal date on the Billing page. You can tell us why, and depending on the reason you may see one offer before you confirm: a pause, a cheaper plan, yearly billing or a discount. Take it or click **Cancel** anyway: there is only ever one offer.",
       "Your plan stays on until the end of the period you paid for and doesn't renew. Changed your mind? Click **Keep my plan** any time before it ends. Afterwards, reports you made on the plan stay readable for 14 days and are kept for 30 days, then deleted. See [How long reports are kept](/docs/report-history).",

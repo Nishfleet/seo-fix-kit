@@ -163,8 +163,8 @@ export default function BillingExtras({ checkoutReturn = "" }) {
           <SpendLines lines={allowance.byFeature} spentUsd={allowance.spentUsd} />
           <p className="app-footnote">
             Covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from ChatGPT, Gemini and Google
-            AI Mode, keyword, traffic and backlink research, content scores, local citation checks, competitor ads and
-            AI drafts. Resets on the 1st.
+            AI Mode, keyword, traffic and backlink research, Amazon search positions, content scores, local citation
+            checks, competitor ads and AI drafts. Resets on the 1st.
           </p>
           <AddonButtons addons={credits} shopifyBilled={extras.shopifyBilled} />
         </section>

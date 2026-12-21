@@ -42,6 +42,7 @@ import { getReportReviewRequests, sendReportReviewRequests } from "./review-requ
 import { getReportReviewSources, putReportReviewSource, replyReportSourceReview } from "./review-sources.js";
 import { applyReportGbpEdit, getReportGbpEdits, previewReportGbpEdit, undoReportGbpEdit } from "./gbp-edits.js";
 import { getGbpPerformance, getLocalGrid } from "./local-report.js";
+import { checkAmazonSearch, getAmazonSearch, saveAmazonSearch } from "./amazon-search.js";
 import { apiGetLinkOpportunities, apiSaveOutreach } from "./link-opportunities.js";
 import { apiGetDataAssets } from "./data-assets.js";
 import {
@@ -165,7 +166,7 @@ Audits: page_check for one URL; start_audit then get_audit until complete, then 
 
 Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), remove_site (stops its scheduled work; confirm the domain with the owner first), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
 AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_follow_up_questions and track_ai_follow_up_question (questions AI engines suggest next; tracking one adds it to the site's questions), get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), run_ai_visibility (checks a site now, once per 24 hours), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), ai_prompt_volumes (AI search demand for questions), ai_mentions_lookup (any brand or domain in AI answers; shows the cost first), get_ai_crawlers, get_ai_referrals and get_clarity_insights (Microsoft Clarity AI-referred sessions and pages that frustrate visitors).
-Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. get_power_links suggests internal links from the most-linked pages to pages ranking 5 to 15, with ops for the same preview and apply. Redirects: get_redirect_trace (one URL's hops), list_redirects (the crawl's redirects, chains and a migration map), get_redirect_preview and set_redirect (only after the owner approves the preview). Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
+Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Amazon: get_amazon_search, set_amazon_search and check_amazon_search (where the store's products show in Amazon search, organic and sponsored, and the brands on page 1). Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. get_power_links suggests internal links from the most-linked pages to pages ranking 5 to 15, with ops for the same preview and apply. Redirects: get_redirect_trace (one URL's hops), list_redirects (the crawl's redirects, chains and a migration map), get_redirect_preview and set_redirect (only after the owner approves the preview). Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities, get_data_asset_ideas (original data pages that earn links), record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels; list_social_leads, find_social_leads, add_social_lead, update_social_lead and set_social_lead_settings for people on Reddit and X asking for SEO help (drafts only: never post them for the user).
 Paid ads: get_paid_ads_audit, competitor_ads, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
@@ -1253,6 +1254,75 @@ function createServer(request, env, ctx, readOnly = false) {
       };
       return { content: [{ type: "text", text: JSON.stringify(merged, null, 2) }], isError: false };
     }
+  );
+
+  server.registerTool(
+    "get_amazon_search",
+    {
+      title: "Amazon search positions for the store",
+      annotations: { title: "Amazon search positions for the store", ...READ_ONLY },
+      description:
+        "For the audited store: its tracked Amazon keywords and, per keyword, the latest check: organicRank and sponsoredRank (best spot among organic and sponsored results, null when not in the first 100), pageOne counts, ours (matched listings with asin, position, sponsored and matchedBy), rivals (other brands on page 1 with organic and sponsored slots), top (first 10 results), change since the check before and history. Reads saved checks only, no cost. Needs an API key and a Fix Pack, Pro or Agency Workspace. Example: 'where do we show on Amazon for yoga mat?'.",
+      inputSchema: z.object({ audit_id: auditId })
+    },
+    ({ audit_id }) => call(localPath(audit_id, "amazon-search"), getAmazonSearch, { method: "GET" })
+  );
+
+  server.registerTool(
+    "set_amazon_search",
+    {
+      title: "Set the Amazon keywords, ASINs and brands to track",
+      annotations: {
+        title: "Set the Amazon keywords, ASINs and brands to track",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description:
+        "Save the store's Amazon search tracking: keywords (replaces the list; capped at 10 on a Fix Pack, 25 on Pro, 100 on Agency Workspace), marketplace, the store's ASINs and brand names used to find its listings, and weekly (re-check every keyword once a week from the data allowance). Fields left out keep their saved values. Returns the same body as get_amazon_search. Use it when the owner asks to track Amazon searches. Example: keywords ['yoga mat', 'cork yoga mat'], brands ['Acme'].",
+      inputSchema: z.object({
+        audit_id: auditId,
+        keywords: z.array(z.string().min(2).max(80)).max(100).optional().describe("Amazon searches to track"),
+        marketplace: z
+          .enum(["US", "CA", "MX", "UK", "DE", "FR", "IT", "ES", "IN", "JP", "AU"])
+          .optional()
+          .describe("Amazon store to check, default US"),
+        asins: z
+          .array(z.string().regex(/^[A-Za-z0-9]{10}$/))
+          .max(200)
+          .optional()
+          .describe("The store's own ASINs"),
+        brands: z.array(z.string().min(2).max(60)).max(10).optional().describe("The store's brand names on Amazon"),
+        weekly: z.boolean().optional().describe("Re-check once a week")
+      })
+    },
+    ({ audit_id, ...body }) => call(localPath(audit_id, "amazon-search"), saveAmazonSearch, { method: "PUT", body })
+  );
+
+  server.registerTool(
+    "check_amazon_search",
+    {
+      title: "Check Amazon search positions now",
+      annotations: {
+        title: "Check Amazon search positions now",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
+      },
+      description:
+        "Read the first 100 Amazon results for every tracked keyword (or only keywords, when sent) and save where the store shows. One paid lookup (about $0.004) per keyword from the plan's monthly data allowance; a keyword checked in the last 20 hours is free. Returns the same body as get_amazon_search plus errors. Use it after set_amazon_search, or when the owner asks where they rank on Amazon today. Example: keywords ['yoga mat'].",
+      inputSchema: z.object({
+        audit_id: auditId,
+        keywords: z.array(z.string().min(2).max(80)).max(100).optional().describe("Only these tracked keywords")
+      })
+    },
+    ({ audit_id, keywords }) =>
+      call(localPath(audit_id, "amazon-search/check"), checkAmazonSearch, {
+        method: "POST",
+        body: keywords ? { keywords } : {}
+      })
   );
 
   server.registerTool(

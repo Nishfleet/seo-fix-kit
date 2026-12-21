@@ -64,6 +64,13 @@ import {
   parseAppKeywords,
   parseYoutubeSuggestions
 } from "../../shared/engine-keywords.js";
+import {
+  AMAZON_SEARCH_CACHE_MS,
+  AMAZON_SEARCH_COST_USD,
+  amazonMarket,
+  amazonSearchTask,
+  parseAmazonSearch
+} from "../../shared/amazon-search.js";
 import { verifyBrokenTargets } from "./broken-backlinks.js";
 import { freshKeywordFacts, saveKeywordFacts, searchKeywordLibrary } from "./keyword-library.js";
 import { BudgetSpentError, dataForSeoOn, googleSerp, serpProvider } from "./rank-tracking.js";
@@ -267,6 +274,44 @@ export async function engineKeywords(
       if (mode === "amazon") return { mode, seed: query, market, keywords: parseAmazonKeywords(payload) };
       return { mode, app: query, market, keywords: parseAppKeywords(payload) };
     });
+  });
+}
+
+export async function amazonSearchResults(
+  env,
+  who,
+  { keywords, marketplace },
+  { fetcher = safeFetch, now = Date.now() } = {}
+) {
+  const market = amazonMarket(marketplace);
+  return withAllowance(env, who, "dataforseo-amazon-search", now, async (charge) => {
+    const out = [];
+    for (const keyword of keywords) {
+      const key = `research-cache/amazon-search/${market.toLowerCase()}/${await sha256(keyword.toLowerCase())}.json`;
+      try {
+        const search = await cached(env, key, AMAZON_SEARCH_CACHE_MS, now, async () => {
+          const refund = await charge(AMAZON_SEARCH_COST_USD);
+          const payload = await ask(
+            env,
+            "/merchant/amazon/products/live/advanced",
+            amazonSearchTask(keyword, market),
+            fetcher
+          ).catch(refund);
+          return { keyword, marketplace: market, ...parseAmazonSearch(payload) };
+        });
+        out.push({ keyword, search });
+      } catch (error) {
+        if (error instanceof ResearchError && error.status === 429) {
+          out.push({ keyword, error: error.message, stopped: true });
+          break;
+        }
+        out.push({
+          keyword,
+          error: error instanceof ResearchError ? error.message : "The data provider didn't answer."
+        });
+      }
+    }
+    return out;
   });
 }
 

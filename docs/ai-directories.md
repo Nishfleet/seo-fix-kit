@@ -81,6 +81,9 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
 | `get_content_inventory`      | Monthly content grades for the site's busiest pages               | yes       | no          | yes        | no         |
 | `set_rank_engines` | Track Bing and Yahoo positions too | no | no | yes | no |
 | `set_tracked_keywords` | Add or remove tracked keywords | no | no | yes | no |
+| `get_amazon_search` | Amazon search positions for the store | yes | no | yes | no |
+| `set_amazon_search` | Set the Amazon keywords, ASINs and brands to track | no | no | yes | no |
+| `check_amazon_search` | Check Amazon search positions now | no | no | no | yes |
 | `get_keyword_trends`     | Long-run keyword trends                                           | yes       | no          | yes        | no         |
 | `gsc_list_properties`    | List Search Console properties                                    | yes       | no          | yes        | yes        |
 | `gsc_opportunities`      | Find Search Console opportunities                                 | yes       | no          | yes        | yes        |
@@ -147,7 +150,7 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
     `record_outreach`, `do_not_contact`, `create_post_stack`, `record_post`, `check_posts`, `serp_settings`,
     `tag_keywords`, `set_tag_rule`, `keyword_research`, `backlink_history`, `backlink_report`, `bulk_domains`,
     `keyword_gap`, `find_competitors`, `keyword_metrics`, `serp_results`, `competitor_ads`, `competitor_playbook`,
-    `import_rank_history`, `set_rank_devices`, `set_rank_engines`, `set_tracked_keywords`, `import_ai_performance`,
+    `import_rank_history`, `set_rank_devices`, `set_rank_engines`, `set_tracked_keywords`, `set_amazon_search`, `check_amazon_search`, `import_ai_performance`,
     `set_daily_rank_checks`, `set_link_alerts`, `content_brief`, `restore_brief_draft`, `add_site`, `verify_site`,
     `update_site_settings`, `add_site_note`, `track_ai_visibility`, `update_ai_visibility`, `track_ai_follow_up_question`, `run_ai_visibility`,
     `ai_visibility_explore`, `ai_prompt_volumes`, `ai_mentions_lookup`, `update_client`, `add_work_log`,

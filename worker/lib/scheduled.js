@@ -27,6 +27,7 @@ import { runContentInventory } from "./content-inventory.js";
 import { runSilentCrawlerAlerts } from "./silent-crawlers.js";
 import { runConnectionAlerts } from "./connection-alerts.js";
 import { runReviewWatch } from "./review-watch.js";
+import { runAmazonSearchTracking } from "./amazon-search.js";
 import { watchWonLinks } from "./won-link-watch.js";
 import { runTrafficAlerts } from "./traffic-alerts.js";
 import { syncDueCallRail } from "./callrail.js";
@@ -135,6 +136,7 @@ function scheduledLanes(env, extra = {}) {
       ["queueDailyRankChecks", (scheduledEnv) => queueDailyRankChecks(scheduledEnv)],
       ["collectRankTasks", (scheduledEnv) => collectRankTasks(scheduledEnv)],
       ["runContentInventory", (scheduledEnv) => runContentInventory(scheduledEnv)],
+      ["runAmazonSearchTracking", (scheduledEnv) => runAmazonSearchTracking(scheduledEnv)],
       ["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)],
       ["syncDueClarity", (scheduledEnv) => syncDueClarity(scheduledEnv)],
       ["runBigQueryExports", runBigQueryExports],

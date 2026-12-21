@@ -13,11 +13,11 @@ const LOCAL_ERRORS = {
   409: { $ref: "#/components/responses/Conflict" }
 };
 
-const localOp = (operationId, summary, description, body) => ({
+const localOp = (operationId, summary, description, body, tag = "Local") => ({
   operationId,
   summary,
   description,
-  tags: ["Local"],
+  tags: [tag],
   ...(body
     ? { requestBody: { required: true, content: { "application/json": { schema: { type: "object", ...body } } } } }
     : {}),
@@ -167,6 +167,11 @@ export const OPENAPI = {
       name: "Local",
       description:
         "Google Business Profile and Maps: rank grid, performance, reviews and replies, posts and profile edits. Needs a connected Google account and a paid plan."
+    },
+    {
+      name: "Shopping",
+      description:
+        "Where a store's products show in Amazon search for its keywords, organic and sponsored, and which brands share page 1."
     }
   ],
   paths: {
@@ -2840,6 +2845,41 @@ export const OPENAPI = {
             remindDays: { type: "integer", enum: [0, 3, 5, 7, 10] }
           }
         }
+      )
+    },
+    "/v1/audits/{audit_id}/amazon-search": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getAmazonSearch",
+        "Amazon search positions",
+        "The site's tracked Amazon keywords, marketplace, ASINs and brand names, and for each keyword the latest check: organicRank and sponsoredRank (the store's best spot among organic and sponsored results, null when absent from the first 100), bestPosition on the whole page, pageOne counts, ours (each matched listing with asin, position, sponsored and matchedBy asin, brand or title), rivals (other brands on page 1 with organic and sponsored slots and their best position; the brand is the listing's first title word when Amazon gives none), top (the first 10 results), change since the check before and up to 12 past checks. suggested.brands come from the brand in the site's Product markup. Fix Pack, Pro and Agency Workspace; returns locked: true otherwise.",
+        undefined,
+        "Shopping"
+      ),
+      put: localOp(
+        "setAmazonSearch",
+        "Set tracked Amazon keywords",
+        "Saves the keywords to check (up to 10 on a Fix Pack, 25 on Pro, 100 on Agency Workspace; 409 over the cap), the marketplace (US, CA, MX, UK, DE, FR, IT, ES, IN, JP or AU), the store's ASINs and brand names to look for, and weekly (true re-checks every keyword once a week from the data allowance). Fields left out keep their saved values; brands default to the brands in the site's Product markup.",
+        {
+          properties: {
+            keywords: { type: "array", items: { type: "string", maxLength: 80 } },
+            marketplace: { type: "string", enum: ["US", "CA", "MX", "UK", "DE", "FR", "IT", "ES", "IN", "JP", "AU"] },
+            asins: { type: "array", items: { type: "string", pattern: "^[A-Za-z0-9]{10}$" } },
+            brands: { type: "array", items: { type: "string", maxLength: 60 } },
+            weekly: { type: "boolean" }
+          }
+        },
+        "Shopping"
+      )
+    },
+    "/v1/audits/{audit_id}/amazon-search/check": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      post: localOp(
+        "checkAmazonSearch",
+        "Check Amazon search now",
+        "Reads the first 100 Amazon results for every tracked keyword (or only keywords, when sent) and returns the same body as GET with errors for keywords that failed. One paid lookup (about $0.004) per keyword from the plan's monthly data allowance; a keyword checked in the last 20 hours is answered from that check for free. Stops early, with an error on the keyword where it stopped, when the allowance runs out.",
+        { properties: { keywords: { type: "array", items: { type: "string", maxLength: 80 } } } },
+        "Shopping"
       )
     },
     "/v1/audits/{audit_id}/local-baseline": {

@@ -65,7 +65,10 @@ const SETS = {
     "set_daily_rank_checks",
     "set_rank_devices",
     "set_rank_engines",
-    "import_rank_history"
+    "import_rank_history",
+    "get_amazon_search",
+    "set_amazon_search",
+    "check_amazon_search"
   ],
   content: [
     "content_brief",
