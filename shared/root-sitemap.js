@@ -131,7 +131,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/index-now": "2026-12-10T06:02:48Z",
   "/docs/excel-export": "2026-12-06T16:42:04Z",
   "/docs/n8n": "2026-12-07T12:44:29Z",
-  "/docs/billing": "2026-12-16T12:42:57Z",
+  "/docs/billing": "2026-12-21T18:55:39Z",
   "/docs/refunds": "2026-12-13T05:18:47Z",
   "/docs/referrals": "2026-12-08T03:02:44Z",
   "/docs/delete-account": "2026-12-10T11:12:00Z",
