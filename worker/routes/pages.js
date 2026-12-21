@@ -567,6 +567,15 @@ const QUOTES_STYLE = `
       .quote footer { color: var(--ink-muted); display: flex; flex-wrap: wrap; font-size: 14px; gap: 4px 12px; justify-content: space-between; }
       .quote-score { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }`;
 
+function caseStudyBandHtml(origin) {
+  return `
+      <section class="band" aria-labelledby="case-title">
+        <h2 id="case-title">Case study: ${PROOF_CASE.before.score} to ${PROOF_CASE.after.score} in two fixes</h2>
+        <p>A portfolio site had ${PROOF_CASE.before.findings} problems. Two small, owner-approved changes fixed all of them, and the same audit ran before and after each one.</p>
+        <p><a href="${origin}/proof">Read the case study</a></p>
+      </section>`;
+}
+
 function customerQuotesHtml(quotes = []) {
   if (!quotes.length) return "";
   return `
@@ -713,6 +722,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
       ${fixPack && plans.some((plan) => plan.key === "proof_monitoring") ? `<p class="plan-note plan-chooser">Fixing one site once? A Fix Pack unlocks that report for good, with no subscription. Auditing again after every change? Pro unlocks every report you run.</p>` : ""}
       <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
       <p class="plan-note">${SUPPORT_REPLY_PROMISE.general}</p>
+      <p class="plan-note">Your first plan payment is refundable in full within 14 days. Cancel any time under Billing.</p>
       ${packaging.dataCredits ? `<p class="plan-note">Need more rank checks, AI answers, research, competitor ads or AI drafts this month? Top up paid data from Billing. It’s a one-time payment, not a subscription.</p>` : ""}
       ${packaging.nonprofit ? `<p class="plan-note">Students, schools and nonprofits can ask for a discount on Pro. Sign in and ask under Billing.</p>` : ""}
       <section class="band">
@@ -727,7 +737,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
             <tbody>${rows}
             </tbody>
           </table>
-      </section>${customerQuotesHtml(quotes)}
+      </section>${quotes.length ? customerQuotesHtml(quotes) : caseStudyBandHtml(origin)}
     `,
     faq: [
       {

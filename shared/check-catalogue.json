@@ -1099,6 +1099,20 @@
     "issue": "site-hygiene"
   },
   {
+    "title": "\"Limited time\" claims with no date",
+    "severity": "warning",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
+    "title": "A deadline on the page has already passed",
+    "severity": "warning",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
     "title": "A Googlebot-only meta tag keeps this page out of Google",
     "severity": "warning",
     "area": "content",
@@ -1120,6 +1134,13 @@
     "issue": "tracking-tags"
   },
   {
+    "title": "Add-ons or opt-ins are pre-ticked",
+    "severity": "warning",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
     "title": "Ads crowd the main content",
     "severity": "warning",
     "area": "content",
@@ -1134,6 +1155,13 @@
     "issue": ""
   },
   {
+    "title": "Auto-renewal is only in the fine print",
+    "severity": "warning",
+    "area": "content",
+    "source": "buying-psychology.js",
+    "issue": ""
+  },
+  {
     "title": "Bing can't read this page's … value",
     "severity": "warning",
     "area": "content",
@@ -1145,6 +1173,13 @@
     "severity": "warning",
     "area": "content",
     "source": "gbp-performance.js",
+    "issue": ""
+  },
+  {
+    "title": "Countdown timer with no real deadline",
+    "severity": "warning",
+    "area": "content",
+    "source": "buying-psychology.js",
     "issue": ""
   },
   {
@@ -1299,6 +1334,13 @@
     "severity": "warning",
     "area": "content",
     "source": "compliance-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Scarcity or live-activity claims that may not be real",
+    "severity": "warning",
+    "area": "content",
+    "source": "buying-psychology.js",
     "issue": ""
   },
   {
@@ -1593,6 +1635,13 @@
     "severity": "notice",
     "area": "content",
     "source": "page-content-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Opt-out text shames the visitor",
+    "severity": "notice",
+    "area": "content",
+    "source": "buying-psychology.js",
     "issue": ""
   },
   {
