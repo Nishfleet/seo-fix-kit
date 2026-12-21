@@ -19,7 +19,7 @@ import { AI_METERED, AI_PAUSED_MESSAGE, AI_SPEND_RESERVED, AiBudgetError, reques
 import { emailEyebrow, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { SUPPORT_EMAIL, emailSender, sendWorkerEmail } from "./email.js";
-import { FIX_KIT_UNLOCKED_STATUSES, FIX_PACK_RERUN_DAYS, MONEY_KEPT_SQL, wwwPair } from "./paid-features.js";
+import { countFixPacksInWindow, hasFixPackInWindow } from "./paid-features.js";
 import { sendPushAlert } from "./push-alerts.js";
 import { dataCreditsUsd } from "./addons.js";
 import { allowanceSummary, spendByFeature } from "../../shared/pricing-flags.js";
@@ -68,30 +68,11 @@ async function fixPackCovers(env, ownerEmail, scope) {
     return host ? fixPackCovers(env, ownerEmail, { host }) : false;
   }
   if (scope?.anySite) {
-    const now = new Date().toISOString();
-    const row = await env.WAITLIST_DB.prepare(
-      // eslint-disable-next-line no-restricted-syntax -- any Fix Pack still inside its 30 days, which the per-owner paid view cannot answer
-      `SELECT 1 AS paid FROM fix_requests WHERE owner_email = ? AND status IN
-        (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} AND paid_at IS NOT NULL AND
-        paid_at <= ? AND ? <= strftime('%Y-%m-%dT%H:%M:%fZ', paid_at, '+${FIX_PACK_RERUN_DAYS} days') LIMIT 1`
-    )
-      .bind(ownerEmail, ...FIX_KIT_UNLOCKED_STATUSES, now, now)
-      .first()
-      .catch(() => null);
-    return Boolean(row);
+    return hasFixPackInWindow(env, ownerEmail, { at: new Date().toISOString() }).catch(() => false);
   }
   if (!scope?.host) return false;
   const at = scope.at || new Date().toISOString();
-  const row = await env.WAITLIST_DB.prepare(
-    // eslint-disable-next-line no-restricted-syntax -- a Fix Pack covers one site's reruns, which the per-owner paid view cannot answer
-    `SELECT 1 AS paid FROM fix_requests WHERE owner_email = ? AND target_host IN (?, ?) AND status IN
-      (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} AND paid_at IS NOT NULL AND
-      paid_at <= ? AND ? <= strftime('%Y-%m-%dT%H:%M:%fZ', paid_at, '+${FIX_PACK_RERUN_DAYS} days') LIMIT 1`
-  )
-    .bind(ownerEmail, ...wwwPair(scope.host), ...FIX_KIT_UNLOCKED_STATUSES, at, at)
-    .first()
-    .catch(() => null);
-  return Boolean(row);
+  return hasFixPackInWindow(env, ownerEmail, { at, host: scope.host }).catch(() => false);
 }
 
 export async function paidPlanKey(env, ownerEmail, accessMode, scope = null) {
@@ -626,17 +607,10 @@ export async function payingAllowancesUsd(env, now = Date.now()) {
       .bind(MONTHLY_DATA_BUDGET_USD.agency_workspace, MONTHLY_DATA_BUDGET_USD.proof_monitoring)
       .all()
       .then((result) => result?.results || []),
-    env.WAITLIST_DB.prepare(
-      // eslint-disable-next-line no-restricted-syntax -- counts Fix Packs inside their 30 days across every owner, for the ops alert
-      `SELECT COUNT(DISTINCT owner_email || '|' || target_host) AS packs FROM fix_requests WHERE status IN
-        (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} AND paid_at IS NOT NULL AND
-        paid_at <= ? AND ? <= strftime('%Y-%m-%dT%H:%M:%fZ', paid_at, '+${FIX_PACK_RERUN_DAYS} days')`
-    )
-      .bind(...FIX_KIT_UNLOCKED_STATUSES, at, at)
-      .first()
+    countFixPacksInWindow(env, at)
   ]);
   const planUsd = plans.reduce((sum, row) => sum + (Number(row.usd) || 0), 0);
-  return planUsd + (Number(packs?.packs) || 0) * MONTHLY_DATA_BUDGET_USD.fix_pack;
+  return planUsd + packs * MONTHLY_DATA_BUDGET_USD.fix_pack;
 }
 
 export async function runawayThreshold(env, now = Date.now()) {
