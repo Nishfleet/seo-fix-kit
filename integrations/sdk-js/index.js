@@ -311,6 +311,10 @@ export class SeoFixKit {
     });
   }
 
+  getPowerLinks(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/power-links`);
+  }
+
   traceRedirect(params = {}) {
     return this.request("GET", `/v1/redirects/trace`, { query: pick(params, ["url"]) });
   }

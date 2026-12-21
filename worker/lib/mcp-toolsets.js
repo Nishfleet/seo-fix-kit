@@ -76,6 +76,7 @@ const SETS = {
     "competitor_playbook"
   ],
   links: [
+    "get_power_links",
     "domain_links",
     "link_opportunities",
     "record_outreach",

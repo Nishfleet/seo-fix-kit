@@ -2046,6 +2046,79 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/power-links": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getPowerLinks",
+        summary: "Suggest internal links from power pages to almost-ranking pages",
+        description:
+          "Power pages are the audit's most internally linked pages (plus live backlinks where the report has them). Almost pages rank at an average Search Console position of 5 to 15. Each suggestion links a power page to an almost page it doesn't already link to, using the target's top non-brand search (by clicks, then impressions) as the anchor, with the spot on the page: a paragraph that mentions it (mention), one with related words (related) or the end of the content (end). Up to 3 per target and 20 per call, no self-links. Each suggestion carries an op to send to the CMS fixes preview and apply; edit its sentence if you like, keeping the anchor in [brackets]. Reads the saved report and fetches the power pages once; uses no paid data.",
+        tags: ["CMS fixes"],
+        responses: {
+          200: {
+            description: "Suggestions, power pages and almost pages.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "suggestions"],
+                  properties: {
+                    ok: { type: "boolean" },
+                    suggestions: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          source: { type: "string", description: "The power page the link goes on" },
+                          target: { type: "string", description: "The almost page it links to" },
+                          position: { type: "number", description: "The target's average Search Console position" },
+                          anchor: { type: "string", description: "The target's top search, used as the link text" },
+                          spot: {
+                            type: "object",
+                            properties: {
+                              kind: { type: "string", enum: ["mention", "related", "end"] },
+                              text: { type: "string", description: "The paragraph the link goes in or after" }
+                            }
+                          },
+                          op: {
+                            type: "object",
+                            description: "Send as one of ops to the CMS fixes preview and apply",
+                            properties: {
+                              pageUrl: { type: "string" },
+                              key: { type: "string" },
+                              value: { type: "string" },
+                              issueIds: { type: "array", items: { type: "string" } }
+                            }
+                          }
+                        },
+                        additionalProperties: true
+                      }
+                    },
+                    powerPages: { type: "array", items: { type: "object", additionalProperties: true } },
+                    almostPages: { type: "array", items: { type: "object", additionalProperties: true } },
+                    reason: {
+                      type: "string",
+                      description: "Why there are no suggestions, when there are none",
+                      enum: [
+                        "no_search_data",
+                        "no_almost_pages",
+                        "no_power_pages",
+                        "power_pages_unreadable",
+                        "all_linked"
+                      ]
+                    }
+                  },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/v1/redirects/trace": {
       get: {
         operationId: "traceRedirect",

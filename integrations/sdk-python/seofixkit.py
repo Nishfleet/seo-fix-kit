@@ -344,6 +344,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/cms-fixes/preview", body=body, query=None)
 
+    def get_power_links(self, params=None):
+        """Suggest internal links from power pages to almost-ranking pages. GET /v1/audits/{audit_id}/power-links"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/power-links", body=None, query=None)
+
     def trace_redirect(self, params=None):
         """Trace one URL's redirects. GET /v1/redirects/trace"""
         params = params or {}
