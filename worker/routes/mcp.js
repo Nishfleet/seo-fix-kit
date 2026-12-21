@@ -68,6 +68,7 @@ import {
 import { apiGetCompetitorPlaybook, apiUploadCompetitorPlaybook } from "./competitor-playbook.js";
 import { apiRankImport } from "./rank-import.js";
 import { apiGetAiCrawlers, apiGetAiReferrals } from "./ai-traffic-api.js";
+import { apiGetClarity } from "./clarity.js";
 import {
   apiDeleteAiSearchPerformance,
   apiGetAiSearchPerformance,
@@ -81,6 +82,8 @@ import {
   exploreAiVisibility,
   getAiVisibility,
   getAiVisibilityIdeas,
+  getAiFollowUps,
+  trackAiFollowUp,
   getAiVisibilitySite,
   getAiVisibilityTopics,
   getAiVisibilitySentiment,
@@ -157,7 +160,7 @@ Coverage: data answers carry a coverage block (sources used, date range, rows re
 Audits: page_check for one URL; start_audit then get_audit until complete, then get_audit_issues or get_audit_report for every problem with evidence and the fix; compare_reports shows what changed between two kept reports of a site. Without a paid plan results are a preview with an upgrade_url. ask_audit answers a question about one saved report; check_draft scores a draft before it is published.
 
 Sites: list_sites, get_usage (key units and data allowance left), add_site and verify_site (new sites need verifying before audits), remove_site (stops its scheduled work; confirm the domain with the owner first), get_site_settings and update_site_settings; list_site_notes, add_site_note and delete_site_note for chart notes.
-AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), run_ai_visibility (checks a site now, once per 24 hours), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), ai_prompt_volumes (AI search demand for questions), ai_mentions_lookup (any brand or domain in AI answers; shows the cost first), get_ai_crawlers and get_ai_referrals.
+AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_follow_up_questions and track_ai_follow_up_question (questions AI engines suggest next; tracking one adds it to the site's questions), get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), run_ai_visibility (checks a site now, once per 24 hours), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), ai_prompt_volumes (AI search demand for questions), ai_mentions_lookup (any brand or domain in AI answers; shows the cost first), get_ai_crawlers, get_ai_referrals and get_clarity_insights (Microsoft Clarity AI-referred sessions and pages that frustrate visitors).
 Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. Redirects: get_redirect_trace (one URL's hops), list_redirects (the crawl's redirects, chains and a migration map), get_redirect_preview and set_redirect (only after the owner approves the preview). Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
 Links: domain_links, link_opportunities, record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels.
@@ -2458,6 +2461,27 @@ function registerAiTrafficTools(server, call) {
     ({ site: host, period }) =>
       call(`/v1/sites/${encodeURIComponent(host)}/ai-referrals${period ? `?period=${period}` : ""}`, apiGetAiReferrals)
   );
+  server.registerTool(
+    "get_clarity_insights",
+    {
+      title: "Microsoft Clarity visits and UX problems",
+      annotations: { title: "Microsoft Clarity visits and UX problems", ...READ_ONLY },
+      description:
+        "Reads the daily Microsoft Clarity snapshots we import for the site from the owner's own Clarity project: sessions, sessions Clarity tags as AI referrals (ChatGPT, Copilot, Perplexity, Gemini, Claude and other AI platforms) by engine and day, and pages where visitors hit rage clicks, dead clicks, quick backs, script errors, error clicks or excessive scrolling, each with the share of sessions affected, a severity and what to fix. Clarity is its own source: its AI sessions are not added to GA4 or real-visitor counts. Use it when the user asks which pages frustrate visitors, why a page loses people, or how many AI-referred visits Clarity saw. Returns connected false with setup steps when Clarity isn't connected. Reads stored data only, so it never uses the site's 10 daily Clarity exports. Example: site 'example.com', days 28.",
+      inputSchema: z.object({
+        site,
+        days: z
+          .number()
+          .int()
+          .min(1)
+          .max(90)
+          .optional()
+          .describe("Days of snapshots to read, 1 to 90; 28 when left out")
+      })
+    },
+    ({ site: host, days }) =>
+      call(`/v1/sites/${encodeURIComponent(host)}/clarity${days ? `?days=${days}` : ""}`, apiGetClarity)
+  );
 }
 
 const AI_VISIBILITY_NOTE =
@@ -2470,7 +2494,7 @@ function registerAiVisibilityTools(server, call) {
     {
       title: "AI visibility",
       annotations: { title: "AI visibility", ...READ_ONLY },
-      description: `How AI answer engines answer the user's tracked buyer questions. Without site_id: every tracked site with its latest mention rate, citation rate, share of voice and what to do next. With site_id: every question per engine, answer excerpts, cited sources, lost citations with win-back drafts. Reads saved checks only; no engine calls. Use it when the user asks whether ChatGPT, Perplexity or Gemini mention them. Example: no site_id to see every site first. Returns, per AI engine, how often the brand appears and which competitors are named instead, and the same rates split by branded vs non-branded questions and by intent (latest.summary.segments; nonbranded:all is the number to grow). Every rate has a 95% range beside it (mentionRange, citationRange, per engine in byProvider, shareRange on share of voice, recommendedRange and topPickRange); moves since the last check (moves, moves.byEngine) say withinNoise when the two ranges overlap. Quote the range with the rate, and call a move within normal variation when withinNoise is true.${AI_VISIBILITY_NOTE}`,
+      description: `How AI answer engines answer the user's tracked buyer questions. Without site_id: every tracked site with its latest mention rate, citation rate, share of voice and what to do next. With site_id: every question per engine, answer excerpts, cited sources, lost citations with win-back drafts. Each check also says, per question, whether ChatGPT doesn't search, searches but doesn't find the site's pages, finds a page but doesn't cite it, or cites the site (latest.summary.chatgptVerdicts, unknown when there's no search data), with a next step. Reads saved checks only; no engine calls. Use it when the user asks whether ChatGPT, Perplexity or Gemini mention them. Example: no site_id to see every site first. Returns, per AI engine, how often the brand appears and which competitors are named instead, and the same rates split by branded vs non-branded questions and by intent (latest.summary.segments; nonbranded:all is the number to grow). Every rate has a 95% range beside it (mentionRange, citationRange, per engine in byProvider, shareRange on share of voice, recommendedRange and topPickRange); moves since the last check (moves, moves.byEngine) say withinNoise when the two ranges overlap. Quote the range with the rate, and call a move within normal variation when withinNoise is true.${AI_VISIBILITY_NOTE}`,
       inputSchema: z.object({ site_id: siteId })
     },
     ({ site_id }) =>
@@ -2570,7 +2594,13 @@ function registerAiVisibilityTools(server, call) {
       inputSchema: z.object({
         site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility"),
         ...aiSettings,
-        status: z.enum(["active", "paused"]).optional().describe("paused stops checks until set back to active")
+        status: z.enum(["active", "paused"]).optional().describe("paused stops checks until set back to active"),
+        followUpAutoTrack: z
+          .boolean()
+          .optional()
+          .describe(
+            "true adds the follow-up questions AI answers suggest most to the tracked questions after each check, up to 2 a check on Pro and 5 on Agency Workspace, within 25 questions"
+          )
       })
     },
     ({ site_id, ...input }) =>
@@ -2630,6 +2660,39 @@ function registerAiVisibilityTools(server, call) {
     ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/ideas`, getAiVisibilityIdeas)
   );
   server.registerTool(
+    "get_ai_follow_up_questions",
+    {
+      title: "Questions AI suggests next",
+      annotations: { title: "Questions AI suggests next", ...READ_ONLY },
+      description: `Lists the follow-up questions AI engines suggested with their answers to a tracked site's questions (Perplexity related questions, People also ask in Google AI Mode results, Brave FAQ), most suggested first, with how many answers suggested each, which engines, the tracked question that led to it, first and last seen, and whether it is tracked. Also room (more questions that fit) and autoTrack. Read from saved answers; no engine calls. Track one the owner picks with track_ai_follow_up_question. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
+    },
+    ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/follow-ups`, getAiFollowUps)
+  );
+  server.registerTool(
+    "track_ai_follow_up_question",
+    {
+      title: "Track a question AI suggested",
+      annotations: {
+        title: "Track a question AI suggested",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      description: `Adds one question from get_ai_follow_up_questions to the site's tracked questions, so every tracked engine is asked it from the next check. Refused with PROMPT_LIMIT when the site already tracks 25 questions. No engine calls now. Example: site_id from get_ai_visibility, question 'which crm is easiest to set up'.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({
+        site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility"),
+        question: z.string().min(1).max(200).describe("The question text from get_ai_follow_up_questions")
+      })
+    },
+    ({ site_id, question }) =>
+      call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/follow-ups/track`, trackAiFollowUp, {
+        method: "POST",
+        body: { question }
+      })
+  );
+  server.registerTool(
     "get_ai_visibility_topics",
     {
       title: "AI answers compared with Google rankings by topic",
@@ -2665,7 +2728,7 @@ function registerAiVisibilityTools(server, call) {
     {
       title: "AI visibility trend",
       annotations: { title: "AI visibility trend", ...READ_ONLY },
-      description: `Mention rate, citation rate and share of voice for each full check of a tracked site, oldest first, with engine model changes marked; the last 7 daily checks of its top questions; and citations lost at the latest check. No engine calls. Use it when the user asks if AI visibility is improving. Returns rows oldest first. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      description: `Mention rate, citation rate and share of voice for each full check of a tracked site, oldest first, with engine model changes marked; the last 7 daily checks of its top questions; and citations lost and the ChatGPT search verdict per question (latest.chatgptVerdicts) at the latest check. No engine calls. Use it when the user asks if AI visibility is improving. Returns rows oldest first. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
       inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
     },
     ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/trend`, getAiVisibilityTrend)

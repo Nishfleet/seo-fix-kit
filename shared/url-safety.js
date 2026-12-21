@@ -1,3 +1,5 @@
+import { VENDOR_HOSTS } from "./vendor-hosts.js";
+
 const DEFAULT_MAX_REDIRECTS = 5;
 
 /** @param {unknown} [input]
@@ -69,7 +71,9 @@ export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {},
       throw new Error("This URL points at a private or internal address and cannot be audited.");
     }
 
-    const response = await fetcher(currentStatus.url, { ...init, redirect: "manual" });
+    const response = await withPublicApproval(currentStatus.url, () =>
+      fetcher(currentStatus.url, { ...init, redirect: "manual" })
+    );
 
     if (![301, 302, 303, 307, 308].includes(Number(response.status || 0))) {
       return { response, finalUrl: currentStatus.url, redirectChain };
@@ -90,6 +94,72 @@ export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {},
   }
 
   throw new Error("Too many redirects before reaching a public URL.");
+}
+
+/** @param {string} url
+ * @param {RequestInit} [init]
+ * @param {{ fetcher?: (input: string, init?: RequestInit) => Promise<Response>, privateAddressResolver?: (hostname: string) => boolean | Promise<boolean> }} [options]
+ * @returns {Promise<Response>}
+ */
+export async function fetchPublicOnce(url, init = {}, { fetcher = safeFetch, privateAddressResolver } = {}) {
+  const { response } = await fetchPublicUrl(fetcher, url, init, { stopRedirect: () => true, privateAddressResolver });
+  return response;
+}
+
+const approvedPublicUrls = new Map();
+
+/** @template T
+ * @param {string} url
+ * @param {() => Promise<T> | T} call
+ * @returns {Promise<T>}
+ */
+async function withPublicApproval(url, call) {
+  approvedPublicUrls.set(url, (approvedPublicUrls.get(url) || 0) + 1);
+  try {
+    return await call();
+  } finally {
+    const left = approvedPublicUrls.get(url) - 1;
+    if (left) approvedPublicUrls.set(url, left);
+    else approvedPublicUrls.delete(url);
+  }
+}
+
+const hostRule = (/** @type {string} */ rule) => {
+  const host = rule.toLowerCase();
+  if (!host.startsWith("*.")) return (/** @type {string} */ name) => name === host;
+  const suffix = host.slice(1);
+  return (/** @type {string} */ name) => name.endsWith(suffix) && name.length > suffix.length;
+};
+const VENDOR_RULES = VENDOR_HOSTS.map(hostRule);
+
+/** @param {string} hostname
+ * @returns {boolean}
+ */
+export function isVendorHost(hostname) {
+  const name = String(hostname || "").toLowerCase();
+  return VENDOR_RULES.some((allows) => allows(name));
+}
+
+/** @param {string | URL | Request} input
+ * @param {RequestInit} [init]
+ * @returns {Promise<Response>}
+ */
+export function safeFetch(input, init) {
+  let url;
+  try {
+    url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+  } catch {
+    return Promise.reject(new TypeError("Refusing to call an invalid URL."));
+  }
+  const vendor = url.protocol === "https:" && isVendorHost(url.hostname);
+  if (!vendor && !approvedPublicUrls.has(url.href)) {
+    return Promise.reject(
+      new TypeError(
+        `Refusing to call ${url.protocol}//${url.hostname}: add it to shared/vendor-hosts.js, or call it through fetchPublicUrl.`
+      )
+    );
+  }
+  return globalThis.fetch(input, init);
 }
 
 function absoluteUrl(value = "", baseUrl = "") {

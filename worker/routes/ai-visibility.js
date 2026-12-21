@@ -16,6 +16,7 @@ import {
 import { keepSavedTags, tagPrompts } from "../../shared/ai-prompt-tags.js";
 import {
   DEPTH_LIMITS,
+  chatgptVerdicts,
   dailyTopFor,
   dailyTopLimit,
   dailyView,
@@ -25,7 +26,8 @@ import {
   promptIdeas,
   repeatLimit,
   siteFacts,
-  trendMove
+  trendMove,
+  withWinBacks
 } from "../../shared/ai-visibility-depth.js";
 import { answerUnitCosts, askEngine, configuredEngines, engineStatus, judgeEngine } from "../lib/ai-answer-engines.js";
 import { registrableDomain } from "../../shared/link-graph.js";
@@ -52,6 +54,8 @@ import {
   withAiVolumes
 } from "../../shared/ai-prompt-demand.js";
 import { aiVisibilityPlan, runSamples, siteFromRow } from "../lib/ai-visibility.js";
+import { listFollowUps, trackFollowUp } from "../lib/ai-follow-ups.js";
+import { autoTrackLimit } from "../../shared/ai-follow-ups.js";
 import { cleanCodingAgentSettings } from "../../shared/coding-agent-visibility.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
@@ -187,7 +191,15 @@ async function siteView(env, row, { detail = false } = {}) {
       }
     ])
   );
-  if (detail && latest) view.answers = await runSamples(env, latest.id);
+  if (detail && latest) {
+    view.answers = await runSamples(env, latest.id);
+    const summary = view.latest.summary;
+    if (summary && summary.chatgptVerdicts === undefined)
+      summary.chatgptVerdicts = withWinBacks(
+        chatgptVerdicts(view.answers, { ownHost: site.brand.host, hostOf: citationHost, matches: hostMatches }),
+        summary.lostCitations
+      );
+  }
   return view;
 }
 
@@ -419,6 +431,10 @@ export async function updateAiVisibilitySite(request, env) {
       access.ownerEmail
     )
     .run();
+  if (typeof input.followUpAutoTrack === "boolean")
+    await env.WAITLIST_DB.prepare(`UPDATE ai_visibility_sites SET follow_up_auto = ? WHERE id = ? AND owner_email = ?`)
+      .bind(input.followUpAutoTrack ? 1 : 0, row.id, access.ownerEmail)
+      .run();
   if (input.codingAgent !== undefined)
     await env.WAITLIST_DB.prepare(
       `UPDATE ai_visibility_sites SET coding_agent_json = ? WHERE id = ? AND owner_email = ?`
@@ -472,6 +488,7 @@ export async function deleteAiVisibilitySite(request, env) {
   const now = new Date().toISOString();
   await db.batch([
     db.prepare(`DELETE FROM ai_visibility_samples WHERE site_id = ?`).bind(row.id),
+    db.prepare(`DELETE FROM ai_follow_up_questions WHERE site_id = ?`).bind(row.id),
     db
       .prepare(`DELETE FROM ai_visibility_runs WHERE site_id = ? AND started_at <= ?`)
       .bind(row.id, new Date(Date.parse(now) - DAY_MS).toISOString()),
@@ -553,6 +570,37 @@ export async function getAiVisibilityIdeas(request, env) {
     room: Math.max(0, AI_VISIBILITY_LIMITS.prompts - site.prompts.length),
     limit: DEPTH_LIMITS.ideas
   });
+}
+
+export async function getAiFollowUps(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  const { questions, room } = await listFollowUps(env, row);
+  const tier = await paidPlanKey(env, access.ownerEmail, access.accessMode);
+  return jsonNoStore({
+    ok: true,
+    questions,
+    room,
+    limit: AI_VISIBILITY_LIMITS.prompts,
+    autoTrack: Boolean(Number(row.follow_up_auto)),
+    autoTrackLimit: autoTrackLimit(tier)
+  });
+}
+
+export async function trackAiFollowUp(request, env) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return response;
+  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  const input = await readBody(request);
+  const question = typeof input.question === "string" ? input.question : "";
+  if (!question.trim()) return json({ error: "Send the question to track.", field: "question" }, 400);
+  const { status, ...result } = await trackFollowUp(env, row, question);
+  return result.ok ? jsonNoStore(result) : json({ ...result, field: "question" }, status);
 }
 
 export async function getAiVisibilityTopics(request, env) {
@@ -650,7 +698,8 @@ export async function getAiVisibilityTrend(request, env) {
           share: summary.shareOfVoice?.find((entry) => entry.isBrand)?.share ?? 0,
           averagePosition: summary.averagePosition ?? null,
           lostCitations: summary.lostCitations || [],
-          forumThreads: summary.forumThreads || []
+          forumThreads: summary.forumThreads || [],
+          chatgptVerdicts: summary.chatgptVerdicts || null
         }
       : null,
     trend: view.trend,

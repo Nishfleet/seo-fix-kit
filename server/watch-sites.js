@@ -5,6 +5,7 @@ import { parseSitemap, sitemapLocationsFromRobots } from "../shared/crawl-invent
 import { feedLinks, mergeWatch, parseFeed, siteWatchKey, SITE_WATCH_PREFIX } from "../shared/site-watch.js";
 import { r2FromEnv } from "./build-backlinks.js";
 import { politeFetcher } from "./crawl-links.js";
+import { fetchPublicOnce } from "../shared/url-safety.js";
 
 const SITEMAPS_PER_SITE = 12;
 const URLS_PER_SITE = 50_000;
@@ -49,8 +50,7 @@ async function main(args) {
   const r2 = r2FromEnv();
   const stored = JSON.parse(String((await r2.get(BACKLINKS_TARGETS_KEY)) || "{}"));
   const domains = backlinkTargetDomains(stored, process.env.BACKLINKS_EXTRA_TARGETS);
-  // eslint-disable-next-line no-restricted-globals -- runs in GitHub Actions, not the Worker; politeFetcher refuses IPs, ports and local names, and reads robots.txt first
-  const get = politeFetcher({ fetcher: fetch });
+  const get = politeFetcher({ fetcher: fetchPublicOnce });
   const today = new Date().toISOString().slice(0, 10);
   const stats = { sites: 0, failed: 0, newPages: 0 };
   let next = 0;

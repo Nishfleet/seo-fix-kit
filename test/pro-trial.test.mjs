@@ -7,6 +7,7 @@ import { dataAllowanceForOwner, monthlyAllowance } from "../worker/lib/spend-bud
 import { aiVisibilityPlan } from "../worker/lib/ai-visibility.js";
 import { proTrialDays, proTrialEligible, trialEndFor } from "../worker/lib/pro-trial.js";
 import { publicPlans } from "../worker/lib/plan-pricing.js";
+import { TRIAL_REMINDER_DAYS_BEFORE, trialReminderDay, trialTimeline } from "../shared/trial-timeline.js";
 import { pricingHtml } from "../worker/routes/pages.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -145,11 +146,56 @@ test("a paid subscription without trial days never gets trial limits", async () 
   assert.equal((await dataAllowanceForOwner(env, OWNER)).trial, false);
 });
 
-test("trial users get one email when the trial ends within three days, and only once", async () => {
+test("a 7-day trial sends its reminder email on day 5, not before, and only once", async () => {
+  const db = createTestD1();
+  const started = Date.now();
+  const first = await send({ ...BASE_ENV, WAITLIST_DB: db }, webhook(proEvent("subscription.active"), "wh_day5"));
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "hello@seofixkit.com",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const at = (days, hours = 0) => new Date(started + days * 86_400_000 + hours * 3_600_000);
+  const reminders = () => sent.filter((m) => m.headers?.["X-SEOFIXKIT-Tag"] === "trial-ending");
+  for (const day of [0, 1, 2, 3, 4]) await sendLifecycleEmails(env, { now: at(day, 23) });
+  assert.equal(reminders().length, 0, "no reminder before day 5");
+  await sendLifecycleEmails(env, { now: at(5, 0.25) });
+  assert.deepEqual(
+    reminders().map((m) => m.to),
+    [OWNER]
+  );
+  assert.match(reminders()[0].text, /Cancel plan before then/);
+  await sendLifecycleEmails(env, { now: at(5, 1) });
+  await sendLifecycleEmails(env, { now: at(6) });
+  assert.equal(reminders().length, 1, "the reminder sends once");
+});
+
+test("the reminder day on the trial timeline is the day the email is due", () => {
+  assert.equal(TRIAL_REMINDER_DAYS_BEFORE, 2);
+  assert.equal(trialReminderDay(7), 5);
+  assert.deepEqual(
+    trialTimeline({ days: 7, price: "$99", cadence: "Per month" }).map((step) => `${step.when}: ${step.what}`),
+    [
+      "Today: Full Pro access. Nothing is charged.",
+      "Day 5: We email you a reminder.",
+      "Day 7: $99 a month, unless you cancel.",
+      "Any time: Cancel in 2 clicks under Billing."
+    ]
+  );
+  assert.match(trialTimeline({ days: 7 })[2].what, /price shown at checkout/);
+  assert.deepEqual(trialTimeline({ days: 0 }), []);
+});
+
+test("the trial reminder never goes to someone whose trial ends later than two days out", async () => {
   const db = createTestD1();
   const now = new Date().toISOString();
-  const soon = new Date(Date.now() + 2 * 86_400_000).toISOString();
-  for (const owner of ["ending@acme.dev", "later@acme.dev"]) {
+  const hours = (n) => new Date(Date.now() + n * 3_600_000).toISOString();
+  for (const [owner, endsAt] of [
+    ["ending@acme.dev", hours(47)],
+    ["later@acme.dev", hours(50)]
+  ]) {
     db.insert("offer_entitlements", {
       id: `ent-${owner}`,
       owner_email: owner,
@@ -159,7 +205,7 @@ test("trial users get one email when the trial ends within three days, and only 
       provider: "dodo",
       product_id: "pdt_pro",
       subscription_id: "",
-      trial_ends_at: owner === "ending@acme.dev" ? soon : new Date(Date.now() + 6 * 86_400_000).toISOString(),
+      trial_ends_at: endsAt,
       created_at: now,
       updated_at: now
     });
@@ -171,21 +217,23 @@ test("trial users get one email when the trial ends within three days, and only 
     EMAIL: { send: async (message) => sent.push(message) }
   };
   await sendLifecycleEmails(env);
-  await sendLifecycleEmails(env);
-  const trial = sent.filter((m) => m.headers?.["X-SEOFIXKIT-Tag"] === "trial-ending");
   assert.deepEqual(
-    trial.map((m) => m.to),
+    sent.filter((m) => m.headers?.["X-SEOFIXKIT-Tag"] === "trial-ending").map((m) => m.to),
     ["ending@acme.dev"]
   );
-  assert.match(trial[0].text, /Cancel plan before then/);
 });
 
 test("the pricing page offers the Pro trial and says a card is required", async () => {
   const pricing = publicPlans(BASE_ENV);
   const pro = pricing.plans.find((plan) => plan.key === "proof_monitoring");
   assert.equal(pro.trialDays, 7);
-  assert.match(pro.cta.label, /free for 7 days/);
-  assert.match(pricingHtml(ORIGIN, pricing), /Card required/);
+  assert.equal(pro.cta.label, "Start 7-day free trial");
+  const html = pricingHtml(ORIGIN, pricing);
+  assert.match(html, /Card required/);
+  assert.match(html, /<strong>Day 5<\/strong> <span>We email you a reminder\.<\/span>/);
+  assert.match(html, /<strong>Day 7<\/strong>/);
+  assert.match(html, /Cancel in 2 clicks under Billing/);
+  assert.doesNotMatch(html, /countdown|only \d+ left|hurry/i);
   const off = publicPlans({ ...BASE_ENV, SEOFIXKIT_PRO_TRIAL_DAYS: "0" });
   assert.equal(off.plans.find((plan) => plan.key === "proof_monitoring").trialDays, undefined);
 });

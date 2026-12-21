@@ -175,6 +175,16 @@ export class SeoFixKit {
     return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/ideas`);
   }
 
+  getAiFollowUps(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/follow-ups`);
+  }
+
+  trackAiFollowUp(params = {}, body) {
+    return this.request("POST", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/follow-ups/track`, {
+      body
+    });
+  }
+
   getAiVisibilityTopics(params = {}) {
     return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/topics`);
   }
@@ -735,6 +745,12 @@ export class SeoFixKit {
   getAiReferrals(params = {}) {
     return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-referrals`, {
       query: pick(params, ["period"])
+    });
+  }
+
+  getClarityInsights(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/clarity`, {
+      query: pick(params, ["days"])
     });
   }
 

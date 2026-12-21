@@ -13,6 +13,7 @@ export const COVERAGE_RULES = Object.freeze([
   { match: /^\/v1\/bing\/ai-citations$/, sources: ["Bing AI Performance export you uploaded"], needs: [] },
   { match: /^\/v1\/bing\//, sources: ["Bing Webmaster Tools"], needs: ["bing"] },
   { match: /\/ai-referrals$/, sources: ["Google Analytics 4"], needs: ["google"] },
+  { match: /\/clarity$/, sources: ["Microsoft Clarity daily snapshots"], needs: [] },
   {
     match: /\/ai-search-performance$/,
     sources: ["Google Search Console generative AI import", "Bing AI Performance import"],
@@ -25,7 +26,8 @@ export const COVERAGE_RULES = Object.freeze([
       "SEO Fix Kit real-visitor snippet",
       "SEO Fix Kit crawler beacon",
       "Google Search Console generative AI import",
-      "Bing AI Performance import"
+      "Bing AI Performance import",
+      "Microsoft Clarity daily snapshots"
     ],
     needs: []
   },

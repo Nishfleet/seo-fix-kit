@@ -32,6 +32,7 @@ import {
   repeatLimit,
   WIN_BACK_LIMIT,
   winBackPrompt,
+  withWinBacks,
   forumReplyPrompt,
   parseForumReply,
   DEPTH_LIMITS
@@ -83,6 +84,8 @@ import { TRIAL_AI_VISIBILITY_SITES, proTrialEndsAt } from "./pro-trial.js";
 import { parseJson } from "./text.js";
 import { siteMarket } from "./site-market.js";
 import { askMarket, sameMarket } from "../../shared/ai-visibility-market.js";
+import { autoTrackFollowUps, saveFollowUps } from "./ai-follow-ups.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const AI_VISIBILITY_OFFERS = Object.freeze({ proof_monitoring: 3, agency_workspace: 25 });
 const FOUNDER_SITE_LIMIT = 25;
@@ -136,6 +139,7 @@ export function siteFromRow(row) {
     engines: parseJson(row.engines_json, []),
     local: parseJson(row.local_json, null),
     codingAgent: parseJson(row.coding_agent_json, null),
+    followUpAutoTrack: Boolean(Number(row.follow_up_auto)),
     status: row.status,
     cadenceDays: row.cadence_days,
     nextRunAt: row.next_run_at,
@@ -486,7 +490,8 @@ async function recordSample(env, run, plan, index, { answer, error }, fetcher, n
     !coding && scored?.mentioned && engine.key !== "brave"
       ? answerDepth(answer.text, brandNames(plan.brand), await judged(env, plan, answer.text, fetcher, allowance))
       : null;
-  await env.WAITLIST_DB.prepare(
+  const followUps = !coding && answer?.followUps?.length ? answer.followUps : null;
+  const inserted = await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO ai_visibility_samples (run_id, item_index, site_id, provider, model, prompt, answer_excerpt,
       citations_json, mentioned, cited, position, competitors_json, cited_hosts_json, error, created_at, repeat_index,
       persona, place, sentiment, analysis_json, market) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
@@ -533,11 +538,24 @@ async function recordSample(env, run, plan, index, { answer, error }, fetcher, n
         ...(answer?.via ? { via: answer.via } : {}),
         ...(answer?.fanOut ? { fanOut: answer.fanOut } : {}),
         ...(answer?.retrieved ? { retrieved: answer.retrieved } : {}),
-        ...(answer?.brands ? { brands: answer.brands } : {})
+        ...(typeof answer?.searched === "boolean" ? { searched: answer.searched } : {}),
+        ...(answer?.searches ? { searches: answer.searches } : {}),
+        ...(answer?.sourcesListed ? { sourcesListed: true } : {}),
+        ...(answer?.brands ? { brands: answer.brands } : {}),
+        ...(followUps ? { followUps } : {})
       }),
       plan.market || ""
     )
     .run();
+  if (followUps && inserted.meta?.changes)
+    await saveFollowUps(env, {
+      siteId: run.site_id,
+      owner: run.owner_email,
+      engine: engine.key,
+      prompt,
+      questions: followUps,
+      at: now
+    }).catch(() => 0);
   return error ? "error" : "ok";
 }
 
@@ -672,7 +690,7 @@ async function draftForumReplies(env, plan, threads = [], fetcher) {
   return [...drafted, ...threads.slice(limit)];
 }
 
-async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = {}, fetcher = undefined) {
+async function finishRuns(env, now, pageFetcher = safeFetch, webhookOptions = {}, fetcher = undefined) {
   const db = env.WAITLIST_DB;
   const lostBefore = new Date(Date.parse(now) - LOST_CLAIM_MINUTES * 60_000).toISOString();
   const ready = await db
@@ -720,6 +738,7 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     summary.forumThreads = daily ? [] : await draftForumReplies(env, plan, summary.forumThreads, fetcher);
     const lost = await findLostCitations(env, run, samples, plan);
     summary.lostCitations = await draftWinBacks(env, plan, lost.rows, fetcher);
+    summary.chatgptVerdicts = withWinBacks(summary.chatgptVerdicts, summary.lostCitations);
     summary.lostCount = lost.lostCount;
     summary.lookalikes = lookalikeDomains(
       plan.brand?.host || "",
@@ -737,6 +756,7 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
       .run();
     if (done.meta.changes) {
       finished += 1;
+      await autoTrackFollowUps(env, run.site_id, plan, now).catch(() => []);
       const realLosses = summary.lostCitations.filter((row) => !row.withinNoise);
       if (realLosses.length)
         await sendCitationAlerts(env, run, plan, realLosses, webhookOptions, summary.lostCount).catch(() => {});
@@ -858,11 +878,6 @@ async function findLostCitations(env, run, samples, plan) {
   }
 }
 
-function listFetcher(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- checkListPages sends every request through fetchPublicUrl, which refuses private addresses on every hop
-  return fetch(input, init);
-}
-
 /** @param {any} env
  * @param {string} runId
  * @param {{ withCoding?: boolean }} [options] coding agent answers are left out unless asked for: they answer a
@@ -901,7 +916,11 @@ const sampleFromRow = (row) => ({
   products: parseJson(row.analysis_json, {}).products ?? null,
   via: parseJson(row.analysis_json, {}).via || "api",
   fanOut: parseJson(row.analysis_json, {}).fanOut ?? null,
+  followUps: parseJson(row.analysis_json, {}).followUps ?? null,
   retrieved: parseJson(row.analysis_json, {}).retrieved ?? null,
+  searched: parseJson(row.analysis_json, {}).searched ?? null,
+  searches: parseJson(row.analysis_json, {}).searches ?? null,
+  sourcesListed: Boolean(parseJson(row.analysis_json, {}).sourcesListed),
   brands: parseJson(row.analysis_json, {}).brands ?? null,
   coding: Boolean(parseJson(row.analysis_json, {}).coding),
   agent: parseJson(row.analysis_json, {}).agent ?? null,

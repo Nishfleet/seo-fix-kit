@@ -193,6 +193,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/ideas", body=None, query=None)
 
+    def get_ai_follow_ups(self, params=None):
+        """Questions AI suggests next. GET /v1/ai-visibility/sites/{id}/follow-ups"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/follow-ups", body=None, query=None)
+
+    def track_ai_follow_up(self, params=None, body=None):
+        """Track a question AI suggested. POST /v1/ai-visibility/sites/{id}/follow-ups/track"""
+        params = params or {}
+        return self.request("POST", f"/v1/ai-visibility/sites/{_need(params, 'id')}/follow-ups/track", body=body, query=None)
+
     def get_ai_visibility_topics(self, params=None):
         """AI answers against Google rankings by topic. GET /v1/ai-visibility/sites/{id}/topics"""
         params = params or {}
@@ -787,6 +797,11 @@ class SeoFixKit:
         """AI referral visits from GA4. GET /v1/sites/{host}/ai-referrals"""
         params = params or {}
         return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-referrals", body=None, query=_pick(params, ['period']))
+
+    def get_clarity_insights(self, params=None):
+        """Microsoft Clarity visits and UX problems. GET /v1/sites/{host}/clarity"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/clarity", body=None, query=_pick(params, ['days']))
 
     def get_ai_fix_verdicts(self, params=None):
         """Did a fix move AI visibility. GET /v1/sites/{host}/ai-fix-verdicts"""
