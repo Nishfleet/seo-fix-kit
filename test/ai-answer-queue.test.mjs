@@ -412,3 +412,31 @@ test("the report fan-out asks ChatGPT from the site's search country", async () 
   assert.equal(bodies[0][0].language_code, "de");
   assert.equal(fanOutResult({}, [], { askedFrom: market.country }).askedFrom, "DE");
 });
+
+test("a failing Gemini key falls back to the answer scraper, and /api/status quotes the key's error", async () => {
+  const { integrationStatus } = await import("../worker/routes/status.js");
+  const db = createTestD1();
+  const calls = [];
+  const fetcher = async (url) => {
+    calls.push(String(url));
+    if (String(url).includes("generateContent")) {
+      return Response.json({ error: { message: "Resource has been exhausted" } }, { status: 429 });
+    }
+    return Response.json(scraped("Trailco is a good pick."));
+  };
+  const env = { ...dfs, AI_VISIBILITY_GEMINI_API_KEY: "k", WAITLIST_DB: db };
+  const answer = await askEngine(env, { key: "gemini", model: "x" }, "Best trail shoes", fetcher);
+  assert.equal(answer.text, "Trailco is a good pick.");
+  assert.match(calls[1], /\/gemini\/llm_scraper\/live\/advanced$/);
+  const ai = (await integrationStatus(env)).find((item) => item.key === "ai-engines");
+  assert.match(
+    ai.detail,
+    /Gemini API key is failing \(HTTP 429: Resource has been exhausted\), so Gemini answers come/
+  );
+
+  await assert.rejects(
+    askEngine({ AI_VISIBILITY_GEMINI_API_KEY: "k", WAITLIST_DB: db }, { key: "gemini", model: "x" }, "q", fetcher),
+    /HTTP 429/,
+    "without the scraper the key's error still surfaces"
+  );
+});
