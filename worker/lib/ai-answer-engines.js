@@ -4,6 +4,11 @@ import { parseDataForSeoAiMode } from "../../shared/ai-overviews.js";
 import { AI_MODE_ENGINE } from "../../shared/ai-visibility-local.js";
 import { vendorCallBilled } from "../../shared/spend-budget.js";
 import { allowancePausedMessage, meteredAiFetch, monthlyAllowance, recordSpend } from "./spend-budget.js";
+import { recordHeartbeats } from "./reliability.js";
+
+export const GEMINI_KEY_HEARTBEAT = "ai-key:gemini";
+const keyBeat = (env, ok, error = "") =>
+  recordHeartbeats(env, [{ name: GEMINI_KEY_HEARTBEAT, ok, error }]).catch(() => {});
 
 const TIMEOUT_MS = 60_000;
 const SYSTEM_HINT =
@@ -392,16 +397,25 @@ const ENGINES = {
     defaultModel: "gemini-3.5-flash-lite",
     async ask(env, model, prompt, fetcher, context = {}) {
       if (!filled(env, this.keys)) return scrapeAnswerLive(env, "gemini", prompt, fetcher, context);
-      const payload = await postJson(
-        fetcher,
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-        { "x-goog-api-key": env.AI_VISIBILITY_GEMINI_API_KEY },
-        {
-          systemInstruction: { parts: [{ text: context.system || SYSTEM_HINT }] },
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          tools: [{ google_search: {} }]
-        }
-      );
+      let payload;
+      try {
+        payload = await postJson(
+          fetcher,
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          { "x-goog-api-key": env.AI_VISIBILITY_GEMINI_API_KEY },
+          {
+            systemInstruction: { parts: [{ text: context.system || SYSTEM_HINT }] },
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            tools: [{ google_search: {} }]
+          }
+        );
+      } catch (error) {
+        await keyBeat(env, false, cleanText(error?.message || "error", 200));
+        if (!scrapedEngine(env, "gemini")) throw error;
+        console.warn(`Gemini key failed (${cleanText(error?.message || "error", 120)}); using the Gemini scraper`);
+        return scrapeAnswerLive(env, "gemini", prompt, fetcher, context);
+      }
+      await keyBeat(env, true);
       const answer = parseGemini(payload);
       return { ...answer, citations: await resolveGroundingLinks(answer.citations, fetcher) };
     }
