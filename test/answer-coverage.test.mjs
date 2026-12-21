@@ -271,6 +271,22 @@ test("AI visibility answers date the last check, flag a 40-day-old one and name 
       started_at: old(days),
       finished_at: old(days)
     });
+  db.insert("ai_visibility_samples", {
+    run_id: "r2",
+    item_index: 0,
+    site_id: site,
+    provider: "openai",
+    model: "gpt-5",
+    prompt: "Best saw?",
+    answer_excerpt: "Rival saws.",
+    citations_json: "[]",
+    mentioned: 0,
+    cited: 0,
+    competitors_json: "[]",
+    cited_hosts_json: "[]",
+    created_at: old(40),
+    analysis_json: JSON.stringify({ via: "app", fanOut: ["best hand saw 2026"] })
+  });
   const env = { WAITLIST_DB: db, AI_VISIBILITY_OPENAI_API_KEY: "k" };
   const ctx = { waitUntil() {}, passThroughOnException() {} };
   const call = (path, body) =>
@@ -295,6 +311,12 @@ test("AI visibility answers date the last check, flag a 40-day-old one and name 
   const sentiment = (await (await call(`/v1/ai-visibility/sites/${site}/sentiment`)).json()).coverage;
   assert.equal(sentiment.rows, null, "sentiment has no answer list");
   assert.equal(sentiment.dateRange.to, old(40).slice(0, 10));
+  const detail = await (await call(`/v1/ai-visibility/sites/${site}`)).json();
+  assert.deepEqual(
+    detail.site.latest.summary.chatgptVerdicts.rows.map((row) => [row.prompt, row.verdict, row.searches]),
+    [["Best saw?", "not_found", ["best hand saw 2026"]]]
+  );
+  assert.ok(detail.coverage, "the detail read keeps its coverage block");
   const sites = (await (await call("/v1/ai-visibility/sites")).json()).coverage;
   assert.equal(sites.rows.field, "sites");
   assert.equal(sites.rows.returned, 1);
