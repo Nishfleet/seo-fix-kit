@@ -6,6 +6,7 @@ import { localSnapshotRows } from "../../shared/local-depth.js";
 import { reviewThemeRows } from "../../shared/review-themes.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { CRAWLER_HITS_KEEP_DAYS, RUM_KEEP_DAYS } from "../../shared/real-visitors.js";
+import { CLARITY_KEEP_DAYS } from "../../shared/clarity.js";
 import { cleanText } from "../../shared/text.js";
 import { placeName, splitRankMarket } from "../../shared/rank-market.js";
 import { aiTrafficRows } from "./ai-traffic.js";
@@ -153,7 +154,8 @@ export const BIGQUERY_TABLES = {
       field("ai_impressions", "INTEGER"),
       field("ai_clicks", "INTEGER"),
       field("exported_at", "TIMESTAMP"),
-      field("ai_estimated", "BOOLEAN")
+      field("ai_estimated", "BOOLEAN"),
+      field("clarity_sessions", "INTEGER")
     ]
   }
 };
@@ -163,11 +165,15 @@ const newest = (column) =>
 
 export const BIGQUERY_VIEWS = {
   ai_traffic_latest: ({ projectId, datasetId }) =>
-    `SELECT day, host, engine, ${["sessions", "crawls", "ai_impressions", "ai_clicks", "ai_estimated"].map(newest).join(", ")},
+    `SELECT day, host, engine, ${["sessions", "crawls", "ai_impressions", "ai_clicks", "ai_estimated", "clarity_sessions"].map(newest).join(", ")},
       MAX(exported_at) AS exported_at FROM \`${projectId}.${datasetId}.ai_traffic\` GROUP BY day, host, engine`
 };
 
-export const AI_TRAFFIC_KEEP_DAYS = Object.freeze({ sessions: RUM_KEEP_DAYS, crawls: CRAWLER_HITS_KEEP_DAYS });
+export const AI_TRAFFIC_KEEP_DAYS = Object.freeze({
+  sessions: RUM_KEEP_DAYS,
+  crawls: CRAWLER_HITS_KEEP_DAYS,
+  clarity_sessions: CLARITY_KEEP_DAYS
+});
 
 export function keptTrafficRow(row, now) {
   const kept = { ...row };
