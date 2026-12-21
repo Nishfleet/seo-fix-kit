@@ -9,6 +9,7 @@ export const VENDOR_HOSTS = Object.freeze([
   "api.x.ai",
   "api.meta.ai",
   "api.search.brave.com",
+  "www.clarity.ms",
 
   "*.googleapis.com",
   "accounts.google.com",
@@ -28,6 +29,7 @@ export const VENDOR_HOSTS = Object.freeze([
   "www.bing.com",
 
   "api.dataforseo.com",
+  "www.clarity.ms",
   "google.serper.dev",
   "api.litescrape.com",
   "api.scrapecreators.com",

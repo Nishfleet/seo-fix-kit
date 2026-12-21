@@ -1,5 +1,6 @@
 import { channelFor, revenueTimeline } from "../lib/attribution.js";
 import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.js";
+import { FUNNEL_WEEKS, funnelCohorts, loadFunnelRows } from "../lib/funnel-metrics.js";
 import { jsonNoStore } from "../lib/http.js";
 import {
   cohortTable,
@@ -178,12 +179,13 @@ export async function revenueDigest(env, now = Date.now()) {
 
 export async function revenueAndProductMetrics(env, now = Date.now()) {
   const { timeline, priced, estimated } = await revenueTimeline(env);
-  const [cohortData, uses, cancels, rates, channels] = await Promise.all([
+  const [cohortData, uses, cancels, rates, channels, funnelRows] = await Promise.all([
     cohortInputs(env, now),
     featureUses(env, now),
     cancellations(env, now),
     refundDisputeRates(env, now),
-    ltvByChannel(env, timeline, now)
+    ltvByChannel(env, timeline, now),
+    loadFunnelRows(env, iso(weekStarts(now, FUNNEL_WEEKS)[0]))
   ]);
   return {
     generatedAt: iso(now),
@@ -192,6 +194,7 @@ export async function revenueAndProductMetrics(env, now = Date.now()) {
     cohorts: cohortTable({ ...cohortData, timeline, now, cohorts: MONTHS }),
     adoption: featureAdoption({ uses, timeline, now, weeks: WEEKS }),
     channels,
+    funnel: funnelCohorts(funnelRows, { now, weeks: FUNNEL_WEEKS }),
     saveOutcomes: saveOutcomes(cancels, timeline),
     rates
   };
