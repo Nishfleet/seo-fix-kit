@@ -10,7 +10,9 @@ const PROFILE_CLAIMS = {
   P2013: "facebook.com",
   P2003: "instagram.com",
   P3984: "reddit.com/r",
-  P2397: "youtube.com/channel"
+  P2397: "youtube.com/channel",
+  P2037: "github.com",
+  P2088: "crunchbase.com/organization"
 };
 
 const PROFILE_HOSTS = [
@@ -29,8 +31,146 @@ const PROFILE_HOSTS = [
   ["Threads", /^threads\.(net|com)\//],
   ["Bluesky", /^bsky\.app\//],
   ["G2", /^g2\.com\//],
-  ["Trustpilot", /^trustpilot\.com\//]
+  ["Trustpilot", /^([a-z]{2}\.)?trustpilot\.com\//],
+  ["Product Hunt", /^producthunt\.com\/(products|posts|@)/],
+  ["DEV", /^dev\.to\/[\w-]+/],
+  ["Indie Hackers", /^indiehackers\.com\/(product|@)/],
+  ["Hacker News", /^news\.ycombinator\.com\/user/],
+  ["Capterra", /^capterra\.[a-z.]+\/(p|software)\//],
+  ["AlternativeTo", /^alternativeto\.net\/software\//],
+  ["SaaSHub", /^saashub\.com\/[\w-]+/],
+  ["BetaList", /^betalist\.com\/startups\//],
+  ["Wellfound", /^(wellfound\.com|angel\.co)\/company\//],
+  ["Medium", /^([\w-]+\.)?medium\.com(\/@|\/[\w-]+|$)/],
+  ["Substack", /^[\w-]+\.substack\.com/],
+  ["Hugging Face", /^huggingface\.co\/[\w-]+/],
+  ["npm", /^npmjs\.com\/(package|org)\//],
+  ["Chrome Web Store", /^(chromewebstore\.google\.com\/detail|chrome\.google\.com\/webstore\/detail)\//],
+  ["App Store", /^apps\.apple\.com\//],
+  ["Google Play", /^play\.google\.com\/store\/apps\//],
+  ["Clutch", /^clutch\.co\/profile\//],
+  ["Glassdoor", /^glassdoor\.[a-z.]+\/(overview|reviews)\//],
+  ["Yelp", /^yelp\.[a-z.]+\/biz\//],
+  ["Tripadvisor", /^tripadvisor\.[a-z.]+\//],
+  ["Discord", /^discord\.(gg|com\/invite)\//]
 ];
+
+const PROFILE_SUGGESTIONS = [
+  [
+    "LinkedIn",
+    "https://www.linkedin.com/company/setup/new/",
+    ["any"],
+    "A company page is the profile AI assistants most often use to confirm who runs a business."
+  ],
+  [
+    "Crunchbase",
+    "https://www.crunchbase.com/",
+    ["any"],
+    "A free company profile that answer engines and journalists check for founders, location and funding."
+  ],
+  ["X", "https://x.com/", ["any"], "A handle in your name, linked from your site, stops lookalikes taking it."],
+  [
+    "YouTube",
+    "https://www.youtube.com/",
+    ["any"],
+    "AI answers often cite YouTube, and a channel adds a strong brand signal."
+  ],
+  [
+    "Product Hunt",
+    "https://www.producthunt.com/",
+    ["software"],
+    'A free product page with reviews that ranks for your brand name and "alternatives" searches.'
+  ],
+  ["G2", "https://www.g2.com/", ["software"], "Buyers and AI assistants lean on G2 reviews when comparing software."],
+  [
+    "Capterra",
+    "https://www.capterra.com/",
+    ["software"],
+    'A free listing that ranks for category and "alternative to" searches.'
+  ],
+  [
+    "AlternativeTo",
+    "https://alternativeto.net/",
+    ["software"],
+    "Free listing shown when people search for an alternative to a better-known tool."
+  ],
+  [
+    "SaaSHub",
+    "https://www.saashub.com/",
+    ["software"],
+    "Free software directory page with alternatives and comparisons."
+  ],
+  [
+    "GitHub",
+    "https://github.com/",
+    ["software"],
+    "An organization page shows the code, docs or integrations behind the product."
+  ],
+  ["DEV", "https://dev.to/", ["software"], "A free developer blog profile; posts there are widely read and cited."],
+  [
+    "Indie Hackers",
+    "https://www.indiehackers.com/",
+    ["software"],
+    "A free product page in a founder community that links back to you."
+  ],
+  ["BetaList", "https://betalist.com/", ["software"], "Free launch listing for new startups."],
+  ["Wellfound", "https://wellfound.com/", ["software"], "Free startup profile used by candidates and investors."],
+  [
+    "Trustpilot",
+    "https://business.trustpilot.com/",
+    ["store", "local"],
+    "Free business profile for reviews that show up for your brand name."
+  ],
+  [
+    "Yelp",
+    "https://biz.yelp.com/",
+    ["local"],
+    "Free business page that maps, assistants and directories copy details from."
+  ],
+  [
+    "Facebook",
+    "https://www.facebook.com/pages/create",
+    ["local", "store"],
+    "A page with your hours and address that local results and assistants cross-check."
+  ],
+  [
+    "Instagram",
+    "https://www.instagram.com/",
+    ["store"],
+    "Shoppers check it before buying, and assistants use it to confirm a brand."
+  ],
+  [
+    "Pinterest",
+    "https://business.pinterest.com/",
+    ["store"],
+    "Product pins send shopping traffic and link back to product pages."
+  ],
+  [
+    "TikTok",
+    "https://www.tiktok.com/business/",
+    ["store"],
+    "Product discovery for shoppers, and a handle in your name."
+  ]
+];
+
+const SOFTWARE_TYPES = /^(SoftwareApplication|WebApplication|MobileApplication|SoftwareSourceCode)$/i;
+const STORE_TYPES = /^(Product|ProductGroup|Store|OnlineStore|OfferCatalog)$/i;
+
+export function siteKind({ schemaTypes = [], local = false } = {}) {
+  const types = (schemaTypes || []).map((type) => String(type).replace(/^https?:\/\/schema\.org\//i, ""));
+  if (types.some((type) => SOFTWARE_TYPES.test(type))) return "software";
+  if (local) return "local";
+  if (types.some((type) => STORE_TYPES.test(type))) return "store";
+  return "any";
+}
+
+export function missingProfiles(networks = [], kind = "any", limit = 6) {
+  const have = new Set(networks);
+  const fits = (kinds) => kinds.includes("any") || kinds.includes(kind);
+  return PROFILE_SUGGESTIONS.filter(([network, , kinds]) => !have.has(network) && fits(kinds))
+    .slice(0, limit)
+    .map(([network, url, , why]) => ({ network, url, why }));
+}
 
 async function getJson(fetchImpl, url) {
   try {
@@ -131,7 +271,14 @@ export function profileNetworks(profiles = []) {
 
 const tier = (value, steps) => steps.reduce((points, [min, award]) => (value >= min ? award : points), 0);
 
-export function brandAuthority({ wikidata = null, details = null, views = null, youtube = null, profiles = [] } = {}) {
+export function brandAuthority({
+  wikidata = null,
+  details = null,
+  views = null,
+  youtube = null,
+  profiles = [],
+  kind = "any"
+} = {}) {
   if (!wikidata?.checked) return null;
   const networks = profileNetworks([...profiles, ...(details?.profiles || [])]);
   const signals = [
@@ -201,6 +348,8 @@ export function brandAuthority({ wikidata = null, details = null, views = null, 
   return {
     score: max ? Math.round((points / max) * 100) : 0,
     networks,
+    kind,
+    missing: missingProfiles(networks, kind),
     signals,
     next: signals
       .filter((signal) => signal.points < signal.max && (signal.key !== "youtube" || youtube))
@@ -212,7 +361,7 @@ export function brandAuthority({ wikidata = null, details = null, views = null, 
 
 export async function lookupBrandAuthority(
   fetchImpl,
-  { wikidata = null, profiles = [], youtubeApiKey = "", now = Date.now() } = {}
+  { wikidata = null, profiles = [], youtubeApiKey = "", now = Date.now(), kind = "any" } = {}
 ) {
   if (!wikidata?.checked) return null;
   const details = wikidata.item ? await lookupWikidataDetails(fetchImpl, wikidata.item) : null;
@@ -221,5 +370,5 @@ export async function lookupBrandAuthority(
     details?.wikipedia ? wikipediaViews(fetchImpl, details.wikipedia, now) : null,
     youtubeChannelStats(fetchImpl, { channelId: details?.youtubeChannelId || "", handle }, youtubeApiKey)
   ]);
-  return brandAuthority({ wikidata, details, views, youtube, profiles });
+  return brandAuthority({ wikidata, details, views, youtube, profiles, kind });
 }

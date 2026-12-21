@@ -88,3 +88,51 @@ test("brand authority scores Wikidata, Wikipedia, its readers, linked profiles a
   assert.equal(brandAuthority({ wikidata: null }), null);
   assert.deepEqual(profileNetworks(["twitter.com/acme", "x.com/acme", "example.com/about"]), ["X"]);
 });
+
+test("brand authority knows more profile sites and suggests free ones that fit the kind of site", async () => {
+  const { missingProfiles, siteKind } = await import("../shared/brand-authority.js");
+  assert.deepEqual(
+    profileNetworks([
+      "producthunt.com/products/acme",
+      "dev.to/acme",
+      "indiehackers.com/product/acme",
+      "alternativeto.net/software/acme",
+      "wellfound.com/company/acme",
+      "chromewebstore.google.com/detail/acme/abc",
+      "uk.trustpilot.com/review/acme.com",
+      "acme.substack.com"
+    ]),
+    ["AlternativeTo", "Chrome Web Store", "DEV", "Indie Hackers", "Product Hunt", "Substack", "Trustpilot", "Wellfound"]
+  );
+  assert.equal(siteKind({ schemaTypes: ["Organization", "SoftwareApplication"] }), "software");
+  assert.equal(siteKind({ schemaTypes: ["https://schema.org/WebApplication"], local: true }), "software");
+  assert.equal(siteKind({ schemaTypes: ["Organization"], local: true }), "local");
+  assert.equal(siteKind({ schemaTypes: ["Product"] }), "store");
+  assert.equal(siteKind({}), "any");
+
+  const software = missingProfiles(["LinkedIn", "X"], "software").map((item) => item.network);
+  assert.ok(software.includes("Product Hunt"));
+  assert.ok(!software.includes("LinkedIn") && !software.includes("X"));
+  assert.ok(!software.includes("Yelp"));
+  const local = missingProfiles([], "local").map((item) => item.network);
+  assert.ok(local.includes("Yelp"));
+  assert.ok(!local.includes("Product Hunt"));
+  assert.ok(missingProfiles([], "any").every((item) => item.url.startsWith("https://")));
+
+  const report = brandAuthority({
+    wikidata: { checked: true, item: "" },
+    profiles: ["producthunt.com/products/acme", "linkedin.com/company/acme"],
+    kind: "software"
+  });
+  assert.deepEqual(report.networks, ["LinkedIn", "Product Hunt"]);
+  assert.equal(report.signals.find((signal) => signal.key === "profiles").points, 6);
+  assert.ok(report.missing.length > 0 && report.missing.length <= 6);
+  assert.ok(!report.missing.some((item) => ["LinkedIn", "Product Hunt"].includes(item.network)));
+});
+
+test("Wikidata GitHub and Crunchbase IDs count as linked profiles", async () => {
+  const { wikidataDetails } = await import("../shared/brand-authority.js");
+  const claim = (value) => [{ mainsnak: { datavalue: { value } } }];
+  const details = wikidataDetails({ sitelinks: {}, claims: { P2037: claim("acme"), P2088: claim("acme-inc") } });
+  assert.deepEqual(profileNetworks(details.profiles), ["Crunchbase", "GitHub"]);
+});
