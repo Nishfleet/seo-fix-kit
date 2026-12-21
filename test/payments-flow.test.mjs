@@ -617,7 +617,7 @@ test("the pricing page shows a yearly price and its saving only when Dodo return
   const { pricingHtml } = await import("../worker/routes/pages.js");
   const monthly = { amountMinor: 9900, currency: "USD", price: "$99", cadence: "Per month" };
   const year = { amountMinor: 99000, currency: "USD", price: "$990", cadence: "Per year" };
-  assert.deepEqual(annualOffer(monthly, year), { price: "$990", cadence: "Per year", savePct: 17 });
+  assert.deepEqual(annualOffer(monthly, year), { price: "$990", cadence: "Per year", perMonth: "$82.50", savePct: 17 });
   assert.equal(annualOffer(monthly, null), null);
   assert.equal(annualOffer(monthly, monthly), null);
   const recurring = (price, interval) => ({
@@ -629,7 +629,7 @@ test("the pricing page shows a yearly price and its saving only when Dodo return
   );
   const pro = plans.plans.find((plan) => plan.key === "proof_monitoring");
   assert.equal(pro.annual.price, "$990");
-  assert.match(pricingHtml(ORIGIN, plans), /Or \$990 a year, 17% less than monthly\./);
+  assert.match(pricingHtml(ORIGIN, plans), /Or \$990 a year \(\$82\.50 a month\), 17% less than monthly\./);
 });
 
 const REGIONAL_ENV = {
