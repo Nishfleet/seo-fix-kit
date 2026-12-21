@@ -1,7 +1,7 @@
 import { dodoApiKey, dodoBaseUrl, dodoFixPackProductId } from "../../shared/dodo.js";
 import { planProductIds } from "../../shared/regional-pricing.js";
 import { normalizeEmail } from "../../shared/fulfillment.js";
-import { hasAnyPaidPlan } from "./paid-features.js";
+import { fixPackPaidSinceSql, hasAnyPaidPlan } from "./paid-features.js";
 import { winBackCheckoutCode } from "./retention.js";
 import { safeFetch } from "../../shared/url-safety.js";
 
@@ -146,11 +146,9 @@ export async function checkoutDiscountCodes(env, ownerEmail, productId, { fetchI
 
 export async function markUsedReferralDiscounts(env) {
   await env.WAITLIST_DB.prepare(
-    // eslint-disable-next-line no-restricted-syntax -- asks whether a payment landed after a discount was attached, a time question the per-owner view cannot answer
     `UPDATE referral_discounts SET used_at = ?
       WHERE used_at IS NULL AND attached_at IS NOT NULL AND (
-        EXISTS (SELECT 1 FROM fix_requests f WHERE f.owner_email = referral_discounts.owner_email
-                  AND f.is_test = 0 AND f.paid_at >= referral_discounts.attached_at)
+        ${fixPackPaidSinceSql("referral_discounts.owner_email", "referral_discounts.attached_at")}
         OR EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email = referral_discounts.owner_email
                   AND e.provider = 'dodo' AND e.created_at >= referral_discounts.attached_at))`
   )

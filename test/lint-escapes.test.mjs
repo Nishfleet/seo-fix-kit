@@ -3,9 +3,9 @@ import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { fetchPublicOnce, fetchPublicUrl, isVendorHost, safeFetch } from "../shared/url-safety.js";
 
-const FETCH_RULE_ESCAPE = "eslint-disable[a-z-]*\\s+[^\\n]*no-restricted-(globals|properties)";
+const FETCH_RULE_ESCAPE = "eslint-disable[a-z-]*\\s+[^\\n]*no-restricted-(globals|properties|syntax)";
 
-test("no source file switches off the raw-fetch rules: safeFetch and shared/vendor-hosts.js are the only way past them", () => {
+test("no source file switches off the raw-fetch or paid-rule bans: safeFetch, shared/vendor-hosts.js and worker/lib/paid-features.js are the only ways past them", () => {
   let found = "";
   try {
     found = execFileSync("git", ["grep", "-nE", FETCH_RULE_ESCAPE, "--", "worker", "shared", "server", "src"], {
@@ -14,7 +14,11 @@ test("no source file switches off the raw-fetch rules: safeFetch and shared/vend
   } catch (error) {
     if (error.status !== 1) throw error;
   }
-  assert.equal(found, "", `Call safeFetch (add the host to shared/vendor-hosts.js) instead:\n${found}`);
+  assert.equal(
+    found,
+    "",
+    `Call safeFetch (add the host to shared/vendor-hosts.js) or a paid-features.js query instead:\n${found}`
+  );
 });
 
 function stubGlobalFetch(t) {
