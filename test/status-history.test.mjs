@@ -102,7 +102,7 @@ test("the status page lists only the integrations that are set up, and flags an 
   );
   const ai = integrations.find((item) => item.key === "ai-engines");
   assert.equal(ai.status, "down");
-  assert.match(ai.detail, /^ChatGPT answered none/);
+  assert.match(ai.detail, /^ChatGPT \(last error: 429\) answered none/);
   assert.equal(integrations.find((item) => item.key === "webhooks").status, "down");
   const html = statusHtml("https://seofixkit.com", {
     ok: true,

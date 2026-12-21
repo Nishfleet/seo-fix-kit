@@ -844,6 +844,12 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
                   · from the app, about $0.001 an answer from your data allowance
                 </span>
               )}
+              {engine.relayed && (
+                <span className="app-card-subtle">
+                  {" "}
+                  · through DataForSEO, about $0.01 an answer from your data allowance
+                </span>
+              )}
             </label>
           ))}
         </fieldset>

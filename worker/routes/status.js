@@ -5,7 +5,7 @@ import { jsonNoStore } from "../lib/http.js";
 import { readUpstreamStatus, upstreamTrouble } from "../lib/upstream-status.js";
 import { bindingStatus } from "./health.js";
 import { publicProductPageHtml } from "./pages.js";
-import { configuredEngines, engineName } from "../lib/ai-answer-engines.js";
+import { GEMINI_KEY_HEARTBEAT, configuredEngines, engineName, scrapedEngine } from "../lib/ai-answer-engines.js";
 import { aiEngineHealth } from "../lib/attribution.js";
 import { readyIntegrations } from "../lib/integration-ready.js";
 import { openaiAdsConfigured } from "../lib/openai-ads.js";
@@ -84,14 +84,35 @@ async function webhookDeliveries(env, sinceIso) {
   }
 }
 
+async function geminiKeyError(env, since) {
+  const row = await env.WAITLIST_DB?.prepare(
+    `SELECT last_ok_at, last_error_at, error FROM ops_heartbeats WHERE name = ?`
+  )
+    .bind(GEMINI_KEY_HEARTBEAT)
+    .first()
+    .catch(() => null);
+  if (!row?.last_error_at || row.last_error_at < since || row.last_error_at <= (row.last_ok_at || "")) return "";
+  return String(row.error || "unknown error").slice(0, 160);
+}
+
 export async function integrationStatus(env = {}, now = Date.now()) {
   const since = new Date(now - DAY_MS).toISOString();
   const engines = configuredEngines(env);
-  const [engineHealth, webhooks] = await Promise.all([
+  const [engineHealth, webhooks, geminiKey] = await Promise.all([
     engines.length ? beforeDeadline(aiEngineHealth(env, since)).catch(() => []) : [],
-    webhookDeliveries(env, since)
+    webhookDeliveries(env, since),
+    engines.some((engine) => engine.key === "gemini") ? geminiKeyError(env, since) : ""
   ]);
-  const failingEngines = [...new Set(engineHealth.filter((row) => row.failing).map((row) => engineName(row.provider)))];
+  const failingEngines = [
+    ...new Map(
+      engineHealth
+        .filter((row) => row.failing)
+        .map((row) => [
+          row.provider,
+          `${engineName(row.provider)}${row.lastError ? ` (last error: ${row.lastError.slice(0, 120)})` : ""}`
+        ])
+    ).values()
+  ];
   const webhooksFailing = !webhooks.ok || (webhooks.sent >= 10 && webhooks.delivered === 0);
   const ready = readyIntegrations(env);
   return [
@@ -153,9 +174,11 @@ export async function integrationStatus(env = {}, now = Date.now()) {
       key: "ai-engines",
       name: "AI answer tracking",
       ok: failingEngines.length === 0,
-      detail: failingEngines.length
-        ? `${failingEngines.join(", ")} answered none of our checks in the last 24 hours. Results for ${failingEngines.length === 1 ? "it" : "them"} are delayed.`
-        : `Weekly checks of ${engines.map((engine) => engineName(engine.key)).join(", ")}.`
+      detail: `${
+        failingEngines.length
+          ? `${failingEngines.join(", ")} answered none of our checks in the last 24 hours. Results for ${failingEngines.length === 1 ? "it" : "them"} are delayed.`
+          : `Weekly checks of ${engines.map((engine) => engineName(engine.key)).join(", ")}.`
+      }${geminiKey ? ` The Gemini API key is failing (${geminiKey})${scrapedEngine(env, "gemini") ? ", so Gemini answers come from the answer scraper" : ""}.` : ""}`
     },
     {
       key: "webhooks",
