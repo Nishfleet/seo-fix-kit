@@ -822,6 +822,27 @@ export const INTEGRATIONS = [
     docs: "/docs/callrail"
   },
   {
+    slug: "microsoft-clarity",
+    name: "Microsoft Clarity",
+    category: "data",
+    status: "live",
+    summary:
+      "Find the pages where visitors rage-click, hit dead clicks or script errors, and count visits Clarity tags as coming from ChatGPT, Copilot, Perplexity or Gemini.",
+    does: [
+      "Imports Clarity's numbers once a day through its free Data Export API and keeps every day, so history builds past Clarity's 3-day window.",
+      "Flags pages with high rage clicks, dead clicks, quick backs, script errors, error clicks or excessive scrolling, with what to fix and a link to the page.",
+      "Counts sessions Clarity tags as AI referrals by engine, kept apart from Google Analytics and real-visitor counts so nothing is counted twice.",
+      "Uses at most 6 of the project's 10 daily exports, and never reads recordings or anything about a single visitor."
+    ],
+    steps: [
+      "In Clarity, open your project's Settings, then Data Export, and choose Generate new API token.",
+      "Open the site's report, go to the Pages tab and find Microsoft Clarity.",
+      "Paste the token and click Connect Clarity. Today's numbers come in straight away."
+    ],
+    plan: "Free with any account. Clarity is free too.",
+    docs: "/docs/microsoft-clarity"
+  },
+  {
     slug: "bigquery",
     name: "BigQuery",
     category: "data",
