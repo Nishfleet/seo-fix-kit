@@ -209,6 +209,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/topics`);
   }
 
+  getAiVisibilityConsensus(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/consensus`);
+  }
+
   getAiVisibilitySentiment(params = {}) {
     return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/sentiment`);
   }
@@ -539,6 +543,10 @@ export class SeoFixKit {
 
   getLinkOpportunities(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/link-opportunities`);
+  }
+
+  getDataAssetIdeas(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/data-assets`);
   }
 
   getRankDepth(params = {}) {

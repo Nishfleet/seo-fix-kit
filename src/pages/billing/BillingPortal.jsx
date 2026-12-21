@@ -14,7 +14,7 @@ import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/App
 import { formatDate } from "../../lib/format.js";
 import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
-import { deleteOwnAccount, fetchBillingSummary, requestEmailChange } from "../../lib/requests.js";
+import { deleteOwnAccount, fetchBillingSummary, fetchPublicPlans, requestEmailChange } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
@@ -246,6 +246,11 @@ function UpgradeConfirm({ upgrade, busy, onConfirm, onCancel }) {
   );
 }
 
+function yearlyLine(annual) {
+  if (!annual?.price) return "the yearly price is shown at checkout";
+  return `${annual.price} a year${annual.perMonth ? `, ${annual.perMonth} a month` : ""}${annual.savePct ? `, ${annual.savePct}% less than monthly` : ""}`;
+}
+
 function TrialTimeline({ days, price = "", cadence = "", shopify = false }) {
   const yearly = /year/i.test(cadence || "");
   return (
@@ -279,11 +284,11 @@ function TrialTimeline({ days, price = "", cadence = "", shopify = false }) {
   );
 }
 
-function YearlyToggle({ checked, onChange }) {
+function YearlyToggle({ checked, onChange, annual }) {
   return (
     <label className="app-checkbox">
-      <input checked={checked} onChange={(event) => onChange(event.target.checked)} type="checkbox" /> Pay yearly (the
-      yearly price is shown at checkout)
+      <input checked={checked} onChange={(event) => onChange(event.target.checked)} type="checkbox" /> Pay yearly (
+      {yearlyLine(annual)})
     </label>
   );
 }
@@ -307,6 +312,13 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const [agencyUpgrade, setAgencyUpgrade] = useState(null);
   const [yearly, setYearly] = useState(false);
   const annualReady = billing?.provider?.annualReady || {};
+  const plansQuery = useQuery({
+    queryKey: queryKeys.publicPlans,
+    queryFn: fetchPublicPlans,
+    enabled: Boolean(annualReady.proof_monitoring || annualReady.agency_workspace),
+    staleTime: 300_000
+  });
+  const annualFor = (key) => (plansQuery.data?.plans || []).find((plan) => plan.key === key)?.annual || null;
   const interval = (offerKey) => (yearly && annualReady[offerKey] ? "year" : "month");
   const agencyOffer = (billing?.offers || []).find((offer) => offer.key === "agency_workspace") || null;
   const agencyActive = agencyOffer?.entitlementStatus === "active";
@@ -444,7 +456,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
             )}
             {monitoring.checkoutReady && !monitoringActive && !agencyActive && (
               <div>
-                {annualReady.proof_monitoring && <YearlyToggle checked={yearly} onChange={setYearly} />}
+                {annualReady.proof_monitoring && (
+                  <YearlyToggle annual={annualFor("proof_monitoring")} checked={yearly} onChange={setYearly} />
+                )}
                 <button
                   className="app-button"
                   disabled={monitoringDisabled}
@@ -483,7 +497,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               {!agencyActive && (
                 <div>
                   {annualReady.agency_workspace && !agencyUpgrade && (
-                    <YearlyToggle checked={yearly} onChange={setYearly} />
+                    <YearlyToggle annual={annualFor("agency_workspace")} checked={yearly} onChange={setYearly} />
                   )}
                   {agencyUpgrade ? (
                     <UpgradeConfirm

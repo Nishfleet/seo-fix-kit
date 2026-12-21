@@ -115,6 +115,9 @@ const PostStackPanel = lazy(() =>
 const LinkOpportunitiesPanel = lazy(() =>
   import("./LinkOpportunitiesPanel.jsx").then((module) => ({ default: module.LinkOpportunitiesPanel }))
 );
+const DataAssetsPanel = lazy(() =>
+  import("./DataAssetsPanel.jsx").then((module) => ({ default: module.DataAssetsPanel }))
+);
 
 const PowerLinksPanel = lazy(() => import("./PowerLinksPanel.jsx"));
 
@@ -358,6 +361,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
           authority={report.authorityTarget || report.authority_target || null}
           reportId={report.id}
         />
+      </Suspense>
+    ),
+    report.id && !report.teaser && (
+      <Suspense key="data-assets" fallback={null}>
+        <DataAssetsPanel reportId={report.id} />
       </Suspense>
     ),
     report.id &&

@@ -5,6 +5,7 @@ import { resumeDuePauses } from "./retention.js";
 import { expireShopifyTestPlans } from "./shopify-billing.js";
 import { sendFeedbackAsks } from "../routes/feedback.js";
 import { withD1Retry } from "./d1-retry.js";
+import { ensureDodoProducts, withDodoProducts } from "./dodo-products.js";
 import { cleanupExpiredRows } from "./db.js";
 import {
   failStaleRunningAuditJobs,
@@ -110,6 +111,7 @@ function scheduledLanes(env, extra = {}) {
         "sendFirstAuditNudges",
         (scheduledEnv) => sendFirstAuditNudges(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
       ],
+      ["ensureDodoProducts", (scheduledEnv) => ensureDodoProducts(scheduledEnv)],
       ["resumeDuePauses", (scheduledEnv) => resumeDuePauses(scheduledEnv)],
       ["expireShopifyTestPlans", (scheduledEnv) => expireShopifyTestPlans(scheduledEnv)],
       [
@@ -174,7 +176,7 @@ async function takeLease(db, lane, holder, now, until) {
 }
 
 async function runScheduledTasks(env, tasks, { budgetMs = LANE_BUDGET_MS, clock = Date.now, lane = "" } = {}) {
-  const scheduledEnv = { ...env, WAITLIST_DB: withD1Retry(env.WAITLIST_DB) };
+  const scheduledEnv = await withDodoProducts({ ...env, WAITLIST_DB: withD1Retry(env.WAITLIST_DB) });
   const holder = crypto.randomUUID();
   const started = clock();
   if (

@@ -33,6 +33,7 @@ A ranked list of sites to contact, a reason for each, and a pipeline that rememb
 | --- | --- |
 | `domain_links` | Authority score, referring domains and the link gap against up to 5 competitors |
 | `link_opportunities` | One ranked list from the link gap, Google results for your tracked keywords, AI answer citations and your server logs |
+| `get_data_asset_ideas` | Original data pages worth publishing to earn links (stats page, price index, benchmark, calculator, map, dataset, survey), from the site's own prices, listings, Search Console queries and competitor pages that earn links |
 | `backlink_history` | 12 months of backlinks and referring domains, new and lost (paid, cached) |
 | `backlink_report` | Up to 100 backlinks, referring domains, anchors, links new or lost in 30 days, or sites linking to rivals but not you (paid, cached 7 days) |
 | `bulk_domains` | Rank, referring domains and organic traffic for up to 200 prospects at once, to sort a long list by strength (paid, cached 7 days) |
@@ -46,7 +47,8 @@ A ranked list of sites to contact, a reason for each, and a pipeline that rememb
 3. Run `do_not_contact` with action `check` for each prospect and drop any that are blocked. Mention it when another of the user's sites emailed them in the last 30 days.
 4. For each of the top 10-20, give the reason (which source and evidence), the page on the user's site worth linking to, and a contact if one was found.
 5. Draft a short, specific pitch per site that names their page and what the user's page adds. No templates sent in bulk.
-6. After the user sends one, log it with `record_outreach`, so it stops coming back. Log replies and wins as they come in. When someone says no or asks to be removed, add them with `do_not_contact` action `add`.
+6. For links that come to you, run `get_data_asset_ideas` and pick one asset the user's own data can back. Pitch it to the writers it lists once it is live.
+7. After the user sends a pitch, log it with `record_outreach`, so it stops coming back. Log replies and wins as they come in. When someone says no or asks to be removed, add them with `do_not_contact` action `add`.
 
 ## Rules
 

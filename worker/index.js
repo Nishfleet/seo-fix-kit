@@ -62,6 +62,7 @@ import {
 import { aiPromptsHtml } from "./routes/ai-prompts-page.js";
 import { seoMythsHtml } from "./routes/seo-myths-page.js";
 import * as growth from "./routes/growth-pages.js";
+import { withDodoProducts } from "./lib/dodo-products.js";
 
 const CANONICAL_HOST = "seofixkit.com";
 const CANONICAL_ORIGIN = `https://${CANONICAL_HOST}`;
@@ -778,6 +779,11 @@ const linkOpportunities = {
   apiGetLinkOpportunities: lazy(load_link_opportunities, "apiGetLinkOpportunities"),
   apiSaveOutreach: lazy(load_link_opportunities, "apiSaveOutreach")
 };
+const load_data_assets = () => import("./routes/data-assets.js");
+const dataAssets = {
+  getReportDataAssets: lazy(load_data_assets, "getReportDataAssets"),
+  apiGetDataAssets: lazy(load_data_assets, "apiGetDataAssets")
+};
 const load_outreach_mail = () => import("./routes/outreach-mail.js");
 const outreachMail = {
   getMailbox: lazy(load_outreach_mail, "getMailbox"),
@@ -912,6 +918,7 @@ const aiVisibility = {
   getAiFollowUps: lazy(load_ai_visibility, "getAiFollowUps"),
   trackAiFollowUp: lazy(load_ai_visibility, "trackAiFollowUp"),
   getAiVisibilityTopics: lazy(load_ai_visibility, "getAiVisibilityTopics"),
+  getAiVisibilityConsensus: lazy(load_ai_visibility, "getAiVisibilityConsensus"),
   getAiVisibilitySentiment: lazy(load_ai_visibility, "getAiVisibilitySentiment"),
   getAiPromptVolumes: lazy(load_ai_visibility, "getAiPromptVolumes"),
   lookupAiMentions: lazy(load_ai_visibility, "lookupAiMentions"),
@@ -1382,6 +1389,7 @@ app.get("/api/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibility
 app.get("/api/ai-visibility/sites/:id/follow-ups", route(aiVisibility.getAiFollowUps));
 app.post("/api/ai-visibility/sites/:id/follow-ups/track", route(aiVisibility.trackAiFollowUp));
 app.get("/api/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
+app.get("/api/ai-visibility/sites/:id/consensus", route(aiVisibility.getAiVisibilityConsensus));
 app.get("/api/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
 app.post("/api/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));
 app.post("/api/ai-visibility/mentions", route(aiVisibility.lookupAiMentions));
@@ -1400,6 +1408,7 @@ app.get("/v1/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityI
 app.get("/v1/ai-visibility/sites/:id/follow-ups", route(aiVisibility.getAiFollowUps));
 app.post("/v1/ai-visibility/sites/:id/follow-ups/track", route(aiVisibility.trackAiFollowUp));
 app.get("/v1/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
+app.get("/v1/ai-visibility/sites/:id/consensus", route(aiVisibility.getAiVisibilityConsensus));
 app.get("/v1/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
 app.post("/v1/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));
 app.post("/v1/ai-visibility/mentions", route(aiVisibility.lookupAiMentions));
@@ -1453,6 +1462,7 @@ for (const path of [
   "/api/reports/:id/deploy-hook",
   "/api/reports/:id/deploy-hook/*",
   "/api/reports/:id/link-opportunities",
+  "/api/reports/:id/data-assets",
   "/api/reports/:id/outreach",
   "/api/reports/:id/outreach/*",
   "/api/reports/:id/reviews",
@@ -1624,6 +1634,7 @@ app.get("/api/reports/:id/content-ai-visibility", route(editorAiVisibility.getEd
 app.post("/api/reports/:id/migration", route(buildSiteMigration));
 app.post("/api/reports/:id/migration/shopify", route(pushShopifyRedirects));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
+app.get("/api/reports/:id/data-assets", route(dataAssets.getReportDataAssets));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
 app.post("/api/reports/:id/outreach/send", route(outreachMail.sendReportOutreach));
 app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutreachMessages));
@@ -1823,6 +1834,7 @@ app.post("/v1/audits/:id/ads-changes", route(developerApi.apiApplyAdsChanges));
 app.post("/v1/audits/:id/ad-drafts", route(developerApi.apiPublishAdDraft));
 app.get("/v1/audits/:id/repair-queue", route(developerApi.apiGetRepairQueue));
 app.get("/v1/audits/:id/link-opportunities", route(linkOpportunities.apiGetLinkOpportunities));
+app.get("/v1/audits/:id/data-assets", route(dataAssets.apiGetDataAssets));
 app.put("/v1/audits/:id/outreach", route(linkOpportunities.apiSaveOutreach));
 app.get("/v1/outreach/do-not-contact", route(doNotContact.apiGetDoNotContact));
 app.get("/v1/outreach/do-not-contact/check", route(doNotContact.apiCheckDoNotContact));
@@ -2438,9 +2450,9 @@ export { app };
 export { D1BackupWorkflow } from "./d1-backup-workflow.js";
 export { ShopifyEgress } from "./shopify-egress-object.js";
 
-function workerFetch(request, env, ctx) {
+async function workerFetch(request, env, ctx) {
   useShopifyEgress(env);
-  return app.fetch(request, withRetryingDb(env, trackDbTime(request)), ctx);
+  return app.fetch(request, await withDodoProducts(withRetryingDb(env, trackDbTime(request))), ctx);
 }
 
 registerSelfFetch(workerFetch);
