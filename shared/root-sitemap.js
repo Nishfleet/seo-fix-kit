@@ -55,10 +55,10 @@ export const ROOT_PUBLIC_PATHS = [
 
 export const ROOT_PUBLIC_LASTMODS = {
   "/": "2026-12-20T16:26:40Z",
-  "/demo": "2026-12-13T06:29:44Z",
+  "/demo": "2026-12-21T18:35:45Z",
   "/check": "2026-12-14T14:41:02Z",
   "/methodology": "2026-12-13T05:18:47Z",
-  "/pricing": "2026-12-14T14:41:02Z",
+  "/pricing": "2026-12-21T18:25:05Z",
   "/small-business-seo-audit": "2026-12-06T16:42:04Z",
   "/rendered-vs-static-seo-audit": "2026-12-06T16:42:04Z",
   "/ai-answer-readiness": "2026-12-16T12:42:57Z",
@@ -138,8 +138,8 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/webhooks": "2026-12-18T18:42:26Z",
   "/docs/mcp": "2026-12-10T09:08:57Z",
   "/changelog": "2026-12-11T01:35:38Z",
-  "/checks": "2026-12-21T17:30:32Z",
-  "/issues": "2026-12-21T17:30:32Z",
+  "/checks": "2026-12-21T18:35:45Z",
+  "/issues": "2026-12-21T18:35:45Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",
   "/issues/duplicate-titles": "2026-12-06T16:42:04Z",
