@@ -348,7 +348,7 @@ async function targetStatusFor(targetUrl, context) {
   }
 }
 
-function extractLinks(html = "", baseUrl = "") {
+export function extractLinks(html = "", baseUrl = "") {
   const links = [];
   for (const match of html.matchAll(/<a\b([^>]*?)>([\s\S]*?)<\/a>/gi)) {
     const href = attr(match[1], "href");
@@ -430,20 +430,29 @@ function urlPath(value) {
   }
 }
 
-/** @param {{ href: string, anchorText: string }[]} links every link on the linking page
- * @param {string} sourceUrl the linking page
- * @returns {string[]} signs that the site openly sells posts or links */
-export function sellsPostsSignals(links = [], sourceUrl = "") {
+/** @param {{ href: string, anchorText: string }[]} links every link on a page
+ * @param {string} sourceUrl the page
+ * @returns {{ label: string, href: string }[]} the site's own pages that offer posts, guest posts or ads */
+export function salePageLinks(links = [], sourceUrl = "") {
   const host = bareHost(sourceUrl);
-  const signals = [];
+  const pages = [];
   for (const [label, pattern] of SALE_PAGE) {
     const hit = links.find((link) => {
       if (bareHost(link.href) !== host) return false;
       const path = urlPath(link.href);
       return pattern.test(path) || pattern.test(link.anchorText || "");
     });
-    if (hit) signals.push(label);
+    if (hit) pages.push({ label, href: hit.href });
   }
+  return pages;
+}
+
+/** @param {{ href: string, anchorText: string }[]} links every link on the linking page
+ * @param {string} sourceUrl the linking page
+ * @returns {string[]} signs that the site openly sells posts or links */
+export function sellsPostsSignals(links = [], sourceUrl = "") {
+  const host = bareHost(sourceUrl);
+  const signals = salePageLinks(links, sourceUrl).map((page) => page.label);
   const outbound = new Set(links.map((link) => bareHost(link.href)).filter((linkHost) => linkHost && linkHost !== host))
     .size;
   const external = links.filter((link) => {

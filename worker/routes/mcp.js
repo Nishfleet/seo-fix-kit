@@ -91,6 +91,7 @@ import {
   getAiVisibilityTopics,
   getAiVisibilityConsensus,
   getAiVisibilitySentiment,
+  getAiVisibilityCitedSources,
   getAiPromptVolumes,
   getAiVisibilityTrend,
   lookupAiMentions,
@@ -2943,6 +2944,17 @@ function registerAiVisibilityTools(server, call) {
       inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
     },
     ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/sentiment`, getAiVisibilitySentiment)
+  );
+  server.registerTool(
+    "get_ai_cited_sources",
+    {
+      title: "Sites AI answers cite, ranked by value for money",
+      annotations: { title: "Sites AI answers cite, ranked by value for money", ...READ_ONLY },
+      description: `Third-party sites that AI answers cite for a tracked site's questions, cheapest per citation first. Each row has the answers, questions and engines that cite it, whether the brand is already on its most cited page (youMentioned; null when not checked), sellsPosts (write-for-us, guest-post, sponsored-post or advertise pages, or hundreds of outbound links), cost (tier community, listing, editorial or paid, costUsd, costSource "their page" when a price was found on their sale page, otherwise "estimate", and basis), costPerCitation and valueScore (citations per $100; free placements count as $25 of time). From the latest full check; no engine calls. Use it when the user asks where to get listed or which sites to pitch to show up in AI answers. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
+    },
+    ({ site_id }) =>
+      call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/cited-sources`, getAiVisibilityCitedSources)
   );
   server.registerTool(
     "get_ai_visibility_trend",
