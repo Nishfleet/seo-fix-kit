@@ -14,6 +14,7 @@ import {
   TIKTOK_OUTSIDE_LIBRARY
 } from "../../shared/ad-libraries.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const TIMEOUT_MS = 30_000;
 const CACHE_MS = 7 * 86_400_000;
@@ -26,11 +27,6 @@ export const metaAdsOn = (env) => metaOfficialOn(env) || scrapeCreatorsOn(env);
 export const tiktokAdsOn = (env) => scrapeCreatorsOn(env);
 
 class AllowanceSpent extends Error {}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed ad library API hosts, never a user-supplied URL
-  return fetch(input, init);
-}
 
 async function cachedLibrary(env, key, now, load) {
   const object = await env.REPORTS?.get(key);
@@ -90,7 +86,7 @@ async function tiktokViaScrapeCreators(env, { domain, market }, { fetcher, now, 
   });
 }
 
-export async function libraryAds(env, who, { domain, market }, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function libraryAds(env, who, { domain, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const off = { meta: { on: false }, tiktok: { on: false } };
   if (!metaAdsOn(env) && !tiktokAdsOn(env)) return off;
   const plan = scrapeCreatorsOn(env) ? await paidPlanKey(env, who.ownerEmail, who.accessMode, who.scope || null) : null;

@@ -20,6 +20,7 @@ import { alertRules, previousFor, readSerpSnapshots, recordSerpSnapshots } from 
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { deliverRankAlerts } from "./rank-alerts.js";
 import { parseJson } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const SERP_API = "https://api.dataforseo.com/v3/serp";
 const DAILY_MOBILE_KIND = "daily-mobile";
@@ -41,11 +42,6 @@ const day = (now) => new Date(now).toISOString().slice(0, 10);
 
 function authHeader(env) {
   return `Basic ${btoa(`${String(env.DATAFORSEO_LOGIN).trim()}:${String(env.DATAFORSEO_PASSWORD).trim()}`)}`;
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
-  return fetch(input, init);
 }
 
 export function parseQueuedOrganic(payload, depth = 100) {
@@ -86,7 +82,7 @@ export async function queueRankChecks(
     place = null,
     mobileShare = false
   },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   if (!rankQueueOn(env) || !env.WAITLIST_DB || !ownerEmail || !domain || !allowance) return { queued: 0 };
   const skip = await recentlyQueued(env, ownerEmail, domain, kind, now);
@@ -231,7 +227,7 @@ async function alertDailyDrops(env, group, fresh, now) {
   }
 }
 
-export async function findPlace(env, market, query, { fetcher = vendorFetch } = {}) {
+export async function findPlace(env, market, query, { fetcher = safeFetch } = {}) {
   if (!dataForSeoOn(env) || !KEYWORD_MARKETS[market]) return { place: null, suggestions: [], unavailable: true };
   const response = await fetcher(`${SERP_API}/google/locations/${market.toLowerCase()}`, {
     headers: { authorization: authHeader(env) },
@@ -243,7 +239,7 @@ export async function findPlace(env, market, query, { fetcher = vendorFetch } = 
   return matchPlace(rows, query);
 }
 
-export async function collectRankTasks(env, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function collectRankTasks(env, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!rankQueueOn(env) || !env.WAITLIST_DB) return { collected: 0 };
   const rows =
     (
@@ -296,7 +292,7 @@ export async function collectRankTasks(env, { fetcher = vendorFetch, now = Date.
   return { collected: updates.length };
 }
 
-export async function queueDailyRankChecks(env, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function queueDailyRankChecks(env, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!rankQueueOn(env) || !env.WAITLIST_DB) return { sites: 0 };
   const today = day(now);
   const sites =

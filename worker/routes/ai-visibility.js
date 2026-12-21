@@ -16,6 +16,7 @@ import {
 import { keepSavedTags, tagPrompts } from "../../shared/ai-prompt-tags.js";
 import {
   DEPTH_LIMITS,
+  chatgptVerdicts,
   dailyTopFor,
   dailyTopLimit,
   dailyView,
@@ -25,7 +26,8 @@ import {
   promptIdeas,
   repeatLimit,
   siteFacts,
-  trendMove
+  trendMove,
+  withWinBacks
 } from "../../shared/ai-visibility-depth.js";
 import { answerUnitCosts, askEngine, configuredEngines, engineStatus, judgeEngine } from "../lib/ai-answer-engines.js";
 import { registrableDomain } from "../../shared/link-graph.js";
@@ -188,7 +190,15 @@ async function siteView(env, row, { detail = false } = {}) {
       }
     ])
   );
-  if (detail && latest) view.answers = await runSamples(env, latest.id);
+  if (detail && latest) {
+    view.answers = await runSamples(env, latest.id);
+    const summary = view.latest.summary;
+    if (summary && summary.chatgptVerdicts === undefined)
+      summary.chatgptVerdicts = withWinBacks(
+        chatgptVerdicts(view.answers, { ownHost: site.brand.host, hostOf: citationHost, matches: hostMatches }),
+        summary.lostCitations
+      );
+  }
   return view;
 }
 
@@ -666,7 +676,8 @@ export async function getAiVisibilityTrend(request, env) {
           share: summary.shareOfVoice?.find((entry) => entry.isBrand)?.share ?? 0,
           averagePosition: summary.averagePosition ?? null,
           lostCitations: summary.lostCitations || [],
-          forumThreads: summary.forumThreads || []
+          forumThreads: summary.forumThreads || [],
+          chatgptVerdicts: summary.chatgptVerdicts || null
         }
       : null,
     trend: view.trend,

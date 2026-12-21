@@ -1,3 +1,4 @@
+import { safeFetch } from "../../shared/url-safety.js";
 const API = "https://api.github.com";
 const USER_AGENT = "seo-fix-kit";
 
@@ -67,8 +68,7 @@ async function appJwt(env) {
 const GITHUB_TIMEOUT_MS = 15_000;
 
 async function api(path, { token, method = "GET", body, scheme = "Bearer" }) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor host api.github.com, not a user-supplied URL
-  const response = await fetch(`${API}${path}`, {
+  const response = await safeFetch(`${API}${path}`, {
     method,
     headers: {
       accept: "application/vnd.github+json",
@@ -92,8 +92,7 @@ async function api(path, { token, method = "GET", body, scheme = "Bearer" }) {
 }
 
 export async function exchangeUserCode(env, code) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor host github.com, not a user-supplied URL
-  const response = await fetch("https://github.com/login/oauth/access_token", {
+  const response = await safeFetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/json", "user-agent": USER_AGENT },
     body: JSON.stringify({ client_id: env.GITHUB_APP_CLIENT_ID, client_secret: env.GITHUB_APP_CLIENT_SECRET, code }),

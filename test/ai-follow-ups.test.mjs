@@ -144,10 +144,10 @@ function world(prompts) {
 test("a check saves each follow-up once per site, counting answers and engines, and the owner tracks one", async () => {
   const { db, env, call, siteId } = world(["Best trail shoes", "Trail shoes for wide feet"]);
   const fetcher = async (url) => {
-    const href = String(url);
-    if (href.includes("perplexity.ai"))
+    const host = new URL(String(url)).hostname;
+    if (host === "api.perplexity.ai")
       return Response.json(perplexityPayload(["Which trail shoes last longest?", "Do trail shoes need breaking in?"]));
-    if (href.includes("search.brave.com")) return Response.json(bravePayload(["which trail shoes LAST longest"]));
+    if (host === "api.search.brave.com") return Response.json(bravePayload(["which trail shoes LAST longest"]));
     return new Response("no", { status: 404 });
   };
   const result = await runAiVisibility(env, { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } });

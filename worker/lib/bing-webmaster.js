@@ -5,6 +5,7 @@ import { runBounded } from "./bounded.js";
 import { openSecret, sealingConfigured, sealSecret } from "./google.js";
 import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { cleanText } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const BING_API = "https://ssl.bing.com/webmaster/api.svc/json";
 const REQUEST_TIMEOUT_MS = 12_000;
@@ -38,8 +39,7 @@ export async function bingGet(method, params, apiKey) {
   url.searchParams.set("apikey", apiKey);
   let response;
   try {
-    // eslint-disable-next-line no-restricted-globals -- fixed vendor host only: ssl.bing.com
-    response = await fetch(url.href, {
+    response = await safeFetch(url.href, {
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     });
@@ -66,8 +66,7 @@ export async function bingPost(method, body, apiKey) {
   url.searchParams.set("apikey", apiKey);
   let response;
   try {
-    // eslint-disable-next-line no-restricted-globals -- fixed vendor host only: ssl.bing.com
-    response = await fetch(url.href, {
+    response = await safeFetch(url.href, {
       method: "POST",
       headers: { "content-type": "application/json; charset=utf-8", accept: "application/json" },
       body: JSON.stringify(body),
@@ -277,8 +276,7 @@ export async function submitUrlsToBing(env, ownerEmail, accessMode, host, urlLis
     if (!siteUrl) return { submitted: 0, reason: "site-not-verified" };
     const url = new URL(`${BING_API}/SubmitUrlBatch`);
     url.searchParams.set("apikey", apiKey);
-    // eslint-disable-next-line no-restricted-globals -- fixed vendor host only: ssl.bing.com
-    const response = await fetch(url.href, {
+    const response = await safeFetch(url.href, {
       method: "POST",
       headers: { "content-type": "application/json; charset=utf-8", accept: "application/json" },
       body: JSON.stringify({ siteUrl, urlList }),

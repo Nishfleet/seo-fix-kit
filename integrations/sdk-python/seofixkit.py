@@ -793,6 +793,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/sites/{_need(params, 'host')}/ai-referrals", body=None, query=_pick(params, ['period']))
 
+    def get_clarity_insights(self, params=None):
+        """Microsoft Clarity visits and UX problems. GET /v1/sites/{host}/clarity"""
+        params = params or {}
+        return self.request("GET", f"/v1/sites/{_need(params, 'host')}/clarity", body=None, query=_pick(params, ['days']))
+
     def get_ai_fix_verdicts(self, params=None):
         """Did a fix move AI visibility. GET /v1/sites/{host}/ai-fix-verdicts"""
         params = params or {}

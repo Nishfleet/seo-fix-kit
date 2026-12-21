@@ -14,6 +14,7 @@ import { aad as fixConnectionAad } from "./fix-connections.js";
 import { trackerSealContext } from "./gitlab.js";
 import { sealContext as bigQuerySealContext } from "./bigquery.js";
 import { callRailSealContext } from "./callrail.js";
+import { claritySealContext } from "./clarity.js";
 import { openJson, sealJson } from "./secret-box.js";
 import { sha256Hex } from "./security.js";
 import { normalizeEmail } from "./text.js";
@@ -88,6 +89,12 @@ const RESEAL = [
     column: "config_sealed",
     box: json,
     context: (row, email) => callRailSealContext(email)
+  },
+  {
+    table: "clarity_connections",
+    column: "token_sealed",
+    box: json,
+    context: (row, email) => claritySealContext(email, row.target_host)
   },
   {
     table: "tracker_connections",
