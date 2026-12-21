@@ -493,6 +493,10 @@ export class SeoFixKit {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/link-opportunities`);
   }
 
+  getDataAssetIdeas(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/data-assets`);
+  }
+
   getRankDepth(params = {}) {
     return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/rank-depth`);
   }

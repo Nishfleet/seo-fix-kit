@@ -33,6 +33,7 @@ keyword's position over the last 180 days (first versus latest; not in the top
 - `GET /api/reports/{id}/link-opportunities`, `PUT /api/reports/{id}/outreach` (signed in, full report access)
 - `GET /v1/audits/{id}/link-opportunities`, `PUT /v1/audits/{id}/outreach` (API key; without a paid plan the GET returns counts only)
 - MCP tools `link_opportunities` and `record_outreach`
+- `GET /api/reports/{id}/data-assets`, `GET /v1/audits/{id}/data-assets` and MCP tool `get_data_asset_ideas`: linkable data asset ideas from the site's own data (earned links only)
 
 Nothing here makes new paid calls: it reuses data the plan's existing caps
 already paid for.

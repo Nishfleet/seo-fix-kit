@@ -5,7 +5,7 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 
 ## What is already in place
 
-- Streamable HTTP MCP server at `/mcp`, 142 tools (or a subset with `?toolsets=core,…`, see `docs/mcp-and-api.md`), each with a `title` and all four hints (`readOnlyHint`,
+- Streamable HTTP MCP server at `/mcp`, 143 tools (or a subset with `?toolsets=core,…`, see `docs/mcp-and-api.md`), each with a `title` and all four hints (`readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`), enforced by `test/core-api-flow.test.mjs`.
 - 4 MCP prompts (`prompts/list`): `audit_site`, `quick_wins`, `search_console_opportunities`, `compare_competitors`,
   from `shared/mcp-prompts.js`. The same prompts, with 11 or 12 examples each, are public at `/ai-prompts`.
@@ -70,6 +70,7 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
 | `publish_ad_draft`       | Add an approved ad to Google Ads or Microsoft Advertising, paused | no        | no          | no         | yes        |
 | `domain_links`           | Domain authority and links                                        | yes       | no          | yes        | yes        |
 | `link_opportunities`     | Link opportunities                                                | yes       | no          | yes        | no         |
+| `get_data_asset_ideas` | Linkable data asset ideas | yes | no | yes | no |
 | `record_outreach`        | Record link outreach                                              | no        | no          | yes        | no         |
 | `serp_insights`          | Google results insights                                           | yes       | no          | yes        | no         |
 | `serp_settings`          | Group keywords or set the rank drop alert                         | no        | no          | yes        | no         |
@@ -132,7 +133,7 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
   assistant only when the user asks that assistant for it. For rank checks and search volumes, the query text alone (with the search
   country) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts. The full list is
   under "Google user data" in `/privacy`.
-- Writes: 77 of the 142 tools are not read-only (`readOnlyHint: false`); every other tool only reads. They are:
+- Writes: 77 of the 143 tools are not read-only (`readOnlyHint: false`); every other tool only reads. They are:
   - Destructive (`destructiveHint: true`), changing a live site, ad account or Business Profile, or removing data:
     `apply_cms_fixes`, `rollback_cms_fix`, `set_redirect`, `apply_ads_changes`, `apply_gbp_edit`, `undo_gbp_edit`, `remove_site`, `delete_site_note`, `clear_ai_performance`, `untrack_ai_visibility`, `remove_portal_user`, `revoke_share` and `revoke_proposal`.
   - Post, publish, send or submit outside SEO Fix Kit, through accounts the owner connected: `post_review_reply`,

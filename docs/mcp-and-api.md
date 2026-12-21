@@ -78,6 +78,7 @@ so the site's CI and preview deploys run on that pull request.
 | `publish_ad_draft` | Add an approved responsive search ad to an existing ad group, paused |
 | `domain_links` | Authority, referring domains and link gap |
 | `link_opportunities` | Ranked sites to ask for a link, joined from every link signal (see below) |
+| `get_data_asset_ideas` | Ranked ideas for original data pages that earn links (stats pages, price indexes, benchmarks, calculators, maps, datasets, surveys), built from the site's own crawl, Search Console and competitor data; earned links only |
 | `list_post_stacks`, `create_post_stack`, `record_post`, `check_posts`, `publish_post` | Per-keyword posts for your own channels, with live and Google tracking ([post-stack.md](post-stack.md)) |
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
 | `do_not_contact` | Lists, checks, adds to or removes from the account-wide outreach do-not-contact list |
@@ -210,6 +211,10 @@ origin). Scheduled re-audits reuse the last settings for the same site.
 `GET /v1/audits/{audit_id}/link-opportunities` and `PUT /v1/audits/{audit_id}/outreach`
 (`{"domain":"blog.com","status":"won","linkUrl":"https://blog.com/post"}`) back the
 link tools. See [link-engine.md](link-engine.md).
+
+`GET /v1/audits/{audit_id}/data-assets` backs `get_data_asset_ideas`: each idea names the own data that feeds it
+(product prices, job postings, recipes, events, places, Search Console queries that ask for numbers, keyword volumes),
+the demand behind it, competitor pages on the same idea that earn links, who would link and an outline.
 
 To check every pull request's preview deploy for new SEO problems, use the GitHub Action in
 [github-action.md](github-action.md).

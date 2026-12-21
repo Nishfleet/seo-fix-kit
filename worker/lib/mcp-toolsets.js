@@ -78,6 +78,7 @@ const SETS = {
   links: [
     "domain_links",
     "link_opportunities",
+    "get_data_asset_ideas",
     "record_outreach",
     "do_not_contact",
     "backlink_history",

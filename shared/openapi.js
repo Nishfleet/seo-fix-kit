@@ -2733,6 +2733,88 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/audits/{audit_id}/data-assets": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getDataAssetIdeas",
+        summary: "Get linkable data asset ideas",
+        description:
+          "Returns ranked ideas for original data pages that earn links (stats pages, price indexes, benchmark reports, calculators, maps, dataset downloads, annual surveys), built from the site's own data: product prices, job postings, recipes, events and places from the crawl, Search Console queries that ask for numbers, keyword volumes and competitor pages that earn links from an uploaded competitor playbook. Each idea lists the data that feeds it with evidence, the search demand, who would link to it and an outline. Earned links only: never link exchanges, paid links, private blog networks or reciprocal links. Without a paid plan this returns the count only, with teaser: true and upgrade_url.",
+        tags: ["Links"],
+        responses: {
+          200: {
+            description: "Data asset ideas, or a teaser without a paid plan.",
+            content: {
+              "application/json": {
+                schema: {
+                  allOf: [
+                    { $ref: "#/components/schemas/TeaserFields" },
+                    {
+                      type: "object",
+                      required: ["ok", "assets"],
+                      properties: {
+                        ok: { type: "boolean", const: true },
+                        assets: {
+                          type: "object",
+                          additionalProperties: true,
+                          properties: {
+                            status: { type: "string", enum: ["ready", "empty", "locked"] },
+                            site: { type: "string" },
+                            year: { type: "integer" },
+                            policy: { type: "string" },
+                            summary: { type: "object", additionalProperties: true },
+                            sources: { type: "object", additionalProperties: true },
+                            ideas: {
+                              type: "array",
+                              items: {
+                                type: "object",
+                                additionalProperties: true,
+                                properties: {
+                                  id: { type: "string" },
+                                  title: { type: "string" },
+                                  type: {
+                                    type: "string",
+                                    enum: [
+                                      "stats-page",
+                                      "price-index",
+                                      "benchmark-report",
+                                      "calculator",
+                                      "map",
+                                      "dataset",
+                                      "annual-survey"
+                                    ]
+                                  },
+                                  typeLabel: { type: "string" },
+                                  score: { type: "integer" },
+                                  feeds: { type: "array", items: { type: "object", additionalProperties: true } },
+                                  demand: { type: "object", additionalProperties: true },
+                                  signal: { type: "string" },
+                                  competitorProof: {
+                                    type: "array",
+                                    items: { type: "object", additionalProperties: true }
+                                  },
+                                  linkers: { type: "array", items: { type: "string" } },
+                                  outline: { type: "array", items: { type: "string" } },
+                                  earnedLinksOnly: { type: "boolean" }
+                                }
+                              }
+                            },
+                            found: { type: "integer", description: "Teaser only." }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: { $ref: "#/components/responses/AuditNotReady" }
+        }
+      }
+    },
     "/v1/audits/{audit_id}/rank-depth": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       get: {
