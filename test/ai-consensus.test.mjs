@@ -155,11 +155,12 @@ test("flags claims only the site makes and suggests outside sites AI already cit
   assert.equal(forDates.status, "only_you");
   const picks = forDates.pitch.map((row) => row.domain);
   assert.ok(picks.length >= 3 && picks.length <= 5);
-  assert.ok(!picks.includes("bluefin.example"));
-  assert.ok(!picks.includes("rivalsushi.example"), "competitors are never suggested");
-  assert.ok(!picks.includes("reddit.com"), "forums and social sites are not pitch targets");
-  assert.ok(!picks.includes("lost.example"), "failed answers are ignored");
-  assert.ok(picks.slice(0, 2).includes("squaremeal.co.uk"), "a list page cited for a related question ranks high");
+  const picked = new Set(picks);
+  assert.ok(!picked.has("bluefin.example"));
+  assert.ok(!picked.has("rivalsushi.example"), "competitors are never suggested");
+  assert.ok(!picked.has("reddit.com"), "forums and social sites are not pitch targets");
+  assert.ok(!picked.has("lost.example"), "failed answers are ignored");
+  assert.ok(new Set(picks.slice(0, 2)).has("squaremeal.co.uk"), "a list page cited for a related question ranks high");
   assert.equal(forDates.pitch.find((row) => row.domain === "squaremeal.co.uk").linksToYou, true);
   assert.equal(forDates.pitch.find((row) => row.domain === "squaremeal.co.uk").kind, "list");
 
