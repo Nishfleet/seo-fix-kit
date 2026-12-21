@@ -140,7 +140,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/mcp": "2026-12-10T09:08:57Z",
   "/changelog": "2026-12-11T01:35:38Z",
   "/checks": "2026-12-21T18:18:53Z",
-  "/seo-myths": "2026-12-21T18:18:53Z",
+  "/seo-myths": "2026-12-21T18:29:53Z",
   "/issues": "2026-12-21T17:30:32Z",
   "/issues/missing-title": "2026-12-06T16:42:04Z",
   "/issues/long-title": "2026-12-06T16:42:04Z",

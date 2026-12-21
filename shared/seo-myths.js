@@ -141,7 +141,12 @@ export const SEO_MYTHS = [
       "Google says there are no extra requirements or special files needed to appear in AI Overviews or AI Mode. The same crawling and indexing basics apply.",
       "llms.txt is an optional file some AI tools read to find your key pages. We do look for it, as a low-priority notice in AI answer readiness, and we say plainly that a missing one is not a ranking, visibility or citation failure."
     ],
-    sources: [{ label: "Google: AI features and your website", href: `${GOOGLE}/docs/appearance/ai-features` }],
+    sources: [
+      {
+        label: "Google: optimizing for generative AI features",
+        href: `${GOOGLE}/docs/fundamentals/ai-optimization-guide`
+      }
+    ],
     instead:
       "We check what decides whether AI search can read you at all: whether its crawlers are allowed in, and whether your text is there without JavaScript.",
     checks: [
