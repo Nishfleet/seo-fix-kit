@@ -61,6 +61,7 @@ import {
 } from "./routes/company-pages.js";
 import { aiPromptsHtml } from "./routes/ai-prompts-page.js";
 import * as growth from "./routes/growth-pages.js";
+import { withDodoProducts } from "./lib/dodo-products.js";
 
 const CANONICAL_HOST = "seofixkit.com";
 const CANONICAL_ORIGIN = `https://${CANONICAL_HOST}`;
@@ -2380,9 +2381,9 @@ export { app };
 export { D1BackupWorkflow } from "./d1-backup-workflow.js";
 export { ShopifyEgress } from "./shopify-egress-object.js";
 
-function workerFetch(request, env, ctx) {
+async function workerFetch(request, env, ctx) {
   useShopifyEgress(env);
-  return app.fetch(request, withRetryingDb(env, trackDbTime(request)), ctx);
+  return app.fetch(request, await withDodoProducts(withRetryingDb(env, trackDbTime(request))), ctx);
 }
 
 registerSelfFetch(workerFetch);

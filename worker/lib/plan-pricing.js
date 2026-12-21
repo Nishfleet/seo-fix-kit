@@ -255,7 +255,8 @@ export function annualOffer(monthly, yearly) {
     monthly && monthly.cadence === "Per month" && monthly.currency === yearly.currency
       ? Math.round((1 - yearly.amountMinor / (monthly.amountMinor * 12)) * 100)
       : 0;
-  return { price: yearly.price, cadence: "Per year", savePct: savePct > 0 ? savePct : 0 };
+  const perMonth = formatMinorCurrency(Math.round(yearly.amountMinor / 12), yearly.currency).replace(/\.00$/, "");
+  return { price: yearly.price, cadence: "Per year", perMonth, savePct: savePct > 0 ? savePct : 0 };
 }
 
 export function fixPackOfferForTier(tier = "") {
