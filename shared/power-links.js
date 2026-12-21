@@ -1,4 +1,5 @@
 import { contentTokens } from "./aeo-signals.js";
+import { stripRawTextBlocks } from "./html.js";
 import { LINK_ISSUE_ID, linkMention } from "./fix-apply/content-links.js";
 import { LINK_PREFIX, comparableHost, decodeEntities, readLinks } from "./fix-apply/ops.js";
 import { brandToken, isBrandQuery } from "./search-opportunities.js";
@@ -136,10 +137,22 @@ export function almostPages(report = {}, rows = searchRows(report)) {
   return out.sort((a, b) => b.impressions - a.impressions || a.position - b.position || a.url.localeCompare(b.url));
 }
 
+function withoutHidden(html) {
+  let source = String(html || "");
+  for (let previous = ""; previous !== source;) {
+    previous = source;
+    source = stripRawTextBlocks(source.replace(/<!--[\s\S]*?(?:-->|$)/g, ""), [
+      "script",
+      "style",
+      "noscript",
+      "template"
+    ]);
+  }
+  return source;
+}
+
 function mainHtml(html = "") {
-  const source = String(html || "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, "");
+  const source = withoutHidden(html);
   const main =
     /<main\b[^>]*>([\s\S]*?)<\/main\s*>/i.exec(source) || /<article\b[^>]*>([\s\S]*?)<\/article\s*>/i.exec(source);
   return main
